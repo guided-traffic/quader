@@ -175,7 +175,12 @@ export class ProjectsHome {
     // The sizes change with every upload and every cached fill: the list reads the projects again while it is seen (R-UI-213).
     live({ reload: () => this.context.refresh(), every: () => LIVE_IDLE_MS });
     // The assistant opens **New project** as the button does, for whom the button shows (R-AGENT-011).
-    if (this.canCreate()) inject(AgentForms).registerOpener('createProject', () => void this.create(), inject(DestroyRef));
+    // The session may still be loading here: the opener asks for the right when it is called.
+    inject(AgentForms).registerOpener(
+      'createProject',
+      () => (this.canCreate() ? void this.create() : 'Only a caller who may create projects opens the dialog of a new project.'),
+      inject(DestroyRef),
+    );
   }
   /** "web-leads, alice": the Owners by name, as the API orders them; the `user:` and `group:` of a reference is not shown. */
   protected ownerSummary(p: Project): string {

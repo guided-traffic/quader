@@ -5,7 +5,8 @@ import { locale } from './paths';
 /*
  * The assistant's fill of the forms beyond a new repository (agent.md R-AGENT-011, R-AGENT-014): a dialog whose fill is a map of its
  * fields, the deprecation of a NuGet version, which the fill opens from the version's page; and a settings page whose fill is written by
- * hand, the settings of a generic repository, whose sections open for the fields set. No model runs: the walk answers each turn in the
+ * hand, the settings of a generic repository, whose sections open for the fields set, and with the drawer closed on a narrow window;
+ * and AG-9's dialog of a new project, whose marks take the same bar. No model runs: the walk answers each turn in the
  * browser as assistant-panel.ts does, and the fill is the browser's own.
  */
 
@@ -20,6 +21,11 @@ const words = {
     set: 'The settings are filled in. Check the fields with the mark, then save each section.',
     description: 'Installers and build outputs of the customer portal, released by the release pipeline.',
     notes: 'Asked for by the web team in the review of 2026-12-16.',
+    projectQuestion: 'Prepare a project for the billing team, visible to everyone signed in.',
+    projecting: 'I fill in the dialog of a new project for you.',
+    projected: 'The dialog is filled in. Check the fields with the mark, then click **Create project**.',
+    projectName: 'Billing',
+    projectDescription: 'The invoices service and its client libraries.',
   },
   de: {
     deprecateQuestion: 'Markieren Sie diese Version als veraltet: sie ist überholt, ab 3.0.0 gilt Acme.Logging.',
@@ -31,6 +37,11 @@ const words = {
     set: 'Die Einstellungen sind ausgefüllt. Prüfen Sie die markierten Felder und speichern Sie dann jeden Abschnitt.',
     description: 'Installer und Build-Ergebnisse des Kundenportals, veröffentlicht von der Release-Pipeline.',
     notes: 'Vom Web-Team in der Durchsicht vom 16.12.2026 erbeten.',
+    projectQuestion: 'Legen Sie ein Projekt für das Abrechnungsteam an, sichtbar für alle Angemeldeten.',
+    projecting: 'Ich fülle den Dialog eines neuen Projekts für Sie aus.',
+    projected: 'Der Dialog ist ausgefüllt. Prüfen Sie die markierten Felder und klicken Sie dann auf **Projekt anlegen**.',
+    projectName: 'Abrechnung',
+    projectDescription: 'Der Rechnungsdienst und seine Client-Bibliotheken.',
   },
 }[locale];
 
@@ -72,4 +83,21 @@ export async function* assistantFillsSettings(page: Page): AsyncGenerator<string
   };
   await fillAndWait(page, words.settingsQuestion, (route) => formFillTurn(route, words.setting, call), words.set, 3);
   yield 'filled';
+  // On a narrow window the panel is a drawer over the page: closed, the page shows the fields with their marks and bars.
+  await page.locator('quader-agent-panel [data-testid="agent-close"]').click();
+  await expect(page.locator('quader-agent-panel #agent-field')).toHaveCount(0);
+  await expect(page.locator('main quader-agent-mark.on')).toHaveCount(3);
+  yield 'closed';
+}
+
+/** The dialog of a new project, opened from the list of projects and filled by the assistant: AG-9's form, with the bar at each field. */
+export async function* assistantFillsProject(page: Page): AsyncGenerator<string> {
+  const call = {
+    form: 'createProject',
+    values: { key: 'billing', displayName: words.projectName, description: words.projectDescription, visibility: 'internal' },
+  };
+  await fillAndWait(page, words.projectQuestion, (route) => formFillTurn(route, words.projecting, call), words.projected, 4);
+  await expect(page.locator('.quader-dialog')).toBeVisible();
+  yield 'filled';
+  await page.keyboard.press('Escape');
 }

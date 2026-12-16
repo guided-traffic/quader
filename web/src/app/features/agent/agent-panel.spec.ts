@@ -311,7 +311,7 @@ class TestForm {
     inject(AgentForms).register(
       {
         form: 'createProject',
-        values: () => ({ key: this.key(), displayName: this.name(), password: 'typed' }),
+        values: () => ({ key: this.key(), displayName: this.name(), password: { value: 'typed' } }),
         fill: (v) => {
           this.key.set(String(v['key'] ?? this.key()));
           this.name.set(String(v['displayName'] ?? this.name()));
@@ -351,10 +351,12 @@ describe('A fill and its marks (R-AGENT-011, R-AGENT-014)', () => {
     const view = TestBed.inject(AgentViewer).view();
     expect(view.forms).toContain('createProject');
     expect(view.form).toEqual({ id: 'createProject', values: { key: '', displayName: '' } });
-    expect(withoutSecrets({ remote: { url: 'u', password: { value: 'p' }, headers: [{ name: 'X', value: { value: 's' } }] }, tokensPerDay: 3 })).toEqual({
-      remote: { url: 'u', headers: [{ name: 'X' }] },
-      tokensPerDay: 3,
-    });
+    // The API document's marks decide (R-AGENT-005): a remote's password and a header's value go, a typed secret goes, a member that
+    // only sounds like one stays.
+    const values = { description: 'd', remote: { url: 'u', password: 'p', headers: [{ name: 'X', value: 's' }], sources: { s3: { accessKeyId: 'a', secretAccessKey: 'k' } } } };
+    expect(withoutSecrets(values, 'updateRepository')).toEqual({ description: 'd', remote: { url: 'u', headers: [{ name: 'X' }], sources: { s3: { accessKeyId: 'a' } } } });
+    expect(withoutSecrets({ note: { value: 'typed' }, title: 't' }, 'createFileLink')).toEqual({ title: 't' });
+    expect(withoutSecrets({ token: 'tok_1', permission: 'read' }, 'explainPermissions')).toEqual({ token: 'tok_1', permission: 'read' });
   });
 
   it('R-AGENT-011 a navigation opens the route; a form that is not shown, or takes no fill, is answered with why', async () => {

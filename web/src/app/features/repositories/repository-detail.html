@@ -509,17 +509,16 @@
             [(expanded)]="accessOpen"
           >
             <form data-agent-form="updateRepository" (submit)="saveSection('access', $event)" novalidate>
+              <!-- A mark under each part, so the bar stands at the fields the assistant set. -->
               @if (!upstreamSection()) {
                 <quader-repository-fields section="paths" [form]="current" (formChange)="setForm($event)" [readonly]="!canSave('access')" [fieldErrors]="errorsOf('access')" />
+                <quader-agent-mark [on]="marks.any('includePatterns', 'excludePatterns')" [fields]="markedLabels('includePatterns', 'excludePatterns')" />
               }
               <!-- Hide existence is the product's on a well-known repository (R-REPO-069). -->
               @if (!managed()) {
                 <quader-repository-fields section="access" [form]="current" (formChange)="setForm($event)" [readonly]="!canChange()" [fieldErrors]="errorsOf('access')" />
+                <quader-agent-mark [on]="marks.has('hideExistence')" />
               }
-              <quader-agent-mark
-                [on]="marks.any('includePatterns', 'excludePatterns', 'hideExistence')"
-                [fields]="markedLabels('includePatterns', 'excludePatterns', 'hideExistence')"
-              />
               <ng-container *ngTemplateOutlet="problems; context: { $implicit: 'access' }" />
               <ng-container *ngTemplateOutlet="save; context: { $implicit: 'access', suffix: sectionLabel('access') }" />
             </form>

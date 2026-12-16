@@ -907,28 +907,66 @@ details {
 // assistant" under it, while the field holds what the assistant set (`AgentMarks`, shared/agent-fill.ts).
 quader-agent-mark {
   display: block;
+
+  // Off, it takes no place: a mark beside a field of a grid or a flex column would otherwise add the container's gap once more.
+  &:not(.on) {
+    display: none;
+  }
 }
 
 .agent-mark-line {
   display: flex;
-  align-items: center;
+  // On the first line of its text, also where a line that names the fields of a group wraps (German, 390 px).
+  align-items: flex-start;
   gap: var(--quader-space-1);
   margin: var(--quader-space-1) 0 0;
   color: var(--quader-accent);
   font-size: var(--quader-text-muted-size);
 
   .material-icons {
+    flex: none;
     font-size: 1rem;
+    margin-block: calc((var(--quader-line) - 1rem) / 2);
   }
 }
 
-:is(.field, fieldset, .group, .agent-marked):has(> quader-agent-mark.on) {
+// The bar stands at the field a shown mark belongs to, whatever the template around it, so a form needs no wrapper:
+// - a field, a fieldset or a group that holds the mark, and the content of a disclosure whose first line it is;
+// - the element that holds the mark right after one of its own controls (an input, a select, a label, a button of the row);
+// - every fieldset of a list of them the mark follows (a policy's entries);
+// - otherwise the element the mark follows (a field component such as quader-text-field, a heading, a list), and the mark under it.
+:is(.field, fieldset, .group, [role='group']):has(> quader-agent-mark.on),
+:has(> quader-agent-mark.on:first-child),
+:has(> :is(input, select, textarea, label, button, datalist) + quader-agent-mark.on),
+fieldset:has(~ quader-agent-mark.on):not(:has(~ :not(fieldset) ~ quader-agent-mark.on)),
+:not(.field, fieldset, .group, [role='group']) > :not(input, select, textarea, label, button, datalist):has(+ quader-agent-mark.on),
+:not(.field, fieldset, .group, [role='group']) > :not(input, select, textarea, label, button, datalist) + quader-agent-mark.on {
+  // A field component that takes the whole width (quader-text-field) keeps it with the bar and the room beside it.
+  box-sizing: border-box;
   border-inline-start: 3px solid var(--quader-accent);
   padding-inline-start: var(--quader-space-3);
 }
 
-// A mark that follows a field component as its sibling stands under that field, not halfway to the next one: it takes the room the
-// field leaves below itself (the component's `.field`, fields.ts) and leaves that room below the line instead.
-:is(quader-text-field, quader-select-field) + quader-agent-mark.on {
+// A mark under the field it follows as its sibling is one bar with it: in a grid or a flex column the container's gap stands between
+// the two, and the mark would read as the next field's. The bar reaches up through that gap (up to the form grid's); where there is
+// less room it runs over the field's own bar, in the same place and colour.
+:not(.field, fieldset, .group, [role='group']) > :not(input, select, textarea, label, button, datalist) + quader-agent-mark.on {
+  position: relative;
+
+  &::before {
+    position: absolute;
+    inset-block-start: calc(-1 * var(--quader-space-4));
+    inset-inline-start: -3px;
+    block-size: var(--quader-space-4);
+    inline-size: 3px;
+    background: var(--quader-accent);
+    content: '';
+  }
+}
+
+// A mark that follows a field component as its sibling stands under that field, its bar joined to the field's: it takes the room
+// the field leaves below itself (the component's `.field`, fields.ts, repository-fields.ts) and leaves that room below the line
+// instead.
+:is(quader-text-field, quader-select-field, quader-repository-fields) + quader-agent-mark.on {
   margin-block: calc(-1 * var(--quader-space-3)) var(--quader-space-3);
 }

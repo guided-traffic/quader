@@ -1,56 +1,168 @@
-import { DestroyRef, WritableSignal, inject, isSignal, untracked } from '@angular/core';
+import { DestroyRef, WritableSignal, effect, inject, isSignal, untracked } from '@angular/core';
 import type { operations } from '../api/generated/schema';
 import type { AgentFormId } from '../core/agent-registry';
-import { AgentForms, AgentMarks, FillOutcome } from './agent-fill';
+import { AgentFillTarget, AgentForms, AgentMarks, FillOutcome, isSecretMember } from './agent-fill';
 
 /**
  * A form's fill from a map (R-AGENT-011, R-AGENT-014): the operation's member names, as the request body of `api/openapi.yaml`
  * names them, to the form's writable signals. From the map it registers the form with `AgentForms`, builds `values` and `fill`
- * (a type check per field, the marks, the refusals with their reasons, a secret member always refused) and returns the marks the
- * template shows. The map's order is the fill's: a member that decides which other fields show stands first. Call it in a field
- * initializer of the form's component, after the signals it names.
+ * (`fillFields`: a type check per field, the marks, the refusals with their reasons, a secret member of the API document always
+ * refused) and returns the marks the template shows. The map's order is the fill's: a member that decides which other fields show
+ * stands first. Call it in a field initializer of the form's component, after the signals it names.
  *
  *     protected readonly marks = agentFill('createFileLink', { path: this.path, note: this.note, expiresInDays: whole(this.days, 1, 365) });
  *
+ * `form` is one id, the ids of a form that submits one of several operations (each registered, `chosen` told which one a fill
+ * took), or a function for a form known only later (create or replace once an input is set): the form registers once it gives an
+ * id, and again under the new one when it changes.
+ *
  * The check of `internal/agent/tools/hooks_test.go` holds every map's member names to the operation's input and keeps a secret out.
  */
-export function agentFill<F extends AgentFormId>(form: F | readonly F[], fields: FillMap<F>, options: FillOptions<F> = {}): AgentMarks {
+export function agentFill<F extends AgentFormId>(
+  form: F | readonly F[] | (() => F | null),
+  fields: FillMap<F>,
+  options: FillOptions<F> = {},
+): AgentMarks {
   const marks = new AgentMarks();
-  const entries = Object.entries(fields as Record<string, FillSource>).map(([member, f]) => [member, asField(f)] as const);
-  const map = new Map(entries);
+  const asFields = Object.fromEntries(Object.entries(fields as Record<string, FillSource>).map(([member, f]) => [member, asField(f)]));
   const values = (): Readonly<Record<string, unknown>> =>
-    options.values?.() ?? Object.fromEntries(entries.map(([member, f]) => [member, untracked(() => f.read())]));
-  const fill = (values: Readonly<Record<string, unknown>>): FillOutcome => {
-    const set: string[] = [];
-    const refused: { member: string; reason: string }[] = [];
-    const closed = options.closed?.() ?? null;
-    if (closed !== null) return { set, refused: Object.keys(values).map((member) => ({ member, reason: closed })) };
-    const given = flat(values, '', [...map.keys()]);
-    for (const [member, f] of entries) {
-      if (!given.has(member) || SECRET.test(member)) continue;
-      const reason = f.write(given.get(member));
-      if (reason !== null) {
-        refused.push({ member, reason: /^[A-Z]/.test(reason) ? reason : `${member} takes ${reason}.` });
-        continue;
-      }
-      marks.mark(member, () => f.read());
-      set.push(member);
-    }
-    for (const member of given.keys()) {
-      if (SECRET.test(member)) refused.push({ member, reason: SECRET_REASON });
-      else if (!map.has(member)) refused.push({ member, reason: options.missing?.(member) ?? `The form has no field for ${member}.` });
-    }
-    const note = options.note?.();
-    return { set, refused, ...(note ? { note } : {}) };
-  };
+    options.values?.() ?? Object.fromEntries(Object.entries(asFields).map(([member, f]) => [member, untracked(() => f.read())]));
   const forms = inject(AgentForms);
   const destroyed = inject(DestroyRef);
-  // One form that submits one of several operations, as its place decides (a token's owner): it takes the fill of each.
-  for (const id of typeof form === 'string' ? [form] : form) {
-    const chosen = options.chosen;
-    forms.register({ form: id, values, fill: chosen ? (v) => (chosen(id), fill(v)) : fill }, destroyed);
+  const target = (id: F): AgentFillTarget => ({
+    form: id,
+    values,
+    fill: (given) => {
+      options.chosen?.(id);
+      const outcome = fillFields(given, { form: id, fields: asFields, marks, closed: options.closed, missing: options.missing });
+      const note = (options.closed?.() ?? null) === null ? options.note?.() : null;
+      return note ? { ...outcome, note } : outcome;
+    },
+    ...(options.ready ? { ready: options.ready } : {}),
+  });
+  if (typeof form === 'function') {
+    effect((onCleanup) => {
+      const id = form();
+      if (id !== null) onCleanup(untracked(() => forms.register(target(id), destroyed)));
+    });
+  } else {
+    for (const id of typeof form === 'string' ? [form] : form) forms.register(target(id), destroyed);
   }
   return marks;
+}
+
+/** The fill of a hook by hand over fields as the builders below make them: the form, its fields by member, its marks. */
+export interface FieldsFill {
+  /** The registry's form the fill is for: its secret members (`AGENT_FORM_SECRETS`) are refused. */
+  readonly form: AgentFormId;
+  /**
+   * The fields by the members of the operation's input, a nested member dotted (`remote.url`), in the order a fill sets them: a
+   * member that decides what the others mean (a profile, a switch a list shows under) stands first.
+   */
+  readonly fields: Readonly<Record<string, FillField>> | ReadonlyMap<string, FillField>;
+  readonly marks: AgentMarks;
+  /** Why the form takes no fill now (the caller may only read it, it is busy); null while it takes one. Every member is refused. */
+  readonly closed?: () => string | null;
+  /** The reason for a member the form has no field for, where the default would mislead the model; null for the default. */
+  readonly missing?: (member: string) => string | null;
+}
+
+/**
+ * Fills `given` into the fields (R-AGENT-011, R-AGENT-014), for `agentFill` and for a hook by hand (one that registers itself with
+ * `AgentForms.register`): the members in the fields' order, an object opened where the fields name its members dotted, each value
+ * type-checked, set and marked; a misfit, a member without a field and a secret refused with the reason the model reads. A field's
+ * reason that starts with a capital is said as it is, any other after the member's name ("`<member>` takes `<reason>`.").
+ */
+export function fillFields(given: Readonly<Record<string, unknown>>, f: FieldsFill): FillOutcome {
+  const closed = f.closed?.() ?? null;
+  if (closed !== null) return { set: [], refused: Object.keys(given).map((member) => ({ member, reason: closed })) };
+  const set: string[] = [];
+  const refused: { member: string; reason: string }[] = [];
+  const fields = f.fields instanceof Map ? f.fields : new Map(Object.entries(f.fields));
+  const members = flat(given, '', [...fields.keys()]);
+  for (const [member, field] of fields) {
+    if (!members.has(member) || isSecretMember(f.form, member)) continue;
+    const reason = field.write(members.get(member));
+    if (reason !== null) {
+      refused.push({ member, reason: /^[A-Z]/.test(reason) ? reason : `${member} takes ${reason}.` });
+      continue;
+    }
+    f.marks.mark(member, () => field.read());
+    set.push(member);
+  }
+  for (const member of members.keys()) {
+    if (isSecretMember(f.form, member)) refused.push({ member, reason: SECRET_REASON });
+    else if (!fields.has(member)) refused.push({ member, reason: f.missing?.(member) ?? `The form has no field for ${member}.` });
+  }
+  return { set, refused };
+}
+
+/** A fill through the form's whole document, for a form whose fields the map cannot hold one to one. */
+export interface DocumentFill {
+  /** The registry's form the fill is for: its secret members (`AGENT_FORM_SECRETS`) are refused. */
+  readonly form: AgentFormId;
+  /** The form's input as its model holds it now: the body it would send, or, for a merge patch, the document its fields show. */
+  readonly doc: () => Readonly<Record<string, unknown>>;
+  /** Sets the form's model from a document: the model's own reading of a stored object (`draftOf`), or its fields. */
+  readonly apply: (next: Readonly<Record<string, unknown>>) => void;
+  readonly marks: AgentMarks;
+  /** Why the form takes no fill now; null while it takes one. Every member is refused. */
+  readonly closed?: () => string | null;
+  /** Why the form has no field for a member (a read-only member, an act of its own button); null where it has one. */
+  readonly refuse?: (member: string) => string | null;
+  /** Why the form did not take a value it was given, where the default would mislead the model; null for the default. */
+  readonly misfit?: (member: string, value: unknown) => string | null;
+}
+
+/**
+ * A fill through the form's document (R-AGENT-011, R-AGENT-014), for a form with a draft model and a settings page that saves a merge
+ * patch: each given leaf, by its dotted path, is merged into `doc()`, the result goes to `apply`, and `doc()` is read again. A leaf
+ * the form now holds as given is set and marked; a leaf the model did not take (a value its fields cannot hold, a condition the format
+ * lacks) is refused with what the form holds instead. A secret of the API document, and a member `refuse` names, is refused before
+ * anything is set.
+ */
+export function fillDocument(given: Readonly<Record<string, unknown>>, f: DocumentFill): FillOutcome {
+  const closed = f.closed?.() ?? null;
+  if (closed !== null) return { set: [], refused: Object.keys(given).map((member) => ({ member, reason: closed })) };
+  const set: string[] = [];
+  const refused: { member: string; reason: string }[] = [];
+  let next = untracked(f.doc);
+  const tried: (readonly [string, unknown])[] = [];
+  for (const [member, value] of leaves(given, '')) {
+    const reason = isSecretMember(f.form, member) ? SECRET_REASON : (f.refuse?.(member) ?? null);
+    if (reason !== null) {
+      refused.push({ member, reason });
+      continue;
+    }
+    next = withAt(next, member, value);
+    tried.push([member, value]);
+  }
+  if (tried.length === 0) return { set, refused };
+  f.apply(next);
+  const now = untracked(f.doc);
+  for (const [member, value] of tried) {
+    if (same(at(now, member), value)) {
+      f.marks.mark(member, () => at(f.doc(), member));
+      set.push(member);
+    } else {
+      refused.push({
+        member,
+        reason:
+          f.misfit?.(member, value) ??
+          `The form did not take ${JSON.stringify(value)} for ${member}: it holds ${JSON.stringify(at(now, member) ?? null)}, the value its fields offer here.`,
+      });
+    }
+  }
+  return { set, refused };
+}
+
+/**
+ * The outcome of one fill of a form split over sections that each fill their part (and save it with their own button, clearing
+ * their members' marks with `marks.clear(...)`): what each set and refused, and the first note.
+ */
+export function joinOutcomes(...outcomes: readonly FillOutcome[]): FillOutcome {
+  const note = outcomes.find((o) => o.note)?.note;
+  return { set: outcomes.flatMap((o) => o.set), refused: outcomes.flatMap((o) => o.refused), ...(note ? { note } : {}) };
 }
 
 /** What a map holds for a member: a field built below, or a writable signal whose current value says its kind. */
@@ -76,10 +188,15 @@ export interface FillOptions<F extends AgentFormId = AgentFormId> {
   readonly note?: () => string | null;
   /** Why the form takes no fill now (the caller may only read it, it is busy); null while it takes one. */
   readonly closed?: () => string | null;
-  /** The reason for a member of the input the form has no field for, where the default would mislead the model. */
-  readonly missing?: (member: string) => string;
+  /** The reason for a member of the input the form has no field for, where the default would mislead the model; null for the default. */
+  readonly missing?: (member: string) => string | null;
   /** Where the form submits one of several operations as the user chooses (once or kept in sync): the fill's operation chooses it. */
   readonly chosen?: (form: F) => void;
+  /**
+   * What the form does before a fill where its fields show only after a read (`AgentFillTarget.ready`): the fill waits for it, then
+   * fills what shows, and `closed` says why where the read failed.
+   */
+  readonly ready?: () => Promise<void>;
 }
 
 /** A member's field: what it holds as the operation names it, and how a fill sets it. */
@@ -100,8 +217,7 @@ export interface FieldOptions {
   readonly read?: () => unknown;
 }
 
-/** A member the assistant never sets (R-AGENT-005), by its name; the server refuses a fill that names a secret of the document too. */
-const SECRET = /(password|secret|token|apikey|privatekey|passphrase)$/i;
+/** The refusal of a member the API document marks secret (R-AGENT-005); the server refuses a fill that names one too. */
 const SECRET_REASON = 'A secret is never set by the assistant: the user types it.';
 
 /** A text. */
@@ -131,18 +247,29 @@ export function flag(signal: WritableSignal<boolean>, options: FieldOptions = {}
 /** One of `choices`. */
 export function oneOf<T extends string>(
   signal: WritableSignal<T> | WritableSignal<T | null>,
-  choices: readonly T[],
+  choices: readonly T[] | (() => readonly T[]),
   options: FieldOptions & { readonly none?: T } = {},
 ): FillField {
+  // Choices the form reads first (the profiles stored, the providers configured) are taken as they stand at the fill.
+  const now = (): readonly T[] => (typeof choices === 'function' ? untracked(choices) : choices);
   if (options.none === undefined) {
-    return field(signal as WritableSignal<unknown>, (v) => (choices as readonly unknown[]).includes(v), options, `one of ${choices.join(', ')}`);
+    return {
+      read: options.read ?? (() => signal()),
+      write: (v) => {
+        const all = now();
+        if (!(all as readonly unknown[]).includes(v)) return all.length > 0 ? `one of ${all.join(', ')}` : 'a value once the form has read its choices';
+        options.open?.();
+        (signal as WritableSignal<unknown>).set(v);
+        return null;
+      },
+    };
   }
   // `none` is what the form holds for null (a choice that follows a default): null sets it, and it reads as null.
   const none = options.none;
-  const named = choices.filter((c) => c !== none);
   return {
     read: options.read ?? (() => (signal() === none ? null : signal())),
     write: (v) => {
+      const named = now().filter((c) => c !== none);
       if (v !== null && !(named as readonly unknown[]).includes(v)) return `one of ${named.join(', ')}, or null for the default`;
       options.open?.();
       (signal as WritableSignal<unknown>).set(v ?? none);
@@ -198,6 +325,82 @@ export function unless(off: () => string | null, inner: FillSource): FillField {
   return { read: () => f.read(), write: (v) => off() ?? f.write(v) };
 }
 
+/**
+ * A field the form takes no value for while `reason` gives one (the user may only read it): `unless` with the field first. The
+ * reason says what the field takes ("no value while …"), or is a whole sentence.
+ */
+export function guarded(field: FillSource, reason: () => string | null): FillField {
+  return unless(reason, field);
+}
+
+/** A list of texts held as the lines of a text area, one entry per line; `split` reads the lines as the form submits them. */
+export function lineList(read: () => string, write: (text: string) => void, split: (text: string) => readonly string[]): FillField {
+  return {
+    read: () => split(read()),
+    write: (v) => {
+      if (!Array.isArray(v) || !v.every((x) => typeof x === 'string')) return 'a list of texts';
+      write((v as string[]).join('\n'));
+      return null;
+    },
+  };
+}
+
+/** How a field shows a number the API counts in another unit: seconds as days, bytes as MiB. */
+export interface FieldUnit {
+  /** The unit the field shows, as the refusal names it ("days", "MiB"). */
+  readonly name: string;
+  /** The field's text for a number as the API counts it. */
+  toField(value: number): string;
+  /** The number as the API counts it for the field's text; NaN for an entry it cannot read. */
+  fromField(text: string): number;
+}
+
+/** A unit `factor` times the API's, the field showing up to `digits` decimals (a day of seconds, a MiB of bytes). */
+export function factorUnit(name: string, factor: number, digits = 3): FieldUnit {
+  const scale = 10 ** digits;
+  return {
+    name,
+    toField: (v) => String(Math.round((v / factor) * scale) / scale),
+    fromField: (text) => {
+      const t = text.trim();
+      const n = Number(t);
+      return t === '' || !Number.isFinite(n) ? Number.NaN : Math.round(n * factor);
+    },
+  };
+}
+
+/** The units the forms show beside the API's seconds, bytes and bytes per second. */
+export const UNITS = {
+  days: factorUnit('days', 86_400),
+  hours: factorUnit('hours', 3_600),
+  mebibytes: factorUnit('MiB', 1_048_576),
+  megabytesPerSecond: factorUnit('MB/s', 1_000_000),
+} as const;
+
+/**
+ * A whole number from `min` to `max` as the API counts it (seconds, bytes) that the form's text field holds in `unit` (days, MiB). A
+ * value the field cannot hold exactly is refused, not rounded.
+ */
+export function converted(signal: WritableSignal<string>, unit: FieldUnit, min: number, max: number | (() => number), options: FieldOptions = {}): FillField {
+  return {
+    read:
+      options.read ??
+      (() => {
+        const n = unit.fromField(signal());
+        return Number.isNaN(n) ? null : n;
+      }),
+    write: (v) => {
+      const top = typeof max === 'function' ? untracked(max) : max;
+      if (typeof v !== 'number' || !Number.isInteger(v) || v < min || v > top || unit.fromField(unit.toField(v)) !== v) {
+        return `a whole number from ${min} to ${top} as the API counts it that the field's ${unit.name} hold exactly`;
+      }
+      options.open?.();
+      signal.set(unit.toField(v));
+      return null;
+    },
+  };
+}
+
 /** A member the form takes no value for from the assistant: a file the person chooses, a choice made by a search. */
 export function refusedField(reason: string, read: () => unknown = () => null): FillField {
   return { read, write: () => reason };
@@ -241,4 +444,46 @@ function asField(source: FillSource): FillField {
   if (typeof now === 'number') return field(source as WritableSignal<unknown>, (v) => typeof v === 'number' && Number.isFinite(v), {}, 'a number');
   if (Array.isArray(now)) return texts(source as WritableSignal<readonly string[]>);
   throw new Error('agentFill: a bare signal holds a text, a number, a flag or a list of texts; give a field for any other value.');
+}
+
+function isObject(v: unknown): v is Readonly<Record<string, unknown>> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+/** The given members as dotted paths to their leaves: an object is walked, a list, an empty object or a value is a leaf. */
+function leaves(values: Readonly<Record<string, unknown>>, prefix: string): readonly (readonly [string, unknown])[] {
+  const out: (readonly [string, unknown])[] = [];
+  for (const [k, v] of Object.entries(values)) {
+    const path = prefix ? `${prefix}.${k}` : k;
+    if (isObject(v) && Object.keys(v).length > 0) out.push(...leaves(v, path));
+    else out.push([path, v]);
+  }
+  return out;
+}
+
+/** The value at a dotted path of a document; undefined where it has none. */
+function at(doc: unknown, path: string): unknown {
+  let v: unknown = doc;
+  for (const k of path.split('.')) {
+    if (!isObject(v)) return undefined;
+    v = v[k];
+  }
+  return v;
+}
+
+/** `doc` with the value at a dotted path replaced; the objects on the way are copied. */
+function withAt(doc: Readonly<Record<string, unknown>>, path: string, value: unknown): Readonly<Record<string, unknown>> {
+  const [head, ...rest] = path.split('.');
+  if (head === undefined) return doc;
+  if (rest.length === 0) return { ...doc, [head]: value };
+  const inner = doc[head];
+  return { ...doc, [head]: withAt(isObject(inner) ? inner : {}, rest.join('.'), value) };
+}
+
+const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
+
+/** Equal as JSON; two instants equal where they name the same time (a field of minutes writes `…:00.000Z`). */
+function same(a: unknown, b: unknown): boolean {
+  if (typeof a === 'string' && typeof b === 'string' && INSTANT.test(a) && INSTANT.test(b)) return Date.parse(a) === Date.parse(b);
+  return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 }

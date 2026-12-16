@@ -131,7 +131,20 @@ export class ProjectSignatureAnchors {
 
   constructor() {
     // A removal is asked from the row of its anchor (R-AGENT-011).
-    inject(AgentForms).registerOpener('deleteProjectSignatureAnchor', () => rowConfirmation('trust anchor'), inject(DestroyRef));
+    const forms = inject(AgentForms);
+    const destroyed = inject(DestroyRef);
+    forms.registerOpener('deleteProjectSignatureAnchor', () => rowConfirmation('trust anchor'), destroyed);
+    // The dialog of a new anchor, opened for the assistant as by **Add trust anchor** (R-AGENT-011).
+    forms.registerOpener('createProjectSignatureAnchor', () => this.whyNoAdd() ?? void this.add(), destroyed);
+  }
+
+  /** Why the project takes no new anchor now, as the assistant hears it; null while **Add trust anchor** shows. */
+  private whyNoAdd(): string | null {
+    const l = this.list();
+    if (!l) return 'The trust anchors of the project are still loading, or the caller may not see them.';
+    if (!l.projectAnchors) return 'Project anchors are switched off by an administrator, so the project takes no new trust anchor.';
+    if (!this.canAdd()) return "Adding a trust anchor of the project needs the project's Owner role or security-settings:write.";
+    return null;
   }
 
   protected async add(): Promise<void> {

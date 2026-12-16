@@ -58,9 +58,9 @@
           [notes]="levelNotes()"
           [error]="visibilityError()"
         />
+        <quader-agent-mark [on]="marks.has('visibility')" />
       </div>
       <p class="hint" i18n="@@repo.set.visibility-hint">The three repositories start at this level.</p>
-      <quader-agent-mark [on]="marks.has('visibility')" />
     }
 
     <quader-disclosure
@@ -88,10 +88,10 @@
           @if (keyError(part); as text) {
             <p class="field-error" [id]="keyId(part) + '-error'">{{ text }}</p>
           }
+          <quader-agent-mark [on]="marks.has(part + '.key')" />
         </div>
       }
       <p id="d-set-key" class="hint" i18n="@@repo.set.key-hint">Part of each repository's address. They cannot be changed later.</p>
-      <quader-agent-mark [on]="marks.any('local.key', 'remote.key', 'virtual.key')" />
     </quader-disclosure>
 
     <quader-disclosure class="api-request" i18n-heading="@@repo.review.api" heading="Show as API request">

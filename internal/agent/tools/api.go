@@ -375,3 +375,20 @@ func compile(name string, doc map[string]any) (*jsonschema.Schema, error) {
 	}
 	return c.Compile(url)
 }
+
+// FormSecrets are the secret members of each of forms' inputs as dotted paths ("remote.password", "headers[].value"), as the API
+// document marks them (R-AGENT-005): what the browser's fill of a form refuses and leaves out of the values a turn carries. A form
+// whose input holds no secret is left out.
+func FormSecrets(spec []byte, forms []string) (map[string][]string, error) {
+	idx, err := buildAPI(spec)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string][]string{}
+	for _, id := range forms {
+		if o := idx.ops[id]; o != nil && len(o.Secrets) > 0 {
+			out[id] = o.Secrets
+		}
+	}
+	return out, nil
+}

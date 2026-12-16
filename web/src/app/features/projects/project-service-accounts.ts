@@ -1,4 +1,5 @@
-import { Component, computed, effect, inject, input, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, untracked } from '@angular/core';
+import { AgentForms } from '../../shared/agent-fill';
 import { QuaderDialog } from '../../shared/ui/dialog';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -76,6 +77,12 @@ export class ProjectServiceAccounts {
       const project = this.project();
       untracked(() => void this.list.start(this.api.serviceAccounts({ project, sort: 'name' })));
     });
+    // The dialog of a new account of the project, opened for the assistant as by the header's button (R-AGENT-011).
+    inject(AgentForms).registerOpener(
+      'createProjectServiceAccount',
+      () => (this.state() === 'enabled' ? void this.add() : "Creating a service account of the project needs identities:write or the project's Owner role."),
+      inject(DestroyRef),
+    );
   }
 
   async add(): Promise<void> {

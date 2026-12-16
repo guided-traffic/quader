@@ -366,7 +366,7 @@ export class RepositoryNamesSection {
     effect(() => {
       if (!this.expanded()) return;
       untracked(() => {
-        if (this.claims() === null && this.loadFailure() === null) void this.load();
+        if (this.claims() === null && this.loadFailure() === null && !this.loading()) void this.load();
       });
     });
     // A publish claims a name, another person changes the claims: read again while the section is open (R-UI-213).
@@ -391,14 +391,24 @@ export class RepositoryNamesSection {
             ? 'A claim here applies in every virtual repository, so only an administrator changes the names of this repository.'
             : null,
       missing: (m) => (m === 'removeAuto' ? 'The section does not remove the names a first publish claimed.' : `The section has no field for ${m}.`),
+      // A fill replaces the stored claims as the save writes them, so the section opens and reads them first.
+      ready: () => this.readForFill(),
     },
   );
+
+  /** Opens the section and reads the stored claims, where it has not yet; a read already running is waited for. */
+  private async readForFill(): Promise<void> {
+    if (this.claims() !== null || !this.canEdit()) return;
+    this.expanded.set(true);
+    if (!this.loading()) await this.load();
+    while (this.loading()) await new Promise((resolve) => setTimeout(resolve, 20));
+  }
 
   /** The rows a fill names, checked as the fields check them; the rows the section shows are replaced only when every claim fits. */
   private fillClaims(v: unknown): string | null {
     if (this.claims() === null) {
       this.expanded.set(true);
-      return 'The section Names reads the stored claims first: it opens now, fill the claims again once it shows them.';
+      return 'The section Names has not read the stored claims yet: fill the claims again once it shows them.';
     }
     if (!Array.isArray(v)) return 'a list of claims, each with pattern, scope and reservation';
     const rows: NameRow[] = [];

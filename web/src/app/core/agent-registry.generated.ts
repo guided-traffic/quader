@@ -410,3 +410,35 @@ export const AGENT_FORMS = [
 
 /** The id of a form of the registry. */
 export type AgentFormId = (typeof AGENT_FORMS)[number];
+
+/**
+ * The secret members of a form's input as dotted paths, as the API document marks them (R-AGENT-005): a fill never sets them, and
+ * a turn's view leaves them out. `[]` stands for any item of a list, `*` for any member of a map.
+ */
+export const AGENT_FORM_SECRETS: Readonly<Partial<Record<AgentFormId, readonly string[]>>> = {
+  connectOwnCiAccount: ['token'],
+  createClientCertificate: ['pem.value'],
+  createDebSigningKey: ['passphrase', 'privateKey'],
+  createOutboundProxy: ['password'],
+  createProjectRepository: [
+    'remote.headers[].value',
+    'remote.password',
+    'remote.sources.gcs.serviceAccountKey',
+    'remote.sources.s3.secretAccessKey',
+    'remote.sources.ssh.privateKey',
+  ],
+  createTerraformSigningKey: ['passphrase', 'privateKey'],
+  importSigningIdentity: ['key', 'passphrase'],
+  revokeTokenByValue: ['token'],
+  setUpstreamRepositoryAccount: ['password'],
+  setUpstreamRepositoryAddress: ['account.password'],
+  updateAgentSettings: ['apiKey'],
+  updateOutboundProxy: ['password'],
+  updateRepository: [
+    'remote.headers[].value',
+    'remote.password',
+    'remote.sources.gcs.serviceAccountKey',
+    'remote.sources.s3.secretAccessKey',
+    'remote.sources.ssh.privateKey',
+  ],
+};

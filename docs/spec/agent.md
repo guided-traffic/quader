@@ -305,6 +305,9 @@ members by schema ([secret.go](../../internal/agent/tools/secret.go),
   carries such a mark, `writeOnly` on an input and `x-quader-secret` on an answer, or is a listed exception with its reason.
 - `form_fill` never fills one: such a member is absent from the form's input `ui_catalog` shows (which names it by its path under
   `secretFields`), and a value for it is refused as a tool error, however deep it is nested.
+  The browser's fill of a form refuses the same members, by the paths the generator writes from the document's marks
+  (`AGENT_FORM_SECRETS`), not by their names: a member named like a secret that the document does not mark (the token ID of a
+  permission's explanation) is filled.
 - A read's answer loses every secret member its schema names before it reaches the model, and every member no schema describes (the
   content of a free object) whose name says it holds a secret; an answer that cannot be read whole as JSON is not passed on. The
   browser's `view` sends a form's values without them, and `ui_state` keeps of them, at any depth, only what the form's input

@@ -2,9 +2,9 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 import { DIALOG_DATA, DialogRef } from './ui/dialog';
-import { AgentForms, rowConfirmation } from './agent-fill';
+import { AgentForms, AgentMarks, isSecretMember, lacks, openWhen, rowConfirmation } from './agent-fill';
 import { ConfirmData, ConfirmDialog } from './confirm-dialog';
-import { agentFill, oneOf, principals, text, texts, unless, whole } from './agent-fill-map';
+import { UNITS, agentFill, converted, fillDocument, fillFields, flag, guarded, joinOutcomes, lineList, oneOf, principals, text, texts, unless, whole } from './agent-fill-map';
 
 /** A form of the API's createProject, held as the forms of the registry hold theirs: a signal per field. */
 @Component({ selector: 'quader-test-form', template: '' })
@@ -51,6 +51,27 @@ class SpecialForm {
   readonly download = agentFill(['startRemoteDownload', 'createRemoteDownloadSync'], {}, { chosen: (form) => this.mode.set(form) });
 }
 
+/** A form known only once an input is set (create or replace), with a secret of the API document, a guarded field and a read first. */
+@Component({ selector: 'quader-test-late', template: '' })
+class LateForm {
+  readonly isNew = signal<boolean | null>(null);
+  readonly description = signal('');
+  readonly password = signal('');
+  readonly saving = signal<string | null>(null);
+  readonly read = signal(false);
+  readonly lines = signal('');
+  readonly marks = agentFill(
+    () => (this.isNew() === null ? null : this.isNew() ? 'createProjectRepository' : 'updateRepository'),
+    { description: guarded(text(this.description), () => this.saving()), 'remote.password': this.password },
+    { ready: async () => this.read.set(true) },
+  );
+  readonly hosts = lineList(
+    () => this.lines(),
+    (t) => this.lines.set(t),
+    (t) => t.split('\n').map((l) => l.trim()).filter((l) => l !== ''),
+  );
+}
+
 describe('A form takes the assistant\'s fill from a map of its signals (R-AGENT-011, R-AGENT-014)', () => {
   it('R-AGENT-011 a nested member, a field turned off, a choice of none, a principal, a closed form and the operation a fill chooses', () => {
     const fixture = TestBed.createComponent(SpecialForm);
@@ -82,7 +103,7 @@ describe('A form takes the assistant\'s fill from a map of its signals (R-AGENT-
     expect(form.mode()).toBe('startRemoteDownload');
   });
 
-  it('R-AGENT-014 sets the members in the map\'s order, marks them, refuses a misfit, an unknown and a secret member with reasons', () => {
+  it('R-AGENT-014 sets the members in the map\'s order, marks them, refuses a misfit and an unknown member with reasons', () => {
     const fixture = TestBed.createComponent(MappedForm);
     const form = fixture.componentInstance;
     const target = TestBed.inject(AgentForms).target('createProject')!;
@@ -100,7 +121,8 @@ describe('A form takes the assistant\'s fill from a map of its signals (R-AGENT-
     expect(outcome.refused).toEqual([
       { member: 'displayName', reason: 'displayName takes a text.' },
       { member: 'color', reason: 'The form has no field for color.' },
-      { member: 'upstreamPassword', reason: 'A secret is never set by the assistant: the user types it.' },
+      // Named like a secret, but the API document marks no such member: the form has no field for it, nothing more.
+      { member: 'upstreamPassword', reason: 'The form has no field for upstreamPassword.' },
     ]);
     expect(form.key()).toBe('web');
     expect(form.opened()).toBe(true);
@@ -129,6 +151,133 @@ describe('A form takes the assistant\'s fill from a map of its signals (R-AGENT-
     expect(days.read()).toBe(7);
     fixture.destroy();
     expect(TestBed.inject(AgentForms).target('createFileLink')).toBeNull();
+  });
+
+  it('R-AGENT-011 a form known later registers once it gives an id and again under a new one; it reads first; a guarded field', async () => {
+    const fixture = TestBed.createComponent(LateForm);
+    const form = fixture.componentInstance;
+    const forms = TestBed.inject(AgentForms);
+    TestBed.tick();
+    expect(forms.target('createProjectRepository')).toBeNull();
+    expect(forms.target('updateRepository')).toBeNull();
+
+    form.isNew.set(true);
+    TestBed.tick();
+    const create = forms.target('createProjectRepository')!;
+    await create.ready?.();
+    expect(form.read()).toBe(true);
+    expect(create.fill({ description: 'd', remote: { password: 'p', url: 'u' } })).toEqual({
+      set: ['description'],
+      refused: [
+        { member: 'remote.password', reason: 'A secret is never set by the assistant: the user types it.' },
+        { member: 'remote.url', reason: 'The form has no field for remote.url.' },
+      ],
+    });
+    expect(form.password()).toBe('');
+
+    form.isNew.set(false);
+    TestBed.tick();
+    expect(forms.target('createProjectRepository')).toBeNull();
+    const update = forms.target('updateRepository')!;
+    form.saving.set('no value while the repository is being saved');
+    expect(update.fill({ description: 'e' }).refused).toEqual([{ member: 'description', reason: 'description takes no value while the repository is being saved.' }]);
+    fixture.destroy();
+    expect(forms.target('updateRepository')).toBeNull();
+  });
+
+  it('R-AGENT-005 a secret is what the API document marks, not what a name sounds like; a list held as lines', () => {
+    expect(isSecretMember('updateRepository', 'remote.password')).toBe(true);
+    expect(isSecretMember('updateRepository', 'remote')).toBe(true);
+    expect(isSecretMember('updateRepository', 'remote.headers')).toBe(true);
+    expect(isSecretMember('updateRepository', 'remote.url')).toBe(false);
+    expect(isSecretMember('createProjectRepository', 'remote.sources.s3.secretAccessKey')).toBe(true);
+    expect(isSecretMember('explainPermissions', 'token')).toBe(false);
+
+    const marks = TestBed.runInInjectionContext(() => new AgentMarks());
+    const token = signal('');
+    expect(fillFields({ token: 'tok_1', password: 'x' }, { form: 'explainPermissions', fields: { token: text(token) }, marks })).toEqual({
+      set: ['token'],
+      refused: [{ member: 'password', reason: 'The form has no field for password.' }],
+    });
+    expect(token()).toBe('tok_1');
+    expect(marks.has('token')).toBe(true);
+
+    const fixture = TestBed.createComponent(LateForm);
+    const hosts = fixture.componentInstance.hosts;
+    expect(hosts.write(['a.example', 'b.example'])).toBeNull();
+    expect(fixture.componentInstance.lines()).toBe('a.example\nb.example');
+    expect(hosts.read()).toEqual(['a.example', 'b.example']);
+    expect(hosts.write('a.example')).toBe('a list of texts');
+  });
+
+  it('R-AGENT-011 a merge patch through the form\'s document: a leaf taken is marked, one the model changed is refused, a secret never set', () => {
+    const marks = TestBed.runInInjectionContext(() => new AgentMarks());
+    // A draft that holds an hour of minutes only: 90 becomes 60, as the form's fields would hold it.
+    let doc: Record<string, unknown> = { description: '', remote: { url: 'https://a.example', password: '' }, cache: { minutes: 0 } };
+    const outcome = fillDocument(
+      { description: 'd', remote: { url: 'https://b.example', password: 'p' }, cache: { minutes: 90 }, key: 'x' },
+      {
+        form: 'updateRepository',
+        doc: () => doc,
+        apply: (next) => {
+          const minutes = (next['cache'] as { minutes: number }).minutes;
+          doc = { ...next, cache: { minutes: Math.min(minutes, 60) } };
+        },
+        marks,
+        refuse: (m) => (m === 'key' ? 'The key cannot be changed.' : null),
+      },
+    );
+    expect(outcome.set).toEqual(['description', 'remote.url']);
+    expect(outcome.refused).toEqual([
+      { member: 'remote.password', reason: 'A secret is never set by the assistant: the user types it.' },
+      { member: 'key', reason: 'The key cannot be changed.' },
+      { member: 'cache.minutes', reason: 'The form did not take 90 for cache.minutes: it holds 60, the value its fields offer here.' },
+    ]);
+    expect((doc['remote'] as { password: string }).password).toBe('');
+    expect([...marks.marked()]).toEqual(['description', 'remote.url']);
+    const closed = fillDocument({ description: 'e' }, { form: 'updateRepository', doc: () => doc, apply: () => undefined, marks, closed: () => lacks('repositories:write') });
+    expect(closed.refused[0]?.reason).toContain('lacks the permission repositories:write');
+  });
+
+  it('R-AGENT-011 units, choices read at the fill, fields by a map, a form in sections, an opener that answers a reason', () => {
+    const days = signal('');
+    const life = converted(days, UNITS.days, 3_600, () => 30 * 86_400);
+    expect(life.write(43_200)).toBeNull();
+    expect(days()).toBe('0.5');
+    expect(life.read()).toBe(43_200);
+    expect(life.write(31 * 86_400)).toBe('a whole number from 3600 to 2592000 as the API counts it that the field\'s days hold exactly');
+    const mib = signal('');
+    expect(converted(mib, UNITS.mebibytes, 0, 1_048_576_000).write(104_857_600)).toBeNull();
+    expect(mib()).toBe('100');
+    expect(converted(signal(''), UNITS.mebibytes, 0, 1_048_576_000).write(1)).toContain('MiB hold exactly');
+
+    const profiles = signal<readonly string[]>([]);
+    const profile = signal('');
+    const choice = oneOf(profile, () => profiles());
+    expect(choice.write('nightly')).toBe('a value once the form has read its choices');
+    profiles.set(['nightly', 'daytime']);
+    expect(choice.write('nightly')).toBeNull();
+
+    const marks = TestBed.runInInjectionContext(() => new AgentMarks());
+    const on = signal(false);
+    const cycle = signal('');
+    const page = fillFields({ onlyChecked: true, rescan: { cycleHours: 1 } }, { form: 'updateMalwareSettings', fields: new Map([['onlyChecked', flag(on)]]), marks, missing: () => null });
+    const section = fillFields({ rescan: { cycleHours: 48 } }, { form: 'updateMalwareSettings', fields: new Map([['rescan.cycleHours', whole(cycle, 1, 8760)]]), marks });
+    expect(joinOutcomes(page, section, { set: [], refused: [], note: 'n' })).toEqual({
+      set: ['onlyChecked', 'rescan.cycleHours'],
+      refused: [{ member: 'rescan', reason: 'The form has no field for rescan.' }],
+      note: 'n',
+    });
+    marks.clear('rescan.cycleHours');
+    expect([...marks.marked()]).toEqual(['onlyChecked']);
+
+    let opened = 0;
+    const allowed = signal(false);
+    const opener = openWhen(() => opened++, () => (allowed() ? null : lacks('settings:write')));
+    expect(opener()).toContain('settings:write');
+    allowed.set(true);
+    expect(opener()).toBeUndefined();
+    expect(opened).toBe(1);
   });
 });
 

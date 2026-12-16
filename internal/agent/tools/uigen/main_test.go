@@ -12,7 +12,7 @@ import (
 
 // The completeness check of the registry's UI half (R-AGENT-010): the generated files are what the generator writes now, and a form
 // or a dialog without a marker fails it with its file and line. The repository's test reads the route table and the templates of
-// web/src/app (839 files, well under a second); the others read a few lines in memory.
+// web/src/app (839 files) and the API document for the forms' secret members (about a second); the others read a few lines in memory.
 
 const root = "../../../.."
 

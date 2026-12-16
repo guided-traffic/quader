@@ -3,7 +3,8 @@
 //   - the views: every route of the route table of R-UI-003 in docs/spec/api-and-ui.md that is built (the table the web test
 //     app.route-table.spec.ts holds equal to the router), with its parameters, its query and what it shows;
 //   - the forms: the operation every form and dialog of web/src/app names in its marker, the attribute data-agent-form of a <form>
-//     element and of a dialog's title (quaderDialogTitle), and the member agentForm of a confirmation (ConfirmData).
+//     element and of a dialog's title (quaderDialogTitle), and the member agentForm of a confirmation (ConfirmData);
+//   - each form's secret members, as api/openapi.yaml marks them (R-AGENT-005), for the browser's fill, which never sets one.
 //
 // A <form> or a dialog title without a marker fails the generation with its file and line, so no form goes without an entry. It
 // writes internal/agent/tools/ui.json, which the server embeds, and web/src/app/core/agent-registry.generated.ts:
@@ -23,11 +24,14 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	"github.com/guided-traffic/quader/internal/agent/tools"
 )
 
 // The files the command reads and writes, relative to the repository's root.
 const (
 	specPage = "docs/spec/api-and-ui.md"
+	apiDoc   = "api/openapi.yaml"
 	webApp   = "web/src/app"
 	outJSON  = "internal/agent/tools/ui.json"
 	outTS    = "web/src/app/core/agent-registry.generated.ts"
@@ -55,6 +59,9 @@ type Form struct {
 type UI struct {
 	Views []View `json:"views"`
 	Forms []Form `json:"forms"`
+	// Secrets are the secret members of each form's input, by the API document's marks; the registry reads them from the document
+	// itself, so they go to the browser's file alone.
+	Secrets map[string][]string `json:"-"`
 }
 
 func main() {
@@ -95,7 +102,19 @@ func Build(root string) (UI, error) {
 	if err != nil {
 		return UI{}, err
 	}
-	return UI{Views: views, Forms: forms}, nil
+	spec, err := os.ReadFile(filepath.Join(root, apiDoc)) // #nosec G304 -- a file of the repository
+	if err != nil {
+		return UI{}, err
+	}
+	ids := make([]string, len(forms))
+	for i, f := range forms {
+		ids[i] = f.ID
+	}
+	secrets, err := tools.FormSecrets(spec, ids)
+	if err != nil {
+		return UI{}, err
+	}
+	return UI{Views: views, Forms: forms, Secrets: secrets}, nil
 }
 
 var (
@@ -357,6 +376,25 @@ func Render(ui UI) (jsonFile, tsFile []byte, err error) {
 	}
 	b.WriteString("] as const;\n\n")
 	b.WriteString("/** The id of a form of the registry. */\n")
-	b.WriteString("export type AgentFormId = (typeof AGENT_FORMS)[number];\n")
+	b.WriteString("export type AgentFormId = (typeof AGENT_FORMS)[number];\n\n")
+	b.WriteString("/**\n * The secret members of a form's input as dotted paths, as the API document marks them (R-AGENT-005): a fill never sets them, and\n")
+	b.WriteString(" * a turn's view leaves them out. `[]` stands for any item of a list, `*` for any member of a map.\n */\n")
+	b.WriteString("export const AGENT_FORM_SECRETS: Readonly<Partial<Record<AgentFormId, readonly string[]>>> = {\n")
+	for _, f := range ui.Forms {
+		paths := ui.Secrets[f.ID]
+		if len(paths) == 0 {
+			continue
+		}
+		quoted := make([]string, len(paths))
+		for i, p := range paths {
+			quoted[i] = "'" + p + "'"
+		}
+		line := fmt.Sprintf("  %s: [%s],\n", f.ID, strings.Join(quoted, ", "))
+		if len(line) > 101 {
+			line = fmt.Sprintf("  %s: [\n    %s,\n  ],\n", f.ID, strings.Join(quoted, ",\n    "))
+		}
+		b.WriteString(line)
+	}
+	b.WriteString("};\n")
 	return j.Bytes(), b.Bytes(), nil
 }

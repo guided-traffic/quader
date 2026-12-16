@@ -1,5 +1,6 @@
 import { Component, DestroyRef, Injectable, Signal, computed, effect, input, signal, untracked } from '@angular/core';
 import type { AgentFormId } from '../core/agent-registry';
+import { AGENT_FORM_SECRETS } from '../core/agent-registry.generated';
 
 /**
  * The assistant's way into a form (R-AGENT-011, R-AGENT-014): a form that takes a fill registers itself while it is shown, by the id of
@@ -24,6 +25,11 @@ export interface AgentFillTarget {
   values(): Readonly<Record<string, unknown>>;
   /** Sets the members it has a field for and marks them (R-AGENT-014); never submits and never moves the focus. */
   fill(values: Readonly<Record<string, unknown>>): FillOutcome;
+  /**
+   * What the form does before a fill, where its fields show only after a read (a section that loads the stored values when it opens):
+   * the fill waits for it, a bounded time, and then fills what shows.
+   */
+  ready?(): Promise<void>;
 }
 
 /** The forms on the page that take a fill, and the dialogs a view opens for the assistant. */
@@ -35,10 +41,15 @@ export class AgentForms {
   /** The form opened last that is still shown: the open form of the view a turn carries (Q-AGENT-20). */
   readonly current = computed<AgentFillTarget | null>(() => this.targets().at(-1) ?? null);
 
-  /** Registers a form while the component that holds it lives. */
-  register(target: AgentFillTarget, destroyed: DestroyRef): void {
+  /**
+   * Registers a form while the component that holds it lives; the function returned takes it back before, where the form a component
+   * holds changes (a create that became a replace).
+   */
+  register(target: AgentFillTarget, destroyed: DestroyRef): () => void {
     this.targets.update((ts) => [...ts, target]);
-    destroyed.onDestroy(() => this.targets.update((ts) => ts.filter((t) => t !== target)));
+    const off = (): void => this.targets.update((ts) => (ts.includes(target) ? ts.filter((t) => t !== target) : ts));
+    destroyed.onDestroy(off);
+    return off;
   }
 
   /**
@@ -76,6 +87,29 @@ export type Opener = () => string | void;
 /** The reason of a confirmation or a dialog a row's own button opens, for the opener of a view with many rows. */
 export function rowConfirmation(what: string): string {
   return `Each ${what} has its own button in its row, which opens this dialog for it: tell the user which row's button to press.`;
+}
+
+/** The reason of an opener of a dialog that a row's own button opens, where the button has a name of its own. */
+export function rowDialog(what: string, button: string): string {
+  return `Each ${what} has its own ${button} button in its row, which opens this dialog for it: tell the user which row's button to press.`;
+}
+
+/** The reason of an opener whose button needs a permission the user lacks. */
+export function lacks(capability: string): string {
+  return `The user lacks the permission ${capability}, which this needs, so the view does not offer it: tell the user whom to ask.`;
+}
+
+/**
+ * A view's opener of a dialog or a confirmation that opens it as its button does, where the view shows that button; otherwise it
+ * answers `unless`'s reason, which the model reads.
+ */
+export function openWhen(open: () => unknown, unless: () => string | null = () => null): Opener {
+  return () => {
+    const reason = untracked(unless);
+    if (reason !== null) return reason;
+    void open();
+    return undefined;
+  };
 }
 
 /**
@@ -148,29 +182,54 @@ function json(value: unknown): string {
   return JSON.stringify(value ?? null);
 }
 
-/** A member whose name ends in a credential's word (`password`, `upstreamToken`); `tokensPerDay` is none. */
-const SECRET_NAME = /(password|secret|token|apikey|privatekey|passphrase)$/i;
+/**
+ * Whether `member` of the input of `form` (dotted, `remote.password`) is, lies in or holds a member the API document marks secret
+ * (R-AGENT-005): a fill never sets it. The generated `AGENT_FORM_SECRETS` names them; the server refuses a fill that names one too.
+ */
+export function isSecretMember(form: AgentFormId, member: string): boolean {
+  const names = member.split('.');
+  return (AGENT_FORM_SECRETS[form] ?? []).some((path) => {
+    const steps = secretSteps(path);
+    for (let i = 0; i < Math.min(names.length, steps.length); i++) {
+      if (steps[i] !== '*' && steps[i] !== names[i]) return false;
+    }
+    return true;
+  });
+}
 
 /**
- * A form's values without what could be a secret, before they go into a turn's view (R-AGENT-005): every member whose name is a
- * credential's, at any depth, and every object that carries a typed `value` (a `SecretField` the user typed). The server drops a
- * member the API document marks secret as well; this is the browser's half, by name, for a form that lists its secret members too.
+ * A form's values without its secret members, before they go into a turn's view (R-AGENT-005): every member the API document marks
+ * secret for `form`, at any depth, and every object that carries a typed `value` alone (a `SecretField` the user typed). The server
+ * drops the document's secret members as well; this is the browser's half.
  */
-export function withoutSecrets(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(withoutSecrets);
+export function withoutSecrets(value: unknown, form: AgentFormId): unknown {
+  return strip(value, (AGENT_FORM_SECRETS[form] ?? []).map(secretSteps));
+}
+
+/** A secret's path as steps: a member's name, `[]` for every item of a list, `*` for every member of a map. */
+function secretSteps(path: string): readonly string[] {
+  return path.replaceAll('[]', '.[]').split('.');
+}
+
+function strip(value: unknown, paths: readonly (readonly string[])[]): unknown {
+  if (Array.isArray(value)) {
+    const inner = paths.filter((p) => p[0] === '[]').map((p) => p.slice(1));
+    return value.map((v) => strip(v, inner));
+  }
   if (typeof value !== 'object' || value === null) return value;
   const out: Record<string, unknown> = {};
   for (const [name, v] of Object.entries(value)) {
-    if (SECRET_NAME.test(name)) continue;
+    const here = paths.filter((p) => p[0] === name || p[0] === '*');
+    if (here.some((p) => p.length === 1)) continue;
     if (typeof v === 'object' && v !== null && !Array.isArray(v) && 'value' in v && Object.keys(v).length === 1) continue;
-    out[name] = withoutSecrets(v);
+    out[name] = strip(v, here.map((p) => p.slice(1)));
   }
   return out;
 }
 
 /**
- * The line under a field the assistant set (R-AGENT-014): "Filled by the assistant", shown while `on`. The field around it takes the
- * mark's colour (`.field:has(> quader-agent-mark.on)`, `_controls.scss`).
+ * The line under a field the assistant set (R-AGENT-014): "Filled by the assistant", shown while `on`, and no room while off. Put it as
+ * the field's last child or right after the field: the bar of `_controls.scss` finds the field from where the mark stands, no wrapper.
  */
 @Component({
   selector: 'quader-agent-mark',

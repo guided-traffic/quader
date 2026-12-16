@@ -7,6 +7,8 @@ import { AgentForms, withoutSecrets } from '../../shared/agent-fill';
 
 /** How long a fill waits for a dialog it opened to show its form. */
 const DIALOG_WAIT_MS = 2_000;
+/** How long a fill waits for a form to read what its fields show (`AgentFillTarget.ready`) before it fills what shows. */
+const READY_WAIT_MS = 5_000;
 
 /** What an action did, as the model reads it in the tool message that answers it (R-AGENT-011). */
 export interface ActionResult {
@@ -44,7 +46,7 @@ export class AgentViewer {
       ...(dialog ? { dialog } : {}),
       forms: formsOn(document),
       ...(current
-        ? { form: { id: current.form, values: withoutSecrets(current.values()) as Readonly<Record<string, unknown>> } }
+        ? { form: { id: current.form, values: withoutSecrets(current.values(), current.form) as Readonly<Record<string, unknown>> } }
         : {}),
       trail: this.trail.take().map((e) => {
         const m = viewOf(e.path);
@@ -120,6 +122,7 @@ export class AgentViewer {
             : `The form ${form} is not on the user's view: open its view first with ui_navigate.`,
       };
     }
+    if (target.ready) await Promise.race([target.ready().catch(() => undefined), new Promise((resolve) => setTimeout(resolve, READY_WAIT_MS))]);
     const outcome = target.fill(values as Readonly<Record<string, unknown>>);
     return {
       done: outcome.set.length > 0 || (outcome.note !== undefined && outcome.refused.length === 0),
