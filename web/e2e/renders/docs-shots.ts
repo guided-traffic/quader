@@ -400,8 +400,18 @@ export function comparable(text: string, shot: Pick<DocsShot, 'maskNumbers'>): s
   return shot.maskNumbers ? once.replace(/ EPSS <n>%/g, '') : once;
 }
 
-/** Waits until the region shows the shot's `ready` text, if it names one. */
+/**
+ * Waits until the region's own load has ended and the region shows the shot's `ready` text, if it names one. A region that stands
+ * before its answer shows the load's spinner (R-UI-217): the client setup's page holds its region while its answer is out, and on a
+ * loaded host that answer outlasted settle's 15 s, so the snapshot of setup-nuget was taken of the spinner, without the client
+ * address. The calls the shown answer begins are waited for after it.
+ */
 export async function shotReady(region: Locator, shot: DocsShot): Promise<void> {
+  const loading = region.locator('quader-loading');
+  if ((await loading.count()) > 0) {
+    await expect(loading).toHaveCount(0, { timeout: REGION_TIMEOUT });
+    await settle(region.page());
+  }
   if (shot.ready !== undefined) await expect(region.getByText(shot.ready)).toBeVisible({ timeout: REGION_TIMEOUT });
 }
 
