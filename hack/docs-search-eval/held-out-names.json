@@ -1,0 +1,17 @@
+{
+  "note": "Held out from the tuning of the name rule (Q-AGENT-22): written after the rule, from names of pages the tuning did not look at, before any run. Each question's expected pages are every page of docs/manual that holds the name.",
+  "questions": [
+    {"id": "h01", "lang": "en", "topic": "error code", "q": "Why does my CI job fail with token_expired?", "expect": ["use/ci-jobs", "administer/ci-systems", "administer/sign-in-and-identity"]},
+    {"id": "h02", "lang": "de", "topic": "environment variable", "q": "Brauche ich NODE_EXTRA_CA_CERTS für npm?", "expect": ["formats/npm"]},
+    {"id": "h03", "lang": "en", "topic": "audit event", "q": "When is repository.upstream_account.credential_changed recorded?", "expect": ["reference/audit-events", "administer/upstream-registries"]},
+    {"id": "h04", "lang": "de", "topic": "flag", "q": "Wofür ist die Option --source-username?", "expect": ["administer/import"]},
+    {"id": "h05", "lang": "en", "topic": "setting", "q": "What does remote.outboundProxy select?", "expect": ["administer/repositories"]},
+    {"id": "h06", "lang": "en", "topic": "configuration key", "q": "Which values does allowed_signing_algs take?", "expect": ["administer/sign-in-and-identity"]},
+    {"id": "h07", "lang": "de", "topic": "metric", "q": "Was zählt quader_bastion_cache_no_room_total?", "expect": ["bastion/run-a-bastion"]},
+    {"id": "h08", "lang": "en", "topic": "header", "q": "Is the Proxy-Authorization header sent to the outbound proxy?", "expect": ["administer/outbound-proxies", "administer/client-certificates", "reference/helm-values", "reference/configuration"]},
+    {"id": "h09", "lang": "de", "topic": "environment variable", "q": "Wie setze ich TWINE_PASSWORD für den Upload?", "expect": ["formats/pypi"]},
+    {"id": "h10", "lang": "en", "topic": "flag", "q": "Why does the setup use -StorePasswordInClearText?", "expect": ["formats/nuget"]},
+    {"id": "h11", "lang": "de", "topic": "error code", "q": "Was bedeutet no_matching_mapping?", "expect": ["administer/ci-systems", "use/ci-jobs"]},
+    {"id": "h12", "lang": "en", "topic": "file", "q": "What goes into settings.xml?", "expect": ["formats/maven"]}
+  ]
+}
