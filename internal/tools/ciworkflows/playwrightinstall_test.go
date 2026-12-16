@@ -10,7 +10,8 @@ import (
 )
 
 // runPlaywrightInstall runs .github/scripts/playwright-install.sh with npx stubbed: the stub writes each call to a log and
-// exits with dryRunStatus for the dry run of the dependency install, with installStatus for an install.
+// exits with dryRunStatus for the dry run of the dependency install, and for the n-th install with the n-th of the statuses
+// installStatus lists (separated by spaces; the last one repeats).
 func runPlaywrightInstall(t *testing.T, dryRunStatus, installStatus string, args ...string) (int, []string, string) {
 	t.Helper()
 	bash, err := exec.LookPath("bash")
@@ -24,7 +25,11 @@ echo "npx $*" >> "$STUB_LOG"
 case " $* " in
   *" install-deps --dry-run "*) exit "$STUB_DRY_RUN" ;;
 esac
-exit "$STUB_INSTALL"
+n=$(grep -vc -- '--dry-run' "$STUB_LOG")
+set -- $STUB_INSTALL
+[ "$n" -gt "$#" ] && n=$#
+shift $((n - 1))
+exit "$1"
 `
 	if err := os.WriteFile(filepath.Join(dir, "npx"), []byte(stub), 0o755); err != nil {
 		t.Fatal(err)
@@ -39,6 +44,7 @@ exit "$STUB_INSTALL"
 		"STUB_LOG=" + log,
 		"STUB_DRY_RUN=" + dryRunStatus,
 		"STUB_INSTALL=" + installStatus,
+		"PLAYWRIGHT_INSTALL_RETRY_PAUSE=0",
 	}
 	out, err := cmd.CombinedOutput()
 	status := 0
@@ -76,13 +82,24 @@ func TestPlaywrightInstallWithoutTheLibrariesInstallsThem(t *testing.T) {
 	}
 }
 
-// A browser download that fails fails the step, on either path.
+// A browser download that fails fails the step, on either path; the install with the libraries is tried twice first.
 func TestPlaywrightInstallAFailedInstallFailsTheStep(t *testing.T) {
 	t.Parallel()
-	for _, dryRun := range []string{"0", "1"} {
-		if status, calls, out := runPlaywrightInstall(t, dryRun, "7", "chromium"); status != 7 || len(calls) != 2 {
-			t.Errorf("dry run %s: status %d, calls %q, want 7 after two calls:\n%s", dryRun, status, calls, out)
+	for dryRun, want := range map[string]int{"0": 2, "1": 3} {
+		if status, calls, out := runPlaywrightInstall(t, dryRun, "7", "chromium"); status != 7 || len(calls) != want {
+			t.Errorf("dry run %s: status %d, calls %q, want 7 after %d calls:\n%s", dryRun, status, calls, want, out)
 		}
+	}
+}
+
+// An install with the libraries that fails once (an Ubuntu mirror in the middle of its sync, Test and Release 49849598060) runs
+// once more and the step passes.
+func TestPlaywrightInstallRetriesTheInstallWithTheLibrariesOnce(t *testing.T) {
+	t.Parallel()
+	status, calls, out := runPlaywrightInstall(t, "1", "100 0", "chromium")
+	want := []string{"npx playwright install-deps --dry-run chromium", "npx playwright install --with-deps chromium", "npx playwright install --with-deps chromium"}
+	if status != 0 || strings.Join(calls, "|") != strings.Join(want, "|") {
+		t.Fatalf("status %d, calls %q, want 0 and %q:\n%s", status, calls, want, out)
 	}
 }
 

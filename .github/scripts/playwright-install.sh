@@ -17,5 +17,14 @@ if npx playwright install-deps --dry-run "$@"; then
   npx playwright install "$@"
 else
   echo "playwright-install: system libraries of $* are missing on the runner; installing them with the browser"
-  npx playwright install --with-deps "$@"
+  # The install reads the Ubuntu archive. A mirror in the middle of its sync serves an index of the wrong size ("File has
+  # unexpected size … Mirror sync in progress?", Test and Release 49849598060), and the libraries are then not found; the
+  # sync is over within minutes, so a failed install runs once more after a pause (PLAYWRIGHT_INSTALL_RETRY_PAUSE seconds, 60 by
+  # default; the tests set 0).
+  if ! npx playwright install --with-deps "$@"; then
+    pause="${PLAYWRIGHT_INSTALL_RETRY_PAUSE:-60}"
+    echo "playwright-install: the install failed; once more in ${pause} s"
+    sleep "$pause"
+    npx playwright install --with-deps "$@"
+  fi
 fi

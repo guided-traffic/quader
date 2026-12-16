@@ -531,7 +531,9 @@ package a job needs and the image lacks is still installed by the job through th
 The Playwright steps are ready for it. Each calls [playwright-install.sh](../../.github/scripts/playwright-install.sh), which
 asks Playwright first (`npx playwright install-deps --dry-run chromium` simulates the install without the network and exits 0
 only when no library is missing) and then fetches the browser alone; on a runner that lacks a library it installs with
-`--with-deps`, as before. The list of libraries is Playwright's own, of the locked version. `TestEveryBrowserInstallGoesThroughTheScript`
+`--with-deps`, as before, and runs that install once more after 60 s when it fails: an Ubuntu mirror in the middle of its sync
+serves an index of the wrong size and the libraries are not found (Test and Release 49849598060, 2026-12-16). The image carries
+Chromium's libraries only, so a job that installs Firefox or WebKit (the fixtures of `ui-layout-test`) reads the archive every run. The list of libraries is Playwright's own, of the locked version. `TestEveryBrowserInstallGoesThroughTheScript`
 of [internal/tools/ciworkflows](../../internal/tools/ciworkflows/playwrightinstall_test.go) fails on a workflow step that
 runs `playwright install` itself. Run by hand on 2026-11-19 with Playwright 1.64.1 (arm64 containers): in the image with the
 libraries the script fetched the browser in 18 s and read no package index; in the upstream image the dry run failed and the
