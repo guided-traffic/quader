@@ -65,9 +65,8 @@ test('R-DEB-015 R-DEB-017 the signing key panel lists the generated key, rotates
   });
 
   await test.step('the promotion asks first, retires the old key and keeps its certificate as a record', async () => {
-    // A next key's actions are its row's menu, named by its fingerprint in groups of four (R-UI-163).
-    const next = (await keys()).find((k) => k.state === 'next')!.fingerprint;
-    await page.getByRole('button', { name: `Actions for ${next.replace(/(.{4})(?=.)/g, '$1 ')}`, exact: true }).click();
+    // A next key's actions are its row's menu, named by the date the key was created, as the row names it (R-UI-163, R-UI-283).
+    await table.locator('tbody tr').filter({ hasText: 'Next' }).getByRole('button', { name: /^Actions for the key created / }).click();
     await page.getByRole('menuitem', { name: 'Promote', exact: true }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toContainText('its private key is erased');
