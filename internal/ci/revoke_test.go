@@ -8,7 +8,7 @@ import (
 	"github.com/guided-traffic/quader/internal/ci/claims"
 )
 
-// R-CI-017, Q-CI-70 (H-424): the end of one mapping's contribution revokes a token only when no other contribution is
+// R-CI-017, Q-CI-70: the end of one mapping's contribution revokes a token only when no other contribution is
 // live; otherwise the contribution leaves the bundle, and the owner's end passes the token to the longest remaining
 // contribution with the expiry capped at its window.
 func TestR_CI_017_AMappingsEndRevokesOnlyATokenWithoutAnotherLiveContribution(t *testing.T) {
@@ -66,19 +66,19 @@ func TestR_CI_017_AMappingsEndRevokesOnlyATokenWithoutAnotherLiveContribution(t 
 		expiresAt time.Time
 	}{
 		{
-			name: "H-424 the owner's end passes a two-project token to the other project", f: bundle(web, shop), ended: "id-web", owner: "pr-web",
+			name: "R-CI-017 the owner's end passes a two-project token to the other project", f: bundle(web, shop), ended: "id-web", owner: "pr-web",
 			live: allLive, changed: true, kept: []string{"id-shop"}, newOwner: "pr-shop", expiresAt: exp,
 		},
 		{
-			name: "H-424 ownership passes to the longest remaining contribution, the expiry capped at its window", f: bundle(web, shortShop, data),
+			name: "R-CI-017 ownership passes to the longest remaining contribution, the expiry capped at its window", f: bundle(web, shortShop, data),
 			ended: "id-web", owner: "pr-web", live: allLive, changed: true, kept: []string{"id-shop", "id-data"}, newOwner: "pr-data", expiresAt: *data.ExpiresAt,
 		},
 		{
-			name: "H-424 a tie goes to the first in evaluation order", f: bundle(web, shop, contribution("data", "project:data", nil)),
+			name: "R-CI-017 a tie goes to the first in evaluation order", f: bundle(web, shop, contribution("data", "project:data", nil)),
 			ended: "id-web", owner: "pr-web", live: allLive, changed: true, kept: []string{"id-shop", "id-data"}, newOwner: "pr-shop", expiresAt: exp,
 		},
 		{
-			name: "H-425 a contribution beside the owner's leaves the bundle, owner and expiry stay", f: bundle(sys, web, shop),
+			name: "R-CI-017 a contribution beside the owner's leaves the bundle, owner and expiry stay", f: bundle(sys, web, shop),
 			ended: "id-web", owner: "pr-release", live: allLive, changed: true, kept: []string{"id-release", "id-shop"}, newOwner: "pr-release", expiresAt: exp,
 		},
 		{

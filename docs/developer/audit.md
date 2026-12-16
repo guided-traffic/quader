@@ -158,7 +158,7 @@ handlers are a thin layer ([below](#management-operations)).
 
 [audit_api.go](../../internal/api/v1/audit_api.go) serves the store. The three operations declare `permission: audit:read`
 (R-AUTHZ-010; the R-OPS-017 text calls it `audit.read`), which the authorization step enforces before the handler; the store has
-no check of its own ([H-123](../security/audit.md) is closed by that, and by `TestR_OPS_017_PermissionAndFilters`).
+no check of its own; `TestR_OPS_017_PermissionAndFilters` holds the refusal ([security/audit.md](../security/audit.md)).
 
 | operationId | Method and path | Permission | Notes |
 |---|---|---|---|

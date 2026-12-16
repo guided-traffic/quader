@@ -77,7 +77,7 @@ jobs:
           host="$(tools/sbom-generator/registry.sh start)"
           echo "host=${host}" >> "$GITHUB_OUTPUT"
 
-      # The token of this job can write: the download sends a placeholder in its place (H-589 closed).
+      # The token of this job can write: the download sends a placeholder in its place (data-and-secret-flow.md).
       - name: Install the pinned Docker Buildx
         timeout-minutes: 16
         uses: ./.github/actions/install-buildx

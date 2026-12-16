@@ -51,7 +51,7 @@ type JobEnqueuer interface {
 // deletion. The authorization area uses OnUpdated to record
 // authz.settings.changed when cacheFillAction, packageOwnership, hideExistence or a
 // visibility level changed (R-AUTHZ-031, R-AUTHZ-036), and OnDelete to
-// record the exposure rules that the removal of the row takes with it (H-164).
+// record the exposure rules that the removal of the row takes with it (Q-EP-25).
 // A hook runs in the same transaction as the write, its audit event and its
 // change-log row; an error fails the whole transaction.
 type Hooks interface {

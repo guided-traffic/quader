@@ -14,7 +14,7 @@ import (
 
 // wireRepository is the repository area: the snapshot reader and the service at
 // step 8 of the bootstrap (docs/developer/m1-contracts.md "Wiring order"). The
-// delete hook records the rules a deletion takes with it (H-164), so the
+// delete hook records the rules a deletion takes with it (Q-EP-25), so the
 // exposure area comes first.
 func (a *App) wireRepository(_ context.Context, in infra, ex exposureArea) (repositoryArea, error) {
 	if err := requireInputs(AreaRepository, given("exposure rule service", ex.rules)); err != nil {
@@ -37,7 +37,7 @@ func (a *App) wireRepository(_ context.Context, in infra, ex exposureArea) (repo
 		MaxVirtualMembers: a.cfg.Repositories.MaxVirtualMembers, MaxVirtualDepth: a.cfg.Repositories.MaxVirtualDepth, BatchLimit: a.cfg.Repositories.BatchLimit, UpstreamAccounts: configuredAccounts(a.cfg),
 		MalwareEnabled: a.cfg.Malware.Enabled,
 		// The authorization area records authz.settings.changed in the transaction of an update
-		// (R-AUTHZ-031) and endpoint.exposure.deleted for the rules a deletion takes with it (H-164);
+		// (R-AUTHZ-031) and endpoint.exposure.deleted for the rules a deletion takes with it (Q-EP-25);
 		// the policy hook moves the epoch and the policy versions the deletion changes (R-AUTHZ-028);
 		// the ownership hook removes the ownership rows of the deleted repository (wire_ownership.go).
 		// The scanning's hook enqueues a vuln-rescan in the transaction of a change of a repository's scanning inputs (R-VULN-002).

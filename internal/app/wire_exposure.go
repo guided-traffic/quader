@@ -23,7 +23,7 @@ import (
 // wireExposure is the exposure area: the ceiling built once from the configured
 // endpoints and their exposure modes, and the rule service on it. The decision
 // point applies the ceiling, and the repository's delete hook records the rules a
-// deletion takes with it (H-164), so both come before them.
+// deletion takes with it (Q-EP-25), so both come before them.
 func (a *App) wireExposure(_ context.Context, in infra, fp formatPortsArea) (exposureArea, error) {
 	modes := map[string]string{}
 	for _, e := range a.cfg.Server.ResolveEndpoints() {

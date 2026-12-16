@@ -12,7 +12,7 @@ import (
 
 // TestR_ARCH_005_AnUnservedFamilyBelowAFormatPrefixHasNoErrorShape: on an api replica, and on a packages replica of an endpoint whose
 // surface leaves ci_exchange out, npm's exchange below /api/npm/ (served by the role packages where the surface holds ci_exchange,
-// Q-HA-72 (b)) renders problem+json as a path without a route does, not npm's shape; a path of the format keeps it (H-521).
+// Q-HA-72 (b)) renders problem+json as a path without a route does, not npm's shape; a path of the format keeps it (R-ARCH-005).
 func TestR_ARCH_005_AnUnservedFamilyBelowAFormatPrefixHasNoErrorShape(t *testing.T) {
 	router := newRouter()
 	router.HandleErrorShape("/api/npm/", func(w http.ResponseWriter, _ *http.Request, _ error) {

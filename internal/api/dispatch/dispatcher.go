@@ -353,7 +353,7 @@ func (d *Dispatcher) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// A path below the prefix that belongs to a family of its own (npm's exchange)
 	// is served only where the endpoint serves it (an endpoint whose configured surface
 	// holds ci_exchange, Q-HA-72 (b)); elsewhere it answers in no format's shape, as
-	// every path without a route does (H-521).
+	// every path without a route does (R-ARCH-005).
 	if ep := httpserver.EndpointFrom(ctx); ep != nil && !ep.ServesRequest(r.URL.Path) {
 		httpserver.Problem(w, r, errs.E(errs.NotFound, errs.CodeNotFound, "No route matches the request path."))
 		return

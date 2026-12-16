@@ -123,7 +123,7 @@ func (e *env) certificateReplica(t *testing.T, bundle string, hosts ...string) (
 // TestR_REPO_034_ACertificateGoesOnlyToItsHostsAndOnConnectionsOfItsOwn: a remote whose certificate names *.example.com presents it to
 // its upstream registry.example.com and withholds it from 127.0.0.1, a redirect target that forwardAuthOnRedirect would otherwise give
 // it (Q-REPO-593); a mirror's discovery request to replicate.example.com, an extraHosts entry with sendCredentials that a client
-// request reached with the certificate through a redirect, goes on another connection without it (Q-REPO-594, H-3589's end). The
+// request reached with the certificate through a redirect, goes on another connection without it (Q-REPO-594). The
 // upstream asks for a certificate and takes none as well, and records each request's connection and certificate. Integration tier, the
 // area's stack, one in-process TLS upstream under three names; about 3 s, nearly all of it the replica's start, bytes of data.
 func TestR_REPO_034_ACertificateGoesOnlyToItsHostsAndOnConnectionsOfItsOwn(t *testing.T) {

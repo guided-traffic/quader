@@ -134,7 +134,7 @@ of a hidden version through `/files/` stayed open (H-655, H-656). The owner reve
 
 An APT archive and a ClamAV database have no document per package, so the decision point decides such a package without a path, and
 any path pattern on the repository hid every package from the package screens and the search while the pool route served the files the
-pattern admitted (H-720). Nothing was exposed. The owner chose to refuse such a pattern with a word of why (Q-AUTHZ-343, 2026-12-01):
+pattern admitted. Nothing was exposed. The owner chose to refuse such a pattern with a word of why (Q-AUTHZ-343, 2026-12-01):
 a format says that its packages have no document (`catalog.Facts.NoPackageDocument`, held to `PackageDocumentPath` by kit check 10),
 and the writers of a policy, an exposure rule, a token scope and a CI inline grant refuse every pattern that restricts there, with the
 repository named on the problem. A grant the save cannot see (a selector that comes to cover such a repository later, a grant stored

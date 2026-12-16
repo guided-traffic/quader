@@ -122,7 +122,7 @@ rights beyond the bucket; its request goes through the connection's own outbound
 ([H-56](../spec/architecture.md#h-56--the-object-store-endpoint-skips-the-egress-address-policy)). Each connection logs once, at
 its first request, which provider the chain resolved (`provider`: `EnvConfigCredentials`, `WebIdentityCredentials`,
 `EC2RoleProvider`, …; `chainSource`), so a node's identity in use is visible in the log. `static` or `webIdentity` removes the
-chain from the path (H-74 closed on 2026-12-03).
+chain from the path (R-STOR-031).
 
 ## Pod and service account
 

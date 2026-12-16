@@ -17,7 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
-// otherInstanceProxy stands for two instances of a pooler behind one Service that are not peers (H-1662). The connections a replica
+// otherInstanceProxy stands for two instances of a pooler behind one Service that are not peers (Q-ARCH-1041). The connections a replica
 // holds reach the stack's PgBouncer, the instance that holds the client. Once elsewhere is set, every new connection reaches "the
 // other instance", which never forwards anything and is closed: a cancel request opens such a connection and never reaches the
 // instance that holds its client. A real instance would first finish the TLS handshake and read the cancel key it does not know;
@@ -70,7 +70,7 @@ func (p *otherInstanceProxy) serve(c net.Conn) {
 	<-done
 }
 
-// R-ARCH-019, Q-ARCH-1041, H-1662: a read outside a transaction that passes the request's bound answers database_timeout, and its
+// R-ARCH-019, Q-ARCH-1041: a read outside a transaction that passes the request's bound answers database_timeout, and its
 // statement ends at the server within client_connection_check_interval although its cancel request reached a pooler instance that
 // does not hold the client: the driver closes the connection, the pooler closes the server connection of a client that left in the
 // middle of a statement, and the server's check sees its client gone. Without the role default the statement ran on to its own end

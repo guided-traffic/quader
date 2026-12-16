@@ -143,7 +143,7 @@ func TestR_REPO_034_ANamedClientCertificateIsPresentedOnlyToItsHosts(t *testing.
 
 // TestR_REPO_034_AConnectionIsReusedOnlyUnderItsOwnCertificateDecision: a request that must not present the certificate (a mirror's
 // discovery request, outbound.WithoutCredentials) to the host a client request opened a connection to with the certificate goes on a
-// connection of its own without it, and each reuses only its own (H-3589's end, Q-REPO-594). Unit tier, one loopback TLS server, four
+// connection of its own without it, and each reuses only its own (Q-REPO-594). Unit tier, one loopback TLS server, four
 // empty requests.
 func TestR_REPO_034_AConnectionIsReusedOnlyUnderItsOwnCertificateDecision(t *testing.T) {
 	srv, seen := recordingServer(t)

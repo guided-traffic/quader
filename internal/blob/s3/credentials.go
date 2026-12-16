@@ -91,7 +91,7 @@ func awsConfig(ctx context.Context, cfg quader.StorageS3, hc *http.Client, log *
 
 // chainSource passes the SDK's default chain through and logs once, at the first credential it resolves, which provider
 // answered (aws.Credentials.Source: environment, shared config, web identity, container or node metadata), so that an
-// operator sees a node's identity in use (H-74). The line names the provider, never a key.
+// operator sees a node's identity in use (R-STOR-031). The line names the provider, never a key.
 type chainSource struct {
 	inner  aws.CredentialsProvider
 	log    *slog.Logger

@@ -156,7 +156,7 @@ func PackageChallenge(r *http.Request, err error) error {
 }
 
 // shapeFor returns the error shape of the request's path, nil for none. A path of a family the endpoint does not serve has none,
-// also below a format's prefix (npm's exchange on packages): it answers as every path without a route does (H-521).
+// also below a format's prefix (npm's exchange on packages): it answers as every path without a route does (R-ARCH-005).
 func shapeFor(r *http.Request) ShapeFunc {
 	sh, _ := r.Context().Value(keyShapes).(*shapeTable)
 	if sh == nil {

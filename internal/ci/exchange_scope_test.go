@@ -26,7 +26,7 @@ func TestR_CI_018_TheStoredSubjectExpiryRoundsUp(t *testing.T) {
 // not: the index of a job asking for keys it is not granted. The exchange asks it nothing about existence.
 type heldOnly struct{ noIndex }
 
-// H-418, Q-CI-51: a scope item whose key names no repository is answered exactly as one whose repository exists and
+// Q-CI-51: a scope item whose key names no repository is answered exactly as one whose repository exists and
 // is not granted, so a matched job learns nothing of which repositories exist.
 func TestR_CI_007_AnUnknownScopeKeyAnswersAsANotGrantedOne(t *testing.T) {
 	f := claims.Frozen{Version: claims.FrozenVersion, Issuer: "gitlab-test", IssuerID: "i-1", RepositoryID: "7"}

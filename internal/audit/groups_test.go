@@ -160,7 +160,7 @@ func TestR_OPS_056_AGroupNamesItsActAndItsUnit(t *testing.T) {
 		member("authz.read.allowed", map[string]any{"package": "acme/app", "path": "acme/app/_blobs/x", "unit": "acme/app"}),
 	}
 	if g := groupOf(head(reads[0]), reads); g.Act != ActReads || g.SizeKnown || g.Items != 2 || g.Units != 1 || g.Job != "" {
-		t.Errorf("the allowed reads (H-2269): %+v", g)
+		t.Errorf("the allowed reads (R-OPS-056): %+v", g)
 	}
 
 	var run []q.ListAuditGroupMembersRow

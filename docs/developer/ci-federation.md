@@ -569,7 +569,7 @@ identity), [Q-CI-49](../spec/ci-federation.md#q-ci-49--what-bounds-the-cost-of-a
 [Q-CI-50](../spec/ci-federation.md#q-ci-50--an-issuer-change-that-moves-trust-resets-the-keys-or-is-refused) (key location and pin
 changes), [Q-CI-51](../spec/ci-federation.md#q-ci-51--what-the-exchange-tells-a-caller-and-when-a-replica-learns-an-issuer) (the scope
 answer, the prefix order, the replay margin, the issuer re-read). The gaps are H-426 and H-427 of
-[ci-federation.md](../security/ci-federation.md#what-this-does-not-cover); H-413 is corrected there, H-418 closed.
+[ci-federation.md](../security/ci-federation.md#what-this-does-not-cover); H-413 is corrected there.
 
 ### What the other packages rely on
 

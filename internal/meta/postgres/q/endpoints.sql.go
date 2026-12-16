@@ -422,7 +422,7 @@ type EndpointsListRulesOfRepositoryRow struct {
 }
 
 // The rules that refer to a repository, locked: the deletion of the repository
-// removes them by the foreign key and records each one first (H-164).
+// removes them by the foreign key and records each one first (Q-EP-25).
 func (q *Queries) EndpointsListRulesOfRepository(ctx context.Context, repoID int64) ([]EndpointsListRulesOfRepositoryRow, error) {
 	rows, err := q.db.Query(ctx, endpointsListRulesOfRepository, repoID)
 	if err != nil {

@@ -141,7 +141,7 @@ type options struct{ log *slog.Logger }
 func discard() *slog.Logger { return slog.New(slog.DiscardHandler) }
 
 // WithLogger sets the logger of the client's one line about its credentials: with credentials_source default, the
-// provider the SDK's chain resolved, logged once at the first request (H-74).
+// provider the SDK's chain resolved, logged once at the first request (R-STOR-031).
 func WithLogger(l *slog.Logger) Option { return func(o *options) { o.log = l } }
 
 // New builds a client that sends its requests with hc, which must come from

@@ -200,14 +200,14 @@ func TestE1_5_PolicyChangesAndDeniedDeploysAreFoundAndLogged(t *testing.T) {
 }
 
 // TestR_OPS_017_PermissionAndFilters: the capability audit:read guards the three
-// operations (H-123), and the filters are validated.
+// operations (R-OPS-017), and the filters are validated.
 func TestR_OPS_017_PermissionAndFilters(t *testing.T) {
 	f := newAPIFx(t, itstack.Options{})
 	want(t, f.cl.Do(f.admin.Name, "POST", policiesPath, policy("p")), 201, "")
 	id := f.cl.Do(f.admin.Name, "GET", events, nil).Items(t)[0]["id"].(string)
 	from, to := time.Now().Add(-time.Hour).UTC().Format(time.RFC3339), time.Now().Add(time.Hour).UTC().Format(time.RFC3339)
 
-	t.Run("R-OPS-017 H-123 a caller without audit:read is refused on every audit operation", func(t *testing.T) {
+	t.Run("R-OPS-017 a caller without audit:read is refused on every audit operation", func(t *testing.T) {
 		// The rows of the screen and a download's events are read under the same permission as the events (R-OPS-055).
 		for _, p := range []string{events, events + "/" + id, events + "/export?from=" + from + "&to=" + to, rowsPath, rowsPath + "/" + id + "/events", timelinePath} {
 			want(t, f.cl.Do(f.bob.Name, "GET", p, nil), 403, "forbidden")
@@ -327,7 +327,7 @@ func TestR_OPS_017_PaginationWalkAcrossReplicas(t *testing.T) {
 // TestR_OPS_017_DenialSummariesStayCorrect: the producer sends every refusal and
 // the audit writer alone collapses them (Q-AUTHZ-24), so a summary carries the
 // exact count and repeat_of; different keys are not collapsed; an anonymous caller
-// is keyed by client address (H-101).
+// is keyed by client address (Q-OPS-49).
 func TestR_OPS_017_DenialSummariesStayCorrect(t *testing.T) {
 	f := newAPIFx(t, itstack.Options{Audit: config.Audit{DenialDedupWindow: 1500 * time.Millisecond, RecordAnonymousDenials: true}})
 	bob := subject(f.bob)
@@ -372,7 +372,7 @@ func TestR_OPS_017_DenialSummariesStayCorrect(t *testing.T) {
 			t.Fatalf("the counts of the key add up to %v, want 5", sum)
 		}
 	})
-	t.Run("H-101 anonymous refusals are keyed by client address, not by operation", func(t *testing.T) {
+	t.Run("R-AUTHZ-029 anonymous refusals are keyed by client address, not by operation", func(t *testing.T) {
 		for _, p := range []string{policiesPath, "/api/v1/role-bindings", events} {
 			want(t, f.a.Do("", "GET", p, nil), 401, "")
 		}

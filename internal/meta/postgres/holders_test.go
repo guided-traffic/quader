@@ -71,7 +71,7 @@ func TestR_HA_011_TheCloseErrorNamesTheBorrowers(t *testing.T) {
 // TestR_HA_011_AClosedConnectionIsNamedUntilItsCleanupEnds: a connection that came back closed has no borrower, and the pool keeps
 // its place until the driver has cleaned it up; the close names it as such and not as a connection under construction, the
 // connections under construction are named apart, and a cleanup slower than the warning bound is logged when the bound passes and
-// when it ends (Q-ARCH-497, H-822).
+// when it ends (Q-ARCH-497, Q-ARCH-498).
 func TestR_HA_011_AClosedConnectionIsNamedUntilItsCleanupEnds(t *testing.T) {
 	var logs syncBuffer
 	h := newHolders(poolControl, slog.New(slog.NewTextHandler(&logs, nil)))

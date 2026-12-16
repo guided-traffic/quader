@@ -207,7 +207,7 @@ type replicaOpts struct {
 	poll        time.Duration
 	rec         *recorder
 	// exposure attaches the delete hook that records the exposure rules a deletion
-	// takes with it (H-164).
+	// takes with it (Q-EP-25).
 	exposure bool
 	// catalog is the format catalog of the replica; nil is catalog.Default. The
 	// virtual tests register a format with package names, which the process

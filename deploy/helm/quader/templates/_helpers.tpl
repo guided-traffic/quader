@@ -38,7 +38,7 @@ without a word and could give two releases the same objects; quader.validateName
 
 {{/* The ServiceAccount of a scanner unit's pod: an account of its own that holds nothing, so that whatever a cluster binds to the
 namespace's default account (an RBAC binding, an image pull secret, a cloud identity a web-identity webhook injects by the account's
-annotation) never reaches a pod that analyses untrusted content (H-1070). No token, no RBAC, and no annotation: not even
+annotation) never reaches a pod that analyses untrusted content (Q-HA-343). No token, no RBAC, and no annotation: not even
 commonAnnotations, which may carry a workload identity. Argument: dict "root" . "unit" "<purpose>-scanner-<tool>". */}}
 {{- define "quader.unitServiceAccount" -}}
 apiVersion: v1

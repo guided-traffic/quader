@@ -18,7 +18,7 @@ const CauseRepositoryDeleted = "repository_deleted"
 // repository is deleted, its rules go with the row by the foreign key
 // endpoint_exposure_rule.repo_id, and each one is recorded as
 // endpoint.exposure.deleted with the cause repository_deleted, with its journal
-// entry, in the transaction of the deletion (H-164). The rules stopped exposing
+// entry, in the transaction of the deletion (Q-EP-25). The rules stopped exposing
 // when the repository was marked deleting, so the entry only completes the trail
 // and the revocation journal; the change in the area authz makes every replica
 // rebuild its grant index.

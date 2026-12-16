@@ -226,7 +226,7 @@ func checkBookkeeping(ctx context.Context, db q.DBTX, schema string, info q.Serv
 // client_connection_check_interval is one of them because a pooler is where a
 // cancel request can be dropped: an instance that does not hold the client
 // drops it, and the statement ends only once the server sees its client gone
-// (H-1662, Q-ARCH-1041).
+// (Q-ARCH-1041).
 func checkRoleDefaults(ctx context.Context, db q.DBTX, cfg config.Database, endpoint string) error {
 	rows, err := q.New(db).SessionSettings(ctx)
 	if err != nil {

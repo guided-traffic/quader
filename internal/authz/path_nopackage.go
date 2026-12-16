@@ -14,7 +14,7 @@ import (
 // A path pattern cannot narrow the packages of a format whose packages have no document (catalog.Facts.NoPackageDocument: an APT
 // archive, a ClamAV database). The decision point decides such a package and each of its versions without a path, so a grant with
 // any path pattern would hide every package of the repository from the package screens, the search and the version lists while the
-// files are decided on their own paths (Q-AUTHZ-250, the half state of H-720). The writers of a policy, an exposure rule, a token
+// files are decided on their own paths (Q-AUTHZ-250, the half state of Q-AUTHZ-343). The writers of a policy, an exposure rule, a token
 // scope and a CI inline grant therefore refuse a path pattern that restricts on a repository of such a format (Q-AUTHZ-343): every
 // exclude pattern, and every include pattern of a list that does not hold "**". A list whose include holds "**" admits every path
 // and a package without one (compileSet), so it is taken. A selector that comes to cover such a repository after the save, and a

@@ -24,7 +24,7 @@ type changeEvent struct {
 // TestR_OPS_056_AChangeIsOneRowAndTheFiltersChooseItsEvents writes the events of a push (three files, their allowed writes and the
 // version published), two system actors' deletes of one package at once, an upload written before the events named their unit, the
 // allowed reads of a pull and a retention run's removals of three packages, and reads them as rows: a push is one row with the version's
-// event and its writes another, the two system actors are two callers, the reads are one row (H-2269), the run is one row naming three
+// event and its writes another, the two system actors are two callers, the reads are one row (R-OPS-056), the run is one row naming three
 // packages (H-2343), and a filter by action, category, kind of resource or actor keeps what it chose of an act as a row. Integration
 // tier, about 1 s; 16 events of a few hundred bytes, inserted by SQL with their times.
 func TestR_OPS_056_AChangeIsOneRowAndTheFiltersChooseItsEvents(t *testing.T) {

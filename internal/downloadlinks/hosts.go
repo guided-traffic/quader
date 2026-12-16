@@ -12,7 +12,7 @@ import (
 // HostRule is the set of hosts Quader answers on, as its configuration names them (R-STOR-072, Q-STOR-288): a link's host must be
 // none of them and lie below none, because the clients written in Go keep their Authorization on a redirect to the same host or a
 // subdomain of it, and an object store refuses a signed link that arrives with a credential. A host Quader is reached by that its
-// configuration does not list is not seen (H-1282).
+// configuration does not list is checked apart, per request, by the request's own host (R-STOR-074).
 type HostRule struct {
 	// exact are the host names: the hosts of server.base_url, server.additional_base_urls and server.content_base_url, and of every
 	// endpoint its base_url, its hosts and the host names of its host_roots.

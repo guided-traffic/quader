@@ -185,7 +185,7 @@ haproxy_chart_tgz() {
     haproxy-ingress "$DEV_HAPROXY_INGRESS_CHART_VERSION" "$DEV_HAPROXY_INGRESS_CHART_SHA256"
 }
 # The cloudnative-pg archive is also checked against its helm provenance file, signed by the publisher's key that
-# deploy/dev/keys/cloudnative-pg-charts.asc holds and CNPG_CHART_SIGNING_KEY pins (H-589 closed); haproxy-ingress publishes none.
+# deploy/dev/keys/cloudnative-pg-charts.asc holds and CNPG_CHART_SIGNING_KEY pins (Q-ARCH-356); haproxy-ingress publishes none.
 cnpg_chart_tgz() {
   local url="https://github.com/cloudnative-pg/charts/releases/download/cloudnative-pg-v$CNPG_CHART_VERSION/cloudnative-pg-$CNPG_CHART_VERSION.tgz" file
   file="$(chart_release_tgz "$url" cloudnative-pg "$CNPG_CHART_VERSION" "$CNPG_CHART_SHA256")" || return 1

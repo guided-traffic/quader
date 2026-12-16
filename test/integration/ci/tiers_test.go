@@ -181,7 +181,7 @@ func TestR_CI_009_AProjectTierDoesNotChangeWhatAnotherTierGives(t *testing.T) {
 	})
 }
 
-// H-424, Q-CI-70: a token of two projects' mappings belongs to the longer-lived one; its disable does not revoke the token,
+// Q-CI-70: a token of two projects' mappings belongs to the longer-lived one; its disable does not revoke the token,
 // which passes to the other project's mapping with the expiry capped at that contribution's window, and the disabled
 // mapping's contribution ends on every replica within the revocation bound.
 func TestR_CI_017_TheOwnersEndPassesATwoProjectTokenToTheOtherProject(t *testing.T) {

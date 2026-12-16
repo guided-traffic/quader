@@ -40,7 +40,7 @@ SELECT r.id::text AS id, r.endpoint, r.name, r.description, r.repo_id, (pp.key |
 
 -- name: EndpointsListRulesOfRepository :many
 -- The rules that refer to a repository, locked: the deletion of the repository
--- removes them by the foreign key and records each one first (H-164).
+-- removes them by the foreign key and records each one first (Q-EP-25).
 SELECT r.id::text AS id, r.endpoint, r.name, r.description, r.repo_id, (pp.key || '/' || p.key)::text AS repository, p.format, p.class,
        r.enabled, r.packages::text AS packages, r.paths::text AS paths, r.versions::text AS versions,
        r.prereleases, r.dist_tags::text AS dist_tags, r.revision,

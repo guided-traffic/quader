@@ -842,7 +842,7 @@ func (r *run) recordClaimed(ctx context.Context, names []string, byName map[stri
 		}
 	}
 	// The commit of one version (a publish, a fill) that names no internal name has nothing to prune and costs no statement; the
-	// matches of a claim that went are removed by the next job's evaluation of the name (Q-VULN-66, H-498).
+	// matches of a claim that went are removed by the next job's evaluation of the name (Q-VULN-66).
 	if !anyInternal && r.single {
 		return nil
 	}

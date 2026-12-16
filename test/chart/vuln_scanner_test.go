@@ -48,7 +48,7 @@ func renderedConfig(t *testing.T, docs []doc) map[string]any {
 
 // unitAccount checks that a scanner unit's pod runs under an account of its own that holds nothing: no token, no annotation (not
 // even commonAnnotations, which the renders of the callers do not set and TestR_HA_065_AScannerUnitsAccountTakesNoCommonAnnotation
-// sets), so nothing a cluster binds to the namespace's default account reaches it (H-1070).
+// sets), so nothing a cluster binds to the namespace's default account reaches it (Q-HA-343).
 func unitAccount(t *testing.T, docs []doc, pod any, unit string) {
 	t.Helper()
 	name := "quader-" + unit

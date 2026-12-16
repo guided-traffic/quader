@@ -20,7 +20,7 @@ func (r ringKeys) Key(id string) ([]byte, bool) { k, ok := r.keys[id]; return k,
 
 // R-STOR-017: a hidden position opens only where it was sealed: the same repository, the same folder, a key the ring holds. A
 // client that writes the id of another item into a cursor, or moves a cursor to another folder or repository, is refused, so a forged
-// cursor tells nothing about where a hidden item sorts (H-208).
+// cursor tells nothing about where a hidden item sorts (Q-STOR-62).
 func TestR_STOR_017_AHiddenPositionOpensOnlyWhereItWasSealed(t *testing.T) {
 	old := ringKeys{active: "k1", keys: map[string][]byte{"k1": []byte(strings.Repeat("a", 32))}}
 	ring := ringKeys{active: "k2", keys: map[string][]byte{"k1": old.keys["k1"], "k2": []byte(strings.Repeat("b", 32))}}

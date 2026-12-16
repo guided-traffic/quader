@@ -56,7 +56,7 @@ func TestR_CI_007_TheScopeQuestionsOfTheExchange(t *testing.T) {
 		}
 	})
 
-	t.Run("H-418 a key selector naming no repository is held by nothing, as one the grants do not cover", func(t *testing.T) {
+	t.Run("R-CI-007 a key selector naming no repository is held by nothing, as one the grants do not cover", func(t *testing.T) {
 		for _, sel := range []string{"it/npm-nowhere", "shop/npm-shop", "web/npm-internal"} {
 			if s.Held(claims.Read, sel) {
 				t.Errorf("Held(read, %s)", sel)

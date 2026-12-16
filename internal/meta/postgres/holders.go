@@ -37,7 +37,7 @@ type holders struct {
 }
 
 // cleanupWarnAfter is how long the cleanup of a closed connection may take before it is logged: on a quiet host it takes 15 to
-// 25 ms (H-822), so a second is a stall of the database, its network path or the cancel request.
+// 25 ms (Q-ARCH-498), so a second is a stall of the database, its network path or the cancel request.
 const cleanupWarnAfter = time.Second
 
 func newHolders(pool string, log *slog.Logger) *holders {
@@ -79,7 +79,7 @@ func (h *holders) released(c *pgx.Conn) {
 	v, held := h.m.LoadAndDelete(c)
 	if pc := c.PgConn(); pc != nil && pc.IsClosed() {
 		// A connection comes back closed when a statement on it was cut by its context or the connection broke: the pool discards
-		// it (Q-ARCH-498). Who had it says which caller's context ended, which a stall alone does not tell (H-822).
+		// it (Q-ARCH-498). Who had it says which caller's context ended, which a stall alone does not tell.
 		if h.log != nil {
 			borrower := "unknown"
 			if held {

@@ -320,7 +320,7 @@ func TestR_CI_009_AContributionEndsWithoutTheOthers(t *testing.T) {
 	})
 }
 
-// R-CI-017, Q-CI-70 (H-424, H-425): a mapping's end takes its contribution out of the token's bundle (internal/ci
+// R-CI-017, Q-CI-70: a mapping's end takes its contribution out of the token's bundle (internal/ci
 // RevokeMappingTx), and the token cache reads the token again within the revocation bound. The evaluator then refuses
 // what the contribution gave on an index that still holds the mapping as active at its grant version, so the end does
 // not wait for the grant index; the other project's contribution, now the owner, keeps its grants.

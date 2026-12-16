@@ -59,7 +59,7 @@ func (a *App) buildRequests() (*requests.Service, *retention.Service, error) {
 		NameVersion: func(repo repository.Repository, path, version string) string {
 			return seam.ServeFactsKey(repo, path).Kind.NameVersion(version)
 		},
-		// The manifests and layers of an image only its examination fetched (H-1842): the one format whose files of a version are
+		// The manifests and layers of an image only its examination fetched (Q-CUR-140): the one format whose files of a version are
 		// shared by digest answers through its data port; every other format has none.
 		Leftovers: func(ctx context.Context, tx meta.Tx, repo repository.Repository, name string, versions, paths []string) ([]string, error) {
 			oci := part[formatPortsArea](a.parts).oci

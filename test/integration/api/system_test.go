@@ -458,7 +458,7 @@ func TestKeyRingStatus(t *testing.T) {
 	if strings := string(st.Body); strings == "" || contains(strings, "AQEBAQEB") {
 		t.Fatalf("the answer carries key material: %s", strings)
 	}
-	// Each key that was a replica's active key at its start carries the time it became active (H-2431 closed): A started with
+	// Each key that was a replica's active key at its start carries the time it became active (R-API-049): A started with
 	// 2026-04 active, B with 2026-10.
 	activatedAt := func() map[string]string {
 		out := map[string]string{}

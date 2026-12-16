@@ -10,13 +10,13 @@ import (
 	"time"
 )
 
-// TestH164_DeletingARepositoryRecordsItsExposureRules: the foreign key removes
+// TestR_EP_020_DeletingARepositoryRecordsItsExposureRules: the foreign key removes
 // the rules with the repository row, and the delete hook records each one as
 // endpoint.exposure.deleted with the cause repository_deleted, with the journal
-// entry, in the transaction that removes the row (R-EP-020, H-164). The deletion
+// entry, in the transaction that removes the row (R-EP-020, Q-EP-25). The deletion
 // job (finishDelete) is what runs here; the immediate removal of a virtual
 // repository (deleteNow) calls the same hook before it deletes the row.
-func TestH164_DeletingARepositoryRecordsItsExposureRules(t *testing.T) {
+func TestR_EP_020_DeletingARepositoryRecordsItsExposureRules(t *testing.T) {
 	e := newStackEnv(t)
 	// The worker records the rule events (the job runs there); the web replica
 	// only asks for the deletion.
@@ -54,7 +54,7 @@ func TestH164_DeletingARepositoryRecordsItsExposureRules(t *testing.T) {
 		}
 	}
 
-	t.Run("H-164 the deletion job records the rules of the repository, one event each", func(t *testing.T) {
+	t.Run("R-EP-020 the deletion job records the rules of the repository, one event each", func(t *testing.T) {
 		if _, err := web.svc.Create(ctx, caller, "it", []byte(fmt.Sprintf(genericBody, "doomed-rules"))); err != nil {
 			t.Fatal(err)
 		}
@@ -75,7 +75,7 @@ func TestH164_DeletingARepositoryRecordsItsExposureRules(t *testing.T) {
 		check(t, got[1], "partners", "rel", "it/doomed-rules")
 	})
 
-	t.Run("H-164 a repository without rules records no exposure event", func(t *testing.T) {
+	t.Run("R-EP-020 a repository without rules records no exposure event", func(t *testing.T) {
 		before := len(exposureEvents())
 		if _, err := web.svc.Create(ctx, caller, "it", []byte(fmt.Sprintf(genericBody, "doomed-plain"))); err != nil {
 			t.Fatal(err)
@@ -91,7 +91,7 @@ func TestH164_DeletingARepositoryRecordsItsExposureRules(t *testing.T) {
 		}
 	})
 
-	t.Run("H-164 a failing recorder keeps the repository and its rules (one transaction)", func(t *testing.T) {
+	t.Run("R-EP-020 a failing recorder keeps the repository and its rules (one transaction)", func(t *testing.T) {
 		if _, err := web.svc.Create(ctx, caller, "it", []byte(fmt.Sprintf(genericBody, "doomed-atomic"))); err != nil {
 			t.Fatal(err)
 		}

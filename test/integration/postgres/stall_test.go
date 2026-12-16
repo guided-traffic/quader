@@ -129,7 +129,7 @@ func stalledConfig(t *testing.T) (config.Database, *stallProxy) {
 	return cfg, p
 }
 
-// R-ARCH-019, R-HA-011, Q-ARCH-498, H-822: a statement on the control connection that its context cuts while the database does not
+// R-ARCH-019, R-HA-011, Q-ARCH-498: a statement on the control connection that its context cuts while the database does not
 // answer gives the control pool's one place back within the connect timeout, not after the driver's cleanup of up to 15 s that
 // waits for the same database; once the database answers, the control connection serves again within the connect timeout.
 func TestR_ARCH_019_ACutControlStatementGivesThePlaceBackWhileTheDatabaseDoesNotAnswer(t *testing.T) {
