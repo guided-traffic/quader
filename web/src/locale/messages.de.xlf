@@ -40755,9 +40755,18 @@
         <target>Zusammenfassung</target>
       </segment>
     </unit>
+    <unit id="hf.upload.summary-hint">
+      <notes>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:99,102</note>
+      </notes>
+      <segment>
+        <source>The commit&apos;s message in the model&apos;s history.</source>
+        <target>Die Nachricht des Commits im Verlauf des Modells.</target>
+      </segment>
+    </unit>
     <unit id="hf.upload.more">
       <notes>
-        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:114,115</note>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:116,117</note>
       </notes>
       <segment>
         <source>and <ph id="0" equiv="INTERPOLATION" disp="{{ unlisted() }}"/> more</source>
@@ -40766,7 +40775,7 @@
     </unit>
     <unit id="hf.upload.choose-other">
       <notes>
-        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:119,120</note>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:121,122</note>
       </notes>
       <segment>
         <source>Choose other files</source>
@@ -40775,8 +40784,8 @@
     </unit>
     <unit id="hf.upload.choose-folder">
       <notes>
-        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:120,122</note>
-        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:127,129</note>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:122,124</note>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:129,131</note>
       </notes>
       <segment>
         <source>Choose a folder</source>
@@ -40785,7 +40794,7 @@
     </unit>
     <unit id="hf.upload.drop">
       <notes>
-        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:124,125</note>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:126,127</note>
       </notes>
       <segment>
         <source>Drop the files here, or</source>
@@ -40794,16 +40803,25 @@
     </unit>
     <unit id="hf.upload.choose">
       <notes>
-        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:126,127</note>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:128,129</note>
       </notes>
       <segment>
         <source>Choose files</source>
         <target>Dateien wählen</target>
       </segment>
     </unit>
+    <unit id="hf.upload.hashing">
+      <notes>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:157,159</note>
+      </notes>
+      <segment>
+        <source>Computing the checksum of <pc id="0" equivStart="START_TAG_SPAN_1" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ path }}"/></pc>…</pc></source>
+        <target>Prüfsumme wird berechnet: <pc id="0" equivStart="START_TAG_SPAN_1" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ path }}"/></pc>…</pc></target>
+      </segment>
+    </unit>
     <unit id="hf.upload.hint">
       <notes>
-        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:155,157</note>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:162,164</note>
       </notes>
       <segment>
         <source>One commit of the files. A file above 10 MB goes by LFS; a file at a path the branch holds is replaced.</source>
@@ -40812,7 +40830,7 @@
     </unit>
     <unit id="hf.upload.close">
       <notes>
-        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:166,167</note>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:175,176</note>
       </notes>
       <segment>
         <source>Close</source>
@@ -40821,7 +40839,7 @@
     </unit>
     <unit id="hf.upload.open">
       <notes>
-        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:167,169</note>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:176,178</note>
       </notes>
       <segment>
         <source>Open commit</source>
@@ -40830,7 +40848,7 @@
     </unit>
     <unit id="hf.upload.cancel">
       <notes>
-        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:170,172</note>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:179,181</note>
       </notes>
       <segment>
         <source>Cancel upload</source>
@@ -40839,7 +40857,7 @@
     </unit>
     <unit id="hf.upload.cancel-dialog">
       <notes>
-        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:172,174</note>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:181,183</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -40848,7 +40866,7 @@
     </unit>
     <unit id="hf.upload.start">
       <notes>
-        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:175,177</note>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:184,186</note>
       </notes>
       <segment>
         <source> Upload </source>
@@ -40857,16 +40875,16 @@
     </unit>
     <unit id="hf.upload.progress">
       <notes>
-        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:269</note>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:281</note>
       </notes>
       <segment>
-        <source>Upload progress</source>
-        <target>Fortschritt des Uploads</target>
+        <source>Progress of the checksums and the upload</source>
+        <target>Fortschritt der Prüfsummen und des Uploads</target>
       </segment>
     </unit>
     <unit id="hf.upload.announce.completed">
       <notes>
-        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:336</note>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:357</note>
       </notes>
       <segment>
         <source>The files are committed to <ph id="0" equiv="model" disp="this.model().trim()"/>.</source>
@@ -40875,7 +40893,7 @@
     </unit>
     <unit id="hf.upload.announce.refused">
       <notes>
-        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:344</note>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:365</note>
       </notes>
       <segment>
         <source>The upload was refused.</source>

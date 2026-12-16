@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { DEFAULT_SUMMARY, HuggingFaceApi, ModelFile } from '../../../api/huggingface-api';
@@ -94,7 +94,9 @@ const LISTED = 8;
             [disabled]="running()"
             [ngModel]="summary()"
             (ngModelChange)="summary.set($event)"
+            aria-describedby="hf-upload-summary-hint"
           />
+          <span class="hint" id="hf-upload-summary-hint" i18n="@@hf.upload.summary-hint">The commit's message in the model's history.</span>
         </div>
         <div
           class="drop"
@@ -150,6 +152,11 @@ const LISTED = 8;
         </div>
         @if (running()) {
           <progress [attr.aria-label]="progressLabel" [value]="loaded()" [max]="total()"></progress>
+          @if (hashing(); as path) {
+            <p class="hint" data-testid="hf-upload-hashing" i18n="@@hf.upload.hashing"
+              >Computing the checksum of <span class="with-stop"><span translate="no">{{ path }}</span>…</span></p
+            >
+          }
         } @else {
           <p class="hint" i18n="@@hf.upload.hint"
             >One commit of the files. A file above 10&nbsp;MB goes by LFS; a file at a path the branch holds is replaced.</p
@@ -158,6 +165,8 @@ const LISTED = 8;
         @if (failure(); as f) {
           <quader-error-notice [error]="f" />
         }
+        <!-- The end of what the upload shows: brought into view when its progress or its refusal appears below the files. -->
+        <span #answered></span>
       }
       <span class="visually-hidden" role="status">{{ announcement() }}</span>
     </div>
@@ -266,11 +275,23 @@ export class HuggingFaceUploadDialog {
   protected readonly ready = computed(
     () => !this.running() && this.files().length > 0 && MODEL_ID.test(this.model().trim()) && this.branch().trim() !== '',
   );
-  protected readonly progressLabel = $localize`:@@hf.upload.progress:Upload progress`;
+  /** The path of the file being hashed before it is sent (Q-HF-135), or null. */
+  protected readonly hashing = signal<string | null>(null);
+  /** The bar counts a file by LFS twice, hashed and sent (Q-HF-135). */
+  protected readonly progressLabel = $localize`:@@hf.upload.progress:Progress of the checksums and the upload`;
   private committed = false;
   private abort: AbortController | null = null;
+  private readonly answered = viewChild<ElementRef<HTMLElement>>('answered');
+  private readonly injector = inject(Injector);
 
   constructor() {
+    // The progress, the file being hashed and a refusal stand below the files: they are brought into view, so the dialog's one scroll
+    // (R-UI-215) never hides what the upload does; on a phone they stood below the dialog's actions.
+    effect(() => {
+      if (this.phase() === 'choose' || this.phase() === 'done') return;
+      this.hashing();
+      afterNextRender(() => this.answered()?.nativeElement.scrollIntoView?.({ block: 'nearest' }), { injector: this.injector });
+    });
     // A dialog closed while the bytes go stops the transfer; a commit that was not made stores nothing a reader sees (R-HF-027).
     inject(DestroyRef).onDestroy(() => {
       if (this.running()) this.abort?.abort();
@@ -328,7 +349,7 @@ export class HuggingFaceUploadDialog {
       const r = await this.api.upload(
         this.data.repository,
         { model: this.model().trim(), branch: this.branch().trim(), summary: this.summary(), files },
-        { signal: this.abort.signal, onProgress: (loaded, total) => this.progress(loaded, total) },
+        { signal: this.abort.signal, onProgress: (loaded, total) => this.progress(loaded, total), onHashing: (path) => this.hashing.set(path) },
       );
       this.commit.set(r.commit);
       this.phase.set('done');
@@ -344,6 +365,7 @@ export class HuggingFaceUploadDialog {
       this.announcement.set($localize`:@@hf.upload.announce.refused:The upload was refused.`);
     } finally {
       this.abort = null;
+      this.hashing.set(null);
     }
   }
 }

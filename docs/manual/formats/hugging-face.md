@@ -76,9 +76,9 @@ A text file of up to 10 MB travels inside the commit, a larger or binary one by 
 |---|---|
 | **Model** | `organization/name`; a new one is created |
 | **Branch** | `main` # default |
-| **Summary** | `Upload files` # default |
+| **Summary** | `Upload files` # default; the commit's message in the model's history, in English whatever the screen's language |
 
-A file of any size goes; it is hashed in the browser before it is sent, and the progress counts both. A file by LFS above the repository's upload limit, 150 GiB by default, is refused before a byte is sent.
+A file of any size goes; it is hashed in the browser before it is sent, the progress counts both, and a line names the file being hashed. A file by LFS above the repository's upload limit, 150 GiB by default, is refused before a byte is sent.
 
 ## Through a virtual repository
 

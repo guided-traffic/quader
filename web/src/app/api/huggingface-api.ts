@@ -24,6 +24,11 @@ export interface ModelUpload {
   readonly summary?: string;
 }
 
+/** How an upload is followed and stopped; `onHashing` names the file being hashed, and `null` once its hash is done. */
+export interface ModelUploadOptions extends TransferOptions {
+  readonly onHashing?: (path: string | null) => void;
+}
+
 /** The commit the upload made. */
 export interface ModelCommit {
   readonly commit: string;
@@ -45,7 +50,7 @@ export abstract class HuggingFaceApi {
    * LFS twice, once hashed and once sent; nothing holds a whole file in memory but one of the commit's own, at most 10 MB. The token is revoked once the upload
    * answered, failed or was cancelled, and is never shown, logged, stored or put into an address. A refusal rejects with its `ApiError`.
    */
-  abstract upload(ref: string, upload: ModelUpload, options?: TransferOptions): Promise<ModelCommit>;
+  abstract upload(ref: string, upload: ModelUpload, options?: ModelUploadOptions): Promise<ModelCommit>;
 }
 
 @Injectable()
@@ -53,7 +58,7 @@ export class HttpHuggingFaceApi extends HuggingFaceApi {
   private readonly transfer = inject(UploadTransfer);
   private readonly tokens = inject(ScreenPublish);
 
-  override async upload(ref: string, upload: ModelUpload, options: TransferOptions = {}): Promise<ModelCommit> {
+  override async upload(ref: string, upload: ModelUpload, options: ModelUploadOptions = {}): Promise<ModelCommit> {
     const issued = await this.tokens.issue(ref);
     const call = new Calls(this.transfer, issued.publishPath, issued.token, options.signal);
     const model = upload.model;
@@ -79,7 +84,8 @@ export class HttpHuggingFaceApi extends HuggingFaceApi {
         const mode = modes.get(f.path);
         if (mode === undefined) continue;
         if (mode === 'lfs') {
-          const oid = await call.lfs(model, f.file, onProgress);
+          options.onHashing?.(f.path);
+          const oid = await call.lfs(model, f.file, onProgress, () => options.onHashing?.(null));
           lines.push(JSON.stringify({ key: 'lfsFile', value: { path: f.path, algo: 'sha256', oid, size: f.file.size } }));
           sent += f.file.size;
         } else {
@@ -119,10 +125,11 @@ class Calls {
   /**
    * Sends one file by LFS (R-HF-028): it is hashed in slices, the batch names where, the bytes go there whole or in its parts with the
    * upload grant, each a slice of the file, a completion assembles the parts, and verify confirms the object. `onProgress` counts the bytes
-   * hashed, then the file's size and the bytes sent. Answers the file's SHA-256.
+   * hashed, then the file's size and the bytes sent; `hashed` is called once the hash is done. Answers the file's SHA-256.
    */
-  async lfs(model: string, file: Blob, onProgress: (loaded: number) => void): Promise<string> {
+  async lfs(model: string, file: Blob, onProgress: (loaded: number) => void, hashed: () => void): Promise<string> {
     const oid = hexOf(await sha256Of(file, { signal: this.signal, onProgress }));
+    hashed();
     const object = `${model}.git/info/lfs/objects/${oid}/${file.size}`;
     const ask = { operation: 'upload', transfers: ['basic', 'multipart'], hash_algo: 'sha256', objects: [{ oid, size: file.size }] };
     const answer = (await this.json(`${model}.git/info/lfs/objects/batch`, ask, MEDIA_LFS)) as BatchAnswer | null;

@@ -101,6 +101,28 @@ describe('Upload files of a Hugging Face repository (R-HF-037)', () => {
     expect(buttonOf(d.root, 'Upload').disabled).toBe(false);
   });
 
+  it('R-HF-037 R-UI-215 names the file it hashes while it hashes it, in view, and the summary says where it stands', async () => {
+    let done = (): void => undefined;
+    const until = new Promise<void>((resolve) => (done = resolve));
+    const d = await open((api) => (api.hashing = { path: 'weights/model.safetensors', until }));
+    expect(text(d.root.querySelector('#hf-upload-summary-hint')!)).toBe("The commit's message in the model's history.");
+    await d.type('hf-upload-model', 'research/tiny-llama');
+    await d.pick('hf-upload-folder', [inFolder('tiny-llama/weights/model.safetensors', 2048)]);
+    // The dialog's one scroll never hides what the upload does (R-UI-215): its end is brought into view.
+    const shown = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { value: shown, configurable: true });
+    await d.upload();
+    expect(shown).toHaveBeenCalledWith({ block: 'nearest' });
+    delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
+    expect(text(d.root.querySelector('[data-testid="hf-upload-hashing"]')!)).toBe('Computing the checksum of weights/model.safetensors…');
+    expect(d.root.querySelector('progress')!.getAttribute('aria-label')).toBe('Progress of the checksums and the upload');
+    await expectAccessible(d.root);
+    done();
+    await d.fixture.whenStable();
+    await settle(d.fixture);
+    expect(d.root.querySelector('[data-testid="hf-upload-hashing"]')).toBeNull();
+  });
+
   it('R-UI-216 a refused upload keeps the files and says why', async () => {
     const refusal = new ApiError(403, { code: 'forbidden', status: 403, detail: 'You may not deploy to this repository.' }, 'r-1');
     const d = await open((api) => (api.committed = refusal));

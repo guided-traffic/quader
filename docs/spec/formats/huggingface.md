@@ -1559,7 +1559,7 @@ carries `commitSummary`; `commitName` in [commit-name.ts](../../../web/src/app/v
 [huggingface-api.ts](../../../web/src/app/api/huggingface-api.ts)
 ([Q-HF-113](#q-hf-113--the-screens-upload-files-drives-the-formats-own-write-routes-with-an-upload-token)), a file by LFS hashed in slices
 by [sha256-stream.ts](../../../web/src/app/shared/sha256-stream.ts) (LO-16, [Q-HF-135](#q-hf-135--the-screen-hashes-a-file-in-slices-with-a-sha-256-of-its-own), web unit
-`sha256-stream.spec.ts`). The snippet `hf.publish` and
+`sha256-stream.spec.ts`; dialog states `huggingface-upload-chosen` and `huggingface-upload-hashing`). The snippet `hf.publish` and
 the guide's section `publish` in [setup.go](../../../internal/formats/huggingface/setup.go); the redirects in
 [routes_l3.go](../../../internal/formats/huggingface/routes_l3.go). Unit `TestR_HF_037_TheUploadSnippetOfALocalAndAVirtualRepository`,
 `TestR_HF_037_TheModelsAndTheCommitsURLRedirectToTheirPages`, `TestR_HF_037_R_UI_283_ALocalCommitIsNamedByItsNamesElseItsSummary`; web
@@ -1586,9 +1586,11 @@ By the owner's product rules ("simple by default, details on demand", R-UI-067):
   On an endpoint whose `ui_base_url` is empty there is no page to send the browser to, and both URLs answer `404`
   ([endpoints.md](../endpoints.md) Q-EP-113).
 - The guide names both ways a file travels and that Xet needs nothing set.
-- **Upload files** asks the model's ID, the branch (`main` in the field) and the summary (`Upload files` in the field), takes files or a
+- **Upload files** asks the model's ID, the branch (`main` in the field) and the summary (`Upload files` in the field, in English in every
+  language: the commit's message in the model's history, as its hint says, [Q-HF-136](#q-hf-136--the-summarys-default-is-the-english-upload-files-whatever-the-readers-language)), takes files or a
   folder, whose files keep their paths below it, and makes one commit of files of any size: the browser holds a slice of 64 MiB of a file,
-  never the whole ([Q-HF-135](#q-hf-135--the-screen-hashes-a-file-in-slices-with-a-sha-256-of-its-own)). The server's bounds stand: a file by LFS up to `storage.uploads.max_size`
+  never the whole, and a line under the progress names the file being hashed; the progress and a refusal are brought into the dialog's
+  view, which scrolls on a phone ([Q-HF-135](#q-hf-135--the-screen-hashes-a-file-in-slices-with-a-sha-256-of-its-own)). The server's bounds stand: a file by LFS up to `storage.uploads.max_size`
   and the repository's `storage.maxUploadSize` (150 GiB by default, R-HF-038), refused with `413` by the batch before a byte is sent.
 - A stored file's download URL in the API (`downloadUrl`, R-API-029) and a Bastion's `contentUrl` are its `resolve` URL by commit
   ([Q-HF-116](#q-hf-116--a-stored-files-download-url-is-its-resolve-url-by-commit)).
@@ -3242,8 +3244,26 @@ umgesetzt werden"). The deploy dialog of R-UI-012 hashed up to 256 MiB for the s
 | (c) A WebAssembly hash from a dependency | — | Faster | A new dependency, and the UI's `script-src 'self'` (`internal/webui/csp.go`) refuses to compile WebAssembly |
 | (d) Keep the bounds | — | Nothing to build | Most model files only by `hf upload` |
 
-**Choice:** (a). The progress counts a file by LFS twice, once hashed and once sent; **Cancel** stops the hash between two steps. **Applied
+**Choice:** (a). The progress counts a file by LFS twice, once hashed and once sent, and its label says both; a line under it names the file
+being hashed ("Computing the checksum of …"); **Cancel** stops the hash between two steps. **Applied
 in the spec:** R-HF-037; [api-and-ui.md](../api-and-ui.md) R-UI-012 and Q-UI-16 (every file of the deploy dialog is hashed).
+
+### Q-HF-136 · The summary's default is the English "Upload files", whatever the reader's language
+
+Status: **Decided by the development agent on 2026-12-16** (package LO-16) — selected from the options below; it stands until the owner
+objects.
+
+Context: R-HF-037. **Upload files** prefills the summary with `Upload files`, and the German screen showed it in English beside German
+labels. The summary is no word of the screen: it is the commit's message, which every reader of the model's history reads, through the
+screen and through `huggingface_hub`, whose own default is English too (`Upload folder using huggingface_hub` [V-code] `hf_api.py`).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `Upload files` in every language, with a hint that names it the commit's message in the model's history (chosen) | `DEFAULT_SUMMARY` of `huggingface-api.ts`; the hint `hf.upload.summary-hint` in English and German | The history reads in one language whoever wrote to it, as the clients' defaults do; the hint says why the value is English; the field stays editable | A German reader sees one English value in a German form |
+| (b) The default in the reader's language | `Dateien hochladen` on the German screen | The form reads in one language | One model's history mixes languages by who uploaded; a commit message is data that others read |
+| (c) An empty field | The server writes no default | Nothing to translate | A required value without its default, against "a default is a value in the field" (CLAUDE.md) |
+
+**Choice:** (a). **Applied in the spec:** R-HF-037.
 
 ## What this does not cover
 

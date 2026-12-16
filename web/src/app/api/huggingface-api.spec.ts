@@ -82,11 +82,13 @@ describe("The screens' upload of files to a Hugging Face model (R-HF-037)", () =
     });
     const bin = new Blob([new Uint8Array([0, 1, 2, 3, 4, 5])]);
     const seen: [number, number][] = [];
+    const hashing: (string | null)[] = [];
     const r = await t.api.upload(
       'acme/hf-local',
       { model: 'acme/tiny', branch: 'feature/x', files: [{ path: 'model.bin', file: bin }] },
-      { onProgress: (loaded, total) => seen.push([loaded, total]) },
+      { onProgress: (loaded, total) => seen.push([loaded, total]), onHashing: (path) => hashing.push(path) },
     );
+    expect(hashing).toEqual(['model.bin', null]);
     expect(r).toEqual({ commit });
     // A file by LFS counts twice in the progress: hashed in slices, then sent.
     expect(seen).toEqual([
