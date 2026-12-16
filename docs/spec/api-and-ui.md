@@ -41004,8 +41004,9 @@ objects. Built: the box of `RemoteCacheInvalidation` ([remote-cache.ts](../../we
 [repository-signatures.ts](../../web/src/app/features/repositories/repository-signatures.ts),
 [repository-vulnerabilities.ts](../../web/src/app/features/repositories/repository-vulnerabilities.ts),
 [mirror-settings.ts](../../web/src/app/features/repositories/mirror-settings.ts),
-[repository-delivery.ts](../../web/src/app/features/repositories/repository-delivery.ts) and
-[repository-syncs.ts](../../web/src/app/features/repositories/repository-syncs.ts). Tests: the cases R-REPO-044 of
+[repository-delivery.ts](../../web/src/app/features/repositories/repository-delivery.ts),
+[repository-syncs.ts](../../web/src/app/features/repositories/repository-syncs.ts) and
+[upstream-settings.ts](../../web/src/app/features/repositories/upstream-settings.ts), `formatFormNodes` of repository-detail.ts. Tests: the cases R-REPO-044 of
 [remote-cache.spec.ts](../../web/src/app/features/repositories/remote-cache.spec.ts) and
 [repository-detail.spec.ts](../../web/src/app/features/repositories/repository-detail.spec.ts) (web unit). Rendered:
 `repository-settings-oci-remote-keep-copy` (free with its help, held by the image gate with its reason pinned, then passing through with
@@ -41035,8 +41036,13 @@ keeps every package it discovers, and this repository keeps no copy of downloade
 accepts beside pass-through and that act only through a stored copy stay free and keep their values, since they act again once the box is
 checked: **Fetch the upstream's signatures** (its help says it asks for the signatures of what the repository stores, Q-REPO-616),
 **Fetch for examination when someone asks** and the syncs of **Kept in sync**. Neither of the last two downloads while the remote passes
-through ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-596), and a line in each section says so ("While this repository
-keeps no copy of downloaded artifacts, nothing is fetched for examination." / "…, its syncs download nothing."). The box's help names the format's own cost ([Q-UI-2177](#q-ui-2177--the-help-of-keep-a-copy-names-what-the-formats-clients-meet-without-a-copy)).
+through ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-596): a line under the box of the examination says so ("While this
+repository keeps no copy of downloaded artifacts, nothing is fetched for examination."), and under the interval of **Kept in sync** the
+sentence "…, its syncs download nothing." stands in place of how often they download what is new. So does "…, nothing is downloaded
+ahead." under **Start the download when a version is asked for** of **Upstream details** and in place of the description of the format
+settings that act only on what is downloaded ahead (`AHEAD_ONLY` of
+[repository-detail.ts](../../web/src/app/features/repositories/repository-detail.ts): Hugging Face's **Files to download ahead**, OCI's
+**Platforms**): one true sentence for the state, the values stay. The box's help names the format's own cost ([Q-UI-2177](#q-ui-2177--the-help-of-keep-a-copy-names-what-the-formats-clients-meet-without-a-copy)).
 **Applied in the spec:** [malware-scanning.md](malware-scanning.md) R-MAL-020, [signatures.md](signatures.md) R-SIG-061.
 
 ### Q-UI-2117 · The client certificate field offers the certificates that fit the upstream's host, with their hosts
@@ -41481,8 +41487,8 @@ meter at 0 %, whose bar is drawn without words, and a switch whose word "On" kee
 ### Q-UI-2177 · The help of Keep a copy names what the format's clients meet without a copy
 
 Status: **Decided by the development agent** on 2026-12-16 (package LO-10) — selected from the options below; it stands until the owner
-objects. Built: `costOf` and `keepHelp` of [remote-cache.ts](../../web/src/app/features/repositories/remote-cache.ts). Tests: the case
-"R-REPO-044 the help names what the format's clients meet …" of
+objects. Built: `costOf`, `keepHelp` and `manual` of [remote-cache.ts](../../web/src/app/features/repositories/remote-cache.ts). Tests:
+the cases "R-REPO-044 the help names what the format's clients meet …" and "R-UI-050 under the box a link opens the manual's page …" of
 [remote-cache.spec.ts](../../web/src/app/features/repositories/remote-cache.spec.ts) (web unit). Rendered: the state `help` of
 `repository-settings-oci-remote-keep-copy` and `repository-settings-huggingface-remote-keep-copy`, also in German.
 
@@ -41501,11 +41507,15 @@ not on the page.
 download a file above 50 GB that way, [formats/huggingface.md](formats/huggingface.md#h-3844--a-file-above-50-gb-cannot-be-downloaded-with-huggingface_hub-through-a-remote-that-passes-files-through)
 H-3844), NuGet (a package's embedded icon, license and README answer 404, [formats/nuget.md](formats/nuget.md) Q-NUGET-137), generic (where
 the upstream has no checksum file, Quader answers none of its own: 404, [formats/generic.md](formats/generic.md) R-GENERIC-025)
-and OCI (images are not scanned for vulnerabilities, [H-3843](../security/image-scanning.md#h-3843--an-image-a-remote-passes-through-is-never-scanned),
-and their signatures are not fetched, [repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-616). Ollama and Debian change nothing
+and OCI (an image's signatures are not fetched, [repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-616; that the image is not
+scanned for vulnerabilities, [H-3843](../security/image-scanning.md#h-3843--an-image-a-remote-passes-through-is-never-scanned), is every
+format's "never scanned", which the help says once). Ollama and Debian change nothing
 a client meets. Terraform's network mirror then names a provider's `zh:` hash alone; it gets no sentence, on the reading that `terraform`
 records a mirror's `zh:` hash as it records a registry's (not verified with a client). The other formats lose nothing beyond every
-format's. **Applied in the spec:** Q-UI-2114.
+format's. Under the box a link, "What a repository without a copy serves", opens the manual's page
+[Remote repositories without a copy](../manual/administer/remote-without-a-copy.md) in a tab of its own (R-UI-050, Q-UI-1672): the help
+is a sentence in a bubble and holds no link, and the page says what the help cannot, what holds the box and the table of every format.
+**Applied in the spec:** Q-UI-2114.
 
 ## What this does not cover
 

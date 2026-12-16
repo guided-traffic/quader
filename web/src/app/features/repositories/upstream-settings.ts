@@ -637,7 +637,12 @@ export function upstreamAuthLabel(mode: string): string {
                 <span i18n="@@upstream.download-on-probe">Start the download when a version is asked for</span>
               }
             </label>
-            @if (byPath()) {
+            <!-- A remote that keeps no copy downloads nothing ahead (Q-REPO-596): one true sentence for the state (Q-UI-2114). -->
+            @if (keepsNoCopy()) {
+              <p id="d-remote-downloadOnProbe" class="hint" data-testid="probe-no-copy" i18n="@@repo.no-copy.ahead">
+                While this repository keeps no copy of downloaded artifacts, nothing is downloaded ahead.
+              </p>
+            } @else if (byPath()) {
               <p id="d-remote-downloadOnProbe" class="hint" i18n="@@upstream.download-on-probe.hint-files">
                 A client that asks for a file with HEAD, without downloading it, starts its download in the background while it is within
                 its limits; the download does not count against the client's limits.
@@ -986,6 +991,8 @@ export class UpstreamSettings {
   readonly defaults = input<Readonly<Record<string, unknown>> | null>(null);
   /** The settings page of a stored repository: Offline is offered (R-UI-082, R-UI-083). */
   readonly edit = input(false);
+  /** The stored remote passes its artifacts through (`remote.cache.storeArtifacts` false, R-REPO-044): nothing is downloaded ahead. */
+  readonly keepsNoCopy = input(false);
   /** The form was sent: a missing URL shows its error whether or not the field was left (R-UI-086). */
   readonly submitted = input(false);
   /**

@@ -128,6 +128,17 @@ describe('Keep a copy of every downloaded artifact (R-REPO-044)', () => {
   it('R-REPO-044 a repository whose format stores every artifact shows no box', async () => {
     const r = await storage({});
     expect(box(r.root)).toBeNull();
+    expect(r.root.querySelector('[data-testid="cache-store-manual"]')).toBeNull();
+  });
+
+  it("R-UI-050 under the box a link opens the manual's page of a remote without a copy in a tab of its own", async () => {
+    const r = await storage({ storeArtifacts: false, format: 'oci' });
+    const link = r.root.querySelector<HTMLAnchorElement>('[data-testid="cache-store-manual"]')!;
+    expect(link.getAttribute('href')).toBe('/docs/administer/remote-without-a-copy');
+    expect([link.target, link.rel]).toEqual(['_blank', 'noopener']);
+    expect(link.textContent!.startsWith('What a repository without a copy serves')).toBe(true);
+    expect(text(link.querySelector('.visually-hidden')!)).toBe('(opens in a new tab)');
+    await expectAccessible(r.root);
   });
 
   it('R-REPO-044 is checked by default and saves what the writer clears, with what stops working as its help', async () => {
@@ -178,7 +189,7 @@ describe('Keep a copy of every downloaded artifact (R-REPO-044)', () => {
     );
     expect(await help({ format: 'nuget' })).toBe(`${every} A package's embedded icon, license and README then answer 404.`);
     expect(await help({ format: 'generic' })).toBe(`${every} Where the upstream has no checksum file, Quader then answers none of its own: the request is not found (404).`);
-    expect(await help({ format: 'oci' })).toBe(`${every} Images are then not scanned for vulnerabilities, and their signatures are not fetched from the upstream.`);
+    expect(await help({ format: 'oci' })).toBe(`${every} An image's signatures are then not fetched from the upstream.`);
     expect(await help({ format: 'oci', fixedBy: 'Only images scanned for vulnerabilities can be downloaded from this repository.' })).toBe(every);
     expect(await help({ format: 'npm' })).toBe(every);
   });

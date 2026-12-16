@@ -6,6 +6,7 @@ import { Job, JobReference } from '../../api/jobs-api';
 import { ApiError } from '../../api/problem';
 import { CacheInvalidation, CacheScope, RepositoriesApi, repoRef } from '../../api/repositories-api';
 import { StorageQuotaApi } from '../../api/storage-quota-api';
+import { docHref } from '../../core/help-topics';
 import { Notifier } from '../../core/notifier';
 import { SessionStore } from '../../core/session-store';
 import { SelectField, SelectOption, TextField } from '../../shared/access/fields';
@@ -324,7 +325,7 @@ export class CacheInvalidateDialog {
  * artifact**, checked by default and saved on its own with the page's `ETag` (`save`). What stops working without a copy is its help,
  * with the format's own cost where it has one (`costOf`, Q-UI-2177) while nothing holds the box; a gate that needs the copy (`fixedBy`:
  * the repository's malware or signature gate, the installation's malware switch, the image gate of an OCI remote, a mirror) holds it
- * checked and read-only, which is its tooltip. `storeArtifacts` null shows no box: the format stores every artifact, or the view is not
+ * checked and read-only, which is its tooltip. A link under the box opens the manual's page of a remote without a copy in a new tab. `storeArtifacts` null shows no box: the format stores every artifact, or the view is not
  * the settings page. What the cache holds is said in the format's words (`introOf`, Q-UI-2098).
  */
 @Component({
@@ -347,6 +348,14 @@ export class CacheInvalidateDialog {
           >
             <ng-container i18n="@@repo.cache.store.keep">Keep a copy of every downloaded artifact</ng-container>
           </quader-checkbox>
+          <!-- The manual's page of a remote without a copy: what it serves, what holds the box, each format's cost (Q-UI-2177). -->
+          <p class="hint manual-link">
+            <a class="external-link" [href]="manual" target="_blank" rel="noopener" data-testid="cache-store-manual"
+              ><ng-container i18n="@@repo.cache.store.manual">What a repository without a copy serves</ng-container
+              ><span class="material-icons" aria-hidden="true">open_in_new</span
+              ><span class="visually-hidden" i18n="@@pkg.meta.new-tab">(opens in a new tab)</span></a
+            >
+          </p>
           @if (canChange() && !whyFixed()) {
             <div class="actions">
               <button class="btn btn-confirm" type="submit" [disabled]="!dirty() || saving()" [quaderBusy]="saving()">
@@ -372,6 +381,9 @@ export class CacheInvalidateDialog {
     }
     .storage {
       margin-block-end: var(--quader-space-5);
+    }
+    .manual-link {
+      margin-block: var(--quader-space-1) 0;
     }
     quader-error-notice {
       display: block;
@@ -413,6 +425,8 @@ export class RemoteCacheInvalidation {
   protected readonly dirty = computed(() => this.storeArtifacts() !== null && this.keep() !== this.storeArtifacts());
   protected readonly unsavedNote = $localize`:@@repo.settings.unsaved:Unsaved changes`;
   protected readonly keepName = $localize`:@@repo.cache.store.keep:Keep a copy of every downloaded artifact`;
+  /** The manual's page of a remote that keeps no copy, beside the box (Q-UI-2177). */
+  protected readonly manual = docHref('administer/remote-without-a-copy');
   /** What a cleared box costs, behind its help sign: every format's cost, and the format's own while nothing holds the box (Q-UI-2177). */
   protected readonly keepHelp = computed(() => {
     const every = $localize`:@@repo.cache.store.help:Without a copy, every download is fetched from the upstream again and streamed to the client: the upstream must answer each one, and the artifact is never scanned, counted or downloaded ahead.`;
@@ -482,7 +496,7 @@ export function costOf(format: string): string {
     case 'generic':
       return $localize`:@@repo.cache.store.cost-generic:Where the upstream has no checksum file, Quader then answers none of its own: the request is not found (404).`;
     case 'oci':
-      return $localize`:@@repo.cache.store.cost-oci:Images are then not scanned for vulnerabilities, and their signatures are not fetched from the upstream.`;
+      return $localize`:@@repo.cache.store.cost-oci:An image's signatures are then not fetched from the upstream.`;
     default:
       return '';
   }

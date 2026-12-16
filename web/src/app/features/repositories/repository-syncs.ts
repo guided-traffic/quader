@@ -28,9 +28,9 @@ const GIB = 1024 ** 3;
  * The closed section **Kept in sync** of a remote repository's settings (remote-curation.md R-CUR-018, R-CUR-020, R-CUR-027): details
  * on demand (R-UI-067). The interval of every sync of the repository in minutes, **Pause every sync** and the stored size at which
  * they start no run, saved on their own with the page's `ETag`; the address's fragment `#syncs` opens the section. The syncs themselves are set up and listed on the tab **Downloads**. A
- * caller who may not change the configuration reads the values. While the remote passes its artifacts through (`keepsNoCopy`), a line says
- * that the syncs download nothing; the values stay and act again once the repository keeps a copy (repositories-and-proxy.md Q-REPO-596,
- * api-and-ui.md Q-UI-2114).
+ * caller who may not change the configuration reads the values. While the remote passes its artifacts through (`keepsNoCopy`), the line
+ * under the interval says that the syncs download nothing, in place of what they download how often; the values stay and act again once
+ * the repository keeps a copy (repositories-and-proxy.md Q-REPO-596, api-and-ui.md Q-UI-2114).
  */
 @Component({
   selector: 'quader-repository-syncs',
@@ -49,11 +49,6 @@ const GIB = 1024 ** 3;
         @if (failure(); as e) {
           <quader-error-notice [error]="e" />
         }
-        @if (keepsNoCopy()) {
-          <p class="hint no-copy" data-testid="syncs-no-copy" i18n="@@syncs.settings.no-copy">
-            While this repository keeps no copy of downloaded artifacts, its syncs download nothing.
-          </p>
-        }
         <fieldset class="plain syncs-fields" [disabled]="!canChange() || saving()">
           <div class="field">
             <label class="field-label" for="syncs-interval" i18n="@@syncs.settings.interval">Run every this many minutes</label>
@@ -69,7 +64,7 @@ const GIB = 1024 ** 3;
               aria-describedby="syncs-interval-hint syncs-interval-error"
               (input)="minutes.set($any($event.target).value)"
             />
-            <p class="hint" id="syncs-interval-hint">{{ intervalText() }}</p>
+            <p class="hint" id="syncs-interval-hint" [attr.data-testid]="keepsNoCopy() ? 'syncs-no-copy' : null">{{ intervalText() }}</p>
             @if (minutesError(); as e) {
               <p class="field-error" id="syncs-interval-error">{{ e }}</p>
             }
@@ -132,9 +127,6 @@ const GIB = 1024 ** 3;
     .hint {
       margin: 0;
     }
-    .no-copy {
-      margin-block-end: var(--quader-space-3);
-    }
     #syncs-paused-hint {
       margin-block-end: var(--quader-space-3);
     }
@@ -190,10 +182,16 @@ export class RepositorySyncsSection {
       ? null
       : $localize`:@@syncs.settings.interval-error:Enter a whole number of minutes from 5 to 43,200 (30\u00a0days).`;
   });
-  /** The interval the field says, as the dialog of a sync says it: "every hour", "every 6 hours". */
-  protected readonly intervalText = computed(() =>
-    this.minutesError() ? syncIntervalSentence(this.current().intervalSeconds) : syncIntervalSentence(this.minutesValue() * 60),
-  );
+  /**
+   * The interval the field says, as the dialog of a sync says it: "every hour", "every 6 hours". While the repository keeps no copy the
+   * syncs download nothing, which the line says instead (Q-UI-2114).
+   */
+  protected readonly intervalText = computed(() => {
+    if (this.keepsNoCopy()) {
+      return $localize`:@@syncs.settings.no-copy:While this repository keeps no copy of downloaded artifacts, its syncs download nothing.`;
+    }
+    return this.minutesError() ? syncIntervalSentence(this.current().intervalSeconds) : syncIntervalSentence(this.minutesValue() * 60);
+  });
   /** The byte bound in bytes: the stored one while the field shows it, else the one typed; null for none, NaN for what is no size. */
   protected readonly bytesValue = computed<number | null>(() => {
     if (!this.gibChanged()) return this.current().maxBytes;

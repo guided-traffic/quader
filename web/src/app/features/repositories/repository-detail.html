@@ -363,6 +363,7 @@
               [format]="upstreamFormat"
               [fieldErrors]="errorsOf('upstream')"
               [edit]="true"
+              [keepsNoCopy]="storeArtifacts() === false"
             />
           </fieldset>
           <ng-container *ngTemplateOutlet="problems; context: { $implicit: 'upstream' }" />

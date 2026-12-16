@@ -441,8 +441,11 @@ describe('Repository edit form', () => {
   });
 
   it('R-REPO-044 a remote that passes its artifacts through holds the choices that need a stored copy read-only, each with the reason', async () => {
+    // The platforms of an image act only on what the remote downloads ahead.
+    const platforms = { type: 'array', items: { type: 'string' }, description: 'The platforms of a multi-platform image this repository downloads ahead.' };
+    const oci = { ...OCI_FORMAT, settingsSchema: { type: 'object', additionalProperties: false, properties: { platforms } } };
     const remote = (key: string, format: string) => (fake: FakeRepositoriesApi) => {
-      fake.formatsResult = [GENERIC_FORMAT, PACKAGE_FORMAT, OCI_FORMAT];
+      fake.formatsResult = [GENERIC_FORMAT, PACKAGE_FORMAT, oci];
       fake.repositories.push({
         key,
         project: 'web',
@@ -488,9 +491,17 @@ describe('Repository edit form', () => {
     );
     expect(r.root.querySelector<HTMLInputElement>('quader-repository-delivery .check-row input')!.checked).toBe(true);
     await openSection(r.fixture, r.root, 'Kept in sync');
+    // One sentence for the state: the line under the interval says that the syncs download nothing, not what they download how often.
     expect(text(r.root.querySelector('[data-testid="syncs-no-copy"]')!)).toBe(
       'While this repository keeps no copy of downloaded artifacts, its syncs download nothing.',
     );
+    expect(text(r.root.querySelector('quader-repository-syncs')!)).not.toContain('downloads what is new');
+    // Nothing is downloaded ahead: the probe's box and the platforms say so in place of what they download.
+    const ahead = 'While this repository keeps no copy of downloaded artifacts, nothing is downloaded ahead.';
+    expect(text(r.root.querySelector('[data-testid="probe-no-copy"]')!)).toBe(ahead);
+    await openSection(r.fixture, r.root, 'OCI (Docker) settings');
+    expect(text(r.root.querySelector('quader-format-settings')!)).toContain(ahead);
+    expect(text(r.root.querySelector('quader-format-settings')!)).not.toContain('downloads ahead.');
     await expectAccessible(r.root);
 
     // A package format's scanning needs no stored copy to block what it cannot check yet (Q-REPO-617): that box stays free.

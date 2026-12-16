@@ -109,6 +109,12 @@ import { RepositoryPropertySets } from '../property-sets/repository-property-set
 type LazySection = 'deb-keys' | 'deb-index' | 'ansible-imports' | 'ansible-tombstones' | 'service-accounts';
 
 /**
+ * The members of a format's settings that act only on what a remote downloads ahead (Q-REPO-596): Hugging Face's files of a commit and
+ * the platforms of an OCI image, which a mirror's passes also read and which a remote that keeps no copy cannot run.
+ */
+const AHEAD_ONLY: ReadonlySet<string> = new Set(['/huggingface/downloadFiles', '/oci/platforms']);
+
+/**
  * The settings page of a repository (R-UI-087, Q-UI-351, Q-UI-352): one column of sections, as the style guide's settings pages.
  * The key and the description at the top, the visibility, the upstream of a remote and the members of a virtual repository open
  * below, and every detail a closed section: the mirror, the format's settings, the access details, the administrator notes, the
@@ -544,7 +550,12 @@ export class RepositoryDetail implements HasUnsavedChanges {
   /** The nodes of the format's form: every setting but the upstream keys, which their own block shows. */
   protected readonly formatFormNodes = computed(() => {
     const keys = this.debKeysNode();
-    return keys ? this.settingNodes().filter((n) => n !== keys) : this.settingNodes();
+    const nodes = keys ? this.settingNodes().filter((n) => n !== keys) : this.settingNodes();
+    if (this.storeArtifacts() !== false) return nodes;
+    // A remote that keeps no copy downloads nothing ahead (Q-REPO-596): a member that only says what is downloaded ahead says that
+    // instead, one true sentence for the state (Q-UI-2114).
+    const ahead = $localize`:@@repo.no-copy.ahead:While this repository keeps no copy of downloaded artifacts, nothing is downloaded ahead.`;
+    return nodes.map((n) => (AHEAD_ONLY.has(n.pointer) ? { ...n, description: ahead } : n));
   });
   /** The form has a field of the format's settings beside the upstream keys. */
   protected readonly formatFormFields = computed(() => formatPartNodes(this.formatFormNodes(), 'settings').length > 0);
