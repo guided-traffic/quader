@@ -1,5 +1,6 @@
 import { Component, Injectable, inject, signal } from '@angular/core';
 import { DIALOG_DATA, DialogClose, DialogRef, DialogTitle, QuaderDialog } from './ui/dialog';
+import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ValueText, ValueTextView, valueText } from './value-list';
 
@@ -9,6 +10,8 @@ export interface ConfirmData {
   readonly lines: readonly (string | ValueText)[];
   /** A list under the paragraphs, for what the action affects. */
   readonly items?: readonly string[];
+  /** A link under the paragraphs to the place that changes what they warn of; following it leaves the question unanswered. */
+  readonly link?: ConfirmLink;
   readonly confirmLabel: string;
   /** The user must type this exactly before the action is enabled (R-UI-011, R-UI-020). */
   readonly typeToConfirm?: string;
@@ -18,6 +21,13 @@ export interface ConfirmData {
   readonly choice?: string;
   /** Whether the choice starts ticked; default false. */
   readonly choiceChecked?: boolean;
+}
+
+/** A link of a confirmation: its words and the router's address, with the fragment that opens a section there. */
+export interface ConfirmLink {
+  readonly text: string;
+  readonly commands: readonly string[];
+  readonly fragment?: string;
 }
 
 export interface ConfirmResult {
@@ -30,12 +40,15 @@ export interface ConfirmResult {
  */
 @Component({
   selector: 'quader-confirm-dialog',
-  imports: [DialogTitle, DialogClose, ValueTextView],
+  imports: [DialogTitle, DialogClose, RouterLink, ValueTextView],
   template: `
     <h2 quaderDialogTitle>{{ data.title }}</h2>
     <div class="dialog-body">
       @for (line of data.lines; track $index) {
         <p><quader-value-text [text]="asText(line)" /></p>
+      }
+      @if (data.link; as link) {
+        <p><a [routerLink]="link.commands" [fragment]="link.fragment" quaderDialogClose>{{ link.text }}</a></p>
       }
       @if (data.items; as items) {
         <ul class="items">

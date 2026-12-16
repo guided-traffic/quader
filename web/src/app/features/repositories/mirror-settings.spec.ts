@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
+import { of } from 'rxjs';
 import { ApiError } from '../../api/problem';
 import { FormatDescriptor, RepositoriesApi, Repository } from '../../api/repositories-api';
 import { SessionApi } from '../../api/session-api';
@@ -361,6 +362,22 @@ describe('Mirror settings of a remote repository', () => {
         formats: [GENERIC_FORMAT, NO_MIRROR],
       });
       expect(plain.tab).toBeUndefined();
+    });
+
+    it('R-REPO-050 the address #mirror, where a deletion in a mirror leads, opens the section Mirror', async () => {
+      const r = await renderScreen(RepositoryDetail, {
+        inputs: { project: 'web', key: 'npm-remote' },
+        providers: [{ provide: ActivatedRoute, useValue: { fragment: of('mirror'), snapshot: { fragment: 'mirror' } } }],
+        setup: (get) => {
+          const fake = get(RepositoriesApi) as FakeRepositoriesApi;
+          fake.formatsResult = [GENERIC_FORMAT, NPM];
+          fake.repositories.push(stored('mirror'));
+        },
+      });
+      await settle(r.fixture);
+      const section = r.root.querySelector<HTMLElement>('quader-disclosure#mirror')!;
+      expect(section.querySelector('.toggle')!.getAttribute('aria-expanded')).toBe('true');
+      expect(section.querySelector('quader-mirror-settings')).not.toBeNull();
     });
 
     it('R-REPO-050 R-UI-021 the stored document read and not touched is not a change (members at their defaults are not written)', async () => {

@@ -371,7 +371,9 @@
 
       <div class="details">
         @if (mirrorSection() && format(); as mirrorFormat) {
+          <!-- `#mirror` opens it: a deletion's question in a mirror links here (R-REPO-050). -->
           <quader-disclosure
+            id="mirror"
             i18n-heading="@@mirror.heading"
             heading="Mirror"
             i18n-hint="@@repo.settings.mirror-hint"

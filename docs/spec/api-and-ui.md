@@ -5348,10 +5348,19 @@ Priority: **MVP** · Covers: UI-012, UI-016
   types the folder name to confirm. Where the trash can applies (enabled, a local repository), the dialog says the items go there and
   for how many days they can be restored; elsewhere it says they are deleted for good (R-UI-014). After a delete the page shows the folder above; a folder delete
   that runs as a job shows the job's progress there (R-UI-042), and the list reloads when the job has ended.
+- In a remote in mode mirror the question says that the mirror's next pass fetches again what it covers
+  ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-050), with the link **Change what the mirror covers** to the
+  repository's settings at `#mirror`, which opens the section **Mirror**. A remote's tag is a cached document, not an item, so what a
+  person deletes there is an image, a manifest or a file; the section's **Mirror only these packages**, and for OCI its **Tags never
+  mirrored**, narrow what the next pass fetches. A reader without the repository's settings (the reduced view carries no mode) gets the
+  question without it.
 
 Acceptance criteria:
 
 - Deleting a folder with 150 items requires typing its name; the folder above no longer lists it after the job succeeds.
+- Deleting the image `library/alpine` of a mirror says that the next pass fetches it again and links to
+  `/projects/web/repositories/docker-mirror/settings#mirror`, which leaves the question unanswered; a pull-through remote's question has
+  neither (`repository-files.spec.ts`, the render `files-mirror-delete`).
 - An Owner of the project sees **Upload files** and **New folder** above a folder of a generic local repository and **Delete folder**
   in the folder's menu; a reader of the same project sees none of them.
 

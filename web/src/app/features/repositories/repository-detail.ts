@@ -3,8 +3,9 @@ import { TimePipe } from '../../shared/time-pipe';
 import { TechnicalDetails } from '../../shared/technical-details';
 import { LIVE_SLOW_MS, live } from '../../core/live-refresh';
 import { DocumentBlock } from '../../shared/document-block';
-import { Component, computed, effect, inject, input, resource, signal, untracked, viewChild } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Component, Injector, afterNextRender, computed, effect, inject, input, resource, signal, untracked, viewChild } from '@angular/core';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { newIdempotencyKey } from '../../api/client';
 import { collectAll } from '../../api/pagination';
 import { ApiError, FieldProblem } from '../../api/problem';
@@ -176,6 +177,8 @@ export class RepositoryDetail implements HasUnsavedChanges {
   private readonly deliveryRules = inject(DeliveryRulesApi);
   private readonly projectsApi = inject(ProjectsApi);
   private readonly router = inject(Router);
+  private readonly fragment = toSignal(inject(ActivatedRoute).fragment, { initialValue: null });
+  private readonly injector = inject(Injector);
   private readonly session = inject(SessionStore);
   private readonly notifier = inject(Notifier);
   private readonly confirm = inject(Confirm);
@@ -754,6 +757,14 @@ export class RepositoryDetail implements HasUnsavedChanges {
     effect(() => {
       const value = valueOf(this.loaded);
       if (value) untracked(() => this.adopt(value));
+    });
+    // `#mirror` (a deletion's question in a mirror, R-REPO-050) opens the section Mirror and brings it into view once it is shown.
+    effect(() => {
+      if (this.fragment() !== 'mirror' || !this.mirrorSection()) return;
+      untracked(() => {
+        this.mirrorOpen.set(true);
+        afterNextRender(() => document.getElementById('mirror')?.scrollIntoView?.({ block: 'start' }), { injector: this.injector });
+      });
     });
     // A repository its own page does not find is no place to go back to (R-UI-167).
     effect(() => {

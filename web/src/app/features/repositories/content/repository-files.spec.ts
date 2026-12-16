@@ -270,6 +270,50 @@ describe('The files of a repository', () => {
     expect(router.navigate).toHaveBeenCalledWith(['/projects', 'web', 'repositories', 'generic-local', 'files', 'releases', '1.0']);
   });
 
+  it('R-UI-011 R-REPO-050 deleting an image of a mirror says the next pass fetches it again and links to the mirror\'s settings; a pull-through remote\'s question does not', async () => {
+    const remote = (key: string, mode: 'mirror' | 'pullThrough') =>
+      ({ key, project: 'web', class: 'remote', format: 'oci', remote: { mode, url: 'https://registry-1.docker.io' } }) as never;
+    // A remote holds an image's manifests and blobs as items; its tags are cached documents, not items (formats/oci.md).
+    const image = 'library/alpine';
+    const seed = (key: string) => (f: FakeFilesApi) =>
+      f.tree.set(`web/${key}`, [
+        { path: 'library', kind: 'folder' },
+        { path: image, kind: 'folder' },
+        { path: `${image}/_manifests`, kind: 'folder' },
+        { path: `${image}/_manifests/sha256:${'a'.repeat(64)}`, kind: 'file', size: 1024 },
+      ]);
+    const mirror = await open('docker-mirror', image, (f, catalog) => {
+      catalog.repositories.push(remote('docker-mirror', 'mirror'));
+      seed('docker-mirror')(f);
+    });
+    mirror.root.querySelector<HTMLButtonElement>('button[aria-label="More actions for this folder"]')!.click();
+    await settle(mirror.fixture);
+    button(mirror.root.ownerDocument.body.querySelector('.menu')!, /Delete folder/).click();
+    await settle(mirror.fixture);
+    const body = mirror.root.ownerDocument.body;
+    expect(text(body)).toContain(
+      "This repository mirrors its upstream: the mirror's next pass fetches again what it covers. To keep it out, narrow what the mirror covers.",
+    );
+    const link = [...body.querySelectorAll<HTMLAnchorElement>('.quader-dialog a')].find((a) => text(a) === 'Change what the mirror covers')!;
+    expect(link.getAttribute('href')).toBe('/projects/web/repositories/docker-mirror/settings#mirror');
+    // Following it leaves the question unanswered: nothing is deleted.
+    link.click();
+    await settle(mirror.fixture);
+    expect(mirror.files.deleted).toEqual([]);
+    expect(body.querySelector('.quader-dialog')).toBeNull();
+
+    const pull = await open('docker-hub', image, (f, catalog) => {
+      catalog.repositories.push(remote('docker-hub', 'pullThrough'));
+      seed('docker-hub')(f);
+    });
+    pull.root.querySelector<HTMLButtonElement>('button[aria-label="More actions for this folder"]')!.click();
+    await settle(pull.fixture);
+    button(pull.root.ownerDocument.body.querySelector('.menu')!, /Delete folder/).click();
+    await settle(pull.fixture);
+    expect(text(document.body)).not.toContain('mirrors its upstream');
+    expect(document.body.querySelector('.quader-dialog a')).toBeNull();
+  });
+
   it('R-UI-013 a folder\'s menu offers a reader Copy to… alone; a file\'s offers Move to… to who may delete, and a move leads to the folder above', async () => {
     const reader = await open('generic-local', 'releases', undefined, (c) => c.action === 'read' || c.action === 'deploy');
     reader.root.querySelector<HTMLButtonElement>('[data-testid="folder-acts"]')!.click();

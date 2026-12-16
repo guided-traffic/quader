@@ -682,6 +682,12 @@ export class RepositoryContent {
     });
   }
 
+  /** A remote in mode mirror, as a reader of its settings sees it; the reduced view of a consumer carries no mode. */
+  private mirrored(): boolean {
+    const r = this.repository();
+    return !!r && !isConsumerView(r) && r.class === 'remote' && r.remote?.mode === 'mirror';
+  }
+
   protected settingsLink(): string[] {
     return ['/projects', this.project(), 'repositories', this.key(), 'settings'];
   }
@@ -739,11 +745,21 @@ export class RepositoryContent {
     } else {
       lines.push(deleteFate('file', trash));
     }
+    // A mirror's next pass fetches again what its settings cover (R-REPO-050): the question says so, and where to keep it out.
+    const mirrored = this.mirrored();
+    if (mirrored) {
+      lines.push(
+        $localize`:@@files.delete.mirror:This repository mirrors its upstream: the mirror's next pass fetches again what it covers. To keep it out, narrow what the mirror covers.`,
+      );
+    }
     const answer = await this.confirm.ask({
       title: $localize`:@@files.delete.title:Delete ${path}:path:?`,
       lines,
       confirmLabel: $localize`:@@files.delete.confirm:Delete`,
       typeToConfirm,
+      ...(mirrored && {
+        link: { text: $localize`:@@files.delete.mirror-settings:Change what the mirror covers`, commands: this.settingsLink(), fragment: 'mirror' },
+      }),
     });
     if (answer === null) return;
     try {

@@ -777,6 +777,28 @@ async function* hfUpload(page: Page): AsyncGenerator<string> {
 }
 
 /**
+ * Deleting an image a remote in mode mirror stored (R-REPO-050): the question says the mirror's next pass fetches it again and links to
+ * the mirror's settings, which open on the section Mirror. The render stack runs no pass, so the repository's mode is answered in the
+ * browser. By places: the German pass walks it.
+ */
+async function* mirrorDelete(page: Page): AsyncGenerator<string> {
+  await page.route(`**/api/v1/projects/${otherProject}/repositories/${remoteCache.key}`, (route) =>
+    amend<'Repository'>(route, (r) => ({ ...r, remote: r.remote && { ...r.remote, mode: 'mirror' } })),
+  );
+  await page.reload();
+  await page.locator('main').getByRole('button', { name: ui('files.folder-actions', locale) }).click();
+  await page.getByRole('menuitem', { name: ui('files.delete-folder', locale) }).click();
+  const link = page.locator('quader-confirm-dialog a');
+  await expect(link).toBeVisible();
+  yield 'delete-asked';
+  await link.click();
+  await expect(page.locator('main quader-disclosure#mirror quader-mirror-settings')).toBeVisible();
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+  yield 'mirror-settings';
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+}
+
+/**
  * A local model's page (formats/huggingface.md R-HF-037, models.ts seedLocalModel): its commits, each named by the branches and tags that
  * name it now, the create's commit no name names by its summary; then the commit main and v1.0 name, and the one named by its summary.
  * By the names the seed wrote, which are the same in German.
@@ -5246,6 +5268,15 @@ export const screens: readonly Screen[] = [
   // A remote that cached tags of an image of two platforms (W-24): a known size, a partial one and one that is not known. Its list is a
   // table from 1,024 px (Option e), in German too (repository-oci-cache-description).
   { id: 'repository-oci-cache', path: `${O}/repositories/${remoteCache.key}`, kinds: all, walk: rowOpened, tables: repositoryItems },
+  // An image of a remote in mode mirror deleted: the question says the next pass fetches it again and leads to the mirror's settings.
+  {
+    id: 'files-mirror-delete',
+    path: `${O}/repositories/${remoteCache.key}/files/${remoteImage.name}`,
+    kinds: ['admin'],
+    walk: mirrorDelete,
+    states: overlays('delete-asked'),
+    de: true,
+  },
   // A row opened on a page that starts to scroll by it (R-UI-215, the owner's list of 2026-12-02): no column of the list moves.
   { id: 'repository-oci-cache-expand', path: `${O}/repositories/${remoteCache.key}`, kinds: ['plain'], walk: expandHoldsColumns('quader-repository-items'), only: [1440, 390] },
   // A remote whose tag arrived by a background download after a HEAD of its manifest (W-25, R-REPO-065): listed, the size of the two
