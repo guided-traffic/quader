@@ -96578,8 +96578,8 @@
     </unit>
     <unit id="pkg.earlier.all-newest">
       <notes>
-        <note category="location">src/app/views/packages/earlier-images.ts:239</note>
-        <note category="location">src/app/views/packages/maven-builds.ts:146</note>
+        <note category="location">src/app/views/packages/earlier-images.ts:241</note>
+        <note category="location">src/app/views/packages/maven-builds.ts:148</note>
       </notes>
       <segment>
         <source>Show the <ph id="0" equiv="shown" disp="this.images().length"/> newest of <ph id="1" equiv="count" disp="this.count()"/></source>
@@ -96588,8 +96588,8 @@
     </unit>
     <unit id="pkg.earlier.all">
       <notes>
-        <note category="location">src/app/views/packages/earlier-images.ts:240</note>
-        <note category="location">src/app/views/packages/maven-builds.ts:147</note>
+        <note category="location">src/app/views/packages/earlier-images.ts:242</note>
+        <note category="location">src/app/views/packages/maven-builds.ts:149</note>
       </notes>
       <segment>
         <source>Show all <ph id="0" equiv="count" disp="this.count()"/></source>
@@ -96598,7 +96598,7 @@
     </unit>
     <unit id="pkg.earlier.caption">
       <notes>
-        <note category="location">src/app/views/packages/earlier-images.ts:243</note>
+        <note category="location">src/app/views/packages/earlier-images.ts:245</note>
       </notes>
       <segment>
         <source>Earlier images of this tag</source>
@@ -96607,7 +96607,7 @@
     </unit>
     <unit id="pkg.earlier.copy-digest">
       <notes>
-        <note category="location">src/app/views/packages/earlier-images.ts:244</note>
+        <note category="location">src/app/views/packages/earlier-images.ts:246</note>
       </notes>
       <segment>
         <source>Copy the digest</source>
@@ -96616,7 +96616,7 @@
     </unit>
     <unit id="pkg.earlier.pull-label">
       <notes>
-        <note category="location">src/app/views/packages/earlier-images.ts:245</note>
+        <note category="location">src/app/views/packages/earlier-images.ts:247</note>
       </notes>
       <segment>
         <source>Command for Docker: pull by digest</source>
@@ -96625,7 +96625,7 @@
     </unit>
     <unit id="pkg.earlier.copy-pull">
       <notes>
-        <note category="location">src/app/views/packages/earlier-images.ts:246</note>
+        <note category="location">src/app/views/packages/earlier-images.ts:248</note>
       </notes>
       <segment>
         <source>Copy the command for Docker: pull by digest</source>
@@ -96634,7 +96634,7 @@
     </unit>
     <unit id="pkg.earlier.col.replaced">
       <notes>
-        <note category="location">src/app/views/packages/earlier-images.ts:248</note>
+        <note category="location">src/app/views/packages/earlier-images.ts:250</note>
       </notes>
       <segment>
         <source>Replaced</source>
@@ -96643,8 +96643,8 @@
     </unit>
     <unit id="pkg.earlier.col.size">
       <notes>
-        <note category="location">src/app/views/packages/earlier-images.ts:249</note>
-        <note category="location">src/app/views/packages/maven-builds.ts:155</note>
+        <note category="location">src/app/views/packages/earlier-images.ts:251</note>
+        <note category="location">src/app/views/packages/maven-builds.ts:157</note>
       </notes>
       <segment>
         <source>Size</source>
@@ -96653,7 +96653,7 @@
     </unit>
     <unit id="pkg.earlier.col.platforms">
       <notes>
-        <note category="location">src/app/views/packages/earlier-images.ts:250</note>
+        <note category="location">src/app/views/packages/earlier-images.ts:252</note>
       </notes>
       <segment>
         <source>Platforms</source>
@@ -96662,7 +96662,7 @@
     </unit>
     <unit id="pkg.earlier.col.kept">
       <notes>
-        <note category="location">src/app/views/packages/earlier-images.ts:253</note>
+        <note category="location">src/app/views/packages/earlier-images.ts:255</note>
       </notes>
       <segment>
         <source>Kept</source>
@@ -96671,7 +96671,7 @@
     </unit>
     <unit id="pkg.earlier.col.kept-help">
       <notes>
-        <note category="location">src/app/views/packages/earlier-images.ts:254</note>
+        <note category="location">src/app/views/packages/earlier-images.ts:256</note>
       </notes>
       <segment>
         <source>An image no tag names is removed once the repository&apos;s retention of untagged images has passed since it was replaced and since its last pull by digest.</source>
@@ -96680,7 +96680,7 @@
     </unit>
     <unit id="pkg.earlier.details">
       <notes>
-        <note category="location">src/app/views/packages/earlier-images.ts:259</note>
+        <note category="location">src/app/views/packages/earlier-images.ts:261</note>
       </notes>
       <segment>
         <source>Digest of the image replaced <ph id="0" equiv="time" disp="formatTime(e.replacedAt)"/></source>
@@ -97580,7 +97580,7 @@
     </unit>
     <unit id="pkg.maven.builds.caption">
       <notes>
-        <note category="location">src/app/views/packages/maven-builds.ts:150</note>
+        <note category="location">src/app/views/packages/maven-builds.ts:152</note>
       </notes>
       <segment>
         <source>Earlier builds of this snapshot version</source>
@@ -97589,7 +97589,7 @@
     </unit>
     <unit id="pkg.maven.builds.copy-stamp">
       <notes>
-        <note category="location">src/app/views/packages/maven-builds.ts:151</note>
+        <note category="location">src/app/views/packages/maven-builds.ts:153</note>
         <note category="location">src/app/views/packages/package-version-view.ts:1296</note>
       </notes>
       <segment>
@@ -97599,7 +97599,7 @@
     </unit>
     <unit id="pkg.maven.builds.copy-pin">
       <notes>
-        <note category="location">src/app/views/packages/maven-builds.ts:152</note>
+        <note category="location">src/app/views/packages/maven-builds.ts:154</note>
       </notes>
       <segment>
         <source>Copy the version</source>
@@ -97608,7 +97608,7 @@
     </unit>
     <unit id="pkg.maven.builds.col.build">
       <notes>
-        <note category="location">src/app/views/packages/maven-builds.ts:154</note>
+        <note category="location">src/app/views/packages/maven-builds.ts:156</note>
       </notes>
       <segment>
         <source>Build</source>
@@ -97617,7 +97617,7 @@
     </unit>
     <unit id="pkg.maven.builds.col.uploader">
       <notes>
-        <note category="location">src/app/views/packages/maven-builds.ts:156</note>
+        <note category="location">src/app/views/packages/maven-builds.ts:158</note>
       </notes>
       <segment>
         <source>Deployed by</source>
@@ -97626,7 +97626,7 @@
     </unit>
     <unit id="pkg.maven.builds.details">
       <notes>
-        <note category="location">src/app/views/packages/maven-builds.ts:164</note>
+        <note category="location">src/app/views/packages/maven-builds.ts:166</note>
       </notes>
       <segment>
         <source>Stamp of build <ph id="0" equiv="number" disp="b.number"/></source>

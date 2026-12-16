@@ -194,7 +194,9 @@ export function earlierImagesOf(m: Readonly<Record<string, unknown>>): EarlierIm
       grid-template-columns: max-content minmax(0, 1fr);
       gap: var(--quader-space-2) var(--quader-space-3);
       margin: 0;
-      min-inline-size: min(24rem, calc(100vw - 4 * var(--quader-space-4)));
+      /* At most the card's content box (detail-popover.ts): the window less its gutters, the card's padding and its border of 1 px a
+         side; without the border the facts were 2 px wider than the card at 390 px and the card scrolled sideways by them. */
+      min-inline-size: min(24rem, calc(100vw - 4 * var(--quader-space-4) - 2px));
     }
     .earlier-facts dt {
       color: var(--quader-text-muted);
