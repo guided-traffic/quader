@@ -27,7 +27,6 @@ const (
 // R-BAK-004).
 func TestCIMigration(t *testing.T) {
 	st := getStack(t)
-	ensureRuntimeRole(t, st)
 	_, _, admin := migrated(t, st)
 	ctx := context.Background()
 

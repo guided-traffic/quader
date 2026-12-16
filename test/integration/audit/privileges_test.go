@@ -28,7 +28,7 @@ func wantState(t *testing.T, c *pgx.Conn, code, sql string) {
 // append and read, and the role can neither change nor delete an audit row nor
 // shorten the retention.
 func TestR_OPS_015_TheRuntimeRoleAppendsAndCannotChangeOrDeleteAuditRows(t *testing.T) {
-	e := newMigratedEnv(t)
+	e := newEnv(t)
 	rt := e.openWith(e.runtimeCfg())
 	w, _, _ := e.writer(rt, auditCfg(), time.Now)
 	store := audit.NewStore(rt)

@@ -18,7 +18,6 @@ import (
 // guard now locks the repositories FOR SHARE before it reads, so the write waits and is refused (AI006).
 func TestR_REPO_060_AMemberWriteAndAMoveOfItsRepositoryAreSerialisedByTheDatabase(t *testing.T) {
 	st := getStack(t)
-	ensureRuntimeRole(t, st)
 	_, name, admin := migrated(t, st)
 	const web, shop = "bbbbbbbb-0000-0000-0000-000000000001", "bbbbbbbb-0000-0000-0000-000000000002"
 	mustExec(t, admin, "INSERT INTO quader.project (id, key, display_name) VALUES ($1, 'web', 'Web'), ($2, 'shop', 'Shop')", web, shop)

@@ -18,7 +18,6 @@ import (
 // is not queued or running and whose take-ups are not spent, and no other. The statements are read from the query files, so the test follows them.
 func TestR_TF_024_TheDocumentationStatementsReadTheirIndexes(t *testing.T) {
 	st := getStack(t)
-	ensureRuntimeRole(t, st)
 	_, _, admin := migrated(t, st)
 	ctx := context.Background()
 	mustExec(t, admin, "SET search_path = quader, public")

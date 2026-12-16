@@ -100,8 +100,8 @@ type env struct {
 func newEnv(t *testing.T) *env { return openEnv(t, false) }
 
 // newMigratedEnv creates the database by migrating it with the retention of the default configuration, the runtime role
-// quader_app in place first: a test of what the migrations grant the runtime role (Q-OPS-4) reads a database the migrations made
-// with the role there, which a clone of a template made before the role existed is not.
+// quader_app in place first: the tests of the partitions read what the migration creates at the time of its run, which a clone
+// of the day's template does not show.
 func newMigratedEnv(t *testing.T) *env { return openEnv(t, true) }
 
 func openEnv(t *testing.T, migrate bool) *env {
@@ -109,11 +109,8 @@ func openEnv(t *testing.T, migrate bool) *env {
 	st := getStack(t)
 	name := "quader_audit_" + randHex(5)
 	if migrate {
-		// The migrations grant the schema to quader_app only if the role exists when they run
-		// (two-role mode creates it first, 00001_foundation.sql). On a fresh cluster the first
-		// test of the package would otherwise migrate without the grant and the runtime role
-		// would not see the schema (the missing USAGE reads as "relation does not exist").
-		ensureRuntimeRole(t, st)
+		// The migrations grant the schema to quader_app only if the role exists when they run (00001_foundation.sql).
+		testenv.EnsureRuntimeRole(t)
 		maint := st.admin(t, "postgres")
 		if _, err := maint.Exec(context.Background(), "CREATE DATABASE "+name+" "+testenv.NewDatabase); err != nil {
 			t.Fatalf("create database: %v", err)
@@ -177,9 +174,9 @@ func (e *env) openWith(cfg config.Database) *postgres.DB {
 // INSERT and SELECT on audit_event and nothing more (Q-OPS-4).
 func (e *env) runtimeCfg() config.Database {
 	e.t.Helper()
-	ensureRuntimeRole(e.t, e.st)
 	c := e.cfg
-	c.UsernameFile, c.PasswordFile = writeFile(e.t, "username", "quader_app\n"), writeFile(e.t, "password", "quader-app-it\n")
+	c.UsernameFile = writeFile(e.t, "username", testenv.RuntimeRole+"\n")
+	c.PasswordFile = writeFile(e.t, "password", testenv.RuntimeRolePassword+"\n")
 	c.Preflight.AllowSuperuser = false
 	return c
 }
@@ -187,40 +184,17 @@ func (e *env) runtimeCfg() config.Database {
 // runtimeConn is a plain connection as quader_app.
 func (e *env) runtimeConn() *pgx.Conn {
 	e.t.Helper()
-	ensureRuntimeRole(e.t, e.st)
 	cfg, err := pgx.ParseConfig(testenv.PgDSN(e.t, e.db))
 	if err != nil {
 		e.t.Fatal(err)
 	}
-	cfg.User, cfg.Password = "quader_app", "quader-app-it"
+	cfg.User, cfg.Password = testenv.RuntimeRole, testenv.RuntimeRolePassword
 	conn, err := pgx.ConnectConfig(context.Background(), cfg)
 	if err != nil {
 		e.t.Fatalf("connect as quader_app: %v", err)
 	}
 	e.t.Cleanup(func() { _ = conn.Close(context.Background()) })
 	return conn
-}
-
-// ensureRuntimeRole creates the cluster-wide runtime role like the other
-// integration packages do; it is never dropped.
-func ensureRuntimeRole(t testing.TB, st stack) {
-	t.Helper()
-	admin := st.admin(t, "postgres")
-	for range 5 {
-		_, err := admin.Exec(context.Background(), `DO $$ BEGIN
-			IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'quader_app') THEN
-				CREATE ROLE quader_app LOGIN PASSWORD 'quader-app-it';
-			END IF;
-		END $$`)
-		if err == nil {
-			_, err = admin.Exec(context.Background(), `ALTER ROLE quader_app LOGIN PASSWORD 'quader-app-it'`)
-		}
-		if err == nil {
-			return
-		}
-		time.Sleep(100 * time.Millisecond) // a parallel package created it at the same moment
-	}
-	t.Fatal("could not create the runtime role quader_app")
 }
 
 func scalar[T any](t testing.TB, c *pgx.Conn, sql string, args ...any) T {

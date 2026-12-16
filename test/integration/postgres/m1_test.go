@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/backup/tables"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 // m1Tables are the tables of the M1 migrations (00006_audit to 00012_endpoints)
@@ -78,7 +79,6 @@ func wantRestrict(t testing.TB, c *pgx.Conn, sql string, args ...any) {
 // and the audit partitions with their privileges.
 func TestM1Migrations(t *testing.T) {
 	st := getStack(t)
-	ensureRuntimeRole(t, st)
 	_, _, admin := migrated(t, st)
 
 	t.Run("R-BAK-004 every M1 table exists and carries the export class of the specification", func(t *testing.T) {
@@ -317,7 +317,7 @@ func TestM1Migrations(t *testing.T) {
 // migration fixed, so they must work wherever the schema is.
 func TestM1AuditFunctionsFollowTheSchema(t *testing.T) {
 	st := getStack(t)
-	ensureRuntimeRole(t, st)
+	testenv.EnsureRuntimeRole(t)
 	name, admin := st.newDatabase(t)
 	cfg := st.config(t, name)
 	cfg.Schema = "access_core"

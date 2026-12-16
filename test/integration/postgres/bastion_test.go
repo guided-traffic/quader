@@ -24,7 +24,6 @@ const (
 // files against the migrated schema (R-BAS-004, R-BAS-005, R-BAS-010, R-BAS-015, R-HA-018, R-BAK-004).
 func TestBastionMigration(t *testing.T) {
 	st := getStack(t)
-	ensureRuntimeRole(t, st)
 	_, _, admin := migrated(t, st)
 	ctx := context.Background()
 

@@ -154,27 +154,43 @@ func ensureTemplate(ctx context.Context, maintDSN string, cfg config.Database, s
 	return name, true, nil
 }
 
-// runtimeRole and runtimeRolePassword are the runtime login of the two-role mode (R-HA-014) on the stacks' PostgreSQL. The role
+// RuntimeRole and RuntimeRolePassword are the runtime login of the two-role mode (R-HA-014) on the stacks' PostgreSQL. The role
 // is cluster-wide and never dropped: the databases of every run hold privileges on it.
 const (
-	runtimeRole         = "quader_app"
-	runtimeRolePassword = "quader-app-it" //nolint:gosec // G101: the fixed password of the test stacks' runtime role, which the areas log in with
+	RuntimeRole         = "quader_app"
+	RuntimeRolePassword = "quader-app-it" //nolint:gosec // G101: the fixed password of the test stacks' runtime role, which the areas log in with
 )
 
-// ensureRuntimeRole creates runtimeRole before a template is migrated, as a two-role installation creates it before its migration
-// Job: the migrations grant it the schema, the tables and the audit functions only if it exists when they run (00001_foundation.sql,
-// 00005, 00006, 00050). A template migrated on a server without it gave every clone a runtime role with no privilege at all, and
-// whether it had one depended on which test process reached a fresh server first (the area postgres in CI's shard c, 2026-12-16).
-// A test that creates the role at the same moment is no error.
+// EnsureRuntimeRole creates RuntimeRole on the stack's server if it has none. A clone of the template needs no call: the template's
+// builder created the role first. A test that runs the migrations into a database of its own calls it before, as a two-role
+// installation creates the role before its migration Job.
+func EnsureRuntimeRole(tb testing.TB) {
+	tb.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	maint, err := pgx.Connect(ctx, PgDSN(tb, "postgres"))
+	if err != nil {
+		tb.Fatalf("connect to PostgreSQL: %v", err)
+	}
+	defer func() { _ = maint.Close(context.Background()) }()
+	if err := ensureRuntimeRole(ctx, maint); err != nil {
+		tb.Fatal(err)
+	}
+}
+
+// ensureRuntimeRole creates RuntimeRole before a template is migrated: the migrations grant it the schema, the tables and the audit
+// functions only if it exists when they run (00001_foundation.sql, 00005, 00006, 00050). A template migrated on a server without it
+// gave every clone a runtime role with no privilege at all, and whether it had one depended on which test process reached a fresh
+// server first (the area postgres in CI's shard c, 2026-12-16). Another process that creates the role at the same moment is no error.
 func ensureRuntimeRole(ctx context.Context, maint *pgx.Conn) error {
 	_, err := maint.Exec(ctx, `DO $$ BEGIN
-		IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '`+runtimeRole+`') THEN
-			CREATE ROLE `+runtimeRole+` LOGIN PASSWORD '`+runtimeRolePassword+`';
+		IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '`+RuntimeRole+`') THEN
+			CREATE ROLE `+RuntimeRole+` LOGIN PASSWORD '`+RuntimeRolePassword+`';
 		END IF;
 	EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL;
 	END $$`)
 	if err != nil {
-		return fmt.Errorf("create the runtime role %s: %w", runtimeRole, err)
+		return fmt.Errorf("create the runtime role %s: %w", RuntimeRole, err)
 	}
 	return nil
 }

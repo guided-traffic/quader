@@ -13,7 +13,6 @@ import (
 // keep a grant from naming the anonymous principal.
 func TestVisibilityMigrations(t *testing.T) {
 	st := getStack(t)
-	ensureRuntimeRole(t, st)
 	_, _, admin := migrated(t, st)
 
 	t.Run("R-AUTHZ-033 everything is private after the step, and the default level is a table with its row", func(t *testing.T) {

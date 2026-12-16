@@ -64,7 +64,6 @@ func statement(t *testing.T, file, name string) (string, []string) {
 
 func TestCIIssuanceIndexes(t *testing.T) {
 	st := getStack(t)
-	ensureRuntimeRole(t, st)
 	_, _, admin := migrated(t, st)
 	ctx := context.Background()
 	mustExec(t, admin, "SET search_path = quader, public")

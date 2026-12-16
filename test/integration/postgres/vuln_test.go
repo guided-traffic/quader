@@ -21,7 +21,6 @@ const (
 // tests of the work packages.
 func TestVulnMigration(t *testing.T) {
 	st := getStack(t)
-	ensureRuntimeRole(t, st)
 	_, _, admin := migrated(t, st)
 
 	t.Run("R-VULN-026 the export classes: findings and their events are data, the public data is transient", func(t *testing.T) {

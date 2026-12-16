@@ -11,37 +11,11 @@ import (
 
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/test/integration/testenv"
 )
-
-// ensureRuntimeRole creates the two-role setup's runtime login (quader_app,
-// R-HA-014) if the cluster has none. Roles are cluster-wide and the databases of
-// other tests hold privileges on it, so the role is never dropped; creating it
-// early only makes later migrations of other databases grant and revoke on it,
-// which is what a two-role deployment does.
-func ensureRuntimeRole(t *testing.T, st stack) {
-	t.Helper()
-	admin := st.admin(t, "postgres")
-	ctx := ctxT(t, 10*time.Second)
-	for range 5 {
-		_, err := admin.Exec(ctx, `DO $$ BEGIN
-			IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'quader_app') THEN
-				CREATE ROLE quader_app LOGIN PASSWORD 'quader-app-it';
-			END IF;
-		END $$`)
-		if err == nil {
-			_, err = admin.Exec(ctx, `ALTER ROLE quader_app LOGIN PASSWORD 'quader-app-it'`)
-		}
-		if err == nil {
-			return
-		}
-		time.Sleep(100 * time.Millisecond) // a parallel package created it at the same moment
-	}
-	t.Fatal("could not create the runtime role quader_app")
-}
 
 func TestBookkeepingPrivileges(t *testing.T) {
 	st := getStack(t)
-	ensureRuntimeRole(t, st)
 	cfg, _, admin := migrated(t, st)
 
 	priv := func(table, p string) bool {
@@ -73,10 +47,10 @@ func TestBookkeepingPrivileges(t *testing.T) {
 		t.Helper()
 		dir := t.TempDir()
 		user, pass := filepath.Join(dir, "username"), filepath.Join(dir, "password")
-		if err := os.WriteFile(user, []byte("quader_app\n"), 0o600); err != nil {
+		if err := os.WriteFile(user, []byte(testenv.RuntimeRole+"\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(pass, []byte("quader-app-it\n"), 0o600); err != nil {
+		if err := os.WriteFile(pass, []byte(testenv.RuntimeRolePassword+"\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		c := cfg

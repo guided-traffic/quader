@@ -17,7 +17,6 @@ import (
 // prefer the index, a few hundred kilobytes.
 func TestR_REPO_052_TheByteBoundReadsTheRepositorysDeltasByIndex(t *testing.T) {
 	st := getStack(t)
-	ensureRuntimeRole(t, st)
 	_, _, admin := migrated(t, st)
 	ctx := context.Background()
 	mustExec(t, admin, "SET search_path = quader, public")

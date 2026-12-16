@@ -16,7 +16,6 @@ import (
 // guards that the database enforces whatever the API checked.
 func TestProjectsMigration(t *testing.T) {
 	st := getStack(t)
-	ensureRuntimeRole(t, st)
 	_, _, admin := migrated(t, st)
 
 	t.Run("R-AUTHZ-026 the project tables exist with the export class data and project.version is a revision column", func(t *testing.T) {

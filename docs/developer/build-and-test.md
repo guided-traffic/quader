@@ -868,8 +868,8 @@ the tenth of the ten requests.
 Eight areas still created a database for each environment (`newEnv`, `stack.New`) and migrated it from scratch, 2 to 4 s each
 under load. Their environments are clones of the test process's migrated template now (`testenv.MigratedDatabase`, tens of
 milliseconds), with the template's audit retention of 365 days that `stack.New`, `login` and `bastioniface` set themselves before.
-Four tests of `audit` keep a database migrated for them (`newMigratedEnv`): the partitions' tests read what the migration creates,
-and the privilege test needs the grants a migration gives the runtime role only when the role exists. Three alternating runs of each
+Three tests of `audit` keep a database migrated for them (`newMigratedEnv`): the partitions' tests read what the migration creates.
+Three alternating runs of each
 whole area (`run.sh -count=1 ./test/integration/<area>/`, load 17 to 76), in seconds of the package:
 
 | Area | Before | After | Test and Release 49097373643 (shard) | Derived for it |
@@ -1525,7 +1525,7 @@ What a test does to a stack as a whole, so that two runs on one stack act on eac
 | `valkey` (`TestFailover`, `TestFlightLockFailover`, `helpers_test.go`), `smoke` (`TestValkeyClientFollowsASentinelFailover`) | forces Sentinel failovers of the stack's one Valkey: every other run's clients lose the primary for seconds |
 | `valkey` (`breaker_test.go`, `flight_test.go`) | `CLIENT PAUSE 3500 WRITE` on the primary: every write of every run waits; `TestR_HA_057_SlowValkeyBoundsEachRequest` pauses `ALL` commands for 1.5 s four times in about 7 s |
 | `valkey` (`failover_test.go`) | `ACL SETUSER` on the Sentinels and data nodes; `smoke` resets the `ACL LOG` and expects it empty afterwards |
-| `postgres` (`bookkeeping_test.go`), `audit` (`env_test.go`), the template's builder (`template.go`) | create and alter the server-wide role `quader_app` with a fixed name and password; it is never dropped |
+| the template's builder and `EnsureRuntimeRole` (`template.go`, called by `postgres` and `audit` before a migration of their own) | create the server-wide role `quader_app` with a fixed name and password; it is never dropped |
 | every suite with replicas (pools of up to 8 connections each, plus lease sessions) | share the one server's `max_connections` (200, `compose.yaml`); two runs' pools together can use them up, and the next connection is refused |
 | every suite | writes to the two buckets of the one SeaweedFS (each under its own prefix, removed at the end); the 100 volumes of SeaweedFS are shared, and a run that fills them fails every run after it |
 | every suite on the harness (`testenv.NewStack`) | clones the stack's one migrated template of the day; a run of a checkout with other migration files makes the template of its own files and drops the other, so the next run of the first checkout makes its own again (one migration, about 0.6 s); a run that still clones a dropped template asks for the template again ([template.go](../../test/integration/testenv/template.go)) |
@@ -1616,7 +1616,7 @@ the two-role mode's grants whichever test process reached a fresh server first. 
 A changed migration during development changes the hash: the next stack makes a new template and the old one is dropped; nothing has
 to be cleaned by hand. Between runs each instance's PostgreSQL holds one template, about 17 MB. What tests the migrations or restores
 into fresh databases does not use it: the migration tests of `postgres` (`newDatabase`, the rest clone through `migrated`), the
-`quader migrate` of `server` and `tls`, the restore targets of `backup` (empty, `StackOptions.Empty`), the tests of `audit` that read what a migration creates or grants (`newMigratedEnv`), and `uploads` with
+`quader migrate` of `server` and `tls`, the restore targets of `backup` (empty, `StackOptions.Empty`), the tests of `audit` that read what a migration creates (`newMigratedEnv`), and `uploads` with
 its own template. The areas with a database of their own and no stack clone it as well (`testenv.MigratedDatabase`): `authz`, `audit`,
 `backup` (`newInstall`, `newTwin`), `bastioniface`, `bastionreg`, `blob`, `coordination`, `files`, `identity`, `login`, `proxy`,
 `repository`, `virtual`, and the access API of [test/integration/stack](../../test/integration/stack) that `authz`, `audit`, `login`,
