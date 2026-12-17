@@ -16183,10 +16183,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CARGO
 
-28 questions on [spec/formats/cargo.md](spec/formats/cargo.md).
+33 questions on [spec/formats/cargo.md](spec/formats/cargo.md).
 
 <details>
-<summary>Q-CARGO: 28 questions</summary>
+<summary>Q-CARGO: 33 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16218,6 +16218,11 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CARGO-26](spec/formats/cargo.md#q-cargo-26--no-wrapper-and-no-build-record) | No wrapper and no build record | Decided by the development agent on 2026-12-17 | (a) No wrapper: the setup's snippets and Cargo itself | — |
 | [Q-CARGO-27](spec/formats/cargo.md#q-cargo-27--cksum-and-pubtime-are-quaders) | `cksum` and `pubtime` are Quader's | Decided by the development agent on 2026-12-17 | (a) Quader computes `cksum` from the bytes it stores and writes `pubtime` at the publish | — |
 | [Q-CARGO-28](spec/formats/cargo.md#q-cargo-28--one-e2e-set-of-two-cases-in-the-official-rust-image) | One e2e set of two cases in the official Rust image | Decided by the development agent on 2026-12-17 | (a) The set `cargo`: one case of publish, build through the virtual, yank and a locked build, one of a refused token; the image `rust:1.100.1-slim-trixie` by digest | — |
+| [Q-CARGO-29](spec/formats/cargo.md#q-cargo-29--the-rule-libraries-are-four-leaves-below-the-format) | The rule libraries are four leaves below the format | Decided by the development agent on 2026-12-17 | (a) Leaves `internal/formats/cargo/names`, `semver`, `index` and `crate` | — |
+| [Q-CARGO-30](spec/formats/cargo.md#q-cargo-30--requirements-are-the-semver-crate-1027s-grammar-and-matching) | Requirements are the semver crate 1.0.27's grammar and matching | Decided by the development agent on 2026-12-17 | (a) The crate's grammar and matching, as `src/parse.rs` and `src/eval.rs` of 1.0.27 write them; a bound of 1,024 bytes | — |
+| [Q-CARGO-31](spec/formats/cargo.md#q-cargo-31--cargotoml-is-scanned-for-its-nesting-and-its-keys-before-burntsushitoml-parses-it) | `Cargo.toml` is scanned for its nesting and its keys before BurntSushi/toml parses it | Decided by the development agent on 2026-12-17 | (a) One linear scan of keys, strings, comments, arrays and inline tables: 32 levels, 32 parts a key, 32,768 parts in the paths of all keys | — |
+| [Q-CARGO-32](spec/formats/cargo.md#q-cargo-32--a-crate-holds-no-link) | A `.crate` holds no link | Decided by the development agent on 2026-12-17 | (a) No link of any kind; directories and files below the folder only | — |
+| [Q-CARGO-33](spec/formats/cargo.md#q-cargo-33--the-publish-json-is-checked-where-a-value-names-a-crate-a-version-or-a-kind) | The publish JSON is checked where a value names a crate, a version or a kind | Decided by the development agent on 2026-12-17 | (a) The name, the version, each dependency's name, renamed key, requirement and kind, and `rust_version`; feature names, `target` and the screens' texts as sent | — |
 
 </details>
 

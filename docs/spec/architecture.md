@@ -474,6 +474,9 @@ Normative rules:
      the standard library (npm and NuGet each have one).
      The four NuGet rule libraries (`id`, `version`, `nupkg`, `nuspec`) are leaves by list entry: the format, its data port and its jobs share one parser, and the layer
      rule keeps their imports to `errs`, the standard library and each other.
+     The four Cargo rule libraries are leaves by list entry too: `formats/cargo/names`, `formats/cargo/semver`, `formats/cargo/index` and
+     `formats/cargo/crate` (crates.io's names and the index paths, versions and Cargo's requirements, the publish frame and the index line,
+     the `.crate` and its `Cargo.toml`, [formats/cargo.md](formats/cargo.md) R-CARGO-004 to R-CARGO-007, R-CARGO-010, Q-CARGO-29).
 
   No lower layer imports a higher one. Format packages reach storage only through the host interface
   (R-ARCH-009), so the diagram has no arrow from `formats` to `blob`.
@@ -770,6 +773,7 @@ quader/
 │   │   ├── catalog/             # the format catalog: facts, name rule, exposure (leaf layer, Q-ARCH-188)
 │   │   ├── untrusted/           # resource limits and bounded readers for untrusted content (R-ARCH-028; leaf layer, Q-VULN-23)
 │   │   ├── chartarchive/        # what the formats oci and helm read of a Helm chart: the files at its archive's root, its image list, its provenance (leaf layer, Q-ARCH-1195, Q-ARCH-1210)
+│   │   ├── cargo/               # Cargo registries (formats/cargo.md); names/ semver/ index/ crate/ Cargo's rules: names, versions and requirements, the publish and its line, the .crate (leaf layer)
 │   │   ├── formattest/          # conformance kit, in-memory Host (Q-ARCH-216)
 │   │   │   ├── crafted/         # generators of the hostile inputs of check 6 (standard library only)
 │   │   │   └── testformat/      # the kit's own test format and its defects

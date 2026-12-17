@@ -251,6 +251,15 @@ func layerTable() []layerRule {
 		{"internal/formats/maven/pom", layerLeaf},
 		{"internal/formats/maven/metadata", layerLeaf},
 		{"internal/formats/maven/jar", layerLeaf},
+		// The Cargo rule libraries import only errs, internal/formats/untrusted, internal/formats/versionkey, BurntSushi/toml (cargo/crate
+		// alone, for Cargo.toml), the standard library and each other: crates.io's names, the canonical name and the index paths
+		// (names), versions and Cargo's requirements (semver), the publish frame, its JSON and the index line (index) and the .crate
+		// with its Cargo.toml (crate). Leaves so that the format (edge) and its data port read a crate one way (formats/cargo.md
+		// R-CARGO-004, R-CARGO-005, R-CARGO-007, R-CARGO-010, Q-CARGO-29).
+		{"internal/formats/cargo/names", layerLeaf},
+		{"internal/formats/cargo/semver", layerLeaf},
+		{"internal/formats/cargo/index", layerLeaf},
+		{"internal/formats/cargo/crate", layerLeaf},
 		{"internal/auth/scope", layerLeaf},
 		// The CI federation's pure parts (R-CI-004, R-CI-010 to R-CI-014): reason names, the claim engine
 		// and the subject-token validation import only the standard library and each other, so that the

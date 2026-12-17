@@ -1,6 +1,7 @@
 # Cargo registries
 
-Status: specified on 2026-12-17 for block D's Cargo row; nothing of it is built. Every requirement names the package of
+Status: specified on 2026-12-17 for block D's Cargo row; R-CARGO-005 is built, R-CARGO-004, R-CARGO-006, R-CARGO-007 and R-CARGO-010
+in part (CARGO-2: the rule libraries), the rest not. Every requirement names the package of
 [cargo-plan.md](../../projektplan/plans/cargo-plan.md) that builds it (`CARGO-<n>`); one package changes the platform (CARGO-1, a bare
 token on Cargo's routes), and the plan's table says why. Facts marked [V] were read in the code at `9c2924ad3` (2026-12-17).
 
@@ -200,7 +201,9 @@ Acceptance criteria:
 ### R-CARGO-004 · Crate names
 Priority: **P2** · Covers: PKG-CARGO-002
 
-Status: **Not built** (package CARGO-2).
+Status: **Partly built** (CARGO-2: the rules, the canonical name, the index path and the storage path,
+[names.go](../../../internal/formats/cargo/names/names.go), unit `TestR_CARGO_004_*`; not built: the refusal of a second spelling,
+`409 cargo_name_taken`, and its integration case (CARGO-3)).
 
 - **A name** is what crates.io allows (Q-CARGO-6), the Book's list [V-doc] `registry-index.md`: ASCII letters, digits, `-` and `_`, the
   first a letter, at most 64 characters, and not a reserved name of Windows (`con`, `prn`, `aux`, `nul`, `com1` to `com9`, `lpt1` to
@@ -223,7 +226,8 @@ Acceptance criteria:
 ### R-CARGO-005 · Versions and version requirements
 Priority: **P2** · Covers: PKG-CARGO-002
 
-Status: **Not built** (package CARGO-2).
+Status: **Built** (CARGO-2): [version.go](../../../internal/formats/cargo/semver/version.go),
+[req.go](../../../internal/formats/cargo/semver/req.go); unit `TestR_CARGO_005_*`.
 
 - **A version** is a Semantic Versioning 2.0 version: `MAJOR.MINOR.PATCH`, a pre-release and build metadata as SemVer allows, no leading
   `v`, no leading zero, at most 128 bytes. Anything else answers `400 cargo_invalid_version` at a publish.
@@ -233,18 +237,25 @@ Status: **Not built** (package CARGO-2).
 - **A version requirement** is Cargo's grammar ([V-doc] `specifying-dependencies.md`), parsed by the format's own leaf (Q-CARGO-7):
   comparators joined by `,`, each one of `^`, `~`, `=`, `>`, `>=`, `<`, `<=` and a partial version, a bare partial version read as `^`,
   and the wildcards `*`, `1.*`, `1.2.*`; the caret's bound is the left-most non-zero part (`^0.2.3` is `>=0.2.3, <0.3.0`). A pre-release
-  matches only a comparator of the same `MAJOR.MINOR.PATCH` that names a pre-release; build metadata is ignored.
+  matches only a comparator of the same `MAJOR.MINOR.PATCH` that names a pre-release; build metadata is ignored. The grammar and the
+  matching are those of the semver crate 1.0.27, which Cargo 0.101.0 pins ([V-doc] `Cargo.toml`; Q-CARGO-30): `x` and `X` as wildcards,
+  spaces only, at most 32 comparators, and an operator before a wildcard keeps the operator (`>=1.*` is `>=1`); Quader adds a bound of
+  1,024 bytes. A rust-version is a partial version without an operator, a pre-release or build metadata (`1.70`).
+- **The sort key** of a version (R-API-029) encodes the precedence, so a byte comparison of two keys orders the versions.
 
 Acceptance criteria:
 
 - Unit (`cargo/semver`, `TestR_CARGO_005_…`): the Book's tables of default, caret, tilde, wildcard and comparison requirements, each
   bound; `1.0.0-alpha` against `1.0`, `>=1.0.0-alpha` and `1.0.0-beta`; the order of a list of releases, pre-releases and build metadata;
-  `v1.0.0`, `1.0`, `01.0.0` refused.
+  `v1.0.0`, `1.0`, `01.0.0` refused; the semver crate 1.0.27's own cases of `tests/test_version.rs` and `tests/test_version_req.rs`; a
+  fuzz target of both parsers.
 
 ### R-CARGO-006 · An index file
 Priority: **P2** · Covers: PKG-CARGO-002, PKG-CARGO-012
 
-Status: **Not built** (package CARGO-3).
+Status: **Partly built** (CARGO-2: the line, its encoding and its reading,
+[line.go](../../../internal/formats/cargo/index/line.go), unit `TestR_CARGO_006_*`; not built: the index file, its answer and its filter
+(CARGO-3)).
 
 - **One line per version**, a JSON object and `\n`, the versions in the order they were published. The fields are the Book's
   ([V-doc] `registry-index.md`): `name`, `vers`, `deps` (each `name`, `req`, `features`, `optional`, `default_features`, `target`,
@@ -270,13 +281,16 @@ Acceptance criteria:
 ### R-CARGO-007 · A `.crate` and what is read of it
 Priority: **P2** · Covers: PKG-CARGO-006
 
-Status: **Not built** (packages CARGO-2, CARGO-3).
+Status: **Partly built** (CARGO-2: the reader, its bounds, `Cargo.toml` and its check,
+[crate.go](../../../internal/formats/cargo/crate/crate.go), [manifest.go](../../../internal/formats/cargo/crate/manifest.go), unit
+`TestR_CARGO_007_*`; not built: what the publish keeps (CARGO-3)).
 
 - **The `.crate`** is a gzipped tar, read through `internal/formats/untrusted`'s tar reader (`NewTarGz`,
   [tar.go](../../../internal/formats/untrusted/tar.go) [V]) within R-ARCH-028's bounds: every entry below `<name>-<version>/` of the
-  publish's name and version, no link outside it, at most 10,000 entries, `Cargo.toml` at that folder's root of at most 1 MiB. A violation
-  answers `400 cargo_invalid_crate` naming the entry and the rule.
-- **`Cargo.toml`** is read with BurntSushi/toml (Q-CARGO-9): its `package.name` and `package.version` must equal the publish's `name` and
+  publish's name and version as sent, no link, at most 10,000 entries, `Cargo.toml` at that folder's root of at most 1 MiB (Q-CARGO-32). A
+  violation answers `400 cargo_invalid_crate` naming the entry and the rule.
+- **`Cargo.toml`** is read with BurntSushi/toml (Q-CARGO-9), after a scan that bounds what the parser keeps (Q-CARGO-31): arrays and inline
+  tables nested at most 32 deep, keys and table headers of at most 32 parts, at most 32,768 parts in the paths of all keys. Its `package.name` and `package.version` must equal the publish's `name` and
   `vers`, else `400 cargo_manifest_mismatch`; its `package.links` and `package.rust-version` must equal the JSON's `links` and
   `rust_version` where either is set. Nothing else of the manifest is read (H-4066).
 - **The `cksum`** is the SHA-256 of the `.crate`'s bytes, computed by Quader; the publish carries none.
@@ -288,7 +302,8 @@ Status: **Not built** (packages CARGO-2, CARGO-3).
 Acceptance criteria:
 
 - Unit (`cargo/crate`, `.crate` files of a few hundred bytes built in the test): a valid crate; an entry outside the folder; a link; a
-  `Cargo.toml` naming another version; a missing `Cargo.toml`; 10,001 entries declared.
+  `Cargo.toml` naming another version; a missing `Cargo.toml`; 10,001 entries declared; a `Cargo.toml` past each bound of the scan, and
+  strings, comments and quoted keys that hold what the scan counts. Fuzz targets of the reader and of the manifest.
 
 ### R-CARGO-008 · Errors in Cargo's form
 Priority: **P2** · Covers: PKG-CARGO-009
@@ -343,21 +358,27 @@ Acceptance criteria:
 ### R-CARGO-010 · Publishing a crate version
 Priority: **P2** · Covers: PKG-CARGO-006
 
-Status: **Not built** (package CARGO-3).
+Status: **Partly built** (CARGO-2: the frame, the JSON's checks and the line, [frame.go](../../../internal/formats/cargo/index/frame.go),
+[publish.go](../../../internal/formats/cargo/index/publish.go), [line.go](../../../internal/formats/cargo/index/line.go), unit
+`TestR_CARGO_010_*`; not built: the route, the checks of `deploy`, claims, shadowing and a version once, the store and the answer
+(CARGO-3)).
 
 `cargo publish --registry <name>` sends the publish of the Web API (Q-CARGO-8):
 
 - **`PUT <repo>/api/v1/crates/new`**, the body as the Book frames it: a 32-bit little-endian length, the JSON, a 32-bit little-endian
   length, the `.crate`. The lengths must add up to the body exactly; the JSON is at most 2 MiB. A frame that does not answers
-  `400 cargo_invalid_publish`.
+  `400 cargo_invalid_publish`. The JSON is read into memory; the `.crate` streams on to the spool, and a body that ends before its length
+  or holds a byte after it fails that read.
 - **Checks**, before anything is stored: the caller's `deploy` on the crate's path (R-AUTHZ-005, the claims of R-REPO-023, the shadowing
   check of R-REPO-048 for a crate's first version); the name (R-CARGO-004); the version (R-CARGO-005); every dependency's `version_req`
-  (R-CARGO-005, else `400 cargo_invalid_requirement`) and name; the `.crate` (R-CARGO-007); the version once (R-CARGO-011). A dependency
-  with `artifact`, `bindep_target` or `lib`, which only Cargo's unstable artifact dependencies send, answers
-  `400 cargo_unsupported_dependency`.
+  (R-CARGO-005, else `400 cargo_invalid_requirement`), name and renamed key (R-CARGO-004) and `kind` (`normal`, `dev` or `build`); the
+  `rust_version` (R-CARGO-005); the `.crate` (R-CARGO-007); the version once (R-CARGO-011). A dependency with `artifact`, `bindep_target`
+  or `lib`, which only Cargo's unstable artifact dependencies send, answers `400 cargo_unsupported_dependency`. Feature names, `target`
+  and the screens' texts are taken as sent (Q-CARGO-33, H-4067).
 - **The line** is written from the JSON as the Book maps it ([V-doc] `registry-index.md`): `vers` as sent; each dependency's
-  `version_req` as `req`; a renamed one's `explicit_name_in_toml` as `name` and its `name` as `package`; `registry` as sent, except this
-  repository's own index URL, which becomes none (Cargo already sends none for the same registry [V-run]); `features` as sent; `links`
+  `version_req` as `req`; a renamed one's `explicit_name_in_toml` as `name` and its `name` as `package`; `registry` as sent, except an
+  index URL of this repository on any of its endpoints, with or without `sparse+` and a last `/`, which becomes none (Cargo already sends
+  none for the same registry [V-run]); `features` as sent; `links`
   and `rust_version` as sent; `cksum` of R-CARGO-007; `pubtime` the publish's time in UTC, `yyyy-mm-ddThh:mm:ssZ`; `yanked` `false`.
 - **The answer** is `200` `{"warnings":{"invalid_categories":[],"invalid_badges":[],"other":[]}}`. The version's line is in the index file
   when the answer is sent, so Cargo's wait after the publish ends at its first read [V-doc].
@@ -368,6 +389,9 @@ Status: **Not built** (package CARGO-3).
 
 Acceptance criteria:
 
+- Unit (`cargo/index`): the frame exact, a byte short and a byte over, with and without a known length; each check of the JSON with its
+  code; the line of a publish byte for byte, a renamed dependency, crates.io's `registry` kept and the repository's own dropped; a fuzz
+  target of the frame and the JSON.
 - Integration (`cargolocal`, `.crate` files of a few hundred bytes and publish bodies built in the test): a publish stores the crate and its
   line; a body one byte short `400`; a manifest naming another version `400`; a caller without `deploy` `403`; a dependency with
   `artifact` `400`; a renamed dependency's line has `name` and `package`; a dependency naming the repository's own URL has no `registry`.
@@ -1221,6 +1245,83 @@ a pinned image ([client-images.sh](../../../.github/scripts/client-images.sh) [V
 
 **Choice:** (a). **Applied in the spec:** R-CARGO-027.
 
+### Q-CARGO-29 · The rule libraries are four leaves below the format
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: R-ARCH-008 keeps a format out of its own data port ([imports.go](../../../internal/archtest/imports.go) [V]) and a data port, a
+domain package, out of an edge package ([layers.go](../../../internal/archtest/layers.go) [V]); the publish reads names, versions and the
+`.crate`, the data port the lines and the versions' order.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Leaves `internal/formats/cargo/names`, `semver`, `index` and `crate` (chosen) | The format and its data port import them, as PyPI's `pep440` and Conda's `condapkg`; only `crate` imports the TOML module | Four rows in the layer table |
+| (b) One leaf for all of it | One row | Every importer of a name rule imports the TOML module and the tar reader |
+| (c) `internal/formatdata/cargo` | One package for the format's data | The format could not read a publish without its data port |
+
+**Choice:** (a). **Applied in the spec:** R-CARGO-004 to R-CARGO-007, R-CARGO-010; R-ARCH-002's layer list ([architecture.md](../architecture.md)).
+
+### Q-CARGO-30 · Requirements are the semver crate 1.0.27's grammar and matching
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: Cargo 0.101.0 parses requirements with the semver crate `1.0.27` ([V-doc] `Cargo.toml` of the tag `rust-1.100.0`); the Book's
+tables ([V-doc] `specifying-dependencies.md`) show its meaning, not its grammar: neither `x` nor `>=1.*`, nor what a space may stand.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The crate's grammar and matching, as `src/parse.rs` and `src/eval.rs` of 1.0.27 write them; a bound of 1,024 bytes (chosen) | Every requirement Cargo writes reads, and means what Cargo makes of it: `x` and `X`, spaces only, 32 comparators, an operator before a wildcard kept; the crate's own test cases hold the leaf | A port of some 300 lines to keep equal when Cargo moves to another major version of the crate |
+| (b) The Book's tables alone | A shorter reader | A requirement Cargo writes (`1.x`, `>= 1.2`) refused or read otherwise |
+
+**Choice:** (a). **Applied in the spec:** R-CARGO-005.
+
+### Q-CARGO-31 · `Cargo.toml` is scanned for its nesting and its keys before BurntSushi/toml parses it
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: BurntSushi/toml v1.6.0 has no bound of its own and keeps the whole path of every key it reads. Measured on 2026-12-17 (a development
+machine, one run each): 24 KiB of nested inline tables cost it 1.8 GB of allocations in 0.86 s, a dotted key of 4,000 parts 643 MB in 0.36 s,
+and 1 MiB of nested inline tables did not finish within 60 s. A manifest `cargo package` writes nests two levels and has keys of up to
+five parts.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One linear scan of keys, strings, comments, arrays and inline tables: 32 levels, 32 parts a key, 32,768 parts in the paths of all keys (chosen) | Measured on the same day, the worst document within the bounds cost 50 ms and 90 MB of allocations, a megabyte past a bound is refused by the scan within 15 ms; any manifest Cargo writes passes | About 150 lines that follow TOML's four string forms; a document it reads otherwise than the parser is one the parser refuses |
+| (b) A smaller bound on the bytes of `Cargo.toml` | No scan | 24 KiB already costs 1.8 GB; a crate with thousands of features has a large manifest |
+| (c) A reader of `[package]` alone | No parser | Q-CARGO-9's option (c), declined: TOML's string forms and tables written again for untrusted input |
+
+**Choice:** (a). **Applied in the spec:** R-CARGO-007.
+
+### Q-CARGO-32 · A `.crate` holds no link
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: `cargo package` writes every file as a regular entry, the content of a symbolic link's target included, below
+`<name>-<version>` with the version as written ([V-doc] `src/ops/cargo_package/mod.rs`, `fn tar`); the untrusted tar reader admits
+links inside an archive only when a format asks for it ([tar.go](../../../internal/formats/untrusted/tar.go) [V]).
+
+| Option | For | Against |
+|---|---|---|
+| (a) No link of any kind; directories and files below the folder only (chosen) | Nothing Cargo writes is refused; a link is a name that two extractors may resolve differently | A hand-made `.crate` with a link is refused |
+| (b) Links inside the folder admitted | A hand-made archive's links kept | A reading of the archive Cargo never needs |
+
+**Choice:** (a). **Applied in the spec:** R-CARGO-007.
+
+### Q-CARGO-33 · The publish JSON is checked where a value names a crate, a version or a kind
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: the line is written from the JSON (Q-CARGO-8); Cargo checks a feature name and a `target` when it parses the manifest it
+publishes, and the Book leaves a registry to check what it wants ([V-doc] `registry-web-api.md`).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The name, the version, each dependency's name, renamed key, requirement and kind, and `rust_version`; feature names, `target` and the screens' texts as sent (chosen) | What a resolution, a claim, a pattern and the advisory match read is checked; nothing of Cargo's `cfg()` grammar or feature syntax written again | A hand-made publish can write a feature or a `target` Cargo does not read (H-4067) |
+| (b) Also feature names and `cfg()` targets | No line Cargo cannot read | Cargo's feature and platform grammars written again in Go |
+| (c) Only what the Book's examples call required | Less to keep | A dependency's kind or key that no client reads would stand in the line |
+
+**Choice:** (a). **Applied in the spec:** R-CARGO-010.
+
 ## What this does not cover
 
 ### H-4060 · A dependency written without `registry =` is a crates.io dependency outside Quader
@@ -1271,3 +1372,10 @@ Component: the publish (R-CARGO-010, Q-CARGO-8). Subject: a publish by a client 
 publisher can make the line name other dependencies than the `.crate`'s `Cargo.toml`: Cargo resolves by the line and builds by the
 manifest, and the advisory match reads the line. What makes it real: a hand-made publish by a holder of `deploy`; PKG-CARGO-007's reading
 of the manifest would close it.
+
+### H-4067 · A publish's feature names and targets are written into the line as sent
+
+Component: the publish's checks (R-CARGO-010, Q-CARGO-33). Subject: a publish by a client other than Cargo. Dormant until CARGO-3 lands.
+A holder of `deploy` who sends the JSON by hand can give a feature name, a feature's value or a dependency's `target` that Cargo's own
+manifest parser would refuse; the line carries it, and how Cargo treats such a line it reads is not verified [I]. What makes it real: a
+hand-made publish; a crate Cargo published is not affected, since Cargo sends what its parser accepted.
