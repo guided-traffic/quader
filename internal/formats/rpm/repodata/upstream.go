@@ -135,8 +135,31 @@ type PackageRow struct {
 	ChecksumType, Checksum string
 	Size                   int64
 	Location, LocationBase string
-	// Raw is the package element as primary holds it; it is valid only during the callback.
-	Raw []byte
+	// Raw is the package element as primary holds it; it is valid only during the callback. LocationSpan is where its location element's
+	// start tag lies in Raw, from its '<' to the byte after its '>' (Relocate).
+	Raw          []byte
+	LocationSpan [2]int
+}
+
+// Relocate returns a package element of primary whose location names href instead (R-RPM-019): the start tag of its location becomes
+// one with href alone, an xml:base and any other attribute dropped, and every other byte stays as the member served it (Q-RPM-38).
+func Relocate(raw []byte, span [2]int, href string) []byte {
+	from, to := span[0], span[1]
+	if from < 0 || to <= from || to > len(raw) {
+		return raw
+	}
+	w := &xmlw{}
+	w.Grow(len(raw) + len(href))
+	w.Write(raw[:from])
+	w.raw(`<location href="`)
+	w.esc(href, true)
+	if raw[to-2] == '/' {
+		w.raw(`"/>`)
+	} else {
+		w.raw(`">`)
+	}
+	w.Write(raw[to:])
+	return w.Bytes()
 }
 
 // ReadPrimary reads an upstream's decompressed primary element by element within lim and calls fn with each package, in the
@@ -215,6 +238,12 @@ func (p *primaryRow) token(depth int, tok xml.Token) error {
 	return nil
 }
 
+func (p *primaryRow) span(depth int, tok xml.Token, from, to int64) {
+	if t, ok := tok.(xml.StartElement); ok && depth == 2 && t.Name.Space == NSCommon && t.Name.Local == "location" {
+		p.row.LocationSpan = [2]int{int(from), int(to)}
+	}
+}
+
 func (p *primaryRow) done(raw []byte) error {
 	r := p.row
 	if !p.rpm {
@@ -248,4 +277,44 @@ func attrNS(t xml.StartElement, space, local string) string {
 		}
 	}
 	return ""
+}
+
+// ReadPackageIDs reads an upstream's decompressed filelists or other (k) element by element within lim and calls fn with each package's
+// pkgid and its element as the file holds it, valid only during the call, in the file's order: what a virtual repository copies of the
+// packages primary chose (R-RPM-019, Q-RPM-25). A package element without a pkgid refuses the file. It returns the number of packages.
+func ReadPackageIDs(r io.Reader, k Kind, lim Limits, fn func(pkgid string, raw []byte) error) (int, error) {
+	spec := rootSpec{file: k.Type(), space: NSFilelists, local: "filelists", childSpace: NSFilelists}
+	switch k {
+	case Other:
+		spec.space, spec.local, spec.childSpace = NSOther, "otherdata", NSOther
+	case Primary:
+		return 0, invalid(k.Type(), "primary is read by ReadPrimary")
+	}
+	n := 0
+	spec.child = func(t xml.StartElement) element {
+		if t.Name.Local != "package" {
+			return nil
+		}
+		id := strings.ToLower(attr(t, "pkgid"))
+		return &pkgidElement{file: spec.file, id: id, lim: lim, fn: func(id string, raw []byte) error { n++; return fn(id, raw) }}
+	}
+	_, err := stream(r, spec, lim)
+	return n, err
+}
+
+// pkgidElement is one package element of filelists or other.
+type pkgidElement struct {
+	file string
+	id   string
+	lim  Limits
+	fn   func(string, []byte) error
+}
+
+func (p *pkgidElement) token(int, xml.Token) error { return nil }
+
+func (p *pkgidElement) done(raw []byte) error {
+	if p.id == "" || len(p.id) > p.lim.StringBytes || !isHex(p.id) {
+		return invalid(p.file, "a package without a pkgid in hex")
+	}
+	return p.fn(p.id, raw)
 }

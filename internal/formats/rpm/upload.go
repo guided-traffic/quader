@@ -145,8 +145,7 @@ func (f *Format) handlePut(ctx context.Context, rq *formats.Request, w http.Resp
 // check of a name's first version. What makes the commit safe runs again in OnCommit under the package row lock.
 func (f *Format) publish(ctx context.Context, rq *formats.Request) (*incoming, bool, error) {
 	if rq.Repo.Class != formats.Local {
-		// A virtual repository sends the upload to its deployment target (R-RPM-022, package RPM-8).
-		return nil, false, notBuilt()
+		return nil, false, notLocal()
 	}
 	p := rq.Path.Path
 	rp, ok := parsePath(p)

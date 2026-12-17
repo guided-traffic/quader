@@ -19,8 +19,8 @@ import (
 // conformance is the fixture of the kit over the local class (R-RPM-001, R-RPM-014): an upload goes through the PUT route into the
 // in-memory twin of the data port and is read back through the GET route; a delete, the trash and its restore move the rows
 // (R-RPM-013); an attached document is written and read back (R-RPM-011). A root's metadata are the index build's, which the kit's
-// host does not run. The remote class (R-RPM-015 to R-RPM-017) passes a fake upstream's root through, held to its parsed rows; the
-// checks of the virtual class are skipped until its package joins.
+// host does not run. The remote class (R-RPM-015 to R-RPM-017) passes a fake upstream's root through, held to its parsed rows; a virtual
+// repository's member paths and merged metadata need members the kit's host does not have (integration rpmvirtual).
 func conformance() formattest.Fixture {
 	const lib = "libfoo"
 	seed := func(steps ...func(h *formattest.Host) error) func(h *formattest.Host) error {
@@ -131,11 +131,13 @@ func conformance() formattest.Fixture {
 			{Name: "a root's advisories it does not hold", Path: "updateinfo.xml", Seed: withComps, Status: http.StatusNotFound},
 			{Name: "the repository's key", Path: SigningKeyFile, Seed: held},
 			{Name: "the repository's key, HEAD", Method: http.MethodHead, Path: SigningKeyFile, Seed: held},
+			{Name: "a member path outside a virtual repository", Path: "el10/members/rpm-local/" + lib + "-1.0-1.el10.x86_64.rpm", Seed: held, Status: http.StatusNotFound},
 			{Name: "a tree's .treeinfo through a remote", Path: treeInfo, Remote: &formattest.ContentRemote{URL: remoteUpstream, Upstream: upstreamMem}},
 		},
 		NoContent: map[string]string{
 			routeRepoMDGet:   "a root's metadata are the index build's (R-RPM-012, the job rpm-index of internal/formatdata/rpm), which the kit's host does not run; integration rpmlocal reads them",
 			routeRepodataGet: "a root's metadata are the index build's (R-RPM-012, the job rpm-index of internal/formatdata/rpm), which the kit's host does not run; integration rpmlocal reads them",
+			routeMemberGet:   "a package file of a member is served through a virtual repository, whose members the kit's host does not have; test/integration/rpmvirtual serves it",
 		},
 		NoRevision: map[string]string{
 			routeDocumentPut: "an attached document is no package and no version (R-RPM-011): it changes its root's metadata, not a package's revision",

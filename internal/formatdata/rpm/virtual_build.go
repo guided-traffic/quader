@@ -1,0 +1,544 @@
+package rpm
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io"
+	"slices"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formatdata/indexjob"
+	"github.com/guided-traffic/quader/internal/formats/indexbuild"
+	"github.com/guided-traffic/quader/internal/formats/rpm/build"
+	"github.com/guided-traffic/quader/internal/formats/rpm/repodata"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/items"
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/mirror/discover"
+	"github.com/guided-traffic/quader/internal/openpgp"
+	"github.com/guided-traffic/quader/internal/remotecuration/rules"
+)
+
+// The build of a virtual repository's metadata (R-RPM-019 to R-RPM-021): each root's members' metadata are merged in the members' order
+// into one primary, filelists and other and one advisory, group and module file, signed with the virtual repository's own key and
+// published as a local repository's are. A root's inputs (the configuration, the claims, the keys and each member's repomd.xml) are
+// recorded with its generation; a build whose inputs did not change publishes nothing.
+//
+//	local member  ─▶ its published <root>/repodata/repomd.xml and the files it names, through the item store
+//	remote member ─▶ the root's snapshot (rpm.paths only), read as a request reads it; the files it names through the remote's engine,
+//	                 held to their checksums; an upstream without the root contributes nothing (Q-RPM-70)
+//	merge         ─▶ primary in the members' order: delivery rules, patterns, pins and claims, then the first member's <NEVRA>
+//	                 (Q-RPM-25), its location rewritten to members/<memberKey>/<href> below the root (Q-RPM-66); filelists and other
+//	                 follow primary's choice by pkgid; updateinfo, group and modules merged by their ids (R-RPM-020)
+
+// maxVirtualRoots bounds the roots of a virtual repository (R-RPM-019).
+const maxVirtualRoots = 256
+
+// maxRepoMDBytes bounds a member's repomd.xml as the merge reads it: rpm's document bound (R-RPM-016).
+const maxRepoMDBytes = 16 << 20
+
+// DefaultVirtualInterval is rpm.virtual_index_interval's default, used when Indexer.VirtualInterval is zero.
+const DefaultVirtualInterval = time.Minute
+
+// The reasons of a virtual repository's root whose build failed for one member (R-RPM-021).
+const (
+	// ReasonMemberUnavailable is a remote member that could not be asked and has no stored copy of the root.
+	ReasonMemberUnavailable = "member_unavailable"
+	// ReasonMemberInvalid is a member whose metadata do not read or do not hold to their checksums.
+	ReasonMemberInvalid = "member_invalid"
+)
+
+// memberError is a root's build that a member failed: the previous generation stays (Q-DEB-21's rule).
+type memberError struct {
+	reason, member string
+	err            error
+}
+
+func (e *memberError) Error() string { return e.reason + ": " + e.member + ": " + e.err.Error() }
+func (e *memberError) Unwrap() error { return e.err }
+
+// VirtualMember is a member of a virtual repository as the build walks it, in the order of R-REPO-019 step 5.
+type VirtualMember struct {
+	ID  int64
+	Key string
+	// Name is the member as the member list writes it (repository.MemberRef), the name Allowed answers with.
+	Name  string
+	Class string
+	Ref   items.RepoRef
+	// Delivery is a remote member's compiled delivery rules (remote-curation.md R-CUR-001): the merge leaves out the packages they
+	// refuse. Nil delivers everything.
+	Delivery *rules.Set
+}
+
+// VirtualRepo is a virtual rpm repository as a build reads it from the repository model: its roots of rpm.paths, its members in order
+// and a fingerprint of the configuration that decides the merge (its version, its nested repositories' and its members').
+type VirtualRepo struct {
+	Ref         items.RepoRef
+	Paths       []string
+	Members     []VirtualMember
+	Fingerprint string
+}
+
+// VirtualRepos looks a virtual repository up and answers which members serve a package name on stored configuration only: the patterns,
+// the pin rules, the claims (R-REPO-019 steps 2, 3 and 5), never a caller. Allowed names the members by VirtualMember.Name.
+type VirtualRepos interface {
+	Virtual(ctx context.Context, id int64) (VirtualRepo, bool, error)
+	Allowed(ctx context.Context, id int64, name string) (map[string]bool, error)
+}
+
+// MemberFiles reads a generated item of a local member: the files of its published generation.
+type MemberFiles interface {
+	Open(ctx context.Context, repo items.RepoRef, path string) (rc io.ReadCloser, found bool, err error)
+}
+
+// memberInput is one member's metadata of a root: its repomd.xml and where its files are read.
+type memberInput struct {
+	m     VirtualMember
+	index int
+	md    *repodata.UpstreamRepoMD
+	up    discover.Upstream
+}
+
+func (in memberInput) local() bool { return in.up == nil }
+
+// buildVirtual builds the roots of a virtual repository (R-RPM-019): its local members' published roots and its rpm.paths. A root no
+// longer served is retired as a root that left a local repository's depth (Q-RPM-46).
+func (x *Indexer) buildVirtual(ctx context.Context, repo buildRepo, args indexjob.Args) error {
+	if x.Virtual == nil {
+		return errors.New("rpm: this process builds no virtual repository")
+	}
+	vr, ok, err := x.Virtual.Virtual(ctx, repo.ref.ID)
+	if err != nil || !ok {
+		return err
+	}
+	published, wanted, err := x.virtualRoots(ctx, vr)
+	if err != nil {
+		return err
+	}
+	if err := x.Store.ensureRoots(ctx, repo.ref.ID, wanted); err != nil {
+		return err
+	}
+	var all []q.RpmDueRootsRow
+	var nowUs int64
+	if err := x.Store.run(ctx, nil, func(qs *q.Queries) (err error) {
+		if all, err = qs.RpmDueRoots(ctx, q.RpmDueRootsParams{RepoID: repo.ref.ID, Every: true}); err != nil {
+			return err
+		}
+		nowUs, err = qs.RpmDatabaseNow(ctx)
+		return err
+	}); err != nil {
+		return err
+	}
+	var todo, retire []q.RpmDueRootsRow
+	for _, d := range all {
+		if slices.Contains(wanted, d.Root) {
+			todo = append(todo, d)
+		} else {
+			retire = append(retire, d)
+		}
+	}
+	first := x.retireRoots(ctx, repo, retire, time.UnixMicro(nowUs).UTC())
+	if len(todo) == 0 {
+		return first
+	}
+	keys, err := x.signingKeys(ctx, repo, todo)
+	if err != nil || len(keys) == 0 {
+		return cmpOr(first, err)
+	}
+	claims, err := x.Store.claimsFingerprint(ctx)
+	if err != nil {
+		return cmpOr(first, err)
+	}
+	vb := &virtualBuild{
+		x: x, vr: vr, published: published, allowed: map[string]map[string]bool{}, ups: map[int64]discover.Upstream{},
+		base: vr.Fingerprint + "|claims:" + claims + "|keys:" + fmt.Sprint(fingerprints(keys)),
+	}
+	for _, d := range todo {
+		started := time.Now()
+		outcome, err := vb.root(ctx, repo, d, keys, args.Full)
+		indexjob.Built(x.Observe, repo.ref.Class, outcome, started)
+		if err == nil {
+			continue
+		}
+		x.log().Error("the build of a root of a virtual repository failed", "repository", repo.name, "root", d.Root, "error", err)
+		if ferr := x.Store.failRoot(ctx, repo.ref.ID, d.Root, max(d.ChangeSeq, d.BuiltSeq+1), reasonOf(err)); ferr != nil {
+			err = errors.Join(err, ferr)
+		}
+		var me *memberError
+		if !errors.As(err, &me) || me.reason == ReasonMemberUnavailable {
+			// A member whose metadata do not read is a state its next change fixes; an upstream that could not be asked is retried.
+			first = cmpOr(first, err)
+		}
+	}
+	return first
+}
+
+// virtualRoots are the roots a virtual repository serves (R-RPM-019): its local members' published roots and its rpm.paths, sorted, at
+// most maxVirtualRoots; published names the roots of each local member.
+func (x *Indexer) virtualRoots(ctx context.Context, vr VirtualRepo) (map[int64][]string, []string, error) {
+	var locals []int64
+	for _, m := range vr.Members {
+		if m.Class == "local" {
+			locals = append(locals, m.ID)
+		}
+	}
+	published, err := x.Store.publishedRoots(ctx, locals)
+	if err != nil {
+		return nil, nil, err
+	}
+	wanted := slices.Clone(vr.Paths)
+	for _, roots := range published {
+		wanted = append(wanted, roots...)
+	}
+	slices.Sort(wanted)
+	wanted = slices.Compact(wanted)
+	if len(wanted) > maxVirtualRoots {
+		x.log().Warn("a virtual repository serves more roots than it may; the first are built", "repository", vr.Ref.Name.String(),
+			"roots", len(wanted), "max", maxVirtualRoots)
+		wanted = wanted[:maxVirtualRoots]
+	}
+	return published, wanted, nil
+}
+
+func fingerprints(keys []*openpgp.Key) []string {
+	out := make([]string, 0, len(keys))
+	for _, k := range keys {
+		out = append(out, k.Fingerprint)
+	}
+	return out
+}
+
+// virtualBuild is one build of a virtual repository: what every root shares.
+type virtualBuild struct {
+	x         *Indexer
+	vr        VirtualRepo
+	published map[int64][]string
+	base      string
+	// allowed caches the members that may serve a name (VirtualRepos.Allowed); ups the remote members' background upstreams.
+	allowed map[string]map[string]bool
+	ups     map[int64]discover.Upstream
+}
+
+// root builds one root: it reads the members' repomd.xml, and merges, signs and publishes them when they or the configuration changed
+// since the root's last generation; otherwise it records the check.
+func (vb *virtualBuild) root(ctx context.Context, repo buildRepo, d q.RpmDueRootsRow, keys []*openpgp.Key, full bool) (string, error) {
+	x := vb.x
+	in, err := x.readRoot(ctx, repo.ref.ID, d.Root, false)
+	if err != nil || !in.found {
+		return indexbuild.OutcomeUnchanged, err
+	}
+	inputs, fp, err := vb.inputs(ctx, d.Root)
+	if err != nil {
+		return indexbuild.OutcomeFailed, err
+	}
+	if !full && in.row.Generation > 0 && in.row.Inputs == fp && in.row.ChangeSeq <= in.row.BuiltSeq {
+		return indexbuild.OutcomeUnchanged, x.Store.recordInputs(ctx, nil, repo.ref.ID, d.Root, fp)
+	}
+	readSeq := in.row.ChangeSeq
+	if readSeq <= in.row.BuiltSeq {
+		if readSeq, err = x.Store.markRoot(ctx, repo.ref.ID, d.Root); err != nil {
+			return indexbuild.OutcomeFailed, err
+		}
+	}
+	merged, attached, err := vb.merge(ctx, d.Root, inputs)
+	if err != nil {
+		return indexbuild.OutcomeFailed, err
+	}
+	date, err := x.chooseDate(ctx, in.now, indexjob.MicrosTime(in.row.PublishedUs), earliestOf(keys))
+	if err != nil {
+		return indexbuild.OutcomeFailed, err
+	}
+	gen, err := build.RenderMerged(merged, attached, date)
+	if err != nil {
+		return indexbuild.OutcomeFailed, err
+	}
+	return x.publishRoot(ctx, repo, d.Root, in, readSeq, gen, date, keys, full, func(ctx context.Context, tx meta.Tx) error {
+		return x.Store.recordInputs(ctx, tx, repo.ref.ID, d.Root, fp)
+	})
+}
+
+// inputs reads each member's repomd.xml of a root, in the members' order, and the fingerprint of what the merge would read.
+func (vb *virtualBuild) inputs(ctx context.Context, root string) ([]memberInput, string, error) {
+	h := sha256.New()
+	h.Write([]byte(vb.base))
+	var out []memberInput
+	for i, m := range vb.vr.Members {
+		md, up, ok, err := vb.repoMD(ctx, m, root)
+		if err != nil {
+			return nil, "", err
+		}
+		if !ok {
+			continue
+		}
+		parsed, err := repodata.ReadRepoMD(md, untrusted.Limits{})
+		if err != nil {
+			return nil, "", &memberError{reason: ReasonMemberInvalid, member: m.Name, err: err}
+		}
+		sum := sha256.Sum256(md)
+		fmt.Fprintf(h, "|%s:%x", m.Name, sum)
+		out = append(out, memberInput{m: m, index: i, md: parsed, up: up})
+	}
+	return out, hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// repoMD reads a member's repomd.xml of a root: a local member's published one, a remote member's snapshot of a root of rpm.paths. ok is
+// false for a member that has no such root; a remote member's upstream that does not serve it is recorded (Q-RPM-70).
+func (vb *virtualBuild) repoMD(ctx context.Context, m VirtualMember, root string) ([]byte, discover.Upstream, bool, error) {
+	x := vb.x
+	switch m.Class {
+	case "local":
+		if !slices.Contains(vb.published[m.ID], root) {
+			return nil, nil, false, nil
+		}
+		b, found, err := vb.readLocal(ctx, m, build.Under(root, build.RepoMD), maxRepoMDBytes)
+		return b, nil, found, err
+	case "remote":
+		if !slices.Contains(vb.vr.Paths, root) || x.Remote == nil || x.Snapshot == nil {
+			return nil, nil, false, nil
+		}
+		up, err := vb.upstream(ctx, m)
+		if err != nil {
+			return nil, nil, false, &memberError{reason: ReasonMemberUnavailable, member: m.Name, err: err}
+		}
+		md, err := x.Snapshot(ctx, up, m.ID, root)
+		switch {
+		case err == nil:
+			return md, up, true, nil
+		case errs.KindOf(err) == errs.NotFound:
+			return nil, nil, false, x.Store.MarkRemoteRootAbsent(ctx, m.ID, root)
+		}
+		return nil, nil, false, &memberError{reason: ReasonMemberUnavailable, member: m.Name, err: err}
+	}
+	return nil, nil, false, nil
+}
+
+func (vb *virtualBuild) upstream(ctx context.Context, m VirtualMember) (discover.Upstream, error) {
+	if up, ok := vb.ups[m.ID]; ok {
+		return up, nil
+	}
+	up, err := vb.x.Remote.Background.Upstream(ctx, m.ID, "virtual-"+vb.vr.Ref.Name.Key)
+	if err != nil {
+		return nil, err
+	}
+	vb.ups[m.ID] = up
+	return up, nil
+}
+
+// readLocal reads a generated file of a local member, at most max bytes.
+func (vb *virtualBuild) readLocal(ctx context.Context, m VirtualMember, path string, max int64) ([]byte, bool, error) {
+	if vb.x.Members == nil {
+		return nil, false, errors.New("rpm: the build reads no local member's files")
+	}
+	rc, found, err := vb.x.Members.Open(ctx, m.Ref, path)
+	if err != nil || !found {
+		return nil, false, err
+	}
+	defer func() { _ = rc.Close() }()
+	b, err := untrusted.ReadAll(rc, max)
+	return b, err == nil, err
+}
+
+// data reads a file a member's repomd.xml names, decompressed: a local member's from its published generation, a remote member's through
+// its engine, held to the checksum repomd.xml names (R-RPM-021).
+func (vb *virtualBuild) data(ctx context.Context, root string, in memberInput, d repodata.UpstreamData) (io.Reader, error) {
+	bad := func(err error) error { return &memberError{reason: ReasonMemberInvalid, member: in.m.Name, err: err} }
+	if d.LocationBase != "" || !repodata.RelativePath(d.Location) {
+		return nil, bad(fmt.Errorf("the %s of %s lies below another base", d.Type, rootName(root)))
+	}
+	path := build.Under(root, d.Location)
+	var body []byte
+	if in.local() {
+		b, found, err := vb.readLocal(ctx, in.m, path, maxPrimaryDownload)
+		if err != nil {
+			return nil, err
+		}
+		if !found {
+			return nil, bad(fmt.Errorf("its %s is gone", path))
+		}
+		body = b
+	} else {
+		b, found, err := vb.x.Remote.Read(ctx, in.up, path, maxPrimaryDownload)
+		switch {
+		case err != nil:
+			return nil, &memberError{reason: ReasonMemberUnavailable, member: in.m.Name, err: err}
+		case !found:
+			return nil, bad(fmt.Errorf("the upstream has no %s, which its repomd.xml names", path))
+		case b == nil:
+			return nil, bad(fmt.Errorf("the upstream's %s is larger than 256 MiB", path))
+		case !matches(b, d.ChecksumType, d.Checksum):
+			return nil, bad(fmt.Errorf("the upstream's %s is not the file its repomd.xml names", path))
+		}
+		body = b
+	}
+	r, err := repodata.Decompress(bytes.NewReader(body), d.Location, repodata.DefaultLimits().Bytes)
+	if err != nil {
+		return nil, bad(err)
+	}
+	return r, nil
+}
+
+// keeps decides a member's package: a remote member's delivery rules first, then the virtual repository's patterns, pin rules and
+// claims (R-RPM-019).
+func (vb *virtualBuild) keeps(ctx context.Context, m VirtualMember, name, version string) (bool, error) {
+	if m.Delivery != nil && !m.Delivery.Decide(name, version).Delivered {
+		return false, nil
+	}
+	allowed, ok := vb.allowed[name]
+	if !ok {
+		var err error
+		if allowed, err = vb.x.Virtual.Allowed(ctx, vb.vr.Ref.ID, name); err != nil {
+			return false, err
+		}
+		vb.allowed[name] = allowed
+	}
+	return allowed[m.Name], nil
+}
+
+// merge merges the members' metadata of a root (R-RPM-019, R-RPM-020).
+func (vb *virtualBuild) merge(ctx context.Context, root string, inputs []memberInput) (build.Merged, []build.Attached, error) {
+	merged := build.Merged{{}, {}, {}}
+	choice := repodata.NewMerge(nil)
+	lim := repodata.DefaultLimits()
+	for _, in := range inputs {
+		d, ok := in.md.Find("primary")
+		if !ok {
+			continue
+		}
+		r, err := vb.data(ctx, root, in, d)
+		if err != nil {
+			return build.Merged{}, nil, err
+		}
+		var keepErr error
+		_, err = repodata.ReadPrimary(r, lim, func(p repodata.PackageRow) error {
+			if !in.local() && p.LocationBase != "" {
+				return nil // a remote holds no package below another base (R-RPM-016)
+			}
+			keep, err := vb.keeps(ctx, in.m, p.Name, p.EVR.String())
+			if err != nil {
+				keepErr = err
+				return err
+			}
+			if !keep || !choice.Take(in.index, repodata.Candidate{Name: p.Name, Arch: p.Arch, EVR: p.EVR, PkgID: p.Checksum}) {
+				return nil
+			}
+			merged[repodata.Primary].Add(repodata.Relocate(p.Raw, p.LocationSpan, "members/"+in.m.Key+"/"+p.Location))
+			return nil
+		})
+		if keepErr != nil {
+			return build.Merged{}, nil, keepErr
+		}
+		if err != nil {
+			return build.Merged{}, nil, &memberError{reason: ReasonMemberInvalid, member: in.m.Name, err: err}
+		}
+	}
+	for _, k := range []repodata.Kind{repodata.Filelists, repodata.Other} {
+		if err := vb.follow(ctx, root, inputs, choice, k, merged[k]); err != nil {
+			return build.Merged{}, nil, err
+		}
+	}
+	for _, c := range merged {
+		c.Flush()
+		if c.Bytes > repodata.DefaultLimits().Bytes {
+			return build.Merged{}, nil, fmt.Errorf("rpm: a merged file of %s is larger than %d bytes", rootName(root), repodata.DefaultLimits().Bytes)
+		}
+	}
+	attached, err := vb.attached(ctx, root, inputs)
+	return merged, attached, err
+}
+
+// follow copies the filelists or other entries of the packages primary chose, by pkgid (Q-RPM-25): a member whose file lacks one of its
+// chosen packages fails the root.
+func (vb *virtualBuild) follow(ctx context.Context, root string, inputs []memberInput, choice *repodata.Merge, k repodata.Kind, out *repodata.Chunker) error {
+	seen := map[string]bool{}
+	for _, in := range inputs {
+		d, ok := in.md.Find(k.Type())
+		if !ok {
+			continue
+		}
+		r, err := vb.data(ctx, root, in, d)
+		if err != nil {
+			return err
+		}
+		if _, err := repodata.ReadPackageIDs(r, k, repodata.DefaultLimits(), func(id string, raw []byte) error {
+			if choice.Chosen(in.index, id) && !seen[id] {
+				seen[id] = true
+				out.Add(raw)
+			}
+			return nil
+		}); err != nil {
+			return &memberError{reason: ReasonMemberInvalid, member: in.m.Name, err: err}
+		}
+	}
+	if len(seen) != choice.Count() {
+		return &memberError{
+			reason: ReasonMemberInvalid, member: vb.vr.Ref.Name.String(),
+			err: fmt.Errorf("the %s of the members of %s lists %d of the %d packages their primary chose", k.Type(), rootName(root), len(seen), choice.Count()),
+		}
+	}
+	return nil
+}
+
+// attachedTypes are the types of repomd.xml an attached document of the merge is read from, by preference: the group file plain or
+// compressed in any of the compressions createrepo_c writes.
+func attachedTypes(name string) []string {
+	switch name {
+	case repodata.NameUpdateinfo:
+		return []string{"updateinfo"}
+	case repodata.NameComps:
+		return []string{"group", "group_zst", "group_xz", "group_gz"}
+	case repodata.NameModules:
+		return []string{"modules"}
+	}
+	return nil
+}
+
+// attached merges the members' advisories, groups and modules of a root (R-RPM-020); a kind no member has is left out.
+func (vb *virtualBuild) attached(ctx context.Context, root string, inputs []memberInput) ([]build.Attached, error) {
+	var out []build.Attached
+	for _, kind := range repodata.AttachedKinds() {
+		var parts []io.Reader
+		for _, in := range inputs {
+			for _, typ := range attachedTypes(kind.Name) {
+				d, ok := in.md.Find(typ)
+				if !ok {
+					continue
+				}
+				r, err := vb.data(ctx, root, in, d)
+				if err != nil {
+					return nil, err
+				}
+				b, err := untrusted.ReadAll(r, repodata.MaxMergedBytes)
+				if err != nil {
+					return nil, &memberError{reason: ReasonMemberInvalid, member: in.m.Name, err: err}
+				}
+				parts = append(parts, bytes.NewReader(b))
+				break
+			}
+		}
+		if len(parts) == 0 {
+			continue
+		}
+		body, err := mergeAttached(kind.Name, parts)
+		if err != nil {
+			return nil, &memberError{reason: ReasonMemberInvalid, member: vb.vr.Ref.Name.String(), err: err}
+		}
+		out = append(out, build.Attached{Name: kind.Name, Body: body})
+	}
+	return out, nil
+}
+
+func mergeAttached(name string, parts []io.Reader) ([]byte, error) {
+	switch name {
+	case repodata.NameUpdateinfo:
+		return repodata.MergeUpdateinfo(parts, repodata.DefaultLimits())
+	case repodata.NameComps:
+		return repodata.MergeComps(parts, repodata.DefaultLimits())
+	}
+	return repodata.MergeModules(parts, repodata.DefaultLimits())
+}

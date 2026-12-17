@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"crypto/sha512"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats/rpm/build"
@@ -13,12 +14,13 @@ import (
 )
 
 // The layout of an RPM repository (R-RPM-002, R-RPM-014): packages at any path below the repository, a metadata root per directory at
-// the folder depth with its repodata/ folder, the repository's key at the top, a virtual repository's member paths below members/, and
-// any other file of a remote's tree.
+// the folder depth with its repodata/ folder, the repository's key at the top, a virtual repository's member paths below a root's
+// members/ folder (Q-RPM-66), and any other file of a remote's tree.
 const (
 	// DirRepodata is the folder of a root's metadata, Quader's own in a local and a virtual repository (R-RPM-002).
 	DirRepodata = "repodata"
-	// dirMembers is the first segment of a virtual repository's member paths (R-RPM-019); a local repository takes no path below it.
+	// dirMembers is the folder of a virtual repository's member paths below a root (R-RPM-019, Q-RPM-66); no repository takes a
+	// package below a members/ folder of its own.
 	dirMembers = "members"
 
 	// The files of a root's repodata/ folder with names of their own (R-RPM-005, R-RPM-006).
@@ -50,7 +52,7 @@ const (
 	kindRepodata
 	// kindKey is signing-key.asc at the top.
 	kindKey
-	// kindMember is `members/<memberKey>/<path>` (R-RPM-019).
+	// kindMember is `<root>/members/<memberKey>/<href>` (R-RPM-019, Q-RPM-66): the member's package `<root>/<href>`.
 	kindMember
 	// kindDocument is comps.xml, modules.yaml or updateinfo.xml outside repodata/ and members/: in a local repository an attached
 	// document of the root it lies in (R-RPM-011).
@@ -65,9 +67,10 @@ type rpmPath struct {
 	// segs are the path's segments; file is the last one.
 	segs []string
 	file string
-	// root is the directory before repodata/ of a kindRepodata path, "" for the repository's top.
+	// root is the directory before repodata/ of a kindRepodata path and before members/ of a kindMember path, "" for the repository's
+	// top.
 	root string
-	// member is the member key of a kindMember path and rest the member's own path.
+	// member is the member key of a kindMember path and rest the member's own path, its root and href.
 	member, rest string
 }
 
@@ -91,7 +94,7 @@ func parsePath(p string) (rpmPath, bool) {
 	out := rpmPath{segs: segs, file: segs[len(segs)-1]}
 	if !validSegment(out.file) {
 		// A dot file of a tree (.treeinfo, .discinfo) is any other file, outside repodata/ and members/ (Q-RPM-54).
-		if !dotFile(out.file) || segs[0] == dirMembers || inRepodata(segs[:len(segs)-1]) {
+		if !dotFile(out.file) || memberAt(segs) >= 0 || inRepodata(segs[:len(segs)-1]) {
 			return rpmPath{}, false
 		}
 		out.kind = kindOther
@@ -100,11 +103,13 @@ func parsePath(p string) (rpmPath, bool) {
 	switch {
 	case p == SigningKeyFile:
 		out.kind = kindKey
-	case segs[0] == dirMembers:
-		if len(segs) < 3 || !qname.ValidKey(segs[1]) {
+	case memberAt(segs) >= 0:
+		i := memberAt(segs)
+		if len(segs)-i < 3 || !qname.ValidKey(segs[i+1]) || inRepodata(segs[:i]) {
 			return rpmPath{}, false
 		}
-		out.kind, out.member, out.rest = kindMember, segs[1], strings.Join(segs[2:], "/")
+		out.kind, out.member = kindMember, segs[i+1]
+		out.root, out.rest = strings.Join(segs[:i], "/"), strings.Join(append(slices.Clone(segs[:i]), segs[i+2:]...), "/")
 	case len(segs) >= 2 && segs[len(segs)-2] == DirRepodata && !inRepodata(segs[:len(segs)-2]):
 		out.kind, out.root = kindRepodata, strings.Join(segs[:len(segs)-2], "/")
 	case inRepodata(segs):
@@ -118,6 +123,11 @@ func parsePath(p string) (rpmPath, bool) {
 		out.kind = kindOther
 	}
 	return out, true
+}
+
+// memberAt is the index of the first members/ folder of a path's directories, -1 for none (Q-RPM-66).
+func memberAt(segs []string) int {
+	return slices.Index(segs[:len(segs)-1], dirMembers)
 }
 
 // isDocumentName reports whether a file name is one of a root's attached documents (R-RPM-011).

@@ -247,6 +247,8 @@ func TestR_LIM_036_R_LIM_009_EveryRouteOfEveryFormatCountsByItsKind(t *testing.T
 			"rpm.document.delete": formats.Delete,
 			// A remote's other file of its tree (.treeinfo, a key file) is a document of its period (formats/rpm.md R-RPM-014).
 			"rpm.file.get": formats.Metadata,
+			// A package file by a virtual repository's member path is the member's package file (formats/rpm.md R-RPM-019).
+			"rpm.member.get": formats.Download,
 		},
 		// A .crate never changes under its name (R-CARGO-011); config.json is rendered from the registry's rows, an index file is the
 		// crate's document (a remote's fetched), the search a remote's query passed through; a yank and a change of owners are the web

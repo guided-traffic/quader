@@ -89,8 +89,13 @@ LIMIT sqlc.arg(lim)::int;
 
 -- name: RpmRemoteRootsParsed :many
 -- Whether each named root of a remote has a snapshot and rows of it: the shadowing lookup asks before it trusts an absence (R-RPM-018).
+-- A root the upstream does not serve counts as parsed, with no rows, until its recheck (Q-RPM-70).
 SELECT root, (parsed_sha256 IS NOT DISTINCT FROM repomd_sha256)::boolean AS parsed FROM rpm_remote_roots
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND (cardinality(sqlc.arg(roots)::text[]) = 0 OR root = ANY(sqlc.arg(roots)::text[]))
+UNION ALL
+SELECT root, true AS parsed FROM rpm_remote_absent_roots
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND (cardinality(sqlc.arg(roots)::text[]) = 0 OR root = ANY(sqlc.arg(roots)::text[]))
+   AND recheck_at > now()
  ORDER BY root;
 
 -- name: RpmRemoteStoredMismatches :many

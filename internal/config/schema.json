@@ -3035,7 +3035,7 @@
             },
             "dispatch": {
               "default": 1,
-              "description": "The tasks that queue the work of other queues every minute, mirror-dispatch, remote-downloads-dispatch, cleanup-dispatch and deb-index-refresh (architecture.md Q-ARCH-1106): a queue of its own, so that an hours-long task of the queue maintenance (the orphan sweep, gc-full, a scrub) never holds back the mirror passes, the download queues, the cleanup runs and the Debian index builds they start; each run takes seconds, so one slot is enough.",
+              "description": "The tasks that queue the work of other queues every minute, mirror-dispatch, remote-downloads-dispatch, cleanup-dispatch, deb-index-refresh and rpm-index-refresh (architecture.md Q-ARCH-1106): a queue of its own, so that an hours-long task of the queue maintenance (the orphan sweep, gc-full, a scrub) never holds back the mirror passes, the download queues, the cleanup runs and the Debian index builds they start; each run takes seconds, so one slot is enough.",
               "minimum": 0,
               "type": "integer",
               "x-quader-env": "QUADER_JOBS_WORKERS_DISPATCH"
@@ -4652,6 +4652,16 @@
           "x-quader-env": "QUADER_RPM_METADATA_KEEP",
           "x-quader-maximum": "168h",
           "x-quader-minimum": "10m",
+          "x-quader-type": "duration"
+        },
+        "virtual_index_interval": {
+          "default": "1m",
+          "description": "Least time between two builds of a virtual RPM repository that the periodic task rpm-index-refresh starts to look at its remote members' metadata (R-RPM-021); a local member's new metadata, a remote member's changed repomd.xml and a change of the repository build without this delay.",
+          "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
+          "type": "string",
+          "x-quader-env": "QUADER_RPM_VIRTUAL_INDEX_INTERVAL",
+          "x-quader-maximum": "1h",
+          "x-quader-minimum": "10s",
           "x-quader-type": "duration"
         }
       },

@@ -314,6 +314,14 @@ func FetchRoot(ctx context.Context, st RemoteStore, up discover.Upstream, repoID
 	return err
 }
 
+// SnapshotRoot reads a root's repomd.xml through a background upstream as a request does (takeSnapshot): the stored snapshot, or the
+// upstream's once it verifies; the stored one when the upstream cannot be asked. A virtual repository's build merges a remote member's
+// root from it (R-RPM-021). An upstream without the root answers its 404.
+func SnapshotRoot(ctx context.Context, st RemoteStore, up discover.Upstream, repoID int64, root string) ([]byte, error) {
+	snap, err := backgroundSnapshot(ctx, st, up, repoID, root)
+	return snap.RepoMD, err
+}
+
 // ReadRootFile reads a file of a remote's tree through a background upstream: a metadata file whose name carries its digest as an
 // artifact, held to it, any other as a document of the period, held by PrepareFill to the checksum its root's snapshot names. found is
 // false when the upstream does not have it; an artifact above max is stored and answers a nil body.

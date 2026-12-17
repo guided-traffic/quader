@@ -45,6 +45,12 @@ func (a *App) startRPMIndexer(ports map[formats.ID]any) {
 		},
 		Log:    a.log.With("component", "rpm-index"),
 		Remote: a.rpmRemoteParse(st),
+		// A virtual repository's build (R-RPM-021): its members from the repository model, its local members' files through the item
+		// store, its remote members' roots read as a request reads them.
+		Virtual: rpmVirtualRepos{a: a, st: st}, Members: rpmMemberFiles{a: a}, VirtualInterval: a.cfg.RPM.VirtualIndexInterval,
+		Snapshot: func(ctx context.Context, up discover.Upstream, repoID int64, root string) ([]byte, error) {
+			return rpmformat.SnapshotRoot(ctx, st, up, repoID, root)
+		},
 	})
 }
 
@@ -127,25 +133,35 @@ func (x rpmIndex) MaxWait() time.Duration { return x.max }
 // replica composed last, which writes to the same database wherever the replicas share one.
 var rpmHook struct{ store atomic.Pointer[rpmdata.Store] }
 
-// rpmRepositoryHook takes a change of a local RPM repository's folder depth in the transaction of the update (formats/rpm.md R-RPM-002,
-// Q-RPM-45): the data port checks the stored packages against the new depth, refusing the update with 409 rpm_depth_conflict, or moves
-// them to their new roots and enqueues the build.
+// rpmRepositoryHook takes a change of an RPM repository in the transaction of the update. A change of a local repository's folder depth
+// (formats/rpm.md R-RPM-002, Q-RPM-45): the data port checks the stored packages against the new depth, refusing the update with 409
+// rpm_depth_conflict, or moves them to their new roots and enqueues the build. A change of a virtual repository (its members, pin rules
+// or rpm.paths) enqueues its build, and a change of a member (its patterns, delivery rules or upstream keys) the builds of the virtual
+// repositories that list it (R-RPM-021).
 type rpmRepositoryHook struct{}
 
 var _ repository.Hooks = rpmRepositoryHook{}
 
 // OnUpdated implements [repository.Hooks].
 func (rpmRepositoryHook) OnUpdated(ctx context.Context, tx meta.Tx, _ repository.Caller, before, after repository.Repository) error {
-	if after.Format != string(rpmformat.ID) || after.Class != repository.Local {
-		return nil
-	}
-	depth := rpmformat.SettingsOf(after.Config).Depth
-	if rpmformat.SettingsOf(before.Config).Depth == depth {
+	if after.Format != string(rpmformat.ID) {
 		return nil
 	}
 	st := rpmHook.store.Load()
 	if st == nil {
 		return errors.New("formats: the RPM data port is not composed")
+	}
+	if after.Class == repository.Virtual {
+		if err := st.EnqueueBuild(ctx, tx, after.NumericID()); err != nil {
+			return err
+		}
+	}
+	if err := st.EnqueueVirtualBuilds(ctx, tx, after.NumericID(), false); err != nil {
+		return err
+	}
+	depth := rpmformat.SettingsOf(after.Config).Depth
+	if after.Class != repository.Local || rpmformat.SettingsOf(before.Config).Depth == depth {
+		return nil
 	}
 	return st.DepthChanged(ctx, tx, after.NumericID(), depth)
 }
@@ -171,5 +187,6 @@ func rpmPort(db meta.Runner, rec audit.Recorder, queue nugetdata.Jobs, custody *
 		return nil, fmt.Errorf("formats: rpm data port: %w", err)
 	}
 	rpmHook.store.Store(rpm)
+	bindRPMClaimsHook()
 	return rpm, nil
 }

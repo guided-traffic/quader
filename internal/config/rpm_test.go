@@ -8,7 +8,7 @@ import (
 // TestR_RPM_012_Config: the rpm section's defaults and ranges. Milliseconds.
 func TestR_RPM_012_Config(t *testing.T) {
 	c := mustLoad(t, Options{Environ: servableEnv(), Command: CommandServe}).Config
-	if r := c.RPM; r.IndexDelay != 2*time.Second || r.MetadataKeep != time.Hour || r.IndexWaitMax != 30*time.Second {
+	if r := c.RPM; r.IndexDelay != 2*time.Second || r.MetadataKeep != time.Hour || r.IndexWaitMax != 30*time.Second || r.VirtualIndexInterval != time.Minute {
 		t.Errorf("rpm = %+v", r)
 	}
 	cases := []struct {
@@ -21,6 +21,9 @@ func TestR_RPM_012_Config(t *testing.T) {
 		{"a keep of 7d", "rpm:\n  metadata_keep: 168h\n", "rpm.metadata_keep", false},
 		{"a keep above 7d", "rpm:\n  metadata_keep: 169h\n", "rpm.metadata_keep", true},
 		{"an index wait above 120s", "rpm:\n  index_wait_max: 121s\n", "rpm.index_wait_max", true},
+		{"a virtual interval below 10s", "rpm:\n  virtual_index_interval: 9s\n", "rpm.virtual_index_interval", true},
+		{"a virtual interval of 1h", "rpm:\n  virtual_index_interval: 1h\n", "rpm.virtual_index_interval", false},
+		{"a virtual interval above 1h", "rpm:\n  virtual_index_interval: 61m\n", "rpm.virtual_index_interval", true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

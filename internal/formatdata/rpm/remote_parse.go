@@ -101,7 +101,15 @@ func (p *RemoteParse) Run(ctx context.Context, run *jobs.Run) error {
 		} else if found {
 			continue
 		}
-		if err := p.Fetch(ctx, up, args.RepoID, root); err != nil {
+		err := p.Fetch(ctx, up, args.RepoID, root)
+		switch {
+		case err == nil:
+		case errs.KindOf(err) == errs.NotFound:
+			// The upstream does not serve the root: recorded, so that the lookup does not ask for it again at once (Q-RPM-70).
+			if err := p.Store.MarkRemoteRootAbsent(ctx, args.RepoID, root); err != nil {
+				return err
+			}
+		default:
 			p.log().InfoContext(ctx, "rpm remote: a root of the shadowing scope has no snapshot", "repo_id", args.RepoID, "root", root, "error", err)
 		}
 	}

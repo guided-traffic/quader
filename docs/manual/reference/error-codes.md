@@ -174,7 +174,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 403 Forbidden
 
 <details>
-<summary>37 codes</summary>
+<summary>38 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -207,6 +207,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `populate_not_permitted` | **Populate not permitted.** The caller may read the remote repository but not bring new content into its cache: the repository's cacheFillAction is not granted, the request came with the session cookie, or the endpoint does not fill caches. What the cache holds is still served. |
 | `project_anchors_disabled` | **Project trust anchors switched off.** An administrator has not allowed project owners to add trust anchors for their project (the switch of the admin page Signatures). Stored project anchors stay listed and do not apply. |
 | `read_only` | **Read-only.** The address serves downloads and accepts no uploads: a Bastion refuses every write, and the detail names no other address. |
+| `rpm_members_unreadable` | **RPM members unreadable.** The metadata of a virtual RPM repository are one merge for every caller, so reading them needs read without package restriction on every member. |
 | `session_required` | **Session required.** The operation is taken only by a person signed in in the browser: a connected account's access, which is sealed with the session's cookie, the approval of a command-line login, making or showing again a link to a stored file, and a turn of the assistant. A personal access token, a service-account token or a CI token never reaches it. |
 | `shadows_remote_package` | **Shadows a remote package.** The first publish or copy of this package name into a local repository would replace, for the clients of the virtual repositories that contain it, a package that a remote repository serves. A holder of manage on the package decides that; otherwise a holder of manage claims the name on the repository first. Nothing was stored. |
 | `signature_not_verified` | **Signature not verified.** The repository serves only artifacts with a verified signature, and no signature of the artifact's publisher or build that a trust anchor of the repository accepts covers it. The member reason says why: missing, untrusted, not\_chosen, invalid, blocked or not\_checked. The response is never cached. |

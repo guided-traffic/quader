@@ -1,0 +1,71 @@
+-- The statements of the virtual class of the rpm format (internal/formatdata/rpm; formats/rpm.md R-RPM-019 to R-RPM-021): the roots a
+-- virtual repository serves, the record of what a build merged, the virtual repositories a change of a member reaches, the periodic
+-- refresh and the claims; and the record of a root a remote's upstream does not serve (R-RPM-018, Q-RPM-70).
+
+-- name: RpmPublishedRoots :many
+-- The roots of local repositories that have a published generation: the roots a virtual repository serves of its local members.
+SELECT repo_id, root FROM rpm_roots
+ WHERE repo_id = ANY(sqlc.arg(repo_ids)::bigint[]) AND generation > 0 AND retired_at IS NULL
+ ORDER BY repo_id, root;
+
+-- name: RpmEnsureRoots :exec
+-- Creates the rows of a virtual repository's roots; a root taken out before and served again is no longer retired, and its raised
+-- change_seq keeps the end of its retirement from dropping it.
+INSERT INTO rpm_roots (repo_id, root)
+SELECT sqlc.arg(repo_id)::bigint, unnest(sqlc.arg(roots)::text[])
+ON CONFLICT (repo_id, root) DO UPDATE
+   SET retired_at = NULL, change_seq = rpm_roots.change_seq + 1, dirty_since = COALESCE(rpm_roots.dirty_since, now())
+ WHERE rpm_roots.retired_at IS NOT NULL;
+
+-- name: RpmMarkRoot :one
+-- Marks a virtual repository's root changed when its inputs changed: the build then publishes under the new change_seq (R-REPO-081).
+UPDATE rpm_roots SET change_seq = change_seq + 1, dirty_since = COALESCE(dirty_since, now())
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND root = sqlc.arg(root)::text
+RETURNING change_seq;
+
+-- name: RpmRecordInputs :exec
+-- Records what a virtual repository's build of a root merged, in the transaction of its publication or of its check.
+UPDATE rpm_roots SET inputs = sqlc.arg(inputs)::text, checked_at = now()
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND root = sqlc.arg(root)::text;
+
+-- name: RpmVirtualsOfMember :many
+-- The virtual rpm repositories that contain a repository, directly or through nested virtual repositories (R-REPO-018). The recursion
+-- keeps each repository once (UNION), so it ends also on a cycle, which a save refuses.
+WITH RECURSIVE up(id) AS (
+    SELECT vm.virtual_id FROM virtual_members vm WHERE vm.member_id = sqlc.arg(member_id)::bigint
+  UNION
+    SELECT vm.virtual_id FROM virtual_members vm JOIN up ON up.id = vm.member_id
+)
+SELECT v.id AS virtual_id FROM up JOIN repositories v ON v.id = up.id WHERE v.format = 'rpm' ORDER BY v.id;
+
+-- name: RpmVirtualRepositories :many
+-- Every virtual rpm repository, for a change of a global claim (R-REPO-023), which is in effect in each.
+SELECT r.id FROM repositories r WHERE r.format = 'rpm' AND r.class = 'virtual' ORDER BY r.id;
+
+-- name: RpmVirtualsDue :many
+-- The virtual rpm repositories whose last build or check of a root is older than rpm.virtual_index_interval, or that have no root yet:
+-- the periodic task rpm-index-refresh enqueues their builds (R-RPM-021).
+SELECT r.id
+  FROM repositories r
+ WHERE r.format = 'rpm' AND r.class = 'virtual'
+   AND COALESCE((SELECT max(GREATEST(s.published_at, s.checked_at)) FROM rpm_roots s WHERE s.repo_id = r.id), 'epoch'::timestamptz)
+       < now() - make_interval(secs => sqlc.arg(interval_seconds)::double precision)
+ ORDER BY r.id;
+
+-- name: RpmClaimsFingerprint :one
+-- A digest of the claim revisions of the rpm repositories: a change of a claim changes what a virtual repository's members may serve.
+SELECT COALESCE(md5(string_agg(id::text || ':' || claims_version::text, ',' ORDER BY id)), '')::text
+  FROM repositories WHERE format = 'rpm';
+
+-- name: RpmRemoteAbsent :exec
+-- Records that a remote's upstream has no repomd.xml in a root (Q-RPM-70): the shadowing lookup counts the root as serving nothing until
+-- the remote's period of a missing file has passed, at least 60 s.
+INSERT INTO rpm_remote_absent_roots (repo_id, root, checked_at, recheck_at)
+SELECT r.id, sqlc.arg(root)::text, now(),
+       now() + make_interval(secs => GREATEST(COALESCE((r.config -> 'remote' -> 'cache' ->> 'notFoundTtlSeconds')::int, 0), 60)::double precision)
+  FROM repositories r WHERE r.id = sqlc.arg(repo_id)::bigint
+ON CONFLICT (repo_id, root) DO UPDATE SET checked_at = EXCLUDED.checked_at, recheck_at = EXCLUDED.recheck_at;
+
+-- name: RpmRemoteClearAbsent :exec
+-- A root whose snapshot is stored is served by the upstream.
+DELETE FROM rpm_remote_absent_roots WHERE repo_id = sqlc.arg(repo_id)::bigint AND root = sqlc.arg(root)::text;

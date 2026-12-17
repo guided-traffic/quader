@@ -95,7 +95,7 @@ func tree(key testKey, pkgs ...remotePkg) map[string][]byte {
 	for i, p := range pkgs {
 		in[i] = rpmtree.Package{Href: p.href, Body: p.body}
 	}
-	r, err := rpmtree.Build(in, time.Unix(1765000000, 0), key.signer(), nil)
+	r, err := rpmtree.Build(in, nil, time.Unix(1765000000, 0), key.signer(), nil)
 	if err != nil {
 		panic(err)
 	}

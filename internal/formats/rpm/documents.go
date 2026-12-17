@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"path"
 	"strconv"
 	"strings"
 
@@ -42,11 +43,12 @@ func (f *Format) handleDocument(ctx context.Context, rq *formats.Request, w http
 		// A remote's comps.xml beside its packages is a file of its upstream's tree (R-RPM-014).
 		return f.serveRemote(ctx, rq, w)
 	}
+	if rq.Repo.Class == formats.Virtual {
+		// A virtual repository's own documents are merged into its metadata (R-RPM-020); the file beside a root is its first member's.
+		return f.serveVirtualFile(ctx, rq, w, documentMedia(path.Base(rq.Path.Path)))
+	}
 	if err := rq.Host.Authorize(ctx, rq, formats.Target{Path: rq.Path.Path, Actions: []formats.Action{formats.ActionRead}}); err != nil {
 		return err
-	}
-	if rq.Repo.Class != formats.Local {
-		return notBuilt()
 	}
 	root, name, ok := documentOf(rq.Path.Path)
 	if !ok {
@@ -163,7 +165,7 @@ func (f *Format) handleDocumentDelete(ctx context.Context, rq *formats.Request, 
 // path, and the root at the folder depth.
 func (f *Format) documentWrite(ctx context.Context, rq *formats.Request, a formats.Action) (root, name string, repoID int64, depth int, st Store, err error) {
 	if rq.Repo.Class != formats.Local {
-		return "", "", 0, 0, nil, notBuilt()
+		return "", "", 0, 0, nil, notLocal()
 	}
 	root, name, ok := documentOf(rq.Path.Path)
 	if !ok {

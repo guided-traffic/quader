@@ -2439,6 +2439,13 @@ type RpmPackage struct {
 	State        string
 }
 
+type RpmRemoteAbsentRoot struct {
+	RepoID    int64
+	Root      string
+	CheckedAt pgtype.Timestamptz
+	RecheckAt pgtype.Timestamptz
+}
+
 type RpmRemotePackage struct {
 	RepoID       int64
 	Root         string
@@ -2480,6 +2487,8 @@ type RpmRoot struct {
 	Reason      pgtype.Text
 	SignedBy    []string
 	RetiredAt   pgtype.Timestamptz
+	Inputs      string
+	CheckedAt   pgtype.Timestamptz
 }
 
 type RpmRootFile struct {

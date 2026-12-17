@@ -292,10 +292,10 @@ func (q *Queries) RpmIndexRepository(ctx context.Context, id int64) ([]RpmIndexR
 }
 
 const rpmIndexedRepositories = `-- name: RpmIndexedRepositories :many
-SELECT id FROM repositories WHERE format = 'rpm' AND class = 'local' ORDER BY id
+SELECT id FROM repositories WHERE format = 'rpm' AND class IN ('local', 'virtual') ORDER BY id
 `
 
-// The local rpm repositories, for the restore's full builds.
+// The local and virtual rpm repositories, for the restore's full builds.
 func (q *Queries) RpmIndexedRepositories(ctx context.Context) ([]int64, error) {
 	rows, err := q.db.Query(ctx, rpmIndexedRepositories)
 	if err != nil {
@@ -492,7 +492,7 @@ const rpmRoot = `-- name: RpmRoot :many
 SELECT root, change_seq, built_seq, generation,
        COALESCE((extract(epoch FROM published_at) * 1000000)::bigint, 0)::bigint AS published_us,
        COALESCE((extract(epoch FROM dirty_since) * 1000000)::bigint, 0)::bigint AS dirty_us,
-       COALESCE((extract(epoch FROM retired_at) * 1000000)::bigint, 0)::bigint AS retired_us
+       COALESCE((extract(epoch FROM retired_at) * 1000000)::bigint, 0)::bigint AS retired_us, inputs
   FROM rpm_roots
  WHERE repo_id = $1::bigint AND root = $2::text
 `
@@ -510,6 +510,7 @@ type RpmRootRow struct {
 	PublishedUs int64
 	DirtyUs     int64
 	RetiredUs   int64
+	Inputs      string
 }
 
 // One root's row, read again in the snapshot its build lists.
@@ -530,6 +531,7 @@ func (q *Queries) RpmRoot(ctx context.Context, arg RpmRootParams) ([]RpmRootRow,
 			&i.PublishedUs,
 			&i.DirtyUs,
 			&i.RetiredUs,
+			&i.Inputs,
 		); err != nil {
 			return nil, err
 		}

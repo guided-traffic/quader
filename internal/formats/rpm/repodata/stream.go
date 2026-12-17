@@ -210,6 +210,12 @@ type element interface {
 	done(raw []byte) error
 }
 
+// spanner is an element reader that is also told where each of its tokens lies in the element's bytes: from the token's first byte to
+// the byte after it, counted from the element's start.
+type spanner interface {
+	span(depth int, tok xml.Token, from, to int64)
+}
+
 // rootSpec says what a file's root is: its namespace, its name, the namespace prefixes it may declare and the children of interest.
 type rootSpec struct {
 	file       string
@@ -282,6 +288,9 @@ func stream(r io.Reader, spec rootSpec, lim Limits) (int, error) {
 			}
 			if err := cur.token(d, xml.CopyToken(tok)); err != nil {
 				return count, err
+			}
+			if sp, ok := cur.(spanner); ok {
+				sp.span(d, tok, off-start, dec.InputOffset()-start)
 			}
 			if _, end := tok.(xml.EndElement); end && depth == 1 {
 				raw := g.slice(start, dec.InputOffset())

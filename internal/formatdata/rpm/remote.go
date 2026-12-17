@@ -25,6 +25,8 @@ import (
 func init() {
 	tables.Register("rpm_remote_roots", tables.Data, tables.Options{})
 	tables.Register("rpm_remote_packages", tables.Data, tables.Options{})
+	// That an upstream lacks a root is a recent fact (migration 00306, Q-RPM-70): after a restore the next fetch finds it again.
+	tables.Register("rpm_remote_absent_roots", tables.Transient, tables.Options{})
 }
 
 // sum32 is a stored SHA-256, zero for NULL.
@@ -92,13 +94,28 @@ func (s *Store) PutRemoteRoot(ctx context.Context, tx meta.Tx, repoID int64, r r
 			return err
 		}
 		stored = true
+		if err := qs.RpmRemoteClearAbsent(ctx, q.RpmRemoteClearAbsentParams{RepoID: repoID, Root: r.Root}); err != nil {
+			return err
+		}
 		rs, err := qs.RpmRemoteRoot(ctx, q.RpmRemoteRootParams{RepoID: repoID, Root: r.Root})
 		if err != nil || len(rs) == 0 || sum32(rs[0].ParsedSha256) == r.RepoMDSHA256 {
 			return err
 		}
-		return s.enqueueParse(ctx, tx, repoID, nil)
+		if err := s.enqueueParse(ctx, tx, repoID, nil); err != nil {
+			return err
+		}
+		// A remote member's changed repomd.xml is an input of the virtual repositories that list it (R-RPM-021).
+		return s.enqueueVirtualsOf(ctx, tx, qs, repoID)
 	})
 	return stored, err
+}
+
+// MarkRemoteRootAbsent records that a remote's upstream has no repomd.xml in a root (Q-RPM-70), so that the shadowing lookup counts the
+// root as serving nothing until the remote's period of a missing file has passed.
+func (s *Store) MarkRemoteRootAbsent(ctx context.Context, repoID int64, root string) error {
+	return s.run(ctx, nil, func(qs *q.Queries) error {
+		return qs.RpmRemoteAbsent(ctx, q.RpmRemoteAbsentParams{RepoID: repoID, Root: root})
+	})
 }
 
 // RefuseRemoteRoot implements the port.

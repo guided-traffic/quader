@@ -141,3 +141,27 @@ func TestR_RPM_012_RetentionAndRetiredRoots(t *testing.T) {
 		t.Fatalf("AllFiles = %v", all)
 	}
 }
+
+// TestR_RPM_019_RenderAMergedGeneration: a virtual repository's root renders from the merged chunks as a local one's from its frames: the
+// three package files counting the merged packages and the merged attached documents beside them. Microseconds; two tiny elements.
+func TestR_RPM_019_RenderAMergedGeneration(t *testing.T) {
+	var m build.Merged
+	for k := range m {
+		m[k] = &repodata.Chunker{}
+		m[k].Add([]byte(`<package pkgid="` + strings.Repeat("a", 64) + `"/>`))
+		m[k].Add([]byte(`<package pkgid="` + strings.Repeat("b", 64) + `"/>`))
+		m[k].Flush()
+	}
+	g, err := build.RenderMerged(m, []build.Attached{{Name: repodata.NameComps, Body: []byte("<comps/>\n")}}, time.Unix(1767225600, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(g.Files) != 5 {
+		t.Fatalf("%d files, want 5", len(g.Files))
+	}
+	for _, f := range g.Files[:3] {
+		if body := unzstd(t, f.Body); !strings.Contains(body, `packages="2"`) || strings.Count(body, "<package ") != 2 {
+			t.Errorf("%s:\n%s", f.Path, body)
+		}
+	}
+}

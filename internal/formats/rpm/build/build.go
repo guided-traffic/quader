@@ -83,19 +83,45 @@ type Generation struct {
 // plain and compressed, the others compressed; repomd.xml names them with revision and timestamps at the build's time (R-RPM-012). An
 // empty root renders three files of no package.
 func Render(pkgs []Frames, attached []Attached, at time.Time) (Generation, error) {
+	return render(func(repodata.Kind) int { return len(pkgs) }, func(k repodata.Kind, w *repodata.Writer) error {
+		for _, p := range pkgs {
+			if err := w.Add(p.Of(k)); err != nil {
+				return err
+			}
+		}
+		return nil
+	}, attached, at)
+}
+
+// Merged are a virtual repository's merged primary, filelists and other of one root (R-RPM-019): each the package elements its members
+// chose, compressed in chunks.
+type Merged [3]*repodata.Chunker
+
+// RenderMerged writes one generation of a virtual repository's root as Render writes a local one's: the merged files' chunks between
+// a head and a tail frame, and the merged advisories, groups and modules as its attached documents (R-RPM-020).
+func RenderMerged(m Merged, attached []Attached, at time.Time) (Generation, error) {
+	return render(func(k repodata.Kind) int { return m[k].Total }, func(k repodata.Kind, w *repodata.Writer) error {
+		for i, f := range m[k].Frames {
+			if err := w.AddChunk(f, m[k].Counts[i]); err != nil {
+				return err
+			}
+		}
+		return nil
+	}, attached, at)
+}
+
+func render(count func(repodata.Kind) int, add func(repodata.Kind, *repodata.Writer) error, attached []Attached, at time.Time) (Generation, error) {
 	ts := at.Unix()
 	g := Generation{Hashed: map[string]string{}}
 	var data []repodata.Data
 	for _, k := range []repodata.Kind{repodata.Primary, repodata.Filelists, repodata.Other} {
 		var buf bytes.Buffer
-		w, err := repodata.NewWriter(&buf, k, len(pkgs))
+		w, err := repodata.NewWriter(&buf, k, count(k))
 		if err != nil {
 			return Generation{}, err
 		}
-		for _, p := range pkgs {
-			if err := w.Add(p.Of(k)); err != nil {
-				return Generation{}, err
-			}
+		if err := add(k, w); err != nil {
+			return Generation{}, err
 		}
 		d, err := w.Close(ts)
 		if err != nil {

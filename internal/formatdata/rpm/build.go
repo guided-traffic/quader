@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/openpgp"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -40,8 +41,18 @@ type Indexer struct {
 	// BeforeCommit, if set, runs after a root is rendered and signed and before its publication (fault injection of the tests,
 	// R-RPM-012): an error stops the build of the root there.
 	BeforeCommit func(root string) error
-	// Remote is the runtime of the job rpm-remote-parse (R-RPM-016); nil fails its jobs permanently.
+	// Remote is the runtime of the job rpm-remote-parse (R-RPM-016); nil fails its jobs permanently. A virtual repository's build reads its
+	// remote members through its Background and Read.
 	Remote *RemoteParse
+	// Virtual reads a virtual repository from the repository model and Members the published metadata of its local members; Snapshot
+	// reads a remote member's root's repomd.xml as a request does (internal/formats/rpm SnapshotRoot). Nil Virtual builds no virtual
+	// repository (R-RPM-021).
+	Virtual  VirtualRepos
+	Members  MemberFiles
+	Snapshot func(ctx context.Context, up discover.Upstream, repoID int64, root string) ([]byte, error)
+	// VirtualInterval is rpm.virtual_index_interval: the least time between two builds of a virtual repository by the periodic task;
+	// 0 is DefaultVirtualInterval.
+	VirtualInterval time.Duration
 }
 
 // buildRepo is the repository of a build.
@@ -83,7 +94,7 @@ func (x *Indexer) sleep(ctx context.Context, d time.Duration) error {
 	return indexjob.Sleep(ctx, d)
 }
 
-// Build runs one build: every root with changes (every root when full) at the repository's folder depth is rendered from its rows, its
+// Build runs one build of a local repository, or of a virtual one (buildVirtual, R-RPM-021): every root with changes (every root when full) at the repository's folder depth is rendered from its rows, its
 // repomd.xml signed by the primary key and published, each root in one transaction of its own. A root that a change of the folder depth
 // left (Q-RPM-46) is retired: its files stay for rpm.metadata_keep, then go with its row; the build enqueues the one that ends it. A root
 // whose build fails keeps its published generation and gets the state failed with the reason; the first failure is returned so that the
@@ -94,6 +105,9 @@ func (x *Indexer) Build(ctx context.Context, repoID int64, args indexjob.Args) e
 	repo, ok, err := x.repo(ctx, repoID)
 	if err != nil || !ok {
 		return err
+	}
+	if repo.ref.Class == "virtual" {
+		return x.buildVirtual(ctx, repo, args)
 	}
 	var due []q.RpmDueRootsRow
 	var nowUs int64
@@ -119,6 +133,20 @@ func (x *Indexer) Build(ctx context.Context, repoID int64, args indexjob.Args) e
 			retire = append(retire, d)
 		}
 	}
+	first := x.retireRoots(ctx, repo, retire, now)
+	published, err := x.buildRoots(ctx, repo, todo, args.Full)
+	first = cmpOr(first, err)
+	if published {
+		// A local member's new generation is an input of the virtual repositories that list it (R-RPM-021).
+		if err := x.Store.EnqueueVirtualBuilds(ctx, nil, repoID, false); err != nil {
+			first = cmpOr(first, err)
+		}
+	}
+	return first
+}
+
+// retireRoots retires the roots a build no longer lists (Q-RPM-46) and enqueues the build that ends them once their keep has passed.
+func (x *Indexer) retireRoots(ctx context.Context, repo buildRepo, retire []q.RpmDueRootsRow, now time.Time) error {
 	var first error
 	var next time.Duration
 	for _, d := range retire {
@@ -133,13 +161,9 @@ func (x *Indexer) Build(ctx context.Context, repoID int64, args indexjob.Args) e
 			next = wait
 		}
 	}
-	if err := x.buildRoots(ctx, repo, todo, args.Full); err != nil {
-		first = cmpOr(first, err)
-	}
 	if next > 0 {
-		// The build that ends the retired roots once their keep has passed (Q-RPM-46).
 		if err := x.Store.o.DB.InTx(ctx, func(tx meta.Tx) error {
-			return indexjob.Enqueue(ctx, tx, x.Store.o.Jobs, IndexJobKind, repoID, next+time.Second)
+			return indexjob.Enqueue(ctx, tx, x.Store.o.Jobs, IndexJobKind, repo.ref.ID, next+time.Second)
 		}); err != nil {
 			first = cmpOr(first, err)
 		}
@@ -157,29 +181,21 @@ func cmpOr(first, err error) error {
 // atDepth reports whether a root is one of the folder depth, which a build lists.
 func atDepth(root string, depth int) bool { return build.AtDepth(root, depth) }
 
-// buildRoots builds the roots at the folder depth, signed by the primary key.
-func (x *Indexer) buildRoots(ctx context.Context, repo buildRepo, roots []q.RpmDueRootsRow, full bool) error {
+// buildRoots builds the roots at the folder depth, signed by the primary key; published says that one of them published a generation.
+func (x *Indexer) buildRoots(ctx context.Context, repo buildRepo, roots []q.RpmDueRootsRow, full bool) (published bool, err error) {
 	if len(roots) == 0 {
-		return nil
+		return false, nil
 	}
-	keys, err := x.openKeys(ctx, repo.ref.ID)
-	if err != nil {
-		return err
-	}
-	if len(keys) == 0 {
-		for _, d := range roots {
-			if err := x.Store.failRoot(ctx, repo.ref.ID, d.Root, d.ChangeSeq, indexjob.ReasonNoSigningKey); err != nil {
-				return err
-			}
-		}
-		x.log().Warn("the metadata of a repository were not built: it has no primary signing key", "repository", repo.name)
-		return nil
+	keys, err := x.signingKeys(ctx, repo, roots)
+	if err != nil || len(keys) == 0 {
+		return false, err
 	}
 	var first error
 	for _, d := range roots {
 		started := time.Now()
 		outcome, readSeq, err := x.buildRoot(ctx, repo, d.Root, keys, full)
 		indexjob.Built(x.Observe, repo.ref.Class, outcome, started)
+		published = published || outcome == indexbuild.OutcomePublished
 		if err == nil {
 			continue
 		}
@@ -192,25 +208,45 @@ func (x *Indexer) buildRoots(ctx context.Context, repo buildRepo, roots []q.RpmD
 		}
 		first = cmpOr(first, err)
 	}
-	return first
+	return published, first
+}
+
+// signingKeys opens the keys that sign a repository's roots; without a primary key it fails the roots with no_signing_key, which a key
+// change fixes by enqueueing a build again (R-RPM-006), and returns none.
+func (x *Indexer) signingKeys(ctx context.Context, repo buildRepo, roots []q.RpmDueRootsRow) ([]*openpgp.Key, error) {
+	keys, err := x.openKeys(ctx, repo.ref.ID)
+	if err != nil || len(keys) > 0 {
+		return keys, err
+	}
+	for _, d := range roots {
+		if err := x.Store.failRoot(ctx, repo.ref.ID, d.Root, max(d.ChangeSeq, d.BuiltSeq+1), indexjob.ReasonNoSigningKey); err != nil {
+			return nil, err
+		}
+	}
+	x.log().Warn("the metadata of a repository were not built: it has no primary signing key", "repository", repo.name)
+	return nil, nil
 }
 
 func reasonOf(err error) string {
+	var me *memberError
+	if errors.As(err, &me) {
+		return me.reason
+	}
 	if errors.Is(err, openpgp.ErrTooEarly) {
 		return "key_too_young"
 	}
 	return indexjob.Reason(err)
 }
 
-// repo looks the repository up; ok is false for one that no longer exists or is no local rpm repository, which ends the job quietly (a
-// virtual repository's metadata are package RPM-8's).
+// repo looks the repository up; ok is false for one that no longer exists or is no local or virtual rpm repository, which ends the job
+// quietly.
 func (x *Indexer) repo(ctx context.Context, repoID int64) (buildRepo, bool, error) {
 	var rs []q.RpmIndexRepositoryRow
 	err := x.Store.run(ctx, nil, func(qs *q.Queries) (err error) {
 		rs, err = qs.RpmIndexRepository(ctx, repoID)
 		return err
 	})
-	if err != nil || len(rs) == 0 || rs[0].Class != "local" {
+	if err != nil || len(rs) == 0 || rs[0].Class != "local" && rs[0].Class != "virtual" {
 		return buildRepo{}, false, err
 	}
 	name := qname.Repo{Project: rs[0].Project, Key: rs[0].Key}
@@ -353,10 +389,6 @@ func (x *Indexer) buildRoot(ctx context.Context, repo buildRepo, root string, ke
 		return indexbuild.OutcomeUnchanged, 0, err
 	}
 	readSeq = in.row.ChangeSeq
-	pub, err := x.publisher()
-	if err != nil {
-		return indexbuild.OutcomeFailed, readSeq, err
-	}
 	date, err := x.chooseDate(ctx, in.now, indexjob.MicrosTime(in.row.PublishedUs), earliestOf(keys))
 	if err != nil {
 		return indexbuild.OutcomeFailed, readSeq, err
@@ -365,9 +397,24 @@ func (x *Indexer) buildRoot(ctx context.Context, repo buildRepo, root string, ke
 	if err != nil {
 		return indexbuild.OutcomeFailed, readSeq, err
 	}
+	outcome, err = x.publishRoot(ctx, repo, root, in, readSeq, gen, date, keys, full, nil)
+	return outcome, readSeq, err
+}
+
+// publishRoot signs a rendered generation of a root and publishes it (R-RPM-006, R-RPM-012): the generation's content-addressed files,
+// its repomd.xml and repomd.xml.asc, and the removal of the files of the generations the retention gives up, in the one transaction of
+// the publication with the record of the generation and, for a virtual repository, of its inputs (record).
+func (x *Indexer) publishRoot(
+	ctx context.Context, repo buildRepo, root string, in rootInput, readSeq int64, gen build.Generation, date time.Time,
+	keys []*openpgp.Key, full bool, record func(ctx context.Context, tx meta.Tx) error,
+) (string, error) {
+	pub, err := x.publisher()
+	if err != nil {
+		return indexbuild.OutcomeFailed, err
+	}
 	sig, err := openpgp.DetachSign(gen.RepoMD, keys, date)
 	if err != nil {
-		return indexbuild.OutcomeFailed, readSeq, err
+		return indexbuild.OutcomeFailed, err
 	}
 	files := make([]items.GeneratedFile, 0, len(gen.Files)+2)
 	for _, f := range gen.Files {
@@ -400,18 +447,18 @@ func (x *Indexer) buildRoot(ctx context.Context, repo buildRepo, root string, ke
 	}
 	hashed, err := json.Marshal(gen.Hashed)
 	if err != nil {
-		return indexbuild.OutcomeFailed, readSeq, err
+		return indexbuild.OutcomeFailed, err
 	}
 	if x.BeforeCommit != nil {
 		if err := x.BeforeCommit(root); err != nil {
-			return indexbuild.OutcomeFailed, readSeq, err
+			return indexbuild.OutcomeFailed, err
 		}
 	}
 	fps := make([]string, 0, len(keys))
 	for _, k := range keys {
 		fps = append(fps, k.Fingerprint)
 	}
-	outcome, err = indexjob.Publish(ctx, pub, repo.ref, files, remove, func(ctx context.Context, tx meta.Tx) (bool, error) {
+	outcome, err := indexjob.Publish(ctx, pub, repo.ref, files, remove, func(ctx context.Context, tx meta.Tx) (bool, error) {
 		qs, err := txQueries(tx)
 		if err != nil {
 			return false, err
@@ -436,12 +483,17 @@ func (x *Indexer) buildRoot(ctx context.Context, repo buildRepo, root string, ke
 				return false, err
 			}
 		}
+		if record != nil {
+			if err := record(ctx, tx); err != nil {
+				return false, err
+			}
+		}
 		return true, nil
 	})
 	if err == nil && outcome == indexbuild.OutcomePublished && in.row.DirtyUs > 0 && x.Observe != nil {
 		x.Observe.Delay(repo.ref.Class, in.now.Sub(time.UnixMicro(in.row.DirtyUs)).Seconds())
 	}
-	return outcome, readSeq, err
+	return outcome, err
 }
 
 // retireRoot handles a root that a change of the folder depth left (Q-RPM-46): first it is marked retired, which keeps its files and

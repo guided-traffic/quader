@@ -416,6 +416,10 @@ func (q *Queries) RpmRemoteRootKeys(ctx context.Context, arg RpmRemoteRootKeysPa
 const rpmRemoteRootsParsed = `-- name: RpmRemoteRootsParsed :many
 SELECT root, (parsed_sha256 IS NOT DISTINCT FROM repomd_sha256)::boolean AS parsed FROM rpm_remote_roots
  WHERE repo_id = $1::bigint AND (cardinality($2::text[]) = 0 OR root = ANY($2::text[]))
+UNION ALL
+SELECT root, true AS parsed FROM rpm_remote_absent_roots
+ WHERE repo_id = $1::bigint AND (cardinality($2::text[]) = 0 OR root = ANY($2::text[]))
+   AND recheck_at > now()
  ORDER BY root
 `
 
@@ -430,6 +434,7 @@ type RpmRemoteRootsParsedRow struct {
 }
 
 // Whether each named root of a remote has a snapshot and rows of it: the shadowing lookup asks before it trusts an absence (R-RPM-018).
+// A root the upstream does not serve counts as parsed, with no rows, until its recheck (Q-RPM-70).
 func (q *Queries) RpmRemoteRootsParsed(ctx context.Context, arg RpmRemoteRootsParsedParams) ([]RpmRemoteRootsParsedRow, error) {
 	rows, err := q.db.Query(ctx, rpmRemoteRootsParsed, arg.RepoID, arg.Roots)
 	if err != nil {

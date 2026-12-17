@@ -11,31 +11,43 @@ import (
 // of a package at a depth, deeper directories included. Microseconds.
 func TestR_RPM_002_PathsAndRoots(t *testing.T) {
 	kinds := map[string]pathKind{
-		"hello-1.0-1.noarch.rpm":                        kindPackage,
-		"el10/x86_64/sub/hello-1.0-1.el10.x86_64.rpm":   kindPackage,
-		"f43/foo-2^20240101git1-1.fc43.x86_64.rpm":      kindPackage,
-		"repodata/repomd.xml":                           kindRepodata,
-		"el10/x86_64/repodata/repomd.xml.key":           kindRepodata,
-		"signing-key.asc":                               kindKey,
-		"members/rpm-local/el10/hello-1.0-1.noarch.rpm": kindMember,
-		"10/BaseOS/x86_64/os/.treeinfo":                 kindOther,
-		"10/.hidden/x":                                  0,
-		"el10/repodata/.x":                              0,
-		"RPM-GPG-KEY-Rocky-10":                          kindOther,
-		"el10/repodata/sub/x.xml":                       0,
-		"el10/x86_64/":                                  0,
-		"el 10/x.rpm":                                   0,
-		"el10/../x.rpm":                                 0,
-		"members/x.rpm":                                 0,
-		"_build/x.rpm":                                  kindPackage,
-		".rpm":                                          0,
-		"a/.rpm":                                        0,
+		"hello-1.0-1.noarch.rpm":                                 kindPackage,
+		"el10/x86_64/sub/hello-1.0-1.el10.x86_64.rpm":            kindPackage,
+		"f43/foo-2^20240101git1-1.fc43.x86_64.rpm":               kindPackage,
+		"repodata/repomd.xml":                                    kindRepodata,
+		"el10/x86_64/repodata/repomd.xml.key":                    kindRepodata,
+		"signing-key.asc":                                        kindKey,
+		"members/rpm-local/el10/hello-1.0-1.noarch.rpm":          kindMember,
+		"el10/x86_64/members/rpm-local/a/hello-1.0-1.noarch.rpm": kindMember,
+		"el10/members/-bad/hello-1.0-1.noarch.rpm":               0,
+		"el10/repodata/members/x/hello-1.0-1.noarch.rpm":         0,
+		"el10/members/.treeinfo":                                 0,
+		"10/BaseOS/x86_64/os/.treeinfo":                          kindOther,
+		"10/.hidden/x":                                           0,
+		"el10/repodata/.x":                                       0,
+		"RPM-GPG-KEY-Rocky-10":                                   kindOther,
+		"el10/repodata/sub/x.xml":                                0,
+		"el10/x86_64/":                                           0,
+		"el 10/x.rpm":                                            0,
+		"el10/../x.rpm":                                          0,
+		"members/x.rpm":                                          0,
+		"_build/x.rpm":                                           kindPackage,
+		".rpm":                                                   0,
+		"a/.rpm":                                                 0,
 	}
 	for p, want := range kinds {
 		rp, ok := parsePath(p)
 		if got := rp.kind; (want == 0) == ok || ok && got != want {
 			t.Errorf("parsePath(%q) = %v %v; want %v", p, got, ok, want)
 		}
+	}
+	// A member path names the member's own path: its root and its href below the root (Q-RPM-66).
+	if rp, _ := parsePath("el10/x86_64/members/rpm-local/a/hello-1.0-1.noarch.rpm"); rp.member != "rpm-local" || rp.root != "el10/x86_64" ||
+		rp.rest != "el10/x86_64/a/hello-1.0-1.noarch.rpm" {
+		t.Errorf("a member path reads %+v", rp)
+	}
+	if rp, _ := parsePath("members/rpm-local/hello-1.0-1.noarch.rpm"); rp.root != "" || rp.rest != "hello-1.0-1.noarch.rpm" {
+		t.Errorf("a member path of the top reads %+v", rp)
 	}
 	rp, _ := parsePath("el10/x86_64/sub/dir/world-1-1.noarch.rpm")
 	for depth, want := range []struct{ root, href string }{

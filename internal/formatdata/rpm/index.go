@@ -82,7 +82,7 @@ func (s *Store) Reindex(ctx context.Context, tx meta.Tx, repoID int64, by string
 	return indexjob.Reindex(ctx, tx, s.o.Jobs, IndexJobKind, repoID, by)
 }
 
-// EnqueueFullBuilds enqueues a full build of every local rpm repository, in tx: the fix-up of a restore. It needs no queue: the restore
+// EnqueueFullBuilds enqueues a full build of every local and virtual rpm repository, in tx: the fix-up of a restore. It needs no queue: the restore
 // holds none, and the workers find the rows by polling.
 func EnqueueFullBuilds(ctx context.Context, tx meta.Tx) error {
 	qs, err := txQueries(tx)
@@ -152,10 +152,39 @@ func (s *Store) failRoot(ctx context.Context, repoID int64, root string, readSeq
 
 var errNoBuilder = errors.New("rpm: this process builds no indexes")
 
-// RegisterJobs registers the kinds rpm-index and rpm-remote-parse in the registry the composition root freezes. indexer gives the
-// builder of the replica, which holds the remote's parse, asked when a job runs; nil, or a nil result, fails the job permanently.
+// RefreshTaskName is the periodic task that enqueues the build of every virtual rpm repository whose last build or check is older than
+// rpm.virtual_index_interval (R-RPM-021): queue dispatch, every minute, exclusive. It builds nothing itself.
+const RefreshTaskName = "rpm-index-refresh"
+
+// RefreshSchedule is the cron expression of the task: every minute; maintenance.tasks.rpm-index-refresh overrides it (R-STOR-025).
+const RefreshSchedule = "* * * * *"
+
+// refreshTimeout bounds one run of the task, which only enqueues.
+const refreshTimeout = 2 * time.Minute
+
+// RegisterJobs registers the kinds rpm-index and rpm-remote-parse and the task rpm-index-refresh in the registry the composition root
+// freezes. indexer gives the builder of the replica, which holds the remote's parse, asked when a job runs; nil, or a nil result, fails
+// the job permanently.
 func RegisterJobs(r *jobs.Registry, indexer func() *Indexer) {
 	r.RegisterKind(RemoteParseJobKind, remoteJobSpec(indexer))
+	r.RegisterKind(RefreshTaskName, jobs.KindSpec{
+		Queue: "dispatch", DedupMode: jobs.Exclusive, MaxAttempts: 3, Timeout: refreshTimeout,
+		Handler: func(ctx context.Context, _ *jobs.Run) error {
+			var x *Indexer
+			if indexer != nil {
+				x = indexer()
+			}
+			if x == nil {
+				return jobs.Permanent(errNoBuilder)
+			}
+			interval := x.VirtualInterval
+			if interval <= 0 {
+				interval = DefaultVirtualInterval
+			}
+			return x.Store.EnqueueVirtualsDue(ctx, interval)
+		},
+	})
+	r.RegisterTask(RefreshTaskName, jobs.TaskSpec{Schedule: RefreshSchedule})
 	r.RegisterKind(IndexJobKind, indexjob.KindSpec(func(ctx context.Context, run *jobs.Run) error {
 		var x *Indexer
 		if indexer != nil {

@@ -19,8 +19,8 @@ SELECT r.id, p.key AS project, r.key, r.class, COALESCE((r.config #>> '{rpm,dept
  WHERE r.id = sqlc.arg(id)::bigint AND r.format = 'rpm';
 
 -- name: RpmIndexedRepositories :many
--- The local rpm repositories, for the restore's full builds.
-SELECT id FROM repositories WHERE format = 'rpm' AND class = 'local' ORDER BY id;
+-- The local and virtual rpm repositories, for the restore's full builds.
+SELECT id FROM repositories WHERE format = 'rpm' AND class IN ('local', 'virtual') ORDER BY id;
 
 -- name: RpmDueRoots :many
 -- The roots a build reads: those with changes not yet built, those that left the folder depth (until they go), or every root of a full
@@ -39,7 +39,7 @@ SELECT root, change_seq, built_seq, generation,
 SELECT root, change_seq, built_seq, generation,
        COALESCE((extract(epoch FROM published_at) * 1000000)::bigint, 0)::bigint AS published_us,
        COALESCE((extract(epoch FROM dirty_since) * 1000000)::bigint, 0)::bigint AS dirty_us,
-       COALESCE((extract(epoch FROM retired_at) * 1000000)::bigint, 0)::bigint AS retired_us
+       COALESCE((extract(epoch FROM retired_at) * 1000000)::bigint, 0)::bigint AS retired_us, inputs
   FROM rpm_roots
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND root = sqlc.arg(root)::text;
 

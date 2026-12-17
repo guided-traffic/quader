@@ -52,7 +52,8 @@ func isMetadataFile(p rpmPath) bool {
 // of a class the format does not register yet is left out (forClasses), so the table grows with the class files without an edit.
 //
 // The writes take a repodata/ path too, so that a write into Quader's metadata answers 409 generated_item and not 405 (R-RPM-002).
-// The write of a package serves the class virtual, whose dispatcher sends it to the deploy target (R-RPM-022).
+// The writes serve the class local: a remote answers 405 and the dispatcher sends a write to a virtual repository to its deploy target,
+// 405 no_deploy_target without one (R-REPO-021, R-RPM-022).
 func (f *Format) buildRoutes() []formats.Route {
 	const (
 		read   = formats.ActionRead
@@ -74,7 +75,7 @@ func (f *Format) buildRoutes() []formats.Route {
 		},
 		{
 			Name: routePackagePut, Method: http.MethodPut, Template: "/{path...}.rpm", Action: deploy, Kind: formats.Upload,
-			Classes: []formats.Class{local, virtual}, Examples: packages, Match: matchKind(nil, kindPackage, kindRepodata),
+			Classes: []formats.Class{local}, Examples: packages, Match: matchKind(nil, kindPackage, kindRepodata),
 			Handler: f.handlePut,
 		},
 		{
@@ -114,9 +115,11 @@ func (f *Format) buildRoutes() []formats.Route {
 			Examples: []string{SigningKeyFile}, Match: matchKind(nil, kindKey), Handler: f.handleKey,
 		},
 		{
-			Name: routeMemberGet, Method: http.MethodGet, Template: "/members/{member}/{path...}", Action: read, Kind: formats.Download,
-			Classes: []formats.Class{virtual}, Examples: []string{"members/rpm-local/el10/x86_64/quader-hello-1.0-1.el10.x86_64.rpm"},
-			Match: matchKind(nil, kindMember), Handler: f.handleNotBuilt,
+			// A member path below a root, as the merged primary names it (R-RPM-019, Q-RPM-66).
+			Name: routeMemberGet, Method: http.MethodGet, Template: "/{root...}/members/{member}/{href...}", Action: read, Kind: formats.Download,
+			Classes:  []formats.Class{virtual},
+			Examples: []string{"el10/x86_64/members/rpm-local/quader-hello-1.0-1.el10.x86_64.rpm", "members/rpm-local/hello-1.0-1.noarch.rpm"},
+			Match:    matchKind(nil, kindMember), Handler: f.handleMember,
 		},
 		{
 			// Every class: a local answers a path that is none of its own (zypper's media.1/media) with the format's 404 (R-RPM-014).

@@ -1,6 +1,7 @@
 // Package rpmstub is a counting upstream RPM tree for the integration tests of an rpm remote (formats/rpm.md R-RPM-015 to R-RPM-017):
 // one root of Rocky Linux's layout with three packages of a few hundred bytes, its repodata/ as createrepo_c writes it (primary,
-// filelists and other as zstd, named by their SHA-256), repomd.xml signed with the stub's key a in repomd.xml.asc, and a .treeinfo.
+// filelists and other as zstd, named by their SHA-256, an advisory and a module file), repomd.xml signed with the stub's key a in
+// repomd.xml.asc, and a .treeinfo.
 // Every request is counted. A test turns the stub to sign with its key b, to serve packages whose bytes differ from what primary lists,
 // or to publish a new repomd.xml that lists a fourth package. The keys are made when the stub is, so no key is kept in the repository.
 //
@@ -16,6 +17,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/formats/rpm/build"
+	"github.com/guided-traffic/quader/internal/formats/rpm/repodata"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmtest"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmtest/rpmtree"
 	"github.com/guided-traffic/quader/internal/openpgp"
@@ -31,6 +34,21 @@ const (
 	KindPackage  = "package"
 	KindOther    = "other"
 )
+
+// Advisory is the id of the root's one advisory; Module the name of its one module stream (formats/rpm.md R-RPM-020).
+const (
+	Advisory = "RLSA-STUB:0001"
+	Module   = "stubmod"
+)
+
+// attached are the root's advisory and module files.
+func attached() []build.Attached {
+	updateinfo := `<?xml version="1.0" encoding="UTF-8"?>
+<updates><update from="stub" status="final" type="security" version="2"><id>` + Advisory + `</id><title>libfoo</title></update></updates>
+`
+	modules := "---\ndocument: modulemd\nversion: 2\ndata:\n  name: " + Module + "\n  stream: \"1\"\n  version: 1\n  context: abc\n  arch: x86_64\n...\n"
+	return []build.Attached{{Name: repodata.NameUpdateinfo, Body: []byte(updateinfo)}, {Name: repodata.NameModules, Body: []byte(modules)}}
+}
 
 // Package is a package of the root.
 type Package struct {
@@ -166,7 +184,7 @@ func (s *Server) build() error {
 	sign := func(b []byte) ([]byte, error) {
 		return openpgp.DetachSign(b, []*openpgp.Key{key.key}, time.Now().Add(-time.Minute))
 	}
-	r, err := rpmtree.Build(in, at, sign, func(href string) []byte { return listed[href] })
+	r, err := rpmtree.Build(in, attached(), at, sign, func(href string) []byte { return listed[href] })
 	if err != nil {
 		return fmt.Errorf("rpmstub: %w", err)
 	}

@@ -41,7 +41,7 @@ func (f *Format) handlePackage(ctx context.Context, rq *formats.Request, w http.
 	case formats.Remote:
 		return f.serveRemote(ctx, rq, w)
 	case formats.Virtual:
-		return notBuilt()
+		return f.handleVirtualPackage(ctx, rq, w)
 	}
 	st, err := hostPort(rq.Host)
 	if err != nil {
@@ -114,14 +114,16 @@ func (f *Format) handleRepodata(ctx context.Context, rq *formats.Request, w http
 }
 
 // serveGenerated authorizes the read of the requested path, which belongs to no package, finds the generated item and serves it with the
-// media type the build stored and the format's cache rule. A remote's metadata are its upstream's (serveRemote), a virtual's package
-// RPM-8's.
+// media type the build stored and the format's cache rule. A remote's metadata are its upstream's (serveRemote); a virtual's are its
+// merge's, read after the gate of its members (R-RPM-019).
 func (f *Format) serveGenerated(ctx context.Context, rq *formats.Request, w http.ResponseWriter, cache string) error {
 	if err := rq.Host.Authorize(ctx, rq, formats.Target{Path: rq.Path.Path, Actions: []formats.Action{formats.ActionRead}}); err != nil {
 		return err
 	}
-	if rq.Repo.Class != formats.Local {
-		return notBuilt()
+	if rq.Repo.Class == formats.Virtual {
+		if err := f.virtualGate(ctx, rq); err != nil {
+			return err
+		}
 	}
 	it, found, err := rq.Host.Items().Stat(ctx, rq.RepoRef(), rq.Path)
 	if err != nil {
@@ -149,25 +151,22 @@ func (w cacheWriter) WriteHeader(code int) {
 
 func (w cacheWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
-// handleNotBuilt answers a route of a class whose package is not built yet (virtual RPM-8); no class registered today reaches it.
-func (f *Format) handleNotBuilt(context.Context, *formats.Request, http.ResponseWriter) error {
-	return notBuilt()
-}
-
 // handleFile is GET and HEAD of any other file (R-RPM-014, Q-RPM-34): a remote passes its upstream's file through (serveRemote); a
-// virtual's answer from its members comes with package RPM-8; a local repository holds none (zypper's media.1/media answers 404).
+// virtual answers it from its first member that has it; a local repository holds none (zypper's media.1/media answers 404).
 func (f *Format) handleFile(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	switch rq.Repo.Class {
 	case formats.Remote:
 		return f.serveRemote(ctx, rq, w)
 	case formats.Virtual:
-		return notBuilt()
+		return f.serveVirtualFile(ctx, rq, w, "application/octet-stream")
 	}
 	return errs.E(errs.NotFound, errs.CodeRPMNotFound, "The path is not one of this RPM repository.")
 }
 
-func notBuilt() error {
-	return errs.E(errs.NotImplemented, errs.CodeNotImplemented, "This RPM route is not served by this build of Quader yet.")
+// notLocal is a write that reached a repository of another class: the write routes serve the class local, and the dispatcher sends a
+// write to a virtual repository to its deploy target (R-RPM-022), so no request comes here.
+func notLocal() error {
+	return errs.E(errs.Internal, errs.CodeInternal, "An RPM repository takes writes in a local repository only.")
 }
 
 // handleKey is GET and HEAD of the repository's public keys (R-RPM-006): signing-key.asc at the top and repomd.xml.key of every root,
@@ -230,7 +229,7 @@ func ifNoneMatch(header, etag string) bool {
 // repodata/ is Quader's: 409 generated_item.
 func (f *Format) handleDelete(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	if rq.Repo.Class != formats.Local {
-		return notBuilt()
+		return notLocal()
 	}
 	p := rq.Path.Path
 	rp, ok := parsePath(p)

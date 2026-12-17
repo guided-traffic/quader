@@ -102,8 +102,9 @@ func TestR_REPO_065_EveryFormatDeclaresItsProbes(t *testing.T) {
 		// A HEAD of a package file names that file; a version's other builds and subdirs are left alone (formats/conda.md R-CONDA-016).
 		"conda": {"HEAD conda.file.get file"},
 
-		// A HEAD of a package file names its version; metadata are no probe (formats/rpm.md R-RPM-015).
-		"rpm": {"HEAD rpm.package.get"},
+		// A HEAD of a package file names its version, by its own path or by a virtual repository's member path; metadata are no probe
+		// (formats/rpm.md R-RPM-015, R-RPM-019).
+		"rpm": {"HEAD rpm.package.get", "HEAD rpm.member.get"},
 		// A HEAD of a .crate names its version; an index file is no probe (formats/cargo.md R-CARGO-018).
 		"cargo": {"HEAD cargo.crate.get"},
 	}

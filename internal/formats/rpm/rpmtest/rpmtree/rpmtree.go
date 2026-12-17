@@ -27,10 +27,10 @@ type Root struct {
 	Primary string
 }
 
-// Build renders a root of the packages at the time; sign, when set, signs repomd.xml (a detached, armoured OpenPGP signature).
-// listed, when set, replaces the bytes a package's entry is rendered of: the tree then lists other bytes than it serves (a forged
-// package).
-func Build(pkgs []Package, at time.Time, sign func(repomd []byte) ([]byte, error), listed func(href string) []byte) (Root, error) {
+// Build renders a root of the packages and the attached documents (an advisory, a group or a module file) at the time; sign, when set,
+// signs repomd.xml (a detached, armoured OpenPGP signature). listed, when set, replaces the bytes a package's entry is rendered of: the
+// tree then lists other bytes than it serves (a forged package).
+func Build(pkgs []Package, attached []build.Attached, at time.Time, sign func(repomd []byte) ([]byte, error), listed func(href string) []byte) (Root, error) {
 	out := Root{Files: map[string][]byte{}}
 	frames := make([]build.Frames, 0, len(pkgs))
 	for _, p := range pkgs {
@@ -52,7 +52,7 @@ func Build(pkgs []Package, at time.Time, sign func(repomd []byte) ([]byte, error
 		frames = append(frames, e.Compress())
 		out.Files[p.Href] = p.Body
 	}
-	g, err := build.Render(frames, nil, at)
+	g, err := build.Render(frames, attached, at)
 	if err != nil {
 		return Root{}, err
 	}

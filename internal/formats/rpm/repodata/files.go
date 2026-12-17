@@ -107,6 +107,12 @@ func (fw *Writer) Add(frame []byte) error {
 	return fw.write(frame)
 }
 
+// AddChunk writes a frame that holds n packages' entries of the writer's kind: a merged chunk of a virtual repository (Chunker).
+func (fw *Writer) AddChunk(frame []byte, n int) error {
+	fw.added += n
+	return fw.write(frame)
+}
+
 func (fw *Writer) write(b []byte) error {
 	n, err := fw.w.Write(b)
 	fw.n += int64(n)
@@ -184,4 +190,41 @@ func RepoMD(revision int64, files []Data) []byte {
 	}
 	w.raw("</repomd>\n")
 	return w.Bytes()
+}
+
+// chunkBytes is how much of a merged file a Chunker compresses into one frame.
+const chunkBytes = 1 << 20
+
+// Chunker collects the package elements a virtual repository merges into one of its files (R-RPM-019) as zstd frames of about a MiB
+// each, so that a build holds the merged file compressed: each element followed by a line feed, as createrepo_c writes them.
+type Chunker struct {
+	buf    []byte
+	n      int
+	Frames [][]byte
+	// Counts are the packages of each frame; Total their sum.
+	Counts []int
+	Total  int
+	// Bytes is the size of the merged elements, uncompressed.
+	Bytes int64
+}
+
+// Add appends one package element.
+func (c *Chunker) Add(raw []byte) {
+	c.buf = append(append(c.buf, raw...), '\n')
+	c.n++
+	c.Total++
+	c.Bytes += int64(len(raw)) + 1
+	if len(c.buf) >= chunkBytes {
+		c.Flush()
+	}
+}
+
+// Flush compresses what was added since the last frame into a frame of its own.
+func (c *Chunker) Flush() {
+	if c.n == 0 {
+		return
+	}
+	c.Frames = append(c.Frames, Frame(c.buf))
+	c.Counts = append(c.Counts, c.n)
+	c.buf, c.n = c.buf[:0], 0
 }

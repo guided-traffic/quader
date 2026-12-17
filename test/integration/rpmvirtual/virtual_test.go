@@ -1,0 +1,157 @@
+//go:build integration
+
+package rpmvirtual
+
+import (
+	"bytes"
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/openpgp"
+	"github.com/guided-traffic/quader/test/rpmstub"
+)
+
+// The member paths of the merged primary (Q-RPM-66): below the root, members/<memberKey>/<the member's href>.
+func viaLocal(p rpmstub.Package) string {
+	return "members/" + rLocal + "/" + strings.TrimPrefix(p.File(), shared+"/")
+}
+
+func viaRemote(p rpmstub.Package) string {
+	return "members/" + rRemote + "/" + strings.TrimPrefix(p.File(), shared+"/")
+}
+
+// hello is a package of the local member's own root.
+func hello(n string) (rpmstub.Package, string) {
+	p := rpmstub.Package{Name: n, Version: "1.0", Release: "1.el10", Arch: "x86_64"}
+	return p, own + "/Packages/" + n + "-1.0-1.el10.x86_64.rpm"
+}
+
+const localUpdates = `<?xml version="1.0" encoding="UTF-8"?>
+<updates><update from="local" status="final" type="security" version="2"><id>` + rpmstub.Advisory + `</id><title>local</title></update>` +
+	`<update from="local" status="final" type="bugfix" version="2"><id>QUADER-LOCAL:0001</id><title>hello</title></update></updates>
+`
+
+// TestR_RPM_019_R_RPM_020_R_RPM_021_R_RPM_022_AVirtualMergesItsMembersUnderItsOwnKey: one installation, the subtests in order.
+func TestR_RPM_019_R_RPM_020_R_RPM_021_R_RPM_022_AVirtualMergesItsMembersUnderItsOwnKey(t *testing.T) {
+	e := newEnv(t)
+	libfoo, libbar, tool := rpmstub.Packages[0], rpmstub.Packages[1], rpmstub.Packages[2]
+	localFoo := pkg(libfoo, "the local libfoo")
+
+	// Before any upload the virtual repository builds the roots of rpm.paths: the stub's root and the one the stub lacks, empty.
+	e.waitListed(rVirtual, shared, 20*time.Second, viaRemote(libfoo), viaRemote(libbar), viaRemote(tool))
+
+	t.Run("R-RPM-022 a PUT through the virtual repository is stored in its deployment target", func(t *testing.T) {
+		e := e.at(t)
+		status(t, e.do(http.MethodPut, rLocal, shared+"/updateinfo.xml", e.admin, []byte(localUpdates)), http.StatusCreated, "")
+		// The administrator may shadow the remote member's libfoo (R-REPO-048).
+		status(t, e.do(http.MethodPut, rVirtual, libfoo.File(), e.admin, localFoo), http.StatusCreated, "")
+		if a := e.get(rLocal, libfoo.File(), e.admin); a.Status != http.StatusOK || !bytes.Equal(a.Body, localFoo) {
+			t.Fatalf("the deployment target's libfoo: %d", a.Status)
+		}
+		// A virtual repository without a deployment target refuses the write (R-REPO-021).
+		if a := e.do(http.MethodPut, rNoTgt, libbar.File(), e.admin, pkg(libbar, "x")); a.Status != http.StatusMethodNotAllowed {
+			t.Errorf("a PUT to %s: %d %s", rNoTgt, a.Status, a.Body)
+		}
+	})
+
+	t.Run("R-RPM-018 a path of rpm.paths the upstream lacks settles the shadowing check once", func(t *testing.T) {
+		e := e.at(t)
+		md := missing + "/repodata/repomd.xml"
+		p, path := hello("hello")
+		// alice may not shadow: her first publish of a name waits for the remote member's roots of rpm.paths to be known, the root the
+		// stub lacks included, and then proceeds because the stub lists no hello.
+		a := e.do(http.MethodPut, rLocal, path, e.alice, pkg(p, "hello"))
+		for start := time.Now(); a.Status == http.StatusServiceUnavailable && time.Since(start) < 15*time.Second; {
+			time.Sleep(200 * time.Millisecond)
+			a = e.do(http.MethodPut, rLocal, path, e.alice, pkg(p, "hello"))
+		}
+		status(t, a, http.StatusCreated, "")
+		if n := e.st.Number(`SELECT count(*) FROM rpm_remote_absent_roots t JOIN repositories r ON r.id = t.repo_id WHERE r.key = $1
+			AND t.root = $2`, rRemote, missing); n != 1 {
+			t.Fatalf("the absent root is recorded %d times", n)
+		}
+		asked := e.stubGets(md)
+		for _, n := range []string{"hello2", "hello3"} {
+			p, path := hello(n)
+			status(t, e.do(http.MethodPut, rLocal, path, e.alice, pkg(p, n)), http.StatusCreated, "")
+		}
+		if got := e.stubGets(md); got != asked || asked == 0 {
+			t.Errorf("the stub was asked for the missing repomd.xml %d times, then %d; want once more than none and no more", asked, got)
+		}
+	})
+
+	t.Run("R-RPM-019 the roots of both members, the local <NEVRA> first, and the member paths", func(t *testing.T) {
+		e := e.at(t)
+		e.waitListed(rVirtual, shared, 20*time.Second, viaLocal(libfoo), viaRemote(libbar), viaRemote(tool))
+		var own3 []string
+		for _, n := range []string{"hello", "hello2", "hello3"} {
+			p, _ := hello(n)
+			own3 = append(own3, "members/"+rLocal+"/Packages/"+p.Name+"-1.0-1.el10.x86_64.rpm")
+		}
+		e.waitListed(rVirtual, own, 20*time.Second, own3...)
+		if got := e.listed(rVirtual, missing); len(got) != 0 {
+			t.Errorf("the root the stub lacks lists %v", got)
+		}
+		a := e.get(rVirtual, shared+"/"+viaLocal(libfoo), e.admin)
+		if a.Status != http.StatusOK || !bytes.Equal(a.Body, localFoo) || a.Header.Get("Quader-Resolved-From") != rLocal {
+			t.Errorf("libfoo by its member path: %d %q", a.Status, a.Header.Get("Quader-Resolved-From"))
+		}
+		a = e.get(rVirtual, shared+"/"+viaRemote(libbar), e.admin)
+		if a.Status != http.StatusOK || !bytes.Equal(a.Body, e.stub.File(libbar.File())) {
+			t.Errorf("libbar by its member path: %d", a.Status)
+		}
+		status(t, e.get(rVirtual, shared+"/members/rpm-other/"+strings.TrimPrefix(libbar.File(), shared+"/"), e.admin), http.StatusNotFound, "rpm_not_found")
+		// The gate: carol reads the virtual repository and the local member, not the remote member.
+		status(t, e.get(rVirtual, shared+"/repodata/repomd.xml", e.carol), http.StatusForbidden, "rpm_members_unreadable")
+		status(t, e.get(rVirtual, shared+"/repodata/repomd.xml", e.alice), http.StatusOK, "")
+	})
+
+	t.Run("R-RPM-020 the advisories and the modules of both members", func(t *testing.T) {
+		e := e.at(t)
+		updates := string(e.file(rVirtual, shared, "updateinfo"))
+		if strings.Count(updates, "<id>"+rpmstub.Advisory+"</id>") != 1 || !strings.Contains(updates, "<title>local</title>") ||
+			!strings.Contains(updates, "QUADER-LOCAL:0001") {
+			t.Errorf("the merged updateinfo:\n%s", updates)
+		}
+		if modules := string(e.file(rVirtual, shared, "modules")); !strings.Contains(modules, "name: "+rpmstub.Module) {
+			t.Errorf("the merged modules:\n%s", modules)
+		}
+	})
+
+	t.Run("R-RPM-021 the virtual repository signs with its own key", func(t *testing.T) {
+		e := e.at(t)
+		md, sig := e.get(rVirtual, shared+"/repodata/repomd.xml", e.admin), e.get(rVirtual, shared+"/repodata/repomd.xml.asc", e.admin)
+		if _, err := openpgp.VerifyDetached(md.Body, sig.Body, e.certs(rVirtual), time.Now(), openpgp.DefaultLimits()); err != nil {
+			t.Errorf("repomd.xml.asc does not verify with the virtual repository's key: %v", err)
+		}
+		if _, err := openpgp.VerifyDetached(md.Body, sig.Body, e.certs(rLocal), time.Now(), openpgp.DefaultLimits()); err == nil {
+			t.Error("repomd.xml.asc verifies with the local member's key")
+		}
+	})
+
+	t.Run("R-RPM-019 a claim of the local member hides the remote member's name", func(t *testing.T) {
+		e := e.at(t)
+		claims := "/api/v1/projects/" + project + "/repositories/" + rLocal + "/claims"
+		a := e.st.Do(e.r, http.MethodPut, claims, e.admin,
+			map[string]any{"claims": []map[string]string{{"pattern": libbar.Name, "scope": "members"}}}, "If-Match", "*")
+		if a.Status/100 != 2 {
+			t.Fatalf("claim = %d %s", a.Status, a.Body)
+		}
+		e.waitListed(rVirtual, shared, 20*time.Second, viaLocal(libfoo), viaRemote(tool))
+	})
+
+	t.Run("R-RPM-021 a remote member's changed repomd.xml is merged", func(t *testing.T) {
+		e := e.at(t)
+		if err := e.stub.Publish(true); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = e.stub.Publish(false) })
+		time.Sleep(1100 * time.Millisecond) // the period of the remote member's metadata
+		if a := e.get(rRemote, shared+"/repodata/repomd.xml", e.admin); !bytes.Equal(a.Body, e.stub.File(shared+"/repodata/repomd.xml")) {
+			t.Fatalf("the remote member serves the old repomd.xml: %d", a.Status)
+		}
+		e.waitListed(rVirtual, shared, 20*time.Second, viaLocal(libfoo), viaRemote(tool), viaRemote(rpmstub.Added))
+	})
+}
