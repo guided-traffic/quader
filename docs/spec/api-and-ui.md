@@ -15681,7 +15681,7 @@ Status: **Decided by the development agent** — selected from the options below
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) No budget | The build reports sizes only | No failing build | The initial bundle grows unnoticed |
-| (b) Raw-size guard in `angular.json`: warning at 800 kB, error at 1500 kB (chosen as the first line) | Angular's budget on the build output | Fails on a gross regression with no extra tooling | Raw sizes say little about what a browser downloads |
+| (b) Raw-size guard in `angular.json`: warning at 1 MB, error at 1500 kB (chosen as the first line) | Angular's budget on the build output | Fails on a gross regression with no extra tooling | Raw sizes say little about what a browser downloads |
 | (c) Compressed budget of what `index.html` loads, checked by `web/scripts/check-budget.mjs` (400 kB, chosen as the rule of R-UI-001) | The script reads `index.html`, follows the files it loads and sums their gzip size; `build:embed` runs it after the build | The number of R-UI-001 is what is enforced | A script to keep in step with Angular's output names |
 
 Nonce: `index.html` carries the literal `QUADER_CSP_NONCE` on the root element as `ngCspNonce`; the server replaces it with the
@@ -15694,6 +15694,10 @@ per-response nonce of the CSP. Inline code: critical-CSS inlining and font inlin
 for the user's download. Turning inlining off keeps the strict CSP of R-UI-001 without a hash for each inline block.
 The development agent would revisit the raw guard if Angular's budgets change their meaning, and the compressed budget
 when a route is loaded lazily and no longer part of the initial bundle.
+
+The owner, 2026-12-17, after the initial bundle had reached 798.61 kB of the guard's warning at 800 kB: "Außerdem würde ich beim
+initial bundle auch 1MB akzeptieren. Damit wir bei diesem komplexen Projekt etwas mehr Luft bekommen." The warning is 1 MB since
+(Angular counts 1,000 bytes to the kB); the error at 1500 kB and R-UI-001's 400 kB compressed stay.
 
 **Applied in the spec:** R-UI-001 states the 400 kB compressed budget (unchanged); the mechanism is the choice of this block.
 

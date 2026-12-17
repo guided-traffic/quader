@@ -1646,7 +1646,7 @@ from the `h1` to the end of step 2, code excluded, as the power user, measured o
   `selectOption`'s label); a regular expression in `toHaveText` or `hasText` and a raw `textContent()` do not, so they write `\s`.
 - **Bundle budget** (R-UI-001): `build:embed` fails when the gzip size of the scripts that
   `index.html` loads exceeds 400 kB. Angular's own budget measures raw bytes, so `angular.json`
-  keeps a loose raw guard (warning 800 kB, error 1500 kB). What only some pages need stays out of the first page's chunk: a route
+  keeps a loose raw guard (warning 1 MB, error 1500 kB; [Q-UI-8](../spec/api-and-ui.md#q-ui-8--bundle-budget-csp-nonce-and-inline-code)). What only some pages need stays out of the first page's chunk: a route
   loads lazily, a part of the shell that a click opens is a `@defer` block (the top bar's downloads panel, the legal bar's drawer
   with its text, fetched once the page is idle) or a dynamic `import()` (the session dialog), a part of the shell that shows at once
   but is large is a dynamic `import()` that starts with the application and is rendered through `NgComponentOutlet` (the search
