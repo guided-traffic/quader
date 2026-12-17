@@ -16396,10 +16396,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CARGO
 
-53 questions on [spec/formats/cargo.md](spec/formats/cargo.md).
+57 questions on [spec/formats/cargo.md](spec/formats/cargo.md).
 
 <details>
-<summary>Q-CARGO: 53 questions</summary>
+<summary>Q-CARGO: 57 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16456,6 +16456,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CARGO-51](spec/formats/cargo.md#q-cargo-51--the-catalogue-searches-through-the-upstreams-api-within-its-first-100-hits) | The catalogue searches through the upstream's `api` within its first 100 hits | Decided by the development agent on 2026-12-17 (CARGO-6) | (a) `per_page` alone, the first 100 hits, `Truncated` past them; a hit by its canonical name with `max_version`, the description and the downloads; the hint `cargoSearch` | [ADR-701](#adr-701--the-format-contract-gains-the-spellings-of-a-package-document-the-deletion-of-a-stored-document-and-cargos-search-hint) |
 | [Q-CARGO-52](spec/formats/cargo.md#q-cargo-52--the-shadowing-check-also-reads-the-spelling-of-a-name-with-every-_-written--) | The shadowing check also reads the spelling of a name with every `_` written `-` | Decided by the development agent on 2026-12-17 (CARGO-6) | (a) The format names the further spelling with every `_` written `-` (`DocumentSpeller`, Q-REPO-660); the check reads and probes both | [ADR-701](#adr-701--the-format-contract-gains-the-spellings-of-a-package-document-the-deletion-of-a-stored-document-and-cargos-search-hint) |
 | [Q-CARGO-53](spec/formats/cargo.md#q-cargo-53--a-mirror-pass-names-crates-by-the-includes-literal-names-and-plans-every-listed-version) | A mirror pass names crates by the include's literal names and plans every listed version | Decided by the development agent on 2026-12-17 (CARGO-6) | (a) Method `names` only: the literal names of the include patterns, canonical, admitted by the scope; a plan of every version the index file lists, yanked ones included, newest first | — |
+| [Q-CARGO-54](spec/formats/cargo.md#q-cargo-54--the-crates-spelling-is-the-first-members-decided-over-the-merges-of-its-spellings) | The crate's spelling is the first member's, decided over the merges of its spellings | Decided by the development agent on 2026-12-17 (CARGO-8) | (a) The file asked is merged; when it lists a line, the files of the name's other spellings are merged too, and the spelling whose first line comes from the first member in (tier, position) is served, the other `404`; within one file the first member's spelling of its case | — |
+| [Q-CARGO-55](spec/formats/cargo.md#q-cargo-55--a-remote-members-stored-versions-are-its-version-rows-ranked-as-cached) | A remote member's stored versions are its version rows, ranked as cached | Decided by the development agent on 2026-12-17 (CARGO-8) | (a) The remote member's version rows of the crate, read with its held lines in one query; a stored version ranks in the cached tier | — |
+| [Q-CARGO-56](spec/formats/cargo.md#q-cargo-56--a-write-through-a-virtual-repository-is-served-by-the-virtuals-route-which-names-the-deploy-target) | A write through a virtual repository is served by the virtual's route, which names the deploy target | Decided by the development agent on 2026-12-17 (CARGO-8) | (a) The publish, the yank and the unyank serve the class `virtual`; the handler asks for the deploy target and acts on it, knowing the virtual's URL | — |
+| [Q-CARGO-57](spec/formats/cargo.md#q-cargo-57--the-virtuals-search-asks-each-member-in-order-a-failing-upstream-answers-from-the-members-rows) | The virtual's search asks each member in order; a failing upstream answers from the member's rows | Decided by the development agent on 2026-12-17 (CARGO-8) | (a) Each member the caller may read, local members first and each tier by position, as its own search answers; a name once, by the first member, unless a claim, a pin rule or a pattern keeps it from that member; `total` the sum; a remote member whose upstream fails answers from its rows | — |
 
 </details>
 

@@ -14,15 +14,18 @@ const fileCacheControl = "private, max-age=31536000, immutable"
 
 // handleCrate is GET and HEAD of `crates/<name>/<name>-<version>.crate` (R-CARGO-002): the stored item, with the ETag and the conditional
 // answers of every download. The path is the crate's spelling; another spelling holds nothing. A remote's is its engine's
-// (handleRemoteCrate).
+// (handleRemoteCrate), a virtual's the engine's walk of its members (handleVirtualCrate).
 func (f *Format) handleCrate(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	canonical, v := rq.Params.Get(paramName), rq.Params.Get(paramVersion)
 	target := formats.Target{Package: canonical, Version: v, Path: rq.Path.Path, Actions: []formats.Action{formats.ActionRead}}
 	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
 		return err
 	}
-	if rq.Repo.Class == formats.Remote {
+	switch rq.Repo.Class {
+	case formats.Remote:
 		return handleRemoteCrate(ctx, rq, w, v)
+	case formats.Virtual:
+		return f.handleVirtualCrate(ctx, rq, w, v)
 	}
 	it, found, err := rq.Host.Items().Stat(ctx, rq.RepoRef(), rq.Path)
 	if err != nil {

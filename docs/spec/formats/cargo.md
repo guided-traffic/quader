@@ -2,7 +2,8 @@
 
 Status: specified on 2026-12-17 for block D's Cargo row; the format with its class `local` is built (CARGO-1 to CARGO-4): R-CARGO-002 to
 R-CARGO-014 and R-CARGO-026 for a local repository, R-CARGO-001 in part; the class `remote` (CARGO-5, CARGO-6): R-CARGO-015 to
-R-CARGO-018; the virtual class, the view data, the screens and the e2e set are not. Every requirement names the package of
+R-CARGO-018; the class `virtual` (CARGO-8): R-CARGO-019, R-CARGO-020 and the virtual's search of R-CARGO-014; the view data, the
+screens and the e2e set are not. Every requirement names the package of
 [cargo-plan.md](../../projektplan/plans/cargo-plan.md) that builds it (`CARGO-<n>`); one package changes the platform (CARGO-1, a bare
 token on Cargo's routes), and the plan's table says why. Facts marked [V] were read in the code at `9c2924ad3` (2026-12-17).
 
@@ -98,8 +99,9 @@ on the remote adapter `Discoverer`, `Catalogue` (the lookup) and `VersionProber`
 `cargo` among `RemoteFormatName` of the API;
 CARGO-6: `MirrorLister`, `ProbeHinter`, the catalogue's search, `DocumentSpeller` and `StoredDeletion`
 ([catalogue.go](../../../internal/formats/cargo/catalogue.go), [mirror.go](../../../internal/formats/cargo/mirror.go),
-[probe_hint.go](../../../internal/formats/cargo/probe_hint.go)); not built: the class `virtual` (CARGO-8), `clients` (CARGO-9),
-`Ecosystem` and `FillInspector` (CARGO-7)).
+[probe_hint.go](../../../internal/formats/cargo/probe_hint.go)); CARGO-8: the class `virtual` and its adapter
+([virtual.go](../../../internal/formats/cargo/virtual.go)), `cargo` among `VirtualFormatName` of the API, the kit's check 5 over a local
+and two remote members; not built: `clients` (CARGO-9), `Ecosystem` and `FillInspector` (CARGO-7)).
 
 The format `cargo` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V]). Its package is
 `internal/formats/cargo`, its data port `internal/formatdata/cargo` (Q-CARGO-1). Its descriptor:
@@ -146,7 +148,8 @@ Priority: **P2** · Covers: PKG-CARGO-002, PKG-CARGO-003
 
 Status: **Built** for the class `local` (CARGO-3): [routes.go](../../../internal/formats/cargo/routes.go), every route with its own matcher
 and `AuthScheme: formats.AuthSchemeBare`, `cargo.crate.get` with `ClientDigest` (CARGO-4, Q-CARGO-42); integration `cargolocal`. The remote's routes (CARGO-5): one kind per
-route in every class (Q-CARGO-44); integration `cargoremote`. Not built: the virtual's (CARGO-8).
+route in every class (Q-CARGO-44); integration `cargoremote`. The virtual's (CARGO-8): the same routes, the publish, the yank and the
+unyank serving the class `virtual` for its deploy target (Q-CARGO-56); integration `cargovirtual`.
 
 The routes below `/api/cargo/{project}/{key}/`, mounted by the dispatcher as every format's (R-ARCH-005), each matched by the route's own
 `Match` ([route.go](../../../internal/formats/route.go) [V]):
@@ -508,7 +511,8 @@ Priority: **P2** · Covers: PKG-CARGO-009
 
 Status: **Built** for the class `local` (CARGO-3): [search.go](../../../internal/formats/cargo/search.go),
 [owners.go](../../../internal/formats/cargo/owners.go), integration `cargolocal`; the remote's search (CARGO-5), integration
-`cargoremote`, kit `TestR_CARGO_001_Conformance`. Not built: the virtual's search (CARGO-8).
+`cargoremote`, kit `TestR_CARGO_001_Conformance`; the virtual's search (CARGO-8),
+[search_virtual.go](../../../internal/formats/cargo/search_virtual.go), integration `cargovirtual`.
 
 - **Search** (Q-CARGO-14): `GET <repo>/api/v1/crates?q=<q>&per_page=<n>`, `per_page` 10 by default and at most 100, unknown parameters
   ignored. A local answers the crates whose canonical name contains the canonical form of `q`, an exact name first, then by name:
@@ -516,7 +520,9 @@ Status: **Built** for the class `local` (CARGO-3): [search.go](../../../internal
   the highest, and `description` that version's; a `per_page` that is no number is the default. A local reads at most the first 1,000
   matching crates (Q-CARGO-37, H-4068). A remote passes the query to its upstream's `api` (R-CARGO-015) as a `Volatile` query, kept per replica for the metadata
   period, for a caller who may fill the remote; a caller who may not gets the remote's stored crates as a local answers them. A virtual
-  answers its local members' matches first and then its remote members', each name once, `total` the sum of the members' totals.
+  answers its local members' matches first and then its remote members', each name once, `total` the sum of the members' totals
+  (H-4133); a name a claim or a pin rule keeps from a member is not taken from it, and a remote member whose upstream fails answers from
+  its stored crates (Q-CARGO-57).
   The search reads what the caller may read: a caller whose grant names crates gets the crates it names, counted in `total`, not a
   refusal (Q-CARGO-37); delivery rules leave a name out whose every version is held back (H-4064).
 - **Owners** (Q-CARGO-13, Q-CARGO-36): Quader has no crate owners; who may publish a crate is decided by the repository's members and
@@ -529,7 +535,8 @@ Acceptance criteria:
 
 - Integration (`cargolocal`): a search for `acme` finds `acme-core` and `Acme_Tools`, `per_page=1` one with `total` 2; `cargo owner`'s
   three requests `403` with the detail; `/me` `303`. Integration (`cargoremote`, `cargovirtual`): the stub's search passed through once and
-  kept; the virtual's merged answer.
+  kept; the virtual's merged answer names a crate of three members once, with the first member's `max_version` and the three totals
+  summed, and not the stub's crate that a claim keeps away.
 
 ## The remote class
 
@@ -711,7 +718,9 @@ Acceptance criteria:
 ### R-CARGO-019 · Virtual: merged index files, the first member wins a version, claims
 Priority: **P2** · Covers: PKG-CARGO-001
 
-Status: **Not built** (package CARGO-8).
+Status: **Built** (CARGO-8): [virtual.go](../../../internal/formats/cargo/virtual.go) (the adapter, the merge, the spelling, the
+`.crate`), unit `TestR_CARGO_019_EachVersionComesFromTheFirstMemberThatHasIt`, `TestR_CARGO_019_TheFirstMembersSpellingIsTheCrates` and the
+probe of a `.crate` through the virtual (`TestR_REPO_065_WhatAProbeOfCargoIsThroughAVirtualRepository`), kit `TestR_CARGO_001_Conformance` (check 5), integration `cargovirtual`.
 
 The catalogue rules out a virtual Cargo repository because lines name their dependencies' registries; they need no rewriting (Q-CARGO-20):
 a dependency of the same registry has no `registry` and is read from the registry its line was read from, a dependency of crates.io names
@@ -723,8 +732,14 @@ crates.io's index, which the setup replaces with the same virtual repository [V-
   it, and a public crate of the same name cannot add a version (dependency confusion); a manual claim `acme_*` keeps every such name from
   the remote members (H-4064).
 - **The same version in two members** (build metadata ignored): the line of the first member in the resolution order is served, the
-  others' are left out; **two spellings** of one canonical name: the lines of the first member's spelling are served and the other
-  spelling's are left out.
+  others' are left out. A remote member's stored version, its version row, ranks as a cached version (tier `remote cached`), so the line
+  comes from the member the `.crate` will come from (Q-CARGO-55); a remote member's lines are read as its own index file reads them, a
+  line Quader cannot read left out alone (R-CARGO-016) and a held line of a version the upstream dropped kept.
+- **Two spellings** of one canonical name: the lines of the first member's spelling are served and the other spelling's are left out.
+  The index file of the spelling asked is merged; when it lists a line, the files of the name with every `_` written `-` and with every
+  `-` written `_` are merged too, a remote member asked as the shadowing check asks it (Q-CARGO-52). The spelling whose first line comes
+  from the first member in (tier, position) is served; the other answers `404`, which sends Cargo on to the next spelling (Q-CARGO-54,
+  H-4132). A merge of another spelling that fails marks the answer partial.
 - **A `.crate`** comes from the member whose line the index file served, by the same rule, so its bytes are the `cksum` the client read.
 - **`config.json`** names the virtual (R-CARGO-003); its `auth-required` follows the virtual's visibility.
 - A member that cannot answer is left out and the merge goes on (R-REPO-020). A caller who may not fill a remote member sees its stored
@@ -733,24 +748,33 @@ crates.io's index, which the setup replaces with the same virtual repository [V-
 
 Acceptance criteria:
 
-- Integration (`cargovirtual`, a local and a remote on the stub): a crate in both lists the local's versions and, unclaimed, the remote's;
-  a crate published to the local hides the stub's `9.9.9` of its name; `1.0.0` in two locals served from the first with its `.crate`; a
-  caller who may not fill the remote sees its stored versions only.
+- Unit: each version from the first member over parts in any order, a local's version over a remote's with build metadata, a remote's
+  stored version over an earlier remote's line, a line Quader cannot read, a held version, a member the caller may not fill; the spelling
+  of the first member served and the other `404`, one merge for a name without `-` and `_`. Kit: check 5.
+- Integration (`cargovirtual`, two locals and a remote on the stub): a crate of the three lists the locals' `1.0.0` and the remote's other
+  versions, `1.0.0` from the first local with its `.crate`, the stub's `2.0.0` from the remote; a caller who may not fill the remote sees
+  its stored versions only; a crate published to the first local, which claims `acme_*`, hides the stub's `9.9.9` of its name and the stub
+  is never asked; the second local's `dual-name` served and the stub's `dual_name` `404`.
 
 ### R-CARGO-020 · Virtual: publish and yank go to the deploy target
 Priority: **P2** · Covers: PKG-CARGO-006, PKG-CARGO-008
 
-Status: **Not built** (package CARGO-8).
+Status: **Built** (CARGO-8): `writeTarget` of [virtual.go](../../../internal/formats/cargo/virtual.go), the routes of
+[routes.go](../../../internal/formats/cargo/routes.go), [publish.go](../../../internal/formats/cargo/publish.go),
+[yank.go](../../../internal/formats/cargo/yank.go); integration `cargovirtual`.
 
-- `PUT <virtual>/api/v1/crates/new` goes to the virtual's deploy target as a publish to that local repository, with its checks; without a
-  target it answers `405` (R-REPO-021). The line's `registry` rule of R-CARGO-010 compares the virtual's URL too.
+- `PUT <virtual>/api/v1/crates/new` goes to the virtual's deploy target as a publish to that local repository, with its checks, the
+  shadowing check over both spellings included (R-REPO-048, Q-CARGO-52); without a target it answers `405` (R-REPO-021). The line's
+  `registry` rule of R-CARGO-010 compares the virtual's URL too: the routes serve the class `virtual` and the handler names the target
+  (Q-CARGO-56).
 - `DELETE …/yank` and `PUT …/unyank` on the virtual act on the deploy target's version, `404` when the target does not hold it.
 - One registry name in Cargo serves resolution, publish and yank.
 
 Acceptance criteria:
 
-- Integration (`cargovirtual`): a publish to the virtual lands in its target and is in the merged file; its yank through the virtual; without
-  a target `405`.
+- Integration (`cargovirtual`): a publish to the virtual lands in its target, its dependency that names the virtual's index without
+  `registry`, and is in the merged file; its yank and unyank through the virtual; without a target `405` for a publish and a yank; a first
+  publish of `core_kit` through the virtual, whose remote serves `core-kit`, `403 shadows_remote_package`.
 
 ## Clients and screens
 
@@ -917,7 +941,7 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 | Unit and kit | names, versions, requirements, the `.crate` reader, the frame, the line, the bare token, the hint, the snippets, the range, the extractor; the kit's checks | strings and `.crate` files of a few hundred bytes built in the test | about 5 |
 | Integration `cargolocal` | R-CARGO-002 to R-CARGO-014, R-CARGO-025 | publish bodies of 300 to 900 bytes built in the test | about 6 |
 | Integration `cargoremote` | R-CARGO-014 to R-CARGO-018 | the counting stub `test/cargostub` with crates of two files and about 300 bytes, its `dl` on a second host | about 9, of which about 5 the stack (measured 8.6 s for the area); CARGO-6's four cases 1.4 [V-run] |
-| Integration `cargovirtual` | R-CARGO-014, R-CARGO-019, R-CARGO-020 | the same | about 4 |
+| Integration `cargovirtual` | R-CARGO-014, R-CARGO-019, R-CARGO-020 | the same; three publishes and four further crates on the stub | 5 to 11 for the area (measured 5.1 s and 11.1 s), most of it the stack; the eight cases 1.5 [V-run] |
 | e2e `e2e (cargo)` | two cases, one per thing Cargo does differently (R-CARGO-021) | the image `rust:1.100.1-slim-trixie`; two crates of one line; the stub as upstream | the step about 60 s; the leg about 8 runner-minutes |
 
 - **The e2e cases** (Q-CARGO-28), in the client image with `CARGO_HOME` in the test's directory, `CARGO_HTTP_CAINFO` naming the stack's
@@ -955,7 +979,8 @@ ecosystems of R-VULN-003, the default of `vulnerabilities.matching.public_upstre
 - **Dependency confusion.** A virtual repository merges crate names; a claim of the local's crate keeps every remote away from its
   canonical name, its other spelling of `-` and `_` included (R-CARGO-019, R-REPO-023), and the first publish of a name a remote serves is
   a `manage` holder's decision (R-REPO-048), the check reading a remote's index file in both spellings of an all-`-` or all-`_` name
-  (Q-CARGO-52, H-4123). A name nobody claimed is merged (H-4064). Outside Quader, a dependency written without
+  (Q-CARGO-52, H-4123). A name nobody claimed is merged (H-4064), and through the virtual a crate has the first
+  member's spelling alone, so a public crate of the other spelling does not resolve beside it (Q-CARGO-54). Outside Quader, a dependency written without
   `registry =` becomes a crates.io dependency (H-4060).
 - **What a remote stores is what its line names.** Every `.crate` is held to the `cksum` of the line the client will read, whatever the
   policy (R-CARGO-017).
@@ -1713,6 +1738,59 @@ Status: **Decided by the development agent** on 2026-12-17 (CARGO-6) — selecte
 
 **Choice:** (a). **Applied in the spec:** R-CARGO-018.
 
+### Q-CARGO-54 · The crate's spelling is the first member's, decided over the merges of its spellings
+
+Status: **Decided by the development agent** on 2026-12-17 (CARGO-8) — selected from the options below; it stands until the owner objects.
+
+Context: an index file's path is the name in lower case, so `acme-core` and `acme_core` are two files of one canonical name. Cargo asks
+the spelling `Cargo.toml` names and, after a `404`, at most two more spellings (`-` for `_`, `_` for `-`) [V-doc]. A remote serves a crate
+under the spelling it was published with (Q-CARGO-52).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The file asked is merged; when it lists a line, the files of the name's other spellings are merged too, and the spelling whose first line comes from the first member in (tier, position) is served, the other `404`; within one file the first member's spelling of its case (chosen) | One spelling per crate through the virtual, the first member's, as one version is; Cargo's own fallback finds it; a name without `-` and `_` costs nothing more | One or two more merges for a name with `-` or `_` whose file lists a line (H-4132) |
+| (b) Each spelling's file merged on its own | One merge per request | A local's `acme-core` and the remote's `acme_core` both resolve: a public crate of the other spelling is one `Cargo.toml` away from the organization's (dependency confusion across spellings) |
+| (c) One file per canonical name, every spelling's lines in it | One merge | A line whose name is not the spelling asked; the `.crate`'s name in `dl` follows the line's name, and which spelling a lock records is no longer the one written |
+
+**Choice:** (a). **Applied in the spec:** R-CARGO-019.
+
+### Q-CARGO-55 · A remote member's stored versions are its version rows, ranked as cached
+
+Status: **Decided by the development agent** on 2026-12-17 (CARGO-8) — selected from the options below; it stands until the owner objects.
+
+Context: the engine finds a `.crate` local first, then in the remote members that store it, then by a fetch (R-REPO-019). The merge must
+pick each version's line from the member the `.crate` will come from, or the `cksum` the client read is not the file it gets.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The remote member's version rows of the crate, read with its held lines in one query; a stored version ranks in the cached tier (chosen) | The line and the `.crate` come from one member; the rows carry the canonical version and the held line | One read of the rows per remote member and merge, which the merged-metadata cache keeps |
+| (b) The engine's listing of the member's cached items by a path prefix | No read of the format's own | A `.crate`'s path is per name and version, the version read back from the path; the held lines would still need the rows |
+
+**Choice:** (a). **Applied in the spec:** R-CARGO-019.
+
+### Q-CARGO-56 · A write through a virtual repository is served by the virtual's route, which names the deploy target
+
+Status: **Decided by the development agent** on 2026-12-17 (CARGO-8) — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The publish, the yank and the unyank serve the class `virtual`; the handler asks for the deploy target and acts on it, knowing the virtual's URL (chosen) | A dependency that names the virtual's index loses its `registry`, as one of the same registry does (R-CARGO-010): the crate reads the same through the virtual and its target | Three routes name the class `virtual` |
+| (b) The dispatcher's redirect of a write to the target | Nothing in the format | The handler sees the target alone: such a dependency keeps the virtual's URL as `registry`, so the line differs from a publish to the target's, and a client of the target's URL is sent to the virtual for that dependency |
+
+**Choice:** (a). **Applied in the spec:** R-CARGO-002, R-CARGO-020.
+
+### Q-CARGO-57 · The virtual's search asks each member in order; a failing upstream answers from the member's rows
+
+Status: **Decided by the development agent** on 2026-12-17 (CARGO-8) — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Each member the caller may read, local members first and each tier by position, as its own search answers; a name once, by the first member, unless a claim, a pin rule or a pattern keeps it from that member; `total` the sum; a remote member whose upstream fails answers from its rows (chosen) | `cargo search` through the virtual finds what it finds through each member; a claim keeps the remote's name away as in the index file; one upstream down costs its live answer, not the search | `total` counts a name once per member (H-4133) |
+| (b) A failing member fails the search | Says that something is missing | One remote's outage ends every search through the virtual |
+| (c) A ranking across the members by exact name and downloads | One order | Cargo shows the order it gets; the members' answers carry no common measure |
+
+**Choice:** (a). **Applied in the spec:** R-CARGO-014.
+
 ## What this does not cover
 
 ### H-4060 · A dependency written without `registry =` is a crates.io dependency outside Quader
@@ -1725,8 +1803,8 @@ it real: a name the organization uses that is free or taken on crates.io, and on
 
 ### H-4061 · A crate read outside the virtual may miss what another member holds
 
-Component: the virtual (R-CARGO-019). Subject: a crate published through a virtual whose dependencies another member holds. Dormant until
-CARGO-8 lands. Its lines name those dependencies without `registry` ("this registry"); read from the local member directly, the
+Component: the virtual (R-CARGO-019). Subject: a crate published through a virtual whose dependencies another member holds. Live since
+CARGO-8. Its lines name those dependencies without `registry` ("this registry"); read from the local member directly, the
 dependencies are looked for in that local and are not found. What makes it real: a consumer configured with the local's URL instead of
 the virtual's.
 
@@ -1746,15 +1824,15 @@ does not see; `cache.metadataTtlSeconds` shortens it per remote.
 ### H-4064 · A crate name no claim covers is merged from every member; a remote's search is its upstream's
 
 Component: the virtual merge and the search (R-CARGO-019, R-CARGO-014). Subject: an internal crate name without a claim, because it was
-deleted or `autoClaim` is off, and the search through a remote. The search's part is live since CARGO-5, the merge's dormant until CARGO-8 lands. A public crate of the same name adds its
+deleted or `autoClaim` is off, and the search through a remote. The search's part is live since CARGO-5, the merge's since CARGO-8. A public crate of the same name adds its
 versions, and a miss of an internal name reaches the remote's upstream, which learns the name; a remote's search answers the upstream's
 list and its `max_version`, which can name a version a delivery rule holds back. What makes it real: a virtual over a local and a remote of
 crates.io; a manual claim of the organization's names (`acme_*`) closes the first.
 
 ### H-4065 · A second spelling of a canonical name in another member is left out silently
 
-Component: the virtual merge (R-CARGO-019). Subject: two members, one holding `Acme_Core`, the other `acme_core`. Dormant until CARGO-8
-lands. Only the first member's spelling is served; Cargo, asked for the other spelling, finds nothing under it. What makes it real: two
+Component: the virtual merge (R-CARGO-019). Subject: two members, one holding `Acme_Core`, the other `acme_core`. Live since CARGO-8.
+Only the first member's spelling is served; Cargo, asked for the other spelling, finds nothing under it. What makes it real: two
 locals that took the same crate in two spellings, which a local itself refuses (R-CARGO-004).
 
 ### H-4066 · The line's dependencies are the publisher's JSON, not the manifest's
@@ -1802,3 +1880,17 @@ and the first publish of `a_b_c` to a local passes beside the remote's crate. Wh
 Component: the remote's catalogue (R-CARGO-018, Q-CARGO-51). Subject: a word that more than 100 crates of the upstream match. Live since
 CARGO-6. The search ends at the hundredth hit with `Truncated`; the person narrows the word or looks the crate up by its name. What makes
 it real: a common word on crates.io, such as `serde`.
+
+### H-4132 · A name with `-` or `_` costs a virtual one or two more merges
+
+Component: the virtual's index file (R-CARGO-019, Q-CARGO-54). Subject: an index file of a crate whose name has `-` or `_`, read through a
+virtual repository. Live since CARGO-8. When the file asked lists a line, the files of the other spellings are merged too; a remote member
+is asked for each of them, and its `404` is remembered for the remote's negative period (Q-CARGO-16). A name of mixed spellings (`a-b_c`)
+is compared with its all-`_` and its all-`-` spelling only, as the shadowing check reads it (H-4123). What makes it real: a cold cache and
+a build that resolves many such crates; the merged-metadata cache answers the next reads.
+
+### H-4133 · A virtual's search counts a crate once per member
+
+Component: the virtual's search (R-CARGO-014, Q-CARGO-57). Subject: a crate several members name. Live since CARGO-8. `meta.total` is the
+sum of the members' totals, so a crate of three members is counted three times and a name a claim keeps away is counted too; `cargo search` reports
+that number as the crates beyond its page [I]. What makes it real: a query that matches crates of several members.

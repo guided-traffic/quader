@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/cargo/index"
 	"github.com/guided-traffic/quader/internal/formats/cargo/names"
+	"github.com/guided-traffic/quader/internal/formats/cargo/rows"
 	"github.com/guided-traffic/quader/internal/formats/cargo/semver"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 )
@@ -151,8 +152,16 @@ func (f *Format) handleRemoteIndex(ctx context.Context, rq *formats.Request, w h
 // count; a held line keeps the yank the remote last recorded.
 func withHeld(ctx context.Context, st Store, repoID int64, canonical, lname string, lines []upstreamLine) ([]upstreamLine, error) {
 	held, err := st.Lines(ctx, nil, repoID, canonical)
-	if err != nil || len(held) == 0 {
-		return lines, err
+	if err != nil {
+		return nil, err
+	}
+	return appendHeld(lines, held, lname), nil
+}
+
+// appendHeld appends to an upstream's lines the remote's rows of the spelling lname whose versions the lines do not list.
+func appendHeld(lines []upstreamLine, held []rows.Line, lname string) []upstreamLine {
+	if len(held) == 0 {
+		return lines
 	}
 	listed := make(map[string]bool, len(lines))
 	for _, l := range lines {
@@ -167,5 +176,5 @@ func withHeld(ctx context.Context, st Store, repoID int64, canonical, lname stri
 		listed[vc] = true
 		out = append(out, upstreamLine{raw: h.Line, name: h.Name, vers: h.Version, versionCanon: vc})
 	}
-	return out, nil
+	return out
 }

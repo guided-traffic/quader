@@ -2,8 +2,8 @@
 
 Status: the leaves (package CARGO-2 of [cargo-plan.md](../projektplan/plans/cargo-plan.md)), the bare token of Cargo's routes (CARGO-1),
 the format with its class `local` (CARGO-3), its delete, restore, copy, move and receipt attestation (CARGO-4) and the class `remote`
-with its preset, probe and lookup (CARGO-5), its hint, search, mirror and shadowing check (CARGO-6) are built. The virtual class
-(CARGO-8), the view data and the advisories (CARGO-7), the screens and the setup (CARGO-9) and the e2e set (CARGO-10) are not. The requirements are in
+with its preset, probe and lookup (CARGO-5), its hint, search, mirror and shadowing check (CARGO-6) and the class `virtual` (CARGO-8)
+are built. The view data and the advisories (CARGO-7), the screens and the setup (CARGO-9) and the e2e set (CARGO-10) are not. The requirements are in
 [spec/formats/cargo.md](../spec/formats/cargo.md).
 
 ## The local class
@@ -30,7 +30,7 @@ flowchart LR
 
 | File | Responsibility |
 |---|---|
-| [format.go](../../internal/formats/cargo/format.go) | The descriptor of the classes `local` and `remote` (R-CARGO-001): `FetchLeadFile`, the name rule of patterns (`crateNames`); `Inspect` of a `.crate` that reaches the repository by its path |
+| [format.go](../../internal/formats/cargo/format.go) | The descriptor of the classes `local`, `remote` and `virtual` (R-CARGO-001): `FetchLeadFile`, the name rule of patterns (`crateNames`); `Inspect` of a `.crate` that reaches the repository by its path |
 | [routes.go](../../internal/formats/cargo/routes.go) | The eleven routes of R-CARGO-002, each with its own matcher, one kind in every class (Q-CARGO-44) and the scheme `AuthSchemeBare`, `cargo.crate.get` with its `ClientDigest` (a signed link may serve a `.crate`); `Classify`, the index file a metadata document and the search a volatile query; `PackageDocumentPath`, the crate's index file |
 | [config.go](../../internal/formats/cargo/config.go) | `config.json` (R-CARGO-003): `dl` and `api` on the endpoint's base URL, `auth-required` by the repository's visibility |
 | [index.go](../../internal/formats/cargo/index.go) | An index file read from the version rows on every request, filtered, with a strong `ETag`, `304` and `Last-Modified` (R-CARGO-006, Q-CARGO-35); `writeDoc`, the document answer every computed route shares |
@@ -118,9 +118,43 @@ What the platform asks of the remote adapter beside a client's request:
 A remote's `.crate` is a version row as a local's, so delete.go, view.go and filter.go treat both classes alike; a remote keeps no
 publish and no yank of its own: those routes answer a local and a virtual alone.
 
-**What CARGO-7 to CARGO-10 attach to.** The virtual resolution adds its class to `Classes` in format.go (Register refuses the
-class without a `VirtualAdapter`) and sits beside `handleIndex` and `handleSearch`. The view data, `VersionLiner` and `DependencyRanges`
-extend view.go and filter.go (CARGO-7); `FillInspector` reads a remote's `.crate` (CARGO-7).
+## The virtual class
+
+The engine ([internal/virtual](../../internal/virtual)) plans a request (patterns, pins, claims, what each caller may read and fill) and
+caches the merge of one index file; the format gives a local member's part, the merge and the spelling.
+
+```mermaid
+flowchart LR
+  idx["GET &lt;dir&gt;/&lt;lname&gt;"] --> lines["virtual.go virtualLines<br/>the spelling asked, then the others"]
+  lines -- "Resolver().Metadata, per spelling" --> eng["the engine<br/>plan, claims, merged-metadata cache"]
+  eng --> ld["LocalDocument<br/>a local's rows of that spelling"]
+  eng --> rm[("a remote's stored index file")]
+  eng --> merge["Merge<br/>first spelling, first member per version"]
+  lines -- "the first member's spelling, else 404" --> read["virtualReadable<br/>each line by its member's read"]
+  crate["GET crates/…/…-&lt;version&gt;.crate"] --> art["Resolver().Artifact<br/>local, remote stored, remote fetched"]
+  w["PUT api/v1/crates/new<br/>DELETE …/yank, PUT …/unyank"] --> wt["writeTarget<br/>the deploy target, else 405"]
+  q["GET api/v1/crates?q="] --> vs["search_virtual.go<br/>each member in order, a name once"]
+```
+
+A version's line comes from the member first in (tier, position), a remote's stored version (its version row) ranking as cached, so the line
+and the `.crate` the engine's walk serves come from one member (Q-CARGO-55):
+
+| Part | Read as | Left out |
+|---|---|---|
+| a local member | `LocalDocument`: its rows of the crate whose spelling's lower case is the path's | a crate held in another spelling |
+| a remote member | its stored upstream file as `remote_index.go` reads it, with its held lines (`appendHeld`) | a line Quader cannot read; a version its delivery rules hold back; for a caller who may not fill it, a version it does not store |
+| a remote member whose file cannot be read | its held lines alone, `LeftOutMember.Held` | the rest |
+
+| File | Responsibility |
+|---|---|
+| [virtual.go](../../internal/formats/cargo/virtual.go) | The adapter (`Strategy`, `LocalDocument`, `Merge`); the index file of a spelling decided over the merges of the name's spellings (Q-CARGO-54), the partial mark of a member left out; a `.crate` through the engine's walk; `writeTarget`, the deploy target of a publish, a yank and an unyank (Q-CARGO-56) |
+| [search_virtual.go](../../internal/formats/cargo/search_virtual.go) | The virtual's search: each member's own search in resolution order, a name once unless a claim keeps it away, a failing upstream answered by the member's rows (Q-CARGO-57) |
+
+The publish, the yank and the unyank serve the classes `local` and `virtual` (routes.go): the handler acts on the target and still knows
+the virtual's URL, so a dependency that names the virtual's index loses its `registry` as one of the target's does.
+
+**What CARGO-7 to CARGO-10 attach to.** The view data, `VersionLiner` and `DependencyRanges` extend view.go and filter.go (CARGO-7);
+`FillInspector` reads a remote's `.crate` (CARGO-7).
 
 ## The leaves
 
@@ -135,9 +169,10 @@ extend view.go and filter.go (CARGO-7); `FillInspector` reads a remote's `.crate
 
 | Tier | Where | Seconds | Data |
 |---|---|---|---|
-| Unit and kit, the format | [internal/formats/cargo](../../internal/formats/cargo): the kit (`TestR_CARGO_001_Conformance`, its remote fixture in [remote_conformance_test.go](../../internal/formats/cargo/remote_conformance_test.go)) over an in-memory twin of the data port ([mem_test.go](../../internal/formats/cargo/mem_test.go)); the `dl` expansion, an unreadable line left out alone, the held lines and a stored file's deletion ([remote_test.go](../../internal/formats/cargo/remote_test.go)); the probe ([probe_test.go](../../internal/formats/cargo/probe_test.go)); the hint ([probe_hint_test.go](../../internal/formats/cargo/probe_hint_test.go)); the further spelling ([catalogue_test.go](../../internal/formats/cargo/catalogue_test.go)); the kit's catalogue cases | about 0.9 | `cargotest` crates of a few hundred bytes |
+| Unit and kit, the format | [internal/formats/cargo](../../internal/formats/cargo): the kit (`TestR_CARGO_001_Conformance`, its remote fixture in [remote_conformance_test.go](../../internal/formats/cargo/remote_conformance_test.go)) over an in-memory twin of the data port ([mem_test.go](../../internal/formats/cargo/mem_test.go)); the `dl` expansion, an unreadable line left out alone, the held lines and a stored file's deletion ([remote_test.go](../../internal/formats/cargo/remote_test.go)); the probe, also through a virtual ([probe_test.go](../../internal/formats/cargo/probe_test.go)); the hint ([probe_hint_test.go](../../internal/formats/cargo/probe_hint_test.go)); the further spelling ([catalogue_test.go](../../internal/formats/cargo/catalogue_test.go)); the merge and the spelling of the virtual ([virtual_test.go](../../internal/formats/cargo/virtual_test.go)); the kit's catalogue cases and its check 5 | about 1.4 | `cargotest` crates of a few hundred bytes |
 | Integration | [test/integration/cargolocal](../../test/integration/cargolocal): the routes, `config.json` of a private and a public repository, the bare token, Bearer and Basic, the publish and its refusals, a version once, the spelling, `304`, yank and unyank, search with a caller who reads `acme_*` alone, owners and `/me`; the delete, the restore, the tombstone, the copy and the move ([delete_test.go](../../test/integration/cargolocal/delete_test.go)) | about 9 for the area, of which about 5 the first stack | publish bodies of 600 to 900 bytes |
 | Integration | [test/integration/cargoremote](../../test/integration/cargoremote) over the counting stub [test/cargostub](../../test/cargostub/stub.go) (index, files and search on three hosts, a registry with `auth-required`): an index file and `config.json` asked once, a `.crate` once from the `dl` host, a mismatch, a held-back version and a missing line, a `404` remembered, a `500`, a held line, a yank upstream, the search, the token, `ignore` refused, the purge; an unreadable line, the deletion of a crate with `_`, a mirror pass, the shadowing check over `acme-core` ([catalogue_test.go](../../test/integration/cargoremote/catalogue_test.go)) | about 9 for the area, of which about 5 the stack | crates of about 300 bytes |
+| Integration | [test/integration/cargovirtual](../../test/integration/cargovirtual): two locals and a remote of the stub; a crate of the three from the first member that has each version and its `.crate`, a caller who may not fill the remote, the first member's spelling, a publish, a yank and an unyank through the virtual into its target, `405` without one, the shadowing check over `core-kit`, the search | 5 to 11 for the area, of which the eight cases 1.5 | crates of about 300 bytes |
 
-Run the integration areas with `make integration-run ARGS="./test/integration/cargolocal/ ./test/integration/cargoremote/"`. The format has no e2e leg before CARGO-10;
+Run the integration areas with `make integration-run ARGS="./test/integration/cargolocal/ ./test/integration/cargoremote/ ./test/integration/cargovirtual/"`. The format has no e2e leg before CARGO-10;
 it is listed in [e2e-legs.sh](../../.github/scripts/e2e-legs.sh) as a format without one.

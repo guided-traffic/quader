@@ -14,7 +14,8 @@
 // The leaves names, semver, index and crate hold the rules of a name, a version, the publish and its line, and the .crate. This package
 // holds the routes, the publish, the storage hooks (hooks.go, delete.go) and the copier (copy.go) over the data port (store.go) that
 // internal/formatdata/cargo implements, the documents of a local repository and the caller's filter (filter.go). A remote reads a sparse
-// index (remote.go, discovery.go, remote_index.go, hooks_remote.go). The class virtual is package CARGO-8 of cargo-plan.md.
+// index (remote.go, discovery.go, remote_index.go, hooks_remote.go); a virtual merges its members' index files and writes to its deploy
+// target (virtual.go, search_virtual.go).
 package cargo
 
 import (
@@ -54,8 +55,7 @@ func New() *Format {
 	return f
 }
 
-// Descriptor returns the catalog entry of R-CARGO-001 for the classes local and remote (remoteFacts); the class virtual comes with its
-// adapter (package CARGO-8).
+// Descriptor returns the catalog entry of R-CARGO-001 for the classes local, remote (remoteFacts) and virtual (virtualFacts).
 func (f *Format) Descriptor() formats.Descriptor {
 	d := formats.Descriptor{
 		Facts: catalog.Facts{
@@ -82,6 +82,7 @@ func (f *Format) Descriptor() formats.Descriptor {
 		DataPort:     reflect.TypeFor[Store](),
 	}
 	remoteFacts(&d)
+	virtualFacts(&d)
 	return d
 }
 

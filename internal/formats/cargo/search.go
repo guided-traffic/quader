@@ -41,35 +41,43 @@ type searchCrate struct {
 
 // handleSearch is GET api/v1/crates?q=<q>&per_page=<n> (R-CARGO-014, Q-CARGO-14): per_page is 10 by default and at most 100, and a value
 // that is no number is the default. A remote passes the query to its upstream (remoteSearch); a local, and a remote that cannot ask its
-// upstream for the caller, answer from their rows (rowsSearch).
+// upstream for the caller, answer from their rows (rowsSearch); a virtual answers its members' searches (virtualSearch).
 func (f *Format) handleSearch(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
-	// The answer draws on every crate: the caller's read of the repository decides it, readable the crates (R-BAS-081).
-	all, err := readAccess(ctx, rq)
-	if err != nil {
-		return err
-	}
 	query := rq.URL.Query()
 	perPage, err := strconv.Atoi(query.Get("per_page"))
 	if err != nil || perPage < 1 {
 		perPage = perPageDefault
 	}
 	perPage = min(perPage, perPageMax)
-	var out *searchAnswer
-	if rq.Repo.Class == formats.Remote {
-		if out, err = remoteSearch(ctx, rq, all, query.Get("q"), perPage); err != nil {
-			return err
-		}
-	}
-	if out == nil {
-		if out, err = rowsSearch(ctx, rq, all, query.Get("q"), perPage); err != nil {
-			return err
-		}
+	out, err := f.search(ctx, rq, query.Get("q"), perPage)
+	if err != nil {
+		return err
 	}
 	body, err := json.Marshal(out)
 	if err != nil {
 		return err
 	}
 	return writeDoc(w, rq, mediaJSON, body, time.Time{})
+}
+
+// search answers the search of the request's repository by its class.
+func (f *Format) search(ctx context.Context, rq *formats.Request, q string, perPage int) (*searchAnswer, error) {
+	if rq.Repo.Class == formats.Virtual {
+		// A virtual repository holds no crate of its own: each member's read decides what it contributes.
+		return virtualSearch(ctx, rq, q, perPage)
+	}
+	// The answer draws on every crate: the caller's read of the repository decides it, readable the crates (R-BAS-081).
+	all, err := readAccess(ctx, rq)
+	if err != nil {
+		return nil, err
+	}
+	if rq.Repo.Class == formats.Remote {
+		out, err := remoteSearch(ctx, rq, all, q, perPage)
+		if err != nil || out != nil {
+			return out, err
+		}
+	}
+	return rowsSearch(ctx, rq, all, q, perPage)
 }
 
 // rowsSearch answers a search from the repository's rows: the crates whose canonical name contains the canonical q and of which the

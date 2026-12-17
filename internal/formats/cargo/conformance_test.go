@@ -142,8 +142,8 @@ func conformance() formattest.Fixture {
 				return nil
 			},
 		},
+		Merge: mergeFixture(),
 		Skip: map[formattest.Check]string{
-			formattest.CheckMerge: "no virtual class yet: it joins with R-CARGO-019 (package CARGO-8)",
 			formattest.CheckWiki:  "no wiki content: the README of a publish is shown as the version's facts (formats/cargo.md R-CARGO-001)",
 			formattest.CheckSetup: "no clients yet: the setup snippets and the guide of Cargo are R-CARGO-022's (package CARGO-9)",
 		},

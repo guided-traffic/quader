@@ -1,0 +1,82 @@
+package cargo
+
+import (
+	"cmp"
+	"context"
+	"slices"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/cargo/names"
+	"github.com/guided-traffic/quader/internal/qname"
+)
+
+// virtualSearch answers a search of a virtual repository (R-CARGO-014, Q-CARGO-14): each member the caller may read is searched as a
+// request made for it, a local member and a remote member that may not ask its upstream from its rows (rowsSearch), a remote member
+// through its upstream (remoteSearch), the local members first and each tier by position. A crate is named once, by the first member that
+// names it; a name a claim, a pin rule or a pattern of the virtual repository keeps away from a member is not taken from it (R-REPO-023).
+// total is the sum of the members' totals. Each member is asked for one page; the answer is the first page of the union. A remote member
+// whose upstream fails answers from its rows, as one that may not ask its upstream does.
+func virtualSearch(ctx context.Context, rq *formats.Request, q string, perPage int) (*searchAnswer, error) {
+	out := &searchAnswer{Crates: []searchCrate{}}
+	plan, err := rq.Host.Resolver().Plan(ctx, rq, rq.Path, formats.PathInfo{Kind: formats.PathVolatile})
+	if err != nil || !plan.Admitted || len(plan.Members) == 0 {
+		return out, err
+	}
+	members := slices.Clone(plan.Members)
+	slices.SortStableFunc(members, func(a, b formats.PlannedMember) int {
+		return cmp.Or(cmp.Compare(a.Tier, b.Tier), cmp.Compare(a.Position, b.Position))
+	})
+	keys := make([]qname.Repo, len(members))
+	for i, m := range members {
+		keys[i] = m.Member.Name
+	}
+	scope, err := rq.Host.Resolver().ReadScope(ctx, rq, keys)
+	if err != nil {
+		return nil, err
+	}
+	seen := map[string]bool{}
+	for _, m := range members {
+		shape := scope.Shape(m.Member.Name)
+		if shape == formats.ReadNone {
+			continue
+		}
+		mrq, ok, err := memberRequest(rq, m.Member.Name.String())
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			continue
+		}
+		all := shape == formats.ReadAll
+		var ans *searchAnswer
+		if m.Tier != formats.TierLocal {
+			// An upstream that fails or cannot be asked costs the member's crates it stores nothing: its rows answer for it.
+			if ans, err = remoteSearch(ctx, mrq, all, q, perPage); err != nil && !errs.IsMemberFailure(err) {
+				return nil, err
+			}
+		}
+		if ans == nil {
+			if ans, err = rowsSearch(ctx, mrq, all, q, perPage); err != nil {
+				return nil, err
+			}
+		}
+		out.Meta.Total += ans.Meta.Total
+		for _, c := range ans.Crates {
+			canonical := names.Canonical(c.Name)
+			if seen[canonical] || len(out.Crates) == perPage {
+				continue
+			}
+			away, err := rq.Host.Resolver().KeepsAway(ctx, rq, m.Member, canonical)
+			if err != nil {
+				return nil, err
+			}
+			if away {
+				continue
+			}
+			seen[canonical] = true
+			out.Crates = append(out.Crates, c)
+		}
+	}
+	return out, nil
+}

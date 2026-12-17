@@ -129,7 +129,8 @@ var crateClientDigest = formats.ClientDigest{
 
 func (f *Format) buildRoutes() []formats.Route {
 	const read, deploy = formats.ActionRead, formats.ActionDeploy
-	local := []formats.Class{formats.Local}
+	// A publish, a yank and an unyank of a virtual repository go to its deploy target (writeTarget, R-CARGO-020).
+	writable := []formats.Class{formats.Local, formats.Virtual}
 	index := []string{"1/a", "2/ab", "3/a/abc", "se/rd/serde", "ac/me/acme_core", "ac/me/acme-core"}
 	crates := []string{"crates/serde/serde-1.0.228.crate", "crates/Acme_Core/Acme_Core-0.1.0-rc.1+build.7.crate"}
 	routes := []formats.Route{
@@ -147,16 +148,16 @@ func (f *Format) buildRoutes() []formats.Route {
 		},
 		{
 			Name: routePublish, Method: http.MethodPut, Template: "/" + pathPublish, Action: deploy, Kind: formats.Upload,
-			Classes: local, Examples: []string{pathPublish}, Handler: f.handlePublish,
+			Classes: writable, Examples: []string{pathPublish}, Handler: f.handlePublish,
 		},
 		{
 			Name: routeYank, Method: http.MethodDelete, Template: "/" + pathCrates + "/{name}/{version}/yank", Action: deploy,
-			Kind: formats.Admin, Classes: local, Examples: []string{pathCrates + "/serde/1.0.228/yank", pathCrates + "/Acme_Core/0.1.0+build.7/yank"},
+			Kind: formats.Admin, Classes: writable, Examples: []string{pathCrates + "/serde/1.0.228/yank", pathCrates + "/Acme_Core/0.1.0+build.7/yank"},
 			Match: matchCrateAPI("{version}/yank"), PackageParam: paramName, Handler: f.handleYank,
 		},
 		{
 			Name: routeUnyank, Method: http.MethodPut, Template: "/" + pathCrates + "/{name}/{version}/unyank", Action: deploy,
-			Kind: formats.Admin, Classes: local, Examples: []string{pathCrates + "/serde/1.0.228/unyank"},
+			Kind: formats.Admin, Classes: writable, Examples: []string{pathCrates + "/serde/1.0.228/unyank"},
 			Match: matchCrateAPI("{version}/unyank"), PackageParam: paramName, Handler: f.handleYank,
 		},
 		{

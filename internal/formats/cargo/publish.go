@@ -52,9 +52,18 @@ type publishWarnings struct {
 
 // handlePublish is PUT api/v1/crates/new (R-CARGO-010): the body as the Cargo Book frames it. 200 with no warning for a stored version;
 // 200 with the warning `<name>@<version> is published with the same file` for a repeat of the same .crate (R-CARGO-011). The version's
-// line is in its index file when the answer is sent.
+// line is in its index file when the answer is sent. A publish to a virtual repository is a publish to its deploy target, and a
+// dependency that names the virtual repository's index is one of the same registry too (R-CARGO-020).
 func (f *Format) handlePublish(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
-	in, repeat, err := f.publish(ctx, rq)
+	trq, err := writeTarget(ctx, rq)
+	if err != nil {
+		return err
+	}
+	own := []string{trq.Host.Links(trq).Repository()}
+	if trq != rq {
+		own = append(own, rq.Host.Links(rq).Repository())
+	}
+	in, repeat, err := f.publish(ctx, trq, own)
 	if err != nil {
 		return err
 	}
@@ -78,8 +87,9 @@ func (f *Format) handlePublish(ctx context.Context, rq *formats.Request, w http.
 // publish checks and stores a crate version (R-CARGO-010, R-CARGO-011): the frame and the JSON, read in memory; deploy on the .crate's
 // path and the ownership of the crate (R-AUTHZ-005, R-REPO-023); the name's spelling (R-CARGO-004); then the .crate, spooled as it
 // arrives and read against the JSON (R-CARGO-007); the version once; the shadowing check of the crate's first version (R-REPO-048); and
-// the commit of the .crate with its line. What makes the commit safe runs again in OnCommit.
-func (f *Format) publish(ctx context.Context, rq *formats.Request) (*incoming, bool, error) {
+// the commit of the .crate with its line. own are the index URLs a dependency of the same registry may name (R-CARGO-010, Q-CARGO-38).
+// What makes the commit safe runs again in OnCommit.
+func (f *Format) publish(ctx context.Context, rq *formats.Request, own []string) (*incoming, bool, error) {
 	st, err := hostPort(rq.Host)
 	if err != nil {
 		return nil, false, err
@@ -124,7 +134,7 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request) (*incoming, b
 	if err != nil {
 		return nil, false, ioError(err)
 	}
-	if err := f.read(ctx, rq, in, sp); err != nil {
+	if err := f.read(ctx, in, sp, own); err != nil {
 		return nil, false, err
 	}
 	if repeat, err := in.admit(ctx, st, nil, repo.ID); err != nil || repeat {
@@ -156,7 +166,7 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request) (*incoming, b
 }
 
 // read reads the spooled .crate against the publish (R-CARGO-007) and writes the version's line, facts and README (R-CARGO-010).
-func (f *Format) read(ctx context.Context, rq *formats.Request, in *incoming, sp formats.Spooled) error {
+func (f *Format) read(ctx context.Context, in *incoming, sp formats.Spooled, own []string) error {
 	r, err := sp.Open()
 	if err != nil {
 		return err
@@ -169,7 +179,7 @@ func (f *Format) read(ctx context.Context, rq *formats.Request, in *incoming, sp
 	}
 	in.cksum, in.manifest = c.SHA256, c.Manifest
 	// A dependency that names this repository's own index is one of the same registry, as Cargo writes it (R-CARGO-010).
-	line := pub.Line(hex.EncodeToString(c.SHA256[:]), time.Now(), rq.Host.Links(rq).Repository())
+	line := pub.Line(hex.EncodeToString(c.SHA256[:]), time.Now(), own...)
 	if in.line, err = line.Encode(); err != nil {
 		return err
 	}

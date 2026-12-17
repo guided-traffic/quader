@@ -28,20 +28,25 @@ func (f *Format) Yank(ctx context.Context, rq *formats.Request, c formats.YankCh
 }
 
 // handleYank is DELETE api/v1/crates/<name>/<version>/yank and PUT …/unyank (R-CARGO-012): 200 {"ok":true}, also when the version already
-// was in that state. A yank of a yanked version keeps the reason the platform's operation gave it.
+// was in that state. A yank of a yanked version keeps the reason the platform's operation gave it. Through a virtual repository it acts on
+// the deploy target's version, 404 when the target does not hold it (R-CARGO-020).
 func (f *Format) handleYank(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	var y *formats.Yank
 	if rq.Route.Name == routeYank {
 		y = &formats.Yank{}
 	}
-	if _, _, err := f.yank(ctx, rq, rq.Params.Get(paramCrate), rq.Params.Get(paramVersion), y, true); err != nil {
+	trq, err := writeTarget(ctx, rq)
+	if err != nil {
+		return err
+	}
+	if _, _, err := f.yank(ctx, trq, rq.Params.Get(paramCrate), rq.Params.Get(paramVersion), y, true); err != nil {
 		return err
 	}
 	h := w.Header()
 	h.Set("Content-Type", mediaJSON)
 	h.Set("Content-Length", strconv.Itoa(len(okBody)))
 	w.WriteHeader(http.StatusOK)
-	_, err := w.Write([]byte(okBody))
+	_, err = w.Write([]byte(okBody))
 	return err
 }
 
