@@ -1195,7 +1195,7 @@ func repositoryFields() []field {
 					name:        "paths",
 					json:        "paths",
 					kind:        kindStrings,
-					description: "Virtual repositories (R-RPM-019, not built: package RPM-8). The roots of the remote members that the virtual repository serves; the roots of its local members are always served.",
+					description: "Virtual repositories (R-RPM-019). The roots of the remote members that the virtual repository serves; the roots of its local members are always served.",
 					maxItems:    256,
 					unique:      true,
 					item: &field{
@@ -1209,7 +1209,7 @@ func repositoryFields() []field {
 					name:        "upstream_keys",
 					json:        "upstreamKeys",
 					kind:        kindString,
-					description: "Remote repositories (R-RPM-017, not built: package RPM-7). The OpenPGP keys that sign the upstream's `repomd.xml`, one armored block; with them the remote stores only metadata one of them verifies.",
+					description: "Remote repositories (R-RPM-017). The OpenPGP keys that sign the upstream's `repomd.xml`, one armored block; with them the remote stores only metadata one of them verifies.",
 					maxLength:   65536,
 				},
 			},

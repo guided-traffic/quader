@@ -190,6 +190,17 @@ function guideTitles(): Readonly<Record<string, string>> {
     'maven.publish': $localize`:@@guide.title.maven.publish:Deploy releases and snapshots`,
     'maven.maintain': $localize`:@@guide.title.maven.maintain:Delete versions and bound earlier builds`,
     'maven.troubleshooting': $localize`:@@guide.title.maven.troubleshooting:Troubleshooting`,
+    // rpm (formats/rpm.md R-RPM-026)
+    'rpm.local.what': $localize`:@@guide.title.rpm.local.what:What a local repository is`,
+    'rpm.remote.what': $localize`:@@guide.title.rpm.remote.what:What a remote repository is`,
+    'rpm.virtual.what': $localize`:@@guide.title.rpm.virtual.what:What a virtual repository is`,
+    'rpm.configure': $localize`:@@guide.title.rpm.configure:Add the repository with its folder and key`,
+    'rpm.remote.keys': $localize`:@@guide.title.rpm.remote.keys:Which key the client trusts`,
+    'rpm.authenticate': $localize`:@@guide.title.rpm.authenticate:Which credential dnf and zypper send`,
+    'rpm.install': $localize`:@@guide.title.rpm.install:Install a package`,
+    'rpm.publish': $localize`:@@guide.title.rpm.publish:Upload a package`,
+    'rpm.maintain': $localize`:@@guide.title.rpm.maintain:Delete, attach metadata and rotate the key`,
+    'rpm.troubleshooting': $localize`:@@guide.title.rpm.troubleshooting:Troubleshooting`,
     // cargo (formats/cargo.md R-CARGO-022)
     'cargo.local.what': $localize`:@@guide.title.cargo.local.what:What a local repository is`,
     'cargo.remote.what': $localize`:@@guide.title.cargo.remote.what:What a remote repository is`,

@@ -33,6 +33,12 @@
     max-inline-size: 100%;
   }
 
+  /* A folder is a few short names ($releasever/BaseOS/$basearch/os). */
+  .folder-input {
+    inline-size: 22rem;
+    max-inline-size: 100%;
+  }
+
   .field-label {
     margin: 0;
   }

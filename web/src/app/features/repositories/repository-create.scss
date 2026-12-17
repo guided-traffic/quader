@@ -92,6 +92,12 @@ quader-visibility-level {
   margin-block-start: var(--quader-space-4);
 }
 
+// RPM's paths of remote members under Members (Q-UI-2360): a field's space under the picker, as the deployment target has.
+.member-settings {
+  display: block;
+  margin-block-start: var(--quader-space-4);
+}
+
 .advanced-settings {
   margin-block-start: var(--quader-space-4);
 

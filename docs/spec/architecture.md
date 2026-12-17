@@ -2504,6 +2504,32 @@ type Capabilities struct {
 	ModuleLayout  ModuleLayouter       // nil for a format whose repositories name no layout of modules (formats/generic.md R-GENERIC-012, ADR-523)
 	DependencyRanges DependencyRanges  // nil for a format whose versions name no dependencies on its own packages (api-and-ui.md R-API-086, Q-API-490, ADR-333)
 	PackagePrefixer  PackagePrefixer   // nil for a format whose setup names no prefixes of the local members' packages (api-and-ui.md R-API-030, ADR-473)
+	SetupFacter      SetupFacter       // nil for a format whose setup reads nothing of a repository but its address (formats/rpm.md R-RPM-025, ADR-707)
+}
+
+// SetupFacter is a format whose snippets depend on more of a repository than its address: the folder below it a client reads it at,
+// picked from the folders the repository offers, and what its settings make the client check (formats/rpm.md R-RPM-025, ADR-707). The
+// API refuses a request's folder SetupRoot does not accept, then passes the answer's Facts as SetupData.Facts.
+type SetupFacter interface {
+	SetupFacts(repo SetupRepo) SetupFacts
+	SetupRoot(root string) bool
+}
+
+// SetupRepo: the class, a remote's upstream URL, the stored repository document without secrets, the units of its index state
+// (R-API-090) and the folder the request names. SetupFacts: the folders a reader picks from (nil when clients read the repository at
+// its address alone), the folder the snippets name and the facts.
+type SetupRepo struct {
+	Class  Class
+	URL    string
+	Config json.RawMessage
+	Units  []string
+	Root   string
+}
+
+type SetupFacts struct {
+	Roots []string
+	Root  string
+	Facts map[string]string
 }
 
 // SourceSpeller is the optional interface of a Format whose items have more than one canonical spelling in a repository (OCI on a Docker Hub
@@ -2994,6 +3020,8 @@ type SetupTemplate struct {
 // SetupPackageLeafRef ("<package-leaf>"): the name a configuration knows the package by, a Terraform provider's local name in
 // required_providers. The API replaces it where it replaces SetupPackageRef, by the segment of the named package or of PackageExample
 // (formats/terraform.md R-TF-012, Q-TF-36, ADR-346, amendment of 2026-12-11).
+// Facts are what a SetupFacter read of the repository, by the format's own names; a template reads one with index .Facts "<name>",
+// "" for a fact not set (formats/rpm.md R-RPM-025, ADR-707).
 
 type GuideSection struct {
 	ID       string  // stable, e.g. "npm.remote.what"
@@ -3483,7 +3511,7 @@ R-ARCH-025 says which changes keep the version (Q-ARCH-280).
 **Optional behaviour.** `Format` holds what every format answers. A behaviour that only some formats have, or that
 the core cannot call yet, is an optional interface of this package, found by `CapabilitiesOf` when the format registers
 and recorded in the registry (`CapabilitiesFor`, `RemoteCapabilities`); the core never asks the format value (the architecture
-test allows that assertion in `CapabilitiesOf` alone). Today there are 65: 34 on the format and 31 on its remote adapter, the
+test allows that assertion in `CapabilitiesOf` alone). Today there are 66: 35 on the format and 31 on its remote adapter, the
 fields of `Capabilities` and of `RemoteCaps` (`Capabilities.Remote`). Register derives a catalog fact from eight of them (the
 `Entry` field named in the row). `TestR_ARCH_008_TheTablesOfOptionalInterfacesNameWhatCapabilitiesOfReads` holds the two
 tables and the three numbers to `CapabilitiesOf`.
@@ -3524,6 +3552,7 @@ tables and the three numbers to `CapabilitiesOf`.
 | `ModuleLayouter` | `ModuleLayout` | the layout a repository's setting names, by which a format without package names gives the cleanup rules and the latest-version lookup modules and versions (`Module`, `Version`, `VersionLine`, `Folder`); refused on a format with a view | R-GENERIC-012, [ADR-523](../decisions.md#adr-523--a-format-without-package-names-reads-modules-by-a-layout-its-repositorys-setting-names) |
 | `DependencyRanges` | `DependencyRanges` | a dependency's range read as the client does, a `RangeVerdict` (`RangeHolds`, `RangeOutside`, `RangeUnknown`), for "Used by" | R-API-086, [ADR-333](../decisions.md#adr-333--the-format-contract-gains-how-a-formats-client-reads-a-dependencys-range) |
 | `PackagePrefixer` | `PackagePrefixer` | a package name cut to the prefix a client's setup takes, for `SetupData.LocalPrefixes` (Go's `GONOSUMDB`) | R-API-030, [ADR-473](../decisions.md#adr-473--a-formats-setup-can-name-the-prefixes-of-the-packages-a-repositorys-local-members-hold) |
+| `SetupFacter` | `SetupFacter` | the folders a client may read a repository at and the facts of the one a setup request names, for `SetupData.Facts` (an RPM repository's roots and keys) | R-RPM-025, [ADR-707](../decisions.md#adr-707--the-format-contract-gains-what-a-formats-setup-reads-of-a-repository) |
 
 | On the remote adapter | Field of `RemoteCaps` | For | Source |
 |---|---|---|---|
@@ -17252,6 +17281,30 @@ upstream.
 The answer of the signature is bounded as every other answer of the test (64 KiB). Registration refuses a suffix without a verifier or
 with `/`, `?` or `#`. **Applied in the spec:** R-ARCH-008's contract block and its table of optional
 interfaces; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-024's table of stages.
+
+### Q-ARCH-1346 · A format's setup can read the folders and settings of the repository it is for
+
+Status: **Decided by the development agent** on 2026-12-17 (package RPM-11) — selected from the options below; it stands until the
+owner objects. Built: `SetupFacter`, `SetupRepo`, `SetupFacts` and `SetupData.Facts` of [setup.go](../../internal/formats/setup.go),
+`Capabilities.SetupFacter` of [formats.go](../../internal/formats/formats.go), the API's
+[setup_facts.go](../../internal/api/v1/setup_facts.go); RPM's [setup.go](../../internal/formats/rpm/setup.go). Tests:
+`TestR_RPM_025_TheSnippetsOfEveryClassAndPreset` (`formats/rpm`), `TestR_RPM_025_TheClientSetupNamesTheFolderAskedFor` (`api/v1`).
+
+Context: a dnf or zypper client reads an RPM repository at one of its folders (`<root>/repodata/repomd.xml`), and checks the key
+the repository's class and settings name ([formats/rpm.md](formats/rpm.md) R-RPM-025). `SetupData` held the repository's address
+alone.
+
+| Option | For | Against |
+|---|---|---|
+| (a) An optional interface reads the class, the upstream URL, the stored settings and the index's units, and answers the folders to pick from and named facts a template reads with `index` (chosen) | An addition: `ContractVersion` stays (R-ARCH-025); the API reads what it already holds, the format decides; another format's templates see "" | Three types more in the surface file |
+| (b) RPM-only fields in `SetupData` (`Root`, `GPGCheck`) | Typed | The contract carries one format's words again (ADR-337's lesson, Q-ARCH-236) |
+| (c) The snippets name a placeholder folder alone | No contract change | The plain path would start with a value the reader must find out |
+
+**Choice:** (a). The API refuses a folder the format does not accept (`invalid_parameter` on `root`) and answers the folders and the
+chosen one (`root`, `roots`, [api-and-ui.md](api-and-ui.md) Q-API-609). The surface file changes, recorded in
+[ADR-707](../decisions.md#adr-707--the-format-contract-gains-what-a-formats-setup-reads-of-a-repository). **Applied in the spec:**
+R-ARCH-008's contract block and its table of optional interfaces.
+
 ## What this does not cover
 
 ### H-1 · Format code runs in-process without isolation

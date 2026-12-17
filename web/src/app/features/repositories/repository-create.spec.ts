@@ -14,6 +14,7 @@ import {
   OCI_FORMAT,
   PACKAGE_FORMAT,
   PYPI_FORMAT,
+  RPM_FORMAT,
   sampleRepositoryDefaults,
 } from '../../api/testing/fakes-catalog';
 import { upstreamTestFailed, upstreamTestPassed } from '../../api/testing/fakes-upstream-test';
@@ -450,6 +451,36 @@ describe('The creation form of a repository', () => {
     expect(body.virtual).toEqual({ members: ['go-modules', 'go-proxy'], deployTarget: 'go-modules' });
     expect(body.go).toBeUndefined();
     expect(body.remote).toBeUndefined();
+  });
+
+  it('R-RPM-026 an RPM virtual asks for the paths of remote members under Members once a remote member is chosen, never in Advanced settings', async () => {
+    const r = await openForm('rpm', {
+      formats: [GENERIC_FORMAT, RPM_FORMAT],
+      setup: (fake) =>
+        fake.repositories.push({ key: 'rpm-local', project: 'web', class: 'local', format: 'rpm' }, { key: 'rocky', project: 'web', class: 'remote', format: 'rpm' }),
+    });
+    stayOnPage();
+    await chooseClass(r, 'virtual');
+    await openAdvanced(r);
+    expect(r.root.querySelector('#f-rpm-paths')).toBeNull();
+    const add = async (key: string) => {
+      [...r.root.querySelectorAll<HTMLElement>('[data-testid="vm-available"] [role="option"]')].find((o) => text(o).startsWith(key))!.click();
+      await settle(r.fixture);
+      button(r.root, 'Add').click();
+      await settle(r.fixture);
+    };
+    await add('rpm-local');
+    expect(r.root.querySelector('#f-rpm-paths')).toBeNull();
+    await add('rocky');
+    const paths = $<HTMLTextAreaElement>(r, 'section[aria-labelledby="g-members"] #f-rpm-paths');
+    expect(r.root.querySelectorAll('#f-rpm-paths')).toHaveLength(1);
+    await type(paths, '10/BaseOS/x86_64/os\n10/AppStream/x86_64/os');
+    await settle(r.fixture);
+    await expectAccessible(r.root);
+    await create(r);
+    const body = created(r.fake, 'rpm-virtual');
+    expect(body.virtual).toEqual({ members: ['rpm-local', 'rocky'], deployTarget: 'rpm-local' });
+    expect((body as unknown as { rpm: unknown }).rpm).toEqual({ paths: ['10/BaseOS/x86_64/os', '10/AppStream/x86_64/os'] });
   });
 
   it('R-HELM-021 the line that points to OCI stands on Helm\'s form alone', async () => {

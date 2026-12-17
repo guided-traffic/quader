@@ -1,0 +1,59 @@
+- heading "Set up client" [level=1]
+- img "Private": lock
+- link "platform/rpm-internal":
+  - /url: /ui/projects/platform/repositories/rpm-internal
+- text: RPM (YUM/DNF) Local
+- textbox "Client address": https://localhost:<port>/api/rpm/platform/rpm-internal/
+- button "Copy client address"
+- text: Client
+- combobox "Client":
+  - option "DNF (dnf, yum)" [selected]
+  - option "zypper"
+- text: Folder
+- button "About Folder"
+- combobox "Folder": el10/aarch64
+- paragraph:
+  - strong: Token
+  - text: The snippets read it from
+  - code: QUADER_TOKEN
+  - text: .
+- button "Create a token"
+- checkbox "It may also publish"
+- text: It may also publish
+- button "More options"
+- region "Configure":
+  - heading "Configure" [level=2]
+  - paragraph: Installs the signing key and adds the folder chosen above. Run it again after a key rotation.
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: "$ printf 'user = \"%s:%s\"\\n' quader \"${QUADER_TOKEN}\" | sudo curl -fsS --config - -o /etc/pki/rpm-gpg/RPM-GPG-KEY-quader-platform-rpm-internal https://localhost:<port>/api/rpm/platform/rpm-internal/signing-key.asc $ sudo install -m 0600 /dev/null /etc/yum.repos.d/quader-platform-rpm-internal.repo $ sudo tee /etc/yum.repos.d/quader-platform-rpm-internal.repo >/dev/null <<'REPO' [quader-platform-rpm-internal] name=quader platform/rpm-internal baseurl=https://localhost:<port>/api/rpm/platform/rpm-internal/el10/aarch64/ repo_gpgcheck=1 gpgcheck=0 gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-quader-platform-rpm-internal skip_if_unavailable=0 metadata_expire=300 REPO $ printf 'username=%s\\npassword=%s\\n' quader \"${QUADER_TOKEN}\" | sudo tee -a /etc/yum.repos.d/quader-platform-rpm-internal.repo >/dev/null"
+- region "Install":
+  - heading "Install" [level=2]
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: $ sudo dnf install <package>
+- region "Publish":
+  - heading "Publish" [level=2]
+  - paragraph: Uploads into the folder chosen above. The package is in the folder's index within moments.
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: "$ printf 'user = \"%s:%s\"\\n' quader \"${QUADER_TOKEN}\" | curl -fsS --config - --upload-file ./hello-1.0-1.el10.x86_64.rpm https://localhost:<port>/api/rpm/platform/rpm-internal/el10/aarch64/"
+- region "Guide":
+  - heading "Guide" [level=2]
+  - heading "What a local repository is" [level=3]:
+    - button "What a local repository is"
+  - heading "Add the repository with its folder and key" [level=3]:
+    - button "Add the repository with its folder and key"
+  - heading "Which credential dnf and zypper send" [level=3]:
+    - button "Which credential dnf and zypper send"
+  - heading "Install a package" [level=3]:
+    - button "Install a package"
+  - heading "Upload a package" [level=3]:
+    - button "Upload a package"
+  - heading "Delete, attach metadata and rotate the key" [level=3]:
+    - button "Delete, attach metadata and rotate the key"
+  - heading "Troubleshooting" [level=3]:
+    - button "Troubleshooting"

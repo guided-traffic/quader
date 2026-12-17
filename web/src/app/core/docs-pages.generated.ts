@@ -185,6 +185,7 @@ export interface DocPages {
     | 'create-a-repository'
     | 'the-repositorys-settings'
     | 'upload-and-install';
+  'formats/rpm': 'a-versions-page' | 'configure-the-client' | 'create-a-repository';
   'formats/files':
     | 'browse'
     | 'copy-and-move'

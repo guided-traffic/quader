@@ -175,6 +175,18 @@
           (removed)="onMemberRemoved($event)"
         />
         <quader-agent-mark [on]="marks.has('virtual.members')" />
+        @if (remoteMemberChosen() && memberSettings().length > 0) {
+          <quader-format-settings
+            class="member-settings"
+            [headingLevel]="4"
+            [nodes]="nodes()"
+            [only]="memberSettings()"
+            [pointer]="memberPointer()"
+            [value]="form().formatMember"
+            (valueChange)="setFormatMember($event)"
+            [fieldErrors]="fieldErrors()"
+          />
+        }
         <div class="field target">
           <label class="field-label" for="f-deployTarget" i18n="@@repo.create.target">Deployment target</label>
           <select id="f-deployTarget" class="select-input field-w-name" aria-describedby="d-deployTarget" (change)="setTarget($any($event.target).value)">
@@ -240,6 +252,7 @@
         <quader-format-settings
           [headingLevel]="4"
           [nodes]="nodes()"
+          [omit]="memberSettings()"
           [pointer]="memberPointer()"
           [value]="form().formatMember"
           (valueChange)="setFormatMember($event)"

@@ -95,8 +95,11 @@ export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]
   ],
   // conda, mamba and pixi come with their setup snippets (formats/conda.md R-CONDA-021, package CONDA-11).
   conda: [],
-  // dnf, yum and zypper come with their setup snippets (formats/rpm.md R-RPM-025, package RPM-11).
-  rpm: [],
+  // dnf and yum read one .repo file, so they are one client; zypper writes its own (formats/rpm.md R-RPM-025).
+  rpm: [
+    { id: 'dnf', label: 'DNF (dnf, yum)', tab: 'DNF' },
+    { id: 'zypper', label: 'zypper', tab: 'zypper' },
+  ],
   // Cargo reads, publishes and yanks through one registry (formats/cargo.md R-CARGO-022).
   cargo: [{ id: 'cargo', label: 'Cargo', tab: 'Cargo' }],
 };
@@ -631,6 +634,19 @@ export function snippetText(id: string, reader: SnippetReader = { anonymous: fal
       return text($localize`:@@setup.caption.apk-openwrt-remote:Run as root. Points OpenWrt's feeds at this repository; apk keeps checking OpenWrt's own keys.`);
     case 'apk-openwrt.configure.virtual':
       return text($localize`:@@setup.caption.apk-openwrt-virtual:Run as root. Installs the keys, points OpenWrt's feeds here and adds its list file. Repeat after a key rotation.`);
+    // dnf and zypper (formats/rpm.md R-RPM-025): one configure snippet per class, for the folder the page's field names.
+    case 'dnf.configure.shell':
+    case 'zypper.configure.shell':
+      return text($localize`:@@setup.caption.rpm-configure:Installs the signing key and adds the folder chosen above. Run it again after a key rotation.`);
+    case 'dnf.configure.remote':
+    case 'zypper.configure.remote':
+      return text($localize`:@@setup.caption.rpm-remote:Adds the folder chosen above. The client checks each package with the distribution's or the upstream's key.`);
+    case 'dnf.install':
+    case 'zypper.install':
+      return text(null);
+    case 'dnf.publish.curl':
+    case 'zypper.publish.curl':
+      return text($localize`:@@setup.caption.rpm-publish:Uploads into the folder chosen above. The package is in the folder's index within moments.`);
     case 'ansible-galaxy.configure.ansible-cfg':
       return text($localize`:@@setup.caption.ansible-cfg:Save next to your playbooks, or as \`~/.ansible.cfg\`.`);
     case 'ansible-galaxy.configure.token-env':

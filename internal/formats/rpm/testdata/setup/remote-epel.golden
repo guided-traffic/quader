@@ -1,0 +1,30 @@
+## dnf.remote.configure
+sudo install -m 0600 /dev/null /etc/yum.repos.d/quader-web-rpm-epel.repo
+sudo tee /etc/yum.repos.d/quader-web-rpm-epel.repo >/dev/null <<'REPO'
+[quader-web-rpm-epel]
+name=quader web/rpm-epel
+baseurl=https://quader.example.com/api/rpm/web/rpm-epel/$releasever/Everything/$basearch/
+repo_gpgcheck=0
+gpgcheck=1
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-EPEL-$releasever
+skip_if_unavailable=0
+metadata_expire=300
+REPO
+printf 'username=%s\npassword=%s\n' quader "${QUADER_TOKEN}" | sudo tee -a /etc/yum.repos.d/quader-web-rpm-epel.repo >/dev/null
+## zypper.remote.configure
+sudo install -m 0600 /dev/null /etc/zypp/credentials.d/quader-web-rpm-epel
+printf 'username=%s\npassword=%s\n' quader "${QUADER_TOKEN}" | sudo tee /etc/zypp/credentials.d/quader-web-rpm-epel >/dev/null
+sudo tee /etc/zypp/repos.d/quader-web-rpm-epel.repo >/dev/null <<'REPO'
+[quader-web-rpm-epel]
+name=quader web/rpm-epel
+enabled=1
+autorefresh=1
+type=rpm-md
+baseurl=https://quader.example.com/api/rpm/web/rpm-epel/$releasever/Everything/$basearch/?credentials=quader-web-rpm-epel
+repo_gpgcheck=1
+pkg_gpgcheck=1
+REPO
+## dnf.install
+sudo dnf install <package>
+## zypper.install
+sudo zypper install <package>

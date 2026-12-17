@@ -1,0 +1,75 @@
+# RPM (YUM/DNF)
+
+Install and upload RPM packages with dnf, yum and zypper, and cache the repositories of Enterprise Linux, Fedora and openSUSE.
+
+| Class | What it serves | How a client reaches it |
+|---|---|---|
+| Local | the packages you upload, in folders such as `el10/x86_64`, each folder an index of its own | a `.repo` file per folder |
+| Remote | an upstream's tree such as Rocky Linux, fetched when a client first asks; each folder's `repomd.xml` is checked against the upstream's keys | a `.repo` file per folder of the upstream, such as `$releasever/BaseOS/$basearch/os` |
+| Virtual | its members' packages merged per folder and signed with its own key; a remote member's folders only as **Paths of remote members** name them | a `.repo` file per folder; an upload goes to its deployment target |
+
+A client reads a repository at a folder, not at its address. A local repository's **Folder depth** (0 by default, at most 8) says how
+many levels below the repository have an index of their own: with 2, `el10/x86_64` is a folder, and a package uploaded to
+`el10/x86_64/debug/` is listed in it. A package is named by its name, a version by its `<EVR>` (`1.3.0-1.el10`).
+
+## Configure the client
+
+**Set up client** has two tabs: **DNF** for dnf and yum, which read the same `.repo` file, and **zypper**. **Folder** offers the
+repository's folders, the one published last in the field; any other can be typed with dnf's variables (`$releasever`, `$basearch`). The
+snippet fetches the repository's key once into `/etc/pki/rpm-gpg/`, writes the `.repo` file readable by root alone, and adds the token
+from `QUADER_TOKEN` without a command line ever showing it.
+
+![Set up client of a local RPM repository: the folder el10/aarch64 chosen, the key fetched into a file and the .repo file that names the folder](../shots/setup-rpm.light.png)
+
+```ini
+# example: the repository platform/rpm-internal, folder el10/x86_64
+[quader-platform-rpm-internal]
+name=quader platform/rpm-internal
+baseurl=https://quader.example.com/api/rpm/platform/rpm-internal/el10/x86_64/
+repo_gpgcheck=1
+gpgcheck=0
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-quader-platform-rpm-internal
+skip_if_unavailable=0
+metadata_expire=300
+```
+
+| Setting of the `.repo` file for dnf (zypper's: `pkg_gpgcheck`) | Why |
+|---|---|
+| `repo_gpgcheck=1`, `gpgcheck=0` (local and virtual) | Quader signs each folder's metadata, which name every package's SHA-256; your own packages are often unsigned |
+| `repo_gpgcheck=1`, `gpgcheck=1` (remote of Rocky Linux, AlmaLinux, CentOS Stream) | the upstream's keys, which Quader serves as the repository's key file |
+| `repo_gpgcheck=0`, `gpgcheck=1` (remote of Fedora, EPEL, openSUSE) | their metadata are unsigned; each package is checked with the key the distribution's release package installs |
+| `skip_if_unavailable=0` | dnf5 would otherwise skip a failing repository and report "No match for argument" |
+| `metadata_expire=300` | a new package is seen within five minutes |
+
+When the repository's key changes, every client fetches the key file again before the new key is promoted: while a next key is
+announced, **Signing keys** in the repository's settings shows the command.
+
+## Create a repository
+
+**New RPM repository** asks the class and the key. A local repository's **Folder depth** stands in **Advanced settings**. A remote offers
+**Rocky Linux**, **AlmaLinux**, **CentOS Stream**, **Fedora**, **EPEL** and **openSUSE** with one click; **Test connection** reads a
+folder's `repomd.xml` and checks its signature. A virtual asks its **Members**, **Paths of remote members** once a remote member is
+chosen, and its **Deployment target**.
+
+**Upload package** on a local repository's page asks for the file and the folder, offers the repository's folders and refuses a folder
+above the depth before anything is sent. **Indexes** in the settings lists every folder with the state of its index.
+
+## A version's page
+
+| Tab | What it shows |
+|---|---|
+| **Files** | each `.rpm` with the folder it lies in; a source package beside the binary ones |
+| **Details** | the description; **Dependencies**, the requirements and provides of the package it is described by, named with its architecture; the five newest changelog entries; **Package details** with the architectures, the build time, the source package, the installed size, vendor, packager and group |
+| **Signatures** | the package's header signature and the key that made it |
+
+A remote's version shows its name and files, not its details.
+
+Quader answers a refusal with one line `<code>: <message>`, which `curl` prints; dnf and zypper print only the status.
+
+| Code | Means |
+|---|---|
+| `rpm_package_exists` | the folder holds a file of that name with other bytes: build a new release |
+| `rpm_nevra_exists` | the same name, version and architecture lie elsewhere in the folder |
+| `rpm_path_depth` | the path lies above the repository's folder depth: upload into a folder at the depth |
+| `rpm_file_name` | the file is not named as `rpmbuild` names it, `<name>-<version>-<release>.<arch>.rpm` |
+| `rpm_name_invalid`, `rpm_malformed` | the package's name or its header cannot be read |

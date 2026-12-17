@@ -1,0 +1,34 @@
+## dnf.remote.configure
+printf 'user = "%s:%s"\n' quader "${QUADER_TOKEN}" | sudo curl -fsS --config - -o /etc/pki/rpm-gpg/RPM-GPG-KEY-quader-web-rpm-rocky https://quader.example.com/api/rpm/web/rpm-rocky/signing-key.asc
+sudo install -m 0600 /dev/null /etc/yum.repos.d/quader-web-rpm-rocky.repo
+sudo tee /etc/yum.repos.d/quader-web-rpm-rocky.repo >/dev/null <<'REPO'
+[quader-web-rpm-rocky]
+name=quader web/rpm-rocky
+baseurl=https://quader.example.com/api/rpm/web/rpm-rocky/$releasever/BaseOS/$basearch/os/
+repo_gpgcheck=1
+gpgcheck=1
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-quader-web-rpm-rocky
+skip_if_unavailable=0
+metadata_expire=300
+REPO
+printf 'username=%s\npassword=%s\n' quader "${QUADER_TOKEN}" | sudo tee -a /etc/yum.repos.d/quader-web-rpm-rocky.repo >/dev/null
+## zypper.remote.configure
+printf 'user = "%s:%s"\n' quader "${QUADER_TOKEN}" | sudo curl -fsS --config - -o /etc/pki/rpm-gpg/RPM-GPG-KEY-quader-web-rpm-rocky https://quader.example.com/api/rpm/web/rpm-rocky/signing-key.asc
+sudo rpm --import /etc/pki/rpm-gpg/RPM-GPG-KEY-quader-web-rpm-rocky
+sudo install -m 0600 /dev/null /etc/zypp/credentials.d/quader-web-rpm-rocky
+printf 'username=%s\npassword=%s\n' quader "${QUADER_TOKEN}" | sudo tee /etc/zypp/credentials.d/quader-web-rpm-rocky >/dev/null
+sudo tee /etc/zypp/repos.d/quader-web-rpm-rocky.repo >/dev/null <<'REPO'
+[quader-web-rpm-rocky]
+name=quader web/rpm-rocky
+enabled=1
+autorefresh=1
+type=rpm-md
+baseurl=https://quader.example.com/api/rpm/web/rpm-rocky/$releasever/BaseOS/$basearch/os/?credentials=quader-web-rpm-rocky
+repo_gpgcheck=1
+pkg_gpgcheck=1
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-quader-web-rpm-rocky
+REPO
+## dnf.install
+sudo dnf install <package>
+## zypper.install
+sudo zypper install <package>

@@ -92,7 +92,8 @@ func conformance() formattest.Fixture {
 		return uploaded(p, pkg("tool", "2.0", "1.el10", "noarch"))(h)
 	}
 	return formattest.Fixture{
-		Host: hostOptions,
+		Host:        hostOptions,
+		OptionNames: optionNames(),
 		Rejects: []string{
 			"el10//x.rpm", "el10/../x.rpm", ".hidden/x.rpm", "-x/x.rpm", "el10/x.rpm/", "el10/repodata/sub/x.xml",
 			strings.Repeat("a", 256) + "/x.rpm", strings.Repeat("a/", 17) + "x.rpm", "el 10/x.rpm", "members/x.rpm",
@@ -183,8 +184,8 @@ func conformance() formattest.Fixture {
 		View: &formattest.ViewFixture{
 			Versions: versions, Package: lib,
 			NoPrereleases:  "dnf installs the highest version a root lists, a ~rc1 one included (formats/rpm.md R-RPM-004)",
-			NoVersionLine:  "the version line of the cleanup rules comes with the package screens' details (R-RPM-026, package RPM-11)",
-			NoDependencies: "a package's dependencies are not read for the screens yet (R-RPM-026, package RPM-11)",
+			NoVersionLine:  "the release line of an <EVR> for the cleanup rules is not decided yet (formats/rpm.md R-RPM-004)",
+			NoDependencies: "a requirement names a capability (a file, a library, a provide), not a package of the format (formats/rpm.md R-RPM-026)",
 			Seed: func(h *formattest.Host) error {
 				for i, v := range versions {
 					e := evrParts(v)
@@ -225,7 +226,6 @@ func conformance() formattest.Fixture {
 		Skip: map[formattest.Check]string{
 			formattest.CheckMerge: "local class only: the virtual class joins with R-RPM-019 (package RPM-8)",
 			formattest.CheckWiki:  "no wiki content: a package's description is shown as the version's facts (R-RPM-026)",
-			formattest.CheckSetup: "no clients yet: the setup snippets and the guide of RPM are R-RPM-025's (package RPM-11)",
 		},
 	}
 }

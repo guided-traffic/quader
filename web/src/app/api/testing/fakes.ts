@@ -78,6 +78,7 @@ import { provideNuGetFakes } from './fakes-nuget';
 // <<< F0 ansible
 // >>> T17 deb
 import { provideDebFakes } from './fakes-deb';
+import { provideRpmFakes } from './fakes-rpm';
 import { provideIndexStateFakes } from './fakes-index-state';
 import { provideSigningKeysFakes } from './fakes-signing-keys';
 // <<< T17 deb
@@ -680,6 +681,9 @@ export function provideFakeApis(): Provider[] {
     ...provideIndexStateFakes(),
     ...provideSigningKeysFakes(),
     // <<< T17 deb
+    // >>> RPM-11 rpm
+    ...provideRpmFakes(),
+    // <<< RPM-11 rpm
     // >>> TF-5 terraform
     ...provideTerraformFakes(),
     ...provideOllamaFakes(),

@@ -50,7 +50,7 @@
 
   <!-- The client is one control, shown only where the format has more than one (Q-UI-482); Install from beside it, shown only while the
        repository is distributed through a Bastion that has an address (Q-UI-1656). -->
-  @if (clients().length > 1 || showTarget()) {
+  @if (clients().length > 1 || showTarget() || folders() !== null) {
     <div class="client-choice">
       @if (clients().length > 1) {
         <span class="choice-field">
@@ -74,6 +74,41 @@
               <option [value]="$index" [selected]="t === activeTarget()" translate="no">{{ targetLabel(t) }}</option>
             }
           </select>
+        </span>
+      }
+      <!-- The folder a client reads, for a format whose clients read one (formats/rpm.md R-RPM-025, Q-UI-2359): the repository's own
+           folders, or a preset's, to pick from; another one typed. -->
+      @if (folders(); as list) {
+        <span class="choice-field">
+          <span class="target-label"
+            ><label class="field-label help-anchor" for="setup-folder">{{ folderLabel }}</label
+            ><quader-help [text]="folderHelp" [about]="folderLabel"
+          /></span>
+          <input
+            id="setup-folder"
+            class="text-input folder-input"
+            type="text"
+            list="setup-folders"
+            spellcheck="false"
+            autocomplete="off"
+            translate="no"
+            placeholder="el10/x86_64"
+            [value]="shownFolder()"
+            [attr.aria-invalid]="folderError() || null"
+            [attr.aria-describedby]="folderError() ? 'setup-folder-error' : null"
+            (change)="pickFolder($any($event.target).value)"
+            data-testid="setup-folder"
+          />
+          <datalist id="setup-folders">
+            @for (f of list; track f) {
+              <option [value]="f"></option>
+            }
+          </datalist>
+          @if (folderError()) {
+            <span id="setup-folder-error" class="field-error" role="alert" i18n="@@setup.folder.invalid">
+              A folder is up to 16&nbsp;names of letters, digits, ._+~^- and variables such as $basearch, separated by /.
+            </span>
+          }
         </span>
       }
     </div>

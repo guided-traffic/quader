@@ -61,10 +61,12 @@ describe('Repository index state panel', () => {
     expect(rows(r.root)[0]!.querySelector('.badge')?.classList.contains('bad')).toBe(true);
   });
 
-  it('R-UI-291 R-DEB-014 the member reasons of R-DEB-029 have a sentence each', () => {
+  it('R-UI-291 R-DEB-014 R-RPM-021 the member reasons of R-DEB-029 and R-RPM-021 have a sentence each', () => {
     expect(failureReasonText('member_expired: m')).toContain('has expired: m.');
     expect(failureReasonText('member_rollback: m')).toContain('Take the member out and add it back');
     expect(failureReasonText('deb_members_unreadable: m')).toContain('cannot be read with your permissions: m.');
+    expect(failureReasonText('member_unavailable')).toContain('The next build tries again.');
+    expect(failureReasonText('key_too_young')).toContain("this server's clock");
     expect(failureReasonText('plain')).toBe('plain');
     expect(unitStateText('failed')).toBe('Failed');
     expect(behindBy(unit('s', { changeSeq: 5, publishedSeq: 9, state: 'current' }))).toBe(0);

@@ -1215,6 +1215,11 @@ func (s *Server) clientSetup(r *http.Request, ps PackageServices, repoKey qname.
 		return gen.ClientSetup{}, err
 	}
 
+	facts, rooted, err := s.setupFacts(ctx, f, repo, p.Root)
+	if err != nil {
+		return gen.ClientSetup{}, err
+	}
+
 	bastion := p.Bastion != nil
 	registry, registryKey, err := setupRegistry(ctx, ps, p, f, repoKey, repo.NumericID())
 	if err != nil {
@@ -1247,7 +1252,7 @@ func (s *Server) clientSetup(r *http.Request, ps PackageServices, repoKey qname.
 			RegistryURL: registry, ImagePrefix: imagePrefix(f, registry), Repository: repoKey.String(), Project: repoKey.Project, Key: repoKey.Key, Endpoint: acc.Subject.Endpoint,
 			RequiresAuth: requiresAuth, Bastion: bastion, BoundHost: boundHost,
 			BoundHostPrivate: readsPrivacy(templates, nil) && boundHostPrivate(ctx, resolveBoundHost, boundHost),
-			LocalPrefixes:    s.setupLocalPrefixes(r, ps, f, repo, templates),
+			LocalPrefixes:    s.setupLocalPrefixes(r, ps, f, repo, templates), Facts: facts.Facts,
 		},
 		Package: values["package"], Version: values["version"], DisplayName: values["displayName"], Kind: setupKind(templates, values["kind"]),
 		Scope: scopeName, MayPublish: mayPublish, File: file,
@@ -1270,6 +1275,9 @@ func (s *Server) clientSetup(r *http.Request, ps PackageServices, repoKey qname.
 		Repository: repoKey.String(), Format: repo.Format, Client: p.Client, Credentials: gen.ClientSetupCredentials(creds),
 		RegistryUrl: registry, EndpointPath: registryKey, PublishTarget: target,
 		TokenTtlSeconds: int64(ps.TokenTTL / time.Second), Snippets: make([]gen.ClientSnippet, 0, len(snippets)),
+	}
+	if rooted {
+		out.Root, out.Roots = setupRoots(facts)
 	}
 	if !acc.Subject.Anonymous {
 		name := acc.Subject.Name

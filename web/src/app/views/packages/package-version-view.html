@@ -1324,6 +1324,21 @@
                 @if (role(); as r) {
                   <quader-ansible-role-facts [facts]="r" [remote]="roleRemote()" />
                 }
+                <!-- An RPM version's newest changelog entries (formats/rpm.md R-RPM-026): when and who, then the text with its line breaks. -->
+                @if (rpmChangelog().length > 0) {
+                  <h2 i18n="@@pkg.meta.rpm-changelog">Changelog</h2>
+                  <dl class="facts rpm-changelog" data-testid="rpm-changelog">
+                    @for (c of rpmChangelog(); track $index) {
+                      <dt>
+                        <time [attr.datetime]="c.at">{{ c.date }}</time>
+                      </dt>
+                      <dd translate="no">
+                        <span class="secondary block">{{ c.author }}</span
+                        ><span class="release-notes">{{ c.text }}</span>
+                      </dd>
+                    }
+                  </dl>
+                }
                 <!-- A NuGet version's release notes (R-NUGET-038): as text, their line breaks kept; a long one grows the page. -->
                 @if (releaseNotes(); as notes) {
                   <h2 i18n="@@pkg.meta.release-notes">Release notes</h2>

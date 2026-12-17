@@ -146,6 +146,8 @@ export interface ClientSetupQuery {
   readonly path?: string;
   /** The file's SHA-256, which the check of a download names. */
   readonly sha256?: string;
+  /** The folder below the repository a client reads, for a format whose clients read one (formats/rpm.md R-RPM-025). */
+  readonly root?: string;
 }
 
 export function packageUrl(id: string): string {

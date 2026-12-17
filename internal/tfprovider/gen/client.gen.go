@@ -3400,11 +3400,11 @@ type RpmSettings struct {
 	// is uploaded at this depth or below it; a path above it answers 422 `rpm_path_depth`.
 	Depth *int `json:"depth,omitempty"`
 
-	// Paths Virtual repositories (R-RPM-019, not built: package RPM-8). The roots of the remote members that the virtual repository
+	// Paths Virtual repositories (R-RPM-019). The roots of the remote members that the virtual repository
 	// serves; the roots of its local members are always served.
 	Paths *[]string `json:"paths,omitempty"`
 
-	// UpstreamKeys Remote repositories (R-RPM-017, not built: package RPM-7). The OpenPGP keys that sign the upstream's `repomd.xml`, one
+	// UpstreamKeys Remote repositories (R-RPM-017). The OpenPGP keys that sign the upstream's `repomd.xml`, one
 	// armored block; with them the remote stores only metadata one of them verifies.
 	UpstreamKeys *string `json:"upstreamKeys,omitempty"`
 }

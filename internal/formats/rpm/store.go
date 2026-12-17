@@ -36,6 +36,9 @@ type Store interface {
 	VersionFiles(ctx context.Context, tx formats.Tx, versionID int64) (live, trashed int, err error)
 	// StoredVersions lists at most limit versions of a package that hold a live file, the newest publish first.
 	StoredVersions(ctx context.Context, repoID int64, name string, limit int) ([]string, error)
+	// Describe reads the live rows of package versions with their primary and other frames, by version and then architecture and path:
+	// what the version screens show (R-RPM-026).
+	Describe(ctx context.Context, versionIDs []int64) ([]rows.Package, error)
 	// RecordPublished records package.published of a publish in tx.
 	RecordPublished(ctx context.Context, tx formats.Tx, p rows.Published) error
 	// RootSeq hands got the change_seq a root holds at the commit of tx, read in its pre-commit step: what an upload answers and a client

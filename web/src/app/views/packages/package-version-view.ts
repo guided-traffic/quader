@@ -57,6 +57,9 @@ import {
   ansibleFacts,
   debFacts,
   debLongDescription,
+  rpmChangelog,
+  rpmDependencies,
+  rpmFacts,
   debRelations,
   debSource,
   deprecationReasonText,
@@ -211,7 +214,7 @@ const LINKED_DEPENDENCIES: Readonly<Record<FormatName, boolean>> = {
   apk: false,
   // The dependencies are read for the screens with the view data (formats/conda.md R-CONDA-023, package CONDA-11).
   conda: false,
-  // The dependencies are not read for the screens yet (formats/rpm.md R-RPM-026, package RPM-11).
+  // A requirement names a capability (a file, a library, what a package provides), not a package of the format (formats/rpm.md R-RPM-026).
   rpm: false,
   // A dependency names a crate, which a Cargo repository holds by its canonical name (formats/cargo.md R-CARGO-023).
   cargo: true,
@@ -715,7 +718,7 @@ export class PackageVersionView {
       case 'ollama':
       case 'conda':
       case 'rpm':
-        return [];
+        return rpmDependencies(m);
       case 'cargo':
         return cargoDependencies(m);
       case 'apk':
@@ -782,11 +785,12 @@ export class PackageVersionView {
       case 'helm':
       case 'go':
       case 'conda':
-      case 'rpm':
       case 'cargo':
         return [];
       case 'apk':
         return apkFacts(d.metadata);
+      case 'rpm':
+        return rpmFacts(d.metadata);
       case 'maven':
         return mavenFacts(d.metadata);
       default:
@@ -897,6 +901,10 @@ export class PackageVersionView {
   protected readonly repositoryDates = computed(() => arrivalColumn(this.format(), (this.detail()?.repositories ?? []).map((r) => r.arrivedBy)));
   protected readonly arrivalWord = arrivalWord;
   protected readonly debLongDescription = computed(() => debLongDescription(this.metadata()));
+  /** An RPM version's newest changelog entries (formats/rpm.md R-RPM-026); its files stand in the tab Files by their paths. */
+  protected readonly rpmChangelog = computed(() =>
+    this.format() === 'rpm' ? rpmChangelog(this.metadata()) : [],
+  );
   protected readonly debSource = computed(() => debSource(this.metadata()));
   /** The package list filtered by the source package: the binaries of one source (R-DEB-038, Q-DEB-142). */
   protected readonly sourceLink = computed(() => ['/projects', this.project(), 'packages']);

@@ -30,6 +30,7 @@ import { seedNugetOutsideLimits } from './nuget-limits';
 import { seedEarlierImages } from './earlier-images';
 import { seedOciKinds } from './oci-kinds';
 import { pypiRepos, seedPypi } from './pypi';
+import { rpmRepos, seedRpm } from './rpm';
 import { screenUpload, screenUploadPackage, screenUploadSymbols } from './screen-upload';
 
 /**
@@ -49,7 +50,7 @@ export type Kind = keyof typeof kinds | 'anonymous';
 export interface RepoSeed {
   readonly project: string;
   readonly key: string;
-  readonly format: 'npm' | 'nuget' | 'generic' | 'oci' | 'deb' | 'ansible' | 'terraform' | 'huggingface' | 'ollama' | 'pypi' | 'helm' | 'go' | 'maven' | 'cargo' | 'apk';
+  readonly format: 'npm' | 'nuget' | 'generic' | 'oci' | 'deb' | 'ansible' | 'terraform' | 'huggingface' | 'ollama' | 'pypi' | 'helm' | 'go' | 'maven' | 'rpm' | 'cargo' | 'apk';
   readonly class: 'local' | 'remote' | 'virtual';
   readonly description?: string;
   /** The members of a virtual repository, the first local one its deploy target. */
@@ -325,6 +326,11 @@ export const repositories: readonly RepoSeed[] = [
   { project: otherProject, key: mavenRepos.local, format: 'maven', class: 'local', description: 'Java libraries of the platform team.' },
   { project: otherProject, key: mavenRepos.central, format: 'maven', class: 'remote', description: 'Maven Central, cached.', downloadOnProbe: false },
   { project: otherProject, key: mavenRepos.virtual, format: 'maven', class: 'virtual', members: [mavenRepos.local, mavenRepos.central], description: 'Java libraries of the platform team and Maven Central in one place.' },
+  // The RPM packages of the platform team (formats/rpm.md R-RPM-026, rpm.ts): a local repository of folder depth 2, a remote of Rocky
+  // Linux, which fetches nothing in the profile, and the one address of both, which serves no folder of the remote.
+  { project: otherProject, key: rpmRepos.local, format: 'rpm', class: 'local', description: 'RPM packages of the platform team for Enterprise Linux 9 and 10.', settings: { depth: 2 } },
+  { project: otherProject, key: rpmRepos.remote, format: 'rpm', class: 'remote', description: 'Rocky Linux, cached.' },
+  { project: otherProject, key: rpmRepos.virtual, format: 'rpm', class: 'virtual', members: [rpmRepos.local, rpmRepos.remote], description: 'RPM packages of the platform team and Rocky Linux in one place.' },
   // The crates of the platform team (formats/cargo.md R-CARGO-023, cargo.ts) and a remote of crates.io, which fetches nothing in the
   // profile, both at Public: their setup without a login, the local one's publish with it; the one registry of both, the local one its
   // publish target (R-CARGO-020), at Internal: its setup with the login. A public virtual reads anonymously only over public members.
@@ -984,6 +990,7 @@ export async function seedContent(ctx: APIRequestContext, edge: string, token: s
   await seedHelm(ctx, otherProject, token);
   await seedGo(ctx, otherProject, mainProject, token);
   await seedMaven(ctx, otherProject, token);
+  await seedRpm(ctx, otherProject, token);
   await seedCargo(ctx, otherProject, token);
   await seedApk(ctx, otherProject, token);
   await seedNugetOutsideLimits(ctx, token);

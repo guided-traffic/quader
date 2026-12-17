@@ -1,0 +1,34 @@
+## dnf.remote.configure
+printf 'user = "%s:%s"\n' quader "${QUADER_TOKEN}" | sudo curl -fsS --config - -o /etc/pki/rpm-gpg/RPM-GPG-KEY-quader-web-rpm-centos-stream https://quader.example.com/api/rpm/web/rpm-centos-stream/signing-key.asc
+sudo install -m 0600 /dev/null /etc/yum.repos.d/quader-web-rpm-centos-stream.repo
+sudo tee /etc/yum.repos.d/quader-web-rpm-centos-stream.repo >/dev/null <<'REPO'
+[quader-web-rpm-centos-stream]
+name=quader web/rpm-centos-stream
+baseurl=https://quader.example.com/api/rpm/web/rpm-centos-stream/$stream/BaseOS/$basearch/os/
+repo_gpgcheck=1
+gpgcheck=1
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-quader-web-rpm-centos-stream
+skip_if_unavailable=0
+metadata_expire=300
+REPO
+printf 'username=%s\npassword=%s\n' quader "${QUADER_TOKEN}" | sudo tee -a /etc/yum.repos.d/quader-web-rpm-centos-stream.repo >/dev/null
+## zypper.remote.configure
+printf 'user = "%s:%s"\n' quader "${QUADER_TOKEN}" | sudo curl -fsS --config - -o /etc/pki/rpm-gpg/RPM-GPG-KEY-quader-web-rpm-centos-stream https://quader.example.com/api/rpm/web/rpm-centos-stream/signing-key.asc
+sudo rpm --import /etc/pki/rpm-gpg/RPM-GPG-KEY-quader-web-rpm-centos-stream
+sudo install -m 0600 /dev/null /etc/zypp/credentials.d/quader-web-rpm-centos-stream
+printf 'username=%s\npassword=%s\n' quader "${QUADER_TOKEN}" | sudo tee /etc/zypp/credentials.d/quader-web-rpm-centos-stream >/dev/null
+sudo tee /etc/zypp/repos.d/quader-web-rpm-centos-stream.repo >/dev/null <<'REPO'
+[quader-web-rpm-centos-stream]
+name=quader web/rpm-centos-stream
+enabled=1
+autorefresh=1
+type=rpm-md
+baseurl=https://quader.example.com/api/rpm/web/rpm-centos-stream/$stream/BaseOS/$basearch/os/?credentials=quader-web-rpm-centos-stream
+repo_gpgcheck=1
+pkg_gpgcheck=1
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-quader-web-rpm-centos-stream
+REPO
+## dnf.install
+sudo dnf install <package>
+## zypper.install
+sudo zypper install <package>

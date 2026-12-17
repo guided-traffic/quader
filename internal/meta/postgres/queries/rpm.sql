@@ -55,6 +55,13 @@ GROUP BY evr
 ORDER BY max(stored_at) DESC, evr
 LIMIT sqlc.arg(max_rows)::bigint;
 
+-- name: RpmDescribe :many
+-- The live rows of package versions with the frames the version screens read (R-RPM-026), by version, architecture and path.
+SELECT version_id, path, root, arch, source, sha256, size, primary_xml, other_xml
+FROM rpm_packages
+WHERE version_id = ANY(sqlc.arg(version_ids)::bigint[]) AND state = 'live'
+ORDER BY version_id, arch, path;
+
 -- name: RpmRaiseChangeSeq :exec
 -- Marks every root of a repository changed: its keys changed, so the next build signs with the keys now in force (R-RPM-007).
 UPDATE rpm_roots SET change_seq = change_seq + 1, dirty_since = COALESCE(dirty_since, now()) WHERE repo_id = sqlc.arg(repo_id)::bigint;

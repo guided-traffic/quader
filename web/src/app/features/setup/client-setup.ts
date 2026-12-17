@@ -70,6 +70,27 @@ export const READ_TOKEN_COMMAND = 'read -rs QUADER_TOKEN && export QUADER_TOKEN'
  */
 type Step = 'configure' | 'install' | 'publish' | 'verify';
 
+/** A path without the slashes around it: `/el10/x86_64/` is `el10/x86_64`. */
+export function trimSlashes(path: string): string {
+  let start = 0;
+  let end = path.length;
+  while (start < end && path[start] === '/') start++;
+  while (end > start && path[end - 1] === '/') end--;
+  return path.slice(start, end);
+}
+
+/**
+ * Whether a folder is one an RPM snippet can name (formats/rpm.md R-RPM-002, the server's `SetupRoot`): at most 16 segments of letters,
+ * digits, `._+~^-` and the variables of dnf (`$basearch`, `${releasever}`), none of them `.` or `..`. The server refuses any other.
+ */
+export function folderShape(folder: string): boolean {
+  const segments = trimSlashes(folder).split('/');
+  if (folder.length > 1024 || segments.length > 16) return false;
+  return segments.every(
+    (s) => s !== '' && s !== '.' && s !== '..' && s.length <= 255 && /^[A-Za-z0-9._+~^-]*$/.test(s.replace(/\$[a-z_]+|\$\{[a-z_]+\}/g, '')),
+  );
+}
+
 /**
  * Set up client (R-UI-120 to R-UI-123, ADR-202): the client setup and the guide of a repository as one page. It opens from the
  * repository (`/projects/<project>/repositories/<key>/setup`), so the format, the class and the repository are known and asked
@@ -129,6 +150,8 @@ export class ClientSetupPage {
   readonly client = input<string | undefined>();
   readonly bastion = input<string | undefined>();
   readonly address = input<string | undefined>();
+  /** Query parameter: the folder below the repository the snippets name, for a format whose clients read one (formats/rpm.md R-RPM-025). */
+  readonly folder = input<string | undefined>();
 
   protected readonly heading = $localize`:@@setup.heading:Set up client`;
   protected readonly moreHeading = $localize`:@@setup.more:More options`;
@@ -297,7 +320,7 @@ export class ClientSetupPage {
       const repository = this.ref();
       const client = this.activeClient();
       if (!repository || !client || !this.repository() || this.systemRepository()) return undefined;
-      return { repository, client, credentials: this.credentials(), bastion: this.activeBastion(), address: this.givenAddress() };
+      return { repository, client, credentials: this.credentials(), bastion: this.activeBastion(), address: this.givenAddress(), root: this.activeFolder() };
     },
     loader: ({ params }) =>
       this.setupApi.get(params.repository, {
@@ -305,9 +328,26 @@ export class ClientSetupPage {
         credentials: params.credentials,
         ...(params.bastion ? { bastion: params.bastion } : {}),
         ...(params.bastion && params.address ? { address: params.address } : {}),
+        ...(params.root !== null ? { root: params.root } : {}),
       }),
   });
   protected readonly setup = computed(() => valueOf(this.setupAnswer));
+
+  // ---- The folder a client reads (formats/rpm.md R-RPM-025, Q-UI-2359) ----
+
+  /** The query's folder when it is one a snippet can name; null: the server's choice. */
+  protected readonly activeFolder = computed<string | null>(() => {
+    const given = this.folder()?.trim();
+    return given !== undefined && given !== '' && folderShape(given) ? given : null;
+  });
+  /** The folders to pick from, as the answer offers them; null for a repository whose clients read it at its address alone. */
+  protected readonly folders = computed<readonly string[] | null>(() => this.setup()?.roots ?? null);
+  /** The folder the snippets name, as the field shows it. */
+  protected readonly shownFolder = computed(() => this.setup()?.root ?? '');
+  /** A folder typed into the field that no snippet can name: said under the field, and not sent. */
+  protected readonly folderError = signal(false);
+  protected readonly folderLabel = $localize`:@@setup.folder:Folder`;
+  protected readonly folderHelp = $localize`:@@setup.folder.help:The folder below the repository the client reads, as the repository's folders are named; dnf and zypper fill in variables such as $releasever and $basearch.`;
   /** The guide (R-API-053, R-API-070): of the repository, or of the class; it describes this installation, not a Bastion. */
   protected readonly guideAnswer = resource({
     params: () => {
@@ -423,6 +463,14 @@ export class ClientSetupPage {
 
   protected pickClient(client: string): void {
     void this.router.navigate([], { queryParams: { client }, queryParamsHandling: 'merge', replaceUrl: true });
+  }
+
+  /** A folder the reader typed or picked: one a snippet can name goes into the query, any other is said under the field. */
+  protected pickFolder(value: string): void {
+    const folder = trimSlashes(value.trim());
+    const ok = folder === '' || folderShape(folder);
+    this.folderError.set(!ok);
+    if (ok) void this.router.navigate([], { queryParams: { folder: folder || null }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
   /** The select's value is the index of a Bastion's deployment in `targets`, or empty for this installation. */

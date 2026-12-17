@@ -71,12 +71,14 @@ const (
 	SearchHintHuggingFace SearchHint = "huggingFace"
 	// SearchHintHelmIndex: words of a chart's name, description or keywords, over the index Quader read (Helm).
 	SearchHintHelmIndex SearchHint = "helmIndex"
-	// SearchHintCondaIndex: words of a package's name, over the indexes Quader read (Conda, RPM).
+	// SearchHintCondaIndex: words of a package's name, over the indexes Quader read (Conda).
 	SearchHintCondaIndex SearchHint = "condaIndex"
 	// SearchHintApkIndex: words of a package's name, over the directories whose index Quader read (apk).
 	SearchHintApkIndex SearchHint = "apkIndex"
 	// SearchHintCargoSearch: a crate's name or a word of its description, through the web API the registry's config.json names (Cargo).
 	SearchHintCargoSearch SearchHint = "cargoSearch"
+	// SearchHintRpmIndex: words of a package's name, over the roots whose repomd.xml Quader read (RPM).
+	SearchHintRpmIndex SearchHint = "rpmIndex"
 
 	// SearchHintNoSearch: no search; a package's exact name. The hint of a format without one of its own.
 	SearchHintNoSearch SearchHint = "noSearch"
@@ -88,7 +90,7 @@ func SearchHints() []SearchHint {
 		SearchHintDockerHub, SearchHintDockerHubUnavailable, SearchHintQuay, SearchHintGHCR, SearchHintGitLab, SearchHintOCIRegistry,
 		SearchHintNpmRegistry, SearchHintNpmNoSearch, SearchHintNuGetSearch, SearchHintNuGetNoSearch, SearchHintGalaxy,
 		SearchHintGalaxyNoSearch, SearchHintAptIndex, SearchHintHuggingFace, SearchHintHelmIndex, SearchHintCondaIndex, SearchHintApkIndex,
-		SearchHintCargoSearch, SearchHintNoSearch,
+		SearchHintCargoSearch, SearchHintRpmIndex, SearchHintNoSearch,
 	}
 }
 

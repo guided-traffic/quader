@@ -39,8 +39,7 @@ export const BUDGET: Readonly<Record<Format, readonly string[]>> = {
   // The remote's creation with an upstream that carries terms (R-REPO-062); the walks of its other screens come with them (formats/conda.md
   // R-CONDA-022, package CONDA-12).
   conda: ['new-conda-remote-terms'],
-  // No screen of its own yet: the walks of its screens come with them (formats/rpm.md R-RPM-026, package RPM-11).
-  rpm: [],
+  rpm: ['new-rpm-local', 'new-rpm-virtual', 'setup-rpm', 'repository-settings-rpm', 'repository-settings-rpm-keys', 'repository-rpm-upload', 'package-rpm', 'package-version-rpm-details'],
   cargo: [
     'new-cargo-local',
     'new-cargo-remote',

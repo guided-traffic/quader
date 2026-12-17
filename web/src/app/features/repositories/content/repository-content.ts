@@ -72,6 +72,7 @@ import { GoUploadData, GoUploadDialog } from './go-upload-dialog';
 import { HuggingFaceUploadData, HuggingFaceUploadDialog } from './huggingface-upload-dialog';
 import { PypiUploadData, PypiUploadDialog } from './pypi-upload-dialog';
 import { MavenUploadData, MavenUploadDialog } from './maven-upload-dialog';
+import { RpmUploadData, RpmUploadDialog } from './rpm-upload-dialog';
 import { CopyDialog, CopyDialogData, CopyDialogResult } from './copy-dialog';
 import { TrashApi, TrashSettings } from '../../../api/trash-api';
 import { deleteFate, trashApplies } from '../trash/trash-model';
@@ -81,8 +82,8 @@ import { withoutPackageNames } from '../upstream-model';
 
 const SORTS: readonly ItemSort[] = ['name', '-name', 'updatedAt', '-updatedAt', 'grade', '-grade'];
 
-/** The formats whose page has the screen's upload of a package (R-ANS-061, R-NUGET-006, R-NPM-036, R-DEB-006, R-GO-006, R-MVN-006). */
-const UPLOAD_FORMATS: ReadonlySet<string> = new Set(['ansible', 'nuget', 'npm', 'deb', 'pypi', 'helm', 'go', 'maven', 'huggingface']);
+/** The formats whose page has the screen's upload of a package (R-ANS-061, R-NUGET-006, R-NPM-036, R-DEB-006, R-GO-006, R-MVN-006, R-RPM-026). */
+const UPLOAD_FORMATS: ReadonlySet<string> = new Set(['ansible', 'nuget', 'npm', 'deb', 'pypi', 'helm', 'go', 'maven', 'huggingface', 'rpm']);
 
 /** A delete of a folder with more items than this asks for the folder name (R-UI-011). */
 export const TYPE_TO_CONFIRM_ABOVE = 100;
@@ -588,18 +589,20 @@ export class RepositoryContent {
           ? this.dialog.open<NpmUploadDialog, NpmUploadData, boolean>(NpmUploadDialog, { data: { repository: this.ref() }, ...size }).closed
           : format === 'deb'
             ? this.dialog.open<DebUploadDialog, DebUploadData, boolean>(DebUploadDialog, { data: { repository: this.ref() }, ...size }).closed
-            : format === 'pypi'
-              ? this.dialog.open<PypiUploadDialog, PypiUploadData, boolean>(PypiUploadDialog, { data: { repository: this.ref() }, ...size }).closed
-              : format === 'helm'
-                ? this.dialog.open<HelmUploadDialog, HelmUploadData, boolean>(HelmUploadDialog, { data: { repository: this.ref() }, ...size }).closed
-                : format === 'go'
-                  ? this.dialog.open<GoUploadDialog, GoUploadData, boolean>(GoUploadDialog, { data: { repository: this.ref() }, ...size }).closed
-                  : format === 'maven'
-                    ? this.dialog.open<MavenUploadDialog, MavenUploadData, boolean>(MavenUploadDialog, { data: { repository: this.ref() }, ...size }).closed
-                    : format === 'huggingface'
-                      ? this.dialog.open<HuggingFaceUploadDialog, HuggingFaceUploadData, boolean>(HuggingFaceUploadDialog, { data: { repository: this.ref() }, ...size })
-                          .closed
-                      : this.dialog.open<AnsibleUploadDialog, AnsibleUploadData, boolean>(AnsibleUploadDialog, { data: { repositories: [this.ref()] }, ...size }).closed;
+            : format === 'rpm'
+              ? this.dialog.open<RpmUploadDialog, RpmUploadData, boolean>(RpmUploadDialog, { data: { repository: this.ref() }, ...size }).closed
+              : format === 'pypi'
+                ? this.dialog.open<PypiUploadDialog, PypiUploadData, boolean>(PypiUploadDialog, { data: { repository: this.ref() }, ...size }).closed
+                : format === 'helm'
+                  ? this.dialog.open<HelmUploadDialog, HelmUploadData, boolean>(HelmUploadDialog, { data: { repository: this.ref() }, ...size }).closed
+                  : format === 'go'
+                    ? this.dialog.open<GoUploadDialog, GoUploadData, boolean>(GoUploadDialog, { data: { repository: this.ref() }, ...size }).closed
+                    : format === 'maven'
+                      ? this.dialog.open<MavenUploadDialog, MavenUploadData, boolean>(MavenUploadDialog, { data: { repository: this.ref() }, ...size }).closed
+                      : format === 'huggingface'
+                        ? this.dialog.open<HuggingFaceUploadDialog, HuggingFaceUploadData, boolean>(HuggingFaceUploadDialog, { data: { repository: this.ref() }, ...size })
+                            .closed
+                        : this.dialog.open<AnsibleUploadDialog, AnsibleUploadData, boolean>(AnsibleUploadDialog, { data: { repositories: [this.ref()] }, ...size }).closed;
     if (await firstValueFrom(closed)) this.revision.update((n) => n + 1);
   }
 

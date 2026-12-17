@@ -9947,6 +9947,7 @@ const (
 	UpstreamCatalogueSearchHintNugetSearch          UpstreamCatalogueSearchHint = "nugetSearch"
 	UpstreamCatalogueSearchHintOciRegistry          UpstreamCatalogueSearchHint = "ociRegistry"
 	UpstreamCatalogueSearchHintQuay                 UpstreamCatalogueSearchHint = "quay"
+	UpstreamCatalogueSearchHintRpmIndex             UpstreamCatalogueSearchHint = "rpmIndex"
 )
 
 // Valid indicates whether the value is a known member of the UpstreamCatalogueSearchHint enum.
@@ -9991,6 +9992,8 @@ func (e UpstreamCatalogueSearchHint) Valid() bool {
 	case UpstreamCatalogueSearchHintOciRegistry:
 		return true
 	case UpstreamCatalogueSearchHintQuay:
+		return true
+	case UpstreamCatalogueSearchHintRpmIndex:
 		return true
 	default:
 		return false
@@ -17933,9 +17936,19 @@ type ClientSetup struct {
 	PublishTarget *string `json:"publishTarget"`
 
 	// RegistryUrl The package-manager endpoint URL of INV-6, absolute, with its trailing slash.
-	RegistryUrl string          `json:"registryUrl"`
-	Repository  string          `json:"repository"`
-	Snippets    []ClientSnippet `json:"snippets"`
+	RegistryUrl string `json:"registryUrl"`
+	Repository  string `json:"repository"`
+
+	// Root For a format whose snippets name a folder of the repository as the client's address (an RPM repository's metadata root,
+	// formats/rpm.md R-RPM-025): the folder they name, without slashes around it, `""` for the repository itself. Absent for
+	// every other format.
+	Root *string `json:"root,omitempty"`
+
+	// Roots For a format whose snippets name a folder (`root`): the folders the repository offers, which a screen offers as choices
+	// (a local repository's roots, a virtual repository's roots and `rpm.paths`, a remote's roots of its preset). Empty where
+	// the reader names the folder without a choice; absent where the clients read the repository at its address alone.
+	Roots    *[]string       `json:"roots,omitempty"`
+	Snippets []ClientSnippet `json:"snippets"`
 
 	// TokenTtlSeconds The lifetime the setup dialog asks for when it creates a token (`ui.client_setup.token_ttl`, bounded by the maximum of R-AUTH-040).
 	TokenTtlSeconds int64 `json:"tokenTtlSeconds"`
@@ -26340,11 +26353,11 @@ type RpmSettings struct {
 	// is uploaded at this depth or below it; a path above it answers 422 `rpm_path_depth`.
 	Depth *int `json:"depth,omitempty"`
 
-	// Paths Virtual repositories (R-RPM-019, not built: package RPM-8). The roots of the remote members that the virtual repository
+	// Paths Virtual repositories (R-RPM-019). The roots of the remote members that the virtual repository
 	// serves; the roots of its local members are always served.
 	Paths *[]string `json:"paths,omitempty"`
 
-	// UpstreamKeys Remote repositories (R-RPM-017, not built: package RPM-7). The OpenPGP keys that sign the upstream's `repomd.xml`, one
+	// UpstreamKeys Remote repositories (R-RPM-017). The OpenPGP keys that sign the upstream's `repomd.xml`, one
 	// armored block; with them the remote stores only metadata one of them verifies.
 	UpstreamKeys *string `json:"upstreamKeys,omitempty"`
 }
@@ -29773,7 +29786,8 @@ type UpstreamCatalogue struct {
 	// Debian's; `huggingFace` the Hugging Face Hub's (formats/huggingface.md R-HF-015); `helmIndex` a Helm remote's index
 	// (formats/helm.md R-HELM-014); `condaIndex` a Conda remote's indexes (formats/conda.md R-CONDA-016); `apkIndex` an apk
 	// remote's stored indexes (formats/alpine.md R-APK-017); `cargoSearch` the web API a Cargo registry's config.json
-	// names (formats/cargo.md R-CARGO-018); `noSearch` an upstream without a search and without a hint of its own.
+	// names (formats/cargo.md R-CARGO-018); `rpmIndex` an RPM remote's parsed roots (formats/rpm.md R-RPM-016); `noSearch` an
+	// upstream without a search and without a hint of its own.
 	// Null where the format names none.
 	SearchHint *UpstreamCatalogueSearchHint `json:"searchHint"`
 
@@ -29805,7 +29819,8 @@ type UpstreamCatalogueSearch string
 // Debian's; `huggingFace` the Hugging Face Hub's (formats/huggingface.md R-HF-015); `helmIndex` a Helm remote's index
 // (formats/helm.md R-HELM-014); `condaIndex` a Conda remote's indexes (formats/conda.md R-CONDA-016); `apkIndex` an apk
 // remote's stored indexes (formats/alpine.md R-APK-017); `cargoSearch` the web API a Cargo registry's config.json
-// names (formats/cargo.md R-CARGO-018); `noSearch` an upstream without a search and without a hint of its own.
+// names (formats/cargo.md R-CARGO-018); `rpmIndex` an RPM remote's parsed roots (formats/rpm.md R-RPM-016); `noSearch` an
+// upstream without a search and without a hint of its own.
 // Null where the format names none.
 type UpstreamCatalogueSearchHint string
 
@@ -34165,6 +34180,13 @@ type GetClientSetupParams struct {
 	// variant accepts it (the npm clients); for any other client or format it answers `400 malformed_request` whose detail names `scope`
 	// instead of returning the unscoped snippets under a scoped id.
 	Scope *string `form:"scope,omitempty" json:"scope,omitempty"`
+
+	// Root The folder of the repository the configure snippets name as the client's address, for a format whose clients read a
+	// repository at a folder (an RPM repository's metadata root, formats/rpm.md R-RPM-025): a path below the repository that may
+	// hold the clients' variables (`el$releasever/$basearch`), slashes around it ignored. Without it the snippets name the
+	// format's choice, the first of `roots`. A folder the format does not take, or `root` for any other format, answers
+	// `400 malformed_request` whose detail names `root`.
+	Root *string `form:"root,omitempty" json:"root,omitempty"`
 
 	// Bastion The name of a Bastion registration (R-BAS-007). The snippets are rendered on one of the Bastion's addresses: the base
 	// URLs its replicas reported within the last 24 hours that are entries of `server.additional_base_urls`, one per
@@ -53437,6 +53459,19 @@ func (siw *ServerInterfaceWrapper) GetClientSetup(w http.ResponseWriter, r *http
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "scope"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scope", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "root" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "root", r.URL.Query(), &params.Root, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "root"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "root", Err: err})
 		}
 		return
 	}

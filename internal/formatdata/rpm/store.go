@@ -240,6 +240,24 @@ func (s *Store) StoredVersions(ctx context.Context, repoID int64, name string, l
 	return out, err
 }
 
+// Describe implements the port.
+func (s *Store) Describe(ctx context.Context, versionIDs []int64) ([]rows.Package, error) {
+	var out []rows.Package
+	err := s.run(ctx, nil, func(qs *q.Queries) error {
+		rs, err := qs.RpmDescribe(ctx, versionIDs)
+		for _, r := range rs {
+			p := rows.Package{
+				VersionID: r.VersionID, Path: r.Path, Root: r.Root, Arch: r.Arch, Source: r.Source, Size: r.Size,
+				Primary: r.PrimaryXml, Other: r.OtherXml, State: rows.StateLive,
+			}
+			copy(p.SHA256[:], r.Sha256)
+			out = append(out, p)
+		}
+		return err
+	})
+	return out, err
+}
+
 // PublicKeys returns what signing-key.asc and every repomd.xml.key serve (R-RPM-006): the custody's armoured block of the primary and,
 // while one exists, the next key, and its SHA-256. A store without a custody serves none.
 func (s *Store) PublicKeys(ctx context.Context, repoID int64) ([]byte, [32]byte, error) {

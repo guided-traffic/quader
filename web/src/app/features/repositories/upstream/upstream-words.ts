@@ -189,6 +189,8 @@ export function searchHintText(hint: SearchHint | null | undefined): string | nu
       return $localize`:@@upstream.hint.hugging-face:Search for a word of a model's ID, its organization or its name, for example Qwen2.5; open a model by its full ID, for example Qwen/Qwen2.5-0.5B-Instruct.`;
     case 'condaIndex':
       return $localize`:@@upstream.hint.conda-index:Search for a word of a package's name, for example numpy; Quader searches the indexes it has read.`;
+    case 'rpmIndex':
+      return $localize`:@@upstream.hint.rpm-index:Search for a word of a package's name, for example httpd; Quader searches the folders whose index it has read.`;
     case 'noSearch':
       return $localize`:@@upstream.hint.no-search:This upstream offers no search; enter a package's exact name.`;
     case null:

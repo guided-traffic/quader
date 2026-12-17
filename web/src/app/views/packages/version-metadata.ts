@@ -2,6 +2,7 @@ import { PackageVersion } from '../../api/packages-api';
 import { formatSize } from '../../features/packages/format-size';
 import { safeHttpUrl } from '../../features/packages/package-links';
 import { FormatName, perFormat } from '../../shared/per-format';
+import { formatTime } from '../../shared/time-format';
 
 /** The words of a NuGet reason of a deprecation, as Visual Studio says them (R-API-085). */
 export function deprecationReasonText(reason: string): string {
@@ -413,6 +414,89 @@ export function debFacts(m: Record<string, unknown>): [string, string][] {
     [$localize`:@@pkg.meta.deb-essential:Essential`, m['essential'] === true ? $localize`:@@pkg.meta.deb-essential-yes:yes, APT refuses to remove it` : ''],
   ];
   return entries.filter((e) => e[1] !== '');
+}
+
+/**
+ * The facts of an RPM version (formats/rpm.md R-RPM-026): the architectures of its files, when it was built, its source package, the
+ * installed size and who made it, from the package the server describes it by. Its requirements and provides are lists of their own
+ * ({@link rpmDependencies}), its newest changelog entries a section ({@link rpmChangelog}); its files stand in the tab Files by their paths.
+ */
+export function rpmFacts(m: Record<string, unknown>): [string, string][] {
+  const installed =
+    typeof m['installedSize'] === 'number' && m['installedSize'] > 0
+      ? formatSize(m['installedSize'])
+      : '';
+  const entries: [string, string][] = [
+    [
+      $localize`:@@pkg.meta.rpm-architectures:Architectures`,
+      strings(m['architectures']).join(', '),
+    ],
+    [$localize`:@@pkg.meta.rpm-build-time:Built`, formatTime(text(m['buildTime']))],
+    [$localize`:@@pkg.meta.rpm-source:Source package`, text(m['sourceRpm'])],
+    [$localize`:@@pkg.meta.rpm-installed-size:Installed size`, installed],
+    [$localize`:@@pkg.meta.rpm-vendor:Vendor`, text(m['vendor'])],
+    [$localize`:@@pkg.meta.rpm-packager:Packager`, text(m['packager'])],
+    [$localize`:@@pkg.meta.rpm-group:Group`, text(m['group'])],
+  ];
+  return entries.filter((e) => e[1] !== '');
+}
+
+/**
+ * The requirements and provides of an RPM version (R-RPM-026), of the architecture the server describes it by: each a name with the
+ * comparison and the version it compares with. A requirement names a capability (a file, a library, what a package provides), so the
+ * block links none of them (`LINKED_DEPENDENCIES`).
+ */
+export function rpmDependencies(m: Record<string, unknown>): DependencyGroup[] {
+  const arch = text(m['describedArch']);
+  const lists: [string, string][] = [
+    [
+      'requires',
+      arch === ''
+        ? $localize`:@@pkg.meta.rpm-requires:Requires`
+        : $localize`:@@pkg.meta.rpm-requires-of:Requires (${arch}:arch:)`,
+    ],
+    [
+      'provides',
+      arch === ''
+        ? $localize`:@@pkg.meta.rpm-provides:Provides`
+        : $localize`:@@pkg.meta.rpm-provides-of:Provides (${arch}:arch:)`,
+    ],
+  ];
+  return lists.flatMap(([key, label]): DependencyGroup[] => {
+    const entries = (Array.isArray(m[key]) ? (m[key] as unknown[]) : []).flatMap(
+      (a): DependencyEntry[] => {
+        const alt = alternative(a);
+        return alt ? [{ alternatives: [alt], mark: null }] : [];
+      },
+    );
+    return entries.length > 0 ? [{ label, entries, text: null }] : [];
+  });
+}
+
+/** One changelog entry of an RPM version (R-RPM-026), the newest first: when, who, and the text with its line breaks. */
+export interface RpmChange {
+  readonly date: string;
+  readonly at: string;
+  readonly author: string;
+  readonly text: string;
+}
+
+export function rpmChangelog(m: Record<string, unknown>): RpmChange[] {
+  return (Array.isArray(m['changelog']) ? (m['changelog'] as unknown[]) : []).flatMap(
+    (c): RpmChange[] => {
+      if (typeof c !== 'object' || c === null) return [];
+      const r = c as Record<string, unknown>;
+      const at = text(r['date']);
+      return [
+        {
+          date: formatTime(at, { part: 'date' }),
+          at,
+          author: text(r['author']),
+          text: text(r['text']).trim(),
+        },
+      ];
+    },
+  );
 }
 
 /** The source package of a Debian version: its name without the version in parentheses, or null (R-DEB-038). */

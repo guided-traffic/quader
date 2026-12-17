@@ -108598,5 +108598,554 @@
         <target>Hier wird noch nichts gezeigt.</target>
       </segment>
     </unit>
+    <unit id="guide.title.rpm.local.what">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:182</note>
+      </notes>
+      <segment>
+        <source>What a local repository is</source>
+        <target>Was ein lokales Repository ist</target>
+      </segment>
+    </unit>
+    <unit id="guide.title.rpm.remote.what">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:183</note>
+      </notes>
+      <segment>
+        <source>What a remote repository is</source>
+        <target>Was ein Remote-Repository ist</target>
+      </segment>
+    </unit>
+    <unit id="guide.title.rpm.virtual.what">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:184</note>
+      </notes>
+      <segment>
+        <source>What a virtual repository is</source>
+        <target>Was ein virtuelles Repository ist</target>
+      </segment>
+    </unit>
+    <unit id="guide.title.rpm.configure">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:185</note>
+      </notes>
+      <segment>
+        <source>Add the repository with its folder and key</source>
+        <target>Das Repository mit Ordner und Schlüssel hinzufügen</target>
+      </segment>
+    </unit>
+    <unit id="guide.title.rpm.remote.keys">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:186</note>
+      </notes>
+      <segment>
+        <source>Which key the client trusts</source>
+        <target>Welchem Schlüssel der Client vertraut</target>
+      </segment>
+    </unit>
+    <unit id="guide.title.rpm.authenticate">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:187</note>
+      </notes>
+      <segment>
+        <source>Which credential dnf and zypper send</source>
+        <target>Welche Zugangsdaten dnf und zypper senden</target>
+      </segment>
+    </unit>
+    <unit id="guide.title.rpm.install">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:188</note>
+      </notes>
+      <segment>
+        <source>Install a package</source>
+        <target>Ein Paket installieren</target>
+      </segment>
+    </unit>
+    <unit id="guide.title.rpm.publish">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:189</note>
+      </notes>
+      <segment>
+        <source>Upload a package</source>
+        <target>Ein Paket hochladen</target>
+      </segment>
+    </unit>
+    <unit id="guide.title.rpm.maintain">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:190</note>
+      </notes>
+      <segment>
+        <source>Delete, attach metadata and rotate the key</source>
+        <target>Löschen, Metadaten anhängen und den Schlüssel wechseln</target>
+      </segment>
+    </unit>
+    <unit id="guide.title.rpm.troubleshooting">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:191</note>
+      </notes>
+      <segment>
+        <source>Troubleshooting</source>
+        <target>Fehlerbehebung</target>
+      </segment>
+    </unit>
+    <unit id="rpm.upload.title">
+      <notes>
+        <note category="location">src/app/features/repositories/content/rpm-upload-dialog.ts:62,63</note>
+      </notes>
+      <segment>
+        <source>Upload package</source>
+        <target>Paket hochladen</target>
+      </segment>
+    </unit>
+    <unit id="rpm.upload.repository">
+      <notes>
+        <note category="location">src/app/features/repositories/content/rpm-upload-dialog.ts:65,66</note>
+      </notes>
+      <segment>
+        <source>Repository</source>
+        <target>Repository</target>
+      </segment>
+    </unit>
+    <unit id="rpm.upload.completed">
+      <notes>
+        <note category="location">src/app/features/repositories/content/rpm-upload-dialog.ts:71,72</note>
+      </notes>
+      <segment>
+        <source>The package is stored:</source>
+        <target>Das Paket ist gespeichert:</target>
+      </segment>
+    </unit>
+    <unit id="rpm.upload.listed">
+      <notes>
+        <note category="location">src/app/features/repositories/content/rpm-upload-dialog.ts:76,77</note>
+      </notes>
+      <segment>
+        <source>The index of the folder</source>
+        <target>Der Index des Ordners</target>
+      </segment>
+    </unit>
+    <unit id="rpm.upload.index">
+      <notes>
+        <note category="location">src/app/features/repositories/content/rpm-upload-dialog.ts:78,79</note>
+      </notes>
+      <segment>
+        <source>lists it within seconds.</source>
+        <target>listet es binnen Sekunden.</target>
+      </segment>
+    </unit>
+    <unit id="rpm.upload.index-top">
+      <notes>
+        <note category="location">src/app/features/repositories/content/rpm-upload-dialog.ts:80,82</note>
+      </notes>
+      <segment>
+        <source>The repository&apos;s index lists it within seconds.</source>
+        <target>Der Index des Repositorys listet es binnen Sekunden.</target>
+      </segment>
+    </unit>
+    <unit id="rpm.upload.choose-other">
+      <notes>
+        <note category="location">src/app/features/repositories/content/rpm-upload-dialog.ts:97,99</note>
+      </notes>
+      <segment>
+        <source>Choose another file</source>
+        <target>Andere Datei auswählen</target>
+      </segment>
+    </unit>
+    <unit id="rpm.upload.drop">
+      <notes>
+        <note category="location">src/app/features/repositories/content/rpm-upload-dialog.ts:100,101</note>
+      </notes>
+      <segment>
+        <source>Drop the .rpm here, or</source>
+        <target>.rpm hierher ziehen oder</target>
+      </segment>
+    </unit>
+    <unit id="rpm.upload.choose">
+      <notes>
+        <note category="location">src/app/features/repositories/content/rpm-upload-dialog.ts:101,103</note>
+      </notes>
+      <segment>
+        <source>Choose file</source>
+        <target>Datei auswählen</target>
+      </segment>
+    </unit>
+    <unit id="rpm.upload.loading">
+      <notes>
+        <note category="location">src/app/features/repositories/content/rpm-upload-dialog.ts:114,115</note>
+      </notes>
+      <segment>
+        <source>Loading the repository&apos;s folders.</source>
+        <target>Die Ordner des Repositorys werden geladen.</target>
+      </segment>
+    </unit>
+    <unit id="rpm.upload.folder">
+      <notes>
+        <note category="location">src/app/features/repositories/content/rpm-upload-dialog.ts:117,119</note>
+      </notes>
+      <segment>
+        <source>Folder</source>
+        <target>Ordner</target>
+      </segment>
+    </unit>
+    <unit id="rpm.upload.folder-shape">
+      <notes>
+        <note category="location">src/app/features/repositories/content/rpm-upload-dialog.ts:140,142</note>
+      </notes>
+      <segment>
+        <source>A folder&apos;s name is of letters, digits and ._+~^-, and is not repodata.</source>
+        <target>Ein Ordnername besteht aus Buchstaben, Ziffern und ._+~^- und ist nicht repodata.</target>
+      </segment>
+    </unit>
+    <unit id="rpm.upload.folder-depth">
+      <notes>
+        <note category="location">src/app/features/repositories/content/rpm-upload-dialog.ts:144,145</note>
+      </notes>
+      <segment>
+        <source>This repository has a folder depth of <ph id="0" equiv="INTERPOLATION" disp="{{ depth() }}"/>: a package goes into a folder at that depth, such as el10/x86_64, or below it.</source>
+        <target>Dieses Repository hat eine Ordnertiefe von <ph id="0" equiv="INTERPOLATION" disp="{{ depth() }}"/>: ein Paket kommt in einen Ordner dieser Tiefe, etwa el10/x86_64, oder darunter.</target>
+      </segment>
+    </unit>
+    <unit id="rpm.upload.depth-unknown">
+      <notes>
+        <note category="location">src/app/features/repositories/content/rpm-upload-dialog.ts:151,153</note>
+      </notes>
+      <segment>
+        <source>The repository&apos;s folder depth decides how many folders down a package goes; a folder above it is refused.</source>
+        <target>Die Ordnertiefe des Repositorys bestimmt, wie viele Ordner tief ein Paket liegt; ein Ordner darüber wird abgelehnt.</target>
+      </segment>
+    </unit>
+    <unit id="rpm.upload.depth-zero">
+      <notes>
+        <note category="location">src/app/features/repositories/content/rpm-upload-dialog.ts:154,155</note>
+      </notes>
+      <segment>
+        <source>This repository is one index: a package may go into any folder, or none.</source>
+        <target>Dieses Repository ist ein einziger Index: ein Paket darf in jeden Ordner oder in keinen.</target>
+      </segment>
+    </unit>
+    <unit id="rpm.upload.depth">
+      <notes>
+        <note category="location">src/app/features/repositories/content/rpm-upload-dialog.ts:157,158</note>
+      </notes>
+      <segment>
+        <source>This repository has a folder depth of <ph id="0" equiv="INTERPOLATION" disp="{{ depth() }}"/>: each folder at that depth has its own index.</source>
+        <target>Dieses Repository hat eine Ordnertiefe von <ph id="0" equiv="INTERPOLATION" disp="{{ depth() }}"/>: jeder Ordner dieser Tiefe hat seinen eigenen Index.</target>
+      </segment>
+    </unit>
+    <unit id="rpm.upload.hint">
+      <notes>
+        <note category="location">src/app/features/repositories/content/rpm-upload-dialog.ts:169,171</note>
+      </notes>
+      <segment>
+        <source> The .rpm that rpmbuild makes, binary or source. Quader reads the name, the version and the architecture from the package; a new folder starts with its first package. </source>
+        <target>Das .rpm, das rpmbuild erstellt, binär oder als Quellpaket. Quader liest den Namen, die Version und die Architektur aus dem Paket; ein neuer Ordner beginnt mit seinem ersten Paket.</target>
+      </segment>
+    </unit>
+    <unit id="rpm.upload.close">
+      <notes>
+        <note category="location">src/app/features/repositories/content/rpm-upload-dialog.ts:181,182</note>
+      </notes>
+      <segment>
+        <source>Close</source>
+        <target>Schließen</target>
+      </segment>
+    </unit>
+    <unit id="rpm.upload.open">
+      <notes>
+        <note category="location">src/app/features/repositories/content/rpm-upload-dialog.ts:182,184</note>
+      </notes>
+      <segment>
+        <source>Open version</source>
+        <target>Version öffnen</target>
+      </segment>
+    </unit>
+    <unit id="rpm.upload.cancel">
+      <notes>
+        <note category="location">src/app/features/repositories/content/rpm-upload-dialog.ts:185,187</note>
+      </notes>
+      <segment>
+        <source>Cancel upload</source>
+        <target>Upload abbrechen</target>
+      </segment>
+    </unit>
+    <unit id="rpm.upload.cancel-dialog">
+      <notes>
+        <note category="location">src/app/features/repositories/content/rpm-upload-dialog.ts:187,190</note>
+      </notes>
+      <segment>
+        <source>Cancel</source>
+        <target>Abbrechen</target>
+      </segment>
+    </unit>
+    <unit id="rpm.upload.start">
+      <notes>
+        <note category="location">src/app/features/repositories/content/rpm-upload-dialog.ts:197,199</note>
+      </notes>
+      <segment>
+        <source> Upload </source>
+        <target>Hochladen</target>
+      </segment>
+    </unit>
+    <unit id="rpm.upload.progress">
+      <notes>
+        <note category="location">src/app/features/repositories/content/rpm-upload-dialog.ts:298</note>
+      </notes>
+      <segment>
+        <source>Upload progress</source>
+        <target>Fortschritt des Uploads</target>
+      </segment>
+    </unit>
+    <unit id="rpm.upload.announce.completed">
+      <notes>
+        <note category="location">src/app/features/repositories/content/rpm-upload-dialog.ts:400</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="package" disp="r.name"/> <ph id="1" equiv="version" disp="r.evr"/> is stored.</source>
+        <target><ph id="0" equiv="package" disp="r.name"/> <ph id="1" equiv="version" disp="r.evr"/> ist gespeichert.</target>
+      </segment>
+    </unit>
+    <unit id="rpm.upload.announce.refused">
+      <notes>
+        <note category="location">src/app/features/repositories/content/rpm-upload-dialog.ts:409</note>
+      </notes>
+      <segment>
+        <source>The upload was refused.</source>
+        <target>Der Upload wurde abgelehnt.</target>
+      </segment>
+    </unit>
+    <unit id="index-state.rpm.col.unit">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:58</note>
+      </notes>
+      <segment>
+        <source>Folder</source>
+        <target>Ordner</target>
+      </segment>
+    </unit>
+    <unit id="index-state.rpm.caption">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:59</note>
+      </notes>
+      <segment>
+        <source>Folders of this repository</source>
+        <target>Ordner dieses Repositorys</target>
+      </segment>
+    </unit>
+    <unit id="index-state.rpm.empty">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:60</note>
+      </notes>
+      <segment>
+        <source>No folder has packages yet. A folder appears with the first package uploaded to it.</source>
+        <target>Noch kein Ordner hat Pakete. Ein Ordner erscheint mit dem ersten Paket, das in ihn hochgeladen wird.</target>
+      </segment>
+    </unit>
+    <unit id="index-state.reason.unavailable">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:95</note>
+      </notes>
+      <segment>
+        <source>A remote member could not be asked, and Quader holds no copy of its index for this folder. The next build tries again.</source>
+        <target>Ein Remote-Mitglied war nicht erreichbar, und Quader hat keine Kopie seines Index für diesen Ordner. Der nächste Build versucht es erneut.</target>
+      </segment>
+    </unit>
+    <unit id="index-state.reason.invalid">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:97</note>
+      </notes>
+      <segment>
+        <source>A member&apos;s index could not be read or does not match its checksums. The member&apos;s next change builds the folder again.</source>
+        <target>Der Index eines Mitglieds ist nicht lesbar oder passt nicht zu seinen Prüfsummen. Die nächste Änderung des Mitglieds baut den Ordner neu.</target>
+      </segment>
+    </unit>
+    <unit id="index-state.reason.too-young">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:99</note>
+      </notes>
+      <segment>
+        <source>The primary signing key was created later than this server&apos;s clock says it is now. Check the server&apos;s clock.</source>
+        <target>Der primäre Signaturschlüssel wurde später erstellt, als die Uhr dieses Servers jetzt angibt. Prüfen Sie die Uhr des Servers.</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.refetch">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:148,149</note>
+      </notes>
+      <segment>
+        <source>Each client fetches the key file again with this command; zypper also imports it.</source>
+        <target>Jeder Client lädt die Schlüsseldatei mit diesem Befehl erneut; zypper importiert sie zusätzlich.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.hint.rpm-index">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:193</note>
+      </notes>
+      <segment>
+        <source>Search for a word of a package&apos;s name, for example httpd; Quader searches the folders whose index it has read.</source>
+        <target>Suchen Sie nach einem Wort aus dem Namen eines Pakets, z. B. httpd; Quader durchsucht die Ordner, deren Index es gelesen hat.</target>
+      </segment>
+    </unit>
+    <unit id="setup.folder.invalid">
+      <notes>
+        <note category="location">src/app/features/setup/client-setup.html:109,110</note>
+      </notes>
+      <segment>
+        <source> A folder is up to 16 names of letters, digits, ._+~^- and variables such as $basearch, separated by /. </source>
+        <target>Ein Ordner besteht aus bis zu 16 Namen aus Buchstaben, Ziffern, ._+~^- und Variablen wie $basearch, getrennt durch /.</target>
+      </segment>
+    </unit>
+    <unit id="setup.folder">
+      <notes>
+        <note category="location">src/app/features/setup/client-setup.ts:349</note>
+      </notes>
+      <segment>
+        <source>Folder</source>
+        <target>Ordner</target>
+      </segment>
+    </unit>
+    <unit id="setup.folder.help">
+      <notes>
+        <note category="location">src/app/features/setup/client-setup.ts:350</note>
+      </notes>
+      <segment>
+        <source>The folder below the repository the client reads, as the repository&apos;s folders are named; dnf and zypper fill in variables such as $releasever and $basearch.</source>
+        <target>Der Ordner unterhalb des Repositorys, den der Client liest, so benannt wie die Ordner des Repositorys; dnf und zypper setzen Variablen wie $releasever und $basearch ein.</target>
+      </segment>
+    </unit>
+    <unit id="setup.caption.rpm-configure">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:620</note>
+      </notes>
+      <segment>
+        <source>Installs the signing key and adds the folder chosen above. Run it again after a key rotation.</source>
+        <target>Installiert den Signaturschlüssel und fügt den oben gewählten Ordner hinzu. Nach einem Schlüsselwechsel erneut ausführen.</target>
+      </segment>
+    </unit>
+    <unit id="setup.caption.rpm-remote">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:623</note>
+      </notes>
+      <segment>
+        <source>Adds the folder chosen above. The client checks each package with the distribution&apos;s or the upstream&apos;s key.</source>
+        <target>Fügt den oben gewählten Ordner hinzu. Der Client prüft jedes Paket mit dem Schlüssel der Distribution oder des Upstreams.</target>
+      </segment>
+    </unit>
+    <unit id="setup.caption.rpm-publish">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:629</note>
+      </notes>
+      <segment>
+        <source>Uploads into the folder chosen above. The package is in the folder&apos;s index within moments.</source>
+        <target>Lädt in den oben gewählten Ordner hoch. Das Paket steht nach wenigen Augenblicken im Index des Ordners.</target>
+      </segment>
+    </unit>
+    <unit id="pkg.meta.rpm-changelog">
+      <notes>
+        <note category="location">src/app/views/packages/package-version-view.html:1329,1330</note>
+      </notes>
+      <segment>
+        <source>Changelog</source>
+        <target>Änderungsprotokoll</target>
+      </segment>
+    </unit>
+    <unit id="pkg.meta.rpm-architectures">
+      <notes>
+        <note category="location">src/app/views/packages/version-metadata.ts:431</note>
+      </notes>
+      <segment>
+        <source>Architectures</source>
+        <target>Architekturen</target>
+      </segment>
+    </unit>
+    <unit id="pkg.meta.rpm-build-time">
+      <notes>
+        <note category="location">src/app/views/packages/version-metadata.ts:434</note>
+      </notes>
+      <segment>
+        <source>Built</source>
+        <target>Gebaut</target>
+      </segment>
+    </unit>
+    <unit id="pkg.meta.rpm-source">
+      <notes>
+        <note category="location">src/app/views/packages/version-metadata.ts:435</note>
+      </notes>
+      <segment>
+        <source>Source package</source>
+        <target>Quellpaket</target>
+      </segment>
+    </unit>
+    <unit id="pkg.meta.rpm-installed-size">
+      <notes>
+        <note category="location">src/app/views/packages/version-metadata.ts:436</note>
+      </notes>
+      <segment>
+        <source>Installed size</source>
+        <target>Installierte Größe</target>
+      </segment>
+    </unit>
+    <unit id="pkg.meta.rpm-vendor">
+      <notes>
+        <note category="location">src/app/views/packages/version-metadata.ts:437</note>
+      </notes>
+      <segment>
+        <source>Vendor</source>
+        <target>Anbieter</target>
+      </segment>
+    </unit>
+    <unit id="pkg.meta.rpm-packager">
+      <notes>
+        <note category="location">src/app/views/packages/version-metadata.ts:438</note>
+      </notes>
+      <segment>
+        <source>Packager</source>
+        <target>Paketierer</target>
+      </segment>
+    </unit>
+    <unit id="pkg.meta.rpm-group">
+      <notes>
+        <note category="location">src/app/views/packages/version-metadata.ts:439</note>
+      </notes>
+      <segment>
+        <source>Group</source>
+        <target>Gruppe</target>
+      </segment>
+    </unit>
+    <unit id="pkg.meta.rpm-requires">
+      <notes>
+        <note category="location">src/app/views/packages/version-metadata.ts:455</note>
+      </notes>
+      <segment>
+        <source>Requires</source>
+        <target>Benötigt</target>
+      </segment>
+    </unit>
+    <unit id="pkg.meta.rpm-requires-of">
+      <notes>
+        <note category="location">src/app/views/packages/version-metadata.ts:456</note>
+      </notes>
+      <segment>
+        <source>Requires (<ph id="0" equiv="arch" disp="arch"/>)</source>
+        <target>Benötigt (<ph id="0" equiv="arch" disp="arch"/>)</target>
+      </segment>
+    </unit>
+    <unit id="pkg.meta.rpm-provides">
+      <notes>
+        <note category="location">src/app/views/packages/version-metadata.ts:461</note>
+      </notes>
+      <segment>
+        <source>Provides</source>
+        <target>Stellt bereit</target>
+      </segment>
+    </unit>
+    <unit id="pkg.meta.rpm-provides-of">
+      <notes>
+        <note category="location">src/app/views/packages/version-metadata.ts:462</note>
+      </notes>
+      <segment>
+        <source>Provides (<ph id="0" equiv="arch" disp="arch"/>)</source>
+        <target>Stellt bereit (<ph id="0" equiv="arch" disp="arch"/>)</target>
+      </segment>
+    </unit>
   </file>
 </xliff>

@@ -2030,9 +2030,10 @@ publish snippets only with `deploy` on the target). Query: `client` (required; t
 npm `npm`, `pnpm`, `yarn` for Yarn 2 and later, `yarn-classic`; an unknown value answers `400 malformed_request`
 naming the clients the format serves, Q-UI-77),
 `credentials` (`placeholder`, the default, `env` or `none`), `package` and `version` (the install snippets name
-them), `scope` (an npm scope; adds the scoped registry variant). The answer holds `repository`, `format`,
-`client`, `credentials`, `registryUrl`, `endpointPath`, `username`, `publishTarget`, `tokenTtlSeconds` and
-`snippets` of `{id, tab, fileName, language, content, marks}`, `tab` being `configure`, `install` or `publish`
+them), `scope` (an npm scope; adds the scoped registry variant), `root` (the folder the configure snippets' address names, for a format
+whose clients read a repository at a folder, [Q-API-609](#q-api-609--the-client-setup-takes-the-folder-a-client-reads)). The answer holds `repository`, `format`,
+`client`, `credentials`, `registryUrl`, `endpointPath`, `username`, `publishTarget`, `tokenTtlSeconds`, for such a format `root` and
+`roots` (the folder named and the folders offered), and `snippets` of `{id, tab, fileName, language, content, marks}`, `tab` being `configure`, `install` or `publish`
 (Q-API-160), or `verify`, the checks of Quader's own signatures while the installation has a signing identity
 ([signatures.md](signatures.md) R-SIG-055, [Q-SIG-71](signatures.md#q-sig-71--the-client-setup-gains-a-tab-verify-while-an-identity-is-current)), `language` the syntax of the content (`ini`, `yaml`, `json`, `xml`, `text` for a file; `shell`, `powershell` or
 `cmd` for the command line a command is written for, [Q-UI-801](#q-ui-801--a-snippets-window-is-an-editor-for-a-file-and-a-terminal-for-a-command-coloured-by-its-language)). This page owns the endpoint; the format registry of R-ARCH-010 in
@@ -9503,6 +9504,9 @@ repository, where the format, the class and the repository are known, and asks f
   on the Bastion chosen under **More options**.
 - The client is one select **Client** with the format's clients of `GET /api/v1/formats` in their order, the one of `?client=`
   or the first chosen; a format with one client shows no control (Q-UI-482). Choosing a client replaces `?client=`.
+- A format whose clients read a folder of the repository (RPM) shows a field **Folder** beside it, the answer's `roots` offered and the one
+  of `?folder=` or the first in it; a folder typed replaces `?folder=` once its shape is valid
+  ([Q-UI-2359](#q-ui-2359--the-setup-page-asks-for-the-folder-where-a-format-reads-one)).
 - The page is reached from every **Set up client** (R-UI-126). It needs `read` on the repository: the API answers `404`
   otherwise, which the page shows as the error notice of a missing repository. A disabled repository shows a warning that it
   refuses every client.
@@ -43645,6 +43649,52 @@ the stage `signature` though the form held keys.
 | (b) Only apk's `upstreamKeys` | Narrow | A rule per format in the shared form |
 
 **Choice:** (a). **Applied in the spec:** R-UI-021, R-REPO-024.
+
+### Q-API-609 · The client setup takes the folder a client reads
+
+Status: **Decided by the development agent on 2026-12-17** (package RPM-11) — it stands until the owner objects. Built:
+[openapi.yaml](../../api/openapi.yaml) (the query `root`, `ClientSetup.root` and `roots`), `setupFacts` of
+[setup_facts.go](../../internal/api/v1/setup_facts.go). Tests: `TestR_RPM_025_TheClientSetupNamesTheFolderAskedFor` (unit, `api/v1`).
+
+Context: an RPM client reads a root of the repository, not the repository ([formats/rpm.md](formats/rpm.md) R-RPM-002, Q-RPM-72); the
+snippets' address must name one, and the screen must offer the ones there are.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A query `root`, checked by the format; the answer's `root` and `roots` for a format that declares the capability ([architecture.md](architecture.md) Q-ARCH-1346), absent for every other; `root` for another format answers `400 malformed_request` (chosen) | One request gives the snippets and what to pick from; a format without folders is unchanged | Two members only some formats fill |
+| (b) A route of its own that lists the folders | The snippets' answer stays as it is | Two requests for one page; the folder still has to reach the snippets |
+
+**Choice:** (a). **Applied in the spec:** R-API-030.
+
+### Q-UI-2359 · The setup page asks for the folder where a format reads one
+
+Status: **Decided by the development agent on 2026-12-17** (package RPM-11) — it stands until the owner objects. Built:
+[client-setup.ts](../../web/src/app/features/setup/client-setup.ts) and its template (the field `#setup-folder`, the query `folder`).
+Tests: `client-setup.spec.ts` (the folder, R-RPM-025).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A text field beside the client's choice, with the answer's `roots` offered, the one named in it, a folder typed kept in the page's address (`?folder=`) and its shape checked before it is asked (chosen) | A folder that does not exist yet can be typed; a link to the page names its folder | One field more for the formats that have folders |
+| (b) A select of the `roots` alone | Nothing to check | A repository of a depth with no package yet, or a remote of another upstream, offers nothing |
+
+**Choice:** (a). The field shows only when the answer holds `roots`. **Applied in the spec:** R-UI-120;
+[formats/rpm.md](formats/rpm.md) R-RPM-025.
+
+### Q-UI-2360 · A virtual's settings of its members stand under Members
+
+Status: **Decided by the development agent on 2026-12-17** (package RPM-11) — it stands until the owner objects. Built: the inputs `only`
+and `omit` of [format-settings.ts](../../web/src/app/features/repositories/format-settings.ts), `memberSettings` of
+[repository-create.ts](../../web/src/app/features/repositories/repository-create.ts). Tests: `repository-create.spec.ts` (R-RPM-026).
+
+Context: an RPM virtual's `rpm.paths` names folders of its remote members ([formats/rpm.md](formats/rpm.md) R-RPM-019) and means nothing
+without one; R-RPM-026 asks for it once a remote member is chosen.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The format's settings renderer shows the named members of the schema under Members, once a remote member is chosen, and the advanced settings leave them out (chosen) | The field stands where its meaning is; no field of its own per format | A format lists which of its settings concern members |
+| (b) The field in the advanced settings | Nothing to build | A virtual of remote members serves nothing of them until the reader finds the field |
+
+**Choice:** (a). **Applied in the spec:** [formats/rpm.md](formats/rpm.md) R-RPM-026.
 
 ## What this does not cover
 

@@ -228,7 +228,7 @@ Priority: **P2** · Covers: quader-only
 
 Built (RPM-3): `Compare`, `ParseEVR`, `CompareEVR`, `EVR.String` and `ValidName` of
 [rpmver.go](../../../internal/formats/rpm/rpmver/rpmver.go); unit `TestR_RPM_004_*` with the 91 rows rpm's own test suite runs
-(`tests/rpmvercmp.at`). The `422` `rpm_name_invalid` and the version pages are the format's (RPM-4, RPM-11).
+(`tests/rpmvercmp.at`). The `422` `rpm_name_invalid` is the format's (RPM-4); the version pages order versions by `Compare` (R-RPM-026).
 
 - **A name** is the header's `NAME` as written: letters, digits and `._+-`, starting with a letter or digit, at most 255 bytes,
   case-sensitive (`Foo` and `foo` are two packages, as rpm keeps them). Another name is refused with `422` `rpm_name_invalid`.
@@ -343,7 +343,8 @@ Partly built: the platform's rotation model `announce` (2026-12-17, package RPM-
 `TestR_RPM_008_AnnounceServesTheNextKeyAndSignsWithThePrimaryAlone` of [custody_test.go](../../../internal/repokeys/custody_test.go)); the
 format's use (2026-12-17, package RPM-5): a build signs with the custody's `Signers`, the primary alone, and a key change builds every
 root without delay (`KeysChanged` of [store.go](../../../internal/formatdata/rpm/store.go)); integration
-`TestR_RPM_005_R_RPM_006_R_RPM_008_R_RPM_011_TheMetadataOfALocalRoot`. The key panel's command is RPM-11's.
+`TestR_RPM_005_R_RPM_006_R_RPM_008_R_RPM_011_TheMetadataOfALocalRoot`. The key panel's command (2026-12-17, package RPM-11):
+`keyRefetchCommand` of [repository-signing-keys.ts](../../../web/src/app/features/repositories/repository-signing-keys.ts) (Q-RPM-75).
 
 dnf 4.20 and dnf5 refuse a `.asc` with two signatures [V-run], so an RPM repository cannot co-sign with its next key as Debian's
 does (Q-RPM-9). Its rotation model is **announce**:
@@ -377,8 +378,8 @@ Priority: **P2** · Covers: PKG-RPM-016
 Built (2026-12-17, package RPM-4) for a local repository: `publish` of [upload.go](../../../internal/formats/rpm/upload.go), the commit
 of [hooks.go](../../../internal/formats/rpm/hooks.go), the row of `rpm_packages` with the package's three entries rendered once
 (Q-RPM-6, migration `00299_rpm.sql`); unit `TestR_RPM_009_*`, integration `TestR_RPM_009_R_RPM_013_AnUploadDeleteAndRestore`. The
-metadata that list the package are RPM-5's (R-RPM-012), the deploy through a virtual repository comes with RPM-8, the screen's upload with
-RPM-11.
+metadata that list the package are RPM-5's (R-RPM-012), the deploy through a virtual repository RPM-8's; the screen's upload (package
+RPM-11) sends the file to this route (Q-RPM-73).
 
 ```mermaid
 sequenceDiagram
@@ -933,51 +934,56 @@ Acceptance criteria:
 ### R-RPM-025 · Setup snippets and the guide
 Priority: **P2** · Covers: PKG-RPM-017
 
-Not built (package RPM-11).
+Built (2026-12-17, package RPM-11): `SetupTemplates`, `SetupRoot` and `SetupFacts` of
+[setup.go](../../../internal/formats/rpm/setup.go), the guide's ten sections of [guide/](../../../internal/formats/rpm/guide/), the
+folder of the API's `root` ([architecture.md](../architecture.md) Q-ARCH-1346, Q-RPM-72); unit `TestR_RPM_025_*` with the 13 goldens
+of [testdata/setup](../../../internal/formats/rpm/testdata/setup/), `TestR_RPM_025_TheClientSetupNamesTheFolderAskedFor`, the kit's
+setup check. That the clients work as the snippets say is the e2e set's (RPM-12).
 
 The setup of a repository shows, for dnf and for zypper, three steps a user copies (Q-RPM-29, Q-RPM-30):
 
 ```sh
-# 1. the key, once                                                   # example: local or virtual repository
-sudo curl -fsS -u ci-reader:<token> -o /etc/pki/rpm-gpg/RPM-GPG-KEY-quader-web-rpm-all \
-  https://quader.example.com/api/rpm/web/rpm-all/signing-key.asc
-# 2. the repository, readable by root alone (it holds the token)
-sudo install -m 600 /dev/null /etc/yum.repos.d/quader-web-rpm-all.repo
-sudo tee /etc/yum.repos.d/quader-web-rpm-all.repo >/dev/null <<'EOF'
-[quader-web-rpm-all]
-name=quader web/rpm-all
-baseurl=https://quader.example.com/api/rpm/web/rpm-all/
-username=ci-reader
-password=<token>
+# 1. the key, once; the token goes to curl on its input, never as an argument     # example: local repository of depth 2
+printf 'user = "%s:%s"\n' quader "${QUADER_TOKEN}" | sudo curl -fsS --config - \
+  -o /etc/pki/rpm-gpg/RPM-GPG-KEY-quader-web-rpm-local https://quader.example.com/api/rpm/web/rpm-local/signing-key.asc
+# 2. the repository, readable by root alone (it holds the token); the quoted here-document keeps $releasever and $basearch
+sudo install -m 0600 /dev/null /etc/yum.repos.d/quader-web-rpm-local.repo
+sudo tee /etc/yum.repos.d/quader-web-rpm-local.repo >/dev/null <<'REPO'
+[quader-web-rpm-local]
+name=quader web/rpm-local
+baseurl=https://quader.example.com/api/rpm/web/rpm-local/el10/x86_64/
 repo_gpgcheck=1
 gpgcheck=0
-gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-quader-web-rpm-all
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-quader-web-rpm-local
 skip_if_unavailable=0
 metadata_expire=300
-EOF
+REPO
+printf 'username=%s\npassword=%s\n' quader "${QUADER_TOKEN}" | sudo tee -a /etc/yum.repos.d/quader-web-rpm-local.repo >/dev/null
 # 3. use it
-sudo dnf install quader-hello
+sudo dnf install <package>
 ```
 
 - **`baseurl`** names the root: the repository for depth 0, else `<repo>/<root>/` with a field for the root and the variables of
-  R-RPM-002. A remote of a preset offers the preset's repositories as choices (`BaseOS`, `AppStream`, `CRB` for Rocky Linux and AlmaLinux
+  R-RPM-002 (Q-RPM-72): the field offers the repository's folders, the one published last in it; a repository of a depth with no
+  package yet writes `<folder>/`. A remote of a preset offers the preset's repositories as choices (`BaseOS`, `AppStream`, `CRB` for Rocky Linux and AlmaLinux
   with `$releasever/<repo>/$basearch/os/`; `$stream` for CentOS Stream; `releases/$releasever/Everything/$basearch/os/` and
   `updates/$releasever/Everything/$basearch/` for Fedora; `$releasever/Everything/$basearch/` for EPEL; `tumbleweed/repo/oss/` and
   `distribution/leap/$releasever/repo/oss/` for openSUSE) [I for the variables' values on each distribution].
 - **Signatures.** A local or virtual repository: `repo_gpgcheck=1` with its key; `gpgcheck=0`, because Quader signs the metadata, which
   name each package's SHA-256, and an organisation's own packages are often unsigned (Q-RPM-29; how to turn `gpgcheck` on for signed
   packages is in the guide, details on demand). A remote with keys: `repo_gpgcheck=1` and `gpgcheck=1` with its `signing-key.asc`. A
-  remote of Fedora or EPEL: `repo_gpgcheck=0` and `gpgcheck=1` with the key file the distribution's release package installs
-  (`RPM-GPG-KEY-fedora-$releasever-$basearch`, `RPM-GPG-KEY-EPEL-$releasever`).
+  remote without keys: `repo_gpgcheck=0` and `gpgcheck=1` with the keys each machine trusts, for Fedora and EPEL the key file the
+  distribution's release package installs (`RPM-GPG-KEY-fedora-$releasever-$basearch`, `RPM-GPG-KEY-EPEL-$releasever`); zypper's
+  `pkg_gpgcheck=1` with no `gpgkey`.
 - **`skip_if_unavailable=0`** makes a failure loud on dnf5, whose default skips the repository and then reports "No match for argument"
   [V-run]; **`metadata_expire=300`** lets a client see a new package within five minutes instead of dnf's two days (a value in the
   snippet, editable).
 - **zypper**: the key as above, imported with `rpm --import` (zypper trusts the keys of rpm's database [I]), a file
-  `/etc/zypp/credentials.d/quader-web-rpm-all` (mode 600) with `username=` and `password=`, and a `.repo` file in `/etc/zypp/repos.d/`
-  with `type=rpm-md`, a `baseurl` that ends in `?credentials=quader-web-rpm-all`, `repo_gpgcheck=1` and `pkg_gpgcheck=0` [V-run, with
+  `/etc/zypp/credentials.d/quader-web-rpm-local` (mode 600) with `username=` and `password=`, and a `.repo` file in `/etc/zypp/repos.d/`
+  with `type=rpm-md`, a `baseurl` that ends in `?credentials=quader-web-rpm-local`, `repo_gpgcheck=1` and `pkg_gpgcheck=0` [V-run, with
   the key taken from `repodata/repomd.xml.key` by `--gpg-auto-import-keys`, which the snippet does not use: it trusts any key served
   there].
-- **Publish**: `curl -T <file>.rpm -u <user>:<token> <repo>/<root>/` (R-RPM-009).
+- **Publish**: `curl --upload-file <file>.rpm <repo>/<root>/` with the credential on curl's input as above (R-RPM-009).
 - The guide explains the roots and the depth, the key's rotation (R-RPM-008) and what a client prints when its key file is old,
   `$releasever`, the groups, modules and advisories (R-RPM-011), and the clock: a client whose clock trails the database's by more
   than a minute may refuse a fresh signature [I].
@@ -991,7 +997,13 @@ Acceptance criteria:
 ### R-RPM-026 · The screens of an RPM repository
 Priority: **P2** · Covers: quader-only
 
-Not built (package RPM-11).
+Built (2026-12-17, package RPM-11): the format's lists of the web UI (its clients, guide titles, index words and reasons, the search
+hint `rpmIndex` of Q-RPM-60), the paths under Members ([api-and-ui.md](../api-and-ui.md) Q-UI-2360), the setup page's folder
+(Q-UI-2359), the upload dialog [rpm-upload-dialog.ts](../../../web/src/app/features/repositories/content/rpm-upload-dialog.ts)
+(Q-RPM-73), the version's facts and changelog of `Describe` in [view.go](../../../internal/formats/rpm/view.go) and
+[repodata/describe.go](../../../internal/formats/rpm/repodata/describe.go) (Q-RPM-74), the key panel's command (Q-RPM-75), the roots in the
+index panel (Q-RPM-76); unit `TestR_RPM_026_*`, integration `TestR_RPM_025_R_RPM_026_TheSetupsFoldersAndAVersionsFacts`, the web's unit
+tests named R-RPM-026, the renders of [rpm.ts](../../../web/e2e/renders/rpm.ts). A remote's version is not described (H-4145).
 
 By "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-user-the-plain-user-the-power-user-and-the-administrator)):
 
@@ -1000,9 +1012,11 @@ By "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-use
   field), **Authentication** at None and **Test connection** (R-RPM-018); the upstream keys come with the preset and stand in the
   details. A virtual's is its key, **Members**, **Deploy target**, and **Paths of remote members** once a remote member is chosen
   (R-RPM-019).
-- **The repository** shows its roots, each with its packages; **Signing keys** (R-UI-290) and **Indexes** (R-UI-291) in its details.
-- **A package** is named by its name; **a version** by its `<EVR>`, its files listed per architecture with size, build time, the
-  source RPM, the requirements and provides, the newest changelog entries and the signature (R-RPM-030). The SHA-256 and a key's
+- **The repository** lists its packages by name; its roots stand in **Indexes** (R-UI-291), each with its state, beside **Signing keys**
+  (R-UI-290) in its settings, and a version's files name their roots (Q-RPM-76).
+- **A package** is named by its name; **a version** by its `<EVR>`, described by its first binary package (Q-RPM-74): the summary,
+  the license, size, build time, the source RPM, the architectures, that package's requirements and provides named with its architecture, the five
+  newest changelog entries and the signature (R-RPM-030); its files with their paths in the tab Files. The SHA-256 and a key's
   fingerprint stand in the details with a copy action ([R-UI-283](../api-and-ui.md#r-ui-283--a-hash-is-a-detail)).
 - The upload asks for the directory and shows the depth and the roots that exist; a file above the depth is refused before it is sent.
 - Every screen is rendered before it lands, in both schemes, wide and narrow, with a repository of two roots, a package of three
@@ -1037,8 +1051,8 @@ Priority: **P2** · Covers: quader-only
 
 Built in part (2026-12-17, package RPM-4): a package is an item of the ingestion, scanned and counted as every format's; a quota's
 refusal is the format's one line of text (`TestR_STOR_029_EveryFormatAnswersAQuotaRefusalInItsOwnShape`); the format declares no
-runtime (`TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`). The rebuild after a cleanup is RPM-5's, the dependencies of a
-version RPM-11's.
+runtime (`TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`). The rebuild after a cleanup is RPM-5's. A version's `requires` and `provides`
+are shown as its facts (R-RPM-026, Q-RPM-74); the packages that depend on one are not listed (H-4146).
 
 - **Malware.** Every package is scanned as an artifact (R-MAL-013); generated metadata and the attached files of R-RPM-011 are not.
 - **Quotas, cleanup** count and remove packages; a cleanup that removes a package rebuilds its root. Metadata count toward no quota.
@@ -1070,7 +1084,7 @@ Built (2026-12-17, package RPM-10): the detector, `Gate` and `AttestationSubject
 [rpmfile](../../../internal/formats/rpm/rpmfile/rpmfile.go), the OpenPGP check's content `rpm-header`
 ([rpm.go](../../../internal/signatures/scheme/openpgp/rpm.go), signatures.md Q-SIG-510), the property `rpm.signatureKey`; the fixtures of
 [make-signed-fixture.sh](../../../internal/formats/rpm/testdata/make-signed-fixture.sh). The version page's signature block is the
-platform's (R-SIG-009); RPM's version screens are RPM-11's.
+platform's (R-SIG-009).
 
 - **What a package carries.** `rpmsign --addsign` signs the package's header and writes the signature into its signature header: rpm 6.1
   into `RSAHEADER` (or `DSAHEADER`) for a package of format 4, one signature, and into `OPENPGP` for a package of format 6, one per
@@ -1153,7 +1167,10 @@ that build RPM: Debian's requirements of keys and index state (R-DEB-014 to R-DE
 RPM-10); bastion.md's section for RPM, R-BAS-141 (made by RPM-5, with the signed metadata it describes; RPM-4 declared the format's
 facts, R-RPM-031); remote-curation.md's row of the search hint `condaIndex` and the error catalogue's `rpm_upstream_signature_invalid`
 (RPM-6, Q-RPM-56, Q-RPM-60); the task row of `rpm-index-refresh` ([operations-and-observability.md](../operations-and-observability.md)
-R-OPS-019) and the queue `dispatch`'s tasks ([architecture.md](../architecture.md) R-ARCH-016, Q-ARCH-1106) (RPM-8).
+R-OPS-019) and the queue `dispatch`'s tasks ([architecture.md](../architecture.md) R-ARCH-016, Q-ARCH-1106) (RPM-8); the search hint
+`rpmIndex` of remote-curation.md in place of `condaIndex` (Q-RPM-60), the client setup's `root` of the API
+([api-and-ui.md](../api-and-ui.md) Q-API-609), the contract's `SetupFacter` ([architecture.md](../architecture.md) Q-ARCH-1346), and
+the setup page's folder and the paths under Members ([api-and-ui.md](../api-and-ui.md) Q-UI-2359, Q-UI-2360) (RPM-11).
 
 ## Deferred
 
@@ -2010,20 +2027,22 @@ says.
 
 **Choice:** (a). **Applied in the spec:** R-RPM-016.
 
-### Q-RPM-60 · The catalogue is the parsed rows; its search hint is the one of a read index
+### Q-RPM-60 · The catalogue is the parsed rows; its search hint is RPM's own
 
-Status: **Decided by the development agent** on 2026-12-17 while building RPM-6 — selected from the options below; it stands until the
-owner objects.
+Status: **Decided by the development agent** on 2026-12-17 while building RPM-6, **revised** the same day while building RPM-11 —
+selected from the options below; it stands until the owner objects. Built: `SearchHintRpmIndex` of
+[catalogue.go](../../../internal/mirror/discover/catalogue.go), the API's enum, `upstream-words.ts`.
 
 Context: R-CUR-007 lets a remote list and search its upstream; R-RPM-016 says the rows are the catalogue. The screen's hint is a value of
 a closed list in the API.
 
 | Option | For | Against |
 |---|---|---|
-| (a) Names and versions from the rows of every root held, the newest `<EVR>` first; the hint `condaIndex`, "a word of a package's name, over the indexes Quader read" (chosen) | No change to the API's list and the screens' words; the sentence is true of RPM | The hint's example names a Conda package |
-| (b) A new hint `rpmIndex` | An example dnf users know | A change of the API, the generated client and the translations for one sentence |
+| (a) Names and versions from the rows of every root held, the newest `<EVR>` first; the hint `condaIndex`, "a word of a package's name, over the indexes Quader read" | No change to the API's list and the screens' words; the sentence is true of RPM | The hint's example names a Conda package |
+| (b) The same rows; a hint `rpmIndex` of its own, with an RPM package as its example (chosen with RPM-11) | An example dnf users know | A change of the API, the generated client and the translations for one sentence |
 
-**Choice:** (a). **Applied in the spec:** R-RPM-016.
+**Choice:** (b), as RPM-11 changes the API and the translations anyway. **Applied in the spec:** R-RPM-016,
+[remote-curation.md](../remote-curation.md) R-CUR-007's hints.
 
 ### Q-RPM-61 · The presets carry their distributions' release keys, embedded and pinned
 
@@ -2222,6 +2241,86 @@ beforehand, so they cannot be served as an artifact of a member.
 
 **Choice:** (a). **Applied in the spec:** R-RPM-014.
 
+### Q-RPM-72 · The setup names the folder the reader picks among the repository's
+
+Status: **Decided by the development agent** on 2026-12-17 while building RPM-11 — selected from the options below; it stands until the
+owner objects. Built: `SetupFacts` of [setup.go](../../../internal/formats/rpm/setup.go), the contract's `SetupFacter`
+([architecture.md](../architecture.md) Q-ARCH-1346), the field of the setup page ([api-and-ui.md](../api-and-ui.md) Q-UI-2359).
+
+Context: a client reads a root, not a repository (R-RPM-002). A repository of a depth has many; a remote's preset has its own; the
+snippet's `baseurl` names one.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The API takes the folder (`root`); the format offers the repository's folders: its index's units, a virtual's `rpm.paths`, a preset's roots with dnf's variables; the one published last first (chosen) | One `.repo` per folder, copied as it is; the screen offers what exists | A new optional interface of the contract |
+| (b) One snippet per folder | No new parameter | A repository of 40 roots shows 40 snippets |
+| (c) `<folder>` in the snippet, edited by hand | Nothing to build | The plain user edits a URL; a typo fails late |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-025.
+
+### Q-RPM-73 · The screen's upload sends the package to the protocol's route
+
+Status: **Decided by the development agent** on 2026-12-17 while building RPM-11 — selected from the options below; it stands until the
+owner objects. Built: `ScreenPublish` of [upload.go](../../../internal/formats/rpm/upload.go), `HttpRpmApi` of
+[rpm-api.ts](../../../web/src/app/api/rpm-api.ts), [rpm-upload-dialog.ts](../../../web/src/app/features/repositories/content/rpm-upload-dialog.ts).
+
+Context: an RPM's folder is its path (R-RPM-009); the screen's upload of other formats asks an upload token for the format's address.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The upload token's address is the protocol's base; the dialog appends the folder and the file's name and sends a `PUT` there (chosen) | Every check of R-RPM-009 runs as for `curl`; nothing new on the server | The answer is the route's line of text, which the client turns into a problem |
+| (b) A route of the API for the upload | An answer in JSON | A second way into the same publish, to keep equal |
+
+**Choice:** (a). The dialog checks the folder's shape and depth before a byte is sent; the server checks them again.
+**Applied in the spec:** R-RPM-026.
+
+### Q-RPM-74 · A version is described by its first binary package
+
+Status: **Decided by the development agent** on 2026-12-17 while building RPM-11 — selected from the options below; it stands until the
+owner objects. Built: `Describe` of [view.go](../../../internal/formats/rpm/view.go), `Store.Describe` and the query `RpmDescribe`,
+[repodata/describe.go](../../../internal/formats/rpm/repodata/describe.go).
+
+Context: a version (`<EVR>`) is a package per architecture and folder, and a source package; their headers agree on all but the
+architecture, the sizes and each one's dependencies.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The facts of the first binary package by architecture, its requirements and provides named with that architecture; the five newest changelog entries; read from the stored entries of primary and other, no file opened (chosen) | One read of rows already stored; the reader sees which architecture the dependencies are of | A requirement or a field that differs between architectures shows the first's |
+| (b) A table per architecture, each with all its facts | Every fact of every file | One description repeated per architecture; the paths are the tab Files' already |
+
+**Choice:** (a). The requirements are facts, not the platform's dependencies: a requirement names a capability (a library, a file, a
+provide), not a package (H-4146). **Applied in the spec:** R-RPM-026, R-RPM-028.
+
+### Q-RPM-75 · The key panel shows the command that fetches the key file again
+
+Status: **Decided by the development agent** on 2026-12-17 while building RPM-11 — selected from the options below; it stands until the
+owner objects. Built: `keyRefetchCommand` of [repository-signing-keys.ts](../../../web/src/app/features/repositories/repository-signing-keys.ts).
+
+Context: an announced next key reaches a client only when it fetches the key file again (Q-RPM-9, H-4000).
+
+| Option | For | Against |
+|---|---|---|
+| (a) While a next key is announced, the panel shows the setup's fetch of the key file and zypper's `rpm --import` (chosen) | The step to pass on stands where the key is announced | Two lines more on the panel |
+| (b) A sentence that points at the setup page | Shorter | The reader looks for one line in a long snippet |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-008.
+
+### Q-RPM-76 · The repository's roots stand in its index panel; its packages are one list
+
+Status: **Decided by the development agent** on 2026-12-17 while building RPM-11 — selected from the options below; it stands until the
+owner objects. Built: the words of [repository-index-state.ts](../../../web/src/app/features/repositories/repository-index-state.ts)
+(`Folder`, "Folders of this repository"); the version's tab Files names each file's path.
+
+Context: R-RPM-026 had the repository show its roots, each with its packages. A package of one `<EVR>` usually lies in several roots (one
+per release and architecture), and the platform's repository page lists packages by name for every format.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The package list stays one list by name; the roots stand in the index panel with their state, and a version's files name their roots (chosen) | No screen of RPM's own; the panel already lists every root; a package is found once | Which packages one root holds is not one list |
+| (b) A tab of roots, each with its packages | The packages of one root at a glance | A list no other format has; a package repeated in every root it lies in |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-026.
+
 ## What this does not cover
 
 ### H-4000 · A client whose key file is older than the promotion fails until it fetches the key
@@ -2385,3 +2484,19 @@ company's mirror of Rocky Linux. The test asks `<url>repodata/repomd.xml`, which
 `rpm_root_absent`, although the remote serves every root below it. Live since RPM-7. What makes it real: every remote of a mirror; the
 hint says to test the URL of a root instead. What would end it: the file to try of the upstream test
 ([repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-546) opened to RPM, naming a root's `repomd.xml`.
+
+### H-4145 · A remote's version is not described
+
+Component: the version page (R-RPM-026, Q-RPM-74). Subject: a version of an RPM remote. `Describe` reads a local version's stored
+entries; a remote keeps the parsed rows of its upstream's metadata (R-RPM-016), not a package's entries, so its version page shows the
+name, the version and the files without summary, license, requirements or changelog. Live since RPM-11. What makes it real: every page
+of a remote's version. What would end it: the remote's parse keeping a version's entries of primary and other, read by the same
+`repodata.Describe`.
+
+### H-4146 · The packages that depend on an RPM package are not listed
+
+Component: the dependencies of a version (R-RPM-028, R-API-086). Subject: a version page's dependencies and the packages that use it. RPM
+declares no dependencies to the platform (the view fixture's `NoDependencies`): a requirement names a capability, which the platform's
+model of a dependency (a name of the same format) cannot hold. The requirements stand as the version's facts (Q-RPM-74). Live since
+RPM-11. What makes it real: a reader who asks which packages of a repository need a library. What would end it: an index of the
+repository's provides that resolves a requirement to its packages.

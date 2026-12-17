@@ -387,7 +387,22 @@ export class RepositoryCreate implements HasUnsavedChanges {
     const m = this.member();
     return m ? settingNodes(m.schema, this.cls(), m.name) : [];
   });
-  protected readonly formatNodes = computed(() => formatPartNodes(this.nodes(), 'settings'));
+  /**
+   * The members of the format's settings that stand under Members of a virtual repository (Q-UI-2360): RPM's paths of remote members,
+   * shown once a remote member is chosen, since a virtual RPM repository serves a remote member's folders only by them (formats/rpm.md
+   * R-RPM-019, R-RPM-026). They are never in Advanced settings.
+   */
+  protected readonly memberSettings = computed<readonly string[]>(() =>
+    this.cls() === 'virtual' && this.descriptor()?.name === 'rpm' ? ['paths'] : [],
+  );
+  protected readonly remoteMemberChosen = computed(() =>
+    this.members().some((k) => this.poolClasses().get(k) === 'remote'),
+  );
+  protected readonly formatNodes = computed(() =>
+    formatPartNodes(this.nodes(), 'settings').filter(
+      (n) => !this.memberSettings().includes(n.path[0] ?? ''),
+    ),
+  );
   protected readonly formatMirrorNodes = computed(() => formatPartNodes(this.nodes(), 'mirror'));
   /** Without `repositories:write-config` the mirror is read-only (Q-REPO-142). */
   protected readonly mirrorRestricted = computed(() => !this.session.has('repositories:write-config'));

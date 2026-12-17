@@ -21895,6 +21895,18 @@ export interface components {
              * @description The lifetime the setup dialog asks for when it creates a token (`ui.client_setup.token_ttl`, bounded by the maximum of R-AUTH-040).
              */
             tokenTtlSeconds: number;
+            /**
+             * @description For a format whose snippets name a folder of the repository as the client's address (an RPM repository's metadata root,
+             *     formats/rpm.md R-RPM-025): the folder they name, without slashes around it, `""` for the repository itself. Absent for
+             *     every other format.
+             */
+            root?: string;
+            /**
+             * @description For a format whose snippets name a folder (`root`): the folders the repository offers, which a screen offers as choices
+             *     (a local repository's roots, a virtual repository's roots and `rpm.paths`, a remote's roots of its preset). Empty where
+             *     the reader names the folder without a choice; absent where the clients read the repository at its address alone.
+             */
+            roots?: string[];
             snippets: components["schemas"]["ClientSnippet"][];
         };
         Guide: {
@@ -27502,13 +27514,13 @@ export interface components {
              */
             depth: number;
             /**
-             * @description Remote repositories (R-RPM-017, not built: package RPM-7). The OpenPGP keys that sign the upstream's `repomd.xml`, one
+             * @description Remote repositories (R-RPM-017). The OpenPGP keys that sign the upstream's `repomd.xml`, one
              *     armored block; with them the remote stores only metadata one of them verifies.
              * @default null
              */
             upstreamKeys: string | null;
             /**
-             * @description Virtual repositories (R-RPM-019, not built: package RPM-8). The roots of the remote members that the virtual repository
+             * @description Virtual repositories (R-RPM-019). The roots of the remote members that the virtual repository
              *     serves; the roots of its local members are always served.
              * @default []
              */
@@ -29415,11 +29427,12 @@ export interface components {
              *     Debian's; `huggingFace` the Hugging Face Hub's (formats/huggingface.md R-HF-015); `helmIndex` a Helm remote's index
              *     (formats/helm.md R-HELM-014); `condaIndex` a Conda remote's indexes (formats/conda.md R-CONDA-016); `apkIndex` an apk
              *     remote's stored indexes (formats/alpine.md R-APK-017); `cargoSearch` the web API a Cargo registry's config.json
-             *     names (formats/cargo.md R-CARGO-018); `noSearch` an upstream without a search and without a hint of its own.
+             *     names (formats/cargo.md R-CARGO-018); `rpmIndex` an RPM remote's parsed roots (formats/rpm.md R-RPM-016); `noSearch` an
+             *     upstream without a search and without a hint of its own.
              *     Null where the format names none.
              * @enum {string|null}
              */
-            searchHint: "dockerHub" | "dockerHubUnavailable" | "quay" | "ghcr" | "gitlab" | "ociRegistry" | "npmRegistry" | "npmNoSearch" | "nugetSearch" | "nugetNoSearch" | "galaxy" | "galaxyNoSearch" | "aptIndex" | "huggingFace" | "helmIndex" | "condaIndex" | "apkIndex" | "cargoSearch" | "noSearch" | null;
+            searchHint: "dockerHub" | "dockerHubUnavailable" | "quay" | "ghcr" | "gitlab" | "ociRegistry" | "npmRegistry" | "npmNoSearch" | "nugetSearch" | "nugetNoSearch" | "galaxy" | "galaxyNoSearch" | "aptIndex" | "huggingFace" | "helmIndex" | "condaIndex" | "apkIndex" | "cargoSearch" | "rpmIndex" | "noSearch" | null;
             /**
              * @description The code of the guide "How to find a package's name" the screen shows under the lookup, in its own language (R-CUR-029,
              *     Q-CUR-274): where the provider's site shows a package's name, the shapes the lookup takes and an example of each. Every
@@ -45376,6 +45389,14 @@ export interface operations {
                  *     instead of returning the unscoped snippets under a scoped id.
                  */
                 scope?: string;
+                /**
+                 * @description The folder of the repository the configure snippets name as the client's address, for a format whose clients read a
+                 *     repository at a folder (an RPM repository's metadata root, formats/rpm.md R-RPM-025): a path below the repository that may
+                 *     hold the clients' variables (`el$releasever/$basearch`), slashes around it ignored. Without it the snippets name the
+                 *     format's choice, the first of `roots`. A folder the format does not take, or `root` for any other format, answers
+                 *     `400 malformed_request` whose detail names `root`.
+                 */
+                root?: string;
                 /**
                  * @description The name of a Bastion registration (R-BAS-007). The snippets are rendered on one of the Bastion's addresses: the base
                  *     URLs its replicas reported within the last 24 hours that are entries of `server.additional_base_urls`, one per

@@ -2,6 +2,7 @@ package rpm
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"fmt"
@@ -168,6 +169,21 @@ func (t *twin) StoredVersions(_ context.Context, repoID int64, name string, limi
 			out = append(out, p.EVR)
 		}
 	}
+	return out, nil
+}
+
+func (t *twin) Describe(_ context.Context, versionIDs []int64) ([]rows.Package, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var out []rows.Package
+	for _, id := range t.order {
+		if p, ok := t.rows[id]; ok && p.State == rows.StateLive && slices.Contains(versionIDs, p.VersionID) {
+			out = append(out, p)
+		}
+	}
+	slices.SortFunc(out, func(a, b rows.Package) int {
+		return cmp.Or(cmp.Compare(a.VersionID, b.VersionID), cmp.Compare(a.Arch, b.Arch), cmp.Compare(a.Path, b.Path))
+	})
 	return out, nil
 }
 

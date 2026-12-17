@@ -6,13 +6,15 @@ import { ApiError } from '../../api/problem';
 import { RepositoriesApi } from '../../api/repositories-api';
 import { SessionApi } from '../../api/session-api';
 import { FakeSessionApi } from '../../api/testing/fakes';
-import { FakeRepositoriesApi, GENERIC_FORMAT, NUGET_FORMAT, OCI_FORMAT, PACKAGE_FORMAT } from '../../api/testing/fakes-catalog';
+import { DEB_FORMAT, FakeRepositoriesApi, GENERIC_FORMAT, NUGET_FORMAT, OCI_FORMAT, PACKAGE_FORMAT } from '../../api/testing/fakes-catalog';
 import { FakeGuidesApi } from '../../api/testing/fakes-guides';
 import { FakeClientSetupReads, GENERIC_REPOSITORY, NPM_REPOSITORIES, NUGET_REPOSITORIES, OCI_REPOSITORIES } from '../../api/testing/fakes-packages';
 import { FakeTokensApi } from '../../api/testing/access-fakes';
 import { TokensApi } from '../../api/tokens-api';
 import { button, expectAccessible, renderScreen, settle, storedText, text, type } from '../../testing/screen';
-import { ClientSetupPage, READ_TOKEN_COMMAND, fillToken } from './client-setup';
+import { ClientSetupPage, READ_TOKEN_COMMAND, fillToken, folderShape } from './client-setup';
+import { Router } from '@angular/router';
+import { ClientSetupQuery } from '../../api/packages-api';
 import { base62, crc32 } from './token-shape';
 
 type Opened = Awaited<ReturnType<typeof open>>;
@@ -196,6 +198,98 @@ describe('Set up client', () => {
     expect(snippets(r, 'configure')[0]).toContain('//quader.example.net/api/npm/web/npm-all/:_authToken=${QUADER_TOKEN}');
     expect(text(r.root)).not.toMatch(/qdr_(pat|sat|cit)_/);
     expect(text(r.root.querySelector('.credential')!)).toContain('The snippets read it from QUADER_TOKEN.');
+  });
+
+  describe('the folder (R-RPM-025)', () => {
+    /** An RPM repository of folder depth 2 whose clients read one of its folders; the answer names the folder asked for. */
+    const rpm = (get: Opened['get']) => {
+      const repos = get(RepositoriesApi) as FakeRepositoriesApi;
+      repos.formatsResult = [
+        ...repos.formatsResult,
+        {
+          ...DEB_FORMAT,
+          name: 'rpm',
+          displayName: 'RPM',
+          clients: [
+            { id: 'dnf', displayName: 'DNF (dnf, yum)' },
+            { id: 'zypper', displayName: 'zypper' },
+          ],
+        },
+      ];
+      repos.repositories = [
+        ...repos.repositories,
+        { key: 'rpm-local', project: 'web', class: 'local', format: 'rpm', description: '' },
+      ];
+      const fake = get(ClientSetupReads) as FakeClientSetupReads;
+      fake.get = async (repository: string, query: ClientSetupQuery) => {
+        fake.calls.push({ repository, query });
+        const root = query.root ?? 'el10/x86_64';
+        const url = `https://quader.example.net/api/rpm/${repository}/`;
+        return {
+          registryUrl: url,
+          endpointPath: url.replace(/^https?:/, ''),
+          publishTarget: repository,
+          tokenTtlSeconds: 3600,
+          root,
+          roots: ['el10/x86_64', 'el9/x86_64'],
+          snippets: [
+            {
+              id: 'dnf.install',
+              tab: 'install',
+              fileName: null,
+              language: 'shell',
+              content: `# ${root}\nsudo dnf install <package>`,
+              marks: [],
+            },
+          ],
+        } as unknown as Awaited<ReturnType<FakeClientSetupReads['get']>>;
+      };
+    };
+
+    it("R-RPM-025 R-UI-120 the field shows the folder the snippets name and offers the repository's folders; another one goes into the link", async () => {
+      const r = await open({ project: 'web', key: 'rpm-local' }, { setup: rpm });
+      const field = r.root.querySelector<HTMLInputElement>('input#setup-folder')!;
+      expect(field.value).toBe('el10/x86_64');
+      expect(
+        [...r.root.querySelectorAll<HTMLOptionElement>('datalist#setup-folders option')].map(
+          (o) => o.value,
+        ),
+      ).toEqual(['el10/x86_64', 'el9/x86_64']);
+      expect(r.setup.calls.at(-1)?.query.root).toBeUndefined();
+      const router = r.get(Router);
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      field.value = '/el9/x86_64/';
+      field.dispatchEvent(new Event('change'));
+      await settle(r.fixture);
+      expect(navigate).toHaveBeenCalledWith(
+        [],
+        expect.objectContaining({ queryParams: { folder: 'el9/x86_64' } }),
+      );
+      r.fixture.componentRef.setInput('folder', 'el9/x86_64');
+      await settle(r.fixture);
+      expect(r.setup.calls.at(-1)?.query.root).toBe('el9/x86_64');
+      await expectAccessible(r.root);
+    });
+
+    it('R-RPM-025 a folder no snippet can name is said under the field and not sent', async () => {
+      const r = await open({ project: 'web', key: 'rpm-local' }, { setup: rpm });
+      const navigate = vi.spyOn(r.get(Router), 'navigate').mockResolvedValue(true);
+      const field = r.root.querySelector<HTMLInputElement>('input#setup-folder')!;
+      field.value = 'el10/../x86_64';
+      field.dispatchEvent(new Event('change'));
+      await settle(r.fixture);
+      expect(text(r.root.querySelector('#setup-folder-error')!)).toContain('up to 16 names');
+      expect(navigate).not.toHaveBeenCalled();
+      expect(folderShape('$releasever/BaseOS/$basearch/os')).toBe(true);
+      expect(folderShape('el${releasever}/x86_64')).toBe(true);
+      expect(folderShape('a//b')).toBe(false);
+      expect(folderShape('${b')).toBe(false);
+    });
+
+    it('R-RPM-025 a repository whose clients read it at its address shows no field', async () => {
+      const r = await open({ project: 'web', key: 'npm-local' });
+      expect(r.root.querySelector('#setup-folder')).toBeNull();
+    });
   });
 
   describe('the client (R-UI-120)', () => {

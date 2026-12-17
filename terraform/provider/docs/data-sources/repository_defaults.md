@@ -440,8 +440,8 @@ Read-Only:
 Read-Only:
 
 - `depth` (Number) Local repositories (R-RPM-002). How many folder levels below the repository are a metadata root, the folder a client's `baseurl` names: with 0 the repository is one root, with 2 every folder two levels down (`el10/x86_64`) is one. A package is uploaded at this depth or below it; a path above it answers 422 `rpm_path_depth`.
-- `paths` (List of String) Virtual repositories (R-RPM-019, not built: package RPM-8). The roots of the remote members that the virtual repository serves; the roots of its local members are always served.
-- `upstream_keys` (String) Remote repositories (R-RPM-017, not built: package RPM-7). The OpenPGP keys that sign the upstream's `repomd.xml`, one armored block; with them the remote stores only metadata one of them verifies.
+- `paths` (List of String) Virtual repositories (R-RPM-019). The roots of the remote members that the virtual repository serves; the roots of its local members are always served.
+- `upstream_keys` (String) Remote repositories (R-RPM-017). The OpenPGP keys that sign the upstream's `repomd.xml`, one armored block; with them the remote stores only metadata one of them verifies.
 
 
 <a id="nestedatt--repository--signatures"></a>

@@ -5,7 +5,7 @@ import { DEB_FORMAT } from '../../api/testing/fakes-catalog';
 import { FakeSigningKeysApi, PRIMARY_KEY, signingKey } from '../../api/testing/fakes-signing-keys';
 import { buttonByText, expectAccessible, renderScreen, settle, text, type } from '../../testing/screen';
 import { formatTime } from '../../shared/time-format';
-import { RepositorySigningKeys, keyErrorText } from './repository-signing-keys';
+import { RepositorySigningKeys, keyErrorText, keyRefetchCommand } from './repository-signing-keys';
 
 const NEXT = signingKey('B7C1000000000000000000000000000000001122', 'next', { keyCreatedAt: '2026-11-05T08:00:00Z', createdAt: '2026-11-05T09:00:00Z' });
 const WITHHELD = signingKey('C9D2000000000000000000000000000000003344', 'withheld', { keyCreatedAt: '2026-10-20T08:00:00Z', withheldAt: '2026-11-07T09:00:00Z' });
@@ -262,6 +262,19 @@ describe('Signing keys panel', () => {
     expect(overlap.querySelector('time')?.getAttribute('datetime')).toBe(next.createdAt);
     expect(rows(r.root)[1]!.querySelector('.badge')?.getAttribute('title')).toContain('signs nothing');
     await expectAccessible(r.root);
+  });
+
+  it('R-UI-290 R-RPM-008 an RPM client fetches the key file again to the path the setup wrote it to, its token off the command line', () => {
+    const url = 'https://quader.example.net/api/rpm/web/rpm-local/signing-key.asc';
+    const lines = keyRefetchCommand('rpm', 'web/rpm-local', url)!.split('\n');
+    expect(lines[0]).toBe(
+      `printf 'user = "%s:%s"\\n' quader "\${QUADER_TOKEN}" | sudo curl -fsS --config - -o /etc/pki/rpm-gpg/RPM-GPG-KEY-quader-web-rpm-local ${url}`,
+    );
+    expect(lines[1]).toBe(
+      'sudo rpm --import /etc/pki/rpm-gpg/RPM-GPG-KEY-quader-web-rpm-local  # zypper',
+    );
+    expect(keyRefetchCommand('deb', 'web/deb-local', url)).toBeNull();
+    expect(keyRefetchCommand('rpm', 'web/rpm-local', null)).toBeNull();
   });
 
   it('R-UI-290 names the key file clients fetch by its address, with a copy action', async () => {

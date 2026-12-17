@@ -76,6 +76,10 @@ func (s *Server) repositoryGuide(ctx context.Context, ps PackageServices, repoKe
 			RequiresAuth: requiresAuth, BoundHost: httpserver.BoundHost(ctx, repoKey),
 		},
 	}
+	// The folder and the keys the repository's snippets name, the format's choice (formats/rpm.md R-RPM-025).
+	if facts, ok, err := s.setupFacts(ctx, f, repo, nil); err == nil && ok {
+		in.Data.Facts = facts.Facts
+	}
 	if readsPrivacy(nil, f.Guide()) {
 		in.Data.BoundHostPrivate = boundHostPrivate(ctx, resolveBoundHost, in.Data.BoundHost)
 	}

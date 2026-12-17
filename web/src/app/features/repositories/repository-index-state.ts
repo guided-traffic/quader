@@ -60,6 +60,12 @@ export function unitWords(format: string | undefined): UnitWords {
         caption: $localize`:@@index-state.apk.caption:Architecture directories of this repository`,
         empty: $localize`:@@index-state.apk.empty:No directory has packages yet. A directory appears with the first package uploaded to it.`,
       };
+    case 'rpm':
+      return {
+        column: $localize`:@@index-state.rpm.col.unit:Folder`,
+        caption: $localize`:@@index-state.rpm.caption:Folders of this repository`,
+        empty: $localize`:@@index-state.rpm.empty:No folder has packages yet. A folder appears with the first package uploaded to it.`,
+      };
     default:
       return {
         column: $localize`:@@index-state.col.unit:Index`,
@@ -91,6 +97,13 @@ export function failureReasonText(reason: string): string {
       return $localize`:@@index-state.reason.expired:A member's release has expired: ${detail}:member:.`;
     case 'member_rollback':
       return $localize`:@@index-state.reason.rollback:A member's release is older than the one already merged: ${detail}:member:. Take the member out and add it back to accept the older release.`;
+    // A virtual RPM repository's folder whose build one member failed (formats/rpm.md R-RPM-021); the code names no member.
+    case 'member_unavailable':
+      return $localize`:@@index-state.reason.unavailable:A remote member could not be asked, and Quader holds no copy of its index for this folder. The next build tries again.`;
+    case 'member_invalid':
+      return $localize`:@@index-state.reason.invalid:A member's index could not be read or does not match its checksums. The member's next change builds the folder again.`;
+    case 'key_too_young':
+      return $localize`:@@index-state.reason.too-young:The primary signing key was created later than this server's clock says it is now. Check the server's clock.`;
     case 'deb_members_unreadable':
       return $localize`:@@index-state.reason.unreadable:A member of this virtual repository cannot be read with your permissions: ${detail}:member:.`;
     default:

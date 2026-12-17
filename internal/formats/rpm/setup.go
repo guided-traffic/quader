@@ -1,7 +1,294 @@
 package rpm
 
-import "github.com/guided-traffic/quader/internal/formats"
+import (
+	"regexp"
+	"slices"
+	"strings"
 
-// clients are the native clients of R-RPM-023 with their tested versions. They are named with the setup snippets and the guide they
-// follow (R-RPM-025, package RPM-11): a format that names clients must ship both, and until then the format names none.
-func clients() []formats.Client { return nil }
+	"github.com/guided-traffic/quader/internal/formats"
+)
+
+// The client IDs (R-RPM-023, R-RPM-025): dnf and yum read one .repo file, yum being a link to the system's dnf, so they are one client;
+// zypper reads its own .repo file and its credentials from credentials.d.
+const (
+	ClientDNF    = "dnf"
+	ClientZypper = "zypper"
+)
+
+// clients are the tested clients of the format (R-RPM-023): dnf 4 of RHEL 8, 9 and 10 and their rebuilds, dnf5 of Fedora, and zypper of
+// openSUSE Leap 16.
+func clients() []formats.Client {
+	return []formats.Client{
+		{ID: ClientDNF, DisplayName: "DNF (dnf, yum)", Versions: []string{"4.7", "4.14", "4.20", "5.4"}},
+		{ID: ClientZypper, DisplayName: "zypper", Versions: []string{"1.14"}},
+	}
+}
+
+// The names the snippets derive from the repository, per project and repository so that two repositories of one host never share one
+// (R-RPM-025): the section of the .repo file, its file for dnf and for zypper, zypper's credential file and the key file. The project and
+// the key are the SetupData's.
+const (
+	tplName    = `quader-{{or .Project "<project>"}}-{{or .Key "<repository>"}}`
+	tplKeyFile = `/etc/pki/rpm-gpg/RPM-GPG-KEY-` + tplName
+	tplDNFRepo = `/etc/yum.repos.d/` + tplName + `.repo`
+	tplZypRepo = `/etc/zypp/repos.d/` + tplName + `.repo`
+	tplZypAuth = `/etc/zypp/credentials.d/` + tplName
+	tplUser    = `{{if .Username}}{{shell .Username}}{{else}}quader{{end}}`
+	tplKeyURL  = `{{shell (printf "%ssigning-key.asc" .RegistryURL)}}`
+	// tplRoot is the folder the client reads the repository at, with its slash: the one the reader picked, else the format's choice
+	// (setupFacts); a repository whose folder the reader has to name and has not shows rootExample.
+	tplRoot = `{{with index .Facts "root"}}{{.}}{{else}}{{if index .Facts "rooted"}}` + rootExample + `{{end}}{{end}}`
+	// tplBaseURL is the client's address of the root, in a .repo file: dnf's variables stand as they are.
+	tplBaseURL = `{{.RegistryURL}}` + tplRoot
+	// tplPublishURL is the address a package is uploaded into: the root, unless it holds a client's variable, which only the client
+	// expands; then the reader names the folder.
+	tplPublishURL = `{{shell (printf "%s%s" .RegistryURL (or (index .Facts "publish") (index .Facts "root")))}}`
+	// tplName in a name= line: the repository as people read it.
+	tplTitle = `quader {{or .Project "<project>"}}/{{or .Key "<repository>"}}`
+	// The key file of the repository, fetched once with curl (Q-RPM-29): the credential reaches curl as configuration on standard input,
+	// never as an argument (Q-UI-1336); printf is a builtin of the shell.
+	tplFetchKey = `{{if .RequiresAuth}}printf 'user = "%s:%s"\n' ` + tplUser + ` "` + formats.SetupTokenRef + `" | sudo curl -fsS --config - -o ` + tplKeyFile + ` ` + tplKeyURL + `
+{{else}}sudo curl -fsS -o ` + tplKeyFile + ` ` + tplKeyURL + `
+{{end}}`
+	// tplDNFCredentials appends the credential to the .repo file, which only root can read (Q-RPM-29).
+	tplDNFCredentials = `{{if .RequiresAuth}}printf 'username=%s\npassword=%s\n' ` + tplUser + ` "` + formats.SetupTokenRef + `" | sudo tee -a ` + tplDNFRepo + ` >/dev/null
+{{end}}`
+	// tplZypCredentials writes zypper's credential file, which only root can read (Q-RPM-30).
+	tplZypCredentials = `{{if .RequiresAuth}}sudo install -m 0600 /dev/null ` + tplZypAuth + `
+printf 'username=%s\npassword=%s\n' ` + tplUser + ` "` + formats.SetupTokenRef + `" | sudo tee ` + tplZypAuth + ` >/dev/null
+{{end}}`
+	tplZypCredRef = `{{if .RequiresAuth}}?credentials=` + tplName + `{{end}}`
+)
+
+// rootExample is what a snippet writes for the folder of a repository whose clients read it at a folder the reader has not named: a
+// local repository with a folder depth and no package yet, a virtual one with no folder, a remote of no preset whose reader named none.
+const rootExample = "<folder>/"
+
+// publishExample is the package file a publish snippet uploads.
+const publishExample = "hello-1.0-1.el10.x86_64.rpm"
+
+// SetupTemplates are the client setup snippets of R-RPM-025 and R-UI-018: for dnf and for zypper, how to trust the repository's key, the
+// .repo file with the folder its address names and the credential in a file only root can read, how to install and how to upload. A
+// template sees [formats.SetupData] and never a credential: the credential is a reference to the environment variable that the shell
+// expands itself, in a line the API drops when the reader asked for snippets without one. The .repo file is written through a quoted
+// here-document, so dnf's variables ($releasever, $basearch) stay as they are; the credential is appended by printf.
+//
+// A local or virtual repository is checked by Quader's signature of its metadata, which names every package's SHA-256: repo_gpgcheck=1
+// and gpgcheck=0 (Q-RPM-29). A remote with upstream keys is checked by those keys, its metadata and its packages; a remote without them
+// by the distribution's own keys on each machine (setupFacts). No snippet puts a credential in a URL.
+func (f *Format) SetupTemplates() []formats.SetupTemplate {
+	stored := []formats.Class{formats.Local, formats.Virtual}
+	remote := []formats.Class{formats.Remote}
+	install := []formats.SetupTemplate{
+		{ID: "dnf.install", Client: ClientDNF, Section: "install", Lang: "shell", Template: "sudo dnf install " + formats.SetupPackageRef + "\n", VersionSpec: "-" + formats.SetupVersionRef},
+		{ID: "zypper.install", Client: ClientZypper, Section: "install", Lang: "shell", Template: "sudo zypper install " + formats.SetupPackageRef + "\n", VersionSpec: "=" + formats.SetupVersionRef},
+	}
+	// An upload names the folder: curl appends the file's name to an address that ends in a slash (R-RPM-009).
+	publish := `printf 'user = "%s:%s"\n' ` + tplUser + ` "` + formats.SetupTokenRef + `" | curl -fsS --config - --upload-file ./` + publishExample + ` ` + tplPublishURL + `
+`
+	out := []formats.SetupTemplate{
+		{ID: "dnf.shell.configure", Client: ClientDNF, Section: "configure", Lang: "shell", Template: dnfConfigure(false), Classes: stored, Examples: []string{rootExample}},
+		{ID: "dnf.remote.configure", Client: ClientDNF, Section: "configure", Lang: "shell", Template: dnfConfigure(true), Classes: remote, Examples: []string{rootExample}},
+		{ID: "zypper.shell.configure", Client: ClientZypper, Section: "configure", Lang: "shell", Template: zypperConfigure(false), Classes: stored, Examples: []string{rootExample}},
+		{ID: "zypper.remote.configure", Client: ClientZypper, Section: "configure", Lang: "shell", Template: zypperConfigure(true), Classes: remote, Examples: []string{rootExample}},
+		{ID: "dnf.curl.publish", Client: ClientDNF, Section: "publish", Lang: "shell", Template: publish, Classes: stored, Examples: []string{publishExample}},
+		{ID: "zypper.curl.publish", Client: ClientZypper, Section: "publish", Lang: "shell", Template: publish, Classes: stored, Examples: []string{publishExample}},
+	}
+	return append(out, install...)
+}
+
+// dnfConfigure is dnf's configure snippet: the key file once, then the .repo file (Q-RPM-29). A remote's is checked by its upstream keys,
+// which it serves as signing-key.asc, metadata and packages both; a remote without them by the distribution's key on each machine, its
+// metadata unchecked by the client (Fedora and EPEL sign none, H-4001).
+func dnfConfigure(remote bool) string {
+	checks := `repo_gpgcheck=1
+gpgcheck=0
+gpgkey=file://` + tplKeyFile + `
+`
+	fetch := tplFetchKey
+	if remote {
+		checks = `{{if eq (index .Facts "keys") "distribution"}}repo_gpgcheck=0
+gpgcheck=1
+{{with index .Facts "distributionKey"}}gpgkey={{.}}
+{{end}}{{else}}repo_gpgcheck=1
+gpgcheck=1
+gpgkey=file://` + tplKeyFile + `
+{{end}}`
+		fetch = `{{if ne (index .Facts "keys") "distribution"}}` + tplFetchKey + `{{end}}`
+	}
+	return fetch + `sudo install -m 0600 /dev/null ` + tplDNFRepo + `
+sudo tee ` + tplDNFRepo + ` >/dev/null <<'REPO'
+[` + tplName + `]
+name=` + tplTitle + `
+baseurl=` + tplBaseURL + `
+` + checks + `skip_if_unavailable=0
+metadata_expire=300
+REPO
+` + tplDNFCredentials
+}
+
+// zypperConfigure is zypper's configure snippet: the key imported into rpm's database, which zypper trusts, the credential file and the
+// .repo file that names it (Q-RPM-30). A remote without upstream keys is checked by the keys each machine trusts already.
+func zypperConfigure(remote bool) string {
+	importKey := tplFetchKey + `sudo rpm --import ` + tplKeyFile + `
+`
+	checks := `repo_gpgcheck=1
+pkg_gpgcheck=0
+gpgkey=file://` + tplKeyFile + `
+`
+	if remote {
+		importKey = `{{if ne (index .Facts "keys") "distribution"}}` + importKey + `{{end}}`
+		checks = `repo_gpgcheck=1
+pkg_gpgcheck=1
+{{if ne (index .Facts "keys") "distribution"}}gpgkey=file://` + tplKeyFile + `
+{{end}}`
+	}
+	return importKey + tplZypCredentials + `sudo tee ` + tplZypRepo + ` >/dev/null <<'REPO'
+[` + tplName + `]
+name=` + tplTitle + `
+enabled=1
+autorefresh=1
+type=rpm-md
+baseurl=` + tplBaseURL + tplZypCredRef + `
+` + checks + `REPO
+`
+}
+
+// optionNames are the client options a template spells although their names contain "password" (kit check 8): the field of the .repo
+// file and of zypper's credential file, never a value.
+func optionNames() []string { return []string{"password"} }
+
+// rootVariable is a variable of dnf and zypper in a folder ($releasever, ${basearch}).
+var rootVariable = regexp.MustCompile(`\$[a-z_]+|\$\{[a-z_]+\}`)
+
+// rootSegment is a folder's segment once its variables are taken out: the characters of a path's segment (Q-RPM-41).
+var rootSegment = regexp.MustCompile(`^[A-Za-z0-9._+~^-]*$`)
+
+// SetupRoot implements [formats.SetupFacter]: a folder a request names is at most 16 segments and 1,024 bytes, each segment of the
+// characters of a path (Q-RPM-41) and of the clients' variables, none of them "." or ".."; a leading and a trailing slash are dropped.
+func (f *Format) SetupRoot(root string) bool {
+	root = strings.Trim(root, "/")
+	if root == "" || len(root) > maxPathBytes {
+		return root == ""
+	}
+	segs := strings.Split(root, "/")
+	if len(segs) > maxDirs {
+		return false
+	}
+	for _, s := range segs {
+		if s == "" || s == "." || s == ".." || len(s) > maxSegmentBytes || !rootSegment.MatchString(rootVariable.ReplaceAllString(s, "")) {
+			return false
+		}
+	}
+	return true
+}
+
+// presetSetup is what the setup of a remote of a preset offers: the folders of its tree and the distribution's key file.
+type presetSetup struct {
+	roots []string
+	key   string
+}
+
+// presetRoots are the folders of a preset's tree a remote of it offers (R-RPM-025): each a root of every release and architecture the
+// tree holds, by the clients' variables, so that one .repo file serves every host; and the key file the distribution's release package
+// installs, for a remote that carries no upstream keys. False for an ID of no preset.
+func presetRoots(id string) (presetSetup, bool) {
+	el := func(release string) []string {
+		return []string{release + "/BaseOS/$basearch/os", release + "/AppStream/$basearch/os", release + "/CRB/$basearch/os"}
+	}
+	switch id {
+	case "rocky", "almalinux":
+		return presetSetup{roots: el("$releasever")}, true
+	case "centos-stream":
+		return presetSetup{roots: el("$stream")}, true
+	case "fedora":
+		return presetSetup{
+			roots: []string{"releases/$releasever/Everything/$basearch/os", "updates/$releasever/Everything/$basearch"},
+			key:   "file:///etc/pki/rpm-gpg/RPM-GPG-KEY-fedora-$releasever-$basearch",
+		}, true
+	case "epel":
+		return presetSetup{roots: []string{"$releasever/Everything/$basearch"}, key: "file:///etc/pki/rpm-gpg/RPM-GPG-KEY-EPEL-$releasever"}, true
+	case "opensuse":
+		return presetSetup{roots: []string{"tumbleweed/repo/oss", "distribution/leap/$releasever/repo/oss"}}, true
+	}
+	return presetSetup{}, false
+}
+
+// SetupFacts implements [formats.SetupFacter] (R-RPM-025, Q-RPM-72): the folder a client's address names and, for a remote, which keys
+// check it.
+//
+//   - A local repository of folder depth 0 is one root, its address; one of a depth offers the roots it has, and the reader names one
+//     until it has any.
+//   - A virtual repository offers its roots: those its last builds published and those its setting rpm.paths lists.
+//   - A remote of a preset offers the preset's roots; a remote of another upstream the reader names one, or its address is a root itself.
+//     A remote with upstream keys is checked by them (keys ""); one without by the distribution's own keys (keys "distribution") and,
+//     for Fedora and EPEL, the key file their release package installs (distributionKey).
+func (f *Format) SetupFacts(repo formats.SetupRepo) formats.SetupFacts {
+	set := SettingsOf(repo.Config)
+	var roots []string
+	keys, distKey := "", ""
+	switch repo.Class {
+	case formats.Local:
+		if set.Depth == 0 {
+			return formats.SetupFacts{Facts: map[string]string{}}
+		}
+		roots = withoutTop(repo.Units)
+	case formats.Virtual:
+		roots = withoutTop(append(slices.Clone(repo.Units), set.Paths...))
+	case formats.Remote:
+		roots = []string{}
+		if p, ok := presetOf(repo.URL); ok {
+			roots, distKey = slices.Clone(p.roots), p.key
+		}
+		if strings.TrimSpace(set.UpstreamKeys) == "" {
+			keys = "distribution"
+		}
+	}
+	root := strings.Trim(repo.Root, "/")
+	if root == "" && len(roots) > 0 {
+		root = roots[0]
+	}
+	facts := map[string]string{"rooted": "yes"}
+	if keys != "" {
+		facts["keys"] = keys
+	}
+	if distKey != "" {
+		facts["distributionKey"] = distKey
+	}
+	if root != "" {
+		facts["root"] = root + "/"
+		if rootVariable.MatchString(root) {
+			facts["publish"] = rootExample
+		}
+	} else if repo.Class == formats.Remote || slices.Contains(repo.Units, "") {
+		// A remote of another upstream is read at its address when the reader names no folder: its URL may be a root itself (H-4127).
+		// A virtual whose local member has depth 0 has the top as a root.
+		delete(facts, "rooted")
+	}
+	return formats.SetupFacts{Roots: roots, Root: root, Facts: facts}
+}
+
+var _ formats.SetupFacter = (*Format)(nil)
+
+// withoutTop is the distinct folders of a list, in its order, without the top ("" for the depth 0), which a screen offers as the empty
+// field.
+func withoutTop(units []string) []string {
+	out := []string{}
+	for _, u := range units {
+		if u = strings.Trim(u, "/"); u != "" && !slices.Contains(out, u) {
+			out = append(out, u)
+		}
+	}
+	return out
+}
+
+// presetOf is the preset whose tree a remote's upstream URL is, compared without a trailing slash.
+func presetOf(url string) (presetSetup, bool) {
+	url = strings.TrimSuffix(url, "/")
+	for _, p := range upstreamPresets() {
+		if strings.TrimSuffix(p.URL, "/") == url {
+			return presetRoots(p.ID)
+		}
+	}
+	return presetSetup{}, false
+}

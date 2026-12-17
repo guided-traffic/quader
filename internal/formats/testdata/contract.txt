@@ -71,6 +71,7 @@ formats.Capabilities: field Remote RemoteCaps
 formats.Capabilities: field RemovalLocker RemovalLocker
 formats.Capabilities: field ScreenPublisher ScreenPublisher
 formats.Capabilities: field ServeFacts ServeFactsKeyer
+formats.Capabilities: field SetupFacter SetupFacter
 formats.Capabilities: field SignatureCarriers SignatureCarriers
 formats.Capabilities: field SignatureCoverage SignatureCoverage
 formats.Capabilities: field SignaturePublishers SignaturePublishers
@@ -737,6 +738,7 @@ formats.SetupData: field Bastion bool
 formats.SetupData: field BoundHost string
 formats.SetupData: field BoundHostPrivate bool
 formats.SetupData: field Endpoint string
+formats.SetupData: field Facts map[string]string
 formats.SetupData: field ImagePrefix string
 formats.SetupData: field Key string
 formats.SetupData: field LocalPrefixes []string
@@ -746,6 +748,16 @@ formats.SetupData: field Repository string
 formats.SetupData: field RequiresAuth bool
 formats.SetupData: field Username string
 formats.SetupData: field Variant string
+formats.SetupFacter: method SetupFacts(SetupRepo) SetupFacts
+formats.SetupFacter: method SetupRoot(string) bool
+formats.SetupFacts: field Facts map[string]string
+formats.SetupFacts: field Root string
+formats.SetupFacts: field Roots []string
+formats.SetupRepo: field Class Class
+formats.SetupRepo: field Config json.RawMessage
+formats.SetupRepo: field Root string
+formats.SetupRepo: field URL string
+formats.SetupRepo: field Units []string
 formats.SetupTemplate: field Classes []Class
 formats.SetupTemplate: field Client string
 formats.SetupTemplate: field Examples []string
@@ -1662,6 +1674,7 @@ discover.SearchHintNuGetNoSearch: value SearchHint = "nugetNoSearch"
 discover.SearchHintNuGetSearch: value SearchHint = "nugetSearch"
 discover.SearchHintOCIRegistry: value SearchHint = "ociRegistry"
 discover.SearchHintQuay: value SearchHint = "quay"
+discover.SearchHintRpmIndex: value SearchHint = "rpmIndex"
 discover.SearchIndex: value SearchKind = "index"
 discover.SearchNone: value SearchKind = "none"
 discover.SearchUpstream: value SearchKind = "upstream"

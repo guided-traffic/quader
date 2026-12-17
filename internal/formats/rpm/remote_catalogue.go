@@ -86,7 +86,7 @@ func newestFirst(rs []rows.RemotePackage) {
 // CatalogueCaps implements [discover.Catalogue].
 func (remoteAdapter) CatalogueCaps(context.Context, discover.Upstream) (discover.CatalogueCaps, error) {
 	return discover.CatalogueCaps{
-		Search: discover.SearchIndex, SearchHint: discover.SearchHintCondaIndex,
+		Search: discover.SearchIndex, SearchHint: discover.SearchHintRpmIndex,
 		LevelsReason: "a remote's tree has roots of every release and architecture; the catalogue lists packages by name", Sizes: "perVersion",
 	}, nil
 }

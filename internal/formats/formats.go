@@ -539,6 +539,9 @@ type Capabilities struct {
 	// PackagePrefixer cuts the prefixes of a repository's packages that the format's setup names ([SetupData.LocalPrefixes],
 	// api-and-ui.md R-API-030); nil for a format whose setup names none.
 	PackagePrefixer PackagePrefixer
+	// SetupFacter reads what a repository's setup snippets depend on beyond its address ([SetupData.Facts], formats/rpm.md R-RPM-025,
+	// ADR-707); nil for a format whose snippets depend on the address alone.
+	SetupFacter SetupFacter
 }
 
 // CapabilitiesOf reads the capabilities off a format. It is the one function of the
@@ -640,6 +643,7 @@ func CapabilitiesOf(f Format) Capabilities {
 	if pp, ok := f.(PackagePrefixer); ok {
 		c.PackagePrefixer = pp
 	}
+	c.SetupFacter, _ = f.(SetupFacter)
 	if ra := f.Remote(); ra != nil {
 		c.Remote.Discovery, _ = ra.(Discoverer)
 		c.Remote.Fill, _ = ra.(FillInspector)

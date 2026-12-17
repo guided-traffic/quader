@@ -9,6 +9,56 @@ import (
 	"context"
 )
 
+const rpmDescribe = `-- name: RpmDescribe :many
+SELECT version_id, path, root, arch, source, sha256, size, primary_xml, other_xml
+FROM rpm_packages
+WHERE version_id = ANY($1::bigint[]) AND state = 'live'
+ORDER BY version_id, arch, path
+`
+
+type RpmDescribeRow struct {
+	VersionID  int64
+	Path       string
+	Root       string
+	Arch       string
+	Source     bool
+	Sha256     []byte
+	Size       int64
+	PrimaryXml []byte
+	OtherXml   []byte
+}
+
+// The live rows of package versions with the frames the version screens read (R-RPM-026), by version, architecture and path.
+func (q *Queries) RpmDescribe(ctx context.Context, versionIds []int64) ([]RpmDescribeRow, error) {
+	rows, err := q.db.Query(ctx, rpmDescribe, versionIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RpmDescribeRow{}
+	for rows.Next() {
+		var i RpmDescribeRow
+		if err := rows.Scan(
+			&i.VersionID,
+			&i.Path,
+			&i.Root,
+			&i.Arch,
+			&i.Source,
+			&i.Sha256,
+			&i.Size,
+			&i.PrimaryXml,
+			&i.OtherXml,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const rpmDropPackages = `-- name: RpmDropPackages :exec
 DELETE FROM rpm_packages WHERE repo_id = $1::bigint AND item_id = ANY($2::bigint[])
 `

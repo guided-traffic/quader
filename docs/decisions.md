@@ -14544,6 +14544,30 @@ the file a client reads first.
 **Spec:** [architecture.md](spec/architecture.md) R-ARCH-008; [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-024;
 [formats/rpm.md](spec/formats/rpm.md) R-RPM-018.
 
+### ADR-707 · The format contract gains what a format's setup reads of a repository
+
+**Status:** Decided by the development agent on 2026-12-17, building package RPM-11
+([Q-ARCH-1346](spec/architecture.md#q-arch-1346--a-formats-setup-can-read-the-folders-and-settings-of-the-repository-it-is-for)). An
+addition: `ContractVersion` stays where it stands.
+
+**Context.** A dnf or zypper client reads an RPM repository at one of its folders, and the key it checks follows the repository's class
+and, for a remote, its settings. The setup snippets saw the repository's address alone. An RPM remote's upstream search reused Conda's
+hint, whose sentence names a channel.
+
+**Decision.** The optional interface `SetupFacter` (`SetupFacts`, `SetupRoot`), found by `CapabilitiesOf`, reads a `SetupRepo` (class,
+upstream URL, stored settings, the units of the index state, the requested folder) and answers `SetupFacts` (the folders to pick from,
+the chosen one, named facts). `SetupData.Facts` carries the facts to every template and guide section. `discover.SearchHintRpmIndex`
+(`rpmIndex`) joins the hints and the API's `searchHint` enum; RPM's `CatalogueCaps` names it.
+
+**Consequences.** `internal/formats/testdata/contract.txt` records the types, the field and the constant. The client setup takes the
+query parameter `root` and answers `root` and `roots`. No other format implements the interface. No migration.
+
+**Alternatives considered.** RPM's own fields in `SetupData`: the contract would carry one format's words. A placeholder folder in every
+snippet: the plain path would start with a value the reader must look up.
+
+**Spec:** [spec/formats/rpm.md](spec/formats/rpm.md) R-RPM-025, Q-RPM-60, Q-RPM-72; [spec/architecture.md](spec/architecture.md)
+R-ARCH-008, Q-ARCH-1346; [spec/api-and-ui.md](spec/api-and-ui.md) R-API-030, Q-API-609.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -14773,10 +14797,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-245 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
+246 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-API: 245 questions</summary>
+<summary>Q-API: 246 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15024,6 +15048,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-597](spec/api-and-ui.md#q-api-597--a-preset-and-a-well-known-repository-carry-the-terms-that-bind-their-address) | A preset and a well-known repository carry the terms that bind their address | Decided by the development agent on 2026-12-17 (package CONDA-8) | (a) `UpstreamPreset.terms` and `UpstreamRepository.terms`, both from the address's host (Q-REPO-651), absent without terms | — |
 | [Q-API-600](spec/api-and-ui.md#q-api-600--the-signing-keys-and-the-index-state-carry-alpines-rsa-keys-and-directories) | The signing keys and the index state carry Alpine's RSA keys and directories | Decided by the development agent on 2026-12-17 | (a) `kind` is `openpgp` or `rsa`; `signedBy` takes either fingerprint form; `unit` up to 512 characters | — |
 | [Q-API-601](spec/api-and-ui.md#q-api-601--the-test-of-an-unsaved-upstream-takes-the-formats-settings-member) | The test of an unsaved upstream takes the format's settings member | Decided by the development agent on 2026-12-17 | (a) A member `settings`: the format's member as `RepositorySettings` names it, validated as at a create with its errors below `/settings`; a preset's URL brings the preset's member; a format without a member answers `422 not_applicable` at `/settings` | — |
+| [Q-API-609](spec/api-and-ui.md#q-api-609--the-client-setup-takes-the-folder-a-client-reads) | The client setup takes the folder a client reads | Decided by the development agent on 2026-12-17 | (a) A query `root`, checked by the format; the answer's `root` and `roots` for a format that declares the capability ([architecture.md](spec/architecture.md) Q-ARCH-1346), absent for every other; `root` for another format answers `400 malformed_request` | [ADR-707](#adr-707--the-format-contract-gains-what-a-formats-setup-reads-of-a-repository) |
 | [Q-API-610](spec/api-and-ui.md#q-api-610--a-signing-key-of-the-kind-rsa-names-its-key-id) | A signing key of the kind rsa names its key id | Decided by the development agent on 2026-12-17 | (a) `keyId`, 32 lower-case hexadecimal digits for `rsa`, null for `openpgp` | — |
 
 </details>
@@ -15100,10 +15125,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-368 questions on [spec/architecture.md](spec/architecture.md).
+369 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 368 questions</summary>
+<summary>Q-ARCH: 369 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15475,6 +15500,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1338](spec/architecture.md#q-arch-1338--the-contract-gains-a-documents-spellings-a-stored-documents-deletion-and-the-search-hint-cargosearch-as-additions) | The contract gains a document's spellings, a stored document's deletion and the search hint `cargoSearch`, as additions | Decided by the development agent on 2026-12-17 (package CARGO-6) | (a) Two optional interfaces and one list value, added; `ContractVersion` stays 27 | [ADR-701](#adr-701--the-format-contract-gains-the-spellings-of-a-package-document-the-deletion-of-a-stored-document-and-cargos-search-hint) |
 | [Q-ARCH-1339](spec/architecture.md#q-arch-1339--the-stage-signature-reads-a-detached-signature-beside-the-probes-file) | The stage Signature reads a detached signature beside the probe's file | Decided by the development agent on 2026-12-17 (package RPM-7) | (a), recorded as [ADR-704](#adr-704--the-connection-tests-stage-signature-reads-a-detached-signature-beside-the-probes-file). | [ADR-704](#adr-704--the-connection-tests-stage-signature-reads-a-detached-signature-beside-the-probes-file) |
 | [Q-ARCH-1342](spec/architecture.md#q-arch-1342--register-refuses-a-format-whose-remote-cannot-answer-the-shadowing-check) | Register refuses a format whose remote cannot answer the shadowing check | Decided by the development agent on 2026-12-17 | (a) `Register` refuses a format with package names, `NoPackageDocument` and the classes `remote` and `virtual` whose remote adapter does not implement `NameServer`, with a message naming what is missing | [ADR-699](#adr-699--register-refuses-a-format-whose-remote-cannot-answer-the-shadowing-check) |
+| [Q-ARCH-1346](spec/architecture.md#q-arch-1346--a-formats-setup-can-read-the-folders-and-settings-of-the-repository-it-is-for) | A format's setup can read the folders and settings of the repository it is for | Decided by the development agent on 2026-12-17 (package RPM-11) | (a) An optional interface reads the class, the upstream URL, the stored settings and the index's units, and answers the folders to pick from and named facts a template reads with `index` | [ADR-337](#adr-337--the-format-contract-gains-the-deploy-through-files-that-a-format-publishes-itself), [ADR-707](#adr-707--the-format-contract-gains-what-a-formats-setup-reads-of-a-repository) |
 
 </details>
 
@@ -19168,10 +19194,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-69 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+74 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 69 questions</summary>
+<summary>Q-RPM: 74 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19232,7 +19258,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-57](spec/formats/rpm.md#q-rpm-57--the-parse-fetches-primary-through-the-remote-and-changes-a-roots-rows-in-one-transaction) | The parse fetches `primary` through the remote and changes a root's rows in one transaction | Decided by the development agent on 2026-12-17 while building RPM-6 | (a) `primary` through the remote engine as an artifact (held to its name and the snapshot, cached), the rows replaced in one transaction that fails when the snapshot changed meanwhile, then every stored package whose SHA-256 the new rows contradict removed | — |
 | [Q-RPM-58](spec/formats/rpm.md#q-rpm-58--the-shadowing-lookup-reads-the-roots-a-virtuals-rpmpaths-names) | The shadowing lookup reads the roots a virtual's `rpm.paths` names | Decided by the development agent on 2026-12-17 while building RPM-6 | (a) The rows of the roots `rpm.paths` names; no paths, no name served; a root not parsed or not stored answers "not known" and makes the job fetch and parse it | — |
 | [Q-RPM-59](spec/formats/rpm.md#q-rpm-59--a-cached-package-is-a-version-the--of-its-row-else-of-its-file-name) | A cached package is a version: the `<EVR>` of its row, else of its file name | Decided by the development agent on 2026-12-17 while building RPM-6 | (a) The name and `<EVR>` of the row at the path, else what the file name says; a file neither names is stored without a version; the version goes with its lead file | — |
-| [Q-RPM-60](spec/formats/rpm.md#q-rpm-60--the-catalogue-is-the-parsed-rows-its-search-hint-is-the-one-of-a-read-index) | The catalogue is the parsed rows; its search hint is the one of a read index | Decided by the development agent on 2026-12-17 while building RPM-6 | (a) Names and versions from the rows of every root held, the newest `<EVR>` first; the hint `condaIndex`, "a word of a package's name, over the indexes Quader read" | — |
+| [Q-RPM-60](spec/formats/rpm.md#q-rpm-60--the-catalogue-is-the-parsed-rows-its-search-hint-is-rpms-own) | The catalogue is the parsed rows; its search hint is RPM's own | Decided by the development agent on 2026-12-17 while building RPM-6, revised the same day while building RPM-11 | (b), as RPM-11 changes the API and the translations anyway. | [ADR-707](#adr-707--the-format-contract-gains-what-a-formats-setup-reads-of-a-repository) |
 | [Q-RPM-61](spec/formats/rpm.md#q-rpm-61--the-presets-carry-their-distributions-release-keys-embedded-and-pinned) | The presets carry their distributions' release keys, embedded and pinned | Decided by the development agent on 2026-12-17 while building RPM-7 | (a) The keys of the releases a preset serves, embedded as published, each fingerprint pinned by a test that fails 90 days before an expiry | — |
 | [Q-RPM-62](spec/formats/rpm.md#q-rpm-62--opensuses-preset-names-the-host-that-serves-every-file-itself) | openSUSE's preset names the host that serves every file itself | Decided by the development agent on 2026-12-17 while building RPM-7 | (a) The URL `https://downloadcontentcdn.opensuse.org/`, no further host | — |
 | [Q-RPM-63](spec/formats/rpm.md#q-rpm-63--the-connection-test-reads-repomdxml-and-its-signature-in-the-stage-signature) | The connection test reads repomd.xml and its signature in the stage Signature | Decided by the development agent on 2026-12-17 while building RPM-7 | (a) The verifier reads the whole `repomd.xml` and the `.asc` the stage asks beside it ([architecture.md](spec/architecture.md) Q-ARCH-1339), with the check of the remote's snapshot; hints only for a web page and for a URL that is no root | [ADR-704](#adr-704--the-connection-tests-stage-signature-reads-a-detached-signature-beside-the-probes-file) |
@@ -19244,6 +19270,11 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-69](spec/formats/rpm.md#q-rpm-69--a-write-to-a-virtual-is-the-dispatchers-redirect-to-its-deploy-target) | A write to a virtual is the dispatcher's redirect to its deploy target | Decided by the development agent on 2026-12-17 while building RPM-8 | (a) The write routes serve local alone; the dispatcher sends a write to a virtual to its deploy target, `405` without one (R-REPO-021), as Debian's | — |
 | [Q-RPM-70](spec/formats/rpm.md#q-rpm-70--a-root-the-upstream-lacks-is-recorded-for-the-remotes-period-of-a-missing-file) | A root the upstream lacks is recorded for the remote's period of a missing file | Decided by the development agent on 2026-12-17 while building RPM-8 | (a) A `404` for the root's `repomd.xml` is recorded with the time of its next check, `remote.cache.notFoundTtlSeconds` and at least 60 s; the lookup counts the root as serving nothing until then; a snapshot stored later removes the record; the virtual publishes the root empty | — |
 | [Q-RPM-71](spec/formats/rpm.md#q-rpm-71--any-other-path-of-a-virtual-is-its-first-members-document) | Any other path of a virtual is its first member's document | Decided by the development agent on 2026-12-17 while building RPM-8 | (a) The resolver's first match over the members' documents: a local member's attached document, a remote member's file of its period | — |
+| [Q-RPM-72](spec/formats/rpm.md#q-rpm-72--the-setup-names-the-folder-the-reader-picks-among-the-repositorys) | The setup names the folder the reader picks among the repository's | Decided by the development agent on 2026-12-17 while building RPM-11 | (a) The API takes the folder (`root`); the format offers the repository's folders: its index's units, a virtual's `rpm.paths`, a preset's roots with dnf's variables; the one published last first | [ADR-707](#adr-707--the-format-contract-gains-what-a-formats-setup-reads-of-a-repository) |
+| [Q-RPM-73](spec/formats/rpm.md#q-rpm-73--the-screens-upload-sends-the-package-to-the-protocols-route) | The screen's upload sends the package to the protocol's route | Decided by the development agent on 2026-12-17 while building RPM-11 | (a) The upload token's address is the protocol's base; the dialog appends the folder and the file's name and sends a `PUT` there | — |
+| [Q-RPM-74](spec/formats/rpm.md#q-rpm-74--a-version-is-described-by-its-first-binary-package) | A version is described by its first binary package | Decided by the development agent on 2026-12-17 while building RPM-11 | (a) The facts of the first binary package by architecture, its requirements and provides named with that architecture; the five newest changelog entries; read from the stored entries of primary and other, no file opened | — |
+| [Q-RPM-75](spec/formats/rpm.md#q-rpm-75--the-key-panel-shows-the-command-that-fetches-the-key-file-again) | The key panel shows the command that fetches the key file again | Decided by the development agent on 2026-12-17 while building RPM-11 | (a) While a next key is announced, the panel shows the setup's fetch of the key file and zypper's `rpm --import` | — |
+| [Q-RPM-76](spec/formats/rpm.md#q-rpm-76--the-repositorys-roots-stand-in-its-index-panel-its-packages-are-one-list) | The repository's roots stand in its index panel; its packages are one list | Decided by the development agent on 2026-12-17 while building RPM-11 | (a) The package list stays one list by name; the roots stand in the index panel with their state, and a version's files name their roots | — |
 
 </details>
 
@@ -20048,10 +20079,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1147 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1149 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1147 questions</summary>
+<summary>Q-UI: 1149 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21197,6 +21228,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2356](spec/api-and-ui.md#q-ui-2356--a-label-and-its-count-never-part-a-no-break-space-after-the-colon) | A label and its count never part: a no-break space after the colon | Decided by the development agent on 2026-12-17 | (a) A no-break space after the label's colon, in the text, and the lint names a plain one | — |
 | [Q-UI-2357](spec/api-and-ui.md#q-ui-2357--an-action-or-a-list-in-a-card-stands-a-paragraphs-space-under-the-box-before-it) | An action or a list in a card stands a paragraph's space under the box before it | Decided by the development agent on 2026-12-17 | (a) The button stands in a paragraph, as **Load more** of a list does, the progress with a paragraph's margins, the tasks' head with the space a heading keeps | — |
 | [Q-UI-2358](spec/api-and-ui.md#q-ui-2358--which-of-the-three-faults-a-check-finds) | Which of the three faults a check finds | Decided by the development agent on 2026-12-17 | the two checks of the table. | — |
+| [Q-UI-2359](spec/api-and-ui.md#q-ui-2359--the-setup-page-asks-for-the-folder-where-a-format-reads-one) | The setup page asks for the folder where a format reads one | Decided by the development agent on 2026-12-17 | (a) A text field beside the client's choice, with the answer's `roots` offered, the one named in it, a folder typed kept in the page's address (`?folder=`) and its shape checked before it is asked | — |
+| [Q-UI-2360](spec/api-and-ui.md#q-ui-2360--a-virtuals-settings-of-its-members-stand-under-members) | A virtual's settings of its members stand under Members | Decided by the development agent on 2026-12-17 | (a) The format's settings renderer shows the named members of the schema under Members, once a remote member is chosen, and the advanced settings leave them out | — |
 | [Q-UI-2364](spec/api-and-ui.md#q-ui-2364--apks-two-clients-are-named-by-their-distribution) | apk's two clients are named by their distribution | Decided by the development agent on 2026-12-17 | (a) "apk (Alpine Linux)" and "apk (OpenWrt)", tabs **Alpine** and **OpenWrt** | — |
 | [Q-UI-2365](spec/api-and-ui.md#q-ui-2365--the-signing-keys-panel-speaks-the-kind-of-the-formats-keys) | The signing keys panel speaks the kind of the format's keys | Decided by the development agent on 2026-12-17 | (a) By the list's `kind`: for `rsa` the address of the primary key's file and, during a rotation, the next key's, each with **Copy**; each key's PEM block as **Public key**, not OpenPGP's **Public certificate**; the key id beside the fingerprint; **PEM private key** and the rsa rules in the refusal | — |
 | [Q-UI-2366](spec/api-and-ui.md#q-ui-2366--the-index-panel-names-apks-units-directories-with-their-package-counts) | The index panel names apk's units directories, with their package counts | Decided by the development agent on 2026-12-17 | (a) **Directory**, "Architecture directories of this repository", a column **Packages** after the state, shown where the units carry a count | — |

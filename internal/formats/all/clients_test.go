@@ -30,7 +30,7 @@ func TestR_API_053_EveryFormatNamesItsClients(t *testing.T) {
 		"maven":       {"maven", "gradle"},     // Gradle reads and publishes through the same URL (formats/maven.md R-MVN-019, R-MVN-020)
 		"apk":         {"apk", "apk-openwrt"},  // one program in two distributions (formats/alpine.md R-APK-021)
 		"conda":       nil,                     // conda, mamba and pixi come with their snippets (formats/conda.md R-CONDA-021, package CONDA-11)
-		"rpm":         nil,                     // dnf, yum and zypper come with their snippets (formats/rpm.md R-RPM-025, package RPM-11)
+		"rpm":         {"dnf", "zypper"},       // dnf and yum read one .repo file (formats/rpm.md R-RPM-025)
 		"cargo":       {"cargo"},               // Cargo reads, publishes and yanks through one registry (formats/cargo.md R-CARGO-022)
 	}
 	seen := map[formats.ID]bool{}

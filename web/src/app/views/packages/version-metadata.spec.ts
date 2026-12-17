@@ -7,9 +7,13 @@ import {
   npmFacts,
   nugetDependencies,
   nugetRepository,
+  rpmChangelog,
+  rpmDependencies,
+  rpmFacts,
   terraformFacts,
   terraformPlatforms,
 } from './version-metadata';
+import { formatSize } from '../../features/packages/format-size';
 
 /*
  * What each format feeds the blocks of a version's general properties (R-UI-221): the dependency groups in the format's words, the facts
@@ -113,5 +117,48 @@ describe('The facts of a version, per format (R-UI-221)', () => {
     const start = performance.now();
     nugetRepository({ repositoryUrl: url, repositoryBranch: 'main' });
     expect(performance.now() - start).toBeLessThan(100);
+  });
+
+  it('R-RPM-026 an RPM version names its architectures, build and source, its requirements of one architecture and its newest changes', () => {
+    const m = {
+      describedArch: 'x86_64',
+      architectures: ['src', 'x86_64'],
+      buildTime: '2026-01-01T00:00:00Z',
+      sourceRpm: 'hello-1.0-1.el10.src.rpm',
+      installedSize: 2048,
+      vendor: 7,
+      requires: [
+        { name: 'bash', op: '>=', version: '4.0' },
+        { name: '/bin/sh', op: '', version: '' },
+      ],
+      provides: [{ name: 'hello', op: '=', version: '1.0-1.el10' }],
+      changelog: [
+        {
+          author: 'Ada <ada@example.org> - 1.0-1',
+          date: '2026-01-02T00:00:00Z',
+          text: '- First.\n',
+        },
+      ],
+    };
+    expect(rpmFacts(m).map((f) => f[0])).toEqual([
+      'Architectures',
+      'Built',
+      'Source package',
+      'Installed size',
+    ]);
+    expect(rpmFacts(m)[3]![1]).toBe(formatSize(2048));
+    expect(lines(rpmDependencies(m))).toEqual([
+      ['Requires (x86_64)', 'bash >= 4.0', '/bin/sh'],
+      ['Provides (x86_64)', 'hello = 1.0-1.el10'],
+    ]);
+    expect(rpmChangelog(m)).toEqual([
+      {
+        date: expect.any(String),
+        at: '2026-01-02T00:00:00Z',
+        author: 'Ada <ada@example.org> - 1.0-1',
+        text: '- First.',
+      },
+    ]);
+    expect(rpmDependencies({})).toEqual([]);
   });
 });

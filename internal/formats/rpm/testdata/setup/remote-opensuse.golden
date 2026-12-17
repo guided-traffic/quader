@@ -1,0 +1,29 @@
+## dnf.remote.configure
+sudo install -m 0600 /dev/null /etc/yum.repos.d/quader-web-rpm-opensuse.repo
+sudo tee /etc/yum.repos.d/quader-web-rpm-opensuse.repo >/dev/null <<'REPO'
+[quader-web-rpm-opensuse]
+name=quader web/rpm-opensuse
+baseurl=https://quader.example.com/api/rpm/web/rpm-opensuse/tumbleweed/repo/oss/
+repo_gpgcheck=0
+gpgcheck=1
+skip_if_unavailable=0
+metadata_expire=300
+REPO
+printf 'username=%s\npassword=%s\n' quader "${QUADER_TOKEN}" | sudo tee -a /etc/yum.repos.d/quader-web-rpm-opensuse.repo >/dev/null
+## zypper.remote.configure
+sudo install -m 0600 /dev/null /etc/zypp/credentials.d/quader-web-rpm-opensuse
+printf 'username=%s\npassword=%s\n' quader "${QUADER_TOKEN}" | sudo tee /etc/zypp/credentials.d/quader-web-rpm-opensuse >/dev/null
+sudo tee /etc/zypp/repos.d/quader-web-rpm-opensuse.repo >/dev/null <<'REPO'
+[quader-web-rpm-opensuse]
+name=quader web/rpm-opensuse
+enabled=1
+autorefresh=1
+type=rpm-md
+baseurl=https://quader.example.com/api/rpm/web/rpm-opensuse/tumbleweed/repo/oss/?credentials=quader-web-rpm-opensuse
+repo_gpgcheck=1
+pkg_gpgcheck=1
+REPO
+## dnf.install
+sudo dnf install <package>
+## zypper.install
+sudo zypper install <package>

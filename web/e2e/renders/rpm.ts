@@ -1,0 +1,522 @@
+import { createHash } from 'node:crypto';
+import { APIRequestContext, Page, expect } from '@playwright/test';
+import { answer, read, Schema } from './answer';
+import { locale } from './paths';
+import { expectStatus, patient } from './seed';
+import { ui } from '../texts';
+
+/*
+ * The RPM repositories of the renders (formats/rpm.md R-RPM-026): a local repository of folder depth 2, a remote of Rocky Linux that is
+ * never fetched, and a virtual repository over both. The seed uploads one package of the platform team through the protocol's route, as
+ * dnf's users publish with curl: each file a few hundred bytes, a header with the tags the version page shows and a payload of a few
+ * bytes (rpm reads its header and would refuse to install it, as internal/formats/rpm/rpmtest writes them).
+ *
+ *   el9/x86_64            acme-collector 1.2.0-1.el9 and 1.3.0-1.el9
+ *   el10/x86_64           acme-collector 1.3.0-1.el10
+ *   el10/x86_64/debug     acme-collector-debuginfo 1.3.0-1.el10, below the depth: the root el10/x86_64 lists it
+ *   el10/aarch64          acme-collector 1.3.0-1.el10
+ *   el10/src              acme-collector 1.3.0-1.el10, the source package
+ *
+ * The virtual repository serves no root of the remote (`rpm.paths` empty): a root of the remote would make its index job ask Rocky
+ * Linux's mirror, and a pass of the renders asks no host outside the machine (Q-UI-2149).
+ */
+
+/** The repositories of the platform team. */
+export const rpmRepos = { local: 'rpm-internal', remote: 'rocky', virtual: 'el' } as const;
+
+/** The package as the screens open it. */
+export const rpmPackage = {
+  format: 'rpm',
+  name: 'acme-collector',
+  repo: rpmRepos.local,
+  versions: ['1.2.0-1.el9', '1.3.0-1.el10'],
+} as const;
+
+/** The folder the upload walk sends to, and the file it sends: a replay of the seed's bytes, which adds nothing. */
+export const rpmUploadFile = {
+  folder: 'el10/x86_64',
+  name: 'acme-collector-1.3.0-1.el10.x86_64.rpm',
+} as const;
+
+interface Entry {
+  readonly tag: number;
+  readonly type: number;
+  readonly data: Buffer;
+  readonly count: number;
+}
+
+const INT16 = 3;
+const INT32 = 4;
+const STRING = 6;
+const BIN = 7;
+const STRING_ARRAY = 8;
+
+const str = (tag: number, s: string): Entry => ({
+  tag,
+  type: STRING,
+  data: Buffer.from(`${s}\0`),
+  count: 1,
+});
+const strs = (tag: number, ss: readonly string[]): Entry => ({
+  tag,
+  type: STRING_ARRAY,
+  data: Buffer.from(ss.map((s) => `${s}\0`).join('')),
+  count: ss.length,
+});
+function int32(tag: number, vs: readonly number[]): Entry {
+  const data = Buffer.alloc(4 * vs.length);
+  vs.forEach((v, i) => data.writeUInt32BE(v >>> 0, 4 * i));
+  return { tag, type: INT32, data, count: vs.length };
+}
+function int16(tag: number, vs: readonly number[]): Entry {
+  const data = Buffer.alloc(2 * vs.length);
+  vs.forEach((v, i) => data.writeUInt16BE(v, 2 * i));
+  return { tag, type: INT16, data, count: vs.length };
+}
+const align = (type: number): number => (type === INT16 ? 2 : type === INT32 ? 4 : 1);
+
+/** A header structure of the entries, sorted by tag, with its immutable region (62 a signature header, 63 a header), as rpm writes it. */
+function header(region: number, entries: readonly Entry[]): Buffer {
+  const sorted = [...entries].sort((a, b) => a.tag - b.tag);
+  const n = sorted.length + 1;
+  const index: Buffer[] = [];
+  const store: Buffer[] = [];
+  let size = 0;
+  const indexEntry = (tag: number, type: number, offset: number, count: number): Buffer => {
+    const b = Buffer.alloc(16);
+    b.writeUInt32BE(tag, 0);
+    b.writeUInt32BE(type, 4);
+    b.writeUInt32BE(offset >>> 0, 8);
+    b.writeUInt32BE(count, 12);
+    return b;
+  };
+  for (const e of sorted) {
+    const pad = (align(e.type) - (size % align(e.type))) % align(e.type);
+    store.push(Buffer.alloc(pad));
+    size += pad;
+    index.push(indexEntry(e.tag, e.type, size, e.count));
+    store.push(e.data);
+    size += e.data.length;
+  }
+  const trailer = indexEntry(region, BIN, -16 * n, 16);
+  index.unshift(indexEntry(region, BIN, size, 16));
+  store.push(trailer);
+  size += 16;
+  const intro = Buffer.from([0x8e, 0xad, 0xe8, 0x01, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+  intro.writeUInt32BE(n, 8);
+  intro.writeUInt32BE(size, 12);
+  return Buffer.concat([intro, ...index, ...store]);
+}
+
+/** The 96 bytes of a lead. */
+function lead(name: string, source: boolean): Buffer {
+  const b = Buffer.alloc(96);
+  Buffer.from([0xed, 0xab, 0xee, 0xdb, 3, 0]).copy(b);
+  if (source) b[7] = 1;
+  b[9] = 1;
+  Buffer.from(name).subarray(0, 65).copy(b, 10);
+  b[77] = 1;
+  b[79] = 5;
+  return b;
+}
+
+const LESS = 2;
+const GREATER = 4;
+const EQUAL = 8;
+
+/** A package of the seed: its name, its EVR's parts and its architecture. */
+interface RpmSpec {
+  readonly name: string;
+  readonly version: string;
+  readonly release: string;
+  readonly arch: string;
+}
+
+const DAY = 86_400;
+/** The dates of the changelog's entries and of the builds, fixed so that a second seed writes the same bytes. */
+const T = { v120: 1_780_000_000, v130: 1_786_000_000 } as const;
+
+/** The changelog of a version, newest first, as rpmbuild writes it from the spec's %changelog. */
+function changelog(version: string): { time: number; name: string; text: string }[] {
+  const entries = [
+    {
+      time: T.v130,
+      name: `Platform Team <platform@example.invalid> - 1.3.0-1`,
+      text: '- Collect the open ports of every network namespace\n- Send the facts every five minutes instead of every ten\n- Read the proxy from /etc/sysconfig/acme-collector',
+    },
+    {
+      time: T.v120,
+      name: `Platform Team <platform@example.invalid> - 1.2.0-1`,
+      text: '- Report the installed kernel modules\n- Drop the support for Enterprise Linux 8',
+    },
+    {
+      time: T.v120 - 40 * DAY,
+      name: `Ada Lovelace <ada@example.invalid> - 1.1.0-1`,
+      text: '- First package for Enterprise Linux 9',
+    },
+  ];
+  return entries.filter((e) => version !== '1.2.0' || e.time <= T.v120);
+}
+
+/** The bytes of a package: a lead, a signature header with the header's SHA-256 and the sizes, a header and a payload of a few bytes. */
+export function rpm(spec: RpmSpec): Buffer {
+  const { name, version, release, arch } = spec;
+  const source = arch === 'src';
+  const debug = name.endsWith('-debuginfo');
+  const evr = `${version}-${release}`;
+  const log = changelog(version);
+  const entries: Entry[] = [
+    str(1000, name),
+    str(1001, version),
+    str(1002, release),
+    str(1022, source ? 'x86_64' : arch),
+    str(
+      1004,
+      debug
+        ? 'Debug information for package acme-collector'
+        : 'Collects the host facts of the platform dashboards',
+    ),
+    str(
+      1005,
+      debug
+        ? 'This package provides debug information for package acme-collector.'
+        : 'The collector of the platform team reads the host facts, the installed packages and the open ports of a machine and sends them ' +
+            'to the platform dashboards.\n\nIt runs as a systemd service under its own user and needs no privileges beyond reading /proc and /etc.',
+    ),
+    str(1014, 'Apache-2.0'),
+    str(1020, 'https://git.example.invalid/platform/acme-collector'),
+    str(1007, 'build-03.example.invalid'),
+    str(1011, 'Example Company'),
+    str(1015, 'Platform Team <platform@example.invalid>'),
+    str(1016, debug ? 'Development/Debug' : 'System Environment/Daemons'),
+    int32(1006, [version === '1.2.0' ? T.v120 : T.v130]),
+    int32(1009, [debug ? 1_843_200 : 4_718_592]),
+    int32(
+      1080,
+      log.map((e) => e.time),
+    ),
+    strs(
+      1081,
+      log.map((e) => e.name),
+    ),
+    strs(
+      1082,
+      log.map((e) => e.text),
+    ),
+  ];
+  if (source) entries.push(int32(1106, [1]));
+  else entries.push(str(1044, `acme-collector-${evr}.src.rpm`));
+  const requires: [string, number, string][] = source
+    ? [
+        ['golang', GREATER | EQUAL, '1.24'],
+        ['systemd-rpm-macros', 0, ''],
+      ]
+    : debug
+      ? []
+      : [
+          ['/bin/sh', 0, ''],
+          ['glibc', GREATER | EQUAL, '2.34'],
+          ['systemd', 0, ''],
+          ['openssl-libs', LESS, '4'],
+          [`config(acme-collector)`, EQUAL, evr],
+        ];
+  const provides: [string, number, string][] = source
+    ? []
+    : debug
+      ? [[`acme-collector-debuginfo(${arch === 'aarch64' ? 'aarch-64' : 'x86-64'})`, EQUAL, evr]]
+      : [
+          ['acme-collector', EQUAL, evr],
+          [`acme-collector(${arch === 'aarch64' ? 'aarch-64' : 'x86-64'})`, EQUAL, evr],
+          ['config(acme-collector)', EQUAL, evr],
+        ];
+  if (requires.length > 0)
+    entries.push(
+      strs(
+        1049,
+        requires.map((r) => r[0]),
+      ),
+      int32(
+        1048,
+        requires.map((r) => r[1]),
+      ),
+      strs(
+        1050,
+        requires.map((r) => r[2]),
+      ),
+    );
+  if (provides.length > 0)
+    entries.push(
+      strs(
+        1047,
+        provides.map((r) => r[0]),
+      ),
+      int32(
+        1112,
+        provides.map((r) => r[1]),
+      ),
+      strs(
+        1113,
+        provides.map((r) => r[2]),
+      ),
+    );
+  const files: [string, string, number, number][] = source
+    ? [
+        ['', `acme-collector-${version}.tar.gz`, 0o100644, 0],
+        ['', 'acme-collector.spec', 0o100644, 0],
+      ]
+    : debug
+      ? [['/usr/lib/debug/usr/bin/', 'acme-collector.debug', 0o100644, 0]]
+      : [
+          ['/etc/acme-collector/', 'collector.conf', 0o100644, 1],
+          ['/usr/bin/', 'acme-collector', 0o100755, 0],
+          ['/usr/lib/systemd/system/', 'acme-collector.service', 0o100644, 0],
+        ];
+  const dirs = [...new Set(files.map((f) => f[0]))];
+  entries.push(
+    strs(
+      1117,
+      files.map((f) => f[1]),
+    ),
+    strs(1118, dirs),
+    int32(
+      1116,
+      files.map((f) => dirs.indexOf(f[0])),
+    ),
+    int16(
+      1030,
+      files.map((f) => f[2]),
+    ),
+    int32(
+      1037,
+      files.map((f) => f[3]),
+    ),
+  );
+  const hdr = header(63, entries);
+  const payload = Buffer.from(`${name}-${evr}.${arch}`);
+  const sig = header(62, [
+    str(273, createHash('sha256').update(hdr).digest('hex')),
+    int32(1000, [hdr.length + payload.length]),
+  ]);
+  return Buffer.concat([
+    lead(`${name}-${evr}`, source),
+    sig,
+    Buffer.alloc((8 - (sig.length % 8)) % 8),
+    hdr,
+    payload,
+  ]);
+}
+
+/** The files of the seed: each folder with the package it holds. */
+function packages(): { folder: string; spec: RpmSpec }[] {
+  const p = (
+    folder: string,
+    version: string,
+    release: string,
+    arch: string,
+    name: string = rpmPackage.name,
+  ): { folder: string; spec: RpmSpec } => ({
+    folder,
+    spec: { name, version, release, arch },
+  });
+  return [
+    p('el9/x86_64', '1.2.0', '1.el9', 'x86_64'),
+    p('el9/x86_64', '1.3.0', '1.el9', 'x86_64'),
+    p('el10/x86_64', '1.3.0', '1.el10', 'x86_64'),
+    p('el10/x86_64/debug', '1.3.0', '1.el10', 'x86_64', `${rpmPackage.name}-debuginfo`),
+    p('el10/aarch64', '1.3.0', '1.el10', 'aarch64'),
+    p('el10/src', '1.3.0', '1.el10', 'src'),
+  ];
+}
+
+const fileName = (s: RpmSpec): string => `${s.name}-${s.version}-${s.release}.${s.arch}.rpm`;
+
+/** The bytes of the upload walk's file: the seed's own. */
+export function rpmUploadBytes(): Buffer {
+  const found = packages().find(
+    (x) => x.folder === rpmUploadFile.folder && fileName(x.spec) === rpmUploadFile.name,
+  );
+  if (!found) throw new Error(`the seed holds no ${rpmUploadFile.name}`);
+  return rpm(found.spec);
+}
+
+/** Uploads the packages; a file stored already with the same bytes answers 200. */
+export async function seedRpm(
+  ctx: APIRequestContext,
+  project: string,
+  token: string,
+): Promise<void> {
+  const auth = { Authorization: `Bearer ${token}` };
+  for (const { folder, spec } of packages()) {
+    const url = `/api/rpm/${project}/${rpmRepos.local}/${folder}/${fileName(spec)}`;
+    const res = await patient(() =>
+      ctx.put(url, { data: rpm(spec), headers: { ...auth, 'Content-Type': 'application/x-rpm' } }),
+    );
+    await expectStatus(res, [200, 201], `rpm upload ${folder}/${fileName(spec)}`);
+  }
+}
+
+// ---- Walks ----
+
+/**
+ * The setup page of the local repository (R-RPM-025): as it opens, with the folder published last in the field, then with another folder
+ * of the repository chosen, and with a folder of the wrong shape typed, whose error stands under the field. Found by ID, for the German
+ * pass.
+ */
+export async function* rpmSetupFolder(page: Page): AsyncGenerator<string> {
+  const field = page.locator('main #setup-folder');
+  await expect(field).toBeVisible();
+  await expect(page.locator('main quader-code-window').first()).toBeVisible();
+  yield '';
+  await field.fill('el9/x86_64');
+  await field.press('Tab');
+  await expect(page).toHaveURL(/folder=el9%2Fx86_64|folder=el9\/x86_64/);
+  await expect(page.locator('main quader-code-window').first()).toContainText('el9/x86_64');
+  yield 'folder';
+  await field.fill('el10/../x86_64');
+  await field.press('Tab');
+  await expect(page.locator('main #setup-folder-error')).toBeVisible();
+  yield 'folder-invalid';
+}
+
+/**
+ * The creation form of an RPM virtual repository (R-RPM-019, R-RPM-026): the class chosen, then the remote of Rocky Linux and the local
+ * repository added as members, under which the folders of the remote members to serve are asked. Nothing is created.
+ */
+export async function* rpmVirtualForm(page: Page): AsyncGenerator<string> {
+  await expect(page.locator('main h1')).toBeVisible();
+  await page.locator('main #class-virtual').check();
+  await expect(page.locator('#f-key')).not.toHaveValue('');
+  const available = page.locator('[data-testid="vm-available"] [role="option"]');
+  const members = page.locator('[data-testid="vm-members"] [role="option"]');
+  // Add is the first button of the picker's group; the walk finds it by place, for the German pass.
+  const add = page.locator('quader-member-picker .buttons button').first();
+  for (const [i, key] of [rpmRepos.local, rpmRepos.remote].entries()) {
+    await available.filter({ hasText: key }).first().click();
+    await add.click();
+    await expect(members).toHaveCount(i + 1);
+  }
+  await expect(page.locator('main #f-rpm-paths')).toBeVisible();
+  yield 'members';
+}
+
+/**
+ * Upload package on the local repository (R-RPM-026, Q-RPM-73): the dialog as it opens, with the folder published last in its field and
+ * the repository's folders offered, then the seed's own file chosen, and the result of the real upload with the upload token. The bytes
+ * are the seed's to the folder that holds them, so the upload is a replay that adds nothing. Found by place, for the German pass.
+ */
+export async function* rpmUpload(page: Page): AsyncGenerator<string> {
+  const act = page.locator('quader-repository-items .files-actions button');
+  await expect(act).toBeVisible();
+  yield '';
+  await act.click();
+  const dialog = page.locator('quader-rpm-upload-dialog');
+  await expect(dialog.locator('#rpm-upload-folder')).toBeVisible();
+  await expect(dialog.locator('#rpm-upload-folder')).not.toHaveValue('');
+  yield 'open';
+  await dialog.locator('#rpm-upload-folder').fill(rpmUploadFile.folder);
+  await dialog
+    .locator('input[type=file]')
+    .setInputFiles({
+      name: rpmUploadFile.name,
+      mimeType: 'application/x-rpm',
+      buffer: rpmUploadBytes(),
+    });
+  yield 'upload';
+  await dialog.locator('.dialog-actions .btn-confirm').click();
+  await expect(dialog.locator('[data-testid="rpm-upload-outcome"]')).toBeVisible();
+  yield 'completed';
+  await page.keyboard.press('Escape');
+}
+
+/** Waits until every finite animation of the page has run: a section that opens animates. */
+async function still(page: Page): Promise<void> {
+  await page.evaluate(() =>
+    Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))),
+  );
+}
+
+/** Opens a section of the settings by its heading's message and returns it. */
+async function section(page: Page, id: string): Promise<ReturnType<Page['locator']>> {
+  const toggle = page
+    .locator('main quader-disclosure button.toggle')
+    .filter({ hasText: ui(id, locale) });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  return toggle.locator('xpath=ancestor::quader-disclosure[1]');
+}
+
+/**
+ * The signing keys and the index of the local repository (R-UI-290, R-UI-291, R-RPM-021), answered in the browser: a next key announced
+ * three days ago, with the command each client fetches the key file again with (Q-RPM-75); then the index with a folder in each state,
+ * the failed one for a primary key younger than the server's clock. Nothing is changed on the server.
+ */
+export async function* rpmKeysAndIndex(page: Page): AsyncGenerator<string> {
+  const days = (n: number): string => new Date(Date.now() - n * 86_400_000).toISOString();
+  await page.route('**/api/v1/projects/*/repositories/*/signing-keys', async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    const real = await route.fetch();
+    const body = await read<'SigningKeyList'>(real);
+    const primary = body.keys[0];
+    if (!primary) return route.fulfill({ response: real });
+    const next: Schema<'SigningKey'> = {
+      ...primary,
+      fingerprint: '5B1E9C3A7D2F4E6A8C0B2D4F6E8A0C2B4D6F8E0A',
+      state: 'next',
+      origin: 'generated',
+      promotedAt: null,
+      keyCreatedAt: days(3),
+      createdAt: days(3),
+    };
+    return answer<'SigningKeyList'>(
+      route,
+      { ...body, keys: [...body.keys, next] },
+      { response: real },
+    );
+  });
+  const fingerprint = '3F2A0000000000000000000000000000000090C0';
+  const state: Schema<'IndexState'> = {
+    units: [
+      {
+        unit: 'el10/x86_64',
+        changeSeq: 12,
+        publishedSeq: 12,
+        generation: 7,
+        publishedAt: days(0.2),
+        state: 'current',
+        signedBy: [fingerprint],
+      },
+      {
+        unit: 'el9/x86_64',
+        changeSeq: 9,
+        publishedSeq: 7,
+        generation: 5,
+        publishedAt: days(2),
+        state: 'pending',
+        signedBy: [fingerprint],
+      },
+      {
+        unit: 'el10/aarch64',
+        changeSeq: 4,
+        publishedSeq: 3,
+        generation: 2,
+        publishedAt: days(6),
+        state: 'failed',
+        reason: 'key_too_young',
+      },
+    ],
+  };
+  await page.route('**/api/v1/projects/*/repositories/*/index', (route) =>
+    route.request().method() === 'GET' ? answer<'IndexState'>(route, state) : route.fallback(),
+  );
+  await page.reload();
+  const keys = await section(page, 'ci.issuer.keys');
+  await expect(keys.locator('[data-testid="signing-refetch"]')).toBeVisible();
+  await still(page);
+  yield 'keys';
+  await keys.locator('button.toggle').first().click();
+  const index = await section(page, 'repo.settings.index-state');
+  await expect(index.locator('[data-testid="index-state-table"] tbody tr')).toHaveCount(3);
+  await still(page);
+  yield 'index';
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+}

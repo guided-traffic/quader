@@ -239,6 +239,18 @@ export const RENDERED_SNIPPET_IDS: Readonly<Record<string, readonly string[]>> =
     'uv.install',
     'uv.publish',
   ],
+  'rpm:dnf': [
+    'dnf.configure.remote',
+    'dnf.configure.shell',
+    'dnf.install',
+    'dnf.publish.curl',
+  ],
+  'rpm:zypper': [
+    'zypper.configure.remote',
+    'zypper.configure.shell',
+    'zypper.install',
+    'zypper.publish.curl',
+  ],
   'terraform:terraform': [
     'terraform.configure.login',
     'terraform.configure.mirror',

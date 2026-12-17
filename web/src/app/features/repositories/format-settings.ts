@@ -313,11 +313,26 @@ export class FormatSettings {
    * 3 under a section of the settings page (an `h2`), 4 under a group of the creation form's Advanced settings (an `h3`).
    */
   readonly headingLevel = input<3 | 4>(3);
+  /**
+   * The top-level members of the part this one shows, null for all; `omit` those it leaves to another (Q-UI-2360: RPM's paths of remote
+   * members stand under Members of a virtual repository's form, not in its Advanced settings). Field problems follow what is shown.
+   */
+  readonly only = input<readonly string[] | null>(null);
+  readonly omit = input<readonly string[]>([]);
 
-  protected readonly shownNodes = computed(() => formatPartNodes(this.nodes(), this.part()));
-  protected readonly sectionId = computed(() =>
-    controlIdOf(this.part() === 'mirror' ? `${this.pointer()}/mirror` : this.pointer()),
-  );
+  protected readonly shownNodes = computed(() => {
+    const only = this.only();
+    const omit = this.omit();
+    return formatPartNodes(this.nodes(), this.part()).filter(
+      (n) => (only === null || only.includes(n.path[0] ?? '')) && !omit.includes(n.path[0] ?? ''),
+    );
+  });
+  protected readonly sectionId = computed(() => {
+    const only = this.only();
+    // A part of some members is a section of its own beside the one of the rest, never named like a member's control.
+    const id = controlIdOf(this.part() === 'mirror' ? `${this.pointer()}/mirror` : this.pointer());
+    return only === null ? id : `${id}--${only.join('-')}`;
+  });
 
   /** The field problems of the member by the id of the control that shows them. */
   private readonly problems = computed(() => {
@@ -325,6 +340,9 @@ export class FormatSettings {
     const byId = new Map<string, FieldProblem[]>();
     for (const [pointer, problem] of this.fieldErrors()) {
       if (pointer !== prefix && !pointer.startsWith(`${prefix}/`)) continue;
+      const top = pointer.slice(prefix.length + 1).split('/')[0] ?? '';
+      if (this.omit().includes(top) || (this.only() !== null && !this.only()!.includes(top)))
+        continue;
       const id = targetOf(this.shownNodes(), pointer, this.sectionId());
       byId.set(id, [...(byId.get(id) ?? []), problem]);
     }

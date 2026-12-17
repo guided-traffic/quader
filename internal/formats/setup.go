@@ -1,6 +1,7 @@
 package formats
 
 import (
+	"encoding/json"
 	"net/url"
 	"slices"
 	"strings"
@@ -218,6 +219,47 @@ type SetupData struct {
 	// R-GO-018: GONOSUMDB). Distinct, in the order of the packages' names, at most the format's maximum. The API reads them only for a
 	// format whose templates name this field; empty for a remote repository, for a repository whose locals hold none and in a guide.
 	LocalPrefixes []string
+	// Facts are what the format's [SetupFacter] read of the repository the snippets are for, by the format's own names (formats/rpm.md
+	// R-RPM-025): the folder a client reads the repository at, and what the repository's settings make its clients do. A template reads
+	// one with `index .Facts "<name>"`, which is "" for a fact not set: for every fact of a format without the capability and in the
+	// guide of a class, which names no repository.
+	Facts map[string]string
+}
+
+// SetupFacter is a format whose setup snippets depend on more of the repository than its address (formats/rpm.md R-RPM-025, ADR-707):
+// the folder below the repository a client reads it at, picked from the folders the repository offers, and what its settings make the
+// client check. The API asks it for the client setup and the guide of a repository and passes its facts as [SetupData.Facts].
+type SetupFacter interface {
+	// SetupFacts reads a repository: the folders a reader picks from, and the facts of the folder the request names (SetupRepo.Root),
+	// or of the format's choice when it names none.
+	SetupFacts(repo SetupRepo) SetupFacts
+	// SetupRoot reports whether a folder a request names is one a snippet can write; the API refuses any other before SetupFacts.
+	SetupRoot(root string) bool
+}
+
+// SetupRepo is what a [SetupFacter] reads of a repository.
+type SetupRepo struct {
+	Class Class
+	// URL is a remote repository's upstream URL, "" for another class.
+	URL string
+	// Config is the repository document as stored (R-REPO-004), without secrets: the format reads its own member.
+	Config json.RawMessage
+	// Units are the units of the repository's index in the order its index state lists them (R-API-090): an RPM repository's roots.
+	// None for a remote repository and for a format without an index state.
+	Units []string
+	// Root is the folder the request names, which SetupRoot accepted; "" when it names none.
+	Root string
+}
+
+// SetupFacts is what a [SetupFacter] answers.
+type SetupFacts struct {
+	// Roots are the folders the reader picks from, in the order a screen offers them; nil for a repository whose clients read it at its
+	// address alone, empty for one whose folder the reader names without a choice.
+	Roots []string
+	// Root is the folder the snippets name, "" for the repository itself.
+	Root string
+	// Facts become [SetupData.Facts].
+	Facts map[string]string
 }
 
 // PackagePrefixer is a format whose setup names the prefixes of the packages a repository's local members hold ([SetupData.LocalPrefixes]):

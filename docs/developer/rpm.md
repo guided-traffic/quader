@@ -6,7 +6,8 @@ The format `rpm` ([formats/rpm.md](../spec/formats/rpm.md)) is registered with i
 attached documents and the change of the folder depth (RPM-5); package signatures (RPM-10, [below](#package-signatures)); the class
 `remote` with its snapshot, its parse and its catalogue (RPM-6, [below](#the-remote)); the presets with their keys and the connection
 test's stage Signature (RPM-7, [below](#the-presets-keys)); the class `virtual` with its merged, signed metadata and its member paths
-(RPM-8, [below](#the-virtual)). Advisories and exposure (RPM-9) and the screens and setup (RPM-11) are not built. Below the format lie its rule libraries (RPM-3).
+(RPM-8, [below](#the-virtual)); the setup, the guide and the screens (RPM-11, [below](#setup-and-screens)). Advisories and exposure
+(RPM-9) are not built. Below the format lie its rule libraries (RPM-3).
 
 
 ## The format
@@ -39,7 +40,7 @@ flowchart LR
 | [hooks.go](../../internal/formats/rpm/hooks.go) | `OnCommit` writes the version, the properties and the row under the package's lock and records `package.published`, refuses a commit whose depth changed meanwhile and answers the root's `change_seq`; `LockRemoval`, `OnItemsRemoved`, `OnItemsRestored` keep rows and versions in step with the items |
 | [store.go](../../internal/formats/rpm/store.go) | The data port `Store` and `KeyStore`, implemented by [formatdata/rpm](../../internal/formatdata/rpm/store.go) over [rpm.sql](../../internal/meta/postgres/queries/rpm.sql); its row types in [rows](../../internal/formats/rpm/rows/rows.go) |
 | [signatures.go](../../internal/formats/rpm/signatures.go) | The signature adapter: the header signatures of a stored package, `Gate`, `AttestationSubjects`, the property `rpm.signatureKey` ([below](#package-signatures)) |
-| [view.go](../../internal/formats/rpm/view.go), [setup.go](../../internal/formats/rpm/setup.go) | The version screens' order (rpmvercmp, its sort key), no clients before RPM-11 |
+| [view.go](../../internal/formats/rpm/view.go) | The version screens' order (rpmvercmp, its sort key) and `Describe`, a version's facts ([below](#setup-and-screens)) |
 | [errors.go](../../internal/formats/rpm/errors.go) | One line `<code>: <message>` of `text/plain`; a `401` with `Basic realm="quader"` (R-RPM-014, R-RPM-024) |
 
 **The tables** ([00299_rpm.sql](../../internal/meta/postgres/migrations/00299_rpm.sql)). `rpm_packages` holds one row per stored package
@@ -205,6 +206,32 @@ is not embedded while its signatures do not read.
 with `gpg --show-keys` only, check the fingerprint at the second place, replace the file and the pinned fingerprint in
 [keys_test.go](../../internal/formats/rpm/keys/keys_test.go), and update this table. The test fails 90 days before a key expires.
 
+## Setup and screens
+
+```mermaid
+flowchart LR
+  page["Set up client<br/>field Folder"] -- "client-setup?root=" --> api["setup_facts.go"]
+  api -- "units of the index" --> idx[("rpm_roots")]
+  api -- "SetupRepo" --> facts["setup.go SetupFacts<br/>roots, root, facts"]
+  facts --> tpl["SetupTemplates<br/>dnf, zypper"]
+  dlg["Upload package<br/>folder, depth"] -- "PUT &lt;folder&gt;/&lt;file&gt;.rpm<br/>upload token" --> put["upload.go"]
+  ver["version page"] -- "View.Describe" --> desc["view.go, repodata/describe.go<br/>stored primary and other"]
+```
+
+| File | Responsibility |
+|---|---|
+| [setup.go](../../internal/formats/rpm/setup.go) | The clients dnf and zypper, their snippets (Q-RPM-29, Q-RPM-30), `SetupRoot` (a folder's shape) and `SetupFacts` (the folders offered and the one named, which keys check a remote; Q-RPM-72), the preset's roots |
+| [guide.go](../../internal/formats/rpm/guide.go), [guide/](../../internal/formats/rpm/guide/) | The guide's ten sections (R-RPM-025) |
+| [setup_facts.go](../../internal/api/v1/setup_facts.go) | The API's side of the contract's `SetupFacter`: the query `root`, the index's units read, `root` and `roots` of the answer |
+| [upload.go](../../internal/formats/rpm/upload.go) `ScreenPublish` | The screen's upload token for the protocol's base (Q-RPM-73) |
+| [view.go](../../internal/formats/rpm/view.go) `Describe`, [repodata/describe.go](../../internal/formats/rpm/repodata/describe.go) | A local version's facts from its stored entries: the first binary package's, with its requirements and provides named by its architecture, five changelog entries (Q-RPM-74) |
+| [rpm-upload-dialog.ts](../../web/src/app/features/repositories/content/rpm-upload-dialog.ts), [rpm-api.ts](../../web/src/app/api/rpm-api.ts) | The dialog: the folder with the repository's folders offered, its shape and depth checked before the `PUT` |
+| [client-setup.ts](../../web/src/app/features/setup/client-setup.ts) | The field Folder of any format whose answer holds `roots` (Q-UI-2359) |
+| [format-settings.ts](../../web/src/app/features/repositories/format-settings.ts) `only`, `omit` | `rpm.paths` under Members once a remote member is chosen (Q-UI-2360) |
+| [repository-signing-keys.ts](../../web/src/app/features/repositories/repository-signing-keys.ts) `keyRefetchCommand` | The command that fetches the key file again while a next key is announced (Q-RPM-75) |
+| [version-metadata.ts](../../web/src/app/views/packages/version-metadata.ts) | `rpmFacts`, `rpmDependencies`, `rpmChangelog`: the version page's blocks |
+| [rpm.ts](../../web/e2e/renders/rpm.ts) | The renders' seed (a local of depth 2, a remote of Rocky Linux, a virtual over both; a package written by `rpm()`) and the walks |
+
 ## The leaves
 
 Four leaves under `internal/formats/rpm/` (RPM-3) read an RPM package as rpm reads it, order versions as rpm orders them, write a
@@ -287,4 +314,7 @@ makes them with new keys in the same image and keeps no private key.
 | Integration | `rpmremote` (RPM-7): an unsaved remote's connection test against the stub, verified, refused by another key and passed without keys (`TestR_RPM_015_R_RPM_016_R_RPM_017_R_RPM_018_*`, the subtest `R-RPM-018 …`) | the stub's `repomd.xml` and `.asc`, about 2 KB a test | 0.02 |
 | Unit and kit | `formats/rpm`, `repodata`, `rpm/build` (RPM-8): the member path's kinds, a merged file of the fixtures' elements relocated and read back, `xml:base` dropped, a `filelists` element without `pkgid` refused, a merged generation (`TestR_RPM_019_*`), the probes through a virtual (`TestR_REPO_065_WhatAProbeOfRPMIsThroughAVirtualRepository`), the member route's refusal in the kit | the createrepo_c goldens, elements of a few dozen bytes | each under 0.01 |
 | Integration | `rpmvirtual` (RPM-8): the roots of both members, a local `<NEVRA>` first, the member paths, the gate, the merged advisories and modules, the virtual's own key, a claim, a remote member's changed `repomd.xml`, the upload through the deployment target and `405` without one, a path of `rpm.paths` the stub lacks settling the shadowing check once (`TestR_RPM_019_R_RPM_020_R_RPM_021_R_RPM_022_*`) | the stub with an advisory and a module file, five packages of a few hundred bytes | 13.2 and 21.6 the package on two local runs, the second beside a lint; the test 12.0 and 20.3 |
+| Unit | `formats/rpm`, `repodata`, `api/v1` (RPM-11): the snippets of every class and preset against 13 goldens, no token in a URL, a folder's shape (`TestR_RPM_025_*`); the answer's `root` and `roots` (`TestR_RPM_025_TheClientSetupNamesTheFolderAskedFor`); a version described from stored entries (`TestR_RPM_026_*`); the kit's setup check | the goldens (13 files, 22 KB), entries of a few hundred bytes | each under 0.01 |
+| Integration | `rpmlocal` (RPM-11): the client setup's roots read from the index and a folder outside the grammar refused, a version's licence, requirements and architectures through the query of the version screens (`TestR_RPM_025_R_RPM_026_TheSetupsFoldersAndAVersionsFacts`) | two packages of a few hundred bytes, six requests | 1.2 (the test with its stack, one local run) |
+| Web unit | the folder field, the paths under Members, the key panel's command, the index's words, the version's blocks, the upload dialog (`R-RPM-025`, `R-RPM-026` in the names) | fixtures of the fake API | about 2 together |
 

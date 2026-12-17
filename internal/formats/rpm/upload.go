@@ -329,6 +329,10 @@ func retryLater(name string) error {
 		name+" lost its last version while this upload ran; try again.", errs.WithRetryAfter(time.Second))
 }
 
+// ScreenPublish implements [formats.ScreenPublisher] (R-RPM-026, Q-RPM-73): an upload on the screen goes to the client's publish route,
+// the repository's address with the folder and the file's name appended, which the dialog adds; no symbols.
+func (f *Format) ScreenPublish() (pkg, symbols string) { return "", "" }
+
 // Answer is the body of a publish (R-RPM-009): the stored package and the root whose metadata list it; root is "" for a repository of
 // depth 0, whose top is its one root. changeSeq is the root's change sequence after the commit, which
 // `GET …/index?waitFor=<root>:<changeSeq>` waits for (R-RPM-012, R-API-090); absent for the same bytes again.

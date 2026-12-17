@@ -520,6 +520,67 @@ export const DEB_FORMAT: FormatDescriptor = {
   yanks: false,
 };
 
+/** RPM as the catalog lists it (internal/formats/rpm/format.go, settings.schema.json): the three classes, dnf and zypper, the presets. */
+export const RPM_FORMAT: FormatDescriptor = {
+  ...DEB_FORMAT,
+  name: 'rpm',
+  displayName: 'RPM',
+  clients: [
+    { id: 'dnf', displayName: 'DNF (dnf, yum)' },
+    { id: 'zypper', displayName: 'zypper' },
+  ],
+  protocolBasePath: '/api/rpm/{project}/{key}/',
+  upstreamPresets: [
+    {
+      id: 'rocky',
+      displayName: 'Rocky Linux',
+      url: 'https://dl.rockylinux.org/pub/rocky/',
+      extraHosts: [],
+      default: true,
+    },
+    {
+      id: 'almalinux',
+      displayName: 'AlmaLinux',
+      url: 'https://repo.almalinux.org/almalinux/',
+      extraHosts: [],
+      default: false,
+    },
+  ],
+  settingsSchema: {
+    $schema: 'https://json-schema.org/draft/2020-12/schema',
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      depth: {
+        title: 'Folder depth',
+        type: 'integer',
+        minimum: 0,
+        maximum: 8,
+        default: 0,
+        'x-quader-classes': ['local'],
+      },
+      upstreamKeys: {
+        title: 'Upstream keys',
+        type: ['string', 'null'],
+        default: null,
+        maxLength: 65536,
+        'x-quader-classes': ['remote'],
+      },
+      paths: {
+        title: 'Paths of remote members',
+        type: 'array',
+        maxItems: 256,
+        uniqueItems: true,
+        default: [],
+        'x-quader-classes': ['virtual'],
+        items: { type: 'string', minLength: 1, maxLength: 1024 },
+      },
+    },
+  },
+  signatureKinds: [],
+  signingKeys: { kind: 'openpgp', rotation: 'announce' },
+};
+
 /** The settings of the Ansible Galaxy format (internal/formats/ansible/settings.schema.json): two members, both for remote repositories. */
 export const ANSIBLE_SETTINGS_SCHEMA = {
   $schema: 'https://json-schema.org/draft/2020-12/schema',

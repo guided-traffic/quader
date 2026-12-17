@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/npm"
 	"github.com/guided-traffic/quader/internal/formats/nuget"
 	"github.com/guided-traffic/quader/internal/formats/oci"
+	"github.com/guided-traffic/quader/internal/formats/rpm"
 )
 
 // credentialLine is a line that holds the token's reference and keeps it off every program's arguments (Q-UI-1336): a variable the
@@ -31,7 +32,7 @@ func TestR_API_030_NoSnippetPutsTheTokenIntoAnArgument(t *testing.T) {
 	ref := "${QUADER_TOKEN}"
 	for _, f := range []interface {
 		SetupTemplates() []formats.SetupTemplate
-	}{ansible.New(), clamav.Format{}, deb.New(), generic.Format{}, huggingface.New(), &npm.Format{}, &nuget.Format{}, &oci.Format{}} {
+	}{ansible.New(), clamav.Format{}, deb.New(), generic.Format{}, huggingface.New(), &npm.Format{}, &nuget.Format{}, &oci.Format{}, rpm.New()} {
 		tpls := f.SetupTemplates()
 		seen := map[string]bool{}
 		for _, tpl := range tpls {

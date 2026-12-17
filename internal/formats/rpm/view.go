@@ -2,14 +2,18 @@ package rpm
 
 import (
 	"context"
+	"slices"
+	"strings"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/rpm/repodata"
+	"github.com/guided-traffic/quader/internal/formats/rpm/rows"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmver"
 	"github.com/guided-traffic/quader/internal/formats/versionkey"
 )
 
-// The package screens of the format (R-RPM-026, package RPM-11 adds the details): a version row is keyed by its <EVR> and ordered by
-// rpm's order (R-RPM-004).
+// The package screens of the format (R-RPM-026): a version row is keyed by its <EVR> and ordered by rpm's order (R-RPM-004).
 
 // View is the format's part of the package screens.
 func (f *Format) View() formats.ViewAdapter { return viewAdapter{} }
@@ -48,18 +52,158 @@ func (viewAdapter) Withheld(context.Context, formats.DataPorts, []string) ([]for
 	return nil, nil
 }
 
-// Find has nothing to search beyond the name until the details of package RPM-11.
+// Find has nothing to search beyond the name: the package search matches an RPM package by its name alone (R-RPM-026).
 func (viewAdapter) Find(context.Context, formats.DataPorts, formats.ViewFind, int) ([]formats.VersionID, error) {
 	return nil, nil
 }
 
-// Describe adds nothing to the generic rows until the details of package RPM-11.
-func (viewAdapter) Describe(_ context.Context, _ formats.DataPorts, vs []formats.ViewVersion, _ formats.ViewFields, _ func(string) bool) (map[formats.VersionID]formats.ViewData, error) {
+// viewChanges is the number of changelog entries a version's page shows, the newest first (R-RPM-026).
+const viewChanges = 5
+
+// Describe describes the versions of a local repository from the frames their uploads stored (R-RPM-026): the summary in every list,
+// and on the details the licence and the metadata. A version is described by its first binary package by architecture (a source
+// package only when it has no other); a version without a live row (a remote's) and a frame that does not read add nothing.
+func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []formats.ViewVersion, want formats.ViewFields, _ func(string) bool) (map[formats.VersionID]formats.ViewData, error) {
 	out := make(map[formats.VersionID]formats.ViewData, len(vs))
+	ids := make([]int64, 0, len(vs))
 	for _, v := range vs {
 		out[v.ID] = formats.ViewData{}
+		if v.Repo.Class == formats.Local {
+			ids = append(ids, int64(v.ID))
+		}
+	}
+	if len(ids) == 0 || !want.Has(formats.ViewSummary) && !want.Has(formats.ViewDetails) {
+		return out, nil
+	}
+	st, err := hostPort(ports)
+	if err != nil {
+		return nil, err
+	}
+	pkgs, err := st.Describe(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	byVersion := map[int64][]rows.Package{}
+	for _, p := range pkgs {
+		byVersion[p.VersionID] = append(byVersion[p.VersionID], p)
+	}
+	for id, files := range byVersion {
+		lead := files[0]
+		if i := slices.IndexFunc(files, func(p rows.Package) bool { return !p.Source }); i >= 0 {
+			lead = files[i]
+		}
+		changes := 0
+		if want.Has(formats.ViewDetails) {
+			changes = viewChanges
+		}
+		d, err := repodata.Describe(lead.Primary, lead.Other, changes)
+		if err != nil {
+			continue
+		}
+		data := formats.ViewData{Description: d.Summary}
+		if want.Has(formats.ViewDetails) {
+			if d.License != "" {
+				data.Licenses = []string{d.License}
+			}
+			data.Metadata = metadataOf(d, lead.Arch, files)
+		}
+		out[formats.VersionID(id)] = data
 	}
 	return out, nil
+}
+
+// metadataOf is the metadata object of a version's details (R-RPM-026): the description's paragraphs, the homepage, the header's facts
+// of the package it is described by, its requirements and provides with the architecture they are of, the newest changelog entries and
+// the architectures of the version's files, whose paths name their folders.
+func metadataOf(d repodata.Description, arch string, files []rows.Package) map[string]any {
+	m := map[string]any{"describedArch": arch}
+	set := func(key, v string) {
+		if v != "" {
+			m[key] = v
+		}
+	}
+	set("homepage", d.URL)
+	set("vendor", d.Vendor)
+	set("packager", d.Packager)
+	set("group", d.Group)
+	set("sourceRpm", d.SourceRPM)
+	if d.BuildTime > 0 {
+		m["buildTime"] = time.Unix(d.BuildTime, 0).UTC().Format(time.RFC3339)
+	}
+	if d.InstalledSize > 0 {
+		m["installedSize"] = d.InstalledSize
+	}
+	if long := paragraphs(d.Description); len(long) > 0 {
+		m["longDescription"] = long
+	}
+	for key, deps := range map[string][]repodata.Dependency{"requires": d.Requires, "provides": d.Provides} {
+		if len(deps) == 0 {
+			continue
+		}
+		list := make([]map[string]string, 0, len(deps))
+		for _, e := range deps {
+			list = append(list, map[string]string{"name": e.Name, "op": depOp(e.Flags), "version": depEVR(e)})
+		}
+		m[key] = list
+	}
+	if len(d.Changelog) > 0 {
+		log := make([]map[string]any, 0, len(d.Changelog))
+		for _, c := range d.Changelog {
+			log = append(log, map[string]any{"author": c.Author, "date": time.Unix(c.Date, 0).UTC().Format(time.RFC3339), "text": c.Text})
+		}
+		m["changelog"] = log
+	}
+	arches := []string{}
+	for _, f := range files {
+		if !slices.Contains(arches, f.Arch) {
+			arches = append(arches, f.Arch)
+		}
+	}
+	m["architectures"] = arches
+	return m
+}
+
+// depOp is a comparison of primary's flags as a person reads it, "" for none.
+func depOp(flags string) string {
+	switch flags {
+	case "EQ":
+		return "="
+	case "LT":
+		return "<"
+	case "LE":
+		return "<="
+	case "GT":
+		return ">"
+	case "GE":
+		return ">="
+	}
+	return ""
+}
+
+// depEVR is the <EVR> a dependency compares with, its epoch written only when it is not 0 (R-RPM-004).
+func depEVR(e repodata.Dependency) string {
+	if e.Ver == "" {
+		return ""
+	}
+	v := e.Ver
+	if e.Epoch != "" && e.Epoch != "0" {
+		v = e.Epoch + ":" + v
+	}
+	if e.Rel != "" {
+		v += "-" + e.Rel
+	}
+	return v
+}
+
+// paragraphs splits a description at its blank lines into the blocks the details show as text (the shape of Debian's longDescription).
+func paragraphs(s string) []map[string]any {
+	var out []map[string]any
+	for _, p := range strings.Split(strings.ReplaceAll(s, "\r\n", "\n"), "\n\n") {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, map[string]any{"text": p, "verbatim": false})
+		}
+	}
+	return out
 }
 
 // The classes of a token of rpmvercmp in the order Compare gives them (R-RPM-004): `~` before anything, the end of a part before `^`,

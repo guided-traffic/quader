@@ -314,3 +314,8 @@ tr.expansion td {
   margin-inline-start: var(--quader-space-2);
   vertical-align: top;
 }
+
+/* An RPM changelog entry: its author over its text (formats/rpm.md R-RPM-026). */
+.rpm-changelog .release-notes {
+  display: block;
+}

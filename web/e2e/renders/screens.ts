@@ -132,6 +132,7 @@ import { yankActs, yankRefused, yankedNpm, yankedVersions } from './yanks';
 import { fileMove, folderCopy, imageCopy, pypiStaleCopy, versionCopy } from './copies';
 import { adminTrash, deletionFiles, imageTrash, repositoryTrash } from './trash';
 import { pypiProject, pypiRepos } from './pypi';
+import { rpmKeysAndIndex, rpmPackage, rpmRepos, rpmSetupFolder, rpmUpload, rpmVirtualForm } from './rpm';
 import { helmChart, helmRepos, helmSigned } from './helm';
 import { goDeprecated, goModule, goRepos, moduleZip } from './go';
 import { mavenArtifact, mavenRepos } from './maven';
@@ -3176,6 +3177,28 @@ const createForms: Screen[] = (['oci', 'npm', 'ansible', 'nuget', 'deb'] as cons
     return [{ id, path: `/ui/projects/${mainProject}/repositories/new/${name}`, kinds: ['power'], walk: createForm(cls), ...(name === 'oci' ? { de: true } : {}) }];
   }),
 );
+
+/**
+ * The screens of RPM (formats/rpm.md R-RPM-025, R-RPM-026, rpm.ts): the creation form of a local repository and of a virtual one, which
+ * asks for the folders of its remote members under Members; the setup page with its folder, of each class; the settings, with the keys
+ * and the index answered in the browser; the upload; the package and its version, described by its first binary package.
+ */
+const rpmBase = `/ui/projects/${otherProject}`;
+const rpmScreens: Screen[] = [
+  { id: 'new-rpm-local', path: `/ui/projects/${mainProject}/repositories/new/rpm`, kinds: ['power'], walk: createForm('Local') },
+  { id: 'new-rpm-remote', path: `/ui/projects/${mainProject}/repositories/new/rpm`, kinds: ['power'], walk: createForm('Remote') },
+  // In the project of the seeded RPM repositories, which only its administrator may create in.
+  { id: 'new-rpm-virtual', path: `${rpmBase}/repositories/new/rpm`, kinds: ['admin'], walk: rpmVirtualForm, de: true },
+  { id: 'setup-rpm', path: `${rpmBase}/repositories/${rpmRepos.local}/setup`, kinds: ['power'], walk: rpmSetupFolder, de: true },
+  { id: 'setup-rpm-remote', path: `${rpmBase}/repositories/${rpmRepos.remote}/setup`, kinds: ['power'] },
+  { id: 'setup-rpm-virtual', path: `${rpmBase}/repositories/${rpmRepos.virtual}/setup?client=zypper`, kinds: ['power'] },
+  { id: 'repository-rpm', path: `${rpmBase}/repositories/${rpmRepos.local}`, kinds: ['plain'] },
+  { id: 'repository-rpm-upload', path: `${rpmBase}/repositories/${rpmRepos.local}`, kinds: ['power'], walk: rpmUpload, de: true },
+  { id: 'repository-settings-rpm', path: `${rpmBase}/repositories/${rpmRepos.local}/settings`, kinds: ['admin'], walk: allSections, de: true },
+  { id: 'repository-settings-rpm-keys', path: `${rpmBase}/repositories/${rpmRepos.local}/settings`, kinds: ['admin'], walk: rpmKeysAndIndex, de: true },
+  { id: 'package-rpm', path: `${rpmBase}/packages/rpm/${rpmPackage.name}`, kinds: ['plain'], tables: 'quader-data-table.versions-table' },
+  { id: 'package-version-rpm-details', path: `${rpmBase}/packages/rpm/${rpmPackage.name}@${rpmPackage.versions[1]}?tab=details`, kinds: ['plain'], de: true },
+];
 
 /** The test of a remote's address that answered and that the format's hint fails at the stage Format (R-REPO-024, ADR-329). */
 function hintTest(asked: string, status: string, contentType: string, code: string, detail: string, probePath = 'none'): TestResult {
@@ -6827,6 +6850,7 @@ export const screens: readonly Screen[] = [
 
   // The creation form of every format with settings in every class (the owner's rules of 2026-11-12, CLAUDE.md).
   ...createForms,
+  ...rpmScreens,
   ...terraformCreate,
   ...createStates,
   // The upstream of a remote where it is entered: the presets, the credentials, Test connection, the details (R-UI-082).

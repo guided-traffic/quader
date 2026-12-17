@@ -17,6 +17,7 @@ import { formatTime } from '../../shared/time-format';
 import { Loading } from '../../shared/ui/loading';
 import { Busy } from '../../shared/ui/busy';
 import { PublicKeyBlock, PublicKeys } from './public-keys';
+import { CodeWindow } from '../../shared/code/code-window';
 
 /** When a key was created: its name wherever the panel names one key, its fingerprint a detail behind its button (R-UI-283, Q-UI-1967). */
 function keyDate(k: SigningKey): string {
@@ -37,6 +38,21 @@ export function keyStateText(state: SigningKeyState): string {
     default:
       return $localize`:@@signing-key.state.retired:Retired`;
   }
+}
+
+/**
+ * The commands a client runs during an announcement to take the next key (formats/rpm.md R-RPM-008): the key file fetched again to the
+ * path the setup wrote it to (R-RPM-025), with the token of QUADER_TOKEN off the command line under the user name the setup writes when
+ * it knows none (any name reads with a token), and imported again for zypper. Null for another format, whose clients take the key from
+ * the setup's own step again, or without an address.
+ */
+export function keyRefetchCommand(format: string | undefined, key: string, url: string | null): string | null {
+  if (format !== 'rpm' || url === null) return null;
+  const file = `/etc/pki/rpm-gpg/RPM-GPG-KEY-quader-${key.replace('/', '-')}`;
+  return [
+    `printf 'user = "%s:%s"\\n' quader "\${QUADER_TOKEN}" | sudo curl -fsS --config - -o ${file} ${url}`,
+    `sudo rpm --import ${file}  # zypper`,
+  ].join('\n');
 }
 
 function stateSentence(state: SigningKeyState, rotation: KeyRotation): string {
@@ -87,7 +103,7 @@ export function keyErrorText(error: ApiError, kind: KeyKind = 'openpgp'): string
  */
 @Component({
   selector: 'quader-repository-signing-keys',
-  imports: [Busy, Loading, CdkMenu, CdkMenuItem, CdkMenuTrigger, CopyButton, TimePipe, DataTable, ErrorNotice, HashDetails, PublicKeys],
+  imports: [Busy, Loading, CdkMenu, CdkMenuItem, CdkMenuTrigger, CopyButton, TimePipe, DataTable, ErrorNotice, HashDetails, PublicKeys, CodeWindow],
   template: `
     <section class="keys" aria-labelledby="signing-keys-heading">
       <h2 id="signing-keys-heading" class="visually-hidden" i18n="@@signing-keys.heading">Signing keys</h2>
@@ -135,6 +151,11 @@ export function keyErrorText(error: ApiError, kind: KeyKind = 'openpgp'): string
               <span i18n="@@signing-keys.announced">The next key is announced since</span>&ngsp;<time [attr.datetime]="n.createdAt">{{ n.createdAt | time }}</time>.&ngsp;<span i18n="@@signing-keys.announced-hint">Quader cannot know which clients fetched the key file again. A client that holds only the old key fails to update after the promotion.</span>
             }
           </p>
+          @if (refetch(); as command) {
+            <!-- The command a client of the setup's key file runs during the announcement (formats/rpm.md R-RPM-008, R-RPM-025). -->
+            <p class="hint" i18n="@@signing-keys.refetch">Each client fetches the key file again with this command; zypper also imports it.</p>
+            <quader-code-window [content]="command" language="shell" [fileName]="null" data-testid="signing-refetch" />
+          }
         }
 
         <quader-data-table [caption]="caption" [columns]="columns()" [empty]="list.length === 0" data-testid="signing-key-table">
@@ -367,6 +388,10 @@ export class RepositorySigningKeys {
   });
   protected readonly armoredKeyLabel = $localize`:@@signing-keys.import.key:Armored secret key`;
   protected readonly pemKeyLabel = $localize`:@@signing-keys.import.key.pem:PEM private key`;
+  /** The command that fetches the key file again, for a format whose setup keeps the key in a file of the client; null for another. */
+  protected readonly refetch = computed(() =>
+    keyRefetchCommand(this.format()?.name, this.key(), this.kind() === 'rsa' ? null : (this.keyFiles()[0]?.url ?? null)),
+  );
   protected readonly failure = signal<ApiError | null>(null);
   protected readonly actionFailure = signal<ApiError | null>(null);
   protected readonly busy = signal(false);
