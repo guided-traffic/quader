@@ -26,6 +26,7 @@ in it, and it has no members, policies or service accounts.
 | Hugging Face | `huggingface` |
 | Ollama | `ollama`, `huggingface-gguf` (GGUF models of Hugging Face) |
 | Terraform | `terraform-registry`, `opentofu-registry` |
+| Conda | `conda-forge`, `bioconda`, `anaconda-main`, `anaconda-r`, `anaconda-msys2` |
 | Generic | `github` (GitHub releases) |
 
 Each is addressed like any repository: `docker pull quader.example.com/upstream/docker-hub/library/nginx:1.27`. A release adds a new
@@ -49,11 +50,12 @@ Every registry starts **switched off** and **Internal**: nothing reaches a publi
   there beside the local packages; **Switch on** switches it on, and the audit log records each name.
 - **Switch all on** switches on every registry that is off, each at **Internal**, a Private one too; it never makes one public. It asks
   the same way, once for all of them.
+- `anaconda-*` registries carry Anaconda's terms, confirmed when switched on; **Switch all on** skips them.
 - A switched-off registry answers `404 repository_disabled`.
 
 **Size** is the gross size of the registry's cache, also while it is off.
 
-On a narrower screen each registry is a card, its status in words.
+On a narrow screen each registry is a card.
 
 **Status** shows a symbol where something needs a look; hover or focus it for its sentence:
 
@@ -62,8 +64,6 @@ On a narrower screen each registry is a card, its status in words.
 | Tower | One or more Bastions distribute the registry; the sentence names them |
 | Broken link | It is off while virtual repositories list it, so they get nothing from it; the sentence names them |
 | Box | It is off and its cache still holds artifacts; the sentence says how much storage they take |
-
-The list updates by itself.
 
 ## Who reads a registry
 
@@ -142,7 +142,7 @@ and nothing offers them where you pick a repository to work with.
 
 ## Registries of this installation
 
-Your organization's own registries (a company Harbor, a GitLab registry of your own) go into **Registries of this installation**. The
+Your organization's own registries go into **Registries of this installation**. The
 form of a new remote repository offers each as a button in every project, after the well-known ones.
 
 - **Add registry** takes the format, the button's name, the upstream URL and the further hosts. Tick **Receives the credential** for the

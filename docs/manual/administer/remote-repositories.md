@@ -40,7 +40,8 @@ The group **Upstream** of the creation form, and the open section of the setting
 | **Offline** | The upstream is not contacted; stored content is served, anything else answers `404 not_cached_offline` |
 
 A pressed registry brings its further hosts (Docker Hub `auth.docker.io`, GitLab `gitlab.com`, both receiving the credential). The
-cache periods start at the format's values, which the format pages name.
+cache periods start at the format's values, which the format pages name. A registry whose provider attaches terms (Anaconda's channels,
+any address on `repo.anaconda.com`) shows them with a link; saving asks you to confirm them, and the audit log records it.
 
 **The password is write-only.** It is sealed when saved and never shown again: leave the field empty to keep it, type one to replace
 it, or tick **Remove the stored password**. A new URL or receiving host needs it typed again; for a new URL the field's hint says so.

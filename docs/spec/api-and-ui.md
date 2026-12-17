@@ -42593,6 +42593,41 @@ to `available` and `allowed`. The decision as it stood:
 
 **Choice:** (a). **Applied in the spec:** [agent.md](agent.md) R-AGENT-001.
 
+### Q-API-596 · Unconfirmed terms answer `422 upstream_terms_required` with the terms and the preset
+
+Status: **Decided by the development agent** on 2026-12-17 (package CONDA-8) — selected from the options below; it stands until the owner
+objects. Built: `CodeUpstreamTermsRequired` of [codes.go](../../internal/errs/codes.go), `termsRequired` of
+[terms.go](../../internal/repository/terms.go), the parameter `TermsAccepted` and the schema `RepositoryBatchTerms` of
+[openapi.yaml](../../api/openapi.yaml). Tests: `TestR_REPO_062_AWriteThatLetsARemoteUseTermsAsksForThem` (unit), integration `upstream`.
+
+Context: R-REPO-062 names the refusal `422 upstream_terms_required`. The shadowing's refusal is `409 shadowing_unconfirmed` with a token
+the resend carries (Q-REPO-502).
+
+| Option | For | Against |
+|---|---|---|
+| (a) `422` with the members `terms` (`url`, `note`, `version`) and `preset` (`id`, `displayName`); the resend carries `termsAccepted=<version>`, by key in a batch's body (chosen) | The refusal holds what the dialog shows, so no second read; the version is a value a pipeline can write down once | Two refusals of a write that asks both, one after the other |
+| (b) `409` with a token, as the shadowing | One pattern | Nothing conflicts: the request lacks a statement; a token would hide which terms were confirmed |
+| (c) `403` | A refusal of a right | No permission is missing; a holder of every right is refused alike |
+
+**Choice:** (a). A client that asks both confirmations sends the terms' first: the check of the terms runs before the shadowing's in the
+write.
+
+### Q-API-597 · A preset and a well-known repository carry the terms that bind their address
+
+Status: **Decided by the development agent** on 2026-12-17 (package CONDA-8) — selected from the options below; it stands until the owner
+objects. Built: `genTerms` of [repositories_api.go](../../internal/api/v1/repositories_api.go), `UpstreamItem.Terms` of
+[upstream_ops.go](../../internal/repository/upstream_ops.go), the schema `UpstreamPresetTerms`.
+
+Context: the note and the link stand in the creation flow, the upstream registries' list and a registry's page (R-REPO-062). The flow reads
+`GET /api/v1/formats`; the two pages read the items of `/api/v1/upstream-repositories`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `UpstreamPreset.terms` and `UpstreamRepository.terms`, both from the address's host (Q-REPO-651), absent without terms (chosen) | Each page has what it shows in the answer it reads; an address moved onto the host shows the terms too | One member in two schemas |
+| (b) Only the preset's; the pages look the preset up | One member | The registries' pages read the formats too; an overridden address shows the preset's terms or none |
+
+**Choice:** (a).
+
 ### Q-UI-2242 · A unit test fails on Angular's warnings of a fault, kept in one guard
 
 Status: **Decided by the development agent on 2026-12-16** (package LO-153) — it stands until the owner objects. Built:
@@ -43188,6 +43223,56 @@ Status: **Decided by the development agent on 2026-12-17** (package APK-4) — i
 | (b) The server's codes as they come | No words | A code where every other stage has a sentence (R-UI-288) |
 
 **Choice:** (a). The creation flow's apk fields and their renders are APK-8's. **Applied in the spec:** R-UI-288.
+
+### Q-UI-2321 · The terms are confirmed in a dialog that opens on the server's refusal
+
+Status: **Decided by the development agent** on 2026-12-17 (package CONDA-8), after the owner's decision of the dialog's content (R-REPO-062:
+"Anaconda-Dialog genau so wie du es beschrieben hast ! Perfekt") — it stands until the owner objects. Built: `TermsDialog` and
+`TermsConfirm` of [terms-dialog.ts](../../web/src/app/features/repositories/terms-dialog.ts), around the create, the settings' save and the
+switch of a repository, and the switch and the address of a well-known one. Test: `terms-dialog.spec.ts`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The dialog opens on `422 upstream_terms_required` and the write is sent again with the version; it wraps the shadowing's confirmation, as `ShadowingConfirm` does its own (chosen) | One rule for every screen, a typed URL included; the server decides when terms apply | A request more for a write that asks |
+| (b) The screen asks before it sends, from the preset's `terms` | No refused request | A typed URL and an address moved onto the host ask nothing, or the screen repeats the server's rule |
+
+**Choice:** (a). The title names the preset ("Use Anaconda main under its provider's terms?"); the body says the condition in one
+sentence, links the terms and says that the audit log records the confirmation; the buttons are Cancel and the one that states the
+confirmation ("We hold Anaconda's authorization to mirror this channel through a proxy").
+
+### Q-UI-2322 · The note and the link of a provider's terms stand under the registry's name
+
+Status: **Decided by the development agent** on 2026-12-17 (package CONDA-8) — it stands until the owner objects. Built: `ProviderTermsNote`
+of [provider-terms.ts](../../web/src/app/features/repositories/upstream/provider-terms.ts) in
+[upstream-settings.ts](../../web/src/app/features/repositories/upstream-settings.ts),
+[upstream-registries.ts](../../web/src/app/features/upstream/upstream-registries.ts) and
+[upstream-registry.html](../../web/src/app/features/upstream/upstream-registry.html).
+
+| Option | For | Against |
+|---|---|---|
+| (a) One hint line: the condition in one sentence and the link "Anaconda's terms of service"; under the chosen preset's buttons, under the name in a row and a card of the list, under the switch of a registry's page (chosen) | Where the choice is made; the plain path keeps one click | The list's rows of Anaconda's channels are taller |
+| (b) An icon with a tooltip | Compact | A condition of a licence hidden behind a hover; a tooltip holds no link a touch screen reaches |
+
+**Choice:** (a). The sentence is the screen's, by the note's code (`anaconda`), so it is translated; the link is the provider's page.
+
+### Q-UI-2329 · The button that confirms a provider's terms keeps its words and wraps on a phone
+
+Status: **Decided by the development agent** on 2026-12-17 (package CONDA-8) — it stands until the owner objects. Built: the dialog's
+width of 40rem and the button's wrapping in [terms-dialog.ts](../../web/src/app/features/repositories/terms-dialog.ts); the allowed finding
+`broken` of that button below 400 px in [layout.ts](../../web/e2e/renders/layout.ts). Renders: `new-conda-remote-terms`,
+`admin-upstream-registry-terms`.
+
+Context: the owner's confirmation ("We hold Anaconda's authorization to mirror this channel through a proxy") is longer than a phone's
+line, and R-UI-171 keeps a button's label on one line.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The dialog 40rem wide, so the label stands on one line from 1,024 px in English and German; at 390 px it wraps inside the button, an allowed finding by place and width (chosen) | The owner's words stay the button; nothing pushes the dialog sideways | One button of the product in two lines on a phone |
+| (b) A short label ("Confirm") with the statement above it | One line everywhere | The button no longer states what is confirmed, against the owner's decision |
+| (c) A check box with the statement and a plain button | One line everywhere | Two acts for one confirmation; the owner chose one button |
+
+**Choice:** (a). The German label is "Wir haben Anacondas Genehmigung, diesen Channel per Proxy zu spiegeln", short enough for one line in
+the 40rem.
 
 ## What this does not cover
 

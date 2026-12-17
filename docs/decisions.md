@@ -14395,6 +14395,36 @@ with `Search`, and the screen writes its sentence with `$localize`.
 
 **Spec:** [remote-curation.md](spec/remote-curation.md) R-CUR-007; [formats/alpine.md](spec/formats/alpine.md) R-APK-015, Q-APK-43.
 
+### ADR-698 · An upstream preset carries its provider's terms
+
+**Status:** Decided by the development agent on 2026-12-17, building package CONDA-8
+([Q-REPO-651](spec/repositories-and-proxy.md#q-repo-651--a-presets-terms-bind-every-remote-on-its-host-of-any-format)), after the owner's
+decision of R-REPO-062. An addition: `ContractVersion` stays where it stands.
+
+**Context.** Anaconda's channels are presets whose provider restricts their use through a proxy
+([formats/conda.md](spec/formats/conda.md#q-conda-13--the-presets-are-conda-forge-bioconda-and-anacondas-three-channels-these-with-anacondas-terms)).
+R-REPO-062 has such a preset carry the terms, the screens show them and every write that lets a remote use the upstream ask for them.
+A preset is a fact of the catalog, part of the format contract.
+
+**Decision.**
+
+- `catalog.UpstreamPreset.Terms *PresetTerms` with `URL`, `Note` and `Version`; `catalog.TermsNoteAnaconda` is the one note the screens
+  word. `Register` refuses terms without an https URL, a note no screen words, a version that is no date `YYYY-MM-DD`, and two presets of
+  one host whose terms differ.
+- The rule that asks for the terms is the repository service's, by the host of the URL across the formats (Q-REPO-651, Q-REPO-652); the
+  format only declares.
+- `internal/formats/testdata/contract.txt` records the five lines.
+
+**Consequences.** A format whose registry has a provider's terms declares them on its preset; a new kind of terms adds a note constant and
+its sentence in the screens. A format that declares none is unchanged.
+
+**Alternatives considered.** The terms as a table of the repository service keyed by preset id (the catalog would not say that a preset is
+bound, and the registration's checks of one host would have no place). A boolean `RequiresConfirmation` (no link, no version: new terms
+could not ask again).
+
+**Spec:** [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-062, Q-REPO-651; [formats/conda.md](spec/formats/conda.md)
+R-CONDA-016, Q-CONDA-50.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -14624,10 +14654,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-242 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
+244 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-API: 242 questions</summary>
+<summary>Q-API: 244 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14871,6 +14901,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-592](spec/api-and-ui.md#q-api-592--the-assistants-usage-is-one-list-per-period-sorted-and-paged-with-its-sums) | The assistant's usage is one list per period, sorted and paged, with its sums | Decided by the development agent on 2026-12-16 | (a) `GET /api/v1/agent/usage?period=today\|7d\|30d\|90d` or `from` and `to` (UTC days), `sort` by each figure or the name, `limit` and `cursor`, the period's `sums` beside the page; summed in PostgreSQL, sorted and cut on the replica | — |
 | [Q-API-593](spec/api-and-ui.md#q-api-593--the-assistants-status-says-whether-the-caller-may-use-it-and-answers-every-caller) | The assistant's status says whether the caller may use it, and answers every caller | Decided by the development agent on 2026-12-16 | (a) The status answers `{"available", "allowed"}` and is `public` | — |
 | [Q-API-595](spec/api-and-ui.md#q-api-595--the-assistants-status-names-the-service-only-to-a-caller-who-may-use-it) | The assistant's status names the service only to a caller who may use it | Reversed by the owner on 2026-12-17 | (a) `service` in `GET /api/v1/agent` while `allowed`, absent otherwise | — |
+| [Q-API-596](spec/api-and-ui.md#q-api-596--unconfirmed-terms-answer-422-upstream_terms_required-with-the-terms-and-the-preset) | Unconfirmed terms answer `422 upstream_terms_required` with the terms and the preset | Decided by the development agent on 2026-12-17 (package CONDA-8) | (a) `422` with the members `terms` (`url`, `note`, `version`) and `preset` (`id`, `displayName`); the resend carries `termsAccepted=<version>`, by key in a batch's body | — |
+| [Q-API-597](spec/api-and-ui.md#q-api-597--a-preset-and-a-well-known-repository-carry-the-terms-that-bind-their-address) | A preset and a well-known repository carry the terms that bind their address | Decided by the development agent on 2026-12-17 (package CONDA-8) | (a) `UpstreamPreset.terms` and `UpstreamRepository.terms`, both from the address's host (Q-REPO-651), absent without terms | — |
 | [Q-API-600](spec/api-and-ui.md#q-api-600--the-signing-keys-and-the-index-state-carry-alpines-rsa-keys-and-directories) | The signing keys and the index state carry Alpine's RSA keys and directories | Decided by the development agent on 2026-12-17 | (a) `kind` is `openpgp` or `rsa`; `signedBy` takes either fingerprint form; `unit` up to 512 characters | — |
 | [Q-API-601](spec/api-and-ui.md#q-api-601--the-test-of-an-unsaved-upstream-takes-the-formats-settings-member) | The test of an unsaved upstream takes the format's settings member | Decided by the development agent on 2026-12-17 | (a) A member `settings`: the format's member as `RepositorySettings` names it, validated as at a create with its errors below `/settings`; a preset's URL brings the preset's member; a format without a member answers `422 not_applicable` at `/settings` | — |
 
@@ -14934,10 +14966,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-363 questions on [spec/architecture.md](spec/architecture.md).
+364 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 363 questions</summary>
+<summary>Q-ARCH: 364 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15301,6 +15333,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1321](spec/architecture.md#q-arch-1321--a-test-of-a-cluster-limiter-runs-on-valkey-and-the-harness-fails-one-that-proved-the-fallback) | A test of a cluster limiter runs on Valkey, and the harness fails one that proved the fallback | Decided by the development agent on 2026-12-16 | (a) The harness checks: a replica of a stack without Valkey reads its metrics when it stops and fails its test if it refused a request on its share, unless `StackOptions.LimiterFallback` says the test is about the fallback; a test on Valkey whose refusal a share makes too asserts the mode with `Stack.ExpectClusterLimiter` (`ExpectClusterLimits` for the download limits) | — |
 | [Q-ARCH-1327](spec/architecture.md#q-arch-1327--a-subtest-takes-its-own-view-of-every-helper-that-keeps-a-test-and-a-check-names-a-call-on-the-parents) | A subtest takes its own view of every helper that keeps a test, and a check names a call on the parent's | Decided by the development agent on 2026-12-16 | (a) Every helper type that keeps a test has a view per test, and a subtest takes it first (`st := st.For(t)`, `e := e.at(t)`); a source check names a call of a parent-bound helper inside a subtest | — |
 | [Q-ARCH-1329](spec/architecture.md#q-arch-1329--the-flush-of-the-tokens-last-uses-skips-a-row-another-transaction-holds) | The flush of the tokens' last uses skips a row another transaction holds | Decided by the development agent on 2026-12-16 | (a) `FOR NO KEY UPDATE SKIP LOCKED` in the flush's statement | — |
+| [Q-ARCH-1330](spec/architecture.md#q-arch-1330--a-formats-data-port-opens-a-remotes-stored-documents-through-the-blob-store) | A format's data port opens a remote's stored documents through the blob store | Decided by the development agent on 2026-12-17 | (a) The data port lists the stored index documents of a remote (`remote_cache_entries`) and opens one through a blob reader the composition root hands it, as npm's describe does | — |
 | [Q-ARCH-1334](spec/architecture.md#q-arch-1334--apks-rule-libraries-are-leaves-so-the-data-port-renders-the-indexes) | apk's rule libraries are leaves, so the data port renders the indexes | Decided by the development agent on 2026-12-17 (package APK-3) | (a) The four libraries and a new renderer of a directory's two indexes (`dirindex`) are leaves, as Debian's and RPM's are | — |
 | [Q-ARCH-1335](spec/architecture.md#q-arch-1335--a-format-verifies-the-upstream-tests-answer-with-its-settings-in-a-stage-of-its-own) | A format verifies the upstream test's answer with its settings in a stage of its own | Decided by the development agent on 2026-12-17 (package APK-4) | (a) An optional interface `ProbeVerifier` with its bound and its verdict; the catalog entry carries both, so the test asks the catalog as it asks for the hint | [ADR-695](#adr-695--a-format-verifies-the-upstream-tests-answer-with-its-settings) |
 | [Q-ARCH-1336](spec/architecture.md#q-arch-1336--a-route-names-the-authorization-scheme-it-reads-in-one-field) | A route names the authorization scheme it reads in one field | Decided by the development agent on 2026-12-17 (CARGO-1) | (a) `AuthScheme AuthScheme`, a string type with the values none, `token` and `bare`; Register refuses another; the dispatcher answers the stage the scheme of the route it matched | [ADR-693](#adr-693--a-route-names-the-authorization-scheme-it-reads-and-the-format-contract-rises-to-27) |
@@ -16480,10 +16513,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CONDA
 
-46 questions on [spec/formats/conda.md](spec/formats/conda.md).
+50 questions on [spec/formats/conda.md](spec/formats/conda.md).
 
 <details>
-<summary>Q-CONDA: 46 questions</summary>
+<summary>Q-CONDA: 50 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16533,6 +16566,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONDA-44](spec/formats/conda.md#q-conda-44--under-delivery-rules-a-remote-filters-at-the-request) | Under delivery rules a remote filters at the request | Decided by the development agent on 2026-12-17 | (a) The filtered shard index and each filtered shard rendered at the request and kept in the rendition cache under the upstream document's digest and the rules' fingerprint, a filtered shard rendered again from the stored upstream shard when the cache dropped it; the classic index filtered while it is sent, kept for no one | — |
 | [Q-CONDA-45](spec/formats/conda.md#q-conda-45--the-catalogue-reads-seven-subdirs-and-a-probe-is-a-head-of-a-package-file) | The catalogue reads seven subdirs, and a probe is a `HEAD` of a package file | Decided by the development agent on 2026-12-17 | (a) `noarch` and the six platforms conda-forge builds for, each subdir's shards through the catalogue's upstream held to hash and name, a subdir without shards by a streaming scan of its classic index; the hint `condaIndex`; the probe a `HEAD` of a package file | [ADR-694](#adr-694--the-upstream-search-of-a-conda-remote-has-a-hint-of-its-own) |
 | [Q-CONDA-46](spec/formats/conda.md#q-conda-46--a-version-the-upstream-dropped-stays-served-by-its-file-and-no-index-lists-it) | A version the upstream dropped stays served by its file, and no index lists it | Decided by the development agent on 2026-12-17 | (a) The indexes are the upstream's; the stored file stays served by its path | — |
+| [Q-CONDA-47](spec/formats/conda.md#q-conda-47--a-remotes-indexes-are-filtered-for-a-caller-by-name-from-the-callers-read-scope) | A remote's indexes are filtered for a caller by name, from the caller's read scope | Decided by the development agent on 2026-12-17 (package CONDA-8) | (a) The name decides: `MayRead(repo, name, "")` of the caller's read scope over the index the remote serves, the rules' rendering included; a shard is served when the caller may read every name it lists | — |
+| [Q-CONDA-48](spec/formats/conda.md#q-conda-48--the-connection-tests-hint-has-four-codes-and-names-anacondas-terms-only-on-a-refusal) | The connection test's hint has four codes and names Anaconda's terms only on a refusal | Decided by the development agent on 2026-12-17 (package CONDA-8) | (a) The terms' hint only when `repo.anaconda.com` refuses (`4xx`); the terms stand beside the preset and in the dialog (R-REPO-062); a fourth code for a web page or another body where a channel's index belongs | — |
+| [Q-CONDA-49](spec/formats/conda.md#q-conda-49--the-shadowing-check-reads-the-indexes-a-remote-stores-and-is-always-known) | The shadowing check reads the indexes a remote stores and is always known | Decided by the development agent on 2026-12-17 (package CONDA-8) | (a) The versions the remote holds, then each subdir's stored shard index (else its classic index), streamed; always known | — |
+| [Q-CONDA-50](spec/formats/conda.md#q-conda-50--anacondas-terms-are-the-version-of-15-july-2025) | Anaconda's terms are the version of 15 July 2025 | Decided by the development agent on 2026-12-17 (package CONDA-8) | (a) The terms' date, `2025-07-15` | [ADR-698](#adr-698--an-upstream-preset-carries-its-providers-terms) |
 
 </details>
 
@@ -18590,10 +18627,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-333 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+336 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 333 questions</summary>
+<summary>Q-REPO: 336 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18927,6 +18964,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-648](spec/repositories-and-proxy.md#q-repo-648--the-catalogs-indexstate-comes-from-the-composition-root-not-from-the-formats-contract) | The catalog's indexState comes from the composition root, not from the format's contract | Decided by the development agent on 2026-12-17 (package RPM-2) | (a) `indexState` in the catalog is true when the composition root registered an index state service for the format | — |
 | [Q-REPO-649](spec/repositories-and-proxy.md#q-repo-649--a-stored-document-is-read-as-a-stream-beside-its-bytes) | A stored document is read as a stream beside its bytes | Decided by the development agent on 2026-12-17 (package CONDA-1) | (a) `Open` beside `Bytes`: the replica's bytes cache when it holds the document, else the object store's read, verified as an artifact's and never put into the cache; a lost object before the first byte is filled again as for `Bytes` | — |
 | [Q-REPO-650](spec/repositories-and-proxy.md#q-repo-650--a-key-a-formats-clients-read-as-part-of-its-protocol-is-refused-at-the-create-as-a-reserved-name) | A key a format's clients read as part of its protocol is refused at the create, as a reserved name | Decided by the development agent on 2026-12-17 (package CONDA-2) | (a) The format's list and reason in the catalog; the create answers 422 `reserved_name` with the reason; Register refuses an entry that is no key, a key twice, keys without a reason and a preset whose id is one | — |
+| [Q-REPO-651](spec/repositories-and-proxy.md#q-repo-651--a-presets-terms-bind-every-remote-on-its-host-of-any-format) | A preset's terms bind every remote on its host, of any format | Decided by the development agent on 2026-12-17 (package CONDA-8) | (a) The host of the URL decides, across the registered formats; the preset whose URL it is names the terms, else the first of the host; registration holds every preset of a host to one set of terms | [ADR-698](#adr-698--an-upstream-preset-carries-its-providers-terms) |
+| [Q-REPO-652](spec/repositories-and-proxy.md#q-repo-652--a-write-asks-for-the-terms-when-it-makes-a-remote-use-them-termsaccepted-names-their-version) | A write asks for the terms when it makes a remote use them; `termsAccepted` names their version | Decided by the development agent on 2026-12-17 (package CONDA-8) | (a) A write that leaves a remote switched on at a URL bound by terms, where before it was not (a create, a switch on, a move onto the host, terms of another version) asks; `termsAccepted=<version>` as a query parameter, as `confirmShadowing`; the reconcile asks nothing | [ADR-698](#adr-698--an-upstream-preset-carries-its-providers-terms) |
+| [Q-REPO-653](spec/repositories-and-proxy.md#q-repo-653--switch-all-on-leaves-a-repository-with-terms-off-a-batch-confirms-by-key) | Switch all on leaves a repository with terms off; a batch confirms by key | Decided by the development agent on 2026-12-17 (package CONDA-8) | (a) Switch all on skips them and answers what it switched on; a batch carries `termsAccepted` by key beside `confirmShadowing` | — |
 | [Q-REPO-657](spec/repositories-and-proxy.md#q-repo-657--the-shared-index-frame-is-code-in-one-package-each-format-keeps-its-units-in-a-table-of-its-own) | The shared index frame is code in one package; each format keeps its units in a table of its own | Decided by the development agent on 2026-12-17 (package APK-3) | (a) The frame in a domain package `internal/formatdata/indexjob` (the key, the arguments, the reindex's upgrade, the raise in the pre-commit step, the states, the wait, the snapshot, the publication and its outcome); each format keeps its unit table with the shared columns and its statements | — |
 | [Q-REPO-658](spec/repositories-and-proxy.md#q-repo-658--the-kind-rsa-names-its-keys-by-their-repository-and-fingerprints-them-by-the-public-key) | The kind rsa names its keys by their repository and fingerprints them by the public key | Decided by the development agent on 2026-12-17 (package APK-3) | (a) The fingerprint the SHA-256 of the `SubjectPublicKeyInfo` (lower-case hexadecimal, what `openssl pkey -pubin -outform DER \| sha256sum` prints of the key file); the name `<repository key>-<8 hex digits of the key id>.rsa.pub`; the kind handed the repository (`Owner`), from which the OpenPGP kind makes its user id; an encrypted PKCS#8 import of PBES2 with PBKDF2 (at most 1,000,000 iterations) and AES-CBC | — |
 | [Q-REPO-659](spec/repositories-and-proxy.md#q-repo-659--a-formats-own-stage-of-the-upstream-test-reads-the-whole-answer-with-the-formats-settings) | A format's own stage of the upstream test reads the whole answer with the format's settings | Decided by the development agent on 2026-12-17 (package APK-4) | (a) A stage `signature` after Format, only for a format that declares a verifier: the one probe's body is read up to the format's bound, and the format judges it with its member of the saved document or the unsaved section | — |
@@ -19818,10 +19858,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1127 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1130 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1127 questions</summary>
+<summary>Q-UI: 1130 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20941,7 +20981,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2318](spec/api-and-ui.md#q-ui-2318--the-index-panel-names-the-units-in-the-formats-words) | The index panel names the units in the format's words | Decided by the development agent on 2026-12-17 | (a) The first column, the caption and the empty line in the format's words (Debian: "Suite", "Suites of this repository"); a format whose words the panel has not learned says "Index"; the unnamed root at depth 0 is "Top level", translated, while a unit's own name is not | — |
 | [Q-UI-2319](spec/api-and-ui.md#q-ui-2319--a-formats-own-facts-of-a-unit-are-columns-of-that-format-alone) | A format's own facts of a unit are columns of that format alone | Decided by the development agent on 2026-12-17 | (a) The panel adds a format's columns where the format is that format: Debian's **End of life** from `deb.release` | — |
 | [Q-UI-2320](spec/api-and-ui.md#q-ui-2320--the-index-panel-shows-by-the-catalogs-indexstate) | The index panel shows by the catalog's indexState | Decided by the development agent on 2026-12-17 | (a) The section **Indexes** stands for a local or virtual repository whose format has `indexState: true` in the catalog, in the settings and, for a holder of `manage`, in the consumer view, as the keys of R-UI-290 do | — |
+| [Q-UI-2321](spec/api-and-ui.md#q-ui-2321--the-terms-are-confirmed-in-a-dialog-that-opens-on-the-servers-refusal) | The terms are confirmed in a dialog that opens on the server's refusal | Decided by the development agent on 2026-12-17 (package CONDA-8), after the owner's decision of the dialog's content (R-REPO-062: "Anaconda-Dialog genau so wie du es beschrieben hast ! Perfekt") | (a) The dialog opens on `422 upstream_terms_required` and the write is sent again with the version; it wraps the shadowing's confirmation, as `ShadowingConfirm` does its own | — |
+| [Q-UI-2322](spec/api-and-ui.md#q-ui-2322--the-note-and-the-link-of-a-providers-terms-stand-under-the-registrys-name) | The note and the link of a provider's terms stand under the registry's name | Decided by the development agent on 2026-12-17 (package CONDA-8) | (a) One hint line: the condition in one sentence and the link "Anaconda's terms of service"; under the chosen preset's buttons, under the name in a row and a card of the list, under the switch of a registry's page | — |
 | [Q-UI-2325](spec/api-and-ui.md#q-ui-2325--the-stage-signature-and-the-apk-search-hint-have-words-of-their-own) | The stage Signature and the apk search hint have words of their own | Decided by the development agent on 2026-12-17 | (a) Words for each new code in the tables that hold their kind, the key id as a fact of the stage | — |
+| [Q-UI-2329](spec/api-and-ui.md#q-ui-2329--the-button-that-confirms-a-providers-terms-keeps-its-words-and-wraps-on-a-phone) | The button that confirms a provider's terms keeps its words and wraps on a phone | Decided by the development agent on 2026-12-17 (package CONDA-8) | (a) The dialog 40rem wide, so the label stands on one line from 1,024 px in English and German; at 390 px it wraps inside the button, an allowed finding by place and width | — |
 | [Q-UI-2332](spec/api-and-ui.md#q-ui-2332--the-repository-list-stays-a-table-longer-and-stacks-as-compact-cards) | The repository list stays a table longer and stacks as compact cards | Decided by the owner on 2026-12-17 | C and B1, the meter under the size. | — |
 | [Q-UI-2333](spec/api-and-ui.md#q-ui-2333--the-compact-card-is-a-column-flag-of-the-data-table) | The compact card is a column flag of the data table | Decided by the development agent on 2026-12-17 | (a) A column flag `fact`: its cells `data-fact`, unnamed, on one line; a table with one gets `fact-cards`, its actions in the card's corner | — |
 | [Q-UI-2334](spec/api-and-ui.md#q-ui-2334--the-repository-and-the-project-hold-10-rem-each) | The repository and the project hold 10 rem each | Decided by the owner on 2026-12-17 | (a) 10 rem and 10 rem | — |

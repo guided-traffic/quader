@@ -2284,7 +2284,7 @@ repository of another project) holds `wellknown.Kind` and `wellknown.State`, der
 - **Switch all on** (`switchOnAllUpstreamRepositories`): in one transaction, every preset repository that is neither `active` nor
   `retired` is switched on as above and both its levels are set to `internal`; an `active` one keeps its levels; a system repository
   is never touched ([Q-REPO-384](#q-repo-384--switch-all-on-switches-on-what-is-off-and-makes-those-internal)), nor is one whose preset
-  carries terms, which is switched on alone after their confirmation (R-REPO-062; not built, CONDA-8). It never sets `public` (owner). Each repository it changes records its events with one bulk ID. On a fresh installation every preset repository
+  carries terms, which is switched on alone after their confirmation (R-REPO-062). It never sets `public` (owner). Each repository it changes records its events with one bulk ID. On a fresh installation every preset repository
   is `internal` already (Q-REPO-388), so there it only switches them on; it sets a level only where an administrator changed one
   before.
 - **What off means.** Nothing is fetched, served, probed in the background (R-REPO-065) or mirrored (a well-known repository is never
@@ -2616,12 +2616,12 @@ in the OpenAPI document under the tag `upstream`, listed in [api-and-ui.md](api-
 |---|---|---|---|---|
 | `listUpstreamRepositories` | `GET /api/v1/upstream-repositories` | — | 200 `{"items": [...]}`, every well-known repository: the presets in catalog order (the formats by ID, the presets in the format's order), a retired one after them by key, then the system repositories; not paged | 401, 403 |
 | `getUpstreamRepository` | `GET /api/v1/upstream-repositories/{key}` | — | 200 one item, `ETag: "<config_version>"` | 404 |
-| `setUpstreamRepositoryState` | `PUT /api/v1/upstream-repositories/{key}/state` | `{"state": "on" \| "off"}` | 200 the item | 404; 409 `upstream_retired`; 409 `managed_by_product` (a system repository) |
-| `switchOnAllUpstreamRepositories` | `POST /api/v1/upstream-repositories/switch-on-all` | — | 200 `{"items": [the repositories it switched on], "bulkId"}` | — |
+| `setUpstreamRepositoryState` | `PUT /api/v1/upstream-repositories/{key}/state` | `{"state": "on" \| "off"}`; `?termsAccepted=<version>` | 200 the item | 404; 409 `upstream_retired`; 409 `managed_by_product` (a system repository); 422 `upstream_terms_required` (R-REPO-062) |
+| `switchOnAllUpstreamRepositories` | `POST /api/v1/upstream-repositories/switch-on-all` | — | 200 `{"items": [the repositories it switched on], "bulkId"}`; a repository whose preset carries terms stays off (R-REPO-062) | — |
 | `setUpstreamRepositoryVisibility` | `PUT /api/v1/upstream-repositories/{key}/visibility` | `{"level": "private" \| "internal" \| "public"}` | 200 the item, with `warnings` (`public_populates_remote`, R-AUTHZ-008) | 404; 409 `managed_by_product`; the refusals of R-AUTHZ-038 in its order |
 | `setAllUpstreamRepositoriesVisibility` | `POST /api/v1/upstream-repositories/set-visibility` | `{"level": …}` | 200 `{"items": [...], "bulkId"}`: of the preset repositories that are not retired, the ones whose level it changed (Q-API-361) | the refusals of R-AUTHZ-038 |
-| `setUpstreamRepositoryAddress` | `PUT /api/v1/upstream-repositories/{key}/address` | `{"url", "extraHosts", "upstreamKeys", "account"}`, `If-Match` | 200 the item | 404; 409 `managed_by_config` (a declared account: a body with `account`, or an address that moves its hosts, R-REPO-077); 412; 422 (R-REPO-008, `secret_value_required`, `not_applicable` for `upstreamKeys` of another format); 428 |
-| `resetUpstreamRepositoryAddress` | `DELETE /api/v1/upstream-repositories/{key}/address` | `If-Match` | 200 the item | 404; 409 `managed_by_config` (a declared account: `removeAccount=true`, or a reset that moves its hosts); 412; 422 `secret_value_required` (the product's hosts differ from the override's while an account is stored: the reset carries `?removeAccount=true`); 428 |
+| `setUpstreamRepositoryAddress` | `PUT /api/v1/upstream-repositories/{key}/address` | `{"url", "extraHosts", "upstreamKeys", "account"}`, `If-Match`; `?termsAccepted=<version>` | 200 the item | 404; 409 `managed_by_config` (a declared account: a body with `account`, or an address that moves its hosts, R-REPO-077); 412; 422 (R-REPO-008, `secret_value_required`, `not_applicable` for `upstreamKeys` of another format, `upstream_terms_required` for a switched-on repository moved onto a host with terms, R-REPO-062); 428 |
+| `resetUpstreamRepositoryAddress` | `DELETE /api/v1/upstream-repositories/{key}/address` | `If-Match`; `?termsAccepted=<version>` | 200 the item | 404; 409 `managed_by_config` (a declared account: `removeAccount=true`, or a reset that moves its hosts); 412; 422 `secret_value_required` (the product's hosts differ from the override's while an account is stored: the reset carries `?removeAccount=true`), `upstream_terms_required` (R-REPO-062); 428 |
 | `setUpstreamRepositoryAccount` | `PUT /api/v1/upstream-repositories/{key}/account` | `{"authMode", "username", "password"}`, `If-Match`; the password a value | 200 the item | 404; 409 `managed_by_config` (a declared account); 412; 422 (`invalid_secret`, R-REPO-033; `secret_value_required` at `/password/secretRef`, Q-REPO-487); 428 |
 | `removeUpstreamRepositoryAccount` | `DELETE /api/v1/upstream-repositories/{key}/account` | `If-Match` | 200 the item | 404; 409 `managed_by_config` (a declared account); 412; 428 |
 | `setUpstreamRepositoryClients` | `PUT /api/v1/upstream-repositories/{key}/clients` | `{"enabled": true \| false, "level": "public" \| "internal" \| "private"}` (`level` only with `enabled: true`, default `public`) | 200 the item, with `warnings` (`public_not_allowed_lowered`) | 404; 409 `managed_by_product` (a repository whose declaration lets no client in); the refusals of R-AUTHZ-038 for the level; 401 `reauthentication_required` when switching on without a recent sign-in |
@@ -3026,8 +3026,11 @@ Priority: **MVP** · Covers: RMT-004
   terms and the kind of note that says what they ask, worded and translated by the UI); `GET /api/v1/formats` serves them with the preset.
   Where the preset is offered or its repository of the project `upstream` is switched on (the creation flow's one-click choice, the
   upstream registries' list and a registry's page), the note and the link stand beside it. Only Anaconda's three channels carry terms
-  ([formats/conda.md](formats/conda.md) Q-CONDA-13, the owner's decision of 2026-12-17). Not built (package CONDA-8 of
-  [conda-plan.md](../projektplan/plans/conda-plan.md)).
+  ([formats/conda.md](formats/conda.md) Q-CONDA-13, the owner's decision of 2026-12-17). Registration refuses terms without an https URL,
+  with a note the UI does not word or a version that is no date, and two presets of one host whose terms differ (`checkTerms`,
+  [catalog.go](../../internal/formats/catalog/catalog.go)). Built (CONDA-8): `UpstreamPreset.Terms`; the item of the project `upstream`
+  carries the terms of its address (`terms`, Q-API-597); `<quader-provider-terms>` of
+  [provider-terms.ts](../../web/src/app/features/repositories/upstream/provider-terms.ts) in the three places (Q-UI-2322).
 - **Terms are confirmed before a remote uses them** (the owner, 2026-12-17: "Anaconda-Dialog genau so wie du es beschrieben hast"):
   switching on a repository of the project `upstream` whose preset carries terms, and creating or changing a remote whose URL is on a
   host of such a preset (a typed `repo.anaconda.com` URL as well as the preset's), needs the person's confirmation.
@@ -3038,6 +3041,12 @@ Priority: **MVP** · Covers: RMT-004
     `upstream_terms_required`, so the rule holds for every client, not only the screen.
   - A confirmation is an audit event `repository.upstream_terms.accepted`: the actor, the repository, the preset and the terms version.
   - **Switch all on** (R-REPO-073) leaves a repository whose preset carries terms off; it is switched on alone, with the dialog.
+  - Built (CONDA-8): the rule `checkTerms` of [terms.go](../../internal/repository/terms.go) in every create and update of a repository
+    (Q-REPO-651, Q-REPO-652), `termsAccepted` on the writes of R-REPO-073 and on a repository's create, replace and patch, by key in a
+    batch (Q-REPO-653), `withoutTerms` of Switch all on; `TermsConfirm` of
+    [terms-dialog.ts](../../web/src/app/features/repositories/terms-dialog.ts) around every such write of the UI (Q-UI-2321). Tests:
+    `TestR_REPO_062_AWriteThatLetsARemoteUseTermsAsksForThem` (unit), the case of R-REPO-062 in integration `upstream`, the spec of the
+    dialog (`web-test`).
 - **A preset's own probe.** A preset may name the resource the upstream test of its URL asks (`UpstreamPreset.ProbePath`, relative to
   the URL) where that registry does not answer the format's probe resource: Google Maven holds none of Maven Central's artifacts
   ([formats/maven.md](formats/maven.md) Q-MVN-33), `registry.ollama.ai` and Hugging Face answer `/v2/` with `404` and `401`
@@ -14284,6 +14293,60 @@ flowchart LR
 **Choice:** (a). The stage runs on a `2xx` answer only; another fails it with `probe_error`, an answer over the bound with
 `response_too_large`. **Applied in the spec:** R-REPO-024's table of stages; [formats/alpine.md](formats/alpine.md) R-APK-017.
 
+### Q-REPO-651 · A preset's terms bind every remote on its host, of any format
+
+Status: **Decided by the development agent** on 2026-12-17 (package CONDA-8) — selected from the options below; it stands until the owner
+objects. Built: `termsOf` and `termsPreset` of [terms.go](../../internal/repository/terms.go), `checkTerms` of
+[catalog.go](../../internal/formats/catalog/catalog.go). Tests: `TestR_REPO_062_AWriteThatLetsARemoteUseTermsAsksForThem` (unit,
+`internal/repository`), `TestR_REPO_062_RegisterRefusesPresetsThatBreakTheRules` (unit, `internal/formats/catalog`).
+
+Context: R-REPO-062 has a typed `repo.anaconda.com` URL confirmed as the preset's is. Anaconda's terms cover the host, not three paths.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The host of the URL decides, across the registered formats; the preset whose URL it is names the terms, else the first of the host; registration holds every preset of a host to one set of terms (chosen) | A typed URL of another channel of the host (`…/pkgs/free/`) is bound; one rule for every format | A host with free and bound paths cannot be described; none is known |
+| (b) The preset's URL as a prefix | Precise per channel | A typed URL outside the three paths runs without the terms |
+| (c) Only the preset's own URL | Simplest | The owner's case of a typed URL is not covered |
+
+**Choice:** (a). The comparison is on the lower-cased host without its port, as a stored URL is normalized (R-REPO-024).
+
+### Q-REPO-652 · A write asks for the terms when it makes a remote use them; `termsAccepted` names their version
+
+Status: **Decided by the development agent** on 2026-12-17 (package CONDA-8) — selected from the options below; it stands until the owner
+objects. Built: `checkTerms` and `recordTerms` of [terms.go](../../internal/repository/terms.go), called in `createTx` and `updateTx` of
+[service.go](../../internal/repository/service.go); `accepted` of [repositories_api.go](../../internal/api/v1/repositories_api.go). Tests:
+`TestR_REPO_062_AWriteThatLetsARemoteUseTermsAsksForThem` (unit), integration `upstream`.
+
+Context: the owner decided that the API requires the confirmation (R-REPO-062). Every write of a remote passes `createTx` or `updateTx`:
+a create, a replace, a patch, the switch and the address of R-REPO-073, a batch's entry.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A write that leaves a remote switched on at a URL bound by terms, where before it was not (a create, a switch on, a move onto the host, terms of another version) asks; `termsAccepted=<version>` as a query parameter, as `confirmShadowing`; the reconcile asks nothing (chosen) | One check in the two paths every write takes; a change of the description of a confirmed remote asks nothing; the body stays the document | A remote confirmed under older terms keeps running after new ones (H-4112) |
+| (b) Every write of such a remote asks | No state to compare | A rename of its description asks for the terms again |
+| (c) A member of the repository's document | Kept with the repository | Stored configuration a client sends back on every replace; a confirmation is an act, not a setting |
+
+**Choice:** (a). A switched-off remote asks nothing: it uses no upstream; switching it on asks. The confirmation is the event
+`repository.upstream_terms.accepted` in the write's transaction (preset, version, the terms' URL, the remote's URL); the reconcile of the
+product's catalog writes the product's own address and is no person's act.
+
+### Q-REPO-653 · Switch all on leaves a repository with terms off; a batch confirms by key
+
+Status: **Decided by the development agent** on 2026-12-17 (package CONDA-8) — selected from the options below; it stands until the owner
+objects. Built: `withoutTerms` of [terms.go](../../internal/repository/terms.go) in `SwitchOnAllUpstreamTx`; `BatchConfirm` of
+[batch.go](../../internal/repository/batch.go). Tests: the case of R-REPO-068 in integration `upstream`.
+
+Context: R-REPO-062 has Switch all on leave such repositories off. A batch-create or batch-update of R-REPO-014 runs each entry as its
+single write, which now asks for terms.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Switch all on skips them and answers what it switched on; a batch carries `termsAccepted` by key beside `confirmShadowing` (chosen) | One act never confirms terms nobody read; a batch states each confirmation as it states each shadowing's | A pipeline that batch-creates an Anaconda remote names the version |
+| (b) Switch all on refuses while one is off | Nothing left off silently | Every installation with Anaconda's presets off could never use it |
+| (c) A batch has no confirmation; such an entry is refused | Smaller API | A batch could never create such a remote |
+
+**Choice:** (a).
+
 ## What this does not cover
 
 ### H-4 · Malicious content from a legitimate upstream
@@ -14472,3 +14535,11 @@ fails with `no_signing_key`, its last generation stays served with the signature
 so a client set up afterwards has nothing to trust until a manager creates a next key and promotes it (R-DEB-017); clients that kept the
 old key fail at the first generation the new key signs. Live once, on an installation that held Debian repositories before the update;
 real for the owner's installation, which is pre-alpha and has no users.
+
+### H-4112 · New terms of a provider do not reach the remotes already confirmed
+
+Component: the confirmation of a preset's terms (R-REPO-062, Q-REPO-652, formats/conda.md Q-CONDA-50). Subject: a remote switched on under
+Anaconda's terms of one version, after Anaconda publishes new ones. Live with CONDA-8. The version is a value of the preset, changed by a
+release of Quader; a remote confirmed before keeps running without asking, and only a write that switches it on, creates one or moves one
+onto the host asks for the new version. What makes it real: Anaconda changing its terms of service; the installation's administrator reads
+them at Anaconda, not in Quader.

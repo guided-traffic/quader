@@ -17123,6 +17123,24 @@ Context: apk's connection test ends in the index's signature ([formats/alpine.md
 **Choice:** (a). The surface file changes with this decision, recorded in
 [ADR-695](../decisions.md#adr-695--a-format-verifies-the-upstream-tests-answer-with-its-settings). **Applied in the spec:** R-ARCH-008's contract block and its table of optional interfaces.
 
+### Q-ARCH-1330 · A format's data port opens a remote's stored documents through the blob store
+
+Status: **Decided by the development agent on 2026-12-17**, building package CONDA-8 — selected from the options below; it stands until
+the owner objects. Built: `RemoteIndexes`, `OpenDocument` and `Options.Blobs` of
+[formatdata/conda/store.go](../../internal/formatdata/conda/store.go), `condaBlobs` of
+[wire_remote_describe.go](../../internal/app/wire_remote_describe.go), the query `CondaRemoteIndexes`.
+
+Context: the shadowing check of a Conda remote (formats/conda.md Q-CONDA-49) reads the indexes the remote stores. `NameServer.ServesName`
+receives a host that offers only `FormatData` (no `RemoteFetcher`, no request), so the read goes through the format's data port.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The data port lists the stored index documents of a remote (`remote_cache_entries`) and opens one through a blob reader the composition root hands it, as npm's describe does (chosen) | No change of the contract's Host; the read is the stored bytes, verified as every blob read is | The port knows the blob store |
+| (b) A port of the Host that opens a stored document | Every format could use it | A change of the format contract for one format's check (ADR, R-ARCH-025) |
+| (c) The check fetches through the remote engine | The engine's freshness | A request per publish and remote member; the check gets no request to fetch with |
+
+**Choice:** (a).
+
 ## What this does not cover
 
 ### H-1 · Format code runs in-process without isolation
