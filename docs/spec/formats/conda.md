@@ -472,7 +472,8 @@ Status: **Not built** (package CONDA-8).
   `https://repo.anaconda.com/pkgs/main/`), `anaconda-r` (**Anaconda R**, `…/pkgs/r/`) and `anaconda-msys2` (**Anaconda MSYS2**,
   `…/pkgs/msys2/`), conda's `default_channels` [V-doc conda `base/constants.py`]. Their note: Anaconda's terms of service require a paid
   plan for an organisation of more than 200 employees and forbid a mirror or a proxy without Anaconda's authorization; their link:
-  <https://www.anaconda.com/legal/terms/terms-of-service>. Each preset's probe is checked live when CONDA-8 builds it.
+  <https://www.anaconda.com/legal/terms/terms-of-service>. Switching one on, or a remote of `repo.anaconda.com`, is confirmed in a dialog and
+  by the API (R-REPO-062). Each preset's probe is checked live when CONDA-8 builds it.
 - **The connection test** (R-UI-288, `internal/outbound/conntest.go` [V]) ends with the format's request: `GET noarch/repodata.json`
   below the URL, read up to the probe's bound and cut (`internal/proxy/upstream/probe.go` [V]); `200` with a body that starts with `{`
   passes. The hint (`ProbeHinter`): an `anaconda.org/<channel>` page URL is answered "this is the channel's web page; its channel URL is
@@ -918,6 +919,12 @@ plugin reads [V-doc].
 
 **Choice:** (d). **Applied in the spec:** R-CONDA-016, R-CONDA-013 (`terms.json` passes through), R-REPO-062 (a preset's `Terms` and the
 three rows).
+
+The owner's second answer the same day, to the dialog that confirms the terms when such a remote is switched on: "Anaconda-Dialog genau
+so wie du es beschrieben hast ! Perfekt". He had first proposed two buttons, one for "privat, unter 200 Mitarbeiter oder kostenpflichtiger
+Plan", one for "Erlaubnis von Anaconda diesen Channel zu mirrorn"; the conditions hold together (§1(b) and §3(d)(iv)), so the dialog has one
+confirming button, the API requires the confirmation, an audit event records it, and **Switch all on** leaves these repositories off
+(R-REPO-062).
 
 ### Q-CONDA-14 · A virtual takes each name whole from the first member that has it
 

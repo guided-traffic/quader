@@ -2277,8 +2277,8 @@ repository of another project) holds `wellknown.Kind` and `wellknown.State`, der
   The virtual repositories that list it change nothing and record nothing; from the next request they skip it as a placeholder.
 - **Switch all on** (`switchOnAllUpstreamRepositories`): in one transaction, every preset repository that is neither `active` nor
   `retired` is switched on as above and both its levels are set to `internal`; an `active` one keeps its levels; a system repository
-  is never touched ([Q-REPO-384](#q-repo-384--switch-all-on-switches-on-what-is-off-and-makes-those-internal)). It never sets
-  `public` (owner). Each repository it changes records its events with one bulk ID. On a fresh installation every preset repository
+  is never touched ([Q-REPO-384](#q-repo-384--switch-all-on-switches-on-what-is-off-and-makes-those-internal)), nor is one whose preset
+  carries terms, which is switched on alone after their confirmation (R-REPO-062; not built, CONDA-8). It never sets `public` (owner). Each repository it changes records its events with one bulk ID. On a fresh installation every preset repository
   is `internal` already (Q-REPO-388), so there it only switches them on; it sets a level only where an administrator changed one
   before.
 - **What off means.** Nothing is fetched, served, probed in the background (R-REPO-065) or mirrored (a well-known repository is never
@@ -3021,6 +3021,16 @@ Priority: **MVP** · Covers: RMT-004
   upstream registries' list and a registry's page), the note and the link stand beside it. Only Anaconda's three channels carry terms
   ([formats/conda.md](formats/conda.md) Q-CONDA-13, the owner's decision of 2026-12-17). Not built (package CONDA-8 of
   [conda-plan.md](../projektplan/plans/conda-plan.md)).
+- **Terms are confirmed before a remote uses them** (the owner, 2026-12-17: "Anaconda-Dialog genau so wie du es beschrieben hast"):
+  switching on a repository of the project `upstream` whose preset carries terms, and creating or changing a remote whose URL is on a
+  host of such a preset (a typed `repo.anaconda.com` URL as well as the preset's), needs the person's confirmation.
+  - The UI asks in a dialog: the terms' conditions in one sentence, the link, one button that states the confirmation (for Anaconda:
+    "We hold Anaconda's authorization to mirror this channel through a proxy") and Cancel. No second button for a case the terms
+    still forbid: Anaconda's conditions hold together, a paid plan above 200 employees and the authorization for any proxy.
+  - The API requires it too: such a write without `termsAccepted` naming the preset's terms version answers `422`
+    `upstream_terms_required`, so the rule holds for every client, not only the screen.
+  - A confirmation is an audit event `repository.upstream_terms.accepted`: the actor, the repository, the preset and the terms version.
+  - **Switch all on** (R-REPO-073) leaves a repository whose preset carries terms off; it is switched on alone, with the dialog.
 - **A preset's own probe.** A preset may name the resource the upstream test of its URL asks (`UpstreamPreset.ProbePath`, relative to
   the URL) where that registry does not answer the format's probe resource: Google Maven holds none of Maven Central's artifacts
   ([formats/maven.md](formats/maven.md) Q-MVN-33), `registry.ollama.ai` and Hugging Face answer `/v2/` with `404` and `401`

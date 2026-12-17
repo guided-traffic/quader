@@ -952,9 +952,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    same day ([rpm-plan.md](plans/rpm-plan.md), [apk-plan.md](plans/apk-plan.md), [conda-plan.md](plans/conda-plan.md),
    [cargo-plan.md](plans/cargo-plan.md)), about 110 builder-days; RPM-1 and RPM-2 (the shared signing keys and index builds) come
    first, APK-3 waits for them, RPM-7 for CT-2. Builders at about 13:00: RPM-1, RPM-3, APK-1 (with OpenWrt's ECDSA key and package)
-   and CONDA-4. The owner decided Q-APK-16 the same day: "Ja, OpenWrt nehmen wir mit rein" (in the format `apk`). **Asked the
-   owner on 2026-12-17:** Anaconda's own channels as a preset (conda-plan.md; recommended: no preset, the URL accepted, the terms
-   cited in the test's hint). Open for the owner, from CT-3: a staged **Test connection** on a saved CI issuer's Keys tab, since an
+   and CONDA-4. The owner decided Q-APK-16 the same day: "Ja, OpenWrt nehmen wir mit rein" (in the format `apk`). The owner decided Q-CONDA-13 the
+   same day: Anaconda's `main`, `r` and `msys2` are presets with a note and a link to Anaconda's terms, switched on only after a
+   confirmation the API requires and the audit log records ("Anaconda-Dialog genau so wie du es beschrieben hast ! Perfekt"; CONDA-8). Open for the owner, from CT-3: a staged **Test connection** on a saved CI issuer's Keys tab, since an
    issuer declared in the chart's values cannot be tested today; not built without his word. AG-6 runs the manual's search for agents at `quader-docs.guided-traffic.com/mcp` since 2026-12-16; its privacy
    notice says an address is forgotten at the latest two minutes after its last request since v0.325.1 (the owner's flux repository
    5bb3ba3).
