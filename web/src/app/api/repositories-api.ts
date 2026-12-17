@@ -56,6 +56,8 @@ export interface UpstreamTestBody {
   readonly remote: Readonly<Record<string, unknown>>;
   /** A file below the URL that the probe asks in place of the URL; only a format without package names takes it (Q-REPO-546). */
   readonly path?: string;
+  /** The format's member of the form, apk's upstream keys, which a stage of the format's own reads (Q-API-601). */
+  readonly settings?: Readonly<Record<string, unknown>>;
 }
 
 /** A resource together with the `ETag` it was read with (R-API-012). */

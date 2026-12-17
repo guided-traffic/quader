@@ -14266,6 +14266,12 @@ type AnsibleTombstoneList struct {
 	NextCursor *string `json:"nextCursor"`
 }
 
+// ApkIndexUnit What an apk architecture directory adds to its unit (R-APK-022, Q-REPO-673).
+type ApkIndexUnit struct {
+	// Packages The live packages of the directory, which its indexes list.
+	Packages int64 `json:"packages"`
+}
+
 // ApkSettings The settings of the apk format, the `apk` member of a repository document (R-REPO-004, formats/alpine.md R-APK-016,
 // R-APK-017). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`;
 // `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. Both settings are a
@@ -20318,7 +20324,9 @@ type IndexState struct {
 // IndexUnit One unit of an index (R-REPO-081): a Debian suite, an RPM root, an apk architecture directory. `state` is `current` while
 // `publishedSeq` equals `changeSeq`, `pending` while a build is due, `failed` when the last build published nothing.
 type IndexUnit struct {
-	ChangeSeq int64 `json:"changeSeq"`
+	// Apk What an apk architecture directory adds to its unit (R-APK-022, Q-REPO-673).
+	Apk       *ApkIndexUnit `json:"apk,omitempty"`
+	ChangeSeq int64         `json:"changeSeq"`
 
 	// Deb What a Debian suite adds to its unit (R-DEB-014).
 	Deb        *DebIndexUnit `json:"deb,omitempty"`
@@ -27792,6 +27800,10 @@ type SigningKey struct {
 
 	// KeyCreatedAt The key's own creation time, one hour before the transaction that created it for a generated key (Q-DEB-30).
 	KeyCreatedAt time.Time `json:"keyCreatedAt"`
+
+	// KeyId The key id an apk index's signature names, for `rsa`: the first 16 bytes of SHA-512 over the DER of the RSAPublicKey structure, lower-case
+	// hexadecimal (R-APK-010, Q-API-610); its first eight digits stand in `keyName`. Null for `openpgp`, whose fingerprint is its id.
+	KeyId *string `json:"keyId"`
 
 	// KeyName The name the kind serves the public key under: for `rsa` the key file `<repository key>-<8 hex digits>.rsa.pub` an apk client
 	// keeps in `/etc/apk/keys/` (R-APK-011); null for `openpgp`, whose keys have none.

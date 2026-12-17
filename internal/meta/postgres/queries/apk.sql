@@ -48,3 +48,26 @@ WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND st
 GROUP BY version
 ORDER BY max(stored_at) DESC, version
 LIMIT sqlc.arg(max_rows)::bigint;
+
+-- name: ApkViewRows :many
+-- What the package screens show of versions (R-APK-022): the live package files of each, by their path.
+SELECT i.version_id, a.path, a.dir, a.arch, a.package_arch, a.format, a.identity, a.datahash, a.sha256, a.size, a.installed_size,
+       a.description, a.url, a.license, a.origin, a.maintainer, a.commit, a.build_time, a.provider_priority, a.depends, a.provides,
+       a.install_if, a.replaces
+  FROM apk_packages a
+  JOIN items i ON i.id = a.item_id
+ WHERE i.version_id = ANY(sqlc.arg(version_ids)::bigint[]) AND i.trashed_at IS NULL AND a.state = 'live'
+ ORDER BY i.version_id, a.path;
+
+-- name: ApkFindVersions :many
+-- The versions of the repositories whose package's description contains the text in any case (needle is textfold.Pattern of it), or, with
+-- origin set, whose package was built from that origin (R-APK-022).
+SELECT DISTINCT i.version_id
+  FROM apk_packages a
+  JOIN items i ON i.id = a.item_id
+  JOIN repositories r ON r.id = a.repo_id
+  JOIN project rp ON rp.id = r.project_id
+ WHERE (rp.key || '/' || r.key) = ANY(sqlc.arg(repos)::text[]) AND i.trashed_at IS NULL AND i.version_id IS NOT NULL AND a.state = 'live'
+   AND (CASE WHEN sqlc.arg(origin)::text <> '' THEN a.origin = sqlc.arg(origin)::text ELSE a.description ~ sqlc.arg(needle)::text END)
+ ORDER BY i.version_id
+ LIMIT sqlc.arg(max_rows)::bigint;

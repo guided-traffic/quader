@@ -193,6 +193,23 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
       expect(upstreamTestBody(up({ authMode: 'bearer', passwordStored: 'sealed', clearPassword: true }), NPM).remote).not.toHaveProperty('password');
     });
 
+    it('R-APK-017 the test of an unsaved apk remote sends the upstream keys the form holds as settings, and nothing for an empty member', () => {
+      const apk: FormatDescriptor = {
+        ...NPM,
+        name: 'apk',
+        upstreamPresets: [],
+        settingsSchema: { type: 'object', properties: { upstreamKeys: { type: 'string' }, mirror: { type: 'object', properties: { directories: { type: 'array', default: [] } } } } },
+      };
+      const keys = '-----BEGIN PUBLIC KEY-----\nMFkw\n-----END PUBLIC KEY-----\n';
+      const form = { ...EMPTY_UPSTREAM, url: 'https://mirror.example.org/alpine/' };
+      expect(upstreamTestBody(form, apk, [], null, { upstreamKeys: keys, mirror: { directories: [] } })).toEqual({
+        format: 'apk',
+        remote: { url: 'https://mirror.example.org/alpine/', extraHosts: [] },
+        settings: { upstreamKeys: keys },
+      });
+      expect(upstreamTestBody(form, apk, [], null, {})).not.toHaveProperty('settings');
+    });
+
     it('R-UI-043 a request shown on screen never shows a password value', () => {
       const shown = maskSecrets({ remote: { authMode: 'basic', password: { value: SECRET } }, list: [{ password: { value: SECRET } }] });
       expect(JSON.stringify(shown)).not.toContain(SECRET);

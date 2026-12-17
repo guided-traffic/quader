@@ -5,22 +5,26 @@ package apklocal
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats/apk/apktest"
+	"github.com/guided-traffic/quader/internal/packages/view"
 )
 
-// TestR_APK_013_R_APK_014_AnUploadDeleteAndRestore: an anonymous upload is challenged and a reader's refused; Alpine's noarch libjpeg and
+// TestR_APK_013_R_APK_014_R_APK_022_AnUploadDeleteRestoreAndTheVersionPage: an anonymous upload is challenged and a reader's refused; Alpine's noarch libjpeg and
 // a built package are stored with their rows and properties and read back; the same bytes again answer 200, other bytes 409
 // apk_package_exists, a package whose datahash does not match 422 with nothing stored; the deploy through /files/ is the upload; a
 // delete trashes the file, its row and its version, the restore brings all three back, and the purge drops the row so the name and
-// version take other bytes (R-APK-013, R-APK-014, Q-APK-10). The indexes that drop and list the package are index_test.go's. One
+// version take other bytes (R-APK-013, R-APK-014, Q-APK-10); the version page reads the rows and the search finds an origin and a
+// description (R-APK-022). The indexes that drop and list the package are index_test.go's. One
 // installation, about twenty requests of packages below 1.3 KB.
-func TestR_APK_013_R_APK_014_AnUploadDeleteAndRestore(t *testing.T) {
+func TestR_APK_013_R_APK_014_R_APK_022_AnUploadDeleteRestoreAndTheVersionPage(t *testing.T) {
 	e := newEnv(t)
 	libjpeg, err := os.ReadFile("../../../internal/formats/apk/apkfile/testdata/libjpeg-9f-r0.apk")
 	if err != nil {
@@ -80,6 +84,42 @@ func TestR_APK_013_R_APK_014_AnUploadDeleteAndRestore(t *testing.T) {
 		status(t, a, http.StatusCreated, "")
 		if n := e.rows("a.name = 'libfoo' AND a.version = '1.0-r0' AND a.state = 'live'"); n != 2 {
 			t.Fatalf("libfoo 1.0-r0 has %d files, want 2", n)
+		}
+	})
+
+	t.Run("the version page reads its rows, and the search finds an origin and a description", func(t *testing.T) {
+		e := e.at(t)
+		// The version page of R-APK-022: libfoo 1.0-r0 lies in two architecture directories, libjpeg names what Alpine's .PKGINFO says.
+		foo := e.st.Do(e.r, http.MethodGet, "/api/v1/packages/"+url.PathEscape(view.ID("apk", "libfoo"))+"/versions/1.0-r0", e.tokC, nil)
+		if foo.Status != http.StatusOK {
+			t.Fatalf("the version libfoo 1.0-r0: %d %s", foo.Status, foo.Body)
+		}
+		md, _ := foo.JSON(t)["metadata"].(map[string]any)
+		files, _ := md["files"].([]any)
+		var dirs []string
+		for _, f := range files {
+			dirs = append(dirs, f.(map[string]any)["directory"].(string))
+		}
+		slices.Sort(dirs)
+		if !slices.Equal(dirs, []string{"v3.25/main/aarch64", "v3.25/main/x86_64"}) {
+			t.Errorf("libfoo's directories %v", dirs)
+		}
+		jpeg := e.st.Do(e.r, http.MethodGet, "/api/v1/packages/"+url.PathEscape(view.ID("apk", "libjpeg"))+"/versions/9f-r0", e.tokC, nil).JSON(t)
+		md, _ = jpeg["metadata"].(map[string]any)
+		files, _ = md["files"].([]any)
+		if len(files) != 1 || files[0].(map[string]any)["identity"] != "Q13VUldBUyZjwWS1gQKnAhPvkOhZg=" || md["origin"] != "jpeg" || md["homepage"] != "https://www.ijg.org/" ||
+			md["maintainer"] != "Natanael Copa <ncopa@alpinelinux.org>" || !strings.Contains(fmt.Sprint(md["depends"]), "libjpeg-turbo") {
+			t.Errorf("libjpeg's metadata: %v", md)
+		}
+		if lic := fmt.Sprint(jpeg["licenses"]); lic != "[Public Domain]" {
+			t.Errorf("libjpeg's licences: %s", lic)
+		}
+		// The search: an origin is a keyword, a word of the description a text (R-APK-022, Q-APK-56).
+		for q, want := range map[string]string{"keyword=jpeg": `"name":"libjpeg"`, "q=Wrapper": `"name":"libjpeg"`, "keyword=foo": `"name":"libfoo"`} {
+			list := e.st.Do(e.r, http.MethodGet, "/api/v1/packages?format=apk&"+q, e.tokC, nil)
+			if list.Status != http.StatusOK || !strings.Contains(string(list.Body), want) {
+				t.Errorf("%s: %d %s", q, list.Status, list.Body)
+			}
 		}
 	})
 

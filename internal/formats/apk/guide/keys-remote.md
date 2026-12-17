@@ -1,0 +1,3 @@
+The client verifies the index it receives, and a remote passes the upstream's index through, so the key the client trusts is the **upstream's**: Alpine's and OpenWrt's images hold their distribution's keys in `/etc/apk/keys/` already. A remote serves no key files of its own.
+
+Quader checks every index before it stores it against the repository's upstream keys. A remote made with the address of Alpine Linux or OpenWrt brings that distribution's keys; for another upstream, add its public keys (PEM, RSA or ECDSA P-256) to the repository's upstream keys, and install the same files in `/etc/apk/keys/` on every host.

@@ -95,9 +95,6 @@ import { DependencyGroup, MetadataLink } from './version-metadata';
     .dependency .secondary-inline {
       white-space: normal;
     }
-    .badge {
-      vertical-align: baseline;
-    }
   `,
 })
 export class DependencyList {

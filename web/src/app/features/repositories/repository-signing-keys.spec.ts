@@ -270,4 +270,44 @@ describe('Signing keys panel', () => {
     expect(file.querySelector('code')?.textContent).toBe('https://quader.example.net/api/deb/web/deb-local/signing-key.asc');
     expect(file.querySelector('quader-copy-button button')?.getAttribute('aria-label')).toBe("Copy the key file's address");
   });
+
+  it('R-UI-290 R-APK-011 an apk repository names one key file per served key, its public keys, the key id beside the fingerprint, and the rules of its RSA key', async () => {
+    const id = 'a1b2c3d4'.repeat(4);
+    const primary = signingKey('ab'.repeat(32), 'primary', { kind: 'rsa', algorithm: 1, bits: 4096, keyName: 'alpine-local-a1b2c3d4.rsa.pub', keyId: id, boundSince: null });
+    const next = signingKey('cd'.repeat(32), 'next', { kind: 'rsa', algorithm: 1, bits: 4096, keyName: 'alpine-local-0f0e0d0c.rsa.pub', keyId: '0f0e0d0c'.repeat(4), boundSince: null, keyCreatedAt: '2026-11-05T08:00:00Z' });
+    const retired = signingKey('ef'.repeat(32), 'retired', { kind: 'rsa', algorithm: 1, bits: 4096, keyName: 'alpine-local-99999999.rsa.pub', keyId: '9'.repeat(32), boundSince: null });
+    const apk = (keys: SigningKey[]) =>
+      renderScreen(RepositorySigningKeys, {
+        inputs: { key: 'web/alpine-local', canManage: true, format: { ...DEB_FORMAT, name: 'apk', protocolBasePath: DEB_FORMAT.protocolBasePath.replace('deb', 'apk'), signingKeys: { kind: 'rsa', rotation: 'co-sign' } } },
+        setup: (get) => {
+          const fake = get(SigningKeysApi) as FakeSigningKeysApi;
+          fake.keys = keys;
+          fake.kind = 'rsa';
+        },
+      });
+    const r = await apk([primary, next, retired]);
+    const files = [...r.root.querySelectorAll('[data-testid="signing-key-file"]')];
+    expect(files.map((f) => f.querySelector('code')?.textContent)).toEqual([
+      'https://quader.example.net/api/apk/web/alpine-local/-/keys/alpine-local-a1b2c3d4.rsa.pub',
+      'https://quader.example.net/api/apk/web/alpine-local/-/keys/alpine-local-0f0e0d0c.rsa.pub',
+    ]);
+    expect(text(files[0]!)).toContain('Key file of the primary key');
+    expect(text(files[1]!)).toContain('Key file of the next key');
+    expect(text(rows(r.root)[0]!)).toContain('RSA 4096');
+    // An RSA key is a public key, not an OpenPGP certificate.
+    const folds = [...r.root.querySelectorAll<HTMLElement>('quader-public-keys quader-disclosure')];
+    expect(folds.map((f) => text(f.querySelector('button.inline-toggle')!))).toEqual(['chevron_rightPublic keyPrimary', 'chevron_rightPublic keyNext']);
+    expect(folds[0]!.querySelector('quader-copy-button button')?.getAttribute('aria-label')).toBe('Copy public key');
+    rows(r.root)[0]!.querySelector<HTMLButtonElement>('th quader-hash-details button')!.focus();
+    await settle(r.fixture);
+    expect(text(document.querySelector('quader-detail-popover-panel')!)).toContain('Key ID' + id);
+    await expectAccessible(r.root);
+    r.fixture.destroy();
+    // Without a next key the import is offered; it asks for apk's PEM key, and a refusal names its rules.
+    const alone = await apk([primary]);
+    buttonByText(alone.root, 'Import a key').click();
+    await settle(alone.fixture);
+    expect(text(alone.root.querySelector('label[for="signing-import-key"]')!)).toBe('PEM private key');
+    expect(keyErrorText(new ApiError(422, { code: 'signing_key_unsupported', detail: '' }, null), 'rsa')).toContain('2048 to 8192');
+  });
 });

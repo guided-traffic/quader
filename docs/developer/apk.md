@@ -186,6 +186,34 @@ sequenceDiagram
 An upload through the virtual repository reaches its deploy target by the dispatcher (the PUT route serves the class `local` only). The
 virtual's key is the custody's, created with the repository like a local's; `-/keys/` serves it.
 
+## The setup and the screens
+
+The setup page offers two clients, the one program in its two distributions (R-APK-021): `apk` on Alpine Linux and `apk-openwrt`. Both
+put the repository's keys under `/etc/apk/keys/` and the token into `/root/.netrc` or a list file only root reads; the upload reads it
+from standard input, and only the key fetch's credential stands on wget's command line while it runs (Q-APK-60).
+
+```mermaid
+flowchart LR
+  setup["setup.go<br/>clients, templates"] --> page["setup page<br/>Alpine, OpenWrt"]
+  guide["guide.go, guide/*.md"] --> page
+  rows[("apk_packages")] -- "ViewRows, FindVersions" --> view["view.go<br/>Describe, Find, Metadata"]
+  view --> version["version page<br/>apk-facts.ts"]
+  dirs[("apk_index_dirs")] -- "ApkDirStates" --> state["index panel<br/>apk.packages"]
+  keys["repokeys rsa<br/>RSAKeyIDOf"] --> panel["signing-key panel<br/>-/keys/&lt;keyName&gt;"]
+```
+
+| File | Responsibility |
+|---|---|
+| [setup.go](../../internal/formats/apk/setup.go) | The clients and the templates of each class: the keys, the line of the host's release (Q-APK-59), the token in `/root/.netrc` (Alpine) or in a list file (OpenWrt), the install, a publish by `curl --config -` |
+| [guide.go](../../internal/formats/apk/guide.go), [guide/](../../internal/formats/apk/guide) | The guide's topics; their titles in [guide-titles.ts](../../web/src/app/features/guides/guide-titles.ts) |
+| [view.go](../../internal/formats/apk/view.go) | `Find` (a keyword is an origin, a text the description, Q-APK-56), `Describe` and `Metadata`: one version's files per directory, its facts from the first file (H-4148), the relations unlinked (Q-APK-57) |
+| [apk-facts.ts](../../web/src/app/views/packages/apk-facts.ts) | The version page's facts and files of an apk version |
+| [repository-signing-keys.ts](../../web/src/app/features/repositories/repository-signing-keys.ts) | For the kind `rsa`: the address of each served key file and the refusal of a key that is not RSA (Q-UI-2365) |
+| [repository-index-state.ts](../../web/src/app/features/repositories/repository-index-state.ts) | A directory as the unit, with its count of live packages (member `apk` of the index state, Q-UI-2366) |
+
+The renders seed four repositories ([apk.ts](../../web/e2e/renders/apk.ts)): `alpine-local` with one package in two architecture
+directories, `alpine-cdn` (Alpine's preset, offline), `openwrt-downloads` and the virtual `alpine-all`.
+
 ## The leaves
 
 Four packages below [internal/formats/apk](../../internal/formats/apk), written from apk's manual pages and from observed bytes

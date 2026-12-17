@@ -20,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/textfold"
 )
 
 // The tables are data (R-BAK-004): a restore brings back the package files' rows with their items, and the architecture directories with
@@ -254,4 +255,54 @@ func (s *Store) actorOf(ctx context.Context, id string) audit.Actor {
 		return audit.Actor{Kind: "system", Name: "apk"}
 	}
 	return audit.Actor{Kind: "user", ID: id}
+}
+
+// ViewRows implements the port: the live package rows of the versions, by version id (R-APK-022).
+func (s *Store) ViewRows(ctx context.Context, versionIDs []int64) (map[int64][]rows.Package, error) {
+	out := map[int64][]rows.Package{}
+	if len(versionIDs) == 0 {
+		return out, nil
+	}
+	err := s.run(ctx, nil, func(qs *q.Queries) error {
+		rs, err := qs.ApkViewRows(ctx, versionIDs)
+		if err != nil {
+			return err
+		}
+		for _, r := range rs {
+			if !r.VersionID.Valid {
+				continue
+			}
+			p := rows.Package{
+				Path: r.Path, Dir: r.Dir, Arch: r.Arch, PackageArch: r.PackageArch, Format: r.Format, Identity: r.Identity,
+				DataHash: r.Datahash, Size: r.Size, InstalledSize: r.InstalledSize, Description: r.Description, URL: r.Url,
+				License: r.License, Origin: r.Origin, Maintainer: r.Maintainer, Commit: r.Commit, BuildTime: r.BuildTime,
+				ProviderPriority: r.ProviderPriority, Depends: r.Depends, Provides: r.Provides, InstallIf: r.InstallIf,
+				Replaces: r.Replaces, State: rows.StateLive,
+			}
+			copy(p.SHA256[:], r.Sha256)
+			out[r.VersionID.Int64] = append(out[r.VersionID.Int64], p)
+		}
+		return nil
+	})
+	return out, err
+}
+
+// FindVersions implements the port (R-APK-022).
+func (s *Store) FindVersions(ctx context.Context, repos []string, text, origin string, limit int) ([]int64, error) {
+	if len(repos) == 0 || (text == "" && origin == "") {
+		return nil, nil
+	}
+	var out []int64
+	err := s.run(ctx, nil, func(qs *q.Queries) error {
+		ids, err := qs.ApkFindVersions(ctx, q.ApkFindVersionsParams{
+			Repos: repos, Origin: origin, Needle: textfold.Pattern(text), MaxRows: int64(limit),
+		})
+		for _, id := range ids {
+			if id.Valid {
+				out = append(out, id.Int64)
+			}
+		}
+		return err
+	})
+	return out, err
 }

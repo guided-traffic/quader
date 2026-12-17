@@ -1,5 +1,6 @@
 import { FormatDescriptor, RegistryPresetChoice, UpstreamPreset } from '../../api/repositories-api';
 import { JsonObject } from '../../shared/merge-patch';
+import { SettingSchema, pruneDefaults } from './settings-schema';
 
 /*
  * The upstream of a remote repository as the forms hold it and write it (R-UI-021, R-UI-082, R-REPO-024, R-REPO-033): the form
@@ -434,14 +435,16 @@ function headerJson(h: UpstreamHeader): JsonObject {
 /**
  * The body of `POST /api/v1/upstream-tests` for the form: the format and the unsaved `remote` section,
  * with the URL the repository would use. The password is the typed one; a stored one is not part of an
- * unsaved test (R-REPO-024).
+ * unsaved test (R-REPO-024). The format's member of the form, without its defaults, goes as `settings` when it holds anything, so a stage
+ * of the format's own reads what the form holds, apk's upstream keys (Q-API-601, Q-UI-2368); none leaves the preset's member to the server.
  */
 export function upstreamTestBody(
   form: UpstreamForm,
   format: FormatDescriptor,
   own: readonly RegistryPresetChoice[] = [],
   path: string | null = null,
-): { format: string; remote: JsonObject; path?: string } {
+  member: JsonObject = {},
+): { format: string; remote: JsonObject; path?: string; settings?: JsonObject } {
   const defaults = upstreamDefaultsOf(format, null, own);
   const remote = upstreamOf(form, defaults, 'structural');
   const url = effectiveUrl(form, defaults);
@@ -470,5 +473,11 @@ export function upstreamTestBody(
   }
   // A file below the URL that the probe asks in place of the URL, for a format without package names (R-REPO-024, Q-REPO-546).
   const file = path?.trim().replace(/^\/+|(?<!\/)\/+$/g, '') ?? '';
-  return file !== '' ? { format: format.name, remote, path: file } : { format: format.name, remote };
+  const settings = pruneDefaults(format.settingsSchema as SettingSchema | null | undefined, member);
+  return {
+    format: format.name,
+    remote,
+    ...(file !== '' ? { path: file } : {}),
+    ...(Object.keys(settings).length > 0 ? { settings } : {}),
+  };
 }

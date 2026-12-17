@@ -13,6 +13,7 @@ export function signingKey(fingerprint: string, state: SigningKey['state'], over
     kind: 'openpgp',
     fingerprint,
     keyName: null,
+    keyId: null,
     algorithm: 22,
     bits: 256,
     keyCreatedAt: '2026-11-01T08:00:00Z',
@@ -41,6 +42,7 @@ function problem(status: number, code: string, detail: string): ApiError {
 export class FakeSigningKeysApi extends SigningKeysApi {
   keys: SigningKey[] = [PRIMARY_KEY];
   rotation: KeyRotation = 'co-sign';
+  kind: SigningKeyList['kind'] = 'openpgp';
   /** The refusal the next call of any operation throws once (for the failure paths). */
   failure: ApiError | null = null;
   calls: string[] = [];
@@ -70,7 +72,7 @@ export class FakeSigningKeysApi extends SigningKeysApi {
   }
 
   private listing(): SigningKeyList {
-    return { kind: 'openpgp', rotation: this.rotation, keys: [...this.keys].reverse() };
+    return { kind: this.kind, rotation: this.rotation, keys: [...this.keys].reverse() };
   }
 
   override async list(): Promise<SigningKeyList> {

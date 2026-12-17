@@ -28,7 +28,7 @@ func TestR_API_053_EveryFormatNamesItsClients(t *testing.T) {
 		"helm":        {"helm", "helm-push"},   // curl's upload is a publish snippet of helm (formats/helm.md R-HELM-020)
 		"go":          {"go"},                  // curl's upload of a module zip is a publish snippet of go (formats/go.md R-GO-018)
 		"maven":       {"maven", "gradle"},     // Gradle reads and publishes through the same URL (formats/maven.md R-MVN-019, R-MVN-020)
-		"apk":         nil,                     // apk on Alpine and OpenWrt come with their snippets (formats/alpine.md R-APK-021, package APK-8)
+		"apk":         {"apk", "apk-openwrt"},  // one program in two distributions (formats/alpine.md R-APK-021)
 		"conda":       nil,                     // conda, mamba and pixi come with their snippets (formats/conda.md R-CONDA-021, package CONDA-11)
 		"rpm":         nil,                     // dnf, yum and zypper come with their snippets (formats/rpm.md R-RPM-025, package RPM-11)
 		"cargo":       {"cargo"},               // Cargo reads, publishes and yanks through one registry (formats/cargo.md R-CARGO-022)

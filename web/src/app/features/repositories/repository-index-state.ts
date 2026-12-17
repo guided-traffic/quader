@@ -34,7 +34,7 @@ export function unitStateText(state: IndexUnit['state']): string {
 }
 
 /**
- * The words a format names its units with (R-UI-291): Debian's suites; a format whose words the panel does not know yet names them
+ * The words a format names its units with (R-UI-291): Debian's suites, apk's architecture directories; a format whose words the panel does not know yet names them
  * indexes.
  */
 export interface UnitWords {
@@ -52,6 +52,13 @@ export function unitWords(format: string | undefined): UnitWords {
         column: $localize`:@@index-state.deb.col.unit:Suite`,
         caption: $localize`:@@index-state.deb.caption:Suites of this repository`,
         empty: $localize`:@@index-state.deb.empty:No suite has packages yet. A suite appears with the first package uploaded to it.`,
+      };
+    // An apk repository's unit is an architecture directory, `<path>/<arch>`, which holds both indexes (R-APK-009, Q-UI-2366).
+    case 'apk':
+      return {
+        column: $localize`:@@index-state.apk.col.unit:Directory`,
+        caption: $localize`:@@index-state.apk.caption:Architecture directories of this repository`,
+        empty: $localize`:@@index-state.apk.empty:No directory has packages yet. A directory appears with the first package uploaded to it.`,
       };
     default:
       return {
@@ -143,6 +150,9 @@ export function behindBy(unit: IndexUnit): number {
                     –
                   }
                 </td>
+              }
+              @if (counted()) {
+                <td class="num" data-testid="index-state-packages">{{ unit.apk?.packages ?? '–' }}</td>
               }
               <td class="num">{{ unit.changeSeq }}</td>
               <td class="num">
@@ -249,6 +259,8 @@ export class RepositoryIndexState {
   protected readonly words = computed(() => unitWords(this.format()?.name));
   /** Debian's suites add the release their codename names. */
   protected readonly debian = computed(() => this.format()?.name === 'deb');
+  /** Whether the units carry their package counts: apk's directories (Q-REPO-673). */
+  protected readonly counted = computed(() => (this.state()?.units ?? []).some((u) => u.apk !== undefined));
   protected readonly columns = computed((): readonly TableColumn[] => [
     { id: 'unit', label: this.words().column },
     { id: 'state', label: $localize`:@@index-state.col.state:State` },
@@ -261,6 +273,8 @@ export class RepositoryIndexState {
           },
         ]
       : []),
+    // The packages a unit holds, where the format counts them: apk's architecture directories (R-APK-022, Q-UI-2366).
+    ...(this.counted() ? [{ id: 'packages', label: $localize`:@@index-state.col.packages:Packages`, numeric: true }] : []),
     {
       id: 'change',
       label: $localize`:@@index-state.col.change:Change number`,

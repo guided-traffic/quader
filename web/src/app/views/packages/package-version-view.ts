@@ -112,6 +112,7 @@ import {
 import { MODEL_FORMAT } from './model-commit';
 import { commitName, refsOf, summaryOf } from './commit-name';
 import { HashDetails, HashFact, checksumsOf, digestFact, gitBlobFact, sha1Fact, sha256Fact } from '../../shared/ui/hash-details';
+import { apkDependencies, apkFacts, apkFileHashes } from './apk-facts';
 import { ModelFileRow, modelFiles } from './model-files';
 import { modelFactsOf } from './model-facts';
 import { wasmOf, wasmWord } from './wasm-facts';
@@ -205,7 +206,8 @@ const LINKED_DEPENDENCIES: Readonly<Record<FormatName, boolean>> = {
   go: true,
   // A dependency names groupId:artifactId, which a Maven repository holds by that name (formats/maven.md R-MVN-023).
   maven: true,
-  // The dependencies are not read for the screens yet (formats/alpine.md R-APK-022, package APK-8).
+  // A relation names a package as often as a shared library or a command (`so:`, `cmd:`), and no index of who uses whom is kept
+  // (formats/alpine.md R-APK-022): the names are shown, not linked.
   apk: false,
   // The dependencies are read for the screens with the view data (formats/conda.md R-CONDA-023, package CONDA-11).
   conda: false,
@@ -711,12 +713,13 @@ export class PackageVersionView {
       case 'terraform':
       case 'huggingface':
       case 'ollama':
-      case 'apk':
       case 'conda':
       case 'rpm':
         return [];
       case 'cargo':
         return cargoDependencies(m);
+      case 'apk':
+        return apkDependencies(m);
       case 'go':
         return goRequires(m);
       case 'maven':
@@ -778,11 +781,12 @@ export class PackageVersionView {
       case 'ollama':
       case 'helm':
       case 'go':
-      case 'apk':
       case 'conda':
       case 'rpm':
       case 'cargo':
         return [];
+      case 'apk':
+        return apkFacts(d.metadata);
       case 'maven':
         return mavenFacts(d.metadata);
       default:
@@ -1153,8 +1157,11 @@ export class PackageVersionView {
    * A stored file's checksums: its SHA-256 and its SHA-1 (R-STOR-002; Maven Central publishes the SHA-1), each whole
    * with its copy action. An image's manifest is known by its SHA-256 digest alone.
    */
-  protected fileHashes(f: { readonly sha256: string; readonly sha1: string }, manifest = false): HashFact[] {
-    return manifest ? [sha256Fact(f.sha256)] : [sha256Fact(f.sha256), sha1Fact(f.sha1)];
+  protected fileHashes(f: { readonly path: string; readonly sha256: string; readonly sha1: string }, manifest = false): HashFact[] {
+    if (manifest) return [sha256Fact(f.sha256)];
+    // An apk file's identity and datahash beside them, the checksums its index and its client check (R-APK-022).
+    const own = this.format() === 'apk' ? apkFileHashes(this.metadata(), f.path) : [];
+    return [sha256Fact(f.sha256), sha1Fact(f.sha1), ...own];
   }
   protected readonly digest = digestFact;
   protected readonly manifestWord = $localize`:@@pkg.file.manifest-name:Manifest`;

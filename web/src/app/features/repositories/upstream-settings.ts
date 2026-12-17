@@ -1330,7 +1330,7 @@ export class UpstreamSettings {
     const abort = new AbortController();
     this.testAbort = abort;
     try {
-      const body = upstreamTestBody(this.upstream(), this.format(), this.own(), path);
+      const body = upstreamTestBody(this.upstream(), this.format(), this.own(), path, this.form().formatMember);
       const result = await this.api.testUpstream(this.project(), body, (run) => this.testRun.set(run), abort.signal);
       this.testRun.set(finishedRun(result));
       this.testedAt.set(new Date());

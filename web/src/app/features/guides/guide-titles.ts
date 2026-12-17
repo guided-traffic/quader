@@ -20,6 +20,18 @@ function guideTitles(): Readonly<Record<string, string>> {
     'ansible.publish': $localize`:@@guide.title.ansible.publish:Publish a collection`,
     'ansible.maintain': $localize`:@@guide.title.ansible.maintain:Remove a version, import tasks and tombstones`,
     'ansible.troubleshooting': $localize`:@@guide.title.ansible.troubleshooting:Troubleshooting`,
+    // apk
+    'apk.local.what': $localize`:@@guide.title.apk.local.what:What a local repository is`,
+    'apk.remote.what': $localize`:@@guide.title.apk.remote.what:What a remote repository is`,
+    'apk.virtual.what': $localize`:@@guide.title.apk.virtual.what:What a virtual repository is`,
+    'apk.configure': $localize`:@@guide.title.apk.configure:Trust the key and add the repository`,
+    'apk.remote.keys': $localize`:@@guide.title.apk.remote.keys:Which key the host trusts`,
+    'apk.authenticate': $localize`:@@guide.title.apk.authenticate:Which credential apk sends`,
+    'apk.openwrt.authenticate': $localize`:@@guide.title.apk.openwrt.authenticate:Which credential apk sends on OpenWrt`,
+    'apk.install': $localize`:@@guide.title.apk.install:Install a package`,
+    'apk.publish': $localize`:@@guide.title.apk.publish:Upload a package`,
+    'apk.maintain': $localize`:@@guide.title.apk.maintain:Delete packages and rotate the key`,
+    'apk.troubleshooting': $localize`:@@guide.title.apk.troubleshooting:Troubleshooting`,
     // clamav
     'clamav.what': $localize`:@@guide.title.clamav.what:What this repository is`,
     'clamav.configure': $localize`:@@guide.title.clamav.configure:Point freshclam at Quader`,

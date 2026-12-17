@@ -77,6 +77,7 @@ func (f *Format) Descriptor() formats.Descriptor {
 		},
 		ContractVersion: formats.ContractVersion,
 		Names:           names{},
+		Clients:         clients(),
 		PropertyPrefix:  "apk.",
 		// The directory a file stands in is the file's, not its version's: one version has a file per architecture (Q-APK-26).
 		FileProperties:   []string{"apk.arch", "apk.path"},

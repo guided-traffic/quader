@@ -51,7 +51,7 @@ function custom(letter: string, pending: boolean): FormatIcon {
  * | `pypi` | custom, pending | no permission recorded for the Python Software Foundation's logos |
  * | `go` | custom, pending | no permission recorded for the Go project's logo |
  * | `maven` | custom, pending | no permission recorded for the Apache Software Foundation's Maven logo |
- * | `apk` | custom, pending | no permission recorded for Alpine Linux's logo |
+ * | `apk` | custom, pending | no permission recorded for Alpine Linux's or OpenWrt's logo; the letter is apk's own lower-case `a`, as npm's `n`, so it is not Ansible's `A` (Q-APK-58) |
  * | `conda` | custom, pending | no permission recorded for the conda project's logo |
  * | `rpm` | custom, pending | no permission recorded for the RPM project's logo |
  * | `cargo` | custom, pending | no permission recorded for the Rust project's Cargo logo |
@@ -71,7 +71,7 @@ const FORMAT_ICONS: Readonly<Record<FormatName, FormatIcon>> = {
   pypi: custom('P', true),
   go: custom('G', true),
   maven: custom('M', true),
-  apk: custom('A', true),
+  apk: custom('a', true),
   conda: custom('C', true),
   rpm: custom('R', true),
   cargo: custom('C', true),

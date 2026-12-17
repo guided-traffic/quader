@@ -214,3 +214,12 @@ func uploaded(dir, name, v, arch string) func(h *formattest.Host) error {
 		return err
 	}
 }
+
+// ViewRows has no rows: the twin keeps no version of a row; the screens' read is held by apklocal (R-APK-022).
+func (t *twin) ViewRows(context.Context, []int64) (map[int64][]rows.Package, error) {
+	return map[int64][]rows.Package{}, nil
+}
+
+func (t *twin) FindVersions(context.Context, []string, string, string, int) ([]int64, error) {
+	return nil, nil
+}

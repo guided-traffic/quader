@@ -45,12 +45,21 @@ func (s *Server) signingKeyTarget(w http.ResponseWriter, r *http.Request, projec
 
 func signingKeyRep(k repokeys.Key) gen.SigningKey {
 	return gen.SigningKey{
-		Kind: gen.SigningKeyKind(k.Kind), Fingerprint: k.Fingerprint, KeyName: optString(k.KeyName), Algorithm: k.Algorithm, Bits: k.Bits,
+		Kind: gen.SigningKeyKind(k.Kind), Fingerprint: k.Fingerprint, KeyName: optString(k.KeyName), KeyId: optString(keyID(k)),
+		Algorithm: k.Algorithm, Bits: k.Bits,
 		KeyCreatedAt: k.KeyCreated, BoundSince: optTime(k.BoundSince), State: gen.SigningKeyState(k.State),
 		Origin: gen.SigningKeyOrigin(k.Origin), PublicKey: k.PublicKey, CreatedAt: k.CreatedAt, CreatedBy: optString(k.CreatedBy),
 		PromotedAt: k.PromotedAt, PromotedBy: optString(k.PromotedBy), WithheldAt: k.WithheldAt, RetiredAt: k.RetiredAt,
 		RetiredBy: optString(k.RetiredBy),
 	}
+}
+
+// keyID is the key id an apk index's signature names, for a key of the kind rsa (Q-API-610); "" for every other kind.
+func keyID(k repokeys.Key) string {
+	if k.Kind != repokeys.KindRSA {
+		return ""
+	}
+	return repokeys.RSAKeyIDOf(k.PublicKey)
 }
 
 func signingKeyListRep(l repokeys.Listing) gen.SigningKeyList {

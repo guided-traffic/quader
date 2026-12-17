@@ -54719,7 +54719,7 @@ components:
     SigningKey:
       type: object
       description: A signing key of a repository whose format signs its index (R-REPO-080). The private key is never part of an answer.
-      required: [kind, fingerprint, keyName, algorithm, bits, keyCreatedAt, boundSince, state, origin, publicKey, createdAt, createdBy, promotedAt, promotedBy, withheldAt, retiredAt, retiredBy]
+      required: [kind, fingerprint, keyName, keyId, algorithm, bits, keyCreatedAt, boundSince, state, origin, publicKey, createdAt, createdBy, promotedAt, promotedBy, withheldAt, retiredAt, retiredBy]
       properties:
         kind:
           type: string
@@ -54736,6 +54736,12 @@ components:
           description: |
             The name the kind serves the public key under: for `rsa` the key file `<repository key>-<8 hex digits>.rsa.pub` an apk client
             keeps in `/etc/apk/keys/` (R-APK-011); null for `openpgp`, whose keys have none.
+        keyId:
+          type: [string, "null"]
+          pattern: "^[0-9a-f]{32}$"
+          description: |
+            The key id an apk index's signature names, for `rsa`: the first 16 bytes of SHA-512 over the DER of the RSAPublicKey structure, lower-case
+            hexadecimal (R-APK-010, Q-API-610); its first eight digits stand in `keyName`. Null for `openpgp`, whose fingerprint is its id.
         algorithm:
           type: integer
           description: |
@@ -54909,6 +54915,8 @@ components:
             pattern: "^([0-9A-F]{40}|[0-9a-f]{64})$"
         deb:
           $ref: "#/components/schemas/DebIndexUnit"
+        apk:
+          $ref: "#/components/schemas/ApkIndexUnit"
     SigningKeyList:
       type: object
       required: [kind, rotation, keys]
@@ -55029,6 +55037,16 @@ components:
               publishedSeq:
                 type: integer
                 format: int64
+    ApkIndexUnit:
+      type: object
+      description: What an apk architecture directory adds to its unit (R-APK-022, Q-REPO-673).
+      required: [packages]
+      properties:
+        packages:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The live packages of the directory, which its indexes list.
     DebIndexUnit:
       type: object
       description: What a Debian suite adds to its unit (R-DEB-014).

@@ -136,6 +136,7 @@ import { helmChart, helmRepos, helmSigned } from './helm';
 import { goDeprecated, goModule, goRepos, moduleZip } from './go';
 import { mavenArtifact, mavenRepos } from './maven';
 import { cargoCrate, cargoRepos } from './cargo';
+import { apkIndex, apkKeys, apkPackage, apkRemoteForm, apkRepos } from './apk';
 import {
   capacityConnections,
   capacityGuard,
@@ -3159,6 +3160,12 @@ const terraformCreate: Screen[] = [
   { id: 'new-cargo-local', path: `/ui/projects/${mainProject}/repositories/new/cargo`, kinds: ['power'], walk: createForm('Local'), de: true },
   { id: 'new-cargo-remote', path: `/ui/projects/${mainProject}/repositories/new/cargo`, kinds: ['power'], walk: cargoRemoteForm, de: true },
   { id: 'new-cargo-virtual', path: `/ui/projects/${otherProject}/repositories/new/cargo`, kinds: ['admin'], walk: createForm('Virtual'), de: true },
+  // An Alpine (apk) repository (formats/alpine.md R-APK-022): a local one asks nothing else, its key generated; a remote offers Alpine
+  // Linux and OpenWrt, Alpine's mirror in the field and the preset's keys behind Advanced settings; a virtual its members and its deploy
+  // target, in the project of the seeded apk repositories.
+  { id: 'new-apk-local', path: `/ui/projects/${mainProject}/repositories/new/apk`, kinds: ['power'], walk: createForm('Local'), de: true },
+  { id: 'new-apk-remote', path: `/ui/projects/${mainProject}/repositories/new/apk`, kinds: ['power'], walk: apkRemoteForm, de: true },
+  { id: 'new-apk-virtual', path: `/ui/projects/${otherProject}/repositories/new/apk`, kinds: ['admin'], walk: createForm('Virtual'), de: true },
 ];
 
 /** The creation form of every format with settings of its own, in every class: its Advanced settings show them (R-UI-088). */
@@ -5462,6 +5469,8 @@ export const screens: readonly Screen[] = [
   // platforms of its list, partial, and no client download.
   { id: 'repository-oci-probed', path: `${O}/repositories/${probedCache.key}`, kinds: all, walk: rowOpened },
   { id: 'repository-deb', path: `${O}/repositories/${longDebKey}`, kinds: all, tables: repositoryItems },
+  // A local apk repository's packages (formats/alpine.md R-APK-022): two names, one in two architecture directories.
+  { id: 'repository-apk-local', path: `${O}/repositories/${apkRepos.local}`, kinds: ['power'], tables: repositoryItems },
   // A remote's list after a mirror pass (W-24, Q-UI-1092): the rows a pass stored, answered in the browser (mirror.ts), as a reader.
   { id: 'repository-oci-mirror-filled', path: `${O}/repositories/docker-hub-remote`, kinds: ['plain'], walk: mirrorFilled },
   { id: 'repository-deb-mirror-filled', path: `${O}/repositories/debian`, kinds: ['plain'], walk: mirrorFilled },
@@ -5797,6 +5806,12 @@ export const screens: readonly Screen[] = [
   { id: 'package-version-cargo-details', path: `${ver(O, cargoCrate, cargoCrate.version)}?tab=details`, kinds: ['plain'], de: true },
   { id: 'package-version-cargo-yanked', path: ver(O, cargoCrate, cargoCrate.yanked), kinds: ['plain', 'power'], de: true },
   { id: 'package-cargo-versions', path: pkg(O, cargoCrate), kinds: ['plain'], de: true, tables: versionList },
+  // An apk package (formats/alpine.md R-APK-022, apk.ts): a version in two architecture directories, the first file's index checksum and
+  // data hash behind its checksums button; its details with the facts and ten dependencies, shared objects and commands unlinked and a
+  // conflict marked; the package's two versions.
+  { id: 'package-version-apk', path: ver(O, apkPackage, apkPackage.version), kinds: ['plain'], walk: checksumsOpened, de: true },
+  { id: 'package-version-apk-details', path: `${ver(O, apkPackage, apkPackage.version)}?tab=details`, kinds: ['plain'], de: true },
+  { id: 'package-apk-versions', path: pkg(O, apkPackage), kinds: ['plain'], de: true, tables: versionList },
   { id: 'package-version-terraform-details', path: `${ver(O, terraformModule, terraformModule.versions[1])}?tab=details`, kinds: ['plain'], de: true },
   // The older version is marked as fetched over HTTP without TLS (Q-TF-109, Q-UI-2184): the pill and its sentence under the facts.
   { id: 'package-version-terraform-unencrypted', path: ver(O, terraformModule, terraformModule.versions[0]), kinds: ['plain'], de: true },
@@ -6381,6 +6396,12 @@ export const screens: readonly Screen[] = [
   { id: 'setup-cargo-local', path: `${O}/repositories/${cargoRepos.local}/setup`, kinds: ['plain', 'power'], de: true },
   { id: 'setup-cargo-remote', path: `${O}/repositories/${cargoRepos.remote}/setup`, kinds: ['power'], de: true },
   { id: 'setup-cargo-virtual', path: `${O}/repositories/${cargoRepos.virtual}/setup`, kinds: ['power'], walk: explained, de: true },
+  // The setup of apk (formats/alpine.md R-APK-021): Alpine's key and repository line for a local one, the rewrite of Alpine's mirror for
+  // a remote and a virtual one, and OpenWrt's list file for the virtual one.
+  { id: 'setup-apk-local', path: `${O}/repositories/${apkRepos.local}/setup`, kinds: ['plain', 'power'], walk: explained, de: true },
+  { id: 'setup-apk-remote', path: `${O}/repositories/${apkRepos.alpine}/setup`, kinds: ['power'] },
+  { id: 'setup-apk-virtual', path: `${O}/repositories/${apkRepos.virtual}/setup`, kinds: ['power'], walk: explained },
+  { id: 'setup-apk-openwrt', path: `${O}/repositories/${apkRepos.virtual}/setup?client=apk-openwrt`, kinds: ['power'], de: true },
   { id: 'setup-ollama-local', path: `${O}/repositories/${ollamaRepos.local}/setup`, kinds: ['power'], walk: ollamaSetup, de: true },
   { id: 'setup-ollama-remote', path: `${O}/repositories/${ollamaRepos.remote}/setup`, kinds: ['plain'], de: true },
   // The virtual repository over both: the local snippets by its bound host and the network mirror for the registry's providers (R-TF-020).
@@ -6983,6 +7004,10 @@ export const screens: readonly Screen[] = [
   },
   // A Debian repository's index with a current, a pending and a failed suite (R-UI-291), answered in the browser.
   { id: 'repository-settings-deb-index', path: `${O}/repositories/${longDebKey}/settings`, kinds: ['admin'], walk: debianIndex, de: true },
+  // An apk repository's keys, one key file per served key and the key id in the details (R-APK-011), and its index of two architecture
+  // directories with their package counts (R-APK-022).
+  { id: 'repository-settings-apk-keys', path: `${O}/repositories/${apkRepos.local}/settings`, kinds: ['admin'], walk: apkKeys, de: true },
+  { id: 'repository-settings-apk-index', path: `${O}/repositories/${apkRepos.local}/settings`, kinds: ['admin'], walk: apkIndex, de: true },
   // The pages of their own that no screen showed: a finding and its advisory, a finding under Security audit, a CI issuer, its claim
   // tester and mappings, a project's claim tester and mapping, a policy of a project and of the installation (seedPoliciesAndMappings).
   { id: 'finding', path: `${P}/vulnerabilities`, kinds: ['power'], walk: findingAndAdvisory },

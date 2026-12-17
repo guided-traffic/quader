@@ -61,6 +61,7 @@ func apkUnit(d rows.Dir) v1.IndexUnitState {
 	return v1.IndexUnitState{
 		Unit: d.Dir, ChangeSeq: d.ChangeSeq, PublishedSeq: d.BuiltSeq, Generation: d.Generation, PublishedAt: d.PublishedAt,
 		State: d.State, Reason: d.Reason, SignedBy: d.SignedBy,
+		Apk: &v1.ApkUnitFacts{Packages: d.Packages},
 	}
 }
 

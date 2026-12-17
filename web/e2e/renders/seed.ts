@@ -25,6 +25,7 @@ import { helmRepos, seedHelm } from './helm';
 import { goRemoteSettings, goRepos, seedGo } from './go';
 import { mavenRepos, seedMaven } from './maven';
 import { cargoRepos, seedCargo } from './cargo';
+import { apkRepos, seedApk } from './apk';
 import { seedNugetOutsideLimits } from './nuget-limits';
 import { seedEarlierImages } from './earlier-images';
 import { seedOciKinds } from './oci-kinds';
@@ -48,7 +49,7 @@ export type Kind = keyof typeof kinds | 'anonymous';
 export interface RepoSeed {
   readonly project: string;
   readonly key: string;
-  readonly format: 'npm' | 'nuget' | 'generic' | 'oci' | 'deb' | 'ansible' | 'terraform' | 'huggingface' | 'ollama' | 'pypi' | 'helm' | 'go' | 'maven' | 'cargo';
+  readonly format: 'npm' | 'nuget' | 'generic' | 'oci' | 'deb' | 'ansible' | 'terraform' | 'huggingface' | 'ollama' | 'pypi' | 'helm' | 'go' | 'maven' | 'cargo' | 'apk';
   readonly class: 'local' | 'remote' | 'virtual';
   readonly description?: string;
   /** The members of a virtual repository, the first local one its deploy target. */
@@ -330,6 +331,13 @@ export const repositories: readonly RepoSeed[] = [
   { project: otherProject, key: cargoRepos.local, format: 'cargo', class: 'local', description: 'Rust crates of the platform team.', visibility: { artifacts: 'public', wiki: 'public' } },
   { project: otherProject, key: cargoRepos.remote, format: 'cargo', class: 'remote', description: 'crates.io, cached.', downloadOnProbe: false, visibility: { artifacts: 'public', wiki: 'public' } },
   { project: otherProject, key: cargoRepos.virtual, format: 'cargo', class: 'virtual', members: [cargoRepos.local, cargoRepos.remote], description: 'Rust crates of the platform team and crates.io in one place.', visibility: { artifacts: 'internal', wiki: 'internal' } },
+  // The Alpine packages of the platform team (formats/alpine.md R-APK-022, apk.ts) in two architecture directories, a remote of Alpine's
+  // mirror (the preset, offline in the profile), one of OpenWrt's downloads that fetches nothing, and the one address of the local
+  // repository and Alpine's, the local one its deploy target (R-APK-018).
+  { project: otherProject, key: apkRepos.local, format: 'apk', class: 'local', description: 'Alpine packages of the platform team.' },
+  { project: otherProject, key: apkRepos.alpine, format: 'apk', class: 'remote', description: "Alpine Linux's packages, cached." },
+  { project: otherProject, key: apkRepos.openwrt, format: 'apk', class: 'remote', description: "OpenWrt's packages, cached.", url: 'https://downloads.openwrt.org/', downloadOnProbe: false },
+  { project: otherProject, key: apkRepos.virtual, format: 'apk', class: 'virtual', members: [apkRepos.local, apkRepos.alpine], description: 'Alpine packages of the platform team and Alpine Linux in one place.' },
   // The team's one address for both (formats/terraform.md R-TF-020): the modules first, the registry's providers through the mirror.
   { project: otherProject, key: 'terraform', format: 'terraform', class: 'virtual', members: ['modules', 'terraform-registry'], description: 'Modules and providers of the platform team in one place.' },
   { project: otherProject, key: 'ansible', format: 'ansible', class: 'virtual', members: ['collections', 'galaxy'] },
@@ -977,6 +985,7 @@ export async function seedContent(ctx: APIRequestContext, edge: string, token: s
   await seedGo(ctx, otherProject, mainProject, token);
   await seedMaven(ctx, otherProject, token);
   await seedCargo(ctx, otherProject, token);
+  await seedApk(ctx, otherProject, token);
   await seedNugetOutsideLimits(ctx, token);
 }
 

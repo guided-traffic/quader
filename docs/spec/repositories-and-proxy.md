@@ -14422,6 +14422,23 @@ R-REPO-016 reindexes ([Q-REPO-603](#q-repo-603--r-ops-022-is-merged-into-r-repo-
 | (c) A kind of its own for the local reindex beside `conda-index` | Its own name in the job list | Two kinds on one key for one format; `GET` would have to read both |
 
 **Choice:** (a). A remote Conda repository keeps `400`: its own build under delivery rules follows its upstream by itself.
+### Q-REPO-673 · An apk directory's unit names its package count
+
+Status: **Decided by the development agent** on 2026-12-17 (package APK-8) — selected from the options below; it stands until the
+owner objects. Built: `ApkDirStates` of [apk_index.sql](../../internal/meta/postgres/queries/apk_index.sql), `ApkUnitFacts` of
+[index_state.go](../../internal/api/v1/index_state.go), `ApkIndexUnit` of [openapi.yaml](../../api/openapi.yaml). Tests: the index case of
+`TestR_APK_006_R_APK_009_R_APK_011_R_APK_012_TheIndexesFollowTheRowsAndTheKeys` (integration, `apklocal`).
+
+Context: R-APK-022 lists an apk repository's architecture directories with their package counts. The index state names each unit, and what
+only a format has goes into a member named after it (Q-REPO-645).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The unit's member `apk` with `packages`, the live rows of the directory, counted in the state's query by the index `apk_packages_dir` (chosen) | The shape of Q-REPO-645; one query; the count the indexes list | A count per directory in every read and every `waitFor` poll |
+| (b) A shared `packages` beside the unit's fields | One field for every format that counts | A field of the shared shape that most formats leave out; Q-REPO-645's rule |
+| (c) The count from the published index | What a client sees | Unknown until the first build; a read of a stored item per directory |
+
+**Choice:** (a). **Applied in the spec:** R-API-090; [formats/alpine.md](formats/alpine.md) R-APK-022.
 
 ## What this does not cover
 

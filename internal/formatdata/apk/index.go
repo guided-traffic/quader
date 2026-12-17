@@ -213,7 +213,7 @@ func (s *Store) dirStates(ctx context.Context, repoID int64, dir *string) ([]row
 		for _, r := range rs {
 			out = append(out, rows.Dir{
 				Dir: r.Dir, ChangeSeq: r.ChangeSeq, BuiltSeq: r.BuiltSeq, Generation: r.Generation, PublishedAt: publishedAt(r.PublishedUs),
-				State: indexjob.StateOf(r.State, r.ChangeSeq, r.BuiltSeq), Reason: r.Reason, SignedBy: r.SignedBy,
+				State: indexjob.StateOf(r.State, r.ChangeSeq, r.BuiltSeq), Reason: r.Reason, SignedBy: r.SignedBy, Packages: r.Packages,
 			})
 		}
 		return nil

@@ -141,7 +141,9 @@ func (q *Queries) ApkDirPackages(ctx context.Context, arg ApkDirPackagesParams) 
 const apkDirStates = `-- name: ApkDirStates :many
 SELECT dir, change_seq, built_seq, generation,
        COALESCE((extract(epoch FROM published_at) * 1000000)::bigint, 0)::bigint AS published_us, state,
-       COALESCE(reason, '')::text AS reason, signed_by
+       COALESCE(reason, '')::text AS reason, signed_by,
+       (SELECT count(*) FROM apk_packages p
+         WHERE p.repo_id = apk_index_dirs.repo_id AND p.dir = apk_index_dirs.dir AND p.state = 'live')::bigint AS packages
   FROM apk_index_dirs
  WHERE repo_id = $1::bigint AND ($2::text IS NULL OR dir = $2::text)
  ORDER BY dir
@@ -161,9 +163,10 @@ type ApkDirStatesRow struct {
 	State       string
 	Reason      string
 	SignedBy    []string
+	Packages    int64
 }
 
-// The directories of a repository with their state: the index state of R-API-090.
+// The directories of a repository with their state: the index state of R-API-090, with the live packages each holds (Q-REPO-673).
 func (q *Queries) ApkDirStates(ctx context.Context, arg ApkDirStatesParams) ([]ApkDirStatesRow, error) {
 	rows, err := q.db.Query(ctx, apkDirStates, arg.RepoID, arg.Dir)
 	if err != nil {
@@ -182,6 +185,7 @@ func (q *Queries) ApkDirStates(ctx context.Context, arg ApkDirStatesParams) ([]A
 			&i.State,
 			&i.Reason,
 			&i.SignedBy,
+			&i.Packages,
 		); err != nil {
 			return nil, err
 		}

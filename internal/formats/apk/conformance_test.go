@@ -53,7 +53,8 @@ func conformance() formattest.Fixture {
 	held := seed(uploaded(dir, lib, "1.0-r0", "x86_64"), uploaded(dir, lib, "1.1-r0", "x86_64"))
 	versions := []string{"0.9-r0", "1.0_rc1-r0", "1.0-r0", "1.0-r1", "1.0_p1-r0", "1.1-r0"}
 	return formattest.Fixture{
-		Host: remoteHost,
+		Host:        remoteHost,
+		OptionNames: optionNames(),
 		Rejects: []string{
 			"v3.25//x86_64/libfoo-1.0-r0.apk", "-/x86_64/libfoo-1.0-r0.apk", "libfoo-1.0-r0.apk", "x86_64/../libfoo-1.0-r0.apk",
 			"a/b/c/d/e/f/g/x86_64/libfoo-1.0-r0.apk", strings.Repeat("a", 65) + "/x86_64/libfoo-1.0-r0.apk", "-/keys/x/y",
@@ -108,8 +109,8 @@ func conformance() formattest.Fixture {
 		View: &formattest.ViewFixture{
 			Versions: versions, Package: lib,
 			NoPrereleases:  "apk installs the highest version an index lists, a _rc or _alpha one included (formats/alpine.md Q-APK-28)",
-			NoVersionLine:  "the version line of the cleanup rules comes with the package screens' details (R-APK-022, package APK-8)",
-			NoDependencies: "a package's dependencies are not read for the screens yet (R-APK-022, package APK-8)",
+			NoVersionLine:  "an apk version's leading numbers are the upstream's free text (2024a, a date 20230311): no reliable major and minor (formats/alpine.md Q-APK-57)",
+			NoDependencies: "a dependency names a package, a shared object or a command that any package of any repository may provide: no package is its target (formats/alpine.md Q-APK-57)",
 			Seed: func(h *formattest.Host) error {
 				for _, v := range versions {
 					if err := uploaded(dir, lib, v, "x86_64")(h); err != nil {
@@ -152,7 +153,6 @@ func conformance() formattest.Fixture {
 		Skip: map[formattest.Check]string{
 			formattest.CheckMerge: "the core merges no path: the handlers merge a directory's two indexes and sign them with the virtual repository's key (R-APK-018, Q-APK-45)",
 			formattest.CheckWiki:  "no wiki content: a package's description is shown as the version's facts (R-APK-022)",
-			formattest.CheckSetup: "no clients yet: the setup snippets and the guide of apk are R-APK-021's (package APK-8)",
 		},
 	}
 }

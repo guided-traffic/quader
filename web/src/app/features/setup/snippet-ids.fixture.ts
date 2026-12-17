@@ -12,6 +12,20 @@ export const RENDERED_SNIPPET_IDS: Readonly<Record<string, readonly string[]>> =
     'ansible-galaxy.install.requirements',
     'ansible-galaxy.publish.collection',
   ],
+  'apk:apk': [
+    'apk.configure.local',
+    'apk.configure.remote',
+    'apk.configure.virtual',
+    'apk.install',
+    'apk.publish.curl',
+  ],
+  'apk:apk-openwrt': [
+    'apk-openwrt.configure.local',
+    'apk-openwrt.configure.remote',
+    'apk-openwrt.configure.virtual',
+    'apk-openwrt.install',
+    'apk-openwrt.publish.curl',
+  ],
   'cargo:cargo': [
     'cargo.configure.config',
     'cargo.configure.config-replace',

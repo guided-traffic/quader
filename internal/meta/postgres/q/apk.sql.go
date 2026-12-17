@@ -8,6 +8,8 @@ package q
 import (
 	"context"
 	"encoding/json"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const apkFiles = `-- name: ApkFiles :one
@@ -33,6 +35,52 @@ func (q *Queries) ApkFiles(ctx context.Context, arg ApkFilesParams) (ApkFilesRow
 	var i ApkFilesRow
 	err := row.Scan(&i.Live, &i.Trashed)
 	return i, err
+}
+
+const apkFindVersions = `-- name: ApkFindVersions :many
+SELECT DISTINCT i.version_id
+  FROM apk_packages a
+  JOIN items i ON i.id = a.item_id
+  JOIN repositories r ON r.id = a.repo_id
+  JOIN project rp ON rp.id = r.project_id
+ WHERE (rp.key || '/' || r.key) = ANY($1::text[]) AND i.trashed_at IS NULL AND i.version_id IS NOT NULL AND a.state = 'live'
+   AND (CASE WHEN $2::text <> '' THEN a.origin = $2::text ELSE a.description ~ $3::text END)
+ ORDER BY i.version_id
+ LIMIT $4::bigint
+`
+
+type ApkFindVersionsParams struct {
+	Repos   []string
+	Origin  string
+	Needle  string
+	MaxRows int64
+}
+
+// The versions of the repositories whose package's description contains the text in any case (needle is textfold.Pattern of it), or, with
+// origin set, whose package was built from that origin (R-APK-022).
+func (q *Queries) ApkFindVersions(ctx context.Context, arg ApkFindVersionsParams) ([]pgtype.Int8, error) {
+	rows, err := q.db.Query(ctx, apkFindVersions,
+		arg.Repos,
+		arg.Origin,
+		arg.Needle,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []pgtype.Int8{}
+	for rows.Next() {
+		var version_id pgtype.Int8
+		if err := rows.Scan(&version_id); err != nil {
+			return nil, err
+		}
+		items = append(items, version_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const apkPackage = `-- name: ApkPackage :many
@@ -288,6 +336,87 @@ func (q *Queries) ApkStoredVersions(ctx context.Context, arg ApkStoredVersionsPa
 			return nil, err
 		}
 		items = append(items, version)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const apkViewRows = `-- name: ApkViewRows :many
+SELECT i.version_id, a.path, a.dir, a.arch, a.package_arch, a.format, a.identity, a.datahash, a.sha256, a.size, a.installed_size,
+       a.description, a.url, a.license, a.origin, a.maintainer, a.commit, a.build_time, a.provider_priority, a.depends, a.provides,
+       a.install_if, a.replaces
+  FROM apk_packages a
+  JOIN items i ON i.id = a.item_id
+ WHERE i.version_id = ANY($1::bigint[]) AND i.trashed_at IS NULL AND a.state = 'live'
+ ORDER BY i.version_id, a.path
+`
+
+type ApkViewRowsRow struct {
+	VersionID        pgtype.Int8
+	Path             string
+	Dir              string
+	Arch             string
+	PackageArch      string
+	Format           string
+	Identity         []byte
+	Datahash         []byte
+	Sha256           []byte
+	Size             int64
+	InstalledSize    int64
+	Description      string
+	Url              string
+	License          string
+	Origin           string
+	Maintainer       string
+	Commit           string
+	BuildTime        int64
+	ProviderPriority int64
+	Depends          []string
+	Provides         []string
+	InstallIf        []string
+	Replaces         []string
+}
+
+// What the package screens show of versions (R-APK-022): the live package files of each, by their path.
+func (q *Queries) ApkViewRows(ctx context.Context, versionIds []int64) ([]ApkViewRowsRow, error) {
+	rows, err := q.db.Query(ctx, apkViewRows, versionIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ApkViewRowsRow{}
+	for rows.Next() {
+		var i ApkViewRowsRow
+		if err := rows.Scan(
+			&i.VersionID,
+			&i.Path,
+			&i.Dir,
+			&i.Arch,
+			&i.PackageArch,
+			&i.Format,
+			&i.Identity,
+			&i.Datahash,
+			&i.Sha256,
+			&i.Size,
+			&i.InstalledSize,
+			&i.Description,
+			&i.Url,
+			&i.License,
+			&i.Origin,
+			&i.Maintainer,
+			&i.Commit,
+			&i.BuildTime,
+			&i.ProviderPriority,
+			&i.Depends,
+			&i.Provides,
+			&i.InstallIf,
+			&i.Replaces,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

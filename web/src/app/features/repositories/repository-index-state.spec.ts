@@ -103,10 +103,28 @@ describe('Repository index state panel', () => {
     expect(text(r.root)).toContain('No suite has packages yet');
   });
 
+  it('R-UI-291 R-APK-022 an apk repository names its units architecture directories with their package counts, in its words also when it has none', async () => {
+    const apk = { ...GENERIC_FORMAT, name: 'apk' };
+    const { r } = await render(
+      { units: [unit('v3.25/main/aarch64', { state: 'current', changeSeq: 2, apk: { packages: 3 } }), unit('v3.25/main/x86_64', { state: 'current', changeSeq: 2, apk: { packages: 12 } })] },
+      { format: apk },
+    );
+    expect(text(r.root.querySelector('caption')!)).toContain('Architecture directories of this repository');
+    expect([...r.root.querySelectorAll('thead th')].slice(0, 3).map((th) => text(th))).toEqual(['Directory', 'State', 'Packages']);
+    expect(rows(r.root).map((tr) => text(tr.querySelector('th')!))).toEqual(['v3.25/main/aarch64', 'v3.25/main/x86_64']);
+    // Each directory with the packages its index lists (R-APK-022).
+    expect([...r.root.querySelectorAll('[data-testid="index-state-packages"]')].map((td) => text(td))).toEqual(['3', '12']);
+    await expectAccessible(r.root);
+    r.fixture.destroy();
+    const empty = await render({ units: [] }, { format: apk });
+    expect(text(empty.r.root)).toContain('No directory has packages yet');
+  });
+
   it('R-UI-291 a format other than Debian names its units indexes, shows no column of Debian, and names a root without a name the top level', async () => {
     const { r } = await render({ units: [unit('', { state: 'pending' }), unit('el10/x86_64', { state: 'current', changeSeq: 2 })] }, { format: GENERIC_FORMAT });
     expect(text(r.root.querySelector('caption')!)).toContain('Indexes of this repository');
     expect(r.root.querySelector('[data-testid="index-state-release"]')).toBeNull();
+    expect(r.root.querySelector('[data-testid="index-state-packages"]')).toBeNull();
     expect([...r.root.querySelectorAll('thead th')].map((h) => h.textContent ?? '').join(' ')).not.toContain('End of life');
     const [top, root] = rows(r.root);
     expect(text(top!.querySelector('th')!)).toBe('Top level');

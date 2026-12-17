@@ -1,0 +1,56 @@
+- heading "Set up client" [level=1]
+- img "Private": lock
+- link "platform/alpine-local":
+  - /url: /ui/projects/platform/repositories/alpine-local
+- text: Alpine (apk) Local
+- textbox "Client address": https://localhost:<port>/api/apk/platform/alpine-local/
+- button "Copy client address"
+- text: Client
+- combobox "Client":
+  - option "apk (Alpine Linux)" [selected]
+  - option "apk (OpenWrt)"
+- paragraph:
+  - strong: Token
+  - text: The snippets read it from
+  - code: QUADER_TOKEN
+  - text: .
+- button "Create a token"
+- checkbox "It may also publish"
+- text: It may also publish
+- button "More options"
+- region "Configure":
+  - heading "Configure" [level=2]
+  - paragraph: Run as root. Installs the keys and adds the line for this host's release. Repeat after a key rotation.
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: "$ touch /root/.netrc && chmod 600 /root/.netrc $ printf 'machine %s login %s password %s\\n' localhost quader \"${QUADER_TOKEN}\" >> /root/.netrc $ auth=\"Authorization: Basic $(printf '%s:%s' quader \"${QUADER_TOKEN}\" | base64 -w0)\" $ for k in $(wget -qO- --header \"$auth\" https://localhost:<port>/api/apk/platform/alpine-local/-/keys/); do wget -qO \"/etc/apk/keys/$k\" --header \"$auth\" https://localhost:<port>/api/apk/platform/alpine-local/-/keys/\"$k\" done $ line=https://localhost:<port>/api/apk/platform/alpine-local/\"v$(cut -d. -f1,2 /etc/alpine-release)/main\" $ grep -qxF \"$line\" /etc/apk/repositories || echo \"$line\" >> /etc/apk/repositories $ apk update"
+- region "Install":
+  - heading "Install" [level=2]
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: $ apk add <package>
+- region "Publish":
+  - heading "Publish" [level=2]
+  - paragraph: The package is in the index within moments.
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: "$ printf 'user = \"%s:%s\"\\n' quader \"${QUADER_TOKEN}\" | curl -fsS --config - --upload-file ./hello-1.0-r0.apk \\ https://localhost:<port>/api/apk/platform/alpine-local/v3.25/main/x86_64/hello-1.0-r0.apk"
+- region "Guide":
+  - heading "Guide" [level=2]
+  - heading "What a local repository is" [level=3]:
+    - button "What a local repository is"
+  - heading "Trust the key and add the repository" [level=3]:
+    - button "Trust the key and add the repository"
+  - heading "Which credential apk sends" [level=3]:
+    - button "Which credential apk sends"
+  - heading "Install a package" [level=3]:
+    - button "Install a package"
+  - heading "Upload a package" [level=3]:
+    - button "Upload a package"
+  - heading "Delete packages and rotate the key" [level=3]:
+    - button "Delete packages and rotate the key"
+  - heading "Troubleshooting" [level=3]:
+    - button "Troubleshooting"

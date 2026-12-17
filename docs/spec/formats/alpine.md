@@ -1,7 +1,8 @@
 # Alpine and OpenWrt apk repositories
 
-Status: specified on 2026-12-17; built: the readers and writers (APK-1), the format and its class local (APK-2), its indexes (APK-3), the
-remote (APK-4) with OpenWrt's feeds (APK-9) and the virtual (APK-5). Every requirement names the package of
+Status: specified on 2026-12-17; built are the readers and writers (APK-1), the format with its three classes, its indexes, keys, remote
+and virtual repositories (APK-2 to APK-5, APK-9), and its setup and screens (APK-8); the advisories (APK-6), the package signatures
+(APK-7) and the e2e set (APK-10) are not. Every requirement names the package of
 [apk-plan.md](../../projektplan/plans/apk-plan.md) that builds it (`APK-<n>`). The key custody and the index regeneration of signed
 operating-system repositories are [R-REPO-080](../repositories-and-proxy.md#r-repo-080--signing-keys-of-a-repository-whose-format-signs-its-index) and [R-REPO-081](../repositories-and-proxy.md#r-repo-081--index-builds-of-a-format-that-builds-its-index) (packages RPM-1 and RPM-2), which this format uses (R-APK-009, R-APK-010). Facts marked
 [V] were read in this repository's code at `9c2924ad3` (2026-12-17).
@@ -103,7 +104,8 @@ Built in part (2026-12-17, package APK-2): [format.go](../../../internal/formats
 `apk_packages`, Q-APK-25), [hooks.go](../../../internal/formats/apk/hooks.go) (`RemovalLocker`, `ItemsRestorer`), [view.go](../../../internal/formats/apk/view.go),
 [exposure.go](../../../internal/formats/apk/exposure.go). The class `remote` with `upstreamPresets`, `probePath`, the two TTLs,
 `settingsSchema`, `DownloadUnit` and `PassThrough` came with APK-4 ([remote.go](../../../internal/formats/apk/remote.go)), the class
-`virtual` with APK-5 ([virtual.go](../../../internal/formats/apk/virtual.go)); the `clients` come with APK-8, the vulnerability adapter with
+`virtual` with APK-5 ([virtual.go](../../../internal/formats/apk/virtual.go)), the `clients` `apk` and `apk-openwrt` with APK-8
+([setup.go](../../../internal/formats/apk/setup.go)); the vulnerability adapter comes with
 APK-6, the signature adapter with APK-7 (until then the format records no signature of a package). A copy is refused until the indexes
 exist (Q-APK-27).
 
@@ -482,7 +484,7 @@ directories is one version of the package with one file per directory (Q-APK-26)
 
 Acceptance criteria:
 
-- Integration (`apklocal`, `TestR_APK_013_R_APK_014_AnUploadDeleteAndRestore`, about 8 s of which the stack's start is 7, packages of about
+- Integration (`apklocal`, `TestR_APK_013_R_APK_014_R_APK_022_AnUploadDeleteRestoreAndTheVersionPage`, about 8 s of which the stack's start is 7, packages of about
   575 bytes built in the test and Alpine's committed `libjpeg-9f-r0.apk`): the answers above; the metadata row and the properties; a package
   whose `datahash` does not match is refused and nothing is stored.
 - Unit (`internal/formats/apk`, milliseconds): the refusals, the same bytes again, another directory, a v3 package, the deploy through
@@ -746,40 +748,57 @@ Not built (package APK-10).
 ### R-APK-021 · Setup snippets and guide
 Priority: **P2** · Covers: PKG-APK-013
 
-Not built (package APK-8).
+Built (2026-12-17, package APK-8): [setup.go](../../../internal/formats/apk/setup.go) (the clients and their templates),
+[guide.go](../../../internal/formats/apk/guide.go) and [guide/](../../../internal/formats/apk/guide/) (the guide). Tests:
+`TestR_APK_021_TheSnippetsOfEveryClassAndClient` (unit), the kit's check 8 (every client configures and installs, every template renders
+with and without credentials), `TestR_API_030_RenderedSnippetIdsMatchTheUIFixture`.
 
-The setup of a repository (R-API-030) offers two clients (Q-APK-6). Every snippet is run as root, names the repository's real paths (the
-`<path>` directories it holds; `v3.25/main` for an empty one) and its current `<keyfile>`s:
+The setup of a repository (R-API-030) offers two clients (Q-APK-6), **Alpine** (`apk`) and **OpenWrt** (`apk-openwrt`). Every snippet is
+run as root. Its repository line names the release the host runs on Alpine and OpenWrt's `25.12/main` as the example to edit, not the
+directories the repository holds (Q-APK-59); its keys are every file `-/keys/` lists. The token never stands on a command line or in a
+file another user reads (Q-APK-60):
 
-- **Alpine** (`apk`):
+```mermaid
+flowchart LR
+  s[snippet] --> k["keys: every file of -/keys/<br/>into /etc/apk/keys/"]
+  s --> c{class}
+  c -->|local| a[add the line]
+  c -->|remote| r[rewrite the distribution's lines]
+  c -->|virtual| ar[rewrite and add]
+  a & r & ar --> u[apk update]
+```
+
+- **Alpine** (`apk`), authenticated:
 
   ```sh
-  printf 'machine quader.example.com login <user> password <token>\n' >> /root/.netrc && chmod 600 /root/.netrc
-  for k in $(wget -qO- --header "Authorization: Basic $(printf '%s' '<user>:<token>' | base64 -w0)" <repo>/-/keys/); do
-    wget -q --header "Authorization: Basic $(printf '%s' '<user>:<token>' | base64 -w0)" -O "/etc/apk/keys/$k" "<repo>/-/keys/$k"
-  done
-  echo "<repo>/v$(cut -d. -f1,2 /etc/alpine-release)/main" >> /etc/apk/repositories
+  touch /root/.netrc && chmod 600 /root/.netrc
+  printf 'machine %s login %s password %s\n' quader.example.com <user> "${QUADER_TOKEN}" >> /root/.netrc
+  for k in $(wget -qO- --header "Authorization: Basic …" <repo>-/keys/); do wget -q --header "…" -O "/etc/apk/keys/$k" "<repo>-/keys/$k"; done
+  line=<repo>"v$(cut -d. -f1,2 /etc/alpine-release)/main"
+  grep -qxF "$line" /etc/apk/repositories || echo "$line" >> /etc/apk/repositories
   apk update
   ```
 
-  The key loop is left out for a remote (R-APK-011). For a remote or a virtual over Alpine's mirror the repository lines are rewritten
-  instead of added: `sed -i 's#https://cdn.alpinelinux.org/#<repo>/#; s#https://dl-cdn.alpinelinux.org/alpine/#<repo>/#' /etc/apk/repositories`.
-  The token stays out of `/etc/apk/repositories`, which every user may read.
-- **OpenWrt** (`apk-openwrt`): OpenWrt's apk reads no `.netrc`, so the token stands in the URL of a file only root reads:
+  The key loop is left out for a remote (R-APK-011). For a remote or a virtual the lines of Alpine's mirrors are rewritten:
+  `sed -i 's#https://cdn.alpinelinux.org/#<repo>#; s#https://dl-cdn.alpinelinux.org/alpine/#<repo>#' /etc/apk/repositories`. The token
+  stays out of `/etc/apk/repositories`, which every user may read.
+- **OpenWrt** (`apk-openwrt`): OpenWrt's apk reads no `.netrc`, so the token stands in the URL of a file only root reads, made so before the
+  token is written:
 
   ```sh
-  wget -O /etc/apk/keys/<keyfile> 'https://<user>:<token>@quader.example.com/api/apk/<p>/<r>/-/keys/<keyfile>'
-  echo 'v3 https://<user>:<token>@quader.example.com/api/apk/<p>/<r>/<path>' > /etc/apk/repositories.d/quader.list
-  chmod 600 /etc/apk/repositories.d/quader.list
+  repo="https://quader:${QUADER_TOKEN}@quader.example.com/api/apk/<p>/<r>/"
+  for k in $(wget -qO- "${repo}-/keys/"); do wget -q -O "/etc/apk/keys/$k" "${repo}-/keys/$k"; done
+  touch /etc/apk/repositories.d/quader-<p>-<r>.list && chmod 600 /etc/apk/repositories.d/quader-<p>-<r>.list
+  echo "v3 ${repo}25.12/main" > /etc/apk/repositories.d/quader-<p>-<r>.list
   apk update
   ```
 
-  For a remote or a virtual over OpenWrt's downloads: `sed -i 's#https://downloads.openwrt.org/#https://<user>:<token>@quader.example.com/api/apk/<p>/<r>/#' /etc/apk/repositories.d/distfeeds.list`
-  and `chmod 600` of that file (H-4020).
-- **Publish**: `curl -u <user>:<token> -T <name>-<version>.apk <repo>/<path>/<arch>/<name>-<version>.apk`.
+  For a remote or a virtual over OpenWrt's downloads: `chmod 600` of `distfeeds.list`, then
+  `sed -i "s#https://downloads.openwrt.org/#${repo}#" /etc/apk/repositories.d/distfeeds.list` (H-4020).
+- **Publish** (local and virtual): `printf 'user = "%s:%s"\n' <user> "${QUADER_TOKEN}" | curl -fsS --config - --upload-file ./hello-1.0-r0.apk <repo>v3.25/main/x86_64/hello-1.0-r0.apk`.
 - A repository that allows anonymous reads gets the snippets without credentials.
-- **The guide** says why the key is needed, what apk 2.14 does without it (H-4024), how a rotation reaches the clients (R-APK-012), and
-  why a virtual over a local and a remote is the recommended source.
+- **The guide** says why the key is needed, what apk 2.14 does without it (H-4024), how a rotation reaches the clients (R-APK-012), which
+  credential each client sends, and why a virtual over a local and a remote is the recommended source.
 
 Acceptance criteria:
 
@@ -790,24 +809,34 @@ Acceptance criteria:
 ### R-APK-022 · The screens of an apk repository
 Priority: **P2** · Covers: PKG-APK-005
 
-Not built (package APK-8).
+Built (2026-12-17, package APK-8): `Describe` and `Find` of [view.go](../../../internal/formats/apk/view.go) over the rows
+(`ApkViewRows`, `ApkFindVersions`), [apk-facts.ts](../../../web/src/app/views/packages/apk-facts.ts) (the facts, the relations, each file's
+checksums), the key panel's kind `rsa` ([repository-signing-keys.ts](../../../web/src/app/features/repositories/repository-signing-keys.ts),
+Q-UI-2365, Q-API-610), the index panel's directories with their package counts
+([repository-index-state.ts](../../../web/src/app/features/repositories/repository-index-state.ts), Q-UI-2366, Q-REPO-673), the creation
+form's trust hints (Q-UI-2367), the unsaved connection test's upstream keys (Q-UI-2368), the format's mark (Q-APK-58). Tests: integration
+`TestR_APK_013_R_APK_014_R_APK_022_AnUploadDeleteRestoreAndTheVersionPage` (the version page and the search) and
+`TestR_APK_006_R_APK_009_R_APK_011_R_APK_012_TheIndexesFollowTheRowsAndTheKeys` (the package count); the web unit specs of the panels.
 
 By the owner's "simple by default" (R-UI-067):
 
 - **New Alpine (apk) repository** offers local, remote and virtual. The local's plain path is the key and the visibility; its key is generated
   and stands in the details. The remote's is the key, **Upstream URL** (`https://cdn.alpinelinux.org/` in the field; **Alpine Linux** and
-  **OpenWrt** as one-click choices), **Authentication** at None and **Test connection**; the upstream keys come with the preset and stand
-  behind the advanced settings. The virtual's is the key, **Members** and **Deploy target**.
-- **The repository's tree** lists the architecture directories with their package counts, and the state of their indexes (the platform's
+  **OpenWrt** as one-click choices), **Authentication** at None and **Test connection**, which sends the form's upstream keys; the upstream
+  keys come with the preset and stand behind the advanced settings. The virtual's is the key, **Members** and **Deploy target**. Remote and
+  virtual say in one sentence which key their clients trust.
+- **The repository's index** lists the architecture directories with their package counts and the state of their indexes (the platform's
   index state).
-- **A package version** shows the name, the version, the architecture directories that hold it, **Origin**, **License**, **Depends**,
-  **Provides**, the sizes, the maintainer, the URL and the build time; its identity, `datahash`, commit and SHA-256 stand in the details with
-  a copy action (R-UI-283).
-- **The signing key** in the repository's details: its file name and creation, **Download key**, and the platform's rotation actions; the
-  key id in the details.
-- **Search** (PKG-APK-005) by the properties of R-APK-003.
-- Rendered before landing in both schemes, wide and narrow (hard rule 11): the three creation flows, a local's tree with two architecture
-  directories, a version with ten dependencies, the setup of each client, the key's details.
+- **A package version** shows the name, the version, the description, **Origin**, the architecture directories that hold it, **License**,
+  the maintainer, the installed size, the build time, the provider priority, the URL and the relations (**Depends**, **Provides**,
+  **Install if**, **Replaces**) as written, a `!` marked as a conflict, none linked and no **Used by** (Q-APK-57); each file's SHA-256, index
+  checksum and data hash and the commit stand in the details with a copy action (R-UI-283). A version's facts are its first file's (H-4148).
+- **The signing keys** in the repository's settings: each key by its creation, the key file's address of the primary and of a next key
+  with **Copy**, the fingerprint and the key id in the details, and the platform's rotation actions.
+- **Search** (PKG-APK-005): an origin is a keyword, a word of the description a text (Q-APK-56).
+- Rendered before landing in both schemes, wide and narrow (hard rule 11): the three creation flows, the setup of each client, the
+  package's versions, a version with ten dependencies and its details, the keys and the index of a local repository with two architecture
+  directories.
 
 ## Scanning, signatures and the Bastion
 
@@ -1684,7 +1713,96 @@ probe (R-REPO-062).
 
 **Choice:** (a). **Applied in the spec:** R-APK-017.
 
+### Q-APK-56 · An origin is a keyword of the search, a description a text
+
+Status: **Decided by the development agent** on 2026-12-17 (package APK-8) — selected from the options below; it stands until the owner objects.
+
+Context: the search of the screens (R-API-029) asks a format for the versions a keyword or a text finds beyond their names. An apk package
+names its source package (`origin`) and a one-line description (R-APK-003); both are columns of `apk_packages`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The keyword matches the origin exactly, the text a word of the description, case folded (chosen) | `keyword=jpeg` finds every package built from `jpeg`, as Debian's source does; one query of the rows | A word of the URL or the maintainer is not found |
+| (b) The text also matches maintainer and URL | More is found | A maintainer's name finds a whole distribution |
+| (c) Only names | Nothing to build | PKG-APK-005 asks for the properties |
+
+**Choice:** (a). **Applied in the spec:** R-APK-022.
+
+### Q-APK-57 · The version page shows the relations as written, with no "Used by" and no version line
+
+Status: **Decided by the development agent** on 2026-12-17 (package APK-8) — selected from the options below; it stands until the owner objects.
+
+Context: an apk dependency names a package, a shared object (`so:libssl.so.3`) or a command (`cmd:jq`), with an optional constraint, or
+a conflict (`!name`); any package of any repository may provide a shared object or a command. An apk version's leading numbers are the
+upstream's free text (`tzdata-2024a-r0`, a date), as Debian's are.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The relations as written, grouped (Depends, Provides, Install if, Replaces), none linked, `!` marked as a conflict; no "Used by" and no version line for the cleanup rules (chosen) | Says what apk reads; no link that points at the wrong provider | A name held in the same repository is not a link |
+| (b) Names held in the repository linked, "Used by" over names and provides | A step to a dependency | A link to one provider among many; a shared object's provider is a guess |
+| (c) A version line from the leading numbers | Cleanup rules by major and minor | `2024a` and dates give lines that mean nothing |
+
+**Choice:** (a). **Applied in the spec:** R-APK-022.
+
+### Q-APK-58 · apk's mark is Quader's own box with a lower-case `a`
+
+Status: **Decided by the development agent** on 2026-12-17 (package APK-8) — selected from the options below; it stands until the owner objects.
+
+Context: a format whose owner's logo is not cleared shows Quader's own icon, a box with the format's letter (Q-UI-225). No permission for
+Alpine Linux's or OpenWrt's logo is recorded and neither lies in `web/public/formats/`; Ansible's icon shows `A`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Quader's box with `a`, marked pending (chosen) | apk writes its name in lower case, as npm's `n`; not Ansible's `A` | No distribution's look |
+| (b) Alpine Linux's logo | Recognised | Not cleared; OpenWrt's users would not see theirs |
+| (c) Quader's box with `A` | Was APK-2's | Ansible's icon twice |
+
+**Choice:** (a). **Applied in the spec:** R-APK-022.
+
+### Q-APK-59 · The setup names the host's release, not the repository's directories
+
+Status: **Decided by the development agent** on 2026-12-17 (package APK-8) — selected from the options below; it stands until the owner objects.
+
+Context: a repository line names the directory above the architecture directories (`<repo>v3.25/main`). The setup's data names the
+repository, not the directories it holds (`formats.SetupData`, R-API-030 [V]).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Alpine's line reads the host's branch (`v$(cut -d. -f1,2 /etc/alpine-release)/main`); OpenWrt's names `25.12/main` as the example the guide says to edit (chosen) | Right for a host of every Alpine release, with no change of the shared setup data | A local repository whose packages stand elsewhere needs its line edited (H-4147) |
+| (b) The setup data gains the repository's directories | The real paths | A query of the format's rows in every setup of every format; a shared type's change for one format |
+| (c) A fixed `v3.25/main` | Simple | Wrong on every other release |
+
+**Choice:** (a). **Applied in the spec:** R-APK-021.
+
+### Q-APK-60 · The token stays out of files others read and off the upload's command line
+
+Status: **Decided by the development agent** on 2026-12-17 (package APK-8) — selected from the options below; it stands until the owner objects.
+
+Context: a process's arguments are readable by every user of the host (`/proc/<pid>/cmdline`); `/etc/apk/repositories` is mode 0644.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Alpine: `.netrc` made 0600 before the token is appended; the upload's `user` through `curl --config -` from standard input; OpenWrt: the list file made 0600 before the token is written (chosen) | No file another user reads holds the token, also not for the moment between the write and a `chmod`; the upload's token is in no process list | Longer snippets; the key fetch's credential stands on wget's command line while it runs |
+| (b) `curl -u <user>:<token>` and `chmod` after the write | Shorter | The token in the process list and, for an instant, in a file every user reads |
+
+**Choice:** (a). The key fetch's credential stands on wget's command line for the seconds it runs, Alpine's as the `--header` BusyBox's
+wget takes [V-docker], OpenWrt's in the URL as `uclient-fetch` takes it; whether either reads one from elsewhere was not checked. **Applied in the spec:** R-APK-021.
+
 ## What this does not cover
+
+### H-4147 · The setup's line names the host's branch, not where a local repository's packages stand
+
+Component: the setup (R-APK-021, Q-APK-59). Subject: a local or virtual repository whose packages stand outside `v<branch>/main` (an
+`edge/testing`, a layout of its own) and every OpenWrt host. Live with APK-8. The snippet adds the host's branch on Alpine and `25.12/main` on
+OpenWrt; `apk update` reads an index the repository does not have and installs nothing from it, without an error. What makes it real: a
+team that copies the snippet unchanged for packages it uploaded under another path.
+
+### H-4148 · A version's facts are those of its first file
+
+Component: `Describe` of [view.go](../../../internal/formats/apk/view.go) (R-APK-022). Subject: a version whose files in two architecture
+directories carry different control data (an origin, a description, dependencies). Live with APK-8. The page shows the facts of the file
+first by its path; each file's checksums are its own. What makes it real: a package built twice from different sources under one name and
+version, which the page then shows as one.
 
 ### H-4020 · On OpenWrt the token stands in a file
 
@@ -1775,13 +1893,6 @@ rotation of a private upstream followed at once by the change of the keys.
 Component: the revocation journal (repositories-and-proxy.md R-REPO-061). Subject: a remote whose administrator removed a compromised key.
 Live with APK-4. Debian's removed keys are a narrowing the journal replays after a restore (R-DEB-020); apk's are not, so a restore from a
 backup taken before the removal trusts the key again. What makes it real: a restore after a key compromise.
-
-### H-4034 · The creation form sends no keys to the test of an unsaved remote
-
-Component: the connection test of an unsaved section (R-APK-017, Q-API-601). Subject: a remote of another address than a preset's. Live
-with APK-4 until the creation flow of APK-8 sends the form's `apk` member as `settings`. The stage `signature` then fails with "the remote
-has no apk.upstreamKeys" though the form holds keys. What makes it real: an administrator who tests before saving and takes the failure for
-a wrong key.
 
 ### H-4035 · The connection test reads an upstream's index outside the memory guard
 

@@ -19,6 +19,7 @@ import {
 import { upstreamTestFailed, upstreamTestPassed } from '../../api/testing/fakes-upstream-test';
 import { button, expectAccessible, renderScreen, settle, steppedClock, storedText, text, type } from '../../testing/screen';
 import { DraftStore } from '../../shared/drafts';
+import { classTrustHint } from './repository-class';
 import { RepositoryCreate, newRepositoryTitle } from './repository-create';
 import { ActivatedRouteSnapshot, convertToParamMap } from '@angular/router';
 
@@ -119,6 +120,12 @@ describe('The creation form of a repository', () => {
     await expectAccessible(r.root);
     const nuget = await openForm('nuget');
     expect(nuget.root.querySelector('.class-hint')).toBeNull();
+  });
+
+  it('R-APK-015 R-APK-018 an apk repository warns at Remote that its clients keep their image\'s keys and at Virtual that they add its key', () => {
+    expect(classTrustHint('apk', 'remote')).toContain('keys of Alpine or OpenWrt their image already holds');
+    expect(classTrustHint('apk', 'virtual')).toContain("Clients add this repository's key");
+    expect(classTrustHint('apk', 'local')).toBeNull();
   });
 
   it('R-UI-080 an unknown format of the address shows the chooser with the notice', async () => {

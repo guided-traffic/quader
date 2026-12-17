@@ -3316,7 +3316,7 @@ the paths `/signing-keys` of [openapi.yaml](../../api/openapi.yaml). Tests: `Tes
 
 | Operation | Answer | Permission |
 |---|---|---|
-| `GET …/signing-keys` (`listSigningKeys`) | every key of the repository, newest first: kind, fingerprint, algorithm, size, state, origin, creation time, who and when for each change; the format's rotation model | `read` on the repository |
+| `GET …/signing-keys` (`listSigningKeys`) | every key of the repository, newest first: kind, fingerprint, the kind `rsa`'s key file name and key id (Q-API-610), algorithm, size, state, origin, creation time, who and when for each change; the format's rotation model | `read` on the repository |
 | `POST …/signing-keys` (`createNextSigningKey`) | `201`, the next key: generated, or imported from the body's private key under the kind's rules (`422 signing_key_unsupported`; a fingerprint the table holds in any state `409 signing_key_known`); `409 signing_key_state` while one exists | `manage` |
 | `POST …/signing-keys/promote` (`promoteSigningKey`) | `200`, the keys after the promotion; the format's index is rebuilt at once; without a next key `409 signing_key_state` | `manage` |
 | `DELETE …/signing-keys/{fingerprint}` (`retireSigningKey`) | `204`: the next key retired before a promotion, or the retirement of a key the journal replay withheld confirmed; the private key is erased; the primary answers `409 signing_key_state` | `manage` |
@@ -3361,7 +3361,7 @@ sequenceDiagram
 
 | Operation | Answer | Permission |
 |---|---|---|
-| `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/index` (`getIndexState`) | each unit of the index (a suite, a root, a directory) with `changeSeq`, `publishedSeq`, `generation`, `publishedAt`, `state`, a failure's `reason` and the fingerprints that signed it, plus the format's own members of the unit (Debian's components, release and members' releases; RPM's package count) | `read` on the repository |
+| `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/index` (`getIndexState`) | each unit of the index (a suite, a root, a directory) with `changeSeq`, `publishedSeq`, `generation`, `publishedAt`, `state`, a failure's `reason` and the fingerprints that signed it, plus the format's own members of the unit (Debian's components, release and members' releases; RPM's package count; apk's package count, Q-REPO-673) | `read` on the repository |
 | The same with `?waitFor=<unit>:<changeSeq>[,…]` | waits until each named unit's `publishedSeq` reaches its value or the format's `index_wait_max` passed, at most nine tenths of the handler's time (Q-DEB-167); answers the state either way | `read` |
 
 - A remote, and a repository of a format without a built index, answer `400 not_applicable`
@@ -15510,7 +15510,8 @@ Priority: **P2** · Covers: quader-only
 Built (2026-12-17, package RPM-1): [repository-signing-keys.ts](../../web/src/app/features/repositories/repository-signing-keys.ts),
 shown by [repository-detail.ts](../../web/src/app/features/repositories/repository-detail.ts) for a local or virtual repository whose format
 has `signingKeys` in the catalog. Tests: `repository-signing-keys.spec.ts` (web unit, a co-sign and an announce list, the key file's
-address). Rendered for Debian only; RPM's renders and its command come with RPM's panel of packages. One panel, **Signing keys**, in the
+address, apk's key files and key id). Rendered for Debian and apk (`repository-settings-apk-keys`, Q-UI-2365); RPM's renders and its command
+come with RPM's panel of packages. One panel, **Signing keys**, in the
 details of every repository whose format declares keys (R-API-089), made from Debian's (`deb-signing-keys.ts`), which it replaces:
 
 - The keys, the primary first, each named by its state and creation date; the fingerprint is a detail with a copy action (R-UI-283).
@@ -15530,15 +15531,16 @@ Priority: **P2** · Covers: quader-only
 Built (2026-12-17, package RPM-2): [repository-index-state.ts](../../web/src/app/features/repositories/repository-index-state.ts) over
 [index-state-api.ts](../../web/src/app/api/index-state-api.ts), shown by
 [repository-detail.ts](../../web/src/app/features/repositories/repository-detail.ts) for a local or virtual repository whose format has
-`indexState` in the catalog. Tests: `repository-index-state.spec.ts` (web unit, 11 cases, about 1.3 s), the Debian cases of
-`repository-detail.spec.ts`. Rendered for Debian (`repository-settings-deb-index`); RPM's words and renders come with RPM's screens
+`indexState` in the catalog. Tests: `repository-index-state.spec.ts` (web unit, 12 cases, about 1.3 s), the Debian cases of
+`repository-detail.spec.ts`. Rendered for Debian (`repository-settings-deb-index`) and apk, whose directories show their package counts
+(`repository-settings-apk-index`, [Q-UI-2366](#q-ui-2366--the-index-panel-names-apks-units-directories-with-their-package-counts)); RPM's words and renders come with RPM's screens
 (package RPM-11). One panel, **Indexes**, in the details of every repository whose format builds its index (R-API-090), made from Debian's
 (`deb-index-state.ts`), which it replaces
 ([Q-UI-2318](#q-ui-2318--the-index-panel-names-the-units-in-the-formats-words),
 [Q-UI-2319](#q-ui-2319--a-formats-own-facts-of-a-unit-are-columns-of-that-format-alone),
 [Q-UI-2320](#q-ui-2320--the-index-panel-shows-by-the-catalogs-indexstate)):
 
-- One row per unit (a suite, a root): published or pending, when, the generation, the keys that signed it (their fingerprints behind a
+- One row per unit (a suite, a root, a directory): published or pending, when, the generation, the keys that signed it (their fingerprints behind a
   button, R-UI-283), a failure's reason in words (`no_signing_key`: "The repository has no primary signing key, so nothing can be signed.
   Reinstate a withheld key, or create a next key and promote it."; a code without a sentence is shown as it is), and the format's own
   facts of the unit (Debian: the release its codename names, with its end of life).
@@ -43551,6 +43553,98 @@ PKG-CARGO-007 is the `.crate` read without it. Other formats' clients publish wh
 | (c) Nothing on the page; **Set up client** alone | Nothing to build | A developer on the page of the repository finds no way to publish where every other format shows one |
 
 **Choice:** (a). A reader and a remote get no line. **Applied in the spec:** R-UI-012, [formats/cargo.md](formats/cargo.md) R-CARGO-023.
+### Q-API-610 · A signing key of the kind rsa names its key id
+
+Status: **Decided by the development agent on 2026-12-17** (package APK-8) — it stands until the owner objects. Built:
+[openapi.yaml](../../api/openapi.yaml) (`SigningKey.keyId`), `RSAKeyIDOf` of [rsa.go](../../internal/repokeys/rsa.go),
+[signing_keys.go](../../internal/api/v1/signing_keys.go). Tests: `TestR_APK_010_TheKeyIDIsTheOneApkPrints` (unit, `repokeys`).
+
+Context: a v3 index's signature names its key by an id, the first 16 bytes of SHA-512 over the PKCS#1 public key
+([formats/alpine.md](formats/alpine.md) R-APK-010), which `apk adbdump` prints; the key list answered only the fingerprint, the SHA-256 of
+the public key, and the key file's name, which holds the id's first eight digits.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `keyId`, 32 lower-case hexadecimal digits for `rsa`, null for `openpgp` (chosen) | An administrator compares what apk prints with the key in Quader; the server computes it once | One member more |
+| (b) The UI computes it from `publicKey` | No API change | SHA-512 and DER parsing in the browser, a second implementation |
+
+**Choice:** (a). **Applied in the spec:** R-API-089; R-UI-290.
+
+### Q-UI-2364 · apk's two clients are named by their distribution
+
+Status: **Decided by the development agent on 2026-12-17** (package APK-8) — it stands until the owner objects. Built:
+[clients.ts](../../web/src/app/features/setup/clients.ts).
+
+Context: the format offers the clients `apk` and `apk-openwrt` ([formats/alpine.md](formats/alpine.md) R-APK-021, Q-APK-6); both run the
+program apk.
+
+| Option | For | Against |
+|---|---|---|
+| (a) "apk (Alpine Linux)" and "apk (OpenWrt)", tabs **Alpine** and **OpenWrt** (chosen) | A reader picks by the system the host runs | The program's name twice |
+| (b) "apk" and "apk on OpenWrt" | Shorter | The first does not say it is Alpine's |
+
+**Choice:** (a). **Applied in the spec:** R-UI-016.
+
+### Q-UI-2365 · The signing keys panel speaks the kind of the format's keys
+
+Status: **Decided by the development agent on 2026-12-17** (package APK-8) — it stands until the owner objects. Built:
+[repository-signing-keys.ts](../../web/src/app/features/repositories/repository-signing-keys.ts). Tests: `repository-signing-keys.spec.ts`.
+
+Context: the panel named OpenPGP's `signing-key.asc` as the key file, asked for an armored secret key and explained a refused import by
+OpenPGP's rules. apk serves one PEM file per served key at `-/keys/<keyName>` and imports a PEM RSA key (R-APK-010, R-APK-011).
+
+| Option | For | Against |
+|---|---|---|
+| (a) By the list's `kind`: for `rsa` the address of the primary key's file and, during a rotation, the next key's, each with **Copy**; each key's PEM block as **Public key**, not OpenPGP's **Public certificate**; the key id beside the fingerprint; **PEM private key** and the rsa rules in the refusal (chosen) | The addresses the setup's key step fetches; one panel for every kind | Two address lines during a rotation |
+| (b) The address of `-/keys/` alone | One line | A list, not a key file; nothing to compare |
+
+**Choice:** (a). **Applied in the spec:** R-UI-290.
+
+### Q-UI-2366 · The index panel names apk's units directories, with their package counts
+
+Status: **Decided by the development agent on 2026-12-17** (package APK-8) — it stands until the owner objects. Built:
+[repository-index-state.ts](../../web/src/app/features/repositories/repository-index-state.ts). Tests: `repository-index-state.spec.ts`.
+
+Context: the panel names a unit by its format's word (Q-UI-2318); apk's unit is an architecture directory, and its unit carries its package
+count (Q-REPO-673).
+
+| Option | For | Against |
+|---|---|---|
+| (a) **Directory**, "Architecture directories of this repository", a column **Packages** after the state, shown where the units carry a count (chosen) | The words of the repository's layout; the count R-APK-022 asks for | A column only apk has |
+| (b) The general **Index** | Nothing to write | "Index" for a directory that holds two indexes |
+
+**Choice:** (a). **Applied in the spec:** R-UI-291.
+
+### Q-UI-2367 · A new apk remote and virtual say which key their clients trust
+
+Status: **Decided by the development agent on 2026-12-17** (package APK-8) — it stands until the owner objects. Built:
+`classTrustHint` of [repository-class.ts](../../web/src/app/features/repositories/repository-class.ts). Tests: `repository-create.spec.ts`.
+
+Context: a class of a Debian repository says whom its clients trust (R-DEB-029); apk refuses an index no trusted key signed as APT does: a
+remote passes the upstream's signed indexes, a virtual signs its merged indexes with its own key (R-APK-015, R-APK-018).
+
+| Option | For | Against |
+|---|---|---|
+| (a) One sentence at Remote ("keys of Alpine or OpenWrt their image already holds") and at Virtual ("this repository's key") (chosen) | The difference that decides the setup, before the choice | Two warnings more |
+| (b) None | Nothing to read | A virtual's clients fail until they fetch a key the form never named |
+
+**Choice:** (a). **Applied in the spec:** [formats/alpine.md](formats/alpine.md) R-APK-022.
+
+### Q-UI-2368 · The connection test of an unsaved remote sends the form's format member
+
+Status: **Decided by the development agent on 2026-12-17** (package APK-8) — it stands until the owner objects. Built:
+`upstreamTestBody` of [upstream-model.ts](../../web/src/app/features/repositories/upstream-model.ts), `test` of
+[upstream-settings.ts](../../web/src/app/features/repositories/upstream-settings.ts). Tests: `upstream-settings.spec.ts`.
+
+Context: the request takes the format's member as `settings` (Q-API-601); the form sent none, so an apk remote of another address failed
+the stage `signature` though the form held keys.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The form's member without its schema's defaults, when it holds anything (chosen) | The test checks what a save would store; a preset's URL with no member typed leaves the preset's member to the server | A format whose member the server validates sees its errors at `/settings` |
+| (b) Only apk's `upstreamKeys` | Narrow | A rule per format in the shared form |
+
+**Choice:** (a). **Applied in the spec:** R-UI-021, R-REPO-024.
 
 ## What this does not cover
 

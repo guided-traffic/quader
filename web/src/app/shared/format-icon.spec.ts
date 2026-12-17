@@ -60,6 +60,8 @@ describe('formatIcon', () => {
     expect(formatIcon('npm')).toEqual({ kind: 'custom', letter: 'n', pending: true });
     expect(formatIcon('ansible')).toEqual({ kind: 'custom', letter: 'A', pending: true });
     expect(formatIcon('clamav')).toEqual({ kind: 'custom', letter: 'C', pending: true });
+    // apk writes its name in lower case, as npm does, and its letter is not Ansible's (Q-APK-58).
+    expect(formatIcon('apk')).toEqual({ kind: 'custom', letter: 'a', pending: true });
   });
 
   it('R-UI-020 the generic format, which has no brand, and a format the UI does not name get the bare box, not pending', () => {

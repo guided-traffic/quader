@@ -263,6 +263,25 @@ func RSAKeyName(repoKey string, pub *rsa.PublicKey) string {
 	return repoKey + "-" + hex.EncodeToString(id[:4]) + ".rsa.pub"
 }
 
+// RSAKeyIDOf is the key id of a stored RSA public key (PEM SubjectPublicKeyInfo) in lower-case hexadecimal, as the key list shows it
+// (R-APK-010); "" for a text that holds no RSA public key.
+func RSAKeyIDOf(public string) string {
+	block, _ := pem.Decode([]byte(public))
+	if block == nil || block.Type != "PUBLIC KEY" {
+		return ""
+	}
+	parsed, err := x509.ParsePKIXPublicKey(block.Bytes)
+	if err != nil {
+		return ""
+	}
+	pub, ok := parsed.(*rsa.PublicKey)
+	if !ok {
+		return ""
+	}
+	id := RSAKeyID(pub)
+	return hex.EncodeToString(id[:])
+}
+
 // ParseRSASecret reads the secret of an RSA key as the custody gives it to a build (SigningKey.Secret).
 func ParseRSASecret(secret []byte) (*rsa.PrivateKey, error) {
 	block, _ := pem.Decode(secret)

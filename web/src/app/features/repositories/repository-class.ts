@@ -117,12 +117,23 @@ export function classHelp(cls: string): string {
 }
 
 /**
- * The warning at a class of a new repository whose class decides whom its clients trust (R-DEB-029, Q-DEB-13), each saying only its
- * class: a Debian remote passes the archive's signed index, a virtual repository signs with its own key and lists what the archive
- * dropped. Null for every other class and format: only APT refuses an index that no key it trusts signed, so no other format's class
- * decides trust.
+ * The warning at a class of a new repository whose class decides whom its clients trust, each saying only its class. Debian (R-DEB-029,
+ * Q-DEB-13): a remote passes the archive's signed index, a virtual repository signs with its own key and lists what the archive dropped.
+ * apk (R-APK-015, R-APK-018, Q-UI-2367): a remote passes the upstream's signed indexes, so its clients keep the keys their image holds; a
+ * virtual repository signs its merged indexes with its own key. Null for every other class and format: only APT and apk refuse an index
+ * that no key they trust signed, so no other format's class decides trust.
  */
 export function classTrustHint(format: string | null | undefined, cls: string): string | null {
+  if (format === 'apk') {
+    switch (cls) {
+      case 'remote':
+        return $localize`:@@repo.class.apk.remote-hint:Clients keep trusting the keys of Alpine or OpenWrt their image already holds; the indexes pass through as the upstream signed them.`;
+      case 'virtual':
+        return $localize`:@@repo.class.apk.virtual-hint:Clients add this repository's key: it signs the indexes merged from the members.`;
+      default:
+        return null;
+    }
+  }
   if (format !== 'deb') return null;
   switch (cls) {
     case 'remote':

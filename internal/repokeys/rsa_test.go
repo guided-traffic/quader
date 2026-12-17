@@ -184,8 +184,8 @@ func TestR_APK_010_TheImportTakesRSAKeysOfTheRulesAndRefusesTheRest(t *testing.T
 }
 
 // TestR_APK_010_TheKeyIDIsTheOneApkPrints reads the test key of the v3 index fixture: its key id is the one `apk adbdump` printed for
-// the fixture's signature (internal/formats/apk/adb/testdata/keyids.txt), and a repository key of 64 characters gives a key file name of
-// 81 characters.
+// the fixture's signature (internal/formats/apk/adb/testdata/keyids.txt), also as the key list reads it from the stored PEM, and a
+// repository key of 64 characters gives a key file name of 81 characters.
 func TestR_APK_010_TheKeyIDIsTheOneApkPrints(t *testing.T) {
 	raw, err := os.ReadFile("../formats/apk/adb/testdata/test-rsa.pub")
 	if err != nil {
@@ -206,6 +206,13 @@ func TestR_APK_010_TheKeyIDIsTheOneApkPrints(t *testing.T) {
 	}
 	if name := RSAKeyName(strings.Repeat("a", 64), pub.(*rsa.PublicKey)); len(name) != 81 {
 		t.Errorf("key name of a 64-character repository key: %d characters", len(name))
+	}
+	// The key list shows the same id of the stored public key (Q-API-610); a text that is no RSA public key has none.
+	if got := RSAKeyIDOf(string(raw)); got != hex.EncodeToString(id[:]) {
+		t.Errorf("RSAKeyIDOf = %q, want %x", got, id)
+	}
+	if got := RSAKeyIDOf("not a key"); got != "" {
+		t.Errorf("RSAKeyIDOf of no key = %q", got)
 	}
 }
 

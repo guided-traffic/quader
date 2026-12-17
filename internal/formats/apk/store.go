@@ -47,6 +47,12 @@ type Store interface {
 	// DirPackages are the live package rows of a directory: what a remote member stored of it, for a caller who may not fill the member
 	// (R-APK-018).
 	DirPackages(ctx context.Context, repoID int64, dir string) ([]rows.Package, error)
+	// ViewRows are the live package rows of the versions, by version id, each version's by path: what the package screens show of them
+	// (R-APK-022).
+	ViewRows(ctx context.Context, versionIDs []int64) (map[int64][]rows.Package, error)
+	// FindVersions lists at most limit versions of the repositories (qualified names) whose package's description holds the text, in any
+	// case, or, with origin set, whose package was built from that origin (R-APK-022).
+	FindVersions(ctx context.Context, repos []string, text, origin string, limit int) ([]int64, error)
 	RemoteStore
 }
 

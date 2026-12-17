@@ -59,8 +59,8 @@ const CAPS: Readonly<Record<FormatName, ConditionCaps>> = {
   // Maven's order has pre-releases, every snapshot version among them, and a release line (formats/maven.md R-MVN-004); a generic
   // repository whose module layout is maven takes these (capsOfRepository).
   maven: { versioned: true, lines: true, prereleases: true },
-  // apk installs the highest version an index lists, so it has no pre-releases; its release line comes with the package screens'
-  // details (formats/alpine.md Q-APK-28, package APK-8).
+  // apk installs the highest version an index lists, so it has no pre-releases (formats/alpine.md Q-APK-28); its leading numbers are the
+  // upstream's free text (2024a, a date), so it has no release line, as Debian has none (Q-APK-57).
   apk: { versioned: true, lines: false, prereleases: false },
   // conda installs the highest version a spec allows, an rc or a dev one included, so it has no pre-releases; its release line comes
   // with the view data (formats/conda.md R-CONDA-003, package CONDA-11).

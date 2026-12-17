@@ -1,0 +1,76 @@
+# Alpine and OpenWrt (apk)
+
+Install and upload apk packages for Alpine Linux and OpenWrt, cache their distributions' trees, and sign your own indexes.
+
+| Class | What it serves | Who signs the indexes, whom the client trusts |
+|---|---|---|
+| Local | the packages you upload, in architecture directories such as `v3.25/main/x86_64` | the repository's own RSA key, which the client fetches from `-/keys/` |
+| Remote | Alpine's (`https://cdn.alpinelinux.org/`) or OpenWrt's (`https://downloads.openwrt.org/`) tree, fetched when a host first asks | the distribution: its indexes pass through byte for byte, and the keys the image holds verify them |
+| Virtual | its members' indexes merged per directory; a name and version two members list comes from the first | the virtual repository's own key |
+
+## Configure the client
+
+**Set up client** has two tabs, **Alpine** (apk 2.14 and 3.0, Alpine 3.22 to 3.25) and **OpenWrt** (apk 3.0). Every snippet runs as
+root, installs every key file `-/keys/` lists into `/etc/apk/keys/` (not for a remote), adds the repository's line and runs
+`apk update`. Nothing turns verification off.
+
+![Set up client of a local apk repository on Alpine: the token in /root/.netrc, the keys, the line of the host's release](../shots/setup-apk.light.png)
+
+```sh
+# example: the repository platform/alpine-local on Alpine
+touch /root/.netrc && chmod 600 /root/.netrc
+printf 'machine %s login %s password %s\n' quader.example.com quader "${QUADER_TOKEN}" >> /root/.netrc
+auth="Authorization: Basic $(printf '%s:%s' quader "${QUADER_TOKEN}" | base64 -w0)"
+for k in $(wget -qO- --header "$auth" https://quader.example.com/api/apk/platform/alpine-local/-/keys/); do
+  wget -qO "/etc/apk/keys/$k" --header "$auth" https://quader.example.com/api/apk/platform/alpine-local/-/keys/"$k"
+done
+line=https://quader.example.com/api/apk/platform/alpine-local/"v$(cut -d. -f1,2 /etc/alpine-release)/main"
+grep -qxF "$line" /etc/apk/repositories || echo "$line" >> /etc/apk/repositories
+apk update
+```
+
+| Client | Where the token stands |
+|---|---|
+| Alpine | `/root/.netrc`, made readable by root before the token is written; apk sends it after the `401`. Never in `/etc/apk/repositories`, which every user reads |
+| OpenWrt | the address of a list file of its own, `/etc/apk/repositories.d/quader-<project>-<repository>.list`, readable by root only: OpenWrt's apk reads no `.netrc` |
+
+The line names the host's Alpine branch (`v3.25/main` on Alpine 3.25), on OpenWrt `25.12/main` as an example: write the directory your
+packages stand in if it is another. For a remote or a virtual repository the snippet rewrites the lines of Alpine's mirrors, or
+OpenWrt's `distfeeds.list`, to the repository. A **Public** repository's snippets carry no token. Without the key, apk 3 stops
+`apk update` with `UNTRUSTED signature`; apk 2.14 (Alpine 3.22) only warns and goes on without the repository.
+
+## Upload and install
+
+```sh
+printf 'user = "%s:%s"\n' quader "${QUADER_TOKEN}" | curl -fsS --config - --upload-file ./hello-1.0-r0.apk \
+  https://quader.example.com/api/apk/platform/alpine-local/v3.25/main/x86_64/hello-1.0-r0.apk   # example
+apk add hello=1.0-r0
+```
+
+- The path is `<directories>/<architecture>/<name>-<version>.apk`: the name, the version and the architecture (or `noarch`) must be
+  the package's.
+- `201` stores a new package, `200` finds the same bytes; other bytes for the same name and version in the directory answer
+  `409 apk_package_exists`. The indexes `APKINDEX.tar.gz` and `Packages.adb` are built a moment later.
+- An upload to a virtual repository goes to its **Deployment target**.
+
+## Create a repository
+
+**New Alpine (apk) repository** asks the class and the key. A local repository's key is generated with it. A remote offers
+**Alpine Linux** and **OpenWrt** with one click; their keys come with the choice and stand under **Advanced settings** as **Upstream
+keys**, which an upstream of another address needs. **Test connection** ends with the check of the index's signature. A virtual asks
+its **Members** and its **Deployment target**. Remote and virtual say which key their clients trust.
+
+## The repository's settings
+
+**Signing keys** lists the key with the address of its key file and **Copy**; during a rotation the next key's file too. The
+fingerprint and the key id, which `apk adbdump` prints of an index's signature, stand behind the key's button. **Indexes** lists the
+architecture directories with their package counts and the state of their indexes.
+
+## A version's page
+
+| Tab | What it shows |
+|---|---|
+| **Details** | **Origin**, the architecture directories that hold the version, the maintainer, the installed size, the build time, the URL and the licence; the relations as apk writes them (`depends`, `provides`, `install_if`, `replaces`), a `!` marked as a conflict, none linked |
+| **Files** | one `.apk` per architecture directory; its checksums button shows the SHA-256, the index checksum (`Q1…`, `Q2…`) and a v2 package's data hash, each with a copy button |
+
+The search finds a package by its origin as a keyword and by a word of its description.

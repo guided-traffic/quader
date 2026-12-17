@@ -27,6 +27,8 @@ type IndexUnitState struct {
 	State       string
 	Reason      string
 	SignedBy    []string
+	// Apk are the facts of an apk architecture directory (Q-REPO-673); nil for a unit of another format.
+	Apk *ApkUnitFacts
 	// Deb are the facts of a Debian suite; nil for a unit of another format.
 	Deb *DebUnitFacts
 }
@@ -65,6 +67,17 @@ type indexUnitJSON struct {
 	Reason       *string      `json:"reason,omitempty"`
 	SignedBy     *[]string    `json:"signedBy,omitempty"`
 	Deb          *debUnitJSON `json:"deb,omitempty"`
+	Apk          *apkUnitJSON `json:"apk,omitempty"`
+}
+
+// ApkUnitFacts are what an apk architecture directory adds to its unit's state (R-APK-022).
+type ApkUnitFacts struct {
+	// Packages counts the directory's live packages, which its indexes list.
+	Packages int64
+}
+
+type apkUnitJSON struct {
+	Packages int64 `json:"packages"`
 }
 
 type debUnitJSON struct {
@@ -97,6 +110,9 @@ func memberReleases(v repository.Repository, dates map[string]time.Time) []membe
 func unitBody(s IndexUnitState, members *repository.Repository) indexUnitJSON {
 	out := indexUnitJSON{
 		Unit: s.Unit, ChangeSeq: s.ChangeSeq, PublishedSeq: s.PublishedSeq, Generation: s.Generation, PublishedAt: s.PublishedAt, State: s.State,
+	}
+	if a := s.Apk; a != nil {
+		out.Apk = &apkUnitJSON{Packages: a.Packages}
 	}
 	if s.State == string(gen.IndexUnitStateFailed) && s.Reason != "" {
 		out.Reason = &s.Reason

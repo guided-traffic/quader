@@ -3,7 +3,7 @@ import { TimePipe } from '../../shared/time-pipe';
 import { Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { AgentForms, noteFill, rowConfirmation } from '../../shared/agent-fill';
 import { FormatDescriptor } from '../../api/repositories-api';
-import { KeyRotation, SigningKey, SigningKeyState, SigningKeysApi } from '../../api/signing-keys-api';
+import { KeyRotation, SigningKey, SigningKeyList, SigningKeyState, SigningKeysApi } from '../../api/signing-keys-api';
 import { ServerAddress, protocolPath } from '../../core/server-address';
 import { CopyButton } from '../../shared/copy-button';
 import { ApiError } from '../../api/problem';
@@ -12,7 +12,7 @@ import { Confirm } from '../../shared/confirm-dialog';
 import { ErrorNotice } from '../../shared/error-notice';
 import { asApiError } from '../../shared/paged-resource';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
-import { HashDetails, HashFact, fingerprintFact } from '../../shared/ui/hash-details';
+import { HashDetails, HashFact, fingerprintFact, keyIdFact } from '../../shared/ui/hash-details';
 import { formatTime } from '../../shared/time-format';
 import { Loading } from '../../shared/ui/loading';
 import { Busy } from '../../shared/ui/busy';
@@ -54,13 +54,20 @@ function stateSentence(state: SigningKeyState, rotation: KeyRotation): string {
   }
 }
 
-/** What the panel says about the refusals of the key operations; an unknown code is the shared error notice. */
-export function keyErrorText(error: ApiError): string | null {
+type KeyKind = SigningKeyList['kind'];
+
+/**
+ * What the panel says about the refusals of the key operations; an unknown code is the shared error notice. The refusal of an import names
+ * the rules of the format's key kind (R-REPO-080): OpenPGP's certificate, or apk's raw RSA key (R-APK-010, Q-UI-2365).
+ */
+export function keyErrorText(error: ApiError, kind: KeyKind = 'openpgp'): string | null {
   switch (error.code) {
     case 'signing_key_known':
       return $localize`:@@signing-key.err.in-use:This key is already known to Quader, in this or another repository, in some state. A retired or withheld key cannot come back by import.`;
     case 'signing_key_unsupported':
-      return $localize`:@@signing-key.err.unsupported:Quader cannot use this key. It needs an EdDSALegacy (Ed25519) or RSA primary key of at least 3072\u00a0bits that can sign, is not revoked, has no expiry, was not created in the future and has no signing subkeys.`;
+      return kind === 'rsa'
+        ? $localize`:@@signing-key.err.unsupported.rsa:Quader cannot use this key. It needs an RSA private key of 2048 to 8192\u00a0bits in PEM, as PKCS#1 or PKCS#8; an encrypted PKCS#8 key needs PBKDF2 of at most 1,000,000\u00a0iterations and AES-CBC, and its passphrase.`
+        : $localize`:@@signing-key.err.unsupported:Quader cannot use this key. It needs an EdDSALegacy (Ed25519) or RSA primary key of at least 3072\u00a0bits that can sign, is not revoked, has no expiry, was not created in the future and has no signing subkeys.`;
     case 'signing_key_state':
       return $localize`:@@signing-keys.err.state:The key is not in a state that allows this, or there is no next key to promote. The list shows the keys as they are now.`;
     default:
@@ -71,7 +78,8 @@ export function keyErrorText(error: ApiError): string | null {
 /**
  * The signing keys of a local or virtual repository whose format signs its index (R-UI-290, R-API-089, R-REPO-080): the list of the
  * keys named by their creation time, each with its state, algorithm, origin and the time it entered its state, its fingerprint behind the
- * button of its row (R-UI-283), the public certificates and the address of the key file clients fetch, and, for someone who may manage
+ * button of its row (R-UI-283), the public certificates and the address of the key file clients fetch (apk's kind `rsa`: one file per
+ * served key, its key id beside the fingerprint, Q-UI-2365), and, for someone who may manage
  * the repository, the rotation as the format's model has it (co-sign: both keys sign while the next key exists; announce: the next key
  * is served and signs nothing until it is promoted): create the next key (generated, or imported from an armored secret key), promote
  * it, remove it, and confirm or reinstate a key a restore withheld. A private key is never part of an answer and is never shown; an imported one is sent once, cleared from the form at
@@ -183,13 +191,13 @@ export function keyErrorText(error: ApiError): string | null {
             </tr>
           }
         </quader-data-table>
-        <quader-public-keys [keys]="certificates()" [heading]="certificateHeading" [copyLabel]="copyCertificate" />
-        @if (keyFileUrl(); as url) {
+        <quader-public-keys [keys]="certificates()" [heading]="certificateHeading()" [copyLabel]="copyCertificate()" />
+        @for (file of keyFiles(); track file.url) {
           <!-- The key file's address, as the setup names it (R-UI-290); the address breaks where it must, its Copy stays beside it. -->
           <p class="key-file" data-testid="signing-key-file">
-            <span i18n="@@signing-keys.key-file">Key file</span>&ngsp;<span class="key-file-line"
-              ><code translate="no">{{ url }}</code
-              ><quader-copy-button class="on-line" [value]="url" [label]="copyKeyFile" [quiet]="true"
+            <span>{{ file.label }}</span>&ngsp;<span class="key-file-line"
+              ><code translate="no">{{ file.url }}</code
+              ><quader-copy-button class="on-line" [value]="file.url" [label]="file.copy" [quiet]="true"
             /></span>
           </p>
         }
@@ -231,7 +239,7 @@ export function keyErrorText(error: ApiError): string | null {
               <div class="collapse-animated" animate.enter="collapse-in" animate.leave="collapse-out">
               <form data-agent-form="createNextSigningKey" class="import" (submit)="$event.preventDefault(); doImport()" data-testid="signing-import">
                 <div class="field">
-                  <label class="field-label" for="signing-import-key" i18n="@@signing-keys.import.key">Armored secret key</label>
+                  <label class="field-label" for="signing-import-key">{{ kind() === 'rsa' ? pemKeyLabel : armoredKeyLabel }}</label>
                   <textarea
                     id="signing-import-key"
                     class="area-input"
@@ -333,17 +341,32 @@ export class RepositorySigningKeys {
   protected readonly keys = signal<readonly SigningKey[] | null>(null);
   /** The rotation of the format, as the list answers it; co-sign until the first answer. */
   protected readonly rotation = signal<KeyRotation>('co-sign');
+  /** The key kind of the format, as the list answers it; openpgp until the first answer. */
+  protected readonly kind = signal<KeyKind>('openpgp');
   private readonly baseUrl = signal<string | null>(null);
   /**
-   * The address of the key file every format with keys serves at `signing-key.asc` of the repository (R-DEB-018, R-RPM-006), built from
-   * the configured base URL; none without one (Q-UI-75).
+   * The addresses of the key files clients fetch, built from the configured base URL; none without one (Q-UI-75). An OpenPGP format serves
+   * one file with every served certificate at `signing-key.asc` of the repository (R-DEB-018, R-RPM-006); apk serves one PEM file per
+   * served key at `-/keys/<keyName>`, the primary's and, during a rotation, the next key's (R-APK-011, Q-UI-2365).
    */
-  protected readonly keyFileUrl = computed(() => {
+  protected readonly keyFiles = computed<readonly { label: string; url: string; copy: string }[]>(() => {
     const base = this.baseUrl();
     const format = this.format();
-    return base && format ? `${base}${protocolPath(format, this.key())}signing-key.asc` : null;
+    if (!base || !format) return [];
+    const root = `${base}${protocolPath(format, this.key())}`;
+    if (this.kind() !== 'rsa') {
+      return [{ label: $localize`:@@signing-keys.key-file:Key file`, url: `${root}signing-key.asc`, copy: $localize`:@@signing-keys.copy-key-file:Copy the key file's address` }];
+    }
+    return (this.keys() ?? [])
+      .filter((k) => (k.state === 'primary' || k.state === 'next') && k.keyName)
+      .map((k) =>
+        k.state === 'primary'
+          ? { label: $localize`:@@signing-keys.key-file.primary:Key file of the primary key`, url: `${root}-/keys/${k.keyName}`, copy: $localize`:@@signing-keys.copy-key-file.primary:Copy the address of the primary key's file` }
+          : { label: $localize`:@@signing-keys.key-file.next:Key file of the next key`, url: `${root}-/keys/${k.keyName}`, copy: $localize`:@@signing-keys.copy-key-file.next:Copy the address of the next key's file` },
+      );
   });
-  protected readonly copyKeyFile = $localize`:@@signing-keys.copy-key-file:Copy the key file's address`;
+  protected readonly armoredKeyLabel = $localize`:@@signing-keys.import.key:Armored secret key`;
+  protected readonly pemKeyLabel = $localize`:@@signing-keys.import.key.pem:PEM private key`;
   protected readonly failure = signal<ApiError | null>(null);
   protected readonly actionFailure = signal<ApiError | null>(null);
   protected readonly busy = signal(false);
@@ -355,8 +378,15 @@ export class RepositorySigningKeys {
   protected readonly next = computed(() => (this.keys() ?? []).find((k) => k.state === 'next') ?? null);
   protected readonly hasWithheld = computed(() => (this.keys() ?? []).some((k) => k.state === 'withheld'));
 
-  protected readonly certificateHeading = $localize`:@@signing-keys.certificate:Public certificate`;
-  protected readonly copyCertificate = $localize`:@@signing-keys.copy-certificate:Copy public certificate`;
+  // OpenPGP calls a public key with its identities a certificate; an RSA key of apk is a PEM public key and no more (Q-UI-2365).
+  protected readonly certificateHeading = computed(() =>
+    this.kind() === 'rsa' ? $localize`:@@signing-keys.public-key:Public key` : $localize`:@@signing-keys.certificate:Public certificate`,
+  );
+  protected readonly copyCertificate = computed(() =>
+    this.kind() === 'rsa'
+      ? $localize`:@@signing-keys.copy-public-key:Copy public key`
+      : $localize`:@@signing-keys.copy-certificate:Copy public certificate`,
+  );
   /** The armored certificates below the table, of every key that is not retired (Q-UI-2062). */
   protected readonly certificates = computed<readonly PublicKeyBlock[]>(() =>
     (this.keys() ?? []).filter((k) => k.state !== 'retired').map((k) => ({ state: keyStateText(k.state), armored: k.publicKey })),
@@ -378,7 +408,9 @@ export class RepositorySigningKeys {
   protected sentence(state: SigningKeyState): string {
     return stateSentence(state, this.rotation());
   }
-  protected readonly errorText = keyErrorText;
+  protected errorText(error: ApiError): string | null {
+    return keyErrorText(error, this.kind());
+  }
 
   constructor() {
     const forms = inject(AgentForms);
@@ -413,9 +445,12 @@ export class RepositorySigningKeys {
     return $localize`:@@signing-keys.actions-of:Actions for the key created ${keyDate(k)}:date:`;
   }
 
-  /** The key's fingerprint, whole, to compare with what a client installed (R-DEB-018). */
+  /**
+   * The key's fingerprint, whole, to compare with what a client installed (R-DEB-018); for apk's kind `rsa` also the key id a v3 index's
+   * signature names, which `apk adbdump` prints (R-APK-010, Q-API-610).
+   */
   protected hashes(k: SigningKey): readonly HashFact[] {
-    return [fingerprintFact(k.fingerprint)];
+    return k.keyId ? [fingerprintFact(k.fingerprint), keyIdFact(k.keyId)] : [fingerprintFact(k.fingerprint)];
   }
 
   protected fingerprintsLabel(k: SigningKey): string {
@@ -445,6 +480,7 @@ export class RepositorySigningKeys {
     try {
       const list = await this.api.list(this.key());
       this.rotation.set(list.rotation);
+      this.kind.set(list.kind);
       this.keys.set([...list.keys].sort((a, b) => ORDER[a.state] - ORDER[b.state]));
       this.failure.set(null);
     } catch (e) {

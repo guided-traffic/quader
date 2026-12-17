@@ -89,6 +89,8 @@ type Dir struct {
 	State       string
 	Reason      string
 	SignedBy    []string
+	// Packages counts the live packages of the directory, what its index lists (Q-REPO-673).
+	Packages int64
 }
 
 // KeyFile is a public key a client fetches from -/keys/ (R-APK-011): its file name and the PEM SubjectPublicKeyInfo.

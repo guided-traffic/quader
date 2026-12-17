@@ -27766,6 +27766,11 @@ export interface components {
              */
             keyName: string | null;
             /**
+             * @description The key id an apk index's signature names, for `rsa`: the first 16 bytes of SHA-512 over the DER of the RSAPublicKey structure, lower-case
+             *     hexadecimal (R-APK-010, Q-API-610); its first eight digits stand in `keyName`. Null for `openpgp`, whose fingerprint is its id.
+             */
+            keyId: string | null;
+            /**
              * @description The kind's algorithm number; for `openpgp` the public-key algorithm, RSA (1) or EdDSALegacy (22) over Ed25519; for `rsa`
              *     always 1.
              */
@@ -27886,6 +27891,7 @@ export interface components {
             /** @description The fingerprints of the keys that signed the published generation, in the form of the format's key kind. */
             signedBy?: string[];
             deb?: components["schemas"]["DebIndexUnit"];
+            apk?: components["schemas"]["ApkIndexUnit"];
         };
         SigningKeyList: {
             /**
@@ -27949,6 +27955,14 @@ export interface components {
                 /** Format: int64 */
                 publishedSeq: number;
             }[];
+        };
+        /** @description What an apk architecture directory adds to its unit (R-APK-022, Q-REPO-673). */
+        ApkIndexUnit: {
+            /**
+             * Format: int64
+             * @description The live packages of the directory, which its indexes list.
+             */
+            packages: number;
         };
         /** @description What a Debian suite adds to its unit (R-DEB-014). */
         DebIndexUnit: {

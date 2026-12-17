@@ -57,10 +57,12 @@ UPDATE apk_index_dirs SET state = 'failed', reason = left(sqlc.arg(reason)::text
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = sqlc.arg(dir)::text AND built_seq < sqlc.arg(read_seq)::bigint;
 
 -- name: ApkDirStates :many
--- The directories of a repository with their state: the index state of R-API-090.
+-- The directories of a repository with their state: the index state of R-API-090, with the live packages each holds (Q-REPO-673).
 SELECT dir, change_seq, built_seq, generation,
        COALESCE((extract(epoch FROM published_at) * 1000000)::bigint, 0)::bigint AS published_us, state,
-       COALESCE(reason, '')::text AS reason, signed_by
+       COALESCE(reason, '')::text AS reason, signed_by,
+       (SELECT count(*) FROM apk_packages p
+         WHERE p.repo_id = apk_index_dirs.repo_id AND p.dir = apk_index_dirs.dir AND p.state = 'live')::bigint AS packages
   FROM apk_index_dirs
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND (sqlc.narg(dir)::text IS NULL OR dir = sqlc.narg(dir)::text)
  ORDER BY dir;

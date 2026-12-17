@@ -14773,10 +14773,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-244 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
+245 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-API: 244 questions</summary>
+<summary>Q-API: 245 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15024,15 +15024,16 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-597](spec/api-and-ui.md#q-api-597--a-preset-and-a-well-known-repository-carry-the-terms-that-bind-their-address) | A preset and a well-known repository carry the terms that bind their address | Decided by the development agent on 2026-12-17 (package CONDA-8) | (a) `UpstreamPreset.terms` and `UpstreamRepository.terms`, both from the address's host (Q-REPO-651), absent without terms | — |
 | [Q-API-600](spec/api-and-ui.md#q-api-600--the-signing-keys-and-the-index-state-carry-alpines-rsa-keys-and-directories) | The signing keys and the index state carry Alpine's RSA keys and directories | Decided by the development agent on 2026-12-17 | (a) `kind` is `openpgp` or `rsa`; `signedBy` takes either fingerprint form; `unit` up to 512 characters | — |
 | [Q-API-601](spec/api-and-ui.md#q-api-601--the-test-of-an-unsaved-upstream-takes-the-formats-settings-member) | The test of an unsaved upstream takes the format's settings member | Decided by the development agent on 2026-12-17 | (a) A member `settings`: the format's member as `RepositorySettings` names it, validated as at a create with its errors below `/settings`; a preset's URL brings the preset's member; a format without a member answers `422 not_applicable` at `/settings` | — |
+| [Q-API-610](spec/api-and-ui.md#q-api-610--a-signing-key-of-the-kind-rsa-names-its-key-id) | A signing key of the kind rsa names its key id | Decided by the development agent on 2026-12-17 | (a) `keyId`, 32 lower-case hexadecimal digits for `rsa`, null for `openpgp` | — |
 
 </details>
 
 ### Q-APK
 
-53 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
+58 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
 
 <details>
-<summary>Q-APK: 53 questions</summary>
+<summary>Q-APK: 58 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15089,6 +15090,11 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-APK-51](spec/formats/alpine.md#q-apk-51--a-remote-holds-a-fetched-package-to-its-file-name-and-its-index-not-to-its-directorys-name) | A remote holds a fetched package to its file name and its index, not to its directory's name | Decided by the development agent on 2026-12-17 (package APK-9) | (a) The file name and the identity a row of the directory's indexes names; the row and `apk.arch` name the directory's name when the package is built for it or for `noarch`, else the package's own architecture | — |
 | [Q-APK-52](spec/formats/alpine.md#q-apk-52--a-package-no-row-names-is-looked-up-in-packagesadb-third) | A package no row names is looked up in `packages.adb` third | Decided by the development agent on 2026-12-17 (package APK-9) | (a) `APKINDEX.tar.gz`, `Packages.adb`, then `packages.adb` | — |
 | [Q-APK-53](spec/formats/alpine.md#q-apk-53--the-preset-openwrt-probes-a-releases-index) | The preset `openwrt` probes a release's index | Decided by the development agent on 2026-12-17 (package APK-9) | (a) `releases/25.12.6/packages/x86_64/base/packages.adb`: 110,925 bytes, signed by `openwrt-25.12.pem` [V-live] | — |
+| [Q-APK-56](spec/formats/alpine.md#q-apk-56--an-origin-is-a-keyword-of-the-search-a-description-a-text) | An origin is a keyword of the search, a description a text | Decided by the development agent on 2026-12-17 (package APK-8) | (a) The keyword matches the origin exactly, the text a word of the description, case folded | — |
+| [Q-APK-57](spec/formats/alpine.md#q-apk-57--the-version-page-shows-the-relations-as-written-with-no-used-by-and-no-version-line) | The version page shows the relations as written, with no "Used by" and no version line | Decided by the development agent on 2026-12-17 (package APK-8) | (a) The relations as written, grouped (Depends, Provides, Install if, Replaces), none linked, `!` marked as a conflict; no "Used by" and no version line for the cleanup rules | — |
+| [Q-APK-58](spec/formats/alpine.md#q-apk-58--apks-mark-is-quaders-own-box-with-a-lower-case-a) | apk's mark is Quader's own box with a lower-case `a` | Decided by the development agent on 2026-12-17 (package APK-8) | (a) Quader's box with `a`, marked pending | — |
+| [Q-APK-59](spec/formats/alpine.md#q-apk-59--the-setup-names-the-hosts-release-not-the-repositorys-directories) | The setup names the host's release, not the repository's directories | Decided by the development agent on 2026-12-17 (package APK-8) | (a) Alpine's line reads the host's branch (`v$(cut -d. -f1,2 /etc/alpine-release)/main`); OpenWrt's names `25.12/main` as the example the guide says to edit | — |
+| [Q-APK-60](spec/formats/alpine.md#q-apk-60--the-token-stays-out-of-files-others-read-and-off-the-uploads-command-line) | The token stays out of files others read and off the upload's command line | Decided by the development agent on 2026-12-17 (package APK-8) | (a) Alpine: `.netrc` made 0600 before the token is appended; the upload's `user` through `curl --config -` from standard input; OpenWrt: the list file made 0600 before the token is written | — |
 
 </details>
 
@@ -18789,10 +18795,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-339 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+340 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 339 questions</summary>
+<summary>Q-REPO: 340 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19135,6 +19141,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-660](spec/repositories-and-proxy.md#q-repo-660--the-shadowing-check-reads-every-spelling-of-the-package-document-the-format-names) | The shadowing check reads every spelling of the package document the format names | Decided by the development agent on 2026-12-17 (package CARGO-6) | (a) The format names further paths (`DocumentSpeller`); steps 1 and 2 read each, step 5 probes them in order until one is served | [ADR-701](#adr-701--the-format-contract-gains-the-spellings-of-a-package-document-the-deletion-of-a-stored-document-and-cargos-search-hint) |
 | [Q-REPO-661](spec/repositories-and-proxy.md#q-repo-661--a-stored-documents-404-is-asked-of-the-format-apart) | A stored document's 404 is asked of the format apart | Decided by the development agent on 2026-12-17 (package CARGO-6, by the owner's order of 2026-12-17 to close Cargo's gap of a crate with `-` or `_` deleted upstream) | (a) The engine hands its deletion hook `stored`; a format's optional `StoredDeletion` answers a stored document's 404, its `VersionLister` every other | [ADR-701](#adr-701--the-format-contract-gains-the-spellings-of-a-package-document-the-deletion-of-a-stored-document-and-cargos-search-hint) |
 | [Q-REPO-668](spec/repositories-and-proxy.md#q-repo-668--a-conda-repository-is-reindexed-by-the-job-that-builds-its-classic-index) | A Conda repository is reindexed by the job that builds its classic index | Decided by the development agent on 2026-12-17 (package CONDA-9) | (a) One job kind, `conda-index` on `index:<repository id>`: a local repository's reindex writes every shard again, a virtual one's builds every subdir again; a reindex is a coalesce enqueue that upgrades a waiting build | — |
+| [Q-REPO-673](spec/repositories-and-proxy.md#q-repo-673--an-apk-directorys-unit-names-its-package-count) | An apk directory's unit names its package count | Decided by the development agent on 2026-12-17 (package APK-8) | (a) The unit's member `apk` with `packages`, the live rows of the directory, counted in the state's query by the index `apk_packages_dir` | — |
 
 </details>
 
@@ -20041,10 +20048,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1142 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1147 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1142 questions</summary>
+<summary>Q-UI: 1147 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21190,6 +21197,11 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2356](spec/api-and-ui.md#q-ui-2356--a-label-and-its-count-never-part-a-no-break-space-after-the-colon) | A label and its count never part: a no-break space after the colon | Decided by the development agent on 2026-12-17 | (a) A no-break space after the label's colon, in the text, and the lint names a plain one | — |
 | [Q-UI-2357](spec/api-and-ui.md#q-ui-2357--an-action-or-a-list-in-a-card-stands-a-paragraphs-space-under-the-box-before-it) | An action or a list in a card stands a paragraph's space under the box before it | Decided by the development agent on 2026-12-17 | (a) The button stands in a paragraph, as **Load more** of a list does, the progress with a paragraph's margins, the tasks' head with the space a heading keeps | — |
 | [Q-UI-2358](spec/api-and-ui.md#q-ui-2358--which-of-the-three-faults-a-check-finds) | Which of the three faults a check finds | Decided by the development agent on 2026-12-17 | the two checks of the table. | — |
+| [Q-UI-2364](spec/api-and-ui.md#q-ui-2364--apks-two-clients-are-named-by-their-distribution) | apk's two clients are named by their distribution | Decided by the development agent on 2026-12-17 | (a) "apk (Alpine Linux)" and "apk (OpenWrt)", tabs **Alpine** and **OpenWrt** | — |
+| [Q-UI-2365](spec/api-and-ui.md#q-ui-2365--the-signing-keys-panel-speaks-the-kind-of-the-formats-keys) | The signing keys panel speaks the kind of the format's keys | Decided by the development agent on 2026-12-17 | (a) By the list's `kind`: for `rsa` the address of the primary key's file and, during a rotation, the next key's, each with **Copy**; each key's PEM block as **Public key**, not OpenPGP's **Public certificate**; the key id beside the fingerprint; **PEM private key** and the rsa rules in the refusal | — |
+| [Q-UI-2366](spec/api-and-ui.md#q-ui-2366--the-index-panel-names-apks-units-directories-with-their-package-counts) | The index panel names apk's units directories, with their package counts | Decided by the development agent on 2026-12-17 | (a) **Directory**, "Architecture directories of this repository", a column **Packages** after the state, shown where the units carry a count | — |
+| [Q-UI-2367](spec/api-and-ui.md#q-ui-2367--a-new-apk-remote-and-virtual-say-which-key-their-clients-trust) | A new apk remote and virtual say which key their clients trust | Decided by the development agent on 2026-12-17 | (a) One sentence at Remote ("keys of Alpine or OpenWrt their image already holds") and at Virtual ("this repository's key") | — |
+| [Q-UI-2368](spec/api-and-ui.md#q-ui-2368--the-connection-test-of-an-unsaved-remote-sends-the-forms-format-member) | The connection test of an unsaved remote sends the form's format member | Decided by the development agent on 2026-12-17 | (a) The form's member without its schema's defaults, when it holds anything | — |
 
 </details>
 

@@ -29,7 +29,7 @@ export interface ClientChoice {
  * (formats/pypi.md R-PYPI-020). Helm offers Helm and its push plugin (formats/helm.md R-HELM-020). Go offers the go command, whose
  * publish is `git archive` and curl (formats/go.md R-GO-018). Maven offers Maven and Gradle, which reads and publishes through the same
  * URL (formats/maven.md R-MVN-020). Cargo offers Cargo alone, which reads, publishes and yanks through one registry (formats/cargo.md
- * R-CARGO-022).
+ * R-CARGO-022). Alpine (apk) offers apk on Alpine Linux and apk on OpenWrt (formats/alpine.md R-APK-021).
  */
 export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]>> = {
   generic: [
@@ -88,8 +88,11 @@ export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]
     { id: 'maven', label: 'Maven (mvn)', tab: 'Maven' },
     { id: 'gradle', label: 'Gradle', tab: 'Gradle' },
   ],
-  // apk on Alpine and on OpenWrt come with their setup snippets (formats/alpine.md R-APK-021, package APK-8).
-  apk: [],
+  // apk is one program in two distributions whose keys, lists and release paths differ (formats/alpine.md R-APK-021).
+  apk: [
+    { id: 'apk', label: 'apk (Alpine Linux)', tab: 'Alpine' },
+    { id: 'apk-openwrt', label: 'apk (OpenWrt)', tab: 'OpenWrt' },
+  ],
   // conda, mamba and pixi come with their setup snippets (formats/conda.md R-CONDA-021, package CONDA-11).
   conda: [],
   // dnf, yum and zypper come with their setup snippets (formats/rpm.md R-RPM-025, package RPM-11).
@@ -270,6 +273,8 @@ export function snippetText(id: string, reader: SnippetReader = { anonymous: fal
     case 'wkg.install':
     case 'curl.install':
     case 'apt.install':
+    case 'apk.install':
+    case 'apk-openwrt.install':
     case 'ansible-galaxy.install.collection':
     case 'ansible-galaxy.install.role':
     case 'hf.install':
@@ -610,7 +615,22 @@ export function snippetText(id: string, reader: SnippetReader = { anonymous: fal
     case 'apt.configure.list-scoped':
       return text($localize`:@@setup.caption.apt-list:Install the key file as above first.`, $localize`:@@setup.fold.apt-list:As a one-line .list file`);
     case 'apt.publish.curl':
+    case 'apk.publish.curl':
+    case 'apk-openwrt.publish.curl':
       return text($localize`:@@setup.caption.apt-publish:The package is in the index within moments.`);
+    // apk's keys are files a key rotation adds to; a remote passes the distribution's signed indexes through (formats/alpine.md R-APK-021).
+    case 'apk.configure.local':
+      return text($localize`:@@setup.caption.apk-local:Run as root. Installs the keys and adds the line for this host's release. Repeat after a key rotation.`);
+    case 'apk.configure.remote':
+      return text($localize`:@@setup.caption.apk-remote:Run as root. Points the lines of Alpine's mirrors at this repository; apk keeps checking Alpine's own keys.`);
+    case 'apk.configure.virtual':
+      return text($localize`:@@setup.caption.apk-virtual:Run as root. Installs the keys, points Alpine's mirror lines here and adds the line. Repeat after a key rotation.`);
+    case 'apk-openwrt.configure.local':
+      return text($localize`:@@setup.caption.apk-openwrt-local:Run as root. Installs the keys and adds a list file only root reads. Repeat after a key rotation.`);
+    case 'apk-openwrt.configure.remote':
+      return text($localize`:@@setup.caption.apk-openwrt-remote:Run as root. Points OpenWrt's feeds at this repository; apk keeps checking OpenWrt's own keys.`);
+    case 'apk-openwrt.configure.virtual':
+      return text($localize`:@@setup.caption.apk-openwrt-virtual:Run as root. Installs the keys, points OpenWrt's feeds here and adds its list file. Repeat after a key rotation.`);
     case 'ansible-galaxy.configure.ansible-cfg':
       return text($localize`:@@setup.caption.ansible-cfg:Save next to your playbooks, or as \`~/.ansible.cfg\`.`);
     case 'ansible-galaxy.configure.token-env':

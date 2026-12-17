@@ -48,6 +48,9 @@ type unit struct {
 	State        string   `json:"state"`
 	Reason       string   `json:"reason"`
 	SignedBy     []string `json:"signedBy"`
+	Apk          *struct {
+		Packages int64 `json:"packages"`
+	} `json:"apk"`
 }
 
 // waitDir reads the index state with waitFor until the directory published its current change_seq and returns its unit.
@@ -184,8 +187,8 @@ func TestR_APK_006_R_APK_009_R_APK_011_R_APK_012_TheIndexesFollowTheRowsAndTheKe
 			t.Errorf("the upload answers %s, want the directory and its change_seq %d", up.Body, e.dirSeq(indexDir))
 		}
 		u := e.waitDir(indexDir)
-		if u.Generation != 1 || u.State != "current" || len(u.SignedBy) != 1 {
-			t.Errorf("the directory's state %+v, want the first generation, current, one signer", u)
+		if u.Generation != 1 || u.State != "current" || len(u.SignedBy) != 1 || u.Apk == nil || u.Apk.Packages != 2 {
+			t.Errorf("the directory's state %+v, want the first generation, current, one signer, two packages (R-APK-022)", u)
 		}
 		keyNames, pubs := e.keys()
 		if len(keyNames) != 1 || !strings.HasPrefix(keyNames[0], repo+"-") || !strings.HasSuffix(keyNames[0], ".rsa.pub") {
