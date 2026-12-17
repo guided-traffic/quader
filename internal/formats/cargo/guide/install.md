@@ -1,0 +1,4 @@
+{{if eq .Class "remote"}}`cargo add` writes a crates.io crate into `Cargo.toml` as a crates.io dependency; the replacement of crates-io fetches it through this repository. A version's page names the command with its version, `cargo add serde@1.0.228`.
+{{else}}`cargo add <crate> --registry {{registryname .Key}}` writes the dependency with `registry = "{{registryname .Key}}"` into `Cargo.toml`. A version's page names the command with its version.{{if eq .Class "virtual"}} crates.io's crates need no flag: `cargo add serde` takes them through the replacement of crates-io.{{end}}
+{{end}}
+`cargo build` resolves through the index, downloads each `.crate` once, checks its SHA-256 against its line and records it in `Cargo.lock`. A new resolution skips a yanked version; a version `Cargo.lock` already names still resolves and downloads.

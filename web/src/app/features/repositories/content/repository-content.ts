@@ -6,6 +6,7 @@ import { DistributionMark } from '../../../shared/ui/distribution-mark';
 import { Component, DestroyRef, WritableSignal, computed, effect, inject, input, resource, signal, untracked } from '@angular/core';
 import { AgentForms } from '../../../shared/agent-fill';
 import { Router, RouterLink } from '@angular/router';
+import { ClientCommand } from '../../../views/packages/client-command';
 import { newIdempotencyKey } from '../../../api/client';
 import { FilesApi, Item, isFilesAddress } from '../../../api/files-api';
 import { ApiError } from '../../../api/problem';
@@ -122,6 +123,7 @@ export const TYPE_TO_CONFIRM_ABOVE = 100;
     FileLinkAct,
     OllamaRemoteKeyBlock,
     TerraformSigningKeys,
+    ClientCommand,
   ],
   // Share by link at the end of a file's row of the folder view (R-UI-278, views/acts.ts): offered where a link can exist and the reader
   // may create one, which the constructor keeps in step with the page.
@@ -556,6 +558,20 @@ export class RepositoryContent {
             ? { label: $localize`:@@repo.content.upload-model-files:Upload files`, icon: 'upload' }
             : { label: $localize`:@@repo.content.upload-package:Upload package`, icon: 'upload' };
   });
+
+  /**
+   * A Cargo repository's `cargo publish` line where another format offers its upload (formats/cargo.md R-CARGO-010, R-CARGO-023,
+   * Q-UI-2351): only Cargo's publish writes a crate's index line, so the screen uploads nothing and shows the command, the server's publish
+   * snippet without a credential, for the same readers an upload would have: a caller who may deploy to a local or a virtual repository
+   * that is neither disabled nor a system one. The repository's qualified name; null where no line stands.
+   */
+  protected readonly cargoPublish = computed(() => {
+    const r = this.repository();
+    if (!r || r.format !== 'cargo' || r.class === 'remote' || this.disabled() || this.systemRepo() || !valueOf(this.allowed)?.deploy) return null;
+    return this.ref();
+  });
+  protected readonly cargoPublishLabel = $localize`:@@repo.content.cargo-publish:Publish command`;
+  protected readonly cargoPublishCopy = $localize`:@@repo.content.cargo-publish-copy:Copy the publish command`;
 
   /**
    * Opens the format's upload for this repository: Upload collection (R-ANS-061), NuGet's Upload package (R-NUGET-006, Q-UI-1364) or

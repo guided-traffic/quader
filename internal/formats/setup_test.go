@@ -32,3 +32,21 @@ func TestR_TF_009_TheTokenVariableOfAHost(t *testing.T) {
 		t.Errorf("hostvar: %q, %v", b.String(), err)
 	}
 }
+
+// TestR_CARGO_022_ARegistryNameIsMadeOfTheKey: the name of Cargo's [registries] and of its variable CARGO_REGISTRIES_<NAME>_TOKEN, made of
+// the repository key as Cargo takes it (formats/cargo.md Q-CARGO-62), as the templates reach them. Strings, under a millisecond.
+func TestR_CARGO_022_ARegistryNameIsMadeOfTheKey(t *testing.T) {
+	tm := template.Must(template.New("t").Funcs(SetupFuncs()).Parse(`{{registryname .}} {{envname (registryname .)}}`))
+	for _, c := range []struct{ key, want string }{
+		{"cargo.all", "cargo-all CARGO_ALL"},
+		{"crates_local", "crates_local CRATES_LOCAL"},
+		{"rust--private", "rust--private RUST__PRIVATE"},
+		{"2026-crates", "quader-2026-crates QUADER_2026_CRATES"},
+		{"", "quader QUADER"},
+	} {
+		var b bytes.Buffer
+		if err := tm.Execute(&b, c.key); err != nil || b.String() != c.want {
+			t.Errorf("key %q: %q, %v, want %q", c.key, b.String(), err, c.want)
+		}
+	}
+}

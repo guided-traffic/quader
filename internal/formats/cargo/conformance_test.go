@@ -56,7 +56,8 @@ func conformance() formattest.Fixture {
 	coreCrate := "crates/Acme_Core/Acme_Core-1.0.0.crate"
 	versions := []string{"0.1.0", "1.0.0-alpha", "1.0.0-alpha.1", "1.0.0", "1.0.1+build.5", "2.0.0"}
 	fx := formattest.Fixture{
-		Host: hostOptions,
+		Host:        hostOptions,
+		OptionNames: optionNames(),
 		Rejects: []string{
 			"3/L/Log", "ab/cd/xyz", "ac/me/Acme_core", "1/ab", "2/a", "3/b/abc", "crates/serde", "crates/serde/serde-1.0.crate",
 			"crates/serde/other-1.0.0.crate", "crates/serde/serde-v1.0.0.crate", "crates/1a/1a-1.0.0.crate", "api/v1/crates/1a/owners",
@@ -177,8 +178,7 @@ func conformance() formattest.Fixture {
 		},
 		Merge: mergeFixture(),
 		Skip: map[formattest.Check]string{
-			formattest.CheckWiki:  "no wiki content: the README of a publish is shown as the version's facts (formats/cargo.md R-CARGO-001)",
-			formattest.CheckSetup: "no clients yet: the setup snippets and the guide of Cargo are R-CARGO-022's (package CARGO-9)",
+			formattest.CheckWiki: "no wiki content: the README of a publish is shown as the version's facts (formats/cargo.md R-CARGO-001)",
 		},
 	}
 	remoteConformance(&fx)

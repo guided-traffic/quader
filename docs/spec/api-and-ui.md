@@ -5469,6 +5469,9 @@ Priority: **P1** · Covers: UI-013
   repository's packages with **Upload package** ([formats/nuget.md](formats/nuget.md) R-NUGET-006), and an npm repository's with its
   own **Upload package**, a publish of the tarball through `/files/` ([formats/npm.md](formats/npm.md) R-NPM-036,
   [Q-UI-1879](#q-ui-1879--npms-upload-package-reads-the-tarballs-name-and-version-only-to-address-it-and-sends-it-through-files-with-the-upload-token)).
+  A Cargo repository takes none: where the upload would stand, a caller who holds `deploy` on a local or virtual one sees the line
+  `cargo publish --registry <name>` with its copy action ([formats/cargo.md](formats/cargo.md) R-CARGO-023,
+  [Q-UI-2351](#q-ui-2351--a-cargo-repository-shows-its-publish-line-where-an-upload-would-stand)).
   toolbar ([Q-UI-1320](#q-ui-1320--upload-collection-stands-in-the-toolbar-of-the-collections-where-upload-files-stands)); NuGet and
   Debian packages with **Upload package** ([formats/nuget.md](formats/nuget.md) R-NUGET-006, [formats/debian.md](formats/debian.md)
   R-DEB-006).
@@ -43531,6 +43534,23 @@ line, and R-UI-171 keeps a button's label on one line.
 
 **Choice:** (a). The German label is "Wir haben Anacondas Genehmigung, diesen Channel per Proxy zu spiegeln", short enough for one line in
 the 40rem.
+
+### Q-UI-2351 · A Cargo repository shows its publish line where an upload would stand
+
+Status: **Decided by the development agent on 2026-12-17** (package CARGO-9) — it stands until the owner objects. Built:
+[repository-content.ts](../../web/src/app/features/repositories/content/repository-content.ts) (`cargoPublish`) and its template.
+
+Context: a crate is published with `cargo publish`, whose body frames the JSON Cargo writes from the crate's `Cargo.toml` beside the
+`.crate`; Quader takes the line's facts from that JSON alone ([formats/cargo.md](formats/cargo.md) Q-CARGO-8), and the deferred
+PKG-CARGO-007 is the `.crate` read without it. Other formats' clients publish what the page can send too (R-UI-012).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Where **Upload package** stands, for a caller who holds `deploy` on a local or virtual repository, the snippet `cargo.publish` of the client setup with its copy action: `cargo publish --registry <name>`, the login before it where the setup gives one (chosen) | The page says how this repository is published, at the place the other formats publish; the line is the setup's own, so the two never differ | A line, not an act: the publish runs in a shell |
+| (b) **Upload package** that takes a `.crate` and writes the JSON in the browser | One act on the page | The browser would read `Cargo.toml` as Cargo normalizes it (H-4066); the facts Cargo sends beside it (the README, the features' dependencies) are not in the `.crate` alike |
+| (c) Nothing on the page; **Set up client** alone | Nothing to build | A developer on the page of the repository finds no way to publish where every other format shows one |
+
+**Choice:** (a). A reader and a remote get no line. **Applied in the spec:** R-UI-012, [formats/cargo.md](formats/cargo.md) R-CARGO-023.
 
 ## What this does not cover
 

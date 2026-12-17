@@ -178,6 +178,7 @@ export interface DocPages {
     | 'configure-the-client'
     | 'create-a-repository'
     | 'upload-from-the-page';
+  'formats/cargo': 'a-versions-page' | 'configure-the-client' | 'create-a-repository';
   'formats/files':
     | 'browse'
     | 'copy-and-move'

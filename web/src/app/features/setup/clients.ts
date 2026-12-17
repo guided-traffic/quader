@@ -28,7 +28,8 @@ export interface ClientChoice {
  * a model by a name that starts with the registry's host (formats/ollama.md R-OLL-001). PyPI offers pip with Twine, uv and Poetry
  * (formats/pypi.md R-PYPI-020). Helm offers Helm and its push plugin (formats/helm.md R-HELM-020). Go offers the go command, whose
  * publish is `git archive` and curl (formats/go.md R-GO-018). Maven offers Maven and Gradle, which reads and publishes through the same
- * URL (formats/maven.md R-MVN-020).
+ * URL (formats/maven.md R-MVN-020). Cargo offers Cargo alone, which reads, publishes and yanks through one registry (formats/cargo.md
+ * R-CARGO-022).
  */
 export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]>> = {
   generic: [
@@ -93,8 +94,8 @@ export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]
   conda: [],
   // dnf, yum and zypper come with their setup snippets (formats/rpm.md R-RPM-025, package RPM-11).
   rpm: [],
-  // cargo comes with its setup snippets (formats/cargo.md R-CARGO-022, package CARGO-9).
-  cargo: [],
+  // Cargo reads, publishes and yanks through one registry (formats/cargo.md R-CARGO-022).
+  cargo: [{ id: 'cargo', label: 'Cargo', tab: 'Cargo' }],
 };
 
 export function clientsOf(format: string): readonly ClientChoice[] {
@@ -325,6 +326,21 @@ export function snippetText(id: string, reader: SnippetReader = { anonymous: fal
       return text($localize`:@@setup.caption.helm-push-repo:The plugin uploads to the address and with the token Helm keeps for \`quader\`.`, null, true);
     case 'helm-push.publish':
       return text($localize`:@@setup.caption.helm-cm-push:Packages the chart and uploads it with the token Helm keeps for \`quader\`.`);
+    // Cargo (formats/cargo.md R-CARGO-022, Q-CARGO-21): the registry by its sparse index in `~/.cargo/config.toml`, crates-io replaced by a
+    // remote or a virtual one, the token on standard input to `cargo login`, never in a file the snippet writes.
+    case 'cargo.configure.config':
+      return text($localize`:@@setup.caption.cargo-config:Add to \`~/.cargo/config.toml\`: Cargo knows this repository as the registry of \`[registries]\`, for every project of your user.`);
+    case 'cargo.configure.config-replace':
+      return text($localize`:@@setup.caption.cargo-config-replace:Add to \`~/.cargo/config.toml\`: every crate Cargo would fetch from crates.io comes through this repository.`);
+    case 'cargo.configure.login':
+      return text($localize`:@@setup.caption.cargo-login:Gives Cargo the token on standard input; the guide below names a safer store than \`credentials.toml\`.`, null, true);
+    case 'cargo.install':
+    case 'cargo.install.remote':
+      return text(null);
+    case 'cargo.publish.cargotoml':
+      return text($localize`:@@setup.caption.cargo-toml-publish:Add to the crate's \`Cargo.toml\`: \`cargo publish\` then cannot reach crates.io by mistake.`);
+    case 'cargo.publish':
+      return text($localize`:@@setup.caption.cargo-publish:Packages the crate and publishes it here; the index lists the version at once.`);
     // PyPI (formats/pypi.md R-PYPI-020, Q-PYPI-20): the index in each client's file, the token in its store, never in the file.
     case 'pip.configure.pipconf':
       return text($localize`:@@setup.caption.pip-conf:Save as \`pip.conf\` in pip's configuration folder; the guide below names it for each system.`);

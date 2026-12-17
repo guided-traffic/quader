@@ -1019,6 +1019,52 @@
                     }
                   </dl>
                 }
+                <!-- A crate version (formats/cargo.md R-CARGO-023): its name as published, the Rust it needs, the native library it links,
+                     its licence file, authors and categories, and the .crate's SHA-256, a detail with its copy action (R-UI-283). Its
+                     dependencies are the block of dependencies above; its features follow, each with what it enables. -->
+                @if (crate(); as c) {
+                  <h2 i18n="@@pkg.cargo.heading">Crate</h2>
+                  <dl class="facts" data-testid="cargo-crate">
+                    <dt i18n="@@pkg.cargo.name">Name</dt>
+                    <dd translate="no">{{ c.name }}</dd>
+                    @if (c.rustVersion !== '') {
+                      <dt i18n="@@pkg.cargo.rust-version">Rust version</dt>
+                      <dd><ng-container i18n="@@pkg.cargo.rust-version-value">Rust {{ c.rustVersion }} or later</ng-container></dd>
+                    }
+                    @if (c.links !== '') {
+                      <dt i18n="@@pkg.cargo.links">Native library</dt>
+                      <dd><code translate="no">{{ c.links }}</code></dd>
+                    }
+                    @if (c.licenseFile !== '') {
+                      <dt i18n="@@pkg.cargo.license-file">Licence file</dt>
+                      <dd><code translate="no">{{ c.licenseFile }}</code></dd>
+                    }
+                    @if (c.authors.length > 0) {
+                      <dt i18n="@@pkg.meta.authors">Authors</dt>
+                      <dd translate="no">{{ c.authors.join(', ') }}</dd>
+                    }
+                    @if (c.categories.length > 0) {
+                      <dt i18n="@@pkg.cargo.categories">Categories</dt>
+                      <dd translate="no">{{ c.categories.join(', ') }}</dd>
+                    }
+                    @if (c.checksum !== '') {
+                      <dt i18n="@@pkg.cargo.checksum">Checksum (SHA-256)</dt>
+                      <dd class="crate-checksum">
+                        <code translate="no">{{ c.checksum }}</code>
+                        <quader-copy-button class="on-line" [value]="c.checksum" [label]="copyCrateChecksum" />
+                      </dd>
+                    }
+                  </dl>
+                  @if (crateFeatures().length > 0) {
+                    <h2 i18n="@@pkg.cargo.features">Features</h2>
+                    <dl class="facts crate-features" data-testid="cargo-features">
+                      @for (f of crateFeatures(); track f.name) {
+                        <dt><code translate="no">{{ f.name }}</code></dt>
+                        <dd>@if (f.enables !== '') {<span translate="no">{{ f.enables }}</span>} @else {<span class="muted" i18n="@@pkg.cargo.enables-nothing">Enables nothing</span>}</dd>
+                      }
+                    </dl>
+                  }
+                }
                 <!-- A WebAssembly component's or module's facts from its config (formats/oci.md R-OCI-054): its form, world and platform,
                      and the interfaces it exports and imports, as text. -->
                 @if (wasmHeld(); as held) {

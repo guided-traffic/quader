@@ -12,6 +12,15 @@ export const RENDERED_SNIPPET_IDS: Readonly<Record<string, readonly string[]>> =
     'ansible-galaxy.install.requirements',
     'ansible-galaxy.publish.collection',
   ],
+  'cargo:cargo': [
+    'cargo.configure.config',
+    'cargo.configure.config-replace',
+    'cargo.configure.login',
+    'cargo.install',
+    'cargo.install.remote',
+    'cargo.publish',
+    'cargo.publish.cargotoml',
+  ],
   'clamav:freshclam': [
     'freshclam.configure.conf',
     'freshclam.install',

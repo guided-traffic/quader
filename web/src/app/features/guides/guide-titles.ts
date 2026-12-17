@@ -178,6 +178,17 @@ function guideTitles(): Readonly<Record<string, string>> {
     'maven.publish': $localize`:@@guide.title.maven.publish:Deploy releases and snapshots`,
     'maven.maintain': $localize`:@@guide.title.maven.maintain:Delete versions and bound earlier builds`,
     'maven.troubleshooting': $localize`:@@guide.title.maven.troubleshooting:Troubleshooting`,
+    // cargo (formats/cargo.md R-CARGO-022)
+    'cargo.local.what': $localize`:@@guide.title.cargo.local.what:What a local repository is`,
+    'cargo.remote.what': $localize`:@@guide.title.cargo.remote.what:What a remote repository is`,
+    'cargo.virtual.what': $localize`:@@guide.title.cargo.virtual.what:What a virtual repository is`,
+    'cargo.configure': $localize`:@@guide.title.cargo.configure:Point Cargo at the repository`,
+    'cargo.authenticate': $localize`:@@guide.title.cargo.authenticate:Where Cargo keeps the token`,
+    'cargo.install': $localize`:@@guide.title.cargo.install:Add crates`,
+    'cargo.publish': $localize`:@@guide.title.cargo.publish:Publish a crate`,
+    'cargo.maintain': $localize`:@@guide.title.cargo.maintain:Yank and delete`,
+    'cargo.lockfiles': $localize`:@@guide.title.cargo.lockfiles:Cargo.lock and checksums`,
+    'cargo.troubleshooting': $localize`:@@guide.title.cargo.troubleshooting:Troubleshooting`,
   };
 }
 

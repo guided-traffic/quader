@@ -32,8 +32,17 @@ export const BUDGET: Readonly<Record<Format, readonly string[]>> = {
   conda: ['new-conda-remote-terms'],
   // No screen of its own yet: the walks of its screens come with them (formats/rpm.md R-RPM-026, package RPM-11).
   rpm: [],
-  // No screen of its own yet: the walks of its screens come with them (formats/cargo.md R-CARGO-023, package CARGO-9).
-  cargo: [],
+  cargo: [
+    'new-cargo-local',
+    'new-cargo-remote',
+    'new-cargo-virtual',
+    'setup-cargo-local',
+    'setup-cargo-virtual',
+    'repository-cargo-local',
+    'package-cargo-versions',
+    'package-version-cargo',
+    'package-version-cargo-details',
+  ],
   clamav: ['clamav-setup', 'clamav-databases', 'clamav-database', 'clamav-version-details'],
   deb: ['new-deb-local', 'setup-deb', 'repository-settings-deb', 'repository-settings-deb-keys', 'package-deb', 'package-version-deb-details'],
   generic: ['setup-generic', 'repository-generic', 'repository-settings-generic', 'repository-settings-generic-advanced'],

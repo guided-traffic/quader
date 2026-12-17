@@ -629,6 +629,24 @@ describe('Repository content page', () => {
     expect(act((await maven('remote')).root)).toEqual([]);
   });
 
+  it('R-CARGO-023 a Cargo repository shows its publish line where the upload stands, to who may deploy, and a remote and a reader none', async () => {
+    const cargo = (cls: RepoDoc['class'], deploy = true) =>
+      open({ key: `crates.${cls}`, project: 'web', class: cls, format: 'cargo' }, ({ catalog, session }) => {
+        catalog.formatsResult = [GENERIC_FORMAT, PACKAGE_FORMAT, { ...PACKAGE_FORMAT, name: 'cargo', displayName: 'Cargo' }];
+        session.allow = (c) => deploy || c.action !== 'deploy';
+      });
+    const line = (root: HTMLElement) => [...root.querySelectorAll<HTMLInputElement>('quader-repository-items [data-testid="cargo-publish"] quader-address-field input')];
+    const r = await cargo('local');
+    await waitUntil(r.fixture, () => line(r.root).length === 1, 'the publish line');
+    expect(line(r.root).map((i) => i.value)).toEqual(['cargo publish --registry crates-local']);
+    // No upload beside it: the publish is Cargo's own.
+    expect(text(r.root.querySelector('quader-repository-items')!)).not.toContain('Upload');
+    const v = await cargo('virtual');
+    await waitUntil(v.fixture, () => line(v.root).length === 1, 'the publish line of the virtual repository');
+    expect((await cargo('local', false)).root.querySelector('[data-testid="cargo-publish"]')).toBeNull();
+    expect((await cargo('remote')).root.querySelector('[data-testid="cargo-publish"]')).toBeNull();
+  });
+
   it('R-UI-052 R-UI-144 an empty repository says how it is filled and offers the upload to who may upload; a disabled one offers nothing', async () => {
     const empty = async (disabled: boolean, deploy = true) => {
       const r = await renderScreen(RepositoryContent, {

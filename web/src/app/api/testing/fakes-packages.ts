@@ -1679,6 +1679,7 @@ export class FakeClientSetupReads extends ClientSetupReads {
       const mayPublish = !this.readOnly.has(repository) && !this.noTarget.has(repository);
       return ansibleSetup(ansible, query, mayPublish, this.ttl);
     }
+    if (query.client === 'cargo') return cargoSetup(repository, query, this.ttl, this.baseOf(query));
     const repo = NPM_REPOSITORIES.find((r) => refOf(r) === repository);
     if (!repo) throw notFound();
     const credentials = query.credentials ?? 'placeholder';
@@ -1769,6 +1770,27 @@ export class FakeClientSetupReads extends ClientSetupReads {
       snippets,
     };
   }
+}
+
+/**
+ * Cargo's publish line as the server renders it (internal/formats/cargo/setup.go, formats/cargo.md R-CARGO-022): the registry named by the
+ * repository key, each character but a letter, a digit, `-` and `_` written `-`; the rest of Cargo's snippets no test of the web reads.
+ */
+function cargoSetup(repository: string, query: ClientSetupQuery, ttl: number, base: string): RawSetup {
+  const registryUrl = `${base}/api/cargo/${repository}/`;
+  const name = (repository.split('/')[1] ?? '').replace(/[^A-Za-z0-9_-]/g, '-');
+  return {
+    repository,
+    format: 'cargo',
+    client: 'cargo',
+    credentials: query.credentials ?? 'placeholder',
+    registryUrl,
+    endpointPath: registryUrl.replace(/^https?:/, ''),
+    username: null,
+    publishTarget: repository,
+    tokenTtlSeconds: ttl,
+    snippets: [{ id: 'cargo.publish', tab: 'publish', fileName: null, language: 'shell', content: `cargo publish --registry ${name}\n` }],
+  };
 }
 
 /**

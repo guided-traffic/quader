@@ -195,6 +195,21 @@
       (filterChange)="setFilter($event)"
       (sortParamChange)="setSort($event)"
     >
+      @if (cargoPublish(); as repo) {
+        <!-- A Cargo repository's publish line where another format's upload stands (formats/cargo.md R-CARGO-023, Q-UI-2351). -->
+        <div listActs class="files-actions cargo-publish" data-testid="cargo-publish">
+          <quader-client-command
+            format="cargo"
+            client="cargo"
+            version=""
+            tab="publish"
+            snippetId="cargo.publish"
+            [repository]="repo"
+            [commandLabel]="cargoPublishLabel"
+            [copyLabel]="cargoPublishCopy"
+          />
+        </div>
+      }
       @if (collectionUpload(); as a) {
         <!-- The page's act at the end of the list's toolbar (Q-UI-1320, Q-UI-1630): Upload collection or Upload package. -->
         <div listActs class="files-actions">

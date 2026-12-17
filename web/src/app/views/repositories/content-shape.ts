@@ -110,8 +110,8 @@ export function notScannedText(format: string | null | undefined): string {
       // then the sentence below.
       break;
     case 'cargo':
-      // A crate version is matched against RustSec's advisories once the format declares it (formats/cargo.md R-CARGO-024, package
-      // CARGO-7): until then the sentence below.
+      // A crate version is matched against OSV's crates.io (formats/cargo.md R-CARGO-024): the sentence below stands only where the
+      // installation does not import it.
       break;
     default:
       unnamedFormat(f);

@@ -1,0 +1,77 @@
+- heading "Set up client" [level=1]
+- img "Internal": shield
+- link "platform/crates":
+  - /url: /ui/projects/platform/repositories/crates
+- text: Cargo Virtual
+- textbox "Client address": https://localhost:<port>/api/cargo/platform/crates/
+- button "Copy client address"
+- paragraph:
+  - strong: Token
+  - text: The snippets read it from
+  - code: QUADER_TOKEN
+  - text: .
+- button "Create a token"
+- checkbox "It may also publish"
+- text: It may also publish
+- button "More options"
+- region "Configure":
+  - heading "Configure" [level=2]
+  - paragraph:
+    - text: Add to
+    - code: ~/.cargo/config.toml
+    - text: ": every crate Cargo would fetch from crates.io comes through this repository."
+  - figure "File ~/.cargo/config.toml":
+    - text: ~/.cargo/config.toml
+    - button "Download ~/.cargo/config.toml": Download
+    - button "Copy snippet"
+    - text: "[registries.crates] index = \"sparse+https://localhost:<port>/api/cargo/platform/crates/\" credential-provider = \"cargo:token\" [source.crates-io] replace-with = \"crates\""
+  - paragraph:
+    - text: Gives Cargo the token on standard input; the guide below names a safer store than
+    - code: credentials.toml
+    - text: .
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: "$ printf '%s\\n' \"${QUADER_TOKEN}\" | cargo login --registry crates"
+- region "Install":
+  - heading "Install" [level=2]
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: $ cargo add <package> --registry crates
+- region "Publish":
+  - heading "Publish" [level=2]
+  - paragraph:
+    - text: Add to the crate's
+    - code: Cargo.toml
+    - text: ":"
+    - code: cargo publish
+    - text: then cannot reach crates.io by mistake.
+  - figure "File Cargo.toml":
+    - text: Cargo.toml
+    - button "Download Cargo.toml": Download
+    - button "Copy snippet"
+    - text: "[package] publish = [\"crates\"]"
+  - paragraph: Packages the crate and publishes it here; the index lists the version at once.
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: $ cargo publish --registry crates
+- region "Guide":
+  - heading "Guide" [level=2]
+  - heading "What a virtual repository is" [level=3]:
+    - button "What a virtual repository is"
+  - heading "Point Cargo at the repository" [level=3]:
+    - button "Point Cargo at the repository"
+  - heading "Where Cargo keeps the token" [level=3]:
+    - button "Where Cargo keeps the token"
+  - heading "Add crates" [level=3]:
+    - button "Add crates"
+  - heading "Publish a crate" [level=3]:
+    - button "Publish a crate"
+  - heading "Yank and delete" [level=3]:
+    - button "Yank and delete"
+  - heading "Cargo.lock and checksums" [level=3]:
+    - button "Cargo.lock and checksums"
+  - heading "Troubleshooting" [level=3]:
+    - button "Troubleshooting"

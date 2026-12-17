@@ -247,9 +247,39 @@ func HostVariable(prefix, host string) string {
 // SetupFuncs are the template functions of [SetupTemplate.Template] and [GuideSection.Markdown] that do not quote: the quoting
 // functions are the API's (shell, powershell, cmd, xml), the address functions too (schemeless, hostname, trimslash, registryhost).
 // hostport gives a URL's host with its port, the form in which Terraform and OpenTofu name the host of a credentials block
-// (formats/terraform.md R-TF-012); a value that is no URL gives itself.
+// (formats/terraform.md R-TF-012); a value that is no URL gives itself. registryname and envname are registryName and envName.
 func SetupFuncs() template.FuncMap {
-	return template.FuncMap{"hostvar": HostVariable, "hostport": HostPort}
+	return template.FuncMap{"hostvar": HostVariable, "hostport": HostPort, "registryname": registryName, "envname": envName}
+}
+
+// registryName is the name a client's configuration knows a repository by, made of its key (formats/cargo.md R-CARGO-022,
+// Q-CARGO-62): each character other than an ASCII letter, a digit, "-" and "_" written "-" ("cargo.all" is "cargo-all"), and
+// "quader-" before a key that starts with a digit, which Cargo refuses as a registry name's first character. "quader" for no key, in a
+// guide that names no repository. A name of these characters needs no quoting in a shell or a TOML key.
+func registryName(key string) string {
+	if key == "" {
+		return "quader"
+	}
+	b := []byte(key)
+	for i, c := range b {
+		if !isASCIIAlnum(c) && c != '-' && c != '_' {
+			b[i] = '-'
+		}
+	}
+	if b[0] >= '0' && b[0] <= '9' {
+		return "quader-" + string(b)
+	}
+	return string(b)
+}
+
+// envName is a name as a part of an environment variable's name, in the form Cargo derives from a registry's name
+// (CARGO_REGISTRIES_<NAME>_TOKEN, formats/cargo.md R-CARGO-022): upper case, each "-" written "_".
+func envName(name string) string {
+	return strings.ReplaceAll(strings.ToUpper(name), "-", "_")
+}
+
+func isASCIIAlnum(c byte) bool {
+	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9'
 }
 
 // HostPort is the host of a URL with its port, as the URL writes it ("quader.example.com:8443"); a value without a host is returned as

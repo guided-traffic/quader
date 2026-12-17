@@ -107928,5 +107928,284 @@
         <target>Hier wird noch nichts gezeigt.</target>
       </segment>
     </unit>
+    <unit id="guide.title.cargo.local.what">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:182</note>
+      </notes>
+      <segment>
+        <source>What a local repository is</source>
+        <target>Was ein lokales Repository ist</target>
+      </segment>
+    </unit>
+    <unit id="guide.title.cargo.remote.what">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:183</note>
+      </notes>
+      <segment>
+        <source>What a remote repository is</source>
+        <target>Was ein Remote-Repository ist</target>
+      </segment>
+    </unit>
+    <unit id="guide.title.cargo.virtual.what">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:184</note>
+      </notes>
+      <segment>
+        <source>What a virtual repository is</source>
+        <target>Was ein virtuelles Repository ist</target>
+      </segment>
+    </unit>
+    <unit id="guide.title.cargo.configure">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:185</note>
+      </notes>
+      <segment>
+        <source>Point Cargo at the repository</source>
+        <target>Cargo auf das Repository richten</target>
+      </segment>
+    </unit>
+    <unit id="guide.title.cargo.authenticate">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:186</note>
+      </notes>
+      <segment>
+        <source>Where Cargo keeps the token</source>
+        <target>Wo Cargo das Token aufbewahrt</target>
+      </segment>
+    </unit>
+    <unit id="guide.title.cargo.install">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:187</note>
+      </notes>
+      <segment>
+        <source>Add crates</source>
+        <target>Crates hinzufügen</target>
+      </segment>
+    </unit>
+    <unit id="guide.title.cargo.publish">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:188</note>
+      </notes>
+      <segment>
+        <source>Publish a crate</source>
+        <target>Ein Crate veröffentlichen</target>
+      </segment>
+    </unit>
+    <unit id="guide.title.cargo.maintain">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:189</note>
+      </notes>
+      <segment>
+        <source>Yank and delete</source>
+        <target>Zurückziehen und löschen</target>
+      </segment>
+    </unit>
+    <unit id="guide.title.cargo.lockfiles">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:190</note>
+      </notes>
+      <segment>
+        <source>Cargo.lock and checksums</source>
+        <target>Cargo.lock und Prüfsummen</target>
+      </segment>
+    </unit>
+    <unit id="guide.title.cargo.troubleshooting">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:191</note>
+      </notes>
+      <segment>
+        <source>Troubleshooting</source>
+        <target>Fehlerbehebung</target>
+      </segment>
+    </unit>
+    <unit id="repo.content.cargo-publish">
+      <notes>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:573</note>
+      </notes>
+      <segment>
+        <source>Publish command</source>
+        <target>Befehl zum Veröffentlichen</target>
+      </segment>
+    </unit>
+    <unit id="repo.content.cargo-publish-copy">
+      <notes>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:574</note>
+      </notes>
+      <segment>
+        <source>Copy the publish command</source>
+        <target>Den Befehl zum Veröffentlichen kopieren</target>
+      </segment>
+    </unit>
+    <unit id="setup.caption.cargo-config">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:332</note>
+      </notes>
+      <segment>
+        <source>Add to `~/.cargo/config.toml`: Cargo knows this repository as the registry of `[registries]`, for every project of your user.</source>
+        <target>Zu `~/.cargo/config.toml` hinzufügen: Cargo kennt dieses Repository als Registry aus `[registries]`, für jedes Projekt Ihres Benutzers.</target>
+      </segment>
+    </unit>
+    <unit id="setup.caption.cargo-config-replace">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:334</note>
+      </notes>
+      <segment>
+        <source>Add to `~/.cargo/config.toml`: every crate Cargo would fetch from crates.io comes through this repository.</source>
+        <target>Zu `~/.cargo/config.toml` hinzufügen: Jedes Crate, das Cargo von crates.io holen würde, kommt über dieses Repository.</target>
+      </segment>
+    </unit>
+    <unit id="setup.caption.cargo-login">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:336</note>
+      </notes>
+      <segment>
+        <source>Gives Cargo the token on standard input; the guide below names a safer store than `credentials.toml`.</source>
+        <target>Gibt Cargo das Token über die Standardeingabe; die Anleitung unten nennt einen sichereren Speicher als `credentials.toml`.</target>
+      </segment>
+    </unit>
+    <unit id="setup.caption.cargo-toml-publish">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:341</note>
+      </notes>
+      <segment>
+        <source>Add to the crate&apos;s `Cargo.toml`: `cargo publish` then cannot reach crates.io by mistake.</source>
+        <target>Zur `Cargo.toml` des Crates hinzufügen: `cargo publish` kann dann nicht versehentlich crates.io erreichen.</target>
+      </segment>
+    </unit>
+    <unit id="setup.caption.cargo-publish">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:343</note>
+      </notes>
+      <segment>
+        <source>Packages the crate and publishes it here; the index lists the version at once.</source>
+        <target>Packt das Crate und veröffentlicht es hier; der Index führt die Version sofort.</target>
+      </segment>
+    </unit>
+    <unit id="vuln.details.sources.osv-cargo">
+      <notes>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:150,152</note>
+      </notes>
+      <segment>
+        <source>RustSec Advisory Database, GitHub Advisory Database and OpenSSF malicious-packages, through osv.dev</source>
+        <target>RustSec Advisory Database, GitHub Advisory Database und OpenSSF malicious-packages, über osv.dev</target>
+      </segment>
+    </unit>
+    <unit id="pkg.cargo.optional">
+      <notes>
+        <note category="location">src/app/views/packages/cargo-facts.ts:79</note>
+      </notes>
+      <segment>
+        <source>optional</source>
+        <target>optional</target>
+      </segment>
+    </unit>
+    <unit id="pkg.cargo.package">
+      <notes>
+        <note category="location">src/app/views/packages/cargo-facts.ts:92</note>
+      </notes>
+      <segment>
+        <source>package <ph id="0" equiv="package" disp="pkg"/></source>
+        <target>Paket <ph id="0" equiv="package" disp="pkg"/></target>
+      </segment>
+    </unit>
+    <unit id="pkg.cargo.heading">
+      <notes>
+        <note category="location">src/app/views/packages/package-version-view.html:1026,1027</note>
+      </notes>
+      <segment>
+        <source>Crate</source>
+        <target>Crate</target>
+      </segment>
+    </unit>
+    <unit id="pkg.cargo.name">
+      <notes>
+        <note category="location">src/app/views/packages/package-version-view.html:1028,1029</note>
+      </notes>
+      <segment>
+        <source>Name</source>
+        <target>Name</target>
+      </segment>
+    </unit>
+    <unit id="pkg.cargo.rust-version">
+      <notes>
+        <note category="location">src/app/views/packages/package-version-view.html:1031,1032</note>
+      </notes>
+      <segment>
+        <source>Rust version</source>
+        <target>Rust-Version</target>
+      </segment>
+    </unit>
+    <unit id="pkg.cargo.rust-version-value">
+      <notes>
+        <note category="location">src/app/views/packages/package-version-view.html:1032</note>
+      </notes>
+      <segment>
+        <source>Rust <ph id="0" equiv="INTERPOLATION" disp="{{ c.rustVersion }}"/> or later</source>
+        <target>Rust <ph id="0" equiv="INTERPOLATION" disp="{{ c.rustVersion }}"/> oder neuer</target>
+      </segment>
+    </unit>
+    <unit id="pkg.cargo.links">
+      <notes>
+        <note category="location">src/app/views/packages/package-version-view.html:1035,1036</note>
+      </notes>
+      <segment>
+        <source>Native library</source>
+        <target>Native Bibliothek</target>
+      </segment>
+    </unit>
+    <unit id="pkg.cargo.license-file">
+      <notes>
+        <note category="location">src/app/views/packages/package-version-view.html:1039,1040</note>
+      </notes>
+      <segment>
+        <source>Licence file</source>
+        <target>Lizenzdatei</target>
+      </segment>
+    </unit>
+    <unit id="pkg.cargo.categories">
+      <notes>
+        <note category="location">src/app/views/packages/package-version-view.html:1047,1048</note>
+      </notes>
+      <segment>
+        <source>Categories</source>
+        <target>Kategorien</target>
+      </segment>
+    </unit>
+    <unit id="pkg.cargo.checksum">
+      <notes>
+        <note category="location">src/app/views/packages/package-version-view.html:1051,1052</note>
+      </notes>
+      <segment>
+        <source>Checksum (SHA-256)</source>
+        <target>Prüfsumme (SHA-256)</target>
+      </segment>
+    </unit>
+    <unit id="pkg.cargo.features">
+      <notes>
+        <note category="location">src/app/views/packages/package-version-view.html:1059,1060</note>
+      </notes>
+      <segment>
+        <source>Features</source>
+        <target>Features</target>
+      </segment>
+    </unit>
+    <unit id="pkg.cargo.enables-nothing">
+      <notes>
+        <note category="location">src/app/views/packages/package-version-view.html:1063,1065</note>
+      </notes>
+      <segment>
+        <source>Enables nothing</source>
+        <target>Schaltet nichts ein</target>
+      </segment>
+    </unit>
+    <unit id="pkg.cargo.copy-checksum">
+      <notes>
+        <note category="location">src/app/views/packages/package-version-view.ts:917</note>
+      </notes>
+      <segment>
+        <source>Copy the checksum</source>
+        <target>Die Prüfsumme kopieren</target>
+      </segment>
+    </unit>
   </file>
 </xliff>

@@ -62,6 +62,7 @@ func TestR_VULN_003_SourceOf(t *testing.T) {
 		{"MAL-2026-1234", "OpenSSF malicious-packages", "Apache-2.0", "https://osv.dev/vulnerability/MAL-2026-1234"},
 		{"CVE-2026-0001", "osv.dev", "", "https://osv.dev/vulnerability/CVE-2026-0001"},
 		{"PYSEC-2026-1", "osv.dev", "", "https://osv.dev/vulnerability/PYSEC-2026-1"},
+		{"RUSTSEC-2023-0001", "RustSec Advisory Database", "CC0 1.0; advisories imported from the GitHub Advisory Database CC-BY 4.0", "https://rustsec.org/advisories/RUSTSEC-2023-0001.html"},
 	}
 	for _, c := range cases {
 		got := SourceOf(c.id)

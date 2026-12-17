@@ -31,7 +31,7 @@ func TestR_API_053_EveryFormatNamesItsClients(t *testing.T) {
 		"apk":         nil,                     // apk on Alpine and OpenWrt come with their snippets (formats/alpine.md R-APK-021, package APK-8)
 		"conda":       nil,                     // conda, mamba and pixi come with their snippets (formats/conda.md R-CONDA-021, package CONDA-11)
 		"rpm":         nil,                     // dnf, yum and zypper come with their snippets (formats/rpm.md R-RPM-025, package RPM-11)
-		"cargo":       nil,                     // cargo and curl come with their snippets (formats/cargo.md R-CARGO-022, package CARGO-9)
+		"cargo":       {"cargo"},               // Cargo reads, publishes and yanks through one registry (formats/cargo.md R-CARGO-022)
 	}
 	seen := map[formats.ID]bool{}
 	for _, d := range formats.Descriptors() {

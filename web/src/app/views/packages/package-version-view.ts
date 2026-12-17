@@ -42,6 +42,7 @@ import { arrivalColumn, arrivalWord, contentShapeOf, leadsWithDocumentation } fr
 import { EXTERNAL_REL, packageCommands, versionCommands } from '../../features/packages/package-links';
 import { ImageDetails } from './image-details';
 import { checksumStateHint, checksumStateText, goModule, goRequires } from './go-facts';
+import { cargoCrate, cargoDependencies, cargoFeatures, cargoLinks } from './cargo-facts';
 import { MavenFileRow, mavenDependencies, mavenEarlierBuilds, mavenFacts, mavenFiles, mavenLicenseUrl, mavenLinks } from './maven-facts';
 import { MavenBuildsBlock } from './maven-builds';
 import { ChartDependency, ImagePart, chartImages, chartOf, chartProvenanceStored, chartValues, heldReason, imageFact, imageFactList, imageLinks, imageParts, kindWord } from './image-facts';
@@ -210,8 +211,8 @@ const LINKED_DEPENDENCIES: Readonly<Record<FormatName, boolean>> = {
   conda: false,
   // The dependencies are not read for the screens yet (formats/rpm.md R-RPM-026, package RPM-11).
   rpm: false,
-  // The dependencies are read for the screens with the view data (formats/cargo.md R-CARGO-024, package CARGO-7).
-  cargo: false,
+  // A dependency names a crate, which a Cargo repository holds by its canonical name (formats/cargo.md R-CARGO-023).
+  cargo: true,
 };
 /** The formats whose versions may be Helm charts, which show the same chart blocks (Q-UI-2030). */
 const CHART_FORMATS: ReadonlySet<string> = new Set(['oci', 'helm']);
@@ -713,8 +714,9 @@ export class PackageVersionView {
       case 'apk':
       case 'conda':
       case 'rpm':
-      case 'cargo':
         return [];
+      case 'cargo':
+        return cargoDependencies(m);
       case 'go':
         return goRequires(m);
       case 'maven':
@@ -905,6 +907,14 @@ export class PackageVersionView {
   protected readonly goStateText = checksumStateText;
   protected readonly goStateHint = checksumStateHint;
   protected readonly copyGoSum = $localize`:@@pkg.go.copy-sum:Copy the go.sum lines`;
+  /**
+   * A crate version's block **Crate** and its features (formats/cargo.md R-CARGO-023): its name as published, the Rust it needs, the
+   * library it links, its authors and categories, and the `.crate`'s SHA-256, a detail with its copy action (R-UI-283); its dependencies
+   * are the block of dependencies.
+   */
+  protected readonly crate = computed(() => (this.format() === 'cargo' ? cargoCrate(this.metadata()) : null));
+  protected readonly crateFeatures = computed(() => (this.format() === 'cargo' ? cargoFeatures(this.metadata()) : []));
+  protected readonly copyCrateChecksum = $localize`:@@pkg.cargo.copy-checksum:Copy the checksum`;
   /** A WebAssembly component's or module's facts from its config (formats/oci.md R-OCI-054); null for anything else. */
   protected readonly wasm = computed(() => (this.format() === 'oci' ? wasmOf(this.metadata()) : null));
   /** The images an OCI tag named before a push moved it, below the image's content (R-OCI-058); null for a tag never moved. */
@@ -980,6 +990,7 @@ export class PackageVersionView {
     if (d.format === 'oci') return imageLinks(d.metadata);
     if (d.format === 'pypi') return pypiLinks(d.metadata);
     if (d.format === 'maven') return mavenLinks(d.metadata);
+    if (d.format === 'cargo') return cargoLinks(d.metadata);
     // NuGet's repository branch and commit after its source (R-NUGET-038, Q-UI-1362): links where the page knows the host's addresses.
     return d.format === 'nuget' ? [...metadataLinks(d), ...revisionLinks(nugetRepository(d.metadata))] : metadataLinks(d);
   });

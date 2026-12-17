@@ -24,6 +24,7 @@ import { ollamaRepos, seedOllama } from './ollama';
 import { helmRepos, seedHelm } from './helm';
 import { goRemoteSettings, goRepos, seedGo } from './go';
 import { mavenRepos, seedMaven } from './maven';
+import { cargoRepos, seedCargo } from './cargo';
 import { seedNugetOutsideLimits } from './nuget-limits';
 import { seedEarlierImages } from './earlier-images';
 import { seedOciKinds } from './oci-kinds';
@@ -47,7 +48,7 @@ export type Kind = keyof typeof kinds | 'anonymous';
 export interface RepoSeed {
   readonly project: string;
   readonly key: string;
-  readonly format: 'npm' | 'nuget' | 'generic' | 'oci' | 'deb' | 'ansible' | 'terraform' | 'huggingface' | 'ollama' | 'pypi' | 'helm' | 'go' | 'maven';
+  readonly format: 'npm' | 'nuget' | 'generic' | 'oci' | 'deb' | 'ansible' | 'terraform' | 'huggingface' | 'ollama' | 'pypi' | 'helm' | 'go' | 'maven' | 'cargo';
   readonly class: 'local' | 'remote' | 'virtual';
   readonly description?: string;
   /** The members of a virtual repository, the first local one its deploy target. */
@@ -323,6 +324,12 @@ export const repositories: readonly RepoSeed[] = [
   { project: otherProject, key: mavenRepos.local, format: 'maven', class: 'local', description: 'Java libraries of the platform team.' },
   { project: otherProject, key: mavenRepos.central, format: 'maven', class: 'remote', description: 'Maven Central, cached.', downloadOnProbe: false },
   { project: otherProject, key: mavenRepos.virtual, format: 'maven', class: 'virtual', members: [mavenRepos.local, mavenRepos.central], description: 'Java libraries of the platform team and Maven Central in one place.' },
+  // The crates of the platform team (formats/cargo.md R-CARGO-023, cargo.ts) and a remote of crates.io, which fetches nothing in the
+  // profile, both at Public: their setup without a login, the local one's publish with it; the one registry of both, the local one its
+  // publish target (R-CARGO-020), at Internal: its setup with the login. A public virtual reads anonymously only over public members.
+  { project: otherProject, key: cargoRepos.local, format: 'cargo', class: 'local', description: 'Rust crates of the platform team.', visibility: { artifacts: 'public', wiki: 'public' } },
+  { project: otherProject, key: cargoRepos.remote, format: 'cargo', class: 'remote', description: 'crates.io, cached.', downloadOnProbe: false, visibility: { artifacts: 'public', wiki: 'public' } },
+  { project: otherProject, key: cargoRepos.virtual, format: 'cargo', class: 'virtual', members: [cargoRepos.local, cargoRepos.remote], description: 'Rust crates of the platform team and crates.io in one place.', visibility: { artifacts: 'internal', wiki: 'internal' } },
   // The team's one address for both (formats/terraform.md R-TF-020): the modules first, the registry's providers through the mirror.
   { project: otherProject, key: 'terraform', format: 'terraform', class: 'virtual', members: ['modules', 'terraform-registry'], description: 'Modules and providers of the platform team in one place.' },
   { project: otherProject, key: 'ansible', format: 'ansible', class: 'virtual', members: ['collections', 'galaxy'] },
@@ -969,6 +976,7 @@ export async function seedContent(ctx: APIRequestContext, edge: string, token: s
   await seedHelm(ctx, otherProject, token);
   await seedGo(ctx, otherProject, mainProject, token);
   await seedMaven(ctx, otherProject, token);
+  await seedCargo(ctx, otherProject, token);
   await seedNugetOutsideLimits(ctx, token);
 }
 

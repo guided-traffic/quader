@@ -3,8 +3,8 @@
 Status: the leaves (package CARGO-2 of [cargo-plan.md](../projektplan/plans/cargo-plan.md)), the bare token of Cargo's routes (CARGO-1),
 the format with its class `local` (CARGO-3), its delete, restore, copy, move and receipt attestation (CARGO-4) and the class `remote`
 with its preset, probe and lookup (CARGO-5), its hint, search, mirror and shadowing check (CARGO-6), the view data, the advisories, the
-dependencies, the cleanup's lines and the exposure (CARGO-7) and the class `virtual` (CARGO-8) are built. The screens and the setup
-(CARGO-9) and the e2e set (CARGO-10) are not. The requirements are in
+dependencies, the cleanup's lines and the exposure (CARGO-7), the class `virtual` (CARGO-8) and the setup, the guide and the screens
+(CARGO-9) are built. The e2e set (CARGO-10) is not. The requirements are in
 [spec/formats/cargo.md](../spec/formats/cargo.md).
 
 ## The local class
@@ -163,6 +163,32 @@ view reads a version's row by its package version id. A remote's crate is descri
 `.crate` (Q-CARGO-61, H-4135). On an endpoint with exposure rules the index file, the `.crate` and the search are filtered by the version
 as published (Q-CARGO-60); a remote's search there answers from its rows.
 
+## The setup, the guide and the screens
+
+```mermaid
+flowchart LR
+  key["repository key<br/>cargo.all"] -- "registryname" --> name["registry name<br/>cargo-all"]
+  name -- "envname" --> env["CARGO_REGISTRIES_CARGO_ALL_TOKEN"]
+  name --> snip["setup.go<br/>config.toml, cargo login, cargo add, publish"]
+  name --> guide["guide.go, guide/*.md<br/>providers, CI lines"]
+  snip --> api["the client setup API<br/>token line per credential mode"]
+  api --> dialog["Set up client<br/>clients.ts"]
+  api --> line["repository page<br/>cargo publish line"]
+  view["view.go metadata<br/>kind cargo-crate"] --> facts["cargo-facts.ts"]
+  facts --> page["version page<br/>Crate, Dependencies, Features"]
+```
+
+| File | Responsibility |
+|---|---|
+| [setup.go](../../internal/formats/cargo/setup.go) | The client `cargo` and its snippets (R-CARGO-022): `config.toml` with the registry and `cargo:token`, a remote's and a virtual's replacement of crates-io, `cargo login` on standard input where the repository asks a token, `cargo add` per class (Q-CARGO-64), `publish = [...]` and `cargo publish` |
+| [guide.go](../../internal/formats/cargo/guide.go), [guide/](../../internal/formats/cargo/guide/) | The guide's sections of every class: the three classes, the configuration, the token and its providers with the CI lines (Q-CARGO-65), install, publish, yank and delete, `Cargo.lock`, troubleshooting |
+| [formats/setup.go](../../internal/formats/setup.go) | The template functions `registryname` (the key as Cargo takes it, Q-CARGO-62) and `envname` (its form in a variable's name) |
+| [vuln/advisory/source.go](../../internal/vuln/advisory/source.go) | `RUSTSEC-` named the RustSec Advisory Database with both of its licences and linked at rustsec.org (Q-CARGO-63) |
+| [clients.ts](../../web/src/app/features/setup/clients.ts) | The tab **Cargo** and the captions of its snippets |
+| [cargo-facts.ts](../../web/src/app/views/packages/cargo-facts.ts) | A version's metadata read into the block **Crate**, the dependencies grouped by Cargo's tables, the features and the links (R-CARGO-023, Q-CARGO-66) |
+| [repository-content.ts](../../web/src/app/features/repositories/content/repository-content.ts) | `cargoPublish`: the line `cargo publish` where an upload would stand, for a caller who may deploy (Q-UI-2351) |
+| [web/e2e/renders/cargo.ts](../../web/e2e/renders/cargo.ts) | The renders' crates: three versions published with the frame Cargo sends, one yanked |
+
 ## The leaves
 
 | Package | Responsibility |
@@ -177,6 +203,8 @@ as published (Q-CARGO-60); a remote's search there answers from its rows.
 | Tier | Where | Seconds | Data |
 |---|---|---|---|
 | Unit and kit, the format | [internal/formats/cargo](../../internal/formats/cargo): the kit (`TestR_CARGO_001_Conformance`, its remote fixture in [remote_conformance_test.go](../../internal/formats/cargo/remote_conformance_test.go)) over an in-memory twin of the data port ([mem_test.go](../../internal/formats/cargo/mem_test.go)); the `dl` expansion, an unreadable line left out alone, the held lines and a stored file's deletion ([remote_test.go](../../internal/formats/cargo/remote_test.go)); the probe, also through a virtual ([probe_test.go](../../internal/formats/cargo/probe_test.go)); the hint ([probe_hint_test.go](../../internal/formats/cargo/probe_hint_test.go)); the further spelling ([catalogue_test.go](../../internal/formats/cargo/catalogue_test.go)); the merge and the spelling of the virtual ([virtual_test.go](../../internal/formats/cargo/virtual_test.go)); the kit's catalogue cases and its check 5; the kit's lines, ranges and exposure (checks 11, 29, 35); the advisory adapter ([advisory_test.go](../../internal/formats/cargo/advisory_test.go)), the range's edges and a remote's search on an endpoint with rules ([exposure_test.go](../../internal/formats/cargo/exposure_test.go)); the view's members ([view_test.go](../../internal/formats/cargo/view_test.go)) | about 1.5 | `cargotest` crates of a few hundred bytes |
+| Unit, the setup | [setup_test.go](../../internal/formats/cargo/setup_test.go): every snippet of the three classes and a public repository, the guide's CI lines; [formats/setup_test.go](../../internal/formats/setup_test.go): the registry's name of five keys | about 0.2 | the key `cargo.all` |
+| Web unit | [cargo-facts.spec.ts](../../web/src/app/views/packages/cargo-facts.spec.ts): the block, the groups and qualifiers, the features; the sources of a crate's grade | under 1 | one version's metadata |
 | Unit, the data port | [internal/formatdata/cargo](../../internal/formatdata/cargo): the extractor over a line with a renamed, a target's, a build, a dev and another registry's dependency ([facts_test.go](../../internal/formatdata/cargo/facts_test.go)) | under 0.01 | one line of about 1 KB |
 | Integration | [test/integration/cargolocal](../../test/integration/cargolocal): the routes, `config.json` of a private and a public repository, the bare token, Bearer and Basic, the publish and its refusals, a version once, the spelling, `304`, yank and unyank, search with a caller who reads `acme_*` alone, owners and `/me`, an endpoint whose rule admits `>=1.1`, the version's view and the search by
 description, a crate's dependent; the delete, the restore, the tombstone, the copy and the move ([delete_test.go](../../test/integration/cargolocal/delete_test.go)) | about 8 to 11 for the area (7.6 s measured at CARGO-7), of which about 5 the first stack | publish bodies of 600 to 900 bytes |

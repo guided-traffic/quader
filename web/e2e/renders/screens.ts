@@ -135,6 +135,7 @@ import { pypiProject, pypiRepos } from './pypi';
 import { helmChart, helmRepos, helmSigned } from './helm';
 import { goDeprecated, goModule, goRepos, moduleZip } from './go';
 import { mavenArtifact, mavenRepos } from './maven';
+import { cargoCrate, cargoRepos } from './cargo';
 import {
   capacityConnections,
   capacityGuard,
@@ -3152,6 +3153,12 @@ const terraformCreate: Screen[] = [
   { id: 'new-maven-local', path: `/ui/projects/${mainProject}/repositories/new/maven`, kinds: ['power'], walk: createForm('Local'), de: true },
   { id: 'new-maven-remote', path: `/ui/projects/${mainProject}/repositories/new/maven`, kinds: ['power'], walk: mavenRemoteForm, de: true },
   { id: 'new-maven-virtual', path: `/ui/projects/${otherProject}/repositories/new/maven`, kinds: ['admin'], walk: createForm('Virtual'), de: true },
+  // A Cargo repository (formats/cargo.md R-CARGO-023): a local one asks nothing else; a remote offers crates.io with its sparse index in
+  // the field and the connection test's hint for crates.io's web site; a virtual its members and its publish target, in the project of
+  // the seeded crates, so the members offered are its local repository and the remote of crates.io.
+  { id: 'new-cargo-local', path: `/ui/projects/${mainProject}/repositories/new/cargo`, kinds: ['power'], walk: createForm('Local'), de: true },
+  { id: 'new-cargo-remote', path: `/ui/projects/${mainProject}/repositories/new/cargo`, kinds: ['power'], walk: cargoRemoteForm, de: true },
+  { id: 'new-cargo-virtual', path: `/ui/projects/${otherProject}/repositories/new/cargo`, kinds: ['admin'], walk: createForm('Virtual'), de: true },
 ];
 
 /** The creation form of every format with settings of its own, in every class: its Advanced settings show them (R-UI-088). */
@@ -3322,6 +3329,33 @@ async function* mavenRemoteForm(page: Page): AsyncGenerator<string> {
   await expect(page.locator('.advanced-settings .collapse-region.open')).toHaveCount(1);
   await expect(page.locator('#f-maven-versionPolicy')).toBeVisible();
   yield 'advanced';
+}
+
+/**
+ * A new Cargo remote (formats/cargo.md R-CARGO-018, R-CARGO-023): crates.io pressed with its sparse index in the field; then crates.io's
+ * web site typed, whose test answers `answered` with the format's hint (answered by the route, so crates.io is not contacted). Nothing is
+ * created.
+ */
+async function* cargoRemoteForm(page: Page): AsyncGenerator<string> {
+  await chooseProject(page);
+  await page.locator('main input[name="class"][value="remote"]').check();
+  const upstream = page.locator('quader-upstream-settings');
+  await expect(page.locator('#f-remote-url')).toHaveValue('https://index.crates.io/');
+  yield 'presets';
+  await page.locator('#f-remote-url').fill('https://crates.io/');
+  const body = hintTest(
+    'https://crates.io/config.json',
+    '404 Not Found',
+    'text/html; charset=utf-8',
+    'cargo_sparse_index_expected',
+    'https://crates.io/config.json answered with a web page. A sparse index\'s URL is what Cargo\'s index = "sparse+…" takes, such as https://index.crates.io/.',
+    'config.json',
+  );
+  await page.route('**/upstream-tests', (route) => testStream(route, body));
+  await upstream.locator('.test > button').click();
+  await hintShown(upstream);
+  yield 'test-hint';
+  await page.unroute('**/upstream-tests');
 }
 
 /**
@@ -5492,6 +5526,11 @@ export const screens: readonly Screen[] = [
   { id: 'repository-go-upload', path: `${O}/repositories/${goRepos.local}`, kinds: ['power'], walk: goUpload, de: true },
   // Maven's Upload package (formats/maven.md R-MVN-006): a POM and its files, each file's path shown; the deploys answered by the walk.
   { id: 'repository-maven-upload', path: `${O}/repositories/${mavenRepos.local}`, kinds: ['power'], walk: mavenUpload, de: true },
+  // Cargo's publish line where an upload would be (formats/cargo.md R-CARGO-023): cargo publish with the repository's registry and its copy
+  // action for one who may publish; a reader sees the crates alone.
+  { id: 'repository-cargo-local', path: `${O}/repositories/${cargoRepos.local}`, kinds: ['plain', 'power'], de: true },
+  // The virtual repository's, whose publish goes to its deploy target.
+  { id: 'repository-cargo-virtual', path: `${O}/repositories/${cargoRepos.virtual}`, kinds: ['power'], de: true },
   // Debian's Upload package (R-DEB-006, Q-DEB-152): the real upload with the upload token, of a version the seed holds there already.
   { id: 'repository-deb-upload', path: `${O}/repositories/${longDebKey}`, kinds: ['power'], walk: debUpload, de: true },
   // A project's list of packages is a table from 1,024 px beside the side bar, in German too (the other project's, and this one's
@@ -5750,6 +5789,14 @@ export const screens: readonly Screen[] = [
   { id: 'package-version-maven-details', path: `${ver(O, mavenArtifact, mavenArtifact.version)}?tab=details`, kinds: ['plain'], de: true },
   { id: 'package-version-maven-snapshot', path: `${ver(O, mavenArtifact, mavenArtifact.snapshot)}?tab=files`, kinds: ['plain'], walk: mavenEarlierBuilds, de: true },
   { id: 'package-maven-versions', path: pkg(O, mavenArtifact), kinds: ['plain'], de: true, tables: versionList },
+  // A crate's version (formats/cargo.md R-CARGO-023, cargo.ts): the README first; the block Crate with the .crate's checksum as a detail
+  // and its copy action, twelve dependencies in Cargo's three tables, one held here and linked, one renamed, one for a target, two
+  // optional, one of another registry, and five features with what each enables; the yanked version with its banner; the crate's
+  // versions with the yanked one marked.
+  { id: 'package-version-cargo', path: ver(O, cargoCrate, cargoCrate.version), kinds: ['plain'], de: true },
+  { id: 'package-version-cargo-details', path: `${ver(O, cargoCrate, cargoCrate.version)}?tab=details`, kinds: ['plain'], de: true },
+  { id: 'package-version-cargo-yanked', path: ver(O, cargoCrate, cargoCrate.yanked), kinds: ['plain', 'power'], de: true },
+  { id: 'package-cargo-versions', path: pkg(O, cargoCrate), kinds: ['plain'], de: true, tables: versionList },
   { id: 'package-version-terraform-details', path: `${ver(O, terraformModule, terraformModule.versions[1])}?tab=details`, kinds: ['plain'], de: true },
   // The older version is marked as fetched over HTTP without TLS (Q-TF-109, Q-UI-2184): the pill and its sentence under the facts.
   { id: 'package-version-terraform-unencrypted', path: ver(O, terraformModule, terraformModule.versions[0]), kinds: ['plain'], de: true },
@@ -6327,6 +6374,13 @@ export const screens: readonly Screen[] = [
   { id: 'setup-maven', path: `${O}/repositories/${mavenRepos.local}/setup`, kinds: ['plain', 'power'], de: true },
   { id: 'setup-maven-virtual', path: `${O}/repositories/${mavenRepos.virtual}/setup`, kinds: ['power'], walk: explained, de: true },
   { id: 'setup-maven-gradle', path: `${O}/repositories/${mavenRepos.virtual}/setup?client=gradle`, kinds: ['power'], de: true },
+  // Cargo (formats/cargo.md R-CARGO-022): the public local repository's registry in ~/.cargo/config.toml without a login, cargo add with
+  // --registry, Cargo.toml's publish and the login before cargo publish for one who may publish; the public remote of crates.io that
+  // replaces Cargo's default registry; the internal virtual's replacement, the token on cargo login's standard input, its publish to the
+  // deploy target, and its guide.
+  { id: 'setup-cargo-local', path: `${O}/repositories/${cargoRepos.local}/setup`, kinds: ['plain', 'power'], de: true },
+  { id: 'setup-cargo-remote', path: `${O}/repositories/${cargoRepos.remote}/setup`, kinds: ['power'], de: true },
+  { id: 'setup-cargo-virtual', path: `${O}/repositories/${cargoRepos.virtual}/setup`, kinds: ['power'], walk: explained, de: true },
   { id: 'setup-ollama-local', path: `${O}/repositories/${ollamaRepos.local}/setup`, kinds: ['power'], walk: ollamaSetup, de: true },
   { id: 'setup-ollama-remote', path: `${O}/repositories/${ollamaRepos.remote}/setup`, kinds: ['plain'], de: true },
   // The virtual repository over both: the local snippets by its bound host and the network mirror for the registry's providers (R-TF-020).
@@ -6352,6 +6406,8 @@ export const screens: readonly Screen[] = [
   { id: 'guides-class-generic-virtual', path: '/ui/guides/generic/virtual', kinds: ['plain'], walk: explained },
   // The guide of a class whose snippets are XML files: the address reads <project>/<repository> as written, one mark (Q-UI-2182).
   { id: 'guides-class-maven', path: '/ui/guides/maven/local', kinds: ['plain'], de: true },
+  // Cargo's guide of a virtual repository (formats/cargo.md R-CARGO-022): the replacement of crates.io, the token's providers and CI's lines.
+  { id: 'guides-class-cargo', path: '/ui/guides/cargo/virtual', kinds: ['plain'], de: true },
   // The documentation site (R-UI-050, Q-UI-1671), which the backend serves under /docs/ in a tab of its own and which is the same for
   // every reader: its home page, a long page with tables, a section's index and the page of an address it does not have.
   { id: 'docs-home', path: '/docs/', kinds: ['plain'] },

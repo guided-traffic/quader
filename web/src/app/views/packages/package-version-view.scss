@@ -299,6 +299,11 @@ tr.expansion td {
   white-space: pre-wrap;
 }
 
+// A crate's checksum is 64 hexadecimal digits without a break (formats/cargo.md R-CARGO-023): on a narrow screen it wraps anywhere.
+.tab dl.facts dd.crate-checksum > code {
+  overflow-wrap: anywhere;
+}
+
 // A cleanup rule's scheduled deletion beside a name (Q-UI-2143): the badge and Keep a gap after the name and apart, on the name's line
 // and wrapping under it where the row is narrow.
 .cleanup-mark {

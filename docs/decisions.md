@@ -16430,10 +16430,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CARGO
 
-61 questions on [spec/formats/cargo.md](spec/formats/cargo.md).
+66 questions on [spec/formats/cargo.md](spec/formats/cargo.md).
 
 <details>
-<summary>Q-CARGO: 61 questions</summary>
+<summary>Q-CARGO: 66 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16498,6 +16498,11 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CARGO-59](spec/formats/cargo.md#q-cargo-59--an-exposure-range-is-read-by-its-comparators-bounds-the-rule-decides-pre-releases) | An exposure range is read by its comparators' bounds; the rule decides pre-releases | Decided by the development agent on 2026-12-17 (CARGO-7) | (a) The range admits a version within every comparator's bounds, a pre-release included; the rule's `prereleases` decides whether a pre-release shows | — |
 | [Q-CARGO-60](spec/formats/cargo.md#q-cargo-60--the-versions-dimension-matches-the-version-as-published) | The versions dimension matches the version as published | Decided by the development agent on 2026-12-17 (CARGO-7) | (a) The index file's view asks about the version as published, as the decision point of the `.crate` does | — |
 | [Q-CARGO-61](spec/formats/cargo.md#q-cargo-61--a-remotes-crate-is-described-by-its-line) | A remote's crate is described by its line | Decided by the development agent on 2026-12-17 (CARGO-7) | (a) The line alone: dependencies, features, the checksum, the Rust version and the upstream's yank | — |
+| [Q-CARGO-62](spec/formats/cargo.md#q-cargo-62--the-registrys-name-is-the-repository-key-as-cargo-takes-it) | The registry's name is the repository key as Cargo takes it | Decided by the development agent on 2026-12-17 (CARGO-9) | (a) The key, each other character written `-`, `quader-` before a leading digit; `quader` in the format's guide | — |
+| [Q-CARGO-63](spec/formats/cargo.md#q-cargo-63--a-rustsec--record-names-the-rustsec-advisory-database-and-both-of-its-licences) | A RUSTSEC- record names the RustSec Advisory Database and both of its licences | Decided by the development agent on 2026-12-17 (CARGO-9) | (a) By the prefix: `RustSec Advisory Database`, `CC0 1.0; advisories imported from the GitHub Advisory Database CC-BY 4.0`, the record at rustsec.org | — |
+| [Q-CARGO-64](spec/formats/cargo.md#q-cargo-64--the-install-line-names-the-registry-where-the-organizations-crates-are) | The install line names the registry where the organization's crates are | Decided by the development agent on 2026-12-17 (CARGO-9) | (a) `cargo add <crate> --registry <name>` on a local and a virtual repository, `cargo add <crate>` on a remote; the guide gives crates.io's plain line through a virtual | — |
+| [Q-CARGO-65](spec/formats/cargo.md#q-cargo-65--ci-writes-the-jobs-whole-configtoml-and-gives-the-token-by-cargos-variable) | CI writes the job's whole config.toml and gives the token by Cargo's variable | Decided by the development agent on 2026-12-17 (CARGO-9) | (a) The guide's lines write `${CARGO_HOME:-$HOME/.cargo}/config.toml` whole and set the variable from the CI's secret | — |
+| [Q-CARGO-66](spec/formats/cargo.md#q-cargo-66--the-block-crate-holds-what-only-a-crate-has-its-checksum-a-detail-with-a-copy-action) | The block Crate holds what only a crate has, its checksum a detail with a copy action | Decided by the development agent on 2026-12-17 (CARGO-9) | (a) **Crate** in the details with the crate's own facts and the `cksum` with its copy action, wrapped anywhere; **Features** under it, each with what it enables or "Enables nothing"; `links` labelled **Native library** | — |
 
 </details>
 
@@ -20036,10 +20041,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1137 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1142 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1137 questions</summary>
+<summary>Q-UI: 1142 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21180,6 +21185,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2348](spec/api-and-ui.md#q-ui-2348--a-list-of-identifiers-in-a-cell-is-one-piece-per-item) | A list of identifiers in a cell is one piece per item | Decided by the development agent on 2026-12-17 | (a) The list is `<quader-id-list>`: each item with its comma an inline box, apart by a space; the check measures each item, not the cell | — |
 | [Q-UI-2349](spec/api-and-ui.md#q-ui-2349--the-lists-of-identifiers-that-take-the-pieces-and-those-that-stay-text) | The lists of identifiers that take the pieces, and those that stay text | Decided by the development agent on 2026-12-17 | pieces for every list of identifiers in a list's cell; the rest stay text, for the reasons in the table. | — |
 | [Q-UI-2350](spec/api-and-ui.md#q-ui-2350--a-tables-column-of-a-list-of-identifiers-holds-its-widest-item) | A table's column of a list of identifiers holds its widest item | Decided by the development agent on 2026-12-17 | (a) An item keeps its line in a table: a column that wraps is at least as wide as its widest item | — |
+| [Q-UI-2351](spec/api-and-ui.md#q-ui-2351--a-cargo-repository-shows-its-publish-line-where-an-upload-would-stand) | A Cargo repository shows its publish line where an upload would stand | Decided by the development agent on 2026-12-17 | (a) Where **Upload package** stands, for a caller who holds `deploy` on a local or virtual repository, the snippet `cargo.publish` of the client setup with its copy action: `cargo publish --registry <name>`, the login before it where the setup gives one | — |
 | [Q-UI-2355](spec/api-and-ui.md#q-ui-2355--a-rows-check-box-stands-at-its-cards-head-whichever-control-draws-it) | A row's check box stands at its card's head whichever control draws it | Decided by the development agent on 2026-12-17 | (a) The rule knows the shared component as it knows a native box | — |
 | [Q-UI-2356](spec/api-and-ui.md#q-ui-2356--a-label-and-its-count-never-part-a-no-break-space-after-the-colon) | A label and its count never part: a no-break space after the colon | Decided by the development agent on 2026-12-17 | (a) A no-break space after the label's colon, in the text, and the lint names a plain one | — |
 | [Q-UI-2357](spec/api-and-ui.md#q-ui-2357--an-action-or-a-list-in-a-card-stands-a-paragraphs-space-under-the-box-before-it) | An action or a list in a card stands a paragraph's space under the box before it | Decided by the development agent on 2026-12-17 | (a) The button stands in a paragraph, as **Load more** of a list does, the progress with a paragraph's margins, the tasks' head with the space a heading keeps | — |

@@ -77,6 +77,7 @@ func (f *Format) Descriptor() formats.Descriptor {
 		ContractVersion: formats.ContractVersion,
 		Names:           crateNames{},
 		PropertyPrefix:  "cargo.",
+		Clients:         clients(), // Cargo reads, publishes and yanks through one registry (setup.go, R-CARGO-022)
 		// The .crate is the version; a resolution reads many index files and no .crate, and such a read is no fetch (R-CARGO-001).
 		VersionFetch: formats.FetchLeadFile,
 		DataPort:     reflect.TypeFor[Store](),

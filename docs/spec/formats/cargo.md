@@ -4,7 +4,7 @@ Status: specified on 2026-12-17 for block D's Cargo row; the format with its cla
 R-CARGO-014 and R-CARGO-026 for a local repository, R-CARGO-001 in part; the class `remote` (CARGO-5, CARGO-6): R-CARGO-015 to
 R-CARGO-018; the class `virtual` (CARGO-8): R-CARGO-019, R-CARGO-020 and the virtual's search of R-CARGO-014; the view data, the
 advisories, the dependencies, the cleanup's lines and the exposure (CARGO-7): R-CARGO-024, R-CARGO-025 and R-CARGO-023's data; the
-screens and the e2e set are not. Every requirement names the package of
+setup, the guide and the screens (CARGO-9): R-CARGO-022 and R-CARGO-023; the e2e set is not. Every requirement names the package of
 [cargo-plan.md](../../projektplan/plans/cargo-plan.md) that builds it (`CARGO-<n>`); one package changes the platform (CARGO-1, a bare
 token on Cargo's routes), and the plan's table says why. Facts marked [V] were read in the code at `9c2924ad3` (2026-12-17).
 
@@ -805,7 +805,10 @@ Acceptance criteria: R-CARGO-027's e2e set.
 ### R-CARGO-022 · Setup snippets and guide
 Priority: **P2** · Covers: PKG-CARGO-004
 
-Status: **Not built** (package CARGO-9).
+Status: **Built** (CARGO-9: [setup.go](../../../internal/formats/cargo/setup.go), [guide.go](../../../internal/formats/cargo/guide.go)
+and its sections in [guide/](../../../internal/formats/cargo/guide/), the template functions `registryname` and `envname` of
+[setup.go](../../../internal/formats/setup.go); unit `TestR_CARGO_022_…` in both packages, the kit's check 8; web unit `clients.spec.ts`;
+the renders `setup-cargo-*` and `guides-class-cargo`).
 
 The client setup (R-API-030) gives each client its snippets (Q-CARGO-21); the token is read from standard input or the environment,
 never typed into a command, a URL or a configuration file the snippet writes:
@@ -815,8 +818,13 @@ never typed into a command, a URL or a configuration file the snippet writes:
 | `cargo`, virtual or remote | `[registries.quader]` `index = "sparse+<repo>/"`, `credential-provider = "cargo:token"`; `[source.crates-io]` `replace-with = "quader"` | `printf '%s\n' "$QUADER_TOKEN" \| cargo login --registry quader`; in CI `CARGO_REGISTRIES_QUADER_TOKEN` | `cargo add <crate>` (from crates.io through Quader), `cargo add <crate> --registry quader` (the organization's), `cargo build` | `cargo publish --registry quader` (a virtual with a deploy target) |
 | `cargo`, local | `[registries.quader-local]` with the same two keys, no replacement | the same with `quader-local` | `cargo add <crate> --registry quader-local` | `cargo publish --registry quader-local` |
 
-- **The registry's name** is the repository key with every character but letters, digits, `-` and `_` replaced by `-` *(example: `quader`
-  stands for it above)*; the environment variable is Cargo's form of it (`CARGO_REGISTRIES_<NAME>_TOKEN`, upper case, `-` as `_`).
+- **The registry's name** is the repository key with every character but letters, digits, `-` and `_` replaced by `-`, and `quader-`
+  before a key that starts with a digit, which Cargo refuses as a name's first character (Q-CARGO-62) *(example: `quader` stands for it
+  above)*; the environment variable is Cargo's form of it (`CARGO_REGISTRIES_<NAME>_TOKEN`, upper case, `-` as `_`). The guide of a
+  format, which names no repository, calls it `quader`.
+- **Install** names the registry on a local and a virtual repository (`cargo add <crate> --registry <name>`, the organization's crates)
+  and not on a remote, whose crates the replacement serves (Q-CARGO-64); the guide gives the plain `cargo add` of crates.io's crates
+  through a virtual one.
 - **The organization's crates with `registry = "<name>"`**: the guide says why: a dependency without it is a crates.io dependency in
   `Cargo.lock` and in the line Quader stores, which a machine without the replacement fetches from crates.io (H-4060). The snippet of
   `Cargo.toml` adds `publish = ["<name>"]`, so `cargo publish` cannot reach crates.io by mistake.
@@ -827,7 +835,7 @@ never typed into a command, a URL or a configuration file the snippet writes:
 - **Credential providers**: the guide names `cargo:libsecret`, `cargo:macos-keychain` and `cargo:wincred` as the place for the token
   instead of `credentials.toml`, which `cargo:token` writes in plain text ([V-doc] `registry-authentication.md`).
 - **CI**: the guide's GitLab CI and GitHub Actions lines set `CARGO_REGISTRIES_<NAME>_TOKEN` from the CI's secret and write the
-  `config.toml` lines into the job's `CARGO_HOME`.
+  `config.toml` lines into the job's `CARGO_HOME`, the whole file, so a cached `CARGO_HOME` never holds a table twice (Q-CARGO-65).
 - The guide (R-UI-049) explains the plain path once: one registry over the virtual repository, crates-io replaced by it, the organization's
   crates with `registry =`, `cargo publish --registry`.
 
@@ -840,10 +848,13 @@ Acceptance criteria:
 ### R-CARGO-023 · The screens of a Cargo repository
 Priority: **P2** · Covers: PKG-CARGO-001
 
-Status: **Partly built** (CARGO-7: the data the screens read, `Describe` and `Find` of [view.go](../../../internal/formats/cargo/view.go):
+Status: **Built** (CARGO-7: the data the screens read, `Describe` and `Find` of [view.go](../../../internal/formats/cargo/view.go):
 the members `kind` (`cargo-crate`), `crate`, `dependencies`, `features`, `checksum`, `yankedUpstream` and `readmeCut` of a version's
-metadata, the README with its file's name, the search by description and keyword; unit `TestR_CARGO_023_…`, integration `cargolocal`;
-not built: the screens and their renders, package CARGO-9). A remote's crate is described by its line (Q-CARGO-61).
+metadata, the README with its file's name, the search by description and keyword; unit `TestR_CARGO_023_…`, integration `cargolocal`.
+CARGO-9: the screens, [cargo-facts.ts](../../../web/src/app/views/packages/cargo-facts.ts) read by the version's page, the publish line
+of the repository's page (Q-UI-2351), the source RustSec of R-VULN-003 (Q-CARGO-63); web unit `cargo-facts.spec.ts`; the renders
+`new-cargo-*`, `setup-cargo-*`, `package-version-cargo*`, `package-cargo-versions` and `repository-cargo-local` of
+[cargo.ts](../../../web/e2e/renders/cargo.ts)). A remote's crate is described by its line (Q-CARGO-61).
 
 By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-user-the-plain-user-the-power-user-and-the-administrator)):
 
@@ -851,13 +862,16 @@ By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-
   `https://index.crates.io/` in the field and **crates.io** as the one-click choice, **Authentication** at None and **Test connection**
   beside the URL with its stages (R-UI-288) and the hint of R-CARGO-018. Virtual: the key, **Members** and **Deploy target**. Periods,
   mirror, delivery and notes stay in the details.
-- **A version's page** shows **Crate** (name, version, published, Rust version, license, links), **Dependencies** grouped as normal,
-  build and dev, each with its requirement, optional ones and a target marked, a renamed one with its package, linked to its page where
+- **A version's page** shows **Crate** in its details (name as published, Rust version, the native library of `links`, licence file,
+  authors, categories, the `cksum`; the version, its date and its license stand in the page's facts as for every format, Q-CARGO-66),
+  **Dependencies** grouped as Cargo's tables `dependencies`, `build-dependencies` and `dev-dependencies`, each with its requirement, optional ones and a target marked, a renamed one with its package, linked to its page where
   the repository holds it, **Features** (each and what it enables), the README first where there is one, and **Download** of the
   `.crate`; a yanked version carries the mark with its reason, a remote's **Yanked upstream.**, a held one R-REPO-079's mark. The `cksum`
   stands in the version's details with a copy action, never as a column or a title (R-UI-283). A crate's page shows its description,
   keywords, categories and its repository, homepage and documentation links.
 - Package lists, the search and the suggestions find crates by name, by canonical name and by description (R-API-062).
+- **A repository's page** shows, where an upload would stand, `cargo publish --registry <name>` with its copy action to a caller who holds
+  `deploy` on a local or virtual repository (Q-UI-2351).
 - Every view reads again by itself (R-UI-213), every load shows the spinner (R-UI-217), and the page has one scrollbar (R-UI-215).
 
 Acceptance criteria:
@@ -983,7 +997,7 @@ row, the two codes of `CopyCode` (CARGO-4); R-REPO-065's probe row, R-REPO-066's
 R-REPO-079's stored deletion (Q-REPO-660, Q-REPO-661), R-OPS-049's row, the search hint `cargoSearch` of Q-CUR-166's table, the
 contract's `DocumentSpeller` and `StoredDeletion` (Q-ARCH-1338, ADR-701), the probe's three reason codes in the API (CARGO-6); the
 ecosystems of R-VULN-003, the default of `vulnerabilities.matching.public_upstreams` of R-VULN-010, the formats R-EP-018 names,
-R-API-087's row and R-STOR-038's row (CARGO-7).
+R-API-087's row and R-STOR-038's row (CARGO-7); R-VULN-003's source RustSec and R-UI-012's publish line (CARGO-9).
 
 ## Deferred
 
@@ -1866,6 +1880,85 @@ which carries none of them, and the `.crate`, whose `Cargo.toml` and README hold
 
 **Choice:** (a). **Applied in the spec:** R-CARGO-001, R-CARGO-023.
 
+### Q-CARGO-62 · The registry's name is the repository key as Cargo takes it
+
+Status: **Decided by the development agent** on 2026-12-17 (CARGO-9) — selected from the options below; it stands until the owner objects.
+
+Context: every snippet names the registry (`[registries.<name>]`, `--registry <name>`, `publish = ["<name>"]`) and Cargo derives the
+token's variable from it. Cargo takes letters, digits, `-` and `_`, the first character no digit and no `-`
+(`restricted_names.rs` of Cargo [V-doc]); a repository key is lower case, digits, `.`, `_` and `-`, and may start with a digit (R-REPO-002).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The key, each other character written `-`, `quader-` before a leading digit; `quader` in the format's guide (chosen) | The name a person reads in the snippet is the repository's; a local and a virtual repository of one project get two names, so both can be configured | Two repositories of one key in two projects get one name (H-4140) |
+| (b) `quader` for every repository | One name in every guide and CI file | A second repository in the same `config.toml` repeats the table; Cargo refuses it |
+| (c) The project's key and the repository's key (`platform-crates`) | Unique on the installation | Long in every `--registry` and every variable; the key alone is what the person chose |
+
+**Choice:** (a). **Applied in the spec:** R-CARGO-022.
+
+### Q-CARGO-63 · A RUSTSEC- record names the RustSec Advisory Database and both of its licences
+
+Status: **Decided by the development agent** on 2026-12-17 (CARGO-9) — selected from the options below; it stands until the owner objects.
+
+Context: OSV's `crates.io` holds RustSec's own records (`RUSTSEC-`) and GitHub's (`GHSA-`); R-VULN-003 named `osv.dev` for every prefix it
+did not know. RustSec's `LICENSE.txt` and `README.md` (rustsec/advisory-db, read 2026-12-17 [V-live]) dedicate its advisories to the public
+domain under CC0 1.0, except those imported from the GitHub Advisory Database, which stay under CC-BY 4.0; a record says which in
+`database_specific.license` (`CC0-1.0` for RUSTSEC-2023-0001 [V-live]). Its page is `https://rustsec.org/advisories/<id>.html` [V-live].
+
+| Option | For | Against |
+|---|---|---|
+| (a) By the prefix: `RustSec Advisory Database`, `CC0 1.0; advisories imported from the GitHub Advisory Database CC-BY 4.0`, the record at rustsec.org (chosen) | The source named and linked, as GHSA- and MAL- are; nothing stored that the import does not store today | The licence names both, not the record's own (H-4141) |
+| (b) The record's `database_specific.license` stored by the import and shown | The exact licence of each record | A column of the advisory rows and its migration for a value that is CC0 for nearly every record |
+| (c) `osv.dev`, as before | Nothing to build | RustSec's records are attributed to their aggregator, and the link leads past their source |
+
+**Choice:** (a). **Applied in the spec:** R-CARGO-023, [vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-003.
+
+### Q-CARGO-64 · The install line names the registry where the organization's crates are
+
+Status: **Decided by the development agent** on 2026-12-17 (CARGO-9) — selected from the options below; it stands until the owner objects.
+
+Context: a crate added without `--registry` is a crates.io dependency in `Cargo.toml`, `Cargo.lock` and the line Quader stores, even when the
+replacement of crates-io serves it (H-4060). A local repository holds the organization's crates; a remote holds crates.io's; a virtual both.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `cargo add <crate> --registry <name>` on a local and a virtual repository, `cargo add <crate>` on a remote; the guide gives crates.io's plain line through a virtual (chosen) | The one line of each class is the right one for what it mostly holds; no organization's crate becomes a crates.io dependency by the snippet | Through a virtual, crates.io's crates take the guide's line, not the snippet's |
+| (b) Both lines on a virtual | Each case in the snippets | Two install lines in the plain path, which the person has to tell apart |
+| (c) `cargo add <crate>` everywhere | One line | The organization's crates resolve only through the replacement (H-4060) |
+
+**Choice:** (a). **Applied in the spec:** R-CARGO-022.
+
+### Q-CARGO-65 · CI writes the job's whole config.toml and gives the token by Cargo's variable
+
+Status: **Decided by the development agent** on 2026-12-17 (CARGO-9) — selected from the options below; it stands until the owner objects.
+
+Context: a CI job has no `cargo login`; Cargo reads a registry's token from `CARGO_REGISTRIES_<NAME>_TOKEN` [V-doc]. Runners often cache
+`CARGO_HOME`, and Cargo refuses a `config.toml` that defines a table twice.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The guide's lines write `${CARGO_HOME:-$HOME/.cargo}/config.toml` whole and set the variable from the CI's secret (chosen) | The same file on every run, cached or not; the token in no file | A job's own lines in that file are replaced: the guide says so |
+| (b) Append the lines | The job's own lines kept | A cached `CARGO_HOME` gets the table twice on the second run and Cargo stops |
+| (c) Everything in variables (`CARGO_REGISTRIES_<NAME>_INDEX` and the replacement) | No file | The replacement of crates-io by a variable was not verified with the tested Cargo |
+
+**Choice:** (a). **Applied in the spec:** R-CARGO-022.
+
+### Q-CARGO-66 · The block Crate holds what only a crate has, its checksum a detail with a copy action
+
+Status: **Decided by the development agent** on 2026-12-17 (CARGO-9) — selected from the options below; it stands until the owner objects.
+
+Context: every format's version page shows the version, its date, its license, its description and its links in facts of its own
+(R-UI-221); a crate adds its spelling, `rust_version`, `links`, authors, categories, a licence file, its features and the `cksum`. A hash is
+a detail and never names anything ([R-UI-283](../api-and-ui.md#r-ui-283--a-hash-is-a-detail)).
+
+| Option | For | Against |
+|---|---|---|
+| (a) **Crate** in the details with the crate's own facts and the `cksum` with its copy action, wrapped anywhere; **Features** under it, each with what it enables or "Enables nothing"; `links` labelled **Native library** (chosen) | Nothing of the common facts twice; the checksum where a person who needs it looks, and copied whole | The `cksum` is the `.crate`'s SHA-256, which the file's details give too |
+| (b) The `cksum` in the file's details alone | One place for the hash | The value Cargo checks against `Cargo.lock` would not stand beside the crate's facts |
+| (c) `links` labelled **Links** | Cargo's word | Read as the version's web links, and German has one word for both |
+
+**Choice:** (a). **Applied in the spec:** R-CARGO-023.
+
 ## What this does not cover
 
 ### H-4060 · A dependency written without `registry =` is a crates.io dependency outside Quader
@@ -1982,3 +2075,17 @@ metadata as not canonical, so `versions.include: ["0.1.0+zstd.1.5.6"]` is refuse
 Component: the view of a remote repository (R-CARGO-023, Q-CARGO-61). Subject: every crate a remote stores. Live since CARGO-7. The line
 carries none of them, so the version's page shows the dependencies, the features and the checksum without a description, a license or a
 README, and the package search finds such a crate by its name alone. What makes it real: a plain user who browses a crates.io remote.
+
+### H-4140 · Two repositories of one key in two projects get one registry name
+
+Component: the setup (R-CARGO-022, Q-CARGO-62). Subject: a person who configures repositories of the same key from two projects in one
+`~/.cargo/config.toml`. Live since CARGO-9. Both snippets write `[registries.<key>]`, and Cargo refuses the second table; the person renames
+one registry in the file, in `--registry` and in `publish = [...]`, and its variable follows the new name. What makes it real: two teams
+that both call their repository `crates`.
+
+### H-4141 · A RUSTSEC- record names both of RustSec's licences, not its own
+
+Component: the advisory's source (R-VULN-003, Q-CARGO-63). Subject: every advisory of the prefix `RUSTSEC-`. Live since CARGO-9. The source
+is read from the prefix, and RustSec publishes its own records under CC0 1.0 and the ones it imported from the GitHub Advisory Database
+under CC-BY 4.0; the import does not keep the record's `database_specific.license`, so the attribution names both. What makes it real: an
+auditor who needs the licence of one record; the record's page at rustsec.org, which the attribution links, states it.

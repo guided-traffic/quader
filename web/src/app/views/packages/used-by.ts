@@ -48,7 +48,8 @@ const CLIENTS: Readonly<Record<FormatName, string | null>> = {
   apk: null,
   conda: null,
   rpm: null,
-  cargo: null,
+  // Cargo's requirements decide a crate's dependents (formats/cargo.md R-CARGO-024).
+  cargo: 'Cargo',
 };
 
 /**
