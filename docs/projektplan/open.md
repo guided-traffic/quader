@@ -941,7 +941,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    2026-12-17 with the nightly dispatched by hand after chain 66 (49940575233, green, below) and the morning report
    ([decisions.md](decisions.md#2026-12-16-late-evening--the-decided-queue-to-its-end-then-stop-and-a-morning-report)).
    **In work since 2026-12-17, about 10:30:** the connection tests in stages of the owner's rule of that morning
-   ([connection-test-plan.md](plans/connection-test-plan.md), R-UI-288): CT-1, then CT-2 and CT-3 beside each other. AG-6 runs the manual's search for agents at `quader-docs.guided-traffic.com/mcp` since 2026-12-16; its privacy
+   ([connection-test-plan.md](plans/connection-test-plan.md), R-UI-288): CT-1 landed in this chain, CT-2 and CT-3 rebase onto it.
+   Beside them UI-1 (no word beside a switch, Q-UI-2267; a visibility icon's tooltip says its level's meaning, Q-UI-2268) and UI-2
+   (Upstream registries as cards where the table would stack, the owner's pick of option A on the design canvas; one hover unit for a
+   stacked row). Four format planners since about 12:40, one each for RPM, Alpine, Conda and Cargo (the owner: "Ja, RPM, Alpine,
+   Conda, Cargo passt mir. Schreib den Plan dafür."; Opkg left the list because OpenWrt 25.12 moved to apk). AG-6 runs the manual's search for agents at `quader-docs.guided-traffic.com/mcp` since 2026-12-16; its privacy
    notice says an address is forgotten at the latest two minutes after its last request since v0.325.1 (the owner's flux repository
    5bb3ba3).
    Planned from the builders' reports, decided by the development agent on 2026-12-15:
