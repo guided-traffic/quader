@@ -336,9 +336,9 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// 1713 since the metadata reindex R-OPS-022 (P1) is merged into R-REPO-016 (Q-REPO-603): 1714 - 1.
 		// 1736 since the agent and the manual's search are specified (R-AGENT-001 to R-AGENT-023, all P1, not built; the owner,
 		// 2026-12-14): 1713 + 23.
-		// 1737 since a version the upstream no longer offers says so (R-REPO-079, one P2 requirement).
-		if len(m.Reqs) != 1737 || count[prioMVP] != 753 || count[prioP1] != 839 || count[prioP2] != 144 {
-			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1737 (753, 839, 144)",
+		// 1738 since a connection test shows its stages (R-UI-288, one P1 requirement).
+		if len(m.Reqs) != 1738 || count[prioMVP] != 753 || count[prioP1] != 840 || count[prioP2] != 144 {
+			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1738 (753, 840, 144)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
 	})

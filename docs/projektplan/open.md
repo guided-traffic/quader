@@ -938,8 +938,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    der nightly Aufgabe", [decisions.md](decisions.md#2026-12-15-evening--the-open-builders-then-the-nightly-the-agent-harness-from-0300)):
    four builders again since about 02:20 on 2026-12-16 (the owner: "Okay, unsere Tokens wurden zurückgesetzt. Die Arbeit kann somit
    beginnen.", [decisions.md](decisions.md#2026-12-16-night--the-tokens-are-reset-four-builders-again)): ended on the morning of
-   2026-12-17 with the nightly dispatched by hand after chain 66 (49940575233, green, below) and the morning report; nothing is in
-   work ([decisions.md](decisions.md#2026-12-16-late-evening--the-decided-queue-to-its-end-then-stop-and-a-morning-report)). AG-6 runs the manual's search for agents at `quader-docs.guided-traffic.com/mcp` since 2026-12-16; its privacy
+   2026-12-17 with the nightly dispatched by hand after chain 66 (49940575233, green, below) and the morning report
+   ([decisions.md](decisions.md#2026-12-16-late-evening--the-decided-queue-to-its-end-then-stop-and-a-morning-report)).
+   **In work since 2026-12-17, about 10:30:** the connection tests in stages of the owner's rule of that morning
+   ([connection-test-plan.md](plans/connection-test-plan.md), R-UI-288): CT-1, then CT-2 and CT-3 beside each other. AG-6 runs the manual's search for agents at `quader-docs.guided-traffic.com/mcp` since 2026-12-16; its privacy
    notice says an address is forgotten at the latest two minutes after its last request since v0.325.1 (the owner's flux repository
    5bb3ba3).
    Planned from the builders' reports, decided by the development agent on 2026-12-15:

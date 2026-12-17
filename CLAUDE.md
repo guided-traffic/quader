@@ -102,6 +102,18 @@ repository type, but allow detailed settings."
   what a person recognises (a version, a tag, a branch, a date) and the hash stands in its details, with a copy action. Protocols, APIs,
   setup snippets and URLs keep every hash they need, and a client gets the hash it asks for before a download wherever the protocol allows
   ([R-UI-283](docs/spec/api-and-ui.md#r-ui-283--a-hash-is-a-detail), the render check `hash-primary`).
+- **A connection test shows its stages** (owner, 2026-12-17, after "The endpoint could not be reached." was all a failed test of the
+  assistant's endpoint said: "Für eine Admin-Einstellung sind mir das zu wenig Informationen um das Problem richtig einzuschätzen. … Ich
+  möchte das ein Verbindungstest in mehrere Abschnitte (wie auf dem Screenshot) unterteilt wird und seperat dargestellt wird.
+  Natürlich angepasst an die jeweils zu testende Verbindung. Bei einem LLM-Endpunkt muss zum Beispiel als letzter Schritt immer ein
+  echter API-Test gegen den Model Endpunkt ausgeführt werden, enthalt sein soll hier ein Toolaufruf zum Bestätigen dass das Model in
+  der Lage ist Tools zu verwenden. … Das bei Verbindungstest, ein solcher View benutzt und bereitgetellt wird, soll Standard sein und
+  bei jedem Verbindungstest den ein Admin wählen kann pflicht sein ohne dass ich es nochmal extra erwähne."): every connection test an administrator can start shows each stage
+  of the connection on its own, in order, each with its result and what it learned (the address and the policy, DNS, TCP or the
+  proxy, TLS with the certificate, then the protocol's own stages), a failed stage with its last request and answer and the stages
+  after it marked as not reached. The stages fit the connection tested; a language model's test always ends with a real request to
+  the model that offers a tool and passes only on a tool call. A new connection test gets this view from the start
+  ([R-UI-288](docs/spec/api-and-ui.md#r-ui-288--a-connection-test-shows-its-stages), `<quader-connection-test>`).
 - **Every UI change is rendered and looked at before it lands** (hard rule 11 of [rules.md](docs/projektplan/rules.md#2--hard-rules)): both schemes, wide and
   narrow, realistic data. The renders are never committed.
 

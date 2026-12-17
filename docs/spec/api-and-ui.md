@@ -15187,6 +15187,37 @@ whose owning page defers them. None has a requirement here.
   primary's address, the backup target's bucket and prefix) to `system.read` holders only, and
   never credentials, ACL user names or key material (R-API-038, R-API-050).
 
+### R-UI-288 · A connection test shows its stages
+Priority: **P1** · Covers: quader-only
+
+The owner, 2026-12-17, after a failed test of the assistant's endpoint had said only "The endpoint could not be reached.", with a
+screenshot of a connection test in five stages: "Für eine Admin-Einstellung sind mir das zu wenig Informationen um das Problem richtig einzuschätzen. … Ich
+möchte das ein Verbindungstest in mehrere Abschnitte (wie auf dem Screenshot) unterteilt wird und seperat dargestellt wird.
+Natürlich angepasst an die jeweils zu testende Verbindung. Bei einem LLM-Endpunkt muss zum Beispiel als letzter Schritt immer ein
+echter API-Test gegen den Model Endpunkt ausgeführt werden, enthalt sein soll hier ein Toolaufruf zum Bestätigen dass das Model in
+der Lage ist Tools zu verwenden. … Das bei Verbindungstest, ein solcher View benutzt und bereitgetellt wird, soll Standard sein und
+bei jedem Verbindungstest den ein Admin wählen kann pflicht sein ohne dass ich es nochmal extra erwähne."
+
+- **Every connection test an administrator can start shows its stages**, one row each, in the order the connection is made: the
+  address and the policy that admits it (the URL, its scheme rule, the address policy's verdict, the outbound proxy taken), DNS (the
+  addresses, the time), TCP (the address and port that answered, or the proxy and its answer to `CONNECT`), TLS (the version, the
+  certificate's names, issuer and end, the trust store that verified it, a client certificate presented), then the stages of the
+  protocol tested. A row says passed, failed, skipped (with why) or not reached, what the stage learned and how long it took.
+- **A failed stage** names its reason in words with the facts beside it, carries its last request and answer folded (method, URL,
+  status, the answer's head and the first KiB of its body; never a key, a password or a token), and marks every stage after it as not
+  reached. **Copy report** copies every stage as text.
+- **The stages fit the connection**: a remote repository's upstream ends with its credential and the format's probe, a CI issuer with
+  its discovery document and its keys, a language model with its models list and a real request to the model that offers one harmless
+  tool and passes only when the model answers with a call of it.
+- **One component** shows every test (`<quader-connection-test>`); a connection test added later uses it from the start (CLAUDE.md,
+  "A connection test shows its stages"). A test that is no connection of the server (the signed download link of **Settings ›
+  Storage**, which the person fetches) keeps its own form.
+- The places: the assistant's **Test connection** (R-AGENT-001), a remote repository's and the creation flow's **Test connection**
+  and an upstream registry's account (R-UI-082), a CI issuer's test (`POST /api/v1/ci/issuers:test`).
+
+Not built (package CT-1 of [connection-test-plan.md](../projektplan/plans/connection-test-plan.md): the stages, the component and
+the assistant's test; CT-2 the upstream tests; CT-3 the CI issuer's test).
+
 ### R-UI-220 · The page of a name: a namespace, a scope or a path prefix, in every format that has one
 Priority: **P1** · Covers: quader-only
 

@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,239 catalog features on 60 pages: 925 specified, 1,314 open. 1,737 spec requirements:
-980 cover catalog features, 757 cover none (`quader-only`, [listed at the
+**Totals.** 2,239 catalog features on 60 pages: 925 specified, 1,314 open. 1,738 spec requirements:
+980 cover catalog features, 758 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -2969,7 +2969,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>757 requirements</summary>
+<summary>758 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3171,6 +3171,7 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-UI-283 | A hash is a detail | P1 | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-UI-284 | The user's Ollama keys | P2 | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-UI-287 | A model is shown as a model | P2 | [api-and-ui.md](../spec/api-and-ui.md) |
+| R-UI-288 | A connection test shows its stages | P1 | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-UI-220 | The page of a name: a namespace, a scope or a path prefix, in every format that has one | P1 | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-ARCH-037 | The scan listener of `packages` | P1 | [architecture.md](../spec/architecture.md) |
 | R-ARCH-003 | Go module and package layout | MVP | [architecture.md](../spec/architecture.md) |
