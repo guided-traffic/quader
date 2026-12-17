@@ -1,0 +1,153 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"sync/atomic"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/api/edge"
+	v1 "github.com/guided-traffic/quader/internal/api/v1"
+	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/formatdata/indexjob"
+	nugetdata "github.com/guided-traffic/quader/internal/formatdata/nuget"
+	rpmdata "github.com/guided-traffic/quader/internal/formatdata/rpm"
+	"github.com/guided-traffic/quader/internal/formats"
+	rpmformat "github.com/guided-traffic/quader/internal/formats/rpm"
+	"github.com/guided-traffic/quader/internal/formats/rpm/rows"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
+	"github.com/guided-traffic/quader/internal/items"
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/repokeys"
+	"github.com/guided-traffic/quader/internal/repository"
+)
+
+// startRPMIndexer builds the indexer of the job rpm-index (formats/rpm.md R-RPM-012) on a replica that claims jobs and keeps it in the
+// App, where the registry's handler and [App.RPMIndexer] find it. The publication port is the item store, which the files area builds
+// later, so the builder asks for it when a build runs.
+func (a *App) startRPMIndexer(ports map[formats.ID]any) {
+	st, ok := ports[rpmformat.ID].(*rpmdata.Store)
+	if !ok {
+		return
+	}
+	a.rpmIndexer.set(&rpmdata.Indexer{
+		Store:        st,
+		MetadataKeep: a.cfg.RPM.MetadataKeep,
+		Observe:      a.indexObserver(rpmformat.ID),
+		Publisher: func() items.Publisher {
+			if s, ok := a.itemStore.get(); ok {
+				return s
+			}
+			return nil
+		},
+		Log: a.log.With("component", "rpm-index"),
+	})
+}
+
+// RPMIndexer is this replica's builder of the RPM metadata, or nil on a replica that claims no jobs.
+func (a *App) RPMIndexer() *rpmdata.Indexer {
+	x, _ := a.rpmIndexer.get()
+	return x
+}
+
+// rpmStore is the bound RPM data port, false on a replica without the data ports.
+func (a *App) rpmStore() (*rpmdata.Store, bool) {
+	b := part[formatPortsArea](a.parts).bindings
+	if b == nil {
+		return nil, false
+	}
+	st, ok := b.Get(rpmformat.ID).(*rpmdata.Store)
+	return st, ok
+}
+
+// rpmIndex reads the index state of a local RPM repository (R-RPM-012, R-API-090): each metadata root at the folder depth is a unit, ""
+// the top of a repository of depth 0.
+type rpmIndex struct {
+	st  *rpmdata.Store
+	max time.Duration
+}
+
+var _ v1.IndexStateService = rpmIndex{}
+
+func rpmUnit(r rows.Root) v1.IndexUnitState {
+	return v1.IndexUnitState{
+		Unit: r.Root, ChangeSeq: r.ChangeSeq, PublishedSeq: r.BuiltSeq, Generation: r.Generation, PublishedAt: r.PublishedAt,
+		State: r.State, Reason: r.Reason, SignedBy: r.SignedBy,
+	}
+}
+
+// State lists the roots of the repository.
+func (x rpmIndex) State(ctx context.Context, repoID int64) ([]v1.IndexUnitState, error) {
+	rs, err := x.st.Roots(ctx, repoID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]v1.IndexUnitState, len(rs))
+	for i, r := range rs {
+		out[i] = rpmUnit(r)
+	}
+	return out, nil
+}
+
+// Wait waits for the root's published number without holding a transaction.
+func (x rpmIndex) Wait(ctx context.Context, repoID int64, root string, seq int64, max time.Duration) (v1.IndexUnitState, bool, error) {
+	r, found, err := x.st.WaitRoot(ctx, repoID, root, seq, max)
+	return rpmUnit(r), found, err
+}
+
+// MaxWait is rpm.index_wait_max.
+func (x rpmIndex) MaxWait() time.Duration { return x.max }
+
+// rpmHook holds the RPM data port the repository hook takes a change of the folder depth through. The hooks of the repository service
+// are built once per process while a process may compose several replicas (the integration tests do): the hook follows the port of the
+// replica composed last, which writes to the same database wherever the replicas share one.
+var rpmHook struct{ store atomic.Pointer[rpmdata.Store] }
+
+// rpmRepositoryHook takes a change of a local RPM repository's folder depth in the transaction of the update (formats/rpm.md R-RPM-002,
+// Q-RPM-45): the data port checks the stored packages against the new depth, refusing the update with 409 rpm_depth_conflict, or moves
+// them to their new roots and enqueues the build.
+type rpmRepositoryHook struct{}
+
+var _ repository.Hooks = rpmRepositoryHook{}
+
+// OnUpdated implements [repository.Hooks].
+func (rpmRepositoryHook) OnUpdated(ctx context.Context, tx meta.Tx, _ repository.Caller, before, after repository.Repository) error {
+	if after.Format != string(rpmformat.ID) || after.Class != repository.Local {
+		return nil
+	}
+	depth := rpmformat.SettingsOf(after.Config).Depth
+	if rpmformat.SettingsOf(before.Config).Depth == depth {
+		return nil
+	}
+	st := rpmHook.store.Load()
+	if st == nil {
+		return errors.New("formats: the RPM data port is not composed")
+	}
+	return st.DepthChanged(ctx, tx, after.NumericID(), depth)
+}
+
+// OnDelete implements [repository.Hooks]: a repository's rows go with it by their foreign keys.
+func (rpmRepositoryHook) OnDelete(context.Context, meta.Tx, repository.Caller, repository.Repository) error {
+	return nil
+}
+
+// rpmPort builds RPM's data port: an uploaded package is recorded as package.published in its transaction; the key files serve the
+// custody's keys, whose primary signs the metadata the job rpm-index builds (formats/rpm.md R-RPM-006, R-RPM-009, R-RPM-012). The
+// repository hook of a change of the folder depth reaches the port through rpmHook.
+func rpmPort(db meta.Runner, rec audit.Recorder, queue nugetdata.Jobs, custody *repokeys.Custody, cfg config.RPM) (*rpmdata.Store, error) {
+	opts := rpmdata.Options{
+		DB: db, Keys: custody, Recorder: rec, Source: caller.SourceFrom, IndexDelay: cfg.IndexDelay,
+		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
+	}
+	if jq, ok := queue.(indexjob.Queue); ok {
+		opts.Jobs = jq
+	}
+	rpm, err := rpmdata.New(opts)
+	if err != nil {
+		return nil, fmt.Errorf("formats: rpm data port: %w", err)
+	}
+	rpmHook.store.Store(rpm)
+	return rpm, nil
+}

@@ -232,7 +232,8 @@ func TestR_LIM_036_R_LIM_009_EveryRouteOfEveryFormatCountsByItsKind(t *testing.T
 			"conda.file.put":     formats.Upload,
 		},
 		// A package file never changes under its name (R-RPM-010); repomd.xml is a document of its root, a metadata file is stored under
-		// its checksum, and the key files are Quader's own (formats/rpm.md R-RPM-002, R-RPM-007).
+		// its checksum, an attached document is replaced under its name and so a document as well, and the key files are Quader's own
+		// (formats/rpm.md R-RPM-002, R-RPM-007, R-RPM-011).
 		"rpm": {
 			"rpm.package.get":     formats.Download,
 			"rpm.package.put":     formats.Upload,
@@ -241,6 +242,9 @@ func TestR_LIM_036_R_LIM_009_EveryRouteOfEveryFormatCountsByItsKind(t *testing.T
 			"rpm.repomd_key.get":  formats.Computed,
 			"rpm.repodata.get":    formats.Download,
 			"rpm.signing_key.get": formats.Computed,
+			"rpm.document.get":    formats.Metadata,
+			"rpm.document.put":    formats.Upload,
+			"rpm.document.delete": formats.Delete,
 		},
 		// A .crate never changes under its name (R-CARGO-011); config.json, an index file and the search are rendered from the
 		// registry's rows; a yank and a change of owners are the web API's operations (formats/cargo.md R-CARGO-002).

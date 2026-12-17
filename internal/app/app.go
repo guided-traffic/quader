@@ -37,6 +37,7 @@ import (
 	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
 	mavendata "github.com/guided-traffic/quader/internal/formatdata/maven"
 	ocidata "github.com/guided-traffic/quader/internal/formatdata/oci"
+	rpmdata "github.com/guided-traffic/quader/internal/formatdata/rpm"
 	"github.com/guided-traffic/quader/internal/formathost"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/hopmark"
@@ -235,6 +236,8 @@ type App struct {
 	debIndexer        late[*debdata.Indexer]
 	// apkIndexer is the builder of the job apk-index (wire_apk_index.go).
 	apkIndexer late[*apkdata.Indexer]
+	// rpmIndexer is the builder of the job rpm-index (wire_rpm_index.go).
+	rpmIndexer late[*rpmdata.Indexer]
 	// ansibleReindex is the handler of the job ansible-reindex (wire_ansible.go).
 	ansibleReindex late[jobs.Handler]
 	// ansibleDescribe is the handler of the job ansible-remote-describe, which records the upstream's deprecation of a collection a remote

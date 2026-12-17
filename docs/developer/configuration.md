@@ -378,6 +378,10 @@ deb:
 apk:
   index_delay: 2s                  # default; 1s to 60s, the wait after the first change of an architecture directory before its build starts (R-APK-009)
   index_wait_max: 30s              # default; 1s to 120s, the longest wait of an index state read with waitFor, at most nine tenths of api.handler_timeout (R-APK-009)
+rpm:
+  index_delay: 2s                  # default; 1s to 60s, the wait after the first change of a metadata root before its build starts (R-RPM-012)
+  metadata_keep: 1h                # default; 10m to 168h, how long a superseded generation's files and a retired root's stay served (R-RPM-012)
+  index_wait_max: 30s              # default; 1s to 120s, the longest wait of an index state read with waitFor, at most nine tenths of api.handler_timeout (R-RPM-012)
 ansible:
   max_archive_bytes: 1GiB          # default; 1MiB to 16GiB, the largest collection archive a publish or an upload through /files/ accepts (R-ANS-008, R-ANS-031)
   role_archive_max_bytes: 256MiB   # default; 1MiB to 4GiB, the largest role archive a remote fetches and keeps (R-ANS-020)

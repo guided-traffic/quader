@@ -69,13 +69,14 @@ var (
 		"upload_sessions", "upstream_download_finished", "usage_bucket", "usage_daily_summary", "usage_limit_event", "vuln_finding",
 	}
 	kept = []string{
+		// The architecture directories of a local or virtual apk repository, which no remote has (formats/alpine.md R-APK-009).
+		"apk_index_dirs",
 		"authz_policy_selector", "cleanup_rules", "endpoint_exposure_rule", "limit_assignment", "limit_ceiling",
 		"lock_names", "managed_marker", "namespace_claims", "ollama_remote_keys", "property_set_repositories",
 		"remote_delivery_requests", "remote_delivery_rules", "remote_download_syncs", "repo_signing_keys", "repository_bastion", "repository_secrets", "service_account",
-		// The roots of a local or virtual RPM repository, which no retired well-known upstream (a remote) has (formats/rpm.md R-RPM-012).
-		"rpm_roots",
-		// The directories of a local apk repository whose indexes wait for a build, which a remote has none of (formats/alpine.md R-APK-009).
-		"apk_index_dirs",
+		// The roots of a local or virtual RPM repository and their attached documents, which no retired well-known upstream (a remote)
+		// has (formats/rpm.md R-RPM-011, R-RPM-012).
+		"rpm_root_files", "rpm_roots",
 		"signature_releases", "tf_signing_keys", "upstream_account_credential",
 		"virtual_deploy_targets", "virtual_members", "virtual_pin_rules",
 	}

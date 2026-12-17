@@ -1,0 +1,172 @@
+package rpm
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formatdata/indexjob"
+	"github.com/guided-traffic/quader/internal/formats/rpm/rows"
+	"github.com/guided-traffic/quader/internal/jobs"
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+)
+
+// IndexJobKind builds the metadata of every changed root of a local rpm repository on the shared frame (indexjob: queue index,
+// coalesce, key "index:<repository id>", R-RPM-012). Its handler is [Indexer.Build] (build.go).
+const IndexJobKind = "rpm-index"
+
+// DefaultIndexDelay is rpm.index_delay's default, used when Options.IndexDelay is zero; DefaultMetadataKeep is rpm.metadata_keep's,
+// used when Indexer.MetadataKeep is zero.
+const (
+	DefaultIndexDelay   = 2 * time.Second
+	DefaultMetadataKeep = time.Hour
+)
+
+// rootSeq is a root's numbers as the transaction left them.
+type rootSeq struct{ change, built int64 }
+
+// raiser is the frame's raise of the rpm roots (indexjob.Raiser): the triggers of rpm_packages and rpm_root_files have raised the roots'
+// change_seq with the rows, so the raise only reads the numbers back, and enqueues the build after rpm.index_delay in the pre-commit
+// step of the repository's rows.
+func (s *Store) raiser() indexjob.Raiser[rootSeq] {
+	return indexjob.Raiser[rootSeq]{
+		Slot: "rpm",
+		Raise: func(ctx context.Context, tx meta.Tx, repoID int64, roots []string) (map[string]rootSeq, error) {
+			qs, err := txQueries(tx)
+			if err != nil {
+				return nil, err
+			}
+			rs, err := qs.RpmRootSeqs(ctx, q.RpmRootSeqsParams{RepoID: repoID, Roots: roots})
+			if err != nil {
+				return nil, err
+			}
+			out := make(map[string]rootSeq, len(rs))
+			for _, r := range rs {
+				out[r.Root] = rootSeq{change: r.ChangeSeq, built: r.BuiltSeq}
+			}
+			return out, nil
+		},
+		Enqueue: func(ctx context.Context, tx meta.Tx, repoID int64) error {
+			delay := s.o.IndexDelay
+			if delay <= 0 {
+				delay = DefaultIndexDelay
+			}
+			return indexjob.Enqueue(ctx, tx, s.o.Jobs, IndexJobKind, repoID, delay)
+		},
+	}
+}
+
+// RootSeq reports the change_seq a root holds at the commit of tx, read in the transaction's pre-commit step: the number an upload
+// answers and a client waits on (R-RPM-012, R-API-090).
+func (s *Store) RootSeq(_ context.Context, tx meta.Tx, repoID int64, root string, got func(changeSeq int64)) error {
+	s.raiser().Add(tx, repoID, []string{root}, false, func(_ context.Context, _ meta.Tx, seqs map[string]rootSeq) error {
+		if v, ok := seqs[root]; ok {
+			got(v.change)
+		}
+		return nil
+	})
+	return nil
+}
+
+// ReindexKind is the kind of the job Reindex enqueues (R-REPO-016). It implements api/v1.Reindexer.
+func (s *Store) ReindexKind() string { return IndexJobKind }
+
+// Reindex enqueues the full build of every root the reindex endpoint asks for on the shared frame (indexjob.Reindex, R-RPM-012,
+// R-REPO-016), in the caller's transaction.
+func (s *Store) Reindex(ctx context.Context, tx meta.Tx, repoID int64, by string) (job jobs.Job, conflict bool, err error) {
+	if s.o.Jobs == nil {
+		return jobs.Job{}, false, errs.E(errs.Unavailable, errs.CodeUnavailable, "rpm: this replica runs no index build queue")
+	}
+	return indexjob.Reindex(ctx, tx, s.o.Jobs, IndexJobKind, repoID, by)
+}
+
+// EnqueueFullBuilds enqueues a full build of every local rpm repository, in tx: the fix-up of a restore. It needs no queue: the restore
+// holds none, and the workers find the rows by polling.
+func EnqueueFullBuilds(ctx context.Context, tx meta.Tx) error {
+	qs, err := txQueries(tx)
+	if err != nil {
+		return err
+	}
+	ids, err := qs.RpmIndexedRepositories(ctx)
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		if _, err := jobs.EnqueueTx(ctx, tx, indexjob.KindSpec(nil), indexjob.Spec(IndexJobKind, id, 0, indexjob.Args{Full: true}, nil, "")); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Roots lists the roots of a repository at its folder depth with their index state (R-RPM-012, R-API-090).
+func (s *Store) Roots(ctx context.Context, repoID int64) ([]rows.Root, error) {
+	return s.rootStates(ctx, repoID, nil)
+}
+
+func (s *Store) rootStates(ctx context.Context, repoID int64, root *string) ([]rows.Root, error) {
+	var out []rows.Root
+	err := s.run(ctx, nil, func(qs *q.Queries) error {
+		arg := q.RpmRootStatesParams{RepoID: repoID}
+		if root != nil {
+			arg.Root.String, arg.Root.Valid = *root, true
+		}
+		rs, err := qs.RpmRootStates(ctx, arg)
+		if err != nil {
+			return err
+		}
+		out = make([]rows.Root, 0, len(rs))
+		for _, r := range rs {
+			out = append(out, rows.Root{
+				Root: r.Root, ChangeSeq: r.ChangeSeq, BuiltSeq: r.BuiltSeq, Generation: r.Generation,
+				PublishedAt: indexjob.MicrosTime(r.PublishedUs), State: indexjob.StateOf(r.State, r.ChangeSeq, r.BuiltSeq),
+				Reason: r.Reason, SignedBy: r.SignedBy,
+			})
+		}
+		return nil
+	})
+	return out, err
+}
+
+// WaitRoot returns a root once its published number has reached seq, or after maxWait with the state it has reached; found is false
+// for a root the repository does not have. It holds no transaction.
+func (s *Store) WaitRoot(ctx context.Context, repoID int64, root string, seq int64, maxWait time.Duration) (rows.Root, bool, error) {
+	read := func(ctx context.Context) (rows.Root, bool, error) {
+		rs, err := s.rootStates(ctx, repoID, &root)
+		if err != nil || len(rs) == 0 {
+			return rows.Root{}, false, err
+		}
+		return rs[0], true, nil
+	}
+	return indexjob.Wait(ctx, read, func(r rows.Root) int64 { return r.BuiltSeq }, seq, maxWait)
+}
+
+// failRoot records a failed build of a root: its published generation stays, its state says why (R-REPO-081).
+func (s *Store) failRoot(ctx context.Context, repoID int64, root string, readSeq int64, reason string) error {
+	return s.run(ctx, nil, func(qs *q.Queries) error {
+		return qs.RpmFailRoot(ctx, q.RpmFailRootParams{Reason: reason, RepoID: repoID, Root: root, ReadSeq: readSeq})
+	})
+}
+
+var errNoBuilder = errors.New("rpm: this process builds no indexes")
+
+// RegisterJobs registers the kind rpm-index in the registry the composition root freezes. indexer gives the builder of the replica,
+// asked when a job runs; nil, or a nil result, fails the job permanently.
+func RegisterJobs(r *jobs.Registry, indexer func() *Indexer) {
+	r.RegisterKind(IndexJobKind, indexjob.KindSpec(func(ctx context.Context, run *jobs.Run) error {
+		var x *Indexer
+		if indexer != nil {
+			x = indexer()
+		}
+		if x == nil {
+			return jobs.Permanent(errNoBuilder)
+		}
+		repoID, args, err := indexjob.Target(run)
+		if err != nil {
+			return err
+		}
+		return x.Build(ctx, repoID, args)
+	}))
+}

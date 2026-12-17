@@ -263,7 +263,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 409 Conflict
 
 <details>
-<summary>127 codes</summary>
+<summary>128 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -363,6 +363,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `repository_not_distributed` | **Repository not distributed.** The Bastion named for the client setup does not distribute the repository, so it would refuse every read of it; the project's Owner chooses the Bastion in the repository's settings first. |
 | `repository_referenced` | **Repository referenced.** Virtual repositories list this repository as a member or deploy target; delete with detach=true or remove the references first. |
 | `role_binding_managed_by_configuration` | **Role binding managed by the Helm configuration.** The binding is declared in config.authz.role\_bindings of the Helm configuration and is applied by quader migrate; remove it there. |
+| `rpm_depth_conflict` | **Folder depth conflict.** The folder depth cannot change to this value: packages lie above it, two packages of one name, epoch, version, release and architecture would share a root, or the roots hold attached documents (comps.xml, modules.yaml, updateinfo.xml), which belong to the roots of the depth they were uploaded at. The detail says which. An upload that a change of the depth overtook is refused too: upload it again. |
 | `rpm_nevra_exists` | **RPM package exists in the root.** Another path of the same metadata root holds a package of this name, epoch, version, release and architecture; one root lists each once. The detail names the path: delete that package, or publish a new release. |
 | `rpm_package_exists` | **RPM package exists.** The path holds a package with other bytes, or has one in the trash. A package's bytes never change, since the metadata name its digest: publish it under a new release, or delete or restore the stored one. |
 | `rule_disabled` | **Rule disabled.** The cleanup rule is disabled: it can be previewed, edited and deleted, but a run that changes content needs it enabled. |
@@ -462,7 +463,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 422 Unprocessable Entity
 
 <details>
-<summary>51 codes</summary>
+<summary>52 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -497,6 +498,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `rename_not_supported` | **Rename not supported.** The format cannot copy a version under another name or version: its files name them. Leave package and version out to copy the version as it is. |
 | `reserved_name` | **Reserved name.** The name is reserved: a route of the collection uses it as a literal path segment, or the format's clients read a repository key of that name as a part of the protocol. |
 | `reserved_property` | **Reserved property.** The key is below a namespace Quader or a format writes (quader., npm., and the like): such a property is shown and never written by a client. The members key and namespace name it; choose a key outside the reserved namespaces. |
+| `rpm_document_invalid` | **Invalid attached document.** The file is not of the kind its name says: comps.xml is XML whose root element is comps, updateinfo.xml XML whose root element is updates, modules.yaml YAML documents of the kinds modulemd, modulemd-defaults, modulemd-obsoletes and modulemd-translations; each at most 16 MiB and placed directly in a root. The detail names what failed. Nothing was stored. |
 | `rpm_file_name` | **RPM file name mismatch.** An RPM package is uploaded under the file name rpm gives it, \<name\>-\<version\>-\<release\>.\<arch\>.rpm of its header, so that the path names the package. The detail names the file name to use. Nothing was stored. |
 | `rpm_malformed` | **Malformed RPM package.** The file is not an RPM package Quader reads: a lead with the magic of an RPM package, a signature header and a header within their bounds, as rpm writes them. The detail names what failed. Nothing was stored. |
 | `rpm_name_invalid` | **Invalid RPM package name.** The package's header names no valid package name: letters, digits and .\_+- that start with a letter or a digit, at most 255 bytes. Nothing was stored. |

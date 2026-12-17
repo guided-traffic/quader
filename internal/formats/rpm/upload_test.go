@@ -23,6 +23,7 @@ func newHost(t *testing.T, depth int) *formattest.Host {
 	h := formattest.NewHost(New(), hostOptions())
 	if depth > 0 {
 		h.Repo().Config = []byte(`{"rpm":{"depth":` + string(rune('0'+depth)) + `}}`)
+		twinOf(h).depth = depth
 	}
 	return h
 }

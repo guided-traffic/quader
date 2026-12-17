@@ -6359,10 +6359,10 @@ Built (2026-12-17, packages RPM-2 and APK-3): the time rule, the retention rule 
 [internal/formats/indexbuild](../../internal/formats/indexbuild); the job's frame, the raise of the units' sequences, their states, the
 wait and the publication in [internal/formatdata/indexjob](../../internal/formatdata/indexjob) (Q-REPO-657); the index state of R-API-090
 with its screen R-UI-291, and the shared metrics ([wire_index.go](../../internal/app/wire_index.go)). Debian and Alpine
-([formats/alpine.md](formats/alpine.md) R-APK-009) build on them; RPM's index build (package RPM-5) will. Tests: `TestR_REPO_081_PickDate`, `TestR_REPO_081_Retain` of
+([formats/alpine.md](formats/alpine.md) R-APK-009) and RPM ([formats/rpm.md](formats/rpm.md) R-RPM-012, package RPM-5) build on them. Tests: `TestR_REPO_081_PickDate`, `TestR_REPO_081_Retain` of
 [indexbuild_test.go](../../internal/formats/indexbuild/indexbuild_test.go) and the raise's cases of
 [indexjob_test.go](../../internal/formatdata/indexjob/indexjob_test.go) (unit, milliseconds); Debian's build cases of the integration areas
-`deblocal` and `debvirtual`, unchanged, on the frame; Alpine's of `apklocal`. Debian's builds of R-DEB-010, R-DEB-012 and R-DEB-014 are what it generalizes.
+`deblocal` and `debvirtual`, unchanged, on the frame; Alpine's of `apklocal`; RPM's of `rpmlocal`. Debian's builds of R-DEB-010, R-DEB-012 and R-DEB-014 are what it generalizes.
 
 ```mermaid
 flowchart LR
@@ -6388,7 +6388,8 @@ flowchart LR
     and never before the earliest signature time of the key that signs it.
   - **The retention rule**: a superseded generation's files stay for the format's keep period and the three newest generations always;
     removals run only inside the job.
-  - **The publication** through the item store's port (Q-STOR-182), one transaction per build.
+  - **The publication** through the item store's port (Q-STOR-182), one transaction per build; RPM publishes each root in a transaction
+    of its own ([formats/rpm.md](formats/rpm.md) Q-RPM-47).
   - **The index state** of R-API-090 and its screen R-UI-291, and the metrics `quader_index_delay_seconds{format,class}`,
     `quader_index_build_seconds{format,class}` and `quader_index_builds_total{format,class,outcome}`, which replace Debian's
     `quader_deb_index_*` ([Q-REPO-646](#q-repo-646--the-shared-index-metrics-keep-the-class-beside-the-format)).

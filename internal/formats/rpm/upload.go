@@ -30,6 +30,10 @@ type incoming struct {
 	sha256    []byte
 	size      int64
 	frames    repodata.Frames
+	// depth is the folder depth the root was cut at; changeSeq the root's change sequence after the commit (R-RPM-012), set in the
+	// commit's pre-commit step, 0 for a repeat, which changed nothing.
+	depth     int
+	changeSeq int64
 }
 
 // evrOf is a package's <EVR> as R-RPM-004 writes it: the epoch only when it is not 0.
@@ -179,6 +183,7 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request) (*incoming, b
 	if err != nil {
 		return nil, false, err
 	}
+	in.depth = depth
 	if want := fileName(in.pkg.Name, in.pkg.Version, in.pkg.Release, in.pkg.Arch); want != rp.file {
 		return nil, false, fileNameMismatch(rp.file, want)
 	}
@@ -323,22 +328,24 @@ func retryLater(name string) error {
 }
 
 // Answer is the body of a publish (R-RPM-009): the stored package and the root whose metadata list it; root is "" for a repository of
-// depth 0, whose top is its one root.
+// depth 0, whose top is its one root. changeSeq is the root's change sequence after the commit, which
+// `GET …/index?waitFor=<root>:<changeSeq>` waits for (R-RPM-012, R-API-090); absent for the same bytes again.
 type Answer struct {
-	Path   string `json:"path"`
-	Root   string `json:"root"`
-	NEVRA  string `json:"nevra"`
-	Name   string `json:"name"`
-	EVR    string `json:"evr"`
-	Arch   string `json:"arch"`
-	SHA256 string `json:"sha256"`
-	Size   int64  `json:"size"`
+	Path      string `json:"path"`
+	Root      string `json:"root"`
+	NEVRA     string `json:"nevra"`
+	Name      string `json:"name"`
+	EVR       string `json:"evr"`
+	Arch      string `json:"arch"`
+	SHA256    string `json:"sha256"`
+	Size      int64  `json:"size"`
+	ChangeSeq int64  `json:"changeSeq,omitempty"`
 }
 
 func writeAnswer(w http.ResponseWriter, status int, in *incoming) error {
 	body, err := json.Marshal(Answer{
 		Path: in.rp.path(), Root: in.root, NEVRA: in.nevra, Name: in.name, EVR: in.evr, Arch: in.pkg.Arch,
-		SHA256: hex.EncodeToString(in.sha256), Size: in.size,
+		SHA256: hex.EncodeToString(in.sha256), Size: in.size, ChangeSeq: in.changeSeq,
 	})
 	if err != nil {
 		return err

@@ -146,7 +146,10 @@ Priority: **P2** · Covers: PKG-RPM-002
 
 Built in part (2026-12-17, package RPM-4): the grammar of a path (Q-RPM-41), the roots and the refusal above the depth of
 [paths.go](../../../internal/formats/rpm/paths.go) and [routes.go](../../../internal/formats/rpm/routes.go); unit
-`TestR_RPM_002_PathsAndRoots`. The metadata of a root come with RPM-5; a change of the depth is taken without its check (H-4011).
+`TestR_RPM_002_PathsAndRoots`. Built (2026-12-17, package RPM-5): the change of the depth, checked in the transaction of the
+repository's update (`DepthChanged` of [depth.go](../../../internal/formatdata/rpm/depth.go), Q-RPM-45), and the retirement of the roots
+it left (`retireRoot` of [build.go](../../../internal/formatdata/rpm/build.go), Q-RPM-46); unit `TestR_RPM_002_ADepthChangeIsChecked`,
+integration `TestR_RPM_002_AChangeOfTheFolderDepth`.
 
 - **A path** is at most 16 directories and a file, at most 1,024 bytes; each segment 1 to 255 bytes of letters, digits and `._+~^-`,
   starting with a letter, a digit or `_` (Q-RPM-41). Any other path answers `404` `rpm_not_found` before anything is read.
@@ -158,10 +161,13 @@ Built in part (2026-12-17, package RPM-4): the grammar of a path (Q-RPM-41), the
 - **A package above the depth** is refused: a `PUT` of `<repo>/el10/hello-1.0-1.noarch.rpm` into a repository of depth 2 answers `422`
   `rpm_path_depth` and names the depth; nothing is stored above a root, so no package is ever left out of the metadata
   silently (Q-RPM-2).
-- **A change of the depth** is taken when every stored package lies at least as deep as the new depth, and refused with `409`
-  `rpm_depth_conflict` naming how many do not; a taken change builds every new root and retires the old roots' metadata after the
-  retention of R-RPM-012. Clients then need their `baseurl` changed; the settings page says so before it saves. Not built: the
-  change is taken without the check (H-4011).
+- **A change of the depth** is taken when every stored package, live or in the trash can, lies at least as deep as the new depth, and
+  refused with `409` `rpm_depth_conflict` naming how many do not and the first of them. It is refused as well while a root holds an
+  attached document (R-RPM-011), which belongs to the root it was uploaded at, and when two live packages of one `<NEVRA>` would share
+  a new root (R-RPM-010). A taken change moves every package's row to its new root with the location of its `primary` entry rewritten
+  (no package file is read), builds every new root at once and retires the old roots: their files stay served for `rpm.metadata_keep`
+  and then go (Q-RPM-46). An upload that read the old depth and commits after the change answers `409` `rpm_depth_conflict` and is
+  uploaded again (Q-RPM-45). Clients then need their `baseurl` changed; the settings page says so before it saves (R-RPM-026).
 - Variables of the `baseurl` (`$releasever`, `$basearch`) are the client's: a layout `el<release>/<arch>/` with depth 2 lets one
   `.repo` file serve every host (`baseurl=<repo>/el$releasever/$basearch/`); the guide shows it (R-RPM-025).
 - **Generated paths.** `repodata/` below a root is Quader's: a `PUT` there answers `409` `generated_item`, and so does a `DELETE`
@@ -174,8 +180,12 @@ Acceptance criteria:
 - Unit (`formats/rpm`, `TestR_RPM_002_PathsAndRoots`, `TestR_RPM_009_WhatAnUploadRefuses`): with depth 2,
   `el10/x86_64/hello-1.0-1.noarch.rpm` and `el10/x86_64/sub/dir/world-1.0-1.noarch.rpm` lie in the root `el10/x86_64`;
   `PUT el10/hello-1.0-1.noarch.rpm` answers `422` `rpm_path_depth`.
-- Integration `rpmlocal` (RPM-5): both packages are listed in `el10/x86_64/repodata/`; a change to depth 3 answers `409` naming 1
-  package; a change to depth 1 builds `el10/repodata/`, and the old root's `repomd.xml` answers `404` once the retention passed.
+- Unit (`formatdata/rpm`, `TestR_RPM_002_ADepthChangeIsChecked`; `rpm/repodata`, `TestR_RPM_002_RelocatePrimary`): a package above the
+  new depth and two live packages of one `<NEVRA>` that would share a root refuse the change; a taken change moves live and trashed rows
+  to their new root, and a relocated entry is the one `Render` writes for the new `href`.
+- Integration `rpmlocal` (`TestR_RPM_002_AChangeOfTheFolderDepth`): both packages are listed in `el10/x86_64/repodata/`; a change to
+  depth 3 answers `409` naming 1 package; a change to depth 1 builds `el10/repodata/`, whose `primary` names `x86_64/…`; the old root's
+  `repomd.xml` answers `200` until the retention passed and `404` after it, and the index state lists `el10` alone.
 
 ### R-RPM-003 · An RPM file and what Quader reads of it
 Priority: **P2** · Covers: quader-only
@@ -232,8 +242,11 @@ Acceptance criteria:
 ### R-RPM-005 · The metadata Quader writes
 Priority: **P2** · Covers: PKG-RPM-004, PKG-RPM-005, PKG-RPM-009, PKG-RPM-010
 
-Built in part (RPM-3: `Render`, `Frame`, `Writer`, `Attached` and `RepoMD` of [repodata](../../../internal/formats/rpm/repodata/render.go),
-unit `TestR_RPM_005_*` against `createrepo_c`'s goldens); not built: the build that writes and publishes the files (package RPM-5).
+Built (RPM-3: `Render`, `Frame`, `Writer`, `Attached` and `RepoMD` of [repodata](../../../internal/formats/rpm/repodata/render.go),
+unit `TestR_RPM_005_*` against `createrepo_c`'s goldens; 2026-12-17, package RPM-5: the build that writes and publishes the files,
+`Render` of the leaf [build](../../../internal/formats/rpm/build/build.go) and the job of
+[build.go](../../../internal/formatdata/rpm/build.go), unit `TestR_RPM_011_RenderAGeneration`, integration
+`TestR_RPM_005_R_RPM_006_R_RPM_008_R_RPM_011_TheMetadataOfALocalRoot`). The e2e set `rpm` comes with RPM-12.
 
 For every root of a local or virtual repository Quader writes, as `createrepo_c` does by default (Q-RPM-5):
 
@@ -266,12 +279,16 @@ Acceptance criteria:
 - Unit (`rpm/repodata`): the entries rendered for the fixture packages equal, after canonical XML formatting, those `createrepo_c`
   1.2.6 wrote for them (goldens of a few KB in `testdata/`); a file of three packages' frames decompresses to the well-formed document
   with `packages="3"`.
+- Integration `rpmlocal`: a root's `repomd.xml` names `primary`, `filelists` and `other`, each fetched by its `location` matches its
+  `checksum` and `size` and is served `immutable`; `primary` lists the root's packages with their `location href` relative to the root.
 - e2e `rpm`: every client of R-RPM-032 installs through repositories Quader built.
 
 ### R-RPM-006 · The metadata signature and the public key
 Priority: **P2** · Covers: PKG-RPM-012
 
-Not built (package RPM-5).
+Built (2026-12-17, package RPM-5): `openKeys` and `buildRoot` of [build.go](../../../internal/formatdata/rpm/build.go) sign with
+`DetachSign`; integration `TestR_RPM_005_R_RPM_006_R_RPM_008_R_RPM_011_TheMetadataOfALocalRoot`. The e2e case with `repo_gpgcheck=1`
+comes with RPM-12.
 
 - **Signature.** Every `repomd.xml` of a local or virtual repository is signed by the repository's primary signing key (R-REPO-080)
   into `repodata/repomd.xml.asc`: a detached, ASCII-armoured OpenPGP signature of the file's bytes (signature type `0x00`, SHA-512),
@@ -319,7 +336,9 @@ Priority: **P2** · Covers: PKG-RPM-013
 
 Partly built: the platform's rotation model `announce` (2026-12-17, package RPM-1; unit test
 `TestR_RPM_008_AnnounceServesTheNextKeyAndSignsWithThePrimaryAlone` of [custody_test.go](../../../internal/repokeys/custody_test.go)); the
-format's use (RPM-5) is not built.
+format's use (2026-12-17, package RPM-5): a build signs with the custody's `Signers`, the primary alone, and a key change builds every
+root without delay (`KeysChanged` of [store.go](../../../internal/formatdata/rpm/store.go)); integration
+`TestR_RPM_005_R_RPM_006_R_RPM_008_R_RPM_011_TheMetadataOfALocalRoot`. The key panel's command is RPM-11's.
 
 dnf 4.20 and dnf5 refuse a `.asc` with two signatures [V-run], so an RPM repository cannot co-sign with its next key as Debian's
 does (Q-RPM-9). Its rotation model is **announce**:
@@ -353,7 +372,8 @@ Priority: **P2** · Covers: PKG-RPM-016
 Built (2026-12-17, package RPM-4) for a local repository: `publish` of [upload.go](../../../internal/formats/rpm/upload.go), the commit
 of [hooks.go](../../../internal/formats/rpm/hooks.go), the row of `rpm_packages` with the package's three entries rendered once
 (Q-RPM-6, migration `00299_rpm.sql`); unit `TestR_RPM_009_*`, integration `TestR_RPM_009_R_RPM_013_AnUploadDeleteAndRestore`. The
-metadata that list the package come with RPM-5, the deploy through a virtual repository with RPM-8, the screen's upload with RPM-11.
+metadata that list the package are RPM-5's (R-RPM-012), the deploy through a virtual repository comes with RPM-8, the screen's upload with
+RPM-11.
 
 ```mermaid
 sequenceDiagram
@@ -381,9 +401,9 @@ sequenceDiagram
   `rpm_name_invalid`), the file name is the header's (`rpm_file_name`), and the path lies at the depth or below (R-RPM-002,
   `rpm_path_depth`); a path below `repodata/` answers `409` `generated_item`.
 - **Source packages** (`.src.rpm`, arch `src`) are taken and indexed as `createrepo_c` indexes them (Q-RPM-17).
-- **The answer** is `201` with a JSON object of the package: `path`, `root`, `nevra`, `name`, `evr`, `arch`, `sha256`, `size`; `200`
-  with the same object for a repeat (R-RPM-010). The metadata follow within the delay of R-RPM-012, and `GET …/index` (R-API-090)
-  answers when a client sees it.
+- **The answer** is `201` with a JSON object of the package: `path`, `root`, `nevra`, `name`, `evr`, `arch`, `sha256`, `size` and
+  `changeSeq`, the root's `change_seq` the upload raised; `200` with the same object for a repeat (R-RPM-010). The metadata follow within
+  the delay of R-RPM-012, and `GET …/index?waitFor=<root>:<changeSeq>` (R-API-090) answers when a client sees it.
 - **The item** carries the properties `rpm.name`, `rpm.evr`, `rpm.arch` and `rpm.sourceRpm` (the last empty for a source package).
 - A raw deploy through `/files/` answers `409` (R-RPM-001).
 - A virtual repository takes a `PUT` for its deploy target (R-RPM-022).
@@ -418,7 +438,10 @@ Acceptance criteria:
 ### R-RPM-011 · Group files, module metadata and update information
 Priority: **P2** · Covers: PKG-RPM-007, PKG-RPM-008
 
-Not built (package RPM-5).
+Built (2026-12-17, package RPM-5): the routes `rpm.document.get`, `rpm.document.put` and `rpm.document.delete` of
+[documents.go](../../../internal/formats/rpm/documents.go), `CheckAttached` of [attached.go](../../../internal/formats/rpm/repodata/attached.go),
+the table `rpm_root_files` (Q-RPM-44); unit `TestR_RPM_011_*`, integration
+`TestR_RPM_005_R_RPM_006_R_RPM_008_R_RPM_011_TheMetadataOfALocalRoot`.
 
 A root of a local repository may hold one file of each kind beside its packages, uploaded by `PUT` at a fixed name below the root
 (Q-RPM-16):
@@ -426,16 +449,24 @@ A root of a local repository may hold one file of each kind beside its packages,
 | `PUT <repo>/<root>/…` | Type in `repomd.xml` | What it is | Checked |
 |---|---|---|---|
 | `comps.xml` | `group` and `group_zst` | the groups and environments `dnf group install` reads | well-formed XML whose root element is `comps` |
-| `modules.yaml` | `modules` | module streams and defaults (RHEL 8 and 9) | YAML documents, each with `document: modulemd`, `modulemd-defaults` or `modulemd-obsoletes` |
+| `modules.yaml` | `modules` | module streams and defaults (RHEL 8 and 9) | YAML documents, each with `document: modulemd`, `modulemd-defaults`, `modulemd-obsoletes` or `modulemd-translations` (Q-RPM-48) |
 | `updateinfo.xml` | `updateinfo` | advisories, read by `dnf updateinfo` and `dnf upgrade --security` | well-formed XML whose root element is `updates` |
 
 - Each at most 16 MiB (`MaxDocumentBytes`); a new upload replaces the root's file (a document, not a package: no "once"), a `DELETE`
   removes it; either rebuilds the root. Quader does not check the file against the packages: a group may name a package the root lacks,
-  as `createrepo_c -g` allows.
-- They are no packages: no scan, no version, no download count.
+  as `createrepo_c -g` allows. A file that fails its check answers `422` `rpm_document_invalid`; a file at a path above the depth
+  `422` `rpm_path_depth`.
+- **Who.** `PUT` needs `deploy` on the repository, `DELETE` `delete`; `GET` and `HEAD` are a reader's, served as uploaded with an
+  `ETag` of its SHA-256 and `Cache-Control: private, no-cache`.
+- **The answer** of a `PUT` is `201` for a new file and `200` for a replaced one, with a JSON object: `path`, `root`, `sha256`, `size` and
+  `changeSeq` (R-RPM-009); a `DELETE` answers `204`, or `404` where the root holds no such file.
+- They are no packages: no scan, no version, no download count, no item (Q-RPM-44).
 
 Acceptance criteria:
 
+- Unit (`rpm/repodata`, `formats/rpm`, `rpm/build`): `CheckAttached` takes each kind and refuses another root element, broken XML, a
+  module document of another kind and an empty module file; the routes answer `201`, `200`, `204` and `422 rpm_document_invalid`; a
+  generation names `group`, `group_zst`, `modules` and `updateinfo` with their checksums.
 - Integration `rpmlocal`: after `PUT comps.xml` the root's `repomd.xml` names `group` and `group_zst` and their checksums match;
   `PUT modules.yaml` with a document of another kind answers `422`; a `DELETE` of `updateinfo.xml` removes its `data` element in the
   next generation.
@@ -443,20 +474,50 @@ Acceptance criteria:
 ### R-RPM-012 · The index build
 Priority: **P2** · Covers: PKG-RPM-003, PKG-RPM-006
 
-Not built (package RPM-2 the platform's parts, RPM-5 the format's build).
+Built (2026-12-17, package RPM-2 the platform's parts, package RPM-5 the format's build): the job `rpm-index` of
+[index.go](../../../internal/formatdata/rpm/index.go) and [build.go](../../../internal/formatdata/rpm/build.go), the leaf
+[build](../../../internal/formats/rpm/build/build.go), the table `rpm_root_generations` (migration `00302_rpm_index.sql`), the index
+state's service `rpmIndex` of [wire_rpm_index.go](../../../internal/app/wire_rpm_index.go), the rebuild after a restore (the fixup
+`rpm-index` of [fixup/rpm.go](../../../internal/backup/fixup/rpm.go)); unit `TestR_RPM_012_*`, integration
+`TestR_RPM_012_BuildsUnderLoadAndAStoppedBuild`. `rpm.virtual_index_interval` comes with the virtual's build (RPM-8); the delay bound is
+not measured (H-4008).
 
 A local repository's metadata are built by the platform's index builds of R-REPO-081, as Debian's (R-DEB-010):
 
+```mermaid
+sequenceDiagram
+    participant U as upload, delete, document, key or depth change
+    participant Q as queue index:<repo>
+    participant B as rpm-index
+    participant DB as PostgreSQL
+    U->>DB: row; trigger: change_seq of the root + 1
+    U->>Q: enqueue after rpm.index_delay (a key or depth change at once)
+    Q->>B: run
+    B->>DB: due roots (change_seq > built_seq)
+    loop each root, a snapshot of its own
+        B->>DB: REPEATABLE READ: frames, documents, generations
+        B->>B: render, sign repomd.xml with the primary key
+        B->>DB: one transaction: files, built_seq, generation, removals
+    end
+```
+
+
 - **The job** `rpm-index`, keyed `index:<repository id>`, coalesced, enqueued in the pre-commit step of every change of a root (an
-  upload, a delete, an attached file, a key change, a depth change) with the delay `rpm.index_delay`; a key change enqueues without
-  delay. There is no switch: every change is indexed (PKG-RPM-003).
-- **A build** reads, in one `REPEATABLE READ` snapshot, the roots whose `change_seq` exceeds their `built_seq` with their packages'
-  frames, writes each root's files (R-RPM-005), signs `repomd.xml` (R-RPM-006) and hands every root's files to the publication port,
-  which commits one transaction per build: a reader sees a root's previous generation or its new one, never a mixture.
+  upload, a delete, an attached file, a key change, a depth change) with the delay `rpm.index_delay`; a key change and a depth change
+  enqueue without delay. There is no switch: every change is indexed (PKG-RPM-003).
+- **A build** lists the roots whose `change_seq` exceeds their `built_seq` (every root for a reindex) and builds each by itself
+  (Q-RPM-47): it reads the root's row, its live packages' frames in the order of their paths, its attached documents and its generations
+  in a `REPEATABLE READ` snapshot of its own, writes the root's files (R-RPM-005), signs `repomd.xml` (R-RPM-006) and hands them to the
+  publication port, which commits them in one transaction with the root's `built_seq` and generation: a reader sees a root's previous
+  generation or its new one, never a mixture. A root whose build fails keeps its published generation and reads `failed` with the
+  reason; the others are built.
 - **Time.** `revision`, every `timestamp` and the signature's creation time are the build's PostgreSQL time minus 60 s in whole
   seconds, and at least the previous `revision` plus one (Q-DEB-30's rule); `Last-Modified` of `repomd.xml` is the same time.
 - **Retention.** A superseded generation's files stay for `rpm.metadata_keep` (and the three newest generations always), so a client
-  that read an older `repomd.xml` still fetches what it names; removals run only inside the job.
+  that read an older `repomd.xml` still fetches what it names; removals run only inside the job. A root without packages and documents
+  publishes an empty generation; a root that a change of the depth left is retired (Q-RPM-46).
+- **A restore** raises every root's sequences (R-ARCH-009), and the fixup `rpm-index` builds every root of every local repository
+  once the restore is done.
 - **Recalculation** is the platform's `POST /api/v1/projects/{p}/repositories/{r}/reindex` (R-REPO-016), which rebuilds every root of
   the repository from its rows; a build never reads a package file (PKG-RPM-006).
 - **Cost** [I]: a root of 10,000 packages writes about 25 MB of `primary`, 110 MB of `filelists` and 20 MB of `other` uncompressed,
@@ -470,24 +531,29 @@ Configuration (`quader.yaml`):
 
 ```yaml
 rpm:
-  index_delay: 2s              # default (proposed); 1s–60s: wait after the first change before a build starts
-  virtual_index_interval: 60s  # default (proposed); 10s–1h: least time between two builds of a virtual repository (R-RPM-021)
-  metadata_keep: 1h            # default (proposed); 10m–7d: how long a superseded generation's files stay
-  index_wait_max: 30s          # default (proposed); 1s–120s: the longest wait of an index state read (R-API-090)
+  index_delay: 2s              # default; 1s–60s: wait after the first change before a build starts
+  metadata_keep: 1h            # default; 10m–168h: how long a superseded generation's files, and a retired root's, stay
+  index_wait_max: 30s          # default; 1s–120s: the longest wait of an index state read (R-API-090)
+  # virtual_index_interval: 60s  # proposed with RPM-8; 10s–1h: least time between two builds of a virtual repository (R-RPM-021)
 ```
 
 Acceptance criteria:
 
-- Integration `rpmlocal`: fifty uploads in parallel into one root are all listed in one or more generations, fewer builds than uploads;
-  a build stopped before its commit leaves the previous generation served byte for byte; every `revision` is at least 30 s before the
-  database's time and later than the previous one; a superseded `primary` answers `200` within `rpm.metadata_keep`.
+- Unit (`rpm/build`, `TestR_RPM_012_RetentionAndRetiredRoots`; `config`, `TestR_RPM_012_Config`): the retention keeps the current, the
+  three newest and those within the keep; a retired root goes once the keep has passed; the configuration's bounds.
+- Integration `rpmlocal` (`TestR_RPM_012_BuildsUnderLoadAndAStoppedBuild`,
+  `TestR_RPM_005_R_RPM_006_R_RPM_008_R_RPM_011_TheMetadataOfALocalRoot`): fifty uploads in parallel into one root are all listed in one
+  or more generations, fewer builds than uploads; a build stopped before its commit leaves the previous generation served byte for byte;
+  every `revision` is at least 30 s before the database's time and later than the previous one; a superseded `primary` answers `200`
+  within `rpm.metadata_keep`.
 
 ### R-RPM-013 · Deleting a package
 Priority: **P2** · Covers: quader-only
 
-Built (2026-12-17, package RPM-4) but for the rebuild, which is RPM-5's: `handleDelete` of
+Built (2026-12-17, package RPM-4; the rebuild package RPM-5's): `handleDelete` of
 [handlers.go](../../../internal/formats/rpm/handlers.go) and the storage hooks of [hooks.go](../../../internal/formats/rpm/hooks.go);
-unit `TestR_RPM_013_DeleteTrashesAndARestoreKeepsTheNEVRAOnce`, integration `TestR_RPM_009_R_RPM_013_AnUploadDeleteAndRestore`.
+unit `TestR_RPM_013_DeleteTrashesAndARestoreKeepsTheNEVRAOnce`, integration `TestR_RPM_009_R_RPM_013_AnUploadDeleteAndRestore` and, for the
+rebuild, `TestR_RPM_005_R_RPM_006_R_RPM_008_R_RPM_011_TheMetadataOfALocalRoot`.
 
 - `DELETE <repo>/<path>` of a package, by a holder of `delete`, moves it to the trash can (R-STOR-015) and rebuilds its root; a raw
   delete (`/files/`) and a delete of the items API do the same. The delete is journaled, so a restore of a backup withholds it again
@@ -505,15 +571,17 @@ Acceptance criteria:
   answers `409` `rpm_nevra_exists`.
 - Integration `rpmlocal`: after a `DELETE` the path answers `404`, its row is `trashed` and its root marked; a restore serves it again;
   a purge removes the row, and the path then takes other bytes.
-- Integration `rpmlocal` (RPM-5): the next generation's `primary` lacks the package; a restore lists it again.
+- Integration `rpmlocal`: the next generation's `primary` lacks the package; a restore lists it again.
 
 ### R-RPM-014 · What a repository serves
 Priority: **P2** · Covers: quader-only
 
 Built in part (2026-12-17, package RPM-4): the routes of the local class in [routes.go](../../../internal/formats/rpm/routes.go), the
 errors of [errors.go](../../../internal/formats/rpm/errors.go); unit `TestR_RPM_014_ErrorsAreOneLineAndA401OffersBasic`, integration
-`rpmlocal`. Until RPM-5 builds a root, its `repomd.xml`, `.asc` and metadata files answer `404`. The routes of a remote and a virtual
-(`members/`, any other path) come with RPM-6 and RPM-8.
+`rpmlocal`; the metadata and the attached documents (2026-12-17, package RPM-5, `serveGenerated` of
+[handlers.go](../../../internal/formats/rpm/handlers.go), [documents.go](../../../internal/formats/rpm/documents.go)). Until a root's
+first build its `repomd.xml`, `.asc` and metadata files answer `404`. The routes of a remote and a virtual (`members/`, any other path)
+come with RPM-6 and RPM-8.
 
 | Path below `<repo>` | Classes | Route kind | What |
 |---|---|---|---|
@@ -521,7 +589,7 @@ errors of [errors.go](../../../internal/formats/rpm/errors.go); unit `TestR_RPM_
 | `<root>/repodata/repomd.xml.key` | local, virtual | `Computed` | the repository's public keys (R-RPM-006); a remote passes its upstream's file through |
 | `<root>/repodata/<file>` | all | `Download` | a metadata file; immutable when content-addressed (`Cache-Control: max-age=31536000, immutable`) |
 | `<path>/<file>.rpm` | all | `Download`; `Upload` (`PUT`, local and virtual), `Delete` (local) | a package |
-| `<root>/comps.xml`, `modules.yaml`, `updateinfo.xml` | local | `Download`, `Upload`, `Delete` | the attached files (R-RPM-011) |
+| `<root>/comps.xml`, `modules.yaml`, `updateinfo.xml` | all; `PUT` and `DELETE` local | `Metadata`; `Upload`, `Delete` | the attached files (R-RPM-011, Q-RPM-44); `Cache-Control: private, no-cache` |
 | `members/<memberKey>/<path>` | virtual | `Download` | a member's package, by the member's path (R-RPM-019) |
 | `signing-key.asc` | all | `Computed` | local and virtual: the repository's keys; remote: `rpm.upstreamKeys`, `404` without |
 | any other path | remote, virtual | `Download` | a remote passes its upstream's file (a key file at the tree's top, `.treeinfo`, installer images); a virtual answers from its first member that has it |
@@ -536,7 +604,8 @@ Acceptance criteria:
   `rpm_not_found`.
 - Integration `rpmlocal`: a reader without credentials of a private repository gets `401` with the challenge; `media.1/media` answers
   `404`.
-- Integration `rpmlocal` (RPM-5): `HEAD repomd.xml` answers its `Content-Length`.
+- Integration `rpmlocal`: `HEAD repomd.xml` answers its `Content-Length`; `repomd.xml` answers with `Last-Modified` of its `revision`
+  and `Cache-Control: private, no-cache`, a content-addressed file with `immutable`.
 
 ## The remote class
 
@@ -917,12 +986,13 @@ Priority: **P2** · Covers: quader-only
 Built (2026-12-17, package RPM-4) as the format's facts: error shape `text`, no route read with a body, the route kinds of R-RPM-014
 ([format.go](../../../internal/formats/rpm/format.go), the generated row of
 [builtin_formats.json](../../../internal/bastion/settings/builtin_formats.json)); kit check 19 holds them. The signed metadata a Bastion
-passes come with RPM-5.
+passes are RPM-5's (2026-12-17), stated in [bastion.md](../bastion.md) R-BAS-141.
 
 - A Bastion serves an RPM repository as it serves Debian's (R-BAS-055): the signed `repomd.xml` and its `.asc` pass unchanged, so
   clients verify them with the same key; `repomd.xml`, `.asc` and any file of a remote that is no package are `Metadata`,
   `signing-key.asc` and `repomd.xml.key` `Computed`, packages and content-addressed metadata files `Download`. An index path names no
-  package, so only a reader without package patterns is served the metadata.
+  package, so only a reader without package patterns is served the metadata. A Bastion can pair a `repomd.xml` with the signature of
+  the next generation for a short time (H-4016).
 
 ## Tests
 
@@ -958,7 +1028,8 @@ R-API-089 and R-API-090 and their screens R-UI-290 and R-UI-291; the page's rows
 that build RPM: Debian's requirements of keys and index state (R-DEB-014 to R-DEB-018) point at the shared ones and lose their routes
 `…/deb/signing-keys` and `…/deb/index` (RPM-1, RPM-2); R-VULN-003's and R-VULN-009's rows and the default of
 `vulnerabilities.matching.public_upstreams` (RPM-9); R-MAL-016's and R-SIG-044's rows, R-OPS-049's row, R-EP-018's formats (RPM-9,
-RPM-10); bastion.md's section for RPM (RPM-5, with the signed metadata it describes; RPM-4 declared the format's facts, R-RPM-031).
+RPM-10); bastion.md's section for RPM, R-BAS-141 (made by RPM-5, with the signed metadata it describes; RPM-4 declared the format's
+facts, R-RPM-031).
 
 ## Deferred
 
@@ -1592,6 +1663,87 @@ batches without any hook. RPM-5's build of a root starts when the root's `change
 
 **Choice:** (a), as `apk_packages` keeps its rows with its items (Q-APK-25). **Applied in the spec:** R-RPM-013.
 
+### Q-RPM-44 · An attached document is a row of its root, read as metadata
+
+Status: **Decided by the development agent** on 2026-12-17 while building RPM-5 — selected from the options below; it stands until the
+owner objects.
+
+Context: a root's `comps.xml`, `modules.yaml` and `updateinfo.xml` (R-RPM-011) are replaced by a new upload, are no packages, and are
+read by every build of the root. The item store holds a path once per item with a version, a scan and a download count; the platform's
+route matching is class-independent, so one path holds one route of every class.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A row of `rpm_root_files` per root and name with its bytes (at most 16 MiB), its SHA-256 and its upload time; a trigger marks the root; `GET` and `HEAD` are a `Metadata` route of every class, `PUT` an `Upload` and `DELETE` a `Delete` of the local class (chosen) | A build reads the documents in the snapshot that reads the frames; a replace is one upsert; no scan, version or download count, as R-RPM-011 says; a Bastion revalidates the document as it does `repomd.xml` | The bytes live in PostgreSQL; a document is in no backup of the item store, only in the database's |
+| (b) An item at `<root>/<name>`, replaced by a new version | The item store's backup and trash can | A version, a scan and a download count R-RPM-011 rules out; a build reads blobs beside its snapshot |
+
+**Choice:** (a). A remote's and a virtual's documents are RPM-6's and RPM-8's; until then their `GET` answers as an unbuilt root does.
+**Applied in the spec:** R-RPM-011, R-RPM-014.
+
+### Q-RPM-45 · A change of the folder depth is checked and applied in the repository's update
+
+Status: **Decided by the development agent** on 2026-12-17 while building RPM-5 — selected from the options below; it stands until the
+owner objects. It closes H-4011.
+
+Context: `rpm.depth` is a setting of the repository document (R-RPM-002); the platform saves it in one transaction and calls the
+repository hooks inside it. An upload reads the depth when it starts and commits its row later; between the two the depth can change.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A repository hook in the update's transaction takes the repository's row `FOR UPDATE`, refuses with `409 rpm_depth_conflict` (a package above the depth, two live packages of one `<NEVRA>` in a new root, an attached document), or moves every row to its new root with its `primary` entry's location rewritten and enqueues the build; an upload's commit takes the row `FOR KEY SHARE` and refuses with `409 rpm_depth_conflict` when the depth it read is not the row's (chosen) | The setting and the rows change together or not at all; no build reads a half-moved repository; a key share lock does not conflict with the claims' updates of the row, so uploads do not wait for each other | The update holds the row while it rewrites every package's row (H-4012) |
+| (b) A job moves the rows after the setting is saved | The update answers at once | Between the save and the job the rows lie in roots of the old depth: builds of that time publish roots nobody asked for, and a refusal comes after the setting already changed |
+| (c) Refuse a change of the depth while the repository holds packages | No move at all | A repository grown at depth 0 cannot split by release and architecture without re-uploading every package |
+
+**Choice:** (a). The attached documents are refused rather than moved, because a group file of `el10/x86_64` is not the group file of
+`el10`. **Applied in the spec:** R-RPM-002, R-RPM-009.
+
+### Q-RPM-46 · A root that a change of the depth left is retired, then dropped
+
+Status: **Decided by the development agent** on 2026-12-17 while building RPM-5 — selected from the options below; it stands until the
+owner objects.
+
+Context: after a change of the depth (Q-RPM-45) the old roots hold no packages; clients whose `baseurl` names them have not been changed
+yet, and a client that read an old `repomd.xml` still fetches what it names.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The build marks the old root retired and keeps its last generation served for `rpm.metadata_keep`; then one publication removes its files and its row; the index state lists only the roots at the depth (chosen) | A client reading the old root during the change finishes; the retention of R-RPM-012 is the one rule; nothing stays for ever | The old root serves metadata of packages that moved for up to `rpm.metadata_keep` |
+| (b) Remove the old roots' files in the build that publishes the new ones | Nothing stale is served | A client between `repomd.xml` and its files fails at once |
+| (c) Keep the old roots until an administrator removes them | Old clients keep working | Stale metadata without an end; a second place to clean up |
+
+**Choice:** (a). A root at the depth that has no package and no document left publishes an empty generation instead, so `dnf` sees an
+empty repository rather than a `404`. **Applied in the spec:** R-RPM-002, R-RPM-012.
+
+### Q-RPM-47 · A build publishes each root in a snapshot and a transaction of its own
+
+Status: **Decided by the development agent** on 2026-12-17 while building RPM-5 — selected from the options below; it stands until the
+owner objects.
+
+Context: Debian's build reads every due suite in one `REPEATABLE READ` snapshot and publishes them in one transaction (R-DEB-010).
+An RPM repository's roots are independent repositories for a client: each `.repo` names one root, and no file is shared between roots.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The build lists the due roots, then reads, renders, signs and publishes each root in a snapshot and a transaction of its own (chosen) | A snapshot is held only while one root's rows are read, never across a render or a signature; a root that fails keeps its generation and the others publish; a large root does not delay a small one's commit | Two roots of one build publish at slightly different times, which no client can see |
+| (b) One snapshot and one transaction per build, as Debian's | One commit | The snapshot spans every root's read; one failing root holds every other root back |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-012.
+
+### Q-RPM-48 · `modules.yaml` takes module translations as well
+
+Status: **Decided by the development agent** on 2026-12-17 while building RPM-5 — selected from the options below; it stands until the
+owner objects.
+
+Context: R-RPM-011 named three kinds of module document; libmodulemd, which writes and reads `modules.yaml` for dnf, knows a fourth,
+`modulemd-translations` [I], and the merge of a virtual keys it (Q-RPM-39).
+
+| Option | For | Against |
+|---|---|---|
+| (a) `modulemd`, `modulemd-defaults`, `modulemd-obsoletes` and `modulemd-translations` (chosen) | A file libmodulemd writes is taken; the merge of a virtual reads every kind a local root serves | — |
+| (b) The three kinds R-RPM-011 named | — | A distribution's `modules.yaml` with translations is refused |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-011.
+
 ## What this does not cover
 
 ### H-4000 · A client whose key file is older than the promotion fails until it fetches the key
@@ -1654,9 +1806,16 @@ syncing; the remote's state shows the `revision`'s age.
 ### H-4011 · A change of the folder depth is taken without its check
 
 Component: the folder depth (R-RPM-002). Subject: a local repository whose `rpm.depth` an administrator raises while packages lie above
-the new depth. Live since RPM-4: the format has no hook on a change of a repository's settings, so the change is saved without the `409
-rpm_depth_conflict` of R-RPM-002, and such a package lies in no root; once RPM-5 builds roots it is listed in no metadata. What makes it
-real: a raise of the depth on a repository with packages; lowering it, or setting it before the first upload, loses nothing.
+the new depth. **Closed on 2026-12-17** by package RPM-5: a repository hook checks the change in the update's transaction and refuses it
+with `409 rpm_depth_conflict` (Q-RPM-45).
+
+### H-4012 · A change of the folder depth holds the repository while it moves every row
+
+Component: the change of the depth (R-RPM-002, Q-RPM-45). Subject: a local repository with many packages whose `rpm.depth` changes. The
+update's transaction rewrites every package's row, 500 per statement with each `primary` entry decompressed and compressed again, while
+it holds the repository's row `FOR UPDATE`: uploads to the repository wait for it, and a statement that outlasts the request's
+statement timeout rolls the whole update back, which then changes nothing. Live since RPM-5. Not measured; a few thousand rows take seconds [I]. What makes it real: a
+change of the depth on a repository of tens of thousands of packages while a CI uploads into it.
 
 ### H-4013 · Weak dependencies in rpm's form before 4.12 are not read
 
@@ -1678,3 +1837,19 @@ and RPM-8 land. What makes it real: a repository built by another tool; the dist
 Component: the merge of groups (R-RPM-020, Q-RPM-40). Subject: a virtual over a local member that defines a group a remote member also
 defines (`core`, `standard`): the first member's group is served whole, so `dnf group install` installs the packages of one member's
 list. Live once RPM-8 lands. What makes it real: a team that adds its packages to a distribution's group instead of a group of its own.
+
+### H-4016 · Through a Bastion a `repomd.xml` can meet the signature of another generation
+
+Component: the Bastion's documents ([bastion.md](../bastion.md) R-BAS-141, R-BAS-023). Subject: a client of a root that a build publishes
+while the client reads it through a Bastion. `repomd.xml` and `repomd.xml.asc` are two documents, each kept for
+`bastion.cache.metadata_revalidate_after` (1 minute by default) from the time it was filled; a Bastion that filled one before a build's
+commit and the other after it serves a pair whose signature does not verify, and dnf refuses the root until both are revalidated. H-4005
+is the same pairing at the main installation, there between two requests; at a Bastion it lasts up to the revalidation period. Live since
+RPM-5. What makes it real: a root that changes every few minutes, read through a Bastion by many clients.
+
+### H-4017 · A build holds one root's metadata in memory
+
+Component: the build (R-RPM-012). Subject: a root of many packages. A build reads the root's frames, renders its three files and hands
+them to the publication port in memory: about 15 MB for 10,000 packages and 150 MB for 100,000 [I], beside the replica's other work.
+Live since RPM-5. Not measured. What makes it real: a root of 100,000 packages on a replica with a tight memory limit; roots by release
+and architecture keep each small (H-4008).

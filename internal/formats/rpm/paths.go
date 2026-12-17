@@ -4,6 +4,8 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/guided-traffic/quader/internal/formats/rpm/build"
+	"github.com/guided-traffic/quader/internal/formats/rpm/repodata"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmver"
 	"github.com/guided-traffic/quader/internal/qname"
 )
@@ -33,7 +35,7 @@ const (
 	maxDirs         = 16
 
 	// MaxDepth is the largest folder depth a local repository takes (R-RPM-002).
-	MaxDepth = 8
+	MaxDepth = build.MaxDepth
 )
 
 // pathKind is what a path of an RPM repository is.
@@ -48,6 +50,9 @@ const (
 	kindKey
 	// kindMember is `members/<memberKey>/<path>` (R-RPM-019).
 	kindMember
+	// kindDocument is comps.xml, modules.yaml or updateinfo.xml outside repodata/ and members/: in a local repository an attached
+	// document of the root it lies in (R-RPM-011).
+	kindDocument
 	// kindOther is any other file: a remote passes it through, a virtual answers it from a member (R-RPM-014).
 	kindOther
 )
@@ -97,10 +102,18 @@ func parsePath(p string) (rpmPath, bool) {
 		return rpmPath{}, false
 	case strings.HasSuffix(out.file, packageExt) && len(out.file) > len(packageExt):
 		out.kind = kindPackage
+	case isDocumentName(out.file):
+		out.kind = kindDocument
 	default:
 		out.kind = kindOther
 	}
 	return out, true
+}
+
+// isDocumentName reports whether a file name is one of a root's attached documents (R-RPM-011).
+func isDocumentName(file string) bool {
+	_, ok := repodata.AttachedKindOf(file)
+	return ok
 }
 
 // inRepodata reports whether a segment of segs is repodata.
@@ -136,11 +149,7 @@ func alnum(c byte) bool { return c >= '0' && c <= '9' || c >= 'a' && c <= 'z' ||
 // rootOf cuts the directory of a package at the folder depth (R-RPM-002): the root is its first depth directories, href the rest of
 // the path below it, as primary's location names it. ok is false for a package above the depth.
 func rootOf(p rpmPath, depth int) (root, href string, ok bool) {
-	dirs := len(p.segs) - 1
-	if dirs < depth {
-		return "", "", false
-	}
-	return strings.Join(p.segs[:depth], "/"), strings.Join(p.segs[depth:], "/"), true
+	return build.RootOf(p.path(), depth)
 }
 
 // hashedName reports whether a metadata file's name carries its SHA-256 (`<64 hex>-<type>.<ext>`), the content-addressed names of

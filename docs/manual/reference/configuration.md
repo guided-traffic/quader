@@ -797,6 +797,19 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 
 </details>
 
+## `rpm`
+
+<details>
+<summary>3 keys</summary>
+
+| Key and variable | Type and default | Description |
+|---|---|---|
+| `rpm.index_delay` `QUADER_RPM_INDEX_DELAY` | duration, 1s to 60s; default `2s` | Time a change of a metadata root waits before the build of its metadata starts, so a burst of uploads is one build. The delay bound of an upload to its published metadata is this value plus 5 s (jobs.poll\_interval more while Valkey is unavailable). |
+| `rpm.index_wait_max` `QUADER_RPM_INDEX_WAIT_MAX` | duration, 1s to 120s; default `30s` | The longest wait of an index state read with waitFor on an RPM repository; a longer request answers with the state it has reached. The wait ends at nine tenths of api.handler\_timeout at the latest, so the read answers before that bound cuts it off. |
+| `rpm.metadata_keep` `QUADER_RPM_METADATA_KEEP` | duration, 10m to 168h; default `1h` | How long a superseded generation's metadata files stay, and a root a change of the folder depth left, so that a client that read an older repomd.xml still fetches what it names; the three newest generations stay whatever their age. |
+
+</details>
+
 ## `runtime`
 
 <details>

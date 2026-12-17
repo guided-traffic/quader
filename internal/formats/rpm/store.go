@@ -8,13 +8,14 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/rpm/rows"
 )
 
-// Store is the format's data port (Q-ARCH-193): the tables rpm_packages and rpm_roots, implemented by internal/formatdata/rpm and bound
-// by the composition root. The hooks write through it in the item's transaction; the handlers and the screens read through it. Where a
-// method takes a transaction, a nil one reads in a transaction of its own.
+// Store is the format's data port (Q-ARCH-193): the tables rpm_packages, rpm_roots and rpm_root_files, implemented by
+// internal/formatdata/rpm and bound by the composition root. The hooks write through it in the item's transaction; the handlers and the
+// screens read through it. Where a method takes a transaction, a nil one reads in a transaction of its own.
 //
-// Every change of what a root lists raises the root's change_seq, the mark the index build (R-RPM-012, package RPM-5) reads: a live row
-// written, trashed, restored or removed for good with its item. The store does it for every writer, the foreign key's cascade from the
-// items included (migration 00299's triggers), so no caller can forget it.
+// Every change of what a root lists raises the root's change_seq, the mark the index build (R-RPM-012) reads: a live row written,
+// trashed, restored or removed for good with its item, an attached document written or removed. The store does it for every writer, the
+// foreign key's cascade from the items included (the triggers of migrations 00299 and 00302), and each of its writes enqueues the build
+// at the commit, so no caller can forget either.
 type Store interface {
 	// Package reads the row of a path in any state, without its frames; found is false for a path that holds no package.
 	Package(ctx context.Context, tx formats.Tx, repoID int64, path string) (p rows.Package, found bool, err error)
@@ -37,6 +38,18 @@ type Store interface {
 	StoredVersions(ctx context.Context, repoID int64, name string, limit int) ([]string, error)
 	// RecordPublished records package.published of a publish in tx.
 	RecordPublished(ctx context.Context, tx formats.Tx, p rows.Published) error
+	// RootSeq hands got the change_seq a root holds at the commit of tx, read in its pre-commit step: what an upload answers and a client
+	// waits on (R-RPM-012, R-API-090).
+	RootSeq(ctx context.Context, tx formats.Tx, repoID int64, root string, got func(changeSeq int64)) error
+	// LockDepth reads the repository's folder depth in tx under a share lock of its row, so that a change of the depth cannot overtake
+	// the write (Q-RPM-45).
+	LockDepth(ctx context.Context, tx formats.Tx, repoID int64) (int, error)
+	// Document reads an attached document of a root (R-RPM-011); found is false for a root that holds none of the name.
+	Document(ctx context.Context, repoID int64, root, name string) (d rows.Document, found bool, err error)
+	// PutDocument writes or replaces an attached document of a root in tx; created is false for a replacement.
+	PutDocument(ctx context.Context, tx formats.Tx, repoID int64, root, name string, body []byte) (created bool, err error)
+	// DeleteDocument removes an attached document of a root in tx; found is false for a root that holds none of the name.
+	DeleteDocument(ctx context.Context, tx formats.Tx, repoID int64, root, name string) (found bool, err error)
 }
 
 // KeyStore is the part of the data port that reads the repository's public signing keys from the platform's custody (R-REPO-080): the

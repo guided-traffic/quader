@@ -11,6 +11,7 @@ import (
 	apkformat "github.com/guided-traffic/quader/internal/formats/apk"
 	debformat "github.com/guided-traffic/quader/internal/formats/deb"
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
+	rpmformat "github.com/guided-traffic/quader/internal/formats/rpm"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/packages"
@@ -55,6 +56,9 @@ func (a *App) indexStates() map[string]v1.IndexStateService {
 	}
 	if st, ok := a.apkStore(); ok {
 		out[string(apkformat.ID)] = apkIndex{st: st, max: a.cfg.Apk.IndexWaitMax}
+	}
+	if st, ok := a.rpmStore(); ok {
+		out[string(rpmformat.ID)] = rpmIndex{st: st, max: a.cfg.RPM.IndexWaitMax}
 	}
 	if len(out) == 0 {
 		return nil

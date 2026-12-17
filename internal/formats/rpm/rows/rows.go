@@ -1,7 +1,10 @@
 // Package rows holds the values that cross the data port of the rpm format (Q-ARCH-193): the row of a package a local repository took
-// with its rendered frames (formats/rpm.md R-RPM-005, R-RPM-009) and the event of a publish. It is a leaf: the standard library only, so
-// that internal/formatdata/rpm and the format share the types without importing each other.
+// with its rendered frames (formats/rpm.md R-RPM-005, R-RPM-009), a root's attached document and index state (R-RPM-011, R-RPM-012) and
+// the event of a publish. It is a leaf: the standard library only, so that internal/formatdata/rpm and the format share the types
+// without importing each other.
 package rows
+
+import "time"
 
 // The states of a row: live, or with its file in the trash can (R-RPM-013). A file removed for good takes its row with it.
 const (
@@ -51,3 +54,23 @@ type Published struct {
 
 // ShadowPair names a virtual repository and its remote member, both "<project>/<key>".
 type ShadowPair struct{ Virtual, Remote string }
+
+// Document is an attached document of a root (R-RPM-011): comps.xml, modules.yaml or updateinfo.xml as uploaded.
+type Document struct {
+	Body   []byte
+	SHA256 [32]byte
+	// UploadedAt is the time of the upload that wrote it, the Last-Modified it is served with.
+	UploadedAt time.Time
+}
+
+// Root is a metadata root of a local repository with its index state (R-RPM-012, R-API-090).
+type Root struct {
+	// Root is the root's directory, "" for the depth 0.
+	Root                            string
+	ChangeSeq, BuiltSeq, Generation int64
+	// PublishedAt is the time the published generation is dated with (repomd.xml's revision); nil before the first build.
+	PublishedAt *time.Time
+	State       string
+	Reason      string
+	SignedBy    []string
+}

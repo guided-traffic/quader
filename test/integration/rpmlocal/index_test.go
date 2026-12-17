@@ -1,0 +1,428 @@
+//go:build integration
+
+package rpmlocal
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"encoding/xml"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"regexp"
+	"slices"
+	"strconv"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/klauspost/compress/zstd"
+
+	"github.com/guided-traffic/quader/internal/formats/rpm/rpmtest"
+	"github.com/guided-traffic/quader/internal/openpgp"
+	"github.com/guided-traffic/quader/test/integration/testenv"
+)
+
+const root = "el10/x86_64"
+
+func (e *env) api(path string) string {
+	return "/api/v1/projects/" + project + "/repositories/" + repo + path
+}
+
+// unit is a root as the shared index state answers it (R-API-090).
+type unit struct {
+	Unit         string   `json:"unit"`
+	ChangeSeq    int64    `json:"changeSeq"`
+	PublishedSeq int64    `json:"publishedSeq"`
+	Generation   int64    `json:"generation"`
+	State        string   `json:"state"`
+	Reason       string   `json:"reason"`
+	SignedBy     []string `json:"signedBy"`
+}
+
+// units reads the index state, waiting for the root r to reach seq when r is set.
+func (e *env) units(r string, seq int64) []unit {
+	e.t.Helper()
+	p := "/index"
+	if r != "" {
+		p += "?waitFor=" + url.QueryEscape(r+":"+strconv.FormatInt(seq, 10))
+	}
+	a := e.st.Do(e.r, http.MethodGet, e.api(p), e.tokC, nil)
+	if a.Status != http.StatusOK {
+		e.t.Fatalf("index state = %d %s", a.Status, a.Body)
+	}
+	var body struct{ Units []unit }
+	if err := json.Unmarshal(a.Body, &body); err != nil {
+		e.t.Fatal(err)
+	}
+	return body.Units
+}
+
+// waitRoot waits until the root has published its current change_seq and returns its unit; a failed build ends the test.
+func (e *env) waitRoot(r string) unit {
+	e.t.Helper()
+	seq := e.changeSeq(r)
+	for range 10 {
+		for _, u := range e.units(r, seq) {
+			if u.Unit == r && u.PublishedSeq >= seq {
+				return u
+			}
+			if u.Unit == r && u.State == "failed" {
+				e.t.Fatalf("%s failed: %+v", r, u)
+			}
+		}
+	}
+	e.t.Fatalf("%s did not publish change %d", r, seq)
+	return unit{}
+}
+
+// repomd is a root's repomd.xml as a client reads it.
+type repomd struct {
+	Revision int64 `xml:"revision"`
+	Data     []struct {
+		Type     string `xml:"type,attr"`
+		Checksum string `xml:"checksum"`
+		Location struct {
+			Href string `xml:"href,attr"`
+		} `xml:"location"`
+	} `xml:"data"`
+}
+
+func (m repomd) href(typ string) string {
+	for _, d := range m.Data {
+		if d.Type == typ {
+			return d.Location.Href
+		}
+	}
+	return ""
+}
+
+// metadata reads a root's repomd.xml, checks its signature against signing-key.asc and every file it names against its checksum.
+func (e *env) metadata(r string) (repomd, []byte) {
+	e.t.Helper()
+	a := e.get(e.tokC, r+"/repodata/repomd.xml")
+	if a.Status != http.StatusOK || a.Header.Get("Cache-Control") != "private, no-cache" || a.Header.Get("Last-Modified") == "" {
+		e.t.Fatalf("%s/repodata/repomd.xml = %d %v", r, a.Status, a.Header)
+	}
+	var m repomd
+	if err := xml.Unmarshal(a.Body, &m); err != nil {
+		e.t.Fatal(err)
+	}
+	sig := e.get(e.tokC, r+"/repodata/repomd.xml.asc")
+	if _, err := openpgp.VerifyDetached(a.Body, sig.Body, e.certs(), e.dbNow(), openpgp.DefaultLimits()); err != nil {
+		e.t.Fatalf("repomd.xml.asc of %s: %v", r, err)
+	}
+	for _, d := range m.Data {
+		f := e.get(e.tokC, r+"/"+d.Location.Href)
+		sum := sha256.Sum256(f.Body)
+		if f.Status != http.StatusOK || hex.EncodeToString(sum[:]) != d.Checksum || f.Header.Get("Cache-Control") != "private, max-age=31536000, immutable" {
+			e.t.Fatalf("%s/%s = %d, checksum %x, %q", r, d.Location.Href, f.Status, sum, f.Header.Get("Cache-Control"))
+		}
+	}
+	return m, a.Body
+}
+
+var locationRE = regexp.MustCompile(`<location href="([^"]+)"/>`)
+
+// listed are the hrefs a root's current primary lists, sorted.
+func (e *env) listed(r string) []string {
+	e.t.Helper()
+	m, _ := e.metadata(r)
+	a := e.get(e.tokC, r+"/"+m.href("primary"))
+	zr, err := zstd.NewReader(bytes.NewReader(a.Body))
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	defer zr.Close()
+	doc, err := io.ReadAll(zr)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	var out []string
+	for _, s := range locationRE.FindAllSubmatch(doc, -1) {
+		out = append(out, string(s[1]))
+	}
+	slices.Sort(out)
+	return out
+}
+
+func (e *env) dbNow() time.Time {
+	e.t.Helper()
+	return time.Unix(e.st.Number(`SELECT extract(epoch from now())::bigint`), 0).UTC()
+}
+
+// certs are the certificates signing-key.asc serves.
+func (e *env) certs() []openpgp.Certificate {
+	e.t.Helper()
+	a := e.get(e.tokC, "signing-key.asc")
+	cs, err := openpgp.ParseCertificates(a.Body, e.dbNow(), openpgp.DefaultLimits())
+	if a.Status != http.StatusOK || err != nil {
+		e.t.Fatalf("signing-key.asc = %d: %v", a.Status, err)
+	}
+	return cs
+}
+
+// verifiesWith reports whether a root's repomd.xml.asc verifies with the certificate c alone.
+func (e *env) verifiesWith(r string, c openpgp.Certificate) bool {
+	e.t.Helper()
+	md, sig := e.get(e.tokC, r+"/repodata/repomd.xml"), e.get(e.tokC, r+"/repodata/repomd.xml.asc")
+	_, err := openpgp.VerifyDetached(md.Body, sig.Body, []openpgp.Certificate{c}, e.dbNow(), openpgp.DefaultLimits())
+	return err == nil
+}
+
+func small(name string) []byte {
+	return rpmtest.Build(rpmtest.Spec{Name: name, Version: "1.0", Release: "1", Arch: "noarch", Summary: name})
+}
+
+// TestR_RPM_005_R_RPM_006_R_RPM_008_R_RPM_011_TheMetadataOfALocalRoot: without a primary key an upload publishes nothing and the root
+// says no_signing_key; with it a build lists the packages of the root at any depth below it in files named by their SHA-256, signs
+// repomd.xml by the primary key, dated at least 30 s before the database's time and later than the previous revision; repomd.xml.key is
+// signing-key.asc; HEAD answers the length; a group file is listed as group and group_zst, an advisory file until it is deleted, a
+// module file of another kind is refused; a deleted package leaves the next primary and a restore lists it again; a superseded primary
+// stays readable; a next key is served beside the primary while the primary alone signs, and after its promotion the new primary signs
+// (R-RPM-005, R-RPM-006, R-RPM-008, R-RPM-011, R-RPM-012, R-RPM-013, R-RPM-014). One installation, packages of a few hundred bytes.
+func TestR_RPM_005_R_RPM_006_R_RPM_008_R_RPM_011_TheMetadataOfALocalRoot(t *testing.T) {
+	e := newEnv(t)
+	const hello, world = root + "/hello-1.0-1.noarch.rpm", root + "/sub/dir/world-1.0-1.noarch.rpm"
+
+	t.Run("without a primary key nothing is published", func(t *testing.T) {
+		e := e.at(t)
+		status(t, e.put(e.tokA, world, small("world")), http.StatusCreated, "")
+		a := e.put(e.tokA, hello, small("hello"))
+		status(t, a, http.StatusCreated, "")
+		var ans struct{ ChangeSeq int64 }
+		if err := json.Unmarshal(a.Body, &ans); err != nil || ans.ChangeSeq != e.changeSeq(root) {
+			t.Fatalf("the answer %s, want the root's change_seq %d", a.Body, e.changeSeq(root))
+		}
+		var u unit
+		for range 40 {
+			if us := e.units("", 0); len(us) == 1 && us[0].State == "failed" {
+				u = us[0]
+				break
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		if u.Reason != "no_signing_key" {
+			t.Fatalf("the root's state %+v, want failed with no_signing_key", u)
+		}
+		status(t, e.get(e.tokC, root+"/repodata/repomd.xml"), http.StatusNotFound, "not_found")
+	})
+
+	var first repomd
+	t.Run("a build lists the root's packages and signs repomd.xml by the primary key", func(t *testing.T) {
+		e := e.at(t)
+		e.primaryKey()
+		u := e.waitRoot(root)
+		if u.State != "current" || len(u.SignedBy) != 1 {
+			t.Fatalf("the root's state %+v", u)
+		}
+		if got := e.listed(root); !slices.Equal(got, []string{"hello-1.0-1.noarch.rpm", "sub/dir/world-1.0-1.noarch.rpm"}) {
+			t.Fatalf("primary lists %v", got)
+		}
+		var body []byte
+		first, body = e.metadata(root)
+		if now := e.dbNow().Unix(); first.Revision > now-30 {
+			t.Errorf("the revision %d is not 30 s before the database's time %d", first.Revision, now)
+		}
+		key, asc := e.get(e.tokC, root+"/repodata/repomd.xml.key"), e.get(e.tokC, "signing-key.asc")
+		if !bytes.Equal(key.Body, asc.Body) {
+			t.Error("repomd.xml.key is not signing-key.asc")
+		}
+		head := e.send(http.MethodHead, base+root+"/repodata/repomd.xml", e.tokC, nil)
+		if head.Status != http.StatusOK || head.Header.Get("Content-Length") != strconv.Itoa(len(body)) {
+			t.Errorf("HEAD repomd.xml = %d, Content-Length %q, want %d", head.Status, head.Header.Get("Content-Length"), len(body))
+		}
+	})
+
+	comps := []byte("<?xml version=\"1.0\"?>\n<comps><group><id>core</id><packagelist><packagereq>hello</packagereq></packagelist></group></comps>\n")
+	t.Run("documents and a delete are listed in the next generation", func(t *testing.T) {
+		e := e.at(t)
+		updates := []byte("<?xml version=\"1.0\"?>\n<updates><update type=\"bugfix\"><id>Q-1</id></update></updates>\n")
+		status(t, e.put(e.tokA, root+"/comps.xml", comps), http.StatusCreated, "")
+		status(t, e.put(e.tokA, root+"/updateinfo.xml", updates), http.StatusCreated, "")
+		status(t, e.put(e.tokA, root+"/modules.yaml", []byte("---\ndocument: other\nversion: 1\n")), http.StatusUnprocessableEntity, "rpm_document_invalid")
+		status(t, e.send(http.MethodDelete, base+hello, e.tokA, nil), http.StatusNoContent, "")
+		e.waitRoot(root)
+		m, _ := e.metadata(root)
+		if m.href("group") == "" || m.href("group_zst") == "" || m.href("updateinfo") == "" || m.Revision <= first.Revision {
+			t.Fatalf("repomd.xml names %+v at revision %d after %d", m.Data, m.Revision, first.Revision)
+		}
+		if g := e.get(e.tokC, root+"/"+m.href("group")); !bytes.Equal(g.Body, comps) {
+			t.Error("the group file is not the uploaded comps.xml")
+		}
+		if got := e.listed(root); !slices.Equal(got, []string{"sub/dir/world-1.0-1.noarch.rpm"}) {
+			t.Fatalf("after the delete primary lists %v", got)
+		}
+	})
+
+	t.Run("a restore lists the package again, a deleted document goes", func(t *testing.T) {
+		e := e.at(t)
+		status(t, e.send(http.MethodDelete, base+root+"/updateinfo.xml", e.tokA, nil), http.StatusNoContent, "")
+		if a := e.st.Do(e.r, http.MethodPost, "/api/v1/trash-can/restorations", e.admin, map[string]any{"operationId": e.operation()}); a.Status != http.StatusOK {
+			t.Fatalf("the restore: %d %s", a.Status, a.Body)
+		}
+		e.waitRoot(root)
+		if m, _ := e.metadata(root); m.href("updateinfo") != "" || m.href("group") == "" {
+			t.Fatalf("repomd.xml names %+v", m.Data)
+		}
+		if got := e.listed(root); len(got) != 2 {
+			t.Fatalf("after the restore primary lists %v", got)
+		}
+		status(t, e.get(e.tokC, root+"/"+first.href("primary")), http.StatusOK, "")
+	})
+
+	t.Run("a next key is announced, then promoted", func(t *testing.T) {
+		e := e.at(t)
+		old := e.certs()
+		if a, cut := e.st.DoSetup(e.r, http.MethodPost, keys, e.admin, map[string]any{"generate": true}); !testenv.SetupDone(t, a, cut, "signing_key_state") {
+			t.Fatalf("create the next key: %d %s", a.Status, a.Body)
+		}
+		e.waitRoot(root)
+		both := e.certs()
+		if len(old) != 1 || len(both) != 2 {
+			t.Fatalf("signing-key.asc holds %d keys before and %d after the next key, want 1 and 2", len(old), len(both))
+		}
+		next := both[slices.IndexFunc(both, func(c openpgp.Certificate) bool { return c.Fingerprint != old[0].Fingerprint })]
+		if !e.verifiesWith(root, old[0]) || e.verifiesWith(root, next) {
+			t.Fatal("while the next key is announced the primary alone signs")
+		}
+		if key := e.get(e.tokC, root+"/repodata/repomd.xml.key"); !bytes.Equal(key.Body, e.get(e.tokC, "signing-key.asc").Body) {
+			t.Error("repomd.xml.key is not signing-key.asc")
+		}
+		if a, cut := e.st.DoSetup(e.r, http.MethodPost, keys+"/promote", e.admin, nil); !testenv.SetupDone(t, a, cut, "signing_key_state") {
+			t.Fatalf("promote: %d %s", a.Status, a.Body)
+		}
+		e.waitRoot(root)
+		if !e.verifiesWith(root, next) || e.verifiesWith(root, old[0]) {
+			t.Fatal("after the promotion the new primary alone signs")
+		}
+	})
+}
+
+// TestR_RPM_012_BuildsUnderLoadAndAStoppedBuild: fifty uploads in parallel into one root are all listed after fewer builds than
+// uploads; a build stopped before its commit leaves the previous generation served byte for byte and its retry publishes (R-RPM-012).
+// One installation, fifty-one packages of a few hundred bytes.
+func TestR_RPM_012_BuildsUnderLoadAndAStoppedBuild(t *testing.T) {
+	e := newEnv(t)
+	e.primaryKey()
+
+	t.Run("fifty uploads in parallel are fewer builds", func(t *testing.T) {
+		e := e.at(t)
+		var wg sync.WaitGroup
+		errs := make(chan error, 50)
+		for i := range 50 {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				name := fmt.Sprintf("p%02d", i)
+				if a := e.send(http.MethodPut, base+root+"/"+name+"-1.0-1.noarch.rpm", e.tokA, small(name)); a.Status != http.StatusCreated {
+					errs <- fmt.Errorf("%s: %d %s", name, a.Status, a.Body)
+				}
+			}()
+		}
+		wg.Wait()
+		close(errs)
+		for err := range errs {
+			t.Fatal(err)
+		}
+		u := e.waitRoot(root)
+		if got := e.listed(root); len(got) != 50 {
+			t.Fatalf("primary lists %d packages, want 50", len(got))
+		}
+		if u.Generation >= 50 {
+			t.Errorf("%d generations for fifty uploads", u.Generation)
+		}
+	})
+
+	t.Run("a stopped build leaves the previous generation", func(t *testing.T) {
+		e := e.at(t)
+		_, before := e.metadata(root)
+		x := e.r.App.RPMIndexer()
+		if x == nil {
+			t.Fatal("no index builder is bound")
+		}
+		var mu sync.Mutex
+		stopped := 0
+		read := make(chan struct{})
+		var once sync.Once
+		x.BeforeCommit = func(string) error {
+			mu.Lock()
+			first := stopped == 0
+			stopped++
+			mu.Unlock()
+			if first {
+				return errors.New("injected fault")
+			}
+			<-read
+			return nil
+		}
+		t.Cleanup(func() {
+			once.Do(func() { close(read) })
+			x.BeforeCommit = nil
+		})
+		status(t, e.put(e.tokA, root+"/late-1.0-1.noarch.rpm", small("late")), http.StatusCreated, "")
+		for deadline := time.Now().Add(30 * time.Second); time.Now().Before(deadline); time.Sleep(200 * time.Millisecond) {
+			mu.Lock()
+			n := stopped
+			mu.Unlock()
+			if n > 0 {
+				break
+			}
+		}
+		if now := e.get(e.tokC, root+"/repodata/repomd.xml"); !bytes.Equal(now.Body, before) {
+			t.Error("repomd.xml changed although the build stopped before its commit")
+		}
+		once.Do(func() { close(read) })
+		e.waitRoot(root)
+		if got := e.listed(root); len(got) != 51 {
+			t.Errorf("after the retry primary lists %d packages", len(got))
+		}
+	})
+}
+
+// TestR_RPM_002_AChangeOfTheFolderDepth: a depth above which a package lies is refused naming how many; a depth that every package
+// allows moves them to the new roots, which the next build lists, and the old root's files stay until rpm.metadata_keep has passed
+// (R-RPM-002, R-RPM-012). One installation, two packages of a few hundred bytes.
+func TestR_RPM_002_AChangeOfTheFolderDepth(t *testing.T) {
+	e := newEnv(t)
+	e.primaryKey()
+	status(t, e.put(e.tokA, root+"/hello-1.0-1.noarch.rpm", small("hello")), http.StatusCreated, "")
+	status(t, e.put(e.tokA, root+"/sub/dir/world-1.0-1.noarch.rpm", small("world")), http.StatusCreated, "")
+	e.waitRoot(root)
+	depth := func(d int) testenv.Answer {
+		return e.st.Do(e.r, http.MethodPatch, e.api(""), e.admin, map[string]any{"rpm": map[string]any{"depth": d}},
+			"Content-Type", "application/merge-patch+json", "If-Match", "*")
+	}
+
+	a := depth(3)
+	if a.Status != http.StatusConflict || !bytes.Contains(a.Body, []byte("rpm_depth_conflict")) || !bytes.Contains(a.Body, []byte("1 package lies above the depth 3")) {
+		t.Fatalf("depth 3 = %d %s", a.Status, a.Body)
+	}
+	if a := depth(1); a.Status != http.StatusOK {
+		t.Fatalf("depth 1 = %d %s", a.Status, a.Body)
+	}
+	e.waitRoot("el10")
+	if got := e.listed("el10"); !slices.Equal(got, []string{"x86_64/hello-1.0-1.noarch.rpm", "x86_64/sub/dir/world-1.0-1.noarch.rpm"}) {
+		t.Fatalf("el10's primary lists %v", got)
+	}
+	status(t, e.get(e.tokC, root+"/repodata/repomd.xml"), http.StatusOK, "")
+	if us := e.units("", 0); len(us) != 1 || us[0].Unit != "el10" {
+		t.Fatalf("the index state lists %+v, want el10 alone", us)
+	}
+
+	// rpm.metadata_keep passes for the old root; a reindex ends it.
+	e.st.Exec(`UPDATE rpm_roots SET retired_at = now() - interval '2 hours' WHERE retired_at IS NOT NULL`)
+	if a := e.st.Do(e.r, http.MethodPost, e.api("/reindex"), e.admin, nil); a.Status >= 300 {
+		t.Fatalf("reindex = %d %s", a.Status, a.Body)
+	}
+	for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline); time.Sleep(250 * time.Millisecond) {
+		if e.get(e.tokC, root+"/repodata/repomd.xml").Status == http.StatusNotFound {
+			return
+		}
+	}
+	t.Fatal("the old root's repomd.xml is still served after rpm.metadata_keep")
+}

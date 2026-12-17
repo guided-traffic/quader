@@ -4,19 +4,19 @@ What every format that builds its index from rows shares, and what stays the for
 [R-REPO-081](../spec/repositories-and-proxy.md#r-repo-081--index-builds-of-a-format-that-builds-its-index),
 [R-API-090](../spec/api-and-ui.md#r-api-090--the-index-state-of-a-repository) and
 [R-UI-291](../spec/api-and-ui.md#r-ui-291--the-index-panel); the decisions are Q-REPO-645 to Q-REPO-648 and Q-UI-2318 to Q-UI-2320.
-Debian ([deb.md](deb.md#publication-builds-and-the-reindex), one unit per suite) and Alpine ([apk.md](apk.md#the-indexes-and-the-key),
-one unit per architecture directory) build their index on it; their signing keys are [repokeys.md](repokeys.md).
+Debian ([deb.md](deb.md#publication-builds-and-the-reindex), one unit per suite), Alpine ([apk.md](apk.md#the-indexes-and-the-key),
+one unit per architecture directory) and RPM ([rpm.md](rpm.md#the-build), one unit per metadata root) build their index on it; their signing keys are [repokeys.md](repokeys.md).
 
 ```mermaid
 flowchart TB
   CH["a change's transaction<br/>(upload, delete, key change)"] -->|Raiser.Add| F[indexjob frame]
   F -->|pre-commit: raise units,<br/>enqueue index:repo id| J
-  J["format's job<br/>(deb-index, apk-index)"] -->|Target, Snapshot,<br/>Publish, Observer| F
+  J["format's job<br/>(deb-index, apk-index, rpm-index)"] -->|Target, Snapshot,<br/>Publish, Observer| F
   J -->|PickDate, Retain| L[indexbuild leaf]
   J -->|Observer.Build, Delay| O[app.indexObserver]
   O --> M["quader_index_builds_total<br/>quader_index_build_seconds<br/>quader_index_delay_seconds<br/>{format, class}"]
   A["GET …/index<br/>api/v1 index_state.go"] -->|ParseWaitFor| L
-  A -->|Options.IndexStates by format| S["format's IndexStateService<br/>(app.debIndex, app.apkIndex)"]
+  A -->|Options.IndexStates by format| S["format's IndexStateService<br/>(app.debIndex, app.apkIndex, app.rpmIndex)"]
   S --> R[(format's unit rows)]
   C["GET /api/v1/formats<br/>indexState"] -.->|true where a service is wired| UI[repository-index-state.ts]
   UI --> A
@@ -41,7 +41,7 @@ rendering and the signing.
 | [indexjob/publish.go](../../internal/formatdata/indexjob/publish.go) | `Observer`, `Built`, `Generated`, `Publish` (one transaction per unit; a newer build's commit is `unchanged`), `Sleep`, `Reason` |
 | [api/v1/index_state.go](../../internal/api/v1/index_state.go) | `GetIndexState`, `IndexStateService`, `IndexUnitState` with the format's member (`Deb *DebUnitFacts`); `400 not_applicable` for a remote and a format without a service; the wait's end (`indexWaitEnd`) |
 | [app/wire_index.go](../../internal/app/wire_index.go) | `indexObserver`: the three metrics, registered once per replica, labelled with the format |
-| [app/wire_deb_api.go](../../internal/app/wire_deb_api.go) | `indexStates`: the map from format to service handed to the API (`Options.IndexStates`); Debian's `debIndex`; Alpine's `apkIndex` is in [wire_apk_index.go](../../internal/app/wire_apk_index.go) |
+| [app/wire_deb_api.go](../../internal/app/wire_deb_api.go) | `indexStates`: the map from format to service handed to the API (`Options.IndexStates`); Debian's `debIndex`; Alpine's `apkIndex` is in [wire_apk_index.go](../../internal/app/wire_apk_index.go), RPM's `rpmIndex` in [wire_rpm_index.go](../../internal/app/wire_rpm_index.go) |
 | [api/v1/repositories_api.go](../../internal/api/v1/repositories_api.go) | the catalog's `indexState`, true where `Options.IndexStates` holds the format (Q-REPO-648) |
 | [index-state-api.ts](../../web/src/app/api/index-state-api.ts) | the web client: `state`, `reindex` |
 | [repository-index-state.ts](../../web/src/app/features/repositories/repository-index-state.ts) | the panel **Indexes**: units in the format's words (`unitWords`), the format's own columns (Debian's end of life), reread every 3 s while a unit is pending |

@@ -3,8 +3,10 @@
 // Package rpmlocal tests what only the integration stack shows of the local class of the rpm format (formats/rpm.md): the upload by
 // PUT through the authentication stage and the grants with its 401 (R-RPM-024), the row the data port writes in PostgreSQL with its
 // root's change mark (R-RPM-009, R-RPM-010), the refusal of a deploy through /files/, the delete, the restore from the trash can and
-// the purge (R-RPM-013), and the key files the custody of the repository's signing keys serves (R-RPM-007). The layout, the reader and the
-// refusals that need no database are the unit tests' and the kit's. Packages of a few hundred bytes built in the test.
+// the purge (R-RPM-013), the key files the custody of the repository's signing keys serves (R-RPM-007), and the index build that lists
+// the packages and the attached documents of a root in its signed metadata, its retention and the change of the folder depth (R-RPM-002,
+// R-RPM-005, R-RPM-006, R-RPM-008, R-RPM-011, R-RPM-012). The layout, the reader and the refusals that need no database are the unit
+// tests' and the kit's. Packages of a few hundred bytes built in the test.
 package rpmlocal
 
 import (
@@ -45,7 +47,15 @@ type env struct {
 
 func newEnv(t *testing.T) *env {
 	t.Helper()
-	st := testenv.NewStack(t, testenv.StackOptions{Name: "rpmlocal", Env: []string{"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off"}})
+	// The index builds start a second after a change and the workers look for due jobs every 200 ms, so a test waits about a second for
+	// a generation. Fifty uploads in parallel into one root are fifty first publishes that each hold the repository's claims version, the
+	// root's change_seq and the waiting build from their pre-commit step to their commit, so the last of them waits for the others' commits:
+	// the database's retry budget and the lock and statement timeouts are the configuration's 30 s, not the stack's 3 s, as Debian's
+	// fifty uploads take them (deblocal, TestR_DEB_010_FiftyParallelUploadsThroughThreeReplicas).
+	st := testenv.NewStack(t, testenv.StackOptions{Name: "rpmlocal", Env: []string{
+		"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off", "QUADER_RPM_INDEX_DELAY=1s", "QUADER_JOBS_POLL_INTERVAL=200ms",
+		"QUADER_DATABASE_RETRY_MAX_ELAPSED=30s", "QUADER_DATABASE_SESSION_LOCK_TIMEOUT=30s", "QUADER_DATABASE_REQUEST_STATEMENT_TIMEOUT=30s",
+	}})
 	e := &env{t: t, st: st}
 	alice, carol, ops := st.User("alice"), st.User("carol"), st.User("ops")
 	st.Repository(repo, "local", "rpm", `{"rpm":{"depth":2}}`)

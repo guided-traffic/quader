@@ -11,7 +11,7 @@ import (
 type layer int
 
 const (
-	layerLeaf   layer = iota // config, errs, buildinfo, qname, observability, cache, meta, rowfilter, backup/tables, backup/target, tlsfiles, formats/catalog, wellknown, formats/untrusted, formats/versionkey, formats/indexbuild, servefacts, formats/nuget/{id,version,nupkg,nuspec}, formats/deb/{control,debfile,version,index,archivekeys,advisorykey}, formats/oci/manifest, formats/chartarchive, formats/terraform/{version,moduledoc,hclread,providerdocs}, formats/pypi/{pep440,names,dist}, formats/helm/version, formats/go/{modpath,version,gomodfile,modzip}, formats/rpm/{rpmfile,rpmver,repodata,rpmtest}, formats/apk/{version,apkfile,adb,apkindex,dirindex}, formats/maven2/{version,layout}, formats/maven/{pom,metadata,jar}, formats/<id>/rows, auth/scope, ci/{reason,claims,subject}, auth/jws, vuln/{advisory,match,osv,metrics,runtimeeol}, mirror/discover, docs/manual: usable from every layer
+	layerLeaf   layer = iota // config, errs, buildinfo, qname, observability, cache, meta, rowfilter, backup/tables, backup/target, tlsfiles, formats/catalog, wellknown, formats/untrusted, formats/versionkey, formats/indexbuild, servefacts, formats/nuget/{id,version,nupkg,nuspec}, formats/deb/{control,debfile,version,index,archivekeys,advisorykey}, formats/oci/manifest, formats/chartarchive, formats/terraform/{version,moduledoc,hclread,providerdocs}, formats/pypi/{pep440,names,dist}, formats/helm/version, formats/go/{modpath,version,gomodfile,modzip}, formats/rpm/{rpmfile,rpmver,repodata,rpmtest,build}, formats/apk/{version,apkfile,adb,apkindex,dirindex}, formats/maven2/{version,layout}, formats/maven/{pom,metadata,jar}, formats/<id>/rows, auth/scope, ci/{reason,claims,subject}, auth/jws, vuln/{advisory,match,osv,metrics,runtimeeol}, mirror/discover, docs/manual: usable from every layer
 	layerInfra               // meta/postgres, blob, cluster, outbound, secrets
 	layerDomain              // repository, proxy, virtual, formatdata, authz, project, auth, jobs, audit, backup, manual, mirror, remotecuration/{rules/store,catalogue,queue,requests,retention}
 	layerEdge                // httpserver, api/v1, webui, formats
@@ -238,6 +238,10 @@ func layerTable() []layerRule {
 		{"internal/formats/rpm/rpmver", layerLeaf},
 		{"internal/formats/rpm/repodata", layerLeaf},
 		{"internal/formats/rpm/rpmtest", layerLeaf},
+		// The rules of a local repository's index build that need no database (formats/rpm.md R-RPM-002, R-RPM-012): the root of a path at
+		// the folder depth, the files of a generation, what a build gives up and when a retired root goes. It imports the leaves repodata
+		// and formats/indexbuild; a leaf so that the format cuts a root and the data port's job builds and moves roots one way.
+		{"internal/formats/rpm/build", layerLeaf},
 		// The apk rule libraries import only errs, internal/formats/untrusted, internal/formats/versionkey, the standard library and each
 		// other: apk's version order and dependency grammar (version), the reader of a v2 package and its signatures (apkfile), the ADB
 		// files of a v3 package and index (adb), the v2 index (apkindex) and the renderer of a directory's two indexes (dirindex). Leaves

@@ -57,4 +57,4 @@ LIMIT sqlc.arg(max_rows)::bigint;
 
 -- name: RpmRaiseChangeSeq :exec
 -- Marks every root of a repository changed: its keys changed, so the next build signs with the keys now in force (R-RPM-007).
-UPDATE rpm_roots SET change_seq = change_seq + 1 WHERE repo_id = sqlc.arg(repo_id)::bigint;
+UPDATE rpm_roots SET change_seq = change_seq + 1, dirty_since = COALESCE(dirty_since, now()) WHERE repo_id = sqlc.arg(repo_id)::bigint;

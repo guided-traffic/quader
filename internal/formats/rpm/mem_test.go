@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"slices"
 	"sync"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
@@ -16,14 +17,16 @@ import (
 )
 
 // twin is the in-memory twin of the data port: the rows of rpm_packages by item in the order of their uploads, the change_seq of every
-// root, the published events, and the repository's public key block.
+// root, the attached documents, the published events, the repository's public key block and its folder depth as LockDepth reads it.
 type twin struct {
 	mu        sync.Mutex
 	rows      map[int64]rows.Package
 	order     []int64
 	changes   map[string]int64
+	docs      map[string]rows.Document
 	published []rows.Published
 	keys      []byte
+	depth     int
 }
 
 var (
@@ -32,7 +35,7 @@ var (
 )
 
 func newTwin() *twin {
-	return &twin{rows: map[int64]rows.Package{}, changes: map[string]int64{}, keys: []byte(testKeyBlock)}
+	return &twin{rows: map[int64]rows.Package{}, changes: map[string]int64{}, docs: map[string]rows.Document{}, keys: []byte(testKeyBlock)}
 }
 
 // testKeyBlock stands for the armoured block of the custody; the handler serves what the port hands it.
@@ -176,6 +179,48 @@ func (t *twin) PublicKeys(context.Context, int64) ([]byte, [32]byte, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	return bytes.Clone(t.keys), sha256.Sum256(t.keys), nil
+}
+
+func (t *twin) RootSeq(_ context.Context, _ formats.Tx, repoID int64, root string, got func(int64)) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	got(t.changes[rootKey(repoID, root)])
+	return nil
+}
+
+func (t *twin) LockDepth(context.Context, formats.Tx, int64) (int, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.depth, nil
+}
+
+func (t *twin) Document(_ context.Context, repoID int64, root, name string) (rows.Document, bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	d, ok := t.docs[rootKey(repoID, root)+"\x00"+name]
+	return d, ok, nil
+}
+
+func (t *twin) PutDocument(_ context.Context, _ formats.Tx, repoID int64, root, name string, body []byte) (bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	key := rootKey(repoID, root) + "\x00" + name
+	_, had := t.docs[key]
+	t.docs[key] = rows.Document{Body: bytes.Clone(body), SHA256: sha256.Sum256(body), UploadedAt: time.Now()}
+	t.changed(repoID, root)
+	return !had, nil
+}
+
+func (t *twin) DeleteDocument(_ context.Context, _ formats.Tx, repoID int64, root, name string) (bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	key := rootKey(repoID, root) + "\x00" + name
+	_, had := t.docs[key]
+	if had {
+		delete(t.docs, key)
+		t.changed(repoID, root)
+	}
+	return had, nil
 }
 
 // proceedResolver lets every first version through the shadowing check.

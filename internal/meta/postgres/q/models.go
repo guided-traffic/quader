@@ -2408,10 +2408,35 @@ type RpmPackage struct {
 }
 
 type RpmRoot struct {
-	RepoID    int64
-	Root      string
-	ChangeSeq int64
-	BuiltSeq  int64
+	RepoID      int64
+	Root        string
+	ChangeSeq   int64
+	BuiltSeq    int64
+	Generation  int64
+	DirtySince  pgtype.Timestamptz
+	PublishedAt pgtype.Timestamptz
+	State       string
+	Reason      pgtype.Text
+	SignedBy    []string
+	RetiredAt   pgtype.Timestamptz
+}
+
+type RpmRootFile struct {
+	RepoID     int64
+	Root       string
+	Name       string
+	Body       []byte
+	Sha256     []byte
+	UploadedAt pgtype.Timestamptz
+}
+
+type RpmRootGeneration struct {
+	RepoID       int64
+	Root         string
+	Generation   int64
+	BuiltSeq     int64
+	Files        json.RawMessage
+	SupersededAt pgtype.Timestamptz
 }
 
 type RuntimeEolLine struct {

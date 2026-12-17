@@ -81,19 +81,63 @@ func (w immutableWriter) WriteHeader(code int) {
 
 func (w immutableWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
-// handleRepoMD and handleRepodata answer a root's metadata until the index build writes them (R-RPM-005, R-RPM-012, package RPM-5,
-// which replaces both): 404 after the read check, the not found of a hidden item, so a caller learns nothing of a repository it may not
-// read. The rows and frames an upload writes are what the build will list.
-func (f *Format) handleRepoMD(ctx context.Context, rq *formats.Request, _ http.ResponseWriter) error {
-	if err := rq.Host.Authorize(ctx, rq, formats.Target{Path: rq.Path.Path, Actions: []formats.Action{formats.ActionRead}}); err != nil {
-		return err
-	}
-	return errs.NotFoundBecause("the root has no metadata yet: " + rq.Path.Path)
+// The Cache-Control values of R-RPM-014: a root's repomd.xml and its signature are revalidated, a file by its SHA-256 never changes.
+// Private, because the anonymous principal's read cannot be asked at response time.
+const (
+	cacheRevalidate = "private, no-cache"
+	cacheImmutable  = "private, max-age=31536000, immutable"
+)
+
+// handleRepoMD is GET and HEAD of a root's repomd.xml and repomd.xml.asc (R-RPM-005, R-RPM-006), handleRepodata of a metadata file
+// below repodata/: the generated items the index build published (R-RPM-012), after the read check of the path, with the ETag, the
+// ranges and the conditional answers of every stored file. A root no build has published answers 404, the not found of a hidden item,
+// so a caller learns nothing of a repository it may not read.
+func (f *Format) handleRepoMD(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	return f.serveGenerated(ctx, rq, w, cacheRevalidate)
 }
 
 func (f *Format) handleRepodata(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
-	return f.handleRepoMD(ctx, rq, w)
+	cache := cacheRevalidate
+	if rp, ok := parsePath(rq.Path.Path); ok && hashedName(rp.file) {
+		cache = cacheImmutable
+	}
+	return f.serveGenerated(ctx, rq, w, cache)
 }
+
+// serveGenerated authorizes the read of the requested path, which belongs to no package, finds the generated item and serves it with the
+// media type the build stored and the format's cache rule. A remote's and a virtual's metadata are packages RPM-6's and RPM-8's.
+func (f *Format) serveGenerated(ctx context.Context, rq *formats.Request, w http.ResponseWriter, cache string) error {
+	if err := rq.Host.Authorize(ctx, rq, formats.Target{Path: rq.Path.Path, Actions: []formats.Action{formats.ActionRead}}); err != nil {
+		return err
+	}
+	if rq.Repo.Class != formats.Local {
+		return notBuilt()
+	}
+	it, found, err := rq.Host.Items().Stat(ctx, rq.RepoRef(), rq.Path)
+	if err != nil {
+		return err
+	}
+	if !found || it.Folder {
+		return errs.NotFoundBecause("no build has published " + rq.Path.Path)
+	}
+	return rq.Host.Items().Serve(ctx, rq, cacheWriter{ResponseWriter: w, cache: cache}, it, formats.ServeStored)
+}
+
+// cacheWriter sets the Cache-Control of R-RPM-014 on the answers that carry content.
+type cacheWriter struct {
+	http.ResponseWriter
+	cache string
+}
+
+func (w cacheWriter) WriteHeader(code int) {
+	switch code {
+	case http.StatusOK, http.StatusPartialContent, http.StatusNotModified:
+		w.Header().Set("Cache-Control", w.cache)
+	}
+	w.ResponseWriter.WriteHeader(code)
+}
+
+func (w cacheWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
 // handleNotBuilt answers a route of a class whose package is not built yet (remote RPM-6, virtual RPM-8); no class registered today
 // reaches it.

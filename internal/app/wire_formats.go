@@ -93,7 +93,7 @@ func (a *App) wireFormatPorts(ctx context.Context, in infra) (formatPortsArea, e
 	if err := requireInputs(AreaFormatPorts, given("database", in.db), given("audit recorder", in.rec)); err != nil {
 		return formatPortsArea{}, err
 	}
-	ports, keys, err := formatPorts(in.db, in.rec, in.blobs, in.queue, in.ring, formatConfigs{Deb: a.cfg.Deb, OCI: a.cfg.OCI, Apk: a.cfg.Apk}, a.signaturePorts(), a.log, in.caches, in.changes)
+	ports, keys, err := formatPorts(in.db, in.rec, in.blobs, in.queue, in.ring, formatConfigs{Deb: a.cfg.Deb, OCI: a.cfg.OCI, Apk: a.cfg.Apk, RPM: a.cfg.RPM}, a.signaturePorts(), a.log, in.caches, in.changes)
 	if err != nil {
 		return formatPortsArea{}, err
 	}
@@ -123,6 +123,7 @@ func (a *App) wireFormatPorts(ctx context.Context, in infra) (formatPortsArea, e
 		}
 		a.startDebIndexer(ports)
 		a.startApkIndexer(ports)
+		a.startRPMIndexer(ports)
 		if err := a.startAnsibleReindex(in, ports); err != nil {
 			return formatPortsArea{}, err
 		}
@@ -229,6 +230,7 @@ func (a *App) registerFormatJobs(r *jobs.Registry) {
 	r.RegisterTask(mavendata.SweepJobKind, jobs.TaskSpec{Schedule: mavendata.SweepSchedule, Mutating: true})
 	debdata.RegisterJobs(r, a.debHandlers())
 	apkdata.RegisterJobs(r, a.ApkIndexer)
+	rpmdata.RegisterJobs(r, a.RPMIndexer)
 	ansibledata.RegisterJobs(r, ansibledata.Handlers{Reindex: a.ansibleReindexHandler(), DocsFill: a.ansibleDocsFillHandler(), Describe: a.ansibleDescribe.handler("Ansible Galaxy remote describe", runLate), ImportTaskKeep: a.cfg.Ansible.ImportTaskKeep})
 	terraformdata.RegisterJobs(r, a.terraformReindex.handler("Terraform reindex", runLate), a.terraformResign.handler("Terraform re-signing", runLate),
 		a.terraformDocs.handler("Terraform provider documentation fetch", runLate))
@@ -338,6 +340,7 @@ type formatConfigs struct {
 	Deb config.Deb
 	OCI config.OCI
 	Apk config.Apk
+	RPM config.RPM
 }
 
 // caches and changes are the replica's: the OCI port keeps the set of image names with a withheld mark in a registered cache, and its
@@ -538,14 +541,9 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	if err != nil {
 		return nil, nil, fmt.Errorf("formats: conda data port: %w", err)
 	}
-	// An uploaded package is recorded as package.published in its transaction; the key files serve the custody's keys
-	// (formats/rpm.md R-RPM-006, R-RPM-009).
-	rpm, err := rpmdata.New(rpmdata.Options{
-		DB: db, Keys: custody, Recorder: rec, Source: caller.SourceFrom,
-		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
-	})
+	rpm, err := rpmPort(db, rec, queue, custody, cfg.RPM)
 	if err != nil {
-		return nil, nil, fmt.Errorf("formats: rpm data port: %w", err)
+		return nil, nil, err
 	}
 	ports := map[formats.ID]any{
 		npmformat.ID: st, nugetformat.ID: nuget, ociformat.ID: oci, debformat.ID: deb, ansibleformat.ID: ansible, clamavformat.ID: clamav,

@@ -629,6 +629,7 @@ export interface DocPages {
     | 'process'
     | 'proxy'
     | 'repositories'
+    | 'rpm'
     | 'runtime'
     | 'secrets'
     | 'server'

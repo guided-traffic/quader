@@ -19,6 +19,9 @@ const (
 	routeSigningKeyGet = "rpm.signing_key.get"
 	routeMemberGet     = "rpm.member.get"
 	routeFileGet       = "rpm.file.get"
+	routeDocumentGet   = "rpm.document.get"
+	routeDocumentPut   = "rpm.document.put"
+	routeDocumentDel   = "rpm.document.delete"
 )
 
 // matchKind matches the paths of the kinds named; match narrows a repodata path by its file.
@@ -62,6 +65,8 @@ func (f *Format) buildRoutes() []formats.Route {
 		"hello-1.0-1.el10.noarch.rpm", "el10/x86_64/quader-hello-1.0-1.el10.x86_64.rpm", "el10/src/quader-hello-1.0-1.el10.src.rpm",
 		"vendor/google-chrome-stable_current_x86_64.rpm", "f43/x86_64/foo-2%5E20240101git1-1.fc43.x86_64.rpm",
 	}
+	// The attached documents of a root (R-RPM-011): a local repository's own, a file of the upstream's tree in a remote (RPM-6).
+	documents := []string{"comps.xml", "el10/x86_64/comps.xml", "el10/x86_64/modules.yaml", "el10/x86_64/updateinfo.xml"}
 	all := []formats.Route{
 		{
 			Name: routePackageGet, Method: http.MethodGet, Template: "/{path...}.rpm", Action: read, Kind: formats.Download,
@@ -91,6 +96,18 @@ func (f *Format) buildRoutes() []formats.Route {
 			Name: routeRepodataGet, Method: http.MethodGet, Template: "/{root...}/repodata/{file}", Action: read, Kind: formats.Download,
 			Examples: []string{"repodata/" + hash + "-primary.xml.zst", "el10/x86_64/repodata/" + hash + "-filelists.xml.zst"},
 			Match:    matchKind(isMetadataFile, kindRepodata), Handler: f.handleRepodata,
+		},
+		{
+			Name: routeDocumentGet, Method: http.MethodGet, Template: "/{root...}/{document}", Action: read, Kind: formats.Metadata,
+			Examples: documents, Match: matchKind(nil, kindDocument), Handler: f.handleDocument,
+		},
+		{
+			Name: routeDocumentPut, Method: http.MethodPut, Template: "/{root...}/{document}", Action: deploy, Kind: formats.Upload,
+			Classes: []formats.Class{local}, Examples: documents, Match: matchKind(nil, kindDocument), Handler: f.handleDocumentPut,
+		},
+		{
+			Name: routeDocumentDel, Method: http.MethodDelete, Template: "/{root...}/{document}", Action: del, Kind: formats.Delete,
+			Classes: []formats.Class{local}, Examples: documents, Match: matchKind(nil, kindDocument), Handler: f.handleDocumentDelete,
 		},
 		{
 			Name: routeSigningKeyGet, Method: http.MethodGet, Template: "/" + SigningKeyFile, Action: read, Kind: formats.Computed,
@@ -143,10 +160,11 @@ func (f *Format) Match(method, escapedPath string) (*formats.Route, formats.Para
 }
 
 // Classify says how a path behaves (R-RPM-014): a package file is content, which never changes (R-RPM-010), of the package and version
-// its name says, since a package is stored under the name rpm gives it (Q-RPM-42; the epoch is no part of a file name); a root's repomd.xml and its signature are documents of the root, generated in a
-// local and a virtual repository and fetched with the remote's period otherwise (R-RPM-016); a metadata file whose name carries its
-// SHA-256 is content; the keys are Quader's own; a member path is what the member's path is; any other file of a remote's tree is a
-// document of the period (Q-RPM-34).
+// its name says, since a package is stored under the name rpm gives it (Q-RPM-42; the epoch is no part of a file name); a root's
+// repomd.xml and its signature are documents of the root, generated in a local and a virtual repository and fetched with the remote's
+// period otherwise (R-RPM-016); a metadata file whose name carries its SHA-256 is content; the keys are Quader's own; an attached
+// document (R-RPM-011) is a document a new upload replaces; a member path is what the member's path is; any other file of a remote's
+// tree is a document of the period (Q-RPM-34).
 func (f *Format) Classify(p formats.Path) formats.PathInfo {
 	if p.Folder {
 		return formats.PathInfo{Kind: formats.PathMetadata}

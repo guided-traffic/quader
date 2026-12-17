@@ -4605,6 +4605,42 @@
       },
       "type": "object"
     },
+    "rpm": {
+      "additionalProperties": false,
+      "properties": {
+        "index_delay": {
+          "default": "2s",
+          "description": "Time a change of a metadata root waits before the build of its metadata starts, so a burst of uploads is one build (R-RPM-012). The delay bound of an upload to its published metadata is this value plus 5 s (jobs.poll_interval more while Valkey is unavailable).",
+          "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
+          "type": "string",
+          "x-quader-env": "QUADER_RPM_INDEX_DELAY",
+          "x-quader-maximum": "60s",
+          "x-quader-minimum": "1s",
+          "x-quader-type": "duration"
+        },
+        "index_wait_max": {
+          "default": "30s",
+          "description": "The longest wait of an index state read with waitFor on an RPM repository (R-RPM-012, R-API-090); a longer request answers with the state it has reached. The wait ends at nine tenths of api.handler_timeout at the latest, so the read answers before that bound cuts it off.",
+          "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
+          "type": "string",
+          "x-quader-env": "QUADER_RPM_INDEX_WAIT_MAX",
+          "x-quader-maximum": "120s",
+          "x-quader-minimum": "1s",
+          "x-quader-type": "duration"
+        },
+        "metadata_keep": {
+          "default": "1h",
+          "description": "How long a superseded generation's metadata files stay, and a root a change of the folder depth left, so that a client that read an older repomd.xml still fetches what it names (R-RPM-012); the three newest generations stay whatever their age.",
+          "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
+          "type": "string",
+          "x-quader-env": "QUADER_RPM_METADATA_KEEP",
+          "x-quader-maximum": "168h",
+          "x-quader-minimum": "10m",
+          "x-quader-type": "duration"
+        }
+      },
+      "type": "object"
+    },
     "runtime": {
       "additionalProperties": false,
       "properties": {

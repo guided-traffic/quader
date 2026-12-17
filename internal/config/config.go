@@ -49,6 +49,8 @@ type Config struct {
 	Deb Deb `yaml:"deb"`
 	// The Alpine (apk) format's index timing (apk.go).
 	Apk Apk `yaml:"apk"`
+	// The RPM format's index timing (rpm.go).
+	RPM RPM `yaml:"rpm"`
 	// The Ansible Galaxy format's limits and retention (ansible.go).
 	Ansible Ansible `yaml:"ansible"`
 	// The Hugging Face format's Xet reads (huggingface.go).

@@ -18,8 +18,8 @@ import (
 
 // conformance is the fixture of the kit over the local class (R-RPM-001, R-RPM-014): an upload goes through the PUT route into the
 // in-memory twin of the data port and is read back through the GET route; a delete, the trash and its restore move the rows
-// (R-RPM-013). A root's metadata answer 404 until package RPM-5 builds them; the checks of the remote and the virtual class are skipped
-// until their packages join.
+// (R-RPM-013); an attached document is written and read back (R-RPM-011). A root's metadata are the index build's, which the kit's
+// host does not run; the checks of the remote and the virtual class are skipped until their packages join.
 func conformance() formattest.Fixture {
 	const lib = "libfoo"
 	seed := func(steps ...func(h *formattest.Host) error) func(h *formattest.Host) error {
@@ -50,6 +50,14 @@ func conformance() formattest.Fixture {
 		return uploaded(file(v, arch), pkg(lib, v, "1.el10", arch))
 	}
 	held := seed(up("1.0", "x86_64"), up("1.1", "x86_64"))
+	comps := []byte(`<?xml version="1.0" encoding="UTF-8"?>` + "\n<comps><group><id>core</id></group></comps>\n")
+	withComps := seed(held, func(h *formattest.Host) error {
+		r, err := put(h, "comps.xml", comps)
+		if err == nil && r.Code != http.StatusCreated {
+			err = fmt.Errorf("upload comps.xml: %d %s", r.Code, r.Body.String())
+		}
+		return err
+	})
 	versions := []string{"0.9-1", "1.0~rc1-1", "1.0-1", "1.0-2", "1.0^git1-1", "1:0.1-1"}
 	return formattest.Fixture{
 		Host: hostOptions,
@@ -86,12 +94,19 @@ func conformance() formattest.Fixture {
 			{Name: "a root's repomd.xml", Path: "repodata/" + RepoMD, Seed: held, Status: http.StatusNotFound},
 			{Name: "a root's metadata file", Path: "repodata/" + strings.Repeat("ab", 32) + "-primary.xml.zst", Seed: held, Status: http.StatusNotFound},
 			{Name: "the key file of a root", Path: "repodata/" + RepoMDKey, Seed: held},
+			{Name: "a root's group file", Path: "comps.xml", Seed: withComps},
+			{Name: "a root's group file, HEAD", Method: http.MethodHead, Path: "comps.xml", Seed: withComps},
+			{Name: "a root's advisories it does not hold", Path: "updateinfo.xml", Seed: withComps, Status: http.StatusNotFound},
 			{Name: "the repository's key", Path: SigningKeyFile, Seed: held},
 			{Name: "the repository's key, HEAD", Method: http.MethodHead, Path: SigningKeyFile, Seed: held},
 		},
 		NoContent: map[string]string{
-			routeRepoMDGet:   "a root's metadata are built by R-RPM-005 and R-RPM-012 (package RPM-5); until then repomd.xml answers 404",
-			routeRepodataGet: "a root's metadata are built by R-RPM-005 and R-RPM-012 (package RPM-5); until then a metadata file answers 404",
+			routeRepoMDGet:   "a root's metadata are the index build's (R-RPM-012, the job rpm-index of internal/formatdata/rpm), which the kit's host does not run; integration rpmlocal reads them",
+			routeRepodataGet: "a root's metadata are the index build's (R-RPM-012, the job rpm-index of internal/formatdata/rpm), which the kit's host does not run; integration rpmlocal reads them",
+		},
+		NoRevision: map[string]string{
+			routeDocumentPut: "an attached document is no package and no version (R-RPM-011): it changes its root's metadata, not a package's revision",
+			routeDocumentDel: "an attached document is no package and no version (R-RPM-011): it changes its root's metadata, not a package's revision",
 		},
 		Changes: []formattest.ChangeCase{
 			{Name: "a first version (OnCommit)", Package: lib, Do: do(up("1.0", "x86_64"))},

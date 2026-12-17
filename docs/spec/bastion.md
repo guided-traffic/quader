@@ -3983,6 +3983,36 @@ Acceptance criteria:
   repository and its virtual repositories; `ansible.tombstone.cleared` maps to none with its reason; every journaled event stays
   classified (`TestR_BAS_015_EveryJournaledEventIsClassified`).
 
+### R-BAS-141 · RPM through a Bastion
+Priority: **P2** · Covers: quader-only
+
+Built (2026-12-17, package RPM-5) as the format's facts the Bastion reads: `Classify` and the route kinds of
+[routes.go](../../internal/formats/rpm/routes.go) ([formats/rpm.md](formats/rpm.md) R-RPM-014, R-RPM-031); unit
+`TestR_BAS_141_RPMThroughABastion`. No run of `dnf` through a Bastion exists: R-BAS-060's measurement has no RPM client.
+
+| Path below `<repo>` | Kind | What a Bastion does |
+|---|---|---|
+| `<root>/repodata/repomd.xml`, `repomd.xml.asc`, `<root>/comps.xml`, `modules.yaml`, `updateinfo.xml` | `Metadata` (document) | keeps it for the metadata period and revalidates it (R-BAS-023) |
+| `<root>/repodata/<sha256>-<type>…`, `<path>/<file>.rpm` | `Download` (artifact) | keeps its bytes by their SHA-256 and revalidates the caller's read after the artifact period (R-BAS-022); the bytes never change at the path: a metadata file is named by its SHA-256, a package path is held once (R-RPM-010) |
+| `signing-key.asc`, `<root>/repodata/repomd.xml.key` | `Computed` | the main installation's answer, as every key file |
+
+- **Signed metadata pass unchanged.** The Bastion rewrites no body (R-BAS-017), so `repomd.xml` and its `.asc` reach dnf as the main
+  installation signed them with the repository's primary key (R-RPM-006), and dnf verifies them with the key file of its `.repo`.
+- **Consistency of a `dnf makecache`.** `repomd.xml` names its files by their SHA-256; those are artifacts, and the main installation
+  keeps a superseded generation's files for `rpm.metadata_keep` (1 hour by default), longer than the metadata period, so a `repomd.xml`
+  up to a period old names files the Bastion can still fetch. Its signature is a second document, so for up to the period a Bastion
+  can pair a `repomd.xml` with the `.asc` of the next generation
+  ([formats/rpm.md](formats/rpm.md#h-4016--through-a-bastion-a-repomdxml-can-meet-the-signature-of-another-generation) H-4016).
+- **Readers.** A metadata path names no package, so only a reader without package patterns is `full` on an RPM repository and is served
+  the shared documents (R-BAS-012), as on a Debian repository (R-BAS-055).
+- **Writes.** A `PUT` or `DELETE` of a package or an attached document through a Bastion is refused by the main installation (R-BAS-014).
+
+Acceptance criteria:
+
+- Unit (`formats/rpm`, `TestR_BAS_141_RPMThroughABastion`): a package and a content-addressed metadata file classify as content of a
+  `Download` route; `repomd.xml`, its `.asc` and `comps.xml` as metadata of a `Metadata` route; `signing-key.asc` and `repomd.xml.key`
+  as computed of a `Computed` route.
+
 ### R-BAS-056 · The ClamAV definitions through a Bastion
 Priority: **MVP** · Covers: quader-only
 

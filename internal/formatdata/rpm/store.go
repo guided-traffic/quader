@@ -1,22 +1,26 @@
-// Package rpm is the data port of the rpm format (Q-ARCH-193, formats/rpm.md R-RPM-009, R-RPM-010, R-RPM-013): the statements on
-// rpm_packages and rpm_roots (internal/meta/postgres/queries/rpm.sql, migration 00299) behind the Store interface that
-// internal/formats/rpm declares, the public keys of the platform's custody (R-RPM-006), the format's part of a key change, and the event
-// package.published of an upload. The format runs no SQL; this package holds it, and the composition root binds one value per replica.
-// The values that cross it are those of internal/formats/rpm/rows, a leaf.
+// Package rpm is the data port of the rpm format (Q-ARCH-193, formats/rpm.md R-RPM-009 to R-RPM-013): the statements on rpm_packages,
+// rpm_roots, rpm_root_generations and rpm_root_files (internal/meta/postgres/queries/rpm.sql and rpm_index.sql, migrations 00299 and
+// 00302) behind the Store interface that internal/formats/rpm declares, the public keys of the platform's custody (R-RPM-006), the
+// format's part of a key change, the event package.published of an upload, the attached documents of a root (R-RPM-011), the change of
+// the folder depth (R-RPM-002) and the index build rpm-index (build.go, index.go, R-RPM-012). The format runs no SQL; this package holds
+// it, and the composition root binds one value per replica. The values that cross it are those of internal/formats/rpm/rows, a leaf.
 package rpm
 
 import (
 	"context"
 	"encoding/json"
 	"errors"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/backup/tables"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formatdata/indexjob"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rows"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/repokeys"
 )
 
 // The tables are data (R-BAK-004): a restore brings back the package files' rows with their items, and the roots' marks with them.
@@ -26,11 +30,20 @@ import (
 func init() {
 	tables.Register("rpm_packages", tables.Data, tables.Options{})
 	tables.Register("rpm_roots", tables.Data, tables.Options{})
+	tables.Register("rpm_root_generations", tables.Data, tables.Options{})
+	tables.Register("rpm_root_files", tables.Data, tables.Options{})
+	// Clients hold a root's changeSeq for the index state read (R-RPM-012, R-API-090): a restore raises both numbers by 2^32 so that
+	// none repeats with different content (R-ARCH-009, R-BAK-022).
+	meta.RegisterRevisionColumn("rpm_roots", "change_seq")
+	meta.RegisterRevisionColumn("rpm_roots", "built_seq")
 }
 
-// KeyCustody is what the data port reads of the platform's custody of the signing keys (internal/repokeys, R-REPO-080).
+// KeyCustody is what the data port reads of the platform's custody of the signing keys (internal/repokeys, R-REPO-080): the public
+// block its key files serve (R-RPM-006) and the key that signs a build, opened; under the rotation model announce the primary alone
+// (R-RPM-008).
 type KeyCustody interface {
 	PublicBlock(ctx context.Context, repoID int64) ([]byte, [32]byte, error)
+	Signers(ctx context.Context, repoID int64) ([]repokeys.SigningKey, error)
 }
 
 // Options configure [New].
@@ -44,6 +57,11 @@ type Options struct {
 	// Source describes the request of an event; Actor its principal.
 	Source func(ctx context.Context) audit.Source
 	Actor  func(ctx context.Context) audit.Actor
+	// Jobs is the queue the index builds are enqueued on (R-RPM-012); nil enqueues none, as in a restore, whose fix-up enqueues the
+	// full builds.
+	Jobs indexjob.Queue
+	// IndexDelay is rpm.index_delay; 0 is DefaultIndexDelay.
+	IndexDelay time.Duration
 }
 
 // Store implements the data port of the format.
@@ -65,6 +83,33 @@ func txQueries(tx meta.Tx) (*q.Queries, error) {
 		return nil, errForeignTx
 	}
 	return q.New(ptx), nil
+}
+
+// changing runs a write of fn like run and enqueues the repository's build in the transaction's pre-commit step (R-RPM-012): the
+// triggers have marked the roots it changed, so every writer of the rows enqueues the build that publishes them.
+func (s *Store) changing(ctx context.Context, tx meta.Tx, repoID int64, fn func(qs *q.Queries) error) error {
+	return s.runTx(ctx, tx, func(tx meta.Tx, qs *q.Queries) error {
+		if err := fn(qs); err != nil {
+			return err
+		}
+		s.raiser().Add(tx, repoID, nil, true, nil)
+		return nil
+	})
+}
+
+// runTx runs fn in tx when there is one and in a short transaction of its own otherwise, with the transaction.
+func (s *Store) runTx(ctx context.Context, tx meta.Tx, fn func(tx meta.Tx, qs *q.Queries) error) error {
+	in := func(tx meta.Tx) error {
+		qs, err := txQueries(tx)
+		if err != nil {
+			return err
+		}
+		return fn(tx, qs)
+	}
+	if tx != nil {
+		return in(tx)
+	}
+	return s.o.DB.InTx(ctx, in)
 }
 
 // run runs fn in tx when there is one and in a short transaction of its own otherwise.
@@ -120,19 +165,19 @@ func (s *Store) NEVRAPath(ctx context.Context, tx meta.Tx, repoID int64, root, n
 	return paths[0], true, nil
 }
 
-// PutPackage implements the port; the insert's trigger marks the root changed.
+// PutPackage implements the port; the insert's trigger marks the root changed and the build is enqueued at the commit.
 func (s *Store) PutPackage(ctx context.Context, tx meta.Tx, p rows.Package) error {
 	arg := q.RpmPutPackageParams{
 		ItemID: p.ItemID, RepoID: p.RepoID, VersionID: p.VersionID, Path: p.Path, Root: p.Root, Name: p.Name, Evr: p.EVR, Arch: p.Arch,
 		Nevra: p.NEVRA, Source: p.Source, SourceRpm: p.SourceRPM, Sha256: p.SHA256[:], Size: p.Size,
 		PrimaryXml: p.Primary, FilelistsXml: p.Filelists, OtherXml: p.Other,
 	}
-	return s.run(ctx, tx, func(qs *q.Queries) error { return qs.RpmPutPackage(ctx, arg) })
+	return s.changing(ctx, tx, p.RepoID, func(qs *q.Queries) error { return qs.RpmPutPackage(ctx, arg) })
 }
 
 func (s *Store) setState(ctx context.Context, tx meta.Tx, repoID, itemID int64, state string) (bool, error) {
 	var paths []string
-	err := s.run(ctx, tx, func(qs *q.Queries) (err error) {
+	err := s.changing(ctx, tx, repoID, func(qs *q.Queries) (err error) {
 		paths, err = qs.RpmSetState(ctx, q.RpmSetStateParams{State: state, RepoID: repoID, ItemID: itemID})
 		return err
 	})
@@ -170,7 +215,7 @@ func (s *Store) Drop(ctx context.Context, tx meta.Tx, repoID int64, itemIDs []in
 	if len(itemIDs) == 0 {
 		return nil
 	}
-	return s.run(ctx, tx, func(qs *q.Queries) error {
+	return s.changing(ctx, tx, repoID, func(qs *q.Queries) error {
 		return qs.RpmDropPackages(ctx, q.RpmDropPackagesParams{RepoID: repoID, ItemIds: itemIDs})
 	})
 }
@@ -205,13 +250,17 @@ func (s *Store) PublicKeys(ctx context.Context, repoID int64) ([]byte, [32]byte,
 }
 
 // KeysChanged is the format's part of a change of a repository's keys, the custody's hook (repokeys.Format.Changed): it raises
-// change_seq of every root, so the next build signs with the keys now in force and repomd.xml.key serves them (R-RPM-007, R-RPM-008).
+// change_seq of every root, so the next build signs with the keys now in force and repomd.xml.key serves them (R-RPM-007, R-RPM-008),
+// and enqueues that build without delay where the queue runs; a restore's replay raises the sequences only.
 func (s *Store) KeysChanged(ctx context.Context, tx meta.Tx, repoID int64) error {
 	qs, err := txQueries(tx)
 	if err != nil {
 		return err
 	}
-	return qs.RpmRaiseChangeSeq(ctx, repoID)
+	if err := qs.RpmRaiseChangeSeq(ctx, repoID); err != nil {
+		return err
+	}
+	return indexjob.Enqueue(ctx, tx, s.o.Jobs, IndexJobKind, repoID, 0)
 }
 
 // RecordPublished writes package.published of an uploaded package file, with the guards of a first version (audit.PublishGuards: the

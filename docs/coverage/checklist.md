@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,239 catalog features on 60 pages: 981 specified, 1,258 open. 1,854 spec requirements:
-1,063 cover catalog features, 791 cover none (`quader-only`, [listed at the
+**Totals.** 2,239 catalog features on 60 pages: 981 specified, 1,258 open. 1,855 spec requirements:
+1,063 cover catalog features, 792 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -2969,7 +2969,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>791 requirements</summary>
+<summary>792 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3248,6 +3248,7 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-BAS-048 | Integration suite against an in-process main installation | MVP | [bastion.md](../spec/bastion.md) |
 | R-BAS-049 | End-to-end suite on kind with npm and NuGet | MVP | [bastion.md](../spec/bastion.md) |
 | R-BAS-054 | Large artifacts | MVP | [bastion.md](../spec/bastion.md) |
+| R-BAS-141 | RPM through a Bastion | P2 | [bastion.md](../spec/bastion.md) |
 | R-BAS-056 | The ClamAV definitions through a Bastion | MVP | [bastion.md](../spec/bastion.md) |
 | R-BAS-057 | Format facts at the Bastion: the handshake's format table and bound hosts | MVP | [bastion.md](../spec/bastion.md) |
 | R-BAS-058 | What a format owes a Bastion, and kit check 19 | MVP | [bastion.md](../spec/bastion.md) |

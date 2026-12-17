@@ -13,9 +13,10 @@ var _ formats.ItemsRestorer = (*Format)(nil)
 
 // OnCommit runs in the transaction that wrote a package file (R-RPM-009). It takes the package row lock of the name, so that the checks
 // after it run alone among the commits that could break them: the path once and the <NEVRA> once per root (R-RPM-010; the <NEVRA>
-// holds the name, so every package that could take it waits for the same lock), and the name's first version. It creates the version,
-// or joins it when another architecture or root holds the same name and <EVR>, sets the file's properties and records the file's row
-// with its frames, which raises its root's change_seq, and package.published. Anything else is refused: a package enters an RPM
+// holds the name, so every package that could take it waits for the same lock), the name's first version, and the folder depth the root
+// was cut at, under the share lock of the repository's row (Q-RPM-45). It creates the version, or joins it when another architecture or
+// root holds the same name and <EVR>, sets the file's properties and records the file's row with its frames, which raises its root's
+// change_seq and enqueues its build, and package.published. Anything else is refused: a package enters an RPM
 // repository through its upload; a file that reached it another way would be one no metadata list.
 func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
 	if p, ok := c.Payload.(*upload); ok {
@@ -33,6 +34,9 @@ func (f *Format) commitPackage(ctx context.Context, tx formats.Tx, c formats.Com
 	in := p.in
 	pkg, _, err := c.Packages.EnsureLocked(ctx, c.Repo, in.name, in.name)
 	if err != nil {
+		return err
+	}
+	if err := sameDepth(ctx, st, tx, c.Repo.ID, in.depth); err != nil {
 		return err
 	}
 	repeat, err := admit(ctx, st, tx, c.Repo.ID, in)
@@ -74,6 +78,9 @@ func (f *Format) commitPackage(ctx context.Context, tx formats.Tx, c formats.Com
 	row := in.row(c)
 	row.VersionID = int64(version)
 	if err := st.PutPackage(ctx, tx, row); err != nil {
+		return err
+	}
+	if err := st.RootSeq(ctx, tx, c.Repo.ID, in.root, func(seq int64) { in.changeSeq = seq }); err != nil {
 		return err
 	}
 	pub := rows.Published{RepoKey: p.repoKey, Name: in.name, Version: in.evr, Path: c.Path.Path, Size: c.Size, Actor: c.Actor}

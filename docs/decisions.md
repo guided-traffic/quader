@@ -18898,10 +18898,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-43 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+48 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 43 questions</summary>
+<summary>Q-RPM: 48 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18948,6 +18948,11 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-41](spec/formats/rpm.md#q-rpm-41--the-grammar-of-a-path) | The grammar of a path | Decided by the development agent on 2026-12-17 while building RPM-4 | (a) At most 16 directories and a file, at most 1,024 bytes; each segment 1 to 255 bytes of letters, digits and `._+~^-`, starting with a letter, a digit or `_`; any other path `404 rpm_not_found` | — |
 | [Q-RPM-42](spec/formats/rpm.md#q-rpm-42--a-package-is-uploaded-under-rpms-file-name) | A package is uploaded under rpm's file name | Decided by the development agent on 2026-12-17 while building RPM-4 | (a) The file name must be `<name>-<version>-<release>.<arch>.rpm` of the header; any other `422 rpm_file_name` naming the right one | — |
 | [Q-RPM-43](spec/formats/rpm.md#q-rpm-43--a-row-goes-with-its-item-triggers-mark-its-root) | A row goes with its item; triggers mark its root | Decided by the development agent on 2026-12-17 while building RPM-4 | (a), as `apk_packages` keeps its rows with its items (Q-APK-25). | — |
+| [Q-RPM-44](spec/formats/rpm.md#q-rpm-44--an-attached-document-is-a-row-of-its-root-read-as-metadata) | An attached document is a row of its root, read as metadata | Decided by the development agent on 2026-12-17 while building RPM-5 | (a) A row of `rpm_root_files` per root and name with its bytes (at most 16 MiB), its SHA-256 and its upload time; a trigger marks the root; `GET` and `HEAD` are a `Metadata` route of every class, `PUT` an `Upload` and `DELETE` a `Delete` of the local class | — |
+| [Q-RPM-45](spec/formats/rpm.md#q-rpm-45--a-change-of-the-folder-depth-is-checked-and-applied-in-the-repositorys-update) | A change of the folder depth is checked and applied in the repository's update | Decided by the development agent on 2026-12-17 while building RPM-5 | (a) A repository hook in the update's transaction takes the repository's row `FOR UPDATE`, refuses with `409 rpm_depth_conflict` (a package above the depth, two live packages of one `<NEVRA>` in a new root, an attached document), or moves every row to its new root with its `primary` entry's location rewritten and enqueues the build; an upload's commit takes the row `FOR KEY SHARE` and refuses with `409 rpm_depth_conflict` when the depth it read is not the row's | — |
+| [Q-RPM-46](spec/formats/rpm.md#q-rpm-46--a-root-that-a-change-of-the-depth-left-is-retired-then-dropped) | A root that a change of the depth left is retired, then dropped | Decided by the development agent on 2026-12-17 while building RPM-5 | (a) The build marks the old root retired and keeps its last generation served for `rpm.metadata_keep`; then one publication removes its files and its row; the index state lists only the roots at the depth | — |
+| [Q-RPM-47](spec/formats/rpm.md#q-rpm-47--a-build-publishes-each-root-in-a-snapshot-and-a-transaction-of-its-own) | A build publishes each root in a snapshot and a transaction of its own | Decided by the development agent on 2026-12-17 while building RPM-5 | (a) The build lists the due roots, then reads, renders, signs and publishes each root in a snapshot and a transaction of its own | — |
+| [Q-RPM-48](spec/formats/rpm.md#q-rpm-48--modulesyaml-takes-module-translations-as-well) | `modules.yaml` takes module translations as well | Decided by the development agent on 2026-12-17 while building RPM-5 | (a) `modulemd`, `modulemd-defaults`, `modulemd-obsoletes` and `modulemd-translations` | — |
 
 </details>
 

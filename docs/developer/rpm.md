@@ -2,9 +2,10 @@
 
 The format `rpm` ([formats/rpm.md](../spec/formats/rpm.md)) is registered with its class `local` (package RPM-4 of
 [rpm-plan.md](../projektplan/plans/rpm-plan.md)): the descriptor of every class, the routes, the upload by `PUT`, the tables
-`rpm_packages` and `rpm_roots` and their data port, delete and restore, and the key files. The metadata of a root (RPM-5), the remote and
-the virtual class (RPM-6 to RPM-8), advisories and exposure (RPM-9), package signatures (RPM-10) and the screens and setup (RPM-11) are
-not built. Below the format lie its rule libraries (RPM-3).
+`rpm_packages` and `rpm_roots` and their data port, delete and restore, and the key files; the signed metadata of every root, the
+attached documents and the change of the folder depth (RPM-5). The remote and the virtual class (RPM-6 to RPM-8), advisories and
+exposure (RPM-9), package signatures (RPM-10) and the screens and setup (RPM-11) are not built. Below the format lie its rule libraries
+(RPM-3).
 
 ## The format
 
@@ -18,7 +19,10 @@ flowchart LR
   keys["custody of the signing keys"] -- "KeysChanged" --> roots
   del["delete, purge, restore<br/>of the platform"] --> rm["OnItemsRemoved,<br/>OnItemsRestored"]
   rm --> row
-  roots -. "RPM-5" .-> build["repomd.xml and its files"]
+  docs["PUT, DELETE comps.xml,<br/>modules.yaml, updateinfo.xml"] --> files[("rpm_root_files")]
+  files -- "trigger" --> roots
+  depth["update of rpm.depth"] -- "DepthChanged" --> row
+  roots -- "rpm-index" --> build["repomd.xml, .asc<br/>and its files"]
 ```
 
 | File | Responsibility |
@@ -27,9 +31,10 @@ flowchart LR
 | [class_local.go](../../internal/formats/rpm/class_local.go), [settings.go](../../internal/formats/rpm/settings.go), [settings.schema.json](../../internal/formats/rpm/settings.schema.json) | The class `local`; the member `rpm` of a repository document (`depth`, `upstreamKeys`, `paths`) |
 | [paths.go](../../internal/formats/rpm/paths.go) | The grammar of a path (Q-RPM-41), the kinds of path, the root at the folder depth, rpm's file name of a package (Q-RPM-42) |
 | [routes.go](../../internal/formats/rpm/routes.go) | The route table of every class, `Match` (`404 rpm_not_found` outside the grammar), `Classify` (the package and `<version>-<release>` a canonical file name names) |
-| [handlers.go](../../internal/formats/rpm/handlers.go) | The reads: a package as stored, the key files from the custody (`signing-key.asc`, `repomd.xml.key`); `repomd.xml` and the metadata files answer `404` until RPM-5; the route's `DELETE` |
+| [handlers.go](../../internal/formats/rpm/handlers.go) | The reads: a package as stored, the key files from the custody (`signing-key.asc`, `repomd.xml.key`), the published metadata (`serveGenerated`: `repomd.xml` and `.asc` `no-cache`, a content-addressed file `immutable`); the route's `DELETE` |
+| [documents.go](../../internal/formats/rpm/documents.go) | The attached documents (R-RPM-011): `GET`/`HEAD` with the SHA-256 as `ETag`, `PUT` checked by `CheckAttached`, `DELETE`; `sameDepth`, the refusal of a write a change of the depth overtook (Q-RPM-45) |
 | [upload.go](../../internal/formats/rpm/upload.go) | `PUT`: deploy decided on the file name before the body is read; the header read while it spools, the file name held to it, the three entries rendered and compressed once; a path once and a `<NEVRA>` once per root (`admit`); the answer |
-| [hooks.go](../../internal/formats/rpm/hooks.go) | `OnCommit` writes the version, the properties and the row under the package's lock and records `package.published`; `LockRemoval`, `OnItemsRemoved`, `OnItemsRestored` keep rows and versions in step with the items |
+| [hooks.go](../../internal/formats/rpm/hooks.go) | `OnCommit` writes the version, the properties and the row under the package's lock and records `package.published`, refuses a commit whose depth changed meanwhile and answers the root's `change_seq`; `LockRemoval`, `OnItemsRemoved`, `OnItemsRestored` keep rows and versions in step with the items |
 | [store.go](../../internal/formats/rpm/store.go) | The data port `Store` and `KeyStore`, implemented by [formatdata/rpm](../../internal/formatdata/rpm/store.go) over [rpm.sql](../../internal/meta/postgres/queries/rpm.sql); its row types in [rows](../../internal/formats/rpm/rows/rows.go) |
 | [view.go](../../internal/formats/rpm/view.go), [signatures.go](../../internal/formats/rpm/signatures.go), [setup.go](../../internal/formats/rpm/setup.go), [presets.go](../../internal/formats/rpm/presets.go) | The version screens' order (rpmvercmp, its sort key), no signature adapter before RPM-10, no clients before RPM-11, the six presets the remote declares with RPM-6 |
 | [errors.go](../../internal/formats/rpm/errors.go) | One line `<code>: <message>` of `text/plain`; a `401` with `Basic realm="quader"` (R-RPM-014, R-RPM-024) |
@@ -39,7 +44,38 @@ with its root, its `<NEVRA>` and its three entries as zstd frames, keyed by its 
 row stays with `state = 'trashed'`. The unique index `rpm_packages_nevra` keeps one live `<NEVRA>` per root. `rpm_roots` holds a root's
 `change_seq` and `built_seq`: three statement triggers on `rpm_packages` raise `change_seq` of every root an insert, an update or a delete
 touched, so no writer can forget it, the item's cascade included; a change of the keys raises every root of the repository
-(`KeysChanged`). A root whose `change_seq` is above its `built_seq` is the work RPM-5's build picks up.
+(`KeysChanged`). A root whose `change_seq` is above its `built_seq` is the work of the build below.
+[00302_rpm_index.sql](../../internal/meta/postgres/migrations/00302_rpm_index.sql) gives `rpm_roots` the shared columns of an index unit
+(`generation`, `dirty_since`, `published_at`, `state`, `reason`, `signed_by`) and `retired_at`, and adds `rpm_root_generations` (the
+files of each published generation, for the retention) and `rpm_root_files` (a root's attached documents with their bytes, Q-RPM-44),
+whose row trigger marks the root as the package triggers do.
+
+## The build
+
+```mermaid
+flowchart LR
+  ch["upload, delete, document,<br/>key or depth change"] -->|"Raiser.Add, Enqueue<br/>(rpm.index_delay)"| q[["queue index:&lt;repo&gt;"]]
+  q --> b["rpm-index: Indexer.Build"]
+  b -->|"RpmDueRoots"| due{"root at the depth?"}
+  due -- yes --> r["readRoot: REPEATABLE READ<br/>frames, documents, generations"]
+  r --> g["build.Render, DetachSign<br/>primary key (Signers)"]
+  g --> p["indexjob.Publish: files, built_seq,<br/>generation, removals"]
+  due -- no --> ret["retireRoot: keep rpm.metadata_keep,<br/>then drop files and row"]
+```
+
+| File | Responsibility |
+|---|---|
+| [formatdata/rpm/index.go](../../internal/formatdata/rpm/index.go) | The job kind `rpm-index` on `indexjob`, the raiser of the roots' sequences, `Reindex`, `EnqueueFullBuilds` (the restore's fixup), the index state's `Roots` and `WaitRoot` |
+| [formatdata/rpm/build.go](../../internal/formatdata/rpm/build.go) | `Indexer.Build`: the due roots, each read in a snapshot of its own and published in a transaction of its own (Q-RPM-47); the date by `indexbuild.PickDate`, the signature by the primary key, the retention, the retirement of a root the depth left (Q-RPM-46); `BeforeCommit`, the tests' fault injection |
+| [formatdata/rpm/depth.go](../../internal/formatdata/rpm/depth.go), [documents.go](../../internal/formatdata/rpm/documents.go) | `DepthChanged`: the check and the move of every row in the update's transaction (Q-RPM-45); the documents' statements and `LockDepth` |
+| [formats/rpm/build/build.go](../../internal/formats/rpm/build/build.go) | The leaf: the root of a path at a depth, a generation's files and `repomd.xml` from frames and documents, the retention's decision for a retired root |
+| [repodata/attached.go](../../internal/formats/rpm/repodata/attached.go) | The three document kinds, `CheckAttached`, `RelocatePrimary` (a stored entry at its new `href`) |
+| [app/wire_rpm_index.go](../../internal/app/wire_rpm_index.go) | The indexer's wiring, the index state service `rpmIndex`, the repository hook that calls `DepthChanged` |
+| [backup/fixup/rpm.go](../../internal/backup/fixup/rpm.go) | After a restore: a full build of every local RPM repository |
+
+**Locks.** An upload or a document write reads the depth in its transaction under `FOR KEY SHARE` of the repository's row, which the
+claims' updates of the row do not block; `DepthChanged` takes the row `FOR UPDATE`, so it waits for those writes and the next ones see the
+new depth. A `FOR SHARE` there deadlocked fifty parallel uploads with the auto-claim's update of the same row.
 
 **Versions.** A version is the `<EVR>` (R-RPM-004); `Classify` names the version `<version>-<release>` of the file name, which has no
 epoch, and the row and the version screens carry the `<EVR>` with it.
@@ -100,4 +136,6 @@ wrote for them (`createrepo/`, decompressed), with each package's `rpm -qp --que
 | Unit | `rpmver`: rpm's own `tests/rpmvercmp.at` table (91 rows), the EVR order and string, the name grammar (`TestR_RPM_004_*`) | strings | 0.17 |
 | Unit | `repodata`: the entries of both fixtures equal to createrepo_c's byte for byte, the frames read as one document, the dependency and text rules, `repomd.xml` (`TestR_RPM_005_*`); the upstream readers and their 14 hostile cases (`TestR_RPM_016_*`), `FuzzR_RPM_016_ReadPrimary`; the merges (`TestR_RPM_019_*`, `TestR_RPM_020_*`) | the fixtures and goldens (12.6 KB), documents of a few hundred bytes | 0.21 |
 | Unit and kit | `formats/rpm`: the kit over the local class (`TestR_RPM_001_Conformance`), the paths and roots (`TestR_RPM_002_*`), the sort key (`TestR_RPM_004_TheSortKeyOrdersAsRpm`), the upload, its refusals and the file name (`TestR_RPM_009_*`), once (`TestR_RPM_010_*`), delete and restore (`TestR_RPM_013_*`), the key files (`TestR_RPM_006_*`), the errors and the `401` (`TestR_RPM_014_*`); an in-memory twin of the data port (`mem_test.go`) | packages of a few hundred bytes written by `rpmtest` | 0.37 |
+| Unit | `formats/rpm` (RPM-5): the attached documents and the upload's `changeSeq` against the twin (`TestR_RPM_011_AttachedDocuments`, `TestR_RPM_012_*`), the Bastion's view of the routes (`TestR_BAS_141_*`); `rpm/build`, `repodata`, `formatdata/rpm`: a generation, the retention, `CheckAttached`, `RelocatePrimary`, the depth's check | packages of a few hundred bytes, documents of a few dozen bytes | under 1 together |
 | Integration | `rpmlocal`: the upload through the authentication stage, the row, the properties and the root's mark in PostgreSQL, once per root, the refusal of `/files/`, delete, restore and purge with the item's cascade, the key files from the custody (`TestR_RPM_009_R_RPM_013_*`, `TestR_RPM_007_*`) | about twenty packages of a few hundred bytes | 8.1 |
+| Integration | `rpmlocal` (RPM-5): a root's signed metadata, documents, a delete and a restore in the next generation, the rotation (`TestR_RPM_005_R_RPM_006_R_RPM_008_R_RPM_011_*`, about 7 s); fifty uploads in parallel and a stopped build (`TestR_RPM_012_*`, about 7 s); the change of the depth (`TestR_RPM_002_*`, about 4.5 s) | fifty-odd packages of a few hundred bytes | about 19 more |
