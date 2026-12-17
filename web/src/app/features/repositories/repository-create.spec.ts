@@ -369,7 +369,7 @@ describe('The creation form of a repository', () => {
     await expectAccessible(r.root);
   });
 
-  it('R-HELM-021 a Helm repository is titled after its format, points to OCI for oci:// charts, and offers the four chart repositories', async () => {
+  it('R-HELM-021 a Helm repository is titled after its format, points to OCI for oci:// charts, and offers Prometheus Community', async () => {
     const r = await openForm('helm', { formats: [GENERIC_FORMAT, OCI_FORMAT, HELM_FORMAT] });
     stayOnPage();
     expect(text($(r, 'h1'))).toBe('New Helm repository');
@@ -379,16 +379,9 @@ describe('The creation form of a repository', () => {
     expect(pointer.querySelector('a')!.getAttribute('href')).toBe('/projects/web/repositories/new/oci');
     await chooseClass(r, 'remote');
     const presets = [...r.root.querySelectorAll<HTMLButtonElement>('[aria-pressed]')];
-    expect(presets.map((b) => [text(b), b.getAttribute('aria-pressed')])).toEqual([
-      ['Prometheus Community', 'true'],
-      ['Jetstack (cert-manager)', 'false'],
-      ['Argo', 'false'],
-      ['Grafana', 'false'],
-    ]);
+    // One preset (Q-HELM-17); picking another preset is R-UI-082's, shown with OCI's four.
+    expect(presets.map((b) => [text(b), b.getAttribute('aria-pressed')])).toEqual([['Prometheus Community', 'true']]);
     expect($(r, '#f-remote-url').value).toBe('https://prometheus-community.github.io/helm-charts/');
-    presets[1]!.click();
-    await settle(r.fixture);
-    expect($(r, '#f-remote-url').value).toBe('https://charts.jetstack.io/');
     await expectAccessible(r.root);
   });
 

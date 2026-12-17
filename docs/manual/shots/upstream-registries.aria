@@ -1,4 +1,4 @@
-- heading "Upstream registries 41" [level=1]
+- heading "Upstream registries 38" [level=1]
 - paragraph: The public registries this installation offers to every project. Each is off until you switch it on.
 - button "Set visibility of all"
 - button "Switch all on"
@@ -207,8 +207,8 @@
       - option "Internal" [selected]
       - option "Public"
     - text: 0 B
-- heading "Helm 0 of 4 on" [level=2]
-- list "Helm 0 of 4 on":
+- heading "Helm 0 of 1 on" [level=2]
+- list "Helm 0 of 1 on":
   - listitem:
     - link "Prometheus Community":
       - /url: /ui/admin/upstream/prometheus-community
@@ -216,39 +216,6 @@
     - switch "Switch on Prometheus Community"
     - img "Internal": shield
     - combobox "Visibility of Prometheus Community":
-      - option "Private"
-      - option "Internal" [selected]
-      - option "Public"
-    - text: 0 B
-  - listitem:
-    - link "Jetstack (cert-manager)":
-      - /url: /ui/admin/upstream/jetstack
-    - text: upstream/jetstack
-    - switch "Switch on Jetstack (cert-manager)"
-    - img "Internal": shield
-    - combobox "Visibility of Jetstack (cert-manager)":
-      - option "Private"
-      - option "Internal" [selected]
-      - option "Public"
-    - text: 0 B
-  - listitem:
-    - link "Argo":
-      - /url: /ui/admin/upstream/argo
-    - text: upstream/argo
-    - switch "Switch on Argo"
-    - img "Internal": shield
-    - combobox "Visibility of Argo":
-      - option "Private"
-      - option "Internal" [selected]
-      - option "Public"
-    - text: 0 B
-  - listitem:
-    - link "Grafana":
-      - /url: /ui/admin/upstream/grafana
-    - text: upstream/grafana
-    - switch "Switch on Grafana"
-    - img "Internal": shield
-    - combobox "Visibility of Grafana":
       - option "Private"
       - option "Internal" [selected]
       - option "Public"

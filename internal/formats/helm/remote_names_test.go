@@ -102,8 +102,8 @@ func TestR_HELM_014_TheHintNamesTheIndex(t *testing.T) {
 	}
 }
 
-// TestR_HELM_014_ThePresetsAreTheWellKnownChartRepositories: the descriptor offers the four presets of Q-HELM-17, Prometheus Community
-// the default, github.com an extra host of the two whose archives are release assets and receiving no credential; the upstream test
+// TestR_HELM_014_ThePresetsAreTheWellKnownChartRepositories: the descriptor offers the one preset of Q-HELM-17, Prometheus Community,
+// the default, github.com an extra host of it because its archives are release assets, receiving no credential; the upstream test
 // reads index.yaml. The hosts are data: nothing is dialed (R-HELM-014, R-REPO-062). Microseconds.
 func TestR_HELM_014_ThePresetsAreTheWellKnownChartRepositories(t *testing.T) {
 	d := New().Descriptor()
@@ -123,9 +123,6 @@ func TestR_HELM_014_ThePresetsAreTheWellKnownChartRepositories(t *testing.T) {
 	}
 	want := []string{
 		"prometheus-community Prometheus Community https://prometheus-community.github.io/helm-charts/ +github.com default",
-		"jetstack Jetstack (cert-manager) https://charts.jetstack.io/",
-		"argo Argo https://argoproj.github.io/argo-helm/",
-		"grafana Grafana https://grafana.github.io/helm-charts/ +github.com",
 	}
 	if !slices.Equal(got, want) || d.ProbePath != fileIndex {
 		t.Fatalf("presets %q with the probe path %q, want %q and %q", got, d.ProbePath, want, fileIndex)

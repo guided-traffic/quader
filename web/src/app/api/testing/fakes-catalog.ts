@@ -649,7 +649,7 @@ export const PYPI_FORMAT: FormatDescriptor = {
   signatureKinds: [],
 };
 
-/** Helm's four well-known chart repositories (formats/helm.md R-HELM-014), Prometheus Community the default. */
+/** Helm's one well-known chart repository (formats/helm.md R-HELM-014, Q-HELM-17), Prometheus Community, the default. */
 export const HELM_PRESETS: readonly UpstreamPreset[] = [
   {
     id: 'prometheus-community',
@@ -657,15 +657,6 @@ export const HELM_PRESETS: readonly UpstreamPreset[] = [
     url: 'https://prometheus-community.github.io/helm-charts/',
     extraHosts: [{ pattern: 'github.com', sendCredentials: false }],
     default: true,
-  },
-  { id: 'jetstack', displayName: 'Jetstack (cert-manager)', url: 'https://charts.jetstack.io/', extraHosts: [], default: false },
-  { id: 'argo', displayName: 'Argo', url: 'https://argoproj.github.io/argo-helm/', extraHosts: [], default: false },
-  {
-    id: 'grafana',
-    displayName: 'Grafana',
-    url: 'https://grafana.github.io/helm-charts/',
-    extraHosts: [{ pattern: 'github.com', sendCredentials: false }],
-    default: false,
   },
 ];
 

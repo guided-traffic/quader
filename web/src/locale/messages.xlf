@@ -3393,7 +3393,7 @@
     </unit>
     <unit id="wellknown.repository.debian-security">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:178</note>
+        <note category="location">src/app/core/upstream-project.ts:175</note>
       </notes>
       <segment>
         <source>Debian security updates</source>
@@ -3401,7 +3401,7 @@
     </unit>
     <unit id="wellknown.repository.ubuntu-security">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:180</note>
+        <note category="location">src/app/core/upstream-project.ts:177</note>
       </notes>
       <segment>
         <source>Ubuntu security updates</source>
@@ -3409,7 +3409,7 @@
     </unit>
     <unit id="wellknown.repository.ubuntu-ports">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:182</note>
+        <note category="location">src/app/core/upstream-project.ts:179</note>
       </notes>
       <segment>
         <source>Ubuntu ports</source>
@@ -3417,7 +3417,7 @@
     </unit>
     <unit id="wellknown.repository.github">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:184</note>
+        <note category="location">src/app/core/upstream-project.ts:181</note>
       </notes>
       <segment>
         <source>GitHub releases</source>
@@ -3425,7 +3425,7 @@
     </unit>
     <unit id="wellknown.repository.npmjs">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:186</note>
+        <note category="location">src/app/core/upstream-project.ts:183</note>
       </notes>
       <segment>
         <source>npm public registry</source>
@@ -3433,7 +3433,7 @@
     </unit>
     <unit id="wellknown.repository.golang">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:188</note>
+        <note category="location">src/app/core/upstream-project.ts:185</note>
       </notes>
       <segment>
         <source>Go module mirror</source>
@@ -3441,7 +3441,7 @@
     </unit>
     <unit id="wellknown.repository.scanner-trivy">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:190</note>
+        <note category="location">src/app/core/upstream-project.ts:187</note>
       </notes>
       <segment>
         <source>Image scanning database (Trivy)</source>
@@ -3449,7 +3449,7 @@
     </unit>
     <unit id="wellknown.repository.scanner-grype">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:192</note>
+        <note category="location">src/app/core/upstream-project.ts:189</note>
       </notes>
       <segment>
         <source>Image scanning database (Grype)</source>
@@ -3457,7 +3457,7 @@
     </unit>
     <unit id="wellknown.repository.clamav">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:194</note>
+        <note category="location">src/app/core/upstream-project.ts:191</note>
       </notes>
       <segment>
         <source>ClamAV definitions</source>

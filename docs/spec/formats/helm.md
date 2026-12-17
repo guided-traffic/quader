@@ -64,7 +64,7 @@ workstation, or one request to an upstream named, on 2026-12-12; [V-doc] read in
 | `--version 1.2.3` takes the version whose string is exactly `1.2.3` first, else the first version of the sorted list the constraint admits | [V-doc] `IndexFile.Get` | Q-HELM-4 |
 | `helm push` speaks only OCI; Helm has no command that uploads to a chart repository | [V-doc] | R-HELM-009 |
 | The push plugin `cm-push` 0.11.1 runs under Helm 4.3.3 with the Helm 4 manifest its release archive carries; it reads `serverInfo.contextPath` from the client's cached index, posts `multipart/form-data` with the field `chart` to `<contextPath>/api/charts` (chunked, no `Content-Length`), adds `?force` with `--force`, takes `201` or `202` as success, and sends the repository entry's Basic credentials | [V-live], [V-doc] `cm_main.go`, `cm_upload.go` | R-HELM-009, Q-HELM-8 |
-| Upstream indexes: prometheus-community 6,956,742 bytes with archives on github.com; grafana 4,139,543 bytes, archives on github.com; argo 1,739,428 bytes, relative URLs; jetstack relative URLs below `charts/`, versions with a leading `v`; all four `max-age=600` but jetstack `14400`; charts.bitnami.com `302` to an index of 27,725,572 bytes | [V-live] | R-HELM-013, Q-HELM-17 |
+| Upstream indexes, read on 2026-12-12: prometheus-community 6,956,742 bytes with archives on github.com; grafana's archives on github.com too; argo's and jetstack's relative URLs, jetstack's below `charts/` with versions with a leading `v`; `max-age=600` but jetstack `14400`; charts.bitnami.com `302` to an index of 27,725,572 bytes | [V-live] | R-HELM-013, Q-HELM-16, Q-HELM-17 |
 | Parsing an index with Quader's YAML library allocates about 16 bytes per byte: 5.6 MB 92 MiB in 0.22 s, 17 MB 278 MiB in 0.63 s, 34 MB 557 MiB in 1.27 s; encoding 30,000 versions through a document tree takes 1.37 s | [V-live] a synthetic index, `go.yaml.in/yaml/v3` v3.0.5 | Q-HELM-7, Q-HELM-14 |
 
 ## The format
@@ -99,7 +99,7 @@ descriptor; `GET /api/v1/formats` returns it:
 | `name`, display name | `helm`, `Helm` | the name Helm's users know |
 | `classes` | `["local","remote","virtual"]` | FULL.md F3 |
 | `protocolBasePath` | `/api/helm/{project}/{key}/` | the chart repository URL `helm repo add` takes (Q-HELM-1) |
-| `upstreamPresets` | `prometheus-community` (the default), `jetstack`, `argo`, `grafana` | R-HELM-014, Q-HELM-17 |
+| `upstreamPresets` | `prometheus-community`, the default and the only one | R-HELM-014, Q-HELM-17 |
 | `probePath` | `index.yaml` | R-HELM-014 |
 | `defaultMetadataTtlSeconds`, `defaultNotFoundTtlSeconds` | `600`, `1800` | Q-HELM-16 |
 | `patternSubject`, `packageNames` | `name`, `true` | patterns, claims and rules act on the chart's name |
@@ -586,17 +586,15 @@ catalogue.go, the query `HelmRemoteSearch`), unit `TestR_HELM_014_…`; HELM-8: 
 `helm_index_unreadable` in the API's list of a stage's reasons with `ProbeHinter`, and the search's hint `helmIndex` in the API's enum with
 `Search` switched on (ADR-453), each with the screen's sentence in `connection-test-words.ts` and `upstream-words.ts` (Q-HELM-33); the kit's check 22 over
 `Search: "kit"`, `TestEveryFormatsProbeHintCodeIsInTheAPIEnum`, `TestR_CUR_007_TheSearchHintsOfTheAPIAreTheCatalogues`, the render
-`new-helm-remote` with the hint).
+`new-helm-remote` with the hint; HELM-PRESET: Prometheus Community the one preset, Q-HELM-17).
 
-- **The presets** (R-REPO-062, Q-HELM-17), each a switched-off repository of the project `upstream` from the release that brings the
-  format (R-REPO-066):
+- **The preset** (R-REPO-062, Q-HELM-17): Prometheus Community alone, a switched-off repository of the project `upstream` from the
+  release that brings the format (R-REPO-066). Any other chart repository is typed. Jetstack, Argo and Grafana, presets until
+  2026-12-17, are retired in an installation that had them (R-REPO-067 step 5); their keys stay taken (Q-REPO-387):
 
 | `id` | Display name | `url` | `extraHosts` | Default |
 |---|---|---|---|---|
 | `prometheus-community` | Prometheus Community | `https://prometheus-community.github.io/helm-charts/` | `github.com`, no credential | yes |
-| `jetstack` | Jetstack (cert-manager) | `https://charts.jetstack.io/` | none | |
-| `argo` | Argo | `https://argoproj.github.io/argo-helm/` | none | |
-| `grafana` | Grafana | `https://grafana.github.io/helm-charts/` | `github.com`, no credential | |
 
 - **The connection test** asks `<url>index.yaml` (`probePath`) and reads at most 64 KiB of it (`maxProbeBody`,
   [probe.go](../../../internal/proxy/upstream/probe.go) [V]). The format's hint (`ProbeHinter`, Q-HELM-18): for a `404`, or an answer of
@@ -1177,15 +1175,17 @@ Status: **Decided by the development agent** on 2026-12-12 — selected from the
 
 | Option | For | Against |
 |---|---|---|
-| (a) 600 s, an unknown archive 1800 s (chosen) | What three of the four presets send (`max-age=600`) [V-live]; PyPI's period | Jetstack's index is fetched more often than its `14400` asks |
+| (a) 600 s, an unknown archive 1800 s (chosen) | What Prometheus Community, Argo and Grafana send (`max-age=600`) [V-live]; PyPI's period | Jetstack's index is fetched more often than its `14400` asks |
 | (b) The upstream's `max-age` | Each upstream's own | Bitnami's `86400` hides a release for a day |
 | (c) 7200 s | Fewer requests | A chart released now is not installable through Quader for two hours |
 
 **Choice:** (a). **Applied in the spec:** R-HELM-001, R-HELM-013.
 
-### Q-HELM-17 · The presets: Prometheus Community, Jetstack, Argo and Grafana
+### Q-HELM-17 · The preset: Prometheus Community alone
 
-Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+Status: **Decided by the owner on 2026-12-17**, from options (a) and (b) below as they were put to him: "Helm Defaults in den Upstreams
+sind nicht richtig sinnvoll. Davon gibt es einfach zu viele und keiner davon ist richtig führend. Oder vielleicht nur kube-prometheus,
+der ist wirklich stark verbreitet", and to the choice: "A". Replaces the development agent's choice of 2026-12-12, option (c).
 
 Helm has no central repository. Artifact Hub's most-starred charts on 2026-12-12 [V-live]: kube-prometheus-stack (prometheus-community,
 1,238), cert-manager (jetstack, 998), argo-cd (argo, 849), ingress-nginx (813), prometheus (560), redis (bitnami, 507), traefik (433),
@@ -1193,12 +1193,13 @@ postgresql (bitnami, 433), kubernetes-dashboard (365), loki (grafana, 332).
 
 | Option | For | Against |
 |---|---|---|
-| (a) The publishers of the top ten whose index was read on 2026-12-12 without a credential (Q-REPO-321's rule), Bitnami aside, Prometheus Community the default (chosen) | One click for the charts most teams install; each answered [V-live] | A default that is one publisher among many |
-| (b) Those and Bitnami | Two of the top ten | An index of 27.7 MB behind a redirect to another vendor's host [V-live], four times the next |
-| (c) None, the URL required | No choice to make | The owner's rule offers the well-known upstreams as one-click choices ([CLAUDE.md](../../../CLAUDE.md)) |
+| (a) Prometheus Community alone, the default (chosen) | The one publisher that leads: kube-prometheus-stack, the most-starred chart | Jetstack's, Argo's and Grafana's charts need their URL typed |
+| (b) None, the URL required | No publisher picked among many | The product rule offers the well-known upstreams as one-click choices ([CLAUDE.md](../../../CLAUDE.md)); every Helm remote starts from a typed URL |
+| (c) The publishers of the top ten whose index answered without a credential (Q-REPO-321's rule), Bitnami aside: Prometheus Community, Jetstack, Argo and Grafana (the development agent's choice of 2026-12-12) | One click for more of the most-installed charts | Four of many publishers, none of them leading |
 
-**Choice:** (a). ingress-nginx's and Traefik's repositories were not read and are typed until a planner probes them, as Q-REPO-321 leaves
-what it did not verify. **Applied in the spec:** R-HELM-014, R-REPO-062.
+**Choice:** (a). Jetstack, Argo and Grafana are no longer declared; the reconcile retires their repositories in an installation that had
+them (R-REPO-067 step 5, Q-REPO-376) and `retiredPresetIDs` keeps their keys taken (Q-REPO-387). **Applied in the spec:** R-HELM-014,
+[repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-062, R-REPO-066.
 
 ### Q-HELM-18 · The connection test reads `index.yaml`; the probe is a `HEAD` of an archive
 

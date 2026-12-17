@@ -182,7 +182,7 @@ same blocks for both, with **Images** and **Provenance** for Helm.
 | [remote_store.go](../../internal/formats/helm/remote_store.go), [rows/remote.go](../../internal/formats/helm/rows/remote.go) | The port's methods of the entry rows and their row type |
 | [handlers_remote.go](../../internal/formats/helm/handlers_remote.go) | Quader's index of a remote over `HelmRemoteIndexRows` with the delivery rules; an archive or `.prov` through the engine, the probe |
 | [catalogue.go](../../internal/formats/helm/catalogue.go) | The upstream catalogue (R-HELM-014): `Lookup` by name and `VersionProbe` over the entry rows; `Search` through `searchIndex`; `CatalogueCaps`; `Bind` takes the data port |
-| [presets.go](../../internal/formats/helm/presets.go) | The four upstream presets (R-HELM-014, Q-HELM-17), each a repository of the project `upstream` |
+| [presets.go](../../internal/formats/helm/presets.go) | The one upstream preset, Prometheus Community (R-HELM-014, Q-HELM-17), a repository of the project `upstream` |
 | [probe_hint.go](../../internal/formats/helm/probe_hint.go) | `ProbeHint`: the connection test's reading of an answer to `index.yaml`, the codes `HintIndexExpected` and `HintIndexUnreadable` |
 | [names_server.go](../../internal/formats/helm/names_server.go) | `ServesName`, the shadowing check over the rows (R-HELM-015, Q-HELM-20); `FillIndex`, the job's work |
 | [mirror.go](../../internal/formats/helm/mirror.go) | The mirror's `Lister` (R-HELM-016): `listing` and `names`, a chart's plan from its rows |

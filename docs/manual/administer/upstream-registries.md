@@ -22,7 +22,7 @@ in it, and it has no members, policies or service accounts.
 | Go | `golang`, its modules checked against sum.golang.org |
 | Maven | `maven-central`, `google`, `gradle-plugins` |
 | PyPI | `pypi` |
-| Helm | `prometheus-community`, `jetstack`, `argo`, `grafana` |
+| Helm | `prometheus-community` |
 | Hugging Face | `huggingface` |
 | Ollama | `ollama`, `huggingface-gguf` (GGUF models of Hugging Face) |
 | Terraform | `terraform-registry`, `opentofu-registry` |

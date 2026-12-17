@@ -2115,10 +2115,10 @@ Priority: **MVP** · Covers: quader-only
   repositories the product declares (`wellknown.Declared`, package `internal/wellknown`), and every one of them:
   - one **preset repository** per upstream preset of every registered format (R-REPO-062): the preset's `id` is its key, the preset's
     format its format, the class `remote`, the preset's `url` and `extraHosts`, and the format settings the preset carries
-    (Q-REPO-379); today forty-one: `docker-hub`, `quay`, `ghcr`, `gitlab` (OCI), `npmjs` (npm), `nuget-org` (NuGet), `debian`,
+    (Q-REPO-379); today thirty-eight: `docker-hub`, `quay`, `ghcr`, `gitlab` (OCI), `npmjs` (npm), `nuget-org` (NuGet), `debian`,
     `debian-security`, `ubuntu`, `ubuntu-security`, `ubuntu-ports` (Debian), `github` (generic), `galaxy` (Ansible Galaxy), `terraform-registry`,
     `opentofu-registry` (Terraform), `huggingface` (Hugging Face), `ollama`, `huggingface-gguf` (Ollama), `pypi` (PyPI),
-    `prometheus-community`, `jetstack`, `argo`, `grafana` (Helm), `golang` (Go), `maven-central`, `google`, `gradle-plugins` (Maven),
+    `prometheus-community` (Helm), `golang` (Go), `maven-central`, `google`, `gradle-plugins` (Maven),
     `alpine`, `openwrt` (apk), `crates-io` (Cargo), `conda-forge`, `bioconda`, `anaconda-main`, `anaconda-r`, `anaconda-msys2` (Conda), `rocky`,
     `almalinux`, `centos-stream`, `fedora`, `epel`, `opensuse` (RPM). A new format's presets appear with the release that brings the format (R-REPO-067);
   - the **system repositories** the product declares for its own work, today three: `scanner-trivy` (R-REPO-070), a remote of the
@@ -3015,8 +3015,8 @@ Priority: **MVP** · Covers: RMT-004
 - **A preset is a repository of the project `upstream`** (R-REPO-066), keyed by its `id`. The registry therefore also refuses an
   `id` that another registered format's preset has, an `id` that is not a repository key of R-REPO-002 or is a reserved name there,
   and the reserved keys of the project `upstream` (`switch-on-all`, `set-visibility`, R-REPO-073; the system repository's
-  `scanner-trivy`); the test of `internal/wellknown` holds the list of retired ids that no later preset may take
-  ([Q-REPO-387](#q-repo-387--a-presets-id-is-unique-across-the-formats-and-a-valid-repository-key)).
+  `scanner-trivy`); the test of `internal/wellknown` holds the list of retired ids that no later preset may take, today Helm's
+  `jetstack`, `argo` and `grafana` ([formats/helm.md](formats/helm.md) Q-HELM-17) ([Q-REPO-387](#q-repo-387--a-presets-id-is-unique-across-the-formats-and-a-valid-repository-key)).
 - **Settings a preset carries.** A preset may carry the value of format members a repository of its upstream needs
   (`UpstreamPreset.Settings`, validated against the format's settings schema at registration); a create from the preset's URL that
   omits them stores them, as it stores the preset's hosts, and the well-known repository holds them as part of the product's
@@ -3087,9 +3087,6 @@ Priority: **MVP** · Covers: RMT-004
 | `ollama` | `huggingface-gguf` | Hugging Face GGUF | `https://huggingface.co/` | none, as above ([formats/ollama.md](formats/ollama.md) R-OLL-014) | |
 | `pypi` | `pypi` | PyPI | `https://pypi.org/simple/` | `files.pythonhosted.org`, no credential (the files of every project, [formats/pypi.md](formats/pypi.md) R-PYPI-014) | yes |
 | `helm` | `prometheus-community` | Prometheus Community | `https://prometheus-community.github.io/helm-charts/` | `github.com`, no credential (the archives are release assets, [formats/helm.md](formats/helm.md) R-HELM-014) | yes |
-| `helm` | `jetstack` | Jetstack (cert-manager) | `https://charts.jetstack.io/` | none | |
-| `helm` | `argo` | Argo | `https://argoproj.github.io/argo-helm/` | none | |
-| `helm` | `grafana` | Grafana | `https://grafana.github.io/helm-charts/` | `github.com`, no credential | |
 | `go` | `golang` | Go module mirror | `https://proxy.golang.org/` | `sum.golang.org`, no credential (the checksum database the remote checks its modules against and relays to clients, [formats/go.md](formats/go.md) R-GO-012, R-GO-014) | yes |
 | `maven` | `maven-central` | Maven Central | `https://repo.maven.apache.org/maven2/` | none | yes |
 | `maven` | `google` | Google Maven | `https://maven.google.com/` | `dl.google.com`, no credential (every path redirects there; its probe is its own, [formats/maven.md](formats/maven.md) R-MVN-015) | |
@@ -12857,7 +12854,7 @@ Context: Q-REPO-552's rule fills a package's document (`PackageDocumentPath`) be
 (`documentFirst` of [engine.go](../../internal/proxy/engine.go) [V]), and `recordMappings` of
 [metadata.go](../../internal/proxy/metadata.go) [V] keeps a row only for a path of the package the document was fetched for, and deletes
 a row equal to the address the format derives. A Helm chart repository has one `index.yaml` for every chart; its archives live wherever
-each entry says, on github.com's release assets for two of the four presets [V-live]. Its format answers no package document
+each entry says, on github.com's release assets for Prometheus Community's and Grafana's [V-live]. Its format answers no package document
 (`PackageDocumentPath` false, as Debian's), so the engine finds no document to fill and a row of the index belongs to no package.
 
 | Option | For | Against |
