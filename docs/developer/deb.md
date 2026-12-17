@@ -190,8 +190,8 @@ The target's `dists/` are generated items and never travel: the target's build l
 ## The index builder
 
 **Enqueueing.** Every writer of a change calls `group.raise` ([changes.go](../../internal/formatdata/deb/changes.go)): upload, change of coordinates,
-deletion, restore from the trash, withholding and reinstating a file. It gathers the suites of the transaction and registers one pre-commit step
-(`raiseAtCommit`, stage `meta.StageRepositoryRows`, after the work of every step) that raises them, per repository in id order, and enqueues `deb-index` under the key `index:<repository id>` after
+deletion, restore from the trash, withholding and reinstating a file. It adds the suites to the shared frame's `indexjob.Raiser` ([index-builds.md](index-builds.md)), whose one pre-commit step
+(stage `meta.StageRepositoryRows`, after the work of every step) raises them, per repository in id order, and enqueues `deb-index` under the key `index:<repository id>` after
 `deb.index_delay` (a waiting job is moved to the earlier time, Q-ARCH-384; an enqueue that moves nothing shares the waiting job's row,
 Q-ARCH-1310); the suite rows and the waiting job are so held for the commit only, and
 the numbers of an upload's answer are read in the same step
@@ -201,15 +201,14 @@ retention is due or that has changes no build published, for a virtual repositor
 run on `Handlers.Indexer`, the builder of the replica the registry belongs to; a process that starts two replicas has two (Q-DEB-121).
 
 **The job.** `deb-index` ([build.go](../../internal/formatdata/deb/build.go), `Indexer.Build`; [jobs.go](../../internal/formatdata/deb/jobs.go) dispatches a
-remote repository to the remote's handler, [below](#the-remote-class), and `Indexer.Build` a virtual one to `buildVirtual`, [below](#the-virtual-class)) reads the repository from the job's target key and `IndexJobArgs` from its
-arguments. One build: a `REPEATABLE READ` snapshot reads the suites whose `change_seq` exceeds `built_seq` (every suite for a full build) with their
+remote repository to the remote's handler, [below](#the-remote-class), and `Indexer.Build` a virtual one to `buildVirtual`, [below](#the-virtual-class)) reads the repository and the `indexjob.Args` from the job (`indexjob.Target`). One build: a `REPEATABLE READ` snapshot reads the suites whose `change_seq` exceeds `built_seq` (every suite for a full build) with their
 live, unwithheld files, the blobs' digests and the published generations; no transaction is open from there on. The keys are opened for the build
 ([SigningKeys](#signing-keys)) and their secrets cleared at once; the `Date` is chosen with `index.PickDate` (the database time minus 60 s, one second
 after the previous `Date`, not before a key may sign, never later than the time minus 59 s: when the rules ask for more, the build waits on the
 database clock and reads it again); the suite is rendered, compressed, signed (`ClearSign`, `DetachSign`) and handed to the publication port
-([items.Publisher](../../internal/items/publish.go)), whose commit function writes the generation (`RecordGeneration`) and returns
-`items.ErrSuperseded` when a newer build has published. A build without a primary key marks the suites `failed` with `no_signing_key`; the other
-reasons are `key_too_young`, `interrupted` and `build_error` (`reasonOf`).
+([items.Publisher](../../internal/items/publish.go)) through `indexjob.Publish`, whose commit writes the generation (`RecordGeneration`); a newer
+build that published first is the outcome `unchanged`. A build without a primary key marks the suites `failed` with `no_signing_key`; the other
+reasons are `key_too_young`, `interrupted` and `build_error` (`reasonOf`, the last two the frame's `indexjob.Reason`).
 
 **Renderers.** [formats/deb/index](../../internal/formats/deb/index) is pure and a leaf: `Packages` (the paragraphs ordered by name, dpkg version and
 architecture, the computed fields appended), `Gzip` and `XZ` (equal content, equal bytes), `Build` (the layout of a suite: every component, every
@@ -234,8 +233,8 @@ What the index builder stands on (T-17 WP4a):
 |---|---|
 | the publication port `items.Publisher` for both classes, and the 409 `generated_item` for a client | [items/publish.go](../../internal/items/publish.go), [items.md](items.md#the-publication-port), Q-STOR-182, Q-STOR-210 |
 | the coalesce enqueue that moves the waiting job earlier and merges arguments | [jobs/queue.go](../../internal/jobs/queue.go), [coordination.md](coordination.md#job-framework), Q-ARCH-384 |
-| `Store.EnqueueBuild(ctx, tx, repoID, delay)`: an automatic `deb-index` job under the key `index:<repository id>`; the writers of rows that need a build call it with `deb.index_delay`; a key change calls it with no delay | [formatdata/deb/enqueue.go](../../internal/formatdata/deb/enqueue.go) |
-| `Store.Reindex`: the full build of the reindex endpoint; `IndexJobArgs{Full, Reindex}` are the arguments the builder reads (`Reindex` implies `Full`) | the same file |
+| `Store.EnqueueBuild(ctx, tx, repoID, delay)`: an automatic `deb-index` job under the key `index:<repository id>`; the writers of rows that need a build call it with `deb.index_delay`; a key change calls it with no delay | [formatdata/deb/enqueue.go](../../internal/formatdata/deb/enqueue.go) on [indexjob/frame.go](../../internal/formatdata/indexjob/frame.go) |
+| `Store.Reindex`: the full build of the reindex endpoint; `indexjob.Args{Full, Reindex}` are the arguments the builder reads (`Reindex` implies `Full`) | the same files |
 | `POST …/reindex`: 202 with the job, 409 `reindex_running`, 400 `not_applicable` for a remote, 405 `not_applicable` for another format; `v1.Reindexer` is implemented by a format's data port and offered by `App.reindexers`; `Store.IndexesVirtual` (`v1.VirtualIndexer`) lets a virtual Debian repository be reindexed, the one virtual reindex of any format | [api/v1/reindex.go](../../internal/api/v1/reindex.go), [app/wire_formats.go](../../internal/app/wire_formats.go) |
 
 A reindex of unchanged rows publishes a new generation too (Q-DEB-61). The restore's fix-up ([backup/fixup/deb.go](../../internal/backup/fixup/deb.go))

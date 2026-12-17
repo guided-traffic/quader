@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/formatdata/indexjob"
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
@@ -19,7 +20,7 @@ type virtualStore struct{ *group }
 // of its local members. tx must be new: the isolation level is set here.
 func (s virtualStore) VirtualInputs(ctx context.Context, tx meta.Tx, repoID int64, localMembers []int64) (rows.VirtualInputs, error) {
 	var out rows.VirtualInputs
-	if err := snapshot(ctx, tx); err != nil {
+	if err := indexjob.Snapshot(ctx, tx); err != nil {
 		return out, err
 	}
 	qs, err := txQueries(tx)
@@ -46,7 +47,7 @@ func (s virtualStore) VirtualInputs(ctx context.Context, tx meta.Tx, repoID int6
 	for _, r := range suites {
 		vs := rows.VirtualSuite{Suite: rows.Suite{
 			RepoID: repoID, Suite: r.Suite, ChangeSeq: r.ChangeSeq, BuiltSeq: r.BuiltSeq, Generation: r.Generation,
-			ReleaseDate: microsTime(r.ReleaseUs), CheckedAt: microsTime(r.CheckedUs), Inputs: r.Inputs,
+			ReleaseDate: indexjob.MicrosTime(r.ReleaseUs), CheckedAt: indexjob.MicrosTime(r.CheckedUs), Inputs: r.Inputs,
 		}}
 		for _, g := range gens {
 			if g.Suite != r.Suite {
@@ -56,7 +57,7 @@ func (s virtualStore) VirtualInputs(ctx context.Context, tx meta.Tx, repoID int6
 			if err := json.Unmarshal(g.Files, &files); err != nil {
 				return out, err
 			}
-			vs.Generations = append(vs.Generations, rows.GenerationRow{Generation: g.Generation, SupersededAt: microsTime(g.SupersededUs), Files: files})
+			vs.Generations = append(vs.Generations, rows.GenerationRow{Generation: g.Generation, SupersededAt: indexjob.MicrosTime(g.SupersededUs), Files: files})
 		}
 		out.Suites = append(out.Suites, vs)
 	}
@@ -73,7 +74,7 @@ func (s virtualStore) VirtualInputs(ctx context.Context, tx meta.Tx, repoID int6
 		if err := json.Unmarshal(l.Files, &files); err != nil {
 			return out, err
 		}
-		out.Locals[l.RepoID] = append(out.Locals[l.RepoID], rows.LocalSuite{Suite: l.Suite, Generation: l.Generation, Date: microsTime(l.ReleaseUs), Files: files})
+		out.Locals[l.RepoID] = append(out.Locals[l.RepoID], rows.LocalSuite{Suite: l.Suite, Generation: l.Generation, Date: indexjob.MicrosTime(l.ReleaseUs), Files: files})
 	}
 	return out, nil
 }

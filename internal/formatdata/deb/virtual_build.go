@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formatdata/indexjob"
 	"github.com/guided-traffic/quader/internal/formats/deb/index"
 	"github.com/guided-traffic/quader/internal/formats/deb/release"
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
@@ -179,7 +180,7 @@ func (x *Indexer) snapshotVirtual(ctx context.Context, vr VirtualRepo) (rows.Vir
 }
 
 // buildVirtual builds the suites of a virtual repository: the suites of deb.suites and those of its local members (R-DEB-025).
-func (x *Indexer) buildVirtual(ctx context.Context, vr VirtualRepo, args IndexJobArgs) error {
+func (x *Indexer) buildVirtual(ctx context.Context, vr VirtualRepo, args indexjob.Args) error {
 	in, err := x.snapshotVirtual(ctx, vr)
 	if err != nil {
 		return err
@@ -221,7 +222,7 @@ func (x *Indexer) buildVirtual(ctx context.Context, vr VirtualRepo, args IndexJo
 	if len(keys) == 0 {
 		for _, s := range wanted {
 			vs := byName[s]
-			if ferr := x.Store.FailBuild(ctx, rows.BuildFailure{RepoID: vr.Ref.ID, Suite: s, ReadSeq: vs.Suite.BuiltSeq + 1, Reason: ReasonNoSigningKey}); ferr != nil {
+			if ferr := x.Store.FailBuild(ctx, rows.BuildFailure{RepoID: vr.Ref.ID, Suite: s, ReadSeq: vs.Suite.BuiltSeq + 1, Reason: indexjob.ReasonNoSigningKey}); ferr != nil {
 				return ferr
 			}
 		}

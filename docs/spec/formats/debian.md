@@ -3387,7 +3387,7 @@ level only for the backup and the grant-index build.
 **Rationale:** the numbers a build writes back (`built_seq`) must be those of the rows it listed. The development agent would revisit it if the reads
 became one statement.
 
-**Applied in the spec:** R-ARCH-019, R-DEB-010. Code: `snapshot` in `internal/formatdata/deb/build_store.go`, `isolationExempt` in `internal/archtest/sqlrules.go`.
+**Applied in the spec:** R-ARCH-019, R-DEB-010. Code: `Snapshot` in `internal/formatdata/indexjob/units.go` (the shared frame, Q-REPO-657), `isolationExempt` in `internal/archtest/sqlrules.go`.
 
 ### Q-DEB-58 · The delay of a build is measured from the first unpublished change, kept in the suite row
 

@@ -1,17 +1,16 @@
 package deb
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/formatdata/indexjob"
 	"github.com/guided-traffic/quader/internal/formats/deb/index"
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 	"github.com/guided-traffic/quader/internal/formats/indexbuild"
@@ -30,9 +29,6 @@ const (
 	mediaGzip      = "application/gzip"
 	mediaXZ        = "application/x-xz"
 )
-
-// ReasonNoSigningKey is the reason of a suite whose build found no usable primary key (R-DEB-016).
-const ReasonNoSigningKey = "no_signing_key"
 
 // classLocal is the class of a repository whose publication triggers the builds of the virtual repositories that list it.
 const classLocal = "local"
@@ -76,26 +72,14 @@ type Indexer struct {
 	// publication triggers (R-DEB-026).
 	VirtualInterval time.Duration
 	// Observe receives the measurements of R-DEB-033; nil records none.
-	Observe Observer
+	Observe indexjob.Observer
 	// BeforeCommit, if set, runs after the blobs are written and before the commit's transaction would run (fault injection of the
 	// tests, R-DEB-010): an error stops the build there.
 	BeforeCommit func(suite string) error
 }
 
-// Observer receives what the shared metrics of the index builds count (R-REPO-081, R-DEB-033): quader_index_builds_total,
-// quader_index_build_seconds and quader_index_delay_seconds, which the composition root labels with the format and each call with the
-// class of the repository (local or virtual).
-type Observer interface {
-	// Build is one build of one suite of a repository of class and its outcome (indexbuild.Outcome*); Seconds the time it took.
-	Build(class, outcome string, seconds float64)
-	// Delay is the time from the first change a published generation covers to its commit.
-	Delay(class string, seconds float64)
-}
-
 func (x *Indexer) built(class, outcome string, started time.Time) {
-	if x.Observe != nil {
-		x.Observe.Build(class, outcome, time.Since(started).Seconds())
-	}
+	indexjob.Built(x.Observe, class, outcome, started)
 }
 
 // runIndexJob is the handler of the job deb-index (R-DEB-010): one build of the indexes of a local or virtual repository from the rows of
@@ -110,15 +94,9 @@ func runIndexJob(ctx context.Context, run *jobs.Run, indexer func() *Indexer) er
 	if x == nil {
 		return jobs.Permanent(errors.New("deb: this process builds no indexes"))
 	}
-	var args IndexJobArgs
-	if len(run.Args) > 0 {
-		if err := json.Unmarshal(run.Args, &args); err != nil {
-			return jobs.Permanent(err)
-		}
-	}
-	repoID, err := strconv.ParseInt(run.TargetKey, 10, 64)
+	repoID, args, err := indexjob.Target(run)
 	if err != nil {
-		return jobs.Permanent(fmt.Errorf("deb: the job names no repository: %w", err))
+		return err
 	}
 	return x.Build(ctx, repoID, args)
 }
@@ -127,14 +105,7 @@ func (x *Indexer) sleep(ctx context.Context, d time.Duration) error {
 	if x.Sleep != nil {
 		return x.Sleep(ctx, d)
 	}
-	t := time.NewTimer(d)
-	defer t.Stop()
-	select {
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-t.C:
-		return nil
-	}
+	return indexjob.Sleep(ctx, d)
 }
 
 func (x *Indexer) log() *slog.Logger {
@@ -168,8 +139,8 @@ func (x *Indexer) databaseNow(ctx context.Context) (time.Time, error) {
 // of its own (R-DEB-010). A suite whose build fails keeps its generation and gets the state failed with the reason; the first failure
 // is returned so that the job is retried. A repository without a usable primary key publishes nothing and fails its suites with
 // no_signing_key, which a key change or a restore's replay fixes by enqueueing a build again (R-DEB-016).
-func (x *Indexer) Build(ctx context.Context, repoID int64, args IndexJobArgs) error {
-	args = args.normalized()
+func (x *Indexer) Build(ctx context.Context, repoID int64, args indexjob.Args) error {
+	args = args.Normalized()
 	if x.Virtual != nil {
 		vr, ok, err := x.Virtual.Virtual(ctx, repoID)
 		if err != nil {
@@ -196,7 +167,7 @@ func (x *Indexer) Build(ctx context.Context, repoID int64, args IndexJobArgs) er
 	}
 	if len(keys) == 0 {
 		for _, s := range in.Suites {
-			if ferr := x.Store.FailBuild(ctx, rows.BuildFailure{RepoID: repoID, Suite: s.Suite.Suite, ReadSeq: s.Suite.ChangeSeq, Reason: ReasonNoSigningKey}); ferr != nil {
+			if ferr := x.Store.FailBuild(ctx, rows.BuildFailure{RepoID: repoID, Suite: s.Suite.Suite, ReadSeq: s.Suite.ChangeSeq, Reason: indexjob.ReasonNoSigningKey}); ferr != nil {
 				return ferr
 			}
 		}
@@ -229,10 +200,8 @@ func reasonOf(err error) string {
 
 	case errors.Is(err, openpgp.ErrTooEarly):
 		return "key_too_young"
-	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
-		return "interrupted"
 	}
-	return "build_error"
+	return indexjob.Reason(err)
 }
 
 // openKeys opens the secrets of the keys that sign. The secrets are cleared as soon as the keys are parsed.
@@ -310,10 +279,6 @@ func mediaOf(path string) string {
 		return mediaGzip
 	}
 	return mediaRelease
-}
-
-func generated(path string, body []byte, media string, at time.Time) items.GeneratedFile {
-	return items.GeneratedFile{Path: repository.Cleaned{Path: path}, Body: bytes.NewReader(body), Size: int64(len(body)), MediaType: media, ModifiedAt: at}
 }
 
 // buildSuite renders, signs and publishes one suite (R-DEB-010, R-DEB-016). The blobs are written by the port before its transaction;
@@ -416,22 +381,14 @@ func (x *Indexer) publishBuilt(ctx context.Context, pub items.Publisher, repo In
 			return indexbuild.OutcomeFailed, err
 		}
 	}
-	err = pub.Publish(ctx, repo.Ref, files, remove, func(ctx context.Context, tx meta.Tx) error {
-		applied, err := x.Store.RecordGeneration(ctx, tx, rec)
-		if err != nil {
-			return err
-		}
-		if !applied {
-			return items.ErrSuperseded
-		}
-		return nil
+	outcome, err := indexjob.Publish(ctx, pub, repo.Ref, files, remove, func(ctx context.Context, tx meta.Tx) (bool, error) {
+		return x.Store.RecordGeneration(ctx, tx, rec)
 	})
-	if errors.Is(err, items.ErrSuperseded) {
-		x.log().Info("a newer build published the suite first", "repository", repo.Project+"/"+repo.Key, "suite", suite)
-		return indexbuild.OutcomeUnchanged, nil
-	}
-	if err != nil {
-		return indexbuild.OutcomeFailed, err
+	if err != nil || outcome == indexbuild.OutcomeUnchanged {
+		if outcome == indexbuild.OutcomeUnchanged {
+			x.log().Info("a newer build published the suite first", "repository", repo.Project+"/"+repo.Key, "suite", suite)
+		}
+		return outcome, err
 	}
 	if x.Observe != nil && dirty != nil {
 		if dbNow, nerr := x.databaseNow(ctx); nerr == nil {
@@ -459,15 +416,15 @@ func signedSuite(prefix, dir string, s *index.Suite, keys []*openpgp.Key, date t
 		return nil, err
 	}
 	out := []items.GeneratedFile{
-		generated(prefix+dir+"Release", s.Release, mediaRelease, date),
-		generated(prefix+dir+"InRelease", inRelease, mediaRelease, date),
-		generated(prefix+dir+"Release.gpg", detached, mediaSignature, date),
+		indexjob.Generated(prefix+dir+"Release", s.Release, mediaRelease, date),
+		indexjob.Generated(prefix+dir+"InRelease", inRelease, mediaRelease, date),
+		indexjob.Generated(prefix+dir+"Release.gpg", detached, mediaSignature, date),
 	}
 	for _, f := range s.Files {
 		files[dir+f.Path] = f.SHA256
 		out = append(out,
-			generated(prefix+dir+f.Path, f.Body, mediaOf(f.Path), date),
-			generated(prefix+index.ByHashPath(dir+f.Path, f.SHA256), f.Body, mediaOf(f.Path), date))
+			indexjob.Generated(prefix+dir+f.Path, f.Body, mediaOf(f.Path), date),
+			indexjob.Generated(prefix+index.ByHashPath(dir+f.Path, f.SHA256), f.Body, mediaOf(f.Path), date))
 	}
 	return out, nil
 }

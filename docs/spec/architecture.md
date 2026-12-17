@@ -426,7 +426,7 @@ flowchart LR
 | proxy | `internal/proxy`, `internal/proxy/{upstream,invalidation}` | Remote fetch engine, per-remote upstream clients, cache invalidation | [repositories-and-proxy.md](repositories-and-proxy.md) |
 | virtual | `internal/virtual` | Per-caller resolution of virtual repositories, merged-metadata cache, shadowing check (Q-ARCH-192) | [repositories-and-proxy.md](repositories-and-proxy.md) |
 | visibility | `internal/visibility` | The installation's default visibility level (`visibility_settings`) and the rules of levels that the project and repository services share: the order, the validation, the refusal of `public` while the default endpoint admits no request without a credential | [authorization.md](authorization.md) R-AUTHZ-033, [api-and-ui.md](api-and-ui.md) R-API-056 |
-| formatdata | `internal/formatdata/<id>` | Implementations of the store ports that formats declare for their own tables (Q-ARCH-193) | [formats/npm.md](formats/npm.md) |
+| formatdata | `internal/formatdata/<id>`, `internal/formatdata/indexjob` | Implementations of the store ports that formats declare for their own tables (Q-ARCH-193); the frame of the index jobs they share (Q-REPO-657) | [formats/npm.md](formats/npm.md), [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-081 |
 | blob | `internal/blob`, `internal/blob/s3` | Spool, digests, content-addressed objects | [storage.md](storage.md) |
 | meta | `internal/meta`, `internal/meta/postgres` | Transactions, generated queries, embedded migrations | [storage.md](storage.md) (schema of items and packages), R-ARCH-016, R-ARCH-019, R-ARCH-026 |
 | cluster | `internal/cluster`, `internal/cluster/kv` | change log and signals, leases, advisory-lock categories; in `kv` the Valkey client and key registry, `FlightLock`, shared counters | R-ARCH-017, R-ARCH-018, R-ARCH-030, R-ARCH-031, R-ARCH-033, R-ARCH-034 |
@@ -822,6 +822,7 @@ quader/
 │   │   ├── go/                  # gomod_versions, a row per module version with its two h1: hashes, its facts and the tombstone of a deleted one (formats/go.md R-GO-007)
 │   │   ├── helm/                # helm_versions, a row per chart version and the tombstone of a deleted one, and helm_index_revisions (formats/helm.md R-HELM-006, R-HELM-010)
 │   │   ├── huggingface/         # the rows of a remote's commits for the view, the replica's cache of listings, the purge (formats/huggingface.md Q-HF-18)
+│   │   ├── indexjob/            # the frame of every format's index job: key, reindex, the raise of the units, their states, the publication (repositories-and-proxy.md R-REPO-081, Q-REPO-657)
 │   │   ├── maven/               # maven_files, a row per deployed file and the tombstone of a removed one, and maven_builds, a row per snapshot build (formats/maven.md R-MVN-006, R-MVN-008)
 │   │   ├── npm/
 │   │   ├── ollama/              # ollama_manifests and ollama_references, the rows of a model's manifests and what they name (formats/ollama.md R-OLL-005)
@@ -12567,8 +12568,8 @@ enqueue do to the job that waits?
 | (c) The caller cancels the waiting job and enqueues a new one | Two statements | No queue change | Not atomic: a worker may claim the job between them, and two enqueues race |
 | (d) The manual reindex as an `exclusive` job, as R-REPO-016 first said | A second kind of mode on one key | Existing modes | The exclusive index forbids a waiting automatic job while the reindex waits and says nothing about upgrading it |
 
-**Choice:** (a). A kind that is not `coalesce` refuses `MergeArgs`. The Debian reindex marks its arguments `reindex` and `full`
-(formatdata/deb/enqueue.go); the index builder reads them. `EnqueueSpec.KeepRetry` (coalesce only) leaves a waiting job that failed
+**Choice:** (a). A kind that is not `coalesce` refuses `MergeArgs`. The reindex of an index job marks its arguments `reindex` and `full`
+(formatdata/indexjob/frame.go); the index builder reads them. `EnqueueSpec.KeepRetry` (coalesce only) leaves a waiting job that failed
 and waits for its retry at its run time, decided in `AdjustWaitingJob` under the row lock: the enqueues a client's request repeats against an upstream
 set it, so an upstream that keeps failing is asked on the job's backoff, not per request: the parse a Debian remote's gate queues
 ([Q-DEB-163](formats/debian.md#q-deb-163--the-gate-parses-a-scope-again-only-after-the-not-found-period)), and the fetch the

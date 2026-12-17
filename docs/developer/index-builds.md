@@ -9,7 +9,10 @@ Debian is the one format that builds its index today ([deb.md](deb.md#publicatio
 
 ```mermaid
 flowchart TB
-  J["format's job<br/>(deb-index)"] -->|PickDate, Retain| L[indexbuild leaf]
+  CH["a change's transaction<br/>(upload, delete, key change)"] -->|Raiser.Add| F[indexjob frame]
+  F -->|pre-commit: raise units,<br/>enqueue index:repo id| J
+  J["format's job<br/>(deb-index)"] -->|Target, Snapshot,<br/>Publish, Observer| F
+  J -->|PickDate, Retain| L[indexbuild leaf]
   J -->|Observer.Build, Delay| O[app.indexObserver]
   O --> M["quader_index_builds_total<br/>quader_index_build_seconds<br/>quader_index_delay_seconds<br/>{format, class}"]
   A["GET …/index<br/>api/v1 index_state.go"] -->|ParseWaitFor| L
@@ -19,10 +22,10 @@ flowchart TB
   UI --> A
 ```
 
-What is shared today: the time rule (`PickDate`), the retention rule (`Retain`), the outcomes, the `waitFor` parser, the state route and
-its panel, and the metrics. What is still Debian's code: the job's frame (key `index:<repository id>`, coalescing, the upgrade by a
-reindex), the sequences per unit and the publication ([formatdata/deb](../../internal/formatdata/deb)); RPM's index build takes them over
-with its own package.
+Shared: the rules without a database in the leaf `indexbuild` (time, retention, outcomes, the `waitFor` parser); the frame in
+`indexjob` (Q-REPO-657); the state route, its panel and the metrics. The format's own: its job kind, its unit table with the shared
+columns (`change_seq`, `built_seq`, `dirty_since`, `generation`, `state`, `reason`, `published_at`) and the statements on it, the
+rendering and the signing.
 
 ## Files
 
@@ -32,6 +35,10 @@ with its own package.
 | [retention.go](../../internal/formats/indexbuild/retention.go) | `Generation`, `Retain`: the current generation, the superseded ones younger than the keep period and the `KeptSuperseded` (3) newest stay |
 | [outcome.go](../../internal/formats/indexbuild/outcome.go) | `OutcomePublished`, `OutcomeUnchanged`, `OutcomeFailed`: the values of the label `outcome` |
 | [waitfor.go](../../internal/formats/indexbuild/waitfor.go) | `ParseWaitFor`: `<unit>:<changeSeq>[,…]`, cut at the last `:` (a unit may hold `/` or be empty), at most `MaxWaitFor` (64) |
+| [indexjob/frame.go](../../internal/formatdata/indexjob/frame.go) | `DedupKey` (`index:<repository id>`), `Args` (`full`, `reindex`), `KindSpec` (queue `index`, coalesced, 5 attempts, 30 min), `Spec`, `Enqueue`, `Reindex` (upgrades a waiting build, meets a waiting or running reindex as a conflict), `Target` (a run's repository and arguments) |
+| [indexjob/raise.go](../../internal/formatdata/indexjob/raise.go) | `Raiser`: a change adds its units in its transaction; the pre-commit step (`meta.StageRepositoryRows`) raises them per repository in id order, enqueues the build and runs the readers of the numbers; rewound with a savepoint |
+| [indexjob/units.go](../../internal/formatdata/indexjob/units.go) | `StateOf` (pending, current, failed), `Wait` (the `waitFor` poll, every 250 ms), `Snapshot` (the build's `REPEATABLE READ`), `MicrosTime`, `ReasonNoSigningKey` |
+| [indexjob/publish.go](../../internal/formatdata/indexjob/publish.go) | `Observer`, `Built`, `Generated`, `Publish` (one transaction per unit; a newer build's commit is `unchanged`), `Sleep`, `Reason` |
 | [api/v1/index_state.go](../../internal/api/v1/index_state.go) | `GetIndexState`, `IndexStateService`, `IndexUnitState` with the format's member (`Deb *DebUnitFacts`); `400 not_applicable` for a remote and a format without a service; the wait's end (`indexWaitEnd`) |
 | [app/wire_index.go](../../internal/app/wire_index.go) | `indexObserver`: the three metrics, registered once per replica, labelled with the format |
 | [app/wire_deb_api.go](../../internal/app/wire_deb_api.go) | `indexStates`: the map from format to service handed to the API (`Options.IndexStates`); Debian's `debIndex` |
@@ -41,8 +48,9 @@ with its own package.
 
 ## How to give a format an index state
 
-1. Build the format's index in its own job with `PickDate` and `Retain`, and report each build to an `Observer` made by
-   `app.indexObserver(<format ID>)`.
+1. Register the format's job with `indexjob.KindSpec`, raise its units through an `indexjob.Raiser` in every change, build each unit in
+   the job (`indexjob.Target`, `Snapshot`, `Publish`; `PickDate` and `Retain` where its index is dated or keeps generations), and report
+   each build to an `Observer` made by `app.indexObserver(<format ID>)`.
 2. Implement `v1.IndexStateService` over the format's unit rows (`State`, `Wait` without a transaction, `MaxWait` from the format's
    `index_wait_max`) and add it to the map `indexStates` returns. The catalog then says `indexState: true` and the screen shows the panel.
 3. If a unit carries facts of the format, add a member named after the format to `IndexUnitState` and to the schema `IndexUnit` of
@@ -56,6 +64,7 @@ with its own package.
 | Tier | Where | What | Time, data |
 |---|---|---|---|
 | unit | [indexbuild_test.go](../../internal/formats/indexbuild/indexbuild_test.go) | the time rule against a clock and a key's earliest signature, the retention rule, the `waitFor` parser | milliseconds, no I/O |
+| unit | [indexjob_test.go](../../internal/formatdata/indexjob/indexjob_test.go) | the raise's order, its slot per format, its rewind with a savepoint; the unit states | milliseconds, no I/O |
 | unit | [index_state_test.go](../../internal/api/v1/index_state_test.go), [index_state_deb_test.go](../../internal/api/v1/index_state_deb_test.go) | the wait under the handler's bound, a remote and a format without an index, Debian's member releases | under 2 s |
 | integration | [deblocal](../../test/integration/deblocal), [debvirtual](../../test/integration/debvirtual) | Debian's state, wait and metric cases on the shared route and metrics | unchanged |
 | web unit | `repository-index-state.spec.ts` | the panel for Debian and for another format, the reasons, the reread, the rebuild | about 1.3 s |

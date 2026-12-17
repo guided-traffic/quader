@@ -5,14 +5,15 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/formatdata/indexjob"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
 // The job kinds and the task of the Debian format (R-DEB-010, R-DEB-023, R-DEB-026, Q-DEB-6, Q-DEB-33).
 const (
-	// IndexJobKind builds the indexes of a local or virtual repository (queue index, coalesce, key "index:<repository id>", the key
-	// R-REPO-016 uses for a reindex). Its handler is [runIndexJob] (build.go).
+	// IndexJobKind builds the indexes of a local or virtual repository on the shared frame (indexjob: queue index, coalesce, key
+	// "index:<repository id>", the key R-REPO-016 uses for a reindex). Its handler is [runIndexJob] (build.go).
 	IndexJobKind = "deb-index"
 	// RemoteParseJobKind parses a remote's stored Packages or Sources index into rows (queue index, coalesce per repository, release
 	// directory and index path). Its handler is [RunRemoteParseJob] (remote_parse.go).
@@ -23,17 +24,12 @@ const (
 	RefreshTaskName = "deb-index-refresh"
 )
 
-// IndexDedupKey is the dedup key of the index job of a repository: "index:<repository id>".
-func IndexDedupKey(repoID string) string { return "index:" + repoID }
-
 // RefreshSchedule is the cron expression of the task: every minute; maintenance.tasks.deb-index-refresh overrides it (R-STOR-025).
 const RefreshSchedule = "* * * * *"
 
-// Timeouts of one attempt. A build holds no transaction while it renders, compresses, signs or writes blobs, and a drain or a crash
-// releases or expires the job (R-DEB-010); the bounds only stop a run that hangs. The parse job has its own timeout of ten minutes
-// (R-DEB-034).
+// Timeouts of one attempt; the bounds only stop a run that hangs. The build's is the shared frame's (indexjob.Timeout); the parse job
+// has its own of ten minutes (R-DEB-034).
 const (
-	indexTimeout       = 30 * time.Minute
 	remoteParseTimeout = 10 * time.Minute
 	refreshTimeout     = 2 * time.Minute
 )
@@ -69,9 +65,7 @@ func RegisterJobs(r *jobs.Registry, remote Handlers) {
 	if refresh == nil {
 		refresh = func(context.Context, *jobs.Run) error { return nil } // a replica without the runtime claims no job; the task runs where jobs run
 	}
-	r.RegisterKind(IndexJobKind, jobs.KindSpec{
-		Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: 5, Timeout: indexTimeout, Handler: classHandler(index, remote.Indexer),
-	})
+	r.RegisterKind(IndexJobKind, indexjob.KindSpec(classHandler(index, remote.Indexer)))
 	r.RegisterKind(RemoteParseJobKind, jobs.KindSpec{
 		Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: 5, Timeout: remoteParseTimeout, Handler: parse,
 	})

@@ -6347,13 +6347,14 @@ Acceptance criteria:
 ### R-REPO-081 · Index builds of a format that builds its index
 Priority: **P2** · Covers: quader-only
 
-Built in part (2026-12-17, package RPM-2), with Debian as the one format that builds its index: the time rule, the retention rule and
-the outcomes in the leaf [internal/formats/indexbuild](../../internal/formats/indexbuild), the index state of R-API-090 with its screen
-R-UI-291, and the shared metrics ([wire_index.go](../../internal/app/wire_index.go)). The job's frame, the sequences per unit and the
-publication are still Debian's code ([formatdata/deb](../../internal/formatdata/deb)); RPM's index build (package RPM-5) shares them.
-Tests: `TestR_REPO_081_PickDate`, `TestR_REPO_081_Retain` of [indexbuild_test.go](../../internal/formats/indexbuild/indexbuild_test.go)
-(unit, milliseconds); Debian's build cases of the integration areas `deblocal` and `debvirtual`, unchanged, on the leaf. Debian's builds of
-R-DEB-010, R-DEB-012 and R-DEB-014 are what it generalizes.
+Built (2026-12-17, packages RPM-2 and APK-3): the time rule, the retention rule and the outcomes in the leaf
+[internal/formats/indexbuild](../../internal/formats/indexbuild); the job's frame, the raise of the units' sequences, their states, the
+wait and the publication in [internal/formatdata/indexjob](../../internal/formatdata/indexjob) (Q-REPO-657); the index state of R-API-090
+with its screen R-UI-291, and the shared metrics ([wire_index.go](../../internal/app/wire_index.go)). Debian builds on them; RPM's
+index build (package RPM-5) will. Tests: `TestR_REPO_081_PickDate`, `TestR_REPO_081_Retain` of
+[indexbuild_test.go](../../internal/formats/indexbuild/indexbuild_test.go) and the raise's cases of
+[indexjob_test.go](../../internal/formatdata/indexjob/indexjob_test.go) (unit, milliseconds); Debian's build cases of the integration areas
+`deblocal` and `debvirtual`, unchanged, on the frame. Debian's builds of R-DEB-010, R-DEB-012 and R-DEB-014 are what it generalizes.
 
 ```mermaid
 flowchart LR
@@ -6365,14 +6366,16 @@ flowchart LR
   state --> panel[Indexes panel<br/>R-UI-291]
 ```
 
-- **What stays the format's**: its job kind (`deb-index`, `rpm-index`), the rows it builds from, the units of its index (Debian's
-  suites, RPM's roots, Alpine's branch and repository directories), the rendering, and what it signs.
+- **What stays the format's**: its job kind (`deb-index`, `rpm-index`, `apk-index`), the rows it builds from, the units of its index
+  (Debian's suites, RPM's roots, apk's architecture directories) and the table that holds their sequences, the rendering, and what it
+  signs.
 - **What is shared**, each once in the platform:
   - **The job's frame**: the key `index:<repository id>`, coalesced, enqueued in the pre-commit step of a change with the format's
     delay and without delay for a key change; a reindex upgrades a waiting build (R-REPO-016, Q-ARCH-384).
   - **Sequences per unit**: `change_seq`, `built_seq`, `dirty_since`, the generation, the state (`current`, `pending`, `failed`, with a
-    reason such as `no_signing_key`) and the published time, read in one `REPEATABLE READ` snapshot; a build commits only while
-    `built_seq` is still below the `change_seq` it read.
+    reason such as `no_signing_key`) and the published time, raised in the pre-commit step of a change and read in one `REPEATABLE READ`
+    snapshot; a build commits only while `built_seq` is still below the `change_seq` it read. The columns are the same in each format's
+    unit table (Q-REPO-657).
   - **The time rule** (Q-DEB-30): an index's time is the build's PostgreSQL time minus 60 s, at least the previous one plus a second,
     and never before the earliest signature time of the key that signs it.
   - **The retention rule**: a superseded generation's files stay for the format's keep period and the three newest generations always;
@@ -14197,6 +14200,29 @@ Context: the screen needs to know which formats have an index state. The signing
 **Choice:** (a).
 
 **Applied in the spec:** [api-and-ui.md](api-and-ui.md) R-API-090, R-UI-291.
+
+### Q-REPO-657 · The shared index frame is code in one package; each format keeps its units in a table of its own
+
+Status: **Decided by the development agent** on 2026-12-17 (package APK-3) — selected from the options below; it stands until the
+owner objects. Built: [internal/formatdata/indexjob](../../internal/formatdata/indexjob), Debian's
+[build.go](../../internal/formatdata/deb/build.go), [changes.go](../../internal/formatdata/deb/changes.go) and
+[enqueue.go](../../internal/formatdata/deb/enqueue.go) on it. Tests: the raise's cases of
+[indexjob_test.go](../../internal/formatdata/indexjob/indexjob_test.go) (unit); Debian's areas `deblocal` and `debvirtual`.
+
+Context: after RPM-2 the job's frame, the sequences per unit and the publication were Debian's code. The leaf `indexbuild` may import the
+standard library alone, so the frame, which enqueues jobs, takes a transaction's pre-commit step and writes through the item store's port,
+cannot live there. Debian's `deb_suites` holds Debian's own columns (`release_date`, the inputs of a virtual's merge) and is the parent of
+`deb_coordinates` and `deb_generations`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The frame in a domain package `internal/formatdata/indexjob` (the key, the arguments, the reindex's upgrade, the raise in the pre-commit step, the states, the wait, the snapshot, the publication and its outcome); each format keeps its unit table with the shared columns and its statements (chosen) | One frame for every format; no migration of Debian's tables; a format's units stay beside the rows that reference them | The predicate "commit only while `built_seq` is below the read `change_seq`" is written once per format's SQL |
+| (b) One table `index_units` of every format, Debian's suites moved into it | The sequences once in SQL too | Debian's columns, foreign keys and purge move or split; a format's unit name rule becomes a per-format check on a shared table |
+| (c) Leave the frame in Debian's package and copy it per format | Nothing moves | The frame three times by RPM-5 |
+
+**Choice:** (a).
+
+**Applied in the spec:** R-REPO-081; [architecture.md](architecture.md) R-ARCH-003.
 
 ## What this does not cover
 

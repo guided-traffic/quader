@@ -6,46 +6,21 @@ import (
 	"slices"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/formatdata/indexjob"
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 	"github.com/guided-traffic/quader/internal/meta"
-	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
 // buildStore is the group of the data port that reads and writes the suites and generations of the index builds (R-DEB-010 to R-DEB-014).
 type buildStore struct{ *group }
 
-// The states of the index state read (R-DEB-014): a suite with changes no build has published is pending, whatever its row says, unless
-// its last build failed.
-const (
-	statePending = "pending"
-	stateCurrent = "current"
-	stateFailed  = "failed"
-)
-
-// pollEvery is how often the wait of an index state read looks at the suite row (R-DEB-014).
-const pollEvery = 250 * time.Millisecond
-
-// microsTime reads a time the statements return as microseconds since the epoch; 0 is no time.
-func microsTime(us int64) *time.Time {
-	if us == 0 {
-		return nil
-	}
-	v := time.UnixMicro(us).UTC()
-	return &v
-}
-
 func suiteOf(repoID int64, suite string, change, built, generation int64, releaseUS, publishedUS int64, state, reason string, signedBy []string) rows.Suite {
 	s := rows.Suite{
 		RepoID: repoID, Suite: suite, ChangeSeq: change, BuiltSeq: built, Generation: generation,
-		ReleaseDate: microsTime(releaseUS), PublishedAt: microsTime(publishedUS), State: state, Reason: reason, SignedBy: signedBy,
+		ReleaseDate: indexjob.MicrosTime(releaseUS), PublishedAt: indexjob.MicrosTime(publishedUS), State: state, Reason: reason, SignedBy: signedBy,
 	}
-	if s.State != stateFailed {
-		s.State = stateCurrent
-		if change > built {
-			s.State = statePending
-		}
-	}
+	s.State = indexjob.StateOf(state, change, built)
 	return s
 }
 
@@ -86,42 +61,17 @@ func (s buildStore) suite(ctx context.Context, repoID int64, suite string) (rows
 }
 
 // WaitPublished returns the suite once its built_seq has reached seq, or after max with the state it has reached: the waitFor of
-// R-DEB-014. It holds no transaction while it waits and reads the row at most every 250 ms.
+// R-DEB-014 on the shared frame (indexjob.Wait).
 func (s buildStore) WaitPublished(ctx context.Context, repoID int64, suite string, seq int64, maxWait time.Duration) (rows.Suite, bool, error) {
-	deadline := time.NewTimer(maxWait)
-	defer deadline.Stop()
-	tick := time.NewTicker(pollEvery)
-	defer tick.Stop()
-	for {
-		cur, found, err := s.suite(ctx, repoID, suite)
-		if err != nil || !found || cur.BuiltSeq >= seq {
-			return cur, found, err
-		}
-		select {
-		case <-ctx.Done():
-			return cur, true, ctx.Err()
-		case <-deadline.C:
-			return cur, true, nil
-		case <-tick.C:
-		}
-	}
-}
-
-// snapshot makes the transaction a REPEATABLE READ one. It must run before the transaction's first query.
-func snapshot(ctx context.Context, tx meta.Tx) error {
-	ptx, ok := postgres.Unwrap(tx)
-	if !ok {
-		return errForeignTx
-	}
-	_, err := ptx.Exec(ctx, "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
-	return err
+	return indexjob.Wait(ctx, func(ctx context.Context) (rows.Suite, bool, error) { return s.suite(ctx, repoID, suite) },
+		func(s rows.Suite) int64 { return s.BuiltSeq }, seq, maxWait)
 }
 
 // GenerationInputs reads, in the build's snapshot tx, the suites whose change_seq exceeds their built_seq (every suite when full) with
 // the paragraphs of their coordinates and their published generations (R-DEB-010). tx must be new: the isolation level is set here.
 func (s buildStore) GenerationInputs(ctx context.Context, tx meta.Tx, repoID int64, full bool) (rows.BuildInputs, error) {
 	var out rows.BuildInputs
-	if err := snapshot(ctx, tx); err != nil {
+	if err := indexjob.Snapshot(ctx, tx); err != nil {
 		return out, err
 	}
 	qs, err := txQueries(tx)
@@ -153,7 +103,7 @@ func (s buildStore) GenerationInputs(ctx context.Context, tx meta.Tx, repoID int
 		bs := rows.BuildSuite{
 			Suite: rows.Suite{
 				RepoID: repoID, Suite: d.Suite, ChangeSeq: d.ChangeSeq, BuiltSeq: d.BuiltSeq, Generation: d.Generation,
-				ReleaseDate: microsTime(d.ReleaseUs), DirtySince: microsTime(d.DirtyUs),
+				ReleaseDate: indexjob.MicrosTime(d.ReleaseUs), DirtySince: indexjob.MicrosTime(d.DirtyUs),
 			},
 			Now: out.Now,
 		}
@@ -173,7 +123,7 @@ func (s buildStore) GenerationInputs(ctx context.Context, tx meta.Tx, repoID int
 			if err := json.Unmarshal(g.Files, &files); err != nil {
 				return out, err
 			}
-			bs.Generations = append(bs.Generations, rows.GenerationRow{Generation: g.Generation, SupersededAt: microsTime(g.SupersededUs), Files: files})
+			bs.Generations = append(bs.Generations, rows.GenerationRow{Generation: g.Generation, SupersededAt: indexjob.MicrosTime(g.SupersededUs), Files: files})
 		}
 		out.Suites = append(out.Suites, bs)
 	}

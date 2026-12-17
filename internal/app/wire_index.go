@@ -39,7 +39,7 @@ func (a *App) indexObserver(format formats.ID) indexObserver {
 	return indexObserver{m: a.indexMx, format: string(format)}
 }
 
-// indexObserver implements the Observer of a format's builder (debdata.Observer).
+// indexObserver implements the Observer of a format's builder (indexjob.Observer).
 type indexObserver struct {
 	m      indexMetrics
 	format string
