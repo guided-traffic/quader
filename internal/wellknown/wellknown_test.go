@@ -30,8 +30,8 @@ func TestR_REPO_066_TheProductDeclaresOneRepositoryPerPresetAndTheSystemReposito
 	want := []string{
 		"ansible:galaxy",
 		"apk:alpine",
-		"conda:conda-forge", "conda:bioconda", "conda:anaconda-main", "conda:anaconda-r", "conda:anaconda-msys2",
 		"cargo:crates-io",
+		"conda:conda-forge", "conda:bioconda", "conda:anaconda-main", "conda:anaconda-r", "conda:anaconda-msys2",
 		"deb:debian", "deb:debian-security", "deb:ubuntu", "deb:ubuntu-security", "deb:ubuntu-ports",
 		"generic:github",
 		"go:golang",
