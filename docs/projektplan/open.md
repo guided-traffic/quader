@@ -952,7 +952,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    same day ([rpm-plan.md](plans/rpm-plan.md), [apk-plan.md](plans/apk-plan.md), [conda-plan.md](plans/conda-plan.md),
    [cargo-plan.md](plans/cargo-plan.md)), about 110 builder-days; RPM-1 and RPM-2 (the shared signing keys and index builds) come
    first, APK-3 waits for them, RPM-7 for CT-2. Builders at about 13:00: RPM-1, RPM-3, APK-1 (with OpenWrt's ECDSA key and package)
-   and CONDA-4; landed in the afternoon RPM-1, RPM-3, APK-1, APK-2 and CONDA-1 to CONDA-5, in work RPM-2 and
+   and CONDA-4; landed in the afternoon RPM-1 to RPM-3, APK-1, APK-2 and CONDA-1 to CONDA-5, in work CONDA-6 and
    CARGO-2. For the owner after the release that brings RPM-1: each Debian local and virtual repository of his installation signs
    nothing until a manager creates and promotes a next key ([H-4010](../spec/repositories-and-proxy.md#h-4010--after-the-update-that-brings-r-repo-080-a-debian-repository-has-no-signing-key-until-a-manager-rotates)). The owner decided Q-APK-16 the same day: "Ja, OpenWrt nehmen wir mit rein" (in the format `apk`). The owner decided Q-CONDA-13 the
    same day: Anaconda's `main`, `r` and `msys2` are presets with a note and a link to Anaconda's terms, switched on only after a
