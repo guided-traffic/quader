@@ -14740,10 +14740,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-APK
 
-18 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
+24 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
 
 <details>
-<summary>Q-APK: 18 questions</summary>
+<summary>Q-APK: 24 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14765,6 +14765,12 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-APK-16](spec/formats/alpine.md#q-apk-16--openwrt-is-served-in-this-phase) | OpenWrt is served in this phase | Decided by the owner on 2026-12-17 | (b) Alpine and OpenWrt in the format `apk` | — |
 | [Q-APK-17](spec/formats/alpine.md#q-apk-17--presets-alpine-linux-at-cdnalpinelinuxorg-openwrt-at-downloadsopenwrtorg) | Presets: Alpine Linux at `cdn.alpinelinux.org`, OpenWrt at `downloads.openwrt.org` | Decided by the development agent on 2026-12-17 | (a) `https://cdn.alpinelinux.org/` (default) and `https://downloads.openwrt.org/` | — |
 | [Q-APK-18](spec/formats/alpine.md#q-apk-18--indexes-fresh-for-600-s-an-absence-remembered-300-s) | Indexes fresh for 600 s, an absence remembered 300 s | Decided by the development agent on 2026-12-17 | (a) 600 and 300 | — |
+| [Q-APK-19](spec/formats/alpine.md#q-apk-19--an-array-is-read-under-the-objects-tag-too) | An array is read under the object's tag too | Decided by the development agent on 2026-12-17 | (a) Where the schema expects an array, a value tagged as an array or as an object is read as the array | — |
+| [Q-APK-20](spec/formats/alpine.md#q-apk-20--one-entry-outside-the-grammar-refuses-the-whole-index) | One entry outside the grammar refuses the whole index | Decided by the development agent on 2026-12-17 | (a) The whole index is refused | — |
+| [Q-APK-21](spec/formats/alpine.md#q-apk-21--s-and-i-are-written-always) | `S:` and `I:` are written always | Decided by the development agent on 2026-12-17 | (a) `S:` and `I:` always, and in `Packages.adb` `file-size` and `installed-size` | — |
+| [Q-APK-22](spec/formats/alpine.md#q-apk-22--a-refused-index-answers-content_refused-a-refused-package-apk_package_invalid) | A refused index answers `content_refused`, a refused package `apk_package_invalid` | Decided by the development agent on 2026-12-17 | (a) The format's code `apk_package_invalid` for a package, the platform's `content_refused` for an index | — |
+| [Q-APK-23](spec/formats/alpine.md#q-apk-23--rsa-and-ecdsa-p-256-keys-only) | RSA and ECDSA P-256 keys only | Decided by the development agent on 2026-12-17 | (a) RSA and ECDSA P-256; another key has no key id and verifies nothing | — |
+| [Q-APK-24](spec/formats/alpine.md#q-apk-24--unknown-letters-of-a-v2-index-entry-are-ignored-a-letter-twice-is-refused) | Unknown letters of a v2 index entry are ignored, a letter twice is refused | Decided by the development agent on 2026-12-17 | (a) Unknown letters ignored, a letter twice refused | — |
 
 </details>
 

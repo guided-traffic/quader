@@ -1,6 +1,6 @@
 # Alpine and OpenWrt apk repositories
 
-Status: specified on 2026-12-17, not built. Every requirement names the package of
+Status: specified on 2026-12-17; the readers and writers are built (APK-1), the format is not. Every requirement names the package of
 [apk-plan.md](../../projektplan/plans/apk-plan.md) that builds it (`APK-<n>`). The key custody and the index regeneration of signed
 operating-system repositories are [R-REPO-080](../repositories-and-proxy.md#r-repo-080--signing-keys-of-a-repository-whose-format-signs-its-index) and [R-REPO-081](../repositories-and-proxy.md#r-repo-081--index-builds-of-a-format-that-builds-its-index) (packages RPM-1 and RPM-2), which this format waits for (R-APK-009, R-APK-010). Facts marked
 [V] were read in this repository's code at `9c2924ad3` (2026-12-17).
@@ -74,6 +74,10 @@ the requirement names.
 | A package fetched from a repository is checked against the identity its index names, not by its own signature; a package added by its file name (`apk add ./x.apk`) is checked against its own signature unless `--allow-untrusted` | [V-doc] v2.14.14 `database.c` 2951, `app_add.c` 176; v3.0.12 `database.c` 729, 3290 | R-APK-003, R-APK-024 |
 | A v2 `.apk` is three or more concatenated gzip members: the signature `.SIGN.<type>.<key>`, the control part (`.PKGINFO` of `key = value` lines and install scripts), the data part; `.PKGINFO`'s `datahash` is the SHA-256 of the compressed data member; the identity is the SHA-1 of the compressed control member, written `C:Q1<base64>`; the signature covers the compressed control member when `datahash` is present | [V-doc] `apk-v2(5)`, v3.0.12 `extract_v2.c`; [V-live] Alpine's `libjpeg-9f-r0.apk`: its identity equals its index's `C:`, its `datahash` the data member's SHA-256 | R-APK-003 |
 | A v3 `.apk` is an ADB file of the schema `pckg` with `DATA` blocks; its identity is the SHA-256 of its ADB block; OpenWrt's packages carry no signature | [V-doc] `apk-v3(5)`; [V-live] OpenWrt's `464xlat-13.apk`: its index hash equals its ADB block's SHA-256 | R-APK-004 |
+| OpenWrt's `464xlat-13.apk` tags the arrays of its package info with the type of an object (`0xe`) where `apk-v3(5)` names an array (`0xd`) | [V-live]; [V-doc] `apk-v3(5)` | R-APK-004, Q-APK-19 |
+| apk 3.0.12 refuses a v3 package one byte of whose `DATA` block was changed: `apk extract` prints `file integrity error` and exits 99; the package's identity, the SHA-256 of its ADB block, is unchanged | [V-docker] | H-4028 |
+| apk 3.0.12 refuses a version a number of which exceeds 2^64 − 1 (`apk version -c 1.18446744073709551616`) | [V-docker] | R-APK-005 |
+| An index of Quader's writers (Alpine's `libjpeg-9f-r0.apk` and `kea-3.2.1-r1.apk`, a test key of 2,048 bits) is accepted: the v2 index by apk 2.14.13 and 3.0.12, which fetch both packages from it; the v3 index, signed by an RSA and an ECDSA P-256 key, by apk 3.0.12 through an `ndx` line with either key alone; without a key both refuse or warn as above | [V-docker] | R-APK-007, R-APK-008, R-APK-012 |
 | apk 3.0.12 writes a v2 index entry's fields in the order `C P V A S I T U L o m t c k D p i` (apk 2.14.13 `apk index`: the same without `k`) | [V-doc] v3.0.12 `package.c` 840; [V-docker] | R-APK-007 |
 | Alpine's apk (libfetch) sends the first request without credentials; after a `401` it retries once with the URL's user information as Basic, else with `.netrc` (`NETRC`, else `$HOME/.netrc`, the line whose `machine` is the host without its port), else with `HTTP_AUTH` as the raw `Authorization`. Without any it prints `WARNING: updating <url>: HTTP 401: Unauthorized` and exits 1 | [V-doc] `libfetch/http.c` of v2.14.14, v3.0.5, v3.0.12; [V-docker] 2.14.13 and 3.0.12, `.netrc` with `machine <host>` for a URL on port 18765 | R-APK-020, R-APK-021 |
 | OpenWrt's apk 3.0.5 runs `wget -q -T <t> <url> -O -`, which is `uclient-fetch`: it reads no `.netrc` and no `HTTP_AUTH`, sends the URL's user information as Basic after a `401`, and fails with `ERROR: wget: exited with error 8`; apk prints the URL with the password masked (`u:*@`) | [V-doc] v3.0.5 `io_url_wget.c`, the meson option `url_backend`; [V-docker] | R-APK-020, R-APK-021, H-4020 |
@@ -163,7 +167,10 @@ Acceptance criteria:
 ### R-APK-003 · What is read of a v2 package
 Priority: **P2** · Covers: PKG-APK-005
 
-Not built (package APK-1).
+Built in part (2026-12-17, package APK-1): [apkfile.go](../../../internal/formats/apk/apkfile/apkfile.go) (the one pass, the control tar, the data member's
+SHA-256), [members.go](../../../internal/formats/apk/apkfile/members.go) (the member boundaries and their hashes), [pkginfo.go](../../../internal/formats/apk/apkfile/pkginfo.go)
+(`.PKGINFO`), [signature.go](../../../internal/formats/apk/apkfile/signature.go) (the signature member, its check and its writing), [info.go](../../../internal/formats/apk/apkfile/info.go)
+(the fields, the identity). The row, the properties and the stream into the store come with the data port (APK-2).
 
 A v2 `.apk` is read through the format's bounded reader (`untrusted`, R-ARCH-028) in one pass, without unpacking its data part:
 
@@ -193,7 +200,11 @@ Acceptance criteria:
 ### R-APK-004 · What is read of a v3 package
 Priority: **P2** · Covers: PKG-APK-001
 
-Not built (package APK-1).
+Built in part (2026-12-17, package APK-1): [adb/read.go](../../../internal/formats/apk/adb/read.go) (the file, its blocks and their bounds),
+[adb/adb.go](../../../internal/formats/apk/adb/adb.go) (the values and the schemas), [adb/decode.go](../../../internal/formats/apk/adb/decode.go) (`ReadPackage`: the package info, the
+scripts' names, the signature blocks). An array is read under the object's tag too, as OpenWrt writes it (Q-APK-19); the `DATA` blocks
+are read and dropped, not checked against the file hashes the ADB block names (H-4028). The row, the properties and the stream into the
+store come with the data port (APK-2).
 
 A v3 `.apk` (OpenWrt's, and what `apk mkpkg` writes) is an ADB file of the schema `pckg`:
 
@@ -217,7 +228,9 @@ Acceptance criteria:
 ### R-APK-005 · Names, versions and architectures
 Priority: **P2** · Covers: PKG-APK-001
 
-Not built (package APK-1).
+Built (2026-12-17, package APK-1): [version.go](../../../internal/formats/apk/version/version.go) (the grammar and the order),
+[dependency.go](../../../internal/formats/apk/version/dependency.go) (a dependency `<name>[<op><version>]`, `!` for a conflict, and its v3 match bits),
+[info.go](../../../internal/formats/apk/apkfile/info.go) (names and architectures). A number of a version must fit 64 bits, as apk's must [V-docker].
 
 - **A name** is what `apk-package(5)` allows: 1 to 128 characters of `[A-Za-z0-9._+-]`, not starting with `-` or `.`. Names are compared as
   written; apk's names are case-sensitive.
@@ -260,13 +273,16 @@ Acceptance criteria:
 ### R-APK-007 · The v2 index `APKINDEX.tar.gz`
 Priority: **P2** · Covers: PKG-APK-003
 
-Not built (package APK-3).
+Built in part (2026-12-17, package APK-1): [apkindex.go](../../../internal/formats/apk/apkindex/apkindex.go) writes the index member, the entries and the
+signature members, and reads and verifies an index for the remote (R-APK-015, R-APK-016); one entry outside R-APK-005 refuses the whole
+index (Q-APK-20). The generation, the description `<p>/<r> <path>` and the routes are APK-3's.
 
 - **The index member** is a gzip of a tar of `DESCRIPTION` (the repository's description cut to 160 bytes, or `<p>/<r> <path>`) and
   `APKINDEX`, with modification times 0 and owner `root`.
 - **An entry** per v2 package, sorted by name and then by apk's version order, the fields in apk 3.0.12's order, each line only when the
-  package has a value: `C:Q1<base64 identity>`, `P:` name, `V:` version, `A:` **the directory's architecture** (also for a `noarch`
-  package, as Alpine writes it, so apk 2.14 and 3.0 fetch it from the directory, R-APK-002), `S:` file size, `I:` installed size, `T:`
+  package has a value, `S:` and `I:` always (Q-APK-21): `C:Q1<base64 identity>`, `P:` name, `V:` version, `A:` **the directory's
+  architecture** (also for a `noarch` package, as Alpine writes it, so apk 2.14 and 3.0 fetch it from the directory, R-APK-002), `S:` file
+  size, `I:` installed size, `T:`
   description, `U:` URL, `L:` license, `o:` origin, `m:` maintainer, `t:` build time, `c:` commit, `k:` provider priority, `D:` dependencies,
   `p:` provides, `i:` install-if, each list space-separated; an empty line ends each entry.
 - **The signature member** ahead of it: a gzip member of one tar entry `.SIGN.RSA256.<keyfile>` (R-APK-011) holding the RSA PKCS#1 v1.5
@@ -283,7 +299,10 @@ Acceptance criteria:
 ### R-APK-008 · The v3 index `Packages.adb`
 Priority: **P2** · Covers: PKG-APK-003
 
-Not built (package APK-1 writes it, APK-3 builds it).
+Built in part (2026-12-17, package APK-1 writes it, APK-3 builds it): [adb/write.go](../../../internal/formats/apk/adb/write.go) (`WriteIndex`),
+[adb/decode.go](../../../internal/formats/apk/adb/decode.go) (`ReadIndex` and `Verify` for the remote), [adb/sign.go](../../../internal/formats/apk/adb/sign.go) (the key id, the
+signature block v0 over SHA-512, RSA PKCS#1 v1.5 and ECDSA P-256, Q-APK-23). `installed-size` and `file-size` are written always, as
+`S:` and `I:` are (Q-APK-21).
 
 - **An ADB file** of the schema `indx`, compressed (`ADBd`), with `description` as R-APK-007's, `packages` sorted by name and version, and
   `pkgname-spec` `<arch>/${name}-${version}.apk`, where `<arch>` is the directory's architecture, as Alpine writes it (Q-APK-3): a `v3`
@@ -1016,6 +1035,92 @@ Context: Alpine's CDN sends no `Cache-Control` [V-live]; Debian's indexes use 60
 
 **Choice:** (a). **Applied in the spec:** R-APK-001.
 
+### Q-APK-19 · An array is read under the object's tag too
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: OpenWrt's `464xlat-13.apk` tags the arrays of its package info as objects (`0xe`) where `apk-v3(5)` names an array (`0xd`)
+[V-live]; both are a count followed by that many slots.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Where the schema expects an array, a value tagged as an array or as an object is read as the array (chosen) | OpenWrt's packages read; the slots are read the same either way | A file tagged against the manual page reads |
+| (b) Only the array's tag | The manual page's letter | Every OpenWrt package is refused |
+| (c) The object's tag only for OpenWrt | Strict for Alpine | A package's bytes do not say which distribution built it |
+
+**Choice:** (a). **Applied in the spec:** R-APK-004.
+
+### Q-APK-20 · One entry outside the grammar refuses the whole index
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: the index readers check every entry against R-APK-005 and its identity. A remote passes an index through byte for byte (Q-APK-7).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The whole index is refused (chosen) | What a remote passes through names nothing it could not keep; Alpine's v3.25 `main/x86_64` (6,101 and 6,118 entries) and OpenWrt's 25.12.6 `base` (743) read whole [V-live] | One bad entry costs the directory (H-4029) |
+| (b) The entry is skipped and counted | The other packages stay | The index passed through still names it; a client fetches a package Quader refuses |
+| (c) Entries read without the grammar | Nothing refused | A version the order cannot place, a name a path cannot hold |
+
+**Choice:** (a). **Applied in the spec:** R-APK-007, R-APK-008.
+
+### Q-APK-21 · `S:` and `I:` are written always
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: `apk index` of apk-tools 2.14.13 and 3.0.12 writes `I:0` for a package whose installed size is 0, byte-identically, and
+`apk mkndx` writes `installed-size: 0` [V-docker]; R-APK-007 had said each line only when the package has a value.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `S:` and `I:` always, and in `Packages.adb` `file-size` and `installed-size` (chosen) | The v2 index equals `apk index`'s byte for byte (R-APK-007's golden); the v3 index writes what `apk mkndx` writes | — |
+| (b) Only when not 0 | The sentence as it stood | Differs from apk's own index in a line no client needs |
+
+**Choice:** (a). **Applied in the spec:** R-APK-007, R-APK-008.
+
+### Q-APK-22 · A refused index answers `content_refused`, a refused package `apk_package_invalid`
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: a package comes from an upload (R-APK-013) or a remote; an index only from an upstream, read by a remote (R-APK-015). A bound
+crossed answers `413` either way (`untrusted`, R-ARCH-028).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The format's code `apk_package_invalid` for a package, the platform's `content_refused` for an index (chosen) | The person who uploads reads what an apk package must be; the remote maps an upstream's refusal itself | Two codes for one format |
+| (b) A second code `apk_index_invalid` | One code per kind | A code no client's own request produces |
+| (c) `apk_package_invalid` for both | One code | The message would call an index a package |
+
+**Choice:** (a). **Applied in the spec:** R-APK-003, R-APK-004, R-APK-007, R-APK-008.
+
+### Q-APK-23 · RSA and ECDSA P-256 keys only
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: Alpine signs with RSA 4096 keys, OpenWrt 25.12 with an ECDSA P-256 key [V-live]; OpenWrt is served (Q-APK-16). The key id is
+computed from the key's bytes (R-APK-008), differently per kind.
+
+| Option | For | Against |
+|---|---|---|
+| (a) RSA and ECDSA P-256; another key has no key id and verifies nothing (chosen) | Both distributions' key kinds, each held to a real index (OpenWrt's key id) and to `apk mkndx`'s output | An upstream with another key kind is refused (H-4030) |
+| (b) Every curve of `crypto/ecdsa` and Ed25519 | Broader | Key ids of kinds no known upstream uses, held to nothing apk wrote |
+
+**Choice:** (a). **Applied in the spec:** R-APK-008, R-APK-016.
+
+### Q-APK-24 · Unknown letters of a v2 index entry are ignored, a letter twice is refused
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: Alpine's v3.25 index uses only the 17 letters of R-APK-007 [V-live]; an index of another writer may carry others.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Unknown letters ignored, a letter twice refused (chosen) | A newer writer's field does not refuse a whole upstream index (Q-APK-20); two readers never disagree about which value counts | An unknown field is lost |
+| (b) Unknown letters refused | Strict | A remote stops at the first new field |
+| (c) Unknown letters kept | Nothing lost | Nothing reads them |
+
+**Choice:** (a). **Applied in the spec:** R-APK-007.
+
 ## What this does not cover
 
 ### H-4020 · On OpenWrt the token stands in a file
@@ -1063,3 +1168,24 @@ real: OpenWrt's next release line, which comes with a key of its own.
 
 Component: the remote's verification (R-APK-016) and the scheme (R-APK-024). Subject: an upstream index or a package signed with DSA, which
 apk still accepts [V-doc]. Live with APK-4. What makes it real: an old private repository signed with a DSA key.
+
+### H-4028 · A v3 package's `DATA` is not checked against its file hashes
+
+Component: the v3 package reader (R-APK-004). Subject: v3 packages uploaded to a local or fetched by a remote, whose identity is the
+SHA-256 of their ADB block. Live with APK-2 and APK-4. The reader drops the `DATA` blocks without comparing them with the hashes of the
+files the ADB block lists, so a package whose data was changed keeps its identity and is stored, scanned and served. apk refuses it when it
+extracts it (`file integrity error` [V-docker]), so no client installs the changed files; the repository holds a package no client can
+install, and the malware verdict is on bytes apk never installs. What makes it real: an upstream or a path that changes a `DATA` block of
+an OpenWrt package.
+
+### H-4029 · One entry outside the grammar refuses an upstream's whole index
+
+Component: the index readers (R-APK-007, R-APK-008, Q-APK-20). Subject: a remote whose upstream names a package whose name, version or
+architecture R-APK-005 refuses. Live with APK-4. The remote refuses the directory's index, and no package of the directory is served until
+the entry is gone. What makes it real: a private upstream whose index another tool than apk wrote.
+
+### H-4030 · An index signed by another key kind than RSA or ECDSA P-256 is not verified
+
+Component: the signature check of a v3 index (R-APK-008, R-APK-016, Q-APK-23). Subject: a remote whose upstream signs `Packages.adb` with an
+EC key of another curve or an Ed25519 key. Live with APK-4. Such a key has no key id in Quader, so no signature block matches and the
+remote refuses the index; whether apk accepts such a key was not checked. What makes it real: an upstream that moves to another key kind.
