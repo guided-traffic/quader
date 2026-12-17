@@ -1,0 +1,275 @@
+// Package rpmtest writes minimal RPM package files for tests (formats/rpm.md R-RPM-032): a lead, a signature header with the header's
+// SHA-256 and a header with the tags a Spec names, each header with its immutable region as rpm writes it. The payload is the bytes the
+// Spec gives, not a cpio archive: rpm reads such a package's header and refuses to install it. Entry and Header build any header,
+// malformed ones included, for the reader's tests. It is used by tests only.
+package rpmtest
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/binary"
+	"encoding/hex"
+	"slices"
+)
+
+// The data types of an index entry.
+const (
+	TypeChar        = 1
+	TypeInt16       = 3
+	TypeInt32       = 4
+	TypeInt64       = 5
+	TypeString      = 6
+	TypeBin         = 7
+	TypeStringArray = 8
+	TypeI18NString  = 9
+)
+
+// Dependency is one entry of a dependency list.
+type Dependency struct {
+	Name    string
+	Flags   uint32
+	Version string
+}
+
+// File is one file of a package.
+type File struct {
+	Path  string
+	Mode  uint16
+	Flags uint32
+}
+
+// Spec is the package to write. Zero fields are left out of the header; Name, Version, Release and Arch default to a noarch
+// package "quader-tiny-1.0-1".
+type Spec struct {
+	Name, Version, Release, Arch string
+	// Epoch is written when HasEpoch is set.
+	Epoch    uint32
+	HasEpoch bool
+	// Source writes a source package: SOURCEPACKAGE set and no SOURCERPM.
+	Source                                                   bool
+	SourceRPM, Summary, Description, License, URL, BuildHost string
+	BuildTime                                                uint32
+	Requires, Provides                                       []Dependency
+	Files                                                    []File
+	// Payload follows the header; a few bytes by default.
+	Payload []byte
+}
+
+// Entry is one index entry: its tag, its type and its data, which Header aligns as rpm aligns the type. Count is the entry's count;
+// zero means one for a string and the number of values or bytes otherwise.
+type Entry struct {
+	Tag, Type uint32
+	Data      []byte
+	Count     uint32
+}
+
+// String is a STRING entry.
+func String(tag uint32, s string) Entry {
+	return Entry{Tag: tag, Type: TypeString, Data: append([]byte(s), 0), Count: 1}
+}
+
+// Strings is a STRING_ARRAY entry.
+func Strings(tag uint32, ss ...string) Entry {
+	var b []byte
+	for _, s := range ss {
+		b = append(append(b, s...), 0)
+	}
+	return Entry{Tag: tag, Type: TypeStringArray, Data: b, Count: uint32(len(ss))} //nolint:gosec // G115: test data
+}
+
+// Int32 is an INT32 entry.
+func Int32(tag uint32, vs ...uint32) Entry {
+	b := make([]byte, 4*len(vs))
+	for i, v := range vs {
+		binary.BigEndian.PutUint32(b[4*i:], v)
+	}
+	return Entry{Tag: tag, Type: TypeInt32, Data: b, Count: uint32(len(vs))} //nolint:gosec // G115: test data
+}
+
+// Int16 is an INT16 entry.
+func Int16(tag uint32, vs ...uint16) Entry {
+	b := make([]byte, 2*len(vs))
+	for i, v := range vs {
+		binary.BigEndian.PutUint16(b[2*i:], v)
+	}
+	return Entry{Tag: tag, Type: TypeInt16, Data: b, Count: uint32(len(vs))} //nolint:gosec // G115: test data
+}
+
+// Header writes a header structure of the entries, sorted by tag, with the immutable region tag region (62 for a signature header,
+// 63 for a header) first and its trailer at the end of the data store; region 0 writes none.
+func Header(region uint32, entries []Entry) []byte {
+	entries = slices.Clone(entries)
+	slices.SortStableFunc(entries, func(a, b Entry) int { return int(a.Tag) - int(b.Tag) })
+	n := len(entries)
+	if region != 0 {
+		n++
+	}
+	var store, index []byte
+	add := func(e Entry, off int) {
+		count := e.Count
+		if count == 0 {
+			count = uint32(len(e.Data)) //nolint:gosec // G115: test data
+		}
+		var ie [16]byte
+		binary.BigEndian.PutUint32(ie[0:], e.Tag)
+		binary.BigEndian.PutUint32(ie[4:], e.Type)
+		binary.BigEndian.PutUint32(ie[8:], uint32(off)) //nolint:gosec // G115: test data
+		binary.BigEndian.PutUint32(ie[12:], count)
+		index = append(index, ie[:]...)
+	}
+	for _, e := range entries {
+		for len(store)%align(e.Type) != 0 {
+			store = append(store, 0)
+		}
+		add(e, len(store))
+		store = append(store, e.Data...)
+	}
+	if region != 0 {
+		var trailer [16]byte
+		binary.BigEndian.PutUint32(trailer[0:], region)
+		binary.BigEndian.PutUint32(trailer[4:], TypeBin)
+		binary.BigEndian.PutUint32(trailer[8:], uint32(-int32(16*n))) //nolint:gosec // G115: rpm's negative offset
+		binary.BigEndian.PutUint32(trailer[12:], 16)
+		regionIndex := index
+		index = nil
+		add(Entry{Tag: region, Type: TypeBin, Count: 16}, len(store))
+		index = append(index, regionIndex...)
+		store = append(store, trailer[:]...)
+	}
+	out := []byte{0x8e, 0xad, 0xe8, 0x01, 0, 0, 0, 0}
+	out = binary.BigEndian.AppendUint32(out, uint32(n))          //nolint:gosec // G115: test data
+	out = binary.BigEndian.AppendUint32(out, uint32(len(store))) //nolint:gosec // G115: test data
+	return append(append(out, index...), store...)
+}
+
+func align(typ uint32) int {
+	switch typ {
+	case TypeInt16:
+		return 2
+	case TypeInt32:
+		return 4
+	case TypeInt64:
+		return 8
+	}
+	return 1
+}
+
+// Lead writes the 96 bytes of a lead of a binary package (type 0) or a source package (type 1) named name.
+func Lead(name string, source bool) []byte {
+	lead := make([]byte, 96)
+	copy(lead, []byte{0xed, 0xab, 0xee, 0xdb, 3, 0})
+	if source {
+		lead[7] = 1
+	}
+	lead[9] = 1
+	copy(lead[10:75], name)
+	lead[77] = 1
+	lead[79] = 5
+	return lead
+}
+
+// FileOf writes a package file of a signature header, the padding to eight bytes, a header and a payload.
+func FileOf(lead, sig, hdr, payload []byte) []byte {
+	var b bytes.Buffer
+	b.Write(lead)
+	b.Write(sig)
+	b.Write(make([]byte, (8-len(sig)%8)%8))
+	b.Write(hdr)
+	b.Write(payload)
+	return b.Bytes()
+}
+
+// Signature writes the signature header of a header and a payload: the header's SHA-256 and the size of both.
+func Signature(hdr, payload []byte) []byte {
+	sum := sha256.Sum256(hdr)
+	return Header(62, []Entry{
+		String(273, hex.EncodeToString(sum[:])),
+		Int32(1000, uint32(len(hdr)+len(payload))), //nolint:gosec // G115: test data
+	})
+}
+
+// Build writes the package of s.
+func Build(s Spec) []byte {
+	s = defaults(s)
+	hdr := Header(63, s.entries())
+	return FileOf(Lead(s.Name+"-"+s.Version+"-"+s.Release, s.Source), Signature(hdr, s.Payload), hdr, s.Payload)
+}
+
+func defaults(s Spec) Spec {
+	def := func(v *string, d string) {
+		if *v == "" {
+			*v = d
+		}
+	}
+	def(&s.Name, "quader-tiny")
+	def(&s.Version, "1.0")
+	def(&s.Release, "1")
+	def(&s.Arch, "noarch")
+	if s.Payload == nil {
+		s.Payload = []byte("payload")
+	}
+	return s
+}
+
+func (s Spec) entries() []Entry {
+	e := []Entry{
+		String(1000, s.Name), String(1001, s.Version), String(1002, s.Release), String(1022, s.Arch),
+		Int32(1009, 0), Int32(1006, s.BuildTime),
+	}
+	if s.HasEpoch {
+		e = append(e, Int32(1003, s.Epoch))
+	}
+	if s.Source {
+		e = append(e, Int32(1106, 1))
+	} else {
+		srpm := s.SourceRPM
+		if srpm == "" {
+			srpm = s.Name + "-" + s.Version + "-" + s.Release + ".src.rpm"
+		}
+		e = append(e, String(1044, srpm))
+	}
+	for _, t := range []struct {
+		tag uint32
+		v   string
+	}{{1004, s.Summary}, {1005, s.Description}, {1014, s.License}, {1020, s.URL}, {1007, s.BuildHost}} {
+		if t.v != "" {
+			e = append(e, String(t.tag, t.v))
+		}
+	}
+	e = append(e, deps(1047, 1112, 1113, s.Provides)...)
+	e = append(e, deps(1049, 1048, 1050, s.Requires)...)
+	if len(s.Files) > 0 {
+		e = append(e, files(s.Files)...)
+	}
+	return e
+}
+
+func deps(nameTag, flagsTag, versionTag uint32, ds []Dependency) []Entry {
+	if len(ds) == 0 {
+		return nil
+	}
+	var names, versions []string
+	var flags []uint32
+	for _, d := range ds {
+		names, flags, versions = append(names, d.Name), append(flags, d.Flags), append(versions, d.Version)
+	}
+	return []Entry{Strings(nameTag, names...), Int32(flagsTag, flags...), Strings(versionTag, versions...)}
+}
+
+func files(fs []File) []Entry {
+	var dirs, bases []string
+	var idx, flags []uint32
+	var modes []uint16
+	for _, f := range fs {
+		i := bytes.LastIndexByte([]byte(f.Path), '/') + 1
+		dir, base := f.Path[:i], f.Path[i:]
+		k := slices.Index(dirs, dir)
+		if k < 0 {
+			k = len(dirs)
+			dirs = append(dirs, dir)
+		}
+		bases, idx = append(bases, base), append(idx, uint32(k)) //nolint:gosec // G115: test data
+		modes, flags = append(modes, f.Mode), append(flags, f.Flags)
+	}
+	return []Entry{Strings(1117, bases...), Strings(1118, dirs...), Int32(1116, idx...), Int16(1030, modes...), Int32(1037, flags...)}
+}

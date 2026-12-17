@@ -18735,10 +18735,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-35 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+40 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 35 questions</summary>
+<summary>Q-RPM: 40 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18777,6 +18777,11 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-33](spec/formats/rpm.md#q-rpm-33--a-packages-own-openpgp-signature-is-detected-verified-and-gated) | A package's own OpenPGP signature is detected, verified and gated | Decided by the development agent on 2026-12-17 | (a) The signature header's OpenPGP signatures, role `publisher`, subject the header, the package a `GateArtifact` | — |
 | [Q-RPM-34](spec/formats/rpm.md#q-rpm-34--a-remote-passes-every-file-of-its-tree) | A remote passes every file of its tree | Decided by the development agent on 2026-12-17 | (a) Every path, packages and hashed files immutable, the rest of the period | — |
 | [Q-RPM-35](spec/formats/rpm.md#q-rpm-35--one-e2e-set-of-four-cases) | One e2e set of four cases | Decided by the development agent on 2026-12-17 | (a) Through a virtual over a local and a remote: AlmaLinux 10 installs, AlmaLinux 10 without credentials gets the `401`, Fedora installs, Leap 16 installs | — |
+| [Q-RPM-36](spec/formats/rpm.md#q-rpm-36--the-reader-refuses-a-header-that-two-readers-could-read-differently) | The reader refuses a header that two readers could read differently | Decided by the development agent on 2026-12-17 while building RPM-3 | (a) Refuse a tag twice, overlapping data, arrays of one list of different lengths, a directory index outside the list, the file list of rpm before 4.0.4; every array at most 1,000,000 values | — |
+| [Q-RPM-37](spec/formats/rpm.md#q-rpm-37--a-source-package-is-one-with-sourcepackage-set-or-without-sourcerpm) | A source package is one with `SOURCEPACKAGE` set or without `SOURCERPM` | Decided by the development agent on 2026-12-17 while building RPM-3 | (a) Either mark makes it a source package with the arch `src` | — |
+| [Q-RPM-38](spec/formats/rpm.md#q-rpm-38--upstream-metadata-are-read-element-by-element-and-merged-byte-for-byte) | Upstream metadata are read element by element and merged byte for byte | Decided by the development agent on 2026-12-17 while building RPM-3 | (a) A streaming reader that keeps one child element at a time (at most 64 MiB) and each token (at most 256 KiB, a comment and a CDATA section whole); the root may declare only its namespaces with the prefix `rpm`, no element below it any; a document type declaration only without an internal subset; checksums SHA-1 or SHA-2, no MD5; the merge copies an element's bytes | — |
+| [Q-RPM-39](spec/formats/rpm.md#q-rpm-39--the-identities-by-which-module-documents-are-merged) | The identities by which module documents are merged | Decided by the development agent on 2026-12-17 while building RPM-3 | (a) A default by its module, an obsolete by module, stream, context and time, a translation by module, stream and time, each from the first member; any other document kept unless its bytes repeat | — |
+| [Q-RPM-40](spec/formats/rpm.md#q-rpm-40--a-group-two-members-define-comes-whole-from-the-first) | A group two members define comes whole from the first | Decided by the development agent on 2026-12-17 while building RPM-3 | (a) A group, environment or category whole from the first member that defines it; of any other element the first member's | — |
 
 </details>
 

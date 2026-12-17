@@ -1,0 +1,251 @@
+package repodata
+
+import (
+	"encoding/hex"
+	"encoding/xml"
+	"io"
+	"path"
+	"strconv"
+	"strings"
+
+	"github.com/guided-traffic/quader/internal/formats/rpm/rpmver"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
+)
+
+// UpstreamData is one data element of an upstream's repomd.xml.
+type UpstreamData struct {
+	Type string
+	// ChecksumType is the checksum's algorithm as repomd.xml names it ("sha256", "sha512", ...; "sha" is SHA-1).
+	ChecksumType, Checksum         string
+	OpenChecksumType, OpenChecksum string
+	// Location is the file's path below the root; LocationBase the xml:base of the location, if any.
+	Location, LocationBase string
+	Size, OpenSize         int64
+	Timestamp              int64
+}
+
+// UpstreamRepoMD is an upstream's repomd.xml.
+type UpstreamRepoMD struct {
+	Revision string
+	Data     []UpstreamData
+}
+
+// Find returns the data element of type typ.
+func (m *UpstreamRepoMD) Find(typ string) (UpstreamData, bool) {
+	for _, d := range m.Data {
+		if d.Type == typ {
+			return d, true
+		}
+	}
+	return UpstreamData{}, false
+}
+
+// validChecksum reports whether sum is a hex checksum of the type typ, one of SHA-1 ("sha" or "sha1") and SHA-2: the checksums Quader
+// holds a file to. MD5 is not one (Q-RPM-38).
+func validChecksum(typ, sum string) bool {
+	n := map[string]int{"sha": 40, "sha1": 40, "sha224": 56, "sha256": 64, "sha384": 96, "sha512": 128}[typ]
+	return n > 0 && len(sum) == n && isHex(sum)
+}
+
+type xmlRepoMD struct {
+	XMLName  xml.Name `xml:"http://linux.duke.edu/metadata/repo repomd"`
+	Revision string   `xml:"revision"`
+	Data     []struct {
+		Type     string `xml:"type,attr"`
+		Checksum struct {
+			Type  string `xml:"type,attr"`
+			Value string `xml:",chardata"`
+		} `xml:"checksum"`
+		OpenChecksum struct {
+			Type  string `xml:"type,attr"`
+			Value string `xml:",chardata"`
+		} `xml:"open-checksum"`
+		Location struct {
+			Href string `xml:"href,attr"`
+			Base string `xml:"http://www.w3.org/XML/1998/namespace base,attr"`
+		} `xml:"location"`
+		Timestamp string `xml:"timestamp"`
+		Size      string `xml:"size"`
+		OpenSize  string `xml:"open-size"`
+	} `xml:"data"`
+}
+
+// ReadRepoMD reads an upstream's repomd.xml within lim's document bound (the format's MaxDocumentBytes, 16 MiB): no declaration,
+// no nesting past lim's depth, one data element per type, every location a relative path inside the root and every checksum one of
+// SHA-1 and SHA-2 in hex of its length (Q-RPM-38).
+func ReadRepoMD(data []byte, lim untrusted.Limits) (*UpstreamRepoMD, error) {
+	const file = "repomd.xml"
+	var doc xmlRepoMD
+	if err := untrusted.UnmarshalXML(data, lim, &doc); err != nil {
+		if untrusted.IsTooLarge(err) {
+			return nil, err
+		}
+		return nil, invalid(file, "not a repomd document: %v", err)
+	}
+	m := &UpstreamRepoMD{Revision: strings.TrimSpace(doc.Revision)}
+	seen := map[string]bool{}
+	for _, d := range doc.Data {
+		u := UpstreamData{
+			Type: d.Type, ChecksumType: d.Checksum.Type, Checksum: strings.ToLower(strings.TrimSpace(d.Checksum.Value)),
+			OpenChecksumType: d.OpenChecksum.Type, OpenChecksum: strings.ToLower(strings.TrimSpace(d.OpenChecksum.Value)),
+			Location: d.Location.Href, LocationBase: d.Location.Base,
+		}
+		if u.Type == "" || seen[u.Type] {
+			return nil, invalid(file, "a data element without a type or a type twice: %q", u.Type)
+		}
+		seen[u.Type] = true
+		if !RelativePath(u.Location) {
+			return nil, invalid(file, "the location %q of %s is not a path inside the root", u.Location, u.Type)
+		}
+		if !validChecksum(u.ChecksumType, u.Checksum) {
+			return nil, invalid(file, "the checksum of %s is not SHA-1 or SHA-2 in hex", u.Type)
+		}
+		var err error
+		for _, f := range []struct {
+			s   string
+			dst *int64
+		}{{d.Size, &u.Size}, {d.OpenSize, &u.OpenSize}, {d.Timestamp, &u.Timestamp}} {
+			if s := strings.TrimSpace(f.s); s != "" {
+				if *f.dst, err = strconv.ParseInt(s, 10, 64); err != nil || *f.dst < 0 {
+					return nil, invalid(file, "a size or time of %s is no number", u.Type)
+				}
+			}
+		}
+		m.Data = append(m.Data, u)
+	}
+	return m, nil
+}
+
+// RelativePath reports whether p is a clean relative path that stays inside the directory it is relative to.
+func RelativePath(p string) bool {
+	return p != "" && !strings.HasPrefix(p, "/") && !strings.Contains(p, "\\") && !strings.Contains(p, "://") &&
+		path.Clean(p) == p && p != "." && p != ".." && !strings.HasPrefix(p, "../") && !forbidden(p)
+}
+
+func isHex(s string) bool {
+	_, err := hex.DecodeString(s)
+	return err == nil
+}
+
+// PackageRow is what a remote keeps of one package of an upstream's primary (R-RPM-016).
+type PackageRow struct {
+	Name, Arch string
+	EVR        rpmver.EVR
+	// ChecksumType and Checksum are the package's checksum; PkgID tells whether primary marks it as the package's id.
+	ChecksumType, Checksum string
+	Size                   int64
+	Location, LocationBase string
+	// Raw is the package element as primary holds it; it is valid only during the callback.
+	Raw []byte
+}
+
+// ReadPrimary reads an upstream's decompressed primary element by element within lim and calls fn with each package, in the
+// file's order. A package without a valid name, a version, a known checksum or a location inside the root is refused, and so is the
+// whole file: the remote keeps its previous rows (R-RPM-016). It returns the number of packages.
+func ReadPrimary(r io.Reader, lim Limits, fn func(PackageRow) error) (int, error) {
+	n := 0
+	_, err := stream(r, rootSpec{
+		file: "primary", space: NSCommon, local: "metadata", prefixes: map[string]string{"rpm": NSRPM}, childSpace: NSCommon,
+		child: func(t xml.StartElement) element {
+			if t.Name.Local != "package" {
+				return nil
+			}
+			return &primaryRow{lim: lim, fn: func(p PackageRow) error { n++; return fn(p) }}
+		},
+	}, lim)
+	return n, err
+}
+
+// primaryRow collects one package element of primary.
+type primaryRow struct {
+	lim  Limits
+	fn   func(PackageRow) error
+	row  PackageRow
+	cur  string
+	text strings.Builder
+	rpm  bool
+}
+
+func (p *primaryRow) token(depth int, tok xml.Token) error {
+	switch t := tok.(type) {
+	case xml.StartElement:
+		if depth == 1 {
+			p.rpm = attr(t, "type") == "rpm"
+		}
+		if depth != 2 || t.Name.Space != NSCommon {
+			return nil
+		}
+		p.cur = t.Name.Local
+		p.text.Reset()
+		switch p.cur {
+		case "version":
+			p.row.EVR = rpmver.EVR{Epoch: attr(t, "epoch"), Version: attr(t, "ver"), Release: attr(t, "rel")}
+		case "checksum":
+			p.row.ChecksumType = attr(t, "type")
+		case "size":
+			n, err := strconv.ParseInt(attr(t, "package"), 10, 64)
+			if err != nil || n < 0 {
+				return invalid("primary", "a package size is no number")
+			}
+			p.row.Size = n
+		case "location":
+			p.row.Location, p.row.LocationBase = attr(t, "href"), attrNS(t, "http://www.w3.org/XML/1998/namespace", "base")
+		}
+	case xml.CharData:
+		if depth == 2 && (p.cur == "name" || p.cur == "arch" || p.cur == "checksum") {
+			if p.text.Len()+len(t) > p.lim.StringBytes {
+				return invalid("primary", "a value is longer than %d bytes", p.lim.StringBytes)
+			}
+			p.text.Write(t)
+		}
+	case xml.EndElement:
+		if depth != 2 {
+			return nil
+		}
+		switch p.cur {
+		case "name":
+			p.row.Name = p.text.String()
+		case "arch":
+			p.row.Arch = p.text.String()
+		case "checksum":
+			p.row.Checksum = strings.ToLower(strings.TrimSpace(p.text.String()))
+		}
+		p.cur = ""
+	}
+	return nil
+}
+
+func (p *primaryRow) done(raw []byte) error {
+	r := p.row
+	if !p.rpm {
+		return nil // another type of package element; dnf reads only rpm
+	}
+	if !rpmver.ValidName(r.Name) || r.Arch == "" || r.EVR.Version == "" || forbidden(r.Arch) || forbidden(r.EVR.Version) ||
+		forbidden(r.EVR.Release) || forbidden(r.EVR.Epoch) {
+		return invalid("primary", "a package without a valid name, arch or version")
+	}
+	for _, s := range []string{r.Arch, r.EVR.Epoch, r.EVR.Version, r.EVR.Release, r.Location, r.LocationBase} {
+		if len(s) > p.lim.StringBytes {
+			return invalid("primary", "a value is longer than %d bytes", p.lim.StringBytes)
+		}
+	}
+	if !validChecksum(r.ChecksumType, r.Checksum) {
+		return invalid("primary", "the checksum of %s is not SHA-1 or SHA-2 in hex", r.Name)
+	}
+	if !RelativePath(r.Location) {
+		return invalid("primary", "the location %q of %s is not a path inside the root", r.Location, r.Name)
+	}
+	r.Raw = raw
+	return p.fn(r)
+}
+
+func attr(t xml.StartElement, local string) string { return attrNS(t, "", local) }
+
+func attrNS(t xml.StartElement, space, local string) string {
+	for _, a := range t.Attr {
+		if a.Name.Space == space && a.Name.Local == local {
+			return a.Value
+		}
+	}
+	return ""
+}

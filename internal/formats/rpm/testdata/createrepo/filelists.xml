@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<filelists xmlns="http://linux.duke.edu/metadata/filelists" packages="2">
+<package pkgid="c508404cb5a536bf19161997f407a843623c193fa730cf5291d7e453761ae932" name="quader-hello" arch="noarch">
+  <version epoch="2" ver="1.0" rel="1"/>
+  <file>/etc/quader-hello.conf</file>
+  <file type="dir">/etc/quader-hello.d</file>
+  <file>/usr/bin/qh</file>
+  <file>/usr/bin/quader-hello</file>
+  <file>/usr/share/doc/quader-hello/README</file>
+  <file type="ghost">/var/log/quader-hello.log</file>
+</package>
+<package pkgid="b0213f078d8f30e8c3ebb0f6a485a1891fce50d08cd60e57aab50e97063c0924" name="quader-hello" arch="src">
+  <version epoch="2" ver="1.0" rel="1"/>
+  <file>quader-hello.sh</file>
+  <file>quader-hello.spec</file>
+</package>
+</filelists>

@@ -1,0 +1,187 @@
+package repodata
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"hash"
+	"io"
+	"sort"
+	"strconv"
+	"sync"
+
+	"github.com/klauspost/compress/zstd"
+)
+
+// Kind is a metadata file built of the packages' entries.
+type Kind int
+
+// The three files of every root (R-RPM-005).
+const (
+	Primary Kind = iota
+	Filelists
+	Other
+)
+
+// Type is the file's type in repomd.xml.
+func (k Kind) Type() string { return [...]string{"primary", "filelists", "other"}[k] }
+
+// Head is the uncompressed start of the file up to its first package, for count packages.
+func (k Kind) Head(count int) []byte {
+	const decl = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+	n := strconv.Itoa(count)
+	switch k {
+	case Primary:
+		return []byte(decl + `<metadata xmlns="` + NSCommon + `" xmlns:rpm="` + NSRPM + `" packages="` + n + "\">\n")
+	case Filelists:
+		return []byte(decl + `<filelists xmlns="` + NSFilelists + `" packages="` + n + "\">\n")
+	default:
+		return []byte(decl + `<otherdata xmlns="` + NSOther + `" packages="` + n + "\">\n")
+	}
+}
+
+// Tail is the uncompressed end of the file after its last package, without a line feed, as createrepo_c ends it.
+func (k Kind) Tail() []byte {
+	return []byte([...]string{"</metadata>", "</filelists>", "</otherdata>"}[k])
+}
+
+var encoder = sync.OnceValue(func() *zstd.Encoder {
+	enc, err := zstd.NewWriter(nil, zstd.WithEncoderConcurrency(1), zstd.WithEncoderLevel(zstd.SpeedDefault))
+	if err != nil {
+		panic(err) // the options are constant
+	}
+	return enc
+})
+
+// Frame compresses b into one zstd frame with its content checksum (Q-RPM-6). Frames concatenate: a reader of zstd reads a file of
+// frames as the concatenation of their contents.
+func Frame(b []byte) []byte { return encoder().EncodeAll(b, nil) }
+
+// Frames are a package's entries as stored with its row: one zstd frame each.
+type Frames struct {
+	Primary, Filelists, Other []byte
+}
+
+// Compress makes the frames of e.
+func (e Entries) Compress() Frames {
+	return Frames{Primary: Frame(e.Primary), Filelists: Frame(e.Filelists), Other: Frame(e.Other)}
+}
+
+// Of returns the frame of kind k.
+func (f Frames) Of(k Kind) []byte { return [...][]byte{f.Primary, f.Filelists, f.Other}[k] }
+
+// Data is one file a root's repomd.xml names.
+type Data struct {
+	// Type is the type in repomd.xml: primary, filelists, other, group, group_zst, modules, updateinfo.
+	Type string
+	// Checksum is the hex SHA-256 of the file as served.
+	Checksum string
+	// Size is the file's size as served.
+	Size int64
+	// Location is the file's path below the root: repodata/<sha256>-<name>.
+	Location string
+	// Timestamp is the build's time (R-RPM-012).
+	Timestamp int64
+}
+
+// Writer writes one metadata file of a root from its packages' frames: the frame of its head, the packages' frames as they are
+// and the frame of its end, compressing nothing but the head and the end (Q-RPM-6).
+type Writer struct {
+	kind  Kind
+	w     io.Writer
+	sum   hash.Hash
+	n     int64
+	count int
+	added int
+}
+
+// NewWriter starts the file of kind k for count packages on w.
+func NewWriter(w io.Writer, k Kind, count int) (*Writer, error) {
+	fw := &Writer{kind: k, w: w, sum: sha256.New(), count: count}
+	return fw, fw.write(Frame(k.Head(count)))
+}
+
+// Add writes one package's frame of the writer's kind.
+func (fw *Writer) Add(frame []byte) error {
+	fw.added++
+	return fw.write(frame)
+}
+
+func (fw *Writer) write(b []byte) error {
+	n, err := fw.w.Write(b)
+	fw.n += int64(n)
+	fw.sum.Write(b[:n])
+	return err
+}
+
+// Close writes the end of the file and returns its entry for repomd.xml, stamped with timestamp. It fails when the frames added are
+// not the count the head announced.
+func (fw *Writer) Close(timestamp int64) (Data, error) {
+	if fw.added != fw.count {
+		return Data{}, fmt.Errorf("repodata: %d frames written to a %s file of %d packages", fw.added, fw.kind.Type(), fw.count)
+	}
+	if err := fw.write(Frame(fw.kind.Tail())); err != nil {
+		return Data{}, err
+	}
+	sum := hex.EncodeToString(fw.sum.Sum(nil))
+	return Data{
+		Type: fw.kind.Type(), Checksum: sum, Size: fw.n, Timestamp: timestamp,
+		Location: "repodata/" + sum + "-" + fw.kind.Type() + ".xml.zst",
+	}, nil
+}
+
+// Attached returns a root's attached document (R-RPM-011) as the file served under repomd.xml's type typ and its entry: compressed
+// into one frame and named <sha256>-<name>.zst when compress is set, else as it is under <sha256>-<name>.
+func Attached(typ, name string, content []byte, compress bool, timestamp int64) ([]byte, Data) {
+	body := content
+	if compress {
+		body, name = Frame(content), name+".zst"
+	}
+	s := sha256.Sum256(body)
+	sum := hex.EncodeToString(s[:])
+	return body, Data{Type: typ, Checksum: sum, Size: int64(len(body)), Timestamp: timestamp, Location: "repodata/" + sum + "-" + name}
+}
+
+// typeRank orders the data elements of repomd.xml: the package files, then the attached documents, then any other by its type.
+func typeRank(typ string) (int, bool) {
+	for i, t := range [...]string{"primary", "filelists", "other", "group", "group_zst", "modules", "updateinfo"} {
+		if t == typ {
+			return i, true
+		}
+	}
+	return 0, false
+}
+
+// RepoMD renders repomd.xml of a root: its revision (the build's time, R-RPM-012) and its files, each with its checksum, location,
+// timestamp and size, and without open-checksum and open-size (Q-RPM-6).
+func RepoMD(revision int64, files []Data) []byte {
+	files = append([]Data(nil), files...)
+	sort.SliceStable(files, func(i, j int) bool {
+		ri, iok := typeRank(files[i].Type)
+		rj, jok := typeRank(files[j].Type)
+		switch {
+		case iok && jok:
+			return ri < rj
+		case iok != jok:
+			return iok
+		}
+		return files[i].Type < files[j].Type
+	})
+	w := &xmlw{}
+	w.raw("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
+	w.raw(`<repomd xmlns="` + NSRepo + `" xmlns:rpm="` + NSRPM + "\">\n")
+	w.text(1, "revision", itoa(revision))
+	for _, d := range files {
+		w.open(1, "data", "type", d.Type)
+		w.raw("\n")
+		w.open(2, "checksum", "type", "sha256")
+		w.esc(d.Checksum, false)
+		w.raw("</checksum>\n")
+		w.empty(2, "location", "href", d.Location)
+		w.text(2, "timestamp", itoa(d.Timestamp))
+		w.text(2, "size", itoa(d.Size))
+		w.line(1, "</data>")
+	}
+	w.raw("</repomd>\n")
+	return w.Bytes()
+}

@@ -1,0 +1,283 @@
+package rpmfile
+
+import (
+	"bytes"
+	"cmp"
+	"encoding/binary"
+	"errors"
+	"fmt"
+	"io"
+	"slices"
+)
+
+// The data types of an index entry (rpm's rpmTagType).
+const (
+	typeChar        = 1
+	typeInt8        = 2
+	typeInt16       = 3
+	typeInt32       = 4
+	typeInt64       = 5
+	typeString      = 6
+	typeBin         = 7
+	typeStringArray = 8
+	typeI18NString  = 9
+)
+
+const headerMagic = "\x8e\xad\xe8\x01"
+
+// entry is one index entry of a header: its type, the offset of its data in the store and its count.
+type entry struct {
+	typ, offset, count uint32
+	// end is the offset just past the entry's data, computed and checked against the store when the header is read.
+	end uint32
+}
+
+// header is a header structure of rpm (the signature header or the header): its entries by tag and its data store.
+type header struct {
+	part    string
+	entries map[uint32]entry
+	store   []byte
+}
+
+// readHeader reads one header structure from r: the 16 bytes of its intro, the index and the data store, refusing a header whose
+// declared size passes maxBytes before it reads or allocates anything of it. It returns the header and the bytes it took.
+func readHeader(r io.Reader, part string, maxBytes int64) (*header, int64, error) {
+	var intro [16]byte
+	if err := readFull(r, intro[:], part); err != nil {
+		return nil, 0, err
+	}
+	if string(intro[:4]) != headerMagic {
+		return nil, 0, malformed(part, "the magic is not that of an rpm header")
+	}
+	nindex := uint64(binary.BigEndian.Uint32(intro[8:12]))
+	hsize := uint64(binary.BigEndian.Uint32(intro[12:16]))
+	if nindex == 0 {
+		return nil, 0, malformed(part, "the header has no index entries")
+	}
+	if nindex > MaxIndexEntries {
+		return nil, 0, malformed(part, fmt.Sprintf("the header declares %d index entries, more than %d", nindex, MaxIndexEntries))
+	}
+	total := 16 + 16*nindex + hsize
+	if total > uint64(maxBytes) { //nolint:gosec // G115: maxBytes is one of the package's positive constants
+		return nil, 0, malformed(part, fmt.Sprintf("the header declares %d bytes, more than %d", total, maxBytes))
+	}
+	buf, err := readN(r, int64(total-16), part) //nolint:gosec // G115: total is at most maxBytes
+	if err != nil {
+		return nil, 0, err
+	}
+	h := &header{part: part, entries: make(map[uint32]entry, nindex), store: buf[16*nindex:]}
+	for i := uint64(0); i < nindex; i++ {
+		raw := buf[16*i : 16*i+16]
+		tag := binary.BigEndian.Uint32(raw[0:4])
+		e := entry{typ: binary.BigEndian.Uint32(raw[4:8]), offset: binary.BigEndian.Uint32(raw[8:12]), count: binary.BigEndian.Uint32(raw[12:16])}
+		if _, dup := h.entries[tag]; dup {
+			return nil, 0, malformed(part, fmt.Sprintf("the tag %d is in the index twice", tag))
+		}
+		end, err := h.check(e)
+		if err != nil {
+			return nil, 0, malformed(part, fmt.Sprintf("the tag %d: %s", tag, err))
+		}
+		e.end = end
+		h.entries[tag] = e
+	}
+	if err := h.checkOverlap(); err != nil {
+		return nil, 0, err
+	}
+	return h, int64(total), nil //nolint:gosec // G115: total is at most maxBytes
+}
+
+// check holds one entry to its type: a known type, a count of at least one, an offset aligned as rpm aligns the type and data that
+// end inside the store; a string at most MaxStringBytes and ended by a NUL. It returns the offset past the entry's data.
+func (h *header) check(e entry) (uint32, error) {
+	size := uint64(len(h.store))
+	off := uint64(e.offset)
+	if e.count == 0 {
+		return 0, errors.New("the count is 0")
+	}
+	if e.count > MaxIndexEntries && e.typ != typeBin {
+		return 0, fmt.Errorf("the count is larger than %d", MaxIndexEntries)
+	}
+	if off > size {
+		return 0, errors.New("the offset is outside the data store")
+	}
+	var width uint64
+	switch e.typ {
+	case typeChar, typeInt8, typeBin:
+		width = 1
+	case typeInt16:
+		width = 2
+	case typeInt32:
+		width = 4
+	case typeInt64:
+		width = 8
+	case typeString, typeStringArray, typeI18NString:
+		if e.typ == typeString && e.count != 1 {
+			return 0, errors.New("a string has a count other than 1")
+		}
+		return h.checkStrings(off, uint64(e.count))
+	default:
+		return 0, fmt.Errorf("the type %d is not one of rpm's", e.typ)
+	}
+	if off%width != 0 {
+		return 0, errors.New("the offset is not aligned for its type")
+	}
+	end := off + width*uint64(e.count)
+	if end > size {
+		return 0, errors.New("the data run past the data store")
+	}
+	return uint32(end), nil //nolint:gosec // G115: end is at most the store's size, which fits 32 bits
+}
+
+// checkStrings walks count NUL-ended strings from off, each at most MaxStringBytes.
+func (h *header) checkStrings(off, count uint64) (uint32, error) {
+	size := uint64(len(h.store))
+	if count > size-off {
+		return 0, errors.New("the count of strings is larger than the data store left")
+	}
+	for range count {
+		rest := h.store[off:]
+		if uint64(len(rest)) > MaxStringBytes+1 {
+			rest = rest[:MaxStringBytes+1]
+		}
+		n := bytes.IndexByte(rest, 0)
+		if n < 0 {
+			if len(rest) > MaxStringBytes {
+				return 0, fmt.Errorf("a string is longer than %d bytes", MaxStringBytes)
+			}
+			return 0, errors.New("a string runs past the data store")
+		}
+		off += uint64(n) + 1
+	}
+	return uint32(off), nil //nolint:gosec // G115: off is at most the store's size
+}
+
+// checkOverlap refuses entries whose data overlap: a string that runs into another entry's data would read differently in rpm.
+func (h *header) checkOverlap() error {
+	spans := make([][2]uint32, 0, len(h.entries))
+	for _, e := range h.entries {
+		spans = append(spans, [2]uint32{e.offset, e.end})
+	}
+	slices.SortFunc(spans, func(a, b [2]uint32) int { return cmp.Compare(a[0], b[0]) })
+	for i := 1; i < len(spans); i++ {
+		if spans[i][0] < spans[i-1][1] {
+			return malformed(h.part, "the data of two tags overlap")
+		}
+	}
+	return nil
+}
+
+// has reports whether the header holds tag.
+func (h *header) has(tag uint32) bool {
+	_, ok := h.entries[tag]
+	return ok
+}
+
+// typed returns tag's entry when the header holds it with one of the types rpmtag.h declares for it, and an error when it holds it
+// with another.
+func (h *header) typed(tag uint32, types ...uint32) (entry, bool, error) {
+	e, ok := h.entries[tag]
+	if !ok {
+		return entry{}, false, nil
+	}
+	for _, t := range types {
+		if e.typ == t {
+			return e, true, nil
+		}
+	}
+	return entry{}, false, malformed(h.part, fmt.Sprintf("the tag %d has the type %d, not the type rpm declares", tag, e.typ))
+}
+
+// strs returns the strings of a STRING, STRING_ARRAY or I18NSTRING entry.
+func (h *header) strs(e entry) []string {
+	out := make([]string, 0, e.count)
+	off := e.offset
+	for range e.count {
+		n := uint32(bytes.IndexByte(h.store[off:], 0)) //nolint:gosec // G115: check found the NUL inside the store
+		out = append(out, string(h.store[off:off+n]))
+		off += n + 1
+	}
+	return out
+}
+
+// str returns the string of tag: a STRING, or the first (untranslated) string of an I18NSTRING when i18n is set.
+func (h *header) str(tag uint32, i18n bool) (string, error) {
+	types := []uint32{typeString}
+	if i18n {
+		types = append(types, typeI18NString)
+	}
+	e, ok, err := h.typed(tag, types...)
+	if !ok {
+		return "", err
+	}
+	return h.strs(entry{typ: e.typ, offset: e.offset, count: 1})[0], nil
+}
+
+// strArray returns the strings of a STRING_ARRAY tag.
+func (h *header) strArray(tag uint32) ([]string, error) {
+	e, ok, err := h.typed(tag, typeStringArray)
+	if !ok {
+		return nil, err
+	}
+	return h.strs(e), nil
+}
+
+// ints returns the numbers of an INT16, INT32 or INT64 tag of one of the given types.
+func (h *header) ints(tag uint32, types ...uint32) ([]uint64, error) {
+	e, ok, err := h.typed(tag, types...)
+	if !ok {
+		return nil, err
+	}
+	out := make([]uint64, e.count)
+	for i := range out {
+		switch e.typ {
+		case typeInt16:
+			out[i] = uint64(binary.BigEndian.Uint16(h.store[e.offset+2*uint32(i):])) //nolint:gosec // G115: i < count
+		case typeInt32:
+			out[i] = uint64(binary.BigEndian.Uint32(h.store[e.offset+4*uint32(i):])) //nolint:gosec // G115: i < count
+		default:
+			out[i] = binary.BigEndian.Uint64(h.store[e.offset+8*uint32(i):]) //nolint:gosec // G115: i < count
+		}
+	}
+	return out, nil
+}
+
+// number returns the first number of an integer tag and whether the header holds it.
+func (h *header) number(tag uint32, types ...uint32) (uint64, bool, error) {
+	n, err := h.ints(tag, types...)
+	if err != nil || len(n) == 0 {
+		return 0, false, err
+	}
+	return n[0], true, nil
+}
+
+// bin returns the bytes of a BIN tag.
+func (h *header) bin(tag uint32) ([]byte, error) {
+	e, ok, err := h.typed(tag, typeBin)
+	if !ok {
+		return nil, err
+	}
+	return bytes.Clone(h.store[e.offset:e.end]), nil
+}
+
+// readN reads n bytes into a buffer that grows with what arrives, so a short file that declares a large header costs what it holds.
+func readN(r io.Reader, n int64, part string) ([]byte, error) {
+	var buf bytes.Buffer
+	buf.Grow(int(min(n, 64<<10)))
+	if _, err := io.CopyN(&buf, r, n); err != nil {
+		if errors.Is(err, io.EOF) {
+			return nil, malformed(part, "the file ends inside it")
+		}
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+func readFull(r io.Reader, p []byte, part string) error {
+	if _, err := io.ReadFull(r, p); err != nil {
+		if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+			return malformed(part, "the file ends inside it")
+		}
+		return err
+	}
+	return nil
+}

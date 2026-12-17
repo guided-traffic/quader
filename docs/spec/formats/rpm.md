@@ -166,19 +166,23 @@ Acceptance criteria:
 ### R-RPM-003 · An RPM file and what Quader reads of it
 Priority: **P2** · Covers: quader-only
 
-Not built (package RPM-3).
+Built (RPM-3): `Read` of [rpmfile.go](../../../internal/formats/rpm/rpmfile/rpmfile.go) and [header.go](../../../internal/formats/rpm/rpmfile/header.go),
+the writer of test packages [rpmtest.go](../../../internal/formats/rpm/rpmtest/rpmtest.go); unit `TestR_RPM_003_*` and
+`FuzzR_RPM_003_Read`. The `422` of an upload is the format's (RPM-4), which maps the reader's `rpmfile.ErrMalformed`.
 
 - Quader reads an RPM file with its own bounded reader (`internal/formats/rpm/rpmfile`, Q-RPM-3): the lead (96 bytes, magic
   `ed ab ee db`, major version 3 or 4), the signature header and the header, both in the header structure of rpm (magic `8e ad e8`,
   index entries and a data store), aligned as rpm aligns them. It never decompresses the payload: everything the metadata need is in
   the header.
 - **Bounds**, declared and refused with `422` `rpm_malformed` when exceeded: the signature header at most 64 KiB, the header at most
-  32 MiB and 1,000,000 index entries (a kernel's debug package lists about 60,000 files [I]), a string at most 64 KiB, a string array at
-  most the header's entries; offsets inside the data store; types and counts as `rpmtag.h` declares them. A fuzz target holds the
-  reader to the bounds.
-- **What is read:** name, epoch, version, release, arch, the source RPM (`SOURCERPM`; absent for a source package, whose arch is then
-  `src`), summary, description, URL, license, vendor, group, packager, build host, build time, the sizes (`SIZE`, `ARCHIVESIZE` or
-  `LONGARCHIVESIZE`), the dependencies (`PROVIDES`, `REQUIRES` with their flags and pre-requirement bit, `CONFLICTS`, `OBSOLETES`,
+  32 MiB and 1,000,000 index entries (a kernel's debug package lists about 60,000 files [I]), a string at most 64 KiB, an array at
+  most 1,000,000 values; offsets inside the data store and aligned for their type; types and counts as `rpmtag.h` declares them. A
+  header two readers could read differently is refused too: a tag twice, the data of two tags overlapping, the arrays of one list of
+  different lengths, a file in a directory the list lacks, the file list of rpm before 4.0.4 (Q-RPM-36). A size is checked before
+  anything is allocated from it, and a header is read into memory as its bytes arrive. A fuzz target holds the reader to the bounds.
+- **What is read:** name, epoch, version, release, arch, the source RPM (`SOURCERPM`; a package with `SOURCEPACKAGE` set or without
+  `SOURCERPM` is a source package, whose arch is then `src`, Q-RPM-37), summary, description, URL, license, vendor, group, packager, build host, build time, the sizes (`LONGSIZE` or `SIZE`; the archive's
+  `PAYLOADSIZEALT`, `LONGARCHIVESIZE` or `ARCHIVESIZE`, a tag of the header before the signature header's, as `createrepo_c` takes them), the dependencies (`PROVIDES`, `REQUIRES` with their flags and pre-requirement bit, `CONFLICTS`, `OBSOLETES`,
   `RECOMMENDS`, `SUGGESTS`, `SUPPLEMENTS`, `ENHANCES`), the file list (`BASENAMES`, `DIRNAMES`, `DIRINDEXES`, `FILEMODES`, the ghost
   flag), the changelog (the newest ten entries), `MODULARITYLABEL`, and from the signature header its digests and signatures
   (R-RPM-030). The header's byte range in the file is the `header-range` of `primary`.
@@ -193,7 +197,9 @@ Acceptance criteria:
 ### R-RPM-004 · Names, versions and architectures
 Priority: **P2** · Covers: quader-only
 
-Not built (package RPM-3).
+Built (RPM-3): `Compare`, `ParseEVR`, `CompareEVR`, `EVR.String` and `ValidName` of
+[rpmver.go](../../../internal/formats/rpm/rpmver/rpmver.go); unit `TestR_RPM_004_*` with the 91 rows rpm's own test suite runs
+(`tests/rpmvercmp.at`). The `422` `rpm_name_invalid` and the version pages are the format's (RPM-4, RPM-11).
 
 - **A name** is the header's `NAME` as written: letters, digits and `._+-`, starting with a letter or digit, at most 255 bytes,
   case-sensitive (`Foo` and `foo` are two packages, as rpm keeps them). Another name is refused with `422` `rpm_name_invalid`.
@@ -212,7 +218,8 @@ Acceptance criteria:
 ### R-RPM-005 · The metadata Quader writes
 Priority: **P2** · Covers: PKG-RPM-004, PKG-RPM-005, PKG-RPM-009, PKG-RPM-010
 
-Not built (package RPM-3 renders, RPM-5 builds).
+Built in part (RPM-3: `Render`, `Frame`, `Writer`, `Attached` and `RepoMD` of [repodata](../../../internal/formats/rpm/repodata/render.go),
+unit `TestR_RPM_005_*` against `createrepo_c`'s goldens); not built: the build that writes and publishes the files (package RPM-5).
 
 For every root of a local or virtual repository Quader writes, as `createrepo_c` does by default (Q-RPM-5):
 
@@ -234,6 +241,11 @@ For every root of a local or virtual repository Quader writes, as `createrepo_c`
 - **Rendered once per package** (Q-RPM-6): at its upload a package's `primary`, `filelists` and `other` entries are rendered from its
   header and stored, each as one zstd frame, with its row. A build writes each file as the frame of the file's head, the frames of its
   packages and the frame of its end, concatenated without decompressing anything.
+- **As `createrepo_c` 1.2.6 renders them**, with its rules of what is left out: a requirement of `rpmlib(…)`, of a file the package lists
+  in `primary`, of what it provides itself or repeated, and of `libc.so.6` all but the highest; an entry whose epoch is no number. The
+  file's time is the upload's, where `createrepo_c` takes the file's. A control character in a name, version, path or dependency
+  refuses the package (`rpm_malformed`), as `createrepo_c` refuses it; in a descriptive field it becomes U+FFFD, and so do U+FFFE and
+  U+FFFF, which no client's XML parser takes.
 
 Acceptance criteria:
 
@@ -485,7 +497,9 @@ Acceptance criteria:
 ### R-RPM-016 · Remote: periods, digests and the parsed rows
 Priority: **P2** · Covers: PKG-RPM-014
 
-Not built (package RPM-6).
+Built in part (RPM-3: the readers `ReadRepoMD`, `ReadPrimary` and `Decompress` of [upstream.go](../../../internal/formats/rpm/repodata/upstream.go)
+and [stream.go](../../../internal/formats/rpm/repodata/stream.go), unit `TestR_RPM_016_*` and `FuzzR_RPM_016_ReadPrimary`); not built: the
+remote's snapshot, digests, job and rows (package RPM-6).
 
 - **Periods** (Q-RPM-19): `repomd.xml` and its `.asc` are metadata of the remote's period (600 s); a metadata file whose name carries
   its SHA-256 and every package are immutable; any other file (a metadata file of an older upstream without hashes in its name, a key
@@ -493,7 +507,8 @@ Not built (package RPM-6).
 - **One snapshot.** `repomd.xml` and its `.asc` are fetched and stored together; a metadata file a stored `repomd.xml` names is held to
   the `checksum` it names (`502` `upstream_digest_mismatch` and nothing stored otherwise), whatever its name.
 - **The parse.** When a root's `repomd.xml` changes, a job (`rpm-remote-parse`, keyed `parse:<repository id>`) reads that root's
-  `primary` once, streaming and bounded (R-RPM-003's string bounds; 2,000,000 packages per root), into rows: name, `<EVR>`, arch,
+  `primary` once, streaming and bounded (R-RPM-003's string bounds; 2,000,000 packages per root, 4 GiB decompressed, a token 256 KiB,
+  a package element 64 MiB; Q-RPM-38), into rows: name, `<EVR>`, arch,
   `location href`, size and SHA-256 of each package. The rows serve the package lists and pages, the shadowing check, the advisories
   and the digest check of a package's fill: a package the rows name is held to their SHA-256 (`502` otherwise); one they do not name
   yet is stored and checked by the parse that names it. `filelists` and `other` are passed through and not parsed.
@@ -566,7 +581,8 @@ Acceptance criteria:
 ### R-RPM-019 · Virtual: roots, the merge and the members' paths
 Priority: **P2** · Covers: PKG-RPM-015
 
-Not built (package RPM-8).
+Built in part (RPM-3: the choice of packages, `Merge` of [merge.go](../../../internal/formats/rpm/repodata/merge.go), unit
+`TestR_RPM_019_*`); not built: the virtual's roots, member paths and build (package RPM-8).
 
 - **Roots.** A virtual repository serves the roots of its local members and the roots its setting `rpm.paths` lists (paths below its
   remote members, `10/BaseOS/x86_64/os`), as Debian's virtual serves its suites (Q-DEB-21; Q-RPM-24). The setting stands in the
@@ -589,7 +605,8 @@ Acceptance criteria:
 ### R-RPM-020 · Virtual: advisories, groups and modules are merged
 Priority: **P2** · Covers: PKG-RPM-015
 
-Not built (package RPM-8).
+Built in part (RPM-3: `MergeUpdateinfo`, `MergeComps` and `MergeModules` of [merge.go](../../../internal/formats/rpm/repodata/merge.go),
+unit `TestR_RPM_020_*`); not built: the virtual's build that runs them (package RPM-8).
 
 Unlike the catalogue's merge (PKG-RPM-015 leaves advisories out), a virtual merges the members' other metadata of a root, so that
 `dnf upgrade --security`, `dnf group install` and the module streams of RHEL 8 and 9 work through it (Q-RPM-26):
@@ -597,12 +614,12 @@ Unlike the catalogue's merge (PKG-RPM-015 leaves advisories out), a virtual merg
 | Type | Merge |
 |---|---|
 | `updateinfo` | the union of the members' `update` elements; an `id` two members carry comes from the first |
-| `group` | the union of the members' groups, environments and categories; an `id` two members carry comes from the first |
-| `modules` | the members' YAML documents one after another; a module stream two members carry (name, stream, version, context, arch) comes from the first |
+| `group` | the union of the members' groups, environments and categories; an `id` two members carry comes from the first, whole; of any other element (`langpacks`) the first member's (Q-RPM-40) |
+| `modules` | the members' YAML documents one after another; a module stream two members carry (name, stream, version, context, arch) comes from the first, and so does a default of one module, an obsolete and a translation of one stream (Q-RPM-39) |
 
 - Without `modules`, dnf on RHEL 8 and 9 would treat a remote's modular packages as ordinary ones and pick the newest stream's [I];
   merging them keeps the client's stream choice.
-- Each merged file is bounded by the sum of the members' files and 256 MiB.
+- Each merged file is bounded by the sum of the members' files and 256 MiB. A member's element is copied byte for byte (Q-RPM-38).
 
 Acceptance criteria:
 
@@ -1370,6 +1387,85 @@ Status: **Decided by the development agent** on 2026-12-17 — selected from the
 
 **Choice:** (a). **Applied in the spec:** R-RPM-032.
 
+### Q-RPM-36 · The reader refuses a header that two readers could read differently
+
+Status: **Decided by the development agent** on 2026-12-17 while building RPM-3 — selected from the options below; it stands until the
+owner objects.
+
+Context: `createrepo_c` 1.2.6 reads a dependency list to the end of its shortest array, gives a file whose directory index is outside the
+list an empty directory, and lists no file at all when one of the six file arrays is missing [V-doc] its `parsehdr.c`. rpm refuses
+overlapping data [I]. A header of 1,000,000 entries may hold arrays of 8,000,000 numbers in 32 MiB.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Refuse a tag twice, overlapping data, arrays of one list of different lengths, a directory index outside the list, the file list of rpm before 4.0.4; every array at most 1,000,000 values (chosen) | What Quader lists is what rpm installs; a crafted header cannot show one thing to the screen and another to dnf; the memory of a read is bounded by its bytes | A package no tool of the last twenty years writes is refused, not repaired |
+| (b) Read as `createrepo_c` reads | Every package `createrepo_c` indexes is taken | Quader's reading follows another program's accidents |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-003.
+
+### Q-RPM-37 · A source package is one with `SOURCEPACKAGE` set or without `SOURCERPM`
+
+Status: **Decided by the development agent** on 2026-12-17 while building RPM-3 — selected from the options below; it stands until the
+owner objects.
+
+Context: `rpmbuild` sets `SOURCEPACKAGE` and leaves `SOURCERPM` out of a source package [V-run]; `createrepo_c` names a package `src`
+when `SOURCEPACKAGE` is set [V-doc] its `parsehdr.c`; rpm's `headerIsSource` asks for `SOURCERPM`'s absence [I].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Either mark makes it a source package with the arch `src` (chosen) | A package neither tool calls binary is never offered for installation | A crafted binary package without `SOURCERPM` is listed as `src` |
+| (b) `SOURCEPACKAGE` alone, as `createrepo_c` | The same metadata as `createrepo_c` for such a package | A package without a source that rpm itself calls a source package is offered as a binary |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-003.
+
+### Q-RPM-38 · Upstream metadata are read element by element and merged byte for byte
+
+Status: **Decided by the development agent** on 2026-12-17 while building RPM-3 — selected from the options below; it stands until the
+owner objects.
+
+Context: Fedora's `primary` is 191 MB uncompressed [V-live]; a virtual copies a remote member's packages into its own `primary`,
+`filelists` and `other` (R-RPM-019). Every file `createrepo_c` writes declares its namespaces on the root, `rpm` for the RPM namespace,
+and none below [V-run]. Go's XML decoder holds a whole token in memory, and its encoder writes a namespace declaration on every element.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A streaming reader that keeps one child element at a time (at most 64 MiB) and each token (at most 256 KiB, a comment and a CDATA section whole); the root may declare only its namespaces with the prefix `rpm`, no element below it any; a document type declaration only without an internal subset; checksums SHA-1 or SHA-2, no MD5; the merge copies an element's bytes (chosen) | Memory bounded by an element, whatever the file; a merged package is what the member served, unknown elements and attributes included; no rendering of a remote's packages | Metadata of a tool that uses other prefixes are refused (H-4014) |
+| (b) Parse every package into a structure and render it anew | Any prefix | Unknown elements lost; every remote package rendered at every build |
+| (c) Re-encode the tokens with Go's encoder | Any prefix | A namespace declaration on every element: files several times larger |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-016, R-RPM-020.
+
+### Q-RPM-39 · The identities by which module documents are merged
+
+Status: **Decided by the development agent** on 2026-12-17 while building RPM-3 — selected from the options below; it stands until the
+owner objects.
+
+Context: R-RPM-020 names the identity of a module stream (name, stream, version, context, arch). A modules file also holds
+`modulemd-defaults` (one per module), `modulemd-obsoletes` and `modulemd-translations` [V-doc] libmodulemd's specification; libmodulemd
+refuses two defaults of one module that name different streams [I].
+
+| Option | For | Against |
+|---|---|---|
+| (a) A default by its module, an obsolete by module, stream, context and time, a translation by module, stream and time, each from the first member; any other document kept unless its bytes repeat (chosen) | The first member decides a module's default stream, as it decides a package; no conflict reaches the client | A local member's default overrides the distribution's for every client of the virtual |
+| (b) Every document of every member | Nothing chosen | Two defaults of one module break `dnf module` for the whole virtual |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-020.
+
+### Q-RPM-40 · A group two members define comes whole from the first
+
+Status: **Decided by the development agent** on 2026-12-17 while building RPM-3 — selected from the options below; it stands until the
+owner objects.
+
+Context: a comps group lists packages, an environment lists groups; R-RPM-020 says an `id` two members carry comes from the first. The
+file also holds `langpacks`, without an id.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A group, environment or category whole from the first member that defines it; of any other element the first member's (chosen) | The rule of packages and advisories; a group is what one member says it is | A local member cannot add packages to a distribution's group (H-4015) |
+| (b) The union of the package lists of one group | Groups extend each other | A member can add a package to a distribution's group and so to every `dnf group install` of it |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-020.
+
 ## What this does not cover
 
 ### H-4000 · A client whose key file is older than the promotion fails until it fetches the key
@@ -1428,3 +1524,24 @@ small.
 Component: R-RPM-017. Subject: a remote whose upstream keeps serving an old signed `repomd.xml`. RPM metadata carry no expiry, unlike
 Debian's `Valid-Until`, so neither the remote nor the client notices a frozen upstream. What makes it real: an upstream host that stops
 syncing; the remote's state shows the `revision`'s age.
+
+### H-4013 · Weak dependencies in rpm's form before 4.12 are not read
+
+Component: the reader and the renderer (R-RPM-003, R-RPM-005). Subject: a package built by rpm before 4.12 (RHEL 7 and older) that
+declares a weak dependency as a requirement with the flag `MISSINGOK` or in the tags `OLDSUGGESTS` and `OLDENHANCES`: Quader lists the
+first as a requirement and drops the others, as `createrepo_c` built without its legacy option does. Live once RPM-4 lands. What makes it
+real: old packages republished into a local repository; dnf then insists on a dependency the packager meant as optional.
+
+### H-4014 · Upstream metadata with other namespace prefixes or a package element above 64 MiB are refused
+
+Component: the streaming reader (R-RPM-016, Q-RPM-38). Subject: a remote whose upstream's `primary`, `filelists`, `other`, `updateinfo`
+or `comps` were not written by `createrepo_c` and bind the RPM namespace to another prefix or declare a namespace below the root, or a
+package whose file list is above 64 MiB as XML. The remote keeps its previous rows and a virtual its previous generation. Live once RPM-6
+and RPM-8 land. What makes it real: a repository built by another tool; the distributions of the presets build theirs with `createrepo_c`
+[I, not checked for each].
+
+### H-4015 · A virtual cannot extend a distribution's group
+
+Component: the merge of groups (R-RPM-020, Q-RPM-40). Subject: a virtual over a local member that defines a group a remote member also
+defines (`core`, `standard`): the first member's group is served whole, so `dnf group install` installs the packages of one member's
+list. Live once RPM-8 lands. What makes it real: a team that adds its packages to a distribution's group instead of a group of its own.

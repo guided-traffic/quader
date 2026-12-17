@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<otherdata xmlns="http://linux.duke.edu/metadata/other" packages="2">
+<package pkgid="c508404cb5a536bf19161997f407a843623c193fa730cf5291d7e453761ae932" name="quader-hello" arch="noarch">
+  <version epoch="2" ver="1.0" rel="1"/>
+  <changelog author="Quader test archive &lt;rpmstub@quader.invalid&gt; - 2:0.3-1" date="1766491200">- Entry 3.</changelog>
+  <changelog author="Quader test archive &lt;rpmstub@quader.invalid&gt; - 2:0.4-1" date="1766577600">- Entry 4.</changelog>
+  <changelog author="Quader test archive &lt;rpmstub@quader.invalid&gt; - 2:0.5-1" date="1766664000">- Entry 5.</changelog>
+  <changelog author="Quader test archive &lt;rpmstub@quader.invalid&gt; - 2:0.6-1" date="1766750400">- Entry 6.</changelog>
+  <changelog author="Quader test archive &lt;rpmstub@quader.invalid&gt; - 2:0.7-1" date="1766836800">- Entry 7.</changelog>
+  <changelog author="Quader test archive &lt;rpmstub@quader.invalid&gt; - 2:0.8-1" date="1766923200">- Entry 8.</changelog>
+  <changelog author="Quader test archive &lt;rpmstub@quader.invalid&gt; - 2:0.9-1" date="1767009600">- Entry 9.</changelog>
+  <changelog author="Quader test archive &lt;rpmstub@quader.invalid&gt; - 2:0.10-1" date="1767096000">- Entry 10.</changelog>
+  <changelog author="Quader test archive &lt;rpmstub@quader.invalid&gt; - 2:0.11-1" date="1767182400">- Entry 11 with &lt;brackets&gt; &amp; an ampersand.</changelog>
+  <changelog author="Quader test archive &lt;rpmstub@quader.invalid&gt; - 2:1.0-1" date="1767268800">- Release 1.0, entry 12.</changelog>
+</package>
+<package pkgid="b0213f078d8f30e8c3ebb0f6a485a1891fce50d08cd60e57aab50e97063c0924" name="quader-hello" arch="src">
+  <version epoch="2" ver="1.0" rel="1"/>
+  <changelog author="Quader test archive &lt;rpmstub@quader.invalid&gt; - 2:0.3-1" date="1766491200">- Entry 3.</changelog>
+  <changelog author="Quader test archive &lt;rpmstub@quader.invalid&gt; - 2:0.4-1" date="1766577600">- Entry 4.</changelog>
+  <changelog author="Quader test archive &lt;rpmstub@quader.invalid&gt; - 2:0.5-1" date="1766664000">- Entry 5.</changelog>
+  <changelog author="Quader test archive &lt;rpmstub@quader.invalid&gt; - 2:0.6-1" date="1766750400">- Entry 6.</changelog>
+  <changelog author="Quader test archive &lt;rpmstub@quader.invalid&gt; - 2:0.7-1" date="1766836800">- Entry 7.</changelog>
+  <changelog author="Quader test archive &lt;rpmstub@quader.invalid&gt; - 2:0.8-1" date="1766923200">- Entry 8.</changelog>
+  <changelog author="Quader test archive &lt;rpmstub@quader.invalid&gt; - 2:0.9-1" date="1767009600">- Entry 9.</changelog>
+  <changelog author="Quader test archive &lt;rpmstub@quader.invalid&gt; - 2:0.10-1" date="1767096000">- Entry 10.</changelog>
+  <changelog author="Quader test archive &lt;rpmstub@quader.invalid&gt; - 2:0.11-1" date="1767182400">- Entry 11 with &lt;brackets&gt; &amp; an ampersand.</changelog>
+  <changelog author="Quader test archive &lt;rpmstub@quader.invalid&gt; - 2:1.0-1" date="1767268800">- Release 1.0, entry 12.</changelog>
+</package>
+</otherdata>

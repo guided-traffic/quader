@@ -11,7 +11,7 @@ import (
 type layer int
 
 const (
-	layerLeaf   layer = iota // config, errs, buildinfo, qname, observability, cache, meta, rowfilter, backup/tables, backup/target, tlsfiles, formats/catalog, wellknown, formats/untrusted, formats/versionkey, servefacts, formats/nuget/{id,version,nupkg,nuspec}, formats/deb/{control,debfile,version,index,archivekeys,advisorykey}, formats/oci/manifest, formats/chartarchive, formats/terraform/{version,moduledoc,hclread,providerdocs}, formats/pypi/{pep440,names,dist}, formats/helm/version, formats/go/{modpath,version,gomodfile,modzip}, formats/maven2/{version,layout}, formats/maven/{pom,metadata,jar}, formats/<id>/rows, auth/scope, ci/{reason,claims,subject}, auth/jws, vuln/{advisory,match,osv,metrics,runtimeeol}, mirror/discover, docs/manual: usable from every layer
+	layerLeaf   layer = iota // config, errs, buildinfo, qname, observability, cache, meta, rowfilter, backup/tables, backup/target, tlsfiles, formats/catalog, wellknown, formats/untrusted, formats/versionkey, servefacts, formats/nuget/{id,version,nupkg,nuspec}, formats/deb/{control,debfile,version,index,archivekeys,advisorykey}, formats/oci/manifest, formats/chartarchive, formats/terraform/{version,moduledoc,hclread,providerdocs}, formats/pypi/{pep440,names,dist}, formats/helm/version, formats/go/{modpath,version,gomodfile,modzip}, formats/rpm/{rpmfile,rpmver,repodata,rpmtest}, formats/maven2/{version,layout}, formats/maven/{pom,metadata,jar}, formats/<id>/rows, auth/scope, ci/{reason,claims,subject}, auth/jws, vuln/{advisory,match,osv,metrics,runtimeeol}, mirror/discover, docs/manual: usable from every layer
 	layerInfra               // meta/postgres, blob, cluster, outbound, secrets
 	layerDomain              // repository, proxy, virtual, formatdata, authz, project, auth, jobs, audit, backup, manual, mirror, remotecuration/{rules/store,catalogue,queue,requests,retention}
 	layerEdge                // httpserver, api/v1, webui, formats
@@ -215,6 +215,14 @@ func layerTable() []layerRule {
 		{"internal/formats/go/version", layerLeaf},
 		{"internal/formats/go/gomodfile", layerLeaf},
 		{"internal/formats/go/modzip", layerLeaf},
+		// The RPM rule libraries import only internal/formats/untrusted, the zstd and YAML modules, the standard library and each
+		// other: the reader of a package file (rpmfile), rpm's version order and the name grammar (rpmver), the metadata's rendering,
+		// reading and merging (repodata) and the writer of minimal packages for tests (rpmtest). Leaves so that the format (edge), its
+		// data port and its jobs read a package and its metadata one way (formats/rpm.md R-RPM-003 to R-RPM-005).
+		{"internal/formats/rpm/rpmfile", layerLeaf},
+		{"internal/formats/rpm/rpmver", layerLeaf},
+		{"internal/formats/rpm/repodata", layerLeaf},
+		{"internal/formats/rpm/rpmtest", layerLeaf},
 		// The rules of the Maven 2 layout import only internal/formats/versionkey, the standard library and each other: Maven
 		// Resolver's version order, its ranges and their sort key (version) and the layout's paths (layout). Leaves that name no
 		// format, so that the formats maven and generic read a path and a version one way (formats/maven.md R-MVN-003, R-MVN-004;
