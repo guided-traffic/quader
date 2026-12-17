@@ -2,7 +2,7 @@ import { Component, computed, inject, input, resource } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { RepositoriesApi, RepositorySummary, refOf } from '../../api/repositories-api';
 import { repositoryCommands, setupCommands } from '../../core/project-links';
-import { isSystemRepository } from '../../core/upstream-project';
+import { systemRowsClosed } from '../../core/system-clients';
 import { ErrorNotice } from '../../shared/error-notice';
 import { failureOf, valueOf } from '../../shared/paged-resource';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
@@ -152,14 +152,19 @@ export class GuideFormat {
     return $localize`:@@guides.format.heading:${name}:format: repositories`;
   });
   protected readonly caption = computed(() => this.heading());
+  /** The repositories of the page's format the reader reads, before the guides leave out those that answer no client. */
+  private readonly ofFormat = computed(() => (valueOf(this.repositories) ?? []).filter((r) => r.format === this.format()));
+  /** A system repository that answers no client now: `scanner-trivy` always, `upstream/clamav` while its switch is off (Q-UI-908). */
+  private readonly systemRowClosed = systemRowsClosed(this.ofFormat);
   /**
    * The repositories of the format that clients can use: virtual first, then by name. A disabled repository refuses its clients and
-   * a system repository of the project `upstream` answers every client 404, so neither is listed (R-UI-193, Q-UI-901); the list is
-   * the whole one the browser read, so leaving them out breaks no paging.
+   * a system repository of the project `upstream` answers every client 404 while it is closed, so neither is listed (R-UI-193,
+   * Q-UI-901); `upstream/clamav` is listed while ClamAV definition updates is on (Q-UI-908, Q-UI-2347). The list is the whole one the
+   * browser read, so leaving them out breaks no paging.
    */
   protected readonly rows = computed<readonly RepositorySummary[]>(() =>
-    (valueOf(this.repositories) ?? [])
-      .filter((r) => r.format === this.format() && !r.disabled && !isSystemRepository(r.project, r.key))
+    this.ofFormat()
+      .filter((r) => !r.disabled && !this.systemRowClosed(r.project, r.key))
       .sort((a, b) => Number(b.class === 'virtual') - Number(a.class === 'virtual') || refOf(a).localeCompare(refOf(b))),
   );
   /**
@@ -190,8 +195,9 @@ export class GuideFormat {
     return repositoryCommands(refOf(r));
   }
 
+  /** Every row listed answers its clients, `upstream/clamav` too (above). */
   protected setupLink(r: RepositorySummary): string[] | null {
-    return setupCommands(refOf(r));
+    return setupCommands(refOf(r), true);
   }
 
   protected readonly classText = classLabel;

@@ -1,7 +1,15 @@
 import { DestroyRef, Signal, computed, effect, inject, resource, untracked } from '@angular/core';
 import { valueOf } from '../shared/paged-resource';
 import { ReadAgain } from './read-again';
-import { isSystemRepositoryName, mayServeClients, upstreamKeyOf } from './upstream-project';
+import {
+  CLAMAV_KEY,
+  isSystemRepository,
+  isSystemRepositoryName,
+  isUpstreamProject,
+  mayServeClients,
+  upstreamKeyOf,
+  upstreamName,
+} from './upstream-project';
 
 /**
  * Whether a system repository of the project `upstream` answers its clients now (R-REPO-075, R-UI-190, the development agent's
@@ -47,4 +55,20 @@ export function systemClosed(name: () => string | null | undefined): Signal<bool
   });
   inject(DestroyRef).onDestroy(() => again.answered());
   return computed(() => isSystemRepositoryName(name()) && valueOf(served) !== true);
+}
+
+/**
+ * The form of {@link systemClosed} for a list of repositories (Q-UI-908): whether a row's repository is a system repository that answers
+ * no client now. The switch of `upstream/clamav` is asked once, and only while `rows` holds it; until it answers, `clamav` is closed.
+ * Called in an injection context. The repository list, the search's **Repositories** and a format's repositories under **Guides** decide
+ * their rows' Set up client by it (R-UI-193).
+ */
+export function systemRowsClosed(rows: () => readonly { readonly project: string; readonly key: string }[]): (project: string, key: string) => boolean {
+  const clients = inject(SystemClients);
+  const holdsClamav = computed(() => rows().some((r) => isUpstreamProject(r.project) && mayServeClients(r.key)));
+  const served = resource({
+    params: () => (holdsClamav() ? upstreamName(CLAMAV_KEY) : undefined),
+    loader: ({ params }) => clients.served(params),
+  });
+  return (project, key) => isSystemRepository(project, key) && !(mayServeClients(key) && valueOf(served) === true);
 }

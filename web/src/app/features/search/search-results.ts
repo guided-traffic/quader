@@ -44,6 +44,7 @@ import {
   shownClass,
 } from '../repositories/repository-class';
 import { setupCommands } from '../../core/project-links';
+import { systemRowsClosed } from '../../core/system-clients';
 import { Tooltip } from '../../shared/ui/tooltip';
 import { MalwareMark, malwareShown } from '../../shared/malware/malware-mark';
 import { MalwareSignaturesStore } from '../../core/malware-signatures';
@@ -490,10 +491,14 @@ export class SearchResults {
   protected setupLabel(row: RepositorySummary): string {
     return setupClientLabel(row.key);
   }
-  /** Set up client of a row's repository (R-UI-126); none for a system repository, which answers no client (Q-UI-896). */
+  /**
+   * Set up client of a row's repository (R-UI-126); none for a system repository while it answers no client (Q-UI-896), so
+   * `upstream/clamav` has it while ClamAV definition updates is on (Q-UI-908, Q-UI-2347).
+   */
   protected setupLink(row: RepositorySummary): string[] | null {
-    return setupCommands(refOf(row));
+    return setupCommands(refOf(row), !this.systemRowClosed(row.project, row.key));
   }
+  private readonly systemRowClosed = systemRowsClosed(() => this.repositories.items());
   /** What a reader chooses a package by (Q-UI-314), with where it is: the project and the repository that hold it. */
   private readonly malwareMarks = inject(MalwareSignaturesStore);
   /** The hits carry the malware state of their newest version (R-MAL-039): the column **Malware scan** (R-UI-255). */

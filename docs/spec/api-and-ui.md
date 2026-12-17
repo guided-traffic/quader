@@ -9142,7 +9142,8 @@ the reader did not choose.
   /api/v1/repositories?q=`, built from the parts of the repository list
   ([Q-UI-430](#q-ui-430--the-searchs-repository-rows-are-built-from-the-parts-of-the-repository-list): the format's icon, the key
   with its description, the project by its mark and its name, visibility and class, R-UI-020; **Set up client** as the row's icon,
-  R-UI-292, [Q-UI-2341](#q-ui-2341--the-searchs-repositories-offer-set-up-client); no address and no copy button, Q-UI-426);
+  R-UI-292, [Q-UI-2341](#q-ui-2341--the-searchs-repositories-offer-set-up-client), for `upstream/clamav` while it answers its clients
+  ([Q-UI-2347](#q-ui-2347--the-search-and-the-guides-offer-set-up-client-of-upstreamclamav-while-it-answers-its-clients)); no address and no copy button, Q-UI-426);
   Packages, `GET /api/v1/packages?q=`, with the columns of Q-UI-314 and **Where**;
   Files, `GET /api/v1/search/items` with its filters (R-UI-015);
   Projects, `GET /api/v1/projects?q=`, with the start page's columns (Q-UI-311), the project's mark before its name;
@@ -11337,8 +11338,10 @@ Priority: **MVP** · Covers: quader-only
   ([Q-UI-896](#q-ui-896--no-screen-offers-a-client-action-for-a-system-repository-one-function-decides-the-link): the one function now
   answers yes for a system repository whose clients are on) (Q-UI-883).
 - **Search, Recently opened and the guides** list well-known repositories like any repository the caller reads, with the project's
-  mark (R-UI-095, R-UI-167, R-UI-124); a system repository without **Set up client** (Q-UI-896), with the badge **System** in the
-  search, and not at all in the guides (R-UI-193).
+  mark (R-UI-095, R-UI-167, R-UI-124); a system repository without **Set up client** while it answers no client (Q-UI-896), with the
+  badge **System** in the search, and then not at all in the guides (R-UI-193); `upstream/clamav` while ClamAV definition updates is on
+  with **Set up client** in both
+  ([Q-UI-2347](#q-ui-2347--the-search-and-the-guides-offer-set-up-client-of-upstreamclamav-while-it-answers-its-clients)).
 - **The list of every project's repositories** (`/repositories`, R-UI-020) shows them with their project and offers no **Delete**
   and no **Move** for them; a system repository with the badge **System**, and without **Set up client** while it answers no client
   (R-UI-193, Q-UI-896).
@@ -11476,7 +11479,7 @@ nacharbeiten. Das ist alles wichtig und muss umgesetzt werden." A system reposit
   area's page **Upstream registries** heads its second table **System repositories**, as the project's page heads its section, in
   German "System-Repositories".
 - **Not offered where a repository is picked to work with** ([Q-UI-901](#q-ui-901--a-system-repository-is-not-offered-where-a-repository-is-picked-to-work-with)):
-  the guides' list of a format, the repository select of the exposure rule editor, the repository filters of the security dashboard
+  the guides' list of a format (while the repository answers no client, Q-UI-2347), the repository select of the exposure rule editor, the repository filters of the security dashboard
   (the findings and the view **Malware**), and the repository suggestions of **Explain for a repository**. A filter whose address names
   one keeps it as an option, so that the reader can take it off.
 - **Still found, and marked** ([Q-UI-902](#q-ui-902--where-a-system-repository-is-listed-among-others-it-carries-the-badge-system)): the
@@ -11486,7 +11489,8 @@ nacharbeiten. Das ist alles wichtig und muss umgesetzt werden." A system reposit
   (a repository of a system-only format, `upstream/clamav`), that cell is its mark and the key carries no second badge (Q-UI-1203).
 - **While ClamAV definition updates is on** ([Q-UI-908](#q-ui-908--upstreamclamav-answers-its-clients-while-its-switch-is-on-and-every-screen-treats-it-so)):
   `upstream/clamav` answers its clients (R-REPO-075), and every screen treats it as a repository the reader reads: its row and its page offer
-  **Set up client**, its page and its files their addresses and **Download**, the install panel the sentence of R-UI-194, and its setup page
+  **Set up client** (in the search's results and the guides of its format too,
+  [Q-UI-2347](#q-ui-2347--the-search-and-the-guides-offer-set-up-client-of-upstreamclamav-while-it-answers-its-clients)), its page and its files their addresses and **Download**, the install panel the sentence of R-UI-194, and its setup page
   the client setup of R-CLAMAV-006. What stays: the badge **System**, its section of the project's page, no upload, no new folder and no
   **Delete** of a file (Q-REPO-416). The UI asks the switch of `upstream/clamav` only (`SystemClients`): a caller with
   `repositories:read-config` from the admin area's item, anyone else by reading the repository at all, which is private and fixed while
@@ -11506,8 +11510,8 @@ Q-UI-900 case of `upstream-registries.spec.ts`; rendered under rule 11: `all-rep
 - The page of `upstream/clamav/main/63/main.cvd` while ClamAV definition updates is off has no **Delete** (Q-REPO-416) and no **Download**,
   no address field, the sentence, and in
   **Details** one curl command, the item's; its folder's table has the columns Name, Size and Last change.
-- With ClamAV definition updates on (Q-UI-908), the row of `clamav` in the project's section has **Set up client**, its setup page is the
-  client setup of R-CLAMAV-006, and a stored container of one of its versions has **Download**; `scanner-trivy` still has none of them.
+- With ClamAV definition updates on (Q-UI-908), the row of `clamav` in the project's section, in the search's results and in the guides of
+  its format has **Set up client** (none there while it is off), its setup page is the client setup of R-CLAMAV-006, and a stored container of one of its versions has **Download**; `scanner-trivy` still has none of them.
 - The opened row of an image of `scanner-trivy` has its tags and no command, and the client setup is never asked; its **Details** has no
   address field.
 - A version that only `upstream/scanner-trivy` holds: the install panel says the sentence and asks for no snippet, **Files** has no
@@ -43158,8 +43162,9 @@ a list shows it.
 | (a) **Set up client** as the icon button, none for a system repository (chosen) | A repository found is one click from its setup, as in every other list of it; the icon costs one column of 64 px, and with the narrower repository and project the tab needs 677 px (694 before): a table at 1,024 px with the side bar in English, 3 px short of it in German | One column more |
 | (b) No row action, as before | Narrower | The one list of repositories that acts differently |
 
-**Choice:** (a). The search's hits carry no state of **ClamAV definition updates**, so `upstream/clamav` offers no Set up client there even
-while it serves clients, as under **Guides** (Q-UI-901). **Applied in the spec:** R-UI-098, R-UI-292.
+**Choice:** (a). **Applied in the spec:** R-UI-098, R-UI-292. *Amended on 2026-12-17
+([Q-UI-2347](#q-ui-2347--the-search-and-the-guides-offer-set-up-client-of-upstreamclamav-while-it-answers-its-clients)):* `upstream/clamav`
+offers its Set up client while **ClamAV definition updates** is on; the search asks the switch as the repository list does.
 
 ### Q-UI-2342 · The projects list's level and size are the facts of a compact card
 
@@ -43235,6 +43240,27 @@ empty field out (Q-UI-1050), but the data table took a cell for empty only when 
 the search's **Repositories**, a project's at a Bastion) only the projects list had a fact of no value; the search's **Projects** tab, with
 cards of named fields, left the built-in project's "Visibility –" on its card the same way and now leaves it out. **Applied in the spec:**
 R-UI-292, R-UI-174.
+
+### Q-UI-2347 · The search and the guides offer Set up client of `upstream/clamav` while it answers its clients
+
+Status: **Decided by the development agent on 2026-12-17** (package UI-6) — it stands until the owner objects. Built: `systemRowsClosed`
+of [system-clients.ts](../../web/src/app/core/system-clients.ts), used by
+[search-results.ts](../../web/src/app/features/search/search-results.ts), [guide-format.ts](../../web/src/app/features/guides/guide-format.ts)
+and [repository-list.ts](../../web/src/app/features/repositories/repository-list.ts).
+
+Context: while **ClamAV definition updates** is on, `upstream/clamav` answers `freshclam`, and every screen treats it as a repository the
+reader reads (Q-UI-908, R-UI-193). The repository list read the switch; the search's **Repositories** offered no Set up client for it
+([Q-UI-2341](#q-ui-2341--the-searchs-repositories-offer-set-up-client): its hits carry no state of the switch), and the guides left every
+system repository out (Q-UI-901), so ClamAV's guide said that the reader could use no repository of the format.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Each list asks the switch through `SystemClients` once, while it holds `upstream/clamav`: the search offers its Set up client, the guides list it while it answers (chosen) | What Q-UI-908 says of every screen; one function for the three lists; one read, kept 5 s, only for an administrator (anyone else reads the repository only while it is on) | A list waits for the answer before it shows the icon, or the guides' row |
+| (b) As before | Nothing to read | A repository that serves clients, found without its setup; ClamAV's guide lists nothing |
+| (c) The list's item carries whether the repository answers clients (Q-UI-908 (c)) | No second read | An API member for one repository |
+
+**Choice:** (a). `scanner-trivy` answers no client in any state and stays out of the guides and without Set up client.
+**Applied in the spec:** R-UI-190, R-UI-193, R-UI-098; Q-UI-2341 amended.
 
 ### Q-API-600 · The signing keys and the index state carry Alpine's RSA keys and directories
 

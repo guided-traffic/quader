@@ -137,8 +137,8 @@ side bar (**Tokens**). The description is one sentence, the header's `descriptio
     **Actions for &lt;name&gt;** (**Actions for user:bob**), the entries `.menu-item`s with their words. A menu never has one entry;
   - beside the menu at most one frequent action stands on its own: the copy button of a value (its icon with name and tooltip, also
     where it is a row's one action, [Q-UI-642](../spec/api-and-ui.md#q-ui-642--a-copy-button-stays-the-copy-icon-also-where-it-is-a-rows-one-action)),
-    or **Set up client** in a list of repositories, an icon button (R-UI-292; never for a system repository of `upstream`, which answers no client:
-    `setupCommands` is `null` for it, [Q-UI-896](../spec/api-and-ui.md#q-ui-896--no-screen-offers-a-client-action-for-a-system-repository-one-function-decides-the-link)). The menu may offer it again;
+    or **Set up client** in a list of repositories, an icon button (R-UI-292; never for a system repository of `upstream` while it answers no client:
+    `setupCommands` is `null` for it, and a list asks the switch of `upstream/clamav` with `systemRowsClosed`, [Q-UI-896](../spec/api-and-ui.md#q-ui-896--no-screen-offers-a-client-action-for-a-system-repository-one-function-decides-the-link)). The menu may offer it again;
   - opening the thing is its name, the link in the first column; a row whose only action would open it has no action cell;
   - a credential's **Revoke** is never in a menu: a token row keeps **Rotate** and **Revoke** as two words
     ([Q-UI-641](../spec/api-and-ui.md#q-ui-641--a-credentials-revoke-is-never-in-a-menu-a-token-row-keeps-its-two-words)).

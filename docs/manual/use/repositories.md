@@ -83,7 +83,7 @@ it or its project holds 80 % of its quota ([Storage quotas](../administer/storag
 
 | Part | What it does |
 |---|---|
-| **Set up client** | The address and your client's configuration; not on a disabled or a system repository |
+| **Set up client** | The address and your client's configuration; not on a disabled repository, nor on a system repository while it serves no client |
 | **Settings** | The repository's settings, or its facts if you may use it but not read its configuration |
 | **More actions** | **Files**, the raw files ([Files](../formats/files.md)), **Vulnerabilities**, and in a local repository the [**Trash can**](trash-can.md) |
 | The list | **Images**, **Packages** or **Files** with a filter; a row opens on its ten newest versions, highest first, and **All N versions** |

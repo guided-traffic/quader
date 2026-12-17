@@ -7,6 +7,8 @@ import { SearchApi } from '../../api/search-api';
 import { FakePackagesApi } from '../../api/testing/fakes-packages';
 import { FakeRepositoriesApi, PACKAGE_FORMAT } from '../../api/testing/fakes-catalog';
 import { FakeSearchApi } from '../../api/testing/fakes-search';
+import { UpstreamApi } from '../../api/upstream-api';
+import { CLAMAV_ENDPOINT, FakeUpstreamApi } from '../../api/testing/fakes-upstream';
 import { addressValues, expectAccessible, renderScreen, settle, text } from '../../testing/screen';
 import { SearchResults } from './search-results';
 import { sampleGrade } from '../../api/testing/fakes-vulnerabilities';
@@ -223,6 +225,21 @@ describe('The results page of the search (R-UI-098)', () => {
     ]);
     // It answers no client (Q-UI-896): its row offers no Set up client.
     expect([...r.root.querySelectorAll('tbody tr')].map((tr) => tr.querySelectorAll('td.actions a.row-setup').length)).toEqual([1, 0]);
+  });
+
+  it('R-UI-193 upstream/clamav found offers Set up client while ClamAV definition updates is on, and none while it is off', async () => {
+    const hits = (on: boolean) =>
+      open('upstream', undefined, (get) => {
+        (get(RepositoriesApi) as FakeRepositoriesApi).repositories = [
+          { key: 'clamav', project: 'upstream', class: 'local', format: 'clamav', description: 'ClamAV definitions' },
+          { key: 'scanner-trivy', project: 'upstream', class: 'remote', format: 'oci', description: 'Image scanning database (Trivy)' },
+        ];
+        if (on) (get(UpstreamApi) as FakeUpstreamApi).set('clamav', { clients: { enabled: true, address: CLAMAV_ENDPOINT, certificateAddresses: [] } });
+      });
+    const setups = (root: HTMLElement) => [...root.querySelectorAll<HTMLAnchorElement>('tbody td.actions a.row-setup')].map((a) => a.getAttribute('href'));
+    // It answers its clients while the switch is on (Q-UI-908), so its row offers what every repository's does; scanner-trivy never.
+    expect(setups((await hits(true)).root)).toEqual(['/projects/upstream/repositories/clamav/setup']);
+    expect(setups((await hits(false)).root)).toEqual([]);
   });
 
   it('R-UI-098 R-UI-099 no link of the page leads into the admin area', async () => {

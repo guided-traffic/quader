@@ -1,6 +1,8 @@
 import { clearTranslations, loadTranslations } from '@angular/localize';
 import { RepositoriesApi } from '../../api/repositories-api';
-import { FakeRepositoriesApi, GENERIC_FORMAT, PACKAGE_FORMAT } from '../../api/testing/fakes-catalog';
+import { CLAMAV_DEFINITIONS_FORMAT, FakeRepositoriesApi, GENERIC_FORMAT, PACKAGE_FORMAT } from '../../api/testing/fakes-catalog';
+import { UpstreamApi } from '../../api/upstream-api';
+import { CLAMAV_ENDPOINT, FakeUpstreamApi } from '../../api/testing/fakes-upstream';
 import { GENERIC_REPOSITORY, NPM_REPOSITORIES } from '../../api/testing/fakes-packages';
 import { expectAccessible, renderScreen, text } from '../../testing/screen';
 import { germanTranslations } from '../../testing/german';
@@ -90,6 +92,27 @@ describe('Guides', () => {
     expect(keys).not.toContain('scanner-trivy');
     // Every row left has its Set up client.
     expect(r.root.querySelectorAll('tbody td.actions a.row-setup.btn-icon')).toHaveLength(keys.length);
+  });
+
+  it('R-UI-193 upstream/clamav is among the repositories of its format while ClamAV definition updates is on, with Set up client, and not while it is off', async () => {
+    const listed = async (on: boolean) => {
+      const r = await renderScreen(GuideFormat, {
+        inputs: { format: 'clamav' },
+        setup: (get) => {
+          const repos = get(RepositoriesApi) as FakeRepositoriesApi;
+          repos.formatsResult = [CLAMAV_DEFINITIONS_FORMAT];
+          repos.repositories = [{ key: 'clamav', project: 'upstream', class: 'local', format: 'clamav', description: 'ClamAV definitions' }];
+          if (on) (get(UpstreamApi) as FakeUpstreamApi).set('clamav', { clients: { enabled: true, address: CLAMAV_ENDPOINT, certificateAddresses: [] } });
+        },
+      });
+      return [...r.root.querySelectorAll('tbody tr')].map((row) => [
+        text(row.querySelector('th .icon-name-text > a')!),
+        row.querySelector('td.actions a.row-setup')?.getAttribute('href') ?? null,
+      ]);
+    };
+    // It answers freshclam while the switch is on (Q-UI-908): listed as any repository clients can use; off, it answers 404 (Q-UI-901).
+    expect(await listed(true)).toEqual([['clamav', '/projects/upstream/repositories/clamav/setup']]);
+    expect(await listed(false)).toEqual([]);
   });
 
   it('R-UI-124 a reader without a repository of the format is told so, and the class guides stay', async () => {

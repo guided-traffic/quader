@@ -6344,6 +6344,8 @@ export const screens: readonly Screen[] = [
   { id: 'guides-format', path: '/ui/guides/npm', kinds: all, de: ['plain'] },
   // The trail names the format as people read it: Guides / OCI (Docker), not its key (Q-UI-553).
   { id: 'guides-format-oci', path: '/ui/guides/oci', kinds: ['plain'] },
+  // ClamAV's definitions: upstream/clamav answers freshclam while the seed's switch is on, so it is listed with Set up client (Q-UI-908).
+  { id: 'guides-format-clamav', path: '/ui/guides/clamav', kinds: ['plain', 'admin'] },
   { id: 'guides-format-anonymous', path: '/ui/guides/ansible', kinds: ['anonymous'], expected: noSession },
   { id: 'guides-class', path: '/ui/guides/npm/local', kinds: ['plain', 'power'], walk: explained },
   // The guide of a class whose members are of every format: a generic virtual repository (R-GENERIC-010).

@@ -18,15 +18,13 @@ import {
   UPSTREAM_PROJECT,
   isSystemRepository,
   isUpstreamProject,
-  mayServeClients,
   projectDescription,
   repositoryDescription,
   systemBadge,
   systemRepositoryNames,
-  upstreamName,
   wordedByProduct,
 } from '../../core/upstream-project';
-import { SystemClients } from '../../core/system-clients';
+import { systemRowsClosed } from '../../core/system-clients';
 import { UpstreamApi } from '../../api/upstream-api';
 import { stateBadge } from '../upstream/upstream-words';
 import { Confirm } from '../../shared/confirm-dialog';
@@ -199,7 +197,6 @@ export class RepositoryList {
   }
 
   private readonly upstreamApi = inject(UpstreamApi);
-  private readonly systemClients = inject(SystemClients);
   /**
    * The retired well-known repositories, by key, for a caller who reads every repository's configuration (R-UI-190): their rows say
    * **No longer offered**, every other one that is off **Off**. Read only once the list shows one of them that is off.
@@ -493,17 +490,13 @@ export class RepositoryList {
     return setupCommands(refOf(row), !this.closed(row));
   }
 
-  /** The list holds `upstream/clamav`: its switch is asked once, so that its row offers what it answers (Q-UI-908). */
-  private readonly listsClamav = computed(() =>
-    [...this.list.items(), ...(valueOf(this.systemLoad) ?? [])].some((r) => isUpstreamProject(r.project) && r.key === CLAMAV_KEY),
-  );
-  private readonly clamavServed = resource({
-    params: () => (this.listsClamav() ? upstreamName(CLAMAV_KEY) : undefined),
-    loader: ({ params }) => this.systemClients.served(params),
-  });
-  /** A system repository that answers no client now (R-UI-193): `scanner-trivy` always, `clamav` while its switch is off. */
+  /**
+   * A system repository that answers no client now (R-UI-193): `scanner-trivy` always, `clamav` while its switch is off; the switch is
+   * asked once while the list holds `upstream/clamav`, so that its row offers what it answers (Q-UI-908).
+   */
+  private readonly systemRowClosed = systemRowsClosed(() => [...this.list.items(), ...(valueOf(this.systemLoad) ?? [])]);
   protected closed(row: RepositorySummary): boolean {
-    return this.system(row) && !(mayServeClients(row.key) && valueOf(this.clamavServed) === true);
+    return this.systemRowClosed(row.project, row.key);
   }
   /** The repository of the ClamAV definitions, whose menu leads to its databases and their versions (R-UI-192, R-UI-194). */
   protected isClamav(row: RepositorySummary): boolean {
