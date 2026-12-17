@@ -1,6 +1,8 @@
 package rpm
 
 import (
+	"crypto/sha256"
+	"crypto/sha512"
 	"net/url"
 	"strings"
 
@@ -167,18 +169,28 @@ func rootOf(p rpmPath, depth int) (root, href string, ok bool) {
 	return build.RootOf(p.path(), depth)
 }
 
-// hashedName reports whether a metadata file's name carries its SHA-256 (`<64 hex>-<type>.<ext>`), the content-addressed names of
-// R-RPM-005, which never change.
+// hashedName reports whether a metadata file's name carries its digest (`<hex>-<type>.<ext>`), the content-addressed names of R-RPM-005,
+// which never change: 64 hex digits of its SHA-256, as Quader and createrepo_c write them, or 128 of its SHA-512, as openSUSE's trees
+// do (Q-RPM-64).
 func hashedName(file string) bool {
-	if len(file) < 66 || file[64] != '-' {
-		return false
-	}
-	for i := 0; i < 64; i++ {
-		if c := file[i]; (c < '0' || c > '9') && (c < 'a' || c > 'f') {
-			return false
+	n := nameDigestLen(file)
+	return n == sha256.Size*2 || n == sha512.Size*2
+}
+
+// nameDigestLen is the number of lower-case hex digits before the first '-' of a file name, 0 for a name without them.
+func nameDigestLen(file string) int {
+	for i := 0; i < len(file); i++ {
+		switch c := file[i]; {
+		case c == '-':
+			if i+1 < len(file) {
+				return i
+			}
+			return 0
+		case (c < '0' || c > '9') && (c < 'a' || c > 'f'):
+			return 0
 		}
 	}
-	return true
+	return 0
 }
 
 // decoded unescapes the segments of an escaped repository path; ok is false for a malformed escape, an empty segment, one that decodes

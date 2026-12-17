@@ -177,14 +177,14 @@ func (remoteAdapter) Rewrite(_ context.Context, _ formats.RemoteContext, _ forma
 	return doc, nil
 }
 
-// AddressedByDigest implements [formats.DigestAddressed]: a metadata file whose name carries its SHA-256 is held to it whatever
+// AddressedByDigest implements [formats.DigestAddressed]: a metadata file whose name carries its digest is held to it whatever
 // integrity.checksumPolicy says (R-RPM-016).
 func (remoteAdapter) AddressedByDigest(p formats.Path) bool {
 	rp, ok := parsePath(p.Path)
 	return ok && isMetadataFile(rp) && hashedName(rp.file)
 }
 
-// BeforeArtifact announces the digests an artifact is held to (R-RPM-016): a metadata file the SHA-256 its name carries and the checksum
+// BeforeArtifact announces the digests an artifact is held to (R-RPM-016): a metadata file the SHA-256 or SHA-512 its name carries and the checksum
 // its root's snapshot names for it; a package the checksum of the parsed rows that name its path. A package no row names yet is fetched
 // without one, and the parse that names it checks it. Nothing is refused here: the engine refuses what does not match (502
 // upstream_integrity_mismatch).
@@ -201,8 +201,13 @@ func (remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *for
 	var d formats.Digests
 	switch {
 	case isMetadataFile(rp) && hashedName(rp.file):
-		sum, _ := hex.DecodeString(rp.file[:64]) //nolint:errcheck // hashedName checked 64 hex digits
-		d.SHA256 = sum
+		n := nameDigestLen(rp.file)
+		sum, _ := hex.DecodeString(rp.file[:n]) //nolint:errcheck // hashedName checked the hex digits
+		if n == sha512.Size*2 {
+			d.SHA512 = sum
+		} else {
+			d.SHA256 = sum
+		}
 		want, found, err := snapshotChecksum(ctx, st, repoID, rp)
 		if err != nil {
 			return formats.Digests{}, err

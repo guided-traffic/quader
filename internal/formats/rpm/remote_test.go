@@ -72,7 +72,7 @@ func TestR_RPM_015_ARemotePassesTheTreeThrough(t *testing.T) {
 }
 
 // TestR_RPM_016_TheSnapshotAndTheDigests: a served repomd.xml is the root's snapshot and enqueues its parse; a hashed metadata file is
-// held to its name and the snapshot's checksum, a package to its parsed row; an unhashed metadata file that is not the one the snapshot
+// held to its name, its SHA-256 or SHA-512, and the snapshot's checksum, a package to its parsed row; an unhashed metadata file that is not the one the snapshot
 // names is refused with 502 upstream_integrity_mismatch. Milliseconds.
 func TestR_RPM_016_TheSnapshotAndTheDigests(t *testing.T) {
 	a := newRemotePkg("libfoo", "1.0", "1.el10", "x86_64")
@@ -123,6 +123,17 @@ func TestR_RPM_016_TheSnapshotAndTheDigests(t *testing.T) {
 	_, err = ad.PrepareFill(context.Background(), rc, formats.Path{Path: remoteRoot + "/repodata/primary.xml.gz"}, "", bytes.NewReader([]byte("abc")), 3)
 	if e, ok := errs.As(err); !ok || e.Code != errs.CodeUpstreamIntegrityMismatch {
 		t.Errorf("an unhashed primary that is not the snapshot's: %v; want upstream_integrity_mismatch", err)
+	}
+	// openSUSE names its metadata files by their SHA-512 (Q-RPM-64): held to the name as a SHA-256 name is, an artifact of the tree.
+	sum512 := strings.Repeat("c4", 64)
+	p512 := formats.Path{Path: remoteRoot + "/repodata/" + sum512 + "-primary.xml.zst"}
+	d, err = ad.BeforeArtifact(context.Background(), h, rq, p512)
+	if err != nil || hex.EncodeToString(d.SHA512) != sum512 || d.SHA256 != nil || !ad.AddressedByDigest(p512) ||
+		New().Classify(p512).Kind != formats.Content {
+		t.Errorf("a metadata file named by its SHA-512: %x %x %v", d.SHA512, d.SHA256, err)
+	}
+	if hashedName(strings.Repeat("c4", 48) + "-primary.xml.zst") {
+		t.Error("a name of 96 hex digits is taken as a digest")
 	}
 }
 
