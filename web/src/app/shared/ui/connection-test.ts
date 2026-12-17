@@ -164,14 +164,22 @@ const ICONS: Readonly<Record<ConnectionTestStage['state'], string>> = {
     .failed .heading .material-icons {
       color: var(--quader-status-bad);
     }
+    /*
+     * The stages' facts share one term column, as wide as the widest term of all of them (the rule of .fact-groups for stacked lists
+     * of facts, the render check facts-lines): the list is one grid of the icon, the term and the value, each stage and its body a
+     * subgrid of it, each stage's facts a subgrid of the body. Below 36 rem of content the term stands above its value.
+     */
     .stages {
+      display: grid;
+      grid-template-columns: auto max-content minmax(0, 1fr);
       list-style: none;
       margin: 0;
       padding: 0;
     }
     .stage {
       display: grid;
-      grid-template-columns: auto minmax(0, 1fr);
+      grid-column: 1 / -1;
+      grid-template-columns: subgrid;
       align-items: start;
       column-gap: var(--quader-space-2);
       padding-block: var(--quader-space-1);
@@ -179,6 +187,23 @@ const ICONS: Readonly<Record<ConnectionTestStage['state'], string>> = {
     }
     .stage.running {
       display: block;
+    }
+    .body {
+      display: grid;
+      grid-column: 2 / -1;
+      grid-template-columns: subgrid;
+      column-gap: var(--quader-space-4);
+    }
+    .body > * {
+      grid-column: 1 / -1;
+    }
+    .body > dl.facts {
+      grid-template-columns: subgrid;
+    }
+    @container content (max-width: 36rem) {
+      .stages {
+        grid-template-columns: auto minmax(0, 1fr);
+      }
     }
     .state-passed .icon {
       color: var(--quader-status-ok);

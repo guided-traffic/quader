@@ -60,7 +60,7 @@ const REASONS: Readonly<Record<string, string>> = {
 };
 
 const FACTS: Readonly<Record<string, string>> = {
-  url: $localize`:@@conntest.fact.url:Address`,
+  url: $localize`:@@conntest.fact.url:URL`,
   scheme: $localize`:@@conntest.fact.scheme:Scheme`,
   allowed: $localize`:@@conntest.fact.allowed:Allowed by the address policy`,
   refused: $localize`:@@conntest.fact.refused:Refused by the address policy`,
@@ -91,7 +91,7 @@ const FACTS: Readonly<Record<string, string>> = {
   count: $localize`:@@conntest.fact.count:Models listed`,
   models: $localize`:@@conntest.fact.models:Models`,
   model: $localize`:@@conntest.fact.model:Chosen model`,
-  listed: $localize`:@@conntest.fact.listed:Among them`,
+  listed: $localize`:@@conntest.fact.listed:Listed by the endpoint`,
   tool: $localize`:@@conntest.fact.tool:Tool offered`,
   called: $localize`:@@conntest.fact.called:Tool called`,
 };

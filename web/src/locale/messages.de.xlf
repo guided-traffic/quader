@@ -23101,7 +23101,7 @@
         <note category="location">src/app/features/repositories/upstream-test-result.ts:170</note>
         <note category="location">src/app/shared/copy-button.ts:36</note>
         <note category="location">src/app/shared/error-notice.ts:425</note>
-        <note category="location">src/app/shared/ui/connection-test.ts:297</note>
+        <note category="location">src/app/shared/ui/connection-test.ts:322</note>
       </notes>
       <segment>
         <source>Copied to the clipboard.</source>
@@ -23116,7 +23116,7 @@
         <note category="location">src/app/features/repositories/upstream-test-result.ts:172</note>
         <note category="location">src/app/shared/copy-button.ts:39</note>
         <note category="location">src/app/shared/error-notice.ts:427</note>
-        <note category="location">src/app/shared/ui/connection-test.ts:300</note>
+        <note category="location">src/app/shared/ui/connection-test.ts:325</note>
       </notes>
       <segment>
         <source>The clipboard is not available. Select the text and copy it.</source>
@@ -93280,8 +93280,8 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:63</note>
       </notes>
       <segment>
-        <source>Address</source>
-        <target>Adresse</target>
+        <source>URL</source>
+        <target>URL</target>
       </segment>
     </unit>
     <unit id="conntest.fact.scheme">
@@ -93559,8 +93559,8 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:94</note>
       </notes>
       <segment>
-        <source>Among them</source>
-        <target>Darunter</target>
+        <source>Listed by the endpoint</source>
+        <target>Vom Endpunkt geführt</target>
       </segment>
     </unit>
     <unit id="conntest.fact.tool">
@@ -93691,7 +93691,7 @@
     </unit>
     <unit id="conntest.running">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test.ts:258</note>
+        <note category="location">src/app/shared/ui/connection-test.ts:283</note>
       </notes>
       <segment>
         <source>Testing the connection.</source>
@@ -93700,7 +93700,7 @@
     </unit>
     <unit id="conntest.running-stage">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test.ts:259</note>
+        <note category="location">src/app/shared/ui/connection-test.ts:284</note>
       </notes>
       <segment>
         <source>Testing <ph id="0" equiv="stage" disp="stageTitle(next)"/>.</source>
