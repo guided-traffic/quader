@@ -37,7 +37,10 @@ func (f *Format) readTarget(ctx context.Context, st Store, repoID int64, p strin
 // conditional answers of every download, after the read permission on its name and version is decided. A file in the trash, and a path
 // that holds none, is the one not found of a missing or hidden resource.
 func (f *Format) handlePackage(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
-	if rq.Repo.Class != formats.Local {
+	switch rq.Repo.Class {
+	case formats.Remote:
+		return f.serveRemote(ctx, rq, w)
+	case formats.Virtual:
 		return notBuilt()
 	}
 	st, err := hostPort(rq.Host)
@@ -93,10 +96,16 @@ const (
 // ranges and the conditional answers of every stored file. A root no build has published answers 404, the not found of a hidden item,
 // so a caller learns nothing of a repository it may not read.
 func (f *Format) handleRepoMD(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	if rq.Repo.Class == formats.Remote {
+		return f.serveRemote(ctx, rq, w)
+	}
 	return f.serveGenerated(ctx, rq, w, cacheRevalidate)
 }
 
 func (f *Format) handleRepodata(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	if rq.Repo.Class == formats.Remote {
+		return f.serveRemote(ctx, rq, w)
+	}
 	cache := cacheRevalidate
 	if rp, ok := parsePath(rq.Path.Path); ok && hashedName(rp.file) {
 		cache = cacheImmutable
@@ -105,7 +114,8 @@ func (f *Format) handleRepodata(ctx context.Context, rq *formats.Request, w http
 }
 
 // serveGenerated authorizes the read of the requested path, which belongs to no package, finds the generated item and serves it with the
-// media type the build stored and the format's cache rule. A remote's and a virtual's metadata are packages RPM-6's and RPM-8's.
+// media type the build stored and the format's cache rule. A remote's metadata are its upstream's (serveRemote), a virtual's package
+// RPM-8's.
 func (f *Format) serveGenerated(ctx context.Context, rq *formats.Request, w http.ResponseWriter, cache string) error {
 	if err := rq.Host.Authorize(ctx, rq, formats.Target{Path: rq.Path.Path, Actions: []formats.Action{formats.ActionRead}}); err != nil {
 		return err
@@ -139,10 +149,21 @@ func (w cacheWriter) WriteHeader(code int) {
 
 func (w cacheWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
-// handleNotBuilt answers a route of a class whose package is not built yet (remote RPM-6, virtual RPM-8); no class registered today
-// reaches it.
+// handleNotBuilt answers a route of a class whose package is not built yet (virtual RPM-8); no class registered today reaches it.
 func (f *Format) handleNotBuilt(context.Context, *formats.Request, http.ResponseWriter) error {
 	return notBuilt()
+}
+
+// handleFile is GET and HEAD of any other file (R-RPM-014, Q-RPM-34): a remote passes its upstream's file through (serveRemote); a
+// virtual's answer from its members comes with package RPM-8; a local repository holds none (zypper's media.1/media answers 404).
+func (f *Format) handleFile(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	switch rq.Repo.Class {
+	case formats.Remote:
+		return f.serveRemote(ctx, rq, w)
+	case formats.Virtual:
+		return notBuilt()
+	}
+	return errs.E(errs.NotFound, errs.CodeRPMNotFound, "The path is not one of this RPM repository.")
 }
 
 func notBuilt() error {
@@ -154,12 +175,12 @@ func notBuilt() error {
 // ETag. A reader of the repository reads it; the target names the file and no package, so a grant limited to packages does not reach
 // it, and a pattern on paths decides on the file's own path. A repository whose keys are withheld has nothing to serve: 404.
 func (f *Format) handleKey(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	if rq.Repo.Class == formats.Remote {
+		// A remote serves rpm.upstreamKeys at the top and its upstream's repomd.xml.key beside the metadata (R-RPM-014).
+		return f.serveRemote(ctx, rq, w)
+	}
 	if err := rq.Host.Authorize(ctx, rq, formats.Target{Path: rq.Path.Path, Actions: []formats.Action{formats.ActionRead}}); err != nil {
 		return err
-	}
-	if rq.Repo.Class == formats.Remote {
-		// A remote serves its upstream's file and rpm.upstreamKeys (R-RPM-014, package RPM-6).
-		return notBuilt()
 	}
 	ks, ok := rq.Host.FormatData(ID).(KeyStore)
 	if !ok {

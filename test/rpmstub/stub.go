@@ -1,0 +1,203 @@
+// Package rpmstub is a counting upstream RPM tree for the integration tests of an rpm remote (formats/rpm.md R-RPM-015 to R-RPM-017):
+// one root of Rocky Linux's layout with three packages of a few hundred bytes, its repodata/ as createrepo_c writes it (primary,
+// filelists and other as zstd, named by their SHA-256), repomd.xml signed with the stub's key a in repomd.xml.asc, and a .treeinfo.
+// Every request is counted. A test turns the stub to sign with its key b, to serve packages whose bytes differ from what primary lists,
+// or to publish a new repomd.xml that lists a fourth package. The keys are made when the stub is, so no key is kept in the repository.
+//
+//	/10/BaseOS/x86_64/os/repodata/repomd.xml, repomd.xml.asc, <sha256>-primary.xml.zst, …
+//	/10/BaseOS/x86_64/os/Packages/libfoo-1.0-1.el10.x86_64.rpm, libbar-1.0-1.el10.x86_64.rpm, tool-2.0-1.el10.noarch.rpm
+//	/10/BaseOS/x86_64/os/.treeinfo
+package rpmstub
+
+import (
+	"fmt"
+	"net/http"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/formats/rpm/rpmtest"
+	"github.com/guided-traffic/quader/internal/formats/rpm/rpmtest/rpmtree"
+	"github.com/guided-traffic/quader/internal/openpgp"
+	"github.com/guided-traffic/quader/test/stubkit"
+)
+
+// Root is the tree's one root; the kinds the counter sorts requests into.
+const (
+	Root = "10/BaseOS/x86_64/os"
+
+	KindRepoMD   = "repomd"
+	KindMetadata = "metadata"
+	KindPackage  = "package"
+	KindOther    = "other"
+)
+
+// Package is a package of the root.
+type Package struct {
+	Name, Version, Release, Arch string
+}
+
+// File is the package's path below the tree's top.
+func (p Package) File() string {
+	return Root + "/Packages/" + p.Name + "-" + p.Version + "-" + p.Release + "." + p.Arch + ".rpm"
+}
+
+// EVR is the package's version as Quader writes it.
+func (p Package) EVR() string { return p.Version + "-" + p.Release }
+
+// Packages are the root's packages; Added the one a new repomd.xml lists as well (Publish).
+var (
+	Packages = []Package{
+		{"libfoo", "1.0", "1.el10", "x86_64"},
+		{"libbar", "1.0", "1.el10", "x86_64"},
+		{"tool", "2.0", "1.el10", "noarch"},
+	}
+	Added = Package{"libnew", "1.0", "1.el10", "x86_64"}
+)
+
+// Server is the stub. Its zero value is not usable: New makes one.
+type Server struct {
+	keys    map[string]stubKey
+	counter stubkit.Counter
+
+	mu        sync.Mutex
+	signer    string // the key repomd.xml is signed with
+	forged    bool   // the packages' bytes differ from what primary lists
+	published bool   // repomd.xml lists Added as well
+	files     map[string][]byte
+}
+
+type stubKey struct {
+	key    *openpgp.Key
+	public []byte
+	fp     string
+}
+
+// New makes the stub with its keys a and b; it signs with a.
+func New() (*Server, error) {
+	s := &Server{keys: map[string]stubKey{}, signer: "a"}
+	for _, n := range []string{"a", "b"} {
+		secret, public, fp, err := openpgp.Generate("rpmstub "+n, time.Now().Add(-time.Hour))
+		if err != nil {
+			return nil, err
+		}
+		k, err := openpgp.ParseSecret(secret, nil, time.Now(), openpgp.DefaultLimits())
+		if err != nil {
+			return nil, err
+		}
+		s.keys[n] = stubKey{key: k, public: public, fp: fp}
+	}
+	if err := s.build(); err != nil {
+		return nil, err
+	}
+	return s, nil
+}
+
+// KeyArmored is the public key of a stub key, armoured, as rpm.upstreamKeys holds it.
+func (s *Server) KeyArmored(name string) string { return string(s.keys[name].public) }
+
+// Fingerprint is the fingerprint of a stub key, as Quader names it.
+func (s *Server) Fingerprint(name string) string { return s.keys[name].fp }
+
+// SignWith signs repomd.xml with the stub key name from now on.
+func (s *Server) SignWith(name string) error {
+	s.mu.Lock()
+	s.signer = name
+	s.mu.Unlock()
+	return s.build()
+}
+
+// Forge serves packages whose bytes differ from what primary lists (on), or the listed ones (off).
+func (s *Server) Forge(on bool) error {
+	s.mu.Lock()
+	s.forged = on
+	s.mu.Unlock()
+	return s.build()
+}
+
+// Publish publishes a new repomd.xml whose primary lists Added as well (on), or the first one again (off).
+func (s *Server) Publish(on bool) error {
+	s.mu.Lock()
+	s.published = on
+	s.mu.Unlock()
+	return s.build()
+}
+
+// File is the stub's current bytes of a path below the top, nil for none.
+func (s *Server) File(path string) []byte {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.files[strings.TrimPrefix(path, "/")]
+}
+
+// Counts is a snapshot of the requests; ResetCounts zeroes them.
+func (s *Server) Counts() stubkit.Counts { return s.counter.Snapshot() }
+func (s *Server) ResetCounts()           { s.counter.Reset() }
+
+// body is the bytes of a package; a forged package carries another payload.
+func body(p Package, forged bool) []byte {
+	spec := rpmtest.Spec{Name: p.Name, Version: p.Version, Release: p.Release, Arch: p.Arch, Summary: "an rpmstub package"}
+	if forged {
+		spec.Payload = []byte("forged " + p.Name + "\n")
+	}
+	return rpmtest.Build(spec)
+}
+
+// build writes the tree: the root's packages, its metadata of the listed bytes, signed by the current key, and the served packages.
+func (s *Server) build() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	pkgs := append([]Package(nil), Packages...)
+	at := time.Unix(1765000000, 0)
+	if s.published {
+		pkgs, at = append(pkgs, Added), at.Add(time.Hour)
+	}
+	in := make([]rpmtree.Package, len(pkgs))
+	listed := map[string][]byte{}
+	for i, p := range pkgs {
+		href := strings.TrimPrefix(p.File(), Root+"/")
+		in[i] = rpmtree.Package{Href: href, Body: body(p, s.forged)}
+		listed[href] = body(p, false)
+	}
+	key := s.keys[s.signer]
+	sign := func(b []byte) ([]byte, error) {
+		return openpgp.DetachSign(b, []*openpgp.Key{key.key}, time.Now().Add(-time.Minute))
+	}
+	r, err := rpmtree.Build(in, at, sign, func(href string) []byte { return listed[href] })
+	if err != nil {
+		return fmt.Errorf("rpmstub: %w", err)
+	}
+	files := map[string][]byte{Root + "/.treeinfo": []byte("[general]\nfamily = rpmstub\nversion = 10\n")}
+	for p, b := range r.Files {
+		files[Root+"/"+p] = b
+	}
+	s.files = files
+	return nil
+}
+
+// ServeHTTP answers GET and HEAD of the tree's files; anything else is 404.
+func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	path := strings.TrimPrefix(r.URL.Path, "/")
+	kind := KindOther
+	switch {
+	case strings.HasSuffix(path, ".rpm"):
+		kind = KindPackage
+	case strings.HasSuffix(path, "/repomd.xml"), strings.HasSuffix(path, "/repomd.xml.asc"):
+		kind = KindRepoMD
+	case strings.Contains(path, "/repodata/"):
+		kind = KindMetadata
+	}
+	w, done := s.counter.Record(w, r, kind)
+	defer done()
+	b := s.File(path)
+	if b == nil || (r.Method != http.MethodGet && r.Method != http.MethodHead) {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Header().Set("Content-Length", fmt.Sprint(len(b)))
+	w.WriteHeader(http.StatusOK)
+	if r.Method == http.MethodGet {
+		_, _ = w.Write(b)
+	}
+}

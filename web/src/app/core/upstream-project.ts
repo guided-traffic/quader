@@ -159,6 +159,12 @@ const PROPER_NAMES: Readonly<Record<string, string>> = {
   'anaconda-r': 'Anaconda R',
   'anaconda-msys2': 'Anaconda MSYS2',
   'crates-io': 'crates.io',
+  rocky: 'Rocky Linux',
+  almalinux: 'AlmaLinux',
+  'centos-stream': 'CentOS Stream',
+  fedora: 'Fedora',
+  epel: 'EPEL',
+  opensuse: 'openSUSE',
 };
 
 /**

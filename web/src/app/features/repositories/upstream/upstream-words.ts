@@ -342,6 +342,7 @@ export function notCoveredText(format: string): string {
     case 'maven':
     case 'conda':
     case 'cargo':
+    case 'rpm':
       break;
     default:
       unnamedFormat(f);
@@ -367,6 +368,7 @@ const SECTION_EXAMPLES: Readonly<Record<RemoteFormatName, string>> = {
   maven: 'org.apache.maven:*',
   conda: 'r-*',
   cargo: 'serde_*',
+  rpm: 'python3-*',
 };
 
 export function sectionExample(format: string): string {
@@ -401,6 +403,7 @@ const TOKEN_ONLY: Readonly<Record<RemoteFormatName, boolean>> = {
   maven: false,
   conda: false,
   cargo: false,
+  rpm: false,
 };
 
 /** The token field of a format that takes a token alone; null for every other format. */

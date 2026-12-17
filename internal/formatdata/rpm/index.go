@@ -152,9 +152,10 @@ func (s *Store) failRoot(ctx context.Context, repoID int64, root string, readSeq
 
 var errNoBuilder = errors.New("rpm: this process builds no indexes")
 
-// RegisterJobs registers the kind rpm-index in the registry the composition root freezes. indexer gives the builder of the replica,
-// asked when a job runs; nil, or a nil result, fails the job permanently.
+// RegisterJobs registers the kinds rpm-index and rpm-remote-parse in the registry the composition root freezes. indexer gives the
+// builder of the replica, which holds the remote's parse, asked when a job runs; nil, or a nil result, fails the job permanently.
 func RegisterJobs(r *jobs.Registry, indexer func() *Indexer) {
+	r.RegisterKind(RemoteParseJobKind, remoteJobSpec(indexer))
 	r.RegisterKind(IndexJobKind, indexjob.KindSpec(func(ctx context.Context, run *jobs.Run) error {
 		var x *Indexer
 		if indexer != nil {

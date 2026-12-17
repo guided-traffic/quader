@@ -1,0 +1,236 @@
+package rpm
+
+import (
+	"bytes"
+	"context"
+	"encoding/hex"
+	"encoding/json"
+	"net/http"
+	"strings"
+	"testing"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
+)
+
+// remoteWorld is a remote repository over a fake upstream holding the files, with the rpm member given (nil for none).
+func remoteWorld(files map[string][]byte, member json.RawMessage) (*formattest.Host, *formattest.MemRemote) {
+	docs, arts := map[string][]byte{}, map[string][]byte{}
+	for p, b := range files {
+		if rp, ok := parsePath(p); ok && (rp.kind == kindPackage || isMetadataFile(rp) && hashedName(rp.file)) {
+			arts[p] = b
+		} else {
+			docs[p] = b
+		}
+	}
+	rm := &formattest.MemRemote{Docs: docs, Artifacts: arts}
+	o := hostOptions()
+	o.Class, o.RemoteURL, o.Remote = formats.Remote, remoteUpstream, rm
+	if member != nil {
+		o.Document = map[string]any{"rpm": member}
+	}
+	h := formattest.NewHost(New(), o)
+	bound(h)
+	return h, rm
+}
+
+func serve(t *testing.T, h *formattest.Host, p string) *formattest.Response {
+	t.Helper()
+	r, err := h.Serve(context.Background(), http.MethodGet, p, nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+// TestR_RPM_015_ARemotePassesTheTreeThrough: repomd.xml, its signature, a metadata file, a package and a dot file of the tree are served
+// as the upstream holds them, and signing-key.asc serves rpm.upstreamKeys. Milliseconds; a root of four packages of a few hundred bytes.
+func TestR_RPM_015_ARemotePassesTheTreeThrough(t *testing.T) {
+	a := newRemotePkg("libfoo", "1.0", "1.el10", "x86_64")
+	files := tree(upstreamKey(), a)
+	files[remoteRoot+"/.treeinfo"] = []byte("[general]\n")
+	h, _ := remoteWorld(files, keyMember(upstreamKey()))
+	var primary string
+	for p := range files {
+		if strings.Contains(p, "-primary.") {
+			primary = p
+		}
+	}
+	for _, p := range []string{remoteRoot + "/repodata/" + RepoMD, remoteRoot + "/repodata/" + RepoMDSig, primary, a.path(), remoteRoot + "/.treeinfo"} {
+		if r := serve(t, h, p); r.Code != http.StatusOK || !bytes.Equal(r.Body.Bytes(), files[p]) {
+			t.Errorf("GET %s = %d, %d bytes; want the upstream's %d bytes", p, r.Code, r.Body.Len(), len(files[p]))
+		}
+	}
+	if r := serve(t, h, SigningKeyFile); r.Code != http.StatusOK || !strings.Contains(r.Body.String(), "BEGIN PGP PUBLIC KEY BLOCK") {
+		t.Errorf("signing-key.asc = %d %q", r.Code, r.Body.String())
+	}
+	bare, _ := remoteWorld(files, nil)
+	if r := serve(t, bare, SigningKeyFile); r.Code != http.StatusNotFound {
+		t.Errorf("signing-key.asc without upstream keys = %d; want 404", r.Code)
+	}
+}
+
+// TestR_RPM_016_TheSnapshotAndTheDigests: a served repomd.xml is the root's snapshot and enqueues its parse; a hashed metadata file is
+// held to its name and the snapshot's checksum, a package to its parsed row; an unhashed metadata file that is not the one the snapshot
+// names is refused with 502 upstream_integrity_mismatch. Milliseconds.
+func TestR_RPM_016_TheSnapshotAndTheDigests(t *testing.T) {
+	a := newRemotePkg("libfoo", "1.0", "1.el10", "x86_64")
+	files := tree(upstreamKey(), a)
+	h, _ := remoteWorld(files, nil)
+	tw := twinOf(h)
+	md := remoteRoot + "/repodata/" + RepoMD
+	if r := serve(t, h, md); r.Code != http.StatusOK {
+		t.Fatalf("repomd.xml = %d %s", r.Code, r.Body.String())
+	}
+	snap, found, _ := tw.RemoteRoot(context.Background(), nil, h.Ref().ID, remoteRoot)
+	if !found || !bytes.Equal(snap.RepoMD, files[md]) || len(tw.remote.parses) != 1 {
+		t.Fatalf("the snapshot: found %v, parses %v", found, tw.remote.parses)
+	}
+	if serve(t, h, md); len(tw.remote.parses) != 1 {
+		t.Errorf("an unchanged repomd.xml enqueued %d parses; want 1", len(tw.remote.parses))
+	}
+	ad := New().remote.(remoteAdapter)
+	var primary string
+	for p := range files {
+		if strings.Contains(p, "-primary.") {
+			primary = p
+		}
+	}
+	rq, err := h.NewRequest(context.Background(), http.MethodGet, primary, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := ad.BeforeArtifact(context.Background(), h, rq, formats.Path{Path: primary})
+	name := strings.TrimPrefix(primary, remoteRoot+"/repodata/")
+	if err != nil || hex.EncodeToString(d.SHA256) != name[:64] || !ad.AddressedByDigest(formats.Path{Path: primary}) {
+		t.Errorf("the digests of %s: %x %v", primary, d.SHA256, err)
+	}
+	if d, _ := ad.BeforeArtifact(context.Background(), h, rq, formats.Path{Path: a.path()}); d.SHA256 != nil {
+		t.Errorf("a package no row names is held to %x", d.SHA256)
+	}
+	listed(h, a)
+	if d, _ := ad.BeforeArtifact(context.Background(), h, rq, formats.Path{Path: a.path()}); !bytes.Equal(d.SHA256, a.row().Checksum) {
+		t.Errorf("a listed package is held to %x; want %x", d.SHA256, a.row().Checksum)
+	}
+	// An older upstream's repodata/primary.xml.gz carries no digest in its name: PrepareFill holds it to the snapshot.
+	old := []byte(`<?xml version="1.0"?><repomd xmlns="http://linux.duke.edu/metadata/repo"><revision>1</revision>` +
+		`<data type="primary"><checksum type="sha256">` + strings.Repeat("ab", 32) + `</checksum>` +
+		`<location href="repodata/primary.xml.gz"/><size>3</size></data></repomd>`)
+	snap.RepoMD = old
+	tw.remote.roots[rootKey(h.Ref().ID, remoteRoot)] = snap
+	rc := formats.RemoteContext{Repo: h.Repo(), Data: tw}
+	_, err = ad.PrepareFill(context.Background(), rc, formats.Path{Path: remoteRoot + "/repodata/primary.xml.gz"}, "", bytes.NewReader([]byte("abc")), 3)
+	if e, ok := errs.As(err); !ok || e.Code != errs.CodeUpstreamIntegrityMismatch {
+		t.Errorf("an unhashed primary that is not the snapshot's: %v; want upstream_integrity_mismatch", err)
+	}
+}
+
+// TestR_RPM_017_TheUpstreamKeysDecide: with rpm.upstreamKeys, a pair the key verifies is stored with its signer; a pair another key
+// signed is refused with 502 rpm_upstream_signature_invalid naming that key while none is stored, and leaves the stored pair served,
+// its refusal recorded, once one is; without keys the same pair is served. Milliseconds; ed25519 keys made once per run.
+func TestR_RPM_017_TheUpstreamKeysDecide(t *testing.T) {
+	a := newRemotePkg("libfoo", "1.0", "1.el10", "x86_64")
+	good, forged := tree(upstreamKey(), a), tree(otherKey(), a, newRemotePkg("libfoo", "2.0", "1.el10", "x86_64"))
+	md := remoteRoot + "/repodata/" + RepoMD
+
+	h, _ := remoteWorld(forged, keyMember(upstreamKey()))
+	r := serve(t, h, md)
+	if r.Code != http.StatusBadGateway || !strings.HasPrefix(r.Body.String(), errs.CodeRPMUpstreamSignatureInvalid+": ") ||
+		!strings.Contains(r.Body.String(), strings.ToUpper(otherKey().fp)) {
+		t.Errorf("another key's pair, none stored = %d %q; want 502 naming %s", r.Code, r.Body.String(), otherKey().fp)
+	}
+
+	h, rm := remoteWorld(good, keyMember(upstreamKey()))
+	if r := serve(t, h, md); r.Code != http.StatusOK {
+		t.Fatalf("the upstream key's pair = %d %s", r.Code, r.Body.String())
+	}
+	snap, _, _ := twinOf(h).RemoteRoot(context.Background(), nil, h.Ref().ID, remoteRoot)
+	if !strings.EqualFold(snap.SignedBy, upstreamKey().fp) {
+		t.Errorf("signed by %q; want %s", snap.SignedBy, upstreamKey().fp)
+	}
+	rm.Docs[md], rm.Docs[md+".asc"] = forged[md], forged[md+".asc"]
+	if r := serve(t, h, md); r.Code != http.StatusOK || !bytes.Equal(r.Body.Bytes(), good[md]) {
+		t.Errorf("another key's pair beside a stored one = %d; want the stored pair", r.Code)
+	}
+	if r := serve(t, h, md+".asc"); !bytes.Equal(r.Body.Bytes(), good[md+".asc"]) {
+		t.Error("the signature served is not the stored pair's")
+	}
+	if snap, _, _ := twinOf(h).RemoteRoot(context.Background(), nil, h.Ref().ID, remoteRoot); !strings.Contains(snap.Refusal, strings.ToUpper(otherKey().fp)) {
+		t.Errorf("the refusal recorded: %q", snap.Refusal)
+	}
+	delete(rm.Docs, md+".asc")
+	if r := serve(t, h, md); r.Code != http.StatusOK || !bytes.Equal(r.Body.Bytes(), good[md]) {
+		t.Errorf("a repomd.xml without signature beside a stored pair = %d; want the stored pair", r.Code)
+	}
+
+	h, _ = remoteWorld(forged, nil)
+	if r := serve(t, h, md); r.Code != http.StatusOK || !bytes.Equal(r.Body.Bytes(), forged[md]) {
+		t.Errorf("without keys = %d; want the upstream's pair", r.Code)
+	}
+}
+
+// TestR_RPM_016_ACachedPackageIsAVersion: a package a remote's fill stores is the version its parsed row names, and goes with its file.
+// Milliseconds.
+func TestR_RPM_016_ACachedPackageIsAVersion(t *testing.T) {
+	a := newRemotePkg("libfoo", "1.0", "1.el10", "x86_64")
+	h, _ := remoteWorld(tree(upstreamKey(), a), nil)
+	listed(h, a)
+	if r := serve(t, h, a.path()); r.Code != http.StatusOK {
+		t.Fatalf("GET %s = %d", a.path(), r.Code)
+	}
+	if _, err := h.Fill(context.Background(), formats.Path{Path: a.path()}, MediaType, a.body, nil); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	vs, _, err := h.Packages().Versions(ctx, h.Ref(), "libfoo")
+	if err != nil || len(vs) != 1 || vs[0].Version != a.evr {
+		t.Fatalf("the versions: %+v %v; want %s", vs, err, a.evr)
+	}
+	rq, err := h.NewRequest(ctx, http.MethodGet, a.path(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := h.Remove(ctx, rq, "delete", a.path()); err != nil {
+		t.Fatal(err)
+	}
+	if vs, _, _ := h.Packages().Versions(ctx, h.Ref(), "libfoo"); len(vs) != 0 {
+		t.Errorf("the version stayed with its file gone: %+v", vs)
+	}
+}
+
+// TestR_RPM_018_TheShadowingLookupReadsTheVirtualsRoots: a name is served when a parsed row of a root the virtual lists names it; a
+// root without rows leaves the answer unknown and asks the parse to fetch it; a virtual that lists no root serves none of the remote.
+// Microseconds.
+func TestR_RPM_018_TheShadowingLookupReadsTheVirtualsRoots(t *testing.T) {
+	a := newRemotePkg("libfoo", "1.0", "1.el10", "x86_64")
+	h, _ := remoteWorld(tree(upstreamKey(), a), nil)
+	ad := New().remote.(remoteAdapter)
+	via := func(paths ...string) json.RawMessage {
+		b, _ := json.Marshal(map[string]any{"paths": paths}) //nolint:errchkjson // a map of strings encodes
+		return b
+	}
+	ask := func(name string, paths ...string) (bool, bool) {
+		served, known, err := ad.ServesName(context.Background(), h, formats.NameQuery{Remote: h.Ref(), ViaSettings: via(paths...), Name: name})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return served, known
+	}
+	if served, known := ask("libfoo"); served || !known {
+		t.Errorf("no paths: served %v known %v; want false true", served, known)
+	}
+	if served, known := ask("libfoo", remoteRoot); served || known || len(twinOf(h).remote.parses) != 1 {
+		t.Errorf("an unparsed root: served %v known %v, parses %v", served, known, twinOf(h).remote.parses)
+	}
+	if r := serve(t, h, remoteRoot+"/repodata/"+RepoMD); r.Code != http.StatusOK {
+		t.Fatal(r.Code)
+	}
+	listed(h, a)
+	if served, known := ask("libfoo", remoteRoot); !served || !known {
+		t.Errorf("a listed name: served %v known %v", served, known)
+	}
+	if served, known := ask("other", remoteRoot); served || !known {
+		t.Errorf("an unlisted name: served %v known %v", served, known)
+	}
+}

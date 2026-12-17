@@ -38,6 +38,10 @@ func documentMedia(name string) string {
 // path, with the SHA-256 as its ETag. A root that holds none answers 404, the not found of a hidden item. A remote's and a virtual's
 // files of these names are packages RPM-6's and RPM-8's.
 func (f *Format) handleDocument(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	if rq.Repo.Class == formats.Remote {
+		// A remote's comps.xml beside its packages is a file of its upstream's tree (R-RPM-014).
+		return f.serveRemote(ctx, rq, w)
+	}
 	if err := rq.Host.Authorize(ctx, rq, formats.Target{Path: rq.Path.Path, Actions: []formats.Action{formats.ActionRead}}); err != nil {
 		return err
 	}

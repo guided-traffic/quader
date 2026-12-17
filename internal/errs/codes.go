@@ -959,6 +959,9 @@ const (
 	CodeRPMDepthConflict = "rpm_depth_conflict"
 	// CodeRPMDocumentInvalid: rpm_document_invalid (Unprocessable), an attached document of a root that is not of its kind (R-RPM-011).
 	CodeRPMDocumentInvalid = "rpm_document_invalid"
+	// CodeRPMUpstreamSignatureInvalid: rpm_upstream_signature_invalid (UpstreamFailed), a root's repomd.xml that no key of
+	// rpm.upstreamKeys verifies, with no verified pair stored before (R-RPM-017).
+	CodeRPMUpstreamSignatureInvalid = "rpm_upstream_signature_invalid"
 )
 
 // Codes of the Debian (APT) format (R-DEB-005) and of generated items and reindexing, which it is the first format to need
@@ -1759,6 +1762,7 @@ var registry = []CodeInfo{
 	{CodeRPMNEVRAExists, Conflict, "RPM package exists in the root", "Another path of the same metadata root holds a package of this name, epoch, version, release and architecture; one root lists each once. The detail names the path: delete that package, or publish a new release."},
 	{CodeRPMDepthConflict, Conflict, "Folder depth conflict", "The folder depth cannot change to this value: packages lie above it, two packages of one name, epoch, version, release and architecture would share a root, or the roots hold attached documents (comps.xml, modules.yaml, updateinfo.xml), which belong to the roots of the depth they were uploaded at. The detail says which. An upload that a change of the depth overtook is refused too: upload it again."},
 	{CodeRPMDocumentInvalid, Unprocessable, "Invalid attached document", "The file is not of the kind its name says: comps.xml is XML whose root element is comps, updateinfo.xml XML whose root element is updates, modules.yaml YAML documents of the kinds modulemd, modulemd-defaults, modulemd-obsoletes and modulemd-translations; each at most 16 MiB and placed directly in a root. The detail names what failed. Nothing was stored."},
+	{CodeRPMUpstreamSignatureInvalid, UpstreamFailed, "Upstream metadata not signed", "No key of rpm.upstreamKeys of the remote repository verifies the root's repomd.xml with its repomd.xml.asc, and no pair a key verified is stored for the root. Nothing was stored. Add the upstream's key to rpm.upstreamKeys if it signs with a new one; the detail names the key its signature names."},
 	{CodeDebUpstreamSignatureInvalid, UpstreamFailed, "Upstream signature invalid", "The upstream's release document is not signed by a key of deb.upstreamKeys that was valid then and now."},
 	{CodeDebReleaseInvalid, UpstreamFailed, "Invalid upstream release", "The upstream's release document is malformed, too old, dated too far ahead or beyond a bound."},
 	{CodeDebIndexMismatch, UpstreamFailed, "Index does not match the release", "The index file the upstream served does not have the hash and size the stored release names."},

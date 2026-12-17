@@ -20,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/repokeys"
 	"github.com/guided-traffic/quader/internal/repository"
 )
@@ -42,9 +43,30 @@ func (a *App) startRPMIndexer(ports map[formats.ID]any) {
 			}
 			return nil
 		},
-		Log: a.log.With("component", "rpm-index"),
+		Log:    a.log.With("component", "rpm-index"),
+		Remote: a.rpmRemoteParse(st),
 	})
 }
+
+// rpmRemoteParse is the runtime of the job rpm-remote-parse (formats/rpm.md R-RPM-016): the parse of a remote's primary through its
+// background upstream, and the removal of the stored packages its rows refuse through the item store, asked when a run needs it.
+func (a *App) rpmRemoteParse(st *rpmdata.Store) *rpmdata.RemoteParse {
+	return &rpmdata.RemoteParse{
+		Store: st, Background: debBackground{a}, Read: rpmformat.ReadRootFile, Log: a.log.With("component", "rpm-index"),
+		Fetch: func(ctx context.Context, up discover.Upstream, repoID int64, root string) error {
+			return rpmformat.FetchRoot(ctx, st, up, repoID, root)
+		},
+		Items: func() rpmdata.Remover {
+			if s, ok := a.itemStore.get(); ok {
+				return s
+			}
+			return nil
+		},
+	}
+}
+
+// The RPM data port holds the remote class's rows.
+var _ rpmformat.RemoteStore = (*rpmdata.Store)(nil)
 
 // RPMIndexer is this replica's builder of the RPM metadata, or nil on a replica that claims no jobs.
 func (a *App) RPMIndexer() *rpmdata.Indexer {

@@ -52,6 +52,42 @@ type Store interface {
 	DeleteDocument(ctx context.Context, tx formats.Tx, repoID int64, root, name string) (found bool, err error)
 }
 
+// RemoteStore is the part of the data port the remote class reads and writes (R-RPM-015 to R-RPM-018): the snapshot of a root's
+// repomd.xml and its signature in rpm_remote_roots, and the rows of the packages its primary lists in rpm_remote_packages, which the
+// job rpm-remote-parse writes. Where a method takes a transaction, a nil one runs in a transaction of its own.
+type RemoteStore interface {
+	// RemoteRoot reads the snapshot of a root; found is false for a root the remote never served.
+	RemoteRoot(ctx context.Context, tx formats.Tx, repoID int64, root string) (r rows.RemoteRoot, found bool, err error)
+	// PutRemoteRoot stores a verified pair as the root's snapshot and, when its repomd.xml is not the one the rows were parsed of,
+	// enqueues the parse, both in tx. stored is false when the stored pair was fetched later, which stays (R-REPO-026).
+	PutRemoteRoot(ctx context.Context, tx formats.Tx, repoID int64, r rows.RemoteRoot) (stored bool, err error)
+	// RefuseRemoteRoot records why the last fetched pair of a root was not taken; the stored pair stays (R-RPM-017).
+	RefuseRemoteRoot(ctx context.Context, repoID int64, root, refusal string) error
+	// SetRemoteRootKeys records that the keys with the SHA-256 keys verify the stored pair whose repomd.xml has the SHA-256 repomd.
+	SetRemoteRootKeys(ctx context.Context, repoID int64, root string, repomd, keys [32]byte, signedBy string) error
+	// DropRemoteRoots drops the snapshots of roots and their rows in tx (R-STOR-045).
+	DropRemoteRoots(ctx context.Context, tx formats.Tx, repoID int64, roots []string) error
+	// RemotePackageAt reads the rows that name a path, at most one per root.
+	RemotePackageAt(ctx context.Context, tx formats.Tx, repoID int64, path string) ([]rows.RemotePackage, error)
+	// RemoteNameRows reads at most limit rows of a name, of the roots named, of every root when none is named.
+	RemoteNameRows(ctx context.Context, repoID int64, name string, roots []string, limit int) ([]rows.RemotePackage, error)
+	// RemoteSearch reads at most limit names after after, by name, that hold every word.
+	RemoteSearch(ctx context.Context, repoID int64, words []string, after string, limit int) ([]string, error)
+	// RemoteRootsParsed says of the roots named, of every root when none is named, whether each has a snapshot with parsed rows.
+	RemoteRootsParsed(ctx context.Context, repoID int64, roots []string) ([]rows.RootParsed, error)
+	// EnqueueRemoteParse enqueues the job rpm-remote-parse of the repository in tx: it fetches the snapshots of the roots named that have
+	// none, then parses every root whose rows are not of its snapshot.
+	EnqueueRemoteParse(ctx context.Context, tx formats.Tx, repoID int64, fetch []string) error
+}
+
+// remotePortOf asserts the remote part of a data port.
+func remotePortOf(data any) (RemoteStore, error) {
+	if st, ok := data.(RemoteStore); ok && st != nil {
+		return st, nil
+	}
+	return nil, errs.E(errs.Internal, errs.CodeInternal, "rpm: the data port has no remote part")
+}
+
 // KeyStore is the part of the data port that reads the repository's public signing keys from the platform's custody (R-REPO-080): the
 // armoured block of the primary and, while one exists, the next key, and its SHA-256 (R-RPM-006). An empty block is a repository whose
 // keys are withheld.

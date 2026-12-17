@@ -1,0 +1,152 @@
+package rpm
+
+import (
+	"context"
+	"slices"
+	"strings"
+
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/rpm/rows"
+)
+
+// remoteTwin is the remote class's part of the twin: the snapshots of the roots by repository and root, the rows of their packages,
+// and the parses the port was asked to enqueue (the roots to fetch of each, nil for none).
+type remoteTwin struct {
+	roots  map[string]rows.RemoteRoot
+	pkgs   []rows.RemotePackage
+	parses [][]string
+}
+
+func (t *twin) RemoteRoot(_ context.Context, _ formats.Tx, repoID int64, root string) (rows.RemoteRoot, bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	r, ok := t.remote.roots[rootKey(repoID, root)]
+	return r, ok, nil
+}
+
+func (t *twin) PutRemoteRoot(_ context.Context, _ formats.Tx, repoID int64, r rows.RemoteRoot) (bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.remote.roots == nil {
+		t.remote.roots = map[string]rows.RemoteRoot{}
+	}
+	k := rootKey(repoID, r.Root)
+	old, ok := t.remote.roots[k]
+	if ok && old.FetchedAt.After(r.FetchedAt) {
+		return false, nil
+	}
+	r.ParsedSHA256, r.Packages = old.ParsedSHA256, old.Packages
+	t.remote.roots[k] = r
+	if r.ParsedSHA256 != r.RepoMDSHA256 {
+		t.remote.parses = append(t.remote.parses, nil)
+	}
+	return true, nil
+}
+
+func (t *twin) RefuseRemoteRoot(_ context.Context, repoID int64, root, refusal string) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	k := rootKey(repoID, root)
+	if r, ok := t.remote.roots[k]; ok {
+		r.Refusal = refusal
+		t.remote.roots[k] = r
+	}
+	return nil
+}
+
+func (t *twin) SetRemoteRootKeys(_ context.Context, repoID int64, root string, repomd, keys [32]byte, signedBy string) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	k := rootKey(repoID, root)
+	if r, ok := t.remote.roots[k]; ok && r.RepoMDSHA256 == repomd {
+		r.KeysSHA256, r.SignedBy = keys, signedBy
+		t.remote.roots[k] = r
+	}
+	return nil
+}
+
+func (t *twin) DropRemoteRoots(_ context.Context, _ formats.Tx, repoID int64, roots []string) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for _, r := range roots {
+		delete(t.remote.roots, rootKey(repoID, r))
+	}
+	t.remote.pkgs = slices.DeleteFunc(t.remote.pkgs, func(p rows.RemotePackage) bool { return slices.Contains(roots, p.Root) })
+	return nil
+}
+
+func (t *twin) RemotePackageAt(_ context.Context, _ formats.Tx, _ int64, path string) ([]rows.RemotePackage, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var out []rows.RemotePackage
+	for _, p := range t.remote.pkgs {
+		if p.Path == path {
+			out = append(out, p)
+		}
+	}
+	return out, nil
+}
+
+func (t *twin) RemoteNameRows(_ context.Context, _ int64, name string, roots []string, limit int) ([]rows.RemotePackage, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var out []rows.RemotePackage
+	for _, p := range t.remote.pkgs {
+		if p.Name == name && (len(roots) == 0 || slices.Contains(roots, p.Root)) && len(out) < limit {
+			out = append(out, p)
+		}
+	}
+	return out, nil
+}
+
+func (t *twin) RemoteSearch(_ context.Context, _ int64, words []string, after string, limit int) ([]string, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var names []string
+	for _, p := range t.remote.pkgs {
+		if p.Name <= after || slices.Contains(names, p.Name) {
+			continue
+		}
+		all := true
+		for _, w := range words {
+			all = all && strings.Contains(strings.ToLower(p.Name), strings.ToLower(w))
+		}
+		if all {
+			names = append(names, p.Name)
+		}
+	}
+	slices.Sort(names)
+	return names[:min(len(names), limit)], nil
+}
+
+func (t *twin) RemoteRootsParsed(_ context.Context, repoID int64, roots []string) ([]rows.RootParsed, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var out []rows.RootParsed
+	for _, r := range roots {
+		if s, ok := t.remote.roots[rootKey(repoID, r)]; ok {
+			out = append(out, rows.RootParsed{Root: r, Parsed: s.Parsed()})
+		}
+	}
+	return out, nil
+}
+
+func (t *twin) EnqueueRemoteParse(_ context.Context, _ formats.Tx, _ int64, fetch []string) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.remote.parses = append(t.remote.parses, fetch)
+	return nil
+}
+
+// parsed stores rows of a root as the job rpm-remote-parse writes them, and marks the root's snapshot, if it has one, parsed.
+func (t *twin) parsed(repoID int64, root string, ps ...rows.RemotePackage) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.remote.pkgs = slices.DeleteFunc(t.remote.pkgs, func(p rows.RemotePackage) bool { return p.Root == root })
+	t.remote.pkgs = append(t.remote.pkgs, ps...)
+	k := rootKey(repoID, root)
+	if r, ok := t.remote.roots[k]; ok {
+		r.ParsedSHA256, r.Packages = r.RepoMDSHA256, len(ps)
+		t.remote.roots[k] = r
+	}
+}

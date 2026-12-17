@@ -147,11 +147,12 @@ func (f *Format) Descriptor() formats.Descriptor {
 		d.DefaultMetadataTTLSeconds, d.DefaultNotFoundTTLSeconds = &metadataTTL, &notFoundTTL
 		// A package and a metadata file are answered from the remote engine's answer (R-REPO-044).
 		d.PassThrough = true
-		// A package file is the one request of a client that names one version's file; dnf reads the metadata of whole roots first.
-		d.Probes = []formats.ProbeRoute{{Route: routePackageGet, Method: http.MethodGet, What: "a GET of a package file"}}
+		// A HEAD of a package file names one version's file without its content; dnf reads the metadata of whole roots and fetches the
+		// files itself, and a GET of a package downloads it (R-REPO-065).
+		d.Probes = []formats.ProbeRoute{{Route: routePackageGet, Method: http.MethodHead, What: "a HEAD of a package file"}}
 		if slices.Contains(f.classes, formats.Virtual) {
 			d.Probes = append(d.Probes, formats.ProbeRoute{
-				Route: routeMemberGet, Method: http.MethodGet, What: "a GET of a package file by the member path of a virtual repository's metadata",
+				Route: routeMemberGet, Method: http.MethodHead, What: "a HEAD of a package file by the member path of a virtual repository's metadata",
 			})
 		}
 		// The catalogue of a remote is the rows its parse read of primary (R-RPM-016).

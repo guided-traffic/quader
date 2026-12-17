@@ -71,7 +71,7 @@ const (
 	SearchHintHuggingFace SearchHint = "huggingFace"
 	// SearchHintHelmIndex: words of a chart's name, description or keywords, over the index Quader read (Helm).
 	SearchHintHelmIndex SearchHint = "helmIndex"
-	// SearchHintCondaIndex: words of a package's name, over the indexes Quader read (Conda).
+	// SearchHintCondaIndex: words of a package's name, over the indexes Quader read (Conda, RPM).
 	SearchHintCondaIndex SearchHint = "condaIndex"
 	// SearchHintApkIndex: words of a package's name, over the directories whose index Quader read (apk).
 	SearchHintApkIndex SearchHint = "apkIndex"

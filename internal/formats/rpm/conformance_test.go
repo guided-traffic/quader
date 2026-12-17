@@ -19,7 +19,8 @@ import (
 // conformance is the fixture of the kit over the local class (R-RPM-001, R-RPM-014): an upload goes through the PUT route into the
 // in-memory twin of the data port and is read back through the GET route; a delete, the trash and its restore move the rows
 // (R-RPM-013); an attached document is written and read back (R-RPM-011). A root's metadata are the index build's, which the kit's
-// host does not run; the checks of the remote and the virtual class are skipped until their packages join.
+// host does not run. The remote class (R-RPM-015 to R-RPM-017) passes a fake upstream's root through, held to its parsed rows; the
+// checks of the virtual class are skipped until its package joins.
 func conformance() formattest.Fixture {
 	const lib = "libfoo"
 	seed := func(steps ...func(h *formattest.Host) error) func(h *formattest.Host) error {
@@ -59,6 +60,37 @@ func conformance() formattest.Fixture {
 		return err
 	})
 	versions := []string{"0.9-1", "1.0~rc1-1", "1.0-1", "1.0-2", "1.0^git1-1", "1:0.1-1"}
+	// The remote (R-RPM-015, R-RPM-016): a root of the fake upstream with two versions of the library, its devel package and a tool.
+	kept, refused := newRemotePkg(lib, "1.0", "1.el10", "x86_64"), newRemotePkg(lib, "2.0", "1.el10", "x86_64")
+	devel, tool := newRemotePkg(lib+"-devel", "1.0", "1.el10", "x86_64"), newRemotePkg("tool", "2.1", "1.el10", "noarch")
+	upstreamTree := tree(upstreamKey(), kept, refused, devel, tool)
+	repoMDAt, treeInfo := remoteRoot+"/repodata/"+RepoMD, remoteRoot+"/.treeinfo"
+	upstreamTree[treeInfo] = []byte("[general]\nfamily = Rocky Linux\n")
+	upstreamMem := func() *formattest.MemRemote {
+		docs, arts := map[string][]byte{}, map[string][]byte{}
+		for p, b := range upstreamTree {
+			if rp, ok := parsePath(p); ok && (rp.kind == kindPackage || isMetadataFile(rp) && hashedName(rp.file)) {
+				arts[p] = b
+			} else {
+				docs[p] = b
+			}
+		}
+		return &formattest.MemRemote{Docs: docs, Artifacts: arts}
+	}
+	stocked := func(h *formattest.Host) error {
+		listed(h, kept, refused, devel, tool)
+		bound(h)
+		return nil
+	}
+	// other stores a package of another name: uploaded into a local repository, cached by a remote's fill (commitFill).
+	other := func(h *formattest.Host) error {
+		const p = "el10/tool-2.0-1.el10.noarch.rpm"
+		if h.Ref().Class == formats.Remote {
+			_, err := h.Fill(context.Background(), formats.Path{Path: p}, MediaType, pkg("tool", "2.0", "1.el10", "noarch"), nil)
+			return err
+		}
+		return uploaded(p, pkg("tool", "2.0", "1.el10", "noarch"))(h)
+	}
 	return formattest.Fixture{
 		Host: hostOptions,
 		Rejects: []string{
@@ -85,7 +117,7 @@ func conformance() formattest.Fixture {
 			{Spellings: []string{"g++"}},
 			{Spellings: []string{"python3.12-libs"}},
 		},
-		OtherPackage: &formattest.OtherPackage{Name: "tool", Seed: uploaded("el10/tool-2.0-1.el10.noarch.rpm", pkg("tool", "2.0", "1.el10", "noarch"))},
+		OtherPackage: &formattest.OtherPackage{Name: "tool", Seed: other},
 		Inspect:      inspectRPM(file("1.0", "x86_64")),
 		Content: []formattest.ContentCase{
 			{Name: "a package file", Path: file("1.0", "x86_64"), Seed: held},
@@ -99,6 +131,7 @@ func conformance() formattest.Fixture {
 			{Name: "a root's advisories it does not hold", Path: "updateinfo.xml", Seed: withComps, Status: http.StatusNotFound},
 			{Name: "the repository's key", Path: SigningKeyFile, Seed: held},
 			{Name: "the repository's key, HEAD", Method: http.MethodHead, Path: SigningKeyFile, Seed: held},
+			{Name: "a tree's .treeinfo through a remote", Path: treeInfo, Remote: &formattest.ContentRemote{URL: remoteUpstream, Upstream: upstreamMem}},
 		},
 		NoContent: map[string]string{
 			routeRepoMDGet:   "a root's metadata are the index build's (R-RPM-012, the job rpm-index of internal/formatdata/rpm), which the kit's host does not run; integration rpmlocal reads them",
@@ -161,15 +194,36 @@ func conformance() formattest.Fixture {
 				return nil
 			},
 		},
+		Remote: &formattest.RemoteFixture{
+			Upstream: remoteUpstream, Settings: keyMember(upstreamKey()),
+			Identity: "an RPM upstream's metadata hold no address and are signed: they are passed through byte for byte (R-RPM-015, Q-RPM-18)",
+			Docs: []formattest.RemoteDoc{
+				{Name: "a root's repomd.xml", Path: repoMDAt, Body: upstreamTree[repoMDAt]},
+				{Name: "its signature", Path: repoMDAt + ".asc", Body: upstreamTree[repoMDAt+".asc"]},
+				{Name: "a tree's .treeinfo", Path: treeInfo, Body: upstreamTree[treeInfo]},
+			},
+		},
+		// The delivery rules of a remote (check 23, R-CUR-004): a package file is decided by the version its root's rows list; the
+		// upstream's signed repomd.xml is passed through unchanged, as a Debian remote passes its InRelease (Q-CUR-9).
+		Delivery: &formattest.DeliveryFixture{
+			Remote:   upstreamMem,
+			Upstream: remoteUpstream, Package: lib, Refused: refused.evr, Kept: kept.evr,
+			Passthrough: []string{repoMDAt, repoMDAt + ".asc"},
+			Artifact:    refused.path(), KeptArtifact: kept.path(),
+			NoHeld: "a remote serves its upstream's signed metadata unchanged, which Quader cannot change without breaking the upstream's " +
+				"signature: a package the upstream dropped stays downloadable by its path, and a virtual repository over the remote, whose " +
+				"metadata Quader signs, keeps listing it (R-RPM-019, package RPM-8)",
+			Seed: stocked,
+		},
+		Catalogue: &formattest.CatalogueFixture{Cases: []formattest.CatalogueCase{{
+			Name: "a remote with a parsed root", Base: remoteUpstream + "/", Limit: 1,
+			Search: lib, Package: lib, Absent: "absent-package", Malformed: "-dash",
+			Seed: stocked,
+		}}},
 		Skip: map[formattest.Check]string{
-			formattest.CheckRewrite:         "local class only: the remote class joins with R-RPM-015 (package RPM-6)",
-			formattest.CheckMerge:           "local class only: the virtual class joins with R-RPM-019 (package RPM-8)",
-			formattest.CheckDelivery:        "local class only: no remote class, so no delivery rules (remote-curation.md R-CUR-023)",
-			formattest.CheckUpstreamDeleted: "local class only: no remote class, so no upstream that deletes (repositories-and-proxy.md R-REPO-029)",
-			formattest.CheckCatalogue:       "local class only: no remote class, so no upstream catalogue (remote-curation.md R-CUR-023)",
-			formattest.CheckVersionPlan:     "local class only: no remote class, so no download ahead and no mirror pass (remote-curation.md R-CUR-011)",
-			formattest.CheckWiki:            "no wiki content: a package's description is shown as the version's facts (R-RPM-026)",
-			formattest.CheckSetup:           "no clients yet: the setup snippets and the guide of RPM are R-RPM-025's (package RPM-11)",
+			formattest.CheckMerge: "local class only: the virtual class joins with R-RPM-019 (package RPM-8)",
+			formattest.CheckWiki:  "no wiki content: a package's description is shown as the version's facts (R-RPM-026)",
+			formattest.CheckSetup: "no clients yet: the setup snippets and the guide of RPM are R-RPM-025's (package RPM-11)",
 		},
 	}
 }

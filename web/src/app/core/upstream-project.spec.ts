@@ -113,6 +113,12 @@ describe('A text the product writes in the reader\'s language (R-UI-272)', () =>
   const declared = [
     ...[NPM_PRESETS, NUGET_PRESETS, OCI_PRESETS, DEB_PRESETS, ANSIBLE_PRESETS, PYPI_PRESETS, HELM_PRESETS, GO_PRESETS, MAVEN_PRESETS].flat().map((p) => ({ key: p.id, stored: p.displayName })),
     { key: 'alpine', stored: 'Alpine Linux' },
+    { key: 'rocky', stored: 'Rocky Linux' },
+    { key: 'almalinux', stored: 'AlmaLinux' },
+    { key: 'centos-stream', stored: 'CentOS Stream' },
+    { key: 'fedora', stored: 'Fedora' },
+    { key: 'epel', stored: 'EPEL' },
+    { key: 'opensuse', stored: 'openSUSE' },
     { key: 'scanner-trivy', stored: 'Image scanning database (Trivy)' },
     { key: 'scanner-grype', stored: 'Image scanning database (Grype)' },
     { key: 'clamav', stored: 'ClamAV definitions' },

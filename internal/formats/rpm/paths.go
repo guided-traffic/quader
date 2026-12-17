@@ -72,7 +72,7 @@ type rpmPath struct {
 // path is the repository path the value names.
 func (p rpmPath) path() string { return strings.Join(p.segs, "/") }
 
-// parsePath reads an unescaped repository path of a file; ok is false for one outside the grammar of Q-RPM-41.
+// parsePath reads an unescaped repository path of a file; ok is false for one outside the grammar of Q-RPM-41 and its dot files (Q-RPM-54).
 func parsePath(p string) (rpmPath, bool) {
 	if p == "" || len(p) > maxPathBytes {
 		return rpmPath{}, false
@@ -81,12 +81,20 @@ func parsePath(p string) (rpmPath, bool) {
 	if len(segs) > maxDirs+1 {
 		return rpmPath{}, false
 	}
-	for _, s := range segs {
+	for _, s := range segs[:len(segs)-1] {
 		if !validSegment(s) {
 			return rpmPath{}, false
 		}
 	}
 	out := rpmPath{segs: segs, file: segs[len(segs)-1]}
+	if !validSegment(out.file) {
+		// A dot file of a tree (.treeinfo, .discinfo) is any other file, outside repodata/ and members/ (Q-RPM-54).
+		if !dotFile(out.file) || segs[0] == dirMembers || inRepodata(segs[:len(segs)-1]) {
+			return rpmPath{}, false
+		}
+		out.kind = kindOther
+		return out, true
+	}
 	switch {
 	case p == SigningKeyFile:
 		out.kind = kindKey
@@ -142,6 +150,13 @@ func validSegment(s string) bool {
 		}
 	}
 	return true
+}
+
+// dotFile reports whether a file name is a dot file of a distribution's tree: a dot and a name of Q-RPM-41 (.treeinfo, .discinfo,
+// .composeinfo), so never "." or "..", nor a name of two dots, nor one with a package's suffix, which no package name can begin with a
+// dot to carry (Q-RPM-54).
+func dotFile(s string) bool {
+	return len(s) > 1 && s[0] == '.' && validSegment(s[1:]) && !strings.HasSuffix(s, packageExt)
 }
 
 func alnum(c byte) bool { return c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' }

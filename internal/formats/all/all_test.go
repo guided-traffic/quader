@@ -102,8 +102,8 @@ func TestR_REPO_065_EveryFormatDeclaresItsProbes(t *testing.T) {
 		// A HEAD of a package file names that file; a version's other builds and subdirs are left alone (formats/conda.md R-CONDA-016).
 		"conda": {"HEAD conda.file.get file"},
 
-		// No class remote yet; its probes come with it (formats/rpm.md R-RPM-018, package RPM-6).
-		"rpm": nil,
+		// A HEAD of a package file names its version; metadata are no probe (formats/rpm.md R-RPM-015).
+		"rpm": {"HEAD rpm.package.get"},
 		// A HEAD of a .crate names its version; an index file is no probe (formats/cargo.md R-CARGO-018).
 		"cargo": {"HEAD cargo.crate.get"},
 	}
@@ -199,8 +199,7 @@ func TestR_OPS_053_EveryRemoteFormatDeclaresWhatOneDownloadIs(t *testing.T) {
 		"apk":         formats.DownloadUnitVersion, // a package file one caller fetches (formats/alpine.md R-APK-015)
 		"conda":       formats.DownloadUnitVersion, // a package file one caller fetches (formats/conda.md R-CONDA-001)
 
-		// No class remote yet; its row of R-OPS-049 comes with it (formats/rpm.md R-RPM-015, package RPM-6).
-		"rpm": formats.DownloadUnitUndeclared,
+		"rpm": formats.DownloadUnitVersion, // the package files of one version one caller fetches (formats/rpm.md R-RPM-001)
 		// A version is one .crate (formats/cargo.md R-CARGO-001).
 		"cargo": formats.DownloadUnitVersion,
 	}

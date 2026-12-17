@@ -246,10 +246,12 @@ func TestR_RPM_014_ErrorsAreOneLineAndA401OffersBasic(t *testing.T) {
 		strings.Count(r.Body.String(), "\n") != 0 {
 		t.Errorf("the 401: %v %q", r.Header(), r.Body.String())
 	}
-	for _, p := range []string{"media.1/media", "el10/.x/a.rpm", "el10/x86_64/", "repodata/sub/x.xml"} {
+	for _, p := range []string{"el10/.x/a.rpm", "el10/x86_64/", "repodata/sub/x.xml"} {
 		_, _, err := New().Match(http.MethodGet, p)
 		if e, ok := errs.As(err); !ok || e.Code != errs.CodeRPMNotFound {
 			t.Errorf("Match(GET %s) = %v; want 404 rpm_not_found", p, err)
 		}
 	}
+	// zypper's media.1/media is a file of a remote's tree (Q-RPM-34); a local repository holds none.
+	mustServe(t, formattest.NewHost(New(), hostOptions()), http.MethodGet, "media.1/media", nil, http.StatusNotFound, errs.CodeRPMNotFound)
 }

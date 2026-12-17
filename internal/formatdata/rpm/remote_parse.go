@@ -1,0 +1,324 @@
+package rpm
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha1" //nolint:gosec // an older upstream's checksums are SHA-1
+	"crypto/sha256"
+	"crypto/sha512"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"hash"
+	"log/slog"
+	"path"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/rpm/repodata"
+	"github.com/guided-traffic/quader/internal/formats/rpm/rows"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/items"
+	"github.com/guided-traffic/quader/internal/jobs"
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/mirror/discover"
+	"github.com/guided-traffic/quader/internal/qname"
+)
+
+// RemoteParseJobKind reads the primary of every root of a remote whose rows are not of its stored repomd.xml into rpm_remote_packages
+// (R-RPM-016, Q-RPM-21, Q-RPM-57): queue index, coalesce, key parse:<repository id>. Its handler is [RemoteParse.Run], the runtime the indexer of the replica holds (Indexer.Remote).
+const RemoteParseJobKind = "rpm-remote-parse"
+
+// The bounds of a parse (R-RPM-016, Q-RPM-38): the compressed primary is held in memory up to 256 MiB (Fedora's Everything: 16 MB as
+// zstd), and read decompressed within repodata.DefaultLimits (4 GiB, 2,000,000 packages). A batch of rows is one statement.
+const (
+	maxPrimaryDownload = 256 << 20
+	remoteParseTimeout = 10 * time.Minute
+	packageBatch       = 1000
+)
+
+// Background gives a job the upstream of one remote repository for one run (Host.BackgroundUpstream, Q-REPO-272).
+type Background interface {
+	Upstream(ctx context.Context, repoID int64, jobID string) (discover.Upstream, error)
+}
+
+// Remover removes files in the transaction of the caller; *items.Store implements it.
+type Remover interface {
+	RemoveIn(ctx context.Context, tx meta.Tx, spec items.RemoveSpec) error
+}
+
+// RemoteParse is the runtime of the job rpm-remote-parse. The format's parts come from the composition root: Fetch takes a root's
+// snapshot through an upstream as a request does (internal/formats/rpm FetchRoot), Read reads a file of the tree through the remote
+// engine (ReadRootFile).
+type RemoteParse struct {
+	Store      *Store
+	Background Background
+	Fetch      func(ctx context.Context, up discover.Upstream, repoID int64, root string) error
+	Read       func(ctx context.Context, up discover.Upstream, path string, max int64) ([]byte, bool, error)
+	// Items removes the stored packages a parse finds different from its rows; asked when a run needs it, because the item store is
+	// built after the jobs are registered.
+	Items func() Remover
+	Log   *slog.Logger
+}
+
+// systemParse is the actor of the removals a parse makes.
+var systemParse = audit.Actor{Kind: "system", Name: "removal"}
+
+// errStale is a parse whose root's snapshot changed while it ran: the next run parses the new one.
+var errStale = errors.New("rpm: the root's snapshot changed during the parse")
+
+func (p *RemoteParse) log() *slog.Logger {
+	if p.Log != nil {
+		return p.Log
+	}
+	return slog.New(slog.DiscardHandler)
+}
+
+// Run is the handler of the job: it takes the snapshots of the roots it is asked to fetch that have none, then parses every root whose
+// rows are not of its snapshot, and removes the package files the remote stored before its rows named them whose bytes the rows refuse.
+// A root whose primary cannot be read keeps its previous rows and fails the run, which the queue retries.
+func (p *RemoteParse) Run(ctx context.Context, run *jobs.Run) error {
+	var args RemoteParseArgs
+	if err := json.Unmarshal(run.Args, &args); err != nil || args.RepoID == 0 {
+		return jobs.Permanent(errs.E(errs.Invalid, errs.CodeValidation, "The arguments of rpm-remote-parse do not read."))
+	}
+	ref, ok, err := p.repo(ctx, args.RepoID)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return nil
+	}
+	up, err := p.Background.Upstream(ctx, args.RepoID, run.ID)
+	if err != nil {
+		return err
+	}
+	for _, root := range args.Fetch {
+		if _, found, err := p.Store.RemoteRoot(ctx, nil, args.RepoID, root); err != nil {
+			return err
+		} else if found {
+			continue
+		}
+		if err := p.Fetch(ctx, up, args.RepoID, root); err != nil {
+			p.log().InfoContext(ctx, "rpm remote: a root of the shadowing scope has no snapshot", "repo_id", args.RepoID, "root", root, "error", err)
+		}
+	}
+	var todo []q.RpmRemoteUnparsedRow
+	if err := p.Store.run(ctx, nil, func(qs *q.Queries) (err error) {
+		todo, err = qs.RpmRemoteUnparsed(ctx, args.RepoID)
+		return err
+	}); err != nil {
+		return err
+	}
+	var failed error
+	parsed, packages := 0, 0
+	for _, r := range todo {
+		n, err := p.parseRoot(ctx, up, ref, r)
+		switch {
+		case errors.Is(err, errStale):
+		case err != nil:
+			p.log().WarnContext(ctx, "rpm remote: the primary of a root is not read", "repo_id", args.RepoID, "root", r.Root, "error", err)
+			failed = errors.Join(failed, err)
+		default:
+			parsed++
+			packages += n
+		}
+	}
+	_ = run.SetResult(map[string]int{"roots": parsed, "packages": packages}) //nolint:errcheck // the result is a report, not the outcome
+	return failed
+}
+
+// repo reads the repository of a run; ok is false for one that is gone or no rpm remote any more.
+func (p *RemoteParse) repo(ctx context.Context, repoID int64) (items.RepoRef, bool, error) {
+	var rs []q.RpmRemoteRepoRow
+	if err := p.Store.run(ctx, nil, func(qs *q.Queries) (err error) {
+		rs, err = qs.RpmRemoteRepo(ctx, repoID)
+		return err
+	}); err != nil {
+		return items.RepoRef{}, false, err
+	}
+	if len(rs) == 0 || rs[0].Class != "remote" || rs[0].Format != "rpm" {
+		return items.RepoRef{}, false, nil
+	}
+	return items.RepoRef{ID: repoID, Name: qname.Repo{Project: rs[0].Project, Key: rs[0].Key}, Class: "remote", Format: "rpm"}, true, nil
+}
+
+// parseRoot reads the primary the root's snapshot names into the root's rows, in one transaction that replaces them, and records the
+// snapshot as parsed while it is still the root's. It returns the number of rows.
+func (p *RemoteParse) parseRoot(ctx context.Context, up discover.Upstream, ref items.RepoRef, r q.RpmRemoteUnparsedRow) (int, error) {
+	md, err := repodata.ReadRepoMD(r.Repomd, untrusted.Limits{})
+	if err != nil {
+		return 0, err
+	}
+	prim, ok := md.Find("primary")
+	if !ok || prim.LocationBase != "" || !repodata.RelativePath(prim.Location) {
+		return 0, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The repomd.xml of "+rootName(r.Root)+" names no primary below its root.")
+	}
+	loc := under(r.Root, prim.Location)
+	body, found, err := p.Read(ctx, up, loc, maxPrimaryDownload)
+	switch {
+	case err != nil:
+		return 0, err
+	case !found:
+		return 0, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream has no "+loc+", which its repomd.xml names.")
+	case body == nil:
+		return 0, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "The upstream's "+loc+" is larger than 256 MiB.")
+	}
+	if !matches(body, prim.ChecksumType, prim.Checksum) {
+		return 0, errs.E(errs.UpstreamFailed, errs.CodeUpstreamIntegrityMismatch, "The upstream's "+loc+" is not the file its repomd.xml names.")
+	}
+	plain, err := repodata.Decompress(bytes.NewReader(body), prim.Location, repodata.DefaultLimits().Bytes)
+	if err != nil {
+		return 0, err
+	}
+	var batch []rows.RemotePackage
+	if _, err := repodata.ReadPrimary(plain, repodata.DefaultLimits(), func(pr repodata.PackageRow) error {
+		if row, ok := remoteRow(r.Root, pr); ok {
+			batch = append(batch, row)
+		}
+		return nil
+	}); err != nil {
+		return 0, err
+	}
+	if err := p.Store.putRemotePackages(ctx, ref.ID, r.Root, r.RepomdSha256, batch); err != nil {
+		return 0, err
+	}
+	return len(batch), p.removeMismatches(ctx, ref, r.Root)
+}
+
+// remoteRow is the row of a package of a root's primary; ok is false for one the remote cannot hold to its checksum: a location below
+// another base (xml:base) or a checksum of another type than SHA-1, SHA-256 and SHA-512.
+func remoteRow(root string, pr repodata.PackageRow) (rows.RemotePackage, bool) {
+	typ := pr.ChecksumType
+	if typ == "sha" {
+		typ = "sha1"
+	}
+	sum, err := hex.DecodeString(pr.Checksum)
+	if err != nil || pr.LocationBase != "" || !repodata.RelativePath(pr.Location) {
+		return rows.RemotePackage{}, false
+	}
+	switch {
+	case typ == "sha1" && len(sum) == sha1.Size, typ == "sha256" && len(sum) == sha256.Size, typ == "sha512" && len(sum) == sha512.Size:
+	default:
+		return rows.RemotePackage{}, false
+	}
+	return rows.RemotePackage{
+		Root: root, Path: under(root, path.Clean(pr.Location)), Name: pr.Name, EVR: pr.EVR.String(), Arch: pr.Arch, Size: pr.Size,
+		ChecksumType: typ, Checksum: sum,
+	}, true
+}
+
+// putRemotePackages replaces the rows of a root and records them as of the snapshot with the SHA-256 repomd, in one transaction; errStale
+// when the root's snapshot changed meanwhile, which leaves the previous rows.
+func (s *Store) putRemotePackages(ctx context.Context, repoID int64, root string, repomd []byte, ps []rows.RemotePackage) error {
+	return s.run(ctx, nil, func(qs *q.Queries) error {
+		if err := qs.RpmRemoteDropPackages(ctx, q.RpmRemoteDropPackagesParams{RepoID: repoID, Root: root}); err != nil {
+			return err
+		}
+		for rest := ps; len(rest) > 0; {
+			n := min(len(rest), packageBatch)
+			b := q.RpmRemotePutPackagesParams{
+				RepoID: repoID, Root: root, Paths: make([]string, n), Names: make([]string, n), Evrs: make([]string, n), Archs: make([]string, n),
+				Sizes: make([]int64, n), ChecksumTypes: make([]string, n), Checksums: make([][]byte, n),
+			}
+			for i, r := range rest[:n] {
+				b.Paths[i], b.Names[i], b.Evrs[i], b.Archs[i], b.Sizes[i] = r.Path, r.Name, r.EVR, r.Arch, r.Size
+				b.ChecksumTypes[i], b.Checksums[i] = r.ChecksumType, r.Checksum
+			}
+			if err := qs.RpmRemotePutPackages(ctx, b); err != nil {
+				return err
+			}
+			rest = rest[n:]
+		}
+		n, err := qs.RpmRemoteParsed(ctx, q.RpmRemoteParsedParams{RepomdSha256: repomd, Packages: lim(len(ps)), RepoID: repoID, Root: root})
+		if err == nil && n == 0 {
+			return errStale
+		}
+		return err
+	})
+}
+
+// removeMismatches removes the package files of a root the remote stored whose SHA-256 is not the one the root's rows name: a file
+// fetched before the rows existed, which the fill could not hold to them (R-RPM-016). The next request fetches it again and is held to
+// the rows.
+func (p *RemoteParse) removeMismatches(ctx context.Context, ref items.RepoRef, root string) error {
+	var paths []string
+	if err := p.Store.run(ctx, nil, func(qs *q.Queries) (err error) {
+		paths, err = qs.RpmRemoteStoredMismatches(ctx, q.RpmRemoteStoredMismatchesParams{RepoID: ref.ID, Root: root})
+		return err
+	}); err != nil || len(paths) == 0 {
+		return err
+	}
+	var rm Remover
+	if p.Items != nil {
+		rm = p.Items()
+	}
+	if rm == nil {
+		return errs.E(errs.Internal, errs.CodeInternal, "rpm: the parse has no item store to remove the files its rows refuse")
+	}
+	p.log().WarnContext(ctx, "rpm remote: stored packages differ from the upstream's primary and are removed",
+		"repo_id", ref.ID, "root", root, "paths", paths)
+	return p.Store.o.DB.InTx(ctx, func(tx meta.Tx) error {
+		return rm.RemoveIn(ctx, tx, items.RemoveSpec{Repo: ref, Paths: paths, Actor: systemParse})
+	})
+}
+
+// remoteJobSpec is the kind rpm-remote-parse, whose runtime is the indexer's (Indexer.Remote).
+func remoteJobSpec(indexer func() *Indexer) jobs.KindSpec {
+	return jobs.KindSpec{
+		Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: 5, Timeout: remoteParseTimeout,
+		Handler: func(ctx context.Context, run *jobs.Run) error {
+			var x *RemoteParse
+			if indexer != nil {
+				if ix := indexer(); ix != nil {
+					x = ix.Remote
+				}
+			}
+			if x == nil {
+				return jobs.Permanent(errNoParser)
+			}
+			return x.Run(ctx, run)
+		},
+	}
+}
+
+var errNoParser = errors.New("rpm: this process parses no remote's metadata")
+
+// under is the path of a file below a root.
+func under(root, rel string) string {
+	if root == "" {
+		return rel
+	}
+	return root + "/" + rel
+}
+
+// rootName names a root in a sentence.
+func rootName(root string) string {
+	if root == "" {
+		return "the top of the tree"
+	}
+	return root
+}
+
+// matches reports whether body has the checksum of the type repomd.xml names.
+func matches(body []byte, typ, sum string) bool {
+	var h hash.Hash
+	switch typ {
+	case "sha", "sha1":
+		h = sha1.New() //nolint:gosec // an older upstream's checksums are SHA-1
+	case "sha224":
+		h = sha256.New224()
+	case "sha256":
+		h = sha256.New()
+	case "sha384":
+		h = sha512.New384()
+	case "sha512":
+		h = sha512.New()
+	default:
+		return false
+	}
+	h.Write(body)
+	return hex.EncodeToString(h.Sum(nil)) == sum
+}

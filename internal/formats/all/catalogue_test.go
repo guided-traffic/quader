@@ -46,7 +46,8 @@ func TestR_CUR_007_EveryRemoteFormatDeclaresItsCatalogue(t *testing.T) {
 		// (formats/conda.md R-CONDA-016).
 		"conda": {search: "search", built: true},
 
-		"rpm": nil, // no class remote yet (formats/rpm.md R-RPM-016, package RPM-6)
+		// A lookup by exact name and the search over the rows of the parsed roots; a tree's roots are no levels (formats/rpm.md Q-RPM-60).
+		"rpm": {search: "search", built: true},
 		// A lookup by exact name over the crate's index file and the search through the upstream's api; a crate name has no levels
 		// (R-CARGO-018).
 		"cargo": {search: "search", built: true},
@@ -121,6 +122,7 @@ func TestR_CUR_006_EveryRemoteFormatHasItsVersionCanon(t *testing.T) {
 		"conda": {"1.26.4": "1.26.4", "2!1.0": "2!1.0", "1.0rc1": "1.0rc1", "1.0-1": "", ">=1.0": "", "": ""},
 		"apk":   {"1.2.3-r0": "1.2.3-r0", " 2.0_rc1-r4 ": "2.0_rc1-r4", "1.0.0_git20261213-r1": "1.0.0_git20261213-r1", "1.0": "1.0", "v1.0": "", "1.0-": "", "": ""},
 		"cargo": {"1.0.0": "1.0.0", " 1.0.0-rc.1+build.7 ": "1.0.0-rc.1", "0.4.35+zstd.1.5.7": "0.4.35", "v1.0.0": "", "1.0": "", "^1.0": "", "": ""},
+		"rpm":   {"1.0-1.el10": "1.0-1.el10", "2:1.0-1": "2:1.0-1", "0:1.0-1": "1.0-1", "1.0~rc1-1": "1.0~rc1-1", "1.0 -1": "", "": ""},
 	}
 	for _, f := range formats.List() {
 		if d := f.Descriptor(); d.VersionCanon != nil && table[d.ID] == nil {

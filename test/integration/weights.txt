@@ -82,6 +82,7 @@ registry 22
 repository 51
 restoreversions 16
 rpmlocal 8 # not from that run, which predates the package: 8.1 s of one local run, until weights.sh next reads CI
+rpmremote 10 # not from that run, which predates the package: 6.7 to 16.2 s on four local runs, until weights.sh next reads CI
 roles 21
 search 25
 server 76

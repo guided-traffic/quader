@@ -6903,6 +6903,7 @@ const (
 	RemoteFormatNameOci         RemoteFormatName = "oci"
 	RemoteFormatNameOllama      RemoteFormatName = "ollama"
 	RemoteFormatNamePypi        RemoteFormatName = "pypi"
+	RemoteFormatNameRpm         RemoteFormatName = "rpm"
 	RemoteFormatNameTerraform   RemoteFormatName = "terraform"
 )
 
@@ -6938,6 +6939,8 @@ func (e RemoteFormatName) Valid() bool {
 	case RemoteFormatNameOllama:
 		return true
 	case RemoteFormatNamePypi:
+		return true
+	case RemoteFormatNameRpm:
 		return true
 	case RemoteFormatNameTerraform:
 		return true

@@ -40,6 +40,8 @@ type Indexer struct {
 	// BeforeCommit, if set, runs after a root is rendered and signed and before its publication (fault injection of the tests,
 	// R-RPM-012): an error stops the build of the root there.
 	BeforeCommit func(root string) error
+	// Remote is the runtime of the job rpm-remote-parse (R-RPM-016); nil fails its jobs permanently.
+	Remote *RemoteParse
 }
 
 // buildRepo is the repository of a build.

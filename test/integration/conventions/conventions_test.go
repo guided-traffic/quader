@@ -67,6 +67,10 @@ var (
 		"remote_cache_invalidations", "remote_upstream_state", "remote_url_map", "repository_usage", "signature_attachments", "signature_fetches",
 		"signature_refusals", "status_badge", "tf_tombstones", "tf_versions", "trash_operations",
 		"upload_sessions", "upstream_download_finished", "usage_bucket", "usage_daily_summary", "usage_limit_event", "vuln_finding",
+		// The indexes an apk remote stored (formats/alpine.md R-APK-015, migration 00303).
+		"apk_remote_indexes",
+		// The snapshot of each root an RPM remote served; its packages' rows go with it (formats/rpm.md Q-RPM-55, migration 00306).
+		"rpm_remote_roots",
 	}
 	kept = []string{
 		// The architecture directories of a local or virtual apk repository, which no remote has (formats/alpine.md R-APK-009).

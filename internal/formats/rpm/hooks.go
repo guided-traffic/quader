@@ -16,11 +16,15 @@ var _ formats.ItemsRestorer = (*Format)(nil)
 // holds the name, so every package that could take it waits for the same lock), the name's first version, and the folder depth the root
 // was cut at, under the share lock of the repository's row (Q-RPM-45). It creates the version, or joins it when another architecture or
 // root holds the same name and <EVR>, sets the file's properties and records the file's row with its frames, which raises its root's
-// change_seq and enqueues its build, and package.published. Anything else is refused: a package enters an RPM
-// repository through its upload; a file that reached it another way would be one no metadata list.
+// change_seq and enqueues its build, and package.published. A file a remote cached is recorded as the version of its package
+// (commitFill). Anything else is refused: a package enters a local RPM repository through its upload; a file that reached it another way
+// would be one no metadata list.
 func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
 	if p, ok := c.Payload.(*upload); ok {
 		return f.commitPackage(ctx, tx, c, p)
+	}
+	if c.Origin == formats.OriginFill && c.Repo.Class == formats.Remote {
+		return f.commitFill(ctx, tx, c)
 	}
 	return errs.E(errs.Conflict, errs.CodeConflict,
 		"A package reaches an RPM repository through its upload (PUT of <path>/<file>.rpm); a write of another kind is not accepted.")
@@ -116,9 +120,10 @@ var _ formats.RemovalLocker = (*Format)(nil)
 
 // LockRemoval takes the package rows of the names whose files a removal takes, in name order, before the item store deletes the rows
 // of the files: an upload writes its file and then takes the name's package row in OnCommit, so a removal that deleted rows first and
-// locked the package in its hook could wait for an upload that waits for it. The file name says the package (Q-RPM-42).
+// locked the package in its hook could wait for an upload that waits for it; a remote's fill takes the same lock after its write. The
+// file name says the package (Q-RPM-42).
 func (f *Format) LockRemoval(ctx context.Context, _ formats.Tx, w formats.PackageWriter, repo formats.RepoRef, paths []string) error {
-	if repo.Class != formats.Local {
+	if repo.Class == formats.Virtual {
 		return nil
 	}
 	names := map[string]bool{}
@@ -135,13 +140,17 @@ func (f *Format) LockRemoval(ctx context.Context, _ formats.Tx, w formats.Packag
 	return nil
 }
 
-// OnItemsRemoved runs in the transaction that removed package files of a local repository (R-RPM-013): the DELETE of the protocol, the
+// OnItemsRemoved runs in the transaction that removed package files of a local repository (R-RPM-013), or of a remote (removeCached): the DELETE of the protocol, the
 // delete of a file or a directory through the items API or /files/, a move out of the repository, a cleanup rule, a backup's replay of
 // a journaled deletion, the purge of the trash. A trashed file's row goes to the trash with it; a file removed for good takes its row
 // along. Either way a live row's root is marked changed, so the next build of the root leaves the package out (R-RPM-012). A version
 // goes with the last of its files: to the trash while one of them is there, for good when none is left.
 func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
-	if e.Repo.Class != formats.Local {
+	switch e.Repo.Class {
+	case formats.Remote:
+		return f.removeCached(ctx, e)
+	case formats.Local:
+	default:
 		return nil
 	}
 	groups := f.packagesOf(e.Items)

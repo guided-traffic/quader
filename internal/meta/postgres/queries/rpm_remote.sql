@@ -1,0 +1,113 @@
+-- The statements of the remote class of the rpm format (internal/formatdata/rpm; formats/rpm.md R-RPM-015 to R-RPM-018): the snapshot
+-- of a root's repomd.xml and its signature, the refusal of a pair the keys do not verify, the rows of the packages a root's primary
+-- lists, what a fetched package is held to, the catalogue and the shadowing lookup.
+
+-- name: RpmRemoteRoot :many
+-- The stored snapshot of a root.
+SELECT repomd, repomd_sha256, signature, signature_sha256, keys_sha256, signed_by, revision,
+       (extract(epoch FROM fetched_at) * 1000000)::bigint AS fetched_us, parsed_sha256, packages,
+       COALESCE((extract(epoch FROM refused_at) * 1000000)::bigint, 0)::bigint AS refused_us, refusal
+  FROM rpm_remote_roots
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND root = sqlc.arg(root)::text;
+
+-- name: RpmRemotePutRoot :execrows
+-- Stores a verified pair as the root's snapshot, unless the stored pair was fetched later (R-REPO-026): a request that read an older
+-- pair never overwrites a newer one. The refusal goes with the pair it was of; the rows stay until the parse of the new pair.
+INSERT INTO rpm_remote_roots (repo_id, root, repomd, repomd_sha256, signature, signature_sha256, keys_sha256, signed_by, revision,
+                              fetched_at)
+VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(root)::text, sqlc.arg(repomd)::bytea, sqlc.arg(repomd_sha256)::bytea,
+        sqlc.narg(signature)::bytea, sqlc.narg(signature_sha256)::bytea, sqlc.arg(keys_sha256)::bytea, sqlc.arg(signed_by)::text,
+        sqlc.arg(revision)::text, to_timestamp(sqlc.arg(fetched_us)::bigint / 1000000.0))
+ON CONFLICT (repo_id, root) DO UPDATE
+   SET repomd = EXCLUDED.repomd, repomd_sha256 = EXCLUDED.repomd_sha256, signature = EXCLUDED.signature,
+       signature_sha256 = EXCLUDED.signature_sha256, keys_sha256 = EXCLUDED.keys_sha256, signed_by = EXCLUDED.signed_by,
+       revision = EXCLUDED.revision, fetched_at = EXCLUDED.fetched_at, refused_at = NULL, refusal = ''
+ WHERE rpm_remote_roots.fetched_at <= EXCLUDED.fetched_at;
+
+-- name: RpmRemoteRefuseRoot :exec
+-- Records why the last fetched pair of a root was not taken (R-RPM-017); the stored pair stays.
+UPDATE rpm_remote_roots SET refused_at = now(), refusal = sqlc.arg(refusal)::text
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND root = sqlc.arg(root)::text;
+
+-- name: RpmRemoteRootKeys :exec
+-- Records that the keys now in force verify the stored pair, only while the snapshot is of those bytes.
+UPDATE rpm_remote_roots SET keys_sha256 = sqlc.arg(keys_sha256)::bytea, signed_by = sqlc.arg(signed_by)::text
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND root = sqlc.arg(root)::text AND repomd_sha256 = sqlc.arg(repomd_sha256)::bytea;
+
+-- name: RpmRemoteUnparsed :many
+-- The roots of a remote whose rows are not of their stored repomd.xml, for the job rpm-remote-parse (R-RPM-016).
+SELECT root, repomd, repomd_sha256 FROM rpm_remote_roots
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND parsed_sha256 IS DISTINCT FROM repomd_sha256
+ ORDER BY root;
+
+-- name: RpmRemoteDropPackages :exec
+-- Drops the rows of a root before its parse writes them again.
+DELETE FROM rpm_remote_packages WHERE repo_id = sqlc.arg(repo_id)::bigint AND root = sqlc.arg(root)::text;
+
+-- name: RpmRemotePutPackages :exec
+-- Writes rows of a root, one statement for a batch of them; a path the batch lists twice keeps its first row.
+INSERT INTO rpm_remote_packages (repo_id, root, path, name, evr, arch, size, checksum_type, checksum)
+SELECT sqlc.arg(repo_id)::bigint, sqlc.arg(root)::text, (sqlc.arg(paths)::text[])[i], (sqlc.arg(names)::text[])[i],
+       (sqlc.arg(evrs)::text[])[i], (sqlc.arg(archs)::text[])[i], (sqlc.arg(sizes)::bigint[])[i],
+       (sqlc.arg(checksum_types)::text[])[i], (sqlc.arg(checksums)::bytea[])[i]
+  FROM generate_series(1, cardinality(sqlc.arg(paths)::text[])) AS i
+ON CONFLICT (repo_id, root, path) DO NOTHING;
+
+-- name: RpmRemoteParsed :execrows
+-- Records that the rows of a root are of the repomd.xml with this SHA-256, only while the snapshot is still of it.
+UPDATE rpm_remote_roots SET parsed_sha256 = sqlc.arg(repomd_sha256)::bytea, packages = sqlc.arg(packages)::int
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND root = sqlc.arg(root)::text AND repomd_sha256 = sqlc.arg(repomd_sha256)::bytea;
+
+-- name: RpmRemoteDropRoots :exec
+-- Drops the snapshots of roots whose repomd.xml the cache cleanup removed, and with them their rows (R-STOR-045).
+DELETE FROM rpm_remote_roots WHERE repo_id = sqlc.arg(repo_id)::bigint AND root = ANY(sqlc.arg(roots)::text[]);
+
+-- name: RpmRemotePackageAt :many
+-- The rows that name a path of the remote, at most one per root (R-RPM-016).
+SELECT root, name, evr, arch, size, checksum_type, checksum FROM rpm_remote_packages
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND path = sqlc.arg(path)::text
+ ORDER BY root;
+
+-- name: RpmRemoteNameRows :many
+-- The rows of a package name, of the roots named, of every root when none is named: the catalogue and the shadowing lookup (R-RPM-016,
+-- R-RPM-018).
+SELECT root, path, evr, arch, size FROM rpm_remote_packages
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text
+   AND (cardinality(sqlc.arg(roots)::text[]) = 0 OR root = ANY(sqlc.arg(roots)::text[]))
+ ORDER BY root, path
+ LIMIT sqlc.arg(page_size)::int;
+
+-- name: RpmRemoteSearch :many
+-- At most lim names after after, by name, that match every pattern, of the rows of the remote: the catalogue's search (R-RPM-016). A
+-- pattern is a word as textfold.Pattern writes it (R-HA-013).
+SELECT DISTINCT p.name
+FROM rpm_remote_packages p
+WHERE p.repo_id = sqlc.arg(repo_id)::bigint AND p.name > sqlc.arg(after)::text COLLATE "C"
+  AND NOT EXISTS (SELECT 1 FROM unnest(sqlc.arg(patterns)::text[]) AS w(pattern) WHERE p.name !~ w.pattern)
+ORDER BY p.name
+LIMIT sqlc.arg(lim)::int;
+
+-- name: RpmRemoteRootsParsed :many
+-- Whether each named root of a remote has a snapshot and rows of it: the shadowing lookup asks before it trusts an absence (R-RPM-018).
+SELECT root, (parsed_sha256 IS NOT DISTINCT FROM repomd_sha256)::boolean AS parsed FROM rpm_remote_roots
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND (cardinality(sqlc.arg(roots)::text[]) = 0 OR root = ANY(sqlc.arg(roots)::text[]))
+ ORDER BY root;
+
+-- name: RpmRemoteStoredMismatches :many
+-- The package files a remote stored below a root whose bytes are not what the root's rows name (R-RPM-016): the parse removes them.
+SELECT i.path FROM items i
+  JOIN rpm_remote_packages p ON p.repo_id = i.repo_id AND p.path = i.path
+ WHERE i.repo_id = sqlc.arg(repo_id)::bigint AND p.root = sqlc.arg(root)::text AND i.kind = 'file' AND i.trashed_at IS NULL
+   AND p.checksum_type = 'sha256' AND i.blob_sha256 IS DISTINCT FROM p.checksum
+ ORDER BY i.path;
+
+-- name: RpmRemoteRepo :many
+-- The class, format, key and project of a repository, for the job rpm-remote-parse.
+SELECT r.class::text AS class, r.format::text AS format, r.key::text AS key, p.key::text AS project
+  FROM repositories r
+  JOIN project p ON p.id = r.project_id
+ WHERE r.id = sqlc.arg(repo_id)::bigint;
+
+-- name: RpmRemoteDropRepo :exec
+-- A restore without the remote caches drops the snapshots of a remote, and with them their rows (R-BAK-008).
+DELETE FROM rpm_remote_roots WHERE repo_id = sqlc.arg(repo_id)::bigint;

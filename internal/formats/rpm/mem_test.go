@@ -27,11 +27,14 @@ type twin struct {
 	published []rows.Published
 	keys      []byte
 	depth     int
+	// remote is the remote class's part (remote_mem_test.go).
+	remote remoteTwin
 }
 
 var (
-	_ Store    = (*twin)(nil)
-	_ KeyStore = (*twin)(nil)
+	_ Store       = (*twin)(nil)
+	_ KeyStore    = (*twin)(nil)
+	_ RemoteStore = (*twin)(nil)
 )
 
 func newTwin() *twin {

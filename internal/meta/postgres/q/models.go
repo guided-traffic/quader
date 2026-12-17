@@ -2426,6 +2426,35 @@ type RpmPackage struct {
 	State        string
 }
 
+type RpmRemotePackage struct {
+	RepoID       int64
+	Root         string
+	Path         string
+	Name         string
+	Evr          string
+	Arch         string
+	Size         int64
+	ChecksumType string
+	Checksum     []byte
+}
+
+type RpmRemoteRoot struct {
+	RepoID          int64
+	Root            string
+	Repomd          []byte
+	RepomdSha256    []byte
+	Signature       []byte
+	SignatureSha256 []byte
+	KeysSha256      []byte
+	SignedBy        string
+	Revision        string
+	FetchedAt       pgtype.Timestamptz
+	ParsedSha256    []byte
+	Packages        int32
+	RefusedAt       pgtype.Timestamptz
+	Refusal         string
+}
+
 type RpmRoot struct {
 	RepoID      int64
 	Root        string

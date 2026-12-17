@@ -1,0 +1,267 @@
+//go:build integration
+
+// Package rpmremote tests what only the integration stack shows of the remote class of the rpm format (formats/rpm.md R-RPM-015 to
+// R-RPM-017) against the counting tree of test/rpmstub: repomd.xml, its signature, a metadata file, a dot file and a package passed
+// through byte for byte, a package fetched once; the job rpm-remote-parse writing the rows of a root's primary, the catalogue's search
+// over them before a package was fetched, a package whose bytes differ from primary refused with nothing stored, a changed repomd.xml
+// served after its period and parsed once; a pair another key signs refused, the stored pair served instead and the refusal recorded with
+// the signing key, and the same pair served by a remote without keys. The adapter's grammar, digests and refusals, the kit's checks and
+// the shadowing lookup are the unit tests' (internal/formats/rpm). The stub runs in the test process on plain HTTP and the installation
+// admits its loopback address as an operator would; packages of a few hundred bytes, metadata of about 2 KB.
+//
+// What these tests do not prove, and who does: that dnf and zypper install through a remote, which is the e2e set rpm's (package RPM-12).
+package rpmremote
+
+import (
+	"bytes"
+	"encoding/xml"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/auth/scope"
+	_ "github.com/guided-traffic/quader/internal/formats/all"
+	"github.com/guided-traffic/quader/test/integration/testenv"
+	"github.com/guided-traffic/quader/test/rpmstub"
+)
+
+func TestMain(m *testing.M) { os.Exit(testenv.Main(m)) }
+
+const (
+	project   = testenv.DefaultProject
+	reposPath = "/api/v1/projects/" + project + "/repositories"
+	repoMD    = rpmstub.Root + "/repodata/repomd.xml"
+)
+
+// env is one installation with one replica, the stub and an administrator's token.
+type env struct {
+	t     *testing.T
+	st    *testenv.Stack
+	stub  *rpmstub.Server
+	srv   *httptest.Server
+	r     *testenv.Replica
+	admin string
+}
+
+func newEnv(t *testing.T) *env {
+	t.Helper()
+	stub, err := rpmstub.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(stub)
+	t.Cleanup(srv.Close)
+	e := &env{t: t, stub: stub, srv: srv}
+	e.st = testenv.NewStack(t, testenv.StackOptions{Name: "rpmremote", Env: []string{
+		`QUADER_PROXY_OUTBOUND_ADDRESS_POLICY_ALLOW_CIDRS=["127.0.0.1/32"]`,
+		"QUADER_PROXY_LOCK_POLL_INTERVAL_MS=50",
+		"QUADER_API_RATE_LIMITS_ENABLED=false",
+		"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off",
+		"QUADER_JOBS_POLL_INTERVAL=200ms",
+	}})
+	ops := e.st.User("ops")
+	e.st.Bind("admin", ops)
+	e.admin = e.st.Token(ops, scope.Scope{Inherit: true, Admin: true})
+	e.r = e.st.Start(t, testenv.ReplicaOptions{Name: "all-1", Role: "all"})
+	return e
+}
+
+// at is the view of e for a subtest: its helpers report against t.
+func (e *env) at(t *testing.T) *env {
+	c := *e
+	c.t = t
+	c.st = e.st.For(t)
+	return &c
+}
+
+// api sends a request to the management API as the administrator.
+func (e *env) api(method, path string, body any) testenv.Answer {
+	e.t.Helper()
+	return e.st.Do(e.r, method, path, e.admin, body)
+}
+
+// create creates a remote of the stub's tree whose metadata live ttl seconds, trusting the stub keys named (none: no keys).
+func (e *env) create(key string, ttl int, keys ...string) {
+	e.t.Helper()
+	var text any
+	if len(keys) > 0 {
+		var b strings.Builder
+		for _, k := range keys {
+			b.WriteString(e.stub.KeyArmored(k))
+		}
+		text = b.String()
+	}
+	a := e.api(http.MethodPost, reposPath, map[string]any{
+		"key": key, "class": "remote", "format": "rpm",
+		"remote": map[string]any{"url": e.srv.URL + "/", "cache": map[string]any{"metadataTtlSeconds": ttl}},
+		"rpm":    map[string]any{"upstreamKeys": text},
+	})
+	if a.Status != http.StatusCreated {
+		e.t.Fatalf("create %s: %d %s", key, a.Status, a.Body)
+	}
+}
+
+// get is a client's GET of a path below a repository's URL, as the administrator.
+func (e *env) get(repo, p string) testenv.Answer {
+	e.t.Helper()
+	return e.api(http.MethodGet, "/api/rpm/"+project+"/"+repo+"/"+p, nil)
+}
+
+// number reads one number of a repository: the query's $1 and $2 are the project's and the repository's keys.
+func (e *env) number(repo, query string) int64 {
+	e.t.Helper()
+	return e.st.Number(`SELECT `+query+` WHERE p.key = $1 AND r.key = $2`, project, repo)
+}
+
+// rows is the number of parsed rows of a repository.
+func (e *env) rows(repo string) int64 {
+	return e.number(repo, `count(*) FROM rpm_remote_packages t JOIN repositories r ON r.id = t.repo_id JOIN project p ON p.id = r.project_id`)
+}
+
+// parsed waits until the repository holds n rows.
+func (e *env) parsed(repo string, n int64) {
+	e.t.Helper()
+	testenv.WaitFor(e.t, "the rows of "+repo, 10*time.Second, func() bool { return e.rows(repo) == n })
+}
+
+// gets is the number of the stub's GETs of a path.
+func (e *env) gets(p string) int { return e.stub.Counts().Requests(http.MethodGet, "/"+p) }
+
+// primary is the path of the stub's current primary.
+func (e *env) primary() string {
+	var md struct {
+		Data []struct {
+			Type     string `xml:"type,attr"`
+			Location struct {
+				Href string `xml:"href,attr"`
+			} `xml:"location"`
+		} `xml:"data"`
+	}
+	if err := xml.Unmarshal(e.stub.File(repoMD), &md); err != nil {
+		e.t.Fatal(err)
+	}
+	for _, d := range md.Data {
+		if d.Type == "primary" {
+			return rpmstub.Root + "/" + d.Location.Href
+		}
+	}
+	e.t.Fatal("the stub's repomd.xml names no primary")
+	return ""
+}
+
+// refused checks a 502 of the format: one line "<code>: <message>".
+func refused(t *testing.T, a testenv.Answer, code string) {
+	t.Helper()
+	if a.Status != http.StatusBadGateway || !strings.HasPrefix(string(a.Body), code+": ") {
+		t.Fatalf("got %d %s, want 502 %s", a.Status, a.Body, code)
+	}
+}
+
+func TestR_RPM_015_R_RPM_016_R_RPM_017_ARemotePassesWhatItsKeysAndRowsVouchFor(t *testing.T) {
+	e := newEnv(t)
+	libfoo, libbar := rpmstub.Packages[0], rpmstub.Packages[1]
+
+	t.Run("R-RPM-015 the tree is passed through byte for byte and a package is fetched once", func(t *testing.T) {
+		e := e.at(t)
+		e.create("rpm-a", 600, "a")
+		treeinfo := rpmstub.Root + "/.treeinfo"
+		for _, p := range []string{repoMD, repoMD, repoMD + ".asc", e.primary(), treeinfo, libfoo.File(), libfoo.File()} {
+			if a := e.get("rpm-a", p); a.Status != http.StatusOK || !bytes.Equal(a.Body, e.stub.File(p)) {
+				t.Fatalf("GET %s: %d %.200s", p, a.Status, a.Body)
+			}
+		}
+		if n, m := e.gets(repoMD), e.gets(libfoo.File()); n != 1 || m != 1 {
+			t.Errorf("the stub served repomd.xml %d and the package %d times, want once each", n, m)
+		}
+	})
+
+	t.Run("R-RPM-016 the parse writes the rows, and the catalogue finds a package no client fetched", func(t *testing.T) {
+		e := e.at(t)
+		e.parsed("rpm-a", 3)
+		a := e.api(http.MethodGet, reposPath+"/rpm-a/upstream/search?q="+url.QueryEscape("lib"), nil)
+		if a.Status != http.StatusOK {
+			t.Fatalf("search: %d %s", a.Status, a.Body)
+		}
+		hits, _ := a.JSON(t)["hits"].([]any)
+		var names []string
+		for _, h := range hits {
+			names = append(names, h.(map[string]any)["name"].(string))
+		}
+		if strings.Join(names, ",") != "libbar,libfoo" || e.gets(libbar.File()) != 0 {
+			t.Errorf("the search found %v; the stub served libbar %d times", names, e.gets(libbar.File()))
+		}
+	})
+
+	t.Run("R-RPM-016 a package whose bytes differ from primary is refused and nothing is stored", func(t *testing.T) {
+		e := e.at(t)
+		e.create("rpm-forged", 600, "a")
+		if a := e.get("rpm-forged", repoMD); a.Status != http.StatusOK {
+			t.Fatalf("repomd.xml: %d %s", a.Status, a.Body)
+		}
+		e.parsed("rpm-forged", 3)
+		if err := e.stub.Forge(true); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = e.stub.Forge(false) })
+		refused(t, e.get("rpm-forged", libbar.File()), "upstream_integrity_mismatch")
+		if n := e.number("rpm-forged", `count(*) FROM items i JOIN repositories r ON r.id = i.repo_id JOIN project p ON p.id = r.project_id
+			AND i.kind = 'file' AND i.path LIKE '%.rpm'`); n != 0 {
+			t.Errorf("%d package files stored", n)
+		}
+	})
+
+	t.Run("R-RPM-017 a pair another key signs keeps the stored pair, is refused without one and is served without keys", func(t *testing.T) {
+		e := e.at(t)
+		e.create("rpm-k", 1, "a")
+		old, oldSig := e.stub.File(repoMD), e.stub.File(repoMD+".asc")
+		if a := e.get("rpm-k", repoMD); a.Status != http.StatusOK {
+			t.Fatalf("repomd.xml: %d %s", a.Status, a.Body)
+		}
+		if err := e.stub.SignWith("b"); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = e.stub.SignWith("a") })
+		time.Sleep(1100 * time.Millisecond) // the period of rpm-k's metadata
+		if a := e.get("rpm-k", repoMD); a.Status != http.StatusOK || !bytes.Equal(a.Body, old) {
+			t.Fatalf("after b signed: %d; want the stored pair", a.Status)
+		}
+		if a := e.get("rpm-k", repoMD+".asc"); !bytes.Equal(a.Body, oldSig) {
+			t.Error("the signature served is not the stored pair's")
+		}
+		fp := strings.ToUpper(e.stub.Fingerprint("b"))
+		if n := e.number("rpm-k", `count(*) FROM rpm_remote_roots t JOIN repositories r ON r.id = t.repo_id JOIN project p ON p.id = r.project_id
+			AND t.refusal LIKE '%`+fp+`%'`); n != 1 {
+			t.Errorf("no refusal names the key %s", fp)
+		}
+		e.create("rpm-refused", 600, "a")
+		refused(t, e.get("rpm-refused", repoMD), "rpm_upstream_signature_invalid")
+		e.create("rpm-none", 600)
+		if a := e.get("rpm-none", repoMD); a.Status != http.StatusOK || !bytes.Equal(a.Body, e.stub.File(repoMD)) {
+			t.Errorf("without keys: %d", a.Status)
+		}
+	})
+
+	t.Run("R-RPM-016 a changed repomd.xml is served after its period and parsed once", func(t *testing.T) {
+		e := e.at(t)
+		e.create("rpm-ttl", 1, "a")
+		if a := e.get("rpm-ttl", repoMD); a.Status != http.StatusOK {
+			t.Fatalf("repomd.xml: %d %s", a.Status, a.Body)
+		}
+		e.parsed("rpm-ttl", 3)
+		if err := e.stub.Publish(true); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = e.stub.Publish(false) })
+		testenv.WaitFor(t, "the new repomd.xml", 10*time.Second, func() bool {
+			return bytes.Equal(e.get("rpm-ttl", repoMD).Body, e.stub.File(repoMD))
+		})
+		e.parsed("rpm-ttl", 4)
+		if n := e.gets(e.primary()); n != 1 {
+			t.Errorf("the stub served the new primary %d times, want once", n)
+		}
+	})
+}

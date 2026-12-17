@@ -60,7 +60,7 @@ func (f *Format) buildRoutes() []formats.Route {
 		del    = formats.ActionDelete
 		hash   = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 	)
-	local, remote, virtual := formats.Local, formats.Remote, formats.Virtual
+	local, virtual := formats.Local, formats.Virtual
 	packages := []string{
 		"hello-1.0-1.el10.noarch.rpm", "el10/x86_64/quader-hello-1.0-1.el10.x86_64.rpm", "el10/src/quader-hello-1.0-1.el10.src.rpm",
 		"vendor/google-chrome-stable_current_x86_64.rpm", "f43/x86_64/foo-2%5E20240101git1-1.fc43.x86_64.rpm",
@@ -119,9 +119,9 @@ func (f *Format) buildRoutes() []formats.Route {
 			Match: matchKind(nil, kindMember), Handler: f.handleNotBuilt,
 		},
 		{
-			Name: routeFileGet, Method: http.MethodGet, Template: "/{path...}", Action: read, Kind: formats.Download,
-			Classes: []formats.Class{remote, virtual}, Examples: []string{"RPM-GPG-KEY-Rocky-10", "10/BaseOS/x86_64/os/.treeinfo"},
-			Match: matchKind(nil, kindOther), Handler: f.handleNotBuilt,
+			// Every class: a local answers a path that is none of its own (zypper's media.1/media) with the format's 404 (R-RPM-014).
+			Name: routeFileGet, Method: http.MethodGet, Template: "/{path...}", Action: read, Kind: formats.Metadata,
+			Examples: []string{"RPM-GPG-KEY-Rocky-10", "10/BaseOS/x86_64/os/.treeinfo"}, Match: matchKind(nil, kindOther), Handler: f.handleFile,
 		},
 	}
 	return f.forClasses(all)
