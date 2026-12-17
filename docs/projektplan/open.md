@@ -6,6 +6,42 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 1 · Next, in this order
 
+**Resume here.** The owner ended the session on 2026-12-17 at about 23:10: "Wir wollen die aktuelle Session jetzt so schnell wie
+möglich abschließen und in der nächsten Session fortsetzen." The state it left, for the next session to pick up (item 8's new
+registries and the UI fixes):
+
+- **Landed and released:** everything up to this commit's chain (UI-6 to UI-7, FIX-1, RPM-7, RPM-8, CARGO-7, CARGO-8, CONDA-9, APK-9);
+  the owner's installation ran 0.336.0 (chain 5) when the session ended.
+- **Built, committed on a local branch, not landed** (one commit each; land them first, as the next chain, UI first):
+  - UI-8 `eca4def12` (on `49c1e6bb3`): a token card's check box, a count after its label, the re-encrypt button; Q-UI-2355 to Q-UI-2358,
+    H-4143, H-4144; retook the `admin-tokens` shot. Its open points: "Repository grants" is "Repository-Berechtigungen" in one German
+    text and "Repository-Freigaben" in another; the scheduled-task card's **Run now** stands 12 px indented.
+  - HELM-P `3853d9ea7` (on `53bf1c22b`): Helm keeps Prometheus Community alone ([decisions.md](decisions.md#2026-12-17--helm-keeps-one-upstream-preset-prometheus-community));
+    `retiredPresetIDs` gains the three; at landing: `helm-plan.md` still says "four presets" twice, and R-HELM-014's Built line names the
+    package "HELM-P", which reads like the page's `HELM-P<n>`: rename it.
+  - CARGO-9 `217450df7` (on `b34486ea3`): Cargo's setup, guide, screens and RustSec's attribution; Q-CARGO-62 to Q-CARGO-66, Q-UI-2351,
+    H-4140, H-4141; a manual page `docs/manual/formats/cargo.md` with the shot `setup-cargo`. At landing: delete its plan row; its render
+    seed adds three repositories to the project `platform`, so retake the docs shots the gate names; check the page header's 1.5 px
+    offset at 600 px it saw on a base without UI-6.
+- **Stopped in the middle, nothing committed** (the work is uncommitted in the worktree; a next builder reads `git status` and `git diff`
+  there, rebases onto main and continues, or starts again):
+  - RPM-11 in `.claude/worktrees/rpm-11` (on `54a3bc5e6`, about 80 files changed, its web tests passed, renders not looked at): Q-RPM-72
+    to Q-RPM-77, Q-UI-2359 to Q-UI-2363, Q-REPO-672, Q-ARCH-1346, Q-API-609, ADR-707, H-4145, H-4146.
+  - APK-8 in `.claude/worktrees/apk-8` (on `59e0d235c`, about 60 files changed): Q-APK-56 to Q-APK-60, Q-UI-2364 to Q-UI-2368, Q-REPO-673,
+    Q-ARCH-1347, Q-API-610, ADR-708, H-4147, H-4148.
+  - FIX-2 in `.claude/worktrees/fix-2` (on `53bf1c22b`, two files changed): a Cargo registry's `auth-required` comes from the repository's
+    visibility alone (`internal/formats/cargo/config.go`), so a public virtual repository with a member that is not public says no
+    token is needed and Cargo cannot read it; derive it from the anonymous-read decision. Q-CARGO-67, Q-REPO-674, ADR-709, H-4149.
+  - CONDA-11 in `.claude/worktrees/conda-11` (on `53bf1c22b`, nothing written yet): Q-CONDA-59 to Q-CONDA-63, Q-VULN-385, Q-SIG-511,
+    Q-REPO-675, Q-ARCH-1348, Q-API-611, ADR-710, H-4150, H-4151.
+- **Not started:** RPM-9, RPM-12 (after RPM-11), RPM-13; APK-6, APK-7, APK-10 (after APK-8); CONDA-12 (after CONDA-11), CONDA-13,
+  CONDA-14; CARGO-10. The longest paths are RPM-11 then RPM-12, APK-8 then APK-10, CONDA-11 then CONDA-12; the four e2e sets carry the
+  most risk. A UI fix still takes the next free slot.
+- **Next free identifiers:** ADR-711, Q-UI-2369, H-4152, migration 00307, Q-REPO-676, Q-ARCH-1349, Q-API-612, Q-RPM-78, Q-APK-61,
+  Q-CONDA-64, Q-CARGO-68, Q-VULN-386, Q-SIG-512, Q-HELM-43.
+- **Open with the owner's word:** the Go 1.27.5 compiler crash CONDA-10's builder met is reported upstream only on his word.
+
+
 1. **Block L**, built since 2026-12-11 ([decisions.md](decisions.md#2026-12-11--block-l-starts-now)): Hugging Face L1 landed in full on
    2026-12-11 (FULL.md L1 🟢), the OCI model artifacts L4 and Ollama L2 on 2026-12-12 (FULL.md L4 🟢, L2 🟢; L2 and L4 were this
    session's scope, [decisions.md](decisions.md#2026-12-11--ollama-and-oci-model-artifacts-in-this-session)). L3, Hugging Face's local and
@@ -1133,6 +1169,16 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   recommendation; not yet seen in a PyPI provenance).
 
 ## 3 · Findings of tests and CI
+
+- **Chain 5's run (50158385935, 910b70502, 2026-12-17):** Semantic Release published v0.336.0. `e2e (access-long)`, red on chain 4's
+  run because UI-4 renamed the link "Set up client" and the test still looked for the old name, passed with UI-5's update.
+  `e2e (npm) / leg`, red once on chain 4's run (`TestNPMReplicas`, valkey FLUSHALL, `npm login --auth-type=legacy` hung about 120 s after
+  "Username:" without a 401; the first failure in ten runs), passed. Two jobs failed and were run again when the session ended, result
+  not seen: `integration (shard b)`, whose tests passed and whose `make integration-down` failed because the runner's `seaweedfs`
+  container held a zombie process; and `e2e (bastion)`, whose two-replica volume Bastion served a warm `npm ci`, pnpm, Yarn 4 and dotnet
+  restore partly from the main installation (`TestBastion_R_BAS_049_ColdAndWarmCache/volume`, "a path the npm clients filled over
+  HTTP/1.1 reached another replica over HTTP/2 (R-BAS-033)", and `RoutingByPath`), while the bucket Bastion passed; green on the four
+  runs before, and chain 5 changed no Bastion code. If the rerun is red again, it is a fault to find, not a flake.
 
 - **Chain 53's run (49778556095, 2f8fd8c50, 2026-12-16):** every job passed; Semantic Release published v0.320.0.
 - **Chain 52's run (49768271967, da9dd4fa6, 2026-12-16):** Semantic Release published v0.319.0. `UI layout checks (fixtures and

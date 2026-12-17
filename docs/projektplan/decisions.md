@@ -5,6 +5,14 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 [decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
 An entry whose result reaches the spec moves there and is deleted here.
 
+## 2026-12-17 · Helm keeps one upstream preset, Prometheus Community
+
+The owner, looking at the upstream registries: "Helm Defaults in den Upstreams sind nicht richtig sinnvoll. Davon gibt es einfach zu
+viele und keiner davon ist richtig führend. Oder vielleicht nur kube-prometheus, der ist wirklich stark verbreitet". Offered (a) Prometheus
+Community alone, still the default, or (b) no Helm preset at all, he answered "A". Jetstack, Argo and Grafana are no longer declared; the
+reconcile of R-REPO-067 retires their preset repositories on an installation that holds them. Built by HELM-P
+([helm.md](../spec/formats/helm.md) Q-HELM-17), landing with the next chain.
+
 ## 2026-12-17 · Two gaps of the Cargo remote now; every other gap later, as one effort after the new registries
 
 The owner, asked how many gaps are open besides those the format planners and builders found: "Alle gefundenen Lücken schließen.
