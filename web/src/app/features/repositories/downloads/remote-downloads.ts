@@ -629,7 +629,7 @@ export class RemoteDownloads {
         { class: this.failure() ?? undefined, bulk: this.bulkId() ?? undefined },
         newIdempotencyKey(),
       );
-      this.notifier.status($localize`:@@downloads.retried-all:Failed downloads that wait again: ${formatCount(n)}:count:.`);
+      this.notifier.status($localize`:@@downloads.retried-all:Failed downloads that wait again:\u00a0${formatCount(n)}:count:.`);
     } catch (e) {
       this.failureToasts.alert(e);
     } finally {

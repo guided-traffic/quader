@@ -26,7 +26,7 @@ export function scopeGrants(scope: TokenScope): string {
   const grants = scope.repositories ?? [];
   return grants.length === 0
     ? $localize`:@@token-table.scope.none:No repository access`
-    : $localize`:@@token-table.scope.grants:Repository grants: ${grants.length}:count:`;
+    : $localize`:@@token-table.scope.grants:Repository grants:\u00a0${grants.length}:count:`;
 }
 
 /** "system: audit:read, policies:read": a token's system capabilities (R-AUTH-025), `list` in the language's place. */

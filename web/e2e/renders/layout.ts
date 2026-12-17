@@ -932,6 +932,29 @@ export function layoutFindings(): LayoutFinding[] {
     );
   const names = nameBoxes(stackedRows.flatMap(namedCells));
   for (const row of stackedRows) {
+    // A row's check box (a selection column, a cell of the box alone and no column's name) stands on the card's head before the
+    // name (R-UI-174, Q-UI-2355): the shared `<quader-checkbox>` took a line of its own under the token's name in Tokens of the admin
+    // area, at every width where the list stacked (2026-12-17).
+    const head = row.querySelector(':scope > th[scope="row"]');
+    if (head && shown(head)) {
+      const first = head.getBoundingClientRect().top + parseFloat(getComputedStyle(head).paddingTop);
+      const height = parseFloat(getComputedStyle(head).lineHeight);
+      const line = first + (Number.isNaN(height) ? 16 : height);
+      for (const cell of Array.from(row.cells)) {
+        if (cell === head || cell.hasAttribute('data-label') || !shown(cell) || (cell.textContent ?? '').trim() !== '') continue;
+        const boxes = cell.querySelectorAll('input[type="checkbox"]');
+        if (boxes.length !== 1 || !shown(boxes[0]!)) continue;
+        const box = boxes[0]!.getBoundingClientRect();
+        if (middle(box) > line + LINE_TOLERANCE || box.right > head.getBoundingClientRect().left + LINE_TOLERANCE) {
+          add(
+            'stacked-place',
+            cell,
+            head.textContent ?? '',
+            `the row's check box stands ${Math.round(box.top - first)} px below the top of the name's line and ${Math.round(box.left - head.getBoundingClientRect().left)} px from the name's start, not before it on the card's head`,
+          );
+        }
+      }
+    }
     const facts: {
       cell: Element;
       box: DOMRect;

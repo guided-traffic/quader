@@ -368,7 +368,7 @@ export function scopeText(s: NonNullable<ExplanationSubject['scope']>): string {
   if (s.admin) parts.push($localize`:@@token-table.scope.admin:Administrator: everything on this installation`);
   else if (s.inherit) parts.push($localize`:@@token-table.scope.inherit:All repository permissions of the owner, without administration`);
   else if (s.grants === 0) parts.push($localize`:@@token-table.scope.none:No repository access`);
-  else parts.push($localize`:@@why.scope.grants:Repository grants: ${s.grants}:count:`);
+  else parts.push($localize`:@@why.scope.grants:Repository grants:\u00a0${s.grants}:count:`);
   if (s.system.length > 0) parts.push($localize`:@@why.scope.system:system: ${s.system.join(', ')}:list:`);
   return parts.join('; ');
 }

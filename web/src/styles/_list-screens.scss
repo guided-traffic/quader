@@ -1003,8 +1003,9 @@ td.class-cell .material-icons {
       }
     }
 
-    // A row's check box (a selection column) stands at the card's start, before its name.
-    tbody tr > td:not([data-label]):has(> input[type='checkbox']:only-child) {
+    // A row's check box (a selection column) stands at the card's start, before its name: a native box or the shared one
+    // (`<quader-checkbox>`), which as a field of its own stood on a line under the token's name (Tokens of the admin area, Q-UI-2355).
+    tbody tr > td:not([data-label]):has(> :is(input[type='checkbox'], quader-checkbox):only-child) {
       flex: none;
       order: 0;
       align-self: flex-start;

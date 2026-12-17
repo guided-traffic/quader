@@ -503,7 +503,7 @@ export class RemoteCacheInvalidation {
     if (this.virtual()) return $localize`:@@repo.cache.invalidate.virtual-done:The merged metadata is invalidated.`;
     if (covered === 1) return $localize`:@@repo.cache.invalidate.done-one:The cache is invalidated: 1\u00a0cached metadata entry asks the upstream again.`;
     if (covered > 1) {
-      return $localize`:@@repo.cache.invalidate.done:The cache is invalidated: ${formatCount(covered, this.locale)}:count:\u00a0cached metadata entries ask the upstream again.`;
+      return $localize`:@@repo.cache.invalidate.done:The cache is invalidated:\u00a0${formatCount(covered, this.locale)}:count:\u00a0cached metadata entries ask the upstream again.`;
     }
     return $localize`:@@repo.cache.invalidate.done-none:The cache is invalidated.`;
   }

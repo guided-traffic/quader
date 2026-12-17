@@ -51,7 +51,7 @@ describe('Invalidate cache (R-UI-011)', () => {
     await settle(r.fixture);
     expect(r.api.cacheInvalidations).toEqual([{ ref: 'web/npmjs', body: { path: '', scope: 'all' } }]);
     expect(dialog()).toBeNull();
-    expect(r.get(Notifier).notices().map((n) => n.text)).toContain('The cache is invalidated: 12\u00a0cached metadata entries ask the upstream again.');
+    expect(r.get(Notifier).notices().map((n) => n.text)).toContain('The cache is invalidated:\u00a012\u00a0cached metadata entries ask the upstream again.');
   });
 
   it('R-UI-011 under Advanced a prefix and a scope narrow it', async () => {

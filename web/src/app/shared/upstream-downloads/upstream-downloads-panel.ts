@@ -217,7 +217,7 @@ export class UpstreamDownloadsPanel {
   }
 
   protected hiddenText(n: number): string {
-    return $localize`:@@upstream-downloads.hidden:Hidden on this device: ${n}:count:.`;
+    return $localize`:@@upstream-downloads.hidden:Hidden on this device:\u00a0${n}:count:.`;
   }
 
   protected repositoryLink(d: UpstreamDownload): readonly string[] {

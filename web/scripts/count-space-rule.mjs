@@ -1,4 +1,5 @@
-// A count never breaks away from its noun or unit (R-UI-045): "on 1 replica", "12 min", "1.0 KiB" stay on one line at any width.
+// A count never breaks away from its noun or unit, nor from the label before it (R-UI-045): "on 1 replica", "12 min", "1.0 KiB",
+// "Service accounts: 1" stay on one line at any width.
 // The space between them is a no-break space (U+00A0): `&nbsp;` in a template, `\u00a0` in a `$localize` text or in code, the
 // character itself in a German target. It holds in every place a text goes (an ICU branch, an attribute, a text of the code), it
 // is no element a translator has to keep, and it reads, copies and is found in the page as a space. Run by check-rules.mjs over
@@ -63,6 +64,14 @@ function pairs(text) {
   }));
 }
 
+/** A label and the placeholder after its colon ("Service accounts: ⟦count⟧"): the label's last word, the space, the placeholder. */
+const LABELLED = new RegExp(`(${WORD}):([ \\t\\n]+|${NBSP})(⟦[^⟧]*⟧)`, 'gu');
+
+/** The pairs of a text with the space between a label's colon and the placeholder after it. */
+function labelled(text) {
+  return [...plain(text).matchAll(LABELLED)].map((m) => ({ word: m[1], space: m[2], count: m[3] }));
+}
+
 /** The names a `$localize` text gives a placeholder that is a count: it is one before any word but a preposition or a verb. */
 const COUNT_NAMES = new Set('count n total amount number shown hidden more rest left max'.split(' '));
 
@@ -88,7 +97,7 @@ function germanNoun(word) {
  * The units of the translation source with a plain space between a count and its noun or unit: `{ id, words }`. A number before any
  * word but a preposition, a conjunction or a verb is a count; a placeholder is one before a plural noun (with up to two words between,
  * as plural-rule.mjs reads it), a unit, a capitalised word (a severity: "3 Critical") or `more`, unless its unit names no count
- * (NO_COUNT of plural-rule.mjs).
+ * (NO_COUNT of plural-rule.mjs). A placeholder named as a count after a label's colon is one too ("Service accounts: ⟦count⟧").
  * @param {string} xlf
  */
 export function brokenCounts(xlf) {
@@ -102,6 +111,10 @@ export function brokenCounts(xlf) {
         : !EN_NOT_NOUN.has(p.word.toLowerCase());
       if (count) out.push({ id, words: `${show(p.count)} ${p.word}`, count: p.count, word: p.word });
     }
+    // A label and its count never part either ("Service accounts: 1" wrapped after the colon in a German list at 1,440 px).
+    for (const p of labelled(source)) {
+      if (p.space !== NBSP && namedCount(p.count)) out.push({ id, words: `${p.word}: ${show(p.count)}`, count: p.count, word: p.word });
+    }
   }
   return out;
 }
@@ -109,7 +122,8 @@ export function brokenCounts(xlf) {
 /**
  * The units of the German file whose target has a plain space between a count and its noun or unit: a number before a capitalised
  * word, a unit or any word but a preposition, a conjunction or a verb; a placeholder before a capitalised word or a unit; and a
- * placeholder that its source keeps with its word (a no-break space after it) before any word ("3 weitere Treffer").
+ * placeholder that its source keeps with its word (a no-break space after it) before any word ("3 weitere Treffer"), or with its
+ * label's colon after any colon ("Servicekonten: ⟦count⟧").
  * @param {string} xlf
  */
 export function brokenCountsInTargets(xlf) {
@@ -125,6 +139,10 @@ export function brokenCountsInTargets(xlf) {
         ? !NO_COUNT.has(id) && (germanNoun(p.word) || (kept.has(p.count) && !DE_NOT_NOUN.has(p.word)))
         : germanNoun(p.word) || !DE_NOT_NOUN.has(p.word.toLowerCase());
       if (count) out.push({ id, words: `${show(p.count)} ${p.word}`, count: p.count, word: p.word });
+    }
+    const label = new Set(labelled(source).filter((p) => p.space === NBSP).map((p) => p.count));
+    for (const p of labelled(target)) {
+      if (p.space !== NBSP && label.has(p.count)) out.push({ id, words: `${p.word}: ${show(p.count)}`, count: p.count, word: p.word });
     }
   }
   return out;

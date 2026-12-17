@@ -242,7 +242,7 @@ describe('The tab Downloads of a remote repository', () => {
     all.click();
     await settle(fixture);
     expect(fake.calls).toContain('retry-failed web/npmjs tls -');
-    expect(status).toHaveBeenCalledWith('Failed downloads that wait again: 1.');
+    expect(status).toHaveBeenCalledWith('Failed downloads that wait again:\u00a01.');
   });
 
   it('R-CUR-005 a reader retries and cancels only the rows they started and the rows of clients and probes they may fill, and never every failed row', async () => {

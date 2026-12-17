@@ -6403,7 +6403,8 @@ Acceptance criteria:
 ### R-UI-027 · Permission policy list and editor
 Priority: **MVP** · Covers: UI-039, UI-040
 
-- List: project (none for a policy of no project), name, description, principal summary ("3 groups, 1 CI mapping"),
+- List: project (none for a policy of no project), name, description, principal summary ("Users: 2, Groups: 3", each label on one
+  line with its count, [Q-UI-2356](#q-ui-2356--a-label-and-its-count-never-part-a-no-break-space-after-the-colon)),
   resources summary, actions; filters by principal (picker), repository and project. The list of the admin area is the
   instance-wide list; a project's screen (R-UI-041) lists the project's policies.
 - Layout (Q-UI-4): one page for create and edit, no step-by-step wizard. The sections run down the
@@ -7311,7 +7312,10 @@ INV-12 makes roles, drains and Valkey MVP and INV-19 the backup job (Q-UI-7).
   "re-encryption pending" with "Re-encrypt now" for administrators (the task trigger of
   R-API-049), disabled with its reason while the rings are incompatible. The card names the next
   rotation step of R-HA-027 that the state allows, for example "No values left under 2026-04: its
-  key file can be removed."
+  key file can be removed." **Re-encrypt now** and a re-encryption's progress stand a paragraph's space under the list of key IDs
+  before them, and the list of scheduled tasks as far under its head (the heading and **Refresh**) as a card's content stands under its
+  heading: both stood against the box above them at every width
+  ([Q-UI-2357](#q-ui-2357--an-action-or-a-list-in-a-card-stands-a-paragraphs-space-under-the-box-before-it)).
 - Automatic refresh every 15 seconds with a visible pause control (WCAG 2.2.2).
 
 Acceptance criteria:
@@ -7849,7 +7853,9 @@ Priority: **MVP** · Covers: quader-only
   orders them; the noun follows the count before it, the verb its subject's count ("1 of 3 files matches"). `npm run lint` refuses a
   text of the source with a count before a plural noun and no such choice ([plural-rule.mjs](../../web/scripts/plural-rule.mjs),
   its reviewed exceptions each with the reason the count is never one).
-- A count never breaks away from its noun or unit ("on 1 replica", "12 min", "1.0 KiB" stay on one line at 390 px): the space between
+- A count never breaks away from its noun or unit ("on 1 replica", "12 min", "1.0 KiB" stay on one line at 390 px), nor from the label
+  before it ("Service accounts: 1", which wrapped after its colon in the German policies list at 1,440 px,
+  [Q-UI-2356](#q-ui-2356--a-label-and-its-count-never-part-a-no-break-space-after-the-colon)): the space between
   them is a no-break space (U+00A0), `&nbsp;` in a template, `\u00a0` in a `$localize` text and in the code that writes a value with
   its unit (`formatSize`, `durationText`, `relativeTime`), the character in a German target. It lives in the text, so it holds in an
   ICU branch, an attribute and a text of the code alike, and needs no element a translator has to keep; a screen reader, a copy and
@@ -7859,7 +7865,8 @@ Priority: **MVP** · Covers: quader-only
   |---|---|---|
   | Source (`messages.xlf`) | a number | any word but a preposition, a conjunction or a verb ("1 of 3" breaks) |
   | Source | a placeholder | a plural noun, a unit, a capitalised word ("3 Critical"), `more`; any word after one named `count`, `n`, `total` …; not where the unit names no count (`NO_COUNT` of plural-rule.mjs) |
-  | German target | a number or a placeholder | a capitalised word or a unit; any word after a placeholder its source keeps ("3 weitere Treffer") |
+  | Source | a placeholder named `count`, `n`, `total` … | the label before it, ending in a colon ("Service accounts: ⟨count⟩") |
+  | German target | a number or a placeholder | a capitalised word or a unit; any word after a placeholder its source keeps ("3 weitere Treffer"); the colon before a placeholder its source keeps with its label |
   | Code (`.ts`, `.html`) | `${…}`, `{{ … }}` | a unit (`B`, `KiB`, `ms`, `min`, `GB/h` …) or a variable named `unit` |
 - Mechanism (Q-UI-5): Angular's compile-time i18n (`@angular/localize`,
   [Angular i18n](https://angular.dev/guide/i18n)) with one build per locale, served at `/ui/en/` and
@@ -7906,7 +7913,9 @@ Acceptance criteria:
 - Lint test (`lint-rules.test.mjs`): a count before a plural noun without a choice for one is named; an ICU plural, a choice by the
   count in the code and a name before a noun pass.
 - Lint test (`lint-rules.test.mjs`): a count and its noun or unit with a plain space between them are named in the source, in a
-  German target and in the code; a no-break space, a name before a verb and "1 of 3" pass.
+  German target and in the code; a no-break space, a name before a verb and "1 of 3" pass. A label and the count after its colon with a
+  plain space are named in the source and in a German target whose source keeps them; a no-break space and a name after a colon pass
+  (`R-UI-045 a label and the count after its colon …`).
 
 ### R-UI-046 · State management with signals
 Priority: **MVP** · Covers: quader-only
@@ -10542,6 +10551,10 @@ renders, 2026-11-18).
   | Head | The row's check box where it has one, its name (`th scope="row"`: icon, name, badges, key, description), the actions menu at the head's end |
   | Lines | One per field: its column's name in a column as wide as the list's longest name, at most two fifths of a card, and its value beside it ([Q-UI-1050](#q-ui-1050--a-stacked-row-is-a-grid-of-names-and-values-one-field-a-line)); an empty field left out |
 
+  The check box stands before the name on the name's first line, a native box and the shared `<quader-checkbox>` alike; as a field of its
+  own it stood on a line under the token's name in **Tokens** of the admin area at every width where the list stacked
+  ([Q-UI-2355](#q-ui-2355--a-rows-check-box-stands-at-its-cards-head-whichever-control-draws-it)).
+
   A list may mark columns whose values say themselves as facts (`fact` of the data table): its cards are compact, the facts on one
   line without their names, the actions in the card's top end corner (R-UI-292,
   [Q-UI-2333](#q-ui-2333--the-compact-card-is-a-column-flag-of-the-data-table)); every list of repositories and the projects list do.
@@ -10576,7 +10589,9 @@ Acceptance criteria:
   apart, a line's cards as high as its highest, and in one column at 358 px; a closed expansion takes no place, an opened one the whole
   line after its card, the next card under it; no layout finding (`R-UI-174 a stacked list stands as cards side by side where two fit, in
   one column at 390 px; …`). A hovered card and a card the keyboard's focus is in have the same fill and accent frame, their cells none
-  (`R-UI-174 a card is one unit for the pointer and for the keyboard …`).
+  (`R-UI-174 a card is one unit for the pointer and for the keyboard …`). A card's check box, native or `<quader-checkbox>`, stands before
+  its name, centred on its first line; one on a line under the name is the finding `stacked-place` (`R-UI-174 a card's check box stands
+  before its name on the card's head …`).
 - Unit test: the table, its row groups, its rows and their cells carry their roles, a row the screen adds later too (`R-UI-174 the table,
   its row groups, its rows and their cells name their roles …`); the column of names is at most two fifths of a card, not of the list
   (`R-UI-174 a stacked list's column of names is at most two fifths of a card …`, `data-table.spec.ts`). A table whose stacked rows stand elsewhere and whose columns fit is the finding
@@ -43335,6 +43350,86 @@ broke at its hyphen there. A column that never wraps (an endpoint's surface) kee
 
 **Choice:** (a). The list's least width still decides when the rows stack (Q-UI-680). **Applied in the spec:** R-UI-171.
 
+### Q-UI-2355 · A row's check box stands at its card's head whichever control draws it
+
+Status: **Decided by the development agent on 2026-12-17** (package UI-8) — it stands until the owner objects. Built: the selection
+column's rule of Stacked rows in [_list-screens.scss](../../web/src/styles/_list-screens.scss), the check `stacked-place` of
+[layout.ts](../../web/e2e/renders/layout.ts).
+
+Context: a card's head holds the row's check box before its name (R-UI-174). The rule found the selection column by a native
+`<input type="checkbox">` alone; the token list draws its box with the shared `<quader-checkbox>`, so its cell was a field of its own and
+stood on a line under the name, 40 px below it, at every width where **Tokens** of the admin area stacked (1,100 px and narrower). The
+vulnerability report, with a native box, had it right. A person's own token list has no selection.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The rule knows the shared component as it knows a native box (chosen) | One selector; the style guide's check box (`<quader-checkbox>`) works in every list, the next one too | A third kind of box would need the selector again |
+| (b) The token list draws a native box | No shared change | Against the style guide's one check box; the next list with the component falls again |
+| (c) A column flag of the data table (`select: true`) marks the cell | Independent of the control | An API member for what the cell already says |
+
+**Choice:** (a). The check `stacked-place` now names a card's check box that does not stand before the name on its first line, so a list
+that draws it in another way is found in its renders. **Applied in the spec:** R-UI-174, R-UI-030.
+
+### Q-UI-2356 · A label and its count never part: a no-break space after the colon
+
+Status: **Decided by the development agent on 2026-12-17** (package UI-8) — it stands until the owner objects. Built: the texts of
+[policy-list.ts](../../web/src/app/features/permissions/policy-list.ts), [token-table.ts](../../web/src/app/shared/access/token-table.ts)
+and nine more, the German file, `brokenCounts` and `brokenCountsInTargets` of
+[count-space-rule.mjs](../../web/scripts/count-space-rule.mjs).
+
+Context: a policy's principals are "Users: 1, Groups: 1, Service accounts: 1". In the German list at 1,440 px the column (136 px) wrapped
+"Servicekonten:" / "1", and in English the card of 1,100 px and a project's policies at 1,100 px did the same. R-UI-045 keeps a count with
+its noun by a no-break space; nothing kept it with a label before it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A no-break space after the label's colon, in the text, and the lint names a plain one (chosen) | R-UI-045's mechanism: it holds in a text of the code, an attribute and a template alike, needs no element, and the lint finds it in every text; a screen reader and a copy read a space | A translator keeps the character; the lint holds the German target |
+| (b) Each "label: count" an inline box that does not wrap (`white-space: nowrap`) | Visible in the template | The summary is a string of the code, read in a status message too; an element per part, and no check |
+| (c) As before | — | A count alone at the start of a line, read as the next label's |
+
+**Choice:** (a). The lint names a placeholder called a count (`count`, `n`, `total` …) after a colon and a plain space: it found eleven
+texts, each now kept: a policy's users, groups and service accounts; a token's repository grants (the token lists and the explanation);
+the retried downloads; the invalidated cache; the findings a backup record does not keep; the upstream requests per hour; a connection
+test's stages; the downloads hidden on this device. Two counts of a template take `&nbsp;` by hand (the refused polls of a command-line
+login, the repositories a policy covers), which the lint cannot tell from another value ([H-4144](#h-4144--a-label-and-its-count-in-a-template-are-kept-by-hand)).
+A label of two words still wraps between them ("Service" / "accounts: 1"). **Applied in the spec:** R-UI-045, R-UI-027.
+
+### Q-UI-2357 · An action or a list in a card stands a paragraph's space under the box before it
+
+Status: **Decided by the development agent on 2026-12-17** (package UI-8) — it stands until the owner objects. Built:
+[system-status.html](../../web/src/app/features/system/system-status.html), [system-status.scss](../../web/src/app/features/system/system-status.scss)
+(`.job-line`), [tasks-card.ts](../../web/src/app/features/system/tasks-card.ts).
+
+Context: on the system page **Re-encrypt now** stood 0 px under the list of key IDs per replica, against its last card at 1,024 px and its
+last row in a table, at every width; a re-encryption's progress would have stood the same way. The other sections, measured at 1,440,
+1,100, 1,024, 800, 600 and 390 px: every block of a card stands 14 to 17 px under the one before it, but the scheduled tasks' list stood
+0 px under its head, whose heading gave up its margin for **Refresh** beside it. The style guide set no space between a list and an action
+after it; the page's rhythm is a paragraph's (1 em, 14 px) and a heading's. The same check found the active key ID run into its
+"(answered by …)": "dev(answered by …)", Angular dropping the space between two elements.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The button stands in a paragraph, as **Load more** of a list does, the progress with a paragraph's margins, the tasks' head with the space a heading keeps (chosen) | The page's own rhythm; the margins collapse with a paragraph after it (the reason the button is disabled) | Fixed on this page; a check would find the next one ([H-4143](#h-4143--an-action-against-the-box-above-it-is-found-by-no-check)) |
+| (b) Every data table keeps a margin under it where something follows | Every page at once | Changes the space of every list of the app and its documentation's screenshots for one page's fault |
+
+**Choice:** (a). The key ID and "(answered by …)" take the space between them (`&ngsp;`). **Applied in the spec:** R-UI-038.
+
+### Q-UI-2358 · Which of the three faults a check finds
+
+Status: **Decided by the development agent on 2026-12-17** (package UI-8) — it stands until the owner objects. Built: the check
+`stacked-place` of [layout.ts](../../web/e2e/renders/layout.ts), the lint of [count-space-rule.mjs](../../web/scripts/count-space-rule.mjs).
+
+Context: the three faults were seen in the renders of UI-7, not found by their checks. A check is worth adding where it is cheap and would
+have failed here.
+
+| Fault | Check | Why |
+|---|---|---|
+| A card's check box under the name | `stacked-place` names it (about 20 lines, one more walk of the stacked rows it reads already) | Fails on **Tokens** of the admin area before the fix, at every width where it stacks |
+| A count parted from its label | The lint of R-UI-045 names a count placeholder after a colon (a few lines, no stack) | Fails on eleven texts before the fix, "Service accounts" among them |
+| An action against the box above it | None | A rule for the space every pair of blocks must keep has no cheap form: a list's head, a field and its hint and a joined button stand against each other on purpose ([H-4143](#h-4143--an-action-against-the-box-above-it-is-found-by-no-check)) |
+
+**Choice:** the two checks of the table. **Applied in the spec:** R-UI-174, R-UI-045.
+
 ### Q-API-600 · The signing keys and the index state carry Alpine's RSA keys and directories
 
 Status: **Decided by the development agent on 2026-12-17** (package APK-3) — it stands until the owner objects. Built:
@@ -43878,6 +43973,20 @@ the walk `page-loads` (the Profile page) and the page state of `loading-states` 
 by the one rule of `_spinner.scss` and not pictured. Live where a screen puts its load of page size deeper than two hosts below the panel
 (in a section or a wrapper of its own): the load then stays at its place's top; none of the 41 does today. What makes it real is a screen
 built so later.
+
+### H-4143 · An action against the box above it is found by no check
+
+Stage: R-UI-038, R-UI-176, [Q-UI-2357](#q-ui-2357--an-action-or-a-list-in-a-card-stands-a-paragraphs-space-under-the-box-before-it),
+Q-UI-2358. **Re-encrypt now** stood 0 px under the list before it on the system page, found by eye in a render and measured by a script of
+the package, not by a check of the renders: no check knows which blocks must keep a space between them. Dormant on the system page; live
+wherever a screen puts a button or a box without margins right after a list or a card; what makes it real is the next screen built so.
+
+### H-4144 · A label and its count in a template are kept by hand
+
+Stage: R-UI-045, [Q-UI-2356](#q-ui-2356--a-label-and-its-count-never-part-a-no-break-space-after-the-colon). The lint knows a count
+only by the name of a `$localize` placeholder (`count`, `n`, `total` …); a template's interpolation is `INTERPOLATION` whatever it holds,
+so "Refused polls:&nbsp;{{ … }}" and "Repositories covered now:&nbsp;{{ … }}" keep their no-break space by hand. Live for every new
+template text of a label and a count; what makes it real is such a text written with a plain space, in a cell narrow enough to wrap there.
 
 ### H-2570 · A dependency a remote has not cached yet is text, though the client would find it
 

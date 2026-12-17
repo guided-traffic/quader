@@ -580,6 +580,43 @@ test.describe('a stacked list stands as cards side by side (R-UI-174)', () => {
     expect(after.cards[1]!.top).toBeGreaterThanOrEqual(expansion.bottom);
   });
 
+  // Two tokens of a list with a selection column, as the token list builds it: the box a native input or the shared component.
+  const selectable = (box: 'input' | 'component'): string =>
+    `<div class="quader-data-table stacked" style="inline-size: 358px"><div class="table-frame"><div class="table-scroll"><table class="data"><tbody>
+     ${[1, 2]
+       .map(
+         (i) => `<tr class="card">
+       <td class="sel">${
+         box === 'input'
+           ? `<input type="checkbox" id="box-${i}" aria-label="Select token-${i}">`
+           : `<quader-checkbox style="display: block"><label class="check-row"><input type="checkbox" id="box-${i}" aria-label="Select token-${i}"><span></span></label></quader-checkbox>`
+       }</td>
+       <th scope="row" class="wrap-name"><span id="name-${i}">token-${i}</span><code translate="no" class="secondary token-hint">qdr_pat_Bf${i}</code></th>
+       <td data-label="Scope">All repository permissions of the owner</td>
+       <td data-label="Expires">in 4 weeks</td>
+     </tr>`,
+       )
+       .join('')}
+     </tbody></table></div></div></div>`;
+
+  test("R-UI-174 a card's check box stands before its name on the card's head, a native box and the shared component alike; one on a line under the name is found", async ({
+    page,
+  }) => {
+    for (const box of ['input', 'component'] as const) {
+      const found = await check(page, selectable(box), '', true);
+      expect(found, `${box}: ${describe(found)}`).toEqual([]);
+      const at = await middles(page, '#box-1', '#name-1', 'tr.card');
+      expect(Math.abs(at.box - at.text), box).toBeLessThanOrEqual(1);
+      const apart = await page.evaluate(
+        () => document.querySelector('#name-1')!.getBoundingClientRect().left - document.querySelector('#box-1')!.getBoundingClientRect().right,
+      );
+      expect(apart, box).toBeGreaterThan(0);
+    }
+    // The cell as a field of its own, as the rule left the shared component before 2026-12-17.
+    const under = await check(page, selectable('component'), '.quader-data-table.stacked table.data tbody tr > td.sel { order: 2 !important; flex: 1 1 100% !important; }', true);
+    expect(only(under, 'stacked-place').map((f) => f.detail)).toEqual([expect.stringMatching(/^the row's check box stands \d+ px below/)]);
+  });
+
   test('R-UI-174 a card is one unit for the pointer and for the keyboard: its fill and frame, its cells clear', async ({ page, browserName }) => {
     await check(page, cards(800), '', true);
     const look = (): Promise<{ fill: string; frame: string; cells: string[]; plain: string }> =>

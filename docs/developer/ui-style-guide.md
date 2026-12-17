@@ -117,7 +117,9 @@ side bar (**Tokens**). The description is one sentence, the header's `descriptio
 - **A cell without a value** is `<quader-no-value />`: the en dash, heard as "None", never an empty cell and never a bare "–"
   ([Q-UI-561](../spec/api-and-ui.md#q-ui-561--a-cell-without-a-value-is-the-en-dash-heard-as-none)).
 - **A count or a size** stands at its column's end: `numeric: true` in a data table, `num` on a raw table's header and cells
-  ([Q-UI-574](../spec/api-and-ui.md#q-ui-574--a-count-or-a-size-stands-at-its-columns-end)).
+  ([Q-UI-574](../spec/api-and-ui.md#q-ui-574--a-count-or-a-size-stands-at-its-columns-end)). A count after its label keeps it: a
+  no-break space after the colon, `\u00a0` in a `$localize` text ("Service accounts:\u00a0${n}"), `&nbsp;` in a template
+  ([Q-UI-2356](../spec/api-and-ui.md#q-ui-2356--a-label-and-its-count-never-part-a-no-break-space-after-the-colon)).
 - **A package format is its icon and its name**, never the icon alone: `<quader-format-icon [format]>` beside the display name,
   sized by the place's `font-size` (20 px in a list, 16 px in a badge, 32 px on a tile). The one exception leads a repository's row:
   `<quader-format-mark [format] [name]>`, 32 px before the key, an image named by the format with the name as its tooltip (R-UI-020). The icon is the format owner's logo
@@ -200,7 +202,7 @@ side bar (**Tokens**). The description is one sentence, the header's `descriptio
 
   | Part of a card | Holds |
   |---|---|
-  | Head | The row's check box where it has one, its name (`th scope="row"`: icon, name, badges, key, description), the actions menu at its end |
+  | Head | The row's check box where it has one (a native box or `<quader-checkbox>`, before the name on its first line, [Q-UI-2355](../spec/api-and-ui.md#q-ui-2355--a-rows-check-box-stands-at-its-cards-head-whichever-control-draws-it)), its name (`th scope="row"`: icon, name, badges, key, description), the actions menu at its end |
   | Lines | One per field: the column's name in a column as wide as the list's longest name (at most two fifths of a card, never narrower than its longest word, [Q-UI-1068](../spec/api-and-ui.md#q-ui-1068--a-stacked-rows-column-name-wraps-between-its-words-never-inside-one)), the value beside it; an empty field ("–") left out ([Q-UI-1050](../spec/api-and-ui.md#q-ui-1050--a-stacked-row-is-a-grid-of-names-and-values-one-field-a-line)) |
 
   **The compact card** (opt-in, the owner, 2026-12-17: "Und wir bauen auch B1, für den Fall das für C zu wenig Platz ist und wir Karten
@@ -239,6 +241,9 @@ side bar (**Tokens**). The description is one sentence, the header's `descriptio
   ([Q-UI-565](../spec/api-and-ui.md#q-ui-565--an-empty-list-says-there-is-none-yet-a-filtered-one-that-nothing-matches-and-its-action-stands-once-in-the-header),
   revising [Q-UI-309](../spec/api-and-ui.md#q-ui-309--an-empty-list-or-region-is-a-sentence-and-the-action-that-fills-it-without-a-frame)).
   The data table shows it with its `emptyText`.
+- **An action after a list** (a button under a table or its cards) stands in a paragraph of its own, a paragraph's space under the
+  list, as the data table's **Load more** does; a box of the page there (a job's progress) takes a paragraph's margins
+  ([Q-UI-2357](../spec/api-and-ui.md#q-ui-2357--an-action-or-a-list-in-a-card-stands-a-paragraphs-space-under-the-box-before-it)).
 - **A line of facts** (a source line; never the properties of a list's row, which are columns) separates them with one middle dot, the same space
   on both sides, in the muted colour: `.dot-separated` around its parts, `.dot-before` on one part ([_controls.scss](../../web/src/styles/_controls.scss)).
   Where such a line wraps, no line starts with a dot.

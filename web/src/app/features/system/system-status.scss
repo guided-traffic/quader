@@ -228,3 +228,9 @@ td {
 .limits {
   margin-block: var(--quader-space-4);
 }
+
+// A re-encryption's progress stands apart from the list above it as a paragraph does (Q-UI-2357): as a box without margins it stood
+// against the list's last row or card, as **Re-encrypt now** did.
+.job-line {
+  margin-block: 1em;
+}

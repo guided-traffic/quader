@@ -103,10 +103,13 @@ import { Busy } from '../../shared/ui/busy';
     </section>
   `,
   styles: `
+    /* The head stands as far above the list as every card's heading does (Q-UI-2357): with the heading's margin taken off for the
+       Refresh button beside it, the list stood against the head. */
     .head {
       display: flex;
       align-items: center;
       justify-content: space-between;
+      margin-block-end: var(--quader-space-4);
     }
     .head h2 {
       margin: 0;

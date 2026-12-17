@@ -172,7 +172,7 @@
             <quader-loading [inline]="true" [status]="false" i18n="@@policy.covers-checking">Checking which repositories are covered.</quader-loading>
           } @else if (validation()) {
             <span class="material-icons" aria-hidden="true">inventory_2</span>
-            <ng-container i18n="@@policy.covers">Repositories covered now: {{ covers().length }}</ng-container>
+            <ng-container i18n="@@policy.covers">Repositories covered now:&nbsp;{{ covers().length }}</ng-container>
           }
         </p>
 

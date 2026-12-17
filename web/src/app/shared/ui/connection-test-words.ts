@@ -262,7 +262,7 @@ export function headingText(run: ConnectionTestRun): string {
   const stage = result.stages[failed];
   if (stage !== undefined)
     return $localize`:@@conntest.heading.failed:Failed at stage ${failed + 1}:at: of ${total}:total:: ${stageTitle(stage.name)}:stage:`;
-  return $localize`:@@conntest.heading.passed:The connection works: ${total}:total:\u00a0stages passed`;
+  return $localize`:@@conntest.heading.passed:The connection works:\u00a0${total}:total:\u00a0stages passed`;
 }
 
 /** The report **Copy report** copies: the heading, the time, then every stage with its facts, its reason and its exchange. */

@@ -22321,8 +22321,8 @@
         <note category="location">src/app/features/cli-login/cli-login.html:96,98</note>
       </notes>
       <segment>
-        <source> Refused polls: <ph id="0" equiv="INTERPOLATION" disp="{{ l.refusedPolls.count }}"/>, the last at <ph id="1" equiv="INTERPOLATION_1" disp="{{ l.refusedPolls.lastAt | time }}"/> </source>
-        <target> Abgewiesene Abfragen: <ph id="0" equiv="INTERPOLATION" disp="{{ l.refusedPolls.count }}"/>, die letzte am <ph id="1" equiv="INTERPOLATION_1" disp="{{ l.refusedPolls.lastAt | time }}"/> </target>
+        <source> Refused polls: <ph id="0" equiv="INTERPOLATION" disp="{{ l.refusedPolls.count }}"/>, the last at <ph id="1" equiv="INTERPOLATION_1" disp="{{ l.refusedPolls.lastAt | time }}"/> </source>
+        <target> Abgewiesene Abfragen: <ph id="0" equiv="INTERPOLATION" disp="{{ l.refusedPolls.count }}"/>, die letzte am <ph id="1" equiv="INTERPOLATION_1" disp="{{ l.refusedPolls.lastAt | time }}"/> </target>
       </segment>
     </unit>
     <unit id="cli-login.refused.text">
@@ -23023,7 +23023,7 @@
         <note category="location">src/app/features/system/backups/backups-page.ts:133</note>
         <note category="location">src/app/features/system/backups/backups-page.ts:194</note>
         <note category="location">src/app/features/system/job-table.ts:153</note>
-        <note category="location">src/app/features/system/tasks-card.ts:123</note>
+        <note category="location">src/app/features/system/tasks-card.ts:126</note>
         <note category="location">src/app/views/files/folder-view.ts:241</note>
         <note category="location">src/app/views/packages/package-detail-view.ts:342</note>
         <note category="location">src/app/views/packages/package-table.ts:169</note>
@@ -33043,8 +33043,8 @@
         <note category="location">src/app/features/permissions/explanation-words.ts:371</note>
       </notes>
       <segment>
-        <source>Repository grants: <ph id="0" equiv="count" disp="s.grants"/></source>
-        <target>Repository-Berechtigungen: <ph id="0" equiv="count" disp="s.grants"/></target>
+        <source>Repository grants: <ph id="0" equiv="count" disp="s.grants"/></source>
+        <target>Repository-Berechtigungen: <ph id="0" equiv="count" disp="s.grants"/></target>
       </segment>
     </unit>
     <unit id="why.scope.system">
@@ -33539,8 +33539,8 @@
         <note category="location">src/app/features/permissions/policy-editor.html:175,176</note>
       </notes>
       <segment>
-        <source>Repositories covered now: <ph id="0" equiv="INTERPOLATION" disp="{{ covers().length }}"/></source>
-        <target>Derzeit abgedeckte Repositories: <ph id="0" equiv="INTERPOLATION" disp="{{ covers().length }}"/></target>
+        <source>Repositories covered now: <ph id="0" equiv="INTERPOLATION" disp="{{ covers().length }}"/></source>
+        <target>Derzeit abgedeckte Repositories: <ph id="0" equiv="INTERPOLATION" disp="{{ covers().length }}"/></target>
       </segment>
     </unit>
     <unit id="policy.project-repos">
@@ -34317,8 +34317,8 @@
         <note category="location">src/app/features/permissions/policy-list.ts:29</note>
       </notes>
       <segment>
-        <source>Users: <ph id="0" equiv="count" disp="count.user"/></source>
-        <target>Benutzer: <ph id="0" equiv="count" disp="count.user"/></target>
+        <source>Users: <ph id="0" equiv="count" disp="count.user"/></source>
+        <target>Benutzer: <ph id="0" equiv="count" disp="count.user"/></target>
       </segment>
     </unit>
     <unit id="policies.sum.groups">
@@ -34326,8 +34326,8 @@
         <note category="location">src/app/features/permissions/policy-list.ts:30</note>
       </notes>
       <segment>
-        <source>Groups: <ph id="0" equiv="count" disp="count.group"/></source>
-        <target>Gruppen: <ph id="0" equiv="count" disp="count.group"/></target>
+        <source>Groups: <ph id="0" equiv="count" disp="count.group"/></source>
+        <target>Gruppen: <ph id="0" equiv="count" disp="count.group"/></target>
       </segment>
     </unit>
     <unit id="policies.sum.sas">
@@ -34335,8 +34335,8 @@
         <note category="location">src/app/features/permissions/policy-list.ts:31</note>
       </notes>
       <segment>
-        <source>Service accounts: <ph id="0" equiv="count" disp="count.sa"/></source>
-        <target>Servicekonten: <ph id="0" equiv="count" disp="count.sa"/></target>
+        <source>Service accounts: <ph id="0" equiv="count" disp="count.sa"/></source>
+        <target>Servicekonten: <ph id="0" equiv="count" disp="count.sa"/></target>
       </segment>
     </unit>
     <unit id="policies.empty-none">
@@ -45095,8 +45095,8 @@
         <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:632</note>
       </notes>
       <segment>
-        <source>Failed downloads that wait again: <ph id="0" equiv="count" disp="formatCount(n)"/>.</source>
-        <target>Fehlgeschlagene Downloads, die wieder warten: <ph id="0" equiv="count" disp="formatCount(n)"/>.</target>
+        <source>Failed downloads that wait again: <ph id="0" equiv="count" disp="formatCount(n)"/>.</source>
+        <target>Fehlgeschlagene Downloads, die wieder warten: <ph id="0" equiv="count" disp="formatCount(n)"/>.</target>
       </segment>
     </unit>
     <unit id="downloads.bulk.cancelled">
@@ -47520,8 +47520,8 @@
         <note category="location">src/app/features/repositories/remote-cache.ts:506</note>
       </notes>
       <segment>
-        <source>The cache is invalidated: <ph id="0" equiv="count" disp="formatCount(covered, this.locale)"/> cached metadata entries ask the upstream again.</source>
-        <target>Der Cache ist invalidiert: <ph id="0" equiv="count" disp="formatCount(covered, this.locale)"/> Metadateneinträge im Cache fragen den Upstream erneut.</target>
+        <source>The cache is invalidated: <ph id="0" equiv="count" disp="formatCount(covered, this.locale)"/> cached metadata entries ask the upstream again.</source>
+        <target>Der Cache ist invalidiert: <ph id="0" equiv="count" disp="formatCount(covered, this.locale)"/> Metadateneinträge im Cache fragen den Upstream erneut.</target>
       </segment>
     </unit>
     <unit id="repo.cache.invalidate.done-none">
@@ -76256,8 +76256,8 @@
         <note category="location">src/app/features/system/backups/backups-page.ts:337</note>
       </notes>
       <segment>
-        <source>Findings the record does not keep: <ph id="0" equiv="count" disp="n"/>. quader backup verify prints every one.</source>
-        <target>Befunde, die das Ergebnis nicht aufbewahrt: <ph id="0" equiv="count" disp="n"/>. quader backup verify gibt jeden aus.</target>
+        <source>Findings the record does not keep: <ph id="0" equiv="count" disp="n"/>. quader backup verify prints every one.</source>
+        <target>Befunde, die das Ergebnis nicht aufbewahrt: <ph id="0" equiv="count" disp="n"/>. quader backup verify gibt jeden aus.</target>
       </segment>
     </unit>
     <unit id="backups.copy-result">
@@ -78169,7 +78169,7 @@
     </unit>
     <unit id="system.keys.answered-by">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:458,460</note>
+        <note category="location">src/app/features/system/system-status.html:457,459</note>
       </notes>
       <segment>
         <source>(answered by <ph id="0" equiv="INTERPOLATION" disp="{{ e.answeredBy }}"/>)</source>
@@ -78178,7 +78178,7 @@
     </unit>
     <unit id="system.keys.compatible">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:464,466</note>
+        <note category="location">src/app/features/system/system-status.html:463,465</note>
       </notes>
       <segment>
         <source>Key rings are compatible.</source>
@@ -78187,7 +78187,7 @@
     </unit>
     <unit id="system.keys.incompatible">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:468,472</note>
+        <note category="location">src/app/features/system/system-status.html:467,471</note>
       </notes>
       <segment>
         <source>Key rings are not compatible: a value sealed by one replica cannot be opened by another.</source>
@@ -78196,7 +78196,7 @@
     </unit>
     <unit id="system.keys.canary.ok">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:483,484</note>
+        <note category="location">src/app/features/system/system-status.html:482,483</note>
       </notes>
       <segment>
         <source>OK</source>
@@ -78205,7 +78205,7 @@
     </unit>
     <unit id="system.keys.canary.failed">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:489,491</note>
+        <note category="location">src/app/features/system/system-status.html:488,490</note>
       </notes>
       <segment>
         <source>Failed</source>
@@ -78214,7 +78214,7 @@
     </unit>
     <unit id="system.keys.canary.absent">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:495,497</note>
+        <note category="location">src/app/features/system/system-status.html:494,496</note>
       </notes>
       <segment>
         <source>Absent</source>
@@ -78223,7 +78223,7 @@
     </unit>
     <unit id="system.keys.status.active">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:505,507</note>
+        <note category="location">src/app/features/system/system-status.html:504,506</note>
       </notes>
       <segment>
         <source>Active</source>
@@ -78232,7 +78232,7 @@
     </unit>
     <unit id="system.keys.status.pending">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:511,513</note>
+        <note category="location">src/app/features/system/system-status.html:510,512</note>
       </notes>
       <segment>
         <source>Re-encryption pending</source>
@@ -78241,7 +78241,7 @@
     </unit>
     <unit id="system.keys.status.unused">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:516,518</note>
+        <note category="location">src/app/features/system/system-status.html:515,517</note>
       </notes>
       <segment>
         <source>No values left under this key: its key file can be removed.</source>
@@ -78250,7 +78250,7 @@
     </unit>
     <unit id="system.keys.replicas.heading">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:525,526</note>
+        <note category="location">src/app/features/system/system-status.html:524,525</note>
       </notes>
       <segment>
         <source>Key IDs per replica</source>
@@ -78259,7 +78259,7 @@
     </unit>
     <unit id="system.keys.replicas.missing">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:541</note>
+        <note category="location">src/app/features/system/system-status.html:540</note>
       </notes>
       <segment>
         <source>Lacks</source>
@@ -78268,7 +78268,7 @@
     </unit>
     <unit id="system.keys.replicas.complete">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:546,548</note>
+        <note category="location">src/app/features/system/system-status.html:545,547</note>
       </notes>
       <segment>
         <source>Complete</source>
@@ -78277,7 +78277,7 @@
     </unit>
     <unit id="system.keys.step.incompatible">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:559,563</note>
+        <note category="location">src/app/features/system/system-status.html:558,562</note>
       </notes>
       <segment>
         <source>Next step: give every replica the key files it lacks. Re-encryption stays disabled until all rings hold the same key IDs.</source>
@@ -78286,7 +78286,7 @@
     </unit>
     <unit id="system.keys.step.reencrypt">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:568,572</note>
+        <note category="location">src/app/features/system/system-status.html:567,571</note>
       </notes>
       <segment>
         <source>Next step: re-encrypt the values that are still sealed under an old key ID.</source>
@@ -78295,7 +78295,7 @@
     </unit>
     <unit id="system.keys.step.remove">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:576,579</note>
+        <note category="location">src/app/features/system/system-status.html:575,578</note>
       </notes>
       <segment>
         <source>Next step: no values are left under an old key ID, so its key file can be removed from every replica.</source>
@@ -78304,7 +78304,7 @@
     </unit>
     <unit id="system.keys.last">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:585,586</note>
+        <note category="location">src/app/features/system/system-status.html:584,585</note>
       </notes>
       <segment>
         <source>Last re-encryption</source>
@@ -78313,7 +78313,7 @@
     </unit>
     <unit id="system.keys.reencrypt">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:606,608</note>
+        <note category="location">src/app/features/system/system-status.html:607,609</note>
       </notes>
       <segment>
         <source> Re-encrypt now </source>
@@ -78322,7 +78322,7 @@
     </unit>
     <unit id="system.keys.reencrypt-reason">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:610,614</note>
+        <note category="location">src/app/features/system/system-status.html:612,616</note>
       </notes>
       <segment>
         <source> Disabled while the key rings are not compatible. </source>
@@ -78331,7 +78331,7 @@
     </unit>
     <unit id="system.keys.loading">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:615,619</note>
+        <note category="location">src/app/features/system/system-status.html:617,621</note>
       </notes>
       <segment>
         <source>Loading the key rings.</source>
@@ -78340,7 +78340,7 @@
     </unit>
     <unit id="system.jobs.heading">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:622,623</note>
+        <note category="location">src/app/features/system/system-status.html:624,625</note>
       </notes>
       <segment>
         <source>Recent jobs</source>
@@ -78349,7 +78349,7 @@
     </unit>
     <unit id="jobs.empty-recent">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:627,629</note>
+        <note category="location">src/app/features/system/system-status.html:629,631</note>
       </notes>
       <segment>
         <source>No job has run yet.</source>
@@ -78358,7 +78358,7 @@
     </unit>
     <unit id="system.jobs.loading">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:636,639</note>
+        <note category="location">src/app/features/system/system-status.html:638,641</note>
       </notes>
       <segment>
         <source>Loading the recent jobs.</source>
@@ -78702,7 +78702,7 @@
     </unit>
     <unit id="tasks.caption">
       <notes>
-        <note category="location">src/app/features/system/tasks-card.ts:117</note>
+        <note category="location">src/app/features/system/tasks-card.ts:120</note>
       </notes>
       <segment>
         <source>Maintenance tasks</source>
@@ -78711,7 +78711,7 @@
     </unit>
     <unit id="tasks.col.name">
       <notes>
-        <note category="location">src/app/features/system/tasks-card.ts:119</note>
+        <note category="location">src/app/features/system/tasks-card.ts:122</note>
       </notes>
       <segment>
         <source>Task</source>
@@ -78720,7 +78720,7 @@
     </unit>
     <unit id="tasks.col.schedule">
       <notes>
-        <note category="location">src/app/features/system/tasks-card.ts:120</note>
+        <note category="location">src/app/features/system/tasks-card.ts:123</note>
       </notes>
       <segment>
         <source>Schedule (UTC)</source>
@@ -78729,7 +78729,7 @@
     </unit>
     <unit id="tasks.col.next">
       <notes>
-        <note category="location">src/app/features/system/tasks-card.ts:121</note>
+        <note category="location">src/app/features/system/tasks-card.ts:124</note>
       </notes>
       <segment>
         <source>Next run</source>
@@ -78738,7 +78738,7 @@
     </unit>
     <unit id="tasks.col.last">
       <notes>
-        <note category="location">src/app/features/system/tasks-card.ts:122</note>
+        <note category="location">src/app/features/system/tasks-card.ts:125</note>
       </notes>
       <segment>
         <source>Last run</source>
@@ -78747,7 +78747,7 @@
     </unit>
     <unit id="tasks.run.label">
       <notes>
-        <note category="location">src/app/features/system/tasks-card.ts:150</note>
+        <note category="location">src/app/features/system/tasks-card.ts:153</note>
       </notes>
       <segment>
         <source>Run now: task <ph id="0" equiv="name" disp="name"/></source>
@@ -78756,7 +78756,7 @@
     </unit>
     <unit id="tasks.started">
       <notes>
-        <note category="location">src/app/features/system/tasks-card.ts:164</note>
+        <note category="location">src/app/features/system/tasks-card.ts:167</note>
       </notes>
       <segment>
         <source>Task <ph id="0" equiv="name" disp="task.name"/> queued. A worker replica runs it.</source>
@@ -81444,8 +81444,8 @@
         <note category="location">src/app/features/usage/limit-explain.ts:262</note>
       </notes>
       <segment>
-        <source><ph id="0" equiv="amount" disp="amount"/> from the upstream, upstream requests per hour: <ph id="1" equiv="count" disp="count"/></source>
-        <target><ph id="0" equiv="amount" disp="amount"/> aus dem Upstream, Upstream-Anfragen pro Stunde: <ph id="1" equiv="count" disp="count"/></target>
+        <source><ph id="0" equiv="amount" disp="amount"/> from the upstream, upstream requests per hour: <ph id="1" equiv="count" disp="count"/></source>
+        <target><ph id="0" equiv="amount" disp="amount"/> aus dem Upstream, Upstream-Anfragen pro Stunde: <ph id="1" equiv="count" disp="count"/></target>
       </segment>
     </unit>
     <unit id="profile.usage.description">
@@ -88579,8 +88579,8 @@
         <note category="location">src/app/shared/access/token-table.ts:29</note>
       </notes>
       <segment>
-        <source>Repository grants: <ph id="0" equiv="count" disp="grants.length"/></source>
-        <target>Repository-Freigaben: <ph id="0" equiv="count" disp="grants.length"/></target>
+        <source>Repository grants: <ph id="0" equiv="count" disp="grants.length"/></source>
+        <target>Repository-Berechtigungen: <ph id="0" equiv="count" disp="grants.length"/></target>
       </segment>
     </unit>
     <unit id="token-table.scope.system">
@@ -94234,8 +94234,8 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:265</note>
       </notes>
       <segment>
-        <source>The connection works: <ph id="0" equiv="total" disp="total"/> stages passed</source>
-        <target>Die Verbindung funktioniert: <ph id="0" equiv="total" disp="total"/> Stufen bestanden</target>
+        <source>The connection works: <ph id="0" equiv="total" disp="total"/> stages passed</source>
+        <target>Die Verbindung funktioniert: <ph id="0" equiv="total" disp="total"/> Stufen bestanden</target>
       </segment>
     </unit>
     <unit id="conntest.running">
@@ -95533,8 +95533,8 @@
         <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.ts:220</note>
       </notes>
       <segment>
-        <source>Hidden on this device: <ph id="0" equiv="count" disp="n"/>.</source>
-        <target>Auf diesem Gerät ausgeblendet: <ph id="0" equiv="count" disp="n"/>.</target>
+        <source>Hidden on this device: <ph id="0" equiv="count" disp="n"/>.</source>
+        <target>Auf diesem Gerät ausgeblendet: <ph id="0" equiv="count" disp="n"/>.</target>
       </segment>
     </unit>
     <unit id="vuln.grade.prefix">

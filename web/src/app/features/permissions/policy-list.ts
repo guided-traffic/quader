@@ -26,9 +26,9 @@ export function principalSummary(policy: Pick<PermissionPolicy, 'entries'>): str
     else if (e.principal.startsWith('sa:')) count.sa++;
   }
   const parts: string[] = [];
-  if (count.user) parts.push($localize`:@@policies.sum.users:Users: ${count.user}:count:`);
-  if (count.group) parts.push($localize`:@@policies.sum.groups:Groups: ${count.group}:count:`);
-  if (count.sa) parts.push($localize`:@@policies.sum.sas:Service accounts: ${count.sa}:count:`);
+  if (count.user) parts.push($localize`:@@policies.sum.users:Users:\u00a0${count.user}:count:`);
+  if (count.group) parts.push($localize`:@@policies.sum.groups:Groups:\u00a0${count.group}:count:`);
+  if (count.sa) parts.push($localize`:@@policies.sum.sas:Service accounts:\u00a0${count.sa}:count:`);
   return parts.join(', ');
 }
 

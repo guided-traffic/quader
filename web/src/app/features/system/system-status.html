@@ -453,8 +453,7 @@
   } @else if (valueOf(encryption); as e) {
     <p>
       <ng-container i18n="@@system.keys.active">Active key ID</ng-container>:
-      <code translate="no">{{ e.activeKeyId }}</code>
-      <span class="answered" i18n="@@system.keys.answered-by"
+      <code translate="no">{{ e.activeKeyId }}</code>&ngsp;<span class="answered" i18n="@@system.keys.answered-by"
         >(answered by {{ e.answeredBy }})</span
       >
     </p>
@@ -596,15 +595,18 @@
       </div>
     }
     @if (canReencrypt()) {
-      <button quaderBusy class="btn btn-confirm"
-        type="button"
-        [disabled]="reencrypting() || !e.ringsCompatible || reencryptJob() !== null"
-        [attr.aria-describedby]="e.ringsCompatible ? null : 'reencrypt-reason'"
-        (click)="reencrypt()"
-        i18n="@@system.keys.reencrypt"
-      >
-        Re-encrypt now
-      </button>
+      <!-- The action stands a paragraph's space under the list before it, as Load more does (Q-UI-2357). -->
+      <p>
+        <button quaderBusy class="btn btn-confirm"
+          type="button"
+          [disabled]="reencrypting() || !e.ringsCompatible || reencryptJob() !== null"
+          [attr.aria-describedby]="e.ringsCompatible ? null : 'reencrypt-reason'"
+          (click)="reencrypt()"
+          i18n="@@system.keys.reencrypt"
+        >
+          Re-encrypt now
+        </button>
+      </p>
       @if (!e.ringsCompatible) {
         <p id="reencrypt-reason" i18n="@@system.keys.reencrypt-reason">
           Disabled while the key rings are not compatible.

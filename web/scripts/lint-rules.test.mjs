@@ -361,6 +361,28 @@ test('R-UI-045 a German target keeps a count with its noun: a capitalised noun, 
   );
 });
 
+test('R-UI-045 a label and the count after its colon with a plain space between them are named, in the source and in a German target that its source keeps', () => {
+  const ph = (id, name) => `<ph id="${id}" equiv="${name}" disp="${name}"/>`;
+  const source = xliff('', [
+    ['parted', 'src/a.ts:1', `Service accounts: ${ph('0', 'count')}`],
+    ['kept', 'src/b.ts:1', `Service accounts:${NBSP}${ph('0', 'count')}`],
+    ['name', 'src/c.ts:1', `Rule: ${ph('0', 'subject')}`],
+  ]);
+  assert.deepEqual(
+    brokenCounts(source).map((f) => `${f.id}: ${f.words}`),
+    ['parted: accounts: {count}'],
+  );
+  const german = xliff('de', [
+    ['parted', 'src/a.ts:1', `Service accounts:${NBSP}${ph('0', 'count')}`, `Servicekonten: ${ph('0', 'count')}`],
+    ['kept', 'src/b.ts:1', `Service accounts:${NBSP}${ph('0', 'count')}`, `Servicekonten:${NBSP}${ph('0', 'count')}`],
+    ['name', 'src/c.ts:1', `Rule: ${ph('0', 'subject')}`, `Regel: ${ph('0', 'subject')}`],
+  ]);
+  assert.deepEqual(
+    brokenCountsInTargets(german).map((f) => `${f.id}: ${f.words}`),
+    ['parted: Servicekonten: {count}'],
+  );
+});
+
 test('R-UI-045 a value and its unit in code with a plain space between them are named; a no-break space and a comment pass', () => {
   const code = [
     'return `${formatNumber(bytes, locale)} B`;',

@@ -334,7 +334,7 @@ export class BackupsPage {
 
   protected unstoredText(v: BackupVerification): string {
     const n = grouped(this.unstoredFindings(v));
-    return $localize`:@@backups.verifications.unstored:Findings the record does not keep: ${n}:count:. quader backup verify prints every one.`;
+    return $localize`:@@backups.verifications.unstored:Findings the record does not keep:\u00a0${n}:count:. quader backup verify prints every one.`;
   }
 
   protected verificationDuration(v: BackupVerification): string {

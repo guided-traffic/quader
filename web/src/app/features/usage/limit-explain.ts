@@ -259,6 +259,6 @@ export class LimitExplain {
   protected ceilingText(bytes: number | null, requests: number | null): string {
     const amount = limitText('uncachedBytesPerHour', bytes, this.locale);
     const count = requests === null ? $localize`:@@limits.unlimited:Unlimited` : formatCount(requests, this.locale);
-    return $localize`:@@explain.ceiling-text:${amount}:amount: from the upstream, upstream requests per hour: ${count}:count:`;
+    return $localize`:@@explain.ceiling-text:${amount}:amount: from the upstream, upstream requests per hour:\u00a0${count}:count:`;
   }
 }
