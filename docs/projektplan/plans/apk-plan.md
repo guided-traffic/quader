@@ -4,7 +4,7 @@
 > R-APK-026, Q-APK-1 to Q-APK-18, H-4020 to H-4027) and on the owning pages the presets' rows of R-REPO-062
 > ([repositories-and-proxy.md](../../spec/repositories-and-proxy.md)), R-SIG-002's row ([signatures.md](../../spec/signatures.md)) and
 > the ecosystem `Alpine` in R-VULN-003 ([vulnerability-scanning.md](../../spec/vulnerability-scanning.md)). Ten packages of the format;
-> the key custody and the index regeneration are the platform package of the RPM plan, which APK-3 waits for. One question to the owner:
+> the key custody and the index regeneration are RPM-1 and RPM-2 of [rpm-plan.md](rpm-plan.md) ([R-REPO-080](../../spec/repositories-and-proxy.md#r-repo-080--signing-keys-of-a-repository-whose-format-signs-its-index), [R-REPO-081](../../spec/repositories-and-proxy.md#r-repo-081--index-builds-of-a-format-that-builds-its-index)), which APK-3 waits for; OpenWrt's ECDSA P-256 key adds a key kind to RPM-1's store (APK-9). One question to the owner:
 > whether OpenWrt is served in this phase (Q-APK-16, recommended yes). A package that lands is deleted here in the same commit.
 
 Written by the development agent on 2026-12-17 against `main` at `9c2924ad3`. Marks: **[V]** read in this repository's code or a test's
@@ -85,17 +85,17 @@ change):
 | APK-9 | OpenWrt: ECDSA P-256 in the remote's verification, the preset `openwrt` with OpenWrt's two keys, the deep paths and `packages.adb.asc` passed through, the OpenWrt case of `apkremote` | R-APK-015, R-APK-017 (OpenWrt's rows) | `internal/formats/apk/presets.go`, `openwrtkeys/` (new), `test/apkstub/` (an OpenWrt tree), `test/integration/apkremote/openwrt_test.go` | unit milliseconds; integration about 1 s | 1.5 | APK-4 |
 | APK-10 | The e2e set `apk`: the client images (`alpine:3.25.1`, `alpine:3.22.8`, `openwrt/rootfs:x86-64-25.12.6` by digest) and their pod manifest, `deploy/dev/e2e.sh`, `client-images.sh`, `e2e-legs.sh` (`FORMATS`, `format_paths`, the job owner, the pins), `release.yml` and `performance.yml`, the five cases | R-APK-020, R-APK-026 | `test/e2e/apkclients/`, `deploy/dev/apk-clients.yaml`, `deploy/dev/e2e.sh`, `.github/scripts/client-images.sh`, `.github/scripts/e2e-legs.sh`, `internal/tools/ciworkflows/e2elegs_test.go`, `.github/workflows/release.yml`, `.github/workflows/performance.yml`, `test/e2e/apk_clients_test.go` | e2e: the step about 60 s, the leg about 9 runner-minutes | 2 | APK-5, APK-8, APK-9 |
 
-apk: 24.5 builder-days [I], without the RPM plan's platform package. At most four builders, and no two at once in the same file:
+apk: 24.5 builder-days [I], without RPM-1 and RPM-2 of the RPM plan. At most four builders, and no two at once in the same file:
 
 | Builder | Packages, in days from the start |
 |---|---|
-| 1 | APK-1 (0 to 4), APK-2 (4 to 7), APK-3 (7 to 9.5, once the RPM plan's package has landed), APK-5 (10 to 12) |
+| 1 | APK-1 (0 to 4), APK-2 (4 to 7), APK-3 (7 to 9.5, once RPM-1 and RPM-2 have landed), APK-5 (10 to 12) |
 | 2 | APK-4 (7 to 10), APK-9 (10 to 11.5) |
 | 3 | APK-6 (7 to 9), APK-7 (10 to 11.5) |
 | 4 | APK-8 (12 to 15), APK-10 (15 to 17) |
 
 The longest chain is APK-1 → APK-2 → APK-4 → APK-5 → APK-8 → APK-10, about 17 days. APK-3 lies beside it and must end by day 10, so the
-RPM plan's platform package has to land by day 7.5; every day it lands later moves APK-3, APK-5 and everything behind them. APK-3, APK-4,
+RPM-1 and RPM-2 have to land by day 7.5; every day it lands later moves APK-3, APK-5 and everything behind them. APK-3, APK-4,
 APK-6 and APK-7 run side by side in files of their own: the descriptor's fields of every class are APK-2's alone, so APK-4 and APK-5 add
 files and touch no `format.go`; APK-2's migration creates every table of the format, so the later packages add query files of their own
 (`apk_build.sql`, `apk_remote.sql`, `apk_virtual.sql`, `vuln_apk.sql`) and never regenerate `models.go`; the key leaf `alpinekeys` is

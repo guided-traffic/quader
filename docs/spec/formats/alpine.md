@@ -2,7 +2,7 @@
 
 Status: specified on 2026-12-17, not built. Every requirement names the package of
 [apk-plan.md](../../projektplan/plans/apk-plan.md) that builds it (`APK-<n>`). The key custody and the index regeneration of signed
-operating-system repositories are the platform package of the RPM plan, which this format waits for (R-APK-009, R-APK-010). Facts marked
+operating-system repositories are [R-REPO-080](../repositories-and-proxy.md#r-repo-080--signing-keys-of-a-repository-whose-format-signs-its-index) and [R-REPO-081](../repositories-and-proxy.md#r-repo-081--index-builds-of-a-format-that-builds-its-index) (packages RPM-1 and RPM-2), which this format waits for (R-APK-009, R-APK-010). Facts marked
 [V] were read in this repository's code at `9c2924ad3` (2026-12-17).
 
 This page specifies how Quader serves apk repositories: the format `apk` with the classes `local`, `remote` and `virtual`, for Alpine
@@ -305,7 +305,7 @@ Acceptance criteria:
 ### R-APK-009 · Index generation: the job, its delay, the recalculation
 Priority: **P2** · Covers: PKG-APK-004
 
-Not built (package APK-3, on the platform package of the RPM plan).
+Not built (package APK-3, on RPM-1 and RPM-2).
 
 The indexes are built by the platform's index job of signed operating-system repositories, which the RPM plan specifies after Debian's
 `deb-index` ([debian.md](debian.md) R-DEB-010): coalesced per repository, enqueued in the transaction of every upload, delete and key
@@ -330,7 +330,7 @@ Acceptance criteria:
 ### R-APK-010 · The repository's signing key
 Priority: **P2** · Covers: PKG-APK-006, PKG-APK-008
 
-Not built (package APK-3, on the platform package of the RPM plan).
+Not built (package APK-3, on RPM-1 and RPM-2).
 
 Every local and virtual repository has its own key, generated when the repository is created; there is no installation-wide key store to
 pick from (Q-APK-4). The key's custody (where the private key lives, sealed with the stored-secret key ring, R-ARCH-021; the states next,

@@ -285,12 +285,12 @@ all four columns green.
 | Gradle (rest), Ivy, sbt | ⚪ | ⚪ | ⚪ | ⚪ |
 | Eclipse P2 (remote) | ⚪ | ⚪ | ⚪ | ⚪ |
 | Model-serving containers, NVIDIA NIM (remote) | ⚪ | ⚪ | ⚪ | ⚪ |
-| Cargo (Rust) | ⚪ | ⚪ | ⚪ | ⚪ |
+| Cargo (Rust) | 🟡 [formats/cargo.md](../spec/formats/cargo.md), [cargo-plan.md](plans/cargo-plan.md) | ⚪ | ⚪ | ⚪ |
 | RubyGems | ⚪ | ⚪ | ⚪ | ⚪ |
 | Terraform / OpenTofu registry (modules, providers): moved to [block T](#t--terraform-for-provisioning-quader-before-block-l) | 🟡 | ⚪ | ⚪ | ⚪ |
 | PHP Composer | ⚪ | ⚪ | ⚪ | ⚪ |
 | Conan (C/C++) | ⚪ | ⚪ | ⚪ | ⚪ |
-| Conda | ⚪ | ⚪ | ⚪ | ⚪ |
+| Conda | 🟡 [formats/conda.md](../spec/formats/conda.md), [conda-plan.md](plans/conda-plan.md) | ⚪ | ⚪ | ⚪ |
 | Dart / Flutter pub | ⚪ | ⚪ | ⚪ | ⚪ |
 | Hex (Elixir) | ⚪ | ⚪ | ⚪ | ⚪ |
 | Swift | ⚪ | ⚪ | ⚪ | ⚪ |
@@ -301,9 +301,9 @@ all four columns green.
 | CocoaPods | ⚪ | ⚪ | ⚪ | ⚪ |
 | Bower | ⚪ | ⚪ | ⚪ | ⚪ |
 | Debian / APT repositories (Debian and Ubuntu; apt, apt-get) | 🟢 [formats/debian.md](../spec/formats/debian.md) | 🟢 local, remote (`pullThrough`, `mirror`), virtual ([deb.md](../developer/deb.md)) | 🟢 `deblocal`, `debkeys`, `debremote`, `debvirtual`, the Debian files of `mirror`, `querybudget`, `postgres`, `itempublish`; the conformance kit with no skip | 🟢 set `deb`, CI job `e2e-deb` ([e2e.md](../developer/e2e.md#the-debian-tests)) |
-| RPM | ⚪ | ⚪ | ⚪ | ⚪ |
-| Alpine Linux | ⚪ | ⚪ | ⚪ | ⚪ |
-| Opkg | ⚪ | ⚪ | ⚪ | ⚪ |
+| RPM | 🟡 [formats/rpm.md](../spec/formats/rpm.md), [rpm-plan.md](plans/rpm-plan.md) | ⚪ | ⚪ | ⚪ |
+| Alpine Linux and OpenWrt (apk) | 🟡 [formats/alpine.md](../spec/formats/alpine.md), [apk-plan.md](plans/apk-plan.md) | ⚪ | ⚪ | ⚪ |
+| Opkg (Yocto's ipk feeds; OpenWrt moved to apk with 25.12, so the owner's list of 2026-12-17 took Cargo in its place) | ⚪ | ⚪ | ⚪ | ⚪ |
 | Hugging Face datasets (the Hub API of [block L](#l--local-llm-models-first-after-the-beta-features), repository type `dataset`) | ⚪ | ⚪ | ⚪ | ⚪ |
 | Git LFS | ⚪ | ⚪ | ⚪ | ⚪ |
 | Version-control archives (remote) | ⚪ | ⚪ | ⚪ | ⚪ |
