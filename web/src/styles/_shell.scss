@@ -726,7 +726,8 @@ quader-root {
     @include page-link;
   }
 
-  .content :is(table, dl) a:not(.btn):not(.tab-link) {
+  // A list of cards (`listed-links`: the upstream registries' cards, Q-UI-2271) is a list as a table is.
+  .content :is(table, dl, .listed-links) a:not(.btn):not(.tab-link) {
     @include listed-link;
   }
 

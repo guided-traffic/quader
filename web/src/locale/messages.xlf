@@ -390,7 +390,7 @@
     <unit id="wellknown.heading">
       <notes>
         <note category="location">src/app/app.routes.ts:156</note>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:293</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:391</note>
         <note category="location">src/app/features/upstream/upstream.routes.ts:7</note>
       </notes>
       <segment>
@@ -8506,7 +8506,7 @@
         <note category="location">src/app/features/repositories/conflict-fields.ts:108</note>
         <note category="location">src/app/features/repositories/conflict-fields.ts:115</note>
         <note category="location">src/app/features/upstream/upstream-words.ts:61</note>
-        <note category="location">src/app/features/upstream/upstream-words.ts:222</note>
+        <note category="location">src/app/features/upstream/upstream-words.ts:272</note>
         <note category="location">src/app/shared/conflict-dialog.ts:109</note>
         <note category="location">src/app/shared/signatures/anchor-table.ts:170</note>
       </notes>
@@ -8522,7 +8522,7 @@
         <note category="location">src/app/features/repositories/conflict-fields.ts:108</note>
         <note category="location">src/app/features/repositories/conflict-fields.ts:115</note>
         <note category="location">src/app/features/upstream/upstream-words.ts:61</note>
-        <note category="location">src/app/features/upstream/upstream-words.ts:222</note>
+        <note category="location">src/app/features/upstream/upstream-words.ts:272</note>
         <note category="location">src/app/shared/conflict-dialog.ts:109</note>
         <note category="location">src/app/shared/signatures/anchor-table.ts:171</note>
       </notes>
@@ -33483,8 +33483,8 @@
         <note category="location">src/app/features/projects/projects-home.ts:250</note>
         <note category="location">src/app/features/repositories/repository-class.ts:11</note>
         <note category="location">src/app/features/search/search-results.ts:495</note>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:367</note>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:393</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:466</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:492</note>
       </notes>
       <segment>
         <source>Visibility</source>
@@ -45259,7 +45259,7 @@
     <unit id="repo.system.heading">
       <notes>
         <note category="location">src/app/features/repositories/repository-list.ts:354</note>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:299</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:397</note>
       </notes>
       <segment>
         <source>System repositories</source>
@@ -70441,7 +70441,7 @@
     <unit id="wellknown.col.registry">
       <notes>
         <note category="location">src/app/features/upstream/registry-presets.ts:213</note>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:364</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:463</note>
       </notes>
       <segment>
         <source>Registry</source>
@@ -70450,8 +70450,8 @@
     <unit id="projects.col.actions">
       <notes>
         <note category="location">src/app/features/upstream/registry-presets.ts:215</note>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:382</note>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:394</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:481</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:493</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -70694,7 +70694,7 @@
     </unit>
     <unit id="wellknown.set-all">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:84,86</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:88,90</note>
       </notes>
       <segment>
         <source> Set visibility of all </source>
@@ -70702,7 +70702,7 @@
     </unit>
     <unit id="wellknown.all-on">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:97,99</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:101,103</note>
       </notes>
       <segment>
         <source> Switch all on </source>
@@ -70710,7 +70710,7 @@
     </unit>
     <unit id="wellknown.all-on.none">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:102,105</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:106,109</note>
       </notes>
       <segment>
         <source>Every registry is on.</source>
@@ -70718,7 +70718,7 @@
     </unit>
     <unit id="registries.loading">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:117,118</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:125,126</note>
       </notes>
       <segment>
         <source>Loading the registries.</source>
@@ -70726,8 +70726,8 @@
     </unit>
     <unit id="wellknown.details">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:212,213</note>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:272,273</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:220,221</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:370,371</note>
       </notes>
       <segment>
         <source>Details</source>
@@ -70735,7 +70735,7 @@
     </unit>
     <unit id="wellknown.system.hint">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:227,228</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:325,326</note>
       </notes>
       <segment>
         <source>Repositories Quader reads for its own work, which decides their state.</source>
@@ -70743,7 +70743,7 @@
     </unit>
     <unit id="wellknown.clients.clamav">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:261,263</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:359,361</note>
       </notes>
       <segment>
         <source>Serves the definitions to your ClamAV installations.</source>
@@ -70751,7 +70751,7 @@
     </unit>
     <unit id="wellknown.clients.none">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:263,265</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:361,363</note>
       </notes>
       <segment>
         <source>Not offered: Quader alone reads it.</source>
@@ -70759,7 +70759,7 @@
     </unit>
     <unit id="wellknown.description">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:294</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:392</note>
       </notes>
       <segment>
         <source>The public registries this installation offers to every project. Each is off until you switch it on.</source>
@@ -70767,7 +70767,7 @@
     </unit>
     <unit id="wellknown.search">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:295</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:393</note>
       </notes>
       <segment>
         <source>Filter registries</source>
@@ -70775,7 +70775,7 @@
     </unit>
     <unit id="wellknown.empty">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:296</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:394</note>
       </notes>
       <segment>
         <source>Quader offers no registry yet.</source>
@@ -70783,7 +70783,7 @@
     </unit>
     <unit id="wellknown.empty-filtered">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:297</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:395</note>
       </notes>
       <segment>
         <source>No registry matches.</source>
@@ -70791,7 +70791,7 @@
     </unit>
     <unit id="wellknown.col.on">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:366</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:465</note>
       </notes>
       <segment>
         <source>On</source>
@@ -70799,7 +70799,7 @@
     </unit>
     <unit id="wellknown.col.status">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:368</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:467</note>
       </notes>
       <segment>
         <source>Status</source>
@@ -70807,7 +70807,7 @@
     </unit>
     <unit id="wellknown.col.virtual">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:372</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:471</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:513,514</note>
       </notes>
       <segment>
@@ -70816,7 +70816,7 @@
     </unit>
     <unit id="wellknown.help.listed">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:374</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:473</note>
       </notes>
       <segment>
         <source>The number of virtual repositories, in every project, that list the registry as a member.</source>
@@ -70824,7 +70824,7 @@
     </unit>
     <unit id="wellknown.col.size">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:378</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:477</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:517,518</note>
       </notes>
       <segment>
@@ -70833,7 +70833,7 @@
     </unit>
     <unit id="wellknown.help.size">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:380</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:479</note>
       </notes>
       <segment>
         <source>The gross size of what the registry&apos;s cache holds: every file in full, also where the store keeps one copy for several.</source>
@@ -70841,7 +70841,7 @@
     </unit>
     <unit id="wellknown.col.repository">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:385</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:484</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -70849,7 +70849,7 @@
     </unit>
     <unit id="wellknown.col.use">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:386</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:485</note>
       </notes>
       <segment>
         <source>Use</source>
@@ -70857,7 +70857,7 @@
     </unit>
     <unit id="wellknown.col.clients">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:389</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:488</note>
       </notes>
       <segment>
         <source>Clients</source>
@@ -70865,7 +70865,7 @@
     </unit>
     <unit id="wellknown.help.clients">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:391</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:490</note>
       </notes>
       <segment>
         <source>Whether the repository answers clients.</source>
@@ -70873,7 +70873,7 @@
     </unit>
     <unit id="wellknown.level.label">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:461</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:565</note>
       </notes>
       <segment>
         <source>Visibility of <ph id="0" equiv="name" disp="r.displayName"/></source>
@@ -71642,9 +71642,73 @@
         <source>Off, and its cache still holds <ph id="0" equiv="count" disp="files"/> files of <ph id="1" equiv="size" disp="size"/>. They take storage and can be deleted on the registry&apos;s page; switched on, the registry serves them again.</source>
       </segment>
     </unit>
+    <unit id="wellknown.card.retired-listed-one">
+      <notes>
+        <note category="location">src/app/features/upstream/upstream-words.ts:146</note>
+      </notes>
+      <segment>
+        <source>1 virtual repository still lists it and gets nothing</source>
+      </segment>
+    </unit>
+    <unit id="wellknown.card.retired-listed">
+      <notes>
+        <note category="location">src/app/features/upstream/upstream-words.ts:147</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="count" disp="n"/> virtual repositories still list it and get nothing</source>
+      </segment>
+    </unit>
+    <unit id="wellknown.card.off-listed-one">
+      <notes>
+        <note category="location">src/app/features/upstream/upstream-words.ts:151</note>
+      </notes>
+      <segment>
+        <source>1 virtual repository gets nothing while it is off</source>
+      </segment>
+    </unit>
+    <unit id="wellknown.card.off-listed">
+      <notes>
+        <note category="location">src/app/features/upstream/upstream-words.ts:152</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="count" disp="n"/> virtual repositories get nothing while it is off</source>
+      </segment>
+    </unit>
+    <unit id="wellknown.card.off-stored">
+      <notes>
+        <note category="location">src/app/features/upstream/upstream-words.ts:156</note>
+      </notes>
+      <segment>
+        <source>Off, but its cache still holds <ph id="0" equiv="size" disp="size"/></source>
+      </segment>
+    </unit>
+    <unit id="wellknown.card.used-one">
+      <notes>
+        <note category="location">src/app/features/upstream/upstream-words.ts:159</note>
+      </notes>
+      <segment>
+        <source>In 1 virtual repository</source>
+      </segment>
+    </unit>
+    <unit id="wellknown.card.used">
+      <notes>
+        <note category="location">src/app/features/upstream/upstream-words.ts:159</note>
+      </notes>
+      <segment>
+        <source>In <ph id="0" equiv="count" disp="n"/> virtual repositories</source>
+      </segment>
+    </unit>
+    <unit id="wellknown.card.on-count">
+      <notes>
+        <note category="location">src/app/features/upstream/upstream-words.ts:167</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="on" disp="on"/> of <ph id="1" equiv="total" disp="total"/> on</source>
+      </segment>
+    </unit>
     <unit id="wellknown.cache.held-one">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-words.ts:127</note>
+        <note category="location">src/app/features/upstream/upstream-words.ts:177</note>
       </notes>
       <segment>
         <source>Holds 1 file of <ph id="0" equiv="size" disp="size"/> that takes storage while the registry is off.</source>
@@ -71652,7 +71716,7 @@
     </unit>
     <unit id="wellknown.cache.held">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-words.ts:128</note>
+        <note category="location">src/app/features/upstream/upstream-words.ts:178</note>
       </notes>
       <segment>
         <source>Holds <ph id="0" equiv="count" disp="r.storedFiles"/> files of <ph id="1" equiv="size" disp="size"/> that take storage while the registry is off.</source>
@@ -71660,7 +71724,7 @@
     </unit>
     <unit id="wellknown.cache.question-one">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-words.ts:135</note>
+        <note category="location">src/app/features/upstream/upstream-words.ts:185</note>
       </notes>
       <segment>
         <source>Its 1 file of <ph id="0" equiv="size" disp="size"/> is deleted for good. Switched on again, the registry fetches what a client asks for from its upstream anew.</source>
@@ -71668,7 +71732,7 @@
     </unit>
     <unit id="wellknown.cache.question">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-words.ts:136</note>
+        <note category="location">src/app/features/upstream/upstream-words.ts:186</note>
       </notes>
       <segment>
         <source>Its <ph id="0" equiv="count" disp="r.storedFiles"/> files of <ph id="1" equiv="size" disp="size"/> are deleted for good. Switched on again, the registry fetches what a client asks for from its upstream anew.</source>
@@ -71676,7 +71740,7 @@
     </unit>
     <unit id="wellknown.switch.label">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-words.ts:141</note>
+        <note category="location">src/app/features/upstream/upstream-words.ts:191</note>
       </notes>
       <segment>
         <source>Switch on <ph id="0" equiv="name" disp="r.displayName"/></source>
@@ -71684,7 +71748,7 @@
     </unit>
     <unit id="wellknown.switched.on">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-words.ts:147</note>
+        <note category="location">src/app/features/upstream/upstream-words.ts:197</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="name" disp="r.displayName"/> is on.</source>
@@ -71692,7 +71756,7 @@
     </unit>
     <unit id="wellknown.switched.off">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-words.ts:148</note>
+        <note category="location">src/app/features/upstream/upstream-words.ts:198</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="name" disp="r.displayName"/> is off.</source>
@@ -71700,7 +71764,7 @@
     </unit>
     <unit id="wellknown.level.set">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-words.ts:154</note>
+        <note category="location">src/app/features/upstream/upstream-words.ts:204</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="name" disp="r.displayName"/> is <ph id="1" equiv="level" disp="level"/>.</source>
@@ -71708,7 +71772,7 @@
     </unit>
     <unit id="wellknown.note.overridden">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-words.ts:160</note>
+        <note category="location">src/app/features/upstream/upstream-words.ts:210</note>
       </notes>
       <segment>
         <source>Address differs from Quader&apos;s</source>
@@ -71716,7 +71780,7 @@
     </unit>
     <unit id="wellknown.note.account-removed">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-words.ts:162</note>
+        <note category="location">src/app/features/upstream/upstream-words.ts:212</note>
       </notes>
       <segment>
         <source>The account was removed when Quader&apos;s address moved to another host; enter it again.</source>
@@ -71724,7 +71788,7 @@
     </unit>
     <unit id="wellknown.system.not-in-use">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-words.ts:172</note>
+        <note category="location">src/app/features/upstream/upstream-words.ts:222</note>
       </notes>
       <segment>
         <source>Not in use</source>
@@ -71732,7 +71796,7 @@
     </unit>
     <unit id="wellknown.system.in-use-malware">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-words.ts:174</note>
+        <note category="location">src/app/features/upstream/upstream-words.ts:224</note>
       </notes>
       <segment>
         <source>In use by the malware scan</source>
@@ -71740,7 +71804,7 @@
     </unit>
     <unit id="wellknown.system.in-use">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-words.ts:175</note>
+        <note category="location">src/app/features/upstream/upstream-words.ts:225</note>
       </notes>
       <segment>
         <source>In use by the image scanning</source>
@@ -71748,7 +71812,7 @@
     </unit>
     <unit id="wellknown.system.in-use-text-clamav">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-words.ts:182</note>
+        <note category="location">src/app/features/upstream/upstream-words.ts:232</note>
       </notes>
       <segment>
         <source>In use by the malware scan.</source>
@@ -71756,7 +71820,7 @@
     </unit>
     <unit id="wellknown.system.not-in-use-text-clamav">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-words.ts:183</note>
+        <note category="location">src/app/features/upstream/upstream-words.ts:233</note>
       </notes>
       <segment>
         <source>Not in use by the malware scan.</source>
@@ -71764,7 +71828,7 @@
     </unit>
     <unit id="wellknown.system.in-use-text">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-words.ts:186</note>
+        <note category="location">src/app/features/upstream/upstream-words.ts:236</note>
       </notes>
       <segment>
         <source>In use by the image scanning. Its visibility is always Private.</source>
@@ -71772,7 +71836,7 @@
     </unit>
     <unit id="wellknown.system.not-in-use-text">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-words.ts:187</note>
+        <note category="location">src/app/features/upstream/upstream-words.ts:237</note>
       </notes>
       <segment>
         <source>Not in use by the image scanning. Its visibility is always Private.</source>
@@ -71780,7 +71844,7 @@
     </unit>
     <unit id="wellknown.system.level-clamav-on">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-words.ts:199</note>
+        <note category="location">src/app/features/upstream/upstream-words.ts:249</note>
       </notes>
       <segment>
         <source>Its visibility is <ph id="0" equiv="level" disp="name"/> while ClamAV definition updates is on.</source>
@@ -71788,7 +71852,7 @@
     </unit>
     <unit id="wellknown.system.level-clamav">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-words.ts:201</note>
+        <note category="location">src/app/features/upstream/upstream-words.ts:251</note>
       </notes>
       <segment>
         <source>Its visibility is Private while ClamAV definition updates is off.</source>
@@ -71796,7 +71860,7 @@
     </unit>
     <unit id="wellknown.system.level">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-words.ts:203</note>
+        <note category="location">src/app/features/upstream/upstream-words.ts:253</note>
       </notes>
       <segment>
         <source>Its visibility is always Private: only Quader&apos;s image scanning reads it.</source>
@@ -71804,7 +71868,7 @@
     </unit>
     <unit id="setup.system-clamav">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-words.ts:209</note>
+        <note category="location">src/app/features/upstream/upstream-words.ts:259</note>
       </notes>
       <segment>
         <source>Quader&apos;s malware scan keeps its signature database in this repository. An administrator can offer it to your ClamAV installations.</source>
@@ -71812,7 +71876,7 @@
     </unit>
     <unit id="setup.system">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-words.ts:210</note>
+        <note category="location">src/app/features/upstream/upstream-words.ts:260</note>
       </notes>
       <segment>
         <source>Quader&apos;s image scanning reads its database through this repository. Clients cannot use it.</source>
@@ -71820,7 +71884,7 @@
     </unit>
     <unit id="clamav.switch">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-words.ts:217</note>
+        <note category="location">src/app/features/upstream/upstream-words.ts:267</note>
       </notes>
       <segment>
         <source>ClamAV definition updates</source>
@@ -71828,7 +71892,7 @@
     </unit>
     <unit id="clamav.switched.on">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-words.ts:228</note>
+        <note category="location">src/app/features/upstream/upstream-words.ts:278</note>
       </notes>
       <segment>
         <source>ClamAV definition updates is on.</source>
@@ -71836,7 +71900,7 @@
     </unit>
     <unit id="clamav.switched.off">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-words.ts:229</note>
+        <note category="location">src/app/features/upstream/upstream-words.ts:279</note>
       </notes>
       <segment>
         <source>ClamAV definition updates is off.</source>
@@ -71844,7 +71908,7 @@
     </unit>
     <unit id="clamav.section.text">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-words.ts:234</note>
+        <note category="location">src/app/features/upstream/upstream-words.ts:284</note>
       </notes>
       <segment>
         <source>Serves these definitions to the ClamAV installations of your company. Quader&apos;s own malware scan uses them either way.</source>
@@ -71852,7 +71916,7 @@
     </unit>
     <unit id="clamav.level.internal">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-words.ts:243</note>
+        <note category="location">src/app/features/upstream/upstream-words.ts:293</note>
       </notes>
       <segment>
         <source>A ClamAV authenticates with a token in its address, which freshclam writes into its log, or with a client certificate.</source>
@@ -71860,7 +71924,7 @@
     </unit>
     <unit id="clamav.level.public">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-words.ts:245</note>
+        <note category="location">src/app/features/upstream/upstream-words.ts:295</note>
       </notes>
       <segment>
         <source>Every ClamAV that reaches this address updates, without credentials.</source>
@@ -71868,7 +71932,7 @@
     </unit>
     <unit id="clamav.level.internal-no-endpoint">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-words.ts:248</note>
+        <note category="location">src/app/features/upstream/upstream-words.ts:298</note>
       </notes>
       <segment>
         <source>Client certificates need an endpoint your operator sets up.</source>
@@ -71876,7 +71940,7 @@
     </unit>
     <unit id="clamav.level.private">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-words.ts:249</note>
+        <note category="location">src/app/features/upstream/upstream-words.ts:299</note>
       </notes>
       <segment>
         <source>Only tokens of members. Client certificates are not admitted.</source>
@@ -71884,7 +71948,7 @@
     </unit>
     <unit id="clamav.level.lowered">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-words.ts:258</note>
+        <note category="location">src/app/features/upstream/upstream-words.ts:308</note>
       </notes>
       <segment>
         <source>This installation allows no public level, so the definitions are served at Internal: every ClamAV needs a token in its address.</source>
@@ -71892,7 +71956,7 @@
     </unit>
     <unit id="wellknown.account.files.readable">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-words.ts:268</note>
+        <note category="location">src/app/features/upstream/upstream-words.ts:318</note>
       </notes>
       <segment>
         <source>Readable on this server</source>
@@ -71900,7 +71964,7 @@
     </unit>
     <unit id="wellknown.account.files.missing">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-words.ts:270</note>
+        <note category="location">src/app/features/upstream/upstream-words.ts:320</note>
       </notes>
       <segment>
         <source>Missing on this server</source>
@@ -71908,7 +71972,7 @@
     </unit>
     <unit id="wellknown.account.files.empty">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-words.ts:272</note>
+        <note category="location">src/app/features/upstream/upstream-words.ts:322</note>
       </notes>
       <segment>
         <source>Empty on this server</source>
@@ -71916,7 +71980,7 @@
     </unit>
     <unit id="wellknown.account.files.invalid">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-words.ts:274</note>
+        <note category="location">src/app/features/upstream/upstream-words.ts:324</note>
       </notes>
       <segment>
         <source>Not usable on this server</source>
@@ -71924,7 +71988,7 @@
     </unit>
     <unit id="wellknown.account.warn.missing-secret">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-words.ts:288</note>
+        <note category="location">src/app/features/upstream/upstream-words.ts:338</note>
       </notes>
       <segment>
         <source>The Secret&apos;s files are missing on this server, so every request to <ph id="0" equiv="registry" disp="registry"/> fails until the Secret exists with its keys; a Secret reaches the pods within two minutes.</source>
@@ -71932,7 +71996,7 @@
     </unit>
     <unit id="wellknown.account.warn.missing">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-words.ts:289</note>
+        <note category="location">src/app/features/upstream/upstream-words.ts:339</note>
       </notes>
       <segment>
         <source>The account&apos;s files are missing on this server, so every request to <ph id="0" equiv="registry" disp="registry"/> fails until they exist.</source>
@@ -71940,7 +72004,7 @@
     </unit>
     <unit id="wellknown.account.warn.empty">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-words.ts:291</note>
+        <note category="location">src/app/features/upstream/upstream-words.ts:341</note>
       </notes>
       <segment>
         <source>A file of the account is empty on this server, so every request to <ph id="0" equiv="registry" disp="registry"/> fails until it holds a value.</source>
@@ -71948,7 +72012,7 @@
     </unit>
     <unit id="wellknown.account.warn.invalid">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-words.ts:293</note>
+        <note category="location">src/app/features/upstream/upstream-words.ts:343</note>
       </notes>
       <segment>
         <source>A file of the account cannot be used on this server (it cannot be read, is larger than 8 KiB, holds a line break, or the username holds a colon), so every request to <ph id="0" equiv="registry" disp="registry"/> fails until it is corrected.</source>
@@ -71956,7 +72020,7 @@
     </unit>
     <unit id="wellknown.account.raises">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-words.ts:299</note>
+        <note category="location">src/app/features/upstream/upstream-words.ts:349</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="registry" disp="registry"/> allows more requests with an account.</source>
@@ -71964,7 +72028,7 @@
     </unit>
     <unit id="wellknown.public.sentence">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-words.ts:309</note>
+        <note category="location">src/app/features/upstream/upstream-words.ts:359</note>
       </notes>
       <segment>
         <source>Public: anyone on the internet can pull through this installation, on its bandwidth and on its upstream allowance (Docker Hub&apos;s pull limit, for example).</source>
@@ -83368,7 +83432,7 @@
     </unit>
     <unit id="table.loading">
       <notes>
-        <note category="location">src/app/shared/ui/data-table.ts:268</note>
+        <note category="location">src/app/shared/ui/data-table.ts:269</note>
       </notes>
       <segment>
         <source>Loading.</source>
@@ -83376,7 +83440,7 @@
     </unit>
     <unit id="table.empty">
       <notes>
-        <note category="location">src/app/shared/ui/data-table.ts:271</note>
+        <note category="location">src/app/shared/ui/data-table.ts:272</note>
       </notes>
       <segment>
         <source>Nothing to show.</source>

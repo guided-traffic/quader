@@ -3532,7 +3532,8 @@ async function* toastsWalk(page: Page): AsyncGenerator<string> {
     const item = await read<'UpstreamRepository'>(await page.request.get(url.href.replace(/\/state$/, '')));
     await answer<'UpstreamRepository'>(route, { ...item, state: 'active' }, { headers: { ETag: '"1"' } });
   });
-  const off = page.locator('main quader-upstream-registries [role="switch"][aria-checked="false"]');
+  // The switch shown: the table's, or a card's where the table would stack (Q-UI-2271), whose rows stay for its measurement only.
+  const off = page.locator('main quader-upstream-registries [role="switch"][aria-checked="false"]:visible');
   const toasts = page.locator('quader-notices .toast');
   await expect(off.first()).toBeVisible();
   await off.first().click();
@@ -3566,8 +3567,9 @@ async function* toastsWalk(page: Page): AsyncGenerator<string> {
  * Every case of the column Status of the upstream registries (R-UI-187, the owner of 2026-12-03), answered in the browser from the
  * server's own list: Docker Hub on and distributed through a Bastion; Quay off, listed by nothing, holding nothing (no symbol); npm off
  * while five virtual repositories list it; nuget.org off with 1.5 GiB in its cache; Debian off, listed once and holding a file; GitHub
- * never switched on and listed. Then the hint of npm open, focused as the keyboard focuses it (the bubble a hover shows). Nothing is
- * changed on the server; no control is found by an English word, so the German pass walks it too.
+ * never switched on and listed; GitLab on, Private and listed. Then the hint of npm open, focused as the keyboard focuses it (the bubble
+ * a hover shows); where the table would stack, the first card of a registry that is off and still listed hovered instead (Q-UI-2271).
+ * Nothing is changed on the server; no control is found by an English word, so the German pass walks it too.
  */
 async function* upstreamStatusWalk(page: Page): AsyncGenerator<string> {
   const cases: Record<string, Partial<Schema<'UpstreamRepository'>>> = {
@@ -3585,6 +3587,7 @@ async function* upstreamStatusWalk(page: Page): AsyncGenerator<string> {
     'nuget-org': { state: 'switched-off', storedFiles: 312, storedBytes: 1_610_612_736 },
     debian: { state: 'switched-off', listedBy: 1, listedByProjects: 1, listedByNames: ['web/apt-all'], storedFiles: 1, storedBytes: 48_213 },
     ghcr: { state: 'not-switched-on', listedBy: 1, listedByProjects: 1, listedByNames: ['web/oci-all'] },
+    gitlab: { state: 'active', visibility: 'private', listedBy: 1, listedByProjects: 1, listedByNames: ['ops/oci-all'], storedFiles: 6, storedBytes: 31_457_280 },
   };
   await page.route('**/api/v1/upstream-repositories', async (route) => {
     if (route.request().method() !== 'GET') return route.fallback();
@@ -3595,11 +3598,32 @@ async function* upstreamStatusWalk(page: Page): AsyncGenerator<string> {
   await expect(listed).toHaveCount(3);
   await expect(page.locator('main quader-upstream-registries [data-testid="status-off-stored"]')).toHaveCount(2);
   yield 'status';
-  // Focused as the keyboard focuses it: the pictures' settling moves the pointer away, which would close a hover's bubble.
-  await listed.nth(1).focus();
-  await expect(page.locator('.cdk-overlay-container quader-tooltip')).toBeVisible();
-  yield 'status-hover';
+  if (await page.locator('main quader-data-table.registries.stacked').count() === 0) {
+    // Focused as the keyboard focuses it: the pictures' settling moves the pointer away, which would close a hover's bubble.
+    await listed.nth(1).focus();
+    await expect(page.locator('.cdk-overlay-container quader-tooltip')).toBeVisible();
+    yield 'status-hover';
+  } else {
+    // Where the table would stack the registries are cards (Q-UI-2271): the first card of one that is off and still listed hovered,
+    // the whole card one hover unit.
+    await hoverHeld(page, 'main quader-upstream-registries li.registry-card:has([data-testid="card-off-listed"])');
+    yield 'card-hover';
+  }
   await page.unroute('**/api/v1/upstream-repositories');
+}
+
+/**
+ * Holds the hover of the first element a selector names through the pictures (Chromium's DevTools protocol): the pictures' settling
+ * moves the pointer away, which ends a real hover. For a state whose picture is the hover itself, such as a card's (Q-UI-2271).
+ */
+async function hoverHeld(page: Page, selector: string): Promise<void> {
+  await expect(page.locator(selector).first()).toBeVisible();
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('DOM.enable');
+  await cdp.send('CSS.enable');
+  const { root } = await cdp.send('DOM.getDocument', { depth: 0 });
+  const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector });
+  await cdp.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: ['hover'] });
 }
 
 /**
@@ -3612,12 +3636,13 @@ async function* upstreamSwitchBusy(page: Page): AsyncGenerator<string> {
   const release = await holdCalls(page, '**/api/v1/upstream-repositories/*/state', 'PUT', async (route) =>
     route.fulfill({ response: await page.request.get(route.request().url().replace(/\/state$/, '')) }),
   );
-  const off = page.locator('main td.state-cell [role="switch"][aria-checked="false"]').first();
+  // The table's switch, or a card's where the table would stack (Q-UI-2271).
+  const off = page.locator('main :is(td.state-cell, .card-head) [role="switch"][aria-checked="false"]:visible').first();
   await off.click();
-  await expect(page.locator('main td.state-cell quader-switch .knob quader-spinner')).toBeVisible();
+  await expect(page.locator('main :is(td.state-cell, .card-head) quader-switch .knob quader-spinner:visible')).toBeVisible();
   yield 'busy';
   await release();
-  await expect(page.locator('main td.state-cell quader-switch quader-spinner')).toHaveCount(0);
+  await expect(page.locator('main :is(td.state-cell, .card-head) quader-switch quader-spinner')).toHaveCount(0);
 }
 
 /**
@@ -6491,7 +6516,8 @@ export const screens: readonly Screen[] = [
   { id: 'admin-upstream', path: '/ui/admin/upstream', kinds: admins, de: true, walk: registryPresetsWalk },
   // The section of the installation's registries without any (R-UI-195): the list answered empty by the route.
   { id: 'admin-upstream-presets-empty', path: '/ui/admin/upstream', kinds: ['admin'], de: true, walk: registryPresetsEmpty },
-  // The column Status (R-UI-187, the owner of 2026-12-03): every case of its symbols, answered in the browser, and one hint open on hover.
+  // The column Status (R-UI-187, the owner of 2026-12-03): every case of its symbols, answered in the browser, and one hint open on hover;
+  // where the table would stack, the same cases as cards and one card hovered (Q-UI-2271).
   { id: 'admin-upstream-status', path: '/ui/admin/upstream', kinds: ['admin'], walk: upstreamStatusWalk, de: true },
   // The row of clamav in System repositories with its switch ClamAV definition updates (R-UI-187, Q-UI-903): on as the seed left it,
   // the question before switching off, and off; in German too, for what each row says in its cell of Clients (Q-UI-1500).

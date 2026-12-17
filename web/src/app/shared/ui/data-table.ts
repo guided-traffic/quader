@@ -246,6 +246,7 @@ const REMEASURE = 'quader-remeasure';
     class: 'quader-data-table',
     '[class.narrow-early]': 'narrowBelow() === "80rem"',
     '[class.stack]': 'stack()',
+    '[class.stacked-elsewhere]': 'stackedElsewhere()',
     '[attr.data-table-group]': 'group()',
   },
 })
@@ -280,6 +281,12 @@ export class DataTable {
    * turns it off.
    */
   readonly stack = input(true);
+  /**
+   * Where the rows stack, the screen shows them in a form of its own (the upstream registries' cards, Q-UI-2271): the table keeps them
+   * for its measurement alone and shows no frame while `stacked`, and the screen's form beside it follows that class, so both switch in
+   * one style change and nothing is measured twice.
+   */
+  readonly stackedElsewhere = input(false);
   /**
    * The list's width below which the columns marked `narrow` give way: 64 rem (Q-UI-308), or 80 rem for a list whose every column
    * is a figure with a sortable header, which holds seven columns only from there (the usage overview, Q-UI-760).
@@ -490,6 +497,10 @@ export class DataTable {
     this.reserveStamps(host);
     const table = host.querySelector<HTMLElement>('table.data');
     const region = host.querySelector<HTMLElement>('.table-scroll');
+    // Measured as a table, with the class off: a table whose stacked rows the screen shows elsewhere has no frame while stacked
+    // (`stackedElsewhere`, Q-UI-2271), and its room is read only with the frame laid out. Given back in the same task.
+    const was = host.classList.contains('stacked');
+    host.classList.remove('stacked');
     // A table that shows no rows or is not laid out (a closed section, a tab not shown), or whose group changed, leaves the group it was
     // in (R-UI-277): its room would narrow the others'. It measures again when its width comes back.
     const laidOut = !!table && !!region && region.getBoundingClientRect().width > 0;
@@ -498,13 +509,10 @@ export class DataTable {
       this.groups.leave(this.joined, this);
       this.joined = null;
     }
-    if (!table || !region) {
-      host.classList.remove('stacked');
-      return;
-    }
-    if (region.getBoundingClientRect().width === 0) return;
-    if (key !== null) {
-      this.measureGrouped(host, table, region, key);
+    if (!table || !region) return;
+    if (!laidOut || key !== null) {
+      host.classList.toggle('stacked', was);
+      if (key !== null) this.measureGrouped(host, table, region, key);
       return;
     }
     // The preferring column's header cell, whose size this measurement sets (Q-UI-1660); it is laid out without one first.
@@ -513,8 +521,6 @@ export class DataTable {
     const prefer = preferred >= 0 ? heads[preferred] : undefined;
     if (prefer) prefer.style.inlineSize = '';
     else heads.forEach((th) => (th.style.inlineSize = ''));
-    const was = host.classList.contains('stacked');
-    host.classList.remove('stacked');
     const width = table.style.inlineSize;
     // A pair of columns stands apart where the table has the room for it, joined where it has not (Q-UI-1708): decided first, and the
     // rest of the measurement is the form's it shows.

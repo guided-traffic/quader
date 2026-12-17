@@ -4,543 +4,330 @@
 - button "Switch all on"
 - search "Filter registries":
   - searchbox "Filter registries"
-- table "Upstream registries":
-  - caption: Upstream registries
-  - rowgroup:
-    - row "Registry On Visibility Status About the column Status Virtual About the column Virtual Size About the column Size Actions":
-      - columnheader "Registry"
-      - columnheader "On"
-      - columnheader "Visibility"
-      - columnheader "Status About the column Status":
-        - text: Status
-        - button "About the column Status"
-      - columnheader "Virtual About the column Virtual":
-        - text: Virtual
-        - button "About the column Virtual"
-      - columnheader "Size About the column Size":
-        - text: Size
-        - button "About the column Size"
-      - columnheader "Actions"
-  - rowgroup:
-    - row "Ansible Galaxy":
-      - rowheader "Ansible Galaxy"
-    - row "Ansible Galaxy upstream/galaxy Switch on Ansible Galaxy Visibility Internal Internal Size 0 B Details Ansible Galaxy":
-      - rowheader "Ansible Galaxy upstream/galaxy":
-        - link "Ansible Galaxy":
-          - /url: /ui/admin/upstream/galaxy
-        - text: upstream/galaxy
-      - cell "Switch on Ansible Galaxy":
-        - switch "Switch on Ansible Galaxy"
-      - cell "Visibility Internal Internal":
-        - text: Visibility
-        - img "Internal": shield
-        - combobox "Visibility of Ansible Galaxy":
-          - option "Private"
-          - option "Internal" [selected]
-          - option "Public"
-      - cell "Size 0 B"
-      - cell "Details Ansible Galaxy":
-        - link "Details Ansible Galaxy":
-          - /url: /ui/admin/upstream/galaxy
-    - row "Debian (APT)":
-      - rowheader "Debian (APT)"
-    - row "Debian upstream/debian Switch on Debian Visibility Internal Internal Size 0 B Details Debian":
-      - rowheader "Debian upstream/debian":
-        - link "Debian":
-          - /url: /ui/admin/upstream/debian
-        - text: upstream/debian
-      - cell "Switch on Debian":
-        - switch "Switch on Debian"
-      - cell "Visibility Internal Internal":
-        - text: Visibility
-        - img "Internal": shield
-        - combobox "Visibility of Debian":
-          - option "Private"
-          - option "Internal" [selected]
-          - option "Public"
-      - cell "Size 0 B"
-      - cell "Details Debian":
-        - link "Details Debian":
-          - /url: /ui/admin/upstream/debian
-    - row "Debian security updates upstream/debian-security Switch on Debian security updates Visibility Internal Internal Size 0 B Details Debian security updates":
-      - rowheader "Debian security updates upstream/debian-security":
-        - link "Debian security updates":
-          - /url: /ui/admin/upstream/debian-security
-        - text: upstream/debian-security
-      - cell "Switch on Debian security updates":
-        - switch "Switch on Debian security updates" [checked]
-      - cell "Visibility Internal Internal":
-        - text: Visibility
-        - img "Internal": shield
-        - combobox "Visibility of Debian security updates":
-          - option "Private"
-          - option "Internal" [selected]
-          - option "Public"
-      - cell "Size 0 B"
-      - cell "Details Debian security updates":
-        - link "Details Debian security updates":
-          - /url: /ui/admin/upstream/debian-security
-    - row "Ubuntu upstream/ubuntu Switch on Ubuntu Visibility Internal Internal Status Also distributed through the Bastion dmz-berlin (packages.dmz-berlin.example.com) Size 0 B Details Ubuntu":
-      - rowheader "Ubuntu upstream/ubuntu":
-        - link "Ubuntu":
-          - /url: /ui/admin/upstream/ubuntu
-        - text: upstream/ubuntu
-      - cell "Switch on Ubuntu":
-        - switch "Switch on Ubuntu" [checked]
-      - cell "Visibility Internal Internal":
-        - text: Visibility
-        - img "Internal": shield
-        - combobox "Visibility of Ubuntu":
-          - option "Private"
-          - option "Internal" [selected]
-          - option "Public"
-      - cell "Status Also distributed through the Bastion dmz-berlin (packages.dmz-berlin.example.com)":
-        - text: Status
-        - img "Also distributed through the Bastion dmz-berlin (packages.dmz-berlin.example.com)": fort
-      - cell "Size 0 B"
-      - cell "Details Ubuntu":
-        - link "Details Ubuntu":
-          - /url: /ui/admin/upstream/ubuntu
-    - row "Ubuntu security updates upstream/ubuntu-security Switch on Ubuntu security updates Visibility Internal Internal Size 0 B Details Ubuntu security updates":
-      - rowheader "Ubuntu security updates upstream/ubuntu-security":
-        - link "Ubuntu security updates":
-          - /url: /ui/admin/upstream/ubuntu-security
-        - text: upstream/ubuntu-security
-      - cell "Switch on Ubuntu security updates":
-        - switch "Switch on Ubuntu security updates"
-      - cell "Visibility Internal Internal":
-        - text: Visibility
-        - img "Internal": shield
-        - combobox "Visibility of Ubuntu security updates":
-          - option "Private"
-          - option "Internal" [selected]
-          - option "Public"
-      - cell "Size 0 B"
-      - cell "Details Ubuntu security updates":
-        - link "Details Ubuntu security updates":
-          - /url: /ui/admin/upstream/ubuntu-security
-    - row "Ubuntu ports upstream/ubuntu-ports Switch on Ubuntu ports Visibility Internal Internal Size 0 B Details Ubuntu ports":
-      - rowheader "Ubuntu ports upstream/ubuntu-ports":
-        - link "Ubuntu ports":
-          - /url: /ui/admin/upstream/ubuntu-ports
-        - text: upstream/ubuntu-ports
-      - cell "Switch on Ubuntu ports":
-        - switch "Switch on Ubuntu ports"
-      - cell "Visibility Internal Internal":
-        - text: Visibility
-        - img "Internal": shield
-        - combobox "Visibility of Ubuntu ports":
-          - option "Private"
-          - option "Internal" [selected]
-          - option "Public"
-      - cell "Size 0 B"
-      - cell "Details Ubuntu ports":
-        - link "Details Ubuntu ports":
-          - /url: /ui/admin/upstream/ubuntu-ports
-    - row "Generic":
-      - rowheader "Generic"
-    - row "GitHub releases upstream/github Switch on GitHub releases Visibility Internal Internal Size 0 B Details GitHub releases":
-      - rowheader "GitHub releases upstream/github":
-        - link "GitHub releases":
-          - /url: /ui/admin/upstream/github
-        - text: upstream/github
-      - cell "Switch on GitHub releases":
-        - switch "Switch on GitHub releases"
-      - cell "Visibility Internal Internal":
-        - text: Visibility
-        - img "Internal": shield
-        - combobox "Visibility of GitHub releases":
-          - option "Private"
-          - option "Internal" [selected]
-          - option "Public"
-      - cell "Size 0 B"
-      - cell "Details GitHub releases":
-        - link "Details GitHub releases":
-          - /url: /ui/admin/upstream/github
-    - row "Go":
-      - rowheader "Go"
-    - row "Go module mirror upstream/golang Switch on Go module mirror Visibility Internal Internal Size 0 B Details Go module mirror":
-      - rowheader "Go module mirror upstream/golang":
-        - link "Go module mirror":
-          - /url: /ui/admin/upstream/golang
-        - text: upstream/golang
-      - cell "Switch on Go module mirror":
-        - switch "Switch on Go module mirror"
-      - cell "Visibility Internal Internal":
-        - text: Visibility
-        - img "Internal": shield
-        - combobox "Visibility of Go module mirror":
-          - option "Private"
-          - option "Internal" [selected]
-          - option "Public"
-      - cell "Size 0 B"
-      - cell "Details Go module mirror":
-        - link "Details Go module mirror":
-          - /url: /ui/admin/upstream/golang
-    - row "Helm":
-      - rowheader "Helm"
-    - row "Prometheus Community upstream/prometheus-community Switch on Prometheus Community Visibility Internal Internal Size 0 B Details Prometheus Community":
-      - rowheader "Prometheus Community upstream/prometheus-community":
-        - link "Prometheus Community":
-          - /url: /ui/admin/upstream/prometheus-community
-        - text: upstream/prometheus-community
-      - cell "Switch on Prometheus Community":
-        - switch "Switch on Prometheus Community"
-      - cell "Visibility Internal Internal":
-        - text: Visibility
-        - img "Internal": shield
-        - combobox "Visibility of Prometheus Community":
-          - option "Private"
-          - option "Internal" [selected]
-          - option "Public"
-      - cell "Size 0 B"
-      - cell "Details Prometheus Community":
-        - link "Details Prometheus Community":
-          - /url: /ui/admin/upstream/prometheus-community
-    - row "Jetstack (cert-manager) upstream/jetstack Switch on Jetstack (cert-manager) Visibility Internal Internal Size 0 B Details Jetstack (cert-manager)":
-      - rowheader "Jetstack (cert-manager) upstream/jetstack":
-        - link "Jetstack (cert-manager)":
-          - /url: /ui/admin/upstream/jetstack
-        - text: upstream/jetstack
-      - cell "Switch on Jetstack (cert-manager)":
-        - switch "Switch on Jetstack (cert-manager)"
-      - cell "Visibility Internal Internal":
-        - text: Visibility
-        - img "Internal": shield
-        - combobox "Visibility of Jetstack (cert-manager)":
-          - option "Private"
-          - option "Internal" [selected]
-          - option "Public"
-      - cell "Size 0 B"
-      - cell "Details Jetstack (cert-manager)":
-        - link "Details Jetstack (cert-manager)":
-          - /url: /ui/admin/upstream/jetstack
-    - row "Argo upstream/argo Switch on Argo Visibility Internal Internal Size 0 B Details Argo":
-      - rowheader "Argo upstream/argo":
-        - link "Argo":
-          - /url: /ui/admin/upstream/argo
-        - text: upstream/argo
-      - cell "Switch on Argo":
-        - switch "Switch on Argo"
-      - cell "Visibility Internal Internal":
-        - text: Visibility
-        - img "Internal": shield
-        - combobox "Visibility of Argo":
-          - option "Private"
-          - option "Internal" [selected]
-          - option "Public"
-      - cell "Size 0 B"
-      - cell "Details Argo":
-        - link "Details Argo":
-          - /url: /ui/admin/upstream/argo
-    - row "Grafana upstream/grafana Switch on Grafana Visibility Internal Internal Size 0 B Details Grafana":
-      - rowheader "Grafana upstream/grafana":
-        - link "Grafana":
-          - /url: /ui/admin/upstream/grafana
-        - text: upstream/grafana
-      - cell "Switch on Grafana":
-        - switch "Switch on Grafana"
-      - cell "Visibility Internal Internal":
-        - text: Visibility
-        - img "Internal": shield
-        - combobox "Visibility of Grafana":
-          - option "Private"
-          - option "Internal" [selected]
-          - option "Public"
-      - cell "Size 0 B"
-      - cell "Details Grafana":
-        - link "Details Grafana":
-          - /url: /ui/admin/upstream/grafana
-    - row "Hugging Face":
-      - rowheader "Hugging Face"
-    - row "Hugging Face upstream/huggingface Switch on Hugging Face Visibility Internal Internal Size 0 B Details Hugging Face":
-      - rowheader "Hugging Face upstream/huggingface":
-        - link "Hugging Face":
-          - /url: /ui/admin/upstream/huggingface
-        - text: upstream/huggingface
-      - cell "Switch on Hugging Face":
-        - switch "Switch on Hugging Face"
-      - cell "Visibility Internal Internal":
-        - text: Visibility
-        - img "Internal": shield
-        - combobox "Visibility of Hugging Face":
-          - option "Private"
-          - option "Internal" [selected]
-          - option "Public"
-      - cell "Size 0 B"
-      - cell "Details Hugging Face":
-        - link "Details Hugging Face":
-          - /url: /ui/admin/upstream/huggingface
-    - row "Maven":
-      - rowheader "Maven"
-    - row "Maven Central upstream/maven-central Switch on Maven Central Visibility Internal Internal Size 0 B Details Maven Central":
-      - rowheader "Maven Central upstream/maven-central":
-        - link "Maven Central":
-          - /url: /ui/admin/upstream/maven-central
-        - text: upstream/maven-central
-      - cell "Switch on Maven Central":
-        - switch "Switch on Maven Central"
-      - cell "Visibility Internal Internal":
-        - text: Visibility
-        - img "Internal": shield
-        - combobox "Visibility of Maven Central":
-          - option "Private"
-          - option "Internal" [selected]
-          - option "Public"
-      - cell "Size 0 B"
-      - cell "Details Maven Central":
-        - link "Details Maven Central":
-          - /url: /ui/admin/upstream/maven-central
-    - row "Google Maven upstream/google Switch on Google Maven Visibility Internal Internal Size 0 B Details Google Maven":
-      - rowheader "Google Maven upstream/google":
-        - link "Google Maven":
-          - /url: /ui/admin/upstream/google
-        - text: upstream/google
-      - cell "Switch on Google Maven":
-        - switch "Switch on Google Maven"
-      - cell "Visibility Internal Internal":
-        - text: Visibility
-        - img "Internal": shield
-        - combobox "Visibility of Google Maven":
-          - option "Private"
-          - option "Internal" [selected]
-          - option "Public"
-      - cell "Size 0 B"
-      - cell "Details Google Maven":
-        - link "Details Google Maven":
-          - /url: /ui/admin/upstream/google
-    - row "Gradle Plugin Portal upstream/gradle-plugins Switch on Gradle Plugin Portal Visibility Internal Internal Size 0 B Details Gradle Plugin Portal":
-      - rowheader "Gradle Plugin Portal upstream/gradle-plugins":
-        - link "Gradle Plugin Portal":
-          - /url: /ui/admin/upstream/gradle-plugins
-        - text: upstream/gradle-plugins
-      - cell "Switch on Gradle Plugin Portal":
-        - switch "Switch on Gradle Plugin Portal"
-      - cell "Visibility Internal Internal":
-        - text: Visibility
-        - img "Internal": shield
-        - combobox "Visibility of Gradle Plugin Portal":
-          - option "Private"
-          - option "Internal" [selected]
-          - option "Public"
-      - cell "Size 0 B"
-      - cell "Details Gradle Plugin Portal":
-        - link "Details Gradle Plugin Portal":
-          - /url: /ui/admin/upstream/gradle-plugins
-    - row "npm":
-      - rowheader "npm"
-    - row "npm public registry upstream/npmjs Switch on npm public registry Visibility Internal Internal Size 0 B Details npm public registry":
-      - rowheader "npm public registry upstream/npmjs":
-        - link "npm public registry":
-          - /url: /ui/admin/upstream/npmjs
-        - text: upstream/npmjs
-      - cell "Switch on npm public registry":
-        - switch "Switch on npm public registry"
-      - cell "Visibility Internal Internal":
-        - text: Visibility
-        - img "Internal": shield
-        - combobox "Visibility of npm public registry":
-          - option "Private"
-          - option "Internal" [selected]
-          - option "Public"
-      - cell "Size 0 B"
-      - cell "Details npm public registry":
-        - link "Details npm public registry":
-          - /url: /ui/admin/upstream/npmjs
-    - row "NuGet":
-      - rowheader "NuGet"
-    - row "nuget.org upstream/nuget-org Switch on nuget.org Visibility Internal Internal Size 0 B Details nuget.org":
-      - rowheader "nuget.org upstream/nuget-org":
-        - link "nuget.org":
-          - /url: /ui/admin/upstream/nuget-org
-        - text: upstream/nuget-org
-      - cell "Switch on nuget.org":
-        - switch "Switch on nuget.org"
-      - cell "Visibility Internal Internal":
-        - text: Visibility
-        - img "Internal": shield
-        - combobox "Visibility of nuget.org":
-          - option "Private"
-          - option "Internal" [selected]
-          - option "Public"
-      - cell "Size 0 B"
-      - cell "Details nuget.org":
-        - link "Details nuget.org":
-          - /url: /ui/admin/upstream/nuget-org
-    - row "OCI (Docker)":
-      - rowheader "OCI (Docker)"
-    - 'row "Docker Hub upstream/docker-hub Switch on Docker Hub Visibility Internal Internal Status Off: the virtual repository platform/containers lists it and gets nothing from it until it is on. Virtual 1 Size 0 B Details Docker Hub"':
-      - rowheader "Docker Hub upstream/docker-hub":
-        - link "Docker Hub":
-          - /url: /ui/admin/upstream/docker-hub
-        - text: upstream/docker-hub
-      - cell "Switch on Docker Hub":
-        - switch "Switch on Docker Hub"
-      - cell "Visibility Internal Internal":
-        - text: Visibility
-        - img "Internal": shield
-        - combobox "Visibility of Docker Hub":
-          - option "Private"
-          - option "Internal" [selected]
-          - option "Public"
-      - 'cell "Status Off: the virtual repository platform/containers lists it and gets nothing from it until it is on."':
-        - text: Status
-        - 'img "Off: the virtual repository platform/containers lists it and gets nothing from it until it is on."': link_off
-      - cell "Virtual 1"
-      - cell "Size 0 B"
-      - cell "Details Docker Hub":
-        - link "Details Docker Hub":
-          - /url: /ui/admin/upstream/docker-hub
-    - row "Quay upstream/quay Switch on Quay Visibility Internal Internal Size 0 B Details Quay":
-      - rowheader "Quay upstream/quay":
-        - link "Quay":
-          - /url: /ui/admin/upstream/quay
-        - text: upstream/quay
-      - cell "Switch on Quay":
-        - switch "Switch on Quay" [checked]
-      - cell "Visibility Internal Internal":
-        - text: Visibility
-        - img "Internal": shield
-        - combobox "Visibility of Quay":
-          - option "Private"
-          - option "Internal" [selected]
-          - option "Public"
-      - cell "Size 0 B"
-      - cell "Details Quay":
-        - link "Details Quay":
-          - /url: /ui/admin/upstream/quay
-    - row "GitHub (ghcr.io) upstream/ghcr Switch on GitHub (ghcr.io) Visibility Internal Internal Size 0 B Details GitHub (ghcr.io)":
-      - rowheader "GitHub (ghcr.io) upstream/ghcr":
-        - link "GitHub (ghcr.io)":
-          - /url: /ui/admin/upstream/ghcr
-        - text: upstream/ghcr
-      - cell "Switch on GitHub (ghcr.io)":
-        - switch "Switch on GitHub (ghcr.io)" [checked]
-      - cell "Visibility Internal Internal":
-        - text: Visibility
-        - img "Internal": shield
-        - combobox "Visibility of GitHub (ghcr.io)":
-          - option "Private"
-          - option "Internal" [selected]
-          - option "Public"
-      - cell "Size 0 B"
-      - cell "Details GitHub (ghcr.io)":
-        - link "Details GitHub (ghcr.io)":
-          - /url: /ui/admin/upstream/ghcr
-    - row "GitLab upstream/gitlab Switch on GitLab Visibility Internal Internal Size 0 B Details GitLab":
-      - rowheader "GitLab upstream/gitlab":
-        - link "GitLab":
-          - /url: /ui/admin/upstream/gitlab
-        - text: upstream/gitlab
-      - cell "Switch on GitLab":
-        - switch "Switch on GitLab"
-      - cell "Visibility Internal Internal":
-        - text: Visibility
-        - img "Internal": shield
-        - combobox "Visibility of GitLab":
-          - option "Private"
-          - option "Internal" [selected]
-          - option "Public"
-      - cell "Size 0 B"
-      - cell "Details GitLab":
-        - link "Details GitLab":
-          - /url: /ui/admin/upstream/gitlab
-    - row "Ollama":
-      - rowheader "Ollama"
-    - row "Ollama upstream/ollama Switch on Ollama Visibility Internal Internal Size 0 B Details Ollama":
-      - rowheader "Ollama upstream/ollama":
-        - link "Ollama":
-          - /url: /ui/admin/upstream/ollama
-        - text: upstream/ollama
-      - cell "Switch on Ollama":
-        - switch "Switch on Ollama"
-      - cell "Visibility Internal Internal":
-        - text: Visibility
-        - img "Internal": shield
-        - combobox "Visibility of Ollama":
-          - option "Private"
-          - option "Internal" [selected]
-          - option "Public"
-      - cell "Size 0 B"
-      - cell "Details Ollama":
-        - link "Details Ollama":
-          - /url: /ui/admin/upstream/ollama
-    - row "Hugging Face GGUF upstream/huggingface-gguf Switch on Hugging Face GGUF Visibility Internal Internal Size 0 B Details Hugging Face GGUF":
-      - rowheader "Hugging Face GGUF upstream/huggingface-gguf":
-        - link "Hugging Face GGUF":
-          - /url: /ui/admin/upstream/huggingface-gguf
-        - text: upstream/huggingface-gguf
-      - cell "Switch on Hugging Face GGUF":
-        - switch "Switch on Hugging Face GGUF"
-      - cell "Visibility Internal Internal":
-        - text: Visibility
-        - img "Internal": shield
-        - combobox "Visibility of Hugging Face GGUF":
-          - option "Private"
-          - option "Internal" [selected]
-          - option "Public"
-      - cell "Size 0 B"
-      - cell "Details Hugging Face GGUF":
-        - link "Details Hugging Face GGUF":
-          - /url: /ui/admin/upstream/huggingface-gguf
-    - row "PyPI":
-      - rowheader "PyPI"
-    - row "PyPI upstream/pypi Switch on PyPI Visibility Internal Internal Size 0 B Details PyPI":
-      - rowheader "PyPI upstream/pypi":
-        - link "PyPI":
-          - /url: /ui/admin/upstream/pypi
-        - text: upstream/pypi
-      - cell "Switch on PyPI":
-        - switch "Switch on PyPI"
-      - cell "Visibility Internal Internal":
-        - text: Visibility
-        - img "Internal": shield
-        - combobox "Visibility of PyPI":
-          - option "Private"
-          - option "Internal" [selected]
-          - option "Public"
-      - cell "Size 0 B"
-      - cell "Details PyPI":
-        - link "Details PyPI":
-          - /url: /ui/admin/upstream/pypi
-    - row "Terraform":
-      - rowheader "Terraform"
-    - row "Terraform Registry upstream/terraform-registry Switch on Terraform Registry Visibility Internal Internal Size 0 B Details Terraform Registry":
-      - rowheader "Terraform Registry upstream/terraform-registry":
-        - link "Terraform Registry":
-          - /url: /ui/admin/upstream/terraform-registry
-        - text: upstream/terraform-registry
-      - cell "Switch on Terraform Registry":
-        - switch "Switch on Terraform Registry"
-      - cell "Visibility Internal Internal":
-        - text: Visibility
-        - img "Internal": shield
-        - combobox "Visibility of Terraform Registry":
-          - option "Private"
-          - option "Internal" [selected]
-          - option "Public"
-      - cell "Size 0 B"
-      - cell "Details Terraform Registry":
-        - link "Details Terraform Registry":
-          - /url: /ui/admin/upstream/terraform-registry
-    - row "OpenTofu Registry upstream/opentofu-registry Switch on OpenTofu Registry Visibility Internal Internal Size 0 B Details OpenTofu Registry":
-      - rowheader "OpenTofu Registry upstream/opentofu-registry":
-        - link "OpenTofu Registry":
-          - /url: /ui/admin/upstream/opentofu-registry
-        - text: upstream/opentofu-registry
-      - cell "Switch on OpenTofu Registry":
-        - switch "Switch on OpenTofu Registry"
-      - cell "Visibility Internal Internal":
-        - text: Visibility
-        - img "Internal": shield
-        - combobox "Visibility of OpenTofu Registry":
-          - option "Private"
-          - option "Internal" [selected]
-          - option "Public"
-      - cell "Size 0 B"
-      - cell "Details OpenTofu Registry":
-        - link "Details OpenTofu Registry":
-          - /url: /ui/admin/upstream/opentofu-registry
+- heading "Ansible Galaxy 0 of 1 on" [level=2]
+- list "Ansible Galaxy 0 of 1 on":
+  - listitem:
+    - link "Ansible Galaxy":
+      - /url: /ui/admin/upstream/galaxy
+    - text: upstream/galaxy
+    - switch "Switch on Ansible Galaxy"
+    - img "Internal": shield
+    - combobox "Visibility of Ansible Galaxy":
+      - option "Private"
+      - option "Internal" [selected]
+      - option "Public"
+    - text: 0 B
+- heading "Debian (APT) 2 of 5 on" [level=2]
+- list "Debian (APT) 2 of 5 on":
+  - listitem:
+    - link "Debian":
+      - /url: /ui/admin/upstream/debian
+    - text: upstream/debian
+    - switch "Switch on Debian"
+    - img "Internal": shield
+    - combobox "Visibility of Debian":
+      - option "Private"
+      - option "Internal" [selected]
+      - option "Public"
+    - text: 0 B
+  - listitem:
+    - link "Debian security updates":
+      - /url: /ui/admin/upstream/debian-security
+    - text: upstream/debian-security
+    - switch "Switch on Debian security updates" [checked]
+    - img "Internal": shield
+    - combobox "Visibility of Debian security updates":
+      - option "Private"
+      - option "Internal" [selected]
+      - option "Public"
+    - text: 0 B
+  - listitem:
+    - link "Ubuntu":
+      - /url: /ui/admin/upstream/ubuntu
+    - text: upstream/ubuntu
+    - switch "Switch on Ubuntu" [checked]
+    - img "Internal": shield
+    - combobox "Visibility of Ubuntu":
+      - option "Private"
+      - option "Internal" [selected]
+      - option "Public"
+    - text: 0 B
+    - img "Also distributed through the Bastion dmz-berlin (packages.dmz-berlin.example.com)": fort
+  - listitem:
+    - link "Ubuntu security updates":
+      - /url: /ui/admin/upstream/ubuntu-security
+    - text: upstream/ubuntu-security
+    - switch "Switch on Ubuntu security updates"
+    - img "Internal": shield
+    - combobox "Visibility of Ubuntu security updates":
+      - option "Private"
+      - option "Internal" [selected]
+      - option "Public"
+    - text: 0 B
+  - listitem:
+    - link "Ubuntu ports":
+      - /url: /ui/admin/upstream/ubuntu-ports
+    - text: upstream/ubuntu-ports
+    - switch "Switch on Ubuntu ports"
+    - img "Internal": shield
+    - combobox "Visibility of Ubuntu ports":
+      - option "Private"
+      - option "Internal" [selected]
+      - option "Public"
+    - text: 0 B
+- heading "Generic 0 of 1 on" [level=2]
+- list "Generic 0 of 1 on":
+  - listitem:
+    - link "GitHub releases":
+      - /url: /ui/admin/upstream/github
+    - text: upstream/github
+    - switch "Switch on GitHub releases"
+    - img "Internal": shield
+    - combobox "Visibility of GitHub releases":
+      - option "Private"
+      - option "Internal" [selected]
+      - option "Public"
+    - text: 0 B
+- heading "Go 0 of 1 on" [level=2]
+- list "Go 0 of 1 on":
+  - listitem:
+    - link "Go module mirror":
+      - /url: /ui/admin/upstream/golang
+    - text: upstream/golang
+    - switch "Switch on Go module mirror"
+    - img "Internal": shield
+    - combobox "Visibility of Go module mirror":
+      - option "Private"
+      - option "Internal" [selected]
+      - option "Public"
+    - text: 0 B
+- heading "Helm 0 of 4 on" [level=2]
+- list "Helm 0 of 4 on":
+  - listitem:
+    - link "Prometheus Community":
+      - /url: /ui/admin/upstream/prometheus-community
+    - text: upstream/prometheus-community
+    - switch "Switch on Prometheus Community"
+    - img "Internal": shield
+    - combobox "Visibility of Prometheus Community":
+      - option "Private"
+      - option "Internal" [selected]
+      - option "Public"
+    - text: 0 B
+  - listitem:
+    - link "Jetstack (cert-manager)":
+      - /url: /ui/admin/upstream/jetstack
+    - text: upstream/jetstack
+    - switch "Switch on Jetstack (cert-manager)"
+    - img "Internal": shield
+    - combobox "Visibility of Jetstack (cert-manager)":
+      - option "Private"
+      - option "Internal" [selected]
+      - option "Public"
+    - text: 0 B
+  - listitem:
+    - link "Argo":
+      - /url: /ui/admin/upstream/argo
+    - text: upstream/argo
+    - switch "Switch on Argo"
+    - img "Internal": shield
+    - combobox "Visibility of Argo":
+      - option "Private"
+      - option "Internal" [selected]
+      - option "Public"
+    - text: 0 B
+  - listitem:
+    - link "Grafana":
+      - /url: /ui/admin/upstream/grafana
+    - text: upstream/grafana
+    - switch "Switch on Grafana"
+    - img "Internal": shield
+    - combobox "Visibility of Grafana":
+      - option "Private"
+      - option "Internal" [selected]
+      - option "Public"
+    - text: 0 B
+- heading "Hugging Face 0 of 1 on" [level=2]
+- list "Hugging Face 0 of 1 on":
+  - listitem:
+    - link "Hugging Face":
+      - /url: /ui/admin/upstream/huggingface
+    - text: upstream/huggingface
+    - switch "Switch on Hugging Face"
+    - img "Internal": shield
+    - combobox "Visibility of Hugging Face":
+      - option "Private"
+      - option "Internal" [selected]
+      - option "Public"
+    - text: 0 B
+- heading "Maven 0 of 3 on" [level=2]
+- list "Maven 0 of 3 on":
+  - listitem:
+    - link "Maven Central":
+      - /url: /ui/admin/upstream/maven-central
+    - text: upstream/maven-central
+    - switch "Switch on Maven Central"
+    - img "Internal": shield
+    - combobox "Visibility of Maven Central":
+      - option "Private"
+      - option "Internal" [selected]
+      - option "Public"
+    - text: 0 B
+  - listitem:
+    - link "Google Maven":
+      - /url: /ui/admin/upstream/google
+    - text: upstream/google
+    - switch "Switch on Google Maven"
+    - img "Internal": shield
+    - combobox "Visibility of Google Maven":
+      - option "Private"
+      - option "Internal" [selected]
+      - option "Public"
+    - text: 0 B
+  - listitem:
+    - link "Gradle Plugin Portal":
+      - /url: /ui/admin/upstream/gradle-plugins
+    - text: upstream/gradle-plugins
+    - switch "Switch on Gradle Plugin Portal"
+    - img "Internal": shield
+    - combobox "Visibility of Gradle Plugin Portal":
+      - option "Private"
+      - option "Internal" [selected]
+      - option "Public"
+    - text: 0 B
+- heading "npm 0 of 1 on" [level=2]
+- list "npm 0 of 1 on":
+  - listitem:
+    - link "npm public registry":
+      - /url: /ui/admin/upstream/npmjs
+    - text: upstream/npmjs
+    - switch "Switch on npm public registry"
+    - img "Internal": shield
+    - combobox "Visibility of npm public registry":
+      - option "Private"
+      - option "Internal" [selected]
+      - option "Public"
+    - text: 0 B
+- heading "NuGet 0 of 1 on" [level=2]
+- list "NuGet 0 of 1 on":
+  - listitem:
+    - link "nuget.org":
+      - /url: /ui/admin/upstream/nuget-org
+    - text: upstream/nuget-org
+    - switch "Switch on nuget.org"
+    - img "Internal": shield
+    - combobox "Visibility of nuget.org":
+      - option "Private"
+      - option "Internal" [selected]
+      - option "Public"
+    - text: 0 B
+- heading "OCI (Docker) 2 of 4 on" [level=2]
+- list "OCI (Docker) 2 of 4 on":
+  - listitem:
+    - link "Docker Hub":
+      - /url: /ui/admin/upstream/docker-hub
+    - text: upstream/docker-hub
+    - switch "Switch on Docker Hub"
+    - img "Internal": shield
+    - combobox "Visibility of Docker Hub":
+      - option "Private"
+      - option "Internal" [selected]
+      - option "Public"
+    - text: 0 B 1 virtual repository gets nothing while it is off
+  - listitem:
+    - link "Quay":
+      - /url: /ui/admin/upstream/quay
+    - text: upstream/quay
+    - switch "Switch on Quay" [checked]
+    - img "Internal": shield
+    - combobox "Visibility of Quay":
+      - option "Private"
+      - option "Internal" [selected]
+      - option "Public"
+    - text: 0 B
+  - listitem:
+    - link "GitHub (ghcr.io)":
+      - /url: /ui/admin/upstream/ghcr
+    - text: upstream/ghcr
+    - switch "Switch on GitHub (ghcr.io)" [checked]
+    - img "Internal": shield
+    - combobox "Visibility of GitHub (ghcr.io)":
+      - option "Private"
+      - option "Internal" [selected]
+      - option "Public"
+    - text: 0 B
+  - listitem:
+    - link "GitLab":
+      - /url: /ui/admin/upstream/gitlab
+    - text: upstream/gitlab
+    - switch "Switch on GitLab"
+    - img "Internal": shield
+    - combobox "Visibility of GitLab":
+      - option "Private"
+      - option "Internal" [selected]
+      - option "Public"
+    - text: 0 B
+- heading "Ollama 0 of 2 on" [level=2]
+- list "Ollama 0 of 2 on":
+  - listitem:
+    - link "Ollama":
+      - /url: /ui/admin/upstream/ollama
+    - text: upstream/ollama
+    - switch "Switch on Ollama"
+    - img "Internal": shield
+    - combobox "Visibility of Ollama":
+      - option "Private"
+      - option "Internal" [selected]
+      - option "Public"
+    - text: 0 B
+  - listitem:
+    - link "Hugging Face GGUF":
+      - /url: /ui/admin/upstream/huggingface-gguf
+    - text: upstream/huggingface-gguf
+    - switch "Switch on Hugging Face GGUF"
+    - img "Internal": shield
+    - combobox "Visibility of Hugging Face GGUF":
+      - option "Private"
+      - option "Internal" [selected]
+      - option "Public"
+    - text: 0 B
+- heading "PyPI 0 of 1 on" [level=2]
+- list "PyPI 0 of 1 on":
+  - listitem:
+    - link "PyPI":
+      - /url: /ui/admin/upstream/pypi
+    - text: upstream/pypi
+    - switch "Switch on PyPI"
+    - img "Internal": shield
+    - combobox "Visibility of PyPI":
+      - option "Private"
+      - option "Internal" [selected]
+      - option "Public"
+    - text: 0 B
+- heading "Terraform 0 of 2 on" [level=2]
+- list "Terraform 0 of 2 on":
+  - listitem:
+    - link "Terraform Registry":
+      - /url: /ui/admin/upstream/terraform-registry
+    - text: upstream/terraform-registry
+    - switch "Switch on Terraform Registry"
+    - img "Internal": shield
+    - combobox "Visibility of Terraform Registry":
+      - option "Private"
+      - option "Internal" [selected]
+      - option "Public"
+    - text: 0 B
+  - listitem:
+    - link "OpenTofu Registry":
+      - /url: /ui/admin/upstream/opentofu-registry
+    - text: upstream/opentofu-registry
+    - switch "Switch on OpenTofu Registry"
+    - img "Internal": shield
+    - combobox "Visibility of OpenTofu Registry":
+      - option "Private"
+      - option "Internal" [selected]
+      - option "Public"
+    - text: 0 B
 - heading "Registries of this installation" [level=2]
 - paragraph: "Your organization's own registries. The form of a new remote repository offers them as buttons in every project, after the well-known registries. A preset holds no credential: each project enters its own."
 - paragraph:

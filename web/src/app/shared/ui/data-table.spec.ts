@@ -457,6 +457,57 @@ describe('Data table', () => {
     }
   });
 
+  it('R-UI-174 a table whose stacked rows the screen shows elsewhere hides its frame while stacked and is measured as a table, so it stops stacking where it fits', async () => {
+    // Q-UI-2271: stacked, the frame is not laid out (its region is 0 px wide, as the stylesheet's display: none makes it); the table
+    // is measured with the class off, so the room it reads is the region's as a table.
+    @Component({
+      imports: [DataTable],
+      template: `
+        <quader-data-table caption="Registries" [columns]="columns" [stackedElsewhere]="true">
+          @for (r of rows(); track r) {
+            <tr><th scope="row">{{ r }}</th><td>detail</td></tr>
+          }
+        </quader-data-table>
+      `,
+    })
+    class Elsewhere {
+      readonly columns: readonly TableColumn[] = [
+        { id: 'name', label: 'Name' },
+        { id: 'detail', label: 'Detail' },
+      ];
+      readonly rows = signal<readonly string[]>(['alpha', 'beta']);
+    }
+    let has = 700;
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const hidden = !!this.closest('.quader-data-table.stacked.stacked-elsewhere') && this.closest('.table-frame') !== null;
+      const width = hidden ? 0 : this.tagName === 'TABLE' ? 900 : has;
+      return { width, height: 10, top: 0, left: 0, right: width, bottom: 10, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+    });
+    const client = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.closest('.quader-data-table.stacked.stacked-elsewhere') && this.closest('.table-frame') ? 0 : has;
+    });
+    try {
+      TestBed.resetTestingModule();
+      await TestBed.configureTestingModule({ imports: [Elsewhere] }).compileComponents();
+      const fixture = TestBed.createComponent(Elsewhere);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const table = (fixture.nativeElement as HTMLElement).querySelector('quader-data-table')!;
+      expect(table.classList.contains('stacked-elsewhere')).toBe(true);
+      expect(table.classList.contains('stacked')).toBe(true);
+      // Room enough: measured with its frame laid out, it is a table again.
+      has = 900;
+      fixture.componentInstance.rows.set(['alpha', 'beta', 'gamma']);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      await new Promise((r) => setTimeout(r));
+      expect(table.classList.contains('stacked')).toBe(false);
+    } finally {
+      rect.mockRestore();
+      client.mockRestore();
+    }
+  });
+
   it('R-UI-174 a stacked list measures its longest column name for the column of names its rows share', async () => {
     // The hidden list of names holds the names the stacked rows show (not the row's own name, which stands on the first line); its
     // width is the list's `--quader-stack-names`, the same for every row.

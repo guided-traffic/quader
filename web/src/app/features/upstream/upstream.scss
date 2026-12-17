@@ -113,3 +113,162 @@ td.level-cell {
 quader-data-table:is(.registries, .system).stacked tr {
   row-gap: var(--quader-space-3);
 }
+
+// ---- The cards where the table would stack (Q-UI-2271) ------------------------------------------------------------------------
+
+// The data table decides: its class `stacked` hides its frame (`stackedElsewhere`) and shows the cards in the same style change, so the
+// two forms never stand together and the page measures once. Without rows the table is never stacked, and the cards are none.
+.registry-cards {
+  display: none;
+}
+
+quader-data-table.registries.stacked + .registry-cards {
+  display: block;
+}
+
+.card-group + .card-group {
+  margin-block-start: var(--quader-space-6);
+}
+
+// A format's head: its icon, its name and how many of its registries are on, muted.
+.card-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--quader-space-2);
+  margin: 0 0 var(--quader-space-3);
+  color: var(--quader-heading);
+  font: var(--quader-type-title-medium);
+  font-weight: 600;
+
+  quader-format-icon {
+    font-size: 1.25rem;
+  }
+
+  .group-count {
+    margin-inline-start: var(--quader-space-1);
+    color: var(--quader-text-muted);
+    font: var(--quader-type-body-small);
+  }
+}
+
+// As many cards to a line as fit, each at least 240 px; the last line's cards keep the width of the others.
+ul.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: var(--quader-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// One card is one hover unit: its fill and its border, never a line of it alone.
+li.registry-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--quader-space-3);
+  min-inline-size: 0;
+  padding: var(--quader-space-3) var(--quader-space-4);
+  border: 1px solid var(--quader-border);
+  border-radius: var(--quader-radius-l);
+  background: var(--quader-surface);
+
+  &:hover {
+    border-color: var(--quader-accent);
+    background: var(--quader-row-hover);
+  }
+}
+
+// The name with its key and notes at the start, the switch at the end of the first line.
+.card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--quader-space-3);
+}
+
+.card-name {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+
+  > a {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  > .secondary {
+    color: var(--quader-text-muted);
+    font: var(--quader-type-body-small);
+    overflow-wrap: anywhere;
+  }
+}
+
+// The switch (on the middle of the name's line by its own rule, R-UI-175) or the word in its place never shrinks.
+.card-head > :is(quader-switch, .word) {
+  flex: none;
+}
+
+// The level's icon and select (or its word), and the size at the line's end.
+.card-level {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--quader-space-2);
+
+  > .level-control {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--quader-space-1);
+  }
+
+  .level-select {
+    inline-size: auto;
+  }
+
+  > .level-word {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--quader-space-1);
+    white-space: nowrap;
+  }
+
+  > .card-size {
+    margin-inline-start: auto;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+}
+
+// The status in words, a line each, small and muted; the lines of the virtual repositories that get nothing in the warn colour.
+.card-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--quader-space-1) var(--quader-space-2);
+  color: var(--quader-text-muted);
+  font: var(--quader-type-body-small);
+
+  > .status-line {
+    flex: 1 1 0;
+    min-inline-size: 0;
+  }
+
+  > .status-line + .status-line {
+    flex-basis: 100%;
+  }
+
+  // The warn colour as text, not the status badge a `span.warn` with an icon is (_controls.scss).
+  > .status-line.off-listed {
+    color: var(--quader-status-warn);
+  }
+
+  .material-icons.inline {
+    font-size: 1rem;
+  }
+
+  // A link of a line flows on beside its symbol: a listed link is an inline block (_shell.scss), which wrapped whole below it.
+  .status-line a {
+    display: inline;
+  }
+}

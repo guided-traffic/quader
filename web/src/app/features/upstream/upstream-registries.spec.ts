@@ -352,3 +352,95 @@ describe('Upstream registries: the column Status (R-UI-187)', () => {
   });
 });
 
+
+describe('Upstream registries: the cards where the table would stack (R-UI-187)', () => {
+  /** The card of a registry, by its display name. */
+  const card = (root: HTMLElement, name: string): HTMLElement => {
+    const found = [...root.querySelectorAll<HTMLElement>('li.registry-card')].find((li) => text(li.querySelector('.card-name > a')!) === name);
+    if (!found) throw new Error(`no card ${name}`);
+    return found;
+  };
+  const status = (root: HTMLElement, name: string): string[] =>
+    [...card(root, name).querySelectorAll<HTMLElement>('.card-status > .status-line')].map((l) => text(l).replace(/^(link_off|inventory_2)/, ''));
+
+  it('R-UI-187 each format is a list of cards labelled by its head, which says how many are on; a card names its registry by the link to its page and has no Details', async () => {
+    const { root } = await render({ setup: statusCases });
+    const lists = [...root.querySelectorAll<HTMLElement>('.registry-cards ul.cards[role="list"]')];
+    const heads = lists.map((ul) => text(document.getElementById(ul.getAttribute('aria-labelledby')!)!));
+    expect(heads).toEqual(['Ansible Galaxy0 of 1 on', 'Debian (APT)0 of 5 on', 'npm0 of 1 on', 'NuGet0 of 1 on', 'OCI (Docker)2 of 4 on']);
+    const oci = lists[4]!;
+    expect([...oci.querySelectorAll(':scope > li .card-name > a')].map((a) => text(a))).toEqual(['Docker Hub', 'Quay', 'GitHub (ghcr.io)', 'GitLab']);
+    const docker = card(root, 'Docker Hub');
+    expect(docker.querySelector('.card-name > a')!.getAttribute('href')).toBe(row(root, 'Docker Hub').querySelector('th a')!.getAttribute('href'));
+    expect(text(docker.querySelector('.card-name > .secondary')!)).toBe('upstream/docker-hub');
+    expect(text(docker)).not.toContain('Details');
+    expect(docker.querySelector('.btn')).toBeNull();
+    // The tab order of a card: the name, the switch, the level's select.
+    const stops = [...docker.querySelectorAll<HTMLElement>('a[href], button, select')].slice(0, 3);
+    expect(stops.map((e) => e.getAttribute('aria-label') ?? text(e))).toEqual(['Docker Hub', 'Switch on Docker Hub', 'Visibility of Docker Hub']);
+    // The size at the end of the level's line, the exact bytes its title, as the table's cell.
+    const size = docker.querySelector<HTMLElement>('.card-level > .card-size')!;
+    expect(text(size)).toBe('8.6 MiB');
+    expect(size.getAttribute('title')).toBe('9,000,000\u00a0B');
+    await expectAccessible(root);
+  });
+
+  it('R-UI-187 the status of a card is a line of words for each case of the column Status, and none where nothing applies', async () => {
+    const { root } = await render({ setup: statusCases });
+    // On, distributed through a Bastion, listed twice: the tower and the virtual repositories that list it.
+    expect(card(root, 'Docker Hub').querySelector('.card-status [data-testid="distribution-mark"]')!.getAttribute('aria-label')).toBe(
+      'Also distributed through the Bastion artifacts (pkgs.example.com)',
+    );
+    expect(status(root, 'Docker Hub')).toEqual(['In 2 virtual repositories']);
+    expect(status(root, 'GitLab')).toEqual(['In 1 virtual repository']);
+    // Off, listed by nothing, holding nothing: no status line.
+    expect(card(root, 'Quay').querySelector('.card-status')).toBeNull();
+    // Off and listed, in the warn colour with the symbol of the table.
+    const npm = card(root, 'npm public registry').querySelector<HTMLElement>('[data-testid="card-off-listed"]')!;
+    expect(npm.classList.contains('off-listed')).toBe(true);
+    expect(text(npm)).toBe('link_off5 virtual repositories get nothing while it is off');
+    expect(status(root, 'GitHub (ghcr.io)')).toEqual(['1 virtual repository gets nothing while it is off']);
+    // Off with a cache: the cache's symbol and the size, for a writer the link to the line Cache.
+    expect(status(root, 'nuget.org')).toEqual(['Off, but its cache still holds 1.5 GiB']);
+    expect(card(root, 'nuget.org').querySelector('[data-testid="card-off-stored"] a')!.getAttribute('href')).toBe('/admin/upstream/nuget-org#cache');
+    expect(status(root, 'Debian')).toEqual(['1 virtual repository gets nothing while it is off', 'Off, but its cache still holds 2.0 KiB']);
+  });
+
+  it('R-UI-187 a card switches and sets the level as the row does, and both forms show the answer', async () => {
+    const { fixture, root, api } = await render({ setup: (a) => a.set('quay', { state: 'active', visibility: 'private' }) });
+    // A private registry that is on says so under its key.
+    expect(text(card(root, 'Quay').querySelector('.card-name')!)).toContain("Only administrators and the principals a global policy names read it; teams' virtual repositories skip it.");
+    card(root, 'Docker Hub').querySelector<HTMLButtonElement>('[role="switch"]')!.click();
+    await settle(fixture);
+    expect(api.calls).toContainEqual({ op: 'state', key: 'docker-hub', body: { state: 'on' } });
+    expect(card(root, 'Docker Hub').querySelector('[role="switch"]')!.getAttribute('aria-checked')).toBe('true');
+    expect(row(root, 'Docker Hub').querySelector('[role="switch"]')!.getAttribute('aria-checked')).toBe('true');
+    // The head's count follows: Docker Hub and Quay of the four are on.
+    expect(text(card(root, 'Docker Hub').closest('section')!.querySelector('h2')!)).toContain('2 of 4 on');
+    // A refusal of a level stands at the card's select, under its own id.
+    api.failure = new ApiError(409, { code: 'public_not_allowed', detail: 'The installation admits no request without a credential.' }, 'rid');
+    type(card(root, 'GitLab').querySelector('select')!, 'public');
+    await settle(fixture);
+    buttonByText(dialog()!, 'Make public').click();
+    await settle(fixture);
+    const select = card(root, 'GitLab').querySelector('select')!;
+    expect(select.value).toBe('internal');
+    const error = document.getElementById(select.getAttribute('aria-describedby')!)!;
+    expect(text(error)).toBe('The installation admits no request without a credential.');
+    expect(card(root, 'GitLab').contains(error)).toBe(true);
+  });
+
+  it('R-UI-187 a reader sees the words in a card, no control, and the cache as words; a retired registry shows its word in place of the switch', async () => {
+    const reader = await render({ capabilities: ['repositories:read-config', 'settings:read'], setup: statusCases });
+    const docker = card(reader.root, 'Docker Hub');
+    expect(docker.querySelector('[role="switch"], select')).toBeNull();
+    expect(text(docker.querySelector('.card-head > .word')!)).toBe('On');
+    expect(text(docker.querySelector('.card-level > .level-word')!)).toContain('Internal');
+    expect(card(reader.root, 'nuget.org').querySelector('[data-testid="card-off-stored"] a')).toBeNull();
+    const writer = await render({ setup: (a) => a.set('ubuntu-ports', { state: 'retired', listedBy: 2, listedByNames: ['ops/apt-all', 'web/apt-all'] }) });
+    const retired = card(writer.root, 'Ubuntu ports');
+    expect(retired.querySelector('[role="switch"], select')).toBeNull();
+    expect(text(retired.querySelector('.card-head > .word')!)).toBe('No longer offered');
+    expect(status(writer.root, 'Ubuntu ports')).toEqual(['2 virtual repositories still list it and get nothing']);
+  });
+});

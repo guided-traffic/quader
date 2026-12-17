@@ -1430,6 +1430,27 @@ test.describe("the shared patterns with the app's stylesheet (R-UI-176)", () => 
     expect(narrow, describe(narrow)).toEqual([]);
   });
 
+  // Q-UI-2271: a table whose stacked rows the screen shows elsewhere (the upstream registries' cards) has no frame while stacked.
+  test('R-UI-174 a table whose stacked rows stand elsewhere, shown so although its columns fit, is found; one that needs more room is not', async ({
+    page,
+  }) => {
+    const list = (px: number): string =>
+      `<div class="quader-data-table stacked stacked-elsewhere" style="inline-size:${px}px"><div class="table-frame"><div class="table-scroll"><table class="data">
+        <caption class="visually-hidden">Registries</caption>
+        <thead><tr><th scope="col">Name</th><th scope="col">Size</th></tr></thead>
+        <tbody><tr><th scope="row">Docker Hub</th><td data-label="Size">14 B</td></tr></tbody></table></div></div></div>`;
+    await check(page, list(600), '', true);
+    expect(await page.locator('.table-frame').isVisible()).toBe(false);
+    const fits = await page.evaluate(stackedFits);
+    expect(
+      fits.map((f) => `${f.check} ${f.text}`),
+      describe(fits),
+    ).toEqual(['stacked-fits Registries']);
+    await check(page, list(80), '', true);
+    const narrow = await page.evaluate(stackedFits);
+    expect(narrow, describe(narrow)).toEqual([]);
+  });
+
   // R-UI-277: the tables of a group stack together, so a table stands as blocks with the one of its group that does not fit.
   test('R-UI-277 a table that stacks with a fellow of its group that does not fit is no finding; alone in its group it is', async ({
     page,

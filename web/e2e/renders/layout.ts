@@ -2573,7 +2573,11 @@ export function stackedFits(): LayoutFinding[] {
     }
     return parts.join(' > ');
   }
-  /** What a stacked table's columns need at their least widths, measured as a table and set back in the same task, and its room. */
+  /**
+   * What a stacked table's columns need at their least widths, measured as a table and set back in the same task, and its room. A table
+   * whose screen shows its stacked rows elsewhere (`stacked-elsewhere`, the upstream registries' cards, Q-UI-2271) has no frame while
+   * stacked and so no height: it is measured too, its room read with the frame laid out, so cards shown where the table fits are found.
+   */
   function measure(host: HTMLElement): { need: number; has: number } | null {
     const table = host.querySelector<HTMLElement>('table.data');
     const region = host.querySelector<HTMLElement>('.table-scroll');
@@ -2582,7 +2586,7 @@ export function stackedFits(): LayoutFinding[] {
       !table ||
       !region ||
       box.width <= 1 ||
-      box.height <= 1 ||
+      (box.height <= 1 && !host.classList.contains('stacked-elsewhere')) ||
       host.closest('.visually-hidden, .cdk-visually-hidden, [hidden]') ||
       getComputedStyle(host).visibility === 'hidden'
     )
@@ -2592,8 +2596,9 @@ export function stackedFits(): LayoutFinding[] {
     table.style.inlineSize = '0px';
     const need = table.getBoundingClientRect().width;
     table.style.inlineSize = width;
+    const has = region.clientWidth;
     host.classList.add('stacked');
-    return { need, has: region.clientWidth };
+    return { need, has };
   }
   const found = new Map<string, LayoutFinding & { count: number }>();
   const stacked = Array.from(document.querySelectorAll<HTMLElement>('.quader-data-table.stacked'));

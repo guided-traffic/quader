@@ -20,6 +20,8 @@ import { RegistryPresets } from './registry-presets';
 import { UpstreamActions } from './upstream-actions';
 import { UpstreamStatus } from './upstream-status';
 import {
+  cardStatus,
+  cardsOnCount,
   clientsSwitchLabel,
   clientsWord,
   inUseBadge,
@@ -58,6 +60,8 @@ function replaced(items: readonly UpstreamRepository[], next: readonly UpstreamR
  * with the questions of `UpstreamActions`. A reader (`repositories:read-config` without `repositories:write-config`) sees the
  * words, no control. The search filters by display name and key in the browser: the list is the catalog's and not paged. The list is
  * live (R-UI-213): a switch, a membership or a cache another administrator or a client changes shows within `LIVE_SLOW_MS`.
+ * Where the table would stack, the registries stand as cards, as many to a line as fit (Q-UI-2271): the table's own measurement
+ * decides (`stackedElsewhere`), and the cards hold the same controls and the status in words.
  */
 @Component({
   selector: 'quader-upstream-registries',
@@ -108,8 +112,12 @@ function replaced(items: readonly UpstreamRepository[], next: readonly UpstreamR
 
     <quader-list-head [searchLabel]="searchLabel" [search]="search()" (searchChange)="find($event)" [filters]="false" />
 
+    <!-- Where the table would stack, the registries stand as cards below it (Q-UI-2271): the table keeps its rows for its own
+         measurement and shows no frame while stacked (stackedElsewhere), and the cards show by the same class, so the two never
+         stand together and nothing measures twice. -->
     <quader-data-table
       class="registries"
+      [stackedElsewhere]="true"
       [caption]="heading"
       [columns]="columns()"
       [loaded]="items() !== null"
@@ -217,6 +225,96 @@ function replaced(items: readonly UpstreamRepository[], next: readonly UpstreamR
         }
       }
     </quader-data-table>
+    <div class="registry-cards listed-links">
+      @for (g of groups(); track g.format) {
+        <section class="card-group">
+          <h2 class="card-group-head" [id]="'registry-cards-' + g.format">
+            <quader-format-icon [format]="g.format" /><span translate="no">{{ formatLabel(g.format) }}</span
+            ><span class="group-count">{{ onCount(g) }}</span>
+          </h2>
+          <ul class="cards" role="list" [attr.aria-labelledby]="'registry-cards-' + g.format">
+            @for (r of g.rows; track r.key) {
+              <li class="registry-card">
+                <div class="card-head">
+                  <!-- The name is the link to the registry's page; a card has no Details, which names the same page (Q-UI-2271). -->
+                  <span class="card-name">
+                    <a [routerLink]="[r.key]" translate="no">{{ r.displayName }}</a>
+                    <span class="secondary" translate="no">{{ r.name }}</span>
+                    @for (note of notes(r); track note) {
+                      <span class="secondary">{{ note }}</span>
+                    }
+                    @if (r.visibility === 'private' && r.state === 'active') {
+                      <span class="secondary">{{ privateNote }}</span>
+                    }
+                  </span>
+                  @if (retired(r); as w) {
+                    <span class="word">{{ w }}</span>
+                  } @else if (canWrite()) {
+                    <quader-switch
+                      [checked]="r.state === 'active'"
+                      [label]="switchName(r)"
+                      [busy]="busy().has(r.key)"
+                      (checkedChange)="toggle(r, $event)"
+                    />
+                  } @else {
+                    <span class="word">{{ word(r) }}</span>
+                  }
+                </div>
+                <div class="card-level">
+                  @if (canWrite() && r.state !== 'retired') {
+                    <span class="level-control">
+                      <quader-visibility-icon [level]="r.visibility" subject="upstream" />
+                      <select
+                        class="select-input level-select"
+                        [attr.aria-label]="levelLabel(r)"
+                        [attr.aria-invalid]="levelErrors().get(r.key) ? 'true' : null"
+                        [attr.aria-describedby]="levelErrors().get(r.key) ? 'card-level-error-' + r.key : null"
+                        [disabled]="busy().has(r.key)"
+                        (change)="setLevel(r, $any($event.target))"
+                      >
+                        @for (o of levels; track o.value) {
+                          <option [value]="o.value" [selected]="o.value === r.visibility" [disabled]="!!reasons()[o.value] && o.value !== r.visibility">
+                            {{ o.label }}
+                          </option>
+                        }
+                      </select>
+                    </span>
+                  } @else {
+                    <span class="level-word"><quader-visibility-icon [level]="r.visibility" subject="upstream" />{{ levelText(r.visibility) }}</span>
+                  }
+                  <span class="card-size" [attr.title]="exactBytes(r.storedBytes)">{{ size(r.storedBytes) }}</span>
+                </div>
+                @if (levelErrors().get(r.key); as message) {
+                  <span class="field-error" role="alert" [id]="'card-level-error-' + r.key">{{ message }}</span>
+                }
+                <!-- The status in words, a line each, only where one applies: the Bastion's tower, the virtual repositories that get
+                     nothing while it is off (warn), the cache it still holds while off, with its link to the line Cache where the
+                     table's symbol has one, and the virtual repositories that list it while it is on. -->
+                @if (cardStatus(r); as s) {
+                  <div class="card-status">
+                    <quader-distribution-mark [bastions]="r.bastions" />
+                    @if (s.listed; as t) {
+                      <span class="status-line off-listed" data-testid="card-off-listed"
+                        ><span class="material-icons inline" aria-hidden="true">link_off</span>{{ t }}</span
+                      >
+                    }
+                    @if (s.stored; as t) {
+                      <span class="status-line" data-testid="card-off-stored"
+                        ><span class="material-icons inline" aria-hidden="true">inventory_2</span
+                        >@if (canWrite()) {<a [routerLink]="['/admin/upstream', r.key]" fragment="cache">{{ t }}</a>} @else {<span>{{ t }}</span>}</span
+                      >
+                    }
+                    @if (s.used; as t) {
+                      <span class="status-line used">{{ t }}</span>
+                    }
+                  </div>
+                }
+              </li>
+            }
+          </ul>
+        </section>
+      }
+    </div>
 
     <!-- The installation's own registries, offered as buttons in the form of a new remote repository (R-UI-195, Q-UI-906). -->
     <quader-registry-presets [formats]="formatList()" [canWrite]="canWrite()" />
@@ -308,6 +406,7 @@ export class UpstreamRegistries {
   protected readonly clientsLabel = clientsSwitchLabel();
   protected readonly clientsWord = clientsWord;
   protected readonly size = formatSize;
+  protected readonly cardStatus = cardStatus;
   private readonly locale = inject(LOCALE_ID);
   /** The exact bytes of a size, the title of its cell: "734,003,200 B". */
   protected exactBytes(bytes: number): string {
@@ -451,6 +550,11 @@ export class UpstreamRegistries {
     } catch (e) {
       this.loadError.set(asApiError(e));
     }
+  }
+
+  /** The count after a format's head among the cards (Q-UI-2271): how many of the group's registries shown are on. */
+  protected onCount(g: FormatGroup): string {
+    return cardsOnCount(g.rows.filter((r) => r.state === 'active').length, g.rows.length);
   }
 
   protected formatLabel(name: string): string {

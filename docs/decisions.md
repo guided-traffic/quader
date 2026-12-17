@@ -19580,10 +19580,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1105 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1106 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1105 questions</summary>
+<summary>Q-UI: 1106 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20692,6 +20692,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2258](spec/api-and-ui.md#q-ui-2258--the-upstream-tests-own-stages-are-http-credential-and-format) | The upstream test's own stages are HTTP, Credential and Format | Decided by the development agent on 2026-12-17 | (a) **HTTP** passes any answer below `500` (a `401` or `404` is an answer of the server); **Credential** judges the challenge and the token service's login: a `401` or `403` with a credential, a withheld credential, a token service not allowed or refused fail it, a challenge without a credential passes it with the token service named; **Format** fails on the format's `hint` and on a `404`, `410` or other error the format's probe path met | — |
 | [Q-UI-2267](spec/api-and-ui.md#q-ui-2267--a-switch-shows-its-state-without-a-word-beside-it) | A switch shows its state without a word beside it | Decided by the owner on 2026-12-17 | (a), and no option for the word: pre-alpha keeps no second look. | — |
 | [Q-UI-2268](spec/api-and-ui.md#q-ui-2268--a-visibility-icons-tooltip-says-what-its-level-means) | A visibility icon's tooltip says what its level means | Decided by the owner on 2026-12-17 | (a), and the sentences shortened to who finds or reads: service accounts, CI jobs and the bandwidth of a public registry stay in the level controls. | — |
+| [Q-UI-2271](spec/api-and-ui.md#q-ui-2271--upstream-registries-stand-side-by-side-as-cards-where-the-table-would-stack) | Upstream registries stand side by side as cards where the table would stack | Decided by the owner on 2026-12-17 | (a), the table unchanged where its columns fit. | — |
 
 </details>
 

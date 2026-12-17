@@ -10488,9 +10488,14 @@ renders, 2026-11-18).
   ([Q-UI-1900](#q-ui-1900--a-stacked-cells-link-stands-on-the-lines-top-so-its-first-line-is-the-names)). A meter takes a line of its own: its column's name,
   the bar and its figure on one line, the state under the bar
   ([Q-UI-763](#q-ui-763--a-meter-in-a-stacked-row-is-a-line-of-its-own-name-bar-and-figure-on-one-line)).
+- A screen may show the stacked rows in a form of its own (`stackedElsewhere`; the upstream registries' cards, R-UI-187): the table keeps
+  its rows only to measure, shows no frame while `stacked`, and is measured with the class off.
 
 Acceptance criteria:
 
+- Fixture test with the app's stylesheet in Chromium, Firefox and WebKit: a table whose stacked rows stand elsewhere and whose columns fit
+  is the finding `stacked-fits` (`R-UI-174 a table whose stacked rows stand elsewhere, shown so although its columns fit, is found; …`,
+  `make ui-layout-test`).
 - Unit test: the table stacks where its least width exceeds its region's and not where it fits, measured again when its rows
   change, and a stacked table measures the longest name its rows show for their column of names, never narrower than their longest
   word, also a list in a block of a stacked list; a column of relative times holds the widest wording (`data-table.spec.ts`).
@@ -11025,6 +11030,21 @@ action that switches all on and one that sets the visibility of all
   own is open, so a switch, a membership or a cache another administrator or a client changes shows without a reload.
   A note under the name, muted, where it applies: "Address differs from Quader's"; "The account was removed when Quader's address moved
   to another host; enter it again."
+- **Cards where the table would stack** (R-UI-174; the owner, 2026-12-17,
+  [Q-UI-2271](#q-ui-2271--upstream-registries-stand-side-by-side-as-cards-where-the-table-would-stack)): one card per registry, as many to a
+  line as fit (at least 15 rem each, 12 px apart). Each format keeps its head, its icon, its name and, muted, how many of the registries
+  shown are on ("3 of 4 on"), and is a list (`role="list"`) named by that head.
+
+  | Line of a card | Holds |
+  |---|---|
+  | First | The display name, the link to R-UI-188, with `upstream/<key>` and the row's notes under it; the switch at the end (a retired registry's words, a reader's word in its place) |
+  | Second | The level's icon and its select (a reader: the icon and the level's word); the size at the end, the exact bytes its title |
+  | Status, only where one applies | The Bastion's tower; `link_off` and "5 virtual repositories get nothing while it is off" in the warn colour (retired: "2 virtual repositories still list it and get nothing"); `inventory_2` and "Off, but its cache still holds 1.5 GiB", for a writer the link to the line **Cache**; "In 2 virtual repositories", muted, while it is on |
+
+  A card has no **Details**: its name is the link to the same page. The whole card is one hover unit, its fill `--quader-row-hover` and its
+  border the accent. The Tab key runs name, switch, select in each card. The table decides by its own measurement: it keeps its rows to
+  measure and shows no frame while it stacks (`stackedElsewhere` of [data-table.ts](../../web/src/app/shared/ui/data-table.ts)), and the
+  cards show by the same class, so the two forms never stand together.
 - **Registries of this installation.** Below the table, the section of R-UI-195 with the presets an administrator keeps for the form
   of a new remote repository.
 - **System repositories.** Below them a second table, **System repositories** (the name of the project's page, [Q-UI-900](#q-ui-900--the-admin-page-of-the-upstream-registries-names-the-same-two-system-repositories)), holds the system repositories, each led by its format's icon (R-UI-020: these rows have no format's head): `scanner-trivy` with the
@@ -11070,6 +11090,14 @@ column **Status**):
   read, without a reload.
 - **Size** shows `storedBytes` of each row, on or off, `0 B` for an empty cache, the exact bytes as its title, and the same size as the
   row's `inventory_2` sentence.
+- The cards (Q-UI-2271): each format is a list named by its head with its count of those on; a card's name links where the row's does,
+  with no **Details**, and its Tab order is name, switch, select; each case of **Status** is its line of words and none stands where nothing
+  applies; a card switches and sets the level as its row does, and a refusal stands at its select; a reader sees words, a retired registry
+  its words in place of the switch (`R-UI-187 … the cards …`, `upstream-registries.spec.ts`). The data table hides its frame while it
+  stacks and is measured as a table (`R-UI-174 a table whose stacked rows the screen shows elsewhere …`, `data-table.spec.ts`). The screen
+  `admin-upstream-status` shows the table at 1,440 px and the cards at 1,024 and 390 px, with the first card of a registry that is off
+  and still listed hovered (Debian's, state `card-hover`); with the side bar, the renders' installation switches between 1,240 and
+  1,270 px.
 
 ### R-UI-188 · A well-known repository's page in the admin area
 Priority: **MVP** · Covers: quader-only
@@ -27886,6 +27914,9 @@ with it. The development agent would revisit the switch if the style guide's che
 
 **Applied in the spec:** R-UI-187; [ui-style-guide.md](../developer/ui-style-guide.md) gains the switch when it is built.
 
+*Amended by [Q-UI-2271](#q-ui-2271--upstream-registries-stand-side-by-side-as-cards-where-the-table-would-stack) (the owner, 2026-12-17):
+where the table would stack, each registry is a card, as many side by side as fit; the table stays where its columns fit.*
+
 ### Q-UI-831 · The address, the archive keys and the account are on the registry's own page
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
@@ -42556,6 +42587,33 @@ failure offers stand under the failed stage's reason, where the reason is read: 
 (Q-UI-346), **Try a file** under a folder's `403` or `404` (Q-UI-2009) and below the result after a file's test. A stage's exchange holds
 the first KiB of the answer with every encoded form of the credential and a token's start replaced, and a token service's `200` not at all.
 **Applied in the spec:** R-UI-082, R-UI-288, R-REPO-024, R-REPO-064.
+
+### Q-UI-2271 · Upstream registries stand side by side as cards where the table would stack
+
+Status: **Decided by the owner on 2026-12-17** (package UI-2). Built: the cards of
+[upstream-registries.ts](../../web/src/app/features/upstream/upstream-registries.ts) and `stackedElsewhere` of
+[data-table.ts](../../web/src/app/shared/ui/data-table.ts).
+
+Context: the owner, on a picture of the page at about 780 px, where the table stacked every registry into a tall block: "bei dieser
+komprimierten Darstellung wird alles untereinander dargestellt und dann extrem wieviel Whitespace erzeugt um am rechten Rand noch Details
+abzubilden. Ich wünsch mir hier eher ein Darstellung bei der mehrere Repos nebeneinander passen um mit dem Whitespace etwas sinnvolles
+anfangen zu können. Aktuell ist selbst die hervorhebung durch einen Hover stark beschädigt, so werden wie in dem Screenshot zusehen
+einzelne Zeilen hervorgehoben." Three designs were drawn on a canvas; of the first: "Option A sieht sehr gut aus".
+
+| Option | For | Against |
+|---|---|---|
+| (a) A card per registry in a grid of at least 15 rem a card, each format its head and its count of those on; the name the link, no **Details**, the status in words (chosen) | As many registries side by side as fit; the space beside a registry holds the next one; a card is one hover unit | A second form of the page beside the table |
+| (b) One line per registry, in columns of at least 340 px | Dense | The status and the level crowd one line |
+| (c) A panel per format, the panels in columns | The formats read as groups | A format of five registries makes one panel tall beside short ones |
+
+**Choice:** (a), the table unchanged where its columns fit. How the page learns that the table stacks: it renders both forms, and the
+data table's own class `stacked` chooses in one style change (`stackedElsewhere` hides the table's frame, the page's stylesheet shows
+the cards after it). The table keeps its rows to measure them and is measured with the class off; nothing else measures. An output of
+the table that the page would answer with a signal was the other way: the cards would follow one frame after the class, a frame without
+either form on every switch. **Cost:** the cards stand in the page's document at every width, hidden where the table stands (one per
+registry, 27 on the renders' installation), and the table's rows where the cards stand; a walk finds the control shown by `:visible`.
+
+**Applied in the spec:** R-UI-187, R-UI-174; Q-UI-830 amended.
 
 ## What this does not cover
 

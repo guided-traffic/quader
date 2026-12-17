@@ -48,9 +48,11 @@ Every registry starts **switched off** and **Internal**: nothing reaches a publi
   there beside the local packages; **Switch on** switches it on, and the audit log records each name.
 - **Switch all on** switches on every registry that is off, each at **Internal**, a Private one too; it never makes one public. It asks
   the same way, once for all of them.
-- A switched-off registry answers `404 repository_disabled`; its switch says it is off.
+- A switched-off registry answers `404 repository_disabled`.
 
-**Size** is the gross size of the registry's cache, every file counted in full, also while it is off.
+**Size** is the gross size of the registry's cache, also while it is off.
+
+On a narrower screen each registry is a card, its status in words.
 
 **Status** shows a symbol where something needs a look; hover or focus it for its sentence:
 
@@ -75,7 +77,7 @@ level asks for a recent sign-in. Where the installation restricts **Internal**, 
 
 ## Address and account
 
-**Details** opens the registry's page:
+**Details**, or a card's name, opens the registry's page:
 
 - **Address**: the upstream URL, further hosts and a Debian archive's keys by user ID and date. Your own address is
   marked **Differs from Quader's**, with **Reset to Quader's address**; a release keeps it.
@@ -84,7 +86,7 @@ level asks for a recent sign-in. Where the installation restricts **Internal**, 
   ([stages](remote-repositories.md#test-connection)).
 - An account goes only to the hosts it was entered for. Saving an address on other hosts asks you to enter the account again or remove
   it; a release that moves the registry removes it, and the row says so.
-- **Details** names the virtual repositories that list the registry and shows the **Size** of its cache, as the list does.
+- The page also names the virtual repositories listing it and its cache's **Size**.
 
 The registry's settings page keeps only **Offline** and the administrator's notes editable; the rest reads "Managed in Admin area ›
 Upstream registries." Download limits apply as to every repository ([Download limits](download-limits.md)).

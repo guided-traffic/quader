@@ -851,6 +851,12 @@ td.class-cell .material-icons {
 
 // ---- Stacked rows ------------------------------------------------------------------------------
 
+// A table whose screen shows the stacked rows in a form of its own (`stackedElsewhere`, Q-UI-2271: the upstream registries' cards)
+// shows no frame while stacked; the data table measures it with the class off, so its room is read as a table's.
+.quader-data-table.stacked.stacked-elsewhere > .table-frame {
+  display: none;
+}
+
 // Every list (`<quader-data-table>`, unless `[stack]="false"`) shows each row as a block where its columns do not fit (R-UI-174,
 // Q-UI-680): the data table measures its columns at their least widths against its room and sets `stacked`. A block is the name with
 // its description and the row's actions on the first line, then one line per field: its column's name in a column as wide as the

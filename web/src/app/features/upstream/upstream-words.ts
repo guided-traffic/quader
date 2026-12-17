@@ -117,6 +117,56 @@ export function offStoredHint(r: Pick<UpstreamRepository, 'state' | 'storedFiles
     : $localize`:@@wellknown.status.off-stored:Off, and its cache still holds ${files}:count:\u00a0files of ${size}:size:. They take storage and can be deleted on the registry's page; switched on, the registry serves them again.`;
 }
 
+// ---- The cards of the list where its table would stack (Q-UI-2271): the status in words, a line each ----
+
+/** The status lines of a registry's card; null where none applies. */
+export interface CardStatus {
+  /** Not on while virtual repositories list it: they get nothing from it (the warn colour). */
+  readonly listed: string | null;
+  /** Off while its cache still holds artifacts. */
+  readonly stored: string | null;
+  /** On, and the virtual repositories that list it. */
+  readonly used: string | null;
+}
+
+/**
+ * The status of a registry's card in words (Q-UI-2271), for the same cases as the table's symbols (`offListedHint`, `offStoredHint`)
+ * and the count of its column **Virtual** while it is on; null where nothing applies and no Bastion distributes it.
+ */
+export function cardStatus(
+  r: Pick<UpstreamRepository, 'state' | 'listedBy' | 'listedByNames' | 'storedFiles' | 'storedBytes' | 'bastions'>,
+  locale?: string,
+): CardStatus | null {
+  const n = r.listedBy;
+  let listed: string | null = null;
+  if (offListedHint(r) !== null) {
+    if (r.state === 'retired') {
+      listed =
+        n === 1
+          ? $localize`:@@wellknown.card.retired-listed-one:1\u00a0virtual repository still lists it and gets nothing`
+          : $localize`:@@wellknown.card.retired-listed:${n}:count:\u00a0virtual repositories still list it and get nothing`;
+    } else {
+      listed =
+        n === 1
+          ? $localize`:@@wellknown.card.off-listed-one:1\u00a0virtual repository gets nothing while it is off`
+          : $localize`:@@wellknown.card.off-listed:${n}:count:\u00a0virtual repositories get nothing while it is off`;
+    }
+  }
+  const size = formatSize(r.storedBytes, locale);
+  const stored = offStoredHint(r, locale) === null ? null : $localize`:@@wellknown.card.off-stored:Off, but its cache still holds ${size}:size:`;
+  let used: string | null = null;
+  if (r.state === 'active' && n > 0) {
+    used = n === 1 ? $localize`:@@wellknown.card.used-one:In 1\u00a0virtual repository` : $localize`:@@wellknown.card.used:In ${n}:count:\u00a0virtual repositories`;
+  }
+  if (listed === null && stored === null && used === null && r.bastions.length === 0) return null;
+  return { listed, stored, used };
+}
+
+/** The count after a format's head among the cards (Q-UI-2271): "3 of 4 on". */
+export function cardsOnCount(on: number, total: number): string {
+  return $localize`:@@wellknown.card.on-count:${on}:on: of ${total}:total: on`;
+}
+
 /**
  * The line of the cache on the registry's page while it is off (Q-REPO-505): what it holds and what deleting it means. Its figure is
  * the list's, so the two never differ.

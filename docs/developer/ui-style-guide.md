@@ -206,7 +206,9 @@ side bar (**Tokens**). The description is one sentence, the header's `descriptio
   "14.12.2026 23:49" give one layout ([Q-UI-2145](../spec/api-and-ui.md#q-ui-2145--a-column-of-stamps-holds-the-widest-stamp-of-the-readers-form)).
   The head of a stacked list is one row of its sort buttons above the blocks; a header that sorts nothing is for assistive
   technology only ([Q-UI-391](../spec/api-and-ui.md#q-ui-391--a-stacked-list-keeps-its-sort-buttons-in-a-row-above-its-blocks)).
-  `[stack]="false"` keeps the table for a list that cannot be read as blocks.
+  `[stack]="false"` keeps the table for a list that cannot be read as blocks. Where blocks waste the line, a screen
+  may show cards side by side instead, the table deciding (`stackedElsewhere`; Upstream registries,
+  [Q-UI-2271](../spec/api-and-ui.md#q-ui-2271--upstream-registries-stand-side-by-side-as-cards-where-the-table-would-stack)).
 - **An empty list** is `<quader-empty-state text>`: "There is no <thing> yet." while no search and no filter is set, "No <thing>
   matches." when one is; the action that fills the list is the header's **New <thing>**, once, never repeated under the sentence
   ([Q-UI-565](../spec/api-and-ui.md#q-ui-565--an-empty-list-says-there-is-none-yet-a-filtered-one-that-nothing-matches-and-its-action-stands-once-in-the-header),
