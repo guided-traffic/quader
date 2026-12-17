@@ -6890,6 +6890,7 @@ func (e RemoteDownloadSyncOutcome) Valid() bool {
 const (
 	RemoteFormatNameAnsible     RemoteFormatName = "ansible"
 	RemoteFormatNameApk         RemoteFormatName = "apk"
+	RemoteFormatNameCargo       RemoteFormatName = "cargo"
 	RemoteFormatNameConda       RemoteFormatName = "conda"
 	RemoteFormatNameDeb         RemoteFormatName = "deb"
 	RemoteFormatNameGeneric     RemoteFormatName = "generic"
@@ -6911,6 +6912,8 @@ func (e RemoteFormatName) Valid() bool {
 	case RemoteFormatNameAnsible:
 		return true
 	case RemoteFormatNameApk:
+		return true
+	case RemoteFormatNameCargo:
 		return true
 	case RemoteFormatNameConda:
 		return true
@@ -9825,6 +9828,7 @@ func (e UpstreamApkKeyAlgorithm) Valid() bool {
 
 // Defines values for UpstreamCatalogueGuide.
 const (
+	UpstreamCatalogueGuideCargo        UpstreamCatalogueGuide = "cargo"
 	UpstreamCatalogueGuideDockerHub    UpstreamCatalogueGuide = "dockerHub"
 	UpstreamCatalogueGuideGalaxy       UpstreamCatalogueGuide = "galaxy"
 	UpstreamCatalogueGuideGhcr         UpstreamCatalogueGuide = "ghcr"
@@ -9844,6 +9848,8 @@ const (
 // Valid indicates whether the value is a known member of the UpstreamCatalogueGuide enum.
 func (e UpstreamCatalogueGuide) Valid() bool {
 	switch e {
+	case UpstreamCatalogueGuideCargo:
+		return true
 	case UpstreamCatalogueGuideDockerHub:
 		return true
 	case UpstreamCatalogueGuideGalaxy:

@@ -107801,5 +107801,32 @@
         <target>Die Adresse hat geantwortet, aber nicht mit der noarch/repodata.json eines Channels. Die URL eines Channels ist die, die conda als Channel nimmt, etwa https://conda.anaconda.org/conda-forge/.</target>
       </segment>
     </unit>
+    <unit id="upstream.guide.cargo.open">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/name-guide.ts:231</note>
+      </notes>
+      <segment>
+        <source>Open the crate on crates.io.</source>
+        <target>Öffnen Sie das Crate auf crates.io.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.guide.cargo.copy">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/name-guide.ts:232</note>
+      </notes>
+      <segment>
+        <source>Copy the name from the page&apos;s heading or from its cargo add command.</source>
+        <target>Kopieren Sie den Namen aus der Überschrift der Seite oder aus ihrem Befehl cargo add.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.guide.cargo.crate">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/name-guide.ts:234</note>
+      </notes>
+      <segment>
+        <source>A crate</source>
+        <target>Ein Crate</target>
+      </segment>
+    </unit>
   </file>
 </xliff>

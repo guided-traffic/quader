@@ -515,7 +515,7 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	if err != nil {
 		return nil, nil, fmt.Errorf("formats: go data port: %w", err)
 	}
-	recorded, err := recordedPorts(db, rec)
+	recorded, err := recordedPorts(db, rec, blobs)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -559,8 +559,8 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	return ports, custody, nil
 }
 
-// recordedPorts are the data ports that need the database and the audit recorder alone.
-func recordedPorts(db meta.Runner, rec audit.Recorder) (map[formats.ID]any, error) {
+// recordedPorts are the data ports that need the database and the audit recorder, and the blob store for what a remote stored.
+func recordedPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store) (map[formats.ID]any, error) {
 	actor := func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) }
 	// A deployed file is recorded as package.published in its transaction (formats/maven.md R-MVN-006).
 	maven, err := mavendata.New(mavendata.Options{DB: db, Recorder: rec, Source: caller.SourceFrom, Actor: actor})
@@ -568,8 +568,8 @@ func recordedPorts(db meta.Runner, rec audit.Recorder) (map[formats.ID]any, erro
 		return nil, fmt.Errorf("formats: maven data port: %w", err)
 	}
 	// A publish and a yank are recorded as package.published and package.metadata_changed in their transactions (formats/cargo.md
-	// R-CARGO-010, R-CARGO-012).
-	cargo, err := cargodata.New(cargodata.Options{DB: db, Recorder: rec, Source: caller.SourceFrom, Actor: actor})
+	// R-CARGO-010, R-CARGO-012); a remote reads the index files it stores (R-CARGO-015).
+	cargo, err := cargodata.New(cargodata.Options{DB: db, Recorder: rec, Source: caller.SourceFrom, Actor: actor, Blobs: cargoBlobs(blobs)})
 	if err != nil {
 		return nil, fmt.Errorf("formats: cargo data port: %w", err)
 	}

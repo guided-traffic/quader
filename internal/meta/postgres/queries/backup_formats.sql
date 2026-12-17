@@ -72,6 +72,11 @@ DELETE FROM npm_remote_packages WHERE repo_id = sqlc.arg(repo_id)::bigint;
 -- tombstone, so a file the upstream still lists is fetched again.
 DELETE FROM pypi_files WHERE repo_id = sqlc.arg(repo_id)::bigint;
 
+-- name: BackupCargoDeleteRemoteVersions :execrows
+-- The version rows of one Cargo remote repository's cached crates, the tombstones its erase left among them (formats/cargo.md
+-- R-CARGO-015): a remote keeps no tombstone, so a version the upstream still lists is fetched again.
+DELETE FROM cargo_versions WHERE repo_id = sqlc.arg(repo_id)::bigint;
+
 -- name: BackupNuGetReplayRepository :many
 -- The NuGet local repository a journal entry names (R-NUGET-033).
 SELECT r.id, (p.key || '/' || r.key)::text AS ref

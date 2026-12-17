@@ -1,6 +1,6 @@
-// Package cargo is the data port of the Cargo format (Q-ARCH-193, formats/cargo.md R-CARGO-004, R-CARGO-006, R-CARGO-010 to R-CARGO-014):
-// the statements on cargo_versions (internal/meta/postgres/queries/cargo.sql, migration 00301) behind the Store interface
-// that internal/formats/cargo declares, and the events package.published of a publish and package.metadata_changed of a yank. The format
+// Package cargo is the data port of the Cargo format (Q-ARCH-193, formats/cargo.md R-CARGO-004, R-CARGO-006, R-CARGO-010 to R-CARGO-016):
+// the statements on cargo_versions and a remote's stored index files (internal/meta/postgres/queries/cargo.sql, migration 00301) behind
+// the Store interface that internal/formats/cargo declares, and the events package.published of a publish and package.metadata_changed of a yank. The format
 // runs no SQL; this package holds it, and the composition root binds one value per replica. The values that cross it are those of
 // internal/formats/cargo/rows, a leaf.
 package cargo
@@ -37,6 +37,8 @@ type Options struct {
 	// Source describes the request of an event; Actor its principal.
 	Source func(ctx context.Context) audit.Source
 	Actor  func(ctx context.Context) audit.Actor
+	// Blobs reads a remote's stored index file whole, verified against its digest (remote.go); nil reads none.
+	Blobs BlobReader
 }
 
 // Store implements the data port of the format.
@@ -118,7 +120,7 @@ func (s *Store) PutVersion(ctx context.Context, tx meta.Tx, v rows.Version) erro
 	}
 	p := q.CargoPutVersionParams{
 		RepoID: v.RepoID, NameCanon: v.Canonical, Name: v.Name, VersionCanon: v.VersionCanon, Version: v.Version, Cksum: v.Cksum[:],
-		Line: v.Line, Facts: v.Facts, Readme: readme, ReadmeCut: v.Readme.Cut,
+		Line: v.Line, Yanked: v.Yanked, Facts: v.Facts, Readme: readme, ReadmeCut: v.Readme.Cut,
 	}
 	return s.run(ctx, tx, func(qs *q.Queries) error { return qs.CargoPutVersion(ctx, p) })
 }
@@ -158,13 +160,13 @@ func (s *Store) CopyVersion(ctx context.Context, tx meta.Tx, fromRepoID, toRepoI
 }
 
 // Lines implements the port.
-func (s *Store) Lines(ctx context.Context, repoID int64, canonical string) ([]rows.Line, error) {
+func (s *Store) Lines(ctx context.Context, tx meta.Tx, repoID int64, canonical string) ([]rows.Line, error) {
 	var out []rows.Line
-	err := s.run(ctx, nil, func(qs *q.Queries) error {
+	err := s.run(ctx, tx, func(qs *q.Queries) error {
 		rs, err := qs.CargoLines(ctx, q.CargoLinesParams{RepoID: repoID, NameCanon: canonical})
 		out = make([]rows.Line, len(rs))
 		for i, r := range rs {
-			out[i] = rows.Line{Version: r.Version, Line: r.Line, ChangedAt: r.ChangedAt.Time}
+			out[i] = rows.Line{Name: r.Name, Version: r.Version, Line: r.Line, ChangedAt: r.ChangedAt.Time}
 		}
 		return err
 	})

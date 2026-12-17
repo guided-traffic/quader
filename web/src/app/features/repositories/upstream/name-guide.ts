@@ -225,6 +225,14 @@ export function nameGuideText(guide: NameGuide): NameGuideText {
           },
         ],
       };
+    case 'cargo':
+      return {
+        steps: [
+          $localize`:@@upstream.guide.cargo.open:Open the crate on crates.io.`,
+          $localize`:@@upstream.guide.cargo.copy:Copy the name from the page's heading or from its cargo add command.`,
+        ],
+        shapes: [{ shape: $localize`:@@upstream.guide.cargo.crate:A crate`, example: 'serde' }],
+      };
   }
 }
 

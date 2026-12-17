@@ -16,11 +16,19 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 )
 
-// twin is the in-memory twin of the data port: the version rows in the order of their publishes, and the published events.
+// twin is the in-memory twin of the data port: the version rows in the order of their publishes, the published events and a remote's
+// stored index files.
 type twin struct {
 	mu        sync.Mutex
 	versions  []rows.Version
 	published []rows.Published
+	indexes   map[indexKey][]byte
+}
+
+// indexKey is a remote's stored index file.
+type indexKey struct {
+	repo int64
+	path string
 }
 
 var _ Store = (*twin)(nil)
@@ -107,16 +115,50 @@ func (t *twin) CopyVersion(_ context.Context, _ formats.Tx, fromRepoID, toRepoID
 	return true, nil
 }
 
-func (t *twin) Lines(_ context.Context, repoID int64, canonical string) ([]rows.Line, error) {
+func (t *twin) Lines(_ context.Context, _ formats.Tx, repoID int64, canonical string) ([]rows.Line, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	var out []rows.Line
 	for _, v := range t.versions {
 		if v.RepoID == repoID && v.Canonical == canonical && v.State == rows.StateLive {
-			out = append(out, rows.Line{Version: v.Version, Line: v.Line, ChangedAt: v.ChangedAt})
+			out = append(out, rows.Line{Name: v.Name, Version: v.Version, Line: v.Line, ChangedAt: v.ChangedAt})
 		}
 	}
 	return out, nil
+}
+
+func (t *twin) SetRemoteLines(_ context.Context, _ formats.Tx, repoID int64, canonical string, lines []rows.RemoteLine) (bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	changed := false
+	for _, l := range lines {
+		i := t.find(repoID, canonical, l.VersionCanon)
+		if i < 0 || t.versions[i].State != rows.StateLive || bytes.Equal(t.versions[i].Line, l.Line) {
+			continue
+		}
+		v := &t.versions[i]
+		v.Line, v.Yanked, v.YankReason, v.ChangedAt = l.Line, l.Yanked, "", time.Now().UTC().Truncate(time.Microsecond)
+		changed = true
+	}
+	return changed, nil
+}
+
+// storeIndex stores a remote's index file as the engine stores what it fetched.
+func (t *twin) storeIndex(repoID int64, path string, doc []byte) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.indexes == nil {
+		t.indexes = map[indexKey][]byte{}
+	}
+	t.indexes[indexKey{repo: repoID, path: path}] = doc
+}
+
+// StoredIndex answers the index files a test stored in the twin: the kit's fake upstream runs no fill.
+func (t *twin) StoredIndex(_ context.Context, _ formats.Tx, repoID int64, path string, limit int64) ([]byte, bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	doc, ok := t.indexes[indexKey{repo: repoID, path: path}]
+	return doc, ok && int64(len(doc)) <= limit, nil
 }
 
 func (t *twin) SetYank(_ context.Context, _ formats.Tx, c rows.YankChange) (bool, error) {

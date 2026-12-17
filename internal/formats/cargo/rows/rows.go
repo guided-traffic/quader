@@ -28,7 +28,8 @@ type Version struct {
 	// Line is the version's line of the index file as served, with its "\n" (R-CARGO-006): written at the publish, rewritten only
 	// for its yanked (R-CARGO-012).
 	Line []byte
-	// Yanked is the line's yanked; YankReason the reason the platform's operation gave, "" for none (R-API-085).
+	// Yanked is the line's yanked; YankReason the reason the platform's operation gave, "" for none (R-API-085). A write records
+	// Yanked as given: false for a publish, the upstream's for a remote's fill.
 	Yanked     bool
 	YankReason string
 	// Facts is the JSON of what the screens show of the version, kept from the publish (Facts).
@@ -67,11 +68,19 @@ type Facts struct {
 
 // Line is a live version's line as an index file lists it, in the order of the publishes.
 type Line struct {
-	// Version is the version as published.
+	// Name is the crate's spelling the version's row holds; Version is the version as published.
+	Name    string
 	Version string
 	Line    []byte
 	// ChangedAt is when the line last changed: its publish or its last yank or unyank.
 	ChangedAt time.Time
+}
+
+// RemoteLine is a remote's version as its upstream's index file now lists it (R-CARGO-016): the line as it came and its yanked.
+type RemoteLine struct {
+	VersionCanon string
+	Line         []byte
+	Yanked       bool
 }
 
 // Crate is a crate a search of a local repository found (R-CARGO-014): its canonical name and spelling, and its live versions in the

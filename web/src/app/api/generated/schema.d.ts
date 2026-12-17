@@ -19569,7 +19569,7 @@ export interface components {
          * @description The formats whose classes contain `remote`. The create form offers these for a remote repository.
          * @enum {string}
          */
-        RemoteFormatName: "ansible" | "apk" | "conda" | "deb" | "generic" | "go" | "helm" | "huggingface" | "maven" | "npm" | "nuget" | "oci" | "ollama" | "pypi" | "terraform";
+        RemoteFormatName: "ansible" | "apk" | "cargo" | "conda" | "deb" | "generic" | "go" | "helm" | "huggingface" | "maven" | "npm" | "nuget" | "oci" | "ollama" | "pypi" | "terraform";
         /**
          * @description The formats whose classes contain `virtual`. The create form offers these for a virtual repository.
          * @enum {string}
@@ -29407,7 +29407,7 @@ export interface components {
              *     repository whose upstream answers no search names one; null where the format names none.
              * @enum {string|null}
              */
-            guide: "terraform" | "goModule" | "maven" | "gradlePlugin" | "pypi" | "ollama" | "dockerHub" | "ghcr" | "gitlab" | "ociImage" | "npm" | "nuget" | "galaxy" | null;
+            guide: "terraform" | "goModule" | "maven" | "gradlePlugin" | "pypi" | "ollama" | "dockerHub" | "ghcr" | "gitlab" | "ociImage" | "npm" | "nuget" | "galaxy" | "cargo" | null;
             /**
              * @description The searches of the provider's own site, offered where the upstream answers no search (R-CUR-029, Q-CUR-273); empty for an
              *     upstream with a search and for one without a known site (a registry without a preset, a private index).

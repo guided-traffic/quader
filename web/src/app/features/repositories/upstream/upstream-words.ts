@@ -339,6 +339,7 @@ export function notCoveredText(format: string): string {
     case 'go':
     case 'maven':
     case 'conda':
+    case 'cargo':
       break;
     default:
       unnamedFormat(f);
@@ -363,6 +364,7 @@ const SECTION_EXAMPLES: Readonly<Record<RemoteFormatName, string>> = {
   go: 'golang.org/x/*',
   maven: 'org.apache.maven:*',
   conda: 'r-*',
+  cargo: 'serde_*',
 };
 
 export function sectionExample(format: string): string {
@@ -396,6 +398,7 @@ const TOKEN_ONLY: Readonly<Record<RemoteFormatName, boolean>> = {
   go: false,
   maven: false,
   conda: false,
+  cargo: false,
 };
 
 /** The token field of a format that takes a token alone; null for every other format. */

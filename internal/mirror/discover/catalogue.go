@@ -126,13 +126,15 @@ const (
 	NameGuideNuGet NameGuide = "nuget"
 	// NameGuideGalaxy: a collection's <namespace>.<name> (Ansible Galaxy).
 	NameGuideGalaxy NameGuide = "galaxy"
+	// NameGuideCargo: a crate's name (crates.io and every sparse index).
+	NameGuideCargo NameGuide = "cargo"
 )
 
 // NameGuides returns every guide, in the order of the API's enum.
 func NameGuides() []NameGuide {
 	return []NameGuide{
 		NameGuideTerraform, NameGuideGoModule, NameGuideMaven, NameGuideGradlePlugin, NameGuidePyPI, NameGuideOllama, NameGuideDockerHub,
-		NameGuideGHCR, NameGuideGitLab, NameGuideOCIImage, NameGuideNpm, NameGuideNuGet, NameGuideGalaxy,
+		NameGuideGHCR, NameGuideGitLab, NameGuideOCIImage, NameGuideNpm, NameGuideNuGet, NameGuideGalaxy, NameGuideCargo,
 	}
 }
 

@@ -1,13 +1,16 @@
 // Package cargotest builds .crate files and publish bodies for the format's tests and its integration tests (formats/cargo.md R-CARGO-007,
 // R-CARGO-010): a .crate of a few hundred bytes, a gzipped tar of `<name>-<version>/Cargo.toml` and `src/lib.rs` as `cargo package` writes
-// one, and the body of `cargo publish`, framed as the Cargo Book says. Nothing of the product imports it.
+// one, the body of `cargo publish`, framed as the Cargo Book says, and an upstream's index line of a crate. Nothing of the product imports
+// it.
 package cargotest
 
 import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"crypto/sha256"
 	"encoding/binary"
+	"encoding/hex"
 	"encoding/json"
 	"strings"
 	"time"
@@ -157,3 +160,14 @@ func Frame(jsonDoc, crate []byte) []byte {
 
 // Publish is the body of `cargo publish` of s (600 to 900 bytes).
 func Publish(s Spec) []byte { return Frame(JSON(s), Crate(s)) }
+
+// Line is the index line an upstream registry serves for a crate it holds (R-CARGO-006): crates.io's compact form, without
+// dependencies, with crate's SHA-256 as cksum and the yank given.
+func Line(name, version string, crate []byte, yanked bool) []byte {
+	sum := sha256.Sum256(crate)
+	b, _ := json.Marshal(map[string]any{
+		"name": name, "vers": version, "deps": []any{}, "cksum": hex.EncodeToString(sum[:]), "features": map[string]any{},
+		"yanked": yanked,
+	})
+	return append(b, '\n')
+}

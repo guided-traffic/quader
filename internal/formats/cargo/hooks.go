@@ -20,9 +20,13 @@ type upload struct {
 // OnCommit runs in the transaction that wrote an item (R-CARGO-010, R-CARGO-011). The .crate of a publish takes the crate's package row
 // lock, so that the checks after it run alone among the commits that could break them: the name's spelling and the version once (another
 // publish may have taken either meanwhile). It creates the version (claiming the crate for its first one), sets the .crate's properties
-// and records the version's row with its line and package.published. Anything else is refused: a crate enters a Cargo repository through
-// its publish; a file that reached it any other way would be one no index file lists.
+// and records the version's row with its line and package.published. A remote's fill records what it stored (commitFill). Anything else
+// is refused: a crate enters a local Cargo repository through its publish; a file that reached it any other way would be one no index
+// file lists.
 func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
+	if c.Origin == formats.OriginFill && c.Repo.Class == formats.Remote {
+		return f.commitFill(ctx, tx, c)
+	}
 	p, ok := c.Payload.(*upload)
 	if !ok {
 		return errs.E(errs.Conflict, errs.CodeConflict,

@@ -104,8 +104,8 @@ func TestR_REPO_065_EveryFormatDeclaresItsProbes(t *testing.T) {
 
 		// No class remote yet; its probes come with it (formats/rpm.md R-RPM-018, package RPM-6).
 		"rpm": nil,
-		// No class remote yet; its probes come with it (formats/cargo.md R-CARGO-018, package CARGO-5).
-		"cargo": nil,
+		// A HEAD of a .crate names its version; an index file is no probe (formats/cargo.md R-CARGO-018).
+		"cargo": {"HEAD cargo.crate.get"},
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -201,8 +201,8 @@ func TestR_OPS_053_EveryRemoteFormatDeclaresWhatOneDownloadIs(t *testing.T) {
 
 		// No class remote yet; its row of R-OPS-049 comes with it (formats/rpm.md R-RPM-015, package RPM-6).
 		"rpm": formats.DownloadUnitUndeclared,
-		// No class remote yet; its row of R-OPS-049 comes with it (formats/cargo.md R-CARGO-001, package CARGO-5).
-		"cargo": formats.DownloadUnitUndeclared,
+		// A version is one .crate (formats/cargo.md R-CARGO-001).
+		"cargo": formats.DownloadUnitVersion,
 	}
 	for _, f := range formats.List() {
 		d := f.Descriptor()

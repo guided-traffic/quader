@@ -1617,6 +1617,7 @@ discover.MaxVersionsOnPage: value = 100
 discover.MethodFeed: value Method = "feed"
 discover.MethodListing: value Method = "listing"
 discover.MethodNames: value Method = "names"
+discover.NameGuideCargo: value NameGuide = "cargo"
 discover.NameGuideDockerHub: value NameGuide = "dockerHub"
 discover.NameGuideGHCR: value NameGuide = "ghcr"
 discover.NameGuideGalaxy: value NameGuide = "galaxy"

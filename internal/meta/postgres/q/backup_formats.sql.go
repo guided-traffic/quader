@@ -9,6 +9,20 @@ import (
 	"context"
 )
 
+const backupCargoDeleteRemoteVersions = `-- name: BackupCargoDeleteRemoteVersions :execrows
+DELETE FROM cargo_versions WHERE repo_id = $1::bigint
+`
+
+// The version rows of one Cargo remote repository's cached crates, the tombstones its erase left among them (formats/cargo.md
+// R-CARGO-015): a remote keeps no tombstone, so a version the upstream still lists is fetched again.
+func (q *Queries) BackupCargoDeleteRemoteVersions(ctx context.Context, repoID int64) (int64, error) {
+	result, err := q.db.Exec(ctx, backupCargoDeleteRemoteVersions, repoID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const backupDeleteCacheEntries = `-- name: BackupDeleteCacheEntries :execrows
 DELETE FROM remote_cache_entries WHERE repo_id = $1::bigint
 `

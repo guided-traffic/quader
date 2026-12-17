@@ -2356,7 +2356,7 @@ flowchart LR
 
 - **The guide** ([Q-CUR-274](#q-cur-274--the-guide-is-a-code-the-screen-writes-in-its-language)): `discover.CatalogueCaps.Guide`, a code
   of `discover.NameGuides()` (`terraform`, `goModule`, `maven`, `gradlePlugin`, `pypi`, `ollama`, `dockerHub`, `ghcr`, `gitlab`,
-  `ociImage`, `npm`, `nuget`, `galaxy`), named per upstream by every format with package names; the screen writes the steps (where the
+  `ociImage`, `npm`, `nuget`, `galaxy`, `cargo`), named per upstream by every format with package names; the screen writes the steps (where the
   site shows the name) and the shapes the lookup takes, each with an example, in its own language, as for `searchHint` (Q-CUR-166). The
   engine clears a code it does not know.
 - **The names the lookup takes** ([Q-CUR-275](#q-cur-275--terraform-takes-the-names-its-registrys-pages-show-a-module-included),
@@ -2373,6 +2373,7 @@ flowchart LR
   | Ollama | `llama3.2` (the library's), `jmorgan/llama3.2`, either with `:<tag>`; with `ollama.com/`, `registry.ollama.ai/`, `hf.co/` or `huggingface.co/` before it | a name of no model (`library/smol lm`) |
   | OCI | an image `bitnami/redis`; a pull reference with the registry's host before it and a `:tag` or `@digest` after it | a name the distribution rules refuse (`Gitlab Runner`) |
   | npm, NuGet, Ansible Galaxy | the name as before | — (their upstreams answer a search; the guide is shown where a feed answers none) |
+  | Cargo | a crate's name `serde` in any case, also with every `-` written `_` or every `_` written `-`, as Cargo tries it ([formats/cargo.md](formats/cargo.md) Q-CARGO-48) | a name the crate grammar refuses (`kit core`) |
 
 - **Not found and no shape** ([Q-CUR-276](#q-cur-276--a-name-of-no-shape-is-refused-on-name-before-any-request)): a name of
   no shape the format reads answers `400 validation_failed` with the field error `/name`, whose detail names the shapes with an example

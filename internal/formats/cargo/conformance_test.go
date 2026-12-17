@@ -12,8 +12,8 @@ import (
 
 // conformance is the fixture of the kit over the local class (R-CARGO-001, R-CARGO-002): a publish goes through its route into the
 // in-memory twin of the data port and is read back through the index file and the download; a yank rewrites the line; a removal and a
-// restore move the version's row (R-CARGO-013); the copy of check 31 copies the View fixture's newest version. The checks of the
-// remote and the virtual class are skipped until their packages join.
+// restore move the version's row (R-CARGO-013); the copy of check 31 copies the View fixture's newest version. The class remote's
+// fixtures are remoteConformance's; the checks of the virtual class are skipped until its package joins.
 func conformance() formattest.Fixture {
 	core := cargotest.Spec{Name: "Acme_Core", Version: "1.0.0", Description: "The core of Acme."}
 	core2 := cargotest.Spec{Name: "Acme_Core", Version: "1.1.0-rc.1"}
@@ -54,7 +54,7 @@ func conformance() formattest.Fixture {
 	held := seed(published(core), published(core2), published(tools))
 	coreCrate := "crates/Acme_Core/Acme_Core-1.0.0.crate"
 	versions := []string{"0.1.0", "1.0.0-alpha", "1.0.0-alpha.1", "1.0.0", "1.0.1+build.5", "2.0.0"}
-	return formattest.Fixture{
+	fx := formattest.Fixture{
 		Host: hostOptions,
 		Rejects: []string{
 			"3/L/Log", "ab/cd/xyz", "ac/me/Acme_core", "1/ab", "2/a", "3/b/abc", "crates/serde", "crates/serde/serde-1.0.crate",
@@ -67,6 +67,8 @@ func conformance() formattest.Fixture {
 			{Path: "ac/me/acme-core", Want: formats.PathInfo{Kind: formats.PathMetadata, Package: "acme_core"}},
 			{Path: FileConfig, Want: formats.PathInfo{Kind: formats.PathComputed}},
 			{Path: pathPublish, Want: formats.PathInfo{Kind: formats.PathMetadata}},
+			{Path: pathCrates, Want: formats.PathInfo{Kind: formats.PathVolatile}},
+			{Path: UpstreamDiscoveryPath, Want: formats.PathInfo{Kind: formats.PathMetadata}},
 			{Path: "notes.txt", Want: formats.PathInfo{Kind: formats.PathMetadata}},
 		},
 		Names: []formattest.NameCase{
@@ -141,16 +143,13 @@ func conformance() formattest.Fixture {
 			},
 		},
 		Skip: map[formattest.Check]string{
-			formattest.CheckRewrite:         "local class only: the remote class joins with R-CARGO-015 (package CARGO-5)",
-			formattest.CheckMerge:           "local class only: the virtual class joins with R-CARGO-019 (package CARGO-8)",
-			formattest.CheckDelivery:        "local class only: no remote class, so no delivery rules (remote-curation.md R-CUR-023)",
-			formattest.CheckUpstreamDeleted: "local class only: no remote class, so no upstream that deletes (repositories-and-proxy.md R-REPO-029)",
-			formattest.CheckCatalogue:       "local class only: no remote class, so no upstream catalogue (remote-curation.md R-CUR-023)",
-			formattest.CheckVersionPlan:     "local class only: no remote class, so no download ahead and no mirror pass (remote-curation.md R-CUR-011)",
-			formattest.CheckWiki:            "no wiki content: the README of a publish is shown as the version's facts (formats/cargo.md R-CARGO-001)",
-			formattest.CheckSetup:           "no clients yet: the setup snippets and the guide of Cargo are R-CARGO-022's (package CARGO-9)",
+			formattest.CheckMerge: "no virtual class yet: it joins with R-CARGO-019 (package CARGO-8)",
+			formattest.CheckWiki:  "no wiki content: the README of a publish is shown as the version's facts (formats/cargo.md R-CARGO-001)",
+			formattest.CheckSetup: "no clients yet: the setup snippets and the guide of Cargo are R-CARGO-022's (package CARGO-9)",
 		},
 	}
+	remoteConformance(&fx)
+	return fx
 }
 
 // statusError is a change case's request that did not answer as it should.

@@ -31,6 +31,7 @@ func TestR_REPO_066_TheProductDeclaresOneRepositoryPerPresetAndTheSystemReposito
 		"ansible:galaxy",
 		"apk:alpine",
 		"conda:conda-forge", "conda:bioconda", "conda:anaconda-main", "conda:anaconda-r", "conda:anaconda-msys2",
+		"cargo:crates-io",
 		"deb:debian", "deb:debian-security", "deb:ubuntu", "deb:ubuntu-security", "deb:ubuntu-ports",
 		"generic:github",
 		"go:golang",

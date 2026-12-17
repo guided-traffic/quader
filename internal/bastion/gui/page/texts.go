@@ -109,6 +109,7 @@ func properNames() map[string]string {
 		"maven-central": "Maven Central", "google": "Google Maven", "gradle-plugins": "Gradle Plugin Portal", "alpine": "Alpine Linux",
 		"conda-forge": "conda-forge", "bioconda": "bioconda", "anaconda-main": "Anaconda main", "anaconda-r": "Anaconda R",
 		"anaconda-msys2": "Anaconda MSYS2",
+		"crates-io":      "crates.io",
 	}
 }
 

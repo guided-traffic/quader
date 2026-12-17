@@ -3,13 +3,17 @@ package cargo
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
+	"net/url"
 	"strconv"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/cargo/names"
 	"github.com/guided-traffic/quader/internal/formats/cargo/semver"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
 // The bounds of a search (R-CARGO-014).
@@ -35,17 +39,12 @@ type searchCrate struct {
 	Description *string `json:"description"`
 }
 
-// handleSearch is GET api/v1/crates?q=<q>&per_page=<n> of a local repository (R-CARGO-014, Q-CARGO-14): the crates whose canonical name
-// contains the canonical q and of which the caller may read a version, an exact name first and then by name; per_page is 10 by default
-// and at most 100, and a value that is no number is the default. max_version is the highest version the caller may read that is not
-// yanked, else the highest, and the description is that version's.
+// handleSearch is GET api/v1/crates?q=<q>&per_page=<n> (R-CARGO-014, Q-CARGO-14): per_page is 10 by default and at most 100, and a value
+// that is no number is the default. A remote passes the query to its upstream (remoteSearch); a local, and a remote that cannot ask its
+// upstream for the caller, answer from their rows (rowsSearch).
 func (f *Format) handleSearch(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	// The answer draws on every crate: the caller's read of the repository decides it, readable the crates (R-BAS-081).
 	all, err := readAccess(ctx, rq)
-	if err != nil {
-		return err
-	}
-	st, err := hostPort(rq.Host)
 	if err != nil {
 		return err
 	}
@@ -55,9 +54,35 @@ func (f *Format) handleSearch(ctx context.Context, rq *formats.Request, w http.R
 		perPage = perPageDefault
 	}
 	perPage = min(perPage, perPageMax)
-	crates, err := st.Search(ctx, rq.RepoRef().ID, names.Canonical(query.Get("q")), maxSearchCrates)
+	var out *searchAnswer
+	if rq.Repo.Class == formats.Remote {
+		if out, err = remoteSearch(ctx, rq, all, query.Get("q"), perPage); err != nil {
+			return err
+		}
+	}
+	if out == nil {
+		if out, err = rowsSearch(ctx, rq, all, query.Get("q"), perPage); err != nil {
+			return err
+		}
+	}
+	body, err := json.Marshal(out)
 	if err != nil {
 		return err
+	}
+	return writeDoc(w, rq, mediaJSON, body, time.Time{})
+}
+
+// rowsSearch answers a search from the repository's rows: the crates whose canonical name contains the canonical q and of which the
+// caller may read a version, an exact name first and then by name. max_version is the highest version the caller may read that is not
+// yanked, else the highest, and the description is that version's.
+func rowsSearch(ctx context.Context, rq *formats.Request, all bool, q string, perPage int) (*searchAnswer, error) {
+	st, err := hostPort(rq.Host)
+	if err != nil {
+		return nil, err
+	}
+	crates, err := st.Search(ctx, rq.RepoRef().ID, names.Canonical(q), maxSearchCrates)
+	if err != nil {
+		return nil, err
 	}
 	var vs []listed
 	for _, c := range crates {
@@ -67,9 +92,9 @@ func (f *Format) handleSearch(ctx context.Context, rq *formats.Request, w http.R
 	}
 	ok, err := readable(ctx, rq, vs, all)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	out := searchAnswer{Crates: []searchCrate{}}
+	out := &searchAnswer{Crates: []searchCrate{}}
 	i := 0
 	for _, c := range crates {
 		best, bestYanked := -1, true
@@ -96,9 +121,64 @@ func (f *Format) handleSearch(ctx context.Context, rq *formats.Request, w http.R
 		}
 		out.Crates = append(out.Crates, sc)
 	}
-	body, err := json.Marshal(out)
-	if err != nil {
-		return err
+	return out, nil
+}
+
+// maxUpstreamSearchBytes bounds an upstream's search answer: crates.io's page of 100 crates is about 100 KB.
+const maxUpstreamSearchBytes = 4 << 20
+
+// remoteSearch passes a search to the remote's upstream (R-CARGO-014, R-CARGO-015): a Volatile query of q and per_page to the api its
+// config.json names, kept per replica for the metadata period. The answer names the upstream's crates with their max_version and
+// description (H-4064), less the crates the delivery rules refuse as a whole and, for a caller whose grant names crates, the crates whose
+// index file the caller may not read; total is the upstream's, or for such a caller the count kept. nil, and the rows answer, when the
+// remote may not ask its upstream for the caller (offline, or a caller who may not fill it) or the upstream names no api.
+func remoteSearch(ctx context.Context, rq *formats.Request, all bool, q string, perPage int) (*searchAnswer, error) {
+	res, err := rq.Host.Remote().Query(ctx, rq, formats.Query{
+		Path: formats.Path{Path: pathCrates}, Params: url.Values{"q": {q}, "per_page": {strconv.Itoa(perPage)}}, TTL: metadataTTL(rq),
+	})
+	if e, ok := errs.As(err); errors.Is(err, formats.ErrOffline) || ok && e.Kind == errs.NotFound {
+		return nil, nil
 	}
-	return writeDoc(w, rq, mediaJSON, body, time.Time{})
+	if err != nil {
+		return nil, err
+	}
+	var up struct {
+		Crates []struct {
+			Name        string  `json:"name"`
+			MaxVersion  string  `json:"max_version"`
+			Description *string `json:"description"`
+		} `json:"crates"`
+		Meta struct {
+			Total int `json:"total"`
+		} `json:"meta"`
+	}
+	if err := untrusted.UnmarshalJSON(res.Body, untrusted.Limits{DocumentBytes: maxUpstreamSearchBytes}, &up); err != nil {
+		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's search answer is no answer of Cargo's web API.")
+	}
+	set := formats.Delivery(rq)
+	out := &searchAnswer{Crates: []searchCrate{}}
+	var paths []string
+	for _, c := range up.Crates {
+		if names.Valid(c.Name) != nil || set != nil && !set.Package(names.Canonical(c.Name)).Delivered || len(out.Crates) == perPage {
+			continue
+		}
+		out.Crates = append(out.Crates, searchCrate{Name: c.Name, MaxVersion: c.MaxVersion, Description: c.Description})
+		paths = append(paths, names.IndexPath(c.Name))
+	}
+	out.Meta.Total = up.Meta.Total
+	if all || len(paths) == 0 {
+		return out, nil
+	}
+	allowed, err := rq.Host.PathsAllowed(ctx, rq, formats.ActionRead, paths)
+	if err != nil {
+		return nil, err
+	}
+	kept := out.Crates[:0]
+	for i, c := range out.Crates {
+		if allowed[i] {
+			kept = append(kept, c)
+		}
+	}
+	out.Crates, out.Meta.Total = kept, len(kept)
+	return out, nil
 }

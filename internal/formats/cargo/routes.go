@@ -138,7 +138,7 @@ func (f *Format) buildRoutes() []formats.Route {
 			Examples: []string{FileConfig}, Handler: f.handleConfig,
 		},
 		{
-			Name: routeIndex, Method: http.MethodGet, Template: "/{dir}/{lname}", Action: read, Kind: formats.Computed,
+			Name: routeIndex, Method: http.MethodGet, Template: "/{dir}/{lname}", Action: read, Kind: formats.Metadata,
 			Examples: index, Match: matchIndex, PackageParam: paramName, Handler: f.handleIndex,
 		},
 		{
@@ -160,7 +160,7 @@ func (f *Format) buildRoutes() []formats.Route {
 			Match: matchCrateAPI("{version}/unyank"), PackageParam: paramName, Handler: f.handleYank,
 		},
 		{
-			Name: routeSearch, Method: http.MethodGet, Template: "/" + pathCrates, Action: read, Kind: formats.Computed,
+			Name: routeSearch, Method: http.MethodGet, Template: "/" + pathCrates, Action: read, Kind: formats.Volatile,
 			Examples: []string{pathCrates}, Handler: f.handleSearch,
 		},
 		{
@@ -191,8 +191,9 @@ func (f *Format) buildRoutes() []formats.Route {
 }
 
 // Classify says how a path behaves (R-CARGO-002): a .crate is content of its crate version, which never changes (R-CARGO-011); an index
-// file is the crate's document; config.json is rendered for every class. The web API's paths, /me, a folder and any other path name no
-// stored file.
+// file is the crate's document, rendered from the rows of a local and fetched by a remote; config.json is rendered for every class; the
+// search is a remote's Volatile query (Q-CARGO-44). The web API's other paths, /me, a remote's stored config.json, a folder and any other
+// path name no stored file.
 func (f *Format) Classify(p formats.Path) formats.PathInfo {
 	if p.Folder {
 		return formats.PathInfo{Kind: formats.PathMetadata}
@@ -205,6 +206,9 @@ func (f *Format) Classify(p formats.Path) formats.PathInfo {
 	}
 	if lname, ok := names.ParseIndexPath(p.Path); ok {
 		return formats.PathInfo{Kind: formats.PathMetadata, Package: names.Canonical(lname)}
+	}
+	if p.Path == pathCrates {
+		return formats.PathInfo{Kind: formats.PathVolatile}
 	}
 	return formats.PathInfo{Kind: formats.PathMetadata}
 }

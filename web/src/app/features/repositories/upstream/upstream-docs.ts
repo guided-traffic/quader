@@ -89,6 +89,7 @@ export function aboutDependencies(about: UpstreamAbout | null | undefined, forma
       case 'go':
       case 'maven':
       case 'conda':
+      case 'cargo':
         return null;
       default:
         unnamedFormat(f);
@@ -119,6 +120,7 @@ const README: Readonly<Record<RemoteFormatName, 'none' | 'latest' | 'per-version
   go: 'none',
   maven: 'none',
   conda: 'none',
+  cargo: 'none',
 };
 
 /** The height a README shows before **Show the whole README**: the versions stay within reach (R-UI-215, Q-UI-1340). */

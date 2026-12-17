@@ -14451,6 +14451,28 @@ binary still starts); a shadowing check that treats such a remote as serving no 
 **Spec:** [architecture.md](spec/architecture.md) R-ARCH-008, Q-ARCH-1342; [repositories-and-proxy.md](spec/repositories-and-proxy.md)
 R-REPO-048; [formats/conda.md](spec/formats/conda.md) R-CONDA-016.
 
+### ADR-700 · The name guides gain `cargo`
+
+**Status:** Decided by the development agent on 2026-12-17, building package CARGO-5
+([Q-ARCH-1337](spec/architecture.md#q-arch-1337--the-name-guides-gain-cargo-an-addition-to-the-frozen-contract)). An addition:
+`ContractVersion` stays where it stands.
+
+**Context.** A remote whose catalogue answers no search names a guide from the closed list `discover.NameGuides`, so the lookup field
+says where the upstream shows a package's name (R-CUR-029, kit check 22). A Cargo remote's sparse index serves no search, and no guide of
+the list points at crates.io.
+
+**Decision.** `discover.NameGuideCargo` (`cargo`) joins the list and the API's enum of `guide`; Cargo's `CatalogueCaps` names it, and the
+screen words its steps in English and German.
+
+**Consequences.** `internal/formats/testdata/contract.txt` records the constant. CARGO-6's search through the upstream's `api` keeps the
+guide for an upstream without one.
+
+**Alternatives considered.** npm's guide (it sends the reader to npm's site); no guide with kit check 22 relaxed for Cargo (the lookup
+field without the help R-CUR-029 requires).
+
+**Spec:** [architecture.md](spec/architecture.md) Q-ARCH-1337; [remote-curation.md](spec/remote-curation.md) R-CUR-029;
+[formats/cargo.md](spec/formats/cargo.md) Q-CARGO-48.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -14998,10 +15020,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-365 questions on [spec/architecture.md](spec/architecture.md).
+366 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 365 questions</summary>
+<summary>Q-ARCH: 366 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15369,6 +15391,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1334](spec/architecture.md#q-arch-1334--apks-rule-libraries-are-leaves-so-the-data-port-renders-the-indexes) | apk's rule libraries are leaves, so the data port renders the indexes | Decided by the development agent on 2026-12-17 (package APK-3) | (a) The four libraries and a new renderer of a directory's two indexes (`dirindex`) are leaves, as Debian's and RPM's are | — |
 | [Q-ARCH-1335](spec/architecture.md#q-arch-1335--a-format-verifies-the-upstream-tests-answer-with-its-settings-in-a-stage-of-its-own) | A format verifies the upstream test's answer with its settings in a stage of its own | Decided by the development agent on 2026-12-17 (package APK-4) | (a) An optional interface `ProbeVerifier` with its bound and its verdict; the catalog entry carries both, so the test asks the catalog as it asks for the hint | [ADR-695](#adr-695--a-format-verifies-the-upstream-tests-answer-with-its-settings) |
 | [Q-ARCH-1336](spec/architecture.md#q-arch-1336--a-route-names-the-authorization-scheme-it-reads-in-one-field) | A route names the authorization scheme it reads in one field | Decided by the development agent on 2026-12-17 (CARGO-1) | (a) `AuthScheme AuthScheme`, a string type with the values none, `token` and `bare`; Register refuses another; the dispatcher answers the stage the scheme of the route it matched | [ADR-693](#adr-693--a-route-names-the-authorization-scheme-it-reads-and-the-format-contract-rises-to-27) |
+| [Q-ARCH-1337](spec/architecture.md#q-arch-1337--the-name-guides-gain-cargo-an-addition-to-the-frozen-contract) | The name guides gain `cargo`, an addition to the frozen contract | Decided by the development agent on 2026-12-17 (package CARGO-5) | (a), recorded as [ADR-700](#adr-700--the-name-guides-gain-cargo). | [ADR-475](#adr-475--a-lookup-refuses-a-name-of-no-shape-and-the-catalogue-names-a-guide-and-the-sites-search), [ADR-700](#adr-700--the-name-guides-gain-cargo) |
 | [Q-ARCH-1342](spec/architecture.md#q-arch-1342--register-refuses-a-format-whose-remote-cannot-answer-the-shadowing-check) | Register refuses a format whose remote cannot answer the shadowing check | Decided by the development agent on 2026-12-17 | (a) `Register` refuses a format with package names, `NoPackageDocument` and the classes `remote` and `virtual` whose remote adapter does not implement `NameServer`, with a message naming what is missing | [ADR-699](#adr-699--register-refuses-a-format-whose-remote-cannot-answer-the-shadowing-check) |
 
 </details>
@@ -16331,10 +16354,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CARGO
 
-43 questions on [spec/formats/cargo.md](spec/formats/cargo.md).
+49 questions on [spec/formats/cargo.md](spec/formats/cargo.md).
 
 <details>
-<summary>Q-CARGO: 43 questions</summary>
+<summary>Q-CARGO: 49 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16381,6 +16404,12 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CARGO-41](spec/formats/cargo.md#q-cargo-41--a-copy-is-decided-by-the-publishs-own-check-and-answers-its-codes) | A copy is decided by the publish's own check and answers its codes | Decided by the development agent on 2026-12-17 | (a) The copier calls `admissible` with the source row's spelling and `cksum`; the two codes join `CopyCode` | — |
 | [Q-CARGO-42](spec/formats/cargo.md#q-cargo-42--cargocrateget-declares-that-cargo-checks-a-crate-on-the-evidence-of-its-source) | `cargo.crate.get` declares that Cargo checks a `.crate`, on the evidence of its source | Decided by the development agent on 2026-12-17 | (a) Declare now on the source's evidence; CARGO-10's case runs the client against a link | — |
 | [Q-CARGO-43](spec/formats/cargo.md#q-cargo-43--a-crate-is-attested-under-its-canonical-name-and-its-version-as-published) | A `.crate` is attested under its canonical name and its version as published | Decided by the development agent on 2026-12-17 | (a) The canonical name and the version as published, the package row's | — |
+| [Q-CARGO-44](spec/formats/cargo.md#q-cargo-44--a-route-has-one-kind-in-every-class-the-index-file-metadata-the-search-volatile) | A route has one kind in every class: the index file `Metadata`, the search `Volatile` | Decided by the development agent on 2026-12-17 (CARGO-5) | (a) `Metadata` and `Volatile` for every class, as NuGet's routes do | — |
+| [Q-CARGO-45](spec/formats/cargo.md#q-cargo-45--the-crates-address-is-expanded-from-dl-when-it-is-fetched) | The `.crate`'s address is expanded from `dl` when it is fetched | Decided by the development agent on 2026-12-17 (CARGO-5) | (a) `UpstreamRequest` expands the discovery document's `dl` with the name and version of the path; the line's `cksum` read from the stored index file only when the template names `{sha256-checksum}` | — |
+| [Q-CARGO-46](spec/formats/cargo.md#q-cargo-46--an-index-files-404-is-a-deletion-only-for-a-name-without---and-_) | An index file's `404` is a deletion only for a name without `-` and `_` | Decided by the development agent on 2026-12-17 (CARGO-5) | (a) A `404` marks the crate's held versions only when its name has neither `-` nor `_`, the one spelling that names the canonical name alone | — |
+| [Q-CARGO-47](spec/formats/cargo.md#q-cargo-47--a-fill-writes-the-version-row-from-its-line-and-an-upstreams-change-of-a-held-line-is-recorded-without-an-event) | A fill writes the version row from its line, and an upstream's change of a held line is recorded without an event | Decided by the development agent on 2026-12-17 (CARGO-5) | (a) The `.crate`'s fill writes the version row from the line it was checked against (name, version, `rust_version`, `links`, the line); a later fill of the index file writes a changed line and its `yanked` onto the held rows and raises the revision | — |
+| [Q-CARGO-48](spec/formats/cargo.md#q-cargo-48--a-remotes-catalogue-looks-a-crate-up-by-its-name-and-names-the-guide-cargo) | A remote's catalogue looks a crate up by its name and names the guide `cargo` | Decided by the development agent on 2026-12-17 (CARGO-5) | (a) The lookup by exact name now, search `none` with a new guide `cargo`; the search with CARGO-6 | [ADR-700](#adr-700--the-name-guides-gain-cargo) |
+| [Q-CARGO-49](spec/formats/cargo.md#q-cargo-49--an-upstreams-index-file-is-read-whole-or-refused-whole) | An upstream's index file is read whole or refused whole | Decided by the development agent on 2026-12-17 (CARGO-5) | (a) One line Quader cannot read (no JSON, another crate's name, no SemVer `vers`, no `cksum` of 64 hexadecimal digits) refuses the file with `502`; a stored file stays | — |
 
 </details>
 

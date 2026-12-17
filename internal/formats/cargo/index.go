@@ -26,10 +26,13 @@ const docCacheControl = "no-cache"
 // handleIndex is GET and HEAD of `<dir>/<lname>`, a crate's index file (R-CARGO-006): one line per version the caller may read, in the
 // order of the publishes, rendered from the rows at each request, so it is current after every commit. The path must name the crate's
 // spelling in lower case; Cargo asks the other spellings of - and _ itself (R-CARGO-004). A crate the repository does not hold, or that
-// the caller may not read, is 404 only: Cargo takes no other status for an absent crate.
+// the caller may not read, is 404 only: Cargo takes no other status for an absent crate. A remote's is its upstream's (handleRemoteIndex).
 func (f *Format) handleIndex(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	canonical, lname := rq.Params.Get(paramName), rq.Params.Get(paramCrate)
 	target := formats.Target{Package: canonical, Path: rq.Path.Path, Actions: []formats.Action{formats.ActionRead}}
+	if rq.Repo.Class == formats.Remote {
+		return f.handleRemoteIndex(ctx, rq, w)
+	}
 	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
 		return err
 	}
@@ -45,7 +48,7 @@ func (f *Format) handleIndex(ctx context.Context, rq *formats.Request, w http.Re
 	case !found || strings.ToLower(name) != lname:
 		return notFound("crate " + lname)
 	}
-	lines, err := st.Lines(ctx, repoID, canonical)
+	lines, err := st.Lines(ctx, nil, repoID, canonical)
 	if err != nil {
 		return err
 	}

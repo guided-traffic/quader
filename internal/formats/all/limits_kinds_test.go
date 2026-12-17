@@ -246,16 +246,17 @@ func TestR_LIM_036_R_LIM_009_EveryRouteOfEveryFormatCountsByItsKind(t *testing.T
 			"rpm.document.put":    formats.Upload,
 			"rpm.document.delete": formats.Delete,
 		},
-		// A .crate never changes under its name (R-CARGO-011); config.json, an index file and the search are rendered from the
-		// registry's rows; a yank and a change of owners are the web API's operations (formats/cargo.md R-CARGO-002).
+		// A .crate never changes under its name (R-CARGO-011); config.json is rendered from the registry's rows, an index file is the
+		// crate's document (a remote's fetched), the search a remote's query passed through; a yank and a change of owners are the web
+		// API's operations (formats/cargo.md R-CARGO-002, Q-CARGO-44).
 		"cargo": {
 			"cargo.config.get":    formats.Computed,
-			"cargo.index.get":     formats.Computed,
+			"cargo.index.get":     formats.Metadata,
 			"cargo.crate.get":     formats.Download,
 			"cargo.publish":       formats.Upload,
 			"cargo.yank":          formats.Admin,
 			"cargo.unyank":        formats.Admin,
-			"cargo.search":        formats.Computed,
+			"cargo.search":        formats.Volatile,
 			"cargo.owners.get":    formats.Computed,
 			"cargo.owners.add":    formats.Admin,
 			"cargo.owners.remove": formats.Admin,

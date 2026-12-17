@@ -17163,6 +17163,26 @@ repository with `503 shadow_check_unavailable`. Nothing caught the gap before a 
 the other formats with the class `remote` have a package document, and generic has no package names. APK's virtual (package APK-5, with
 its `NameServer`) and RPM's (package RPM-8, whose remote has none yet) meet it when they land.
 
+### Q-ARCH-1337 · The name guides gain `cargo`, an addition to the frozen contract
+
+Status: **Decided by the development agent** on 2026-12-17 (package CARGO-5) — selected from the options below; it stands until the
+owner objects. Built: `NameGuideCargo` of [catalogue.go](../../internal/mirror/discover/catalogue.go), the regenerated
+[contract.txt](../../internal/formats/testdata/contract.txt), the API's enum of `guide`, the screen's words in
+[name-guide.ts](../../web/src/app/features/repositories/upstream/name-guide.ts).
+
+Context: a Cargo remote's catalogue answers no search before CARGO-6, and kit check 22 refuses `search: none` without a guide of the
+closed list `discover.NameGuides` ([formats/cargo.md](formats/cargo.md) Q-CARGO-48). The list is part of the frozen surface
+(R-ARCH-025); ADR-475, which made it, expects a format with package names to name a guide per upstream.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A value `cargo` appended to the list, the screen's steps and shape in English and German; `ContractVersion` stays 27 (chosen) | An addition, as ADR-475 foresaw; the screen says where crates.io shows a crate's name | One more member of the surface file |
+| (b) A guide of another format (`npm`) | No contract change | The screen sends the reader to npm's site |
+| (c) No guide, the kit check relaxed for Cargo | No addition | The lookup field without the help R-CUR-029 requires |
+
+**Choice:** (a), recorded as [ADR-700](../decisions.md#adr-700--the-name-guides-gain-cargo). **Applied in the spec:**
+[remote-curation.md](remote-curation.md) R-CUR-029's list and table.
+
 ## What this does not cover
 
 ### H-1 · Format code runs in-process without isolation

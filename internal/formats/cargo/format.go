@@ -7,14 +7,14 @@
 //	                    GET  <repo>/crates/<name>/<name>-<version>.crate ─▶ the stored item
 //	cargo publish    ─▶ PUT  <repo>/api/v1/crates/new                    ─▶ the frame read, the .crate checked, its line written (R-CARGO-010)
 //	cargo yank       ─▶ DELETE / PUT <repo>/api/v1/crates/<n>/<v>/(un)yank ─▶ the line's yanked (R-CARGO-012)
-//	cargo search     ─▶ GET  <repo>/api/v1/crates?q=                     ─▶ the crates of the rows (R-CARGO-014)
+//	cargo search     ─▶ GET  <repo>/api/v1/crates?q=                     ─▶ the crates of the rows, a remote's upstream's (R-CARGO-014)
 //	cargo owner      ─▶ <repo>/api/v1/crates/<name>/owners               ─▶ 403: the members decide (R-CARGO-014)
 //	cargo login      ─▶ <repo>/me                                        ─▶ 303 to the token page (R-CARGO-014)
 //
 // The leaves names, semver, index and crate hold the rules of a name, a version, the publish and its line, and the .crate. This package
 // holds the routes, the publish, the storage hooks (hooks.go, delete.go) and the copier (copy.go) over the data port (store.go) that
-// internal/formatdata/cargo implements, the documents of a local repository and the caller's filter (filter.go). The classes remote and
-// virtual are packages CARGO-5 and CARGO-8 of cargo-plan.md.
+// internal/formatdata/cargo implements, the documents of a local repository and the caller's filter (filter.go). A remote reads a sparse
+// index (remote.go, discovery.go, remote_index.go, hooks_remote.go). The class virtual is package CARGO-8 of cargo-plan.md.
 package cargo
 
 import (
@@ -54,10 +54,10 @@ func New() *Format {
 	return f
 }
 
-// Descriptor returns the catalog entry of R-CARGO-001 for the class local; the classes remote and virtual, their preset, periods,
-// probes and download unit come with their adapters (packages CARGO-5 and CARGO-8).
+// Descriptor returns the catalog entry of R-CARGO-001 for the classes local and remote (remoteFacts); the class virtual comes with its
+// adapter (package CARGO-8).
 func (f *Format) Descriptor() formats.Descriptor {
-	return formats.Descriptor{
+	d := formats.Descriptor{
 		Facts: catalog.Facts{
 			Bastion:          bastionFacts(),
 			ID:               ID,
@@ -81,6 +81,8 @@ func (f *Format) Descriptor() formats.Descriptor {
 		VersionFetch: formats.FetchLeadFile,
 		DataPort:     reflect.TypeFor[Store](),
 	}
+	remoteFacts(&d)
+	return d
 }
 
 // Routes returns the endpoint map of R-CARGO-002.

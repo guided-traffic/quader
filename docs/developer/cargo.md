@@ -1,9 +1,9 @@
 # The Cargo format
 
 Status: the leaves (package CARGO-2 of [cargo-plan.md](../projektplan/plans/cargo-plan.md)), the bare token of Cargo's routes (CARGO-1),
-the format with its class `local` (CARGO-3) and its delete, restore, copy, move and receipt attestation (CARGO-4) are built. The remote
-and the virtual class (CARGO-5, CARGO-6, CARGO-8), the view data and the advisories (CARGO-7), the screens and the setup (CARGO-9) and the
-e2e set (CARGO-10) are not. The requirements are in
+the format with its class `local` (CARGO-3), its delete, restore, copy, move and receipt attestation (CARGO-4) and the class `remote`
+with its preset, probe and lookup (CARGO-5) are built. The remote's hint, search and mirror (CARGO-6), the virtual class (CARGO-8), the
+view data and the advisories (CARGO-7), the screens and the setup (CARGO-9) and the e2e set (CARGO-10) are not. The requirements are in
 [spec/formats/cargo.md](../spec/formats/cargo.md).
 
 ## The local class
@@ -30,8 +30,8 @@ flowchart LR
 
 | File | Responsibility |
 |---|---|
-| [format.go](../../internal/formats/cargo/format.go) | The descriptor of the class `local` (R-CARGO-001): `FetchLeadFile`, the name rule of patterns (`crateNames`); `Inspect` of a `.crate` that reaches the repository by its path |
-| [routes.go](../../internal/formats/cargo/routes.go) | The eleven routes of R-CARGO-002, each with its own matcher and the scheme `AuthSchemeBare`, `cargo.crate.get` with its `ClientDigest` (a signed link may serve a `.crate`); `Classify`; `PackageDocumentPath`, the crate's index file |
+| [format.go](../../internal/formats/cargo/format.go) | The descriptor of the classes `local` and `remote` (R-CARGO-001): `FetchLeadFile`, the name rule of patterns (`crateNames`); `Inspect` of a `.crate` that reaches the repository by its path |
+| [routes.go](../../internal/formats/cargo/routes.go) | The eleven routes of R-CARGO-002, each with its own matcher, one kind in every class (Q-CARGO-44) and the scheme `AuthSchemeBare`, `cargo.crate.get` with its `ClientDigest` (a signed link may serve a `.crate`); `Classify`, the index file a metadata document and the search a volatile query; `PackageDocumentPath`, the crate's index file |
 | [config.go](../../internal/formats/cargo/config.go) | `config.json` (R-CARGO-003): `dl` and `api` on the endpoint's base URL, `auth-required` by the repository's visibility |
 | [index.go](../../internal/formats/cargo/index.go) | An index file read from the version rows on every request, filtered, with a strong `ETag`, `304` and `Last-Modified` (R-CARGO-006, Q-CARGO-35); `writeDoc`, the document answer every computed route shares |
 | [handlers_local.go](../../internal/formats/cargo/handlers_local.go) | A `.crate` as stored, `private, max-age=31536000, immutable` |
@@ -71,9 +71,45 @@ A row moves between its states with the `.crate`:
 | restore from the trash | `live`, its `seq` kept | lists it at its place again |
 | delete for good, purge, move out | `deleted`, the tombstone | drops the line; only the same `.crate` takes the version back |
 
-**What CARGO-5 to CARGO-10 attach to.** The remote adapter and the virtual resolution add their classes to `Classes` in format.go and their kinds to the
-routes (R-CARGO-002's table); `handleIndex` and `handleSearch` are the local branches the other classes sit beside, and their lines pass
-through `readable` too. The view data, `VersionLiner` and `DependencyRanges` extend view.go and filter.go (CARGO-7).
+## The remote class
+
+```mermaid
+flowchart LR
+  cfg["GET config.json"] --> config["config.go<br/>the remote's own dl and api"]
+  idx["GET &lt;dir&gt;/&lt;lname&gt;"] --> ri["remote_index.go<br/>Metadata, read whole"]
+  ri -- "stale or absent" --> up[("upstream<br/>&lt;dir&gt;/&lt;lname&gt;")]
+  ri --> held["withHeld<br/>the rows the file no longer lists"]
+  held --> filter["filter.go<br/>readable"]
+  crate["GET crates/…/…-&lt;version&gt;.crate"] --> art["handlers_local.go<br/>Remote().Artifact"]
+  art --> before["remote.go BeforeArtifact<br/>the line's cksum announced"]
+  art --> req["remote.go UpstreamRequest<br/>dl expanded"]
+  req --> disc[("upstream config.json<br/>discovery.go")]
+  req --> dl[("dl host<br/>the .crate")]
+  art -- "fill, Commit" --> hook["hooks_remote.go commitFill<br/>version row from the line"]
+  ri -- "OnFill" --> rec["hooks_remote.go recordLines<br/>held rows' line and yank"]
+  hook --> rows[("cargo_versions")]
+  rec --> rows
+  rows --> held
+  q["GET api/v1/crates?q="] --> s["search.go remoteSearch<br/>Volatile, upstream's api"]
+```
+
+| File | Responsibility |
+|---|---|
+| [remote.go](../../internal/formats/cargo/remote.go) | The descriptor's remote facts (the periods, `MaxDocumentBytes`, `ChecksumAlwaysVerified`, the probe, the catalogue caps); the adapter: `UpstreamRequest` (the index file below the upstream, a `.crate` at the expanded `dl`, the search at `api`), `PrepareFill` (the discovery document and the index file read before they are stored), `BeforeArtifact` (the line's `cksum`, a missing line `404`), `UpstreamQuery`, `ListedVersions`, `DeletedVersions` (Q-CARGO-46) |
+| [discovery.go](../../internal/formats/cargo/discovery.go) | The upstream's `config.json` as the discovery document: `dl`, `api`, `auth-required`; the `dl` expansion with Cargo's markers (Q-CARGO-45) |
+| [remote_index.go](../../internal/formats/cargo/remote_index.go) | An upstream's index file read whole (Q-CARGO-49) and served with the held lines appended (R-CARGO-016) |
+| [hooks_remote.go](../../internal/formats/cargo/hooks_remote.go) | The fill's commit: the version row from the line the `.crate` was checked against; `OnFill`, an upstream's change of a held version's line and yank written onto its row (Q-CARGO-47) |
+| [catalogue.go](../../internal/formats/cargo/catalogue.go) | The catalogue: the lookup by exact name in each spelling Cargo tries, the guide `cargo`, `VersionProbe` (Q-CARGO-48) |
+| [presets.go](../../internal/formats/cargo/presets.go) | The preset `crates-io` and its two extra hosts |
+| [formatdata/cargo/remote.go](../../internal/formatdata/cargo/remote.go) | The stored index file read from the blob store, the held rows' lines written, the purge of a restore ([backup/fixup/cargo.go](../../internal/backup/fixup/cargo.go)) |
+
+A remote's `.crate` is a version row as a local's, so delete.go, view.go and filter.go treat both classes alike; a remote keeps no
+publish and no yank of its own: those routes answer a local and a virtual alone.
+
+**What CARGO-6 to CARGO-10 attach to.** The hint and the mirror extend the remote adapter in remote.go and catalogue.go, the catalogue's
+search answers through `UpstreamQuery`'s address; the virtual resolution adds its class to `Classes` in format.go (Register refuses the
+class without a `VirtualAdapter`) and sits beside `handleIndex` and `handleSearch`. The view data, `VersionLiner` and `DependencyRanges`
+extend view.go and filter.go (CARGO-7); `FillInspector` reads a remote's `.crate` (CARGO-7).
 
 ## The leaves
 
@@ -88,8 +124,9 @@ through `readable` too. The view data, `VersionLiner` and `DependencyRanges` ext
 
 | Tier | Where | Seconds | Data |
 |---|---|---|---|
-| Unit and kit, the format | [internal/formats/cargo](../../internal/formats/cargo): the kit (`TestR_CARGO_001_Conformance`) over an in-memory twin of the data port ([mem_test.go](../../internal/formats/cargo/mem_test.go)) | about 0.5 | `cargotest` crates of a few hundred bytes |
+| Unit and kit, the format | [internal/formats/cargo](../../internal/formats/cargo): the kit (`TestR_CARGO_001_Conformance`, its remote fixture in [remote_conformance_test.go](../../internal/formats/cargo/remote_conformance_test.go)) over an in-memory twin of the data port ([mem_test.go](../../internal/formats/cargo/mem_test.go)); the `dl` expansion, the index file read whole and the held lines ([remote_test.go](../../internal/formats/cargo/remote_test.go)); the probe ([probe_test.go](../../internal/formats/cargo/probe_test.go)) | about 0.8 | `cargotest` crates of a few hundred bytes |
 | Integration | [test/integration/cargolocal](../../test/integration/cargolocal): the routes, `config.json` of a private and a public repository, the bare token, Bearer and Basic, the publish and its refusals, a version once, the spelling, `304`, yank and unyank, search with a caller who reads `acme_*` alone, owners and `/me`; the delete, the restore, the tombstone, the copy and the move ([delete_test.go](../../test/integration/cargolocal/delete_test.go)) | about 9 for the area, of which about 5 the first stack | publish bodies of 600 to 900 bytes |
+| Integration | [test/integration/cargoremote](../../test/integration/cargoremote) over the counting stub [test/cargostub](../../test/cargostub/stub.go) (index, files and search on three hosts, a registry with `auth-required`): an index file and `config.json` asked once, a `.crate` once from the `dl` host, a mismatch, a held-back version and a missing line, a `404` remembered, a `500`, a held line, a yank upstream, the search, the token, `ignore` refused, the purge | about 7 for the area, of which about 5 the stack | crates of about 300 bytes |
 
-Run the integration area with `make integration-run ARGS="./test/integration/cargolocal/"`. The format has no e2e leg before CARGO-10;
+Run the integration areas with `make integration-run ARGS="./test/integration/cargolocal/ ./test/integration/cargoremote/"`. The format has no e2e leg before CARGO-10;
 it is listed in [e2e-legs.sh](../../.github/scripts/e2e-legs.sh) as a format without one.

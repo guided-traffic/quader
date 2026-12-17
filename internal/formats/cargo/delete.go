@@ -52,7 +52,7 @@ func sortedCrates(m map[string][]removedCrate) []string {
 // rows of the files: a publish writes its .crate and then takes the crate's package row in OnCommit, and a yank holds it while it
 // rewrites a line, so a removal locks in the order every writer of a crate's rows does.
 func (f *Format) LockRemoval(ctx context.Context, _ formats.Tx, w formats.PackageWriter, repo formats.RepoRef, paths []string) error {
-	if repo.Class != formats.Local {
+	if repo.Class == formats.Virtual {
 		return nil
 	}
 	seen := map[string]bool{}
@@ -72,12 +72,13 @@ func (f *Format) LockRemoval(ctx context.Context, _ formats.Tx, w formats.Packag
 	return nil
 }
 
-// OnItemsRemoved runs in the transaction that removed .crate files of a local repository (R-CARGO-013): the delete of a .crate, a
+// OnItemsRemoved runs in the transaction that removed .crate files of a local or a remote repository (R-CARGO-013): the delete of a .crate, a
 // version or a crate's folder through the items API, the package API or /files/, a move out of the repository, a cleanup rule, the
 // purge of the trash. A removed .crate's row becomes the version's tombstone (or goes to the trash with it), so its line leaves the
-// index file in the same transaction; its version goes with it. A version has one file, so nothing cascades.
+// index file in the same transaction; its version goes with it. A version has one file, so nothing cascades. A remote's removed .crate
+// takes its held line with it: the upstream's file still lists the version, whose .crate is fetched again on the next request.
 func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
-	if e.Repo.Class != formats.Local {
+	if e.Repo.Class == formats.Virtual {
 		return nil
 	}
 	groups := cratesOf(e.Items)
@@ -118,7 +119,7 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 // OnItemsRestored runs in the transaction that restored items from the trash (R-CARGO-013, storage.md R-STOR-022): a restored .crate's
 // row is live again, so the index file lists its line at its place in the order of the publishes.
 func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
-	if e.Repo.Class != formats.Local {
+	if e.Repo.Class == formats.Virtual {
 		return nil
 	}
 	groups := cratesOf(e.Items)

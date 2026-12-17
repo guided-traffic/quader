@@ -51,7 +51,7 @@ func (q *Queries) CargoCopyVersion(ctx context.Context, arg CargoCopyVersionPara
 }
 
 const cargoLines = `-- name: CargoLines :many
-SELECT version, line, changed_at
+SELECT name, version, line, changed_at
 FROM cargo_versions
 WHERE repo_id = $1::bigint AND name_canon = $2::text AND state = 'live'
 ORDER BY seq
@@ -63,12 +63,14 @@ type CargoLinesParams struct {
 }
 
 type CargoLinesRow struct {
+	Name      string
 	Version   string
 	Line      []byte
 	ChangedAt pgtype.Timestamptz
 }
 
-// The live lines of a crate in the order of their publishes: its index file (R-CARGO-006).
+// The live lines of a crate in the order of their publishes, each with its row's spelling: its index file (R-CARGO-006), a remote's held
+// lines (R-CARGO-016).
 func (q *Queries) CargoLines(ctx context.Context, arg CargoLinesParams) ([]CargoLinesRow, error) {
 	rows, err := q.db.Query(ctx, cargoLines, arg.RepoID, arg.NameCanon)
 	if err != nil {
@@ -78,7 +80,12 @@ func (q *Queries) CargoLines(ctx context.Context, arg CargoLinesParams) ([]Cargo
 	items := []CargoLinesRow{}
 	for rows.Next() {
 		var i CargoLinesRow
-		if err := rows.Scan(&i.Version, &i.Line, &i.ChangedAt); err != nil {
+		if err := rows.Scan(
+			&i.Name,
+			&i.Version,
+			&i.Line,
+			&i.ChangedAt,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -90,12 +97,12 @@ func (q *Queries) CargoLines(ctx context.Context, arg CargoLinesParams) ([]Cargo
 }
 
 const cargoPutVersion = `-- name: CargoPutVersion :exec
-INSERT INTO cargo_versions (repo_id, name_canon, name, version_canon, version, cksum, line, facts, readme, readme_cut)
+INSERT INTO cargo_versions (repo_id, name_canon, name, version_canon, version, cksum, line, yanked, facts, readme, readme_cut)
 VALUES ($1::bigint, $2::text, $3::text, $4::text,
-        $5::text, $6::bytea, $7::bytea, $8::jsonb, $9::bytea,
-        $10::boolean)
+        $5::text, $6::bytea, $7::bytea, $8::boolean, $9::jsonb,
+        $10::bytea, $11::boolean)
 ON CONFLICT (repo_id, name_canon, version_canon) DO UPDATE
-   SET name = EXCLUDED.name, version = EXCLUDED.version, seq = DEFAULT, cksum = EXCLUDED.cksum, line = EXCLUDED.line, yanked = false,
+   SET name = EXCLUDED.name, version = EXCLUDED.version, seq = DEFAULT, cksum = EXCLUDED.cksum, line = EXCLUDED.line, yanked = EXCLUDED.yanked,
        yank_reason = '', facts = EXCLUDED.facts, readme = EXCLUDED.readme, readme_cut = EXCLUDED.readme_cut, published_at = now(),
        changed_at = now(), state = 'live', removed_at = NULL
 `
@@ -108,13 +115,15 @@ type CargoPutVersionParams struct {
 	Version      string
 	Cksum        []byte
 	Line         []byte
+	Yanked       bool
 	Facts        json.RawMessage
 	Readme       []byte
 	ReadmeCut    bool
 }
 
-// Records a stored version. A row of the version that is a tombstone holds the same checksum (the format checked it under the crate's
-// lock) and becomes live again with the new publish's line, facts and place in the order of the publishes.
+// Records a stored version: a publish's, not yanked, or a remote's .crate with its line's yanked (formats/cargo.md R-CARGO-015). A row
+// of the version that is a tombstone holds the same checksum (the format checked it under the crate's lock) and becomes live again with
+// the new publish's line, facts and place in the order of the publishes.
 func (q *Queries) CargoPutVersion(ctx context.Context, arg CargoPutVersionParams) error {
 	_, err := q.db.Exec(ctx, cargoPutVersion,
 		arg.RepoID,
@@ -124,11 +133,38 @@ func (q *Queries) CargoPutVersion(ctx context.Context, arg CargoPutVersionParams
 		arg.Version,
 		arg.Cksum,
 		arg.Line,
+		arg.Yanked,
 		arg.Facts,
 		arg.Readme,
 		arg.ReadmeCut,
 	)
 	return err
+}
+
+const cargoRemoteIndex = `-- name: CargoRemoteIndex :one
+SELECT e.blob_sha256, b.size
+  FROM remote_cache_entries e
+  JOIN blobs b ON b.sha256 = e.blob_sha256
+ WHERE e.repo_id = $1::bigint AND e.path = $2::text AND e.variant = '' AND e.kind = 'metadata'
+`
+
+type CargoRemoteIndexParams struct {
+	RepoID int64
+	Path   string
+}
+
+type CargoRemoteIndexRow struct {
+	BlobSha256 []byte
+	Size       int64
+}
+
+// The upstream's index file a remote stores at path (R-CARGO-015): the blob of the stored metadata entry and its size, which the .crate's
+// address and its fill read the line from. No row: none is stored.
+func (q *Queries) CargoRemoteIndex(ctx context.Context, arg CargoRemoteIndexParams) (CargoRemoteIndexRow, error) {
+	row := q.db.QueryRow(ctx, cargoRemoteIndex, arg.RepoID, arg.Path)
+	var i CargoRemoteIndexRow
+	err := row.Scan(&i.BlobSha256, &i.Size)
+	return i, err
 }
 
 const cargoRemoveVersion = `-- name: CargoRemoveVersion :execrows
@@ -242,6 +278,37 @@ func (q *Queries) CargoSearch(ctx context.Context, arg CargoSearchParams) ([]Car
 		return nil, err
 	}
 	return items, nil
+}
+
+const cargoSetRemoteLine = `-- name: CargoSetRemoteLine :execrows
+UPDATE cargo_versions
+   SET line = $1::bytea, yanked = $2::boolean, yank_reason = '', changed_at = now()
+ WHERE repo_id = $3::bigint AND name_canon = $4::text
+   AND version_canon = $5::text AND state = 'live' AND line <> $1::bytea
+`
+
+type CargoSetRemoteLineParams struct {
+	Line         []byte
+	Yanked       bool
+	RepoID       int64
+	NameCanon    string
+	VersionCanon string
+}
+
+// Sets a remote's live version's line and yanked as its upstream's index file now lists them (R-CARGO-016); the upstream gives no reason.
+// A row that holds the line already is left as it is.
+func (q *Queries) CargoSetRemoteLine(ctx context.Context, arg CargoSetRemoteLineParams) (int64, error) {
+	result, err := q.db.Exec(ctx, cargoSetRemoteLine,
+		arg.Line,
+		arg.Yanked,
+		arg.RepoID,
+		arg.NameCanon,
+		arg.VersionCanon,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const cargoSetYank = `-- name: CargoSetYank :execrows
@@ -375,7 +442,8 @@ type CargoVersionRow struct {
 // The statements of the Cargo data port (internal/formatdata/cargo; formats/cargo.md R-CARGO-004, R-CARGO-006, R-CARGO-010 to
 // R-CARGO-014): the row of a crate version a publish or a copy writes, the checks of a version and of a name's spelling, a crate's
 // lines in the order of their publishes, the yank of a version, its removal and restore, the search of a local repository and a
-// crate's stored versions. The canonical name, the canonical version and the line are built by the format.
+// crate's stored versions; of a remote, the upstream's index file it stores and the upstream's later lines of the versions it holds.
+// The canonical name, the canonical version and the line are built by the format.
 // The row of a crate version, whatever its state: a deleted row is the version's tombstone.
 func (q *Queries) CargoVersion(ctx context.Context, arg CargoVersionParams) ([]CargoVersionRow, error) {
 	rows, err := q.db.Query(ctx, cargoVersion, arg.RepoID, arg.NameCanon, arg.VersionCanon)

@@ -8,7 +8,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/cargo/rows"
 )
 
-// Store is the format's data port (Q-ARCH-193): the table cargo_versions, implemented by internal/formatdata/cargo and bound by the
+// Store is the format's data port (Q-ARCH-193): the table cargo_versions and a remote's stored index files, implemented by internal/formatdata/cargo and bound by the
 // composition root. The hooks, the copier and the yank write through it in the item's, the copy's or the yank's transaction; the
 // publish, the index files, the search and the package view read through it. Where a method takes a transaction, a nil one reads in a
 // transaction of its own.
@@ -29,8 +29,15 @@ type Store interface {
 	// CopyVersion writes the source's live row of a version, its line, checksum and yank included, into the target in tx; a tombstone of
 	// the version in the target becomes live with it (R-CARGO-013). found is false when the source holds no live row of the version.
 	CopyVersion(ctx context.Context, tx formats.Tx, fromRepoID, toRepoID int64, canonical, versionCanon string) (found bool, err error)
-	// Lines reads the live lines of a crate in the order of their publishes (R-CARGO-006).
-	Lines(ctx context.Context, repoID int64, canonical string) ([]rows.Line, error)
+	// Lines reads the live lines of a crate in the order of their publishes (R-CARGO-006), each with the crate's spelling of its row.
+	Lines(ctx context.Context, tx formats.Tx, repoID int64, canonical string) ([]rows.Line, error)
+	// SetRemoteLines sets the lines and the yanked of live versions of a remote's crate in tx, which holds the crate's lock, as the
+	// upstream's index file now lists them (R-CARGO-016); the reason is cleared and no event is recorded. changed is false when every
+	// row held its line already.
+	SetRemoteLines(ctx context.Context, tx formats.Tx, repoID int64, canonical string, lines []rows.RemoteLine) (changed bool, err error)
+	// StoredIndex reads the upstream's index file a remote stores at path, in tx and whole from the blob store, verified against its
+	// digest (R-CARGO-015); found is false when none is stored, or it is larger than limit.
+	StoredIndex(ctx context.Context, tx formats.Tx, repoID int64, path string, limit int64) (doc []byte, found bool, err error)
 	// SetYank sets a live version's yank in tx, which holds the crate's lock, and records package.metadata_changed with the change yank
 	// or unyank (R-CARGO-012). changed is false when the version held the yank and the reason already, and then nothing is recorded.
 	SetYank(ctx context.Context, tx formats.Tx, c rows.YankChange) (changed bool, err error)
