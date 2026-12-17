@@ -51,8 +51,9 @@ type Spec struct {
 	BuildTime                                                uint32
 	Requires, Provides                                       []Dependency
 	Files                                                    []File
-	// Payload follows the header; a few bytes by default.
-	Payload []byte
+	// Payload follows the header; a few bytes by default. PayloadDigest writes its SHA-256 as PAYLOADSHA256, as rpm 4.14 and later do.
+	Payload       []byte
+	PayloadDigest bool
 }
 
 // Entry is one index entry: its tag, its type and its data, which Header aligns as rpm aligns the type. Count is the entry's count;
@@ -76,6 +77,9 @@ func Strings(tag uint32, ss ...string) Entry {
 	}
 	return Entry{Tag: tag, Type: TypeStringArray, Data: b, Count: uint32(len(ss))} //nolint:gosec // G115: test data
 }
+
+// Bin is a BIN entry.
+func Bin(tag uint32, b []byte) Entry { return Entry{Tag: tag, Type: TypeBin, Data: b} }
 
 // Int32 is an INT32 entry.
 func Int32(tag uint32, vs ...uint32) Entry {
@@ -179,20 +183,28 @@ func FileOf(lead, sig, hdr, payload []byte) []byte {
 	return b.Bytes()
 }
 
-// Signature writes the signature header of a header and a payload: the header's SHA-256 and the size of both.
-func Signature(hdr, payload []byte) []byte {
+// Signature writes the signature header of a header and a payload: the header's SHA-256, the size of both and the extra entries.
+func Signature(hdr, payload []byte, extra ...Entry) []byte {
 	sum := sha256.Sum256(hdr)
-	return Header(62, []Entry{
+	return Header(62, append([]Entry{
 		String(273, hex.EncodeToString(sum[:])),
 		Int32(1000, uint32(len(hdr)+len(payload))), //nolint:gosec // G115: test data
-	})
+	}, extra...))
 }
 
 // Build writes the package of s.
-func Build(s Spec) []byte {
+func Build(s Spec) []byte { return BuildSigned(s, nil) }
+
+// BuildSigned writes the package of s with the signature header entries sign makes of the header's bytes: an OpenPGP signature of the
+// header in RSAHEADER (268) or rpm 6's OPENPGP (278), as rpmsign --addsign writes it. A nil sign adds none.
+func BuildSigned(s Spec, sign func(hdr []byte) []Entry) []byte {
 	s = defaults(s)
 	hdr := Header(63, s.entries())
-	return FileOf(Lead(s.Name+"-"+s.Version+"-"+s.Release, s.Source), Signature(hdr, s.Payload), hdr, s.Payload)
+	var extra []Entry
+	if sign != nil {
+		extra = sign(hdr)
+	}
+	return FileOf(Lead(s.Name+"-"+s.Version+"-"+s.Release, s.Source), Signature(hdr, s.Payload, extra...), hdr, s.Payload)
 }
 
 func defaults(s Spec) Spec {
@@ -218,6 +230,10 @@ func (s Spec) entries() []Entry {
 	}
 	if s.HasEpoch {
 		e = append(e, Int32(1003, s.Epoch))
+	}
+	if s.PayloadDigest {
+		sum := sha256.Sum256(s.Payload)
+		e = append(e, Strings(5092, hex.EncodeToString(sum[:])), Int32(5093, 8))
 	}
 	if s.Source {
 		e = append(e, Int32(1106, 1))

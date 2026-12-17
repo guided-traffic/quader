@@ -5375,7 +5375,7 @@
         },
         "max_content_size": {
           "default": "8GiB",
-          "description": "Largest content a keyless scheme or a NuGet signature reads to compare its digest, streamed from the blob store and never written to disk; larger content leaves the signature unsupported with limits_exceeded (R-SIG-013).",
+          "description": "Largest content a keyless scheme, a NuGet signature or an RPM package's signature reads to compare its digest, streamed from the blob store and never written to disk; larger content leaves the signature unsupported with limits_exceeded (R-SIG-013).",
           "type": [
             "string",
             "integer"

@@ -3,9 +3,10 @@
 The format `rpm` ([formats/rpm.md](../spec/formats/rpm.md)) is registered with its class `local` (package RPM-4 of
 [rpm-plan.md](../projektplan/plans/rpm-plan.md)): the descriptor of every class, the routes, the upload by `PUT`, the tables
 `rpm_packages` and `rpm_roots` and their data port, delete and restore, and the key files; the signed metadata of every root, the
-attached documents and the change of the folder depth (RPM-5). The remote and the virtual class (RPM-6 to RPM-8), advisories and
-exposure (RPM-9), package signatures (RPM-10) and the screens and setup (RPM-11) are not built. Below the format lie its rule libraries
-(RPM-3).
+attached documents and the change of the folder depth (RPM-5); package signatures (RPM-10, [below](#package-signatures)). The remote
+and the virtual class (RPM-6 to RPM-8), advisories and exposure (RPM-9) and the screens and setup (RPM-11) are not built. Below the
+format lie its rule libraries (RPM-3).
+
 
 ## The format
 
@@ -36,7 +37,8 @@ flowchart LR
 | [upload.go](../../internal/formats/rpm/upload.go) | `PUT`: deploy decided on the file name before the body is read; the header read while it spools, the file name held to it, the three entries rendered and compressed once; a path once and a `<NEVRA>` once per root (`admit`); the answer |
 | [hooks.go](../../internal/formats/rpm/hooks.go) | `OnCommit` writes the version, the properties and the row under the package's lock and records `package.published`, refuses a commit whose depth changed meanwhile and answers the root's `change_seq`; `LockRemoval`, `OnItemsRemoved`, `OnItemsRestored` keep rows and versions in step with the items |
 | [store.go](../../internal/formats/rpm/store.go) | The data port `Store` and `KeyStore`, implemented by [formatdata/rpm](../../internal/formatdata/rpm/store.go) over [rpm.sql](../../internal/meta/postgres/queries/rpm.sql); its row types in [rows](../../internal/formats/rpm/rows/rows.go) |
-| [view.go](../../internal/formats/rpm/view.go), [signatures.go](../../internal/formats/rpm/signatures.go), [setup.go](../../internal/formats/rpm/setup.go), [presets.go](../../internal/formats/rpm/presets.go) | The version screens' order (rpmvercmp, its sort key), no signature adapter before RPM-10, no clients before RPM-11, the six presets the remote declares with RPM-6 |
+| [signatures.go](../../internal/formats/rpm/signatures.go) | The signature adapter: the header signatures of a stored package, `Gate`, `AttestationSubjects`, the property `rpm.signatureKey` ([below](#package-signatures)) |
+| [view.go](../../internal/formats/rpm/view.go), [setup.go](../../internal/formats/rpm/setup.go), [presets.go](../../internal/formats/rpm/presets.go) | The version screens' order (rpmvercmp, its sort key), no clients before RPM-11, the six presets the remote declares with RPM-6 |
 | [errors.go](../../internal/formats/rpm/errors.go) | One line `<code>: <message>` of `text/plain`; a `401` with `Basic realm="quader"` (R-RPM-014, R-RPM-024) |
 
 **The tables** ([00299_rpm.sql](../../internal/meta/postgres/migrations/00299_rpm.sql)). `rpm_packages` holds one row per stored package
@@ -100,7 +102,7 @@ flowchart LR
 
 | File | Responsibility |
 |---|---|
-| [rpmfile/rpmfile.go](../../internal/formats/rpm/rpmfile/rpmfile.go) | `Read`: the lead, the signature header and its padding, the header; the `Package` of the tags the metadata needs (identity, text, sizes, the six dependency kinds and the four weak ones, files, the newest ten changelog entries, the signature tags), the header's byte range; the bounds of R-RPM-003 as constants (R-RPM-003, Q-RPM-36, Q-RPM-37) |
+| [rpmfile/rpmfile.go](../../internal/formats/rpm/rpmfile/rpmfile.go) | `Read`: the lead, the signature header and its padding, the header; the `Package` of the tags the metadata needs (identity, text, sizes, the six dependency kinds and the four weak ones, files, the newest ten changelog entries, the payload digests, the signature tags), the header's byte range; `ReadSignatures` (the lead and the signature header only) and `HeaderSignatures` (each signature packet once); the bounds of R-RPM-003 as constants (R-RPM-003, R-RPM-030, Q-RPM-36, Q-RPM-37) |
 | [rpmfile/header.go](../../internal/formats/rpm/rpmfile/header.go) | One header structure: the magic, the index read before the store, the store read as its bytes arrive, each entry's type, count, alignment and end, strings ended by NUL, a tag once, no two entries over the same bytes; the typed accessors |
 | [rpmver/rpmver.go](../../internal/formats/rpm/rpmver/rpmver.go) | `Compare` (rpmvercmp with `~` and `^`), `EVR`, `ParseEVR`, `CompareEVR`, `EVR.String` (the epoch only when not zero), `ValidName` (R-RPM-004) |
 | [repodata/render.go](../../internal/formats/rpm/repodata/render.go), [deps.go](../../internal/formats/rpm/repodata/deps.go) | `Render`: a package's `<package>` element of `primary.xml`, `filelists.xml` and `other.xml`, byte for byte as createrepo_c writes it; the dependency filters, the changelog rules, the text cleaning and the escaping (R-RPM-005) |
@@ -108,7 +110,7 @@ flowchart LR
 | [repodata/stream.go](../../internal/formats/rpm/repodata/stream.go) | `Decompress` by the location's suffix, `Limits`, the streaming reader over `encoding/xml` with its token, element, depth and namespace bounds (R-RPM-016, Q-RPM-38) |
 | [repodata/upstream.go](../../internal/formats/rpm/repodata/upstream.go) | `ReadRepoMD` (checksum kinds, relative locations, one entry per type) and `ReadPrimary` (a `PackageRow` per package with the element's own bytes) (R-RPM-016) |
 | [repodata/merge.go](../../internal/formats/rpm/repodata/merge.go) | `Merge` (a NEVRA once, the first member wins, a claimed name only from its owner), `MergeUpdateinfo`, `MergeComps`, `MergeModules` (R-RPM-019, R-RPM-020, Q-RPM-39, Q-RPM-40) |
-| [rpmtest/rpmtest.go](../../internal/formats/rpm/rpmtest/rpmtest.go) | `Build` of a small package from a `Spec`, and `Header`, `Lead`, `Signature`, `FileOf` for hand-made broken ones; its payload is no cpio archive, so rpm installs none of them |
+| [rpmtest/rpmtest.go](../../internal/formats/rpm/rpmtest/rpmtest.go) | `Build` of a small package from a `Spec` (with `PayloadDigest` its payload's SHA-256 in the header), `BuildSigned` with signature tags made of the header's bytes, and `Header`, `Lead`, `Signature`, `FileOf` for hand-made broken ones; its payload is no cpio archive, so rpm installs none of them |
 
 **What is rpm's and createrepo_c's and what is Quader's.** The header layout, the tag numbers and types, rpmvercmp and the name grammar
 are rpm 6.1's. Which dependencies enter `primary.xml`, the `pre` mark, the `libc.so.6` entry, the epoch split, the primary files, the ten
@@ -121,12 +123,27 @@ keys of comps and modules (Q-RPM-39, Q-RPM-40).
 the readers of `repodata` return an `*Error` under `ErrInvalid` naming the file and the rule. A failure of the source passes through. The
 format answers `ErrMalformed` with `422 rpm_malformed`.
 
+## Package signatures
+
+A package's signatures are its publisher's, made by `rpmsign --addsign` over the header (R-RPM-030). The format names them; the platform
+checks and trusts them as every format's ([signatures.md](../spec/signatures.md)).
+
+| Step | Where | What |
+|---|---|---|
+| Upload | `propertiesOf` of [upload.go](../../internal/formats/rpm/upload.go) | `rpm.signatureKey`: the fingerprints the packets claim (Q-RPM-53) |
+| Commit | `Detect` of [signatures.go](../../internal/formats/rpm/signatures.go) | `rpmfile.ReadSignatures`, then one candidate per packet of `HeaderSignatures` (Q-RPM-51): the packet as bytes, the package as the subject, the content `rpm-header` |
+| Worker | `rpmHeader` of [openpgp/rpm.go](../../internal/signatures/scheme/openpgp/rpm.go) | `rpmfile.Read` of the stored package, the payload hashed against every digest the header names, then the header's bytes into the signature's digest (Q-SIG-510) |
+| Download | `Gate` | a package is a `GateArtifact`; everything else `GateNone` |
+
 ## The fixtures
 
 [testdata/](../../internal/formats/rpm/testdata/) holds one binary and one source package built by rpmbuild and the metadata createrepo_c
 wrote for them (`createrepo/`, decompressed), with each package's `rpm -qp --queryformat` answer. They are rebuilt by
 [make-fixtures.sh](../../internal/formats/rpm/testdata/make-fixtures.sh) in a Fedora image pinned by digest (rpm 6.1.0, createrepo_c
 1.2.6), with a fixed `SOURCE_DATE_EPOCH`, build host and revision, so a rebuild changes only what a new tool version changes.
+`testdata/signed/` holds the binary package signed by rpmsign (format 4, `RSAHEADER`) and an empty package of format 6 signed with two
+keys (`OPENPGP`), the keys' public halves and `rpm -Kv`'s answer for each; [make-signed-fixture.sh](../../internal/formats/rpm/testdata/make-signed-fixture.sh)
+makes them with new keys in the same image and keeps no private key.
 
 ## Tests
 
@@ -137,5 +154,7 @@ wrote for them (`createrepo/`, decompressed), with each package's `rpm -qp --que
 | Unit | `repodata`: the entries of both fixtures equal to createrepo_c's byte for byte, the frames read as one document, the dependency and text rules, `repomd.xml` (`TestR_RPM_005_*`); the upstream readers and their 14 hostile cases (`TestR_RPM_016_*`), `FuzzR_RPM_016_ReadPrimary`; the merges (`TestR_RPM_019_*`, `TestR_RPM_020_*`) | the fixtures and goldens (12.6 KB), documents of a few hundred bytes | 0.21 |
 | Unit and kit | `formats/rpm`: the kit over the local class (`TestR_RPM_001_Conformance`), the paths and roots (`TestR_RPM_002_*`), the sort key (`TestR_RPM_004_TheSortKeyOrdersAsRpm`), the upload, its refusals and the file name (`TestR_RPM_009_*`), once (`TestR_RPM_010_*`), delete and restore (`TestR_RPM_013_*`), the key files (`TestR_RPM_006_*`), the errors and the `401` (`TestR_RPM_014_*`); an in-memory twin of the data port (`mem_test.go`) | packages of a few hundred bytes written by `rpmtest` | 0.37 |
 | Unit | `formats/rpm` (RPM-5): the attached documents and the upload's `changeSeq` against the twin (`TestR_RPM_011_AttachedDocuments`, `TestR_RPM_012_*`), the Bastion's view of the routes (`TestR_BAS_141_*`); `rpm/build`, `repodata`, `formatdata/rpm`: a generation, the retention, `CheckAttached`, `RelocatePrimary`, the depth's check | packages of a few hundred bytes, documents of a few dozen bytes | under 1 together |
-| Integration | `rpmlocal`: the upload through the authentication stage, the row, the properties and the root's mark in PostgreSQL, once per root, the refusal of `/files/`, delete, restore and purge with the item's cascade, the key files from the custody (`TestR_RPM_009_R_RPM_013_*`, `TestR_RPM_007_*`) | about twenty packages of a few hundred bytes | 8.1 |
+| Unit | `formats/rpm` and `signatures/scheme/openpgp`: the signatures of both signed fixtures named, verified by their keys as `rpm -Kv` named them, `no_key` with another; a packet in two tags once; the gate and the attestation; a changed payload `digest_mismatch`, a header without a payload digest `version_unsupported`, a package above the bound `limits_exceeded` (`TestR_RPM_030_*`) | the signed fixtures (9.4 and 6.6 KB), packages of a few hundred bytes signed in the test | each test under 0.01 |
+| Integration | `rpmlocal`: the upload through the authentication stage, the row, the properties and the root's mark in PostgreSQL, once per root, the refusal of `/files/`, delete, restore and purge with the item's cascade, the key files from the custody (`TestR_RPM_009_R_RPM_013_*`, `TestR_RPM_007_*`); the gate passes the signed fixture and refuses an unsigned package (`TestR_RPM_030_*`, 1.2) | about twenty packages of a few hundred bytes, the signed fixture | 8.1 (RPM-4); RPM-10's case 1.2 more |
 | Integration | `rpmlocal` (RPM-5): a root's signed metadata, documents, a delete and a restore in the next generation, the rotation (`TestR_RPM_005_R_RPM_006_R_RPM_008_R_RPM_011_*`, about 7 s); fifty uploads in parallel and a stopped build (`TestR_RPM_012_*`, about 7 s); the change of the depth (`TestR_RPM_002_*`, about 4.5 s) | fifty-odd packages of a few hundred bytes | about 19 more |
+

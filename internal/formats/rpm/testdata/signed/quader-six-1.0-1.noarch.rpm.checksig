@@ -1,0 +1,8 @@
+quader-six-1.0-1.noarch.rpm:
+    Header OpenPGP V4 RSA/SHA512 signature, key fingerprint: 3fc22866b61a462a77436066fb96b8ee057b1adb: OK
+    Header OpenPGP V4 RSA/SHA512 signature, key fingerprint: bc10636326db40d7d36bbca5900173a7a156c002: OK
+    Header SHA3-256 digest: OK
+    Header SHA256 digest: OK
+    Payload SHA3-256 digest: OK
+    Payload SHA512 digest: OK
+    Payload SHA256 digest: OK

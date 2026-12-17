@@ -3270,6 +3270,7 @@ const (
 	SignatureLocatorCleartext        = "cleartext"   // the text an inline OpenPGP signature carries
 	SignatureLocatorEntryPrefix      = "entry:"      // an entry of an archive: "entry:MANIFEST.json"
 	SignatureLocatorProvenancePrefix = "provenance:" // a Helm provenance held to its chart archive: "provenance:sha256:<hex>"
+	SignatureLocatorRPMHeader        = "rpm-header"  // an RPM package's header, its payload held to the header's digests
 )
 
 const MaxSignatureRaw = 256 << 10

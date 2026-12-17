@@ -6,9 +6,13 @@
 package rpmfile
 
 import (
+	"bytes"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
+	"slices"
+	"strings"
 )
 
 // The bounds of R-RPM-003.
@@ -81,8 +85,12 @@ const (
 	tagEnhanceName     = 5055
 	tagEnhanceVersion  = 5056
 	tagEnhanceFlags    = 5057
+	tagPayloadSHA256   = 5092
+	tagPayloadAlgo     = 5093
 	tagModularityLabel = 5096
 	tagPayloadSizeAlt  = 5113
+	tagPayloadSHA512   = 5121
+	tagPayloadSHA3256  = 5123
 
 	// The signature header's tags.
 	sigTagDSA             = 267
@@ -166,8 +174,46 @@ type Signatures struct {
 	SHA256Header, SHA3256Header, SHA1Header string
 	// RSA and DSA are OpenPGP signatures of the header; PGP and GPG of the header and the payload.
 	RSA, DSA, PGP, GPG []byte
-	// OpenPGP are rpm 6's armoured OpenPGP signatures of the header.
+	// OpenPGP are rpm 6's OpenPGP signatures of the header, each a signature packet in base64 without armour lines.
 	OpenPGP []string
+}
+
+// HeaderSignatures are the OpenPGP signature packets of the header (R-RPM-030): RSAHEADER, DSAHEADER and each of OPENPGP decoded, in
+// that order, a packet that stands in two tags once. rpmsign 6.1 writes the one signature of a package of format 4 into RSAHEADER (or
+// DSAHEADER) and every signature of a package of format 6 into OPENPGP. An OPENPGP value that is no base64 is left out: rpm cannot read
+// it either. PGP and GPG, the signatures of the header and the payload rpm before 4.14 wrote, are not among them (formats/rpm.md Q-RPM-52).
+func (s Signatures) HeaderSignatures() [][]byte {
+	var out [][]byte
+	add := func(b []byte) {
+		if len(b) == 0 || slices.ContainsFunc(out, func(o []byte) bool { return bytes.Equal(o, b) }) {
+			return
+		}
+		out = append(out, b)
+	}
+	add(s.RSA)
+	add(s.DSA)
+	for _, v := range s.OpenPGP {
+		if b, err := base64.StdEncoding.DecodeString(v); err == nil {
+			add(b)
+		}
+	}
+	return out
+}
+
+// The digest algorithms of a payload digest.
+const (
+	DigestSHA256  = "sha256"
+	DigestSHA512  = "sha512"
+	DigestSHA3256 = "sha3-256"
+)
+
+// PayloadDigest is a digest of the payload as the file holds it (compressed) that the header names: rpm 4.14's PAYLOADDIGEST, rpm 6's
+// PAYLOADSHA256, PAYLOADSHA512 and PAYLOADSHA3_256. A signature of the header covers the payload through them (R-RPM-030).
+type PayloadDigest struct {
+	// Algorithm is one of the Digest constants, "" for an algorithm Quader does not compute (PAYLOADDIGESTALGO other than SHA-256).
+	Algorithm string
+	// Hex is the digest in lower-case hex, as the header holds it.
+	Hex string
 }
 
 // Package is what Quader reads of a package file.
@@ -194,8 +240,10 @@ type Package struct {
 	Changelog       []ChangelogEntry
 	ModularityLabel string
 
-	// HeaderStart and HeaderEnd are the header's byte range in the file (the header-range of primary).
+	// HeaderStart and HeaderEnd are the header's byte range in the file (the header-range of primary); the payload is the rest of the file.
 	HeaderStart, HeaderEnd int64
+	// PayloadDigests are the payload's digests the header names; none in a package of rpm before 4.14.
+	PayloadDigests []PayloadDigest
 
 	Signatures Signatures
 }
@@ -204,31 +252,10 @@ type Package struct {
 // MaxSignatureBytes, 7 bytes of padding and MaxHeaderBytes, and never the payload. A file that breaks a rule or a bound is an *Error
 // (ErrMalformed); a failure of r passes through.
 func Read(r io.Reader) (*Package, error) {
-	var lead [LeadBytes]byte
-	if err := readFull(r, lead[:], "lead"); err != nil {
-		return nil, err
-	}
-	if string(lead[:4]) != leadMagic {
-		return nil, malformed("lead", "the magic is not that of an RPM package")
-	}
-	if lead[4] != 3 && lead[4] != 4 {
-		return nil, malformed("lead", fmt.Sprintf("the major version is %d, not 3 or 4", lead[4]))
-	}
-	if sigType := uint16(lead[78])<<8 | uint16(lead[79]); sigType != 5 {
-		return nil, malformed("lead", "the signature type is not that of a signature header")
-	}
-	sig, sigBytes, err := readHeader(r, "signature header", MaxSignatureBytes)
+	sig, start, err := readSignatureHeader(r)
 	if err != nil {
 		return nil, err
 	}
-	pad := (8 - sigBytes%8) % 8
-	if pad > 0 {
-		var skip [8]byte
-		if err := readFull(r, skip[:pad], "signature header"); err != nil {
-			return nil, err
-		}
-	}
-	start := LeadBytes + sigBytes + pad
 	hdr, hdrBytes, err := readHeader(r, "header", MaxHeaderBytes)
 	if err != nil {
 		return nil, err
@@ -236,13 +263,54 @@ func Read(r io.Reader) (*Package, error) {
 	p := &Package{HeaderStart: start, HeaderEnd: start + hdrBytes}
 	for _, step := range []func(*Package, *header, *header) error{
 		readIdentity, readText, readSizes, readDependencies, readFiles,
-		readChangelog, readSignatures,
+		readChangelog, readPayloadDigests, readSignatures,
 	} {
 		if err := step(p, hdr, sig); err != nil {
 			return nil, err
 		}
 	}
 	return p, nil
+}
+
+// ReadSignatures reads the lead and the signature header of the package file r and returns its digests and signatures (R-RPM-030). It
+// reads at most LeadBytes and MaxSignatureBytes, never the header; the errors are Read's.
+func ReadSignatures(r io.Reader) (Signatures, error) {
+	sig, _, err := readSignatureHeader(r)
+	if err != nil {
+		return Signatures{}, err
+	}
+	var p Package
+	err = readSignatures(&p, nil, sig)
+	return p.Signatures, err
+}
+
+// readSignatureHeader reads the lead, the signature header and its padding; start is the offset of the header that follows.
+func readSignatureHeader(r io.Reader) (*header, int64, error) {
+	var lead [LeadBytes]byte
+	if err := readFull(r, lead[:], "lead"); err != nil {
+		return nil, 0, err
+	}
+	if string(lead[:4]) != leadMagic {
+		return nil, 0, malformed("lead", "the magic is not that of an RPM package")
+	}
+	if lead[4] != 3 && lead[4] != 4 {
+		return nil, 0, malformed("lead", fmt.Sprintf("the major version is %d, not 3 or 4", lead[4]))
+	}
+	if sigType := uint16(lead[78])<<8 | uint16(lead[79]); sigType != 5 {
+		return nil, 0, malformed("lead", "the signature type is not that of a signature header")
+	}
+	sig, sigBytes, err := readHeader(r, "signature header", MaxSignatureBytes)
+	if err != nil {
+		return nil, 0, err
+	}
+	pad := (8 - sigBytes%8) % 8
+	if pad > 0 {
+		var skip [8]byte
+		if err := readFull(r, skip[:pad], "signature header"); err != nil {
+			return nil, 0, err
+		}
+	}
+	return sig, LeadBytes + sigBytes + pad, nil
 }
 
 func readIdentity(p *Package, h, _ *header) error {
@@ -443,6 +511,62 @@ func readChangelog(p *Package, h, _ *header) error {
 		p.Changelog[i] = ChangelogEntry{Time: int64(times[i]), Author: names[i], Text: texts[i]} //nolint:gosec // G115: INT32
 	}
 	return nil
+}
+
+// readPayloadDigests reads the payload's digests the header names: PAYLOADSHA256 (rpm 4.14's PAYLOADDIGEST, a string array whose first
+// value is the digest of the payload as stored, of the algorithm PAYLOADDIGESTALGO names, SHA-256 when it names none), PAYLOADSHA512 and
+// PAYLOADSHA3_256. A digest that is no hex of its algorithm's length is malformed.
+func readPayloadDigests(p *Package, h, _ *header) error {
+	for _, d := range []struct {
+		tag uint32
+		alg string
+	}{{tagPayloadSHA256, DigestSHA256}, {tagPayloadSHA512, DigestSHA512}, {tagPayloadSHA3256, DigestSHA3256}} {
+		e, ok, err := h.typed(d.tag, typeString, typeStringArray)
+		if err != nil || !ok {
+			if err != nil {
+				return err
+			}
+			continue
+		}
+		v := strings.ToLower(h.strs(entry{typ: e.typ, offset: e.offset, count: 1})[0])
+		alg := d.alg
+		if d.tag == tagPayloadSHA256 {
+			if algo, set, err := h.number(tagPayloadAlgo, typeInt32); err != nil {
+				return err
+			} else if set && algo != pgpHashSHA256 {
+				alg = ""
+			}
+		}
+		if alg != "" && !hexOf(v, digestLen(alg)) {
+			return malformed("header", fmt.Sprintf("the payload digest of the tag %d is no %s digest", d.tag, alg))
+		}
+		p.PayloadDigests = append(p.PayloadDigests, PayloadDigest{Algorithm: alg, Hex: v})
+	}
+	return nil
+}
+
+// pgpHashSHA256 is SHA-256's number among OpenPGP's hash algorithms, which PAYLOADDIGESTALGO uses.
+const pgpHashSHA256 = 8
+
+// digestLen is the length of a digest of the algorithm alg in hex.
+func digestLen(alg string) int {
+	if alg == DigestSHA512 {
+		return 128
+	}
+	return 64
+}
+
+// hexOf reports whether s is n lower-case hex digits.
+func hexOf(s string, n int) bool {
+	if len(s) != n {
+		return false
+	}
+	for i := range len(s) {
+		if c := s[i]; (c < '0' || c > '9') && (c < 'a' || c > 'f') {
+			return false
+		}
+	}
+	return true
 }
 
 func readSignatures(p *Package, _, sig *header) error {

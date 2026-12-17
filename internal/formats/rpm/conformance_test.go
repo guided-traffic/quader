@@ -133,6 +133,18 @@ func conformance() formattest.Fixture {
 				Do:   func(ctx context.Context, h *formattest.Host) error { return h.Restore(ctx, nil, file("1.0", "x86_64")) },
 			},
 		},
+		Signatures: signatureCases(),
+		GateCases: []formattest.GateCase{
+			{Name: "a package is an artifact", Seed: held, Path: file("1.0", "x86_64"), Want: formats.GateArtifact, Attested: true},
+			{Name: "a signed package is an artifact", Seed: uploaded(signedPath, signedFixture()), Path: signedPath, Want: formats.GateArtifact, Attested: true},
+			{
+				Name: "a root's metadata are nothing of their own", Path: "el10/repodata/" + RepoMD, Want: formats.GateNone,
+				Seed: func(h *formattest.Host) error {
+					h.PutItem("el10/repodata/"+RepoMD, "application/xml", []byte("<repomd/>"))
+					return nil
+				},
+			},
+		},
 		View: &formattest.ViewFixture{
 			Versions: versions, Package: lib,
 			NoPrereleases:  "dnf installs the highest version a root lists, a ~rc1 one included (formats/rpm.md R-RPM-004)",

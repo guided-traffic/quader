@@ -63,6 +63,8 @@ func writeContent(ctx context.Context, in scheme.Input, obj *object, w hash.Hash
 		}
 		_, _ = w.Write(text)
 		return nil
+	case locatorRPMHeader:
+		return rpmHeader(ctx, in, w)
 	case locatorEntry + manifestEntry:
 		manifest, err := ansibleManifest(ctx, in)
 		if err != nil {

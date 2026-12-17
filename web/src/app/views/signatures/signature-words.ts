@@ -146,6 +146,7 @@ function kindNames(): Readonly<Record<string, string>> {
     'author signature': $localize`:@@sig.kind-name.author-signature:author signature`,
     'cosign signature': $localize`:@@sig.kind-name.cosign-signature:cosign signature`,
     'Notation': $localize`:@@sig.kind-name.notation:Notation`,
+    'package signature': $localize`:@@sig.kind-name.package-signature:package signature`,
     'provenance attestation': $localize`:@@sig.kind-name.provenance-attestation:provenance attestation`,
     'provenance file': $localize`:@@sig.kind-name.provenance-file:provenance file`,
     'publish attestation': $localize`:@@sig.kind-name.publish-attestation:publish attestation`,

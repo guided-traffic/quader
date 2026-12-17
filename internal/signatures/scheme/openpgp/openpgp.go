@@ -7,14 +7,15 @@
 // The object is an armored or binary signature (a Release.gpg, a generic .asc or .sig, an Ansible signature handed as bytes) or a
 // cleartext message (an InRelease); Part is the index of the signature packet. The content is the subject's bytes, the cleartext of an
 // inline signature (content locator "cleartext"), the cleartext of a Helm provenance held to a chart archive (content locator
-// "provenance:sha256:<hex>", an OCI chart's provenance layer, Q-SIG-470), or the MANIFEST.json of an Ansible collection (content
-// locator "entry:MANIFEST.json"), whose FILES.json and every file are checked against the archive as ansible-galaxy collection verify
-// does.
+// "provenance:sha256:<hex>", an OCI chart's provenance layer, Q-SIG-470), the MANIFEST.json of an Ansible collection (content locator
+// "entry:MANIFEST.json"), whose FILES.json and every file are checked against the archive as ansible-galaxy collection verify does, or the
+// header of an RPM package (content locator "rpm-header", Q-SIG-510), whose payload is checked against the digests the header names.
 //
 // The check runs in this order, and the first step that fails decides: the object is split into its signature packets within the bounds
 // (malformed); the packet parses and uses no weak algorithm (unsupported); the content is read and, for an Ansible collection, every file
-// matches, for a provenance its archive's digest (digest_mismatch); the digest's first two octets equal the packet's hash tag (digest_mismatch, decided without any key); a known
-// key the issuer names verifies it (valid), fails (signature_mismatch), or none is known (no_key).
+// matches, for a provenance its archive's digest, for an RPM package its payload's (digest_mismatch); the digest's first two octets equal
+// the packet's hash tag (digest_mismatch, decided without any key); a known key the issuer names verifies it (valid), fails
+// (signature_mismatch), or none is known (no_key).
 package openpgp
 
 import (

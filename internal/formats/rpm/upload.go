@@ -62,14 +62,17 @@ func (in *incoming) row(c formats.CommitEvent) rows.Package {
 	return r
 }
 
-// properties are the read-only properties of a package file (R-RPM-001): its name, <EVR> and architecture, and a binary package's
-// source package.
+// properties are the read-only properties of a package file (R-RPM-001): its name, <EVR> and architecture, a binary package's source
+// package and the keys its header signatures name (R-RPM-030).
 func (in *incoming) properties() map[string]string { return propertiesOf(in.pkg) }
 
 func propertiesOf(pkg *rpmfile.Package) map[string]string {
 	p := map[string]string{"rpm.name": pkg.Name, "rpm.evr": evrOf(pkg), "rpm.arch": pkg.Arch}
 	if pkg.SourceRPM != "" {
 		p["rpm.sourceRpm"] = pkg.SourceRPM
+	}
+	if keys := signatureKeys(pkg.Signatures); keys != "" {
+		p["rpm.signatureKey"] = keys
 	}
 	return p
 }

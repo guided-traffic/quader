@@ -292,6 +292,9 @@ const (
 	// "provenance:sha256:<hex>", the chart layer of an OCI chart's manifest (signatures.md Q-SIG-470). The check reads the cleartext and
 	// refuses it, digest_mismatch, unless the archive's line of its files names that digest.
 	SignatureLocatorProvenancePrefix = "provenance:"
+	// SignatureLocatorRPMHeader is the header of an RPM package, the bytes its signature header's OpenPGP signatures sign (signatures.md
+	// Q-SIG-510): the check reads it from the package and holds the rest of the file to the payload digests the header names.
+	SignatureLocatorRPMHeader = "rpm-header"
 )
 
 // MaxSignatureRaw is the most bytes of a signature object kept as bytes in the store (R-SIG-003, Q-SIG-22).

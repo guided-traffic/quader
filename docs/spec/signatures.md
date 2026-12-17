@@ -160,7 +160,7 @@ that. The formats declare (R-SIG-022; sources read 2026-11-21, marked where a fa
 | Helm | a chart's provenance file `<archive>.prov`: an OpenPGP cleartext-signed message of the chart's `Chart.yaml` and the archive's SHA-256, as `helm package --sign` writes it | the chart archive whose SHA-256 the signed text names | `publisher` | `<archive URL>.prov` beside the archive, which `helm install --verify`, `helm pull --verify` and `helm verify` fetch and check against the user's keyring | [formats/helm.md](formats/helm.md) R-HELM-023 |
 | Go | none: the go command checks a module's `h1:` hashes against `go.sum` and the checksum database `sum.golang.org`, a transparency log whose tree heads its operator signs, not a module's author; Quader checks a remote's modules against the same log ([formats/go.md](formats/go.md) R-GO-012), which is no signature | — | none | — | [formats/go.md](formats/go.md) R-GO-022 |
 | Maven | a file's detached OpenPGP signature `<file>.asc`, uploaded beside it, kind "signature file"; a permanent removal of the file takes its `.asc` with it | the file the `.asc` names | `publisher` | `<file URL>.asc` beside the file, which `gpg --verify` and Maven's signature-checking plugins read | [formats/maven.md](formats/maven.md) R-MVN-022 |
-| RPM | the OpenPGP signatures in a package's signature header (`RSAHEADER`, `DSAHEADER`, rpm 6's `OPENPGP`), made by `rpmsign --addsign`, of the package's header, which carries the payload's digest; a remote's upstream `repomd.xml.asc`, checked by the remote against its upstream keys, is no artifact's signature; the `repomd.xml.asc` of a local or virtual repository is Quader's own and is not checked (not built: package RPM-10 of [rpm-plan.md](../projektplan/plans/rpm-plan.md); a package's signatures are recorded, not detected, until then) | the package's header | `publisher` | inside the package; rpm checks it with the keys of its database when `gpgcheck=1` | [formats/rpm.md](formats/rpm.md) R-RPM-030 (not built, package RPM-10 of [rpm-plan.md](../projektplan/plans/rpm-plan.md)) |
+| RPM | the OpenPGP signatures in a package's signature header (`RSAHEADER`, `DSAHEADER`, rpm 6's `OPENPGP`), made by `rpmsign --addsign`, of the package's header, which names the payload's digests ([Q-SIG-510](#q-sig-510--an-rpm-packages-header-signature-is-checked-over-its-header-with-the-payload-held-to-the-headers-digests)); a remote's upstream `repomd.xml.asc`, checked by the remote against its upstream keys, is no artifact's signature; the `repomd.xml.asc` of a local or virtual repository is Quader's own and is not checked | the package, through its header | `publisher` | inside the package; rpm checks it with the keys of its database when `gpgcheck=1` | [formats/rpm.md](formats/rpm.md) R-RPM-030 |
 | Alpine and OpenWrt (apk) | a v2 package's RSA signature `.SIGN.RSA.<key>`, `.SIGN.RSA256.<key>` or `.SIGN.RSA512.<key>` over the package's control part, whose `datahash` names the SHA-256 of its data (scheme `apk-rsa`); a v3 package's signature block, read as **Scheme not supported**; OpenWrt's packages carry none. The indexes `APKINDEX.tar.gz` and `Packages.adb` are signed with the repository's own RSA key (local, virtual) or the upstream's (remote) and name every package's identity; apk checks them, Quader detects them as no package's signature (not built: package APK-7 of [apk-plan.md](../projektplan/plans/apk-plan.md); a package's signatures are recorded, not detected, until then) | the `.apk` | `publisher` | inside the `.apk`; apk checks it only for a package added by its file name, a package from a repository by the identity its signed index names | [formats/alpine.md](formats/alpine.md) R-APK-024 (not built, package APK-7 of [apk-plan.md](../projektplan/plans/apk-plan.md)) |
 | Conda | none: CEP-27 and CEP-50 describe Sigstore attestations a channel serves beside a file (`<file>.sigs`), named in the file's record by `attestations_sha256`, which rattler can check and conda and mamba do not; no channel in use publishes them (conda-forge's records name none, read 2026-12-17); the `signatures` member of a classic `repodata.json` is Anaconda's own and CEP-36 says to ignore it. A remote passes an upstream record's `attestations_sha256` unchanged and serves no `.sigs` ([formats/conda.md](formats/conda.md) H-4047) | — | none | — | [formats/conda.md](formats/conda.md) R-CONDA-024 |
 | Cargo | none: neither crates.io nor Cargo knows a signature of a crate; Cargo checks a `.crate` against the SHA-256 `cksum` of its index line, and Quader checks a remote's `.crate` files against the same line ([formats/cargo.md](formats/cargo.md) R-CARGO-017), which is no signature | — | none | — | [formats/cargo.md](formats/cargo.md) R-CARGO-026 |
@@ -746,7 +746,7 @@ bounds sit outside the libraries ([Q-SIG-45](#q-sig-45--the-bounds-and-their-def
 | OpenPGP packets in one object, NuGet countersignatures, timestamps per signer | 32, 16, 4 | `malformed`, `limits_exceeded` |
 | RSA keys | 2048 to 8192 bits | `unsupported` (`weak_algorithm`) or `malformed` |
 | `signatures.check_timeout`: one check | 5 s | `failed` after the attempts |
-| `signatures.max_content_size`: content a keyless scheme or NuGet reads | 8 GiB | `unsupported`, `limits_exceeded` |
+| `signatures.max_content_size`: content a keyless scheme, NuGet or an RPM package's signature reads | 8 GiB | `unsupported`, `limits_exceeded` |
 
 - The readers are `internal/formats/untrusted`'s where a format reads (R-ARCH-028) and the scheme packages' own bounded parsers; a panic in a
   library is recovered per check and recorded as `malformed`, `content_unreadable`.
@@ -1987,7 +1987,7 @@ signatures:
   max_object_size: 256KiB           # default; one signature object
   max_per_subject: 32               # default; signatures read per subject and repository
   max_chain: 8                      # default; certificates in a chain
-  max_content_size: 8GiB            # default; content a keyless scheme or NuGet reads
+  max_content_size: 8GiB            # default; content a keyless scheme, NuGet or an RPM signature reads
   remote:
     max_manifests_per_subject: 4    # default; OCI signature manifests fetched per image
     refresh_after: 24h              # default
@@ -2171,6 +2171,7 @@ Two kinds of signature, both made with the installation's one identity (R-SIG-04
 | Helm | none: Helm checks a chart's provenance file against the user's keyring, never a repository's signature | every chart archive, under its chart and canonical version; never a provenance file | the API and a download ([formats/helm.md](formats/helm.md) R-HELM-023) |
 | Go | none: the go command checks `h1:` hashes against `go.sum` and the checksum database, never a repository's signature | every module zip, under its module path and canonical version; never a `.mod`, which Quader writes from the zip; the format declares no signature kind beside it ([formats/go.md](formats/go.md) Q-GO-18) | the API and a download ([formats/go.md](formats/go.md) R-GO-022) |
 | Cargo | none: Cargo checks a `.crate` against the `cksum` of its index line, never a repository's signature | every `.crate`, under its crate's canonical name and its version as published ([formats/cargo.md](formats/cargo.md) Q-CARGO-43) | the API and a download ([formats/cargo.md](formats/cargo.md) R-CARGO-026) |
+| RPM | the `repomd.xml` of each root of a local and a virtual repository, signed with the repository's OpenPGP key ([formats/rpm.md](formats/rpm.md) R-RPM-006); dnf and zypper check it with `repo_gpgcheck=1` | every package (`.rpm`), under its name and `<EVR>`; never a root's metadata, a key file or another file beside the packages | the API and a download ([formats/rpm.md](formats/rpm.md) R-RPM-030) |
 
 - **System repositories** of `upstream` (`scanner-trivy`, `clamav`; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-070,
   R-REPO-075) get no attestation: they hold what the product fetches for its own tools, `clamd` checks the publisher's signature of each
@@ -8387,6 +8388,26 @@ itself, whose pull of every path stops at the gate with 404, got a preview of si
 narrows nothing, in the pull as in the preview; the download and the version page ask it before `ReadsThrough` already. Nothing of a
 member was shown that the caller could not read in that member directly. **Applied in the spec:** R-SIG-065, R-SIG-072;
 [artifact-signatures.md](../security/artifact-signatures.md).
+
+### Q-SIG-510 · An RPM package's header signature is checked over its header, with the payload held to the header's digests
+
+Status: **Decided by the development agent on 2026-12-17** in building package RPM-10; it stands until the owner objects. Built:
+`rpmHeader` of [rpm.go](../../internal/signatures/scheme/openpgp/rpm.go), the detector of
+[formats/rpm/signatures.go](../../internal/formats/rpm/signatures.go).
+
+Context: `rpmsign --addsign` signs the bytes of a package's header, not the file ([formats/rpm.md](formats/rpm.md) R-RPM-030). The header
+names the payload by its digests (`PAYLOADSHA256` since rpm 4.14, rpm 6's `PAYLOADSHA512` and `PAYLOADSHA3_256` [V-run, rpm 6.1]), and rpm
+compares them at the install. A header signature alone says nothing of the payload: a signed header in front of another payload still
+verifies. The gate passes a package by its signature (R-SIG-063).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The format names the package as the subject and the content locator `rpm-header`; the OpenPGP check reads the header with `rpmfile`, hashes the rest of the file with every digest the header names, answers `invalid`, `digest_mismatch`, when one differs and `unsupported`, `version_unsupported`, when the header names none, then hashes the header (chosen) | The verdict is about the file a client downloads, as rpm's own check is; the binding is part of what is verified and re-verified, as `entry:MANIFEST.json` binds an Ansible collection and `provenance:` a chart | The check reads the whole package once (bounded by `signatures.max_content_size`); a locator kind only RPM uses |
+| (b) The locator names the header's byte range, the check hashes those bytes | No RPM in the check | A signed header with another payload passes the gate |
+| (c) The format compares the payload digests when it detects the signature | No change of the check | A wrong payload would only leave the signature out, never show it invalid; a re-check skips it |
+
+**Choice:** (a). **Rationale:** the gate passes an artifact by its signature, so the signature's verdict must hold for the whole file.
+**Applied in the spec:** R-SIG-002's RPM row; [formats/rpm.md](formats/rpm.md) R-RPM-030; [artifact-signatures.md](../security/artifact-signatures.md).
 
 ## What this does not cover
 

@@ -23,7 +23,7 @@ type Signatures struct {
 	MaxObjectSize  ByteSize      `yaml:"max_object_size" default:"256KiB" validate:"min=1KiB,max=1MiB" doc:"Largest signature object that is read; a larger one is not read and is malformed with limits_exceeded (R-SIG-013). At most 1MiB: every real signature seen is below 20 KiB, and the worker that reads them holds the installation's secrets (H-1166)."`
 	MaxPerSubject  int           `yaml:"max_per_subject" default:"32" validate:"min=1,max=1000" doc:"Signatures read per subject and repository; the rest is not read, and the details say how many of how many were read (R-SIG-013)."`
 	MaxChain       int           `yaml:"max_chain" default:"8" validate:"min=1,max=32" doc:"Certificates in one chain, each of at most 16 KiB; a longer chain is malformed with limits_exceeded (R-SIG-013)."`
-	MaxContentSize ByteSize      `yaml:"max_content_size" default:"8GiB" validate:"min=1MiB" doc:"Largest content a keyless scheme or a NuGet signature reads to compare its digest, streamed from the blob store and never written to disk; larger content leaves the signature unsupported with limits_exceeded (R-SIG-013)."`
+	MaxContentSize ByteSize      `yaml:"max_content_size" default:"8GiB" validate:"min=1MiB" doc:"Largest content a keyless scheme, a NuGet signature or an RPM package's signature reads to compare its digest, streamed from the blob store and never written to disk; larger content leaves the signature unsupported with limits_exceeded (R-SIG-013)."`
 
 	Remote    SignaturesRemote    `yaml:"remote"`
 	TrustRoot SignaturesTrustRoot `yaml:"trust_root"`

@@ -18914,10 +18914,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-48 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+51 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 48 questions</summary>
+<summary>Q-RPM: 51 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18969,15 +18969,18 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-46](spec/formats/rpm.md#q-rpm-46--a-root-that-a-change-of-the-depth-left-is-retired-then-dropped) | A root that a change of the depth left is retired, then dropped | Decided by the development agent on 2026-12-17 while building RPM-5 | (a) The build marks the old root retired and keeps its last generation served for `rpm.metadata_keep`; then one publication removes its files and its row; the index state lists only the roots at the depth | — |
 | [Q-RPM-47](spec/formats/rpm.md#q-rpm-47--a-build-publishes-each-root-in-a-snapshot-and-a-transaction-of-its-own) | A build publishes each root in a snapshot and a transaction of its own | Decided by the development agent on 2026-12-17 while building RPM-5 | (a) The build lists the due roots, then reads, renders, signs and publishes each root in a snapshot and a transaction of its own | — |
 | [Q-RPM-48](spec/formats/rpm.md#q-rpm-48--modulesyaml-takes-module-translations-as-well) | `modules.yaml` takes module translations as well | Decided by the development agent on 2026-12-17 while building RPM-5 | (a) `modulemd`, `modulemd-defaults`, `modulemd-obsoletes` and `modulemd-translations` | — |
+| [Q-RPM-51](spec/formats/rpm.md#q-rpm-51--each-distinct-packet-of-rsaheader-dsaheader-and-openpgp-is-one-signature) | Each distinct packet of RSAHEADER, DSAHEADER and OPENPGP is one signature | Decided by the development agent on 2026-12-17 while building RPM-10 | (a) The packets of `RSAHEADER`, `DSAHEADER` and every `OPENPGP` value decoded from base64, a packet in two tags once, at most 16 | — |
+| [Q-RPM-52](spec/formats/rpm.md#q-rpm-52--the-header-and-payload-signatures-of-rpm-before-414-are-not-read) | The header-and-payload signatures of rpm before 4.14 are not read | Decided by the development agent on 2026-12-17 while building RPM-10 | (a) Only the header signatures; a header without a payload digest is `unsupported`, `version_unsupported` | — |
+| [Q-RPM-53](spec/formats/rpm.md#q-rpm-53--rpmsignaturekey-names-the-fingerprints-the-signatures-claim) | `rpm.signatureKey` names the fingerprints the signatures claim | Decided by the development agent on 2026-12-17 while building RPM-10 | (a) The issuer fingerprints of the header signatures, lower-case hex as `rpm -K` prints them, joined by commas, set at the upload | — |
 
 </details>
 
 ### Q-SIG
 
-260 questions on [spec/signatures.md](spec/signatures.md).
+261 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 260 questions</summary>
+<summary>Q-SIG: 261 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19241,6 +19244,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-507](spec/signatures.md#q-sig-507--a-restore-and-a-copy-write-their-signing-work-at-once) | A restore and a copy write their signing work at once | Decided by the development agent on 2026-12-15 in building package LO-134 | (a) The restore and the copy write the work a commit writes, in their transaction | — |
 | [Q-SIG-508](spec/signatures.md#q-sig-508--an-attestation-names-the-bytes-its-item-holds-an-overwrite-makes-it-again) | An attestation names the bytes its item holds; an overwrite makes it again | Decided by the development agent on 2026-12-15 in building package LO-134 | (a) The job makes it again when its subject is not the item's blob, and the route serves only an attestation of the item's blob | — |
 | [Q-SIG-509](spec/signatures.md#q-sig-509--a-virtual-repositorys-preview-reads-no-member-for-a-caller-its-gate-refuses) | A virtual repository's preview reads no member for a caller its gate refuses | Decided by the development agent on 2026-12-16 in building package LO-148 | (a) The gate is asked once per view: without the read of the virtual repository, as `readableOf` decides it, no member counts | — |
+| [Q-SIG-510](spec/signatures.md#q-sig-510--an-rpm-packages-header-signature-is-checked-over-its-header-with-the-payload-held-to-the-headers-digests) | An RPM package's header signature is checked over its header, with the payload held to the header's digests | Decided by the development agent on 2026-12-17 in building package RPM-10 | (a) The format names the package as the subject and the content locator `rpm-header`; the OpenPGP check reads the header with `rpmfile`, hashes the rest of the file with every digest the header names, answers `invalid`, `digest_mismatch`, when one differs and `unsupported`, `version_unsupported`, when the header names none, then hashes the header | — |
 
 </details>
 

@@ -67,7 +67,8 @@ with librepo 1.21.2 and rpm 6.1.0 with rpm-sequoia (Fedora 45), and zypper 1.14.
 | zypper sends credentials only after a `401` with a challenge; it reads them from `/etc/zypp/credentials.d/<name>` named by `?credentials=<name>` in the `baseurl`; it asks `HEAD repodata/repomd.xml` and `GET media.1/media` first | [V-run] | R-RPM-024, R-RPM-025 |
 | A `401` prints "Status code: 401 for <url>" (dnf 4: "Failed to download metadata for repo"); dnf5 skips an unreachable repository silently unless `skip_if_unavailable=0` (its default is `1`; dnf 4.14's is `False`) | [V-run] | R-RPM-024, R-RPM-025 |
 | dnf's `metadata_expire` defaults to 172800 s on dnf 4.14 and dnf5 | [V-run] | R-RPM-025 |
-| The RPM signature header holds the header's digests (`SHA256HEADER` 273, `SHA3_256HEADER` 279) and its signatures (`DSAHEADER` 267, `RSAHEADER` 268, rpm 6's `OPENPGP` 278); `MODULARITYLABEL` is 5096 | [V-doc] rpm 6.1 `rpmtag.h` | R-RPM-003, R-RPM-030 |
+| The RPM signature header holds the header's digests (`SHA256HEADER` 273, `SHA3_256HEADER` 279) and its signatures (`DSAHEADER` 267, `RSAHEADER` 268, rpm 6's `OPENPGP` 278); `MODULARITYLABEL` is 5096; the header names the payload's digests in `PAYLOADSHA256` 5092 (rpm 4.14's `PAYLOADDIGEST`, its algorithm in 5093), `PAYLOADSHA512` 5121 and `PAYLOADSHA3_256` 5123 | [V-doc] rpm 6.1 `rpmtag.h` | R-RPM-003, R-RPM-030 |
+| `rpmsign --addsign` of rpm 6.1 writes the one signature of a package of format 4 into `RSAHEADER` and refuses a second ("already contains a legacy signature"); it writes every signature of a package of format 6 into `OPENPGP`, a base64 packet per value, and none into `RSAHEADER`; `rpm -qp --qf '%{OPENPGP}'` shows a format 4 package's `RSAHEADER` as `OPENPGP` although the file holds no such tag | [V-run] | R-RPM-030, Q-RPM-51 |
 | `createrepo_c` 1.2.6 writes zstd and no SQLite databases by default; `primary` lists a package's files only below `/etc/`, in a `bin/` directory and `/usr/lib/sendmail` | [V-run] | R-RPM-005 |
 
 ## The format
@@ -106,7 +107,7 @@ Format registration (R-REPO-003):
 | `PassThrough` | `true`: a package and a metadata file of a remote are answered from the remote engine's answer | R-REPO-044, kit check 32 |
 | `VersionCanon` | the `<EVR>` of R-RPM-004 | delivery rules and the catalogue |
 | `DownloadUnit` | `DownloadUnitVersion` | the files of one version one caller fetches at once (its architectures) are one download, as Debian's; metadata are no download |
-| `PropertyPrefix` | `rpm.` | `rpm.name`, `rpm.evr`, `rpm.arch`, `rpm.sourceRpm`, `rpm.signatureKey` on every package |
+| `PropertyPrefix` | `rpm.` | `rpm.name`, `rpm.evr`, `rpm.arch`, `rpm.sourceRpm` on every package; `rpm.signatureKey` on a signed one (R-RPM-030) |
 | `MaxDocumentBytes` | 16 MiB | an upstream's `repomd.xml` and a group, module or update file a local takes (R-RPM-011) |
 | Bastion facts | error shape `text`; no route read with a body | R-RPM-031 |
 
@@ -963,22 +964,42 @@ Acceptance criteria:
 ### R-RPM-030 · Signatures of packages and the gate
 Priority: **P2** · Covers: quader-only
 
-Not built (package RPM-10).
+Built (2026-12-17, package RPM-10): the detector, `Gate` and `AttestationSubjects` of
+[signatures.go](../../../internal/formats/rpm/signatures.go), `ReadSignatures`, `HeaderSignatures` and the payload digests of
+[rpmfile](../../../internal/formats/rpm/rpmfile/rpmfile.go), the OpenPGP check's content `rpm-header`
+([rpm.go](../../../internal/signatures/scheme/openpgp/rpm.go), signatures.md Q-SIG-510), the property `rpm.signatureKey`; the fixtures of
+[make-signed-fixture.sh](../../../internal/formats/rpm/testdata/make-signed-fixture.sh). The version page's signature block is the
+platform's (R-SIG-009); RPM's version screens are RPM-11's.
 
-- **What a package carries.** The signature header of an RPM may hold OpenPGP signatures of its header (`RSAHEADER`, `DSAHEADER`, rpm
-  6's `OPENPGP` with several), made by `rpmsign --addsign` [V-doc]. Quader detects them as signatures of the role `publisher`, subject
-  the package's header (whose digests the signature header carries, and which names the payload's digest), and verifies them against
-  the keys of the repository's scope (R-SIG-002).
+- **What a package carries.** `rpmsign --addsign` signs the package's header and writes the signature into its signature header: rpm 6.1
+  into `RSAHEADER` (or `DSAHEADER`) for a package of format 4, one signature, and into `OPENPGP` for a package of format 6, one per
+  signer [V-run] (Q-RPM-51). Quader names each distinct packet once as a signature of the role `publisher`, the package its subject and its
+  header its signed content, and verifies it against the keys of the repository's scope (R-SIG-002). The check holds the rest of the file to
+  the payload digests the header names (`PAYLOADSHA256`, `PAYLOADSHA512`, `PAYLOADSHA3_256`), so a valid signature covers the file a
+  client downloads (signatures.md Q-SIG-510). The signatures of the header and the payload of rpm before 4.14 (`PGP`, `GPG`) are not read
+  (Q-RPM-52).
 - **The gate** (R-SIG-063): a package is a `GateArtifact`, passed by a verified signature of its own; generated metadata and the attached
   files are `GateNone`. A remote's upstream `repomd.xml.asc` is the registry's signature of the metadata, checked by R-RPM-017, not by
-  the gate.
+  the gate. Quader's receipt attestation names a package by its name and `<EVR>` (R-SIG-044).
+- **`rpm.signatureKey`**: the issuer fingerprints a package's header signatures name, read at the upload without a key, joined by commas
+  (Q-RPM-53). It is a claim; the signature's verdict says which key verified it.
 - The version's page shows the signature's key and verdict; the key's fingerprint is a detail (R-UI-283).
+
+```mermaid
+flowchart LR
+  P[".rpm stored"] --> D["Detect: lead and signature header,<br/>RSAHEADER, DSAHEADER, OPENPGP"]
+  D --> C["one candidate per packet:<br/>subject the package, content rpm-header"]
+  C --> K["OpenPGP check: payload against the<br/>header's digests, then the header's digest"]
+  K --> V["valid, invalid, no_key, unsupported"]
+  V --> G["gate: GateArtifact passes<br/>with a valid, trusted signature"]
+```
 
 Acceptance criteria:
 
 - Unit (`formats/rpm`): the fixture package signed with a test key yields one `publisher` signature that verifies against the key and
   fails against another; an unsigned package yields none.
-- Integration `rpmlocal`: under a gate that wants a verified signature, the signed fixture downloads and the unsigned one waits.
+- Integration `rpmlocal`: under a gate that wants a verified signature, the signed fixture downloads and the unsigned one is refused
+  (`403 signature_not_verified`).
 
 ### R-RPM-031 · The Bastion
 Priority: **P2** · Covers: quader-only
@@ -1743,6 +1764,53 @@ Context: R-RPM-011 named three kinds of module document; libmodulemd, which writ
 | (b) The three kinds R-RPM-011 named | — | A distribution's `modules.yaml` with translations is refused |
 
 **Choice:** (a). **Applied in the spec:** R-RPM-011.
+
+### Q-RPM-51 · Each distinct packet of RSAHEADER, DSAHEADER and OPENPGP is one signature
+
+Status: **Decided by the development agent** on 2026-12-17 while building RPM-10 — selected from the options below; it stands until the
+owner objects.
+
+Context: rpm 6.1 writes a format 4 package's signature into `RSAHEADER` and a format 6 package's signatures into `OPENPGP` [V-run]; the
+same packet in two tags would be one signature shown twice.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The packets of `RSAHEADER`, `DSAHEADER` and every `OPENPGP` value decoded from base64, a packet in two tags once, at most 16 (chosen) | Every signature rpm reads, each once | A value that is no base64 is left out silently, as rpm cannot read it either |
+| (b) `OPENPGP` when present, else `RSAHEADER` or `DSAHEADER` | rpm 6's own preference | A package with both shows only part of what it carries |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-030.
+
+### Q-RPM-52 · The header-and-payload signatures of rpm before 4.14 are not read
+
+Status: **Decided by the development agent** on 2026-12-17 while building RPM-10 — selected from the options below; it stands until the
+owner objects.
+
+Context: rpm before 4.14 wrote beside the header signature a signature of the header and the payload (`PGP` 1002, `GPG` 1005) and no
+payload digest into the header; rpm 4.16 and later write neither by default. Such packages are of Enterprise Linux 7 and older, past
+their end of life.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Only the header signatures; a header without a payload digest is `unsupported`, `version_unsupported` (chosen) | One content form for every signature; nothing is passed by a signature that does not cover the payload | A gate refuses the packages of Enterprise Linux 7 and older ([H-4114](../../security/artifact-signatures.md#h-4114--an-rpm-package-of-rpm-before-414-has-no-signature-quader-verifies)) |
+| (b) Also `PGP` and `GPG`, with a second content form over the header and the payload | Old packages pass a gate | A second locator for packages past their end of life; each such package shows an `unsupported` header signature beside it |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-030.
+
+### Q-RPM-53 · `rpm.signatureKey` names the fingerprints the signatures claim
+
+Status: **Decided by the development agent** on 2026-12-17 while building RPM-10 — selected from the options below; it stands until the
+owner objects.
+
+Context: the property `rpm.signatureKey` stands in R-RPM-001's table and was not written before RPM-10. The upload reads the signature
+header anyway; the verdict comes later from the worker.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The issuer fingerprints of the header signatures, lower-case hex as `rpm -K` prints them, joined by commas, set at the upload (chosen) | A search and a rule find a vendor's packages by its key at once; the value `rpm -K` shows | A claim, not a verdict ([H-4115](../../security/artifact-signatures.md#h-4115--rpmsignaturekey-names-the-key-a-package-claims-not-the-key-that-verified-it)) |
+| (b) Only the keys whose signature is valid, written by the check | A verdict | A property the worker rewrites; a key added later changes it |
+| (c) No property | Nothing claimed | The table's property stays unwritten |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-001's table, R-RPM-030.
 
 ## What this does not cover
 

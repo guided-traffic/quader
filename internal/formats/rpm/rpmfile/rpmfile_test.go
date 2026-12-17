@@ -3,7 +3,9 @@ package rpmfile_test
 import (
 	"bufio"
 	"bytes"
+	"crypto/sha256"
 	"encoding/binary"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -301,13 +303,16 @@ func TestR_RPM_003_TheTestWriterReadsBack(t *testing.T) {
 	}
 }
 
-// FuzzR_RPM_003_Read: whatever the bytes, the reader returns a package or an ErrMalformed, never panics, and never reads more than
-// the bounds allow.
+// FuzzR_RPM_003_Read: whatever the bytes, Read and ReadSignatures return their answer or an ErrMalformed and never panic, and Read never
+// reads more than the bounds allow.
 func FuzzR_RPM_003_Read(f *testing.F) {
 	for _, name := range fixtures {
 		data := fixture(f, name)
 		f.Add(data)
 		f.Add(data[:len(data)/2])
+	}
+	for _, name := range []string{"signed/quader-hello-1.0-1.noarch.rpm", "signed/quader-six-1.0-1.noarch.rpm"} {
+		f.Add(fixture(f, name))
 	}
 	small := rpmtest.Build(rpmtest.Spec{Requires: []rpmtest.Dependency{{Name: "bash"}}, Files: []rpmtest.File{{Path: "/etc/x", Mode: 0o40755}}})
 	f.Add(small)
@@ -315,6 +320,11 @@ func FuzzR_RPM_003_Read(f *testing.F) {
 	f.Add([]byte{0xed, 0xab, 0xee, 0xdb, 3})
 	limit := int64(rpmfile.LeadBytes + rpmfile.MaxSignatureBytes + 7 + rpmfile.MaxHeaderBytes)
 	f.Fuzz(func(t *testing.T, data []byte) {
+		if s, err := rpmfile.ReadSignatures(bytes.NewReader(data)); err == nil {
+			_ = s.HeaderSignatures()
+		} else if !errors.Is(err, rpmfile.ErrMalformed) {
+			t.Fatalf("ReadSignatures: an error that is not ErrMalformed: %v", err)
+		}
 		c := &countingReader{r: bytes.NewReader(data)}
 		p, err := rpmfile.Read(c)
 		if c.n > limit {
@@ -330,4 +340,43 @@ func FuzzR_RPM_003_Read(f *testing.F) {
 			t.Fatalf("an accepted package with a range %d-%d of %d bytes", p.HeaderStart, p.HeaderEnd, len(data))
 		}
 	})
+}
+
+// TestR_RPM_030_ThePayloadDigestsAreRead: the header's payload digests are read with their algorithm, PAYLOADSHA256's taken from
+// PAYLOADDIGESTALGO (SHA-256 when absent, none Quader computes for another); a digest that is no hex of its length is malformed; a
+// package of rpm before 4.14 names none (R-RPM-030). Unit, milliseconds, packages of a few hundred bytes.
+func TestR_RPM_030_ThePayloadDigestsAreRead(t *testing.T) {
+	payload := []byte("the payload")
+	with := func(extra ...rpmtest.Entry) []byte {
+		hdr := rpmtest.Header(63, append([]rpmtest.Entry{
+			rpmtest.String(1000, "x"), rpmtest.String(1001, "1"), rpmtest.String(1002, "1"), rpmtest.String(1022, "noarch"),
+			rpmtest.String(1044, "x-1-1.src.rpm"),
+		}, extra...))
+		return rpmtest.FileOf(rpmtest.Lead("x-1-1", false), rpmtest.Signature(hdr, payload), hdr, payload)
+	}
+	read := func(b []byte) ([]rpmfile.PayloadDigest, error) {
+		p, err := rpmfile.Read(bytes.NewReader(b))
+		if err != nil {
+			return nil, err
+		}
+		return p.PayloadDigests, nil
+	}
+	sum := sha256.Sum256(payload)
+	sha := hex.EncodeToString(sum[:])
+	if d, err := read(rpmtest.Build(rpmtest.Spec{Payload: payload, PayloadDigest: true})); err != nil || len(d) != 1 ||
+		d[0] != (rpmfile.PayloadDigest{Algorithm: rpmfile.DigestSHA256, Hex: sha}) {
+		t.Fatalf("PAYLOADSHA256: %v %v", d, err)
+	}
+	if d, err := read(with(rpmtest.Strings(5092, sha))); err != nil || len(d) != 1 || d[0].Algorithm != rpmfile.DigestSHA256 {
+		t.Fatalf("PAYLOADSHA256 without its algorithm: %v %v", d, err)
+	}
+	if d, err := read(with(rpmtest.Strings(5092, sha+sha), rpmtest.Int32(5093, 10))); err != nil || len(d) != 1 || d[0].Algorithm != "" {
+		t.Fatalf("PAYLOADDIGEST of SHA-512: %v %v", d, err)
+	}
+	if _, err := read(with(rpmtest.Strings(5092, "not hex"))); !errors.Is(err, rpmfile.ErrMalformed) {
+		t.Fatalf("a digest that is no hex: %v", err)
+	}
+	if d, err := read(rpmtest.Build(rpmtest.Spec{Payload: payload})); err != nil || len(d) != 0 {
+		t.Fatalf("no payload digest: %v %v", d, err)
+	}
 }

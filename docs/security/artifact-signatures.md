@@ -39,7 +39,8 @@ open whole artifacts with third-party tools in pods without secrets ([image-scan
 
 What runs before the worker, in the process that commits (the `packages` or `api` role, or the worker for a mirror pass): the format's
 detector, which reads only what it needs of the committed bytes, bounded (a manifest or a document up to the format's document limit, a
-NuGet package's central directory and its signature entry of at most 256 KiB, an OpenPGP signature's packet headers), parses JSON
+NuGet package's central directory and its signature entry of at most 256 KiB, an RPM package's lead and signature header of at most
+64 KiB, an OpenPGP signature's packet headers), parses JSON
 through `internal/formats/untrusted` and ASN.1 with the standard library's memory-safe decoder, checks nothing cryptographic, and never
 fails a commit: a detector's error is logged and the content is stored without candidates (Q-SIG-47). The paths a candidate names are
 resolved in the event's repository only, so a signature in one repository can never name content of another.
@@ -49,7 +50,8 @@ of at most 256 KiB, chains of eight certificates, JSON scanned for depth and cou
 levels, a check's answer bounded to 5 s, a panic recovered per check, [all.go](../../internal/signatures/scheme/all/all.go)); the libraries are
 memory-safe Go (R-SIG-014), reached only from `internal/signatures` (`TestR_SIG_014_OnlyTheSignaturesTreeImportsTheVerificationLibraries` in
 [internal/archtest](../../internal/archtest/signatures_test.go)); and the content a keyless scheme or NuGet reads is streamed from the blob
-store and hashed, never written to disk or parsed beyond what the scheme needs.
+store and hashed, never written to disk or parsed beyond what the scheme needs (of an RPM package its header, with the format's bounded
+reader, [Q-SIG-510](../spec/signatures.md#q-sig-510--an-rpm-packages-header-signature-is-checked-over-its-header-with-the-payload-held-to-the-headers-digests)).
 
 The trust step reads no content at all: it judges the evidence the check stored in `signatures.evidence` (the chain as carried, the
 timestamps that matched, a Sigstore bundle with the digest it was checked against, a keyless scheme's signature; [Q-SIG-109](../spec/signatures.md#q-sig-109--the-trust-step-judges-the-evidence-the-check-stored)),
@@ -87,6 +89,9 @@ upload whose credential is not a GitHub or GitLab CI job's token has no publishe
   content it stored (R-SIG-006, [Q-SIG-23](../spec/signatures.md#q-sig-23--a-keyless-scheme-keeps-the-digest-its-signature-commits-to)); a key
   added later checks against it. The digest is as trustworthy as the worker that computed it and the database row that holds it.
 - **The original is kept** in `signature_objects` (bounded) or as the item that carries it, so a re-judgement needs no upstream.
+- **A signature of a part covers the whole only through a digest the check compares.** An Ansible collection's `MANIFEST.json`, a chart's
+  provenance and an RPM package's header each name the rest by its digest; the check compares it before any key, so a signed part in front
+  of other content is `invalid`, `digest_mismatch`, and never passes a gate (Q-SIG-473, Q-SIG-510).
 - **A read that breaks off is retried, not judged.** A failure of the object store inside a NuGet package or an Ansible collection, or a
   stream that ends before the blob's recorded size, is a check that could not run (R-SIG-006, its attempts); only a damaged archive is
   `malformed`. So is an object a format names before it stores it, a signature manifest a referrers tag lists: the object's commit makes
@@ -625,3 +630,21 @@ A block of its signer ends both: the endpoint at its next answer, the document w
 (Q-SIG-103, revised on 2026-12-13).
 registry.npmjs.org refuses such a publish [V-doc]. What makes it real: a CI job that publishes a package of another repository's
 name with a provenance of its own workflow, to a repository without a gate, consumed by a pipeline that trusts `npm audit signatures` alone.
+
+### H-4114 · An RPM package of rpm before 4.14 has no signature Quader verifies
+
+Component: the OpenPGP check of an RPM package's header ([formats/rpm.md](../spec/formats/rpm.md) R-RPM-030,
+[Q-RPM-52](../spec/formats/rpm.md#q-rpm-52--the-header-and-payload-signatures-of-rpm-before-414-are-not-read)). Subject: packages built
+by rpm before 4.14, Enterprise Linux 7 and older, in a repository with a signature gate. Live: their header names no payload digest, so
+their header signature is `unsupported`, `version_unsupported`, and their signature of the header and the payload (`PGP`, `GPG`) is not
+read; the gate refuses them although rpm verifies them. What makes it real: a repository that keeps packages of Enterprise Linux 7 or a
+vendor's old build behind a gate.
+
+### H-4115 · rpm.signatureKey names the key a package claims, not the key that verified it
+
+Component: the property `rpm.signatureKey` (R-RPM-030,
+[Q-RPM-53](../spec/formats/rpm.md#q-rpm-53--rpmsignaturekey-names-the-fingerprints-the-signatures-claim)). Subject: a search, a
+cleanup rule or a script that selects packages by the property. Live: the fingerprint is read from the signature packets at the upload
+without a key, so a package whose signature names a vendor's key and does not verify carries the vendor's fingerprint as well. The
+signature's verdict and the gate are the check of who signed. What makes it real: a selection by `rpm.signatureKey` that is taken as proof
+of the signer.
