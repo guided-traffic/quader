@@ -377,7 +377,7 @@
       <notes>
         <note category="location">src/app/app.routes.ts:93</note>
         <note category="location">src/app/app.routes.ts:94</note>
-        <note category="location">src/app/features/search/search-results.ts:460</note>
+        <note category="location">src/app/features/search/search-results.ts:461</note>
       </notes>
       <segment>
         <source>Search</source>
@@ -3808,7 +3808,7 @@
     </unit>
     <unit id="wellknown.repository.debian-security">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:177</note>
+        <note category="location">src/app/core/upstream-project.ts:178</note>
       </notes>
       <segment>
         <source>Debian security updates</source>
@@ -3817,7 +3817,7 @@
     </unit>
     <unit id="wellknown.repository.ubuntu-security">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:179</note>
+        <note category="location">src/app/core/upstream-project.ts:180</note>
       </notes>
       <segment>
         <source>Ubuntu security updates</source>
@@ -3826,7 +3826,7 @@
     </unit>
     <unit id="wellknown.repository.ubuntu-ports">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:181</note>
+        <note category="location">src/app/core/upstream-project.ts:182</note>
       </notes>
       <segment>
         <source>Ubuntu ports</source>
@@ -3835,7 +3835,7 @@
     </unit>
     <unit id="wellknown.repository.github">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:183</note>
+        <note category="location">src/app/core/upstream-project.ts:184</note>
       </notes>
       <segment>
         <source>GitHub releases</source>
@@ -3844,7 +3844,7 @@
     </unit>
     <unit id="wellknown.repository.npmjs">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:185</note>
+        <note category="location">src/app/core/upstream-project.ts:186</note>
       </notes>
       <segment>
         <source>npm public registry</source>
@@ -3853,7 +3853,7 @@
     </unit>
     <unit id="wellknown.repository.golang">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:187</note>
+        <note category="location">src/app/core/upstream-project.ts:188</note>
       </notes>
       <segment>
         <source>Go module mirror</source>
@@ -3862,7 +3862,7 @@
     </unit>
     <unit id="wellknown.repository.scanner-trivy">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:189</note>
+        <note category="location">src/app/core/upstream-project.ts:190</note>
       </notes>
       <segment>
         <source>Image scanning database (Trivy)</source>
@@ -3871,7 +3871,7 @@
     </unit>
     <unit id="wellknown.repository.scanner-grype">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:191</note>
+        <note category="location">src/app/core/upstream-project.ts:192</note>
       </notes>
       <segment>
         <source>Image scanning database (Grype)</source>
@@ -3880,7 +3880,7 @@
     </unit>
     <unit id="wellknown.repository.clamav">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:193</note>
+        <note category="location">src/app/core/upstream-project.ts:194</note>
       </notes>
       <segment>
         <source>ClamAV definitions</source>
@@ -25260,7 +25260,7 @@
     </unit>
     <unit id="guides.format.empty">
       <notes>
-        <note category="location">src/app/features/guides/guide-format.ts:187</note>
+        <note category="location">src/app/features/guides/guide-format.ts:192</note>
       </notes>
       <segment>
         <source>You can use no repository of this package type. The guides below explain each kind.</source>
@@ -25269,7 +25269,7 @@
     </unit>
     <unit id="guides.format.class.system">
       <notes>
-        <note category="location">src/app/features/guides/guide-format.ts:208</note>
+        <note category="location">src/app/features/guides/guide-format.ts:214</note>
       </notes>
       <segment>
         <source>The system repository: filled by this installation itself</source>
@@ -25278,7 +25278,7 @@
     </unit>
     <unit id="guides.format.class.local">
       <notes>
-        <note category="location">src/app/features/guides/guide-format.ts:210</note>
+        <note category="location">src/app/features/guides/guide-format.ts:216</note>
       </notes>
       <segment>
         <source>A local repository: what you publish to</source>
@@ -25287,7 +25287,7 @@
     </unit>
     <unit id="guides.format.class.remote">
       <notes>
-        <note category="location">src/app/features/guides/guide-format.ts:212</note>
+        <note category="location">src/app/features/guides/guide-format.ts:218</note>
       </notes>
       <segment>
         <source>A remote repository: a cache of another registry</source>
@@ -25296,7 +25296,7 @@
     </unit>
     <unit id="guides.format.class.virtual">
       <notes>
-        <note category="location">src/app/features/guides/guide-format.ts:214</note>
+        <note category="location">src/app/features/guides/guide-format.ts:220</note>
       </notes>
       <segment>
         <source>A virtual repository: several repositories behind one address</source>
@@ -29673,7 +29673,7 @@
       <notes>
         <note category="location">src/app/features/login/key-failure.ts:86,87</note>
         <note category="location">src/app/shared/error-notice.ts:209,210</note>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:194</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:200</note>
       </notes>
       <segment>
         <source>Copy report</source>
@@ -30534,7 +30534,7 @@
     <unit id="pkg.col.package">
       <notes>
         <note category="location">src/app/features/packages/namespace-page.ts:108</note>
-        <note category="location">src/app/features/search/search-results.ts:508</note>
+        <note category="location">src/app/features/search/search-results.ts:513</note>
         <note category="location">src/app/views/packages/package-table.ts:164</note>
       </notes>
       <segment>
@@ -30546,7 +30546,7 @@
       <notes>
         <note category="location">src/app/features/packages/namespace-page.ts:109</note>
         <note category="location">src/app/features/projects/projects-home.ts:248</note>
-        <note category="location">src/app/features/search/search-results.ts:522</note>
+        <note category="location">src/app/features/search/search-results.ts:527</note>
       </notes>
       <segment>
         <source>Project</source>
@@ -37387,7 +37387,7 @@
       <notes>
         <note category="location">src/app/features/projects/project-switcher.ts:82,83</note>
         <note category="location">src/app/features/projects/projects-home.ts:86,88</note>
-        <note category="location">src/app/features/search/search-results.ts:300,302</note>
+        <note category="location">src/app/features/search/search-results.ts:301,303</note>
       </notes>
       <segment>
         <source>Built-in</source>
@@ -37533,7 +37533,7 @@
     <unit id="projects-home.col.description">
       <notes>
         <note category="location">src/app/features/projects/projects-home.ts:250</note>
-        <note category="location">src/app/features/search/search-results.ts:523</note>
+        <note category="location">src/app/features/search/search-results.ts:528</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -37544,7 +37544,7 @@
       <notes>
         <note category="location">src/app/features/projects/projects-home.ts:252</note>
         <note category="location">src/app/features/repositories/repository-class.ts:28</note>
-        <note category="location">src/app/features/search/search-results.ts:524</note>
+        <note category="location">src/app/features/search/search-results.ts:529</note>
         <note category="location">src/app/features/upstream/upstream-registries.ts:475</note>
         <note category="location">src/app/features/upstream/upstream-registries.ts:501</note>
       </notes>
@@ -37556,7 +37556,7 @@
     <unit id="projects.col.role">
       <notes>
         <note category="location">src/app/features/projects/projects-home.ts:255</note>
-        <note category="location">src/app/features/search/search-results.ts:527</note>
+        <note category="location">src/app/features/search/search-results.ts:532</note>
       </notes>
       <segment>
         <source>Your role</source>
@@ -37566,7 +37566,7 @@
     <unit id="projects.help.role">
       <notes>
         <note category="location">src/app/features/projects/projects-home.ts:256</note>
-        <note category="location">src/app/features/search/search-results.ts:528</note>
+        <note category="location">src/app/features/search/search-results.ts:533</note>
       </notes>
       <segment>
         <source>Your role in the project; a dash when you see it through a system role and are no member.</source>
@@ -37585,7 +37585,7 @@
     <unit id="projects.col.repositories">
       <notes>
         <note category="location">src/app/features/projects/projects-home.ts:260</note>
-        <note category="location">src/app/features/search/search-results.ts:531</note>
+        <note category="location">src/app/features/search/search-results.ts:536</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -37595,7 +37595,7 @@
     <unit id="projects.col.members">
       <notes>
         <note category="location">src/app/features/projects/projects-home.ts:261</note>
-        <note category="location">src/app/features/search/search-results.ts:532</note>
+        <note category="location">src/app/features/search/search-results.ts:537</note>
       </notes>
       <segment>
         <source>Members</source>
@@ -44155,9 +44155,18 @@
         <target>Der Index des Upstreams lässt sich mit keinem Upstream-Schlüssel des Repositorys prüfen; er wurde nicht gespeichert. Ein Maintainer oder Eigentümer kann die Upstream-Schlüssel in den Einstellungen des Repositorys prüfen.</target>
       </segment>
     </unit>
-    <unit id="downloads.why.apk-identity">
+    <unit id="downloads.why.rpm-signature">
       <notes>
         <note category="location">src/app/features/repositories/downloads/download-words.ts:278</note>
+      </notes>
+      <segment>
+        <source>No key of the repository&apos;s upstream keys verifies the upstream&apos;s repomd.xml, so Quader read none of its metadata. A Maintainer or Owner can check the upstream keys in the repository&apos;s settings.</source>
+        <target>Die repomd.xml des Upstreams lässt sich mit keinem Upstream-Schlüssel des Repositorys prüfen; Quader hat keine seiner Metadaten gelesen. Ein Maintainer oder Eigentümer kann die Upstream-Schlüssel in den Einstellungen des Repositorys prüfen.</target>
+      </segment>
+    </unit>
+    <unit id="downloads.why.apk-identity">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:280</note>
       </notes>
       <segment>
         <source>The package does not match the checksum the upstream&apos;s signed index lists for it, so it was not stored.</source>
@@ -44166,7 +44175,7 @@
     </unit>
     <unit id="downloads.why.too-large">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:290</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:292</note>
       </notes>
       <segment>
         <source>The file is larger than the repository&apos;s limit allows, so it was not stored. A Maintainer or Owner can raise the limit in the repository&apos;s settings.</source>
@@ -44175,7 +44184,7 @@
     </unit>
     <unit id="downloads.why.download-timeout">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:292</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:294</note>
       </notes>
       <segment>
         <source>The download took longer than its time limit. What it stored stays, and the next attempt goes on from there.</source>
@@ -44184,7 +44193,7 @@
     </unit>
     <unit id="downloads.why.vulnerability-blocked">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:294</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:296</note>
       </notes>
       <segment>
         <source>A vulnerability finding blocks this version in this repository, so it was not fetched.</source>
@@ -44193,7 +44202,7 @@
     </unit>
     <unit id="downloads.why.vulnerability-data">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:296</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:298</note>
       </notes>
       <segment>
         <source>The vulnerability data of this ecosystem is not complete and the repository blocks what it cannot check, so the version was not fetched.</source>
@@ -44202,7 +44211,7 @@
     </unit>
     <unit id="downloads.why.populate">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:298</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:300</note>
       </notes>
       <segment>
         <source>Whoever started the download may read the repository but not bring new content into its cache.</source>
@@ -44211,7 +44220,7 @@
     </unit>
     <unit id="downloads.why.offline">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:308</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:310</note>
       </notes>
       <segment>
         <source>The repository is offline and the file is not in its cache, so Quader sent no request.</source>
@@ -44220,7 +44229,7 @@
     </unit>
     <unit id="downloads.why.spool-busy">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:310</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:312</note>
       </notes>
       <segment>
         <source>The space for downloads in progress is full; the next attempt waits for room.</source>
@@ -44229,7 +44238,7 @@
     </unit>
     <unit id="downloads.why.preempted">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:312</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:314</note>
       </notes>
       <segment>
         <source>A client&apos;s fetch took the repository&apos;s place for downloads ahead; the download goes on with its next attempt.</source>
@@ -44238,7 +44247,7 @@
     </unit>
     <unit id="downloads.why.database">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:314</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:316</note>
       </notes>
       <segment>
         <source>The database answered too slowly. A later attempt may succeed.</source>
@@ -44247,7 +44256,7 @@
     </unit>
     <unit id="downloads.why.no-sections">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:324</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:326</note>
       </notes>
       <segment>
         <source>The upstream of this repository lists no sub-sections, so a sub-section cannot be downloaded. Download its packages one by one.</source>
@@ -44256,7 +44265,7 @@
     </unit>
     <unit id="downloads.why.no-catalogue">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:326</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:328</note>
       </notes>
       <segment>
         <source>This server cannot read the upstream&apos;s lists for a bulk download. Start it again; if it fails again, an administrator finds the cause in the server&apos;s log.</source>
@@ -44265,7 +44274,7 @@
     </unit>
     <unit id="downloads.why.bulk-versions">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:328</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:330</note>
       </notes>
       <segment>
         <source>The bulk download queued as many versions as its limit allows and adds no more.</source>
@@ -44274,7 +44283,7 @@
     </unit>
     <unit id="downloads.why.bulk-bytes">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:330</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:332</note>
       </notes>
       <segment>
         <source>The announced sizes of the queued versions reach the bulk download&apos;s size limit; it adds no more.</source>
@@ -44283,7 +44292,7 @@
     </unit>
     <unit id="downloads.why.bulk-stored">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:332</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:334</note>
       </notes>
       <segment>
         <source>The versions of the bulk download stored as much as its size limit allows; it adds no more.</source>
@@ -44292,7 +44301,7 @@
     </unit>
     <unit id="downloads.why.bulk-quota">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:334</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:336</note>
       </notes>
       <segment>
         <source>The project holds its storage quota; the bulk download adds no more.</source>
@@ -44301,7 +44310,7 @@
     </unit>
     <unit id="downloads.why.bulk-capacity">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:336</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:338</note>
       </notes>
       <segment>
         <source>The installation&apos;s storage reached its warning level; the bulk download adds no more.</source>
@@ -44310,7 +44319,7 @@
     </unit>
     <unit id="downloads.why.class.not-found">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:346</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:348</note>
       </notes>
       <segment>
         <source>The upstream does not have this file. Check the package&apos;s name and version.</source>
@@ -44319,7 +44328,7 @@
     </unit>
     <unit id="downloads.why.class.auth">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:348</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:350</note>
       </notes>
       <segment>
         <source>The upstream refused the repository&apos;s credentials. A Maintainer or Owner checks them in the repository&apos;s settings.</source>
@@ -44328,7 +44337,7 @@
     </unit>
     <unit id="downloads.why.class.rate-limited-wait">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:351</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:353</note>
       </notes>
       <segment>
         <source>The upstream limits how often Quader may ask it and asked to wait <ph id="0" equiv="seconds" disp="retryAfter"/> s; the next attempt waits that long.</source>
@@ -44337,7 +44346,7 @@
     </unit>
     <unit id="downloads.why.class.rate-limited">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:352</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:354</note>
       </notes>
       <segment>
         <source>The upstream limits how often Quader may ask it; the next attempt waits.</source>
@@ -44346,7 +44355,7 @@
     </unit>
     <unit id="downloads.why.class.upstream-error">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:354</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:356</note>
       </notes>
       <segment>
         <source>The upstream answered with an error of its own. A later attempt may succeed.</source>
@@ -44355,7 +44364,7 @@
     </unit>
     <unit id="downloads.why.class.unexpected">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:356</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:358</note>
       </notes>
       <segment>
         <source>The upstream answered in a way Quader does not expect here, so nothing was stored.</source>
@@ -44364,7 +44373,7 @@
     </unit>
     <unit id="downloads.why.class.network">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:358</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:360</note>
       </notes>
       <segment>
         <source>Quader could not reach the upstream. Check the upstream&apos;s address in the repository&apos;s settings; an administrator checks the network and the proxy.</source>
@@ -44373,7 +44382,7 @@
     </unit>
     <unit id="downloads.why.class.tls-host">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:361</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:363</note>
       </notes>
       <segment>
         <source>This installation does not trust the certificate of <ph id="0" equiv="host" disp="h"/>. An administrator adds the certificate authority that signed it.</source>
@@ -44382,7 +44391,7 @@
     </unit>
     <unit id="downloads.why.class.tls">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:362</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:364</note>
       </notes>
       <segment>
         <source>This installation does not trust the upstream&apos;s certificate. An administrator adds the certificate authority that signed it.</source>
@@ -44391,7 +44400,7 @@
     </unit>
     <unit id="downloads.why.class.egress-host">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:365</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:367</note>
       </notes>
       <segment>
         <source>This installation does not allow requests to <ph id="0" equiv="host" disp="h"/>. An administrator decides which addresses Quader may reach.</source>
@@ -44400,7 +44409,7 @@
     </unit>
     <unit id="downloads.why.class.egress">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:366</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:368</note>
       </notes>
       <segment>
         <source>This installation does not allow requests to the upstream&apos;s address. An administrator decides which addresses Quader may reach.</source>
@@ -44409,7 +44418,7 @@
     </unit>
     <unit id="downloads.why.class.integrity">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:368</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:370</note>
       </notes>
       <segment>
         <source>The file failed its integrity check, so it was not stored.</source>
@@ -44418,7 +44427,7 @@
     </unit>
     <unit id="downloads.why.class.content-refused">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:370</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:372</note>
       </notes>
       <segment>
         <source>The file has a structure Quader does not read, so it was not stored.</source>
@@ -44427,7 +44436,7 @@
     </unit>
     <unit id="downloads.why.class.gate">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:372</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:374</note>
       </notes>
       <segment>
         <source>A check of this repository refused the file before it was fetched.</source>
@@ -44436,7 +44445,7 @@
     </unit>
     <unit id="downloads.why.class.circuit">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:374</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:376</note>
       </notes>
       <segment>
         <source>The upstream failed several times in a row and counts as unavailable for a while; the next attempt waits for it.</source>
@@ -44445,7 +44454,7 @@
     </unit>
     <unit id="downloads.why.class.bound">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:376</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:378</note>
       </notes>
       <segment>
         <source>The download reached a limit. What it stored stays.</source>
@@ -44454,7 +44463,7 @@
     </unit>
     <unit id="downloads.why.class.storage">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:378</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:380</note>
       </notes>
       <segment>
         <source>The file could not be stored. A later attempt may succeed.</source>
@@ -44463,7 +44472,7 @@
     </unit>
     <unit id="downloads.why.class.internal">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:380</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:382</note>
       </notes>
       <segment>
         <source>The download failed inside Quader. A later attempt may succeed; if not, an administrator finds the cause in the server&apos;s log.</source>
@@ -44472,7 +44481,7 @@
     </unit>
     <unit id="sync.interval.day">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:394</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:396</note>
       </notes>
       <segment>
         <source>Quader downloads what is new every day, the interval of this repository.</source>
@@ -44481,7 +44490,7 @@
     </unit>
     <unit id="sync.interval.days">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:395</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:397</note>
       </notes>
       <segment>
         <source>Quader downloads what is new every <ph id="0" equiv="count" disp="days"/> days, the interval of this repository.</source>
@@ -44490,7 +44499,7 @@
     </unit>
     <unit id="sync.interval.hour">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:399</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:401</note>
       </notes>
       <segment>
         <source>Quader downloads what is new every hour, the interval of this repository.</source>
@@ -44499,7 +44508,7 @@
     </unit>
     <unit id="sync.interval.hours">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:400</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:402</note>
       </notes>
       <segment>
         <source>Quader downloads what is new every <ph id="0" equiv="count" disp="hours"/> hours, the interval of this repository.</source>
@@ -44508,7 +44517,7 @@
     </unit>
     <unit id="sync.interval.minutes">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:402</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:404</note>
       </notes>
       <segment>
         <source>Quader downloads what is new every <ph id="0" equiv="count" disp="minutes"/> minutes, the interval of this repository.</source>
@@ -47760,7 +47769,7 @@
         <note category="location">src/app/features/repositories/repository-class.ts:18</note>
         <note category="location">src/app/features/repositories/repository-list.html:42,44</note>
         <note category="location">src/app/features/repositories/repository-list.html:47</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:376</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:373</note>
       </notes>
       <segment>
         <source>Project</source>
@@ -47783,7 +47792,7 @@
         <note category="location">src/app/features/repositories/repository-detail.html:720,721</note>
         <note category="location">src/app/features/repositories/repository-list.html:70,71</note>
         <note category="location">src/app/features/repositories/repository-list.html:74</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:380</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:377</note>
       </notes>
       <segment>
         <source>Class</source>
@@ -48518,7 +48527,7 @@
         <note category="location">src/app/features/repositories/repository-detail.html:722,723</note>
         <note category="location">src/app/features/repositories/repository-list.html:57,58</note>
         <note category="location">src/app/features/repositories/repository-list.html:61</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:378</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:375</note>
       </notes>
       <segment>
         <source>Format</source>
@@ -48757,7 +48766,7 @@
     <unit id="repo.col.activity">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.html:739,740</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:466</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:463</note>
       </notes>
       <segment>
         <source>Last activity</source>
@@ -49406,7 +49415,7 @@
     <unit id="repo.delete.title">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.ts:1787</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:572</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:565</note>
       </notes>
       <segment>
         <source>Delete repository <ph id="0" equiv="key" disp="this.ref()"/>?</source>
@@ -49416,7 +49425,7 @@
     <unit id="repo.delete.text">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.ts:1789</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:574</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:567</note>
       </notes>
       <segment>
         <source>The repository and everything in it are deleted for good. Deletion runs as a background job; the key stays taken until it has finished.</source>
@@ -49426,7 +49435,7 @@
     <unit id="repo.delete.confirm">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.ts:1791</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:576</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:569</note>
         <note category="location">src/app/features/repositories/shadowing-dialog.ts:101,103</note>
       </notes>
       <segment>
@@ -49482,7 +49491,7 @@
     <unit id="repo.delete.failed">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.ts:1898</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:625</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:618</note>
       </notes>
       <segment>
         <source>Deleting repository <ph id="0" equiv="key" disp="this.ref()"/> failed. Its row is kept; try again.</source>
@@ -49492,7 +49501,7 @@
     <unit id="repo.delete.done">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.ts:1903</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:615</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:608</note>
       </notes>
       <segment>
         <source>Repository <ph id="0" equiv="key" disp="this.ref()"/> deleted.</source>
@@ -49502,7 +49511,7 @@
     <unit id="repo.delete.progress">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.ts:1908</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:512</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:505</note>
       </notes>
       <segment>
         <source>Repository deletion</source>
@@ -50242,7 +50251,7 @@
     <unit id="repo.filter.state">
       <notes>
         <note category="location">src/app/features/repositories/repository-list.html:83</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:382</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:379</note>
       </notes>
       <segment>
         <source>State</source>
@@ -50252,7 +50261,7 @@
     <unit id="repo.filter.inactive">
       <notes>
         <note category="location">src/app/features/repositories/repository-list.html:89,91</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:382</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:379</note>
       </notes>
       <segment>
         <source>Disabled only</source>
@@ -50307,7 +50316,7 @@
     </unit>
     <unit id="repo.list.heading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:258</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:255</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -50316,7 +50325,7 @@
     </unit>
     <unit id="repo.list.ask">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:274</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:271</note>
       </notes>
       <segment>
         <source>Ask <ph id="0" equiv="owners" disp="owners.join(&apos;, &apos;)"/> for access or a new repository.</source>
@@ -50325,7 +50334,7 @@
     </unit>
     <unit id="repo.list.across">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:277</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:274</note>
       </notes>
       <segment>
         <source>The repositories you can see, in every project. A new repository is created in its project.</source>
@@ -50334,7 +50343,7 @@
     </unit>
     <unit id="repo.system.heading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:369</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:366</note>
         <note category="location">src/app/features/upstream/upstream-registries.ts:406</note>
       </notes>
       <segment>
@@ -50344,7 +50353,7 @@
     </unit>
     <unit id="repo.system.hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:370</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:367</note>
       </notes>
       <segment>
         <source>Quader writes these repositories itself, and its scanners read them.</source>
@@ -50353,7 +50362,7 @@
     </unit>
     <unit id="repo.system.empty-filtered">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:371</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:368</note>
       </notes>
       <segment>
         <source>No system repository matches.</source>
@@ -50362,7 +50371,7 @@
     </unit>
     <unit id="repo.list.search">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:386</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:383</note>
       </notes>
       <segment>
         <source>Filter repositories</source>
@@ -50371,7 +50380,7 @@
     </unit>
     <unit id="repo.list.caption">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:418</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:415</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -50380,7 +50389,7 @@
     </unit>
     <unit id="repo.list.empty">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:419</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:416</note>
       </notes>
       <segment>
         <source>There is no repository yet.</source>
@@ -50389,7 +50398,7 @@
     </unit>
     <unit id="repo.list.empty-filtered">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:420</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:417</note>
       </notes>
       <segment>
         <source>No repository matches.</source>
@@ -50398,7 +50407,7 @@
     </unit>
     <unit id="repo.col.size">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:459</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:456</note>
       </notes>
       <segment>
         <source>Size</source>
@@ -50407,7 +50416,7 @@
     </unit>
     <unit id="repo.help.size">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:462</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:459</note>
       </notes>
       <segment>
         <source>The gross size of the files the repository holds: every file in full, also where the store keeps one copy for several. A virtual repository holds only what it generates.</source>
@@ -50416,7 +50425,7 @@
     </unit>
     <unit id="repo.help.activity">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:467</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:464</note>
       </notes>
       <segment>
         <source>The last time a client read from or wrote to the repository. A dash means nothing has been recorded yet.</source>
@@ -50425,7 +50434,7 @@
     </unit>
     <unit id="repo.actions-of">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:527</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:520</note>
       </notes>
       <segment>
         <source>Actions for <ph id="0" equiv="key" disp="row.key"/></source>
@@ -50434,7 +50443,7 @@
     </unit>
     <unit id="repo.delete.detach">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:579</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:572</note>
       </notes>
       <segment>
         <source>Also remove it from the virtual repositories that include it</source>
@@ -60392,10 +60401,10 @@
     <unit id="search.results.loading">
       <notes>
         <note category="location">src/app/features/search/search-files.ts:186,187</note>
-        <note category="location">src/app/features/search/search-results.ts:125,126</note>
-        <note category="location">src/app/features/search/search-results.ts:187,188</note>
-        <note category="location">src/app/features/search/search-results.ts:282,283</note>
-        <note category="location">src/app/features/search/search-results.ts:345,346</note>
+        <note category="location">src/app/features/search/search-results.ts:126,127</note>
+        <note category="location">src/app/features/search/search-results.ts:188,189</note>
+        <note category="location">src/app/features/search/search-results.ts:283,284</note>
+        <note category="location">src/app/features/search/search-results.ts:346,347</note>
       </notes>
       <segment>
         <source>Searching.</source>
@@ -60424,7 +60433,7 @@
       <notes>
         <note category="location">src/app/features/search/search-files.ts:318</note>
         <note category="location">src/app/features/search/search-model.ts:240</note>
-        <note category="location">src/app/features/search/search-results.ts:464</note>
+        <note category="location">src/app/features/search/search-results.ts:465</note>
       </notes>
       <segment>
         <source>Files</source>
@@ -60462,7 +60471,7 @@
     <unit id="search.col.where">
       <notes>
         <note category="location">src/app/features/search/search-files.ts:335</note>
-        <note category="location">src/app/features/search/search-results.ts:77</note>
+        <note category="location">src/app/features/search/search-results.ts:78</note>
       </notes>
       <segment>
         <source>Where</source>
@@ -60530,7 +60539,7 @@
     <unit id="search.results.none">
       <notes>
         <note category="location">src/app/features/search/search-files.ts:382</note>
-        <note category="location">src/app/features/search/search-results.ts:474</note>
+        <note category="location">src/app/features/search/search-results.ts:475</note>
       </notes>
       <segment>
         <source>Nothing you may read matches “<ph id="0" equiv="text" disp="this.term()"/>”.</source>
@@ -60639,7 +60648,7 @@
     <unit id="search.group.repositories">
       <notes>
         <note category="location">src/app/features/search/search-model.ts:238</note>
-        <note category="location">src/app/features/search/search-results.ts:462</note>
+        <note category="location">src/app/features/search/search-results.ts:463</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -60649,7 +60658,7 @@
     <unit id="search.group.packages">
       <notes>
         <note category="location">src/app/features/search/search-model.ts:239</note>
-        <note category="location">src/app/features/search/search-results.ts:463</note>
+        <note category="location">src/app/features/search/search-results.ts:464</note>
       </notes>
       <segment>
         <source>Packages</source>
@@ -60659,7 +60668,7 @@
     <unit id="search.group.projects">
       <notes>
         <note category="location">src/app/features/search/search-model.ts:241</note>
-        <note category="location">src/app/features/search/search-results.ts:465</note>
+        <note category="location">src/app/features/search/search-results.ts:466</note>
       </notes>
       <segment>
         <source>Projects</source>
@@ -60669,7 +60678,7 @@
     <unit id="search.group.documentation">
       <notes>
         <note category="location">src/app/features/search/search-model.ts:242</note>
-        <note category="location">src/app/features/search/search-results.ts:466</note>
+        <note category="location">src/app/features/search/search-results.ts:467</note>
       </notes>
       <segment>
         <source>Documentation</source>
@@ -60759,7 +60768,7 @@
     </unit>
     <unit id="search.results.description">
       <notes>
-        <note category="location">src/app/features/search/search-results.ts:469</note>
+        <note category="location">src/app/features/search/search-results.ts:470</note>
       </notes>
       <segment>
         <source>What you may read that matches “<ph id="0" equiv="text" disp="this.term()"/>”.</source>
@@ -60768,7 +60777,7 @@
     </unit>
     <unit id="search.results.too-short">
       <notes>
-        <note category="location">src/app/features/search/search-results.ts:473</note>
+        <note category="location">src/app/features/search/search-results.ts:474</note>
       </notes>
       <segment>
         <source>Type at least two characters.</source>
@@ -60777,7 +60786,7 @@
     </unit>
     <unit id="search.col.entry">
       <notes>
-        <note category="location">src/app/features/search/search-results.ts:516</note>
+        <note category="location">src/app/features/search/search-results.ts:521</note>
       </notes>
       <segment>
         <source>Entry</source>
@@ -60786,7 +60795,7 @@
     </unit>
     <unit id="search.col.collection">
       <notes>
-        <note category="location">src/app/features/search/search-results.ts:517</note>
+        <note category="location">src/app/features/search/search-results.ts:522</note>
       </notes>
       <segment>
         <source>Collection</source>
@@ -93356,9 +93365,45 @@
         <target>Die Adresse hat geantwortet, aber nicht mit der config.json eines Sparse-Index, die dl nennt.</target>
       </segment>
     </unit>
-    <unit id="conntest.reason.validation-failed">
+    <unit id="upstream.test.hint.rpm-root-expected">
       <notes>
         <note category="location">src/app/shared/ui/connection-test-words.ts:101</note>
+      </notes>
+      <segment>
+        <source>The address answered with a web page. An RPM remote&apos;s URL is the top of a distribution&apos;s tree, such as https://dl.rockylinux.org/pub/rocky/, or a root, the folder that holds repodata/.</source>
+        <target>Die Adresse hat mit einer Webseite geantwortet. Die URL eines RPM-Remotes ist die Spitze des Baums einer Distribution, etwa https://dl.rockylinux.org/pub/rocky/, oder eine Wurzel, der Ordner, der repodata/ hält.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.test.hint.rpm-root-absent">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:102</note>
+      </notes>
+      <segment>
+        <source>The address holds no repodata/repomd.xml, so it is no root. The top of a tree is tested at one of its roots only for a preset: test the URL of a root below it.</source>
+        <target>Die Adresse hält kein repodata/repomd.xml und ist daher keine Wurzel. Die Spitze eines Baums wird nur bei einem bekannten Upstream an einer seiner Wurzeln getestet: Testen Sie die URL einer Wurzel darunter.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.test.rpm-signature-invalid">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:103</note>
+      </notes>
+      <segment>
+        <source>No key of the upstream keys verifies the repository&apos;s repomd.xml; the server&apos;s note says why.</source>
+        <target>Kein Upstream-Schlüssel bestätigt die repomd.xml des Repositorys; der Hinweis des Servers sagt, warum.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.test.rpm-repomd-unreadable">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:104</note>
+      </notes>
+      <segment>
+        <source>The address answered, but not with a repomd.xml dnf reads.</source>
+        <target>Die Adresse hat geantwortet, aber nicht mit einer repomd.xml, die dnf liest.</target>
+      </segment>
+    </unit>
+    <unit id="conntest.reason.validation-failed">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:105</note>
       </notes>
       <segment>
         <source>A setting breaks a rule: the fields below name it, the server&apos;s message says why.</source>
@@ -93367,7 +93412,7 @@
     </unit>
     <unit id="conntest.reason.public-issuer-required">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:102</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:106</note>
       </notes>
       <segment>
         <source>Anyone can get a token from this issuer: it has to be marked as a public issuer.</source>
@@ -93376,7 +93421,7 @@
     </unit>
     <unit id="conntest.reason.pin-claim-not-immutable">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:103</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:107</note>
       </notes>
       <segment>
         <source>A pin claim is not one of the CI system&apos;s immutable ID claims.</source>
@@ -93385,7 +93430,7 @@
     </unit>
     <unit id="conntest.reason.browse-provider-invalid">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:104</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:108</note>
       </notes>
       <segment>
         <source>The pipeline picker names no connection of this CI system.</source>
@@ -93394,7 +93439,7 @@
     </unit>
     <unit id="conntest.reason.response-too-large">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:105</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:109</note>
       </notes>
       <segment>
         <source>The answer is larger than Quader reads.</source>
@@ -93403,7 +93448,7 @@
     </unit>
     <unit id="conntest.reason.too-many-redirects">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:106</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:110</note>
       </notes>
       <segment>
         <source>The request was redirected too often.</source>
@@ -93412,7 +93457,7 @@
     </unit>
     <unit id="conntest.reason.insecure-redirect">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:107</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:111</note>
       </notes>
       <segment>
         <source>The request was redirected to an address that is not https.</source>
@@ -93421,7 +93466,7 @@
     </unit>
     <unit id="conntest.reason.not-a-discovery-document">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:108</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:112</note>
       </notes>
       <segment>
         <source>The answer is not a discovery document.</source>
@@ -93430,7 +93475,7 @@
     </unit>
     <unit id="conntest.reason.issuer-mismatch">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:109</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:113</note>
       </notes>
       <segment>
         <source>The discovery document names another issuer than the one entered: the issuer URL has to be exactly the iss of the tokens.</source>
@@ -93439,7 +93484,7 @@
     </unit>
     <unit id="conntest.reason.algorithms-not-offered">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:110</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:114</note>
       </notes>
       <segment>
         <source>The issuer offers none of the signing algorithms allowed.</source>
@@ -93448,7 +93493,7 @@
     </unit>
     <unit id="conntest.reason.no-jwks-uri">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:111</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:115</note>
       </notes>
       <segment>
         <source>The discovery document names no https address of the key set.</source>
@@ -93457,7 +93502,7 @@
     </unit>
     <unit id="conntest.reason.not-a-key-set">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:112</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:116</note>
       </notes>
       <segment>
         <source>The answer is not a key set.</source>
@@ -93466,7 +93511,7 @@
     </unit>
     <unit id="conntest.reason.no-usable-keys">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:113</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:117</note>
       </notes>
       <segment>
         <source>The key set holds no key Quader can verify a token with.</source>
@@ -93475,7 +93520,7 @@
     </unit>
     <unit id="conntest.fact.url">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:117</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:121</note>
       </notes>
       <segment>
         <source>URL</source>
@@ -93484,7 +93529,7 @@
     </unit>
     <unit id="conntest.fact.scheme">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:118</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:122</note>
       </notes>
       <segment>
         <source>Scheme</source>
@@ -93493,7 +93538,7 @@
     </unit>
     <unit id="conntest.fact.allowed">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:119</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:123</note>
       </notes>
       <segment>
         <source>Allowed by the address policy</source>
@@ -93502,7 +93547,7 @@
     </unit>
     <unit id="conntest.fact.refused">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:120</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:124</note>
       </notes>
       <segment>
         <source>Refused by the address policy</source>
@@ -93511,7 +93556,7 @@
     </unit>
     <unit id="conntest.fact.policy">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:121</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:125</note>
       </notes>
       <segment>
         <source>Address policy</source>
@@ -93520,7 +93565,7 @@
     </unit>
     <unit id="conntest.fact.proxy">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:122</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:126</note>
       </notes>
       <segment>
         <source>Outbound proxy</source>
@@ -93529,7 +93574,7 @@
     </unit>
     <unit id="conntest.fact.proxy-name">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:123</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:127</note>
       </notes>
       <segment>
         <source>Name of the proxy</source>
@@ -93538,7 +93583,7 @@
     </unit>
     <unit id="conntest.fact.name">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:124</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:128</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -93547,7 +93592,7 @@
     </unit>
     <unit id="conntest.fact.addresses">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:125</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:129</note>
       </notes>
       <segment>
         <source>Addresses</source>
@@ -93556,7 +93601,7 @@
     </unit>
     <unit id="conntest.fact.resolved-by-proxy">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:126</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:130</note>
       </notes>
       <segment>
         <source>Resolved by the proxy</source>
@@ -93565,7 +93610,7 @@
     </unit>
     <unit id="conntest.fact.address">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:127</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:131</note>
       </notes>
       <segment>
         <source>Answered at</source>
@@ -93574,7 +93619,7 @@
     </unit>
     <unit id="conntest.fact.failed-first">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:128</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:132</note>
       </notes>
       <segment>
         <source>Failed before</source>
@@ -93583,7 +93628,7 @@
     </unit>
     <unit id="conntest.fact.proxy-connect">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:129</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:133</note>
       </notes>
       <segment>
         <source>The proxy&apos;s answer to CONNECT</source>
@@ -93592,7 +93637,7 @@
     </unit>
     <unit id="conntest.fact.version">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:130</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:134</note>
       </notes>
       <segment>
         <source>Version</source>
@@ -93601,7 +93646,7 @@
     </unit>
     <unit id="conntest.fact.alpn">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:131</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:135</note>
       </notes>
       <segment>
         <source>Application protocol</source>
@@ -93610,7 +93655,7 @@
     </unit>
     <unit id="conntest.fact.names">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:132</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:136</note>
       </notes>
       <segment>
         <source>Names of the certificate</source>
@@ -93619,7 +93664,7 @@
     </unit>
     <unit id="conntest.fact.issuer">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:133</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:137</note>
       </notes>
       <segment>
         <source>Issued by</source>
@@ -93628,7 +93673,7 @@
     </unit>
     <unit id="conntest.fact.not-after">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:134</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:138</note>
       </notes>
       <segment>
         <source>Valid until</source>
@@ -93637,7 +93682,7 @@
     </unit>
     <unit id="conntest.fact.verified-by">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:135</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:139</note>
       </notes>
       <segment>
         <source>Verified by</source>
@@ -93646,7 +93691,7 @@
     </unit>
     <unit id="conntest.fact.trust-store">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:136</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:140</note>
       </notes>
       <segment>
         <source>Trust store</source>
@@ -93655,7 +93700,7 @@
     </unit>
     <unit id="conntest.fact.client-certificate">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:137</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:141</note>
       </notes>
       <segment>
         <source>Client certificate</source>
@@ -93664,7 +93709,7 @@
     </unit>
     <unit id="conntest.fact.request">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:138</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:142</note>
       </notes>
       <segment>
         <source>Request</source>
@@ -93673,7 +93718,7 @@
     </unit>
     <unit id="conntest.fact.status">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:139</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:143</note>
       </notes>
       <segment>
         <source>Status</source>
@@ -93682,7 +93727,7 @@
     </unit>
     <unit id="conntest.fact.protocol">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:140</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:144</note>
       </notes>
       <segment>
         <source>Protocol</source>
@@ -93691,7 +93736,7 @@
     </unit>
     <unit id="conntest.fact.server">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:141</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:145</note>
       </notes>
       <segment>
         <source>Server</source>
@@ -93700,7 +93745,7 @@
     </unit>
     <unit id="conntest.fact.key-required">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:142</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:146</note>
       </notes>
       <segment>
         <source>Wants a key</source>
@@ -93709,7 +93754,7 @@
     </unit>
     <unit id="conntest.fact.without-key">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:143</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:147</note>
       </notes>
       <segment>
         <source>Without the key</source>
@@ -93718,7 +93763,7 @@
     </unit>
     <unit id="conntest.fact.with-key">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:144</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:148</note>
       </notes>
       <segment>
         <source>With the key</source>
@@ -93727,7 +93772,7 @@
     </unit>
     <unit id="conntest.fact.count">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:145</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:149</note>
       </notes>
       <segment>
         <source>Models listed</source>
@@ -93736,7 +93781,7 @@
     </unit>
     <unit id="conntest.fact.models">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:146</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:150</note>
       </notes>
       <segment>
         <source>Models</source>
@@ -93745,7 +93790,7 @@
     </unit>
     <unit id="conntest.fact.model">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:147</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:151</note>
       </notes>
       <segment>
         <source>Chosen model</source>
@@ -93754,7 +93799,7 @@
     </unit>
     <unit id="conntest.fact.listed">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:148</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:152</note>
       </notes>
       <segment>
         <source>Listed by the endpoint</source>
@@ -93763,7 +93808,7 @@
     </unit>
     <unit id="conntest.fact.tool">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:149</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:153</note>
       </notes>
       <segment>
         <source>Tool offered</source>
@@ -93772,7 +93817,7 @@
     </unit>
     <unit id="conntest.fact.called">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:150</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:154</note>
       </notes>
       <segment>
         <source>Tool called</source>
@@ -93781,7 +93826,7 @@
     </unit>
     <unit id="conntest.fact.private-addresses">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:151</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:155</note>
       </notes>
       <segment>
         <source>May reach private networks</source>
@@ -93790,7 +93835,7 @@
     </unit>
     <unit id="conntest.fact.source-network">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:152</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:156</note>
       </notes>
       <segment>
         <source>Source network</source>
@@ -93799,7 +93844,7 @@
     </unit>
     <unit id="conntest.fact.source-address">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:153</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:157</note>
       </notes>
       <segment>
         <source>Source address</source>
@@ -93808,7 +93853,7 @@
     </unit>
     <unit id="conntest.fact.client-certificate-name">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:154</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:158</note>
       </notes>
       <segment>
         <source>Client certificate to present</source>
@@ -93817,7 +93862,7 @@
     </unit>
     <unit id="conntest.fact.credential">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:155</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:159</note>
       </notes>
       <segment>
         <source>Credential sent</source>
@@ -93826,7 +93871,7 @@
     </unit>
     <unit id="conntest.fact.token-service">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:156</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:160</note>
       </notes>
       <segment>
         <source>Token service</source>
@@ -93835,7 +93880,7 @@
     </unit>
     <unit id="conntest.fact.realm">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:157</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:161</note>
       </notes>
       <segment>
         <source>Login address</source>
@@ -93844,7 +93889,7 @@
     </unit>
     <unit id="conntest.fact.service">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:158</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:162</note>
       </notes>
       <segment>
         <source>Service</source>
@@ -93853,7 +93898,7 @@
     </unit>
     <unit id="conntest.fact.token-service-allowed">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:159</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:163</note>
       </notes>
       <segment>
         <source>The repository may reach it</source>
@@ -93862,7 +93907,7 @@
     </unit>
     <unit id="conntest.fact.extra-host">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:160</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:164</note>
       </notes>
       <segment>
         <source>Further host</source>
@@ -93871,7 +93916,7 @@
     </unit>
     <unit id="conntest.fact.receives-credential">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:161</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:165</note>
       </notes>
       <segment>
         <source>Receives the credential</source>
@@ -93880,7 +93925,7 @@
     </unit>
     <unit id="conntest.fact.login">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:162</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:166</note>
       </notes>
       <segment>
         <source>Answer to the login</source>
@@ -93889,7 +93934,7 @@
     </unit>
     <unit id="conntest.fact.probe-path">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:163</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:167</note>
       </notes>
       <segment>
         <source>Path the format asks</source>
@@ -93898,7 +93943,7 @@
     </unit>
     <unit id="conntest.fact.file">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:164</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:168</note>
       </notes>
       <segment>
         <source>File asked</source>
@@ -93907,7 +93952,7 @@
     </unit>
     <unit id="conntest.fact.content-type">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:165</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:169</note>
       </notes>
       <segment>
         <source>Content type</source>
@@ -93916,7 +93961,7 @@
     </unit>
     <unit id="conntest.fact.signed-by">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:166</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:170</note>
       </notes>
       <segment>
         <source>Signed by a key of the upstream keys</source>
@@ -93925,7 +93970,7 @@
     </unit>
     <unit id="conntest.fact.key-id">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:167</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:171</note>
       </notes>
       <segment>
         <source>Key ID</source>
@@ -93934,16 +93979,34 @@
     </unit>
     <unit id="conntest.fact.packages">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:168</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:172</note>
       </notes>
       <segment>
         <source>Packages listed</source>
         <target>Aufgeführte Pakete</target>
       </segment>
     </unit>
+    <unit id="conntest.fact.data-files">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:173</note>
+      </notes>
+      <segment>
+        <source>Metadata files listed</source>
+        <target>Aufgeführte Metadatendateien</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.upstream-keys">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:174</note>
+      </notes>
+      <segment>
+        <source>Upstream keys</source>
+        <target>Upstream-Schlüssel</target>
+      </segment>
+    </unit>
     <unit id="conntest.fact.fields">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:169</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:175</note>
       </notes>
       <segment>
         <source>Fields</source>
@@ -93952,7 +94015,7 @@
     </unit>
     <unit id="conntest.fact.ca-bundle">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:170</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:176</note>
       </notes>
       <segment>
         <source>CA bundle of the issuer</source>
@@ -93961,7 +94024,7 @@
     </unit>
     <unit id="conntest.fact.issuer-stated">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:171</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:177</note>
       </notes>
       <segment>
         <source>Issuer it names</source>
@@ -93970,7 +94033,7 @@
     </unit>
     <unit id="conntest.fact.issuer-entered">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:172</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:178</note>
       </notes>
       <segment>
         <source>Issuer entered</source>
@@ -93979,7 +94042,7 @@
     </unit>
     <unit id="conntest.fact.algorithms">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:173</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:179</note>
       </notes>
       <segment>
         <source>Signing algorithms offered</source>
@@ -93988,7 +94051,7 @@
     </unit>
     <unit id="conntest.fact.allowed-algorithms">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:174</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:180</note>
       </notes>
       <segment>
         <source>Signing algorithms allowed</source>
@@ -93997,7 +94060,7 @@
     </unit>
     <unit id="conntest.fact.jwks-uri">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:175</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:181</note>
       </notes>
       <segment>
         <source>Key set it names</source>
@@ -94006,7 +94069,7 @@
     </unit>
     <unit id="conntest.fact.jwks-uri-set">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:176</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:182</note>
       </notes>
       <segment>
         <source>Key set URL of the issuer</source>
@@ -94015,7 +94078,7 @@
     </unit>
     <unit id="conntest.fact.keys">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:177</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:183</note>
       </notes>
       <segment>
         <source>Keys published</source>
@@ -94024,7 +94087,7 @@
     </unit>
     <unit id="conntest.fact.usable-keys">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:178</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:184</note>
       </notes>
       <segment>
         <source>Usable keys</source>
@@ -94033,7 +94096,7 @@
     </unit>
     <unit id="conntest.fact.key-algorithms">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:179</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:185</note>
       </notes>
       <segment>
         <source>Their algorithms</source>
@@ -94042,7 +94105,7 @@
     </unit>
     <unit id="conntest.fact.ignored-because">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:180</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:186</note>
       </notes>
       <segment>
         <source>Others ignored because</source>
@@ -94051,7 +94114,7 @@
     </unit>
     <unit id="conntest.value.none">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:184</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:190</note>
       </notes>
       <segment>
         <source>None</source>
@@ -94060,7 +94123,7 @@
     </unit>
     <unit id="conntest.value.system">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:185</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:191</note>
       </notes>
       <segment>
         <source>System roots</source>
@@ -94069,7 +94132,7 @@
     </unit>
     <unit id="conntest.value.yes">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:186</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:192</note>
       </notes>
       <segment>
         <source>Yes</source>
@@ -94078,7 +94141,7 @@
     </unit>
     <unit id="conntest.value.no">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:187</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:193</note>
       </notes>
       <segment>
         <source>No</source>
@@ -94087,7 +94150,7 @@
     </unit>
     <unit id="conntest.value.not-asked">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:188</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:194</note>
       </notes>
       <segment>
         <source>Not asked for by the server</source>
@@ -94096,7 +94159,7 @@
     </unit>
     <unit id="conntest.value.basic">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:189</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:195</note>
       </notes>
       <segment>
         <source>User name and password</source>
@@ -94105,7 +94168,7 @@
     </unit>
     <unit id="conntest.value.bearer">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:190</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:196</note>
       </notes>
       <segment>
         <source>Token</source>
@@ -94114,7 +94177,7 @@
     </unit>
     <unit id="conntest.exchange.request">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:195</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:201</note>
       </notes>
       <segment>
         <source>Request</source>
@@ -94123,7 +94186,7 @@
     </unit>
     <unit id="conntest.reason">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:202</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:208</note>
       </notes>
       <segment>
         <source>Reason</source>
@@ -94132,7 +94195,7 @@
     </unit>
     <unit id="conntest.exchange.body-cut">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:203</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:209</note>
       </notes>
       <segment>
         <source>The answer goes on beyond its first KiB.</source>
@@ -94141,7 +94204,7 @@
     </unit>
     <unit id="conntest.reason.other">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:219</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:225</note>
       </notes>
       <segment>
         <source>The stage failed.</source>
@@ -94150,7 +94213,7 @@
     </unit>
     <unit id="conntest.heading.running">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:253</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:259</note>
       </notes>
       <segment>
         <source>Testing the connection: stage <ph id="0" equiv="at" disp="at"/> of <ph id="1" equiv="total" disp="total"/></source>
@@ -94159,7 +94222,7 @@
     </unit>
     <unit id="conntest.heading.failed">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:258</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:264</note>
       </notes>
       <segment>
         <source>Failed at stage <ph id="0" equiv="at" disp="failed + 1"/> of <ph id="1" equiv="total" disp="total"/>: <ph id="2" equiv="stage" disp="stageTitle(stage.name)"/></source>
@@ -94168,7 +94231,7 @@
     </unit>
     <unit id="conntest.heading.passed">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:259</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:265</note>
       </notes>
       <segment>
         <source>The connection works: <ph id="0" equiv="total" disp="total"/> stages passed</source>
@@ -107863,69 +107926,6 @@
       <segment>
         <source>Nothing is shown here yet.</source>
         <target>Hier wird noch nichts gezeigt.</target>
-      </segment>
-    </unit>
-    <unit id="downloads.why.rpm-signature">
-      <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:278</note>
-      </notes>
-      <segment>
-        <source>No key of the repository&apos;s upstream keys verifies the upstream&apos;s repomd.xml, so Quader read none of its metadata. A Maintainer or Owner can check the upstream keys in the repository&apos;s settings.</source>
-        <target>Die repomd.xml des Upstreams lässt sich mit keinem Upstream-Schlüssel des Repositorys prüfen; Quader hat keine seiner Metadaten gelesen. Ein Maintainer oder Eigentümer kann die Upstream-Schlüssel in den Einstellungen des Repositorys prüfen.</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.hint.rpm-root-expected">
-      <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:94</note>
-      </notes>
-      <segment>
-        <source>The address answered with a web page. An RPM remote&apos;s URL is the top of a distribution&apos;s tree, such as https://dl.rockylinux.org/pub/rocky/, or a root, the folder that holds repodata/.</source>
-        <target>Die Adresse hat mit einer Webseite geantwortet. Die URL eines RPM-Remotes ist die Spitze des Baums einer Distribution, etwa https://dl.rockylinux.org/pub/rocky/, oder eine Wurzel, der Ordner, der repodata/ hält.</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.hint.rpm-root-absent">
-      <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:95</note>
-      </notes>
-      <segment>
-        <source>The address holds no repodata/repomd.xml, so it is no root. The top of a tree is tested at one of its roots only for a preset: test the URL of a root below it.</source>
-        <target>Die Adresse hält kein repodata/repomd.xml und ist daher keine Wurzel. Die Spitze eines Baums wird nur bei einem bekannten Upstream an einer seiner Wurzeln getestet: Testen Sie die URL einer Wurzel darunter.</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.rpm-signature-invalid">
-      <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:96</note>
-      </notes>
-      <segment>
-        <source>No key of the upstream keys verifies the repository&apos;s repomd.xml; the server&apos;s note says why.</source>
-        <target>Kein Upstream-Schlüssel bestätigt die repomd.xml des Repositorys; der Hinweis des Servers sagt, warum.</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.rpm-repomd-unreadable">
-      <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:97</note>
-      </notes>
-      <segment>
-        <source>The address answered, but not with a repomd.xml dnf reads.</source>
-        <target>Die Adresse hat geantwortet, aber nicht mit einer repomd.xml, die dnf liest.</target>
-      </segment>
-    </unit>
-    <unit id="conntest.fact.data-files">
-      <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:166</note>
-      </notes>
-      <segment>
-        <source>Metadata files listed</source>
-        <target>Aufgeführte Metadatendateien</target>
-      </segment>
-    </unit>
-    <unit id="conntest.fact.upstream-keys">
-      <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:167</note>
-      </notes>
-      <segment>
-        <source>Upstream keys</source>
-        <target>Upstream-Schlüssel</target>
       </segment>
     </unit>
   </file>
