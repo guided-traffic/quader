@@ -941,9 +941,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    2026-12-17 with the nightly dispatched by hand after chain 66 (49940575233, green, below) and the morning report
    ([decisions.md](decisions.md#2026-12-16-late-evening--the-decided-queue-to-its-end-then-stop-and-a-morning-report)).
    **In work since 2026-12-17, about 10:30:** the connection tests in stages of the owner's rule of that morning
-   ([connection-test-plan.md](plans/connection-test-plan.md), R-UI-288): CT-1 landed in this chain, CT-2 and CT-3 rebase onto it.
-   Beside them UI-1 (no word beside a switch, Q-UI-2267; a visibility icon's tooltip says its level's meaning, Q-UI-2268) and UI-2
-   (Upstream registries as cards where the table would stack, the owner's pick of option A on the design canvas; one hover unit for a
+   ([connection-test-plan.md](plans/connection-test-plan.md), R-UI-288): CT-1 landed first, CT-2 and CT-3 on it the same day.
+   Beside them UI-1 (no word beside a switch, Q-UI-2267; a visibility icon's tooltip says its level's meaning, Q-UI-2268), landed,
+   and UI-2 (Upstream registries as cards where the table would stack, the owner's pick of option A on the design canvas; one hover unit for a
    stacked row). Four format planners since about 12:40, one each for RPM, Alpine, Conda and Cargo (the owner: "Ja, RPM, Alpine,
    Conda, Cargo passt mir. Schreib den Plan dafür."; Opkg left the list because OpenWrt 25.12 moved to apk): all four planned the
    same day ([rpm-plan.md](plans/rpm-plan.md), [apk-plan.md](plans/apk-plan.md), [conda-plan.md](plans/conda-plan.md),
@@ -951,7 +951,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    first, APK-3 waits for them, RPM-7 for CT-2. Builders at about 13:00: RPM-1, RPM-3, APK-1 (with OpenWrt's ECDSA key and package)
    and CONDA-4. The owner decided Q-APK-16 the same day: "Ja, OpenWrt nehmen wir mit rein" (in the format `apk`). **Asked the
    owner on 2026-12-17:** Anaconda's own channels as a preset (conda-plan.md; recommended: no preset, the URL accepted, the terms
-   cited in the test's hint). AG-6 runs the manual's search for agents at `quader-docs.guided-traffic.com/mcp` since 2026-12-16; its privacy
+   cited in the test's hint). Open for the owner, from CT-3: a staged **Test connection** on a saved CI issuer's Keys tab, since an
+   issuer declared in the chart's values cannot be tested today; not built without his word. AG-6 runs the manual's search for agents at `quader-docs.guided-traffic.com/mcp` since 2026-12-16; its privacy
    notice says an address is forgotten at the latest two minutes after its last request since v0.325.1 (the owner's flux repository
    5bb3ba3).
    Planned from the builders' reports, decided by the development agent on 2026-12-15:
