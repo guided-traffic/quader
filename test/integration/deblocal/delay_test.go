@@ -67,15 +67,16 @@ func quoted(ss []string) string {
 	return out
 }
 
-var metricLine = regexp.MustCompile(`(?m)^(quader_deb_index_[a-z_]+)\{([^}]*)\} ([0-9.e+-]+)$`)
+var metricLine = regexp.MustCompile(`(?m)^(quader_index_[a-z_]+)\{([^}]*)\} ([0-9.e+-]+)$`)
 
-// metric sums a series of the metrics of all replicas whose labels contain the given text.
+// metric sums a series of the shared index metrics of all replicas (R-REPO-081) whose format is Debian and whose labels contain the
+// given text.
 func (e *env) metric(name, labels string) float64 {
 	e.t.Helper()
 	var sum float64
 	for _, r := range e.rs {
 		for _, m := range metricLine.FindAllStringSubmatch(r.Metrics(e.t), -1) {
-			if m[1] == name && (labels == "" || strings.Contains(m[2], labels)) {
+			if m[1] == name && strings.Contains(m[2], `format="deb"`) && (labels == "" || strings.Contains(m[2], labels)) {
 				v, _ := strconv.ParseFloat(m[3], 64)
 				sum += v
 			}
@@ -207,18 +208,18 @@ func TestR_DEB_010_DelayBound(t *testing.T) {
 				t.Errorf("p99 %s is above the bound %s", p99, mode.bound)
 			}
 
-			if n := e.metric("quader_deb_index_build_seconds_count", ""); n > 0 {
-				t.Logf("%v builds, mean %.2f s each, %v of them published; mean delay measured %.2f s", n, e.metric("quader_deb_index_build_seconds_sum", "")/n,
-					e.metric("quader_deb_index_builds_total", `outcome="published"`), e.metric("quader_deb_index_delay_seconds_sum", "")/max(1, e.metric("quader_deb_index_delay_seconds_count", "")))
+			if n := e.metric("quader_index_build_seconds_count", ""); n > 0 {
+				t.Logf("%v builds, mean %.2f s each, %v of them published; mean delay measured %.2f s", n, e.metric("quader_index_build_seconds_sum", "")/n,
+					e.metric("quader_index_builds_total", `outcome="published"`), e.metric("quader_index_delay_seconds_sum", "")/max(1, e.metric("quader_index_delay_seconds_count", "")))
 			}
 			// R-DEB-033: the builds were counted and their delay measured.
-			if n := e.metric("quader_deb_index_builds_total", `outcome="published"`); n < 1 {
-				t.Errorf("quader_deb_index_builds_total{outcome=\"published\"} = %v", n)
+			if n := e.metric("quader_index_builds_total", `outcome="published"`); n < 1 {
+				t.Errorf("quader_index_builds_total{format=\"deb\",outcome=\"published\"} = %v", n)
 			}
-			if n := e.metric("quader_deb_index_delay_seconds_count", `class="local"`); n < 1 {
-				t.Errorf("quader_deb_index_delay_seconds_count = %v", n)
+			if n := e.metric("quader_index_delay_seconds_count", `class="local"`); n < 1 {
+				t.Errorf("quader_index_delay_seconds_count = %v", n)
 			}
-			if sum, n := e.metric("quader_deb_index_delay_seconds_sum", ""), e.metric("quader_deb_index_delay_seconds_count", ""); n > 0 && sum/n > mode.bound.Seconds() {
+			if sum, n := e.metric("quader_index_delay_seconds_sum", ""), e.metric("quader_index_delay_seconds_count", ""); n > 0 && sum/n > mode.bound.Seconds() {
 				t.Errorf("the mean delay %.1f s is above the bound", sum/n)
 			}
 		})
@@ -253,7 +254,7 @@ type publication struct {
 // all the same (503 handler_timeout, a slow database read after the wait) is the read's failure and not the publication's, so the wait
 // reads again instead of losing the delay. It may run on any goroutine: it fails nothing itself.
 func (e *env) publishedOn(r *testenv.Replica, suite string, seq int64, until time.Time) publication {
-	path := "/api/v1/projects/" + project + "/repositories/" + repo + "/deb/index?waitFor=" + suite + ":" + strconv.FormatInt(seq, 10)
+	path := "/api/v1/projects/" + project + "/repositories/" + repo + "/index?waitFor=" + suite + ":" + strconv.FormatInt(seq, 10)
 	var w publication
 	for time.Now().Before(until) {
 		a := e.st.Do(r, "GET", path, e.tokA, nil)
@@ -266,7 +267,7 @@ func (e *env) publishedOn(r *testenv.Replica, suite string, seq int64, until tim
 			return w
 		}
 		var body struct {
-			Suites []suiteState `json:"suites"`
+			Suites []suiteState `json:"units"`
 		}
 		if err := json.Unmarshal(a.Body, &body); err != nil {
 			w.at, w.why = time.Now(), err.Error()

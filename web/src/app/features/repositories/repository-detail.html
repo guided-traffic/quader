@@ -44,7 +44,7 @@
 
 <!-- The panels of the settings that the API opens beyond the configuration's readers (R-UI-087): the keys, the indexes and the
      tombstones to a holder of `manage`, by the permission check of the page, the import tasks to every reader. The keys are every
-     format's that declares them (R-UI-290), the indexes Debian's. -->
+     format's that declares them (R-UI-290), the indexes every format's that builds one (R-UI-291). -->
 <ng-template #keysPanel let-format>
   <quader-disclosure
     i18n-heading="@@repo.tab.deb-keys"
@@ -58,22 +58,22 @@
     }
   </quader-disclosure>
 </ng-template>
-<ng-template #debPanels>
+<ng-template #indexPanel let-format>
   <quader-disclosure
-    i18n-heading="@@repo.settings.deb-index"
+    i18n-heading="@@repo.settings.index-state"
     heading="Indexes"
-    i18n-hint="@@repo.settings.deb-index-hint"
-    hint="The state of each suite's indexes, and a rebuild."
-    (expandedChange)="open('deb-index', $event)"
+    i18n-hint="@@repo.settings.index-state-hint"
+    hint="The state of the repository's indexes, and a rebuild."
+    (expandedChange)="open('index-state', $event)"
   >
-    @if (isOpened('deb-index')) {
-      <quader-deb-index-state [key]="ref()" [canManage]="canManage()" />
+    @if (isOpened('index-state')) {
+      <quader-repository-index-state [key]="ref()" [format]="format" [canManage]="canManage()" />
     }
   </quader-disclosure>
 </ng-template>
 
 <!-- The package metadata and its reindex of a local npm or NuGet repository (R-NPM-035, R-NUGET-025, Q-NUGET-182): to a holder of
-     `manage`, in the place of Debian's indexes. The panel reads the newest reindex as the page opens, also while the section is closed,
+     `manage`, in the place of the index of a format that builds one. The panel reads the newest reindex as the page opens, also while the section is closed,
      whose heading then says that one runs (Q-NUGET-184). -->
 <ng-template #reindexPanel let-format>
   <quader-disclosure
@@ -162,8 +162,10 @@
             <ng-container *ngTemplateOutlet="keysPanel; context: { $implicit: format }" />
           }
         }
-        @if (debSection() && manages()) {
-          <ng-container *ngTemplateOutlet="debPanels" />
+        @if (indexFormat(); as format) {
+          @if (manages()) {
+            <ng-container *ngTemplateOutlet="indexPanel; context: { $implicit: format }" />
+          }
         }
         @if (reindexFormat(); as format) {
           @if (manages()) {
@@ -661,8 +663,8 @@
         @if (keysFormat(); as format) {
           <ng-container *ngTemplateOutlet="keysPanel; context: { $implicit: format }" />
         }
-        @if (debSection()) {
-          <ng-container *ngTemplateOutlet="debPanels" />
+        @if (indexFormat(); as format) {
+          <ng-container *ngTemplateOutlet="indexPanel; context: { $implicit: format }" />
         }
         @if (reindexFormat(); as format) {
           @if (canManage()) {

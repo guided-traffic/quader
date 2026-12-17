@@ -84,12 +84,12 @@ test('R-DEB-015 R-DEB-017 the signing key panel lists the generated key, rotates
   expect(replicas.size, `replicas that answered: ${[...replicas]}`).toBeGreaterThanOrEqual(2);
 });
 
-test('R-DEB-014 the section Indexes lists the suites of the repository, or says that none has packages yet', async ({ page, replicas }) => {
+test('R-UI-291 R-DEB-014 the section Indexes lists the suites of the repository, or says that none has packages yet', async ({ page, replicas }) => {
   await signInLocal(page);
   await page.goto(`/ui/en/projects/${e2eProject}/repositories/${localKey}/settings`);
   await page.getByRole('button', { name: 'Indexes', exact: true }).click();
   // The table is always rendered; with no suite yet it shows its empty line inside itself.
-  await expect(page.getByTestId('deb-index-table')).toBeVisible();
+  await expect(page.getByTestId('index-state-table')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Rebuild all indexes' })).toBeVisible();
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });

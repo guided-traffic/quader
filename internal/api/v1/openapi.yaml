@@ -10283,6 +10283,7 @@ paths:
                     signatureKinds:
                       - { name: signature file, role: publisher }
                     signingKeys: null
+                    indexState: false
                     settingsSchema: null
                 baseUrl: https://quader.example.com
         "401":
@@ -27405,22 +27406,24 @@ paths:
           $ref: "#/components/responses/DebNotImplemented"
         "503":
           $ref: "#/components/responses/Unavailable"
-  /api/v1/projects/{projectKey}/repositories/{repoKey}/deb/index:
+  /api/v1/projects/{projectKey}/repositories/{repoKey}/index:
     parameters:
       - $ref: "#/components/parameters/ProjectKey"
       - $ref: "#/components/parameters/RepoKey"
     get:
-      operationId: getDebIndexState
-      tags: [deb]
-      summary: Read the state of the indexes of a Debian repository
+      operationId: getIndexState
+      tags: [repositories]
+      summary: Read the state of a repository's index
       description: |
-        Each suite's state (R-DEB-014): the `changeSeq` an upload answered with, the `publishedSeq` the published generation was built
-        from, the generation, the release date, the keys that signed it, for a failed build the reason and, for a virtual repository,
-        the release `Date` each remote member contributed (`memberReleases`, to a configuration reader), and the release of Debian or
-        Ubuntu the suite's codename names with its end of life (`release`, Q-VULN-340). With `waitFor`
-        (`<suite>:<changeSeq>[,…]`) the answer waits until every named suite's `publishedSeq` reaches its value or `deb.index_wait_max`
-        has passed, at most nine tenths of `api.handler_timeout`, and reports the state either way. The wait holds no transaction. Needs
-        `read` on the repository.
+        The state of each unit of the index of a local or virtual repository whose format builds its index (R-API-090, R-REPO-081): a
+        Debian suite, an RPM root. Each unit has the `changeSeq` an upload answered with, the `publishedSeq` the published generation
+        was built from, the generation, the time it is dated with, the keys that signed it, for a failed build the reason, and the
+        format's own facts of the unit (`deb`: the components, the release of Debian or Ubuntu the suite's codename names with its end
+        of life, and for a virtual repository the release `Date` each remote member contributed, to a configuration reader). With
+        `waitFor` (`<unit>:<changeSeq>[,…]`) the answer waits until every named unit's `publishedSeq` reaches its value or the format's
+        `index_wait_max` has passed, at most nine tenths of `api.handler_timeout`, and reports the state either way; a virtual
+        repository has no change number to wait for. The wait holds no transaction. A remote repository and a repository of a format
+        that builds no index answer `400 not_applicable`. Needs `read` on the repository.
       x-quader-permission:
         action: read
         repository: path.repoKey
@@ -27429,18 +27432,20 @@ paths:
         - name: waitFor
           in: query
           required: false
-          description: "Suites and the `changeSeq` to wait for, `<suite>:<changeSeq>`, separated by commas (R-DEB-014)."
+          description: |
+            Units and the `changeSeq` to wait for, `<unit>:<changeSeq>`, separated by commas, at most 64 (R-API-090). A unit is the
+            format's name of it: a Debian suite (`stable`), an RPM root (`el10/x86_64`, empty for the root at depth 0).
           schema:
             type: string
-            maxLength: 4096
-            pattern: "^[a-z0-9][a-z0-9._+-]{0,63}:[0-9]{1,19}(,[a-z0-9][a-z0-9._+-]{0,63}:[0-9]{1,19})*$"
+            maxLength: 16384
+            pattern: "^[A-Za-z0-9._+~/-]{0,255}:[0-9]{1,19}(,[A-Za-z0-9._+~/-]{0,255}:[0-9]{1,19})*$"
       responses:
         "200":
-          description: The state of each suite.
+          description: The state of each unit.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/DebIndexState"
+                $ref: "#/components/schemas/IndexState"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -27455,8 +27460,6 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Internal"
-        "501":
-          $ref: "#/components/responses/DebNotImplemented"
         "503":
           $ref: "#/components/responses/Unavailable"
   /api/v1/projects/{projectKey}/repositories/{repoKey}/reindex:
@@ -41729,7 +41732,7 @@ components:
     # >>> M1 repository
     FormatDescriptor:
       type: object
-      required: [name, classes, clients, layout, protocolBasePath, upstreamPresets, defaultMetadataTtlSeconds, defaultNotFoundTtlSeconds, defaultMaxArtifactBytes, patternSubject, packageNames, sourceAccess, pathPatterns, priorityMembers, pinsAndClaims, checksumSidecars, vulnerabilityScanning, yanks, copies, renames, mirror, passThrough, wiki, unlistable, systemOnly, namespaces, signatureKinds, signingKeys, settingsSchema]
+      required: [name, classes, clients, layout, protocolBasePath, upstreamPresets, defaultMetadataTtlSeconds, defaultNotFoundTtlSeconds, defaultMaxArtifactBytes, patternSubject, packageNames, sourceAccess, pathPatterns, priorityMembers, pinsAndClaims, checksumSidecars, vulnerabilityScanning, yanks, copies, renames, mirror, passThrough, wiki, unlistable, systemOnly, namespaces, signatureKinds, signingKeys, indexState, settingsSchema]
       properties:
         name:
           type: string
@@ -41890,6 +41893,11 @@ components:
           oneOf:
             - $ref: "#/components/schemas/FormatSigningKeys"
             - type: "null"
+        indexState:
+          type: boolean
+          description: |
+            Whether the format builds the index of its local and virtual repositories in units (a Debian suite, an RPM root) whose state
+            `getIndexState` reads (R-API-090, R-REPO-081). The repository page shows the index panel for such a repository.
         settingsSchema:
           type: [object, "null"]
           additionalProperties: true
@@ -54663,6 +54671,56 @@ components:
           maxItems: 1000
           items:
             $ref: "#/components/schemas/TerraformSigningKey"
+    IndexState:
+      type: object
+      description: The state of each unit of a repository's index (R-API-090), in the format's order of its units.
+      required: [units]
+      properties:
+        units:
+          type: array
+          maxItems: 10000
+          items:
+            $ref: "#/components/schemas/IndexUnit"
+    IndexUnit:
+      type: object
+      description: |
+        One unit of an index (R-REPO-081): a Debian suite, an RPM root. `state` is `current` while `publishedSeq` equals `changeSeq`,
+        `pending` while a build is due, `failed` when the last build published nothing.
+      required: [unit, changeSeq, publishedSeq, generation, state]
+      properties:
+        unit:
+          type: string
+          maxLength: 255
+          description: The format's name of the unit; empty for an RPM repository's root at depth 0.
+        changeSeq:
+          type: integer
+          format: int64
+        publishedSeq:
+          type: integer
+          format: int64
+        generation:
+          type: integer
+          format: int64
+        publishedAt:
+          type: [string, "null"]
+          format: date-time
+          description: The time the published generation is dated with (a Debian `Release`'s `Date`); absent before the first build.
+        state:
+          type: string
+          enum: [pending, current, failed]
+        reason:
+          type: [string, "null"]
+          maxLength: 256
+          description: "Why the last build failed (`no_signing_key`, `member_unverified: <key>`, ...), while the state is `failed`."
+        signedBy:
+          type: array
+          maxItems: 2
+          description: The fingerprints of the keys that signed the published generation.
+          items:
+            type: string
+            pattern: "^[0-9A-F]{40}$"
+        deb:
+          $ref: "#/components/schemas/DebIndexUnit"
     SigningKeyList:
       type: object
       required: [kind, rotation, keys]
@@ -54768,7 +54826,7 @@ components:
         index:
           type: array
           maxItems: 64
-          description: The suites the file is listed in, with the numbers a client waits on (`waitFor` of the index state, R-DEB-014).
+          description: The suites the file is listed in, with the numbers a client waits on (`waitFor` of the index state, R-API-090).
           items:
             type: object
             required: [distribution, changeSeq, publishedSeq]
@@ -54781,77 +54839,44 @@ components:
               publishedSeq:
                 type: integer
                 format: int64
-    DebIndexState:
+    DebIndexUnit:
       type: object
-      required: [suites]
+      description: What a Debian suite adds to its unit (R-DEB-014).
+      required: [components]
       properties:
-        suites:
+        components:
           type: array
-          maxItems: 64
+          maxItems: 32
+          description: |
+            The components the suite's published generation lists, in order (Q-DEB-152): those of its files in a local repository,
+            `deb.components` in a virtual one. Empty before the first build. The upload dialog offers them.
+          items:
+            type: string
+        release:
+          # The release of Debian or Ubuntu the suite's name names by its codename (bookworm, jammy-security), judged against the
+          # end-of-life data of the source eol (Q-VULN-340): `name` is the release (Debian 12), `declared` the suite. Absent for a
+          # suite whose name names no release of the data (an own name, testing or unstable, no data yet).
+          $ref: "#/components/schemas/VulnerabilityRuntime"
+        memberReleases:
+          type: array
+          maxItems: 10000
+          description: |
+            A virtual repository's suite, to a caller who may read the repository's configuration (H-727): for each remote
+            member, in member order, the `Date` of the member's release of the suite that the last successful build merged. A
+            member frozen on an old release shows here, since a build that cannot ask its upstream merges the stored copy. A
+            local member, and a remote member whose upstream has no such suite, is not listed. Absent for a local repository
+            and for any other caller.
           items:
             type: object
-            required: [distribution, changeSeq, publishedSeq, generation, state, components]
+            required: [member, date]
             properties:
-              distribution:
+              member:
                 type: string
-              components:
-                type: array
-                maxItems: 32
-                description: |
-                  The components the suite's published generation lists, in order (Q-DEB-152): those of its files in a local repository,
-                  `deb.components` in a virtual one. Empty before the first build. The upload dialog offers them.
-                items:
-                  type: string
-              changeSeq:
-                type: integer
-                format: int64
-              publishedSeq:
-                type: integer
-                format: int64
-              generation:
-                type: integer
-                format: int64
-              releaseDate:
-                type: [string, "null"]
+                maxLength: 97
+                description: The member as the virtual repository's `members` names it.
+              date:
+                type: string
                 format: date-time
-              state:
-                type: string
-                enum: [pending, current, failed]
-              reason:
-                type: [string, "null"]
-                maxLength: 256
-                description: "Why the last build failed (`no_signing_key`, `member_unverified: <key>`, ...), while the state is `failed`."
-              signedBy:
-                type: array
-                maxItems: 2
-                items:
-                  type: string
-                  pattern: "^[0-9A-F]{40}$"
-              release:
-                # The release of Debian or Ubuntu the suite's name names by its codename (bookworm, jammy-security), judged against the
-                # end-of-life data of the source eol (Q-VULN-340): `name` is the release (Debian 12), `declared` the suite. Absent for a
-                # suite whose name names no release of the data (an own name, testing or unstable, no data yet).
-                $ref: "#/components/schemas/VulnerabilityRuntime"
-              memberReleases:
-                type: array
-                maxItems: 10000
-                description: |
-                  A virtual repository's suite, to a caller who may read the repository's configuration (H-727): for each remote
-                  member, in member order, the `Date` of the member's release of the suite that the last successful build merged. A
-                  member frozen on an old release shows here, since a build that cannot ask its upstream merges the stored copy. A
-                  local member, and a remote member whose upstream has no such suite, is not listed. Absent for a local repository
-                  and for any other caller.
-                items:
-                  type: object
-                  required: [member, date]
-                  properties:
-                    member:
-                      type: string
-                      maxLength: 97
-                      description: The member as the virtual repository's `members` names it.
-                    date:
-                      type: string
-                      format: date-time
     # <<< T-17 deb
     # >>> T-22 search
     SearchSuggestions:

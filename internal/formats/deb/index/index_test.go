@@ -14,6 +14,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats/deb/control"
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
+	"github.com/guided-traffic/quader/internal/formats/indexbuild"
 )
 
 func entry(suite, comp, arch, pkg, ver string) rows.IndexEntry {
@@ -208,45 +209,16 @@ func TestR_DEB_009_ArchitectureBound(t *testing.T) {
 	}
 }
 
-// R-DEB-010: the Date trails the database clock by 60 s, follows the previous Date by a second, waits for a key and never runs ahead of
-// the database time minus 59 s.
-func TestR_DEB_010_PickDate(t *testing.T) {
-	now := time.Date(2026, 11, 8, 10, 0, 30, 400_000_000, time.UTC)
-	at := func(s string) time.Time { v, _ := time.Parse(time.RFC3339, s); return v }
-	prev := func(s string) *time.Time { v := at(s); return &v }
-	for _, tc := range []struct {
-		name     string
-		prev     *time.Time
-		earliest time.Time
-		date     string
-		wait     time.Duration
-	}{
-		{"first build", nil, time.Time{}, "2026-11-08T09:59:30Z", 0},
-		{"after an earlier build", prev("2026-11-08T09:59:10Z"), time.Time{}, "2026-11-08T09:59:30Z", 0},
-		{"a build a second ago", prev("2026-11-08T09:59:30Z"), time.Time{}, "2026-11-08T09:59:31Z", 0},
-		{"many builds: wait for the clock", prev("2026-11-08T09:59:31Z"), time.Time{}, "2026-11-08T09:59:32Z", 600 * time.Millisecond},
-		{"a young key", nil, at("2026-11-08T09:59:31Z"), "2026-11-08T09:59:31Z", 0},
-		{"a key that cannot sign yet waits", nil, at("2026-11-08T10:00:00Z"), "2026-11-08T10:00:00Z", 28*time.Second + 600*time.Millisecond},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			d, w := PickDate(now, tc.prev, tc.earliest)
-			if !d.Equal(at(tc.date)) || w != tc.wait {
-				t.Errorf("= %s, wait %s; want %s, wait %s", d.Format(time.RFC3339), w, tc.date, tc.wait)
-			}
-		})
-	}
-}
-
-// R-DEB-012: the current generation, the superseded ones for the keep time and the newest three of the rest stay; what only dropped
-// generations name is given up.
+// R-DEB-012: over the shared retention rule (indexbuild.Retain), what only dropped generations name is given up, by-hash copies and
+// the plain files the new generation does not have.
 func TestR_DEB_012_Retention(t *testing.T) {
 	now := time.Date(2026, 11, 8, 12, 0, 0, 0, time.UTC)
 	old, recent := now.Add(-3*time.Hour), now.Add(-5*time.Minute)
-	gen := func(n int64, sup *time.Time, h string) Generation {
-		return Generation{Number: n, SupersededAt: sup, Files: map[string]string{"main/binary-amd64/Packages.gz": h, "main/binary-amd64/Packages.xz": "x" + h}}
+	gen := func(n int64, sup *time.Time, h string) indexbuild.Generation {
+		return indexbuild.Generation{Number: n, SupersededAt: sup, Files: map[string]string{"main/binary-amd64/Packages.gz": h, "main/binary-amd64/Packages.xz": "x" + h}}
 	}
-	gens := []Generation{gen(1, &old, "h1"), gen(2, &old, "h2"), gen(3, &old, "h3"), gen(4, &old, "h4"), gen(5, &recent, "h5"), gen(6, nil, "h6")}
-	kept, dropped := Retain(gens, now, time.Hour)
+	gens := []indexbuild.Generation{gen(1, &old, "h1"), gen(2, &old, "h2"), gen(3, &old, "h3"), gen(4, &old, "h4"), gen(5, &recent, "h5"), gen(6, nil, "h6")}
+	kept, dropped := indexbuild.Retain(gens, now, time.Hour)
 	// the current 6 and the newest three superseded ones (5 is recent, 4 and 3 are old); 1 and 2 are older than keep and beyond three
 	if len(kept) != 4 || kept[0].Number != 3 || len(dropped) != 2 || dropped[0].Number != 1 {
 		t.Fatalf("kept %v dropped %v", kept, dropped)
@@ -261,8 +233,8 @@ func TestR_DEB_012_Retention(t *testing.T) {
 		t.Errorf("given up %v, want %v", given, want)
 	}
 	// An index file whose hash a kept generation names too stays.
-	same := Generation{Number: 7, Files: map[string]string{"main/binary-amd64/Packages.gz": "h1"}}
-	k2, d2 := Retain([]Generation{gen(1, &old, "h1"), gen(2, &old, "h2"), gen(3, &old, "h3"), gen(4, &old, "h4"), same}, now, time.Hour)
+	same := indexbuild.Generation{Number: 7, Files: map[string]string{"main/binary-amd64/Packages.gz": "h1"}}
+	k2, d2 := indexbuild.Retain([]indexbuild.Generation{gen(1, &old, "h1"), gen(2, &old, "h2"), gen(3, &old, "h3"), gen(4, &old, "h4"), same}, now, time.Hour)
 	for _, p := range GivenUp(k2, d2, same.Files, same.Files) {
 		if strings.HasSuffix(p, "/h1") {
 			t.Errorf("a path of the kept generation is given up: %s", p)

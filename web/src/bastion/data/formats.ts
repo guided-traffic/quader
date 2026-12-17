@@ -38,6 +38,7 @@ function format(f: Entry & Pick<FormatDescriptor, 'name'>): FormatDescriptor {
     namespaces: null,
     signatureKinds: [],
     signingKeys: null,
+    indexState: false,
     ...f,
   };
 }

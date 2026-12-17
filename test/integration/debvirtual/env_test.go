@@ -225,25 +225,27 @@ func (e *venv) uploadBytes(repo, token, file string, body []byte, dists ...strin
 
 // suiteState reads the index state of a repository.
 type suiteState struct {
-	Distribution string `json:"distribution"`
+	Distribution string `json:"unit"`
 	PublishedSeq int64  `json:"publishedSeq"`
 	ChangeSeq    int64  `json:"changeSeq"`
 	Generation   int64  `json:"generation"`
 	State        string `json:"state"`
 	Reason       string `json:"reason"`
-	ReleaseDate  string `json:"releaseDate"`
-	// Components are the components the published generation lists (Q-DEB-152).
-	Components []string `json:"components"`
+	ReleaseDate  string `json:"publishedAt"`
+	// Deb is the suite's Debian member: the components the published generation lists (Q-DEB-152).
+	Deb struct {
+		Components []string `json:"components"`
+	} `json:"deb"`
 }
 
 func (e *venv) suite(repo, suite string) (suiteState, bool) {
 	e.t.Helper()
-	a := e.st.Do(e.r, "GET", "/api/v1/projects/"+project+"/repositories/"+repo+"/deb/index", e.admin, nil)
+	a := e.st.Do(e.r, "GET", "/api/v1/projects/"+project+"/repositories/"+repo+"/index", e.admin, nil)
 	if a.Status != 200 {
 		e.t.Fatalf("index state of %s = %d %s", repo, a.Status, a.Body)
 	}
 	var body struct {
-		Suites []suiteState `json:"suites"`
+		Suites []suiteState `json:"units"`
 	}
 	if err := json.Unmarshal(a.Body, &body); err != nil {
 		e.t.Fatal(err)

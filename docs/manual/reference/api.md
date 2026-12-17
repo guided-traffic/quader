@@ -598,7 +598,7 @@ GitLab CI OIDC federation: trusted CI issuers and their signing keys, identity m
 Repository configuration (create, read, update, list, delete) and the format catalog.
 
 <details>
-<summary>37 operations</summary>
+<summary>38 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
@@ -636,6 +636,7 @@ Repository configuration (create, read, update, list, delete) and the format cat
 | Make the next signing key the primary one | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys/promote` | `manage` on the repository |
 | Retire the next signing key, or confirm the retirement of a withheld one | `DELETE` `/api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys/{fingerprint}` | `manage` on the repository |
 | Return a withheld signing key to the repository | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys/{fingerprint}/reinstate` | `manage` on the repository |
+| Read the state of a repository's index | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/index` | `read` on the repository |
 | Read the newest reindex of a repository | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/reindex` | `manage` on the repository |
 | Rebuild the derived metadata of a repository | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/reindex` | `manage` on the repository |
 | Read a repository's storage quota and figures | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/storage-quota` | Anyone |
@@ -647,12 +648,11 @@ Repository configuration (create, read, update, list, delete) and the format cat
 The Debian (APT) format's management operations - signing keys, coordinates of package files and the index state (T-17).
 
 <details>
-<summary>2 operations</summary>
+<summary>1 operation</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
 | Replace the suites and components a package file is listed in | `PUT` `/api/v1/projects/{projectKey}/repositories/{repoKey}/deb/coordinates` | Signed in |
-| Read the state of the indexes of a Debian repository | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/deb/index` | `read` on the repository |
 
 </details>
 

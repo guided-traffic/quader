@@ -1,10 +1,10 @@
 import { outputToObservable, toSignal } from '@angular/core/rxjs-interop';
 import { TestBed } from '@angular/core/testing';
 import { scan } from 'rxjs';
-import { DebApi } from '../../api/deb-api';
+import { IndexStateApi } from '../../api/index-state-api';
 import { ApiError } from '../../api/problem';
 import { Repository, RepositoriesApi } from '../../api/repositories-api';
-import { FakeDebApi } from '../../api/testing/fakes-deb';
+import { FakeIndexStateApi } from '../../api/testing/fakes-index-state';
 import { FakeRepositoriesApi, FakeRepository, PACKAGE_FORMAT } from '../../api/testing/fakes-catalog';
 import { UpstreamApi } from '../../api/upstream-api';
 import { FakeUpstreamApi } from '../../api/testing/fakes-upstream';
@@ -453,7 +453,7 @@ describe('Virtual Debian repository member list (R-DEB-030, H-727)', () => {
   const debDoc = (members: string[]): Repository =>
     ({ key: 'apt', project: 'web', class: 'virtual', format: 'deb', layout: 'deb', virtual: { members, deployTarget: null, effectiveMembers: flat(members) } }) as unknown as Repository;
 
-  async function renderDeb(index: (fake: FakeDebApi) => void) {
+  async function renderDeb(index: (fake: FakeIndexStateApi) => void) {
     const r = await renderScreen(VirtualMembers, {
       inputs: { repo: debDoc(['deb-local', 'debian', 'debian-frozen']), canWrite: true, failure: null },
       setup: (get) => {
@@ -462,7 +462,7 @@ describe('Virtual Debian repository member list (R-DEB-030, H-727)', () => {
           repo('debian', 'remote', { format: 'deb' }),
           repo('debian-frozen', 'remote', { format: 'deb' }),
         ];
-        index(get(DebApi) as FakeDebApi);
+        index(get(IndexStateApi) as FakeIndexStateApi);
       },
     });
     await settle(r.fixture);
@@ -480,18 +480,20 @@ describe('Virtual Debian repository member list (R-DEB-030, H-727)', () => {
     const old = new Date(Date.now() - 14 * 24 * HOUR).toISOString();
     const { root } = await renderDeb((fake) => {
       fake.index = {
-        suites: [
+        units: [
           {
-            distribution: 'stable',
-            components: [],
+            unit: 'stable',
             changeSeq: 0,
             publishedSeq: 0,
             generation: 4,
             state: 'current',
-            memberReleases: [
-              { member: 'debian', date: fresh },
-              { member: 'debian-frozen', date: old },
-            ],
+            deb: {
+              components: [],
+              memberReleases: [
+                { member: 'debian', date: fresh },
+                { member: 'debian-frozen', date: old },
+              ],
+            },
           },
         ],
       };
@@ -520,6 +522,6 @@ describe('Virtual Debian repository member list (R-DEB-030, H-727)', () => {
 
   it('R-DEB-030 an npm virtual repository does not read the Debian index state', async () => {
     const r = await render({ members: ['npm-local'] });
-    expect((r.get(DebApi) as FakeDebApi).calls).not.toContain('indexState');
+    expect((r.get(IndexStateApi) as FakeIndexStateApi).calls).not.toContain('state');
   });
 });

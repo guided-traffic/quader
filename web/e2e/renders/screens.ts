@@ -228,6 +228,7 @@ import { sessionEndDialogWalk, sessionEndExpected, sessionEndVisitorSameWalk, se
 import { loadingWalk, pageLoadExpected, pageLoadNotices, pageLoadWalk, pullPanelWalk } from './loading';
 import {
   adminLists,
+  debianIndex,
   debianKeys,
   editorPaths,
   everySection,
@@ -6836,6 +6837,8 @@ export const screens: readonly Screen[] = [
     expected: [{ match: /^POST \/api\/v1\/projects\/[^/]+\/repositories\/[^/]+\/signing-keys\/promote answered 500$/, why: 'the promotion the walk answers as failed' }],
     notices: [{ match: /./, why: "the promotion's failure, which the walk answers in the browser" }],
   },
+  // A Debian repository's index with a current, a pending and a failed suite (R-UI-291), answered in the browser.
+  { id: 'repository-settings-deb-index', path: `${O}/repositories/${longDebKey}/settings`, kinds: ['admin'], walk: debianIndex, de: true },
   // The pages of their own that no screen showed: a finding and its advisory, a finding under Security audit, a CI issuer, its claim
   // tester and mappings, a project's claim tester and mapping, a policy of a project and of the installation (seedPoliciesAndMappings).
   { id: 'finding', path: `${P}/vulnerabilities`, kinds: ['power'], walk: findingAndAdvisory },

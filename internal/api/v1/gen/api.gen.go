@@ -2575,27 +2575,6 @@ func (e DamagedBlobRecheckContentStatus) Valid() bool {
 	}
 }
 
-// Defines values for DebIndexStateSuitesState.
-const (
-	DebIndexStateSuitesStateCurrent DebIndexStateSuitesState = "current"
-	DebIndexStateSuitesStateFailed  DebIndexStateSuitesState = "failed"
-	DebIndexStateSuitesStatePending DebIndexStateSuitesState = "pending"
-)
-
-// Valid indicates whether the value is a known member of the DebIndexStateSuitesState enum.
-func (e DebIndexStateSuitesState) Valid() bool {
-	switch e {
-	case DebIndexStateSuitesStateCurrent:
-		return true
-	case DebIndexStateSuitesStateFailed:
-		return true
-	case DebIndexStateSuitesStatePending:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for DebSettingsCompression.
 const (
 	Xz DebSettingsCompression = "xz"
@@ -4108,6 +4087,27 @@ func (e GuideSectionTopic) Valid() bool {
 	case GuideSectionTopicTroubleshooting:
 		return true
 	case GuideSectionTopicWhat:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IndexUnitState.
+const (
+	IndexUnitStateCurrent IndexUnitState = "current"
+	IndexUnitStateFailed  IndexUnitState = "failed"
+	IndexUnitStatePending IndexUnitState = "pending"
+)
+
+// Valid indicates whether the value is a known member of the IndexUnitState enum.
+func (e IndexUnitState) Valid() bool {
+	switch e {
+	case IndexUnitStateCurrent:
+		return true
+	case IndexUnitStateFailed:
+		return true
+	case IndexUnitStatePending:
 		return true
 	default:
 		return false
@@ -18196,50 +18196,34 @@ type DebCoordinatesRequest struct {
 	Path string `json:"path"`
 }
 
-// DebIndexState defines model for DebIndexState.
-type DebIndexState struct {
-	Suites []struct {
-		ChangeSeq int64 `json:"changeSeq"`
+// DebIndexUnit What a Debian suite adds to its unit (R-DEB-014).
+type DebIndexUnit struct {
+	// Components The components the suite's published generation lists, in order (Q-DEB-152): those of its files in a local repository,
+	// `deb.components` in a virtual one. Empty before the first build. The upload dialog offers them.
+	Components []string `json:"components"`
 
-		// Components The components the suite's published generation lists, in order (Q-DEB-152): those of its files in a local repository,
-		// `deb.components` in a virtual one. Empty before the first build. The upload dialog offers them.
-		Components   []string `json:"components"`
-		Distribution string   `json:"distribution"`
-		Generation   int64    `json:"generation"`
+	// MemberReleases A virtual repository's suite, to a caller who may read the repository's configuration (H-727): for each remote
+	// member, in member order, the `Date` of the member's release of the suite that the last successful build merged. A
+	// member frozen on an old release shows here, since a build that cannot ask its upstream merges the stored copy. A
+	// local member, and a remote member whose upstream has no such suite, is not listed. Absent for a local repository
+	// and for any other caller.
+	MemberReleases *[]struct {
+		Date time.Time `json:"date"`
 
-		// MemberReleases A virtual repository's suite, to a caller who may read the repository's configuration (H-727): for each remote
-		// member, in member order, the `Date` of the member's release of the suite that the last successful build merged. A
-		// member frozen on an old release shows here, since a build that cannot ask its upstream merges the stored copy. A
-		// local member, and a remote member whose upstream has no such suite, is not listed. Absent for a local repository
-		// and for any other caller.
-		MemberReleases *[]struct {
-			Date time.Time `json:"date"`
+		// Member The member as the virtual repository's `members` names it.
+		Member string `json:"member"`
+	} `json:"memberReleases,omitempty"`
 
-			// Member The member as the virtual repository's `members` names it.
-			Member string `json:"member"`
-		} `json:"memberReleases,omitempty"`
-		PublishedSeq int64 `json:"publishedSeq"`
-
-		// Reason Why the last build failed (`no_signing_key`, `member_unverified: <key>`, ...), while the state is `failed`.
-		Reason *string `json:"reason,omitempty"`
-
-		// Release A runtime a version declares, judged against the end-of-life data (R-VULN-038); also the release a Debian repository's suite names (Q-VULN-340).
-		Release     *VulnerabilityRuntime    `json:"release,omitempty"`
-		ReleaseDate *time.Time               `json:"releaseDate,omitempty"`
-		SignedBy    *[]string                `json:"signedBy,omitempty"`
-		State       DebIndexStateSuitesState `json:"state"`
-	} `json:"suites"`
+	// Release A runtime a version declares, judged against the end-of-life data (R-VULN-038); also the release a Debian repository's suite names (Q-VULN-340).
+	Release *VulnerabilityRuntime `json:"release,omitempty"`
 }
-
-// DebIndexStateSuitesState defines model for DebIndexState.Suites.State.
-type DebIndexStateSuitesState string
 
 // DebPackageAnswer The answer of an upload and of a change of coordinates (R-DEB-006, R-DEB-009).
 type DebPackageAnswer struct {
 	Architecture string          `json:"architecture"`
 	Coordinates  []DebCoordinate `json:"coordinates"`
 
-	// Index The suites the file is listed in, with the numbers a client waits on (`waitFor` of the index state, R-DEB-014).
+	// Index The suites the file is listed in, with the numbers a client waits on (`waitFor` of the index state, R-API-090).
 	Index []struct {
 		ChangeSeq    int64  `json:"changeSeq"`
 		Distribution string `json:"distribution"`
@@ -19797,7 +19781,11 @@ type FormatDescriptor struct {
 	DefaultMetadataTtlSeconds *int    `json:"defaultMetadataTtlSeconds"`
 	DefaultNotFoundTtlSeconds *int    `json:"defaultNotFoundTtlSeconds"`
 	DisplayName               *string `json:"displayName,omitempty"`
-	Layout                    string  `json:"layout"`
+
+	// IndexState Whether the format builds the index of its local and virtual repositories in units (a Debian suite, an RPM root) whose state
+	// `getIndexState` reads (R-API-090, R-REPO-081). The repository page shows the index panel for such a repository.
+	IndexState bool   `json:"indexState"`
+	Layout     string `json:"layout"`
 
 	// Mirror Whether a remote repository of this format can run in mode `mirror` (R-REPO-050): its remote adapter can discover the
 	// packages of its upstream. `false` for a format that cannot; `mode: mirror` on it answers `422 not_applicable`.
@@ -20190,6 +20178,38 @@ type HuggingfaceSettings struct {
 	// level only. Empty downloads nothing ahead for a model's information; a HEAD of one file still downloads that file.
 	DownloadFiles *[]string `json:"downloadFiles,omitempty"`
 }
+
+// IndexState The state of each unit of a repository's index (R-API-090), in the format's order of its units.
+type IndexState struct {
+	Units []IndexUnit `json:"units"`
+}
+
+// IndexUnit One unit of an index (R-REPO-081): a Debian suite, an RPM root. `state` is `current` while `publishedSeq` equals `changeSeq`,
+// `pending` while a build is due, `failed` when the last build published nothing.
+type IndexUnit struct {
+	ChangeSeq int64 `json:"changeSeq"`
+
+	// Deb What a Debian suite adds to its unit (R-DEB-014).
+	Deb        *DebIndexUnit `json:"deb,omitempty"`
+	Generation int64         `json:"generation"`
+
+	// PublishedAt The time the published generation is dated with (a Debian `Release`'s `Date`); absent before the first build.
+	PublishedAt  *time.Time `json:"publishedAt,omitempty"`
+	PublishedSeq int64      `json:"publishedSeq"`
+
+	// Reason Why the last build failed (`no_signing_key`, `member_unverified: <key>`, ...), while the state is `failed`.
+	Reason *string `json:"reason,omitempty"`
+
+	// SignedBy The fingerprints of the keys that signed the published generation.
+	SignedBy *[]string      `json:"signedBy,omitempty"`
+	State    IndexUnitState `json:"state"`
+
+	// Unit The format's name of the unit; empty for an RPM repository's root at depth 0.
+	Unit string `json:"unit"`
+}
+
+// IndexUnitState defines model for IndexUnit.State.
+type IndexUnitState string
 
 // Item The description of a file or folder (R-STOR-016, R-STOR-007).
 type Item struct {
@@ -33889,12 +33909,6 @@ type GetClientSetupParams struct {
 // GetClientSetupParamsCredentials defines parameters for GetClientSetup.
 type GetClientSetupParamsCredentials string
 
-// GetDebIndexStateParams defines parameters for GetDebIndexState.
-type GetDebIndexStateParams struct {
-	// WaitFor Suites and the `changeSeq` to wait for, `<suite>:<changeSeq>`, separated by commas (R-DEB-014).
-	WaitFor *string `form:"waitFor,omitempty" json:"waitFor,omitempty"`
-}
-
 // ListDeliveryRequestsParams defines parameters for ListDeliveryRequests.
 type ListDeliveryRequestsParams struct {
 	State  *ListDeliveryRequestsParamsState  `form:"state,omitempty" json:"state,omitempty"`
@@ -34092,6 +34106,13 @@ type GetGenericLatestVersionParams struct {
 type GetRepositoryGuideParams struct {
 	// Client One of the format's `clients` (`GET /api/v1/formats`); another value answers `400 malformed_request`.
 	Client string `form:"client" json:"client"`
+}
+
+// GetIndexStateParams defines parameters for GetIndexState.
+type GetIndexStateParams struct {
+	// WaitFor Units and the `changeSeq` to wait for, `<unit>:<changeSeq>`, separated by commas, at most 64 (R-API-090). A unit is the
+	// format's name of it: a Debian suite (`stable`), an RPM root (`el10/x86_64`, empty for the root at depth 0).
+	WaitFor *string `form:"waitFor,omitempty" json:"waitFor,omitempty"`
 }
 
 // DeleteItemParams defines parameters for DeleteItem.
@@ -38273,9 +38294,6 @@ type ServerInterface interface {
 	// PutDebCoordinates Replace the suites and components a package file is listed in
 	// (PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/deb/coordinates)
 	PutDebCoordinates(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey)
-	// GetDebIndexState Read the state of the indexes of a Debian repository
-	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/deb/index)
-	GetDebIndexState(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey, params GetDebIndexStateParams)
 	// ListDeliveryRequests List the requests for an allow of a remote repository
 	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/delivery-requests)
 	ListDeliveryRequests(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string, params ListDeliveryRequestsParams)
@@ -38369,6 +38387,9 @@ type ServerInterface interface {
 	// GetRepositoryGuide The guide of a repository for one client
 	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/guide)
 	GetRepositoryGuide(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string, params GetRepositoryGuideParams)
+	// GetIndexState Read the state of a repository's index
+	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/index)
+	GetIndexState(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey, params GetIndexStateParams)
 	// DeleteItem Delete a file or folder
 	// (DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/items)
 	DeleteItem(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string, params DeleteItemParams)
@@ -53154,57 +53175,6 @@ func (siw *ServerInterfaceWrapper) PutDebCoordinates(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
-// GetDebIndexState operation middleware
-func (siw *ServerInterfaceWrapper) GetDebIndexState(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "projectKey" -------------
-	var projectKey ProjectKey
-
-	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "repoKey" -------------
-	var repoKey RepoKey
-
-	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params GetDebIndexStateParams
-
-	// ------------- Optional query parameter "waitFor" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "waitFor", r.URL.Query(), &params.WaitFor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "waitFor"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "waitFor", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetDebIndexState(w, r, projectKey, repoKey, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
 // ListDeliveryRequests operation middleware
 func (siw *ServerInterfaceWrapper) ListDeliveryRequests(w http.ResponseWriter, r *http.Request) {
 
@@ -55150,6 +55120,57 @@ func (siw *ServerInterfaceWrapper) GetRepositoryGuide(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetRepositoryGuide(w, r, projectKey, repoKey, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetIndexState operation middleware
+func (siw *ServerInterfaceWrapper) GetIndexState(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey RepoKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetIndexStateParams
+
+	// ------------- Optional query parameter "waitFor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "waitFor", r.URL.Query(), &params.WaitFor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "waitFor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "waitFor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetIndexState(w, r, projectKey, repoKey, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -69448,7 +69469,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys/{fingerprint}", wrapper.RetireSigningKey)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys/{fingerprint}/reinstate", wrapper.ReinstateSigningKey)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/deb/coordinates", wrapper.PutDebCoordinates)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/deb/index", wrapper.GetDebIndexState)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/index", wrapper.GetIndexState)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/reindex", wrapper.GetRepositoryReindex)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/reindex", wrapper.ReindexRepository)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/ansible/imports", wrapper.ListAnsibleImportTasks)

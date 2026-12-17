@@ -11,7 +11,7 @@ import (
 type layer int
 
 const (
-	layerLeaf   layer = iota // config, errs, buildinfo, qname, observability, cache, meta, rowfilter, backup/tables, backup/target, tlsfiles, formats/catalog, wellknown, formats/untrusted, formats/versionkey, servefacts, formats/nuget/{id,version,nupkg,nuspec}, formats/deb/{control,debfile,version,index,archivekeys,advisorykey}, formats/oci/manifest, formats/chartarchive, formats/terraform/{version,moduledoc,hclread,providerdocs}, formats/pypi/{pep440,names,dist}, formats/helm/version, formats/go/{modpath,version,gomodfile,modzip}, formats/rpm/{rpmfile,rpmver,repodata,rpmtest}, formats/maven2/{version,layout}, formats/maven/{pom,metadata,jar}, formats/<id>/rows, auth/scope, ci/{reason,claims,subject}, auth/jws, vuln/{advisory,match,osv,metrics,runtimeeol}, mirror/discover, docs/manual: usable from every layer
+	layerLeaf   layer = iota // config, errs, buildinfo, qname, observability, cache, meta, rowfilter, backup/tables, backup/target, tlsfiles, formats/catalog, wellknown, formats/untrusted, formats/versionkey, formats/indexbuild, servefacts, formats/nuget/{id,version,nupkg,nuspec}, formats/deb/{control,debfile,version,index,archivekeys,advisorykey}, formats/oci/manifest, formats/chartarchive, formats/terraform/{version,moduledoc,hclread,providerdocs}, formats/pypi/{pep440,names,dist}, formats/helm/version, formats/go/{modpath,version,gomodfile,modzip}, formats/rpm/{rpmfile,rpmver,repodata,rpmtest}, formats/maven2/{version,layout}, formats/maven/{pom,metadata,jar}, formats/<id>/rows, auth/scope, ci/{reason,claims,subject}, auth/jws, vuln/{advisory,match,osv,metrics,runtimeeol}, mirror/discover, docs/manual: usable from every layer
 	layerInfra               // meta/postgres, blob, cluster, outbound, secrets
 	layerDomain              // repository, proxy, virtual, formatdata, authz, project, auth, jobs, audit, backup, manual, mirror, remotecuration/{rules/store,catalogue,queue,requests,retention}
 	layerEdge                // httpserver, api/v1, webui, formats
@@ -123,6 +123,10 @@ func layerTable() []layerRule {
 		// The encoding of a version's stored sort key imports only the standard library: a leaf so that the formats, their rule
 		// libraries (the Debian version order, the image tag order) and the host's package writer spell one encoding (Q-API-429).
 		{"internal/formats/versionkey", layerLeaf},
+		// The rules every format that builds its index shares (R-REPO-081): the time an index is dated with, the retention of superseded
+		// generations, the outcomes of a build and the wait list of the index state read. The standard library alone, a leaf so that each
+		// format's builder (domain) and the management API (edge) decide by one rule.
+		{"internal/formats/indexbuild", layerLeaf},
 		// The NuGet rule libraries import only errs, the standard library and each other. They are leaves so that
 		// the format (edge), its data port (domain) and the jobs that reindex can all use one parser (R-NUGET-003, R-NUGET-005).
 		{"internal/formats/nuget/id", layerLeaf},
@@ -142,7 +146,7 @@ func layerTable() []layerRule {
 		// R-NPM-051).
 		{"internal/formats/npm/manifest", layerLeaf},
 		{"internal/formats/npm/tarball", layerLeaf},
-		// The Debian rule libraries import only errs, internal/formats/untrusted, the standard library and each other: the deb822
+		// The Debian rule libraries import only errs, internal/formats/untrusted, internal/formats/indexbuild, the standard library and each other: the deb822
 		// parser and writer (control), the package archive reader (debfile), dpkg's version order (version) and the index renderers
 		// (index). They are leaves so that the format (edge), its data port and its jobs share one parser (R-DEB-002, R-DEB-007,
 		// R-DEB-011, Q-ARCH-383). The values of the data port are internal/formats/deb/rows, a leaf by the rule below.

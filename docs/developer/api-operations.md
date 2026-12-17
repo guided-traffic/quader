@@ -490,6 +490,7 @@ The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-fed
 | `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/mirror/run` | `runRepositoryMirror` | authenticated; `repositories:write-config`, an Owner of the project, or `manage` on the repository, decided in the handler · idempotent; optional body `{"full": false}` (`MirrorRunRequest`); `202` with the `mirror-pass` job; `409 mirror_pass_running` naming it while one is queued or running, `409 mirror_off`, `409 mirror_paused`, `400 not_applicable` |
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/reindex` | `getRepositoryReindex` | action `manage` on `path.projectKey`/`path.repoKey` · the newest job of the format's reindex kind for the repository or `null`; `triggeredBy` and `replica` only for a holder of `settings:read` or the job's starter; `400` and `405 not_applicable` as the `POST` (Q-NUGET-183) |
 | `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/reindex` | `reindexRepository` | action `manage` on `path.projectKey`/`path.repoKey` · idempotent; `202` with the job; `409 reindex_running`; `400 not_applicable` for a remote repository and a virtual one other than Debian's, `405 not_applicable` for a format without a reindex (Q-REPO-603, Q-API-575) |
+| `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/index` | `getIndexState` | action `read` on `path.projectKey`/`path.repoKey`; `waitFor`; a local or virtual repository of a format that builds an index (R-API-090) |
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys` | `listSigningKeys` | action `read` on `path.projectKey`/`path.repoKey` |
 | `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys` | `createNextSigningKey` | action `manage` on `path.projectKey`/`path.repoKey` |
 | `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys/promote` | `promoteSigningKey` | action `manage` on `path.projectKey`/`path.repoKey` |
@@ -501,7 +502,6 @@ The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-fed
 | Method and path | Operation | Permission |
 |---|---|---|
 | `PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/deb/coordinates` | `putDebCoordinates` | authenticated; `deploy` for an added coordinate and `delete` for a removed one, with ownership, decided in the handler |
-| `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/deb/index` | `getDebIndexState` | action `read` on `path.projectKey`/`path.repoKey`; `waitFor` |
 
 **terraform** (the signing keys of a local repository and their rotation, [formats/terraform.md](../spec/formats/terraform.md) R-TF-008, R-TF-021)
 

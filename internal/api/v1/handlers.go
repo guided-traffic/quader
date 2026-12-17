@@ -253,6 +253,11 @@ type Options struct {
 	StatusBadges StatusBadgeServices
 	// <<< status badges
 
+	// IndexStates reads the index state of each format that builds its index, by format ID (index_state.go, R-API-090); nil answers the
+	// read with 503, and a format without a service answers it with 400 not_applicable. The catalog names them (FormatDescriptor
+	// indexState).
+	IndexStates map[string]IndexStateService
+
 	// >>> T-17 deb
 	// Deb holds the services of the Debian (APT) operations (deb_coordinates.go); a nil member answers its operation with 503.
 	Deb DebServices

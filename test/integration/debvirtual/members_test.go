@@ -121,7 +121,7 @@ func TestR_DEB_027_TheGateAndTheMemberPaths(t *testing.T) {
 		t.Errorf("erin, local member file: %d", a.Status)
 	}
 	// The index state of the virtual repository needs read on it, not on its members.
-	state := "/api/v1/projects/" + project + "/repositories/" + rApt + "/deb/index"
+	state := "/api/v1/projects/" + project + "/repositories/" + rApt + "/index"
 	if a = e.st.Do(e.r, http.MethodGet, state, e.carol, nil); a.Status != 200 {
 		t.Errorf("the index state with read on the virtual repository: %d", a.Status)
 	}
@@ -154,8 +154,8 @@ func TestR_DEB_025_AClaimKeepsTheNameOfTheOtherMembersOut(t *testing.T) {
 	before := mustSuite(t, e, rApt)
 	gen := before.Generation
 	// The suite names the components it merges, deb.components, and not the directory of its cached-only index (Q-DEB-152, Q-DEB-148).
-	if !slices.Equal(before.Components, []string{"main"}) {
-		t.Errorf("components of the virtual suite: %v", before.Components)
+	if !slices.Equal(before.Deb.Components, []string{"main"}) {
+		t.Errorf("components of the virtual suite: %v", before.Deb.Components)
 	}
 	claims := "/api/v1/projects/" + project + "/repositories/" + rLocal + "/claims"
 	a := e.st.Do(e.r, http.MethodPut, claims, e.admin,

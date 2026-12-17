@@ -58,10 +58,12 @@ func TestR_DEB_006_ACopiedVersionIsPublishedInTheTargetSignedWithItsKey(t *testi
 	}
 
 	// The target publishes the copy under its own key.
-	waitPath := "/api/v1/projects/" + project + "/repositories/" + release + "/deb/index?waitFor=stable:" + strconv.FormatInt(seq, 10)
+	waitPath := "/api/v1/projects/" + project + "/repositories/" + release + "/index?waitFor=stable:" + strconv.FormatInt(seq, 10)
 	published := false
 	for i := 0; i < 20 && !published; i++ {
-		var st struct{ Suites []suiteState }
+		var st struct {
+			Suites []suiteState `json:"units"`
+		}
 		w := e.st.Do(e.r, "GET", waitPath, e.tokA, nil)
 		if w.Status != 200 || json.Unmarshal(w.Body, &st) != nil {
 			t.Fatalf("the target's index state: %d %s", w.Status, w.Body)

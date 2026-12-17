@@ -444,6 +444,54 @@ export async function* debianKeys(page: Page): AsyncGenerator<string> {
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 }
 
+/**
+ * A Debian repository's index (R-UI-291, R-API-090) with a unit in each state, answered in the browser: a current suite whose release has
+ * ended, one waiting for a build behind by three changes, and one whose last build failed for want of a signing key. The section is opened
+ * by its heading. Nothing is changed on the server.
+ */
+export async function* debianIndex(page: Page): AsyncGenerator<string> {
+  const index = '**/api/v1/projects/*/repositories/*/index';
+  const at = (days: number): string => new Date(Date.now() - days * 86_400_000).toISOString();
+  const fingerprint = '3F2A0000000000000000000000000000000090C0';
+  const state: Schema<'IndexState'> = {
+    units: [
+      {
+        unit: 'bullseye-security',
+        changeSeq: 128,
+        publishedSeq: 128,
+        generation: 61,
+        publishedAt: at(2),
+        state: 'current',
+        signedBy: [fingerprint, '7D2A4C9E1B3F5A6D8C0E2F4A6B8D0C2E4F6A8B0C'],
+        deb: {
+          components: ['main'],
+          release: { product: 'debian', name: 'Debian 11', declared: 'bullseye-security', state: 'end_of_life', since: '2026-08-31' },
+        },
+      },
+      {
+        unit: 'trixie-platform-backports',
+        changeSeq: 47,
+        publishedSeq: 44,
+        generation: 20,
+        publishedAt: at(0.01),
+        state: 'pending',
+        signedBy: [fingerprint],
+        deb: { components: ['main', 'contrib'], release: { product: 'debian', name: 'Debian 13', declared: 'trixie', state: 'supported', since: null } },
+      },
+      { unit: 'internal', changeSeq: 9, publishedSeq: 8, generation: 3, publishedAt: at(9), state: 'failed', reason: 'no_signing_key', deb: { components: ['main'] } },
+    ],
+  };
+  await page.route(index, (route) => (route.request().method() === 'GET' ? answer<'IndexState'>(route, state) : route.fallback()));
+  await page.reload();
+  const toggle = page.locator('main quader-disclosure button.toggle').filter({ hasText: ui('repo.settings.index-state', locale) });
+  await toggle.click();
+  const section = toggle.locator('xpath=ancestor::quader-disclosure[1]');
+  await expect(section.locator('[data-testid="index-state-table"] tbody tr')).toHaveCount(3);
+  await still(page);
+  yield 'index';
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+}
+
 // ---- Pages of their own ----
 
 /**

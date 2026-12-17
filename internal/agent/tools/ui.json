@@ -1962,8 +1962,8 @@
   {
    "id": "reindexRepository",
    "sources": [
-    "web/src/app/features/repositories/deb-index-state.ts",
-    "web/src/app/features/repositories/package-reindex.ts"
+    "web/src/app/features/repositories/package-reindex.ts",
+    "web/src/app/features/repositories/repository-index-state.ts"
    ]
   },
   {

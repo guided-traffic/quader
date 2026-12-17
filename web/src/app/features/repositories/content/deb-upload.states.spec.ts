@@ -2,6 +2,8 @@ import { describe, it } from 'vitest';
 import { DebApi, DebCoordinate, DebPublished } from '../../../api/deb-api';
 import { ApiError } from '../../../api/problem';
 import { FakeDebApi } from '../../../api/testing/fakes-deb';
+import { IndexStateApi } from '../../../api/index-state-api';
+import { FakeIndexStateApi } from '../../../api/testing/fakes-index-state';
 import { TransferOptions } from '../../../api/upload-transfer';
 import { Get, REQUEST_ID, click, expectState, openDialog, stable } from '../../../testing/states';
 import { DebUploadData, DebUploadDialog } from './deb-upload-dialog';
@@ -38,11 +40,11 @@ const stored: DebPublished = {
 };
 
 /** The repository's suites: several, with long names and three components. */
-function suites(api: FakeDebApi): void {
-  const suite = (distribution: string, releaseDate: string, components: string[]) =>
-    ({ distribution, releaseDate, changeSeq: 4, publishedSeq: 4, generation: 4, state: 'current', components }) as const;
+function suites(api: FakeIndexStateApi): void {
+  const suite = (unit: string, publishedAt: string, components: string[]) =>
+    ({ unit, publishedAt, changeSeq: 4, publishedSeq: 4, generation: 4, state: 'current', deb: { components } }) as const;
   api.index = {
-    suites: [
+    units: [
       suite('bookworm-platform-backports', '2026-12-01T08:00:00Z', ['main']),
       suite('trixie-platform', '2026-12-09T08:00:00Z', ['contrib', 'main', 'non-free-firmware']),
     ],
@@ -61,7 +63,7 @@ async function open(
     maxWidth: '95vw',
     setup: (get: Get) => {
       const api = get(DebApi) as FakeDebApi;
-      suites(api);
+      suites(get(IndexStateApi) as FakeIndexStateApi);
       answer(api);
     },
   });

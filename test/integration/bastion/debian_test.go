@@ -67,14 +67,14 @@ func (w *world) uploadDeb(name, version string) {
 		w.t.Fatalf("upload answer: %v %s", err, a.Body)
 	}
 	seq := up.Index[0].ChangeSeq
-	path := "/api/v1/projects/" + testenv.DefaultProject + "/repositories/apt/deb/index?waitFor=stable:" + strconv.FormatInt(seq, 10)
+	path := "/api/v1/projects/" + testenv.DefaultProject + "/repositories/apt/index?waitFor=stable:" + strconv.FormatInt(seq, 10)
 	testWait(w.t, "the index of stable", func() bool {
 		r := w.api("GET", path, w.admin, nil)
 		var st struct {
 			Suites []struct {
-				Distribution string `json:"distribution"`
+				Distribution string `json:"unit"`
 				PublishedSeq int64  `json:"publishedSeq"`
-			} `json:"suites"`
+			} `json:"units"`
 		}
 		_ = json.Unmarshal(r.Body, &st)
 		for _, s := range st.Suites {

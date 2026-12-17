@@ -135,12 +135,12 @@ func TestR_DEB_010_FiftyParallelUploadsThroughThreeReplicas(t *testing.T) {
 					return
 				case <-time.After(200 * time.Millisecond):
 				}
-				a := e.st.Do(e.rs[i], "GET", "/api/v1/projects/"+project+"/repositories/"+repo+"/deb/index", e.tokA, nil)
+				a := e.st.Do(e.rs[i], "GET", "/api/v1/projects/"+project+"/repositories/"+repo+"/index", e.tokA, nil)
 				if a.Status != 200 {
 					continue
 				}
 				var body struct {
-					Suites []suiteState `json:"suites"`
+					Suites []suiteState `json:"units"`
 				}
 				if err := json.Unmarshal(a.Body, &body); err != nil || len(body.Suites) == 0 {
 					continue
@@ -165,7 +165,7 @@ func TestR_DEB_010_FiftyParallelUploadsThroughThreeReplicas(t *testing.T) {
 	if ps := e.packagesOn(e.rs[2], "stable", rel, "main/binary-amd64/Packages.gz"); len(ps) != n {
 		t.Errorf("the index lists %d of %d uploads", len(ps), n)
 	}
-	if builds := e.metric("quader_deb_index_builds_total", `outcome="published"`); builds >= n {
+	if builds := e.metric("quader_index_builds_total", `outcome="published"`); builds >= n {
 		t.Errorf("%v builds ran for %d uploads", builds, n)
 	}
 }

@@ -1,5 +1,5 @@
 import { Component, computed, inject, input, linkedSignal, output, resource, signal, viewChild } from '@angular/core';
-import { DebApi, DebIndexState } from '../../api/deb-api';
+import { IndexState, IndexStateApi } from '../../api/index-state-api';
 import { ApiError } from '../../api/problem';
 import {
   Repository,
@@ -32,16 +32,16 @@ export interface MemberRelease {
 }
 
 /**
- * The release dates of a virtual Debian repository's members, by member, from its index state (R-DEB-014, H-727): for each remote member
- * the `Date` of each suite's release the last build merged, in the order of the suites, so that a member frozen on an old release is
- * seen. A local member has none.
+ * The release dates of a virtual Debian repository's members, by member, from its index state (R-API-090, R-DEB-014, H-727): for each
+ * remote member the `Date` of each suite's release the last build merged, in the order of the suites, so that a member frozen on an old
+ * release is seen. A local member has none.
  */
-export function releasesByMember(state: DebIndexState | null | undefined): ReadonlyMap<string, readonly MemberRelease[]> {
+export function releasesByMember(state: IndexState | null | undefined): ReadonlyMap<string, readonly MemberRelease[]> {
   const out = new Map<string, MemberRelease[]>();
-  for (const s of state?.suites ?? []) {
-    for (const r of s.memberReleases ?? []) {
+  for (const u of state?.units ?? []) {
+    for (const r of u.deb?.memberReleases ?? []) {
       const list = out.get(r.member) ?? [];
-      list.push({ suite: s.distribution, date: r.date });
+      list.push({ suite: u.unit, date: r.date });
       out.set(r.member, list);
     }
   }
@@ -119,7 +119,7 @@ export function placeholderDecisionText(state: 'switched-off' | 'not-switched-on
 })
 export class VirtualMembers {
   private readonly api = inject(RepositoriesApi);
-  private readonly deb = inject(DebApi);
+  private readonly index = inject(IndexStateApi);
 
   /** The stored repository; a new one (after a save or a reload) is the new baseline. */
   readonly repo = input.required<Repository>();
@@ -252,9 +252,9 @@ export class VirtualMembers {
   }
 
   /** The index state; a caller who may not read the repository's indexes is shown no dates, which is no failure. */
-  private async readDebState(ref: string): Promise<DebIndexState | null> {
+  private async readDebState(ref: string): Promise<IndexState | null> {
     try {
-      return await this.deb.indexState(ref);
+      return await this.index.state(ref);
     } catch (e) {
       if (e instanceof ApiError && e.status === 403) return null;
       throw e;

@@ -11,6 +11,7 @@ import (
 	debformat "github.com/guided-traffic/quader/internal/formats/deb"
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/packages"
 	"github.com/guided-traffic/quader/internal/vuln/runtimeeol"
 	vulnstore "github.com/guided-traffic/quader/internal/vuln/store"
@@ -19,26 +20,46 @@ import (
 // debAPI is the services of the Debian operations of the management API (wire_deb_api.go). Without a database or without the Debian
 // data port the member stays nil and its operation answers 503.
 func (a *App) debAPI() v1.DebServices {
-	db := a.database()
-	if db == nil {
-		return v1.DebServices{}
-	}
-	b := part[formatPortsArea](a.parts).bindings
-	if b == nil {
-		return v1.DebServices{}
-	}
-	st, ok := b.Get(debformat.ID).(debformat.Store)
+	st, db, ok := a.debStore()
 	if !ok {
 		return v1.DebServices{}
 	}
-	vs := vulnstore.NewAPI(db)
-	lines := func(ctx context.Context) (map[string][]runtimeeol.Line, error) {
-		return vs.RuntimeLines(ctx, []string{runtimeeol.ProductDebian, runtimeeol.ProductUbuntu})
-	}
-	return v1.DebServices{Coordinates: debCoordinates{st: st, run: db}, Index: debIndex{st: st, max: a.cfg.Deb.IndexWaitMax, lines: lines, now: time.Now}}
+	return v1.DebServices{Coordinates: debCoordinates{st: st, run: db}}
 }
 
-// debIndex reads the index state of a local repository (R-DEB-014), each suite with the release its codename names (Q-VULN-340).
+// debStore is the Debian data port and the database, false on a replica without either.
+func (a *App) debStore() (debformat.Store, *postgres.DB, bool) {
+	db := a.database()
+	if db == nil {
+		return nil, nil, false
+	}
+	b := part[formatPortsArea](a.parts).bindings
+	if b == nil {
+		return nil, nil, false
+	}
+	st, ok := b.Get(debformat.ID).(debformat.Store)
+	return st, db, ok
+}
+
+// indexStates are the index state reads of the formats that build their index, by format (R-API-090); empty on a replica without the
+// data ports, where the read answers 503.
+func (a *App) indexStates() map[string]v1.IndexStateService {
+	out := map[string]v1.IndexStateService{}
+	if st, db, ok := a.debStore(); ok {
+		vs := vulnstore.NewAPI(db)
+		lines := func(ctx context.Context) (map[string][]runtimeeol.Line, error) {
+			return vs.RuntimeLines(ctx, []string{runtimeeol.ProductDebian, runtimeeol.ProductUbuntu})
+		}
+		out[string(debformat.ID)] = debIndex{st: st, max: a.cfg.Deb.IndexWaitMax, lines: lines, now: time.Now}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+// debIndex reads the index state of a local or virtual Debian repository (R-DEB-014, R-API-090): each suite is a unit, with the
+// release its codename names (Q-VULN-340).
 type debIndex struct {
 	st  debformat.Store
 	max time.Duration
@@ -47,18 +68,19 @@ type debIndex struct {
 	now   func() time.Time
 }
 
-var _ v1.DebIndexService = debIndex{}
+var _ v1.IndexStateService = debIndex{}
 
-func stateOf(s rows.Suite) v1.DebSuiteState {
-	return v1.DebSuiteState{
-		Suite: s.Suite, ChangeSeq: s.ChangeSeq, PublishedSeq: s.BuiltSeq, Generation: s.Generation, ReleaseDate: s.ReleaseDate,
-		State: s.State, Reason: s.Reason, SignedBy: s.SignedBy, MergedDates: s.MergedDates, Components: s.Components,
+func stateOf(s rows.Suite) v1.IndexUnitState {
+	return v1.IndexUnitState{
+		Unit: s.Suite, ChangeSeq: s.ChangeSeq, PublishedSeq: s.BuiltSeq, Generation: s.Generation, PublishedAt: s.ReleaseDate,
+		State: s.State, Reason: s.Reason, SignedBy: s.SignedBy,
+		Deb: &v1.DebUnitFacts{MergedDates: s.MergedDates, Components: s.Components},
 	}
 }
 
 // State lists the suites of the repository, each with the release its codename names, judged on the server's day (Q-VULN-340). The lines
 // are read only when a suite's name can be a codename.
-func (d debIndex) State(ctx context.Context, repoID int64) ([]v1.DebSuiteState, error) {
+func (d debIndex) State(ctx context.Context, repoID int64) ([]v1.IndexUnitState, error) {
 	list, err := d.st.Suites(ctx, repoID)
 	if err != nil {
 		return nil, err
@@ -69,11 +91,11 @@ func (d debIndex) State(ctx context.Context, repoID int64) ([]v1.DebSuiteState, 
 			return nil, err
 		}
 	}
-	out := make([]v1.DebSuiteState, 0, len(list))
+	out := make([]v1.IndexUnitState, 0, len(list))
 	for _, s := range list {
 		st := stateOf(s)
 		if v, ok := runtimeeol.SuiteVerdict(s.Suite, lines, d.now()); ok {
-			st.Release = &v
+			st.Deb.Release = &v
 		}
 		out = append(out, st)
 	}
@@ -81,7 +103,7 @@ func (d debIndex) State(ctx context.Context, repoID int64) ([]v1.DebSuiteState, 
 }
 
 // Wait waits for the suite's published number without holding a transaction.
-func (d debIndex) Wait(ctx context.Context, repoID int64, suite string, seq int64, max time.Duration) (v1.DebSuiteState, bool, error) {
+func (d debIndex) Wait(ctx context.Context, repoID int64, suite string, seq int64, max time.Duration) (v1.IndexUnitState, bool, error) {
 	s, found, err := d.st.WaitPublished(ctx, repoID, suite, seq, max)
 	return stateOf(s), found, err
 }

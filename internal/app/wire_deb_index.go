@@ -4,8 +4,6 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/prometheus/client_golang/prometheus"
-
 	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
 	"github.com/guided-traffic/quader/internal/formats"
 	debformat "github.com/guided-traffic/quader/internal/formats/deb"
@@ -25,12 +23,7 @@ func (a *App) startDebIndexer(ports map[formats.ID]any) {
 	if !ok {
 		return
 	}
-	m := a.tele.metrics
-	obs := debObserver{
-		builds:  m.NewCounterVec("quader_deb_index_builds_total", "Builds of the indexes of a Debian suite by outcome (R-DEB-033).", "class", "outcome"),
-		seconds: m.NewHistogramVec("quader_deb_index_build_seconds", "Duration of the build of a Debian suite's indexes (R-DEB-033).", debBuildBuckets(), "class"),
-		delay:   m.NewHistogramVec("quader_deb_index_delay_seconds", "From the first change a published Debian generation covers to its commit (R-DEB-010, R-DEB-033).", debDelayBuckets(), "class"),
-	}
+	obs := a.indexObserver(debformat.ID)
 	remote, _ := a.debRemote.get()
 	a.debIndexer.set(&debdata.Indexer{
 		Observe: obs, Remote: remote, Virtual: debVirtualRepos{a: a, st: st}, Local: debMemberIndexes{a: a},
@@ -104,26 +97,4 @@ func containsString(list []string, s string) bool {
 		}
 	}
 	return false
-}
-
-// The buckets of the build metrics: a build takes from milliseconds to a minute, and the delay is the index delay (1 s to 60 s) plus a build.
-func debBuildBuckets() []float64 { return []float64{0.01, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60} }
-
-func debDelayBuckets() []float64 { return []float64{0.5, 1, 2, 3, 4, 5, 7, 10, 15, 30, 60, 120} }
-
-// debObserver records the measurements of the index builds (R-DEB-033), labelled with the class of the repository.
-type debObserver struct {
-	builds         *prometheus.CounterVec
-	seconds, delay *prometheus.HistogramVec
-}
-
-func (o debObserver) Build(class, outcome string, seconds float64) {
-	o.builds.WithLabelValues(class, outcome).Inc()
-	if outcome != debdata.OutcomeUnchanged {
-		o.seconds.WithLabelValues(class).Observe(seconds)
-	}
-}
-
-func (o debObserver) Delay(class string, seconds float64) {
-	o.delay.WithLabelValues(class).Observe(seconds)
 }

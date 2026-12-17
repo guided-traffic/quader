@@ -14,6 +14,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats/deb/index"
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
+	"github.com/guided-traffic/quader/internal/formats/indexbuild"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -81,17 +82,11 @@ type Indexer struct {
 	BeforeCommit func(suite string) error
 }
 
-// The outcomes of a build of a suite (R-DEB-033).
-const (
-	OutcomePublished = "published"
-	OutcomeUnchanged = "unchanged"
-	OutcomeFailed    = "failed"
-)
-
-// Observer receives what the metrics of R-DEB-033 count: quader_deb_index_builds_total, quader_deb_index_build_seconds and
-// quader_deb_index_delay_seconds, each labelled with the class of the repository (local or virtual).
+// Observer receives what the shared metrics of the index builds count (R-REPO-081, R-DEB-033): quader_index_builds_total,
+// quader_index_build_seconds and quader_index_delay_seconds, which the composition root labels with the format and each call with the
+// class of the repository (local or virtual).
 type Observer interface {
-	// Build is one build of one suite of a repository of class and its outcome; Seconds the time it took.
+	// Build is one build of one suite of a repository of class and its outcome (indexbuild.Outcome*); Seconds the time it took.
 	Build(class, outcome string, seconds float64)
 	// Delay is the time from the first change a published generation covers to its commit.
 	Delay(class string, seconds float64)
@@ -191,7 +186,7 @@ func (x *Indexer) Build(ctx context.Context, repoID int64, args IndexJobArgs) er
 	in, err := x.snapshotInputs(ctx, repoID, args.Full)
 	if err != nil || len(in.Suites) == 0 {
 		if err == nil {
-			x.built(repo.Ref.Class, OutcomeUnchanged, time.Now())
+			x.built(repo.Ref.Class, indexbuild.OutcomeUnchanged, time.Now())
 		}
 		return err
 	}
@@ -273,7 +268,7 @@ func earliestOf(keys []*openpgp.Key) time.Time {
 // (Q-DEB-30). The wait holds no transaction.
 func (x *Indexer) chooseDate(ctx context.Context, now time.Time, previous *time.Time, earliest time.Time) (time.Time, error) {
 	for i := 0; i < maxDateWaits; i++ {
-		date, wait := index.PickDate(now, previous, earliest)
+		date, wait := indexbuild.PickDate(now, previous, earliest)
 		if wait <= 0 {
 			return date, nil
 		}
@@ -299,10 +294,10 @@ func componentsOf(files map[string]string) []string {
 	return out
 }
 
-func generationsOf(rs []rows.GenerationRow) []index.Generation {
-	out := make([]index.Generation, 0, len(rs)+1)
+func generationsOf(rs []rows.GenerationRow) []indexbuild.Generation {
+	out := make([]indexbuild.Generation, 0, len(rs)+1)
 	for _, g := range rs {
-		out = append(out, index.Generation{Number: g.Generation, Files: g.Files, SupersededAt: g.SupersededAt})
+		out = append(out, indexbuild.Generation{Number: g.Generation, Files: g.Files, SupersededAt: g.SupersededAt})
 	}
 	return out
 }
@@ -326,7 +321,7 @@ func generated(path string, body []byte, media string, at time.Time) items.Gener
 func (x *Indexer) buildSuite(ctx context.Context, repo IndexRepo, bs rows.BuildSuite, keys []*openpgp.Key, full bool) (string, error) {
 	outcome, err := x.publishSuite(ctx, repo, bs, keys, full)
 	if err != nil {
-		return OutcomeFailed, err
+		return indexbuild.OutcomeFailed, err
 	}
 	return outcome, nil
 }
@@ -334,7 +329,7 @@ func (x *Indexer) buildSuite(ctx context.Context, repo IndexRepo, bs rows.BuildS
 func (x *Indexer) publishSuite(ctx context.Context, repo IndexRepo, bs rows.BuildSuite, keys []*openpgp.Key, full bool) (string, error) {
 	suite := bs.Suite.Suite
 	gens := generationsOf(bs.Generations)
-	var current index.Generation
+	var current indexbuild.Generation
 	for _, g := range gens {
 		if g.SupersededAt == nil {
 			current = g
@@ -342,20 +337,20 @@ func (x *Indexer) publishSuite(ctx context.Context, repo IndexRepo, bs rows.Buil
 	}
 	pub := x.Publisher()
 	if pub == nil {
-		return OutcomeFailed, errors.New("deb: the publication port is not available on this replica")
+		return indexbuild.OutcomeFailed, errors.New("deb: the publication port is not available on this replica")
 	}
 	if len(bs.Entries) == 0 && full {
-		return OutcomePublished, x.dropSuite(ctx, pub, repo, bs.Suite, gens)
+		return indexbuild.OutcomePublished, x.dropSuite(ctx, pub, repo, bs.Suite, gens)
 	}
 	date, err := x.chooseDate(ctx, bs.Now, bs.Suite.ReleaseDate, earliestOf(keys))
 	if err != nil {
-		return OutcomeFailed, err
+		return indexbuild.OutcomeFailed, err
 	}
 	set := repo.Settings
 	set.Description = repo.Project + "/" + repo.Key + " " + suite
 	built, err := index.Build(suite, bs.Entries, componentsOf(current.Files), set, date)
 	if err != nil {
-		return OutcomeFailed, err
+		return indexbuild.OutcomeFailed, err
 	}
 	return x.publishBuilt(ctx, pub, repo, bs.Suite, bs.Generations, bs.Now, built, nil, date, keys, full, nil, bs.Suite.DirtySince, current.Files)
 }
@@ -374,13 +369,13 @@ func (x *Indexer) publishBuilt(ctx context.Context, pub items.Publisher, repo In
 	newFiles := make(map[string]string, len(built.Files))
 	files, err := signedSuite(prefix, "", built, keys, date, newFiles)
 	if err != nil {
-		return OutcomeFailed, err
+		return indexbuild.OutcomeFailed, err
 	}
 	var gone []repository.Cleaned
 	if cachedOnly != nil {
 		cached, err := signedSuite(prefix, index.CachedOnlyDir+"/", cachedOnly, keys, date, newFiles)
 		if err != nil {
-			return OutcomeFailed, err
+			return indexbuild.OutcomeFailed, err
 		}
 		files = append(files, cached...)
 	} else if hasCachedOnly(currentFiles) {
@@ -392,7 +387,7 @@ func (x *Indexer) publishBuilt(ctx context.Context, pub items.Publisher, repo In
 
 	// Retention runs here and nowhere else (Q-DEB-33): the generation this build replaces is superseded now, the new one is current.
 	next := row.Generation + 1
-	all := make([]index.Generation, 0, len(gens)+1)
+	all := make([]indexbuild.Generation, 0, len(gens)+1)
 	for _, g := range gens {
 		if g.SupersededAt == nil {
 			t := now
@@ -400,8 +395,8 @@ func (x *Indexer) publishBuilt(ctx context.Context, pub items.Publisher, repo In
 		}
 		all = append(all, g)
 	}
-	all = append(all, index.Generation{Number: next, Files: newFiles})
-	kept, dropped := index.Retain(all, now, x.ByHashKeep)
+	all = append(all, indexbuild.Generation{Number: next, Files: newFiles})
+	kept, dropped := indexbuild.Retain(all, now, x.ByHashKeep)
 	given := index.GivenUp(kept, dropped, currentFiles, newFiles)
 	remove := make([]repository.Cleaned, 0, len(given)+len(gone))
 	for _, p := range given {
@@ -418,7 +413,7 @@ func (x *Indexer) publishBuilt(ctx context.Context, pub items.Publisher, repo In
 	}
 	if x.BeforeCommit != nil {
 		if err := x.BeforeCommit(suite); err != nil {
-			return OutcomeFailed, err
+			return indexbuild.OutcomeFailed, err
 		}
 	}
 	err = pub.Publish(ctx, repo.Ref, files, remove, func(ctx context.Context, tx meta.Tx) error {
@@ -433,10 +428,10 @@ func (x *Indexer) publishBuilt(ctx context.Context, pub items.Publisher, repo In
 	})
 	if errors.Is(err, items.ErrSuperseded) {
 		x.log().Info("a newer build published the suite first", "repository", repo.Project+"/"+repo.Key, "suite", suite)
-		return OutcomeUnchanged, nil
+		return indexbuild.OutcomeUnchanged, nil
 	}
 	if err != nil {
-		return OutcomeFailed, err
+		return indexbuild.OutcomeFailed, err
 	}
 	if x.Observe != nil && dirty != nil {
 		if dbNow, nerr := x.databaseNow(ctx); nerr == nil {
@@ -446,7 +441,7 @@ func (x *Indexer) publishBuilt(ctx context.Context, pub items.Publisher, repo In
 	if repo.Ref.Class == classLocal {
 		x.triggerVirtuals(ctx, repo)
 	}
-	return OutcomePublished, nil
+	return indexbuild.OutcomePublished, nil
 }
 
 // releaseDocs are the release documents of a suite, relative to dists/<suite>/ (or to the cached-only index's directory below it).
@@ -488,7 +483,7 @@ func hasCachedOnly(files map[string]string) bool {
 }
 
 // dropSuite removes a suite that has no files from a full build: its generated items and its rows (R-DEB-014).
-func (x *Indexer) dropSuite(ctx context.Context, pub items.Publisher, repo IndexRepo, row rows.Suite, gens []index.Generation) error {
+func (x *Indexer) dropSuite(ctx context.Context, pub items.Publisher, repo IndexRepo, row rows.Suite, gens []indexbuild.Generation) error {
 	suite := row.Suite
 	prefix := "dists/" + suite + "/"
 	paths := map[string]bool{}

@@ -524,6 +524,9 @@ func (s *Server) ListFormats(w http.ResponseWriter, r *http.Request) {
 		// SigningKeys is Descriptor.SigningKeys: the kind and the rotation of the keys the format's local and virtual repositories sign
 		// their index with (R-REPO-080), so the repository page shows the keys' panel; null for a format that signs no index.
 		SigningKeys *gen.FormatSigningKeys `json:"signingKeys"`
+		// IndexState says whether the format builds its index in units whose state GET …/index reads (R-API-090): the composition
+		// root offers its read (Options.IndexStates), so the repository page shows the index panel.
+		IndexState bool `json:"indexState"`
 		// SettingsSchema is the JSON Schema of the format's settings member; null for
 		// a format without settings.
 		SettingsSchema json.RawMessage `json:"settingsSchema"`
@@ -551,6 +554,7 @@ func (s *Server) ListFormats(w http.ResponseWriter, r *http.Request) {
 			x.SettingsSchema = d.SettingsSchema
 		}
 		x.Mirror = mirrorFact(catalog.Default(), string(d.ID))
+		x.IndexState = s.o.IndexStates[string(d.ID)] != nil
 		if sk := d.SigningKeys; sk != nil {
 			x.SigningKeys = &gen.FormatSigningKeys{Kind: gen.FormatSigningKeysKind(sk.Kind), Rotation: gen.FormatSigningKeysRotation(sk.Rotation)}
 		}

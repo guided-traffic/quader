@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/deb/index"
 	"github.com/guided-traffic/quader/internal/formats/deb/release"
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
+	"github.com/guided-traffic/quader/internal/formats/indexbuild"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -293,28 +294,28 @@ func (x *Indexer) virtualSuite(ctx context.Context, vr VirtualRepo, in rows.Virt
 	_ = json.Unmarshal(vs.Suite.Inputs, &prev) //nolint:errcheck // inputs we wrote; an unreadable record is no record
 	pub := x.Publisher()
 	if pub == nil {
-		return OutcomeFailed, errors.New("deb: the publication port is not available on this replica")
+		return indexbuild.OutcomeFailed, errors.New("deb: the publication port is not available on this replica")
 	}
 	curr := virtualInputs{Members: map[string]memberRecord{}}
 	parts, validUntil, err := x.memberInputs(ctx, vr, in, suite, prev, &curr)
 	if err != nil {
-		return OutcomeFailed, err
+		return indexbuild.OutcomeFailed, err
 	}
 	archs := slices.DeleteFunc(slices.Clone(vr.Architectures), func(a string) bool { return a == index.All })
 	if err := x.stillHeld(ctx, vr, prev, &curr); err != nil {
-		return OutcomeFailed, err
+		return indexbuild.OutcomeFailed, err
 	}
 	signers := fingerprints(keys)
 	curr.Fingerprint = fingerprintOf(vr, suite, curr.Members, validUntil, signers)
 	raw, err := json.Marshal(curr)
 	if err != nil {
-		return OutcomeFailed, err
+		return indexbuild.OutcomeFailed, err
 	}
 	if !full && vs.Suite.Generation > 0 && prev.Fingerprint == curr.Fingerprint {
 		err := x.Store.virtualStore.o.DB.InTx(ctx, func(tx meta.Tx) error {
 			return x.Store.RecordCheck(ctx, tx, vr.Ref.ID, suite, raw, time.Now())
 		})
-		return OutcomeUnchanged, err
+		return indexbuild.OutcomeUnchanged, err
 	}
 
 	sm := &suiteMerge{
@@ -326,24 +327,24 @@ func (x *Indexer) virtualSuite(ctx context.Context, vr VirtualRepo, in rows.Virt
 	for _, comp := range vr.Components {
 		for _, arch := range append(slices.Clone(archs), index.All) {
 			if err := sm.index(ctx, comp, arch, &main, &cached); err != nil {
-				return OutcomeFailed, err
+				return indexbuild.OutcomeFailed, err
 			}
 		}
 	}
 	date, err := x.chooseDate(ctx, in.Now, vs.Suite.ReleaseDate, earliestOf(keys))
 	if err != nil {
-		return OutcomeFailed, err
+		return indexbuild.OutcomeFailed, err
 	}
 	set := vr.Settings
 	set.Description = vr.Project + "/" + vr.Key + " " + suite
 	built, err := index.Assemble(suite, archs, vr.Components, main.listed, main.files, set, date, validUntil)
 	if err != nil {
-		return OutcomeFailed, err
+		return indexbuild.OutcomeFailed, err
 	}
 	var cachedOnly *index.Suite
 	if sm.cachedOnly {
 		if cachedOnly, err = index.Assemble(suite, archs, vr.Components, cached.listed, cached.files, set, date, validUntil); err != nil {
-			return OutcomeFailed, err
+			return indexbuild.OutcomeFailed, err
 		}
 	}
 	// The record names the files this generation holds, so that the next check asks about them (stillHeld).
@@ -353,11 +354,11 @@ func (x *Indexer) virtualSuite(ctx context.Context, vr VirtualRepo, in rows.Virt
 	}
 	curr.Fingerprint = fingerprintOf(vr, suite, curr.Members, validUntil, signers)
 	if raw, err = json.Marshal(curr); err != nil {
-		return OutcomeFailed, err
+		return indexbuild.OutcomeFailed, err
 	}
 	repo := IndexRepo{Ref: vr.Ref, Project: vr.Project, Key: vr.Key, Settings: vr.Settings}
 	outcome, err := x.publishBuilt(ctx, pub, repo, vs.Suite, vs.Generations, in.Now, built, cachedOnly, date, keys, true, raw, nil, sm.current)
-	if err != nil || outcome != OutcomePublished {
+	if err != nil || outcome != indexbuild.OutcomePublished {
 		return outcome, err
 	}
 	x.enqueueParses(ctx, parts, base(archs, vr.Components))

@@ -1,16 +1,18 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
-import { DebApi, DebPublished, DebSuiteState } from '../../../api/deb-api';
+import { DebApi, DebPublished } from '../../../api/deb-api';
+import { IndexStateApi, IndexUnit } from '../../../api/index-state-api';
 import { ApiError } from '../../../api/problem';
 import { provideFakeApis } from '../../../api/testing/fakes';
 import { FakeDebApi } from '../../../api/testing/fakes-deb';
+import { FakeIndexStateApi } from '../../../api/testing/fakes-index-state';
 import { DIALOG_DATA, DialogRef } from '../../../shared/ui/dialog';
 import { expectAccessible, settle, text } from '../../../testing/screen';
 import { DebUploadData, DebUploadDialog, latestSuite } from './deb-upload-dialog';
 
 /** Opens the dialog as the repository's page opens it, with the in-memory fakes; `close` records its result. */
-async function open(setup?: (api: FakeDebApi) => void) {
+async function open(setup?: (api: FakeDebApi, index: FakeIndexStateApi) => void) {
   TestBed.resetTestingModule();
   const close = vi.fn();
   await TestBed.configureTestingModule({
@@ -23,7 +25,7 @@ async function open(setup?: (api: FakeDebApi) => void) {
     ],
   }).compileComponents();
   const api = TestBed.inject(DebApi) as FakeDebApi;
-  setup?.(api);
+  setup?.(api, TestBed.inject(IndexStateApi) as FakeIndexStateApi);
   const fixture = TestBed.createComponent(DebUploadDialog);
   await settle(fixture);
   const root = fixture.nativeElement as HTMLElement;
@@ -104,10 +106,10 @@ describe('Upload package of a Debian repository (R-DEB-006)', () => {
   });
 
   it('R-DEB-006 holds stable and main in an empty repository, and in one whose suites could not be read', async () => {
-    const empty = await open((api) => (api.index = { suites: [] }));
+    const empty = await open((_api, index) => (index.index = { units: [] }));
     expect(empty.field('distribution').value).toBe('stable');
     expect(empty.offered('components')).toEqual(['main']);
-    const failed = await open((api) => (api.failure = new ApiError(503, { code: 'unavailable', status: 503, detail: 'down' }, 'r-0')));
+    const failed = await open((_api, index) => (index.failure = new ApiError(503, { code: 'unavailable', status: 503, detail: 'down' }, 'r-0')));
     expect(failed.field('distribution').value).toBe('stable');
     expect(failed.offered('distributions')).toEqual([]);
   });
@@ -124,14 +126,14 @@ describe('Upload package of a Debian repository (R-DEB-006)', () => {
   });
 
   it('R-DEB-006 the suite a new dialog holds is the one published last, stable without one', () => {
-    const suite = (distribution: string, releaseDate: string | null): DebSuiteState => ({
-      distribution,
-      releaseDate,
+    const suite = (unit: string, publishedAt: string | null): IndexUnit => ({
+      unit,
+      publishedAt,
       changeSeq: 1,
       publishedSeq: 1,
       generation: 1,
       state: 'current',
-      components: [],
+      deb: { components: [] },
     });
     expect(latestSuite([suite('stable', '2026-11-08T10:00:00Z'), suite('testing', '2026-11-09T10:00:00Z'), suite('new', null)])).toBe('testing');
     expect(latestSuite([suite('new', null)])).toBe('stable');

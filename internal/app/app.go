@@ -121,6 +121,10 @@ type App struct {
 	// markup is the shared state of the replica's README renderers, built once by markupWork (wire_markup.go).
 	markup     *readme.Work
 	markupOnce sync.Once
+	// indexMx are the metrics of the index builds every format that builds its index shares, registered once by indexObserver
+	// (wire_index.go).
+	indexMx     indexMetrics
+	indexMxOnce sync.Once
 	// backupMx are the families of the backup lane on this replica's registry (wire_backup_gauges.go).
 	backupMx backupMetrics
 	// budget splits the margin after the server phase (shutdown.go); tests scale it.
@@ -815,6 +819,7 @@ func (a *App) apiOptions(doc *v1.Document, bastion v1.BastionServices, legal *le
 		ClientCertificates: a.clientCertificatesStore(),
 		ProxyOffline:       part[infra](a.parts).offline,
 		Deb:                a.debAPI(),
+		IndexStates:        a.indexStates(),
 		Resolution:         a.resolutionExplainer(),
 		// The imprint and the privacy notice of ui.legal, rendered once above (R-UI-225).
 		Legal: legal,

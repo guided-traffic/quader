@@ -37,15 +37,20 @@ func (e *env) dbNow() time.Time {
 	return time.Unix(e.st.Number(`SELECT extract(epoch from now())::bigint`), 0).UTC()
 }
 
+// suiteState is a suite as a unit of the shared index state (R-API-090); debFacts are its Debian member, promoted for the tests.
 type suiteState struct {
-	Distribution string `json:"distribution"`
+	Distribution string `json:"unit"`
 	ChangeSeq    int64  `json:"changeSeq"`
 	PublishedSeq int64  `json:"publishedSeq"`
 	Generation   int64  `json:"generation"`
-	ReleaseDate  string `json:"releaseDate"`
+	ReleaseDate  string `json:"publishedAt"`
 	State        string `json:"state"`
 	Reason       string `json:"reason"`
 	SignedBy     []string
+	debFacts     `json:"deb"`
+}
+
+type debFacts struct {
 	// Components are the components the published generation lists (Q-DEB-152).
 	Components []string `json:"components"`
 	// Release is the release the suite's codename names (Q-VULN-340).
@@ -58,14 +63,14 @@ type suiteState struct {
 // waitIndex reads the index state with waitFor until the suite published seq (R-DEB-014) and returns the suite's state.
 func (e *env) waitIndex(suite string, seq int64) suiteState {
 	e.t.Helper()
-	path := "/api/v1/projects/" + project + "/repositories/" + repo + "/deb/index?waitFor=" + suite + ":" + strconv.FormatInt(seq, 10)
+	path := "/api/v1/projects/" + project + "/repositories/" + repo + "/index?waitFor=" + suite + ":" + strconv.FormatInt(seq, 10)
 	for i := 0; i < 20; i++ {
 		a := e.st.Do(e.r, "GET", path, e.tokA, nil)
 		if a.Status != 200 {
 			e.t.Fatalf("index state = %d %s", a.Status, a.Body)
 		}
 		var body struct {
-			Suites []suiteState `json:"suites"`
+			Suites []suiteState `json:"units"`
 		}
 		if err := json.Unmarshal(a.Body, &body); err != nil {
 			e.t.Fatal(err)
@@ -347,11 +352,11 @@ func TestR_DEB_014_WaitForAnswersAfterTheMaximum(t *testing.T) {
 	a := e.mustUpload(e.tokA, "hello_2.10-3_amd64.deb", build(t, "hello", "2.10-3", nil), 201, []string{"stable"})
 	st := e.waitIndex("stable", seqOf(e, a, "stable"))
 	start := time.Now()
-	r := e.st.Do(e.r, "GET", "/api/v1/projects/"+project+"/repositories/"+repo+"/deb/index?waitFor=stable:"+strconv.FormatInt(st.PublishedSeq+1000, 10), e.tokA, nil)
+	r := e.st.Do(e.r, "GET", "/api/v1/projects/"+project+"/repositories/"+repo+"/index?waitFor=stable:"+strconv.FormatInt(st.PublishedSeq+1000, 10), e.tokA, nil)
 	if r.Status != 200 || time.Since(start) < time.Second || time.Since(start) > 10*time.Second {
 		t.Errorf("a wait for a number nothing reaches: %d after %s", r.Status, time.Since(start))
 	}
-	if bad := e.st.Do(e.r, "GET", "/api/v1/projects/"+project+"/repositories/"+repo+"/deb/index?waitFor=stable", e.tokA, nil); bad.Status != 422 && bad.Status != 400 {
+	if bad := e.st.Do(e.r, "GET", "/api/v1/projects/"+project+"/repositories/"+repo+"/index?waitFor=stable", e.tokA, nil); bad.Status != 422 && bad.Status != 400 {
 		t.Errorf("a malformed waitFor = %d", bad.Status)
 	}
 }

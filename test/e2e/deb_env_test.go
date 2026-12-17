@@ -221,9 +221,9 @@ func uploadSeq(t testing.TB, body []byte, suite string) int64 {
 
 // ── the index state and the signing keys ─────────────────────────────────────
 
-// debSuiteState is one suite of the index state (R-DEB-014).
+// debSuiteState is one suite of the index state (R-DEB-014, R-API-090).
 type debSuiteState struct {
-	Distribution string   `json:"distribution"`
+	Distribution string   `json:"unit"`
 	ChangeSeq    int64    `json:"changeSeq"`
 	PublishedSeq int64    `json:"publishedSeq"`
 	Generation   int64    `json:"generation"`
@@ -234,13 +234,13 @@ type debSuiteState struct {
 // indexState reads the state of a suite; waitFor is the "<suite>:<changeSeq>" the read waits for (empty: no wait).
 func (fx *debFixture) indexState(t testing.TB, key, suite string, waitFor int64) debSuiteState {
 	t.Helper()
-	path := repoAPI(key) + "/deb/index"
+	path := repoAPI(key) + "/index"
 	if waitFor > 0 {
 		path += fmt.Sprintf("?waitFor=%s:%d", suite, waitFor)
 	}
 	r := fx.adm.get(path).want(t, "index state of "+key, 200)
 	var s struct {
-		Suites []debSuiteState `json:"suites"`
+		Suites []debSuiteState `json:"units"`
 	}
 	r.JSON(t, &s)
 	for _, x := range s.Suites {

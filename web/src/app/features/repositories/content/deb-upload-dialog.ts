@@ -1,6 +1,7 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { DebApi, DebPublished, DebSuiteState } from '../../../api/deb-api';
+import { DebApi, DebPublished } from '../../../api/deb-api';
+import { IndexStateApi, IndexUnit } from '../../../api/index-state-api';
 import { ApiError } from '../../../api/problem';
 import { splitRef } from '../../../api/repositories-api';
 import { asFailure } from '../../../core/http/failure';
@@ -35,13 +36,13 @@ export function namesOf(field: string): string[] {
  * The suite a new dialog holds (Q-DEB-152): the one published last, where the repository's uploads went most recently; the first by
  * name among those of one time; `stable` in a repository without a published suite.
  */
-export function latestSuite(suites: readonly DebSuiteState[]): string {
-  let best: DebSuiteState | null = null;
+export function latestSuite(suites: readonly IndexUnit[]): string {
+  let best: IndexUnit | null = null;
   for (const s of suites) {
-    if (!s.releaseDate) continue;
-    if (!best || s.releaseDate > best.releaseDate!) best = s;
+    if (!s.publishedAt) continue;
+    if (!best || s.publishedAt > best.publishedAt!) best = s;
   }
-  return best?.distribution ?? DEFAULT_DISTRIBUTION;
+  return best?.unit ?? DEFAULT_DISTRIBUTION;
 }
 
 /**
@@ -122,8 +123,8 @@ export function latestSuite(suites: readonly DebSuiteState[]): string {
                 (input)="distribution.set($any($event.target).value)"
               />
               <datalist id="deb-upload-distributions">
-                @for (s of suites(); track s.distribution) {
-                  <option [value]="s.distribution"></option>
+                @for (s of suites(); track s.unit) {
+                  <option [value]="s.unit"></option>
                 }
               </datalist>
             </div>
@@ -256,16 +257,17 @@ export class DebUploadDialog {
   protected readonly data = inject<DebUploadData>(DIALOG_DATA);
   private readonly ref = inject<DialogRef<boolean, DebUploadDialog>>(DialogRef);
   private readonly api = inject(DebApi);
+  private readonly index = inject(IndexStateApi);
 
   protected readonly file = signal<File | null>(null);
   /** The repository's suites as the index state names them; null while they load, empty when there are none or the read failed. */
-  protected readonly suites = signal<readonly DebSuiteState[] | null>(null);
+  protected readonly suites = signal<readonly IndexUnit[] | null>(null);
   protected readonly distribution = signal(DEFAULT_DISTRIBUTION);
   protected readonly component = signal(DEFAULT_COMPONENT);
   /** The components the chosen suites list, each once and by name, with `main`, the one a new dialog holds. */
   protected readonly components = computed(() => {
     const chosen = namesOf(this.distribution());
-    const listed = new Set((this.suites() ?? []).filter((s) => chosen.includes(s.distribution)).flatMap((s) => s.components));
+    const listed = new Set((this.suites() ?? []).filter((s) => chosen.includes(s.unit)).flatMap((s) => s.deb?.components ?? []));
     listed.add(DEFAULT_COMPONENT);
     return [...listed].sort();
   });
@@ -300,9 +302,9 @@ export class DebUploadDialog {
   /** The suites to offer and the one the field holds. A read that fails leaves `stable` and no offers: the upload does not need them. */
   private async loadSuites(): Promise<void> {
     try {
-      const state = await this.api.indexState(this.data.repository);
-      this.distribution.set(latestSuite(state.suites));
-      this.suites.set(state.suites);
+      const state = await this.index.state(this.data.repository);
+      this.distribution.set(latestSuite(state.units));
+      this.suites.set(state.units);
     } catch {
       this.suites.set([]);
     }

@@ -51,7 +51,7 @@ import { PageHeader } from '../../shared/ui/page-header';
 import { VisibilityIcon, VisibilityLevel } from '../../shared/ui/visibility-level';
 import { AnsibleImportTasks } from './ansible-import-tasks';
 import { AnsibleTombstones } from './ansible-tombstones';
-import { DebIndexStatePanel } from './deb-index-state';
+import { RepositoryIndexState } from './repository-index-state';
 import { PackageReindexPanel, ReindexFormat } from './package-reindex';
 import { RemoteCacheInvalidation, RemoteCacheSection } from './remote-cache';
 import { RepositorySigningKeys } from './repository-signing-keys';
@@ -108,7 +108,7 @@ import { RepositoryPropertySets } from '../property-sets/repository-property-set
 // <<< T-24 delivery
 
 /** The closed sections whose content loads when it is first opened (a list read from the server). */
-type LazySection = 'signing-keys' | 'deb-index' | 'ansible-imports' | 'ansible-tombstones' | 'service-accounts';
+type LazySection = 'signing-keys' | 'index-state' | 'ansible-imports' | 'ansible-tombstones' | 'service-accounts';
 
 /**
  * The members of a format's settings that act only on what a remote downloads ahead (Q-REPO-596): Hugging Face's files of a commit and
@@ -156,7 +156,7 @@ const OTHER_SECTION: Readonly<Record<string, string>> = {
     AnsibleTombstones,
     TimePipe,
     TechnicalDetails,
-    DebIndexStatePanel,
+    RepositoryIndexState,
     PackageReindexPanel,
     RepositorySigningKeys,
     DebUpstreamKeys,
@@ -397,9 +397,14 @@ export class RepositoryDetail implements HasUnsavedChanges {
    * The indexes: a local or virtual Debian repository (R-DEB-014), in the settings or, for a holder of `manage`, the consumer view
    * (`consumerPanels`).
    */
-  protected readonly debSection = computed(() => {
+  /**
+   * The index: a local or virtual repository of a format that builds its index (R-UI-291, R-API-090), in the settings or, for a holder of
+   * `manage`, the consumer view; the format, whose words name the units, or `null` for a repository without an index.
+   */
+  protected readonly indexFormat = computed(() => {
     const repo = this.stored() ?? this.consumer();
-    return repo?.format === 'deb' && repo.class !== 'remote';
+    const format = (valueOf(this.formats) ?? []).find((f) => f.name === repo?.format);
+    return format?.indexState && repo?.class !== 'remote' ? format : null;
   });
   /**
    * The signing keys: a local or virtual repository of a format that declares keys (R-UI-290, R-REPO-080), in the settings or, for a
@@ -467,7 +472,7 @@ export class RepositoryDetail implements HasUnsavedChanges {
   private readonly manageRight = resource({
     params: () =>
       this.keysFormat() !== null ||
-      this.debSection() ||
+      this.indexFormat() !== null ||
       this.reindexFormat() !== null ||
       this.cacheInvalidationSection() ||
       this.ansibleTombstonesSection() ||
@@ -509,7 +514,7 @@ export class RepositoryDetail implements HasUnsavedChanges {
       (this.ansibleImportsSection() ||
         (this.manages() &&
           (this.keysFormat() !== null ||
-            this.debSection() ||
+            this.indexFormat() !== null ||
             this.reindexFormat() !== null ||
             this.cacheInvalidationSection() ||
             this.ansibleTombstonesSection() ||

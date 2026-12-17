@@ -87,22 +87,24 @@ type memberRelease struct {
 // memberReleases reads the release dates the index state names for a suite's members; has is false when the answer names none.
 func (e *venv) memberReleases(repo, suite, token string) (list []memberRelease, has bool) {
 	e.t.Helper()
-	a := e.st.Do(e.r, "GET", "/api/v1/projects/"+project+"/repositories/"+repo+"/deb/index", token, nil)
+	a := e.st.Do(e.r, "GET", "/api/v1/projects/"+project+"/repositories/"+repo+"/index", token, nil)
 	if a.Status != 200 {
 		e.t.Fatalf("index state of %s = %d %s", repo, a.Status, a.Body)
 	}
 	var body struct {
 		Suites []struct {
-			Distribution   string           `json:"distribution"`
-			MemberReleases *[]memberRelease `json:"memberReleases"`
-		} `json:"suites"`
+			Distribution string `json:"unit"`
+			Deb          struct {
+				MemberReleases *[]memberRelease `json:"memberReleases"`
+			} `json:"deb"`
+		} `json:"units"`
 	}
 	if err := json.Unmarshal(a.Body, &body); err != nil {
 		e.t.Fatal(err)
 	}
 	for _, s := range body.Suites {
-		if s.Distribution == suite && s.MemberReleases != nil {
-			return *s.MemberReleases, true
+		if s.Distribution == suite && s.Deb.MemberReleases != nil {
+			return *s.Deb.MemberReleases, true
 		}
 	}
 	return nil, false

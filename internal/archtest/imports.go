@@ -243,6 +243,9 @@ func formatAllowed() []string {
 		// The rules of the Maven 2 layout, leaves: the Maven format reads its paths and versions with them, and a generic repository
 		// whose generic.moduleLayout is maven its modules (formats/generic.md R-GENERIC-012, ADR-523).
 		"internal/formats/maven2/version", "internal/formats/maven2/layout",
+		// The rules every format that builds its index shares, a leaf: a format's index renderer dates and retains its generations
+		// with them (repositories-and-proxy.md R-REPO-081).
+		"internal/formats/indexbuild",
 	}
 }
 

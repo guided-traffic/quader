@@ -1761,7 +1761,11 @@ type FormatDescriptor struct {
 	DefaultMetadataTtlSeconds *int    `json:"defaultMetadataTtlSeconds"`
 	DefaultNotFoundTtlSeconds *int    `json:"defaultNotFoundTtlSeconds"`
 	DisplayName               *string `json:"displayName,omitempty"`
-	Layout                    string  `json:"layout"`
+
+	// IndexState Whether the format builds the index of its local and virtual repositories in units (a Debian suite, an RPM root) whose state
+	// `getIndexState` reads (R-API-090, R-REPO-081). The repository page shows the index panel for such a repository.
+	IndexState bool   `json:"indexState"`
+	Layout     string `json:"layout"`
 
 	// Mirror Whether a remote repository of this format can run in mode `mirror` (R-REPO-050): its remote adapter can discover the
 	// packages of its upstream. `false` for a format that cannot; `mode: mirror` on it answers `422 not_applicable`.

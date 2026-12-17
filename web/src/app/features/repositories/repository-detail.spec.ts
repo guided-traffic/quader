@@ -13,10 +13,10 @@ import {
 } from '../../api/testing/fakes-catalog';
 import { AnsibleApi } from '../../api/ansible-api';
 import { FakeAnsibleApi } from '../../api/testing/fakes-ansible';
-import { DebApi } from '../../api/deb-api';
 import { SessionApi } from '../../api/session-api';
 import { FakeSessionApi } from '../../api/testing/fakes';
-import { FakeDebApi } from '../../api/testing/fakes-deb';
+import { IndexStateApi } from '../../api/index-state-api';
+import { FakeIndexStateApi } from '../../api/testing/fakes-index-state';
 import { FakeSigningKeysApi } from '../../api/testing/fakes-signing-keys';
 import { SigningKeysApi } from '../../api/signing-keys-api';
 import { ProjectsApi } from '../../api/projects-api';
@@ -543,10 +543,10 @@ describe('Repository edit form', () => {
       // The key is named by its creation; its fingerprint stands behind its button (R-UI-283).
       expect(text(r.root)).toContain('01.11.2026 09:00:00');
       expect((r.get(SigningKeysApi) as FakeSigningKeysApi).calls).toContain('list');
-      const api = r.get(DebApi) as FakeDebApi;
-      expect(api.calls).not.toContain('indexState');
+      const api = r.get(IndexStateApi) as FakeIndexStateApi;
+      expect(api.calls).not.toContain('state');
       await openTab(r, 'Index');
-      expect(api.calls).toContain('indexState');
+      expect(api.calls).toContain('state');
       expect(text(r.root)).toContain('Waiting for a build');
       await expectAccessible(r.root);
     });
@@ -598,7 +598,7 @@ describe('Repository edit form', () => {
       const reader = await consumerOf(false);
       expect(text(reader.root)).toContain('You may use this repository but not read or change its configuration.');
       expect(tabNames(reader)).toEqual([]);
-      expect((reader.get(DebApi) as FakeDebApi).calls).toEqual([]);
+      expect((reader.get(IndexStateApi) as FakeIndexStateApi).calls).toEqual([]);
       expect((reader.get(SigningKeysApi) as FakeSigningKeysApi).calls).toEqual([]);
     });
 

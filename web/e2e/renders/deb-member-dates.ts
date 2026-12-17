@@ -31,7 +31,7 @@ export async function* debMemberDates(page: Page): AsyncGenerator<string> {
   const now = Date.now();
   const base = `/api/v1/projects/${otherProject}/repositories/apt`;
   const repo = (url: URL): boolean => url.pathname === base;
-  const index = (url: URL): boolean => url.pathname === `${base}/deb/index`;
+  const index = (url: URL): boolean => url.pathname === `${base}/index`;
   const list = (url: URL): boolean => url.pathname === '/api/v1/repositories';
   const members = [longDebKey, 'debian', frozenKey];
   await page.route(repo, (route) =>
@@ -47,19 +47,18 @@ export async function* debMemberDates(page: Page): AsyncGenerator<string> {
       return debian ? { ...body, items: [...items, { ...debian, key: frozenKey, description: 'security.debian.org, cached.' }] } : body;
     }),
   );
-  const suite = (distribution: string, generation: number, members: readonly [string, number][]): Schema<'DebIndexState'>['suites'][number] => ({
-    distribution,
-    components: ['main', 'contrib'],
+  const suite = (unit: string, generation: number, members: readonly [string, number][]): Schema<'IndexUnit'> => ({
+    unit,
     changeSeq: 0,
     publishedSeq: 0,
     generation,
-    releaseDate: before(now, 1),
+    publishedAt: before(now, 1),
     state: 'current',
     signedBy: ['3F2A0000000000000000000000000000000090C0'],
-    memberReleases: members.map(([member, hours]) => ({ member, date: before(now, hours) })),
+    deb: { components: ['main', 'contrib'], memberReleases: members.map(([member, hours]) => ({ member, date: before(now, hours) })) },
   });
   const state = {
-    suites: [
+    units: [
       suite('stable', 41, [
         ['debian', 3],
         [frozenKey, 14 * 24],
@@ -67,7 +66,7 @@ export async function* debMemberDates(page: Page): AsyncGenerator<string> {
       suite('testing', 17, [['debian', 2 * 24]]),
     ],
   };
-  await page.route(index, (route) => answer<'DebIndexState'>(route, state));
+  await page.route(index, (route) => answer<'IndexState'>(route, state));
   const answered = page.waitForResponse((res) => index(new URL(res.url())));
   await page.reload();
   await answered;
