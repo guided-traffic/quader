@@ -64,11 +64,13 @@ td.level-cell {
   }
 
   // A 32 px control centred on the row's line by the line rule (R-UI-175); its icon is centred on the select inside it. Apart, the
-  // icon stood on the line's top and the select on its middle, 8 px apart in a stacked row.
+  // icon stood on the line's top and the select on its middle, 8 px apart in a stacked row. The box is a control's height itself, not
+  // its select's: WebKit's native select is shorter, and the box it gave stood 5 px above the line with the icon in it.
   > .level-control {
     display: inline-flex;
     align-items: center;
     gap: var(--quader-space-1);
+    block-size: var(--quader-control-height);
     vertical-align: top;
     margin-block: calc((var(--quader-line) - var(--quader-control-height)) / 2);
   }
