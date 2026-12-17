@@ -962,11 +962,12 @@ Priority: **P1** · Covers: PKG-DOCKER-033, PKG-DOCKER-038, PKG-OCI-003
   each preset names the hosts that receive credentials (`catalog.UpstreamPreset.ExtraHosts`, Q-OCI-13, Q-REPO-322).
 - **The upstream test** (R-REPO-024) requests `/v2/` at the root of the host: the path of `remote.url` is the namespace prefix of image names, not a
   base of the API ([Q-REPO-281](../repositories-and-proxy.md#q-repo-281--the-probe-of-the-registry-root-format-is-at-the-root-of-the-host)). A registry answers it `401` with a
-  Bearer challenge to a client with no token; that is reported as reachable, and the test reads the challenge's realm and asks the
+  Bearer challenge to a client with no token; that passes the stage HTTP, and the stage Credential reads the challenge's realm and asks the
   token service once without a scope for a typed credential, as R-REPO-064 says
   ([R-REPO-064](../repositories-and-proxy.md#r-repo-064--the-upstream-test-follows-a-token-handshake-and-names-the-token-service),
   [Q-REPO-325](../repositories-and-proxy.md#q-repo-325--the-upstream-test-runs-a-registrys-login-for-a-typed-credential)); with
-  `authMode: bearer` there is no handshake and the same answer means the stored token was refused (`authenticated: false`).
+  `authMode: bearer` there is no handshake and the same answer means the stored token was refused (the stage Credential fails with
+  `credential_refused`).
   A web page below `500` at `/v2/` gives the hint `oci_registry_expected` ([ADR-329](../../decisions.md#adr-329--the-upstream-test-asks-the-format-what-the-probes-answer-says-of-the-address)): the host is a website, not a
   registry's API (`https://docker.io/` answers one with `200`; Docker Hub's API is `https://registry-1.docker.io/`).
 - `authMode: bearer` sends the stored secret as a static bearer token and runs no handshake.

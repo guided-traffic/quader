@@ -626,7 +626,7 @@ page takes from the probed file's member, the member the host decides the probe 
 [handlers_virtual.go](../../../internal/formats/pypi/handlers_virtual.go)); unit
 `TestR_REPO_065_WhatAProbeOfPyPIIsThroughAVirtualRepository`. The hint (PY-7): `ProbeHint` of
 [probe_hint.go](../../../internal/formats/pypi/probe_hint.go), the code `pypi_simple_index_expected` of the API and its words
-(`upstream-test-words.ts`), unit `TestR_PYPI_014_TheHintNamesTheIndexURL`, the render `new-pypi-remote`. An HTML answer is a simple index
+(`connection-test-words.ts`), unit `TestR_PYPI_014_TheHintNamesTheIndexURL`, the render `new-pypi-remote`. An HTML answer is a simple index
 when it declares `pypi:repository-version` (PEP 629) or holds links and no script and no form; a JSON answer when it has `projects`.
 
 - **The preset** `pypi` (R-REPO-062): display name **PyPI**, `https://pypi.org/simple/`, `extraHosts` `files.pythonhosted.org` without the
@@ -635,7 +635,7 @@ when it declares `pypi:repository-version` (PEP 629) or holds links and no scrip
   (`maxProbeBody`, [probe.go](../../../internal/proxy/upstream/probe.go) [V]). The format's hint (`ProbeHinter`, ADR-329) says, for an
   answer of `text/html` without a simple index's anchors or JSON without `projects`, a sentence that names the address: "This is not a
   simple index; index URLs usually end in /simple/ (try https://pypi.org/simple/)", the URL with `simple/` appended when it does not end so.
-  The verdict stays the status's. The hint reads answers of `2xx`, `400` and `404`; a refusal, a limit and a server's failure say nothing
+  The hint fails the test's stage Format. The hint reads answers of `2xx`, `400` and `404`; a refusal, a limit and a server's failure say nothing
   of the address.
 - **The probe** (R-REPO-065, Q-PYPI-15): `HEAD` of `pypi.file.get`, "a HEAD of a distribution file". The project page and the
   `.metadata` are no probe: uv reads the core metadata of many candidate versions while it resolves [I], and each would start a download.

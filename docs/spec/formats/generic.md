@@ -796,7 +796,7 @@ result (`tryFile` of [upstream-settings.ts](../../../web/src/app/features/reposi
 - **The test** (R-REPO-024's `upstream-test` and `upstream-tests`) asks the URL itself: the format declares no probe resource, and no
   `hint`, since any folder is a valid address. Many file servers answer `403` or `404` to a folder; so the test of a format without
   package names takes an optional `path`, a file below the URL that the probe asks in its place
-  ([repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-546). Its verdict is R-REPO-024's, now about a file the person
+  ([repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-546). Its stages are R-REPO-024's, now about a file the person
   named.
 - **The account**: `authMode` `none`, `basic` or `bearer`, sent to the URL's origin and to `extraHosts` with `sendCredentials`
   (R-REPO-033, R-REPO-039). A redirect to another host (a CDN, an object store) is followed without the credential; the format restricts
@@ -813,7 +813,7 @@ result (`tryFile` of [upstream-settings.ts](../../../web/src/app/features/reposi
 Acceptance criteria:
 
 - Integration (`repository`, GN-P4): `POST …/upstream-tests` with `format: generic`, a stub URL whose folder answers `404` and `path:
-  "v1.2/tool.tar.gz"` answers the verdict `answered` and `probeUrl` ending in `/v1.2/tool.tar.gz`; the same
+  "v1.2/tool.tar.gz"` passes, with the stage HTTP's `request` ending in `/v1.2/tool.tar.gz` and the stage Format's fact `file`; the same
   `path` of an npm remote's test answers `422 not_applicable`.
 
 ### R-GENERIC-033 · Remote: private addresses only with an administrator's flag

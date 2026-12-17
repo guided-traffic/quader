@@ -92,7 +92,7 @@ pull`, `ollama push`, and every program that asks an Ollama server to pull).
 | Protocol base path | `/api/ollama/{project}/{key}/`: the routes of R-OLL-003 below `v2/`, for tools and tests |
 | The client's address | `<host>`: `/v2/` on a host bound to the repository (`catalog.Facts.BoundRegistry`, [endpoints.md](../endpoints.md) R-EP-022); a model is `<host>/<namespace>/<model>:<tag>` (Q-OLL-2) |
 | Upstream presets ([R-REPO-062](../repositories-and-proxy.md#r-repo-062--upstream-presets-of-a-format)) | Ollama (`ollama`, `https://registry.ollama.ai/`, the default); Hugging Face GGUF (`huggingface-gguf`, `https://huggingface.co/`); no extra hosts: R2 and the Hub's CDN, to which a blob is redirected, receive no credential (R-REPO-039) |
-| Upstream test | probe path `v2/`: any answer is reachable (R-REPO-024, Q-REPO-90); `registry.ollama.ai` answers it 404 [V-live]; a key is first used at a model that needs it |
+| Upstream test | probe path `v2/`; `registry.ollama.ai` answers it 404 [V-live], which fails the stage Format with `probe_not_found` ([H-3928](../repositories-and-proxy.md#h-3928--the-ollama-registrys-test-fails-its-stage-format)); a key is first used at a model that needs it |
 | Artifact limit of a new remote | `limits.maxArtifactBytes` 161,061,273,600, 150 GiB, the session bound's default (`DefaultMaxArtifactBytes`, Q-OLL-11) |
 | Pattern subject, package names | `name`: `<namespace>/<model>` in lower case (R-OLL-002) |
 | Settings | none |

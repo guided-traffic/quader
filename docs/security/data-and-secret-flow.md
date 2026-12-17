@@ -363,21 +363,22 @@ names.
 
 ## A connection test's result in the browser
 
-**Test connection** of a remote repository and of an upstream registry shows what the test learned and copies it as one text
-([Q-UI-1226](../spec/api-and-ui.md#q-ui-1226--a-tests-result-shows-what-it-learned-in-one-shared-component-with-copy-report)). Unlike a
-failed answer, these facts come from the server, which knows the repository's credential, so the server leaves it out
-([Q-REPO-489](../spec/repositories-and-proxy.md#q-repo-489--the-upstream-tests-answer-names-what-it-asked-and-what-came-back),
-`addressOf` of [probe.go](../../internal/proxy/upstream/probe.go), `answerBody` of
-[probe_body.go](../../internal/proxy/upstream/probe_body.go)):
+**Test connection** of a remote repository and of an upstream registry shows its stages and what each learned, and copies them as one
+text (R-UI-288, [Q-UI-1226](../spec/api-and-ui.md#q-ui-1226--a-tests-result-shows-what-it-learned-in-one-shared-component-with-copy-report)).
+Unlike a failed answer, these facts come from the server, which knows the repository's credential, so the server leaves it out
+([Q-REPO-628](../spec/repositories-and-proxy.md#q-repo-628--the-upstream-tests-answer-is-its-stages),
+`addressOf` of [probe.go](../../internal/proxy/upstream/probe.go), `credentialValues` and `encodedForms` of
+[probe_body.go](../../internal/proxy/upstream/probe_body.go), the exchange of [conntest.go](../../internal/outbound/conntest.go)):
 
 - **An address without its query and its user information**: the address the probe asked and the token service's realm. A signed
   address carries its credential in the query.
 - **How the credential went, never what it is**: `credential` is `none`, `basic` or `bearer`.
-- **The token service's status, never its body**: the body of a login's answer is the token.
-- **An upstream's error answer as text, with the credential replaced**: for a status from 400 on without a token service, at most
-  4,000 bytes of a textual answer, in which every value the server sent as the credential (the `Authorization` value, its token or
-  Base64 part, a Basic password) reads `[redacted]`; an upstream that echoes the request's headers shows none of it. A binary answer
-  gives its type and size only. The browser writes the text as a text node, never as markup.
+- **The token service's status, never its accepting body**: the body of a login's `200` is the token; a refusal shows its head and
+  first KiB.
+- **A failed stage's answer as text, with the credential replaced**: the answer's head and its first KiB, in which every value the
+  server sent as the credential (the `Authorization` value, its token or Base64 part, a Basic password, each also escaped and in
+  Base64-URL) reads `[redacted]`, and a body cut inside such a value loses its start; the head's credential headers read `[redacted]`.
+  The browser writes the text as a text node, never as markup.
 
 Who sees it: whoever may run the test, a holder of `repositories:write-config` or the project's Owner (R-AUTHZ-026), the same who may
 point the repository at that address. An egress refusal names the refused address and the rule (`egress_denied`), and an internal
@@ -607,8 +608,9 @@ credential that a future call of the UI sends in its query under a name the rule
 
 ### H-2000 · A credential an upstream returns in a form not foreseen is shown
 
-Stage: `answerBody` of [probe_body.go](../../internal/proxy/upstream/probe_body.go) (Q-REPO-489). Each value of the repository's
-credential is replaced verbatim, query-escaped, path-escaped and in Base64-URL, before the excerpt is cut to 4,000 bytes. Subject: the
+Stage: the exchange of an upstream test's failed stage (`encodedForms` of [probe_body.go](../../internal/proxy/upstream/probe_body.go),
+the recorder of [conntest.go](../../internal/outbound/conntest.go), Q-REPO-628). Each value of the repository's credential is replaced
+verbatim, query-escaped, path-escaped and in Base64-URL in the first KiB of the answer. Subject: the
 credential in a form not on that list: cut by a line break, in another encoding, or a token the upstream derived from it.
 
 - **Dormant.** No registry of the well-known ones echoes a request's headers in an error answer (not verified against each; the fakes

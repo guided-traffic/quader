@@ -8866,8 +8866,8 @@ creates a project.
 ### H-393 · A project administrator with `manageRepositories` probes the addresses the outbound rules allow
 
 This is [H-282](../security/egress.md#h-282--the-upstream-test-tells-its-caller-what-it-sees-of-an-address) for a second kind of caller. An Owner of a project creates remote repositories (Q-AUTHZ-173) and tests saved and unsaved upstream configurations
-(`POST /repositories/{key}/upstream-test`, `POST /upstream-tests`). The result names why a probe failed (`dns_error`,
-`connection_refused`, `timeout`, `egress_denied`, …), so the caller learns, one probe at a time, which hosts and ports
+(`POST /repositories/{key}/upstream-test`, `POST /upstream-tests`). Its stages name why a probe failed (`name_not_found`,
+`connection_refused`, `timeout`, `egress_denied`, …) and the addresses a name resolved to, so the caller learns, one probe at a time, which hosts and ports
 the installation's network reaches among those the address rules allow. The rules ([security/egress.md](../security/egress.md))
 apply to every remote, who created it; they are checked at connect time, and what they allow is reachable and measurable
 by a delegate. An installation that does not want this narrows the allow list or names few Owners when it creates a project.

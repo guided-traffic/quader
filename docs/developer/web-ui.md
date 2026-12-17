@@ -1343,15 +1343,14 @@ order:
   `credentialLine` names every host the credential goes to (`credentialHosts`: the URL's host and the further hosts with `sendCredentials`), joined with
   `Intl.ListFormat` of `LOCALE_ID`. An emptied URL of a format with presets shows the default preset's again once left (`leaveUrl`, R-UI-084).
 - *Test connection.* `RepositoriesApi.testUpstream` posts `upstreamTestBody(form.upstream, format)`: the format and the section with the URL the repository would
-  use and the further hosts as shown, without a stored password. The result is the server's `verdict` in words with its tone (`upstreamVerdictText`
-  and `upstreamVerdictTone` of [upstream-test-words.ts](../../web/src/app/features/repositories/upstream-test-words.ts), Q-UI-1225; no screen derives a
-  verdict from the status), shown by the one result of every connection test, `quader-upstream-test-result`
-  ([upstream-test-result.ts](../../web/src/app/features/repositories/upstream-test-result.ts), Q-UI-1226): the facts of `UpstreamTestResult`
-  without a click, each built once by `upstreamTestFacts` of [upstream-test-report.ts](../../web/src/app/features/repositories/upstream-test-report.ts)
-  for the page and for **Copy report** (`upstreamTestReport`), the upstream's error answer folded under Technical details. The admin
-  area's registry page uses the same component. Any change of the form clears it. A result `foreign_host_denied` with a `tokenService`
-  that is not allowed shows the host and **Allow <host>** (`allow`, projected into the result): the host becomes a further host,
-  receiving the credential unless the authentication is none, and the test runs again.
+  use and the further hosts as shown, without a stored password, and reads the stages as the server streams them (`runConnectionTest`).
+  They show in `<quader-connection-test>` ([connection-test.ts](../../web/src/app/shared/ui/connection-test.ts), R-UI-288, Q-UI-2258), the one
+  component of every connection test; the admin area's registry page uses it too (`UpstreamApi.testSaved`, `testUnsaved`). Any change of the
+  form aborts a running test and clears the result. What a failure offers is projected into the component and shows under the failed
+  stage's reason: a stage Credential failed with `token_service_not_allowed` names the fact `tokenService` and offers **Allow <host>**
+  (`foreignTokenHost`, `allow`): the host becomes a further host, receiving the credential unless the authentication is none, and the test
+  runs again; a folder's `403` or `404` of a format without package names offers **Try a file** (`folderRefused`, `tryFile`), which stays
+  below the result after a file's test.
 - *Upstream details.* A `btn-tertiary` toggle with `aria-expanded` and `aria-controls` over a `collapse-region`, closed at first and opened by the user or by a
   field error under `/remote/extraHosts`, `/remote/cache` or `/remote/availability` (`detailsOpen`, R-UI-083). It holds **Further hosts** (a row per host: the
   pattern `field-w-name`, **Receives the credential**, **Remove**; **Add host**), the two cache periods (`field-w-duration`) and, with `edit`, **Offline**.
@@ -1683,7 +1682,6 @@ sentence ([Q-UI-1080](../spec/api-and-ui.md#q-ui-1080--a-server-sends-a-code-the
 2. **The screen's function says it**, a `switch` over the generated type with one `$localize` per code, so `tsc` fails where a code
    has no case: `repositoryWarningText` ([repository-warnings.ts](../../web/src/app/features/repositories/repository-warnings.ts)),
    `previewNoteText` ([download-preview-dialog.ts](../../web/src/app/features/repositories/upstream/download-preview-dialog.ts)),
-   `upstreamTestErrorText` ([upstream-test-words.ts](../../web/src/app/features/repositories/upstream-test-words.ts)),
    `ciWarningText` and `ciKeyErrorText` with the line's facts of `ciKeyErrorFacts` ([ci-common.ts](../../web/src/app/features/ci/ci-common.ts),
    Q-UI-1227), `ciFailureText`
    ([claim-tester.ts](../../web/src/app/features/ci/claim-tester.ts)), `jobErrorText`

@@ -583,8 +583,8 @@ index ([catalogue.go](../../../internal/formats/helm/catalogue.go)), the kit's c
 ([presets.go](../../../internal/formats/helm/presets.go)) and `probePath` ([remote.go](../../../internal/formats/helm/remote.go)), the hint's
 reading of an answer ([probe_hint.go](../../../internal/formats/helm/probe_hint.go)) and the search over the rows (`searchIndex` of
 catalogue.go, the query `HelmRemoteSearch`), unit `TestR_HELM_014_…`; HELM-8: the hint's two codes `helm_index_expected` and
-`helm_index_unreadable` in the API's enum with `ProbeHinter`, and the search's hint `helmIndex` in the API's enum with `Search` switched on
-(ADR-453), each with the screen's sentence in `upstream-test-words.ts` and `upstream-words.ts` (Q-HELM-33); the kit's check 22 over
+`helm_index_unreadable` in the API's list of a stage's reasons with `ProbeHinter`, and the search's hint `helmIndex` in the API's enum with
+`Search` switched on (ADR-453), each with the screen's sentence in `connection-test-words.ts` and `upstream-words.ts` (Q-HELM-33); the kit's check 22 over
 `Search: "kit"`, `TestEveryFormatsProbeHintCodeIsInTheAPIEnum`, `TestR_CUR_007_TheSearchHintsOfTheAPIAreTheCatalogues`, the render
 `new-helm-remote` with the hint).
 

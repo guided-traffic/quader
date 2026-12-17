@@ -3749,8 +3749,8 @@ type UploadSession struct {
 // Facts.PresetFor (R-REPO-062): a preset names whether each of its hosts receives the credential; the catalog refuses presets on a
 // format without the class remote, no default or two, an ID or a URL twice and a host pattern twice in one preset, and formats.Validate
 // a preset URL that is not in the form R-REPO-024 stores.
-// Facts also gains ProbeChallengeReachable (the upstream test reads a 401 with a Bearer challenge of the probe resource as reachable, with
-// authenticated null; Register refuses the fact for a format without the class remote, a ProbePath or a remote adapter that implements
+// Facts also gains ProbeChallengeReachable (the upstream test reads a 401 with a Bearer challenge of the probe resource as the login of
+// its stage Credential; Register refuses the fact for a format without the class remote, a ProbePath or a remote adapter that implements
 // Authenticator, Q-REPO-280). For the format that declares RegistryRoot the probe resource is at the root of the host, not below the
 // path of the upstream URL, which is a namespace prefix there (Q-REPO-281).
 // Facts also gains SystemOnly (ADR-225, formats/clamav.md R-CLAMAV-001): the format's only repository is one the product declares in the

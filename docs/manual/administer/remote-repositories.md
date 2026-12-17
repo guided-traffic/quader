@@ -55,12 +55,16 @@ reason, a log line and `quader_remote_secret_unresolved{repo} = 1`, before a cli
 
 ## Test connection
 
-**Test connection** sends the section as it stands, saved or not, with the password you typed, never the stored one. The answer says
-whether the upstream answered and accepted the credentials, then the HTTP status, the duration, the certificate and
-a failure's code (`dns_error`, `tls_untrusted`, `egress_denied`, `foreign_host_denied`). **Technical details** hold the upstream's own
-answer. Each person has 60 tests, refilled at 60 an hour; above that the test answers `429` with the time to wait.
+**Test connection** sends the section as it stands, with the password you typed, never the stored one, and shows each stage as it
+is decided; a failed stage names its reason, its **Technical details** the upstream's answer. 60 tests an hour per person.
 
-An address that answers, but not as the format's clients expect, gets a hint under the answer:
+| Stage | Fails when |
+|---|---|
+| Address | offline, the address refused, the stored credential unreadable |
+| DNS, TCP, TLS | the name, the port or the certificate fails |
+| HTTP | a `5xx`, or a redirect Quader refuses |
+| Credential | the credential refused or needed; a registry's token service on a host not listed (offers **Allow**) |
+| Format | nothing at the address (a generic remote offers **Try a file**), or a wrong root: |
 
 | Format | Common mistake | Address to enter |
 |---|---|---|
@@ -69,8 +73,7 @@ An address that answers, but not as the format's clients expect, gets a hint und
 | npm | `https://www.npmjs.com/` (the site) | `https://registry.npmjs.org/` |
 | Container images | `https://docker.io/`, `https://hub.docker.com/` | `https://registry-1.docker.io/` |
 
-A container registry's test logs in as a client does. When its token service is on a host the repository does not list, as on a
-self-managed GitLab, the test offers **Allow** for that host. Allow it only when it is the registry's own token service.
+Allow a token service's host only when it is the registry's own.
 
 ## Mirror
 

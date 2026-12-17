@@ -686,7 +686,7 @@ A remote repository proxies a Galaxy-compatible server (RMT-001, R-REPO-024 to R
 upstream: a URL that answers `GET` with `available_versions` ([Q-ANS-11](#q-ans-11--the-upstream-url-is-an-api-root-and-the-adapter-reads-it-as-a-discovery-document)); `https://galaxy.ansible.com/api/` is the default. The upstream test
 (R-REPO-024) requests it, and the format reads the answer: a `2xx`, `400` or `404` without an API root (a JSON object with
 `available_versions`) is reported with the hint `ansible_api_root_expected`, which names the address and says that the API root of a
-Galaxy server usually ends in `/api/` ([ADR-329](../../decisions.md#adr-329--the-upstream-test-asks-the-format-what-the-probes-answer-says-of-the-address)); the verdict stays the status's. The client's own fallback to `/api/` is not
+Galaxy server usually ends in `/api/` ([ADR-329](../../decisions.md#adr-329--the-upstream-test-asks-the-format-what-the-probes-answer-says-of-the-address)); the hint fails the test's stage Format. The client's own fallback to `/api/` is not
 repeated here, so a stored URL is exact.
 
 - The adapter implements `Discoverer` (R-NUGET-014's seam): the discovery document is the stored metadata document `api-root.json`
@@ -704,8 +704,8 @@ repeated here, so a stored URL is exact.
 
 Acceptance criteria:
 
-- The upstream test of `https://galaxy.ansible.com/` (no `/api/`, a page with `200`) is `answered` with the hint, and with
-  `https://galaxy.ansible.com/api/` it is `answered` without one (`TestR_ANS_016_TheUpstreamTestHintsAtTheAPIRoot`).
+- The upstream test of `https://galaxy.ansible.com/` (no `/api/`, a page with `200`) fails its stage Format with the hint, and with
+  `https://galaxy.ansible.com/api/` it passes (`TestR_ANS_016_TheUpstreamTestHintsAtTheAPIRoot`).
 - With the counting stub (R-ANS-032) as upstream, `ansible-galaxy collection install` through the remote makes the stub count one
   request per document and one per archive, however many clients ask.
 

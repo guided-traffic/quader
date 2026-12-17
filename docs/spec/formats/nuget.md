@@ -1394,7 +1394,7 @@ nuget:
 Acceptance criteria:
 
 - Creating a remote with only `remote.url` set to nuget.org's index succeeds; the upstream test
-  reports it reachable.
+  passes.
 - A remote whose upstream index lacks `PackageBaseAddress/3.0.0` (stub server) answers its first
   request with 502 `upstream_error` naming it, and stores nothing.
 - A remote whose upstream is `nuget-all` on a second Quader instance restores packages through

@@ -165,37 +165,39 @@ are decided by the hop policy and the egress rules.
 
 ### The upstream test
 
-`Clients` implements `repository.UpstreamProber`. `TestSaved` and `TestUnsaved` return a `repository.UpstreamTestResult`; every failure is in
-the result. The probe is one GET of the format's `ProbePath` below the upstream URL (the URL itself when the path is empty), through the same
-client, with `outbound.Call{Repo, FlightRole: "probe"}` for the upstream log. The local address of the connection (`httptrace.GotConn`) is the
-`sourceAddress`, reported only when the repository has a `sourceNetwork`. `Classify(err)` maps an error to the stable code (`egress_denied`,
-`source_network_unavailable`, `dns_error`, `tls_untrusted`, `connection_refused`, `connect_timeout`, `timeout`, `too_many_redirects`, `insecure_redirect`,
-`upstream_secret_unavailable`, `request_failed`); the engine uses it too. The `401` of a format with `Facts.ProbeChallengeReachable` that carries a Bearer challenge is reachable, and `tokenCheck` runs the login of
-R-REPO-064 (Q-REPO-325): `bearerParams` reads the realm and the service, `Client.Allowed` decides whether the realm's host may be asked at all
-(`foreign_host_denied` naming the host, no request, otherwise), `Client.CredentialHost` whether it receives the credential, and only then, for
-`authMode: basic` with a credential, one `GET` of the realm with the `service` and no `scope` goes out with the hop policy's Basic header;
-`tokenVerdict` reads `200` with a token as accepted, `401` and `403` as refused, anything else as `request_failed`, and keeps no token.
-`tokenService` names the realm's host in every answer with a challenge. The messages are built from the code and the host, never from the
-error text of the request, which repeats the URL. An offline repository and the global offline mode (the key or the runtime switch,
-`Options.Offline`) are not contacted. The test touches no
-circuit state: this package has no handle on it.
+`Clients` implements `repository.UpstreamProber`. `TestSaved` and `TestUnsaved` of [probe.go](../../internal/proxy/upstream/probe.go)
+return an `outbound.TestResult` and hand each stage to the caller's `outbound.Progress` as it is decided (R-UI-288, Q-REPO-628): the
+recorder of [conntest.go](../../internal/outbound/conntest.go) measures Address, DNS, TCP and TLS on a fresh pool of the repository's own
+client, and the package adds `testStages`: HTTP, Credential and Format, methods of `probeCheck`. Every failure is a stage's `reason`, never
+an error of the call. An offline repository, the global offline mode (`Options.Offline`), a credential that cannot be unsealed and an
+address that is no URL fail Address before anything is sent (`refused`, `refusedBuild`); `settingsFacts` puts the repository's private
+addresses, source network and client certificate on Address, and with a `sourceNetwork` the local address of the connection
+(`httptrace.GotConn`) is the fact `sourceAddress` there.
 
-Every result leaves through `concluded` of [verdict.go](../../internal/proxy/upstream/verdict.go), which sets `verdict` from the result and
-from whether the probe carried the repository's credential (the hop policy's header, which only this package knows): the one place that
-concludes a test (Q-REPO-488). A screen or another reader of the API says the verdict and derives none from `httpStatus`; a new case of the
-probe adds its row to `TestR_REPO_024_TheVerdictOfTheUpstreamTest`.
+- **HTTP** (`http`) sends one GET of the format's `ProbePath` below the upstream URL (`probeURL`; the URL itself when the path is empty,
+  the host's root for OCI), with `outbound.Call{Repo, FlightRole: "probe"}` for the upstream log, and passes any answer below `500`. A
+  refused redirect is `too_many_redirects`, `insecure_redirect` or `foreign_redirect`; any other error is the recorder's.
+- **Credential** (`credential`) names how the hop policy's header went (`credential`: `none`, `basic`, `bearer`, never a value). The
+  `401` of a format with `Facts.ProbeChallengeReachable` that carries a Bearer challenge is the login of R-REPO-064 (`tokenLogin`):
+  `bearerParams` reads the realm and the service, `Client.Allowed` decides whether the realm's host may be asked
+  (`token_service_not_allowed` or `token_service_insecure` naming the host, no request, otherwise), `Client.CredentialHost` whether it
+  receives the credential (`credential_withheld` otherwise), and only then, for `authMode: basic` with a credential, one `GET` of the
+  realm with the `service` and no `scope` goes out; `tokenVerdict` reads `200` with a token as accepted, `401` and `403` as
+  `credential_refused`, anything else as `token_service_failed`, and keeps no token. Without a credential the login is not asked and the
+  stage passes. Any other `401` or `403` is `credential_refused` with a credential and `login_required` without.
+- **Format** (`format`) names the probe path or the file asked (Q-REPO-546) and gives the answer to the format's `catalog.Entry.Hint`,
+  when the format has one (ADR-329): `formats.Register` derives it from the remote adapter's optional `formats.ProbeHinter`, which reads
+  a `catalog.ProbeAnswer` (the address asked, the status, the media type, at most 64 KiB of the body and `Cut` when there was more;
+  `WebPage` tells a page for a browser) and gives `hint`, a code and a sentence. A hint fails the stage with its code; so does a `404` or
+  `410` (`probe_not_found`) and another error status (`probe_error`). The hooks are `probe_hint.go` of Ansible, Go, Helm, Maven, NuGet,
+  npm, OCI and PyPI.
 
-The result names what the test did (Q-REPO-489): `probeUrl` and the token service's `realm` through `addressOf` (scheme, host, port and
-path: a query or user information never leaves the process), `credential` (how the hop policy's header went, never its value), the
-token service's `service`, `extraHost` (`Client.extraHostOf`, the pattern that let it through) and `httpStatus`, and for an upstream's own
-error status without a token service `body`, built by `answerBody` of [probe_body.go](../../internal/proxy/upstream/probe_body.go): the
-media type, the bytes read, and a textual answer's first 4,000 bytes with every value of `Client.credentialValues` replaced. The token
-service's body is read for the verdict and dropped.
-
-Every answer then goes to the format's `catalog.Entry.Hint`, when the format has one (ADR-329): `formats.Register` derives it from the
-remote adapter's optional `formats.ProbeHinter`, which reads a `catalog.ProbeAnswer` (the address asked, the status, the media type, at
-most 64 KiB of the body and `Cut` when there was more; `WebPage` tells a page for a browser) and gives `hint`, a code and a sentence. It
-never touches the verdict. The hooks are `probe_hint.go` of Ansible, NuGet, npm and OCI.
+The messages are built from the code and the host, never from the error text of the request, which repeats the URL; addresses pass
+`addressOf` (scheme, host, port and path: a query or user information never leaves the process). A stage's exchange holds the first KiB of
+the answer, with every form of `Client.credentialValues` replaced (`encodedForms` of
+[probe_body.go](../../internal/proxy/upstream/probe_body.go), handed to the recorder by `outbound.WithSecrets`); a token service's `200`
+is concealed. The test touches no circuit state: this package has no handle on it. A new case of the probe adds its row to
+`TestR_UI_288_TheStagesOfAnUpstreamTest` of [probe_stages_test.go](../../internal/proxy/upstream/probe_stages_test.go).
 
 ### Wiring
 

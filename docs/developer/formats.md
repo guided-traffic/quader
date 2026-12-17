@@ -980,9 +980,9 @@ and writes its row there.
    ([R-CUR-029](../spec/remote-curation.md#r-cur-029--where-the-upstream-answers-no-search-the-tab-upstream-links-the-providers-own-search-and-says-how-to-enter-a-name)), and adds its rows to `TestR_CUR_007_EveryRemoteFormatDeclaresItsCatalogue` and
    `TestR_CUR_006_EveryRemoteFormatHasItsVersionCanon` in [catalogue_test.go](../../internal/formats/all/catalogue_test.go)
    ([remote-curation.md](../spec/remote-curation.md) R-CUR-023). Where its clients' documented root is often mistyped, its remote adapter
-   implements the optional `formats.ProbeHinter` in `probe_hint.go` with a unit test beside it, and the code goes into the API's enum
-   `UpstreamTestResult.hint.code` and, in English and German, into `upstreamTestHintText` of
-   [upstream-test-words.ts](../../web/src/app/features/repositories/upstream-test-words.ts) (ADR-329). Its `Package` fills `PackageInfo.About` with the newest version's
+   implements the optional `formats.ProbeHinter` in `probe_hint.go` with a unit test beside it; its code fails the upstream test's stage
+   Format, goes into the list of reasons of `ConnectionTestStage.reason` in the API (`TestEveryFormatsProbeHintCodeIsInTheAPIEnum`) and,
+   in English and German, into `REASONS` of [connection-test-words.ts](../../web/src/app/shared/ui/connection-test-words.ts) (ADR-329). Its `Package` fills `PackageInfo.About` with the newest version's
    facts its answers hold (licence, links, dependencies, deprecation) and `Keywords`, and where its upstream serves a README it
    implements `discover.Documented.Readme` (one request at most, an address the lent upstream refuses answered with
    `formats.UnreachedHost`; a README the lookup read anyway handed over on `PackageInfo.Readme`), and its kit case names `License` and

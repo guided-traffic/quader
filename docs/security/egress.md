@@ -264,9 +264,11 @@ and `mirror` as reason ([R-REPO-057](../spec/repositories-and-proxy.md)); and th
 ## The upstream test
 
 `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/upstream-test` and `POST /api/v1/projects/{projectKey}/upstream-tests` send one
-request through a remote repository's client ([proxy/upstream/probe.go](../../internal/proxy/upstream/probe.go)). The client is the one real fetches use, so the address check, the
-trust store, the source network, the redirect limit and the credential policy apply unchanged; a refusal is reported as the result's
-`error.code` `egress_denied` with the address and the rule, and counts in `quader_outbound_egress_denied_total{kind="remote"}`. The
+request, and for a registry's challenge one login at its token service, through a remote repository's client
+([proxy/upstream/probe.go](../../internal/proxy/upstream/probe.go)), as a connection test in stages ([The connection tests](#the-connection-tests)).
+The client is the one real fetches use, so the address check, the trust store, the source network, the redirect limit and the credential
+policy apply unchanged; a refusal fails the stage Address with the reason `egress_denied`, the address and the rule, and counts in
+`quader_outbound_egress_denied_total{kind="remote"}`. The
 operation needs `repositories:write-config`, or the Owner role in the project the path names; the saved test reads the repository by
 its project and key, so an Owner tests only the repositories of its project. The unsaved test of an Owner without the capability takes no
 `secretRef`, no `sourceNetwork`, no `outboundProxy.mode` but `default` and no `privateAddresses` but `false` (Q-REPO-127, [Q-REPO-128](../spec/repositories-and-proxy.md#q-repo-128--a-project-administrators-remote-repository-takes-the-installations-outbound-path)),
@@ -297,8 +299,12 @@ the certificate's names, issuer and end and the trust store that verified it (`s
 A failed stage carries its last exchange: the method, the URL without user information and scrubbed as the request log scrubs it, the
 status, the answer's head and the first KiB of its body. The value of `Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie` and of
 every header whose name holds `token`, `secret`, `key`, `password`, `session` or `auth` (but `WWW-Authenticate` and
-`Proxy-Authenticate`) is `[redacted]`, and every value the test was handed with `WithSecrets` (the assistant's key) is replaced in the
+`Proxy-Authenticate`) is `[redacted]`, and every value the test was handed with `WithSecrets` (the assistant's key; a remote's credential, its header value, its token or Base64
+part and a Basic password, each also query-escaped, path-escaped and in Base64-URL, `encodedForms` of
+[probe_body.go](../../internal/proxy/upstream/probe_body.go)) is replaced in the
 URL, the head, the body and the error's sentence ([H-3925](#h-3925--a-connection-tests-exchange-hides-a-secret-only-in-the-forms-it-knows)).
+A body cut at the 1 KiB mark that ends in the start of such a value loses that start. The `200` of a token service, which holds the token,
+shows its head only.
 
 ```mermaid
 flowchart LR
@@ -309,8 +315,8 @@ flowchart LR
   S --> R[request] --> E[exchange: head and 1 KiB, redacted]
 ```
 
-The assistant's test (`POST /api/v1/settings/agent/test`, `settings:write`) is the only one built; the upstream and CI issuer tests
-keep their own form until CT-2 and CT-3 ([H-3924](#h-3924--a-connection-test-tells-an-administrator-what-it-sees-of-an-address)).
+Built: the assistant's test (`POST /api/v1/settings/agent/test`, `settings:write`) and the upstream tests of [The upstream test](#the-upstream-test);
+the CI issuer's test keeps its own form until CT-3 ([H-3924](#h-3924--a-connection-test-tells-an-administrator-what-it-sees-of-an-address)).
 
 ## What this does not cover
 
@@ -364,23 +370,26 @@ with an upstream name that resolves to an internal IPv4 address through it.
 
 ### H-282 · The upstream test tells its caller what it sees of an address
 
-Stage: the result of the upstream test ([repository/upstream.go](../../internal/repository/upstream.go), `UpstreamTestResult`), which a holder
+Stage: the stages of the upstream test ([proxy/upstream/probe.go](../../internal/proxy/upstream/probe.go), `ConnectionTestResult`), which a holder
 of `repositories:write-config` and the Owner of any project run (`testRepositoryUpstream`, `testUpstream` in
 [openapi.yaml](../../api/openapi.yaml); the Owner's side is
 [H-393](../spec/authorization.md#h-393--a-project-administrator-with-managerepositories-probes-the-addresses-the-outbound-rules-allow)).
 
 Live: the address check refuses the denied ranges, but the private ranges are reachable by default
-([H-6](../spec/repositories-and-proxy.md#h-6--remote-repositories-reach-private-networks)). For a URL the caller names, the result reports the
-HTTP status, the subject and expiry of the certificate, the duration and a code that tells a refused connection from a timeout and an
-unknown name. Subject: hosts and ports of the internal networks that the pods can reach, probed one request at a time by a principal who
+([H-6](../spec/repositories-and-proxy.md#h-6--remote-repositories-reach-private-networks)). For a URL the caller names, the stages report the
+resolved addresses and the address policy's verdict on each, the address that answered, the certificate's names, issuer and end, the HTTP
+status and the server's `Server` header, each stage's duration and a reason that tells a refused connection from a timeout and an unknown
+name. Subject: hosts and ports of the internal networks that the pods can reach, probed one request at a time by a principal who
 may already configure a remote repository.
 
 What makes it real: such a caller and an installation whose cluster restricts no egress of Quader's pods
 ([H-516](#h-516--the-chart-restricts-no-egress-of-its-pods)). The body of
-a successful response is never returned, at most 64 KiB are read, and the messages never repeat the URL; the status and the timing are the
+a passed test is never returned, at most 64 KiB are read, and the messages never repeat the URL's query; the status and the timing are the
 channel, and since [Q-REPO-489](../spec/repositories-and-proxy.md#q-repo-489--the-upstream-tests-answer-names-what-it-asked-and-what-came-back)
-(2026-11-25) the text of an error answer too: for a status from 400 on without a token service, the result carries at most 4,000 bytes of
-a textual body, so an internal service's error page (a stack trace, a version, an internal host name) is read by the test's caller. What
+(2026-11-25) the text of an answer too: since [Q-REPO-628](../spec/repositories-and-proxy.md#q-repo-628--the-upstream-tests-answer-is-its-stages)
+(package CT-2) a failed stage carries its answer's head and first KiB, for an error status and for a `200` the format's hint refuses, so
+an internal service's error page (a stack trace, a version, an internal host name) or the start of a page that is no registry's is read
+by the test's caller. What
 the cache never returns, the test now does for an error status; the caller could point a repository at the same address and read its
 successful answers through the cache before ([H-6](../spec/repositories-and-proxy.md#h-6--remote-repositories-reach-private-networks)).
 Since [ADR-329](../decisions.md#adr-329--the-upstream-test-asks-the-format-what-the-probes-answer-says-of-the-address) the format reads a
@@ -394,8 +403,8 @@ Stage: the upstream tests of [R-REPO-024](../spec/repositories-and-proxy.md#r-re
 ([repository/upstream.go](../../internal/repository/upstream.go)).
 
 Subject: the accounts of an upstream registry and of its token service. A holder of `repositories:write-config`, or the Owner of a
-project, can send a typed credential to a registry, or to its token service (`Clients.tokenCheck` in
-[probe.go](../../internal/proxy/upstream/probe.go)), and read `authenticated`; the registry sees Quader's egress address, not the
+project, can send a typed credential to a registry, or to its token service (`tokenLogin` in
+[probe.go](../../internal/proxy/upstream/probe.go)), and read whether the stage Credential passes; the registry sees Quader's egress address, not the
 caller's, so its per-address limits and blocks fall on Quader. Live for upstreams that answer the probe. Narrowed: each principal has
 a budget of 60 tests, refilled at 60 an hour (the limiter `api.upstream_tests`, `429` above it), so a guess runs at about one credential
 a minute instead of the write class's 10 a second. What is left: that rate per principal, and the caller must already be able to
@@ -482,7 +491,7 @@ the purpose `agent_model`.
   test's stage Address fails for plain http to a host that is no loopback before anything is sent.
 - Narrowed: the test is on the per-user budget of the upstream tests (`api.upstream_tests`, 60 an hour); the request log records it.
   What makes it real: an installation whose cluster restricts no egress of its pods ([H-516](#h-516--the-chart-restricts-no-egress-of-its-pods)).
-  CT-2 brings the upstream tests to the same form; their own gap stays [H-282](#h-282--the-upstream-test-tells-its-caller-what-it-sees-of-an-address).
+  The upstream tests have the same form since CT-2; their own gap is [H-282](#h-282--the-upstream-test-tells-its-caller-what-it-sees-of-an-address).
 
 ### H-3925 · A connection test's exchange hides a secret only in the forms it knows
 

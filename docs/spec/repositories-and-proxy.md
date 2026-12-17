@@ -2851,8 +2851,8 @@ R-CUR-017). Clients cannot deploy into it. Every setting below is a member of th
   - The enumeration happens when the client is built and on the first dial after the last one is 60 s old;
     a failing enumeration keeps the last good address, and one that finds no address in the prefix drops
     it (Q-ARCH-198).
-  - The upstream test reports the local address the probing replica bound, or
-    `source_network_unavailable`.
+  - The upstream test names the local address the probing replica bound (`sourceAddress` of its
+    stage Address), or fails that stage with `source_network_unavailable`.
 
 Data model (scalar settings live in `repositories.config`; references and secrets are relational):
 
@@ -2868,26 +2868,20 @@ API, besides R-REPO-009 to R-REPO-013:
 
 | Method and path | Purpose | Response | Permission |
 |---|---|---|---|
-| `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/upstream-test` | Probe the saved upstream configuration (body: optional `path` for a format without package names) | 200 with the result below | `repositories:write-config`, or the role `owner` in the project (R-AUTHZ-026) |
-| `POST /api/v1/projects/{projectKey}/upstream-tests` | Probe an unsaved `remote` section (body: `format` and `remote`, and `path` for a format without package names); secret values in the body are used once and not stored | 200 with the result below | `repositories:write-config`, or the role `owner` in the project |
+| `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/upstream-test` | Test the saved upstream configuration (body: optional `path` for a format without package names) | 200, the test's stages as an event stream (below) | `repositories:write-config`, or the role `owner` in the project (R-AUTHZ-026) |
+| `POST /api/v1/projects/{projectKey}/upstream-tests` | Test an unsaved `remote` section (body: `format` and `remote`, and `path` for a format without package names); secret values in the body are used once and not stored | 200, the test's stages as an event stream (below) | `repositories:write-config`, or the role `owner` in the project |
 
-```json
-{
-  "verdict": "answered",
-  "probeUrl": "https://registry.npmjs.org/-/ping",
-  "credential": "none",
-  "reachable": true,
-  "httpStatus": 200,
-  "authenticated": true,
-  "durationMs": 184,
-  "tls": { "peerSubject": "CN=registry.npmjs.org", "notAfter": "2027-03-01T00:00:00Z" },
-  "outboundProxy": null,
-  "sourceAddress": null,
-  "tokenService": null,
-  "body": null,
-  "hint": null,
-  "error": null
-}
+```text
+event: start
+data: {"stages":["address","dns","tcp","tls","http","credential","format"]}
+
+event: stage
+data: {"name":"address","state":"passed","reason":null,"detail":null,"facts":[{"name":"url","value":"https://registry.npmjs.org/-/ping"},{"name":"proxy","value":"none"}],"durationMs":0,"exchange":null}
+
+…one event stage per stage as it is decided…
+
+event: done
+data: {"durationMs":184,"passed":true,"stages":[…]}
 ```
 
 The probe requests the format's probe resource (npm: the registry ping; NuGet: the service index,
@@ -2898,44 +2892,33 @@ egress rules, proxy and credentials that real fetches use (Q-REPO-90).
   60 an hour (a constant, `v1.UpstreamTestsBurst` and `v1.UpstreamTestsPerHour`). Above it the answer is `429 rate_limited` with
   `Retry-After` and nothing is probed: a test tells its caller whether a credential is accepted, from Quader's address, so the budget
   bounds a guess through Quader far below the write class's 10 a second (`TestR_REPO_024_TheUpstreamTestsOfAPrincipalAreBounded`).
-- The answer is always 200 for a repository that can be tested (and the budget has room): an upstream that fails is a result
-  with `reachable: false` and the reason in `error`. `reachable` is true when the upstream answered
-  with an HTTP response, whatever its status; `authenticated` is false for 401 and 403 and `null`
-  when there was no response; for the `401` of a format whose upstream authenticates with a token handshake and whose
-  probe resource answers it with a Bearer challenge, unless the repository's `authMode` is `bearer`, it is the verdict of R-REPO-064
-  (OCI, [Q-REPO-325](#q-repo-325--the-upstream-test-runs-a-registrys-login-for-a-typed-credential)), and `tokenService` names the
-  challenge's token service (`null` without one); `tls` describes the leaf certificate of the host that answered and is
-  `null` over plain `http`; `outboundProxy` is `null` until named proxies exist.
-- `verdict` is what the test concluded from everything it saw, made in one place on the server
-  ([Q-REPO-488](#q-repo-488--the-upstream-tests-answer-carries-its-verdict)); a reader says it and derives no verdict from
-  `httpStatus`, whose `401` is a registry's Bearer challenge as often as a refusal:
+- The answer is the connection test of [api-and-ui.md](api-and-ui.md) R-UI-288 (`x-quader-duration: stream`): `start` with the
+  stages, `stage` for each as it is decided, `done` with the whole `ConnectionTestResult`. It is 200 for a repository that can be tested
+  (and the budget has room): an upstream that fails is a failed stage with its reason, and the stages after it are not reached. The
+  stages, their facts and their reasons ([Q-REPO-628](#q-repo-628--the-upstream-tests-answer-is-its-stages)):
 
-  | `verdict` | When |
-  |---|---|
-  | `accepted` | The upstream answered below 400 to a request with the repository's credential, or its token service accepted the credential (R-REPO-064) |
-  | `answered` | The upstream answered below 400, and no credential took part |
-  | `login_asked` | A Bearer challenge names a token service the repository may reach, and the repository has no credential to judge |
-  | `credential_withheld` | The same, but the repository has a credential and the token service's host does not receive it |
-  | `refused` | The credential sent was refused: `401` or `403` of the upstream, or of its token service |
-  | `login_required` | `401` or `403` to a request without a credential and without a token handshake |
-  | `token_service_denied` | `foreign_host_denied` or `insecure_redirect` at the token service, which was not asked |
-  | `token_service_failed` | The token service failed (a transport failure) or answered without a verdict (`request_failed`) |
-  | `upstream_error` | Any other status from 400 on, or a challenge whose realm is no URL |
-  | `unreachable` | No answer: `dns_error`, `connection_refused`, `connect_timeout`, `timeout`, `tls_untrusted`, `too_many_redirects`, `insecure_redirect`, `request_failed` |
-  | `not_sent` | The probe was not sent: `offline`, `egress_denied`, `source_network_unavailable`, `upstream_secret_unavailable` |
-- The answer names what the test did, so that a person finds a cause without a log
-  ([Q-REPO-489](#q-repo-489--the-upstream-tests-answer-names-what-it-asked-and-what-came-back)): `probeUrl` is the address the probe
-  asked (scheme, host, port and path; never the query or the user information, which may carry a credential; `null` when no probe
-  was built); `credential` is how the probe carried the repository's credential (`none`, `basic`, `bearer`; never its value);
-  `body` is the upstream's own answer when it answered from 400 on and named no token service: its media type, the bytes read
-  (at most 64 KiB), and its text when it is textual UTF-8, with every value of the repository's credential (the `Authorization`
-  value, its token or Base64 part, a Basic password; each also query-escaped, path-escaped and in Base64-URL) replaced by `[redacted]`,
-  then cut to at most 4,000 bytes (`cut` when longer).
+  | Stage | Facts | Fails with |
+  |---|---|---|
+  | Address | `url` (the address asked), the address policy's verdict, the outbound proxy (`proxy`, `proxyName`, R-REPO-037), `privateAddresses` (R-GENERIC-033), `sourceNetwork` and `sourceAddress` (the address the replica bound), `clientCertificateName` (R-REPO-034) | `egress_denied`, `proxy_unknown`, `client_unavailable`, `source_network_unavailable`; before anything is sent: `offline`, `upstream_secret_unavailable`, `request_failed` (an address or a file that cannot be asked) |
+  | DNS | `name`, `addresses`, or `resolvedByProxy` | `name_not_found`, `resolver_timeout`, `resolver_failed`; skipped for an IP address |
+  | TCP | `address`, `failedFirst`, `proxyConnect` (the proxy's answer to `CONNECT`) | `connection_refused`, `unreachable`, `connect_failed`, `proxy_refused`, `timeout` |
+  | TLS | `version`, `alpn`, `names`, `issuer`, `notAfter`, `verifiedBy` or `trustStore`, `clientCertificate` (the subject presented) | `certificate_unknown_authority`, `certificate_expired`, `certificate_name_mismatch`, `certificate_rejected`, `tls_failed`; skipped over plain `http` |
+  | HTTP | `request` (`GET` and the address asked), `status`, `protocol`, `server` | `upstream_server_error` (an answer from 500 on), `too_many_redirects`, `insecure_redirect`, `foreign_redirect`, `timeout`, `request_failed`; any answer below 500 passes |
+  | Credential | `credential` (`none`, `basic`, `bearer`: how the probe carried it, never its value); for a Bearer challenge the facts of R-REPO-064 | `credential_refused` (`401` or `403` to the credential sent), `login_required` (`401` or `403` without one), the reasons of R-REPO-064 |
+  | Format | `probePath` (`none`: the URL itself) or `file`, `contentType` | the format's `hint` code (below), `probe_not_found` (`404` or `410`), `probe_error` (another status from 400 on); a challenge followed to its token service passes |
+
+  A failed stage carries its last request and answer (`exchange`): the method, the address without the values of its query, the
+  status, the head with every credential header `[redacted]`, and the first KiB of the body, in which every value of the repository's
+  credential (the `Authorization` value, its token or Base64 part, a Basic password; each also query-escaped, path-escaped, in Base64
+  and in Base64-URL) is `[redacted]` and a tail that begins one is cut. The token service's answer of `200`, which holds the token,
+  shows its head only. No fact holds the query or the user information of an address, which may carry a credential.
 - `hint` is what the format reads in the answer about the address ([ADR-329](../decisions.md#adr-329--the-upstream-test-asks-the-format-what-the-probes-answer-says-of-the-address)):
   `null`, or `{"code", "message"}` where an address answered, but not with what the format's clients read there. The format's
   optional hook reads the address asked, the status, the media type and the body the test read (at most 64 KiB, and whether there was
-  more), for every answer; `message` names the address and never repeats the body; the verdict stays the status's (a site that answers
-  `200` is `answered`). The formats that give one, each for a root its clients' users commonly mistype:
+  more), for every answer; `message` names the address and never repeats the body. A hint fails the stage Format with its `code` as the
+  reason and `message` as the detail, also for a site that answers `200`
+  ([Q-UI-2258](api-and-ui.md#q-ui-2258--the-upstream-tests-own-stages-are-http-credential-and-format)). The formats that give one, each
+  for a root its clients' users commonly mistype:
 
   | Format | `code` | When |
   |---|---|---|
@@ -2951,21 +2934,16 @@ egress rules, proxy and credentials that real fetches use (Q-REPO-90).
 - **A file to try** ([Q-REPO-546](#q-repo-546--the-upstream-test-of-a-format-without-package-names-can-try-one-file-below-the-url)):
   a format without package names (`PatternSubject: path`: generic) has no probe path, so its test asks the URL itself, a folder that
   many file servers answer with `403` or `404`. Its test takes `path`, a file below the URL (the format's path rules, at most 1,024
-  bytes); the probe asks `upstreamurl.Path(url, path)` in place of the URL, and the verdict is the same table's. `path` for another
+  bytes); the probe asks `upstreamurl.Path(url, path)` in place of the URL, and the stages are the same (the fact `file` in place of
+  `probePath`). `path` for another
   format answers `422 not_applicable` at `/path`. The unsaved test takes it as a member of its body; the saved test
   (`POST …/upstream-test`) takes an optional JSON body `{"path": …}`, and no body tests the URL as before. Built: `ProbePath` of
   [upstream.go](../../internal/repository/upstream.go), `probe` of [probe.go](../../internal/proxy/upstream/probe.go).
-- `error` is `null` or `{"code", "message"}` with one of `dns_error`, `connection_refused`,
-  `connect_timeout` (no connection within `connectTimeoutMs`), `timeout` (any other: the TLS handshake, the response
-  headers), `tls_untrusted`, `egress_denied`, `source_network_unavailable`,
-  `upstream_secret_unavailable`, `offline`, `too_many_redirects`, `insecure_redirect`,
-  `request_failed` and `foreign_host_denied` (a token service the repository may not reach, R-REPO-064). The message names the host and never repeats the URL, whose query may carry a
-  token, or a secret.
-- A repository in `availability.mode: offline` and every repository while `proxy.global_offline` is on
-  are not contacted: the result is `reachable: false` with `offline` (R-REPO-030, R-REPO-031).
+- A repository in `availability.mode: offline` and every repository while `proxy.global_offline` is on are not contacted: the stage
+  Address fails with `offline` and nothing is sent (R-REPO-030, R-REPO-031).
 - The test reads and writes no circuit state, counts nothing toward it and leaves cache entries
-  alone (R-REPO-029). It runs on the replica that received it; with a `sourceNetwork`,
-  `sourceAddress` is the address that replica bound.
+  alone (R-REPO-029). It runs on the replica that received it; with a `sourceNetwork`, the fact
+  `sourceAddress` of the stage Address is the address that replica bound.
 - `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/upstream-test` answers 404 `repository_not_found` for a
   missing project or key and 400 `not_applicable` for a local or virtual repository. `POST
   /api/v1/projects/{projectKey}/upstream-tests` checks
@@ -2981,10 +2959,10 @@ egress rules, proxy and credentials that real fetches use (Q-REPO-90).
 Acceptance criteria:
 
 - A remote created with only `url` reads back every member of the table with its default.
-- The upstream test against `https://registry.npmjs.org/` returns `reachable: true`; against an
-  unknown host it returns `reachable: false` with a DNS error and leaves the circuit state alone.
-- The upstream test against a stub that answers a page with `200` is `answered` and carries the hint of the format's hook, which read
-  the address, the status, the media type and at most 64 KiB of the body; an API answer, and a format without a hook, carry none
+- The upstream test against `https://registry.npmjs.org/` passes every stage; against an unknown host it fails the stage DNS and
+  leaves the circuit state alone.
+- The upstream test against a stub that answers a page with `200` fails its stage Format with the hint of the format's hook, which read
+  the address, the status, the media type and at most 64 KiB of the body; an API answer, and a format without a hook, pass that stage
   (`TestR_REPO_024_TheFormatReadsTheProbesAnswerForAHint`). Ansible's hook gives `ansible_api_root_expected` for the Galaxy's site and
   none for an API root (`TestR_ANS_016_TheUpstreamTestHintsAtTheAPIRoot`); each other hook has its unit test beside it.
 - `"connectTimeoutMs": 50` returns 422 `out_of_range`.
@@ -2996,7 +2974,7 @@ Acceptance criteria:
   with the warning `source_network_single_address`.
 - A create with `"url": "http://registry.internal.example/"` is saved with the warning
   `plain_http_upstream`; `"clientCertificate": "mtls"` returns 422 `not_applicable`.
-- The upstream test of a repository in offline mode sends no request and reports `offline`; the test
+- The upstream test of a repository in offline mode sends no request and fails its stage Address with `offline`; the test
   of a local repository returns 400 `not_applicable`.
 
 ### R-REPO-062 · Upstream presets of a format
@@ -3107,29 +3085,27 @@ Acceptance criteria:
 Priority: **MVP** · Covers: RMT-004, RMT-005
 
 For a format whose probe resource answers with a Bearer challenge (`ProbeChallengeReachable`, OCI), both upstream tests read the
-challenge's realm ([Q-REPO-325](#q-repo-325--the-upstream-test-runs-a-registrys-login-for-a-typed-credential)):
+challenge's realm in their stage Credential ([Q-REPO-325](#q-repo-325--the-upstream-test-runs-a-registrys-login-for-a-typed-credential)),
+unless the repository's `authMode` is `bearer`, which runs no handshake (R-OCI-021) and whose `401` is `credential_refused`. The
+stage's facts: `tokenService` (the realm's host name, without a port, as an `extraHosts` pattern names it), `realm` (the challenge's
+realm without its query), `service` (where the challenge has one), `tokenServiceAllowed`, `extraHost` (the `extraHosts` pattern that
+let the test reach it, absent for the upstream's own host), `receivesCredential` and `login` (the status of the token service's answer,
+absent when it was not asked):
 
-- A realm whose host is neither the upstream's origin nor an `extraHosts` entry: `error.code` `foreign_host_denied`, whose message
-  names the host; `authenticated: null`; no request to the realm.
+- A realm that is no URL: the stage fails with `token_service_invalid`.
+- A realm whose host is neither the upstream's origin nor an `extraHosts` entry: the stage fails with `token_service_not_allowed`,
+  whose detail names the host; no request to the realm. Reached over `http` from an `https` upstream: `token_service_insecure`.
+- An allowed realm without a credential: no request to the realm, and the stage passes (the registry works; whether it lets one in
+  without an account is not tested). With a credential that the realm's host does not receive: no request, and the stage fails with
+  `credential_withheld`.
 - An allowed realm, `authMode: basic` with a credential, and a host that receives it (the origin, or an entry with
   `sendCredentials: true`): one `GET` of the realm with the challenge's `service` and no `scope`, with the credential as Basic (the
-  request of a client's login). `200` with a token is `authenticated: true`, and the token is dropped, not cached; `401` and `403` are
-  `false`; another status is `request_failed`. The egress rules, the TLS trust and the 64 KiB read bound of every token request apply.
-- An allowed realm without a credential, or with a host that receives none: no request to the realm; `authenticated: null`.
-- The result gains `tokenService`: `null`, or `{"host", "allowed", "receivesCredential", "realm", "service", "extraHost",
-  "httpStatus"}`; the host is the realm's host name, without a port, as an `extraHosts` pattern names it; `realm` is the challenge's
-  realm without its query, `service` its service (`null` without one), `extraHost` the `extraHosts` pattern that let the test reach
-  it (`null` for the upstream's own host and a host that is not allowed), and `httpStatus` the status of its answer to the login
-  (`null` when it was not asked). The token service's body, which holds the token, is never kept
-  ([Q-REPO-489](#q-repo-489--the-upstream-tests-answer-names-what-it-asked-and-what-came-back)).
-- `reachable` stays `true` in every case above: the registry answered. A realm reached over `http` from an `https` upstream is
-  `insecure_redirect` with `allowed: false`, and a transport failure at the realm is the code of that failure, naming its host.
-- `authMode: bearer` runs no handshake, as before (R-OCI-021), and `tokenService` is `null`.
-- The answer's `verdict` (R-REPO-024, [Q-REPO-488](#q-repo-488--the-upstream-tests-answer-carries-its-verdict)) reads these cases:
-  `accepted` for `authenticated: true`, `refused` for `false`, `login_asked` for `null` without a credential, `credential_withheld`
-  for `null` with a credential the host does not receive, `token_service_denied` for a host that is not allowed, and
-  `token_service_failed` for another answer or a transport failure at the token service. The registry's `401` is never an error.
-- Built in `Clients.tokenCheck` of [probe.go](../../internal/proxy/upstream/probe.go), with the client's `Allowed` and
+  request of a client's login). `200` with a token passes, and the token is dropped, not cached; `401` and `403` fail with
+  `credential_refused`; another answer, one without a token or a transport failure fails with `token_service_failed` (or the
+  connection's reason). The egress rules, the TLS trust and the 64 KiB read bound of every token request apply. A failure shows the
+  login's request and answer; the answer of `200`, which holds the token, its head only.
+- The registry's `401` with its challenge passes the stages HTTP and Format: the registry answered.
+- Built in `credential` and `tokenLogin` of [probe.go](../../internal/proxy/upstream/probe.go), with the client's `Allowed` and
   `CredentialHost`, so the host and credential rules are those of a pull.
 
 Verified on 2026-11-12 by the planning agent: Docker Hub's token service answers a wrong credential without scope `401`; an anonymous request without
@@ -3138,9 +3114,10 @@ ghcr.io, Quay and GitLab answer a valid credential without scope with `200` (it 
 
 Acceptance criteria:
 
-- A test registry whose realm is on a second test host: without `extraHosts`, `foreign_host_denied` naming that host, and the
-  second host saw no request; with `{pattern: <host>, sendCredentials: true}` and the right password, `authenticated: true` and the
-  host saw one request without `scope`; with a wrong password `false`; with `sendCredentials: false`, `null` and no request.
+- A test registry whose realm is on a second test host: without `extraHosts`, the stage Credential fails with
+  `token_service_not_allowed` naming that host, and the second host saw no request; with `{pattern: <host>, sendCredentials: true}`
+  and the right password, the stage passes and the host saw one request without `scope`; with a wrong password it fails with
+  `credential_refused`; with `sendCredentials: false`, with `credential_withheld` and no request.
 - The saved test of a stored repository answers the same with its stored credential.
 
 ### R-REPO-076 · The installation's registry presets
@@ -11904,7 +11881,10 @@ a client reads one code for one meaning.
 
 ### Q-REPO-488 · The upstream test's answer carries its verdict
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; **superseded on 2026-12-17 by
+[Q-REPO-628](#q-repo-628--the-upstream-tests-answer-is-its-stages)** (package CT-2): the answer is the test's stages, and each stage
+passes or fails where the verdict concluded once. Its point stands: the server judges, and no reader derives a judgement from a
+status. `verdict.go` is gone.
 
 Context: the owner, 2026-11-25, on **Admin area › Upstream registries › Docker Hub** with an account from the Helm values: **Test connection**
 said "The upstream answered with an error." although the token service had accepted the account. The answer was `httpStatus: 401`,
@@ -11929,12 +11909,14 @@ what R-ARCH-025 makes stable for every reader.
 
 **Applied in the spec:** R-REPO-024, R-REPO-064, [api-and-ui.md](api-and-ui.md) R-UI-082 and
 [Q-UI-1225](api-and-ui.md#q-ui-1225--a-test-says-the-servers-verdict-with-one-tone-table). Code: `verdict` in
-[verdict.go](../../internal/proxy/upstream/verdict.go). Tests: `TestR_REPO_024_TheVerdictOfTheUpstreamTest` (26 cases, pure, under a
+`verdict.go` (removed by CT-2). Tests: `TestR_REPO_024_TheVerdictOfTheUpstreamTest` (26 cases, pure, under a
 millisecond), the verdicts asserted in `TestR_REPO_064_TheUpstreamTestRunsTheRegistrysLogin` and `TestUpstreamTest`.
 
 ### Q-REPO-489 · The upstream test's answer names what it asked and what came back
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; **carried into the stages on 2026-12-17 by
+[Q-REPO-628](#q-repo-628--the-upstream-tests-answer-is-its-stages)** (package CT-2): every fact below is a fact of a stage, and `body`
+is the failed stage's `exchange` (its first KiB, with the head). What is never in the answer stays as chosen here.
 
 Context: the owner, 2026-11-25, on a test that said one sentence: "eine Fehlermeldung ohne technische Details, was mich und dich
 überhaupt nicht weiter bringt." R-UI-216 shows every fact of a failed answer; the test's answer held the status, the duration, the
@@ -12198,9 +12180,8 @@ could not tell them apart.
 **Choice:** (a). A DNS error, a refused connection and a request that failed before its first byte keep their one retry; a timeout after
 the dial (TLS handshake, response headers) is still `timeout`. What reads `connect_timeout`: `retryable`, the engine's classification,
 which answers it as before (`504 upstream_timeout`, counted toward the circuit; the failure of the download queue names the step
-`connect`, R-CUR-011), the upstream test (the code in `error` and the verdict `unreachable`) and the test's screen, which says it in its
-own words. No metric reads the code. No setting is added. **Applied in the spec:** R-REPO-029, R-REPO-024 (the test's codes); the
-API's `UpstreamTestResult`. Code: `Classify` of [upstream/probe.go](../../internal/proxy/upstream/probe.go), `retryable` of
+`connect`, R-CUR-011). The upstream test, in stages since Q-REPO-628, fails its stage TCP with the recorder's `timeout` and names the
+address it waited for. No metric reads the code. No setting is added. **Applied in the spec:** R-REPO-029, R-REPO-024. Code: `Classify` of [upstream/probe.go](../../internal/proxy/upstream/probe.go), `retryable` of
 [classify.go](../../internal/proxy/classify.go).
 ### Q-REPO-494 · Every remote keeps serving what the upstream deleted
 
@@ -13941,6 +13922,36 @@ of a repository that no virtual repository lists takes nothing more; one without
 into its member, and the delete with detach of a member for one into another member of the virtual repository, each committing after
 the publish (red without the locks: both deletes ended while the publish was held).
 
+### Q-REPO-628 · The upstream test's answer is its stages
+
+Status: **Decided by the development agent on 2026-12-17** (package CT-2), applying the owner's rule of R-UI-288 to the upstream tests
+— it stands until the owner objects. Built: `TestSaved`, `TestUnsaved` and `probe` of [probe.go](../../internal/proxy/upstream/probe.go)
+on the recorder of [conntest.go](../../internal/outbound/conntest.go), `UpstreamTestRun` of
+[upstream.go](../../internal/repository/upstream.go), both operations through `streamConnectionTest` of
+[upstream_api.go](../../internal/api/v1/upstream_api.go). Tests: `TestR_UI_288_TheStagesOfAnUpstreamTest` (unit, against TLS test
+servers: a basic credential accepted and its progress in order, refused, a probe's `404`, a named outbound proxy and one that refuses
+`CONNECT`; under a second, bytes), the stages asserted in `TestUpstreamTest`, `TestR_REPO_064_TheUpstreamTestRunsTheRegistrysLogin` and
+`TestR_REPO_024_AnUpstreamsErrorAnswerIsShownWithoutTheCredential`, and `TestUpstreamTestOperations` (integration area `api`).
+
+Context: the upstream tests answered `UpstreamTestResult`, one verdict and the facts beside it (Q-REPO-488, Q-REPO-489). R-UI-288
+makes every connection test an administrator starts show its stages in one component, the address to the protocol's last step.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The answer is the connection test's: the stream and `ConnectionTestResult` of R-UI-288, the upstream's own stages HTTP, Credential and Format after the connection's, and `UpstreamTestResult` goes (chosen) | One form for every test; the facts land in the stage that learned them; a failure names its stage | The verdict's eleven words go; a reader of the API reads stages (pre-alpha: no compatibility to keep) |
+| (b) Keep `UpstreamTestResult` and add `stages` beside it | The verdict stays one word | Two answers that can disagree, the defect Q-REPO-488 ended |
+| (c) One stage `probe` after TLS that carries the verdict | Fewest stages | The credential and the format's reading of the address, the two causes a person looks for, are one row |
+
+**Choice:** (a). The facts of the old answer, each in its stage: `probeUrl` is HTTP's `request`, `credential` and the token service's
+facts are Credential's, `hint` fails Format, `tls`, `outboundProxy`, `clientCertificate` and `sourceAddress` are the connection's (the
+configured certificate's name on Address, the presented subject on TLS), `durationMs` is each stage's and the whole test's, `body` is
+the failed stage's `exchange`. The exchange is the recorder's (first KiB, head with credential headers redacted); the probe's test adds
+the repository's credential in its encoded forms to the values the recorder redacts, cuts a tail of the KiB that begins one, and hides
+the body of a token service's `200`. A refusal before anything is sent (offline, a credential this replica cannot read, a file that
+cannot be asked) fails Address: nothing left the replica.
+
+**Applied in the spec:** R-REPO-024, R-REPO-064, [api-and-ui.md](api-and-ui.md) R-UI-082, R-UI-288.
+
 ## What this does not cover
 
 ### H-4 · Malicious content from a legitimate upstream
@@ -14097,11 +14108,21 @@ packages its clients ask about; the client's own download still finds the versio
 
 ### H-2002 · The test of a token registry without an account does not tell whether it lets one in
 
-Component: the upstream test of a format with a token handshake (R-REPO-064, OCI). Subject: the verdict `login_asked`. Live: a registry
-that answers with a Bearer challenge and a repository without a credential is `login_asked`; the test sends no anonymous login (an
+Component: the upstream test of a format with a token handshake (R-REPO-064, OCI). Subject: its stage Credential without a credential.
+Live: a registry that answers with a Bearer challenge and a repository without a credential pass that stage with the token service
+named and its login not asked; the test sends no anonymous login (an
 anonymous login without a scope answers `200` at Docker Hub, `403` at ghcr.io and GitLab and `401` at Quay, R-REPO-064), so a private
 registry that lets no one in without an account and a public one look the same. What makes it real: a repository without an account
 pointed at a registry whose images are private. The first pull answers the registry's refusal (R-OCI-021).
+
+### H-3928 · The Ollama registry's test fails its stage Format
+
+Component: the upstream test of an Ollama remote (R-REPO-024, [formats/ollama.md](formats/ollama.md)), whose probe resource is `v2/`.
+Subject: the stage Format, which fails a `404` of the probe resource with `probe_not_found`
+([Q-REPO-628](#q-repo-628--the-upstream-tests-answer-is-its-stages)). Live: `registry.ollama.ai` answers `/v2/` with `404` (verified
+by the format's package, not again here), so the test of the format's default preset fails at Format while pulls work; before CT-2 the
+same answer was the verdict `upstream_error` (Q-REPO-488). What would end it: a probe resource the registry answers, or a format fact
+that a `404` of its probe resource is the registry's answer.
 
 ### H-2927 · A client waits without a byte for an artifact another client is fetching, or any fetch is committing
 

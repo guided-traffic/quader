@@ -6115,7 +6115,7 @@ Priority: **MVP** · Covers: UI-031
 - Remote: the group **Upstream** of the form and the open section **Upstream** of the settings page (R-UI-082, Q-UI-122): a button
   per well-known registry of the format (`upstreamPresets`, R-REPO-062), the upstream URL starting with the default preset's (a
   format without presets needs the URL), the authentication (none, username and password, bearer token) with a write-only password
-  (Q-UI-123), **Test connection** (`POST /api/v1/projects/{projectKey}/upstream-tests`) with the result inline, in words (Q-UI-124),
+  (Q-UI-123), **Test connection** (`POST /api/v1/projects/{projectKey}/upstream-tests`) with its stages inline (Q-UI-124, R-UI-288),
   and in **Upstream details** the further hosts (`remote.extraHosts`), the metadata and negative cache periods with the format's
   defaults as values (`defaultMetadataTtlSeconds`, `defaultNotFoundTtlSeconds`) and, on the settings page, the offline switch
   (INV-11). A member is written only where it differs from its default (Q-UI-80); the rest of the `remote` section (limits,
@@ -6175,8 +6175,8 @@ Acceptance criteria:
   and a save of another member does not touch it. While the URL differs from the stored one (compared as the server stores it, so
   the host's case and a default port are no change), the line under the field says instead that the stored password is not kept for
   the new address and is typed again or removed, since such a save keeps no stored value (Q-REPO-503); once the URL is back, it
-  says again that the stored one is kept. "Test connection" posts the unsaved section and shows the answer: reachable and the credentials
-  accepted, or the reason of an upstream that could not be reached.
+  says again that the stored one is kept. "Test connection" posts the unsaved section and shows its stages: each passed, or the one that failed
+  with its reason (R-UI-288).
 - A remote npm repository in the form shows the Mirror group of **Advanced settings** in mode pull-through; choosing
   mirror shows its members with their defaults, and a create with only `intervalSeconds` changed
   sends `remote: {mode: "mirror", mirror: {intervalSeconds: …}}` and nothing else of `remote`.
@@ -8391,24 +8391,23 @@ Priority: **MVP** · Covers: UI-031, RMT-004
   ([Q-UI-907](#q-ui-907--the-registries-of-this-installation-are-a-group-of-their-own-after-the-well-known-ones-in-the-creation-form)).
   A format without well-known presets shows this group alone; its URL field still starts empty and is required, and the hint under it
   reads "Choose a registry of this installation or enter the address of another."
-- **A format without package names** (generic): when the test's verdict is `upstream_error` with `403` or `404`, the result offers **Try
-  a file**, a path field and a button that runs the test on that file below the URL
+- **A format without package names** (generic): when the test fails its stage Credential or Format on a `403` or `404`, that stage offers
+  **Try a file**, a path field and a button that runs the test on that file below the URL; after a file's test it stays below the result
   ([Q-UI-2009](#q-ui-2009--a-generic-remotes-form-is-the-url-the-account-and-the-test-a-folders-refusal-offers-to-try-a-file)).
   Its **Upstream details** hold **Reach private addresses** ([Q-UI-2013](#q-ui-2013--reach-private-addresses-sits-in-upstream-details-beside-the-further-hosts)).
 - The URL field starts with the default preset's URL. **Authentication** (None, Username and password, Bearer token), **Username**
   and **Password or token** follow (write-only, Q-UI-123). Under the password one muted line names where the credential goes: the
   URL's host and every further host that receives it ("The credential is sent to registry.gitlab.com and gitlab.com.").
 - **Test connection** follows the credentials. It sends the unsaved section (`testUpstream`, R-REPO-024, R-REPO-064) and shows the
-  server's `verdict` in words (Q-UI-124, [Q-REPO-488](repositories-and-proxy.md#q-repo-488--the-upstream-tests-answer-carries-its-verdict),
-  [Q-UI-1225](#q-ui-1225--a-test-says-the-servers-verdict-with-one-tone-table)); no screen derives a verdict from the status. Below
-  the verdict stands what the test learned, without a click, and **Copy report**, in the one result of every connection test
-  ([Q-UI-1226](#q-ui-1226--a-tests-result-shows-what-it-learned-in-one-shared-component-with-copy-report)). A `hint` of the answer
-  (R-REPO-024, [ADR-329](../decisions.md#adr-329--the-upstream-test-asks-the-format-what-the-probes-answer-says-of-the-address)) stands
-  under the verdict, in the reader's language with a warning sign ("The address answered, but not with the API root of a Galaxy
-  server, which usually ends in /api/."), and the format's English sentence among the facts as **Server's note**; the verdict keeps its
-  tone. A result goes when a field of the section changes. When the answer is `foreign_host_denied` with a
-  `tokenService`, the result names that host and offers **Allow <host>**, which adds it to the further hosts (receiving the credential
-  when Authentication is not None) and runs the test again ([Q-UI-346](#q-ui-346--test-connection-names-a-token-service-that-is-not-allowed-and-offers-to-allow-it)).
+  test's stages as the server decides them, in `<quader-connection-test>` (R-UI-288,
+  [Q-REPO-628](repositories-and-proxy.md#q-repo-628--the-upstream-tests-answer-is-its-stages)); no screen judges a status itself. A
+  format's `hint` fails the stage Format with the reason in the reader's language ("The address answered, but not with the API root of a
+  Galaxy server, which usually ends in /api/.", R-REPO-024,
+  [ADR-329](../decisions.md#adr-329--the-upstream-test-asks-the-format-what-the-probes-answer-says-of-the-address)). A result goes when
+  a field of the section changes. When the stage Credential fails with `token_service_not_allowed`, the stage names the token service's
+  host and offers **Allow <host>**, which adds it to the further hosts (receiving the credential when Authentication is not None) and runs
+  the test again ([Q-UI-346](#q-ui-346--test-connection-names-a-token-service-that-is-not-allowed-and-offers-to-allow-it),
+  [Q-UI-2258](#q-ui-2258--the-upstream-tests-own-stages-are-http-credential-and-format)).
 - Inside the group, the region **Upstream details** (a toggle with `aria-expanded`, closed by default) holds **Further hosts** (one
   row per host pattern with a checkbox **Receives the credential**, **Add host**, **Remove**; it starts with the preset's hosts and
   follows the preset until it is edited), **Metadata cache period in seconds** and **Negative cache period in seconds**, the checkbox
@@ -11810,7 +11809,7 @@ server knows, it sends as a code with its parameters
   | Security dashboard, **Trend** | `VulnerabilityTrend.basis` (`report.TrendBasis`) | the field is gone; the screen's sentence (R-VULN-021) |
   | Tab **Upstream**, the preview of a download ahead | `RemoteDownloadPreview.note` (`preview` of `remote_downloads_api.go`, five sentences) | a code of five, said by the screen (`previewNoteText`) |
   | A repository's settings, a save's warnings; **Set visibility**; the upstream registries' toasts | `RepositoryWarning.detail` (`internal/repository`, eleven codes) | `code` is an enum, said by the screen (`repositoryWarningText`) |
-  | A remote's **Test connection**; an upstream registry's test | `UpstreamTestResult.error.message` (`internal/proxy/upstream`) | the code (twelve) said by the screen (`upstreamTestErrorText`); the message and the code folded |
+  | A remote's **Test connection**; an upstream registry's test | `UpstreamTestResult.error.message` (`internal/proxy/upstream`) | since CT-2 a stage's `reason` said by the screen (`reasonText` of `connection-test-words.ts`, Q-UI-2245); its `detail` folded |
   | A CI mapping's save, **Test with claims** | `CiWarning.detail` (`internal/ci/claims`, ten codes) | `code` is an enum with `names`, said by the screen (`ciWarningText`) |
   | **Test with claims**, the result and the mappings looked at | `CiEvaluateResult.failure`/`detail`, `CiTraceEntry.detail` (`internal/ci`) | the failure said by the screen (`ciFailureText`); the detail and the reason folded |
   | A CI issuer's **Keys** and the issuers' list | `CiKeyStatus.lastError` (`FetchError.Error`: class, status, host) | the class and the status said by the screen (`ciKeyErrorText`); the line folded on **Keys** |
@@ -15272,8 +15271,16 @@ the component in [connection-test.ts](../../web/src/app/shared/ui/connection-tes
 (R-AGENT-001). Tests: `TestR_UI_288_TheStagesOfAConnection` of `internal/outbound`, `TestR_AGENT_001_R_UI_288_TheEndpointTestShowsItsStages`
 of `internal/agent`, the subtests `R-AGENT-001 R-UI-288 …` of `TestR_AGENT_001_TheModelEndpointIsAnInstanceSetting` (integration area
 `agent`), `connection-test.spec.ts` and `agent-settings.spec.ts`, the render walk `admin-assistant` (`tested`, `test-failed`).
-Not built (packages of [connection-test-plan.md](../projektplan/plans/connection-test-plan.md)): CT-2 the upstream tests, CT-3 the CI
-issuer's test.
+
+Built (package CT-2): the upstream tests of a remote's settings, the creation flow and an upstream registry's account, with the stages
+HTTP, Credential and Format after the four of the connection ([Q-UI-2258](#q-ui-2258--the-upstream-tests-own-stages-are-http-credential-and-format),
+[Q-REPO-628](repositories-and-proxy.md#q-repo-628--the-upstream-tests-answer-is-its-stages)) in
+[probe.go](../../internal/proxy/upstream/probe.go), streamed by `upstream_api.go`; **Allow <host>** and **Try a file** under the failed
+stage's reason. Tests: `TestR_UI_288_TheStagesOfAnUpstreamTest` and the probe tests of `internal/proxy/upstream`, `TestUpstreamTestOperations`
+(integration area `api`) and the upstream tests of the area `repository`, `upstream-settings.spec.ts`, `repository-create.spec.ts`,
+`upstream-registry.spec.ts`, `server-texts.spec.ts`, the render walks `upstream-oci`, `upstream-registry-tests`, `new-generic-remote`,
+`failure-repository-settings` and `failure-upstream-registry`.
+Not built (a package of [connection-test-plan.md](../projektplan/plans/connection-test-plan.md)): CT-3 the CI issuer's test.
 
 ```mermaid
 flowchart LR
@@ -18680,7 +18687,9 @@ checkbox if the API grows an operation to rotate the stored secret.
 
 ### Q-UI-124 · Test connection probes the unsaved section and shows the answer in words
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The result's form
+below the choice is revisited by [Q-UI-2258](#q-ui-2258--the-upstream-tests-own-stages-are-http-credential-and-format) (package CT-2):
+the test shows its stages, and the codes are a stage's reasons.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -21690,7 +21699,9 @@ Status: **Decided by the development agent** — selected from the options below
 | (b) Name the host only | The user edits Further hosts | No action on the upstream's word | An extra trip into the details |
 | (c) Nothing | As built | — | The test passes and the first pull fails (D12) |
 
-**Choice:** (a). Under the password a line names every host the credential goes to.
+**Choice:** (a). Under the password a line names every host the credential goes to. Since CT-2 the host and **Allow <host>** stand
+under the reason of the failed stage Credential (`token_service_not_allowed`,
+[Q-UI-2258](#q-ui-2258--the-upstream-tests-own-stages-are-http-credential-and-format)).
 
 **Rationale:** a registry whose token service is on its own second host (every self-managed GitLab) cannot be set up from the form
 otherwise. The development agent would revisit the credential default of Allow if a registry is found whose token service must
@@ -32752,7 +32763,8 @@ so for that reason.
 
 ### Q-UI-1225 · A test says the server's verdict with one tone table
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Superseded by [Q-UI-2258](#q-ui-2258--the-upstream-tests-own-stages-are-http-credential-and-format)** (package CT-2, 2026-12-17): the upstream test answers its stages, each passed or failed;
+the verdicts and their tones are gone. The text below is the record of the superseded decision.
 
 Context: two screens of the connection test (a project's remote repository and the admin area's upstream registries) each built the
 verdict from the status with rules of their own, and the admin area's called an accepted account at Docker Hub an error (the owner,
@@ -32770,12 +32782,17 @@ sentence and how it stands.
 Green stays for a positive status only.
 
 **Applied in the spec:** R-UI-082. Code: `upstreamVerdictText` and `upstreamVerdictTone` of
-[upstream-test-words.ts](../../web/src/app/features/repositories/upstream-test-words.ts). Tests: `upstream-registry.spec.ts` (the owner's
+`upstream-test-words.ts` (removed by CT-2). Tests: `upstream-registry.spec.ts` (the owner's
 case: an accepted account at a token registry, and the same registry without one), `upstream-settings.spec.ts`.
 
 ### Q-UI-1226 · A test's result shows what it learned, in one shared component with Copy report
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Revisited by
+[Q-UI-2258](#q-ui-2258--the-upstream-tests-own-stages-are-http-credential-and-format)** (package CT-2, 2026-12-17): the one component is `<quader-connection-test>` of R-UI-288, and every fact below is a
+fact of a stage: **Outbound proxy** and **Source address** of Address; **Certificate** of TLS; **Address asked** and **HTTP status** of
+HTTP (`request`, `status`); **Credential sent**, **Token service** with whether the repository may reach it and whether it receives the
+credential, **Login address**, **Service** and **Login** of Credential; the reason and the server's text of the failed stage; the
+upstream's answer folded as the stage's exchange; **Duration** per stage and in the heading; **Copy report** copies every stage.
 
 Context: the owner, 2026-11-25, at **Admin area › Upstream registries › Docker Hub**: one line with a warning sign and nothing else,
 "eine Fehlermeldung ohne technische Details, was mich und dich überhaupt nicht weiter bringt." His rule of the same morning, R-UI-216,
@@ -32801,13 +32818,9 @@ its end; **Outbound proxy** and **Source address**; for an error the **Reason** 
 details as text, never as markup, with its media type and size. **Copy report** copies the sentence, every fact, the time in the
 reader's form and in UTC, and the answer's text. A screen projects what belongs to it under the sentence (**Allow <host>**, Q-UI-346).
 
-**Applied in the spec:** R-UI-082, R-UI-216. Code: [upstream-test-result.ts](../../web/src/app/features/repositories/upstream-test-result.ts),
-the facts and the report in [upstream-test-report.ts](../../web/src/app/features/repositories/upstream-test-report.ts), used by
-`upstream-settings.ts` and `upstream-registry.html`. Tests: `upstream-test-result.spec.ts` (four cases, about 0.15 s: thirteen answers
-from an anonymous `200` to the egress refusal with their tones, sentences and facts; the rendered result and its report; an error answer
-folded as text; the server's sentence marked English), `upstream-registry.spec.ts` (the owner's case), `upstream-settings.spec.ts`; the
-six states of `upstream-test-result.states.spec.ts` (`make ui-states`, about 6 s) and the render walk `upstream-registry-tests` in
-English and German.
+**Applied in the spec:** R-UI-082, R-UI-216, R-UI-288. Code since CT-2: [connection-test.ts](../../web/src/app/shared/ui/connection-test.ts),
+used by `upstream-settings.ts` and `upstream-registry.html`. Tests: `connection-test.spec.ts`, `upstream-registry.spec.ts` (the owner's
+case), `upstream-settings.spec.ts`; the render walk `upstream-registry-tests` in English and German.
 
 ### Q-UI-1227 · An issuer's key error shows its facts without a click
 
@@ -32839,9 +32852,9 @@ that shows a result was looked up (2026-11-25) and given the form, or recorded w
 | Place | What the server answers | What it showed | What it shows now |
 |---|---|---|---|
 | **Admin area › Settings › Assistant** › **Test connection** (`agent-settings.ts`) | `ConnectionTestResult` of `POST /api/v1/settings/agent/test`, its stages streamed as they are decided (the typed endpoint, model and key, or the stored key) | One sentence of a verdict and the number of models | The stages (R-UI-288, `<quader-connection-test>`) |
-| A remote repository's settings › **Upstream** › **Test connection** (`upstream-settings.ts`) | `UpstreamTestResult` of `POST …/upstream-tests` (the unsaved section, never the stored password) | Its own verdict from the status, a list of five facts, the reason with the server's text folded | The shared result (Q-UI-1226) |
-| **New … repository**, class Remote › **Test connection** (the same component) | The same | The same | The shared result |
-| **Admin area › Upstream registries › <registry>** › **Account** › **Test connection** (`upstream-registry.html`) | `UpstreamTestResult` of `POST …/upstream-test` (saved) or `…/upstream-tests` (typed) | One sentence from its own rule, the reason, the server's text folded | The shared result |
+| A remote repository's settings › **Upstream** › **Test connection** (`upstream-settings.ts`) | `ConnectionTestResult` of `POST …/upstream-tests` (the unsaved section, never the stored password), its stages streamed as they are decided | Its own verdict from the status, a list of five facts, the reason with the server's text folded | The stages (R-UI-288, `<quader-connection-test>`, Q-UI-2258) |
+| **New … repository**, class Remote › **Test connection** (the same component) | The same | The same | The stages |
+| **Admin area › Upstream registries › <registry>** › **Account** › **Test connection** (`upstream-registry.html`) | `ConnectionTestResult` of `POST …/upstream-test` (saved) or `…/upstream-tests` (typed), streamed | One sentence from its own rule, the reason, the server's text folded | The stages |
 | **Admin area › Upstream registries › Registries of this installation** (`registry-presets.ts`) | No test: a preset holds no credential and is tested where it is used, in the creation form | — | Unchanged |
 | **Admin area › Settings › Storage** › **Test link** (`storage-settings.html`) | `DownloadLinkTest`: a signed link and the `curl` command; the test is the person's fetch | The link and the command; a refusal in the error notice | Unchanged: its failure is the error notice of R-UI-216 already |
 | **Admin area › CI › <issuer>** › **Keys** › **Refresh keys** (`issuer-keys.ts`) | `CiKeyStatus` with the line `lastError` | The sentence, the line folded | The line's facts without a click (Q-UI-1227) |
@@ -36265,7 +36278,7 @@ The icons that were `info` and were no help sign:
 | System status, the summary | **Not drain-safe** | no icon |
 | System status, the summary and the notice of two versions; an image scanner's database being loaded; the dashboard's badge **Replicas are being replaced** | work that runs and ends by itself | `autorenew`, the sign of a running job |
 | Settings › Storage, the overview's tiles | a neutral state (One store, Catching up, …) | no icon (`toneIcon`) |
-| A connection test | `login_asked`, the verdict that judges nothing (Q-UI-1225) | no icon |
+| A connection test | `login_asked`, the verdict that judges nothing (Q-UI-1225) | no icon; since CT-2 no verdict: a stage passes or fails (Q-UI-2258) |
 | The system banner | the severity **Notice** | `campaign`: R-UI-044 gives each severity an icon besides its word |
 | The policy editor's explanation | a step neither passed nor failed | `remove` |
 
@@ -40272,7 +40285,8 @@ Status: **Decided by the development agent** on 2026-12-12 — selected from the
 | (a) R-UI-082's group as for every format without presets; when the test's verdict is `upstream_error` with `403` or `404` for a format without package names, the result offers **Try a file**: a path field (`v1.2/tool.tar.gz` as its placeholder) and a button that runs the test with `path` (chosen) | The plain path stays the URL and the test; the file is asked only when the folder said no | One more step for a server that answers folders with an error |
 | (b) A field **File to test** always beside the URL | Visible at once | A field in the plain path that most remotes do not need |
 
-**Choice:** (a); since the owner's [Q-GENERIC-41](formats/generic.md#q-generic-41--githubs-release-downloads-are-the-generic-formats-well-known-upstream)
+**Choice:** (a). Since CT-2 the offer stands under the reason of the failed stage Credential or Format whose answer was the `403` or
+`404` ([Q-UI-2258](#q-ui-2258--the-upstream-tests-own-stages-are-http-credential-and-format)). Since the owner's [Q-GENERIC-41](formats/generic.md#q-generic-41--githubs-release-downloads-are-the-generic-formats-well-known-upstream)
 the group is R-UI-082's of a format with a preset: the URL field starts with `https://github.com/`, GitHub releases is a one-click choice.
 **Applied in the spec:** R-UI-082; [formats/generic.md](formats/generic.md) R-GENERIC-031;
 [repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-546.
@@ -42511,6 +42525,29 @@ global policy names.
 in the level controls. **Cost:** seven texts in the first page's bundle, one unit test of milliseconds.
 
 **Applied in the spec:** R-UI-054, R-UI-055, Q-UI-230; [ui-style-guide.md](../developer/ui-style-guide.md#forms).
+
+### Q-UI-2258 · The upstream test's own stages are HTTP, Credential and Format
+
+Status: **Decided by the development agent on 2026-12-17** (package CT-2) — it stands until the owner objects. Built:
+[probe.go](../../internal/proxy/upstream/probe.go), [upstream-settings.ts](../../web/src/app/features/repositories/upstream-settings.ts).
+Tests: `TestR_UI_288_TheStagesOfAnUpstreamTest`, `upstream-settings.spec.ts`, `repository-create.spec.ts`.
+
+Context: the upstream test answered one verdict ([Q-UI-1225](#q-ui-1225--a-test-says-the-servers-verdict-with-one-tone-table)) for what
+are three questions: does the address answer HTTP, does the account get in, and is it the format's server. R-UI-288 asks for the stages
+of the protocol after the four of the connection.
+
+| Option | For | Against |
+|---|---|---|
+| (a) **HTTP** passes any answer below `500` (a `401` or `404` is an answer of the server); **Credential** judges the challenge and the token service's login: a `401` or `403` with a credential, a withheld credential, a token service not allowed or refused fail it, a challenge without a credential passes it with the token service named; **Format** fails on the format's `hint` and on a `404`, `410` or other error the format's probe path met (chosen) | Each stage says one thing; a registry that asks for a login without an account passes, which is what it does before every login | A `403` of a folder may fail Credential or Format, by whether the server challenged |
+| (b) Credential and Format in one stage | One stage less | A wrong account and a wrong address read the same |
+| (c) A stage per request the test sends | The protocol's steps | The token service's login and the probe are one question to a person |
+
+**Choice:** (a). A refusal before anything is sent (offline, the upstream's Secret unreadable, the source network) fails Address; the
+settings that shape the connection (private addresses, source network, client certificate) are facts of Address. The actions a
+failure offers stand under the failed stage's reason, where the reason is read: **Allow <host>** under `token_service_not_allowed`
+(Q-UI-346), **Try a file** under a folder's `403` or `404` (Q-UI-2009) and below the result after a file's test. A stage's exchange holds
+the first KiB of the answer with every encoded form of the credential and a token's start replaced, and a token service's `200` not at all.
+**Applied in the spec:** R-UI-082, R-UI-288, R-REPO-024, R-REPO-064.
 
 ## What this does not cover
 

@@ -99,8 +99,9 @@ flowchart LR
 - **The hint and the search** are attached together with their sentences (Q-HELM-33): `ProbeHint` of
   [probe_hint.go](../../internal/formats/helm/probe_hint.go) answers `helm_index_expected` or `helm_index_unreadable`, and
   `CatalogueCaps` declares `Search` with the hint `discover.SearchHintHelmIndex` (`helmIndex`, ADR-453). A new code or hint is a member
-  of an enum of [api/openapi.yaml](../../api/openapi.yaml) and needs its sentence in `upstream-test-words.ts` or `upstream-words.ts` of
-  `web/`, which the switches there name exhaustively.
+  of [api/openapi.yaml](../../api/openapi.yaml) (a hint in the list of `ConnectionTestStage.reason`, a search hint in an enum) and needs its
+  sentence in `connection-test-words.ts` or `upstream-words.ts` of `web/`; the server-texts spec asks for a hint's own sentence, the switch of
+  `upstream-words.ts` names a search hint exhaustively.
 
 ## The virtual
 
