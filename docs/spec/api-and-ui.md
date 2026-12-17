@@ -42206,27 +42206,31 @@ picture at 1,440 px; nothing per format.
 
 ### Q-UI-2230 · The assistant's empty panel names the service and tells a visitor what needs a sign-in
 
-Status: **Decided by the development agent on 2026-12-16** (package AG-11) — selected from the options below; it stands until the owner
-objects. Built: [agent-panel.ts](../../web/src/app/features/agent/agent-panel.ts). Tests: the `R-AGENT-013` tests of
+Status: **Reversed in part by the owner on 2026-12-17**: the service's sentence of (a) is removed, "Hier wird mit:
+"litellm.k8s-main.wds18.net" ein interner Endpunkt an User exposed. Entferne den Abschnitt: […] vollständig."; the panel names no service
+([agent.md](agent.md#q-agent-60--the-panel-names-the-service-the-questions-go-to-a-name-of-the-setting-the-endpoints-host-by-default)
+Q-AGENT-60). The rest was decided by the development agent on 2026-12-16 (package AG-11) from the options below and stands until the
+owner objects. Built: [agent-panel.ts](../../web/src/app/features/agent/agent-panel.ts). Tests: the `R-AGENT-013` tests of
 [agent-panel.spec.ts](../../web/src/app/features/agent/agent-panel.spec.ts); renders `new-npm-assistant` (the state `panel`) and
 `projects-anonymous-assistant`.
 
 | Option | For | Against |
 |---|---|---|
-| (a) The empty panel says what the assistant does and that it knows the page the user is on, then, muted, "Your questions, the page you are on and what the assistant reads for you go to **service**, the language model service of this installation"; a visitor's says instead that the assistant reads what is public, prepares nothing that needs a sign-in, such as a new repository, and keeps the conversation on this page only (chosen) | Where the data goes is said where the first question is typed; a visitor learns before asking what the assistant cannot do for them | Two more sentences for a visitor |
+| (a) The empty panel says what the assistant does and that it knows the page the user is on, then, muted, "Your questions, the page you are on and what the assistant reads for you go to **service**, the language model service of this installation" (the owner removed this sentence on 2026-12-17); a visitor's says instead that the assistant reads what is public, prepares nothing that needs a sign-in, such as a new repository, and keeps the conversation on this page only (chosen) | Where the data goes is said where the first question is typed; a visitor learns before asking what the assistant cannot do for them | Two more sentences for a visitor |
 | (b) The service in the panel's heading | Always in view | A host name in a heading is noise once read; the heading names the thing, the assistant (R-UI-067) |
 | (c) A link to the setting | The administrator's view | A user cannot open the setting |
 
-**Choice:** (a). The service's name is the status's `service` ([agent.md](agent.md) Q-AGENT-60); a caller the setting does not let in
-gets no button and, in a panel open from before, "The assistant is not available to you: its setting does not let you in."
+**Choice:** (a) without the service's sentence. A caller the setting does not let in gets no button and, in a panel open from before, "The assistant is not available to you: its setting does not let you in."
 
 **Applied in the spec:** [agent.md](agent.md) R-AGENT-013.
 
 ### Q-API-595 · The assistant's status names the service only to a caller who may use it
 
-Status: **Decided by the development agent on 2026-12-16** (package AG-11) — selected from the options below; it stands until the owner
-objects. Built: `GetAgentStatus` of [agent_api.go](../../internal/api/v1/agent_api.go). Test: the subtest `R-AGENT-001 a session
-without settings:read …` of `TestR_AGENT_001_TheModelEndpointIsAnInstanceSetting` (integration area `agent`).
+Status: **Reversed by the owner on 2026-12-17**, with
+[Q-AGENT-60](agent.md#q-agent-60--the-panel-names-the-service-the-questions-go-to-a-name-of-the-setting-the-endpoints-host-by-default):
+the status names the service to no caller; `service` is removed. Test: the subtest `R-AGENT-001
+a session without settings:read …` of `TestR_AGENT_001_TheModelEndpointIsAnInstanceSetting` (integration area `agent`) holds the answer
+to `available` and `allowed`. The decision as it stood:
 
 | Option | For | Against |
 |---|---|---|

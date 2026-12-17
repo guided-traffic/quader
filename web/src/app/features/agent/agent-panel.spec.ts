@@ -47,12 +47,11 @@ async function ask(r: Awaited<ReturnType<typeof panel>>, question: string): Prom
 }
 
 describe('The assistant panel (R-AGENT-013)', () => {
-  it('R-AGENT-013 starts empty with what the assistant does and where the questions go, and has no settings', async () => {
+  it('R-AGENT-013 starts empty with what the assistant does, names no service, and has no settings', async () => {
     const r = await panel();
-    expect(text(r.root.querySelector('[data-testid="agent-log"]')!)).toContain('It never saves: you check a form and save it yourself.');
-    expect(text(r.root.querySelector('[data-testid="agent-service"]')!)).toBe(
-      'Your questions, the page you are on and what the assistant reads for you go to models.example.com, the language model service of this installation.',
-    );
+    const intro = text(r.root.querySelector('[data-testid="agent-intro"]')!);
+    expect(intro).toContain('It never saves: you check a form and save it yourself.');
+    expect(intro).not.toContain('service');
     expect(r.root.querySelector('[data-testid="agent-visitor"]')).toBeNull();
     expect(r.root.querySelector('[data-testid="agent-new"]')).toBeNull();
     expect(r.root.querySelectorAll('select, input[type="checkbox"], quader-disclosure')).toHaveLength(0);
@@ -125,10 +124,10 @@ describe('The button and the panel for every caller the setting lets in (R-AGENT
   it('R-AGENT-013 the button shows only while the assistant is on and for this user; the deny list takes it away', async () => {
     const r = await panel();
     const status = TestBed.inject(AgentStatus);
-    expect([status.available(), status.usable(), status.service()]).toEqual([true, true, 'models.example.com']);
+    expect([status.available(), status.usable()]).toEqual([true, true]);
     fake(r.get).isAllowed = false;
     await status.refresh();
-    expect([status.available(), status.usable(), status.service()]).toEqual([true, false, '']);
+    expect([status.available(), status.usable()]).toEqual([true, false]);
     await settle(r.fixture);
     expect(text(r.root.querySelector('[data-testid="agent-not-allowed"]')!)).toContain('The assistant is not available to you');
     expect(r.root.querySelector<HTMLTextAreaElement>('#agent-field')!.disabled).toBe(true);
@@ -162,7 +161,6 @@ describe('The button and the panel for every caller the setting lets in (R-AGENT
     expect(text(r.root.querySelector('[data-testid="agent-visitor"]')!)).toBe(
       'You are not signed in: the assistant prepares nothing that needs a sign-in, such as a new repository. The conversation stays on this page only, until you reload or close it.',
     );
-    expect(r.root.querySelector('[data-testid="agent-service"]')).not.toBeNull();
     await ask(r, 'Which public npm repositories are there?');
     expect(TestBed.inject(AgentChat).entries().map((e) => e.kind)).toEqual(['user', 'assistant']);
     expect(fake(r.get).sent).toHaveLength(1);

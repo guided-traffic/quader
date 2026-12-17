@@ -39,7 +39,7 @@ func (s *Server) agentStore() (*agent.Store, error) {
 
 func agentSettingsRep(in agent.Settings) gen.AgentSettings {
 	out := gen.AgentSettings{
-		EndpointUrl: in.EndpointURL, Model: in.Model, ServiceName: in.Service(), DocsSearchUrl: in.DocsSearchURL, DocsSearchDeclared: in.DocsSearchDeclared,
+		EndpointUrl: in.EndpointURL, Model: in.Model, DocsSearchUrl: in.DocsSearchURL, DocsSearchDeclared: in.DocsSearchDeclared,
 		Access: gen.AgentAccess{
 			SignedIn: in.Access.SignedIn, Anonymous: in.Access.Anonymous, AnonymousAvailable: in.AnonymousAvailable,
 			Allow: agentListRep(in.Access.Allow), Deny: agentListRep(in.Access.Deny),
@@ -121,7 +121,6 @@ func (s *Server) GetAgentSettings(w http.ResponseWriter, r *http.Request) {
 type agentPatchBody struct {
 	EndpointURL   json.RawMessage `json:"endpointUrl"`
 	Model         json.RawMessage `json:"model"`
-	ServiceName   json.RawMessage `json:"serviceName"`
 	APIKey        json.RawMessage `json:"apiKey"`
 	DocsSearchURL json.RawMessage `json:"docsSearchUrl"`
 	Access        json.RawMessage `json:"access"`
@@ -135,7 +134,6 @@ func agentPatch(in agentPatchBody) (agent.Patch, error) {
 	err := errorsFirst(
 		func() (e error) { p.EndpointURL, e = patchString(in.EndpointURL, "/endpointUrl"); return },
 		func() (e error) { p.Model, e = patchString(in.Model, "/model"); return },
-		func() (e error) { p.ServiceName, e = patchString(in.ServiceName, "/serviceName"); return },
 		func() (e error) { p.DocsSearchURL, e = patchString(in.DocsSearchURL, "/docsSearchUrl"); return },
 		func() error {
 			if in.Limits == nil {
@@ -309,12 +307,7 @@ func (s *Server) GetAgentStatus(w http.ResponseWriter, r *http.Request) {
 		httpserver.Problem(w, r, err)
 		return
 	}
-	out := gen.AgentStatus{Available: cur.Available(), Allowed: allowed}
-	if allowed {
-		service := cur.Service()
-		out.Service = &service
-	}
-	writeJSON(w, r, http.StatusOK, out)
+	writeJSON(w, r, http.StatusOK, gen.AgentStatus{Available: cur.Available(), Allowed: allowed})
 }
 
 // agentAllowed is the rule of the admission for the caller of r (R-AGENT-001, R-AGENT-002), without its counters: a token is never

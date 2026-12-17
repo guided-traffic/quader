@@ -14098,12 +14098,8 @@ type AgentSettings struct {
 	Model string `json:"model"`
 
 	// Revision The revision, the ETag's value.
-	Revision int64 `json:"revision"`
-
-	// ServiceName The name the assistant's panel gives the language model service its questions go to (R-AGENT-013): the name an administrator
-	// set, or the endpoint's host where none is set (`# default`); empty without an endpoint.
-	ServiceName string    `json:"serviceName"`
-	UpdatedAt   time.Time `json:"updatedAt"`
+	Revision  int64     `json:"revision"`
+	UpdatedAt time.Time `json:"updatedAt"`
 }
 
 // AgentSettingsPatch A JSON merge patch of the assistant's setting; `apiKey` null removes the key.
@@ -14117,9 +14113,6 @@ type AgentSettingsPatch struct {
 	// Limits A merge patch of the budgets; an absent member keeps its value.
 	Limits *AgentLimitsPatch `json:"limits,omitempty"`
 	Model  *string           `json:"model,omitempty"`
-
-	// ServiceName One line; empty, or the endpoint's host, stores none, and the panel then names the endpoint's host.
-	ServiceName *string `json:"serviceName,omitempty"`
 }
 
 // AgentStatus defines model for AgentStatus.
@@ -14129,10 +14122,6 @@ type AgentStatus struct {
 
 	// Available An endpoint and a model are set (R-AGENT-001).
 	Available bool `json:"available"`
-
-	// Service Where the caller's questions go, as the panel names it (R-AGENT-013): the setting's `serviceName`. Only while `allowed`; absent
-	// otherwise, so that a caller the assistant is not for learns nothing of the endpoint.
-	Service *string `json:"service,omitempty"`
 }
 
 // AgentToolCall defines model for AgentToolCall.

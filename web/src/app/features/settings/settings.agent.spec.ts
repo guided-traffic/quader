@@ -98,8 +98,6 @@ describe("The settings take the assistant's fill (R-AGENT-011, R-AGENT-014)", ()
     await settle(fixture);
     expect(outcome.set).toEqual(['endpointUrl', 'access.signedIn', 'access.allow', 'limits.turnsPerDay']);
     expect(members(outcome.refused)).toEqual(['apiKey']);
-    // The service's name follows the endpoint, as it does for typing (Q-AGENT-60).
-    expect(field(root, 'input[name="serviceName"]').value).toBe('models.example.com');
     expect(field(root, 'input[name="turnsPerDay"]').value).toBe('50');
     expect((get(AgentSettingsApi) as FakeAgentSettingsApi).calls.filter((c) => c.op === 'update')).toEqual([]);
   });

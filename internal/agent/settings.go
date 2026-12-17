@@ -11,8 +11,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -34,8 +32,6 @@ const keyRow = "true"
 const (
 	maxURL   = 2048
 	maxModel = 256
-	// maxServiceName bounds the panel's name of the service, in characters (Q-AGENT-60).
-	maxServiceName = 64
 	// maxKey is the longest key value, the bound of every secret value of a request (R-REPO-033).
 	maxKey = 8 << 10
 	// The budgets of a user's day and their ranges; the defaults are the migration's.
@@ -73,8 +69,6 @@ type Key struct {
 type Settings struct {
 	EndpointURL string
 	Model       string
-	// ServiceName is the name the panel gives the model service, as stored: empty for the endpoint's host (Q-AGENT-60).
-	ServiceName string
 	Key         Key
 	// DocsSearchURL is the setting's own address of the manual's search (R-AGENT-020); DocsSearchDeclared says the configuration's
 	// agent.docs_search_url is set, which then leads and is the value read here.
@@ -95,19 +89,6 @@ type Settings struct {
 // Available reports whether the assistant is on: an endpoint and a model are set (R-AGENT-001). A key is optional (Q-AGENT-16).
 func (s Settings) Available() bool { return s.EndpointURL != "" && s.Model != "" }
 
-// Service is where the questions go, as the panel names it (R-AGENT-013, Q-AGENT-60): the stored name, or the endpoint's host; empty
-// without an endpoint.
-func (s Settings) Service() string {
-	if s.ServiceName != "" {
-		return s.ServiceName
-	}
-	u, err := url.Parse(s.EndpointURL)
-	if err != nil {
-		return ""
-	}
-	return strings.ToLower(u.Hostname())
-}
-
 // SecretInput is a key of a request: a value, sealed at once, or a reference.
 type SecretInput struct {
 	Value *observability.Secret
@@ -118,7 +99,6 @@ type SecretInput struct {
 type Patch struct {
 	EndpointURL   *string
 	Model         *string
-	ServiceName   *string
 	Key           *SecretInput
 	ClearKey      bool
 	DocsSearchURL *string
@@ -194,7 +174,7 @@ func (s *Store) Get(ctx context.Context) (Settings, error) {
 		return Settings{}, err
 	}
 	out := Settings{
-		EndpointURL: row.EndpointUrl, Model: row.Model, ServiceName: row.ServiceName, DocsSearchURL: row.DocsSearchUrl, TurnsPerDay: int(row.TurnsPerDay),
+		EndpointURL: row.EndpointUrl, Model: row.Model, DocsSearchURL: row.DocsSearchUrl, TurnsPerDay: int(row.TurnsPerDay),
 		TokensPerDay: row.TokensPerDay, UsageRetentionDays: int(row.UsageRetentionDays),
 		Access: Access{SignedIn: row.SignedIn, Anonymous: row.Anonymous},
 		Anonymous: AnonymousLimits{
@@ -292,7 +272,7 @@ func (s *Store) Update(ctx context.Context, actor audit.Actor, revision int64, p
 
 func storedOf(row q.AgentSettingsForUpdateRow) stored {
 	return stored{
-		endpoint: row.EndpointUrl, model: row.Model, service: row.ServiceName, sealed: row.ApiKey, ref: row.ApiKeyRef, docs: row.DocsSearchUrl,
+		endpoint: row.EndpointUrl, model: row.Model, sealed: row.ApiKey, ref: row.ApiKeyRef, docs: row.DocsSearchUrl,
 		turns: int(row.TurnsPerDay), tokens: row.TokensPerDay, retention: int(row.UsageRetentionDays), signedIn: row.SignedIn,
 		anonymous: row.Anonymous, anon: AnonymousLimits{
 			TurnsPerHour: int(row.AnonymousTurnsPerHour), TokensPerDay: row.AnonymousTokensPerDay, TurnsAtOnce: int(row.AnonymousTurnsAtOnce),
@@ -303,7 +283,7 @@ func storedOf(row q.AgentSettingsForUpdateRow) stored {
 //nolint:gosec // G115: every figure is bounded by checkLimits
 func updateOf(next stored, actor string, revision int64) q.UpdateAgentSettingsParams {
 	return q.UpdateAgentSettingsParams{
-		EndpointUrl: next.endpoint, Model: next.model, ServiceName: next.service, ApiKey: next.sealed, ApiKeyRef: next.ref, DocsSearchUrl: next.docs,
+		EndpointUrl: next.endpoint, Model: next.model, ApiKey: next.sealed, ApiKeyRef: next.ref, DocsSearchUrl: next.docs,
 		TurnsPerDay: int32(next.turns), TokensPerDay: next.tokens, UsageRetentionDays: int32(next.retention), SignedIn: next.signedIn,
 		Anonymous: next.anonymous, AnonymousTurnsPerHour: int32(next.anon.TurnsPerHour), AnonymousTokensPerDay: next.anon.TokensPerDay,
 		AnonymousTurnsAtOnce: int32(next.anon.TurnsAtOnce), Actor: actor, Revision: revision,
@@ -312,12 +292,12 @@ func updateOf(next stored, actor string, revision int64) q.UpdateAgentSettingsPa
 
 // stored is the row as a write reads and writes it.
 type stored struct {
-	endpoint, model, service, sealed, ref, docs string
-	turns                                       int
-	tokens                                      int64
-	retention                                   int
-	signedIn, anonymous                         bool
-	anon                                        AnonymousLimits
+	endpoint, model, sealed, ref, docs string
+	turns                              int
+	tokens                             int64
+	retention                          int
+	signedIn, anonymous                bool
+	anon                               AnonymousLimits
 }
 
 // apply is the row a patch makes of cur, and the members it changes (never a value of the key). A rule a member breaks is added to f;
@@ -326,7 +306,6 @@ func (s *Store) apply(f *fields, cur stored, p Patch) (stored, []string, error) 
 	next := cur
 	set(&next.endpoint, p.EndpointURL, strings.TrimSpace)
 	set(&next.model, p.Model, strings.TrimSpace)
-	set(&next.service, p.ServiceName, strings.TrimSpace)
 	set(&next.docs, p.DocsSearchURL, strings.TrimSpace)
 	set(&next.turns, p.TurnsPerDay, nil)
 	set(&next.tokens, p.TokensPerDay, nil)
@@ -351,11 +330,6 @@ func (s *Store) apply(f *fields, cur stored, p Patch) (stored, []string, error) 
 		return stored{}, nil, err
 	}
 	checkModel(f, next.model)
-	checkServiceName(f, next.service)
-	if endpoint == nil || strings.EqualFold(next.service, endpoint.Hostname()) {
-		// The host is the default: stored as none, it follows the next change of the endpoint.
-		next.service = ""
-	}
 	checkLimits(f, next)
 	if err := s.applyKey(f, cur, &next, endpoint, p); err != nil {
 		return stored{}, nil, err
@@ -472,9 +446,6 @@ func changesOf(cur, next stored, p Patch) []string {
 	if next.sealed != cur.sealed || next.ref != cur.ref || p.Key != nil {
 		out = append(out, "apiKey")
 	}
-	if next.service != cur.service {
-		out = append(out, "serviceName")
-	}
 	if next.docs != cur.docs {
 		out = append(out, "docsSearchUrl")
 	}
@@ -566,16 +537,6 @@ func checkModel(f *fields, model string) {
 		f.add("/model", "too_long", "is at most "+strconv.Itoa(maxModel)+" characters")
 	case strings.IndexFunc(model, func(r rune) bool { return r < 0x20 || r == 0x7f }) >= 0:
 		f.add("/model", "invalid_value", "holds no control characters")
-	}
-}
-
-// checkServiceName holds the panel's name of the service to one line of at most maxServiceName characters.
-func checkServiceName(f *fields, name string) {
-	switch {
-	case utf8.RuneCountInString(name) > maxServiceName:
-		f.add("/serviceName", "too_long", "is at most "+strconv.Itoa(maxServiceName)+" characters")
-	case strings.IndexFunc(name, func(r rune) bool { return unicode.IsControl(r) || r == '\u2028' || r == '\u2029' }) >= 0:
-		f.add("/serviceName", "invalid_value", "is one line without control characters")
 	}
 }
 

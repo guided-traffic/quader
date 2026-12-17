@@ -29,7 +29,7 @@ make it do. Every gap below says whether it is live or dormant until the require
 | The installation (role `api`) | the endpoint's key, sealed with the key ring and never returned (R-AGENT-001) | the turn while it runs; it stores no message and logs no content (R-AGENT-007) | call the model, run read tools in process with the user's rights, send actions |
 | The model endpoint | the user's messages and the tools' results for this user | package and repository names, settings, the page the user is on and the last 10 views opened before it, the view's form values through `ui_state`; no secret field: a member the API document marks secret (`SecretField`, `writeOnly`, `x-quader-secret`, `format: password`) is neither filled nor returned (R-AGENT-005, H-3936) | answer, and ask for tools; a tool runs with the user's rights, and no tool writes (R-AGENT-004) |
 | The docs-search pod | the release's manual, which is public anyway | a query and a client address | answer from the index; its PostgreSQL listens on no TCP port and its role may only `SELECT` (R-AGENT-019) |
-| A visitor who is not signed in, where the setting lets visitors in (R-AGENT-002) | nothing | what is public at the request's endpoint, through the read tools; the service's name | ask, within the visitors' limits below; never save. The conversation stays in the page's memory and leaves nothing in the browser (Q-AGENT-61) |
+| A visitor who is not signed in, where the setting lets visitors in (R-AGENT-002) | nothing | what is public at the request's endpoint, through the read tools | ask, within the visitors' limits below; never save. The conversation stays in the page's memory and leaves nothing in the browser (Q-AGENT-61) |
 | An anonymous caller of the public endpoint | nothing | the manual | two tools, within the limits of R-AGENT-022 |
 
 The model endpoint is reached over `https`, or `http` to a loopback address, with a key or without (Q-AGENT-16): a check of
@@ -70,7 +70,7 @@ decides where every later conversation goes (H-3900).
 | `security-admin`, `auditor` | yes, as above | no: neither role holds `settings:write` |
 | `repository-admin`, `webhook-admin`, an Owner or any other role of a project | no | no: no project role grants a capability |
 | A CI token, a provisioning token included | no | no: the bundle holds `settings:write`, but the operations declare no `x-quader-ci: provisioning` and stand in the guard of [ci_provisioning_test.go](../../internal/api/v1/ci_provisioning_test.go) (Q-AUTHZ-446) |
-| Every caller, signed in or not | only whether the assistant is on and whether the caller may use it (`GET /api/v1/agent`), and, while it may, the name of the service the questions go to (the setting's `serviceName`, the endpoint's host by default; Q-API-595) | no |
+| Every caller, signed in or not | only whether the assistant is on and whether the caller may use it (`GET /api/v1/agent`); nothing of the endpoint (Q-AGENT-60) | no |
 
 A change is audited as `settings.agent.changed` with the names of the changed fields, never the key. A stored key is kept across a
 change of the endpoint only on the same host, so a writer who repoints the endpoint to a host of their own does not receive the key
@@ -241,11 +241,10 @@ reaches every `GET` of `/api/v1` that answers JSON and that the user may call
 ([Q-AGENT-34](../spec/agent.md#q-agent-34--one-read-tool-for-every-json-get-and-a-catalog-to-find-it)), the audit log for an auditor
 included, and the page the user is on with the last 10 views opened before it (R-AGENT-002). No
 token value goes there, but the picture of what the user may read does, and what the operator keeps or trains on is the operator's
-policy. Since AG-11 the empty panel names the service, the administrator's `serviceName` or the endpoint's host
-([Q-AGENT-60](../spec/agent.md#q-agent-60--the-panel-names-the-service-the-questions-go-to-a-name-of-the-setting-the-endpoints-host-by-default)),
-so a user sees where the data goes before asking. What stays: the name is the administrator's word, not a policy of the operator; a
-panel opened before a change names the old service until the status is read again (at most a minute while the window is seen); and an
-administrator who repoints the endpoint receives every later turn.
+policy. The panel does not tell a user where the data goes: it names no service, since a name there showed every user an internal host
+([Q-AGENT-60](../spec/agent.md#q-agent-60--the-panel-names-the-service-the-questions-go-to-a-name-of-the-setting-the-endpoints-host-by-default),
+reversed by the owner). The place for it is the installation's privacy notice (R-UI-226, [legal-pages.md](legal-pages.md)), which the operator
+writes; Quader does not check that it says so. An administrator who repoints the endpoint receives every later turn.
 
 ### H-3901 · Callers behind one address share the public endpoint's bucket
 

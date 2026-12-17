@@ -7530,8 +7530,7 @@ export interface paths {
          *     take a turn now: the assistant is available and its setting lets this caller in, a signed-in user by the switch and the lists,
          *     a caller without a credential by the anonymous switch while the endpoint admits anonymous requests (R-AGENT-002). The UI shows
          *     the assistant's button only while `allowed`. Any caller may ask, a caller without a credential where the endpoint admits it.
-         *     `service` names where the questions go, the setting's `serviceName`, to a caller who is `allowed` only (R-AGENT-013); the answer
-         *     names neither the endpoint's address, the model nor the lists.
+         *     The answer names neither the endpoint, the model nor the lists.
          */
         get: operations["getAgentStatus"];
         put?: never;
@@ -22251,11 +22250,6 @@ export interface components {
             endpointUrl: string;
             /** @description The model's name as the endpoint takes it; empty for none. */
             model: string;
-            /**
-             * @description The name the assistant's panel gives the language model service its questions go to (R-AGENT-013): the name an administrator
-             *     set, or the endpoint's host where none is set (`# default`); empty without an endpoint.
-             */
-            serviceName: string;
             /** @description `{"set": true}` for a sealed key, the `secretRef` as stored, or `null` without one. The value is never returned. */
             apiKey: components["schemas"]["SecretField"] | null;
             /** @description The MCP endpoint of the manual's search (R-AGENT-020); empty for none, and the assistant then has no docs tools. */
@@ -22278,8 +22272,6 @@ export interface components {
         AgentSettingsPatch: {
             endpointUrl?: string;
             model?: string;
-            /** @description One line; empty, or the endpoint's host, stores none, and the panel then names the endpoint's host. */
-            serviceName?: string;
             apiKey?: components["schemas"]["SecretField"] | null;
             docsSearchUrl?: string;
             access?: components["schemas"]["AgentAccessPatch"];
@@ -22315,11 +22307,6 @@ export interface components {
             available: boolean;
             /** @description The caller may take a turn now; false while the assistant is not available (R-AGENT-001, R-AGENT-002). */
             allowed: boolean;
-            /**
-             * @description Where the caller's questions go, as the panel names it (R-AGENT-013): the setting's `serviceName`. Only while `allowed`; absent
-             *     otherwise, so that a caller the assistant is not for learns nothing of the endpoint.
-             */
-            service?: string;
         };
         /** @description A turn of the conversation the browser keeps (R-AGENT-002); the body is at most 1 MiB. */
         AgentTurnRequest: {
@@ -45822,7 +45809,6 @@ export interface operations {
                      * @example {
                      *       "endpointUrl": "https://models.example.com/v1",
                      *       "model": "example-model",
-                     *       "serviceName": "models.example.com",
                      *       "apiKey": {
                      *         "set": true
                      *       },
@@ -45989,8 +45975,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "available": true,
-                     *       "allowed": true,
-                     *       "service": "models.example.com"
+                     *       "allowed": true
                      *     }
                      */
                     "application/json": components["schemas"]["AgentStatus"];

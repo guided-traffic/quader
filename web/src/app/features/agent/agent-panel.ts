@@ -68,12 +68,6 @@ import { AgentText } from './agent-markdown';
               the page you are on, and can open views and fill in forms for you. It never saves: you check a form and save it yourself.
             </p>
           }
-          @if (status.service(); as service) {
-            <p class="muted" data-testid="agent-service" i18n="@@agent.intro.service">
-              Your questions, the page you are on and what the assistant reads for you go to <strong>{{ service }}</strong>, the language
-              model service of this installation.
-            </p>
-          }
         </div>
       }
       @for (e of chat.entries(); track $index) {

@@ -210,19 +210,18 @@ export async function* assistantPanel(page: Page): AsyncGenerator<string> {
 
 /**
  * The panel of a visitor who is not signed in (agent.md R-AGENT-013): the visitors' switch on, so the top bar shows the button; the panel
- * empty, naming the model service and saying what a visitor's assistant does not prepare. The seed leaves the visitors' switch off, so the
+ * empty, saying what a visitor's assistant does not prepare, naming no service. The seed leaves the visitors' switch off, so the
  * walk answers the status read as the server answers it with the switch on, and loads the page again.
  */
 export async function* assistantVisitor(page: Page): AsyncGenerator<string> {
   await page.route('**/api/v1/agent', (route) =>
     route.request().method() === 'GET'
-      ? answer<'AgentStatus'>(route, { available: true, allowed: true, service: 'models.example.com' })
+      ? answer<'AgentStatus'>(route, { available: true, allowed: true })
       : route.fallback(),
   );
   await page.reload();
   await page.locator('.assistant-toggle').click();
   await expect(page.locator('quader-agent-panel #agent-field')).toBeFocused();
   await expect(page.locator('quader-agent-panel [data-testid="agent-visitor"]')).toBeVisible();
-  await expect(page.locator('quader-agent-panel [data-testid="agent-service"]')).toBeVisible();
   yield 'panel';
 }

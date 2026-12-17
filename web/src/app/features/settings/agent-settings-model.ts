@@ -3,8 +3,7 @@ import type { AgentEndpointTestRequest, AgentSettings, AgentSettingsPatch } from
 /*
  * The assistant's setting (agent.md R-AGENT-001) as a draft: the endpoint, the model, the key (write-only: what was typed here, and
  * whether one is stored), who may use it (the switch of the signed-in users, the allow and the deny list by references, the switch of
- * the visitors who are not signed in), and, behind Advanced, the name of the service the panel shows (the endpoint's host until one is
- * typed, a value in its field that follows the endpoint), the docs address, the daily limits of each user, the visitors' limits and
+ * the visitors who are not signed in), and, behind Advanced, the docs address, the daily limits of each user, the visitors' limits and
  * the usage's retention. The limits are values in their fields, 200 turns and 2,000,000 tokens until an administrator changes them.
  * The server checks again and its refusal is shown whole.
  */
@@ -19,13 +18,10 @@ export const ANON_TURNS_MIN = 1;
 export const ANON_TURNS_MAX = 3_600;
 export const AT_ONCE_MIN = 1;
 export const AT_ONCE_MAX = 100;
-export const SERVICE_MAX = 64;
 
 export interface AgentDraft {
   readonly endpoint: string;
   readonly model: string;
-  /** The name the assistant's panel gives the service: the endpoint's host until an administrator types one (Q-AGENT-60). */
-  readonly service: string;
   /** What was typed; sent as `{"value": ...}` and never read back. */
   readonly key: string;
   /** The setting holds a sealed key or a reference to a file of the installation. */
@@ -54,7 +50,6 @@ export function draftOf(s: AgentSettings): AgentDraft {
   return {
     endpoint: s.endpointUrl,
     model: s.model,
-    service: s.serviceName,
     key: '',
     keyStored: key?.secretRef ? 'reference' : key?.set ? 'sealed' : 'none',
     clearKey: false,
@@ -81,7 +76,6 @@ export function patchOf(base: AgentDraft, d: AgentDraft, docsDeclared: boolean):
   const out: { -readonly [K in keyof AgentSettingsPatch]: AgentSettingsPatch[K] } = {};
   if (d.endpoint.trim() !== base.endpoint) out.endpointUrl = d.endpoint.trim();
   if (d.model.trim() !== base.model) out.model = d.model.trim();
-  if (d.service.trim() !== base.service) out.serviceName = d.service.trim();
   if (d.key !== '') out.apiKey = { value: d.key };
   else if (d.clearKey && base.keyStored !== 'none') out.apiKey = null;
   if (!docsDeclared && d.docs.trim() !== base.docs) out.docsSearchUrl = d.docs.trim();
@@ -115,18 +109,6 @@ export function testOf(base: AgentDraft, d: AgentDraft): AgentEndpointTestReques
   if (d.key !== '') req.apiKey = { value: d.key };
   else if (base.keyStored !== 'none' && !d.clearKey) req.apiKey = { set: true };
   return req;
-}
-
-/**
- * The draft after a change: a name of the service that is the endpoint's host, or none, follows a change of the endpoint, so the
- * field holds the name the panel will show; a name typed by hand stays.
- */
-export function changed(d: AgentDraft, change: Partial<AgentDraft>): AgentDraft {
-  const next = { ...d, ...change };
-  if (change.endpoint !== undefined && change.service === undefined && (d.service.trim() === '' || d.service.trim() === hostOf(d.endpoint))) {
-    return { ...next, service: hostOf(next.endpoint) ?? '' };
-  }
-  return next;
 }
 
 /** The host of an address, lower case, or null when it is no URL yet. */
@@ -168,14 +150,14 @@ export function keyAskedAgain(base: AgentDraft, d: AgentDraft): boolean {
   return base.keyStored === 'sealed' && d.key === '' && !d.clearKey && d.endpoint.trim() !== '' && hostOf(d.endpoint) !== hostOf(base.endpoint);
 }
 
-export type Field = 'endpoint' | 'model' | 'key' | 'service' | 'docs' | 'turns' | 'tokens' | 'retention' | 'anonTurns' | 'anonTokens' | 'anonAtOnce' | 'access';
+export type Field = 'endpoint' | 'model' | 'key' | 'docs' | 'turns' | 'tokens' | 'retention' | 'anonTurns' | 'anonTokens' | 'anonAtOnce' | 'access';
 
 /** The fields behind Advanced: a problem of one opens it. */
-export const ADVANCED_FIELDS: readonly Field[] = ['service', 'docs', 'turns', 'tokens', 'retention', 'anonTurns', 'anonTokens', 'anonAtOnce'];
+export const ADVANCED_FIELDS: readonly Field[] = ['docs', 'turns', 'tokens', 'retention', 'anonTurns', 'anonTokens', 'anonAtOnce'];
 
 export interface DraftProblem {
   readonly field: Field;
-  readonly kind: 'endpoint' | 'service' | 'docs' | 'turns' | 'tokens' | 'retention' | 'anonTurns' | 'atOnce';
+  readonly kind: 'endpoint' | 'docs' | 'turns' | 'tokens' | 'retention' | 'anonTurns' | 'atOnce';
 }
 
 function whole(text: string, min: number, max: number): boolean {
@@ -187,7 +169,6 @@ function whole(text: string, min: number, max: number): boolean {
 export function draftProblems(d: AgentDraft, docsDeclared: boolean): DraftProblem[] {
   const out: DraftProblem[] = [];
   if (d.endpoint.trim() !== '' && !endpointAllowed(d.endpoint)) out.push({ field: 'endpoint', kind: 'endpoint' });
-  if ([...d.service.trim()].length > SERVICE_MAX) out.push({ field: 'service', kind: 'service' });
   if (!docsDeclared && d.docs.trim() !== '' && !endpointAllowed(d.docs)) out.push({ field: 'docs', kind: 'docs' });
   if (!whole(d.turns, TURNS_MIN, TURNS_MAX)) out.push({ field: 'turns', kind: 'turns' });
   if (!whole(d.tokens, TOKENS_MIN, TOKENS_MAX)) out.push({ field: 'tokens', kind: 'tokens' });

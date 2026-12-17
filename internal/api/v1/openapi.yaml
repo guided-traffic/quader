@@ -19863,7 +19863,6 @@ paths:
               example:
                 endpointUrl: https://models.example.com/v1
                 model: example-model
-                serviceName: models.example.com
                 apiKey: {set: true}
                 docsSearchUrl: ""
                 docsSearchDeclared: false
@@ -20023,8 +20022,7 @@ paths:
         take a turn now: the assistant is available and its setting lets this caller in, a signed-in user by the switch and the lists,
         a caller without a credential by the anonymous switch while the endpoint admits anonymous requests (R-AGENT-002). The UI shows
         the assistant's button only while `allowed`. Any caller may ask, a caller without a credential where the endpoint admits it.
-        `service` names where the questions go, the setting's `serviceName`, to a caller who is `allowed` only (R-AGENT-013); the answer
-        names neither the endpoint's address, the model nor the lists.
+        The answer names neither the endpoint, the model nor the lists.
       x-quader-permission:
         public: true
       responses:
@@ -20034,7 +20032,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AgentStatus"
-              example: {available: true, allowed: true, service: models.example.com}
+              example: {available: true, allowed: true}
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "429":
@@ -46704,7 +46702,7 @@ components:
     AgentSettings:
       type: object
       description: The assistant's model endpoint (R-AGENT-001).
-      required: [endpointUrl, model, serviceName, apiKey, docsSearchUrl, docsSearchDeclared, access, limits, available, revision, updatedAt]
+      required: [endpointUrl, model, apiKey, docsSearchUrl, docsSearchDeclared, access, limits, available, revision, updatedAt]
       properties:
         endpointUrl:
           type: string
@@ -46712,11 +46710,6 @@ components:
         model:
           type: string
           description: The model's name as the endpoint takes it; empty for none.
-        serviceName:
-          type: string
-          description: |
-            The name the assistant's panel gives the language model service its questions go to (R-AGENT-013): the name an administrator
-            set, or the endpoint's host where none is set (`# default`); empty without an endpoint.
         apiKey:
           oneOf:
             - $ref: "#/components/schemas/SecretField"
@@ -46753,10 +46746,6 @@ components:
         model:
           type: string
           maxLength: 256
-        serviceName:
-          type: string
-          maxLength: 64
-          description: One line; empty, or the endpoint's host, stores none, and the panel then names the endpoint's host.
         apiKey:
           oneOf:
             - $ref: "#/components/schemas/SecretField"
@@ -46821,11 +46810,6 @@ components:
         allowed:
           type: boolean
           description: The caller may take a turn now; false while the assistant is not available (R-AGENT-001, R-AGENT-002).
-        service:
-          type: string
-          description: |
-            Where the caller's questions go, as the panel names it (R-AGENT-013): the setting's `serviceName`. Only while `allowed`; absent
-            otherwise, so that a caller the assistant is not for learns nothing of the endpoint.
     AgentTurnRequest:
       type: object
       additionalProperties: false

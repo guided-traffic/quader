@@ -17,7 +17,6 @@ function input(root: ParentNode, selector: string, value: string): void {
 const stored = agentSettings({
   endpointUrl: 'https://models.example.com/v1',
   model: 'qwen3-coder',
-  serviceName: 'models.example.com',
   apiKey: { set: true },
   available: true,
 });
@@ -76,34 +75,11 @@ describe("The assistant's setting of the admin area (R-AGENT-001)", () => {
     expect(fake(get).calls.at(-1)!.body).toEqual({
       endpointUrl: 'https://models.example.com/v1',
       model: 'qwen3-coder',
-      // The name of the service is the endpoint's host, a value in its field that followed the endpoint (Q-AGENT-60).
-      serviceName: 'models.example.com',
       apiKey: { value: 'secret-key' },
     });
     expect(text(root.querySelector('[data-testid="agent-state"]')!)).toContain('The assistant is on for every signed-in user.');
     expect(text(root)).toContain('A key is stored. Type a new one to replace it.');
     expect(root.querySelector<HTMLInputElement>('input[name="apiKey"]')!.value).toBe('');
-  });
-
-  it('R-AGENT-013 the name of the service is the endpoint\'s host in its field, follows the endpoint, and a typed name stays', async () => {
-    const { root, fixture, get } = await renderScreen(AgentSettingsPage, {
-      capabilities: ['settings:read', 'settings:write'],
-      setup: (get) => (fake(get).settings = stored),
-    });
-    const field = (): HTMLInputElement => root.querySelector<HTMLInputElement>('input[name="serviceName"]')!;
-    expect(field().value).toBe('models.example.com');
-    input(root, 'input[name="endpointUrl"]', 'https://llm.example.org/v1');
-    input(root, 'input[name="apiKey"]', 'another-key');
-    await settle(fixture);
-    expect(field().value).toBe('llm.example.org');
-    input(root, 'input[name="serviceName"]', 'Our model service');
-    input(root, 'input[name="endpointUrl"]', 'https://llm2.example.org/v1');
-    await settle(fixture);
-    expect(field().value).toBe('Our model service');
-    button(root, 'Save changes').click();
-    await settle(fixture);
-    expect(fake(get).calls.at(-1)!.body).toMatchObject({ serviceName: 'Our model service' });
-    expect(fake(get).settings.serviceName).toBe('Our model service');
   });
 
   it('R-AGENT-001 the test lists the models with the stored key and says when the model is not among them', async () => {

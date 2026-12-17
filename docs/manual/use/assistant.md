@@ -44,7 +44,8 @@ While the answer comes, the panel shows what it waits for: the answer, a look-up
   keeps none of it. A session that ends while Quader is not open leaves it in the browser until Quader is next opened there: on a
   shared computer, sign out when you are done. A visitor's conversation stays on the page only, until it is reloaded or closed.
 - Your questions, the page you are on, the titles of the pages you opened since your last question and what the assistant reads for
-  you go to the language model service the empty panel names. Values of secret fields, such as passwords and tokens, are not sent.
+  you go to the language model service your administrator set up. The panel does not name it. Values of secret fields, such as
+  passwords and tokens, are not sent.
 
 ## Limits
 

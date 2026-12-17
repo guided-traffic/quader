@@ -28,12 +28,10 @@ import {
   Field,
   RETENTION_MAX,
   RETENTION_MIN,
-  SERVICE_MAX,
   TOKENS_MAX,
   TOKENS_MIN,
   TURNS_MAX,
   TURNS_MIN,
-  changed,
   draftOf,
   draftProblems,
   keyAskedAgain,
@@ -71,8 +69,7 @@ function whole(text: string): number | null {
  * is ticked), with a test that lists the endpoint's models before anything is saved, then **Who may use it** (Q-UI-2223): the box of
  * every signed-in user, on by default; with it off the users and groups of the allow list, shown at once because nobody else gets in;
  * the deny list folded under it while it is empty, a list few installations need; the box of the visitors who are not signed in, which
- * the Helm configuration holds off while the default endpoint admits no anonymous request. **Advanced** holds the name the panel gives
- * the model service (the endpoint's host, a value in its field that follows the endpoint until one is typed), the docs search's address,
+ * the Helm configuration holds off while the default endpoint admits no anonymous request. **Advanced** holds the docs search's address,
  * the daily limits of each user, the usage's retention and the visitors' limits, values in their fields. A holder of `usage:read` finds
  * the link to what each user used. Without an endpoint and a model the assistant is off, and the page says so. A reader without
  * `settings:write` sees it read only.
@@ -248,19 +245,6 @@ function whole(text: string): number | null {
           }
 
           <quader-disclosure class="agent-advanced" i18n-heading="@@agent.settings.advanced" heading="Advanced" [level]="2" [(expanded)]="advancedOpen">
-            <div id="agent-service">
-              <quader-text-field
-                [label]="serviceLabel"
-                [hint]="serviceHint"
-                [help]="serviceHelp"
-                width="name"
-                name="serviceName"
-                [value]="d.service"
-                (valueChange)="set({ service: $event })"
-                [error]="problemText('service')"
-              />
-              <quader-agent-mark [on]="marks.has('serviceName')" />
-            </div>
             <div id="agent-docs" (focusin)="fromStart($event)">
               <quader-text-field
                 [label]="docsLabel"
@@ -478,7 +462,6 @@ export class AgentSettingsPage implements HasUnsavedChanges {
   protected readonly draft = signal<AgentDraft>({
     endpoint: '',
     model: '',
-    service: '',
     key: '',
     keyStored: 'none',
     clearKey: false,
@@ -529,8 +512,8 @@ export class AgentSettingsPage implements HasUnsavedChanges {
   }
 
   /**
-   * The assistant fills the draft by the members of the merge patch (R-AGENT-011, R-AGENT-014), in the order of the map: the endpoint
-   * first, since the service's name follows it while nobody named it, and the switch for every signed-in user before the list it hides.
+   * The assistant fills the draft by the members of the merge patch (R-AGENT-011, R-AGENT-014), in the order of the map: the switch for
+   * every signed-in user before the list it hides.
    * The key is the user's to type; the save sends what changed with the ETag, as for the user's own entries, and clears the marks.
    */
   protected readonly marks = agentFill(
@@ -538,7 +521,6 @@ export class AgentSettingsPage implements HasUnsavedChanges {
     {
       endpointUrl: this.draftField('endpoint', isText()),
       model: this.draftField('model', isText()),
-      serviceName: this.draftField('service', isText(SERVICE_MAX), true),
       docsSearchUrl: guarded(this.draftField('docs', isText(), true), () =>
         this.docsDeclared() ? 'no value here: the Helm configuration sets it (docsSearch.enabled)' : null,
       ),
@@ -561,7 +543,6 @@ export class AgentSettingsPage implements HasUnsavedChanges {
         return {
           endpointUrl: d.endpoint.trim(),
           model: d.model.trim(),
-          serviceName: d.service.trim(),
           docsSearchUrl: d.docs.trim(),
           access: { signedIn: d.signedIn, anonymous: d.anonymous, allow: d.allow, deny: d.deny },
           limits: {
@@ -633,9 +614,6 @@ export class AgentSettingsPage implements HasUnsavedChanges {
   protected readonly modelHint = $localize`:@@agent.settings.model-hint:The model's name as the endpoint lists it.`;
   protected readonly keyLabel = $localize`:@@agent.settings.key:API key`;
   protected readonly keyHelp = $localize`:@@agent.settings.key-help:Sent to the endpoint alone, as a bearer token. Quader seals it and never shows it again. Empty for an endpoint that asks for none.`;
-  protected readonly serviceLabel = $localize`:@@agent.settings.service:Name of the model service`;
-  protected readonly serviceHint = $localize`:@@agent.settings.service-hint:Up to ${SERVICE_MAX}:max:\u00a0characters. The endpoint's host until you name it.`;
-  protected readonly serviceHelp = $localize`:@@agent.settings.service-help:The assistant's panel tells everyone who uses it that their questions go to this service.`;
   protected readonly docsLabel = $localize`:@@agent.settings.docs:Documentation search`;
   protected readonly docsHint = $localize`:@@agent.settings.docs-hint:The address of the manual's search service. Empty: the assistant does not search the manual.`;
   protected readonly docsHelp = $localize`:@@agent.settings.docs-help:With it the assistant looks up how Quader works before it answers.`;
@@ -708,8 +686,6 @@ export class AgentSettingsPage implements HasUnsavedChanges {
         return this.modelLabel;
       case 'key':
         return this.keyLabel;
-      case 'service':
-        return this.serviceLabel;
       case 'docs':
         return this.docsLabel;
       case 'turns':
@@ -754,7 +730,7 @@ export class AgentSettingsPage implements HasUnsavedChanges {
   }
 
   protected set(change: Partial<AgentDraft>): void {
-    this.draft.update((d) => changed(d, change));
+    this.draft.update((d) => ({ ...d, ...change }));
   }
 
   protected tone(t: AgentEndpointTestResult): 'ok' | 'warn' | 'error' {
@@ -834,7 +810,6 @@ export class AgentSettingsPage implements HasUnsavedChanges {
 const FIELD_OF: Readonly<Record<string, Field>> = {
   endpointUrl: 'endpoint',
   model: 'model',
-  serviceName: 'service',
   apiKey: 'key',
   docsSearchUrl: 'docs',
   turnsPerDay: 'turns',
@@ -852,8 +827,6 @@ function problemWords(p: DraftProblem): string {
   switch (p.kind) {
     case 'endpoint':
       return $localize`:@@agent.problem.endpoint:Enter an https:// address, or http:// to the machine itself, without a query.`;
-    case 'service':
-      return $localize`:@@agent.problem.service:Enter at most ${SERVICE_MAX}:max:\u00a0characters.`;
     case 'docs':
       return $localize`:@@agent.problem.docs:Enter an https:// address, or http:// to the machine itself, without a query.`;
     case 'turns':

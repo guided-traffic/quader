@@ -104,17 +104,9 @@ Built (package AG-10): who may use it, the switch and the lists in the table `ag
 `R-AGENT-001` of `TestR_AGENT_001_R_AGENT_002_R_AGENT_009_WhoUsesTheAssistantAndWhatEachUsed` (integration area `agent`),
 `TestR_AGENT_001_TheSwitchAndTheListsDecideWhoUsesTheAssistant` and the admissions of `internal/agent`, the web tests of
 `agent-settings.spec.ts`.
-Built (package AG-11): the name of the service, `serviceName` (migration `00294_agent_service_name`, `Settings.Service` of
-[settings.go](../../internal/agent/settings.go)) and the status's `service`. Tests: `TestR_AGENT_001_TheServiceNameIsTheEndpointsHostUntilOneIsSet`
-of `internal/agent`, the subtests `R-AGENT-001 R-AGENT-013 the service's name …` and `… every caller reads whether the assistant is on
-and for it` of `TestR_AGENT_001_TheModelEndpointIsAnInstanceSetting` (integration area `agent`), the `R-AGENT-013` test of
-`agent-settings.spec.ts`.
 
 - `GET` (`settings:read`) and `PATCH` (`settings:write`, `If-Match`, a JSON merge patch) `/api/v1/settings/agent` hold the model
-  endpoint: `endpointUrl` (an OpenAI-compatible base URL), `model` (the name the endpoint takes), `serviceName` (the name the panel
-  gives the service, at most 64 characters on one line; none, or the endpoint's host, is stored as none and answered as the host, so it
-  follows the endpoint, [Q-AGENT-60](#q-agent-60--the-panel-names-the-service-the-questions-go-to-a-name-of-the-setting-the-endpoints-host-by-default)),
-  `apiKey` (a `SecretField`: sealed
+  endpoint: `endpointUrl` (an OpenAI-compatible base URL), `model` (the name the endpoint takes), `apiKey` (a `SecretField`: sealed
   with the key ring or a `secretRef` bound to the endpoint's host, answered as `{"set": true}` or the reference, never returned), the
   docs search of R-AGENT-020 and the limits of R-AGENT-009. A change is audited as `settings.agent.changed` with the names of the
   changed fields, without the key. Neither write is taken from a CI token. Of the system roles only `admin` holds `settings:write`;
@@ -151,12 +143,13 @@ and for it` of `TestR_AGENT_001_TheModelEndpointIsAnInstanceSetting` (integratio
   ```
 
 - `GET /api/v1/agent` answers every caller, signed in or not, `{"available", "allowed"}`: whether the assistant is on, and whether the
-  caller may take a turn by that rule, `false` for a token; to a caller who is `allowed` also `service`, the setting's `serviceName`
-  ([Q-API-593](api-and-ui.md#q-api-593--the-assistants-status-says-whether-the-caller-may-use-it-and-answers-every-caller)).
+  caller may take a turn by that rule, `false` for a token; nothing of the endpoint
+  ([Q-API-593](api-and-ui.md#q-api-593--the-assistants-status-says-whether-the-caller-may-use-it-and-answers-every-caller),
+  [Q-AGENT-60](#q-agent-60--the-panel-names-the-service-the-questions-go-to-a-name-of-the-setting-the-endpoints-host-by-default)).
 - The connection to the endpoint is a client of the outbound factory with the purpose `agent_model`, the address policy on.
 - The admin area's settings page holds the endpoint, the model and the key, then **Who may use it**: the box **Every signed-in user**,
   the allow list under it while the box is off, the deny list folded under it while it is empty, and the box of the visitors of
-  R-AGENT-002; the name of the service, the docs address, the limits, the usage's retention and the visitors' limits, values in their
+  R-AGENT-002; the docs address, the limits, the usage's retention and the visitors' limits, values in their
   fields, are behind **Advanced** ([Q-UI-2223](api-and-ui.md#q-ui-2223--the-assistants-access-the-two-boxes-in-the-plain-form-the-lists-where-they-are-needed)). **Test connection** calls `POST /api/v1/settings/agent/test` (`settings:write`, allowed in maintenance mode,
   on the budget of the upstream tests), which lists the endpoint's models with the typed or the stored key before the setting is saved
   and answers a verdict `accepted`, `refused`, `upstream_error`, `unreachable` or `not_sent`
@@ -541,7 +534,7 @@ the availability in [app.html](../../web/src/app/app.html) and [agent-status.ts]
 stream in [agent-api.ts](../../web/src/app/api/agent-api.ts), which loads with the panel. Tests:
 the `R-AGENT-013` tests of [agent-panel.spec.ts](../../web/src/app/features/agent/agent-panel.spec.ts); the render screen
 `new-npm-assistant` of [assistant-panel.ts](../../web/e2e/renders/assistant-panel.ts).
-Built (package AG-11): the button by `allowed`, for a visitor too, the service named, the visitor's empty panel, in
+Built (package AG-11): the button by `allowed`, for a visitor too, the visitor's empty panel, in
 [agent-status.ts](../../web/src/app/core/agent-status.ts) and [agent-panel.ts](../../web/src/app/features/agent/agent-panel.ts). Tests:
 the `R-AGENT-013` tests of [agent-panel.spec.ts](../../web/src/app/features/agent/agent-panel.spec.ts) (the button, the deny list, a
 visitor); the render screen `projects-anonymous-assistant`.
@@ -560,9 +553,8 @@ visitor); the render screen `projects-anonymous-assistant`.
   ([Q-AGENT-65](#q-agent-65--where-the-panel-takes-the-whole-width-it-closes-after-an-answer-that-filled-a-form)).
 - The answer streams in as it comes; every wait shows `<quader-loading>` with the sentence of what it waits for (R-UI-217).
 - Simple by default (R-UI-067): a field, the conversation and **New conversation**; no settings in the panel. A refusal of R-AGENT-009
-  says when the budget returns. An empty panel says what the assistant does, that it knows the page the user is on, and where the
-  questions go: the status's `service`
-  ([Q-AGENT-60](#q-agent-60--the-panel-names-the-service-the-questions-go-to-a-name-of-the-setting-the-endpoints-host-by-default)). A
+  says when the budget returns. An empty panel says what the assistant does and that it knows the page the user is on; it names no
+  service ([Q-AGENT-60](#q-agent-60--the-panel-names-the-service-the-questions-go-to-a-name-of-the-setting-the-endpoints-host-by-default)). A
   visitor's empty panel says that the assistant reads what is public, prepares nothing that needs a sign-in, and keeps the conversation
   on the page only
   ([Q-UI-2230](api-and-ui.md#q-ui-2230--the-assistants-empty-panel-names-the-service-and-tells-a-visitor-what-needs-a-sign-in)).
@@ -571,7 +563,7 @@ visitor); the render screen `projects-anonymous-assistant`.
 Acceptance criteria:
 
 - Render states: the panel empty, streaming, after a filled creation form, at the limit; both schemes, wide and narrow.
-- Render state: a visitor's empty panel on the projects' list, with the service named; both schemes, wide and narrow, German and
+- Render state: a visitor's empty panel on the projects' list; both schemes, wide and narrow, German and
   English.
 
 ### R-AGENT-014 · A form marks what the agent filled until the user changes or saves it
@@ -939,9 +931,9 @@ runs against the stub.
 
 | Tier | What | Run time, data |
 |---|---|---|
-| Unit | the loop against the stub, the registry and its completeness, the splitter, the fusion, the limiter, `llms.txt`; the view in words before the last question, names and never ids or hashes, every parameter of the registry a name or left out, the cut at 4 KiB; the service's name | milliseconds, bytes (the view's six tests about 0.02 s, 6 KiB for the cut); the registry's tests over `api/openapi.yaml` and the templates about 2 s, the web's about 1 s (built); the splitter's test of the release's manual about 0.3 s |
-| Web unit | the panel, the stream's reader, the history and its sign-out, the marks, the view without secrets, the Markdown; the fill of the form of a new repository and of the dialog of a new project; the trail, the button by allowed and the deny list, the visitor's panel that stores nothing, the service's field | about 0.5 s, bytes (built: 19 tests; AG-11 adds 7) |
-| Integration `agent` | the setting, rights, secrets, history, limit, one turn at a time across replicas, the round trip, the docs tool, who may use it, a visitor's turn, the usage read; the view the stub sees, the same for a repository the user may not read as for one that does not exist; the service's name and the status's `service` | about 8 s, kilobytes (built: four tests, one replica of `web`, one of `api` for the usage read, a pool of the test's own as a second replica, a stub endpoint and an MCP stub) |
+| Unit | the loop against the stub, the registry and its completeness, the splitter, the fusion, the limiter, `llms.txt`; the view in words before the last question, names and never ids or hashes, every parameter of the registry a name or left out, the cut at 4 KiB | milliseconds, bytes (the view's six tests about 0.02 s, 6 KiB for the cut); the registry's tests over `api/openapi.yaml` and the templates about 2 s, the web's about 1 s (built); the splitter's test of the release's manual about 0.3 s |
+| Web unit | the panel, the stream's reader, the history and its sign-out, the marks, the view without secrets, the Markdown; the fill of the form of a new repository and of the dialog of a new project; the trail, the button by allowed and the deny list, the visitor's panel that stores nothing | about 0.5 s, bytes (built: 19 tests; AG-11 adds 6) |
+| Integration `agent` | the setting, rights, secrets, history, limit, one turn at a time across replicas, the round trip, the docs tool, who may use it, a visitor's turn, the usage read; the view the stub sees, the same for a repository the user may not read as for one that does not exist; a status that names nothing of the endpoint | about 8 s, kilobytes (built: four tests, one replica of `web`, one of `api` for the usage read, a pool of the test's own as a second replica, a stub endpoint and an MCP stub) |
 | Unit | the model's SPDX document from `model.sums`, and the release job's `model-refs.sh` against it | tens of milliseconds, bytes |
 | Unit (`ciworkflows`) | the stage `docs-search-source` copies every package of the three programs' closure for linux/amd64 and linux/arm64; the indexer is built without the commit and the date | 0.8 s (two `go list -deps`), no data |
 | Unit (`docssearch`) | the limiter, the client address, the endpoint's `503`, `413`, batch refusal and log | about 10 ms, bytes |
@@ -967,7 +959,8 @@ Q-AGENT-53 to Q-AGENT-56 while AG-10 was built, Q-AGENT-58 to Q-AGENT-61 while A
 nachvollziehen können", "es muss möglich sein den Agent Chat für alle User freizugeben oder zu sperren und mit white/black-lists für
 spezifische User zu konkretisieren", "es müssen auch anonyme user freigegeben oder gesperrt werden können, damit sie sich beim
 einrichten von public repos unterstützen lassen können", "der Agent muss wissen wohin der Nutzer gerade Navigiert hat und muss
-daduech in der Lage seine eine Nutzerfrage im aktuellen Kontext zu beantworten".
+daduech in der Lage seine eine Nutzerfrage im aktuellen Kontext zu beantworten". The owner reversed Q-AGENT-60 on 2026-12-17
+(AG-13).
 
 ### Q-AGENT-1 · A chat in Quader's UI on the administrator's model endpoint; quader-docs gets no chat
 
@@ -1944,7 +1937,11 @@ under the size of one tool result. The development agent would revisit this if u
 
 ### Q-AGENT-60 · The panel names the service the questions go to: a name of the setting, the endpoint's host by default
 
-Status: **Decided by the development agent on 2026-12-16** (package AG-11) — it stands until the owner objects.
+Status: **Reversed by the owner on 2026-12-17**, on his installation, where the panel named an internal host: "Hier wird mit:
+"litellm.k8s-main.wds18.net" ein interner Endpunkt an User exposed. Entferne den Abschnitt: […] vollständig." What holds now (package
+AG-13): the panel names no service; the setting's `serviceName` (migration `00295_agent_no_service_name` drops its column) and the
+status's `service` are removed. Where the questions go is the installation's to say in its privacy notice (R-UI-226, H-3900). The
+decision as it stood:
 
 Until AG-11 the empty panel said that the questions go to "the language model service your administrator has set up", not to which
 one (H-3900).

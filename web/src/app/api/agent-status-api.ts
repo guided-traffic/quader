@@ -2,7 +2,7 @@ import { Injectable, forwardRef, inject } from '@angular/core';
 import { ApiClient } from './client';
 import { Schema } from './types';
 
-/** Whether the assistant is on, whether the caller may use it, and where its questions go (agent.md R-AGENT-001, R-AGENT-013). */
+/** Whether the assistant is on, and whether the caller may use it (agent.md R-AGENT-001). */
 export type AgentStatusOf = Schema<'AgentStatus'>;
 
 /**

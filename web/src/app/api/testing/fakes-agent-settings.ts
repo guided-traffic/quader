@@ -18,7 +18,6 @@ export function agentSettings(over: Partial<AgentSettings> = {}): AgentSettings 
   return {
     endpointUrl: '',
     model: '',
-    serviceName: '',
     apiKey: null,
     docsSearchUrl: '',
     docsSearchDeclared: false,
@@ -102,14 +101,10 @@ export class FakeAgentSettingsApi extends AgentSettingsApi {
     }
     const endpointUrl = patch.endpointUrl ?? old.endpointUrl;
     const model = patch.model ?? old.model;
-    // As the server: a name that is the endpoint's host, or none, is stored as none and answered as the host.
-    const host = (u: string): string => (URL.canParse(u) ? new URL(u).hostname.toLowerCase() : '');
-    const name = patch.serviceName ?? (old.serviceName === host(old.endpointUrl) ? '' : old.serviceName);
     const s: AgentSettings = {
       ...old,
       endpointUrl,
       model,
-      serviceName: name === '' || name.toLowerCase() === host(endpointUrl) ? host(endpointUrl) : name,
       ...(patch.apiKey === null || endpointUrl === '' ? { apiKey: null } : patch.apiKey ? { apiKey: { set: true } } : {}),
       ...(patch.docsSearchUrl !== undefined ? { docsSearchUrl: patch.docsSearchUrl } : {}),
       access: {

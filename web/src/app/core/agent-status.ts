@@ -8,9 +8,9 @@ import { SessionStore } from './session-store';
 export const VISITOR = 'visitor';
 
 /**
- * Whether the assistant is on for the caller (R-AGENT-001, R-AGENT-002), where its questions go (R-AGENT-013), and whether its panel is
- * open. Part of the first page: the top bar's button needs it; the panel and the conversation load with the panel. The caller is the
- * signed-in user, or a visitor who is not signed in (`VISITOR`), whom the setting may let in too. Asked at once per caller, again when
+ * Whether the assistant is on for the caller (R-AGENT-001, R-AGENT-002), and whether its panel is open (R-AGENT-013). Part of the first
+ * page: the top bar's button needs it; the panel and the conversation load with the panel. The caller is the signed-in user, or a
+ * visitor who is not signed in (`VISITOR`), whom the setting may let in too. Asked at once per caller, again when
  * a turn answers that the assistant is off or not for this caller and when the administrator saves its setting (`refresh`), and once a
  * minute while the window is seen, so the button comes and goes without a reload (R-UI-213).
  */
@@ -39,8 +39,6 @@ export class AgentStatus {
   readonly available = computed(() => this.current()?.available === true);
   /** The assistant is on for this caller: the top bar's button shows. */
   readonly usable = computed(() => this.current()?.allowed === true);
-  /** Where the questions go, as the setting names it: the administrator's name for it, or the endpoint's host. */
-  readonly service = computed(() => this.current()?.service ?? '');
   /** The panel is open. It stays open when a turn finds the assistant off or not for the caller, and says so; it closes at sign-out. */
   readonly open = this._open.asReadonly();
 

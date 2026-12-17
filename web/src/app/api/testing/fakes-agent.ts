@@ -53,15 +53,13 @@ export class FakeAgentApi extends AgentApi {
   isAvailable = false;
   /** Whether the setting lets the caller in, while the assistant is available. */
   isAllowed = true;
-  /** Where the questions go, as the status names it to a caller who is allowed. */
-  service = 'models.example.com';
   turns: FakeTurn[] = [];
   readonly sent: { readonly messages: AgentMessage[]; readonly view: AgentView }[] = [];
   private releaseHeld: (() => void) | null = null;
 
   async status(): Promise<AgentStatusOf> {
     const allowed = this.isAvailable && this.isAllowed;
-    return { available: this.isAvailable, allowed, ...(allowed ? { service: this.service } : {}) };
+    return { available: this.isAvailable, allowed };
   }
 
   release(): void {

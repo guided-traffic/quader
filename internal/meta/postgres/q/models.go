@@ -35,7 +35,6 @@ type AgentSetting struct {
 	AnonymousTurnsPerHour int32
 	AnonymousTokensPerDay int64
 	AnonymousTurnsAtOnce  int32
-	ServiceName           string
 }
 
 type AgentTurn struct {
