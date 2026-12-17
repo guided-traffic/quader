@@ -553,8 +553,8 @@ visitor); the render screen `projects-anonymous-assistant`.
   away at once.
 - The panel is a column beside the content panel from 80 rem, a drawer over the view's end below, the whole width under 36 rem; its
   conversation is its one scroll and the field stands at its end
-  ([Q-AGENT-49](#q-agent-49--the-panel-is-a-column-beside-the-view-a-drawer-on-a-narrow-window)). Whether that scroll beside the
-  page's may stay is the owner's rule R-UI-215, asked as [Q-UI-2216](api-and-ui.md#q-ui-2216--may-the-assistants-conversation-scroll-in-its-panel-beside-the-page) and not decided.
+  ([Q-AGENT-49](#q-agent-49--the-panel-is-a-column-beside-the-view-a-drawer-on-a-narrow-window)). The owner allowed that scroll beside
+  the page's under his rule R-UI-215 ([Q-UI-2216](api-and-ui.md#q-ui-2216--may-the-assistants-conversation-scroll-in-its-panel-beside-the-page)).
 - Where the panel takes the whole width, it closes once the answer to a question that filled a form has come, so the filled form or
   dialog with its marks is what the user sees; the conversation stays and the top bar's button opens it again
   ([Q-AGENT-65](#q-agent-65--where-the-panel-takes-the-whole-width-it-closes-after-an-answer-that-filled-a-form)).
@@ -1765,16 +1765,16 @@ UI tool the browser never answered.
 Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
 
 R-AGENT-013 asks for a side panel beside the view that leaves the view usable; it did not say where it stands at each width. Whether its
-conversation may scroll beside the page is not this decision's: R-UI-215 is the owner's rule, asked as
-[Q-UI-2216](api-and-ui.md#q-ui-2216--may-the-assistants-conversation-scroll-in-its-panel-beside-the-page).
+conversation may scroll beside the page is not this decision's: R-UI-215 is the owner's rule, and he allowed it on 2026-12-17
+([Q-UI-2216](api-and-ui.md#q-ui-2216--may-the-assistants-conversation-scroll-in-its-panel-beside-the-page)).
 
 | Option | For | Against |
 |---|---|---|
-| (a) A column of 24 rem beside the content panel from 80 rem, a drawer over the view's end without a backdrop below, the whole width under 36 rem; the conversation scrolls in the panel, the field stays at its end (chosen) | The form being filled stays beside the answer on a wide window; the field is always in reach; the page's own scroll is not touched | A second scroll beside the page's, which only the owner can allow (Q-UI-2216) |
+| (a) A column of 24 rem beside the content panel from 80 rem, a drawer over the view's end without a backdrop below, the whole width under 36 rem; the conversation scrolls in the panel, the field stays at its end (chosen) | The form being filled stays beside the answer on a wide window; the field is always in reach; the page's own scroll is not touched | A second scroll beside the page's, which the owner allowed (Q-UI-2216) |
 | (b) A modal dialog | One scroll | The view the assistant fills is covered |
 | (c) The conversation grows the page | One scroll | The field moves to the page's end; the view scrolls with every answer |
 
-**Choice:** (a) for where the panel stands; its scroll is built as (a) until the owner answers Q-UI-2216.
+**Choice:** (a) for where the panel stands; its scroll is the owner's (a) of Q-UI-2216.
 
 **Applied in the spec:** R-AGENT-013.
 

@@ -11841,6 +11841,10 @@ which [Q-UI-1110](#q-ui-1110--the-page-is-the-one-thing-that-scrolls-a-lists-hea
   that holds the current page starts open, every other group folded, and a group the viewer opened or folded stays so. At 1,440 × 900
   no side bar scrolls, the admin area's included; a window too short for the entries still shown scrolls the navigation, the one way to
   reach them. Held by the render check `sidebar-scroll` ([Q-UI-2229](#q-ui-2229--the-render-check-sidebar-scroll-judges-the-side-bars-navigation-at-1440--900)).
+- **The assistant's conversation scrolls in its panel, beside the page** (the owner, 2026-12-17,
+  [Q-UI-2216](#q-ui-2216--may-the-assistants-conversation-scroll-in-its-panel-beside-the-page)): the panel stands beside the content
+  panel ([agent.md](agent.md) R-AGENT-013), its conversation is its one scroll and its field stands at its end, so the form the
+  assistant fills and its newest answer stay in view together. The two scrollbars stand side by side, never one inside the other.
 - **A side column that is no navigation** (a policy's preview, R-UI-027; an opened audit event, R-UI-037) sticks beside the page only
   while it fits in the panel's view, and never scrolls by itself; taller, it scrolls with the page. Closing an audit event gives the focus
   back to the row it was opened from.
@@ -42105,9 +42109,8 @@ loaded.
 
 ### Q-UI-2216 · May the assistant's conversation scroll in its panel beside the page?
 
-Status: **Asked the owner on 2026-12-16, not decided.** Until he answers, the panel is built as (a)
-([agent-panel.scss](../../web/src/app/features/agent/agent-panel.scss), the render screen `new-npm-assistant`); R-UI-215 states only
-what he decided.
+Status: **Decided by the owner on 2026-12-17**: "offene Frage: Wie soll das Chat-Panel scrollen? Option A". The panel stays as it was
+built ([agent-panel.scss](../../web/src/app/features/agent/agent-panel.scss), the render screen `new-npm-assistant`).
 
 Context: R-UI-215 is the owner's rule "One scrollbar per page". The assistant's panel ([agent.md](agent.md) R-AGENT-013,
 [Q-AGENT-49](agent.md#q-agent-49--the-panel-is-a-column-beside-the-view-a-drawer-on-a-narrow-window)) stands beside the view, whose
@@ -42116,9 +42119,13 @@ stands outside the content panel.
 
 | Option | For | Against |
 |---|---|---|
-| (a) The panel's conversation scrolls in the panel, beside the page (as built) | The field and the newest answer stay in view beside the form being filled; the page's scroll stays the page's | A second scrollbar beside the page's, side by side, never nested |
+| (a) The panel's conversation scrolls in the panel, beside the page (chosen) | The field and the newest answer stay in view beside the form being filled; the page's scroll stays the page's | A second scrollbar beside the page's, side by side, never nested |
 | (b) The panel takes the whole page while it is open | One scrollbar | Panel and view are never side by side: the form the assistant fills is hidden while the answer is read |
 | (c) The panel grows with the page and scrolls with it | One scrollbar, side by side | The field moves down with the conversation; scrolling to the answer scrolls the form away |
+
+**Choice:** (a).
+
+**Applied in the spec:** R-UI-215 (the assistant's conversation), [agent.md](agent.md) R-AGENT-013.
 
 ### Q-UI-2228 · The side bar opens only the group of the current page, so its navigation does not scroll by itself
 
