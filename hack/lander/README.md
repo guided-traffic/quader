@@ -9,6 +9,7 @@ These scripts are what it runs; they assume the root of a checkout as the workin
 | [pick.py](pick.py) | Cherry-picks a series, keeps both sides of a conflict in a docs page or the migration checksums where both only added lines (stops where both changed the same lines), merges the German translations unit by unit, writes the generated files again; stops on anything else |
 | [xlf_merge.py](xlf_merge.py) | The three-way merge of `web/src/locale/messages.de.xlf` by unit that `pick.py` calls |
 | [watch.sh](watch.sh) | Follows the workflow run of a pushed commit on `main` job by job: the first red job, Semantic Release's result, the end |
+| [sweep.sh](sweep.sh) | Removes the landed builders' worktrees with their UI instance, kind cluster, images and local branch, and what removed worktrees left behind; keeps and names a worktree with changes or with a commit not on `main` |
 
 ## The gate
 
@@ -48,4 +49,5 @@ python3 hack/lander/pick.py <commit>...    # a stop names the files to resolve; 
 make lander-gate IT="..."
 git push origin landing:main
 hack/lander/watch.sh "$(git rev-parse HEAD)"
+hack/lander/sweep.sh <worktree>...         # once the run has passed its gating jobs: the chain's builders' worktrees
 ```

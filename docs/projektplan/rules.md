@@ -151,6 +151,13 @@ landed like code (its blocks are inputs of tests). Nothing is landed into the ma
   2026-11-20: "Alte Worktrees die nicht mehr gebraucht werden können abgeräumt werden. Immer. Automatisch."; 2026-12-02: "Bitte
   auch die lokalen Branches entfernen wenn nicht mehr benötigt"). A dirty worktree, one locked by a running session, and a branch
   with commits not on `main` stay and are named. Branches on `origin` are deleted only on his word.
+- **The sweep is the landing's last step, not a morning's chore** (the owner, 2026-12-17, after the night of 2026-12-16 had left 75
+  builders' worktrees for his word: "Das aufräumen alter Worktrees gehört bei jeder Aufgabe mit dazu. Wieso müssen wir das jetzt am
+  Morgen erst noch nachholen. Das kostet uns wertvolle Zeit, die in der Nacht zur Verfügung stand."). Once a chain's run has passed
+  its gating jobs, `hack/lander/sweep.sh <worktree>...` removes each of its builders' worktrees with its UI instance and data, its
+  kind cluster, its `dev-<worktree>` images and its local branch, and what earlier removals left behind; `--landed` takes every
+  worktree whose branch has landed whole. Every check-in of the night runs `hack/lander/sweep.sh --landed`, and a report names each
+  worktree it kept and why, never a cleanup left for his word.
 
 ## 4 · Push, CI, release
 
