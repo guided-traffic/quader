@@ -5137,8 +5137,7 @@ export const screens: readonly Screen[] = [
   // The auditor's home side bar: the two context titles Your work and Security audit (R-UI-168), at 390 px in the drawer.
   { id: 'sidebar-auditor', path: '/ui/projects', kinds: ['auditor'], de: true, walk: sidebarShown },
   { id: 'projects-anonymous', path: '/ui/projects', kinds: ['anonymous'], expected: tooMany },
-  // The assistant's panel of a visitor, the visitors' switch on: the model service named, nothing prepared that needs a sign-in
-  // (R-AGENT-013).
+  // The assistant's panel of a visitor, the visitors' switch on: nothing prepared that needs a sign-in (R-AGENT-013).
   { id: 'projects-anonymous-assistant', path: '/ui/projects', kinds: ['anonymous'], de: true, walk: assistantVisitor, expected: tooMany },
   // The results page of the search (R-UI-098): every tab with matches, a text without a match, a tab opened by `kind`.
   { id: 'search-results', path: '/ui/search?q=web', kinds: all, de: true },
