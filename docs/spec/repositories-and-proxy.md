@@ -3065,13 +3065,20 @@ Priority: **MVP** · Covers: RMT-004
 | `maven` | `maven-central` | Maven Central | `https://repo.maven.apache.org/maven2/` | none | yes |
 | `maven` | `google` | Google Maven | `https://maven.google.com/` | `dl.google.com`, no credential (every path redirects there; its probe is its own, [formats/maven.md](formats/maven.md) R-MVN-015) | |
 | `maven` | `gradle-plugins` | Gradle Plugin Portal | `https://plugins.gradle.org/m2/` | `plugins-artifacts.gradle.org`, `repo.maven.apache.org`, no credential (a plugin's file and every other path redirect there) | |
+| `rpm` | `rocky` | Rocky Linux | `https://dl.rockylinux.org/pub/rocky/` | none (the preset carries `rpm.upstreamKeys`, the release keys; its probe is `10/BaseOS/x86_64/os/repodata/repomd.xml`, [formats/rpm.md](formats/rpm.md) R-RPM-018) | yes |
+| `rpm` | `almalinux` | AlmaLinux | `https://repo.almalinux.org/almalinux/` | none (keys and probe as above) | |
+| `rpm` | `centos-stream` | CentOS Stream | `https://mirror.stream.centos.org/` | none (keys; probe `10-stream/BaseOS/x86_64/os/repodata/repomd.xml`) | |
+| `rpm` | `fedora` | Fedora | `https://dl.fedoraproject.org/pub/fedora/linux/` | none (no keys: Fedora signs no metadata; probe `development/rawhide/Everything/x86_64/os/repodata/repomd.xml`) | |
+| `rpm` | `epel` | EPEL | `https://dl.fedoraproject.org/pub/epel/` | none (no keys; probe `10/Everything/x86_64/repodata/repomd.xml`) | |
+| `rpm` | `opensuse` | openSUSE | `https://download.opensuse.org/` | `downloadcontentcdn.opensuse.org`, no credential (metadata files redirect there; keys; probe `tumbleweed/repo/oss/repodata/repomd.xml`) | |
 
 Which registries are presets is [Q-REPO-321](#q-repo-321--which-registries-are-presets). Verified on 2026-11-12 with one request
 each from a workstation, by the planning agent and again before the presets were built: the four OCI registries answer `GET /v2/`
 with `401` and the token services above (ghcr.io's challenge also names a default `scope`); the npm registry's `-/ping`, the NuGet
 service index and Galaxy's `/api/` answer 200; `dists/trixie/InRelease`, `debian-security/dists/trixie-security/InRelease`,
 `dists/noble/InRelease` of Ubuntu's archive and ports and `dists/noble-security/InRelease` of its security archive, over `https`,
-answer 200.
+answer 200. The RPM presets' probes answered 200 on 2026-12-17, one request each; a `repomd.xml.asc` beside them for Rocky Linux,
+AlmaLinux, CentOS Stream and openSUSE, none for Fedora and EPEL ([formats/rpm.md](formats/rpm.md) R-RPM-017).
 
 By hand on 2026-11-12, through a Quader remote of each new preset created from its URL alone, on the UI development profile of a
 workstation with internet access: a pull of an image by the registry protocol (the challenge, an anonymous token, the index, a
@@ -6249,6 +6256,80 @@ Acceptance criteria:
   first and on the second request.
 - After a stub outage opens the circuit, `quader_remote_upstream_up{repo="npm-remote"}` is 0 on
   every replica within 2 s.
+
+## Signed indexes of the operating-system formats
+
+A format whose repository serves an index it builds and signs (Debian's `InRelease`, RPM's `repomd.xml.asc`, later Alpine's
+`APKINDEX.tar.gz`) shares two parts with every other such format: the custody of the repository's signing keys and the frame of the
+index builds. They are specified here once; each format's page says what it signs and builds ([formats/debian.md](formats/debian.md)
+R-DEB-010 to R-DEB-018, [formats/rpm.md](formats/rpm.md) R-RPM-006 to R-RPM-012).
+
+### R-REPO-080 · Signing keys of a repository whose format signs its index
+Priority: **P2** · Covers: quader-only
+
+Not built (package RPM-1 of [rpm-plan.md](../projektplan/plans/rpm-plan.md)); Debian's keys of R-DEB-015 to R-DEB-018 are what it
+generalizes.
+
+- **A format declares** that its local and virtual repositories sign their index: `Descriptor.SigningKeys` with the key **kind** and the
+  **rotation model** (Q-RPM-12 of [formats/rpm.md](formats/rpm.md)). Debian declares `{kind: openpgp, rotation: co-sign}`, RPM `{kind:
+  openpgp, rotation: announce}`. A repository of such a format gets its primary key in the transaction that creates it (one create hook
+  of the platform for every declaring format, where Debian registered its own, Q-REPO-273), and a remote has none.
+- **One custody** (`internal/repokeys`, the table `repo_signing_keys`, which replaces `deb_signing_keys`): each key with its repository,
+  kind, fingerprint, algorithm, size, creation time, `bound_since`, state (`primary`, `next`, `withheld`, `retired`), origin (`generated`,
+  `imported`), public part and sealed private part (the stored-secret key ring, NULL once retired), and who created, promoted, withheld
+  and retired it when. At most one `primary` and one `next` per repository. The journal entries, the replay that withholds and never
+  erases a private key (Q-DEB-22), the re-seal walk of the key ring's rotation and the restore are the custody's, for every format.
+- **A key kind** is what differs between formats' keys, behind one interface: generate a key, parse an import under the kind's rules,
+  the fingerprint's form (and the column's check of it), the algorithm and size, the public block served to clients (an armoured OpenPGP
+  certificate for `openpgp`), and whether a binding time applies. `openpgp` is `internal/openpgp`'s, with Debian's generation and import
+  rules (Q-DEB-10). **Alpine's extension point**: a second kind `rsa` for abuild's RSA keys, whose public block is a PEM public key served
+  under a file name the key carries (`key_name`, the column that kind needs), whose fingerprint is the SHA-256 of that block and which has
+  no binding time; nothing else of the custody changes for it.
+- **A rotation model** is how a format uses a `next` key: `co-sign` (every index is signed by the primary and the next key, Debian's
+  R-DEB-017) or `announce` (the next key is served with the primary in the public block, the index is signed by the primary alone,
+  RPM's R-RPM-008). The operations are the same for both, Debian's of today: create the next key (generated or imported), promote it,
+  retire the next key or a withheld one, reinstate a withheld one. A key is withheld only by the journal's replay after a restore.
+- **What a key change does** is the format's: the custody calls the format's hook, which raises its index's change sequence and
+  enqueues a build without delay (R-REPO-081).
+- **Audit events** `repository.signing_key.created`, `.promoted`, `.retired`, `.withheld`, `.reinstated` (security events, journaled),
+  each with the format, the kind and the fingerprint; they replace Debian's `deb.signing_key.*`.
+- **Errors**: `signing_key_unsupported` (an import the kind refuses), `signing_key_state` (an operation the key's state does not
+  allow), `not_applicable` (a remote, or a format that declares no keys).
+
+Acceptance criteria:
+
+- Unit (`internal/repokeys`): both rotation models over a fake kind: creation, next, promotion, retirement, the replay's withholding,
+  reinstating;
+  the replay withholds and never erases; a sealed key opens only with its row's binding.
+- Integration (the area `repokeys`, which takes Debian's `debkeys` cases): a Debian and an RPM repository each get a primary key at
+  creation; a promotion re-signs each format's index at once; a remote answers `not_applicable`.
+
+### R-REPO-081 · Index builds of a format that builds its index
+Priority: **P2** · Covers: quader-only
+
+Not built (package RPM-2 of [rpm-plan.md](../projektplan/plans/rpm-plan.md)); Debian's builds of R-DEB-010, R-DEB-012 and R-DEB-014 are
+what it generalizes.
+
+- **What stays the format's**: its job kind (`deb-index`, `rpm-index`), the rows it builds from, the units of its index (Debian's
+  suites, RPM's roots, Alpine's branch and repository directories), the rendering, and what it signs.
+- **What is shared**, each once in the platform:
+  - **The job's frame**: the key `index:<repository id>`, coalesced, enqueued in the pre-commit step of a change with the format's
+    delay and without delay for a key change; a reindex upgrades a waiting build (R-REPO-016, Q-ARCH-384).
+  - **Sequences per unit**: `change_seq`, `built_seq`, `dirty_since`, the generation, the state (`current`, `pending`, `failed`, with a
+    reason such as `no_signing_key`) and the published time, read in one `REPEATABLE READ` snapshot; a build commits only while
+    `built_seq` is still below the `change_seq` it read.
+  - **The time rule** (Q-DEB-30): an index's time is the build's PostgreSQL time minus 60 s, at least the previous one plus a second,
+    and never before the earliest signature time of the key that signs it.
+  - **The retention rule**: a superseded generation's files stay for the format's keep period and the three newest generations always;
+    removals run only inside the job.
+  - **The publication** through the item store's port (Q-STOR-182), one transaction per build.
+  - **The index state** of R-API-090 and its screen R-UI-291, and the metric `quader_index_delay_seconds{format}` (which replaces
+    `quader_deb_index_delay_seconds`) with `quader_index_builds_total{format,outcome}`.
+
+Acceptance criteria:
+
+- Unit (the shared leaf): the time rule against a clock and a key's earliest signature; the retention rule over generations.
+- Integration: Debian's existing build cases pass unchanged on the shared parts; RPM's `rpmlocal` cases use them.
 
 ## Deferred
 

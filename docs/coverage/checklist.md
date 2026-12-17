@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,239 catalog features on 60 pages: 925 specified, 1,314 open. 1,738 spec requirements:
-980 cover catalog features, 758 cover none (`quader-only`, [listed at the
+**Totals.** 2,239 catalog features on 60 pages: 942 specified, 1,297 open. 1,776 spec requirements:
+997 cover catalog features, 779 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -77,7 +77,7 @@ end](#requirements-that-cover-no-catalog-feature)).
 | [Opkg package format](#opkg-package-format-pkg-opkg) | `PKG-OPKG` | 8 | – | 0 | 8 |
 | [pub package format (Dart and Flutter)](#pub-package-format-dart-and-flutter-pkg-pub) | `PKG-PUB` | 19 | – | 0 | 19 |
 | [Puppet module format](#puppet-module-format-pkg-puppet) | `PKG-PUPPET` | 12 | – | 0 | 12 |
-| [RPM package format](#rpm-package-format-pkg-rpm) | `PKG-RPM` | 18 | – | 0 | 18 |
+| [RPM package format](#rpm-package-format-pkg-rpm) | `PKG-RPM` | 18 | – | 17 | 1 |
 | [RubyGems format](#rubygems-format-pkg-gems) | `PKG-GEMS` | 18 | – | 0 | 18 |
 | [Swift package format](#swift-package-format-pkg-swift) | `PKG-SWIFT` | 18 | – | 0 | 18 |
 | [Terraform and OpenTofu formats](#terraform-and-opentofu-formats-pkg-tf) | `PKG-TF` | 23 | – | 15 | 8 |
@@ -2683,31 +2683,31 @@ Catalog page: [formats/puppet.md](../features/formats/puppet.md) · specified by
 
 ## RPM package format (PKG-RPM)
 
-Catalog page: [formats/rpm.md](../features/formats/rpm.md) · specified by priority: P2 0 of 18
+Catalog page: [formats/rpm.md](../features/formats/rpm.md) · specified by priority: P2 17 of 18
 
 <details>
-<summary>18 features: 0 specified, 18 open</summary>
+<summary>18 features: 17 specified, 1 open</summary>
 
 | ID | Feature | Priority | Status | Covered by |
 |---|---|---|---|---|
-| PKG-RPM-001 | RPM repositories in all three repository classes | P2 | open | – |
-| PKG-RPM-002 | Metadata folder depth | P2 | open | – |
-| PKG-RPM-003 | Automatic metadata calculation | P2 | open | – |
-| PKG-RPM-004 | Generated repodata files | P2 | open | – |
-| PKG-RPM-005 | File-list indexing | P2 | open | – |
-| PKG-RPM-006 | Recalculate YUM metadata | P2 | open | – |
-| PKG-RPM-007 | YUM group files | P2 | open | – |
-| PKG-RPM-008 | Module metadata | P2 | open | – |
-| PKG-RPM-009 | Weak-dependency tags | P2 | open | – |
-| PKG-RPM-010 | SHA-256 checksums in repomd.xml | P2 | open | – |
+| PKG-RPM-001 | RPM repositories in all three repository classes | P2 | specified | [R-RPM-001](../spec/formats/rpm.md), [R-RPM-023](../spec/formats/rpm.md) |
+| PKG-RPM-002 | Metadata folder depth | P2 | specified | [R-RPM-002](../spec/formats/rpm.md) |
+| PKG-RPM-003 | Automatic metadata calculation | P2 | specified | [R-RPM-012](../spec/formats/rpm.md) |
+| PKG-RPM-004 | Generated repodata files | P2 | specified | [R-RPM-005](../spec/formats/rpm.md) |
+| PKG-RPM-005 | File-list indexing | P2 | specified | [R-RPM-005](../spec/formats/rpm.md) |
+| PKG-RPM-006 | Recalculate YUM metadata | P2 | specified | [R-RPM-012](../spec/formats/rpm.md) |
+| PKG-RPM-007 | YUM group files | P2 | specified | [R-RPM-011](../spec/formats/rpm.md) |
+| PKG-RPM-008 | Module metadata | P2 | specified | [R-RPM-011](../spec/formats/rpm.md) |
+| PKG-RPM-009 | Weak-dependency tags | P2 | specified | [R-RPM-005](../spec/formats/rpm.md) |
+| PKG-RPM-010 | SHA-256 checksums in repomd.xml | P2 | specified | [R-RPM-005](../spec/formats/rpm.md) |
 | PKG-RPM-011 | RPM package settings screen | P2 | open | – |
-| PKG-RPM-012 | Metadata signing with GPG | P2 | open | – |
-| PKG-RPM-013 | Signing keys for RPM repositories | P2 | open | – |
-| PKG-RPM-014 | Remote RPM repositories | P2 | open | – |
-| PKG-RPM-015 | Virtual RPM repositories | P2 | open | – |
-| PKG-RPM-016 | Deploy RPM packages | P2 | open | – |
-| PKG-RPM-017 | YUM and DNF client configuration | P2 | open | – |
-| PKG-RPM-018 | Client authentication | P2 | open | – |
+| PKG-RPM-012 | Metadata signing with GPG | P2 | specified | [R-RPM-006](../spec/formats/rpm.md) |
+| PKG-RPM-013 | Signing keys for RPM repositories | P2 | specified | [R-RPM-007](../spec/formats/rpm.md), [R-RPM-008](../spec/formats/rpm.md), [R-RPM-021](../spec/formats/rpm.md) |
+| PKG-RPM-014 | Remote RPM repositories | P2 | specified | [R-RPM-015](../spec/formats/rpm.md), [R-RPM-016](../spec/formats/rpm.md) |
+| PKG-RPM-015 | Virtual RPM repositories | P2 | specified | [R-RPM-019](../spec/formats/rpm.md), [R-RPM-020](../spec/formats/rpm.md), [R-RPM-021](../spec/formats/rpm.md) |
+| PKG-RPM-016 | Deploy RPM packages | P2 | specified | [R-RPM-009](../spec/formats/rpm.md) |
+| PKG-RPM-017 | YUM and DNF client configuration | P2 | specified | [R-RPM-025](../spec/formats/rpm.md) |
+| PKG-RPM-018 | Client authentication | P2 | specified | [R-RPM-024](../spec/formats/rpm.md) |
 
 </details>
 
@@ -2969,7 +2969,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>758 requirements</summary>
+<summary>779 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3025,6 +3025,8 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-API-086 | A version's page lists the packages that depend on its package | P1 | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-API-087 | A public package's status badge, for another site's page | P1 | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-API-088 | The links to one stored file | P1 | [api-and-ui.md](../spec/api-and-ui.md) |
+| R-API-089 | The signing keys of a repository | P2 | [api-and-ui.md](../spec/api-and-ui.md) |
+| R-API-090 | The index state of a repository | P2 | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-API-058 | Operations that serve wiki content | MVP | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-API-060 | One operation answers the suggestions of the search field | MVP | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-API-061 | A suggestion names only what the caller may read | MVP | [api-and-ui.md](../spec/api-and-ui.md) |
@@ -3173,6 +3175,8 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-UI-287 | A model is shown as a model | P2 | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-UI-288 | A connection test shows its stages | P1 | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-UI-220 | The page of a name: a namespace, a scope or a path prefix, in every format that has one | P1 | [api-and-ui.md](../spec/api-and-ui.md) |
+| R-UI-290 | The signing keys panel | P2 | [api-and-ui.md](../spec/api-and-ui.md) |
+| R-UI-291 | The index panel | P2 | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-ARCH-037 | The scan listener of `packages` | P1 | [architecture.md](../spec/architecture.md) |
 | R-ARCH-003 | Go module and package layout | MVP | [architecture.md](../spec/architecture.md) |
 | R-ARCH-004 | Angular workspace layout | MVP | [architecture.md](../spec/architecture.md) |
@@ -3469,6 +3473,21 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-PYPI-023 | Vulnerabilities, the Python runtime, dependencies and cleanup | P1 | [formats/pypi.md](../spec/formats/pypi.md) |
 | R-PYPI-024 | Signatures, receipt attestations and the Bastion | P1 | [formats/pypi.md](../spec/formats/pypi.md) |
 | R-PYPI-025 | Test suites and their cost | P1 | [formats/pypi.md](../spec/formats/pypi.md) |
+| R-RPM-003 | An RPM file and what Quader reads of it | P2 | [formats/rpm.md](../spec/formats/rpm.md) |
+| R-RPM-004 | Names, versions and architectures | P2 | [formats/rpm.md](../spec/formats/rpm.md) |
+| R-RPM-010 | A package once | P2 | [formats/rpm.md](../spec/formats/rpm.md) |
+| R-RPM-013 | Deleting a package | P2 | [formats/rpm.md](../spec/formats/rpm.md) |
+| R-RPM-014 | What a repository serves | P2 | [formats/rpm.md](../spec/formats/rpm.md) |
+| R-RPM-017 | Remote: the upstream's metadata signature | P2 | [formats/rpm.md](../spec/formats/rpm.md) |
+| R-RPM-018 | Remote: presets, the connection test, the probe, shadowing | P2 | [formats/rpm.md](../spec/formats/rpm.md) |
+| R-RPM-022 | Virtual: uploads go to the deploy target | P2 | [formats/rpm.md](../spec/formats/rpm.md) |
+| R-RPM-026 | The screens of an RPM repository | P2 | [formats/rpm.md](../spec/formats/rpm.md) |
+| R-RPM-027 | Advisories | P2 | [formats/rpm.md](../spec/formats/rpm.md) |
+| R-RPM-028 | Malware, quotas, cleanup and dependencies | P2 | [formats/rpm.md](../spec/formats/rpm.md) |
+| R-RPM-029 | Endpoint exposure | P2 | [formats/rpm.md](../spec/formats/rpm.md) |
+| R-RPM-030 | Signatures of packages and the gate | P2 | [formats/rpm.md](../spec/formats/rpm.md) |
+| R-RPM-031 | The Bastion | P2 | [formats/rpm.md](../spec/formats/rpm.md) |
+| R-RPM-032 | Test suites and their cost | P2 | [formats/rpm.md](../spec/formats/rpm.md) |
 | R-TF-010 | Actions, errors and headers | P2 | [formats/terraform.md](../spec/formats/terraform.md) |
 | R-TF-014 | The test suites | P2 | [formats/terraform.md](../spec/formats/terraform.md) |
 | R-TF-022 | What a module documents: its README, its inputs and outputs, its submodules and examples | P2 | [formats/terraform.md](../spec/formats/terraform.md) |
@@ -3587,6 +3606,8 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-REPO-059 | The mirror's test suites | MVP | [repositories-and-proxy.md](../spec/repositories-and-proxy.md) |
 | R-REPO-049 | Repository and proxy state on n replicas, without Valkey and during a drain | MVP | [repositories-and-proxy.md](../spec/repositories-and-proxy.md) |
 | R-REPO-047 | Proxy and resolution observability | MVP | [repositories-and-proxy.md](../spec/repositories-and-proxy.md) |
+| R-REPO-080 | Signing keys of a repository whose format signs its index | P2 | [repositories-and-proxy.md](../spec/repositories-and-proxy.md) |
+| R-REPO-081 | Index builds of a format that builds its index | P2 | [repositories-and-proxy.md](../spec/repositories-and-proxy.md) |
 | R-SIG-001 | The three steps and the words of this page | P1 | [signatures.md](../spec/signatures.md) |
 | R-SIG-002 | What each format knows as a signature | P1 | [signatures.md](../spec/signatures.md) |
 | R-SIG-003 | The store: signature objects and signatures, once per content | P1 | [signatures.md](../spec/signatures.md) |

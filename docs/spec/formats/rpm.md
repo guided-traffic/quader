@@ -1,0 +1,1430 @@
+# RPM (YUM/DNF) repositories
+
+Status: specified on 2026-12-17 by the owner's order of the same day ("Ja, RPM, Alpine, Conda, Cargo passt mir. Schreib den Plan
+dafür."); not built. Every requirement names the package of [rpm-plan.md](../../projektplan/plans/rpm-plan.md) that builds it
+(`RPM-<n>`). RPM's first two packages are the platform's: the signing keys and the index builds that Debian built for itself become
+shared by every format that signs an index it builds (R-REPO-080, R-REPO-081), and RPM is their second user, Alpine their third.
+
+This page specifies how Quader serves RPM packages to `dnf`, `yum` and `zypper`: the format `rpm` with the classes `local`, `remote`
+and `virtual`; the repository metadata (`repodata/repomd.xml` and the files it names) that Quader builds for a local repository and
+signs with the repository's key; a package published by `PUT`; the remote that passes a distribution's tree through and checks its
+metadata signature; the virtual repository that merges its members' metadata, their advisories, groups and modules included, and
+signs the result with its own key; the clients, the screens, the setup and the tests. Mechanisms shared by all formats are owned by
+other pages and only refined here:
+
+| Topic | Owner |
+|---|---|
+| Repository model, classes, keys, patterns, the virtual resolution, claims, the deploy target | [repositories-and-proxy.md](../repositories-and-proxy.md) (R-REPO-003, R-REPO-019 to R-REPO-023) |
+| Remote request path, periods, the negative cache, integrity against announced digests, presets, probes, the shadowing check | [repositories-and-proxy.md](../repositories-and-proxy.md) (R-REPO-024 to R-REPO-029, R-REPO-041, R-REPO-048, R-REPO-062, R-REPO-065) |
+| Signing keys of a repository whose format signs its index, and the index builds | [repositories-and-proxy.md](../repositories-and-proxy.md) (R-REPO-080, R-REPO-081), [api-and-ui.md](../api-and-ui.md) (R-API-089, R-API-090, R-UI-290, R-UI-291) |
+| Ingestion, items, the publication port, raw access, the trash can, quotas | [storage.md](../storage.md) (R-STOR-003, R-STOR-007, R-STOR-015, R-STOR-022) |
+| Basic credentials with any user name, the 401 challenge | [identity-and-authentication.md](../identity-and-authentication.md) (R-AUTH-001, R-AUTH-002) |
+| Actions, path patterns, the cache fill, virtual repositories, hidden existence | [authorization.md](../authorization.md) (R-AUTHZ-005, R-AUTHZ-006, R-AUTHZ-008, R-AUTHZ-009, R-AUTHZ-016) |
+| Format contract, kit, untrusted input, the route table | [architecture.md](../architecture.md) (R-ARCH-005, R-ARCH-008, R-ARCH-010, R-ARCH-028) |
+| The connection test's stages | [api-and-ui.md](../api-and-ui.md) (R-UI-288) |
+| Advisories | [vulnerability-scanning.md](../vulnerability-scanning.md) (R-VULN-003, R-VULN-009, R-VULN-010) |
+| The malware gate, signatures, the Bastion | [malware-scanning.md](../malware-scanning.md) (R-MAL-013, R-MAL-016), [signatures.md](../signatures.md) (R-SIG-002, R-SIG-063), [bastion.md](../bastion.md) |
+
+Covers: [features/formats/rpm.md](../../features/formats/rpm.md) (`PKG-RPM-*`); `PKG-RPM-011` is not offered (the Deferred table).
+
+External references, normative wherever this page does not say otherwise: the repository metadata as `createrepo_c` writes it
+(`repomd.xml`, `primary.xml`, `filelists.xml`, `other.xml`, the `rpm:` namespace), the RPM file format of rpm 4.14 to 6.1 (the lead, the
+signature header, the header and its tags of `rpmtag.h`), the version comparison of rpm's `rpmvercmp`, and the repository options of
+`dnf.conf(5)`, dnf5's `dnf5.conf(5)` and zypper's `.repo` files.
+
+## Conventions on this page
+
+| Placeholder | Meaning |
+|---|---|
+| `<repo>` | The repository URL, `https://quader.example.com/api/rpm/<p>/<r>` *(example)* |
+| `<p>/<r>` | The project key and the repository key; `rpm-local`, `rpm-remote`, `rpm-all` are example keys of the three classes |
+| `<root>` | A metadata root: the directory below `<repo>` that holds a `repodata/` folder, the client's `baseurl`; empty for the folder depth 0 (R-RPM-002) |
+| `<NEVRA>` | A package's name, epoch, version, release and architecture: `quader-hello-0:1.0-1.el10.noarch` |
+| `<EVR>` | `[<epoch>:]<version>-<release>`, the version of an RPM package: `1.0-1.el10`, `2:4.18.0-553.el8_10` |
+
+Tags: [V] read in this repository's code at `05885d426`; [V-run] seen on 2026-12-17 in a container of the named client's official
+image, against a file server or a repository built with `createrepo_c` 1.2.6 and signed with Quader's `internal/openpgp`; [V-live] one
+request to the upstream named, on 2026-12-17; [V-doc] read in rpm 6.1's `rpmtag.h` or in the named tool's output; [I] inferred,
+proven by the test the requirement names.
+
+## Client behaviour this page relies on
+
+The clients run were dnf 4.7.0 with librepo 1.14.2 and rpm 4.14.3 (Rocky Linux 8.10), dnf 4.14.0 with librepo 1.19.0 and rpm 4.16.1.3
+(Rocky Linux 9.9), dnf 4.20.0 with librepo 1.19.0 and rpm 4.19.1.1 with rpm-sequoia (AlmaLinux 10.3 and CentOS Stream 10), dnf5 5.4.6
+with librepo 1.21.2 and rpm 6.1.0 with rpm-sequoia (Fedora 45), and zypper 1.14.102 with libzypp 17.38.17 (openSUSE Leap 16.0). RHEL
+10 and its rebuilds still ship dnf 4; `yum` is a link to dnf on every one of them [V-run].
+
+| Fact | Tag | Used by |
+|---|---|---|
+| Every client installs from a repository whose metadata are compressed with gzip, xz, zstd or zchunk, and from one whose `repomd.xml` names `primary` alone, without `filelists` and `other` | [V-run] | R-RPM-005 |
+| Every client installs from metadata files that are concatenated zstd frames (one frame per package, a frame before and after) and from a `repomd.xml` without `open-checksum` and `open-size` | [V-run], zypper too | R-RPM-005, Q-RPM-6 |
+| dnf5 downloads `filelists` only on demand (`optional_metadata_types = comps,updateinfo`); dnf 4.20 did not fetch it for an install; dnf 4.7 fetched it | [V-run] | R-RPM-005 |
+| With `repo_gpgcheck=1` every client verifies a detached ASCII-armoured `repodata/repomd.xml.asc` made by Quader's `DetachSign`, with an Ed25519 (EdDSA, algorithm 22) key and with an RSA 3072 key; a signature by another key and a missing `.asc` fail | [V-run], zypper too | R-RPM-006, Q-RPM-11 |
+| A `.asc` with two signatures (Debian's co-signing) passes dnf 4.7 and 4.14 (GnuPG) and zypper, and fails dnf 4.20 and dnf5 (rpm-sequoia): "Expected a bare OpenPGP signature, but it's followed by a Signature Packet" | [V-run] | Q-RPM-8, Q-RPM-9 |
+| With `-y`, a dnf that meets a `repomd.xml.asc` by a key it has not imported reads the `gpgkey` again and imports every key it finds there: a file with the old and the next key, and a file that holds only a new key | [V-run] | R-RPM-008, Q-RPM-9 |
+| zypper reads the key from `repodata/repomd.xml.key` beside the metadata when it has none; `download.opensuse.org` serves one there | [V-run], [V-live] | R-RPM-006 |
+| dnf 4 sends `username`/`password` of the repository section preemptively on every request, the `gpgkey` URL included; dnf5 sends them for metadata and packages but not for a `gpgkey` URL (`401 for …/repomd.xml.key`); a key file on disk works with both | [V-run] | R-RPM-024, Q-RPM-29 |
+| zypper sends credentials only after a `401` with a challenge; it reads them from `/etc/zypp/credentials.d/<name>` named by `?credentials=<name>` in the `baseurl`; it asks `HEAD repodata/repomd.xml` and `GET media.1/media` first | [V-run] | R-RPM-024, R-RPM-025 |
+| A `401` prints "Status code: 401 for <url>" (dnf 4: "Failed to download metadata for repo"); dnf5 skips an unreachable repository silently unless `skip_if_unavailable=0` (its default is `1`; dnf 4.14's is `False`) | [V-run] | R-RPM-024, R-RPM-025 |
+| dnf's `metadata_expire` defaults to 172800 s on dnf 4.14 and dnf5 | [V-run] | R-RPM-025 |
+| The RPM signature header holds the header's digests (`SHA256HEADER` 273, `SHA3_256HEADER` 279) and its signatures (`DSAHEADER` 267, `RSAHEADER` 268, rpm 6's `OPENPGP` 278); `MODULARITYLABEL` is 5096 | [V-doc] rpm 6.1 `rpmtag.h` | R-RPM-003, R-RPM-030 |
+| `createrepo_c` 1.2.6 writes zstd and no SQLite databases by default; `primary` lists a package's files only below `/etc/`, in a `bin/` directory and `/usr/lib/sendmail` | [V-run] | R-RPM-005 |
+
+## The format
+
+### R-RPM-001 · The format `rpm`, its classes and the repository address
+Priority: **P2** · Covers: PKG-RPM-001
+
+Not built (package RPM-4).
+
+Quader MUST offer the format `rpm` for all three repository classes. One format serves every distribution whose repositories carry
+`repodata/repomd.xml`: the RHEL family (Rocky Linux, AlmaLinux, CentOS Stream), Fedora, EPEL and openSUSE; its clients are `dnf`
+(dnf 4 and dnf5), `yum` and `zypper` (Q-RPM-1, Q-RPM-28).
+
+Format registration (R-REPO-003):
+
+| Fact | Value | Why |
+|---|---|---|
+| ID, display name | `rpm`, `RPM (YUM/DNF)` | the names the clients' users know |
+| Classes | `local`, `remote`, `virtual` | PKG-RPM-001 |
+| Protocol base path | `/api/rpm/{project}/{key}/` | the `baseurl` takes `<repo>/<root>` (R-RPM-002) |
+| Upstream presets ([R-REPO-062](../repositories-and-proxy.md#r-repo-062--upstream-presets-of-a-format)) | Rocky Linux (`rocky`, the default), AlmaLinux (`almalinux`), CentOS Stream (`centos-stream`), Fedora (`fedora`), EPEL (`epel`), openSUSE (`opensuse`) | R-RPM-018, Q-RPM-23 |
+| `probePath` | `repodata/repomd.xml` below the URL; a preset names its own (R-RPM-018) | the one file every tree root has |
+| Cache periods of a remote | metadata 600 s, not-found 300 s | Q-RPM-19, as Debian's Q-DEB-29 |
+| Pattern subject, package names | `name`, yes: the package name as written, case-sensitive (R-RPM-004) | patterns, claims and rules act on the name |
+| Priority members, pin rules and namespace claims | yes; checksum files beside a file no | a local package keeps remotes away from its name |
+| `packageOwnership` default of a local repository | `enforce` | as every format with names |
+| Package document | none: an RPM repository has no document per package; a remote answers the shadowing check from its parsed rows (R-RPM-016) | as Debian (Q-REPO-270) |
+| Data port | `internal/formatdata/rpm` | R-ARCH-008 |
+| Settings | the member `rpm` of the repository document: `depth` (local), `upstreamKeys` (remote), `paths` (virtual) | R-RPM-002, R-RPM-017, R-RPM-019 |
+| Signing keys | `SigningKeys{Kind: openpgp, Rotation: announce}` on local and virtual (R-REPO-080) | R-RPM-007, Q-RPM-9 |
+| `PassThrough` | `true`: a package and a metadata file of a remote are answered from the remote engine's answer | R-REPO-044, kit check 32 |
+| `VersionCanon` | the `<EVR>` of R-RPM-004 | delivery rules and the catalogue |
+| `DownloadUnit` | `DownloadUnitVersion` | the files of one version one caller fetches at once (its architectures) are one download, as Debian's; metadata are no download |
+| `PropertyPrefix` | `rpm.` | `rpm.name`, `rpm.evr`, `rpm.arch`, `rpm.sourceRpm`, `rpm.signatureKey` on every package |
+| `MaxDocumentBytes` | 16 MiB | an upstream's `repomd.xml` and a group, module or update file a local takes (R-RPM-011) |
+| Bastion facts | error shape `text`; no route read with a body | R-RPM-031 |
+
+**Address.** A `.repo` file names `baseurl=<repo>/<root>`; dnf appends `repodata/repomd.xml`, the files it names and each package's
+`location href`:
+
+```ini
+# /etc/yum.repos.d/quader-web-rpm-all.repo                          # example
+[quader-web-rpm-all]
+name=quader web/rpm-all
+baseurl=https://quader.example.com/api/rpm/web/rpm-all/el$releasever/$basearch/
+username=ci-reader
+password=<token>
+repo_gpgcheck=1
+gpgcheck=0
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-quader-web-rpm-all
+skip_if_unavailable=0
+metadata_expire=300
+```
+
+- Every repository is reached on the same host and port; no host-root binding is needed.
+- Raw file access (`/files/<p>/<r>/<path>`) reads a local repository's packages and generated metadata. A raw deploy answers `409`, as
+  for every format not served at `/files/` (Q-ARCH-223); a raw delete of a package runs R-RPM-013, of a generated file answers `409`
+  `generated_item` (Q-STOR-181).
+- `internal/archtest` keeps the platform free of the format: no package outside `internal/formats/rpm`, `internal/formatdata/rpm` and
+  the composition root names it.
+
+Acceptance criteria:
+
+- Unit (`formats/all`): the descriptor registers with the classes, the presets and `rocky` the default; the kit runs over the format
+  (`TestR_RPM_001_Conformance`).
+- `curl -X PUT --data-binary @hello.rpm <base>/files/web/rpm-local/hello.rpm` answers `409` and stores nothing (integration `rpmlocal`).
+
+### R-RPM-002 · Paths, metadata roots and the folder depth
+Priority: **P2** · Covers: PKG-RPM-002
+
+Not built (package RPM-4).
+
+- **A root** is the directory that holds a `repodata/` folder. The setting `rpm.depth` of a local repository (`0` in the field, a
+  number from 0 to 8; an advanced setting) says how many directory levels below the repository name a root: with `0` the repository
+  is one root and every package below it is indexed into `<repo>/repodata/`; with `2` every directory of two levels
+  (`el10/x86_64/`) is a root of its own and indexes the packages below it, at any depth.
+- **A package above the depth** is refused: a `PUT` of `<repo>/el10/hello.rpm` into a repository of depth 2 answers `422`
+  `rpm_path_depth` and names the depth; nothing is stored above a root, so no package is ever left out of the metadata
+  silently (Q-RPM-2).
+- **A change of the depth** is taken when every stored package lies at least as deep as the new depth, and refused with `409`
+  `rpm_depth_conflict` naming how many do not; a taken change builds every new root and retires the old roots' metadata after the
+  retention of R-RPM-012. Clients then need their `baseurl` changed; the settings page says so before it saves.
+- Variables of the `baseurl` (`$releasever`, `$basearch`) are the client's: a layout `el<release>/<arch>/` with depth 2 lets one
+  `.repo` file serve every host (`baseurl=<repo>/el$releasever/$basearch/`); the guide shows it (R-RPM-025).
+- **Generated paths.** `repodata/` below a root is Quader's: a `PUT` there answers `409` `generated_item`, and so does a `DELETE`
+  (Q-STOR-181).
+- A remote's roots are its upstream's: any directory whose `repodata/repomd.xml` the upstream serves (R-RPM-015). A virtual's roots
+  are its local members' roots and its setting `rpm.paths` (R-RPM-019).
+
+Acceptance criteria:
+
+- Integration `rpmlocal`: with depth 2, `PUT el10/x86_64/hello.rpm` and `PUT el10/x86_64/sub/dir/world.rpm` are both listed in
+  `el10/x86_64/repodata/`; `PUT el10/hello.rpm` answers `422`; a change to depth 3 answers `409` naming 1 package; a change to depth 1
+  builds `el10/repodata/`, and the old root's `repomd.xml` answers `404` once the retention passed.
+
+### R-RPM-003 · An RPM file and what Quader reads of it
+Priority: **P2** · Covers: quader-only
+
+Not built (package RPM-3).
+
+- Quader reads an RPM file with its own bounded reader (`internal/formats/rpm/rpmfile`, Q-RPM-3): the lead (96 bytes, magic
+  `ed ab ee db`, major version 3 or 4), the signature header and the header, both in the header structure of rpm (magic `8e ad e8`,
+  index entries and a data store), aligned as rpm aligns them. It never decompresses the payload: everything the metadata need is in
+  the header.
+- **Bounds**, declared and refused with `422` `rpm_malformed` when exceeded: the signature header at most 64 KiB, the header at most
+  32 MiB and 1,000,000 index entries (a kernel's debug package lists about 60,000 files [I]), a string at most 64 KiB, a string array at
+  most the header's entries; offsets inside the data store; types and counts as `rpmtag.h` declares them. A fuzz target holds the
+  reader to the bounds.
+- **What is read:** name, epoch, version, release, arch, the source RPM (`SOURCERPM`; absent for a source package, whose arch is then
+  `src`), summary, description, URL, license, vendor, group, packager, build host, build time, the sizes (`SIZE`, `ARCHIVESIZE` or
+  `LONGARCHIVESIZE`), the dependencies (`PROVIDES`, `REQUIRES` with their flags and pre-requirement bit, `CONFLICTS`, `OBSOLETES`,
+  `RECOMMENDS`, `SUGGESTS`, `SUPPLEMENTS`, `ENHANCES`), the file list (`BASENAMES`, `DIRNAMES`, `DIRINDEXES`, `FILEMODES`, the ghost
+  flag), the changelog (the newest ten entries), `MODULARITYLABEL`, and from the signature header its digests and signatures
+  (R-RPM-030). The header's byte range in the file is the `header-range` of `primary`.
+- **The package's digest** is the SHA-256 of the whole file (the ingestion's, R-STOR-003); it is the `pkgid` of the metadata.
+
+Acceptance criteria:
+
+- Unit (`rpm/rpmfile`): the fixture packages of `testdata/` (built by `rpmbuild`, a few KB each) read to the values `rpm -qp
+  --queryformat` printed for them; a truncated file, an offset outside the store, a count over a bound and a header of 33 MiB of
+  declared size are refused without reading past the bound; the fuzz target runs its seed corpus.
+
+### R-RPM-004 · Names, versions and architectures
+Priority: **P2** · Covers: quader-only
+
+Not built (package RPM-3).
+
+- **A name** is the header's `NAME` as written: letters, digits and `._+-`, starting with a letter or digit, at most 255 bytes,
+  case-sensitive (`Foo` and `foo` are two packages, as rpm keeps them). Another name is refused with `422` `rpm_name_invalid`.
+- **The version** of a package is its `<EVR>`: the epoch written only when it is not 0. Versions compare by rpm's `rpmvercmp` on
+  epoch, then version, then release: segments of digits and of letters, digits newer than letters, `~` older than anything and `^`
+  newer than the end (Q-RPM-4). The leaf `internal/formats/rpm/rpmver` holds the comparison; its tests carry rpm's own table of
+  comparisons.
+- **The architecture** is a property of the file (`rpm.arch`), not part of the version: `x86_64`, `aarch64`, `noarch`, `src` and every
+  other value the header names. A version's page lists its files per architecture.
+
+Acceptance criteria:
+
+- Unit (`rpm/rpmver`): rpm's comparison table (`1.0` < `1.0.1`, `1.0~rc1` < `1.0`, `1.0^git1` > `1.0`, `2:1.0` > `1:9.9`, `1.0a` <
+  `1.0.1`) and the name grammar.
+
+### R-RPM-005 · The metadata Quader writes
+Priority: **P2** · Covers: PKG-RPM-004, PKG-RPM-005, PKG-RPM-009, PKG-RPM-010
+
+Not built (package RPM-3 renders, RPM-5 builds).
+
+For every root of a local or virtual repository Quader writes, as `createrepo_c` does by default (Q-RPM-5):
+
+| File | Content |
+|---|---|
+| `repodata/repomd.xml` | `revision` (the build's time, R-RPM-012) and one `data` element per file below, each with its `checksum` (SHA-256), `size`, `timestamp` and `location`; no `open-checksum`, no `open-size` (Q-RPM-6) |
+| `repodata/<sha256>-primary.xml.zst` | each package: name, arch, version, checksum (`pkgid`), summary, description, packager, URL, times, sizes, `location href` relative to the root, the format block (license, vendor, group, build host, source RPM, header range, the dependencies with weak dependencies, the files of `primary`'s rule) |
+| `repodata/<sha256>-filelists.xml.zst` | each package's files and directories, ghosts marked |
+| `repodata/<sha256>-other.xml.zst` | each package's newest ten changelog entries |
+| `repodata/<sha256>-<type>.<ext>.zst` | a group file, module metadata and update information of the root, when the root has them (R-RPM-011) |
+| `repodata/repomd.xml.asc`, `repodata/repomd.xml.key` | the signature and the public key (R-RPM-006) |
+
+- **Always the same, no switches** (Q-RPM-5): `filelists` and `other` are always written (`dnf provides /usr/bin/foo` and
+  `dnf changelog` work through every repository; a client that does not need them does not fetch them); the weak dependencies are
+  always written (every supported client reads them, and `install_weak_deps=False` is the client's switch); checksums are SHA-256 only
+  (every supported client reads them); compression is zstd; no SQLite databases, no zchunk, no delta RPMs.
+- **Content-addressed names.** Every file but `repomd.xml` and its `.asc` and `.key` carries its SHA-256 in its name, so a client that
+  read `repomd.xml` fetches exactly the files it names, from any replica, while the retention of R-RPM-012 keeps them.
+- **Rendered once per package** (Q-RPM-6): at its upload a package's `primary`, `filelists` and `other` entries are rendered from its
+  header and stored, each as one zstd frame, with its row. A build writes each file as the frame of the file's head, the frames of its
+  packages and the frame of its end, concatenated without decompressing anything.
+
+Acceptance criteria:
+
+- Unit (`rpm/repodata`): the entries rendered for the fixture packages equal, after canonical XML formatting, those `createrepo_c`
+  1.2.6 wrote for them (goldens of a few KB in `testdata/`); a file of three packages' frames decompresses to the well-formed document
+  with `packages="3"`.
+- e2e `rpm`: every client of R-RPM-032 installs through repositories Quader built.
+
+### R-RPM-006 · The metadata signature and the public key
+Priority: **P2** · Covers: PKG-RPM-012
+
+Not built (package RPM-5).
+
+- **Signature.** Every `repomd.xml` of a local or virtual repository is signed by the repository's primary signing key (R-REPO-080)
+  into `repodata/repomd.xml.asc`: a detached, ASCII-armoured OpenPGP signature of the file's bytes (signature type `0x00`, SHA-512),
+  made by `internal/openpgp`'s `DetachSign` with that key alone (Q-RPM-8). It is created at the build's time (R-RPM-012), never later
+  than the database's time minus 59 s, as Debian's `Date` (Q-DEB-30).
+- **No key, no metadata.** A repository with no primary key (every key withheld by a restore's replay, R-REPO-080) publishes nothing
+  new: its state reads `no_signing_key` (R-API-090) and clients keep the last signed generation.
+- **The public key** is served at `<repo>/signing-key.asc` and at `<root>/repodata/repomd.xml.key` of every root, the same bytes: the
+  primary key and, while one exists, the next key (R-RPM-008), armoured, `application/pgp-keys`, an `ETag` of its SHA-256 and
+  `Cache-Control: private, max-age=0, must-revalidate`. A reader of the repository reads it; it is no secret, but it shows that the
+  repository exists, so it is no anonymous route of a private repository.
+- **Packages are not signed by Quader** (PKG-RPM-012): an RPM keeps the signature its publisher made (R-RPM-030). The setup sets
+  `repo_gpgcheck=1`; `gpgcheck` follows R-RPM-025.
+
+Acceptance criteria:
+
+- Integration `rpmlocal`: `repomd.xml.asc` verifies with `openpgp.VerifyDetached` against `signing-key.asc` and names one signature;
+  `repodata/repomd.xml.key` equals `signing-key.asc`; with every key withheld an upload publishes nothing and the state says
+  `no_signing_key`.
+- e2e `rpm`: every client installs with `repo_gpgcheck=1`.
+
+### R-RPM-007 · A signing key per local and virtual repository
+Priority: **P2** · Covers: PKG-RPM-013
+
+Not built (package RPM-1 the platform, RPM-4 the format's declaration).
+
+- A local or a virtual RPM repository gets its signing key when it is created, from the platform's key custody of R-REPO-080: an
+  Ed25519 OpenPGP key (algorithm 22, as Debian's) whose user ID names the repository, created an hour before the database's time
+  (Q-RPM-11). A remote has none: it passes its upstream's signature through (R-RPM-015).
+- An administrator of the repository may import a key instead (an RSA key of at least 3072 bits or an Ed25519 key, as Debian's
+  import rules), for instance an RSA key where clients run in FIPS mode (H-4002).
+- The keys are kept, sealed, rotated, withheld, reinstated, journaled and restored as R-REPO-080 says for every format; the API is
+  R-API-089's, the screen R-UI-290's. Nothing of the custody is RPM's own but the rotation model (R-RPM-008).
+
+Acceptance criteria:
+
+- Integration `rpmlocal`: a new local repository has one primary key; `signing-key.asc` serves it; `GET
+  /api/v1/projects/web/repositories/rpm-local/signing-keys` lists it.
+
+### R-RPM-008 · Rotation: announce the next key, then promote it
+Priority: **P2** · Covers: PKG-RPM-013
+
+Not built (package RPM-1 the platform's rotation model, RPM-5 the format's use).
+
+dnf 4.20 and dnf5 refuse a `.asc` with two signatures [V-run], so an RPM repository cannot co-sign with its next key as Debian's
+does (Q-RPM-9). Its rotation model is **announce**:
+
+1. **Create the next key.** From then on `signing-key.asc` and every `repomd.xml.key` hold the primary and the next key; the metadata
+   stay signed by the primary alone.
+2. **Clients take the next key.** A client whose `gpgkey` is the key URL takes it by itself when the signature changes [V-run]; a
+   client that keeps the key in a file (the setup's way, R-RPM-025) fetches the file again. The key panel shows the command and how
+   long the next key has been announced (R-UI-290).
+3. **Promote.** The next key becomes the primary; the build that follows signs with it at once. A client still holding only the old
+   key fails with "Signing key not found" (dnf 4.20, dnf5) or "Bad GPG signature" (dnf 4.7, 4.14) [V-run] until it fetches the key
+   file (H-4000).
+
+- The promotion asks for confirmation and says how many days the next key has been announced; it does not wait for clients, since
+  Quader cannot know them.
+- A leaked primary key is replaced the same way at once: create the next key, promote it; the old key is retired and its private key
+  erased (R-REPO-080). Clients that fetch the key file afterwards trust only the new key.
+
+Acceptance criteria:
+
+- Unit (`repokeys`): the model `announce` serves both keys and signs with the primary only; a promotion signs the next build with the
+  new primary.
+- Integration `rpmlocal`: after `POST …/signing-keys` (next) `repomd.xml.key` holds two keys and `repomd.xml.asc` one signature of the
+  primary; after the promotion `repomd.xml.asc` verifies with the new key alone.
+
+## The local class
+
+### R-RPM-009 · Publishing a package by `PUT`
+Priority: **P2** · Covers: PKG-RPM-016
+
+Not built (package RPM-4).
+
+- A package is published by `PUT <repo>/<path>/<file>.rpm` with the file as the body, by a holder of `deploy` on the path. `curl
+  -T hello-1.0-1.el10.noarch.rpm <repo>/el10/x86_64/` uploads it under its own name: curl appends the file name to a URL that ends in
+  `/` [V-doc] curl's manual. The screen's upload asks for the directory and shows the depth (R-RPM-026).
+- **What is checked**, each a `422` with its code and nothing stored: the file is an RPM (R-RPM-003, `rpm_malformed`), its name is
+  valid (R-RPM-004), the path ends in `.rpm` and lies at the depth or below (R-RPM-002, `rpm_path_depth`), and it is not below
+  `repodata/` (`409` `generated_item`). The file name is free: Quader indexes what the header says, not what the name says (Q-RPM-14).
+- **Source packages** (`.src.rpm`, arch `src`) are taken and indexed as `createrepo_c` indexes them (Q-RPM-17).
+- **The answer** is `201` with the package's `<NEVRA>` and the root it was indexed in; the metadata follow within the delay of
+  R-RPM-012, and `GET …/index` (R-API-090) answers when a client sees it.
+- A virtual repository takes a `PUT` for its deploy target (R-RPM-022).
+
+Acceptance criteria:
+
+- Integration `rpmlocal`: `curl -T` of a package to a URL ending in `/` answers `201` and stores it under its own name; a text file
+  named `x.rpm` answers `422` `rpm_malformed`; `PUT repodata/x.rpm` answers `409`.
+
+### R-RPM-010 · A package once
+Priority: **P2** · Covers: quader-only
+
+Not built (package RPM-4).
+
+- **A path once.** A `PUT` to a path that holds a package answers `200` and changes nothing when the bytes are the same, `409`
+  `rpm_package_exists` when they differ. A deleted package's path takes a new upload once the delete is final (R-RPM-013).
+- **A `<NEVRA>` once per root.** A `PUT` of a package whose `<NEVRA>` another path of the same root holds answers `409`
+  `rpm_nevra_exists` and names that path: two files of one `<NEVRA>` in one `primary` would make dnf pick one at random [I].
+- A version's other architectures and a source package of the same `<EVR>` are other `<NEVRA>`s and are taken.
+
+Acceptance criteria:
+
+- Integration `rpmlocal`: the same file again answers `200`; other bytes at the path `409`; the same `<NEVRA>` under another name in
+  the root `409`; under another root `201`.
+
+### R-RPM-011 · Group files, module metadata and update information
+Priority: **P2** · Covers: PKG-RPM-007, PKG-RPM-008
+
+Not built (package RPM-5).
+
+A root of a local repository may hold one file of each kind beside its packages, uploaded by `PUT` at a fixed name below the root
+(Q-RPM-16):
+
+| `PUT <repo>/<root>/…` | Type in `repomd.xml` | What it is | Checked |
+|---|---|---|---|
+| `comps.xml` | `group` and `group_zst` | the groups and environments `dnf group install` reads | well-formed XML whose root element is `comps` |
+| `modules.yaml` | `modules` | module streams and defaults (RHEL 8 and 9) | YAML documents, each with `document: modulemd`, `modulemd-defaults` or `modulemd-obsoletes` |
+| `updateinfo.xml` | `updateinfo` | advisories, read by `dnf updateinfo` and `dnf upgrade --security` | well-formed XML whose root element is `updates` |
+
+- Each at most 16 MiB (`MaxDocumentBytes`); a new upload replaces the root's file (a document, not a package: no "once"), a `DELETE`
+  removes it; either rebuilds the root. Quader does not check the file against the packages: a group may name a package the root lacks,
+  as `createrepo_c -g` allows.
+- They are no packages: no scan, no version, no download count.
+
+Acceptance criteria:
+
+- Integration `rpmlocal`: after `PUT comps.xml` the root's `repomd.xml` names `group` and `group_zst` and their checksums match;
+  `PUT modules.yaml` with a document of another kind answers `422`; a `DELETE` of `updateinfo.xml` removes its `data` element in the
+  next generation.
+
+### R-RPM-012 · The index build
+Priority: **P2** · Covers: PKG-RPM-003, PKG-RPM-006
+
+Not built (package RPM-2 the platform's parts, RPM-5 the format's build).
+
+A local repository's metadata are built by the platform's index builds of R-REPO-081, as Debian's (R-DEB-010):
+
+- **The job** `rpm-index`, keyed `index:<repository id>`, coalesced, enqueued in the pre-commit step of every change of a root (an
+  upload, a delete, an attached file, a key change, a depth change) with the delay `rpm.index_delay`; a key change enqueues without
+  delay. There is no switch: every change is indexed (PKG-RPM-003).
+- **A build** reads, in one `REPEATABLE READ` snapshot, the roots whose `change_seq` exceeds their `built_seq` with their packages'
+  frames, writes each root's files (R-RPM-005), signs `repomd.xml` (R-RPM-006) and hands every root's files to the publication port,
+  which commits one transaction per build: a reader sees a root's previous generation or its new one, never a mixture.
+- **Time.** `revision`, every `timestamp` and the signature's creation time are the build's PostgreSQL time minus 60 s in whole
+  seconds, and at least the previous `revision` plus one (Q-DEB-30's rule); `Last-Modified` of `repomd.xml` is the same time.
+- **Retention.** A superseded generation's files stay for `rpm.metadata_keep` (and the three newest generations always), so a client
+  that read an older `repomd.xml` still fetches what it names; removals run only inside the job.
+- **Recalculation** is the platform's `POST /api/v1/projects/{p}/repositories/{r}/reindex` (R-REPO-016), which rebuilds every root of
+  the repository from its rows; a build never reads a package file (PKG-RPM-006).
+- **Cost** [I]: a root of 10,000 packages writes about 25 MB of `primary`, 110 MB of `filelists` and 20 MB of `other` uncompressed,
+  about 15 MB as frames, copied without compressing; 100,000 packages about 150 MB per build. The build's time grows with the root's
+  compressed size, not with the number of changes (H-4008).
+- **Delay bound**: from the answer of an upload to the commit of a generation that lists it, p99 at most `rpm.index_delay` + 5 s while
+  Valkey is available, for a root of 10,000 packages under ten uploads per second (reference sizes, proposed); measured by
+  `quader_index_delay_seconds{format="rpm"}` (R-REPO-081).
+
+Configuration (`quader.yaml`):
+
+```yaml
+rpm:
+  index_delay: 2s              # default (proposed); 1s–60s: wait after the first change before a build starts
+  virtual_index_interval: 60s  # default (proposed); 10s–1h: least time between two builds of a virtual repository (R-RPM-021)
+  metadata_keep: 1h            # default (proposed); 10m–7d: how long a superseded generation's files stay
+  index_wait_max: 30s          # default (proposed); 1s–120s: the longest wait of an index state read (R-API-090)
+```
+
+Acceptance criteria:
+
+- Integration `rpmlocal`: fifty uploads in parallel into one root are all listed in one or more generations, fewer builds than uploads;
+  a build stopped before its commit leaves the previous generation served byte for byte; every `revision` is at least 30 s before the
+  database's time and later than the previous one; a superseded `primary` answers `200` within `rpm.metadata_keep`.
+
+### R-RPM-013 · Deleting a package
+Priority: **P2** · Covers: quader-only
+
+Not built (package RPM-4).
+
+- `DELETE <repo>/<path>` of a package, by a holder of `delete`, moves it to the trash can (R-STOR-015) and rebuilds its root; a raw
+  delete (`/files/`) does the same. The delete is journaled, so a restore of a backup withholds it again (Q-DEB-22's rule).
+- A restore from the trash can puts it back at its path, refused with `409` `rpm_nevra_exists` while another path of the root holds its
+  `<NEVRA>`.
+
+Acceptance criteria:
+
+- Integration `rpmlocal`: after a `DELETE` the next generation's `primary` lacks the package and the path answers `404`; a restore lists
+  it again.
+
+### R-RPM-014 · What a repository serves
+Priority: **P2** · Covers: quader-only
+
+Not built (packages RPM-4, RPM-6, RPM-8).
+
+| Path below `<repo>` | Classes | Route kind | What |
+|---|---|---|---|
+| `<root>/repodata/repomd.xml`, `….asc` | all | `Metadata` | the root's index and its signature; `Cache-Control: no-cache` |
+| `<root>/repodata/repomd.xml.key` | local, virtual | `Computed` | the repository's public keys (R-RPM-006); a remote passes its upstream's file through |
+| `<root>/repodata/<file>` | all | `Download` | a metadata file; immutable when content-addressed (`Cache-Control: max-age=31536000, immutable`) |
+| `<path>/<file>.rpm` | all | `Download`; `Upload` (`PUT`, local and virtual), `Delete` (local) | a package |
+| `<root>/comps.xml`, `modules.yaml`, `updateinfo.xml` | local | `Download`, `Upload`, `Delete` | the attached files (R-RPM-011) |
+| `members/<memberKey>/<path>` | virtual | `Download` | a member's package, by the member's path (R-RPM-019) |
+| `signing-key.asc` | all | `Computed` | local and virtual: the repository's keys; remote: `rpm.upstreamKeys`, `404` without |
+| any other path | remote, virtual | `Download` | a remote passes its upstream's file (a key file at the tree's top, `.treeinfo`, installer images); a virtual answers from its first member that has it |
+
+- `HEAD` is answered for every `GET`; `media.1/media`, which zypper asks first, answers `404` on a local and a virtual [V-run].
+- **Errors** are one line of `text/plain`; a `401` carries `WWW-Authenticate: Basic realm="quader"` (R-AUTH-002), which zypper needs
+  before it sends credentials [V-run]. dnf prints the status and the URL, not the body [V-run].
+
+Acceptance criteria:
+
+- Integration `rpmlocal`: a reader without credentials of a private repository gets `401` with the challenge; `HEAD repomd.xml` answers
+  its `Content-Length`; `media.1/media` answers `404`.
+
+## The remote class
+
+### R-RPM-015 · A remote passes an upstream tree through
+Priority: **P2** · Covers: PKG-RPM-014
+
+Not built (package RPM-6).
+
+- **The URL** of a remote is the top of an upstream tree, for instance `https://dl.rockylinux.org/pub/rocky/`, and every path below
+  the remote is the same path below that URL: `<remote>/10/BaseOS/x86_64/os/repodata/repomd.xml` is
+  `https://dl.rockylinux.org/pub/rocky/10/BaseOS/x86_64/os/repodata/repomd.xml`. One remote therefore serves every release, every
+  repository and every architecture of a distribution; the client's `baseurl` names the root (R-RPM-025).
+- **Byte for byte.** A remote passes `repomd.xml`, its `.asc`, every metadata file and every package as the upstream sent them; it signs
+  nothing and rewrites nothing, so a client checks the distribution's own signatures with the distribution's own keys (Q-RPM-18).
+- **No metalink, no mirror list** (Q-RPM-22): a remote reads one URL. The presets name hosts that serve the files themselves
+  [V-live]; a mirror closer to the installation is a URL like any other.
+- A distribution's release that reaches its end moves to an archive host; its remote's URL changes then (H-4004).
+
+Acceptance criteria:
+
+- Integration `rpmremote` (the counting stub `test/rpmstub`): `repomd.xml`, its `.asc`, a metadata file and a package read through the
+  remote equal the stub's bytes; a second read of a package asks the stub nothing.
+
+### R-RPM-016 · Remote: periods, digests and the parsed rows
+Priority: **P2** · Covers: PKG-RPM-014
+
+Not built (package RPM-6).
+
+- **Periods** (Q-RPM-19): `repomd.xml` and its `.asc` are metadata of the remote's period (600 s); a metadata file whose name carries
+  its SHA-256 and every package are immutable; any other file (a metadata file of an older upstream without hashes in its name, a key
+  file, `.treeinfo`) is metadata of the period. Not found is remembered 300 s.
+- **One snapshot.** `repomd.xml` and its `.asc` are fetched and stored together; a metadata file a stored `repomd.xml` names is held to
+  the `checksum` it names (`502` `upstream_digest_mismatch` and nothing stored otherwise), whatever its name.
+- **The parse.** When a root's `repomd.xml` changes, a job (`rpm-remote-parse`, keyed `parse:<repository id>`) reads that root's
+  `primary` once, streaming and bounded (R-RPM-003's string bounds; 2,000,000 packages per root), into rows: name, `<EVR>`, arch,
+  `location href`, size and SHA-256 of each package. The rows serve the package lists and pages, the shadowing check, the advisories
+  and the digest check of a package's fill: a package the rows name is held to their SHA-256 (`502` otherwise); one they do not name
+  yet is stored and checked by the parse that names it. `filelists` and `other` are passed through and not parsed.
+- **Cost** [I]: Fedora 43's `Everything` tree lists 77,664 packages in a `primary` of 191 MB uncompressed, 16 MB as zstd [V-live]; its
+  parse reads those 16 MB once per change of the tree and writes 77,664 rows of about 150 bytes.
+- The catalogue of a remote (the package list before anything is cached, PKG-RPM-014) is those rows.
+
+Acceptance criteria:
+
+- Integration `rpmremote`: a package whose bytes differ from the SHA-256 `primary` names answers `502` and is not stored; a changed
+  `repomd.xml` at the stub is served after the period and parsed once; the remote's package list shows the stub's packages before any
+  was fetched.
+
+### R-RPM-017 · Remote: the upstream's metadata signature
+Priority: **P2** · Covers: quader-only
+
+Not built (package RPM-6).
+
+- **`rpm.upstreamKeys`** of a remote holds the OpenPGP keys that sign its upstream's `repomd.xml` (armoured, at most 64 KiB, a details
+  setting). With keys set, a fetched `repomd.xml` is stored only with a `repomd.xml.asc` that one of them verifies; a missing or failing
+  signature keeps the previously stored pair (served, marked stale in the remote's state) or, with none stored, answers `502`
+  `upstream_signature_invalid` (Q-RPM-20).
+- **Presets carry them** (Q-REPO-379's rule): the release keys of Rocky Linux, AlmaLinux, CentOS Stream and openSUSE as the
+  distributions publish them at the time of Quader's release [V-live for Rocky Linux 9 and 10, AlmaLinux 9 and 10, openSUSE Leap 16;
+  I for the others]. Fedora and EPEL sign no metadata [V-live: no `repomd.xml.asc`], so their presets carry none and their remotes trust
+  TLS (H-4001).
+- `signing-key.asc` of a remote serves `rpm.upstreamKeys`, so a client's setup takes the distribution's keys from the same place as a
+  local's (R-RPM-025).
+- A key the upstream adds later (a new release's key) is added to the setting by an administrator; the remote's state names the key
+  that a refused signature was made by.
+
+Acceptance criteria:
+
+- Integration `rpmremote`: with the stub's key set, a `repomd.xml` signed by another key is not served (the old pair stays, or `502`);
+  with no keys set the same file is served.
+
+### R-RPM-018 · Remote: presets, the connection test, the probe, shadowing
+Priority: **P2** · Covers: quader-only
+
+Not built (package RPM-7).
+
+The presets (R-REPO-062; Q-RPM-23), each a tree whose `baseurl`s the setup knows (R-RPM-025), with the file its probe reads:
+
+| `id` | Display name | `url` | `ProbePath` | Keys |
+|---|---|---|---|---|
+| `rocky` (default) | Rocky Linux | `https://dl.rockylinux.org/pub/rocky/` | `10/BaseOS/x86_64/os/repodata/repomd.xml` | the release keys of Rocky Linux 8, 9 and 10 |
+| `almalinux` | AlmaLinux | `https://repo.almalinux.org/almalinux/` | `10/BaseOS/x86_64/os/repodata/repomd.xml` | the release keys of AlmaLinux 8, 9 and 10 |
+| `centos-stream` | CentOS Stream | `https://mirror.stream.centos.org/` | `10-stream/BaseOS/x86_64/os/repodata/repomd.xml` | CentOS's signing key |
+| `fedora` | Fedora | `https://dl.fedoraproject.org/pub/fedora/linux/` | `development/rawhide/Everything/x86_64/os/repodata/repomd.xml` | none |
+| `epel` | EPEL | `https://dl.fedoraproject.org/pub/epel/` | `10/Everything/x86_64/repodata/repomd.xml` | none |
+| `opensuse` | openSUSE | `https://download.opensuse.org/` | `tumbleweed/repo/oss/repodata/repomd.xml` | the openSUSE project's key |
+
+Every probe answered `200` on 2026-12-17 [V-live]. `download.opensuse.org` redirects metadata files to `downloadcontentcdn.opensuse.org`
+[V-live]; the preset names it in `extraHosts` without the credential.
+
+- **The connection test** (R-UI-288) of an RPM remote ends with the format's stage: it reads the probe's `repomd.xml`, says how many
+  `data` elements it names and whether a `repomd.xml.asc` verifies with `rpm.upstreamKeys` (or that the remote has no keys).
+- **The hint** (`ProbeHinter`): a URL that is itself a root (it serves `repodata/repomd.xml`) is accepted and the hint says that this
+  remote serves that one repository; a URL that serves an HTML page and no `repodata/` gets the sentence that an RPM remote wants the
+  top of a tree or a root.
+- **Shadowing** (R-REPO-048): a name a local member of a virtual holds is looked up in a remote's parsed rows.
+
+Acceptance criteria:
+
+- Unit (`formats/rpm`): the presets register, `rocky` the default; `TestR_REPO_065_…` holds each preset's probe path.
+- Integration `rpmremote`: the connection test against the stub shows the format's stage with the signature verified.
+
+## The virtual class
+
+### R-RPM-019 · Virtual: roots, the merge and the members' paths
+Priority: **P2** · Covers: PKG-RPM-015
+
+Not built (package RPM-8).
+
+- **Roots.** A virtual repository serves the roots of its local members and the roots its setting `rpm.paths` lists (paths below its
+  remote members, `10/BaseOS/x86_64/os`), as Debian's virtual serves its suites (Q-DEB-21; Q-RPM-24). The setting stands in the
+  virtual's form once a remote member is chosen, because a remote member contributes nothing without it; a path of no member answers
+  `404`. At most 256 roots per virtual.
+- **The merge.** For each root, the members' packages in the members' order; a `<NEVRA>` comes from the first member that has it, so a
+  local package shadows a remote's of the same `<NEVRA>`; `filelists` and `other` follow `primary`'s choice by `pkgid` (Q-RPM-25).
+- **Member paths.** Every package's `location href` becomes `members/<memberKey>/<root>/<the member's href>`; such a path resolves on
+  that member, which must be a member of the virtual (`404` otherwise), with the member's read rule and a remote member's fill rule
+  (R-AUTHZ-009), as Debian's (R-DEB-027).
+- **Claims.** A name a local member claims is taken from the claiming member alone (R-REPO-023): a remote's package of that name is
+  left out of the merge.
+
+Acceptance criteria:
+
+- Integration `rpmvirtual`: a virtual over a local (root `el10/x86_64`) and a remote of the stub (root `10/BaseOS/x86_64/os` in
+  `rpm.paths`) serves both roots; a `<NEVRA>` both hold comes from the local; a claimed name hides the remote's; a package read at its
+  member path equals the member's bytes.
+
+### R-RPM-020 · Virtual: advisories, groups and modules are merged
+Priority: **P2** · Covers: PKG-RPM-015
+
+Not built (package RPM-8).
+
+Unlike the catalogue's merge (PKG-RPM-015 leaves advisories out), a virtual merges the members' other metadata of a root, so that
+`dnf upgrade --security`, `dnf group install` and the module streams of RHEL 8 and 9 work through it (Q-RPM-26):
+
+| Type | Merge |
+|---|---|
+| `updateinfo` | the union of the members' `update` elements; an `id` two members carry comes from the first |
+| `group` | the union of the members' groups, environments and categories; an `id` two members carry comes from the first |
+| `modules` | the members' YAML documents one after another; a module stream two members carry (name, stream, version, context, arch) comes from the first |
+
+- Without `modules`, dnf on RHEL 8 and 9 would treat a remote's modular packages as ordinary ones and pick the newest stream's [I];
+  merging them keeps the client's stream choice.
+- Each merged file is bounded by the sum of the members' files and 256 MiB.
+
+Acceptance criteria:
+
+- Integration `rpmvirtual`: a virtual over two members with an `updateinfo` each names both members' advisories once; a module
+  document of the stub's root is present in the virtual's `modules`.
+
+### R-RPM-021 · Virtual: its own key, the build and the refresh
+Priority: **P2** · Covers: PKG-RPM-013, PKG-RPM-015
+
+Not built (package RPM-8).
+
+- A virtual repository signs its merged `repomd.xml` with its own key (R-RPM-007), as Debian's (Q-RPM-27): its clients trust one key
+  whatever its members are. A remote member's upstream signature is checked by that remote (R-RPM-017) before the virtual merges it.
+- **The build** is the job of R-RPM-012 for the virtual: a local member's generation and a remote member's changed `repomd.xml` enqueue
+  it; the periodic task enqueues it at most every `rpm.virtual_index_interval` to look at remote members' metadata whose period passed.
+  A remote member's metadata are decompressed, merged and compressed again: the build's cost grows with the remote root's size (Fedora's
+  `Everything`, 1.2 GB uncompressed, takes seconds of CPU [I]).
+- **A member that fails** with a stored copy contributes it; one without fails the build, which keeps the previous generation (Q-DEB-21's
+  rule).
+
+Acceptance criteria:
+
+- Integration `rpmvirtual`: the virtual's `repomd.xml.asc` verifies with the virtual's key and not with a member's; a new package of the
+  local member is listed by the virtual within `rpm.index_delay` + 5 s; the stub's changed tree is listed after the period and the
+  interval.
+
+### R-RPM-022 · Virtual: uploads go to the deploy target
+Priority: **P2** · Covers: quader-only
+
+Not built (package RPM-8).
+
+- A `PUT` of a package to a virtual repository publishes it to the virtual's deploy target (a local member) at the same path, under
+  R-RPM-009 and R-RPM-010; without a deploy target it answers `405`.
+
+Acceptance criteria:
+
+- Integration `rpmvirtual`: a `PUT` through the virtual is stored in the deploy target and listed by both.
+
+## Clients and screens
+
+### R-RPM-023 · The clients
+Priority: **P2** · Covers: PKG-RPM-001
+
+Not built (packages RPM-4 to RPM-8; tested by RPM-12).
+
+| Client | Where | What Quader relies on |
+|---|---|---|
+| dnf 4 (4.7 to 4.20) | RHEL 8, 9 and 10 and their rebuilds, CentOS Stream | Basic credentials from the `.repo` file, preemptive; one signature in `.asc` with rpm-sequoia (EL10) |
+| dnf5 (5.4) | Fedora 41 and later | credentials not sent to a `gpgkey` URL; `skip_if_unavailable=1` by default |
+| `yum` | every one of them | a link to the system's dnf [V-run] |
+| zypper (1.14) | openSUSE Leap 16, Tumbleweed, SLES | credentials after a challenge, from `credentials.d`; the key from `repodata/repomd.xml.key` |
+
+- The e2e set pins AlmaLinux 10 (dnf 4.20, the RHEL family's client with rpm-sequoia), Fedora (dnf5) and openSUSE Leap 16 (zypper)
+  (Q-RPM-28); dnf 4.7 and 4.14 were run once [V-run] and differ from dnf 4.20 only in reading a co-signed `.asc`, which Quader never
+  writes.
+
+### R-RPM-024 · Client authentication and the `401`
+Priority: **P2** · Covers: PKG-RPM-018
+
+Not built (package RPM-4).
+
+- A client authenticates with Basic credentials, any user name and a token as the password (R-AUTH-001); dnf takes them from
+  `username=` and `password=` of the repository's section, zypper from a file of `/etc/zypp/credentials.d/`. Neither puts them in a URL
+  (Q-RPM-29): a URL with credentials ends up in logs and in `dnf repolist -v`.
+- Anonymous read works where the repository allows it.
+- A client certificate (`sslclientcert`, `sslclientkey`) and a client proxy are the client's settings; Quader needs nothing for them.
+
+Acceptance criteria:
+
+- e2e `rpm`: dnf without credentials fails and prints "Status code: 401" with the URL (R-RPM-032).
+
+### R-RPM-025 · Setup snippets and the guide
+Priority: **P2** · Covers: PKG-RPM-017
+
+Not built (package RPM-11).
+
+The setup of a repository shows, for dnf and for zypper, three steps a user copies (Q-RPM-29, Q-RPM-30):
+
+```sh
+# 1. the key, once                                                   # example: local or virtual repository
+sudo curl -fsS -u ci-reader:<token> -o /etc/pki/rpm-gpg/RPM-GPG-KEY-quader-web-rpm-all \
+  https://quader.example.com/api/rpm/web/rpm-all/signing-key.asc
+# 2. the repository, readable by root alone (it holds the token)
+sudo install -m 600 /dev/null /etc/yum.repos.d/quader-web-rpm-all.repo
+sudo tee /etc/yum.repos.d/quader-web-rpm-all.repo >/dev/null <<'EOF'
+[quader-web-rpm-all]
+name=quader web/rpm-all
+baseurl=https://quader.example.com/api/rpm/web/rpm-all/
+username=ci-reader
+password=<token>
+repo_gpgcheck=1
+gpgcheck=0
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-quader-web-rpm-all
+skip_if_unavailable=0
+metadata_expire=300
+EOF
+# 3. use it
+sudo dnf install quader-hello
+```
+
+- **`baseurl`** names the root: the repository for depth 0, else `<repo>/<root>/` with a field for the root and the variables of
+  R-RPM-002. A remote of a preset offers the preset's repositories as choices (`BaseOS`, `AppStream`, `CRB` for Rocky Linux and AlmaLinux
+  with `$releasever/<repo>/$basearch/os/`; `$stream` for CentOS Stream; `releases/$releasever/Everything/$basearch/os/` and
+  `updates/$releasever/Everything/$basearch/` for Fedora; `$releasever/Everything/$basearch/` for EPEL; `tumbleweed/repo/oss/` and
+  `distribution/leap/$releasever/repo/oss/` for openSUSE) [I for the variables' values on each distribution].
+- **Signatures.** A local or virtual repository: `repo_gpgcheck=1` with its key; `gpgcheck=0`, because Quader signs the metadata, which
+  name each package's SHA-256, and an organisation's own packages are often unsigned (Q-RPM-29; how to turn `gpgcheck` on for signed
+  packages is in the guide, details on demand). A remote with keys: `repo_gpgcheck=1` and `gpgcheck=1` with its `signing-key.asc`. A
+  remote of Fedora or EPEL: `repo_gpgcheck=0` and `gpgcheck=1` with the key file the distribution's release package installs
+  (`RPM-GPG-KEY-fedora-$releasever-$basearch`, `RPM-GPG-KEY-EPEL-$releasever`).
+- **`skip_if_unavailable=0`** makes a failure loud on dnf5, whose default skips the repository and then reports "No match for argument"
+  [V-run]; **`metadata_expire=300`** lets a client see a new package within five minutes instead of dnf's two days (a value in the
+  snippet, editable).
+- **zypper**: the key as above, imported with `rpm --import` (zypper trusts the keys of rpm's database [I]), a file
+  `/etc/zypp/credentials.d/quader-web-rpm-all` (mode 600) with `username=` and `password=`, and a `.repo` file in `/etc/zypp/repos.d/`
+  with `type=rpm-md`, a `baseurl` that ends in `?credentials=quader-web-rpm-all`, `repo_gpgcheck=1` and `pkg_gpgcheck=0` [V-run, with
+  the key taken from `repodata/repomd.xml.key` by `--gpg-auto-import-keys`, which the snippet does not use: it trusts any key served
+  there].
+- **Publish**: `curl -T <file>.rpm -u <user>:<token> <repo>/<root>/` (R-RPM-009).
+- The guide explains the roots and the depth, the key's rotation (R-RPM-008) and what a client prints when its key file is old,
+  `$releasever`, the groups, modules and advisories (R-RPM-011), and the clock: a client whose clock trails the database's by more
+  than a minute may refuse a fresh signature [I].
+
+Acceptance criteria:
+
+- Unit (`formats/rpm`): the snippets of a local, a virtual, a remote of each preset and zypper's, golden; no snippet puts a token in a
+  URL.
+- e2e `rpm`: the cases configure their clients as the snippets do.
+
+### R-RPM-026 · The screens of an RPM repository
+Priority: **P2** · Covers: quader-only
+
+Not built (package RPM-11).
+
+By "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-user-the-plain-user-the-power-user-and-the-administrator)):
+
+- **New RPM repository** offers local, remote and virtual. A local's plain path is its key; the folder depth stands in the advanced
+  settings with `0` in the field. A remote's is its key, **Upstream URL** with the six presets as one-click choices (Rocky Linux in the
+  field), **Authentication** at None and **Test connection** (R-RPM-018); the upstream keys come with the preset and stand in the
+  details. A virtual's is its key, **Members**, **Deploy target**, and **Paths of remote members** once a remote member is chosen
+  (R-RPM-019).
+- **The repository** shows its roots, each with its packages; **Signing keys** (R-UI-290) and **Index** (R-UI-291) in its details.
+- **A package** is named by its name; **a version** by its `<EVR>`, its files listed per architecture with size, build time, the
+  source RPM, the requirements and provides, the newest changelog entries and the signature (R-RPM-030). The SHA-256 and a key's
+  fingerprint stand in the details with a copy action ([R-UI-283](../api-and-ui.md#r-ui-283--a-hash-is-a-detail)).
+- The upload asks for the directory and shows the depth and the roots that exist; a file above the depth is refused before it is sent.
+- Every screen is rendered before it lands, in both schemes, wide and narrow, with a repository of two roots, a package of three
+  architectures and a source package, a virtual over a local and a remote, and a key announced for rotation (hard rule 11).
+
+## Scanning, exposure, signatures and the Bastion
+
+### R-RPM-027 · Advisories
+Priority: **P2** · Covers: quader-only
+
+Not built (package RPM-9).
+
+- **Ecosystems.** OSV publishes advisories of the ecosystems `Rocky Linux` and `AlmaLinux` that name binary packages and a release
+  (`Rocky Linux:9`, `AlmaLinux:10`), with `<EVR>` versions (Rocky Linux with the epoch, AlmaLinux without) [V-live]; OSV has no
+  ecosystem of Fedora, EPEL or CentOS Stream, and its `Red Hat` and `SUSE` records name products and source packages [V-live] (Q-RPM-32).
+- **Per repository.** A remote's stored packages are matched in the ecosystem of its upstream: `Rocky Linux` for `dl.rockylinux.org`,
+  `AlmaLinux` for `repo.almalinux.org`; the release is the major version the package's release names (`.el9`, `.el10_1`). Another
+  remote and a local repository are not matched (H-4003). This needs the platform to let a format name the ecosystem per repository
+  and to carry more than one ecosystem per format (Q-RPM-32; R-VULN-003 and R-VULN-009 gain RPM's rows when RPM-9 lands).
+- **`public_upstreams`** gains `rpm: [dl.rockylinux.org, repo.almalinux.org]`.
+- **Licenses.** AlmaLinux's OSV records are MIT [V-live]; the license of Rocky Linux's records is read before RPM-9 imports them, and an
+  ecosystem whose records Quader may not redistribute is not imported (R-VULN-003).
+
+Acceptance criteria:
+
+- Unit (`formats/rpm`): an advisory of `Rocky Linux:9` for `kernel-core` matches the stored `kernel-core-0:5.14.0-503.el9` below its
+  fixed version and not `kernel-core-0:6.12.0-55.el10`.
+- Integration (the `vuln` area): a remote of the stub declared as `dl.rockylinux.org` reports the finding of a test advisory.
+
+### R-RPM-028 · Malware, quotas, cleanup and dependencies
+Priority: **P2** · Covers: quader-only
+
+Not built (packages RPM-4, RPM-9).
+
+- **Malware.** Every package is scanned as an artifact (R-MAL-013); generated metadata and the attached files of R-RPM-011 are not.
+- **Quotas, cleanup** count and remove packages; a cleanup that removes a package rebuilds its root. Metadata count toward no quota.
+- **Dependencies** of a version are its `requires` (R-API-086 lists the packages that depend on a package by its `provides` and name
+  within the repository).
+- **No runtime**: an RPM declares no runtime whose end of life Quader tracks.
+
+Acceptance criteria:
+
+- Integration `rpmlocal`: a package the malware stub flags is refused at download; a cleanup of the oldest versions rebuilds the root.
+
+### R-RPM-029 · Endpoint exposure
+Priority: **P2** · Covers: quader-only
+
+Not built (package RPM-9).
+
+- An endpoint's rules (R-EP-012) select RPM packages by name, `<EVR>` with rpm's comparison (`>=`, `<`, `=`) and architecture; the
+  metadata an endpoint serves list only what it exposes, built per endpoint as Debian's are (R-EP-018).
+
+Acceptance criteria:
+
+- Integration `rpmlocal`: an endpoint that exposes `quader-hello < 2.0` serves metadata with `1.0` and without `2.0`.
+
+### R-RPM-030 · Signatures of packages and the gate
+Priority: **P2** · Covers: quader-only
+
+Not built (package RPM-10).
+
+- **What a package carries.** The signature header of an RPM may hold OpenPGP signatures of its header (`RSAHEADER`, `DSAHEADER`, rpm
+  6's `OPENPGP` with several), made by `rpmsign --addsign` [V-doc]. Quader detects them as signatures of the role `publisher`, subject
+  the package's header (whose digests the signature header carries, and which names the payload's digest), and verifies them against
+  the keys of the repository's scope (R-SIG-002).
+- **The gate** (R-SIG-063): a package is a `GateArtifact`, passed by a verified signature of its own; generated metadata and the attached
+  files are `GateNone`. A remote's upstream `repomd.xml.asc` is the registry's signature of the metadata, checked by R-RPM-017, not by
+  the gate.
+- The version's page shows the signature's key and verdict; the key's fingerprint is a detail (R-UI-283).
+
+Acceptance criteria:
+
+- Unit (`formats/rpm`): the fixture package signed with a test key yields one `publisher` signature that verifies against the key and
+  fails against another; an unsigned package yields none.
+- Integration `rpmlocal`: under a gate that wants a verified signature, the signed fixture downloads and the unsigned one waits.
+
+### R-RPM-031 · The Bastion
+Priority: **P2** · Covers: quader-only
+
+Not built (package RPM-4).
+
+- A Bastion serves an RPM repository as it serves Debian's (R-BAS-055): the signed `repomd.xml` and its `.asc` pass unchanged, so
+  clients verify them with the same key; `repomd.xml`, `.asc` and any file of a remote that is no package are `Metadata`,
+  `signing-key.asc` and `repomd.xml.key` `Computed`, packages and content-addressed metadata files `Download`. An index path names no
+  package, so only a reader without package patterns is served the metadata.
+
+## Tests
+
+### R-RPM-032 · Test suites and their cost
+Priority: **P2** · Covers: quader-only
+
+Not built (packages RPM-1 to RPM-12, each with its tests).
+
+By the owner's rule "Tests stay runnable", each behaviour once, at the cheapest tier that shows it [I]:
+
+| Tier | Cases | Data | Seconds |
+|---|---|---|---|
+| Unit and kit | the reader and its fuzz seeds, `rpmver`, the renderer against `createrepo_c`'s goldens, the frames, the merge of R-RPM-020, the snippets, the presets, the advisory keys, the signature extractor; the kit's checks | two fixture packages of about 7 KB built by `rpmbuild`, goldens of a few KB, packages of a few hundred bytes written by the test writer `rpmtest` | about 8 package seconds |
+| Integration `rpmlocal` | R-RPM-002, R-RPM-005 to R-RPM-014, R-RPM-028 to R-RPM-030 | `rpmtest` packages of a few hundred bytes; fifty for the parallel case | about 12 |
+| Integration `rpmremote` | R-RPM-015 to R-RPM-018 | the counting stub `test/rpmstub`, a signed tree of three tiny packages | about 8 |
+| Integration `rpmvirtual` | R-RPM-019 to R-RPM-022 | the same | about 6 |
+| e2e `e2e (rpm)` | four cases, one per thing a client does differently | three client images, two packages of a few KB | the step about 90 s; the leg about 10 runner-minutes |
+
+- **The e2e cases** (Q-RPM-35), each against a virtual over a local (one package published by `curl -T`) and a remote of the stub (one
+  package), configured as the snippets of R-RPM-025 write it, with `repo_gpgcheck=1`: (1) AlmaLinux 10, `dnf install` of both packages;
+  (2) AlmaLinux 10 without credentials: dnf fails and prints "Status code: 401"; (3) Fedora, dnf5 installs both; (4) openSUSE Leap 16,
+  zypper with `credentials.d` installs both.
+- The set is `rpm`; it runs on a push only when RPM's own files change (the word rule of `.github/scripts/e2e-legs.sh` matches no
+  tracked file below `internal/` and `cmd/` today [V]) and in the nightly as `format-rpm`. Its client images are built once per change
+  of their inputs like the APT clients' (`test/e2e/rpmclients`, pinned by digest in `tools/versions.env`) and install nothing at build
+  time: dnf and zypper are in the official images.
+
+## Changes to other pages
+
+Made in this change: the six presets' rows of R-REPO-062 ([repositories-and-proxy.md](../repositories-and-proxy.md)); R-SIG-002's and
+R-SIG-063's rows ([signatures.md](../signatures.md)); the shared signing keys and index builds R-REPO-080 and R-REPO-081, their API
+R-API-089 and R-API-090 and their screens R-UI-290 and R-UI-291; the page's rows in [spec/README.md](../README.md). Made by the packages
+that build RPM: Debian's requirements of keys and index state (R-DEB-014 to R-DEB-018) point at the shared ones and lose their routes
+`…/deb/signing-keys` and `…/deb/index` (RPM-1, RPM-2); R-VULN-003's and R-VULN-009's rows and the default of
+`vulnerabilities.matching.public_upstreams` (RPM-9); R-MAL-016's and R-SIG-044's rows, R-OPS-049's row, R-EP-018's formats (RPM-9,
+RPM-10); bastion.md's section for RPM (RPM-4).
+
+## Deferred
+
+| Catalog ID | Priority | Note |
+|---|---|---|
+| PKG-RPM-011 | P2 | Not offered: the instance-wide switches it holds (SHA-1 checksums, weak dependencies) are gone (Q-RPM-5), so there is nothing to set. |
+| — | — | Metalink and mirror lists in a remote (Q-RPM-22); zchunk and delta RPMs (Q-RPM-5); advisories of Red Hat's, SUSE's and openSUSE's records (H-4003). |
+
+## Security notes
+
+- **Clients trust Quader's key for local and virtual repositories.** The metadata are signed (R-RPM-006) and name every package's
+  SHA-256, so `repo_gpgcheck=1` protects every package a client installs from them, signed by its publisher or not; `gpgcheck=0` in the
+  snippet relies on that (Q-RPM-29). The private key is sealed by the stored-secret key ring and never leaves the server (R-REPO-080).
+- **A remote passes the distribution's signatures**: a client of a Rocky Linux or AlmaLinux remote verifies the distribution's
+  metadata and packages with the distribution's keys, and the remote itself refuses metadata its keys do not verify (R-RPM-017). Fedora
+  and EPEL sign packages but not metadata: their remotes trust TLS for the metadata (H-4001).
+- **The key file is fetched once over TLS with credentials** (R-RPM-025): a key served later cannot slip in, because the client takes
+  keys from the file only; a client that points `gpgkey` at a URL instead imports whatever key that URL serves when a signature changes
+  [V-run], which is why the setup does not.
+- **Credentials stay out of URLs** (R-RPM-024); the `.repo` file that holds them is mode 600.
+- **Untrusted input.** Every RPM header, `repomd.xml`, `primary` of an upstream and attached file is read with declared bounds and a
+  fuzz target (R-RPM-003, R-RPM-016, R-RPM-011).
+- **Dependency confusion** through a virtual: a claim of a local name keeps the remote's packages of that name out (R-RPM-019).
+
+## Decisions
+
+Each question below was decided by the development agent from the listed options; the choices stand until the owner objects.
+
+### Q-RPM-1 · One format `rpm` for every distribution with `repodata/`
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: RHEL's family, Fedora, EPEL and openSUSE all publish `repodata/repomd.xml` with the same `primary`, `filelists` and `other`
+[V-live]; dnf 4, dnf5 and zypper read each other's repositories [V-run]. The word `rpm` matches no tracked file below `internal/` and
+`cmd/` [V], so the e2e leg's word rule needs no explicit list.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One format `rpm` at `/api/rpm/`, display name `RPM (YUM/DNF)`, for dnf, yum and zypper (chosen) | One set of code and screens; the format users name | zypper's differences live in the setup and one e2e case |
+| (b) Two formats, `yum` and `zypper` | Each client's name | The same server side twice |
+| (c) One format per distribution | Presets per format | Nothing differs on the server |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-001, R-RPM-023.
+
+### Q-RPM-2 · A package above the folder depth is refused, not left unindexed
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: PKG-RPM-002 makes every directory at the depth a root; a file above it would be stored but listed in no metadata.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Refuse it with `422` `rpm_path_depth`; a depth change only when every package fits (chosen) | Nothing is stored that no client can install; the uploader learns at once | A layout change needs packages moved first |
+| (b) Store it, index nothing, show it on the screen | Any path takes | A silent gap between what the screen shows and what dnf finds |
+| (c) Index it into the nearest root above | Every package listed | A root above the depth contradicts the setting |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-002.
+
+### Q-RPM-3 · Quader reads RPM headers with its own bounded reader
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: the metadata need the header alone; the payload is never read (R-RPM-003). Untrusted input is read with declared bounds and a
+fuzz target (R-ARCH-028); the product runs no external program for a format ([architecture.md](../architecture.md) R-ARCH-010).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A leaf package `rpmfile` of a few hundred lines: lead, signature header, header, the tags R-RPM-003 names, with the bounds (chosen) | The bounds are Quader's; no dependency; no payload code | Quader's code to maintain against rpm's format, which has changed little since rpm 4 |
+| (b) A Go library of the RPM format | Less code | Its bounds and its payload decompression are not Quader's; one more dependency for a few tags |
+| (c) `rpm -qp` or `createrepo_c` as a process | rpm's own reading | A process per upload, a binary in the image, R-ARCH-010 |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-003.
+
+### Q-RPM-4 · A version is the `<EVR>`, compared as rpm compares it; the architecture is a property
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The version is `[<epoch>:]<version>-<release>` with `rpmvercmp`; the architecture is a file's property (chosen) | One version per build, its architectures beside each other, as dnf shows them; advisories name `<EVR>`s [V-live] | A version's page lists several files |
+| (b) The version is `<version>` alone | Short | `1.0-1` and `1.0-2` are different builds a client tells apart |
+| (c) The architecture is part of the version | One file per version | `x86_64` and `aarch64` of one build would be two versions in every list |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-004.
+
+### Q-RPM-5 · The metadata are always the same: three files, zstd, SHA-256, no switches
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: the catalogue offers switches for file lists (PKG-RPM-005, off by default because recomputing them was costly), weak
+dependencies (PKG-RPM-009) and SHA-1 (PKG-RPM-010), with a screen for the instance-wide ones (PKG-RPM-011). Every client Quader
+supports reads zstd, SHA-256 and weak dependencies, and fetches `filelists` only when it needs it [V-run]. With entries rendered once
+per package (Q-RPM-6) a file list costs no recomputation.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `primary`, `filelists` and `other` always, zstd, SHA-256 only, weak dependencies always; no SQLite, zchunk or delta RPMs (chosen) | Nothing for a user to decide; `dnf provides` always works; no screen | A client older than RHEL 8 is not served (none is supported) |
+| (b) The catalogue's switches | Familiar | Settings whose only effect is a client that silently finds less |
+| (c) Also zchunk | dnf downloads only changed chunks of large metadata | Another writer and format for a saving that matters only for large roots (H-4007) |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-005; the Deferred table (PKG-RPM-011).
+
+### Q-RPM-6 · A package's entries are rendered once at its upload and concatenated as zstd frames
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: a root of 100,000 packages has about 1.5 GB of uncompressed metadata [I, from Fedora's 77,664 packages: 1.2 GB [V-live]]; every
+client run accepted files of concatenated zstd frames and a `repomd.xml` without `open-checksum` and `open-size` [V-run]; an open
+checksum cannot be computed from compressed frames without decompressing them.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Each package's three entries are one zstd frame each, stored with its row; a build writes head, frames and end, compressing nothing; no `open-checksum`, no `open-size` (chosen) | A build copies about a tenth of the data and spends no CPU on compression; verified with every client | `repomd.xml` lacks two optional values; a client that one day requires them would need a decompressing pass |
+| (b) Render and compress every file whole at every build | `repomd.xml` as `createrepo_c` writes it | 1.5 GB through the compressor per build of a 100,000-package root |
+| (c) Chunks of packages kept compressed, a build recompresses only changed chunks | Less copying for large roots | A chunk store and its invalidation for a cost (a) already bounds |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-005, R-RPM-012.
+
+### Q-RPM-7 · Metadata files carry their SHA-256 in their names and outlive their generation
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `<sha256>-<type>.<ext>.zst`, immutable, kept for `rpm.metadata_keep` after they are superseded and for the three newest generations (chosen) | A client that read an older `repomd.xml` fetches what it names, on any replica; files are cached forever | Storage for superseded files during the window |
+| (b) Fixed names (`primary.xml.zst`) | Fewer files | A client reading `repomd.xml` before a build and `primary` after it gets a checksum mismatch |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-005, R-RPM-012.
+
+### Q-RPM-8 · `repomd.xml.asc` carries one signature, the primary key's
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: Debian co-signs with the next key during a rotation (R-DEB-017). A `.asc` with two signatures fails dnf 4.20 and dnf5 with
+"Expected a bare OpenPGP signature, but it's followed by a Signature Packet" [V-run].
+
+| Option | For | Against |
+|---|---|---|
+| (a) The primary key alone (chosen) | Every client verifies it [V-run] | No co-signed transition (Q-RPM-9) |
+| (b) Co-sign as Debian | One rotation model for both formats | RHEL 10 and Fedora refuse the repository |
+| (c) Two files, `.asc` by the primary, another by the next | Both signatures exist | No client reads the second file |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-006, R-RPM-008.
+
+### Q-RPM-9 · The rotation announces the next key in the key file and then promotes it
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: Q-RPM-8 rules out co-signing. A dnf that meets a signature by a key it has not imported reads the `gpgkey` again and imports
+what it finds [V-run]; the setup keeps the key in a file (Q-RPM-29).
+
+| Option | For | Against |
+|---|---|---|
+| (a) **Announce**: the next key is served beside the primary in `signing-key.asc` and every `repomd.xml.key`; the promotion switches the signature; the key panel says what clients must fetch (chosen) | Works with every client; a client that refreshes its key file during the announcement never fails | A client that never refreshes fails after the promotion (H-4000) |
+| (b) Switch keys without announcing | Simple | Every client with a key file fails at once |
+| (c) Sign with the next key only after a fixed period | Time for clients | Quader cannot know its clients; a leak would wait for the period |
+
+**Choice:** (a). The platform's key custody gets a rotation model per format, `co-sign` for Debian and `announce` for RPM
+(R-REPO-080). **Applied in the spec:** R-RPM-008; R-REPO-080.
+
+### Q-RPM-10 · The public key is served beside the metadata and at the repository's top
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: zypper takes `repodata/repomd.xml.key` by itself [V-run]; Debian serves `signing-key.asc` at the repository's top (R-DEB-018).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Both, the same bytes (chosen) | zypper finds the key; the setup and the screens name one URL for every format that signs | Two routes for one document |
+| (b) `signing-key.asc` alone | One route | zypper finds no key by itself |
+| (c) `repomd.xml.key` alone | The RPM convention | A depth above 0 has no single place |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-006, R-RPM-014.
+
+### Q-RPM-11 · A generated key is Ed25519; an imported key may be RSA
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: every client verified Ed25519 (algorithm 22) and RSA 3072 signatures of `internal/openpgp` [V-run]; Debian generates Ed25519.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Ed25519 generated, RSA of at least 3072 bits or Ed25519 imported (chosen) | One generator for every OpenPGP format; small keys and signatures | A client in FIPS mode may refuse Ed25519 [I] (H-4002) |
+| (b) RSA 3072 generated | FIPS clients | Slower keys and larger signatures for every repository |
+| (c) The algorithm chosen at creation | Both | A choice in the creation flow nobody can make there |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-007.
+
+### Q-RPM-12 · Debian's key custody becomes the platform's, not a copy per format
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: Debian keeps its keys in `deb_signing_keys` with sealing, rotation, withholding, a journal and a re-seal walk
+([store_keys.go](../../../internal/formats/deb/store_keys.go), [keys.go](../../../internal/formatdata/deb/keys.go) [V]); its only
+Debian-specific parts are the repository lookup, the format check, the error code and the index's sequence it raises. RPM needs the same;
+Alpine needs it with RSA keys in its own public form; Terraform signs each version, not an index, and keeps its own table.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One custody for every format that signs an index it builds: one table, one API, one panel, with a key kind and a rotation model per format; Debian moves onto it (chosen) | One audited place for private keys; Alpine adds a kind, not a custody | A migration of Debian's table and routes now (pre-alpha: no compatibility to keep) |
+| (b) Copy Debian's code for RPM | No change to Debian | Three custodies of private keys by Alpine; every fix three times |
+| (c) Fold Terraform's keys in too | One table for all | Terraform's keys sign versions and are referenced by each signature; a different life cycle |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-007; R-REPO-080, R-API-089, R-UI-290.
+
+### Q-RPM-13 · The index builds' shared parts move to the platform; each format keeps its build
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: Debian's build ([build.go](../../../internal/formatdata/deb/build.go) [V]) is a coalesced job with sequences per suite, a
+snapshot, a date rule, a retention rule, the publication port ([publish.go](../../../internal/items/publish.go) [V]) and an index state
+read; the job queue, the publication port and the reindex endpoint are already generic [V].
+
+| Option | For | Against |
+|---|---|---|
+| (a) The date rule, the retention rule and the index state (API and panel) become the platform's; each format keeps its job, its rows and its rendering (chosen) | The parts that are the same once; the parts that differ stay readable in their format | The state's shape must fit suites, roots and Alpine's branches |
+| (b) A generic index builder with format callbacks | One build loop | The formats' snapshots and renderings differ more than they agree |
+| (c) Nothing shared | No refactor | The date rule, which protects every client's signature check, three times |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-012; R-REPO-081, R-API-090, R-UI-291.
+
+### Q-RPM-14 · A package's file name is free; the header names it
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Any name ending in `.rpm`; the metadata say what the header says (chosen) | Vendors' files (`google-chrome-stable_current_x86_64.rpm`) upload as they are; dnf reads names from the metadata | A file name can mislead a person browsing |
+| (b) The name must be `<name>-<version>-<release>.<arch>.rpm` | Tidy paths | Refuses common vendor files for no client's sake |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-009.
+
+### Q-RPM-15 · A path once, a `<NEVRA>` once per root
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The same bytes again `200`, other bytes `409`; a second path of one `<NEVRA>` in a root `409` (chosen) | As every format's "once"; a root never lists two files of one build | A rebuild with the same release must raise the release |
+| (b) Overwrite | Convenient | Clients that cached the old file's checksum fail; a version changes under its name |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-010.
+
+### Q-RPM-16 · Group, module and advisory files are uploaded at fixed names below the root
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: the catalogue attaches group files deployed into `repodata/` under names a setting lists (PKG-RPM-007) and module files by
+hand (PKG-RPM-008); in Quader `repodata/` is generated.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `comps.xml`, `modules.yaml`, `updateinfo.xml` below the root, one each, replaced by a new upload (chosen) | No setting; the same mechanism for the three; advisories for internal packages | One file per kind and root |
+| (b) The catalogue's setting of group file names, in `repodata/` | Familiar | A setting and writes into a generated folder |
+| (c) Groups only | Smallest | Modules on RHEL 8 and 9 and advisories left out |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-011.
+
+### Q-RPM-17 · Source packages are taken and indexed
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Taken, indexed with the arch `src`, as `createrepo_c` does (chosen) | `dnf download --source` works; one repository for a build's outputs | Source packages in the same root as binaries, which is the distributions' practice for source trees only |
+| (b) Refused | Simple | Teams that keep sources beside binaries lose them |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-009.
+
+### Q-RPM-18 · A remote passes the upstream byte for byte and signs nothing
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Pass `repomd.xml`, `.asc`, metadata and packages as fetched (chosen) | The client checks the distribution's own signatures with the keys it already trusts; no build per remote | A remote's metadata cannot be filtered (a virtual can, R-RPM-019) |
+| (b) Re-sign with a key of the remote | One key for every repository | The client loses the distribution's end-to-end check; a build per remote root |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-015.
+
+### Q-RPM-19 · `repomd.xml` lives 600 s; hashed files and packages never expire
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `repomd.xml`, `.asc` and every unhashed file of the period (600 s); hashed metadata files and packages immutable; not found 300 s (chosen) | As Debian (Q-DEB-29); one fetch of the index per ten minutes | A new upstream update is seen up to ten minutes late |
+| (b) Follow the upstream's `Cache-Control` | The upstream decides | The distributions' hosts send none for `repomd.xml` [I] |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-016.
+
+### Q-RPM-20 · With upstream keys set, unsigned or wrongly signed metadata are not taken
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Keep the stored pair, or `502` with none (chosen) | A remote never stores metadata its keys do not verify, also for a client that checks nothing | A new release key stops updates until it is added (the state names it) |
+| (b) Store and mark | Updates flow | A client with `repo_gpgcheck=0` gets unverified metadata |
+| (c) Check nothing; clients check | Simple | Quader's parsed rows and advisories would rest on unverified data |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-017.
+
+### Q-RPM-21 · A remote parses `primary` in a job, once per change of a root
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A job reads a changed root's `primary` into rows (chosen) | Digests for every package, lists before a fill, advisories, shadowing; off the client's path | Rows for every package of a large tree (Fedora's 77,664 [V-live]) |
+| (b) Parse nothing; check packages against nothing | No rows | A package's bytes unchecked; no lists, no advisories |
+| (c) Parse on the client's path | Fresh | A client waits for a 16 MB parse |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-016.
+
+### Q-RPM-22 · No metalink and no mirror list
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: Fedora's `metalink` lists 121 mirrors with the expected `repomd.xml` digests [V-live]; `download.fedoraproject.org` redirects
+each request to some mirror [V-live]; `dl.fedoraproject.org` serves the files itself [V-live].
+
+| Option | For | Against |
+|---|---|---|
+| (a) One URL per remote; the presets name hosts that serve directly (chosen) | Every request from one consistent tree | One host for every installation of the preset; a nearer mirror is a URL to type |
+| (b) Resolve a metalink once per period and read the first mirror | Load spread | A mirror's lag shows as missing files; a second fetch path |
+| (c) Follow `download.fedoraproject.org`'s redirects | No new code | `repomd.xml` and `primary` from different mirrors at different states [I] |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-015, R-RPM-018; the Deferred table.
+
+### Q-RPM-23 · Six presets, Rocky Linux the default
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Rocky Linux (default), AlmaLinux, CentOS Stream, Fedora, EPEL, openSUSE (chosen) | The RHEL family, its extra packages and the other dnf and zypper distribution; every probe `200` [V-live] | openSUSE's metadata come from a CDN host (its `extraHosts`) |
+| (b) Without openSUSE | One client family | zypper users get no one-click choice although zypper is a supported client |
+| (c) AlmaLinux the default | Equal | Either is fine; Rocky Linux first, as the order of the request named them |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-018; R-REPO-062's rows.
+
+### Q-RPM-24 · A virtual serves its local members' roots and the paths its setting lists
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: Debian's virtual serves the suites its settings name and refreshes them periodically
+([Q-DEB-21](debian.md#q-deb-21--virtual-suites-components-and-architectures-are-settings-a-periodic-refresh-a-member-without-a-stored-copy-keeps-the-previous-index)); a
+decision at one format holds for every format. A remote's roots are unknown until a client asks for them.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Local members' roots by themselves, remote members' paths by the setting `rpm.paths`, shown once a remote member is chosen (chosen) | Bounded, built in the background, as Debian's | A remote tree's path is typed once (H-4006) |
+| (b) Any path a client asks becomes a root | No setting | A request creates roots and upstream fetches |
+| (c) Every root a remote member has served | Fewer settings | A remote reached only through the virtual has served nothing yet |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-019.
+
+### Q-RPM-25 · A `<NEVRA>` comes from the first member that has it
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) First member in the virtual's order; claims first (chosen) | The platform's resolution order; one file per build | A remote's newer rebuild of the same `<NEVRA>` is hidden behind a local one |
+| (b) List both | Nothing hidden | dnf picks one of two files with one name [I] |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-019.
+
+### Q-RPM-26 · A virtual merges advisories, groups and modules
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: the catalogue's virtual serves no advisories (PKG-RPM-015); Rocky Linux and AlmaLinux publish `updateinfo`, `group` and on
+RHEL 8 and 9 `modules` [V-live].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Merge all three (chosen) | `dnf upgrade --security` and module streams through one URL | A merge per kind, bounded |
+| (b) Merge none | Simple | Security updates and module streams break through a virtual |
+| (c) Pass them only when one member has them | No merge code | Undefined with two |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-020.
+
+### Q-RPM-27 · A virtual signs with its own key
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Its own key, as Debian's virtual (chosen) | One key per URL a client uses | Its clients trust Quader for the remote members' metadata, checked by the remotes (R-RPM-017) |
+| (b) Unsigned | Nothing to manage | `repo_gpgcheck=0`: no integrity of the merged metadata |
+| (c) The deploy target's key | One key less | A key bound to two repositories |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-021.
+
+### Q-RPM-28 · dnf 4, dnf5, yum and zypper; the e2e set pins AlmaLinux 10, Fedora and openSUSE Leap 16
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: dnf 4.20 (RHEL 10), dnf5 and zypper each read Quader differently in one respect at least (the signature parser, credentials
+to a key URL and the skipping of a failed repository, the challenge and the key's place) [V-run]; dnf 4.7 and 4.14 differ from 4.20
+only in accepting a co-signed `.asc` [V-run].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Three client images: AlmaLinux 10 for every case, Fedora and Leap 16 for one install each (chosen) | One case per thing a client does differently | Three images to pull and pin |
+| (b) AlmaLinux 10 alone | Cheapest | dnf5 and zypper untested on the cluster |
+| (c) Every release (EL8, EL9, EL10, Fedora, Leap) | Broad | Two images that show nothing the others do not |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-023, R-RPM-032.
+
+### Q-RPM-29 · The setup keeps the key in a file and the token in a mode-600 `.repo`; `gpgcheck=0` for local and virtual
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: dnf5 sends no credentials to a `gpgkey` URL [V-run]; a `gpgkey` URL is re-read and any key there imported when a signature
+changes [V-run]; the catalogue puts credentials in the URLs (PKG-RPM-017, PKG-RPM-018).
+
+| Option | For | Against |
+|---|---|---|
+| (a) `curl` the key once to `/etc/pki/rpm-gpg/`, `gpgkey=file://`; `username`/`password` in the section of a mode-600 file; `repo_gpgcheck=1`, `gpgcheck=0` for local and virtual (chosen) | Works with dnf 4 and dnf5; no token in a URL or a log; unsigned internal packages install; the metadata's signature covers every package's SHA-256 | A key rotation needs the file fetched again (H-4000) |
+| (b) Credentials in `baseurl` and `gpgkey` URLs | One line, works with dnf5 | Tokens in URLs, in `dnf repolist -v` and in logs |
+| (c) `gpgcheck=1` everywhere | Two checks | Every unsigned package of a team fails to install |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-024, R-RPM-025.
+
+### Q-RPM-30 · zypper's credentials in `credentials.d`
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `/etc/zypp/credentials.d/<name>` and `?credentials=<name>` (chosen) | zypper's own way, verified [V-run]; no token in the `.repo` | Two files |
+| (b) Credentials in the URL | One file | A token in a URL |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-025.
+
+### Q-RPM-31 · Errors are one line of text with the Basic challenge
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `text/plain`, one line; `401` with `WWW-Authenticate: Basic realm="quader"` (chosen) | zypper needs the challenge [V-run]; dnf prints the status and URL [V-run] | dnf never shows the line |
+| (b) JSON | One shape with the API | No client reads it |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-014.
+
+### Q-RPM-32 · Advisories of Rocky Linux and AlmaLinux, matched per repository
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: a format names one OSV ecosystem today ([vulnerability.go](../../../internal/formats/vulnerability.go),
+[wire_vuln_eval.go](../../../internal/app/wire_vuln_eval.go) [V]); a repository carries the ecosystem its format gives it
+([repository.go](../../../internal/repository/repository.go) [V]). RPM's packages belong to whichever distribution the upstream is.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The format names its ecosystems (`Rocky Linux`, `AlmaLinux`) and the ecosystem of each repository from its upstream's host; the key is `<major>/<name>`, as Debian's `<codename>/<source>` (chosen) | Each remote matched by its own distribution's advisories | A platform change: several ecosystems per format and one per repository |
+| (b) No advisories for RPM | No change | The most used server distributions unscanned |
+| (c) Every RPM repository matched against every RPM ecosystem | One ecosystem list | A Rocky package matched by AlmaLinux's records: wrong versions, false findings |
+
+**Choice:** (a). Red Hat's, SUSE's and openSUSE's records name products or source packages [V-live] and wait (H-4003). **Applied in
+the spec:** R-RPM-027.
+
+### Q-RPM-33 · A package's own OpenPGP signature is detected, verified and gated
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The signature header's OpenPGP signatures, role `publisher`, subject the header, the package a `GateArtifact` (chosen) | The signature every distribution and many vendors make; the gate works for RPM | A header reader for the signature tags (R-RPM-003 reads them anyway) |
+| (b) None | Simple | Signed vendor packages show no signature |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-030; R-SIG-002's and R-SIG-063's rows.
+
+### Q-RPM-34 · A remote passes every file of its tree
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: a distribution tree holds key files at its top (`RPM-GPG-KEY-Rocky-10`, `RPM-GPG-KEY-EPEL-10` [V-live]), `.treeinfo` and
+installer images beside its roots.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Every path, packages and hashed files immutable, the rest of the period (chosen) | A key file and a network install come through the same remote | Any file of the tree is fetchable through Quader |
+| (b) Only `repodata/` and `.rpm` | Narrow | Keys and installs need a second route out |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-014, R-RPM-016.
+
+### Q-RPM-35 · One e2e set of four cases
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Through a virtual over a local and a remote: AlmaLinux 10 installs, AlmaLinux 10 without credentials gets the `401`, Fedora installs, Leap 16 installs (chosen) | Each case shows what a client does that no cheaper tier shows | Three images |
+| (b) A case per class and client | Broad | The classes are the integration areas'; grows with clients |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-032.
+
+## What this does not cover
+
+### H-4000 · A client whose key file is older than the promotion fails until it fetches the key
+
+Component: the rotation (R-RPM-008). Subject: a host set up with the snippet of R-RPM-025 before the next key was announced. Live once
+RPM-5 lands. After the promotion dnf fails with "Signing key not found" or "Bad GPG signature" [V-run] until the key file is fetched
+again. What makes it real: a promotion without the announcement period, or hosts outside configuration management.
+
+### H-4001 · Fedora's and EPEL's metadata are unsigned; their remotes trust TLS
+
+Component: the remote's signature check (R-RPM-017). Subject: remotes of the presets `fedora` and `epel`. Live once RPM-7 lands. The
+metadata are checked by nothing but TLS to `dl.fedoraproject.org`; packages keep their Fedora and EPEL signatures, which the client
+checks with `gpgcheck=1`. What makes it real: a compromised upstream host or a TLS interception the outbound trust store accepts.
+
+### H-4002 · A client in FIPS mode may refuse an Ed25519 key
+
+Component: the generated key (R-RPM-007). Subject: RHEL hosts in FIPS mode [I, not run]. The answer is an imported RSA key. What makes it
+real: a FIPS policy on the clients.
+
+### H-4003 · Only remotes of Rocky Linux and AlmaLinux are matched against advisories
+
+Component: R-RPM-027. Subject: local repositories, remotes of Fedora, EPEL, CentOS Stream, openSUSE and any other host. Live with RPM-9.
+Their packages show no findings. What makes it real: a team that runs Fedora or EPEL packages, or rebuilds public packages locally.
+
+### H-4004 · A release past its end moves to an archive host
+
+Component: the remote (R-RPM-015). Subject: a remote's root of a release the distribution retired (Rocky Linux and AlmaLinux move them to
+vault hosts [I]). The upstream answers `404` and the remote serves what it stored until its period ends. What makes it real: a fleet on an
+old release; a second remote of the archive host serves it.
+
+### H-4005 · A client that reads `repomd.xml` just before a build's commit and its `.asc` just after fails once
+
+Component: the publication (R-RPM-012). Subject: any root that changes while clients read it. dnf reads `repomd.xml` and then
+`repomd.xml.asc` in two requests; a commit between them pairs an old file with a new signature, and the next run succeeds. What makes it
+real: a root with uploads every few seconds and many clients; `Cache-Control: no-cache` keeps caches between them from widening the
+window.
+
+### H-4006 · A virtual serves a remote member's tree only at the paths it lists
+
+Component: R-RPM-019. Subject: a client whose `baseurl` names a path of a remote member that `rpm.paths` lacks: `404`. What makes it real:
+a new release (`$releasever` 11) before an administrator adds its paths.
+
+### H-4007 · No zchunk: a changed metadata file is downloaded whole
+
+Component: R-RPM-005. Subject: dnf5 clients of large roots. A change of one package makes every client download the root's `primary`
+again (about 2 MB per 10,000 packages compressed [I]). What makes it real: large roots that change often and many clients.
+
+### H-4008 · A build's cost grows with the root, not with the change
+
+Component: R-RPM-012. Subject: a root of 100,000 packages, whose build copies about 150 MB of frames [I]. With uploads every few seconds
+the builds follow each other. What makes it real: a CI that publishes into one large root; roots by release and architecture keep each
+small.
+
+### H-4009 · Nothing tells a client that a remote's signed metadata are old
+
+Component: R-RPM-017. Subject: a remote whose upstream keeps serving an old signed `repomd.xml`. RPM metadata carry no expiry, unlike
+Debian's `Valid-Until`, so neither the remote nor the client notices a frozen upstream. What makes it real: an upstream host that stops
+syncing; the remote's state shows the `revision`'s age.

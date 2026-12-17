@@ -160,6 +160,7 @@ that. The formats declare (R-SIG-022; sources read 2026-11-21, marked where a fa
 | Helm | a chart's provenance file `<archive>.prov`: an OpenPGP cleartext-signed message of the chart's `Chart.yaml` and the archive's SHA-256, as `helm package --sign` writes it | the chart archive whose SHA-256 the signed text names | `publisher` | `<archive URL>.prov` beside the archive, which `helm install --verify`, `helm pull --verify` and `helm verify` fetch and check against the user's keyring | [formats/helm.md](formats/helm.md) R-HELM-023 |
 | Go | none: the go command checks a module's `h1:` hashes against `go.sum` and the checksum database `sum.golang.org`, a transparency log whose tree heads its operator signs, not a module's author; Quader checks a remote's modules against the same log ([formats/go.md](formats/go.md) R-GO-012), which is no signature | — | none | — | [formats/go.md](formats/go.md) R-GO-022 |
 | Maven | a file's detached OpenPGP signature `<file>.asc`, uploaded beside it, kind "signature file"; a permanent removal of the file takes its `.asc` with it | the file the `.asc` names | `publisher` | `<file URL>.asc` beside the file, which `gpg --verify` and Maven's signature-checking plugins read | [formats/maven.md](formats/maven.md) R-MVN-022 |
+| RPM | the OpenPGP signatures in a package's signature header (`RSAHEADER`, `DSAHEADER`, rpm 6's `OPENPGP`), made by `rpmsign --addsign`, of the package's header, which carries the payload's digest; a remote's upstream `repomd.xml.asc`, checked by the remote against its upstream keys, is no artifact's signature; the `repomd.xml.asc` of a local or virtual repository is Quader's own and is not checked | the package's header | `publisher` | inside the package; rpm checks it with the keys of its database when `gpgcheck=1` | [formats/rpm.md](formats/rpm.md) R-RPM-030 |
 
 - A scheme Quader does not read (Docker Content Trust, whose signatures live on a separate server; Red Hat's simple signing on a lookaside
   server; minisign; an `.sbom` of a format Quader does not parse) is detected where it lives in Quader and shown as **Scheme not
@@ -3344,6 +3345,7 @@ An item Quader generated (`items.generated`) is never asked about and passes, as
 | PyPI | a wheel; a source distribution | — | the provenance `<file>.provenance` | a wheel's `.metadata` |
 | Helm | a chart archive (its provenance file's signature passes it) | — | the provenance file `charts/<name>/<archive>.prov` | the index, which is computed and never stored |
 | Go | — | — | — | every item: the format declares no signature kind ([formats/go.md](formats/go.md) Q-GO-18), so the gate passes a module zip and its `.mod` |
+| RPM | a package (an OpenPGP signature of its header in its signature header passes it) | — | — | the metadata of a root (`repodata/…`), which Quader builds and signs with the repository's key, and the group, module and advisory files beside a root ([formats/rpm.md](formats/rpm.md) R-RPM-030) |
 
 - **OCI recognises an attachment by its content, never by a tag's name**
   ([Q-SIG-82](#q-sig-82--oci-the-gate-is-on-manifests-an-index-covers-its-children-and-an-attachment-is-known-by-its-content)): a tag

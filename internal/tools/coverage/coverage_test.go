@@ -105,11 +105,12 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 	// PKG-DOCKER-032 and the P2 entries PKG-DOCKER-036, PKG-OCI-015 and PKG-OCI-016. formats/go.md (R-GO-001 to R-GO-023, block B's
 	// F6) lists nine P1 entries of PKG-GO-* and the P2 entry PKG-GO-005. formats/maven.md (R-MVN-001 to R-MVN-026, block B's F7) lists
 	// the 23 P1 entries of PKG-MAVEN-* and the P2 entries PKG-MAVEN-008, PKG-MAVEN-013, PKG-MAVEN-024 and PKG-MAVEN-028. Hugging Face's L3
-	// (R-HF-020 to R-HF-039) lists the P2 entries PKG-HF-005, PKG-HF-014 and PKG-HF-015.
+	// (R-HF-020 to R-HF-039) lists the P2 entries PKG-HF-005, PKG-HF-014 and PKG-HF-015. formats/rpm.md (R-RPM-001 to R-RPM-032, the
+	// owner's order of 2026-12-17) lists the 17 P2 entries of PKG-RPM-* but PKG-RPM-011.
 	want := map[string][2]int{
 		prioMVP:   {395, 395},
 		prioP1:    {514, 421},
-		prioP2:    {884, 105},
+		prioP2:    {884, 122},
 		prioLater: {374, 4},
 		prioOut:   {72, 0},
 	}
@@ -131,11 +132,11 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		if got := len(m.Features); got != 2239 {
 			t.Errorf("catalog entries: got %d, want 2239", got)
 		}
-		if got := m.countSpecified(m.Features); got != 925 {
-			t.Errorf("listed entries: got %d, want 925", got)
+		if got := m.countSpecified(m.Features); got != 942 {
+			t.Errorf("listed entries: got %d, want 942", got)
 		}
-		if got := m.countOpen(m.Features); got != 1314 {
-			t.Errorf("not listed entries: got %d, want 1314", got)
+		if got := m.countOpen(m.Features); got != 1297 {
+			t.Errorf("not listed entries: got %d, want 1297", got)
 		}
 	})
 	t.Run("E0.8 requirement counts", func(t *testing.T) {
@@ -337,8 +338,10 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// 1736 since the agent and the manual's search are specified (R-AGENT-001 to R-AGENT-023, all P1, not built; the owner,
 		// 2026-12-14): 1713 + 23.
 		// 1738 since a connection test shows its stages (R-UI-288, one P1 requirement).
-		if len(m.Reqs) != 1738 || count[prioMVP] != 753 || count[prioP1] != 840 || count[prioP2] != 144 {
-			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1738 (753, 840, 144)",
+		// 1776 since RPM's repositories are specified with the signing keys and index builds every format that signs its index shares
+		// (R-RPM-001 to R-RPM-032, R-REPO-080, R-REPO-081, R-API-089, R-API-090, R-UI-290, R-UI-291; all P2, not built): 1738 + 38.
+		if len(m.Reqs) != 1776 || count[prioMVP] != 753 || count[prioP1] != 840 || count[prioP2] != 182 {
+			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1776 (753, 840, 182)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
 	})

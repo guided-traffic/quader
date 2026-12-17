@@ -3297,6 +3297,50 @@ Acceptance criteria:
 Built (2026-12-01, package L1): [file_links_api.go](../../internal/api/v1/file_links_api.go), the decisions of
 [files/links.go](../../internal/files/links.go).
 
+### R-API-089 · The signing keys of a repository
+Priority: **P2** · Covers: quader-only
+
+Not built (package RPM-1 of [rpm-plan.md](../projektplan/plans/rpm-plan.md)). The keys of [repositories-and-proxy.md](repositories-and-proxy.md)
+R-REPO-080, for every format that declares them, below `/api/v1/projects/{projectKey}/repositories/{repoKey}`; they replace Debian's
+`…/deb/signing-keys` operations (R-DEB-015 to R-DEB-018), whose behaviour they keep:
+
+| Operation | Answer | Permission |
+|---|---|---|
+| `GET …/signing-keys` (`listSigningKeys`) | every key of the repository, newest first: kind, fingerprint, algorithm, size, state, origin, creation time, who and when for each change; the format's rotation model | `read` on the repository |
+| `POST …/signing-keys` (`createNextSigningKey`) | `201`, the next key: generated, or imported from the body's private key under the kind's rules (`400 signing_key_unsupported`); `409 signing_key_state` while one exists | `manage` |
+| `POST …/signing-keys/promote` (`promoteSigningKey`) | `200`, the keys after the promotion; the format's index is rebuilt at once | `manage` |
+| `DELETE …/signing-keys/{fingerprint}` (`retireSigningKey`) | `204`: the next key retired before a promotion, or the retirement of a key the journal replay withheld confirmed; the private key is erased; the primary answers `409 signing_key_state` | `manage` |
+| `POST …/signing-keys/{fingerprint}/reinstate` (`reinstateSigningKey`) | `200`: a withheld key back to `primary` when the repository has none, else to `next` when it has none, else `409 signing_key_state` | `manage` |
+
+- A remote, and a repository of a format that declares no keys, answer `400 not_applicable`.
+- The public block a client fetches stays the format's route (`signing-key.asc` of Debian and RPM), since a client reaches it with the
+  format's credentials.
+
+Acceptance criteria:
+
+- The operations through the HTTP stack, validated against the document, with a Debian and an RPM repository (integration area
+  `repokeys`); `read` without `manage` gets `403` on `POST` and `200` on `GET`.
+
+### R-API-090 · The index state of a repository
+Priority: **P2** · Covers: quader-only
+
+Not built (package RPM-2 of [rpm-plan.md](../projektplan/plans/rpm-plan.md)). The state of
+[repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-081 for every format that builds its index; it replaces Debian's
+`GET …/deb/index` (R-DEB-014), whose behaviour it keeps:
+
+| Operation | Answer | Permission |
+|---|---|---|
+| `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/index` (`getIndexState`) | each unit of the index (a suite, a root) with `changeSeq`, `publishedSeq`, `generation`, `publishedAt`, `state`, a failure's `reason` and the fingerprints that signed it, plus the format's own members of the unit (Debian's components, release and members' releases; RPM's package count) | `read` on the repository |
+| The same with `?waitFor=<unit>:<changeSeq>[,…]` | waits until each named unit's `publishedSeq` reaches its value or the format's `index_wait_max` passed, at most nine tenths of the handler's time (Q-DEB-167); answers the state either way | `read` |
+
+- A format without a built index answers `400 not_applicable`. An upload of such a format answers its `changeSeq`, so a CI job waits for
+  its package with one read.
+
+Acceptance criteria:
+
+- Debian's state cases of R-DEB-014 pass against the shared operation; an RPM upload's `changeSeq` is reached within the delay bound
+  (integration `rpmlocal`).
+
 ### R-API-058 · Operations that serve wiki content
 Priority: **MVP** · Covers: quader-only
 
@@ -15302,6 +15346,34 @@ Acceptance criteria:
   `namespace-npm-one` (one package), `namespace-oci-deep`, and `namespace-npm-publishers` (the scope `@acme` with npm-internal's
   reservation and who may publish a new name opened, as a Maintainer and an administrator), light and dark, 1,440, 1,024 and 390 px,
   the first and the last also in German.
+
+### R-UI-290 · The signing keys panel
+Priority: **P2** · Covers: quader-only
+
+Not built (package RPM-1 of [rpm-plan.md](../projektplan/plans/rpm-plan.md)). One panel, **Signing keys**, in the details of every
+repository whose format declares keys (R-API-089), made from Debian's (`deb-signing-keys.ts`), which it replaces:
+
+- The keys, the primary first, each named by its state and creation date; the fingerprint is a detail with a copy action (R-UI-283).
+- **Rotate**: create the next key (generate, or import in the advanced part), then promote it. The panel says what the format's
+  rotation model means for clients in one sentence: for `co-sign`, that clients keep working through the promotion; for `announce`, that
+  clients which keep the key in a file fetch it again before the promotion, with the format's command, and how long the next key has
+  been announced. The promotion asks for confirmation.
+- A key the journal replay withheld after a restore shows why, with **Reinstate** and **Retire** in its menu and their consequence in
+  words.
+- The public block's URL and a copy of it, as the setup names it.
+- Rendered in both schemes, wide and narrow, for a Debian and an RPM repository, each with a key announced for rotation.
+
+### R-UI-291 · The index panel
+Priority: **P2** · Covers: quader-only
+
+Not built (package RPM-2 of [rpm-plan.md](../projektplan/plans/rpm-plan.md)). One panel, **Index**, in the details of every
+repository whose format builds its index (R-API-090), made from Debian's (`deb-index-state.ts`), which it replaces:
+
+- One row per unit (a suite, a root): published or pending, when, the generation, a failure's reason in words (`no_signing_key`: "No key
+  signs this repository: promote or reinstate a key"), and the format's own facts of the unit.
+- It reads the state again by itself while a unit is pending (R-UI-213) and shows the spinner while it loads (R-UI-217); **Rebuild** runs
+  the reindex (R-REPO-016) for a holder of `manage`.
+- Rendered in both schemes, wide and narrow, with a pending and a failed unit.
 
 ## Decisions
 
