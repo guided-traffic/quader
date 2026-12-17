@@ -1,6 +1,6 @@
 //go:build integration
 
-package debkeys
+package repokeys
 
 import (
 	"bytes"
@@ -16,14 +16,14 @@ import (
 	"github.com/ProtonMail/go-crypto/openpgp/packet"
 
 	"github.com/guided-traffic/quader/internal/audit"
-	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/openpgp"
+	"github.com/guided-traffic/quader/internal/repokeys"
 	"github.com/guided-traffic/quader/internal/secrets"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
-func TestR_DEB_015_ACreatedRepositoryHasAGeneratedPrimaryKey(t *testing.T) {
+func TestR_REPO_080_ACreatedRepositoryHasAGeneratedPrimaryKey(t *testing.T) {
 	e := newEnv(t)
 	id := e.localRepo("apt-first")
 	keys := e.keys("apt-first")
@@ -38,7 +38,7 @@ func TestR_DEB_015_ACreatedRepositoryHasAGeneratedPrimaryKey(t *testing.T) {
 		t.Errorf("keyCreatedAt %v and boundSince %v differ: the self-signature carries the creation time (Q-DEB-40)", k["keyCreatedAt"], k["boundSince"])
 	}
 	// The key is created one hour before the creating transaction (Q-DEB-30).
-	lead := e.st.Number(`SELECT extract(epoch FROM (created_at - key_created))::bigint FROM deb_signing_keys WHERE fingerprint = $1`, fp(k))
+	lead := e.st.Number(`SELECT extract(epoch FROM (created_at - key_created))::bigint FROM repo_signing_keys WHERE fingerprint = $1`, fp(k))
 	if lead < 3600 || lead > 3601 {
 		t.Errorf("the key was created %d s before its row, want 3600 s", lead)
 	}
@@ -51,7 +51,7 @@ func TestR_DEB_015_ACreatedRepositoryHasAGeneratedPrimaryKey(t *testing.T) {
 		t.Errorf("user ID %q does not name the repository", userIDs(t, k["publicKey"].(string)))
 	}
 	// The private key is sealed under the key ring, bound to its row (R-ARCH-021).
-	sealed := e.st.Text(`SELECT private_key FROM deb_signing_keys WHERE repo_id = $1`, id)
+	sealed := e.st.Text(`SELECT private_key FROM repo_signing_keys WHERE repo_id = $1`, id)
 	if !strings.HasPrefix(sealed, "v1:"+e.ring.ActiveKeyID()+":") {
 		t.Errorf("sealed value %.20q does not start with v1:<active key id>:", sealed)
 	}
@@ -59,8 +59,8 @@ func TestR_DEB_015_ACreatedRepositoryHasAGeneratedPrimaryKey(t *testing.T) {
 		t.Error("the stored private key is not sealed")
 	}
 	// The creation is audited, with the creator.
-	if e.eventCount("deb.signing_key.created", "apt-first") != 1 {
-		t.Errorf("%d creation events", e.eventCount("deb.signing_key.created", "apt-first"))
+	if e.eventCount("repository.signing_key.created", "apt-first") != 1 {
+		t.Errorf("%d creation events", e.eventCount("repository.signing_key.created", "apt-first"))
 	}
 	// Two repositories never share a key.
 	e.localRepo("apt-second")
@@ -82,7 +82,7 @@ func userIDs(t *testing.T, armored string) string {
 	return strings.Join(ids, "|")
 }
 
-func TestR_DEB_015_OnlyLocalAndVirtualDebianRepositoriesHaveKeys(t *testing.T) {
+func TestR_REPO_080_OnlyLocalAndVirtualRepositoriesHaveKeys(t *testing.T) {
 	e := newEnv(t)
 	e.st.Repository("apt-remote", "remote", "deb", "{}")
 	if a := e.createRepo("npm-local", "local", "npm"); a.Status != 201 {
@@ -97,20 +97,20 @@ func TestR_DEB_015_OnlyLocalAndVirtualDebianRepositoriesHaveKeys(t *testing.T) {
 			t.Errorf("%s create: %d %s", repo, a.Status, a.Body)
 		}
 	}
-	if n := e.st.Number(`SELECT count(*) FROM deb_signing_keys`); n != 0 {
+	if n := e.st.Number(`SELECT count(*) FROM repo_signing_keys`); n != 0 {
 		t.Errorf("%d keys exist for repositories that have none", n)
 	}
 	// A virtual repository composed by the store gets its key the same way (the class is created through the API once it is built).
 	e.st.Repository("apt-virtual", "virtual", "deb", "{}")
 	id := e.repoID("apt-virtual")
 	err := e.db.InTx(context.Background(), func(tx meta.Tx) error {
-		return e.store.CreateFirstKey(context.Background(), tx, id, project+"/apt-virtual")
+		return e.custody.OnCreated(context.Background(), tx, id, "", "virtual")
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	virt, err := e.store.Keys(context.Background(), id)
-	if err != nil || len(virt) != 1 || virt[0].State != "primary" || virt[0].Algorithm != 22 {
+	virt, err := e.custody.List(context.Background(), id)
+	if err != nil || len(virt.Keys) != 1 || virt.Keys[0].State != "primary" || virt.Keys[0].Algorithm != 22 {
 		t.Errorf("virtual keys: %v, %v", virt, err)
 	}
 	if a := e.call("admin", "GET", keysPath("no-such-repo"), nil); a.Status != 404 {
@@ -118,7 +118,7 @@ func TestR_DEB_015_OnlyLocalAndVirtualDebianRepositoriesHaveKeys(t *testing.T) {
 	}
 }
 
-func TestR_DEB_015_ImportRules(t *testing.T) {
+func TestR_API_089_ImportRules(t *testing.T) {
 	e := newEnv(t)
 	e.localRepo("apt-import")
 	now := time.Now()
@@ -135,14 +135,14 @@ func TestR_DEB_015_ImportRules(t *testing.T) {
 	}
 	for name, armored := range refused {
 		a := e.call("admin", "POST", keysPath("apt-import"), map[string]any{"privateKey": armored})
-		if a.Status != 422 || a.Code(t) != "deb_key_unsupported" {
+		if a.Status != 422 || a.Code(t) != "signing_key_unsupported" {
 			t.Errorf("%s: %d %s", name, a.Status, a.Body)
 		}
 		if strings.Contains(string(a.Body), "-----BEGIN PGP PRIVATE KEY") {
 			t.Errorf("%s: the answer echoes key material", name)
 		}
 	}
-	if n := e.st.Number(`SELECT count(*) FROM deb_signing_keys WHERE origin = 'imported'`); n != 0 {
+	if n := e.st.Number(`SELECT count(*) FROM repo_signing_keys WHERE origin = 'imported'`); n != 0 {
 		t.Errorf("%d imported keys after only refusals", n)
 	}
 	if a := e.call("admin", "POST", keysPath("apt-import"), map[string]any{"privateKey": secret(t, craft{passphrase: "hunter2"}), "passphrase": "wrong"}); a.Status != 422 {
@@ -162,11 +162,11 @@ func TestR_DEB_015_ImportRules(t *testing.T) {
 	if got["state"] != "next" || got["origin"] != "imported" || got["algorithm"] != float64(1) || got["bits"] != float64(3072) {
 		t.Errorf("imported key %v", got)
 	}
-	if n := e.st.Number(`SELECT count(*) FROM deb_signing_keys WHERE public_key LIKE '%hunter2%' OR private_key LIKE '%hunter2%'`); n != 0 {
+	if n := e.st.Number(`SELECT count(*) FROM repo_signing_keys WHERE public_key LIKE '%hunter2%' OR private_key LIKE '%hunter2%'`); n != 0 {
 		t.Error("the passphrase was stored")
 	}
-	sealed := e.st.Text(`SELECT private_key FROM deb_signing_keys WHERE fingerprint = $1`, fp(got))
-	plain, err := e.ring.Open(debdata.SigningKeys, secrets.Row(e.st.Text(`SELECT id::text FROM deb_signing_keys WHERE fingerprint = $1`, fp(got))), sealed)
+	sealed := e.st.Text(`SELECT private_key FROM repo_signing_keys WHERE fingerprint = $1`, fp(got))
+	plain, err := e.ring.Open(repokeys.SealedColumn, secrets.Row(e.st.Text(`SELECT id::text FROM repo_signing_keys WHERE fingerprint = $1`, fp(got))), sealed)
 	if err != nil || !bytes.Contains(plain, []byte("PRIVATE KEY BLOCK")) {
 		t.Errorf("the sealed key does not open: %v", err)
 	}
@@ -176,13 +176,13 @@ func TestR_DEB_015_ImportRules(t *testing.T) {
 
 	// The same key cannot enter a second repository, nor come back after it was retired.
 	e.localRepo("apt-other")
-	if a := e.call("admin", "POST", keysPath("apt-other"), map[string]any{"privateKey": rsaKey, "passphrase": "hunter2"}); a.Status != 409 || a.Code(t) != "deb_key_in_use" {
+	if a := e.call("admin", "POST", keysPath("apt-other"), map[string]any{"privateKey": rsaKey, "passphrase": "hunter2"}); a.Status != 409 || a.Code(t) != "signing_key_known" {
 		t.Errorf("into a second repository: %d %s", a.Status, a.Body)
 	}
 	if a := e.call("admin", "DELETE", keysPath("apt-import", "/", fp(got)), nil); a.Status != 204 {
 		t.Fatalf("retire: %d %s", a.Status, a.Body)
 	}
-	if a := e.call("admin", "POST", keysPath("apt-import"), map[string]any{"privateKey": rsaKey, "passphrase": "hunter2"}); a.Status != 409 || a.Code(t) != "deb_key_in_use" {
+	if a := e.call("admin", "POST", keysPath("apt-import"), map[string]any{"privateKey": rsaKey, "passphrase": "hunter2"}); a.Status != 409 || a.Code(t) != "signing_key_known" {
 		t.Errorf("after the retirement: %d %s", a.Status, a.Body)
 	}
 
@@ -210,12 +210,12 @@ func TestR_DEB_017_Rotation(t *testing.T) {
 	if e.changeSeq(id, "stable") != 2 || e.changeSeq(id, "testing") != 2 {
 		t.Errorf("change_seq %d and %d, want both raised to 2", e.changeSeq(id, "stable"), e.changeSeq(id, "testing"))
 	}
-	if a := e.call("maintainer", "POST", keysPath("apt-rotate"), map[string]any{"generate": true}); a.Status != 409 || a.Code(t) != "deb_key_state" {
+	if a := e.call("maintainer", "POST", keysPath("apt-rotate"), map[string]any{"generate": true}); a.Status != 409 || a.Code(t) != "signing_key_state" {
 		t.Errorf("a second next key: %d %s", a.Status, a.Body)
 	}
 
 	// While the next key exists both sign, and signing-key.asc serves both certificates (the signing path of the build).
-	signers, err := e.store.SigningKeys(context.Background(), id)
+	signers, err := e.custody.Signers(context.Background(), id)
 	if err != nil || len(signers) != 2 || signers[0].Fingerprint != fp(old) || signers[1].Fingerprint != fp(next) {
 		t.Fatalf("signing keys %v, %v", signers, err)
 	}
@@ -227,7 +227,7 @@ func TestR_DEB_017_Rotation(t *testing.T) {
 		}
 		opened = append(opened, k)
 	}
-	armored, sum, err := e.store.PublicCertificates(context.Background(), id)
+	armored, sum, err := e.custody.PublicBlock(context.Background(), id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -254,28 +254,28 @@ func TestR_DEB_017_Rotation(t *testing.T) {
 		}
 	}
 	a = e.call("maintainer", "POST", keysPath("apt-rotate", "/promote"), nil)
-	if a.Status != 200 || a.JSON(t)["fingerprint"] != fp(next) || a.JSON(t)["state"] != "primary" {
+	if a.Status != 200 || fp(primaryOf(t, a)) != fp(next) {
 		t.Fatalf("promote: %d %s", a.Status, a.Body)
 	}
 	if st, private := e.dbState(fp(old)); st != "retired" || private {
 		t.Errorf("the old key is %s with a private key: %v", st, private)
 	}
-	if e.st.Number(`SELECT count(*) FROM deb_signing_keys WHERE fingerprint = $1 AND retired_at IS NOT NULL AND retired_by = $2::uuid`, fp(old), e.who["maintainer"].ID) != 1 {
+	if e.st.Number(`SELECT count(*) FROM repo_signing_keys WHERE fingerprint = $1 AND retired_at IS NOT NULL AND retired_by = $2::uuid`, fp(old), e.who["maintainer"].ID) != 1 {
 		t.Error("the retirement does not name the maintainer and the time")
 	}
 	if e.changeSeq(id, "stable") != 3 {
 		t.Errorf("change_seq after the promotion %d, want 3", e.changeSeq(id, "stable"))
 	}
-	signers, err = e.store.SigningKeys(context.Background(), id)
+	signers, err = e.custody.Signers(context.Background(), id)
 	if err != nil || len(signers) != 1 || signers[0].Fingerprint != fp(next) {
 		t.Errorf("signing keys after the promotion: %v, %v", signers, err)
 	}
-	after, _, _ := e.store.PublicCertificates(context.Background(), id)
+	after, _, _ := e.custody.PublicBlock(context.Background(), id)
 	if c, err := openpgp.ParseCertificates(after, time.Now(), openpgp.Limits{}); err != nil || len(c) != 1 || c[0].Fingerprint != fp(next) {
 		t.Errorf("signing-key.asc after the promotion: %v, %v", c, err)
 	}
 	// The journal entry names both fingerprints and nothing secret.
-	entry := e.st.Text(`SELECT entry::text FROM revocation_outbox WHERE event = 'deb.signing_key.promoted' ORDER BY at DESC LIMIT 1`)
+	entry := e.st.Text(`SELECT entry::text FROM revocation_outbox WHERE event = 'repository.signing_key.promoted' ORDER BY at DESC LIMIT 1`)
 	for _, want := range []string{fp(old), fp(next), `"repositoryId"`} {
 		if !strings.Contains(entry, want) {
 			t.Errorf("journal entry %s lacks %s", entry, want)
@@ -284,18 +284,18 @@ func TestR_DEB_017_Rotation(t *testing.T) {
 	if strings.Contains(entry, "PRIVATE") {
 		t.Error("the journal entry holds key material")
 	}
-	if e.eventCount("deb.signing_key.promoted", "apt-rotate") != 1 {
+	if e.eventCount("repository.signing_key.promoted", "apt-rotate") != 1 {
 		t.Error("the promotion is not audited")
 	}
 
 	// A promotion without a next key, and the primary key cannot be retired directly.
-	if a := e.call("maintainer", "POST", keysPath("apt-rotate", "/promote"), nil); a.Status != 409 || a.Code(t) != "deb_no_next_key" {
+	if a := e.call("maintainer", "POST", keysPath("apt-rotate", "/promote"), nil); a.Status != 409 || a.Code(t) != "signing_key_state" {
 		t.Errorf("promote without a next key: %d %s", a.Status, a.Body)
 	}
-	if a := e.call("maintainer", "DELETE", keysPath("apt-rotate", "/", fp(next)), nil); a.Status != 409 || a.Code(t) != "deb_key_state" {
+	if a := e.call("maintainer", "DELETE", keysPath("apt-rotate", "/", fp(next)), nil); a.Status != 409 || a.Code(t) != "signing_key_state" {
 		t.Errorf("retire the primary: %d %s", a.Status, a.Body)
 	}
-	if a := e.call("maintainer", "DELETE", keysPath("apt-rotate", "/", fp(old)), nil); a.Status != 409 || a.Code(t) != "deb_key_state" {
+	if a := e.call("maintainer", "DELETE", keysPath("apt-rotate", "/", fp(old)), nil); a.Status != 409 || a.Code(t) != "signing_key_state" {
 		t.Errorf("retire a retired key: %d %s", a.Status, a.Body)
 	}
 
@@ -310,7 +310,7 @@ func TestR_DEB_017_Rotation(t *testing.T) {
 	if st, private := e.dbState(fp(n2)); st != "retired" || private {
 		t.Errorf("the retired next key is %s with a private key: %v", st, private)
 	}
-	if e.st.Number(`SELECT count(*) FROM revocation_outbox WHERE event = 'deb.signing_key.retired' AND entry::text LIKE '%' || $1 || '%'`, fp(n2)) != 1 {
+	if e.st.Number(`SELECT count(*) FROM revocation_outbox WHERE event = 'repository.signing_key.retired' AND entry::text LIKE '%' || $1 || '%'`, fp(n2)) != 1 {
 		t.Error("the retirement of the next key is not journaled")
 	}
 	if a := e.call("maintainer", "DELETE", keysPath("apt-rotate", "/", strings.Repeat("0", 40)), nil); a.Status != 404 {
@@ -331,7 +331,7 @@ func TestR_DEB_017_Rotation(t *testing.T) {
 	}
 }
 
-func TestR_DEB_015_ReadAndManagePermissions(t *testing.T) {
+func TestR_API_089_ReadAndManagePermissions(t *testing.T) {
 	e := newEnv(t)
 	e.localRepo("apt-perm")
 	before := e.keys("apt-perm")
@@ -367,7 +367,7 @@ func TestR_DEB_015_ReadAndManagePermissions(t *testing.T) {
 	}
 }
 
-func TestR_DEB_015_ConcurrentChangesLeaveOneNextKey(t *testing.T) {
+func TestR_REPO_080_ConcurrentChangesLeaveOneNextKey(t *testing.T) {
 	e := newEnv(t)
 	e.localRepo("apt-race")
 	var wg sync.WaitGroup
@@ -413,7 +413,7 @@ func TestR_DEB_015_ConcurrentChangesLeaveOneNextKey(t *testing.T) {
 	if ok != 1 {
 		t.Errorf("statuses %v: want exactly one promotion", status)
 	}
-	if n := e.st.Number(`SELECT count(*) FROM deb_signing_keys WHERE repo_id = $1 AND state = 'primary'`, e.repoID("apt-race")); n != 1 {
+	if n := e.st.Number(`SELECT count(*) FROM repo_signing_keys WHERE repo_id = $1 AND state = 'primary'`, e.repoID("apt-race")); n != 1 {
 		t.Errorf("%d primary keys", n)
 	}
 }
@@ -422,17 +422,17 @@ func TestR_ARCH_021_APrivateKeyIsBoundToItsRow(t *testing.T) {
 	e := newEnv(t)
 	e.localRepo("apt-seal-a")
 	e.localRepo("apt-seal-b")
-	rowA := e.st.Text(`SELECT k.id::text FROM deb_signing_keys k JOIN repositories r ON r.id = k.repo_id WHERE r.key = 'apt-seal-a'`)
-	sealedA := e.st.Text(`SELECT private_key FROM deb_signing_keys WHERE id = $1::uuid`, rowA)
-	rowB := e.st.Text(`SELECT k.id::text FROM deb_signing_keys k JOIN repositories r ON r.id = k.repo_id WHERE r.key = 'apt-seal-b'`)
-	if _, err := e.ring.Open(debdata.SigningKeys, secrets.Row(rowA), sealedA); err != nil {
+	rowA := e.st.Text(`SELECT k.id::text FROM repo_signing_keys k JOIN repositories r ON r.id = k.repo_id WHERE r.key = 'apt-seal-a'`)
+	sealedA := e.st.Text(`SELECT private_key FROM repo_signing_keys WHERE id = $1::uuid`, rowA)
+	rowB := e.st.Text(`SELECT k.id::text FROM repo_signing_keys k JOIN repositories r ON r.id = k.repo_id WHERE r.key = 'apt-seal-b'`)
+	if _, err := e.ring.Open(repokeys.SealedColumn, secrets.Row(rowA), sealedA); err != nil {
 		t.Fatalf("a key does not open under its own row: %v", err)
 	}
-	if _, err := e.ring.Open(debdata.SigningKeys, secrets.Row(rowB), sealedA); err == nil {
+	if _, err := e.ring.Open(repokeys.SealedColumn, secrets.Row(rowB), sealedA); err == nil {
 		t.Error("a sealed key opened under another row: the value could be moved between repositories")
 	}
 	// The store hands the opened secret to the build alone, and it signs.
-	signers, err := e.store.SigningKeys(context.Background(), e.repoID("apt-seal-a"))
+	signers, err := e.custody.Signers(context.Background(), e.repoID("apt-seal-a"))
 	if err != nil || len(signers) != 1 || !bytes.Contains(signers[0].Secret, []byte("PRIVATE KEY BLOCK")) {
 		t.Fatalf("signing keys: %v", err)
 	}
@@ -552,7 +552,7 @@ func TestR_DEB_018_SigningKeyAsc(t *testing.T) {
 		t.Errorf("after the promotion: %v", c)
 	}
 	// A repository whose keys are all withheld has nothing to serve.
-	e.replay(audit.EventDebSigningKeyRetired, retired(e.repoID("apt-asc"), next))
+	e.replay(audit.EventRepoSigningKeyRetired, retired(e.repoID("apt-asc"), next))
 	if c := fetch("reader"); c.Status != 404 {
 		t.Errorf("without a key: %d", c.Status)
 	}

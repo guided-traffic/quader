@@ -598,7 +598,7 @@ GitLab CI OIDC federation: trusted CI issuers and their signing keys, identity m
 Repository configuration (create, read, update, list, delete) and the format catalog.
 
 <details>
-<summary>32 operations</summary>
+<summary>37 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
@@ -631,6 +631,11 @@ Repository configuration (create, read, update, list, delete) and the format cat
 | Explain how a virtual repository resolves a client path | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/resolution` | `read` on the repository |
 | Read the status of a remote repository's mirror | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/mirror` | Signed in |
 | Request a pass of a remote repository's mirror now | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/mirror/run` | Signed in |
+| List the signing keys of a repository | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys` | `read` on the repository |
+| Create the next signing key of a repository | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys` | `manage` on the repository |
+| Make the next signing key the primary one | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys/promote` | `manage` on the repository |
+| Retire the next signing key, or confirm the retirement of a withheld one | `DELETE` `/api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys/{fingerprint}` | `manage` on the repository |
+| Return a withheld signing key to the repository | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys/{fingerprint}/reinstate` | `manage` on the repository |
 | Read the newest reindex of a repository | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/reindex` | `manage` on the repository |
 | Rebuild the derived metadata of a repository | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/reindex` | `manage` on the repository |
 | Read a repository's storage quota and figures | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/storage-quota` | Anyone |
@@ -642,15 +647,10 @@ Repository configuration (create, read, update, list, delete) and the format cat
 The Debian (APT) format's management operations - signing keys, coordinates of package files and the index state (T-17).
 
 <details>
-<summary>7 operations</summary>
+<summary>2 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
-| List the signing keys of a Debian repository | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/deb/signing-keys` | `read` on the repository |
-| Create the next signing key of a Debian repository | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/deb/signing-keys` | `manage` on the repository |
-| Make the next signing key the primary one | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/deb/signing-keys/promote` | `manage` on the repository |
-| Retire the next signing key, or confirm the retirement of a withheld one | `DELETE` `/api/v1/projects/{projectKey}/repositories/{repoKey}/deb/signing-keys/{fingerprint}` | `manage` on the repository |
-| Return a withheld signing key to the repository | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/deb/signing-keys/{fingerprint}/reinstate` | `manage` on the repository |
 | Replace the suites and components a package file is listed in | `PUT` `/api/v1/projects/{projectKey}/repositories/{repoKey}/deb/coordinates` | Signed in |
 | Read the state of the indexes of a Debian repository | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/deb/index` | `read` on the repository |
 

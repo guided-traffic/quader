@@ -9,7 +9,7 @@ import (
 
 // JournalStore is the part of the data port that writes the journaled events of files and applies their replay (R-DEB-032, Q-DEB-22,
 // Q-DEB-34). Built by the work package of the local class. The replay only restricts: it withholds a file and removes coordinates,
-// and deletes no content. The journaled events of the signing keys are in [KeyStore] (WithholdKey, PromoteByJournal).
+// and deletes no content. The journaled events of the signing keys are the custody's (internal/repokeys, R-REPO-080).
 type JournalStore interface {
 	// RecordPackageDeleted writes the audit event deb.package.deleted with the journal entry a restore's replay withholds the file by.
 	RecordPackageDeleted(ctx context.Context, tx formats.Tx, in rows.PackageDeleted) error

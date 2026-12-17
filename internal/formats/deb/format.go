@@ -210,6 +210,9 @@ func (f *Format) Descriptor() formats.Descriptor {
 		// A remote's parse records the rows of each index it reads; the cache cleanup takes them with the index's last stored copy
 		// (storage.md R-STOR-045, remote_rows.go DropDocumentRows).
 		DocumentRows: true,
+		// Every index of a local or virtual repository is signed by the platform's keys, co-signed by the next key during a rotation
+		// (R-DEB-015, R-DEB-017, R-REPO-080).
+		SigningKeys: &formats.SigningKeys{Kind: formats.KeyKindOpenPGP, Rotation: formats.RotationCoSign},
 	}
 }
 

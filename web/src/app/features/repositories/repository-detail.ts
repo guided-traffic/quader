@@ -54,7 +54,7 @@ import { AnsibleTombstones } from './ansible-tombstones';
 import { DebIndexStatePanel } from './deb-index-state';
 import { PackageReindexPanel, ReindexFormat } from './package-reindex';
 import { RemoteCacheInvalidation, RemoteCacheSection } from './remote-cache';
-import { DebSigningKeys } from './deb-signing-keys';
+import { RepositorySigningKeys } from './repository-signing-keys';
 import { DebUpstreamKeys } from './deb-upstream-keys';
 import { FormatSettings, formatPartNodes } from './format-settings';
 import { MirrorSettings, mirrorPointerLabel, mirrorTarget } from './mirror-settings';
@@ -108,7 +108,7 @@ import { RepositoryPropertySets } from '../property-sets/repository-property-set
 // <<< T-24 delivery
 
 /** The closed sections whose content loads when it is first opened (a list read from the server). */
-type LazySection = 'deb-keys' | 'deb-index' | 'ansible-imports' | 'ansible-tombstones' | 'service-accounts';
+type LazySection = 'signing-keys' | 'deb-index' | 'ansible-imports' | 'ansible-tombstones' | 'service-accounts';
 
 /**
  * The members of a format's settings that act only on what a remote downloads ahead (Q-REPO-596): Hugging Face's files of a commit and
@@ -158,7 +158,7 @@ const OTHER_SECTION: Readonly<Record<string, string>> = {
     TechnicalDetails,
     DebIndexStatePanel,
     PackageReindexPanel,
-    DebSigningKeys,
+    RepositorySigningKeys,
     DebUpstreamKeys,
     Disclosure,
     ErrorNotice,
@@ -394,12 +394,21 @@ export class RepositoryDetail implements HasUnsavedChanges {
   });
   protected readonly mirrorDefaults = computed(() => valueOf(this.mirrorDefaultsResource) ?? null);
   /**
-   * The signing keys and the indexes: a local or virtual Debian repository (R-DEB-014, R-DEB-015), in the settings or, for a holder of
-   * `manage`, the consumer view (`consumerPanels`).
+   * The indexes: a local or virtual Debian repository (R-DEB-014), in the settings or, for a holder of `manage`, the consumer view
+   * (`consumerPanels`).
    */
   protected readonly debSection = computed(() => {
     const repo = this.stored() ?? this.consumer();
     return repo?.format === 'deb' && repo.class !== 'remote';
+  });
+  /**
+   * The signing keys: a local or virtual repository of a format that declares keys (R-UI-290, R-REPO-080), in the settings or, for a
+   * holder of `manage`, the consumer view; the format, whose protocol path names the key file, or `null` for a repository without keys.
+   */
+  protected readonly keysFormat = computed(() => {
+    const repo = this.stored() ?? this.consumer();
+    const format = (valueOf(this.formats) ?? []).find((f) => f.name === repo?.format);
+    return format?.signingKeys && repo?.class !== 'remote' ? format : null;
   });
   /**
    * The import tasks: a local or virtual Ansible Galaxy repository (R-ANS-009, R-ANS-026), in the settings and, since the API lets every
@@ -457,6 +466,7 @@ export class RepositoryDetail implements HasUnsavedChanges {
    */
   private readonly manageRight = resource({
     params: () =>
+      this.keysFormat() !== null ||
       this.debSection() ||
       this.reindexFormat() !== null ||
       this.cacheInvalidationSection() ||
@@ -498,7 +508,8 @@ export class RepositoryDetail implements HasUnsavedChanges {
       this.consumer() !== null &&
       (this.ansibleImportsSection() ||
         (this.manages() &&
-          (this.debSection() ||
+          (this.keysFormat() !== null ||
+            this.debSection() ||
             this.reindexFormat() !== null ||
             this.cacheInvalidationSection() ||
             this.ansibleTombstonesSection() ||

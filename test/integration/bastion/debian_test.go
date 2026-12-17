@@ -34,14 +34,14 @@ func debWorld(t *testing.T) *world {
 			w.st.Policy("deb-read", []string{"read"}, []string{debLocal}, testenv.Person{ID: w.full.pid, Name: "acme-full", Kind: "service_account"})
 		},
 	})
-	keys := "/api/v1/projects/" + testenv.DefaultProject + "/repositories/apt/deb/signing-keys"
+	keys := "/api/v1/projects/" + testenv.DefaultProject + "/repositories/apt/signing-keys"
 	w.mustAPI("POST", keys, 201, map[string]any{"generate": true})
 	if a := w.api("POST", keys+"/promote", w.admin, nil); a.Status/100 != 2 {
 		t.Fatalf("promote the first key: %d %s", a.Status, a.Body)
 	}
 	// The promotion is a content entry of the feed (Q-BAS-175); it belongs to the set-up, older than any Bastion's history, as the
 	// claims of the first publishes do (setUpOlderThanTheFeed).
-	w.st.Exec(`DELETE FROM audit_event WHERE action LIKE 'deb.signing_key.%'`)
+	w.st.Exec(`DELETE FROM audit_event WHERE action LIKE 'repository.signing_key.%'`)
 	return w
 }
 

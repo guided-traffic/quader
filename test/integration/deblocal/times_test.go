@@ -18,7 +18,7 @@ import (
 )
 
 func (e *env) keysPath() string {
-	return "/api/v1/projects/" + project + "/repositories/" + repo + "/deb/signing-keys"
+	return "/api/v1/projects/" + project + "/repositories/" + repo + "/signing-keys"
 }
 
 // dateSample is a Release Date read from the published InRelease and the database time right after the read.

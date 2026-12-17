@@ -45,7 +45,7 @@ export const allowed = [
     why: 'Start is held while nothing waits; the files go through the upload client of R-UI-012, and each row shows its progress',
   },
   {
-    file: 'src/app/features/repositories/deb-signing-keys.ts',
+    file: 'src/app/features/repositories/repository-signing-keys.ts',
     tag: 'importing.set(',
     why: 'Import opens the form in place; its submit is the act and carries quaderBusy',
   },

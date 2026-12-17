@@ -109,11 +109,11 @@ func newEnvOpts(t *testing.T, o envOpts) *env {
 // stored, or promoted, is that attempt's work done.
 func (e *env) primaryKey() {
 	e.t.Helper()
-	keys := "/api/v1/projects/" + project + "/repositories/" + repo + "/deb/signing-keys"
-	if a, cut := e.st.DoSetup(e.r, "POST", keys, e.tokAdmin, map[string]any{"generate": true}); !testenv.SetupDone(e.t, a, cut, "deb_key_state") {
+	keys := "/api/v1/projects/" + project + "/repositories/" + repo + "/signing-keys"
+	if a, cut := e.st.DoSetup(e.r, "POST", keys, e.tokAdmin, map[string]any{"generate": true}); !testenv.SetupDone(e.t, a, cut, "signing_key_state") {
 		e.t.Fatalf("create the first key: %d %s", a.Status, a.Body)
 	}
-	if a, cut := e.st.DoSetup(e.r, "POST", keys+"/promote", e.tokAdmin, nil); !testenv.SetupDone(e.t, a, cut, "deb_no_next_key") {
+	if a, cut := e.st.DoSetup(e.r, "POST", keys+"/promote", e.tokAdmin, nil); !testenv.SetupDone(e.t, a, cut, "signing_key_state") {
 		e.t.Fatalf("promote the first key: %d %s", a.Status, a.Body)
 	}
 }

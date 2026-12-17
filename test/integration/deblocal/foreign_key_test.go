@@ -14,8 +14,8 @@ import (
 func TestR_DEB_017_ASigningKeyIsNotFoundUnderAnotherRepository(t *testing.T) {
 	const other = "deb-other"
 	e := newEnvOpts(t, envOpts{seed: func(e *env) { e.st.Repository(other, "local", "deb", "{}") }})
-	keys := "/api/v1/projects/" + project + "/repositories/" + repo + "/deb/signing-keys"
-	foreign := "/api/v1/projects/" + project + "/repositories/" + other + "/deb/signing-keys"
+	keys := "/api/v1/projects/" + project + "/repositories/" + repo + "/signing-keys"
+	foreign := "/api/v1/projects/" + project + "/repositories/" + other + "/signing-keys"
 	r := e.st.Do(e.r, "POST", keys, e.tokAdmin, map[string]any{"generate": true})
 	if r.Status/100 != 2 {
 		t.Fatalf("the next key: %d %s", r.Status, r.Body)

@@ -25,7 +25,7 @@ type debLocal struct {
 func uploadDeb(t *testing.T, e *env) debLocal {
 	t.Helper()
 	r := e.start(t, testenv.ReplicaOptions{Name: "deb-all", Role: "all", Env: []string{"QUADER_DEB_INDEX_DELAY=1s"}})
-	keys := "/api/v1/projects/it/repositories/" + rDeb + "/deb/signing-keys"
+	keys := "/api/v1/projects/it/repositories/" + rDeb + "/signing-keys"
 	if a := e.st.Do(r, "POST", keys, e.tokAdmin, map[string]any{"generate": true}); a.Status/100 != 2 {
 		t.Fatalf("first key: %d %s", a.Status, a.Body)
 	}

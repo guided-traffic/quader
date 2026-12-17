@@ -6833,7 +6833,7 @@ export const screens: readonly Screen[] = [
     kinds: ['admin'],
     walk: debianKeys,
     states: overlays('key-menu'),
-    expected: [{ match: /^POST \/api\/v1\/projects\/[^/]+\/repositories\/[^/]+\/deb\/signing-keys\/promote answered 500$/, why: 'the promotion the walk answers as failed' }],
+    expected: [{ match: /^POST \/api\/v1\/projects\/[^/]+\/repositories\/[^/]+\/signing-keys\/promote answered 500$/, why: 'the promotion the walk answers as failed' }],
     notices: [{ match: /./, why: "the promotion's failure, which the walk answers in the browser" }],
   },
   // The pages of their own that no screen showed: a finding and its advisory, a finding under Security audit, a CI issuer, its claim

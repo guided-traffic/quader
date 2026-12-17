@@ -54,6 +54,7 @@ import (
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/packages"
+	"github.com/guided-traffic/quader/internal/repokeys"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/secrets"
 	sigfetch "github.com/guided-traffic/quader/internal/signatures/fetch"
@@ -82,7 +83,7 @@ func (a *App) wireFormatPorts(ctx context.Context, in infra) (formatPortsArea, e
 	if err := requireInputs(AreaFormatPorts, given("database", in.db), given("audit recorder", in.rec)); err != nil {
 		return formatPortsArea{}, err
 	}
-	ports, err := formatPorts(in.db, in.rec, in.blobs, in.queue, in.ring, a.cfg.Deb, a.cfg.OCI, a.signaturePorts(), a.log, in.caches, in.changes)
+	ports, keys, err := formatPorts(in.db, in.rec, in.blobs, in.queue, in.ring, a.cfg.Deb, a.cfg.OCI, a.signaturePorts(), a.log, in.caches, in.changes)
 	if err != nil {
 		return formatPortsArea{}, err
 	}
@@ -125,7 +126,7 @@ func (a *App) wireFormatPorts(ctx context.Context, in infra) (formatPortsArea, e
 		a.startSignatureFetch(in)
 	}
 	ociStore, _ := ports[ociformat.ID].(*ocidata.Store)
-	return formatPortsArea{bindings: b, views: formathost.NewViewAdapters(formats.List(), b), oci: ociStore}, nil
+	return formatPortsArea{bindings: b, views: formathost.NewViewAdapters(formats.List(), b), oci: ociStore, keys: keys}, nil
 }
 
 // startTerraformReindex builds the handlers of the jobs terraform-reindex, terraform-resign and terraform-provider-docs
@@ -307,7 +308,15 @@ var _ mavenformat.Store = (*mavendata.Store)(nil)
 
 // caches and changes are the replica's: the OCI port keeps the set of image names with a withheld mark in a registered cache, and its
 // reinstate notifies the change area oci_tombstones (R-OCI-033, Q-OCI-278); a restore passes neither.
-func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nugetdata.Jobs, ring *secrets.KeyRing, debCfg config.Deb, ociCfg config.OCI, sig signaturePorts, log *slog.Logger, caches *cache.Registry, changes *cluster.Changes) (map[formats.ID]any, error) {
+func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nugetdata.Jobs, ring *secrets.KeyRing, debCfg config.Deb, ociCfg config.OCI, sig signaturePorts, log *slog.Logger, caches *cache.Registry, changes *cluster.Changes) (map[formats.ID]any, *repokeys.Custody, error) {
+	// The custody of the signing keys of every format that declares them (R-REPO-080); the formats' ports read the keys through it.
+	custody, err := repokeys.New(repokeys.Options{
+		DB: db, Ring: ring, Recorder: rec, Source: caller.SourceFrom,
+		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
+	})
+	if err != nil {
+		return nil, nil, fmt.Errorf("formats: signing-key custody: %w", err)
+	}
 	// The background fetch of a remote's signatures (signatures.md R-SIG-026), queued by the OCI, the npm and the PyPI data ports.
 	fetches := signatureFetchQueue(db, queue, sig.RefreshAfter)
 	npmOpts := npm.Options{
@@ -326,14 +335,14 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	}
 	st, err := npm.New(npmOpts)
 	if err != nil {
-		return nil, fmt.Errorf("formats: npm data port: %w", err)
+		return nil, nil, fmt.Errorf("formats: npm data port: %w", err)
 	}
 	nuget, err := nugetdata.New(nugetdata.Options{
 		DB: db, Recorder: rec, Blobs: nugetBlobs(blobs), Jobs: queue, Source: caller.SourceFrom,
 		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
 	})
 	if err != nil {
-		return nil, fmt.Errorf("formats: nuget data port: %w", err)
+		return nil, nil, fmt.Errorf("formats: nuget data port: %w", err)
 	}
 	ociOpts := ocidata.Options{
 		DB: db, Recorder: rec, Source: caller.SourceFrom,
@@ -356,10 +365,10 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	}
 	oci, err := ocidata.New(ociOpts)
 	if err != nil {
-		return nil, fmt.Errorf("formats: oci data port: %w", err)
+		return nil, nil, fmt.Errorf("formats: oci data port: %w", err)
 	}
 	debOpts := debdata.Options{
-		DB: db, Recorder: rec, Source: caller.SourceFrom, Ring: ring, IndexDelay: debCfg.IndexDelay, Log: log.With("component", "deb-mirror"),
+		DB: db, Recorder: rec, Source: caller.SourceFrom, Keys: custody, IndexDelay: debCfg.IndexDelay, Log: log.With("component", "deb-mirror"),
 		Blobs: debBlobs(blobs),
 		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
 	}
@@ -369,9 +378,9 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	}
 	deb, err := debdata.New(debOpts)
 	if err != nil {
-		return nil, fmt.Errorf("formats: deb data port: %w", err)
+		return nil, nil, fmt.Errorf("formats: deb data port: %w", err)
 	}
-	bindDebCreateHook(deb)
+	bindDebHooks(deb)
 	ansibleOpts := ansibledata.Options{
 		DB: db, Recorder: rec, Source: caller.SourceFrom, Blobs: ansibleBlobs(blobs),
 		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
@@ -389,11 +398,11 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	}
 	ansible, err := ansibledata.New(ansibleOpts)
 	if err != nil {
-		return nil, fmt.Errorf("formats: ansible data port: %w", err)
+		return nil, nil, fmt.Errorf("formats: ansible data port: %w", err)
 	}
 	clamav, err := clamavdata.New(clamavdata.Options{DB: db})
 	if err != nil {
-		return nil, fmt.Errorf("formats: clamav data port: %w", err)
+		return nil, nil, fmt.Errorf("formats: clamav data port: %w", err)
 	}
 	// The signing keys of the local repositories are sealed with the key ring (formats/terraform.md R-TF-008); their creation and a
 	// publish are recorded in the transaction of the change. The reindex reads a provider's stored manifest (R-TF-011) and a module's
@@ -408,12 +417,12 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	}
 	terraform, err := terraformdata.New(tfOpts)
 	if err != nil {
-		return nil, fmt.Errorf("formats: terraform data port: %w", err)
+		return nil, nil, fmt.Errorf("formats: terraform data port: %w", err)
 	}
 	bindTerraformCreateHook(terraform)
 	hf, err := hfdata.New(db, caches, ansibleBlobs(blobs))
 	if err != nil {
-		return nil, fmt.Errorf("formats: huggingface data port: %w", err)
+		return nil, nil, fmt.Errorf("formats: huggingface data port: %w", err)
 	}
 	// A model's first create that shadows a remote member's model is recorded in its transaction (formats/huggingface.md R-HF-022).
 	hf.Audited(hfdata.Audit{
@@ -433,7 +442,7 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	}
 	ollama, err := ollamadata.New(ollamaOpts)
 	if err != nil {
-		return nil, fmt.Errorf("formats: ollama data port: %w", err)
+		return nil, nil, fmt.Errorf("formats: ollama data port: %w", err)
 	}
 	bindOllamaCreateHook(ollama)
 	// An upload is recorded as package.published in its transaction (formats/pypi.md R-PYPI-009); a version's page reads its README from
@@ -448,7 +457,7 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	}
 	pypi, err := pypidata.New(pypiOpts)
 	if err != nil {
-		return nil, fmt.Errorf("formats: pypi data port: %w", err)
+		return nil, nil, fmt.Errorf("formats: pypi data port: %w", err)
 	}
 	// An upload is recorded as package.published in its transaction (formats/helm.md R-HELM-009); a version's page reads its README and
 	// values from the stored archive (R-HELM-021); the shadowing check queues the fill of a remote's index (R-HELM-015).
@@ -457,7 +466,7 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
 	})
 	if err != nil {
-		return nil, fmt.Errorf("formats: helm data port: %w", err)
+		return nil, nil, fmt.Errorf("formats: helm data port: %w", err)
 	}
 	// A publish is recorded as package.published in its transaction (formats/go.md R-GO-006).
 	// The replica's cache keeps the checksum databases' tiles (R-GO-012).
@@ -466,7 +475,7 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
 	})
 	if err != nil {
-		return nil, fmt.Errorf("formats: go data port: %w", err)
+		return nil, nil, fmt.Errorf("formats: go data port: %w", err)
 	}
 	// A deployed file is recorded as package.published in its transaction (formats/maven.md R-MVN-006).
 	maven, err := mavendata.New(mavendata.Options{
@@ -474,13 +483,17 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
 	})
 	if err != nil {
-		return nil, fmt.Errorf("formats: maven data port: %w", err)
+		return nil, nil, fmt.Errorf("formats: maven data port: %w", err)
 	}
-	return map[formats.ID]any{
+	ports := map[formats.ID]any{
 		npmformat.ID: st, nugetformat.ID: nuget, ociformat.ID: oci, debformat.ID: deb, ansibleformat.ID: ansible, clamavformat.ID: clamav,
 		terraformformat.ID: terraform, hfformat.ID: hf, ollamaformat.ID: ollama, pypiformat.ID: pypi, helmformat.ID: helm,
 		gomodformat.ID: gomod, mavenformat.ID: maven,
-	}, nil
+	}
+	if err := bindRepoKeys(ports); err != nil {
+		return nil, nil, err
+	}
+	return ports, custody, nil
 }
 
 // bindFormatPorts binds the ports and checks them against the formats: a format that
@@ -732,36 +745,19 @@ func (a *App) boundPaths() []string {
 	return nil
 }
 
-// debHook is the Debian creation hook (R-DEB-015, Q-REPO-273). The registry of hooks is process-wide and refuses a second
-// registration, while a process may compose several replicas (the integration tests do): the hook is registered once and follows the
-// store of the replica composed last, which writes to the same database wherever the replicas share one.
+// debHook holds the Debian repository hooks (R-DEB-020, R-DEB-025). The registry of hooks is process-wide and refuses a second
+// registration, while a process may compose several replicas (the integration tests do): the hooks are registered once and follow the
+// store of the replica composed last, which writes to the same database wherever the replicas share one. A new repository's first key
+// is the custody's creation hook (wire_repokeys.go).
 var debHook struct {
 	once  sync.Once
 	store atomic.Pointer[debdata.Store]
 }
 
-// bindDebCreateHook gives every new local and virtual Debian repository its first signing key in the transaction that creates it. A
-// remote repository has none: it verifies its upstream's keys (R-DEB-020).
-func bindDebCreateHook(s *debdata.Store) {
+// bindDebHooks binds the hooks of the Debian data port to the repository service.
+func bindDebHooks(s *debdata.Store) {
 	debHook.store.Store(s)
 	debHook.once.Do(func() {
-		repository.RegisterCreateHook(string(debformat.ID), func(ctx context.Context, tx meta.Tx, repo repository.CreatedRepo, class string) error {
-			if class == string(repository.Remote) {
-				return nil
-			}
-			st := debHook.store.Load()
-			if st == nil {
-				return fmt.Errorf("formats: the Debian data port is not composed")
-			}
-			if err := st.CreateFirstKey(ctx, tx, repo.ID, repo.Name.String()); err != nil {
-				return err
-			}
-			if class == string(repository.Virtual) {
-				// The first index of a virtual repository is built at once (R-DEB-026).
-				return st.EnqueueBuild(ctx, tx, repo.ID, 0)
-			}
-			return nil
-		})
 		// A change of deb.upstreamKeys that takes fingerprints out clears verified_by of the releases they verified and enqueues the
 		// remote's job that verifies them again from the stored bytes (R-DEB-020, Q-DEB-42). The restore's replay runs it too.
 		repository.RegisterKeysRemovedHook(string(debformat.ID), func(ctx context.Context, tx meta.Tx, repo repository.CreatedRepo, fingerprints []string) error {
@@ -873,16 +869,14 @@ func (a *App) terraformDocStore() v1.TerraformDocStore {
 	return nil
 }
 
-// debKeyStore is the Debian data port's key group for the management API, nil on a replica without the port.
-func (a *App) debKeyStore() v1.DebKeyStore {
-	fp := part[formatPortsArea](a.parts)
-	if fp.bindings == nil {
-		return nil
+// signingKeyCustody is the custody of the repositories' signing keys for the management API (R-API-089), nil on a replica without the
+// format ports.
+func (a *App) signingKeyCustody() v1.SigningKeyCustody {
+	c := part[formatPortsArea](a.parts).keys
+	if c == nil {
+		return nil // a nil *Custody in the interface would not be nil
 	}
-	if s, ok := fp.bindings.Get(debformat.ID).(v1.DebKeyStore); ok {
-		return s
-	}
-	return nil
+	return c
 }
 
 // debContentsStore is the Debian data port's reads of what the reader of a package file's data archive kept (R-DEB-039); nil on a

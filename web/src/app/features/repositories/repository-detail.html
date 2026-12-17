@@ -43,19 +43,22 @@
 </ng-template>
 
 <!-- The panels of the settings that the API opens beyond the configuration's readers (R-UI-087): the keys, the indexes and the
-     tombstones to a holder of `manage`, by the permission check of the page, the import tasks to every reader. -->
-<ng-template #debPanels>
+     tombstones to a holder of `manage`, by the permission check of the page, the import tasks to every reader. The keys are every
+     format's that declares them (R-UI-290), the indexes Debian's. -->
+<ng-template #keysPanel let-format>
   <quader-disclosure
     i18n-heading="@@repo.tab.deb-keys"
     heading="Signing keys"
     i18n-hint="@@repo.settings.deb-keys-hint"
     hint="The keys that sign the repository's indexes."
-    (expandedChange)="open('deb-keys', $event)"
+    (expandedChange)="open('signing-keys', $event)"
   >
-    @if (isOpened('deb-keys')) {
-      <quader-deb-signing-keys [key]="ref()" [canManage]="canManage()" />
+    @if (isOpened('signing-keys')) {
+      <quader-repository-signing-keys [key]="ref()" [canManage]="canManage()" [format]="format" />
     }
   </quader-disclosure>
+</ng-template>
+<ng-template #debPanels>
   <quader-disclosure
     i18n-heading="@@repo.settings.deb-index"
     heading="Indexes"
@@ -153,6 +156,11 @@
         @if (namesSection() && manages()) {
           <!-- The claims and their reservations for a holder of manage who reads no configuration (a Maintainer, Q-UI-1730). -->
           <quader-repository-names [project]="project()" [repository]="key()" [format]="c.format" [ownership]="packageOwnership()" [canEdit]="namesEditable()" />
+        }
+        @if (keysFormat(); as format) {
+          @if (manages()) {
+            <ng-container *ngTemplateOutlet="keysPanel; context: { $implicit: format }" />
+          }
         }
         @if (debSection() && manages()) {
           <ng-container *ngTemplateOutlet="debPanels" />
@@ -650,6 +658,9 @@
           </form>
         </quader-disclosure>
 
+        @if (keysFormat(); as format) {
+          <ng-container *ngTemplateOutlet="keysPanel; context: { $implicit: format }" />
+        }
         @if (debSection()) {
           <ng-container *ngTemplateOutlet="debPanels" />
         }

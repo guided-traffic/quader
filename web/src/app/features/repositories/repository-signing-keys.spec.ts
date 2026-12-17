@@ -1,37 +1,39 @@
 import { ComponentFixture } from '@angular/core/testing';
 import { ApiError } from '../../api/problem';
-import { DebApi, DebSigningKey } from '../../api/deb-api';
-import { DEB_PRIMARY, FakeDebApi, debKey } from '../../api/testing/fakes-deb';
+import { KeyRotation, SigningKey, SigningKeysApi } from '../../api/signing-keys-api';
+import { DEB_FORMAT } from '../../api/testing/fakes-catalog';
+import { FakeSigningKeysApi, PRIMARY_KEY, signingKey } from '../../api/testing/fakes-signing-keys';
 import { buttonByText, expectAccessible, renderScreen, settle, text, type } from '../../testing/screen';
 import { formatTime } from '../../shared/time-format';
-import { DebSigningKeys, keyErrorText } from './deb-signing-keys';
+import { RepositorySigningKeys, keyErrorText } from './repository-signing-keys';
 
-const NEXT = debKey('B7C1000000000000000000000000000000001122', 'next', { keyCreatedAt: '2026-11-05T08:00:00Z', createdAt: '2026-11-05T09:00:00Z' });
-const WITHHELD = debKey('C9D2000000000000000000000000000000003344', 'withheld', { keyCreatedAt: '2026-10-20T08:00:00Z', withheldAt: '2026-11-07T09:00:00Z' });
-const RETIRED = debKey('D0E3000000000000000000000000000000005566', 'retired', { retiredAt: '2026-10-01T09:00:00Z' });
+const NEXT = signingKey('B7C1000000000000000000000000000000001122', 'next', { keyCreatedAt: '2026-11-05T08:00:00Z', createdAt: '2026-11-05T09:00:00Z' });
+const WITHHELD = signingKey('C9D2000000000000000000000000000000003344', 'withheld', { keyCreatedAt: '2026-10-20T08:00:00Z', withheldAt: '2026-11-07T09:00:00Z' });
+const RETIRED = signingKey('D0E3000000000000000000000000000000005566', 'retired', { retiredAt: '2026-10-01T09:00:00Z' });
 
-async function render(keys = [DEB_PRIMARY], canManage = true, fail?: ApiError) {
-  const r = await renderScreen(DebSigningKeys, {
-    inputs: { key: 'web/deb-local', canManage },
+async function render(keys = [PRIMARY_KEY], canManage = true, fail?: ApiError, rotation: KeyRotation = 'co-sign') {
+  const r = await renderScreen(RepositorySigningKeys, {
+    inputs: { key: 'web/deb-local', canManage, format: DEB_FORMAT },
     setup: (get) => {
-      const fake = get(DebApi) as FakeDebApi;
+      const fake = get(SigningKeysApi) as FakeSigningKeysApi;
       fake.keys = [...keys];
+      fake.rotation = rotation;
       fake.failure = fail ?? null;
     },
   });
-  return { r, fake: r.get(DebApi) as FakeDebApi, body: r.root.ownerDocument.body };
+  return { r, fake: r.get(SigningKeysApi) as FakeSigningKeysApi, body: r.root.ownerDocument.body };
 }
 
 const rows = (root: Element) => [...root.querySelectorAll('tbody tr')];
 const states = (root: Element) => rows(root).map((tr) => tr.getAttribute('data-state'));
 
 /** The menu button of a key's row, named by the key's creation as the row names it (R-UI-163, R-UI-283). */
-function menuOf(root: HTMLElement, k: DebSigningKey): HTMLButtonElement {
+function menuOf(root: HTMLElement, k: SigningKey): HTMLButtonElement {
   return root.querySelector<HTMLButtonElement>(`button[aria-label="Actions for the key created ${formatTime(k.keyCreatedAt, { part: 'date' })}"]`)!;
 }
 
 /** Opens the menu of a key's row and chooses an entry (R-UI-163). */
-async function chooseFor(r: { root: HTMLElement; fixture: ComponentFixture<unknown> }, k: DebSigningKey, label: string): Promise<void> {
+async function chooseFor(r: { root: HTMLElement; fixture: ComponentFixture<unknown> }, k: SigningKey, label: string): Promise<void> {
   menuOf(r.root, k).click();
   await settle(r.fixture);
   const item = [...document.querySelectorAll<HTMLButtonElement>('.cdk-overlay-container .menu-item')].find((b) => text(b) === label);
@@ -41,7 +43,7 @@ async function chooseFor(r: { root: HTMLElement; fixture: ComponentFixture<unkno
 }
 
 /** The entries of a key's menu. */
-async function entriesOf(r: { root: HTMLElement; fixture: ComponentFixture<unknown> }, k: DebSigningKey): Promise<string[]> {
+async function entriesOf(r: { root: HTMLElement; fixture: ComponentFixture<unknown> }, k: SigningKey): Promise<string[]> {
   const trigger = menuOf(r.root, k);
   trigger.click();
   await settle(r.fixture);
@@ -58,24 +60,24 @@ function dialogButton(body: HTMLElement, label: string): HTMLButtonElement {
   return found;
 }
 
-describe('Debian signing keys panel', () => {
-  it('R-DEB-015 R-UI-283 lists every key by its creation with its state, type, origin, its fingerprint behind its button and its public certificate, primary first, and never a private key', async () => {
-    const { r } = await render([RETIRED, NEXT, DEB_PRIMARY, WITHHELD]);
+describe('Signing keys panel', () => {
+  it('R-UI-290 R-UI-283 lists every key by its creation with its state, type, origin, its fingerprint behind its button and its public certificate, primary first, and never a private key', async () => {
+    const { r } = await render([RETIRED, NEXT, PRIMARY_KEY, WITHHELD]);
     expect(states(r.root)).toEqual(['primary', 'next', 'withheld', 'retired']);
     expect([...r.root.querySelectorAll('thead th')].map((th) => text(th))).toEqual(['Key created', 'State', 'Type', 'Origin', 'In this state since', 'Actions']);
     const first = rows(r.root)[0]!;
-    expect(first.querySelector('th time')?.getAttribute('datetime')).toBe(DEB_PRIMARY.keyCreatedAt);
+    expect(first.querySelector('th time')?.getAttribute('datetime')).toBe(PRIMARY_KEY.keyCreatedAt);
     expect(text(first)).toContain('Primary');
     expect(text(first)).toContain('EdDSA Ed25519');
     expect(text(first)).toContain('Generated');
     // A hash is a detail (R-UI-283): the fingerprint stands whole behind the row's button, to compare through a second channel (R-DEB-018).
     expect(text(r.root.querySelector('tbody')!)).not.toMatch(/[0-9A-F]{12}/);
     const button = first.querySelector<HTMLButtonElement>('th quader-hash-details button')!;
-    expect(button.getAttribute('aria-label')).toBe(`Fingerprint of the key created ${formatTime(DEB_PRIMARY.keyCreatedAt, { part: 'date' })}`);
+    expect(button.getAttribute('aria-label')).toBe(`Fingerprint of the key created ${formatTime(PRIMARY_KEY.keyCreatedAt, { part: 'date' })}`);
     button.focus();
     await settle(r.fixture);
     const card = document.querySelector('quader-detail-popover-panel')!;
-    expect(text(card)).toContain('Fingerprint' + DEB_PRIMARY.fingerprint);
+    expect(text(card)).toContain('Fingerprint' + PRIMARY_KEY.fingerprint);
     expect(card.querySelector('quader-copy-button button')?.getAttribute('aria-label')).toBe('Copy fingerprint');
     button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await settle(r.fixture);
@@ -94,8 +96,8 @@ describe('Debian signing keys panel', () => {
     await expectAccessible(r.root);
   });
 
-  it('R-DEB-015 without manage the list is read-only: no action, no creation, no import', async () => {
-    const { r } = await render([DEB_PRIMARY, NEXT, WITHHELD], false);
+  it('R-UI-290 without manage the list is read-only: no action, no creation, no import', async () => {
+    const { r } = await render([PRIMARY_KEY, NEXT, WITHHELD], false);
     expect(states(r.root)).toEqual(['primary', 'next', 'withheld']);
     expect([...r.root.querySelectorAll('button')].map((b) => text(b)).filter((t) => /Promote|Remove|Reinstate|Confirm|Generate|Import/.test(t))).toEqual([]);
     expect(r.root.querySelector('button[aria-label^="Actions for"]')).toBeNull();
@@ -103,7 +105,7 @@ describe('Debian signing keys panel', () => {
   });
 
   it('R-UI-163 a next and a withheld key put their two actions into the row\'s menu; the primary and a retired key have none', async () => {
-    const { r } = await render([DEB_PRIMARY, NEXT, WITHHELD, RETIRED]);
+    const { r } = await render([PRIMARY_KEY, NEXT, WITHHELD, RETIRED]);
     const menus = [...r.root.querySelectorAll('tbody tr')].map((tr) => tr.querySelector('button[aria-label^="Actions for"]') !== null);
     expect(menus).toEqual([false, true, true, false]);
     expect(r.root.querySelectorAll('td.actions .btn:not(.btn-icon)')).toHaveLength(0);
@@ -112,55 +114,55 @@ describe('Debian signing keys panel', () => {
     await expectAccessible(r.root);
   });
 
-  it('R-DEB-017 generating the next key starts the overlap and says since when both keys sign', async () => {
+  it('R-UI-290 R-DEB-017 under co-sign generating the next key starts the overlap and says since when both keys sign', async () => {
     const { r, fake } = await render();
-    expect(r.root.querySelector('[data-testid="deb-overlap"]')).toBeNull();
+    expect(r.root.querySelector('[data-testid="signing-overlap"]')).toBeNull();
     buttonByText(r.root, 'Generate a next key').click();
     await settle(r.fixture);
     expect(fake.calls).toContain('create:generate');
     expect(states(r.root)).toEqual(['primary', 'next']);
-    expect(text(r.root.querySelector('[data-testid="deb-overlap"]')!)).toContain('Both keys sign since');
-    expect(r.root.querySelector('[data-testid="deb-generate"]')).toBeNull();
+    expect(text(r.root.querySelector('[data-testid="signing-overlap"]')!)).toContain('Both keys sign since');
+    expect(r.root.querySelector('[data-testid="signing-generate"]')).toBeNull();
     expect(text(r.root)).toContain('A next key exists');
   });
 
-  it('R-DEB-015 an imported key is sent once with its passphrase and leaves the form, also when the server refuses it', async () => {
+  it('R-UI-290 an imported key is sent once with its passphrase and leaves the form, also when the server refuses it', async () => {
     const { r, fake } = await render();
     buttonByText(r.root, 'Import a key').click();
     await settle(r.fixture);
-    const secret = r.root.querySelector<HTMLTextAreaElement>('#deb-import-key')!;
-    const pass = r.root.querySelector<HTMLInputElement>('#deb-import-pass')!;
+    const secret = r.root.querySelector<HTMLTextAreaElement>('#signing-import-key')!;
+    const pass = r.root.querySelector<HTMLInputElement>('#signing-import-pass')!;
     expect(pass.type).toBe('password');
     type(secret, '-----BEGIN PGP PRIVATE KEY BLOCK-----\nabc\n-----END PGP PRIVATE KEY BLOCK-----');
     type(pass, 'hunter2');
     await settle(r.fixture);
 
     const sent: unknown[] = [];
-    fake.createSigningKey = async (_ref, body) => {
+    fake.createNext = async (_ref, body) => {
       sent.push(body);
-      throw new ApiError(409, { code: 'deb_key_in_use', detail: 'known' }, null);
+      throw new ApiError(409, { code: 'signing_key_known', detail: 'known' }, null);
     };
     buttonByText(r.root, 'Import as next key').click();
     await settle(r.fixture);
     expect(sent).toEqual([
       { privateKey: '-----BEGIN PGP PRIVATE KEY BLOCK-----\nabc\n-----END PGP PRIVATE KEY BLOCK-----', passphrase: 'hunter2' },
     ]);
-    expect(text(r.root.querySelector('[data-testid="deb-key-error"]')!)).toContain('already known to Quader');
-    expect(r.root.querySelector<HTMLTextAreaElement>('#deb-import-key')!.value).toBe('');
-    expect(r.root.querySelector<HTMLInputElement>('#deb-import-pass')!.value).toBe('');
+    expect(text(r.root.querySelector('[data-testid="signing-key-error"]')!)).toContain('already known to Quader');
+    expect(r.root.querySelector<HTMLTextAreaElement>('#signing-import-key')!.value).toBe('');
+    expect(r.root.querySelector<HTMLInputElement>('#signing-import-pass')!.value).toBe('');
     expect(states(r.root)).toEqual(['primary']);
   });
 
-  it('R-DEB-015 an accepted import becomes the next key and closes the form; an empty passphrase is not sent', async () => {
+  it('R-UI-290 an accepted import becomes the next key and closes the form; an empty passphrase is not sent', async () => {
     const { r, fake } = await render();
     buttonByText(r.root, 'Import a key').click();
     await settle(r.fixture);
     expect((buttonByText(r.root, 'Import as next key') as HTMLButtonElement).disabled).toBe(true);
-    type(r.root.querySelector<HTMLTextAreaElement>('#deb-import-key')!, 'ARMORED');
+    type(r.root.querySelector<HTMLTextAreaElement>('#signing-import-key')!, 'ARMORED');
     await settle(r.fixture);
     const bodies: unknown[] = [];
-    const create = fake.createSigningKey.bind(fake);
-    fake.createSigningKey = (ref, body) => {
+    const create = fake.createNext.bind(fake);
+    fake.createNext = (ref, body) => {
       bodies.push(body);
       return create(ref, body);
     };
@@ -169,11 +171,11 @@ describe('Debian signing keys panel', () => {
     expect(bodies).toEqual([{ privateKey: 'ARMORED' }]);
     expect(states(r.root)).toEqual(['primary', 'next']);
     expect(rows(r.root)[1]!.textContent).toContain('Imported');
-    expect(r.root.querySelector('[data-testid="deb-import"]')).toBeNull();
+    expect(r.root.querySelector('[data-testid="signing-import"]')).toBeNull();
   });
 
-  it('R-DEB-017 promoting the next key asks first, names what the promotion does, and retires the old primary', async () => {
-    const { r, fake, body } = await render([DEB_PRIMARY, NEXT]);
+  it('R-UI-290 promoting the next key asks first, names what the promotion does, and retires the old primary', async () => {
+    const { r, fake, body } = await render([PRIMARY_KEY, NEXT]);
     await chooseFor(r, NEXT, 'Promote');
     expect(text(body)).toContain('its private key is erased');
     expect(text(body)).toContain('fails to update');
@@ -188,8 +190,8 @@ describe('Debian signing keys panel', () => {
     expect(rows(r.root)[0]!.querySelector('th time')?.getAttribute('datetime')).toBe(NEXT.keyCreatedAt);
   });
 
-  it('R-DEB-017 cancelling the dialog changes nothing, and removing the next key retires it', async () => {
-    const { r, fake, body } = await render([DEB_PRIMARY, NEXT]);
+  it('R-UI-290 cancelling the dialog changes nothing, and removing the next key retires it', async () => {
+    const { r, fake, body } = await render([PRIMARY_KEY, NEXT]);
     await chooseFor(r, NEXT, 'Remove');
     buttonByText(body, 'Cancel').click();
     await settle(r.fixture);
@@ -201,19 +203,19 @@ describe('Debian signing keys panel', () => {
     expect(states(r.root)).toEqual(['primary', 'retired']);
   });
 
-  it('R-DEB-032 a withheld key is explained and can be reinstated; a repository without a primary says its builds publish nothing', async () => {
+  it('R-UI-290 R-REPO-080 a withheld key is explained and can be reinstated; a repository without a primary says its builds publish nothing', async () => {
     const { r, fake } = await render([WITHHELD]);
-    expect(r.root.querySelector('[data-testid="deb-withheld-note"]')).not.toBeNull();
-    expect(text(r.root.querySelector('[data-testid="deb-no-primary"]')!)).toContain('builds publish nothing');
+    expect(r.root.querySelector('[data-testid="signing-withheld-note"]')).not.toBeNull();
+    expect(text(r.root.querySelector('[data-testid="signing-no-primary"]')!)).toContain('builds publish nothing');
     await chooseFor(r, WITHHELD, 'Reinstate');
     expect(fake.calls).toContain(`reinstate:${WITHHELD.fingerprint}`);
     expect(states(r.root)).toEqual(['primary']);
-    expect(r.root.querySelector('[data-testid="deb-no-primary"]')).toBeNull();
-    expect(r.root.querySelector('[data-testid="deb-withheld-note"]')).toBeNull();
+    expect(r.root.querySelector('[data-testid="signing-no-primary"]')).toBeNull();
+    expect(r.root.querySelector('[data-testid="signing-withheld-note"]')).toBeNull();
   });
 
-  it('R-DEB-032 confirming the retirement of a withheld key says it cannot be undone and erases the key only after the answer', async () => {
-    const { r, fake, body } = await render([DEB_PRIMARY, WITHHELD]);
+  it('R-UI-290 confirming the retirement of a withheld key says it cannot be undone and erases the key only after the answer', async () => {
+    const { r, fake, body } = await render([PRIMARY_KEY, WITHHELD]);
     await chooseFor(r, WITHHELD, 'Confirm retirement');
     expect(text(body)).toContain('This cannot be undone');
     expect(fake.calls).not.toContain(`retire:${WITHHELD.fingerprint}`);
@@ -223,16 +225,16 @@ describe('Debian signing keys panel', () => {
     expect(states(r.root)).toEqual(['primary', 'retired']);
   });
 
-  it('R-DEB-032 a reinstate the server refuses is shown in words and the list is read again', async () => {
-    const { r, fake } = await render([DEB_PRIMARY, NEXT, WITHHELD]);
-    fake.failure = new ApiError(409, { code: 'deb_key_state', detail: 'x' }, null);
+  it('R-UI-290 a reinstate the server refuses is shown in words and the list is read again', async () => {
+    const { r, fake } = await render([PRIMARY_KEY, NEXT, WITHHELD]);
+    fake.failure = new ApiError(409, { code: 'signing_key_state', detail: 'x' }, null);
     await chooseFor(r, WITHHELD, 'Reinstate');
-    expect(text(r.root.querySelector('[data-testid="deb-key-error"]')!)).toContain('not in a state that allows this');
-    expect(fake.calls.filter((c) => c === 'signingKeys').length).toBe(2);
+    expect(text(r.root.querySelector('[data-testid="signing-key-error"]')!)).toContain('not in a state that allows this');
+    expect(fake.calls.filter((c) => c === 'list').length).toBe(2);
   });
 
-  it('R-DEB-015 R-UI-216 a failed read shows the error with a retry, which keeps it in place while it reads again', async () => {
-    const { r } = await render([DEB_PRIMARY], true, new ApiError(503, { code: 'unavailable', detail: 'down' }, null));
+  it('R-UI-290 R-UI-216 a failed read shows the error with a retry, which keeps it in place while it reads again', async () => {
+    const { r } = await render([PRIMARY_KEY], true, new ApiError(503, { code: 'unavailable', detail: 'down' }, null));
     expect(r.root.querySelector('[role="alert"]')).not.toBeNull();
     expect(rows(r.root)).toEqual([]);
     buttonByText(r.root, 'Retry').click();
@@ -242,12 +244,30 @@ describe('Debian signing keys panel', () => {
     expect(states(r.root)).toEqual(['primary']);
   });
 
-  it('R-DEB-015 the refusals of the key operations have a sentence each; others have none', () => {
+  it('R-API-089 the refusals of the key operations have a sentence each; others have none', () => {
     const e = (code: string) => new ApiError(409, { code, detail: '' }, null);
-    expect(keyErrorText(e('deb_key_in_use'))).toContain('already known');
-    expect(keyErrorText(e('deb_key_unsupported'))).toContain('3072');
-    expect(keyErrorText(e('deb_key_state'))).toContain('Reload');
-    expect(keyErrorText(e('deb_no_next_key'))).toContain('no next key');
+    expect(keyErrorText(e('signing_key_known'))).toContain('already known');
+    expect(keyErrorText(e('signing_key_unsupported'))).toContain('3072');
+    expect(keyErrorText(e('signing_key_state'))).toContain('no next key to promote');
     expect(keyErrorText(e('internal'))).toBeNull();
+  });
+
+  it('R-UI-290 R-RPM-008 under announce the panel says the next key is announced and signs nothing, and since when', async () => {
+    const next = signingKey('B7C1000000000000000000000000000000001122', 'next', { createdAt: '2026-11-05T09:00:00Z' });
+    const { r } = await render([PRIMARY_KEY, next], true, undefined, 'announce');
+    expect(text(r.root)).toContain('signed by its primary key alone');
+    expect(text(r.root)).not.toContain('Both keys sign');
+    const overlap = r.root.querySelector('[data-testid="signing-overlap"]')!;
+    expect(text(overlap)).toContain('The next key is announced since');
+    expect(overlap.querySelector('time')?.getAttribute('datetime')).toBe(next.createdAt);
+    expect(rows(r.root)[1]!.querySelector('.badge')?.getAttribute('title')).toContain('signs nothing');
+    await expectAccessible(r.root);
+  });
+
+  it('R-UI-290 names the key file clients fetch by its address, with a copy action', async () => {
+    const { r } = await render();
+    const file = r.root.querySelector('[data-testid="signing-key-file"]')!;
+    expect(file.querySelector('code')?.textContent).toBe('https://quader.example.net/api/deb/web/deb-local/signing-key.asc');
+    expect(file.querySelector('quader-copy-button button')?.getAttribute('aria-label')).toBe("Copy the key file's address");
   });
 });

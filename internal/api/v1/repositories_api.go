@@ -521,6 +521,9 @@ func (s *Server) ListFormats(w http.ResponseWriter, r *http.Request) {
 		// SignatureKinds are the kinds of the format's signature declaration (R-SIG-002, R-SIG-022): what a version without a signature
 		// names in its details (R-SIG-009); empty for a format without signatures.
 		SignatureKinds []gen.FormatSignatureKind `json:"signatureKinds"`
+		// SigningKeys is Descriptor.SigningKeys: the kind and the rotation of the keys the format's local and virtual repositories sign
+		// their index with (R-REPO-080), so the repository page shows the keys' panel; null for a format that signs no index.
+		SigningKeys *gen.FormatSigningKeys `json:"signingKeys"`
 		// SettingsSchema is the JSON Schema of the format's settings member; null for
 		// a format without settings.
 		SettingsSchema json.RawMessage `json:"settingsSchema"`
@@ -548,6 +551,9 @@ func (s *Server) ListFormats(w http.ResponseWriter, r *http.Request) {
 			x.SettingsSchema = d.SettingsSchema
 		}
 		x.Mirror = mirrorFact(catalog.Default(), string(d.ID))
+		if sk := d.SigningKeys; sk != nil {
+			x.SigningKeys = &gen.FormatSigningKeys{Kind: gen.FormatSigningKeysKind(sk.Kind), Rotation: gen.FormatSigningKeysRotation(sk.Rotation)}
+		}
 		if n := d.Namespaces; n != nil {
 			x.Namespaces = &gen.FormatNamespaces{Kind: gen.FormatNamespacesKind(n.Kind), Separator: n.Separator, Marker: n.Marker, Nested: n.Nested}
 		}

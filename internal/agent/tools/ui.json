@@ -1261,12 +1261,6 @@
    ]
   },
   {
-   "id": "createDebSigningKey",
-   "sources": [
-    "web/src/app/features/repositories/deb-signing-keys.ts"
-   ]
-  },
-  {
    "id": "createExposureRule",
    "sources": [
     "web/src/app/features/endpoints/exposure-rule-editor.html"
@@ -1300,6 +1294,12 @@
    "id": "createMalwareRelease",
    "sources": [
     "web/src/app/features/vulnerabilities/malware-release-dialog.ts"
+   ]
+  },
+  {
+   "id": "createNextSigningKey",
+   "sources": [
+    "web/src/app/features/repositories/repository-signing-keys.ts"
    ]
   },
   {
@@ -1868,9 +1868,9 @@
    ]
   },
   {
-   "id": "promoteDebSigningKey",
+   "id": "promoteSigningKey",
    "sources": [
-    "web/src/app/features/repositories/deb-signing-keys.ts"
+    "web/src/app/features/repositories/repository-signing-keys.ts"
    ]
   },
   {
@@ -2139,15 +2139,15 @@
    ]
   },
   {
-   "id": "retireDebSigningKey",
-   "sources": [
-    "web/src/app/features/repositories/deb-signing-keys.ts"
-   ]
-  },
-  {
    "id": "retireSigningIdentity",
    "sources": [
     "web/src/app/features/settings/signing-identity.ts"
+   ]
+  },
+  {
+   "id": "retireSigningKey",
+   "sources": [
+    "web/src/app/features/repositories/repository-signing-keys.ts"
    ]
   },
   {

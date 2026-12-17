@@ -181,11 +181,11 @@ func (e *venv) remoteDoc(ttl int, fill string) string {
 // that attempt's work done.
 func (e *venv) primaryKey(repo string) {
 	e.t.Helper()
-	keys := "/api/v1/projects/" + project + "/repositories/" + repo + "/deb/signing-keys"
-	if a, cut := e.st.DoSetup(e.r, "POST", keys, e.admin, map[string]any{"generate": true}); !testenv.SetupDone(e.t, a, cut, "deb_key_state") {
+	keys := "/api/v1/projects/" + project + "/repositories/" + repo + "/signing-keys"
+	if a, cut := e.st.DoSetup(e.r, "POST", keys, e.admin, map[string]any{"generate": true}); !testenv.SetupDone(e.t, a, cut, "signing_key_state") {
 		e.t.Fatalf("create the first key of %s: %d %s", repo, a.Status, a.Body)
 	}
-	if a, cut := e.st.DoSetup(e.r, "POST", keys+"/promote", e.admin, nil); !testenv.SetupDone(e.t, a, cut, "deb_no_next_key") {
+	if a, cut := e.st.DoSetup(e.r, "POST", keys+"/promote", e.admin, nil); !testenv.SetupDone(e.t, a, cut, "signing_key_state") {
 		e.t.Fatalf("promote the first key of %s: %d %s", repo, a.Status, a.Body)
 	}
 }

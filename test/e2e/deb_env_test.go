@@ -281,7 +281,7 @@ type debKey struct {
 
 func (fx *debFixture) signingKeys(t testing.TB, key string) []debKey {
 	t.Helper()
-	r := fx.adm.get(repoAPI(key)+"/deb/signing-keys").want(t, "signing keys of "+key, 200)
+	r := fx.adm.get(repoAPI(key)+"/signing-keys").want(t, "signing keys of "+key, 200)
 	var l struct {
 		Keys []debKey `json:"keys"`
 	}

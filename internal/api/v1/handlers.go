@@ -365,8 +365,9 @@ type Options struct {
 	// <<< signing
 
 	// >>> T-17 deb
-	// DebKeys is the data port's signing-key group behind the Debian key operations (deb_keys.go); nil answers them with 503.
-	DebKeys DebKeyStore
+	// SigningKeys is the custody of the signing keys behind the key operations of every format that signs its index (signing_keys.go,
+	// R-API-089); nil answers them with 503.
+	SigningKeys SigningKeyCustody
 	// TerraformKeys is the data port's read of the Terraform signing keys (terraform_keys.go); nil answers it with 503.
 	TerraformKeys TerraformKeyStore
 	// TerraformDocs is the data port's read of a provider version's documentation (terraform_docs.go); nil answers it with 503.

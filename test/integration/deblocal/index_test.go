@@ -419,7 +419,7 @@ func TestR_DEB_016_CoSignedWhileANextKeyExists(t *testing.T) {
 	e := newEnv(t)
 	a := e.mustUpload(e.tokA, "hello_2.10-3_amd64.deb", build(t, "hello", "2.10-3", nil), 201, []string{"stable"})
 	first := e.waitIndex("stable", seqOf(e, a, "stable"))
-	keys := "/api/v1/projects/" + project + "/repositories/" + repo + "/deb/signing-keys"
+	keys := "/api/v1/projects/" + project + "/repositories/" + repo + "/signing-keys"
 	if r := e.st.Do(e.r, "POST", keys, e.tokAdmin, map[string]any{"generate": true}); r.Status/100 != 2 {
 		t.Fatalf("create next = %d %s", r.Status, r.Body)
 	}

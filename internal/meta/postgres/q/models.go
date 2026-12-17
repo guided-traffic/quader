@@ -1022,26 +1022,6 @@ type DebRemoteSignatureEvent struct {
 	WrittenAt pgtype.Timestamptz
 }
 
-type DebSigningKey struct {
-	ID          pgtype.UUID
-	RepoID      int64
-	Fingerprint string
-	Algorithm   int16
-	Bits        int32
-	KeyCreated  pgtype.Timestamptz
-	BoundSince  pgtype.Timestamptz
-	State       string
-	Origin      string
-	PublicKey   string
-	PrivateKey  pgtype.Text
-	CreatedAt   pgtype.Timestamptz
-	CreatedBy   pgtype.UUID
-	PromotedAt  pgtype.Timestamptz
-	WithheldAt  pgtype.Timestamptz
-	RetiredAt   pgtype.Timestamptz
-	RetiredBy   pgtype.UUID
-}
-
 type DebSuite struct {
 	RepoID      int64
 	Suite       string
@@ -2229,6 +2209,30 @@ type Replica struct {
 	HeartbeatAt       pgtype.Timestamptz
 	Runtime           json.RawMessage
 	ObjectStore       json.RawMessage
+}
+
+type RepoSigningKey struct {
+	ID          pgtype.UUID
+	RepoID      int64
+	Format      string
+	Kind        string
+	Fingerprint string
+	KeyName     pgtype.Text
+	Algorithm   int16
+	Bits        int32
+	KeyCreated  pgtype.Timestamptz
+	BoundSince  pgtype.Timestamptz
+	State       string
+	Origin      string
+	PublicKey   string
+	PrivateKey  pgtype.Text
+	CreatedAt   pgtype.Timestamptz
+	CreatedBy   pgtype.UUID
+	PromotedAt  pgtype.Timestamptz
+	PromotedBy  pgtype.UUID
+	WithheldAt  pgtype.Timestamptz
+	RetiredAt   pgtype.Timestamptz
+	RetiredBy   pgtype.UUID
 }
 
 type Repository struct {

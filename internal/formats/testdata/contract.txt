@@ -218,6 +218,7 @@ formats.Descriptor: field NotifyAreas []string
 formats.Descriptor: field Probes []ProbeRoute
 formats.Descriptor: field PropertyPrefix string
 formats.Descriptor: field RemovalJournal string
+formats.Descriptor: field SigningKeys *SigningKeys
 formats.Descriptor: field VerifyAnnouncedDigests bool
 formats.Descriptor: field VersionCanon catalog.VersionCanon
 formats.Descriptor: field VersionFetch VersionFetch
@@ -394,6 +395,8 @@ formats.ItemsEvent: field Packages PackageWriter
 formats.ItemsEvent: field Reason string
 formats.ItemsEvent: field Repo RepoRef
 formats.ItemsRestorer: method OnItemsRestored(context.Context, Tx, ItemsEvent) error
+formats.KeyKind: type string
+formats.KeyRotation: type string
 formats.LeadFillInspector: method LeadsFill(Path) bool
 formats.LeftOutMember: field Cause error
 formats.LeftOutMember: field Held bool
@@ -807,6 +810,8 @@ formats.SignaturePublishers: method Publishers(context.Context, Tx, any, Signatu
 formats.SignatureVerdicts: method CheckAttestations(context.Context, *Request, RepoRef, AttestationCheck) (AttestationAnswer, error)
 formats.SignatureVerdicts: method PublicProvenance(context.Context, RepoRef, []string) (map[string]string, error)
 formats.SignatureVerdicts: method Refuse(context.Context, *Request, RepoRef, string, [32]byte) error
+formats.SigningKeys: field Kind KeyKind
+formats.SigningKeys: field Rotation KeyRotation
 formats.SourceAccess: field AWS AWSKey
 formats.SourceAccess: field Basic *url.Userinfo
 formats.SourceAccess: field Cleartext bool
@@ -1058,6 +1063,7 @@ formats.GuidePublish: value = "publish"
 formats.GuideRepositoryPlaceholder: value = "<repository>"
 formats.GuideTroubleshooting: value = "troubleshooting"
 formats.GuideWhat: value = "what"
+formats.KeyKindOpenPGP: value KeyKind = "openpgp"
 formats.KindArtifact: value = catalog.KindArtifact
 formats.KindMetadata: value = catalog.KindMetadata
 formats.KindOther: value = catalog.KindOther
@@ -1096,6 +1102,8 @@ formats.ResolvedLocal: value ResolutionSource = "local"
 formats.ResolvedNone: value ResolutionSource = "none"
 formats.ResolvedUpstream: value ResolutionSource = "upstream"
 formats.Revalidated: value = (repeated, place 1 of its group)
+formats.RotationAnnounce: value KeyRotation = "announce"
+formats.RotationCoSign: value KeyRotation = "co-sign"
 formats.ServeDebLocal: value = servefacts.DebLocal
 formats.ServeDebRemote: value = servefacts.DebRemote
 formats.ServeMayRevalidate: value = (repeated, place 1 of its group)

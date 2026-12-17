@@ -254,7 +254,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 409 Conflict
 
 <details>
-<summary>122 codes</summary>
+<summary>121 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -287,9 +287,6 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `database_repository_invalid` | **Database repository invalid.** vulnerabilities.images.database.repository names a repository that does not exist, is not of the format oci, or is virtual; every run of vuln-sync-trivy-db fails until it names a local or remote OCI repository, and the database in use stays in force. |
 | `database_repository_off` | **Database repository switched off.** The repository the image scanning's database comes from is disabled; every run of vuln-sync-trivy-db fails until it is enabled, and the database in use stays in force. |
 | `deb_filename_conflict` | **Debian file name conflict.** Another version of the package has the same file name (versions that differ only by their epoch). |
-| `deb_key_in_use` | **Signing key known.** The fingerprint is known to a repository in some state; a key is never imported twice. |
-| `deb_key_state` | **Signing key state.** The operation does not apply to a key in this state. |
-| `deb_no_next_key` | **No next signing key.** The repository has no next signing key to promote. |
 | `deb_version_exists` | **Debian package version exists.** The package, version and architecture are stored with other bytes. A package file is immutable: delete the file first, or upload the changed package under a new version. |
 | `deb_withheld` | **Debian package withheld.** A restore's replay withheld these bytes because their deletion was journaled; an administrator reinstates them first. |
 | `delivered` | **Delivered.** The repository's delivery rules deliver the version, so it is not held for examination and is not discarded. Remove it as any cached item, or block it first. |
@@ -365,6 +362,8 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `signing_identity_not_previous` | **Signing identity not previous.** Only a previous signing identity can be retired. |
 | `signing_identity_pending` | **Signing key pending.** A signing key is pending: upload the certificate the CA issued for its request, or discard it first. |
 | `signing_key_in_use` | **Signing key in use.** The current or the announced signing identity has the same key: retiring this certificate would withdraw nothing. Replace the current identity with one of a new key first. |
+| `signing_key_known` | **Signing key known.** The fingerprint is known to a repository in some state; a key is never imported twice. |
+| `signing_key_state` | **Signing key state.** The operation does not apply to the repository's keys in their state: a next key exists already, there is no next key to promote, or the key is not next or withheld. |
 | `signing_no_pending_key` | **No signing key pending.** No signing key is pending: create a signing key first, then upload the certificate the CA issued for its request. |
 | `support_bundle_collecting` | **Support bundle still collecting.** The support bundle still waits for parts of its replicas; read it again and download it once its state is ready, partial or failed. |
 | `sync_cancelled` | **Sync run cancelled.** An operator cancelled the job of the sync run. It is not counted as a failure of the source; the records written before the cancel stay, and the next run of the ecosystem finishes their alias groups. |
@@ -462,7 +461,6 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `copy_not_supported` | **Copy not supported.** The target repository's format keeps rows of its own beside its files and has no copier yet, so nothing is copied or moved into it; the detail says what the copy would have to write. Publish the package there with the format's client, or copy it into a generic repository. |
 | `deb_invalid_archive` | **Invalid Debian package archive.** The upload is not an ar archive in the layout of deb(5), or a bound of the archive is crossed. |
 | `deb_invalid_control` | **Invalid Debian control file.** The control file breaks the strict syntax Quader copies into its indexes, or a required field is missing or outside its grammar. The detail names the field. |
-| `deb_key_unsupported` | **Unsupported signing key.** The key is not an unprotected or passphrase-protected EdDSALegacy (Ed25519) or RSA key of at least 3072 bits that can sign, has no expiry, was not created in the future and has no signing subkeys. |
 | `deb_member_unverified` | **Debian member unverified.** A remote Debian repository without deb.upstreamKeys cannot be a member of a virtual repository. |
 | `deb_mirror_suites_required` | **Mirror suites required.** A remote Debian repository in mode mirror names the suites to mirror in deb.mirror.suites. |
 | `deb_unsupported_compression` | **Unsupported control archive compression.** The control archive is compressed with a method other than none, gzip, xz or zstd. |
@@ -484,6 +482,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `reserved_property` | **Reserved property.** The key is below a namespace Quader or a format writes (quader., npm., and the like): such a property is shown and never written by a client. The members key and namespace name it; choose a key outside the reserved namespaces. |
 | `signature_invalid` | **Signature invalid.** The posted signature is no OpenPGP signature within the bounds, names no issuer fingerprint, or does not match the content it signs. |
 | `signing_key_mismatch` | **Certificate for another key.** The certificate's public key is not the key of the pending certificate request. |
+| `signing_key_unsupported` | **Unsupported signing key.** The key kind's import rules refuse the key: for an OpenPGP key, it is not an unprotected or passphrase-protected EdDSALegacy (Ed25519) or RSA key of at least 3072 bits that can sign, has no expiry, was not created in the future and has no signing subkeys. |
 | `status_not_settable` | **Status not settable.** The status resolved is set by Quader only. |
 | `subject_or_email_required` | **Address or subject required.** The provider has a public issuer, where anyone chooses a username: its first sign-in claims a pending link only by a verified address equal to the user's. Give the user's e-mail address, or the subject of the identity, which links it at once. |
 | `target_path_fixed` | **Target path fixed.** A copy into a repository of the source's own format takes each version at its own path, which the format's layout names; leave target.path out or name the source's path. A version is renamed only where its format can rename it. |

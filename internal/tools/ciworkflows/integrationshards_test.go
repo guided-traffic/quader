@@ -170,10 +170,10 @@ func TestEveryIntegrationPackageRunsInExactlyOneShard(t *testing.T) {
 
 // A format's integration areas carry the suffix of their class (<format>local, <format>remote, <format>virtual): three areas that the
 // shard plan (Q-ARCH-1219) weighs and places on their own, where one area for all of a format's classes is one heavy package that no
-// shard can take without becoming the longest. The single areas of npm, NuGet and OCI and Debian's debkeys are older than the rule.
+// shard can take without becoming the longest. The single areas of npm, NuGet and OCI are older than the rule.
 func TestAFormatsIntegrationAreasCarryTheSuffixes(t *testing.T) {
 	t.Parallel()
-	older := map[string]bool{"npm": true, "nuget": true, "oci": true, "debkeys": true}
+	older := map[string]bool{"npm": true, "nuget": true, "oci": true}
 	ids := registeredFormats(t)
 	entries, err := os.ReadDir(filepath.Join(repoRoot, "test", "integration"))
 	if err != nil {

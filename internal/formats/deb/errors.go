@@ -14,11 +14,10 @@ import (
 //	403  deb_members_unreadable, not_allowed_in_repository (a remote's delivery rules, with Cache-Control: no-store; R-DEB-036)
 //	404  deb_not_in_release, deb_no_upstream_keys
 //	405  no_deploy_target
-//	409  deb_version_exists, deb_filename_conflict, deb_withheld, generated_item, deb_no_next_key, deb_key_in_use, deb_key_state,
-//	     reindex_running
+//	409  deb_version_exists, deb_filename_conflict, deb_withheld, generated_item, reindex_running
 //	413  payload_too_large (the bound of R-DEB-034; Q-DEB-44)
-//	422  deb_invalid_archive, deb_invalid_control, deb_unsupported_compression, deb_key_unsupported, deb_upstream_keys_required,
-//	     deb_member_unverified, deb_mirror_suites_required
+//	422  deb_invalid_archive, deb_invalid_control, deb_unsupported_compression, deb_upstream_keys_required, deb_member_unverified,
+//	     deb_mirror_suites_required
 //	501  deb_not_implemented
 //	502  deb_upstream_signature_invalid, deb_release_invalid, deb_index_mismatch, upstream_integrity_mismatch, upstream_digest_missing
 //	503  shadow_check_unavailable

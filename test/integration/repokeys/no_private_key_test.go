@@ -1,6 +1,6 @@
 //go:build integration
 
-package debkeys
+package repokeys
 
 import (
 	"net/http"

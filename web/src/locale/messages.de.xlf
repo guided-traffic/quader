@@ -5175,40 +5175,40 @@
         <target>Zurückgehaltenes Debian-Paket wieder eingesetzt</target>
       </segment>
     </unit>
-    <unit id="audit.action.deb.signing_key.created">
+    <unit id="audit.action.repository.signing_key.created">
       <notes>
         <note category="location">src/app/features/audit/audit-labels.ts:221</note>
       </notes>
       <segment>
-        <source>Debian signing key created</source>
-        <target>Debian-Signaturschlüssel angelegt</target>
+        <source>Repository signing key created</source>
+        <target>Repository-Signaturschlüssel angelegt</target>
       </segment>
     </unit>
-    <unit id="audit.action.deb.signing_key.promoted">
+    <unit id="audit.action.repository.signing_key.promoted">
       <notes>
         <note category="location">src/app/features/audit/audit-labels.ts:223</note>
       </notes>
       <segment>
-        <source>Debian signing key promoted to primary</source>
-        <target>Debian-Signaturschlüssel zum primären hochgestuft</target>
+        <source>Repository signing key promoted to primary</source>
+        <target>Repository-Signaturschlüssel zum primären hochgestuft</target>
       </segment>
     </unit>
-    <unit id="audit.action.deb.signing_key.reinstated">
+    <unit id="audit.action.repository.signing_key.reinstated">
       <notes>
         <note category="location">src/app/features/audit/audit-labels.ts:225</note>
       </notes>
       <segment>
-        <source>Debian signing key reinstated</source>
-        <target>Debian-Signaturschlüssel wieder eingesetzt</target>
+        <source>Repository signing key reinstated</source>
+        <target>Repository-Signaturschlüssel wieder eingesetzt</target>
       </segment>
     </unit>
-    <unit id="audit.action.deb.signing_key.retired">
+    <unit id="audit.action.repository.signing_key.retired">
       <notes>
         <note category="location">src/app/features/audit/audit-labels.ts:227</note>
       </notes>
       <segment>
-        <source>Debian signing key retired</source>
-        <target>Debian-Signaturschlüssel außer Dienst gestellt</target>
+        <source>Repository signing key retired</source>
+        <target>Repository-Signaturschlüssel außer Dienst gestellt</target>
       </segment>
     </unit>
     <unit id="audit.action.deb.upstream_signature_invalid">
@@ -25293,8 +25293,8 @@
     <unit id="repo.col.class">
       <notes>
         <note category="location">src/app/features/guides/guide-format.ts:167</note>
-        <note category="location">src/app/features/repositories/repository-detail.html:130,131</note>
-        <note category="location">src/app/features/repositories/repository-detail.html:707,708</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:133,134</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:718,719</note>
         <note category="location">src/app/features/repositories/repository-list.html:70,71</note>
         <note category="location">src/app/features/repositories/repository-list.html:74</note>
         <note category="location">src/app/features/repositories/repository-list.ts:365</note>
@@ -37358,7 +37358,7 @@
         <note category="location">src/app/features/projects/project-storage-quota.ts:108</note>
         <note category="location">src/app/features/repositories/remote-cache.ts:450</note>
         <note category="location">src/app/features/repositories/repository-delivery.ts:212</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:707</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:718</note>
         <note category="location">src/app/features/repositories/repository-download-links.ts:131</note>
         <note category="location">src/app/features/repositories/repository-malware.ts:103</note>
         <note category="location">src/app/features/repositories/repository-names.ts:297</note>
@@ -38850,9 +38850,9 @@
         <note category="location">src/app/features/repositories/conflict-fields.ts:67</note>
         <note category="location">src/app/features/repositories/repository-create.html:101,103</note>
         <note category="location">src/app/features/repositories/repository-create.ts:650</note>
-        <note category="location">src/app/features/repositories/repository-detail.html:222,224</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:967</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:997</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:230,232</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:978</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1008</note>
       </notes>
       <segment>
         <source>Description (optional)</source>
@@ -38864,9 +38864,9 @@
         <note category="location">src/app/features/repositories/conflict-fields.ts:69</note>
         <note category="location">src/app/features/repositories/repository-create.html:200,201</note>
         <note category="location">src/app/features/repositories/repository-create.ts:652</note>
-        <note category="location">src/app/features/repositories/repository-detail.html:639,640</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:977</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:999</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:647,648</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:988</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1010</note>
       </notes>
       <segment>
         <source>Administrator notes</source>
@@ -38877,7 +38877,7 @@
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:71</note>
         <note category="location">src/app/features/repositories/repository-create.ts:654</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1001</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1012</note>
         <note category="location">src/app/features/repositories/repository-fields.ts:48,50</note>
       </notes>
       <segment>
@@ -38889,7 +38889,7 @@
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:73</note>
         <note category="location">src/app/features/repositories/repository-create.ts:656</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1003</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1014</note>
         <note category="location">src/app/features/repositories/repository-fields.ts:66,68</note>
       </notes>
       <segment>
@@ -38901,7 +38901,7 @@
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:75</note>
         <note category="location">src/app/features/repositories/repository-create.ts:658</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1005</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1016</note>
         <note category="location">src/app/features/repositories/repository-fields.ts:109,111</note>
       </notes>
       <segment>
@@ -38957,7 +38957,7 @@
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:88</note>
         <note category="location">src/app/features/repositories/repository-create.ts:419</note>
-        <note category="location">src/app/features/repositories/repository-detail.html:310,311</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:318,319</note>
         <note category="location">src/app/features/repositories/repository-set-create.ts:235</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:98</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:221,223</note>
@@ -39012,7 +39012,7 @@
     <unit id="upstream.hosts">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:96</note>
-        <note category="location">src/app/features/repositories/repository-detail.html:314,316</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:322,324</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:102</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:444,445</note>
         <note category="location">src/app/features/upstream/registry-preset-dialog.ts:76,77</note>
@@ -39060,7 +39060,7 @@
     <unit id="upstream.offline">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:106</note>
-        <note category="location">src/app/features/repositories/repository-detail.html:333,335</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:341,343</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:113</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:846,848</note>
       </notes>
@@ -42133,7 +42133,7 @@
     <unit id="repo.deleting">
       <notes>
         <note category="location">src/app/features/repositories/content/repository-content.html:268,269</note>
-        <note category="location">src/app/features/repositories/repository-detail.html:820,821</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:831,832</note>
         <note category="location">src/app/features/repositories/repository-list.html:271,272</note>
       </notes>
       <segment>
@@ -42153,7 +42153,7 @@
     <unit id="repo.loading.repository">
       <notes>
         <note category="location">src/app/features/repositories/content/repository-content.html:313,315</note>
-        <note category="location">src/app/features/repositories/repository-detail.html:122,123</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:125,126</note>
       </notes>
       <segment>
         <source>Loading the repository.</source>
@@ -43205,555 +43205,6 @@
       <segment>
         <source>The rebuild was requested.</source>
         <target>Der Neubau wurde angefordert.</target>
-      </segment>
-    </unit>
-    <unit id="deb.key.state.primary">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:29</note>
-      </notes>
-      <segment>
-        <source>Primary</source>
-        <target>Primär</target>
-      </segment>
-    </unit>
-    <unit id="deb.key.state.next">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:31</note>
-      </notes>
-      <segment>
-        <source>Next</source>
-        <target>Nächster</target>
-      </segment>
-    </unit>
-    <unit id="deb.key.state.withheld">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:33</note>
-      </notes>
-      <segment>
-        <source>Withheld</source>
-        <target>Zurückgehalten</target>
-      </segment>
-    </unit>
-    <unit id="deb.key.state.retired">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:35</note>
-      </notes>
-      <segment>
-        <source>Retired</source>
-        <target>Außer Dienst</target>
-      </segment>
-    </unit>
-    <unit id="deb.key.state.primary.text">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:42</note>
-      </notes>
-      <segment>
-        <source>Signs every index and is served to clients.</source>
-        <target>Signiert jeden Index und wird an Clients ausgeliefert.</target>
-      </segment>
-    </unit>
-    <unit id="deb.key.state.next.text">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:44</note>
-      </notes>
-      <segment>
-        <source>Co-signs every index and is served to clients, until it is promoted or removed.</source>
-        <target>Signiert jeden Index mit und wird an Clients ausgeliefert, bis er hochgestuft oder entfernt wird.</target>
-      </segment>
-    </unit>
-    <unit id="deb.key.state.withheld.text">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:46</note>
-      </notes>
-      <segment>
-        <source>A restore withheld this key. It neither signs nor is served; its private key is kept until you confirm the retirement or reinstate it.</source>
-        <target>Eine Wiederherstellung hat diesen Schlüssel zurückgehalten. Er signiert nicht und wird nicht ausgeliefert; sein privater Schlüssel bleibt erhalten, bis Sie die Außerdienststellung bestätigen oder ihn wieder einsetzen.</target>
-      </segment>
-    </unit>
-    <unit id="deb.key.state.retired.text">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:48</note>
-      </notes>
-      <segment>
-        <source>Neither signs nor is served; its private key is erased. The certificate stays as the record of what signed.</source>
-        <target>Signiert nicht und wird nicht ausgeliefert; sein privater Schlüssel ist gelöscht. Das Zertifikat bleibt als Nachweis, was signiert hat.</target>
-      </segment>
-    </unit>
-    <unit id="deb.key.err.in-use">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:56</note>
-      </notes>
-      <segment>
-        <source>This key is already known to Quader, in this or another repository, in some state. A retired or withheld key cannot come back by import.</source>
-        <target>Quader kennt diesen Schlüssel bereits, in diesem oder einem anderen Repository, in irgendeinem Zustand. Ein außer Dienst gestellter oder zurückgehaltener Schlüssel kann nicht per Import zurückkehren.</target>
-      </segment>
-    </unit>
-    <unit id="deb.key.err.unsupported">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:58</note>
-      </notes>
-      <segment>
-        <source>Quader cannot use this key. It needs an EdDSALegacy (Ed25519) or RSA primary key of at least 3072 bits that can sign, is not revoked, has no expiry, was not created in the future and has no signing subkeys.</source>
-        <target>Quader kann diesen Schlüssel nicht verwenden. Er braucht einen primären EdDSALegacy-Schlüssel (Ed25519) oder RSA-Schlüssel mit mindestens 3072 Bit, der signieren kann, nicht widerrufen ist, kein Ablaufdatum hat, nicht in der Zukunft erstellt wurde und keine Signatur-Unterschlüssel hat.</target>
-      </segment>
-    </unit>
-    <unit id="deb.key.err.state">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:60</note>
-      </notes>
-      <segment>
-        <source>The key is not in a state that allows this. Reload the list and try again.</source>
-        <target>Der Schlüssel ist nicht in einem Zustand, der das erlaubt. Laden Sie die Liste neu und versuchen Sie es erneut.</target>
-      </segment>
-    </unit>
-    <unit id="deb.key.err.no-next">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:62</note>
-      </notes>
-      <segment>
-        <source>There is no next key to promote.</source>
-        <target>Es gibt keinen nächsten Schlüssel zum Hochstufen.</target>
-      </segment>
-    </unit>
-    <unit id="deb.keys.heading">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:81,82</note>
-      </notes>
-      <segment>
-        <source>Signing keys</source>
-        <target>Signaturschlüssel</target>
-      </segment>
-    </unit>
-    <unit id="deb.keys.intro">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:83,86</note>
-      </notes>
-      <segment>
-        <source> Every index of this repository is signed. Clients trust the key through the key file the setup snippet installs. To change the key without breaking clients, create a next key, let the clients replace their key file while both keys sign, then promote the next key. </source>
-        <target>Jeder Index dieses Repositorys ist signiert. Clients vertrauen dem Schlüssel über die Schlüsseldatei, die der Einrichtungs-Befehl installiert. Um den Schlüssel zu wechseln, ohne Clients zu brechen, erstellen Sie einen nächsten Schlüssel, lassen die Clients ihre Schlüsseldatei ersetzen, während beide Schlüssel signieren, und stufen den nächsten Schlüssel dann hoch.</target>
-      </segment>
-    </unit>
-    <unit id="deb.keys.no-primary">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:95,97</note>
-      </notes>
-      <segment>
-        <source> This repository has no primary key, so its builds publish nothing and the last published indexes stay served. Reinstate a withheld key, or create a next key and promote it. </source>
-        <target>Dieses Repository hat keinen primären Schlüssel, deshalb veröffentlichen seine Builds nichts und die zuletzt veröffentlichten Indizes bleiben im Umlauf. Setzen Sie einen zurückgehaltenen Schlüssel wieder ein oder erstellen Sie einen nächsten Schlüssel und stufen Sie ihn hoch.</target>
-      </segment>
-    </unit>
-    <unit id="deb.keys.withheld-note">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:104,106</note>
-      </notes>
-      <segment>
-        <source> A restore withheld a key because the journal records its retirement. Confirm the retirement to erase the private key, or reinstate the key if the entry is wrong. </source>
-        <target>Eine Wiederherstellung hat einen Schlüssel zurückgehalten, weil das Journal seine Außerdienststellung verzeichnet. Bestätigen Sie die Außerdienststellung, um den privaten Schlüssel zu löschen, oder setzen Sie den Schlüssel wieder ein, wenn der Eintrag falsch ist.</target>
-      </segment>
-    </unit>
-    <unit id="deb.keys.overlap">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:111</note>
-      </notes>
-      <segment>
-        <source>Both keys sign since</source>
-        <target>Beide Schlüssel signieren seit</target>
-      </segment>
-    </unit>
-    <unit id="deb.keys.overlap-hint">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:111,115</note>
-      </notes>
-      <segment>
-        <source>Quader cannot know which clients replaced their key file. A client that holds only the old key fails to update after the promotion.</source>
-        <target>Quader kann nicht wissen, welche Clients ihre Schlüsseldatei ersetzt haben. Ein Client, der nur den alten Schlüssel hat, kann sich nach dem Hochstufen nicht mehr aktualisieren.</target>
-      </segment>
-    </unit>
-    <unit id="deb.keys.promote">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:155,156</note>
-      </notes>
-      <segment>
-        <source>Promote</source>
-        <target>Hochstufen</target>
-      </segment>
-    </unit>
-    <unit id="deb.keys.remove">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:156,157</note>
-      </notes>
-      <segment>
-        <source>Remove</source>
-        <target>Entfernen</target>
-      </segment>
-    </unit>
-    <unit id="deb.keys.reinstate">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:158,159</note>
-      </notes>
-      <segment>
-        <source>Reinstate</source>
-        <target>Wieder einsetzen</target>
-      </segment>
-    </unit>
-    <unit id="deb.keys.confirm-retirement">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:159,161</note>
-      </notes>
-      <segment>
-        <source>Confirm retirement</source>
-        <target>Außerdienststellung bestätigen</target>
-      </segment>
-    </unit>
-    <unit id="deb.keys.next.heading">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:180,182</note>
-      </notes>
-      <segment>
-        <source>Next key</source>
-        <target>Nächster Schlüssel</target>
-      </segment>
-    </unit>
-    <unit id="deb.keys.next.exists">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:183,185</note>
-      </notes>
-      <segment>
-        <source> A next key exists. Promote it or remove it before you create another. </source>
-        <target>Ein nächster Schlüssel existiert. Stufen Sie ihn hoch oder entfernen Sie ihn, bevor Sie einen weiteren erstellen.</target>
-      </segment>
-    </unit>
-    <unit id="deb.keys.next.intro">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:187,189</note>
-      </notes>
-      <segment>
-        <source> Creating a next key starts the overlap: from the next build both keys sign every index. </source>
-        <target>Ein nächster Schlüssel beginnt die Überlappung: ab dem nächsten Build signieren beide Schlüssel jeden Index.</target>
-      </segment>
-    </unit>
-    <unit id="deb.keys.generate">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:191,192</note>
-      </notes>
-      <segment>
-        <source> Generate a next key </source>
-        <target>Nächsten Schlüssel erzeugen</target>
-      </segment>
-    </unit>
-    <unit id="deb.keys.import">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:194,195</note>
-      </notes>
-      <segment>
-        <source> Import a key </source>
-        <target>Schlüssel importieren</target>
-      </segment>
-    </unit>
-    <unit id="deb.keys.import.key">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:201,202</note>
-      </notes>
-      <segment>
-        <source>Armored secret key</source>
-        <target>Geheimer Schlüssel (ASCII-Armor)</target>
-      </segment>
-    </unit>
-    <unit id="deb.keys.import.hint">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:213,214</note>
-      </notes>
-      <segment>
-        <source> For an archive whose clients already trust a key. It is sent once over this connection and sealed on the server; it is never shown again. </source>
-        <target>Für ein Archiv, dessen Clients einem Schlüssel bereits vertrauen. Er wird einmal über diese Verbindung gesendet und auf dem Server versiegelt; er wird nie wieder angezeigt.</target>
-      </segment>
-    </unit>
-    <unit id="deb.keys.import.pass">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:218,220</note>
-      </notes>
-      <segment>
-        <source>Passphrase</source>
-        <target>Passphrase</target>
-      </segment>
-    </unit>
-    <unit id="deb.keys.import.pass-hint">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:229,230</note>
-      </notes>
-      <segment>
-        <source> Only if the key is protected. It is used once and never stored. </source>
-        <target>Nur wenn der Schlüssel geschützt ist. Sie wird einmal verwendet und nie gespeichert.</target>
-      </segment>
-    </unit>
-    <unit id="deb.keys.import.submit">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:233,234</note>
-      </notes>
-      <segment>
-        <source> Import as next key </source>
-        <target>Als nächsten Schlüssel importieren</target>
-      </segment>
-    </unit>
-    <unit id="deb.keys.loading">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:241,243</note>
-      </notes>
-      <segment>
-        <source>Loading the keys.</source>
-        <target>Die Schlüssel werden geladen.</target>
-      </segment>
-    </unit>
-    <unit id="deb.keys.certificate">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:296</note>
-      </notes>
-      <segment>
-        <source>Public certificate</source>
-        <target>Öffentliches Zertifikat</target>
-      </segment>
-    </unit>
-    <unit id="deb.keys.copy-certificate">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:297</note>
-      </notes>
-      <segment>
-        <source>Copy public certificate</source>
-        <target>Öffentliches Zertifikat kopieren</target>
-      </segment>
-    </unit>
-    <unit id="deb.keys.origin.imported">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:302</note>
-      </notes>
-      <segment>
-        <source>Imported</source>
-        <target>Importiert</target>
-      </segment>
-    </unit>
-    <unit id="deb.keys.origin.generated">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:303</note>
-      </notes>
-      <segment>
-        <source>Generated</source>
-        <target>Erzeugt</target>
-      </segment>
-    </unit>
-    <unit id="deb.keys.caption">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:304</note>
-      </notes>
-      <segment>
-        <source>Signing keys of this repository</source>
-        <target>Signaturschlüssel dieses Repositorys</target>
-      </segment>
-    </unit>
-    <unit id="deb.keys.col.created">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:306</note>
-      </notes>
-      <segment>
-        <source>Key created</source>
-        <target>Schlüssel erstellt</target>
-      </segment>
-    </unit>
-    <unit id="deb.keys.col.state">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:307</note>
-      </notes>
-      <segment>
-        <source>State</source>
-        <target>Zustand</target>
-      </segment>
-    </unit>
-    <unit id="deb.keys.col.type">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:308</note>
-      </notes>
-      <segment>
-        <source>Type</source>
-        <target>Typ</target>
-      </segment>
-    </unit>
-    <unit id="deb.keys.col.origin">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:309</note>
-      </notes>
-      <segment>
-        <source>Origin</source>
-        <target>Herkunft</target>
-      </segment>
-    </unit>
-    <unit id="deb.keys.col.since">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:310</note>
-      </notes>
-      <segment>
-        <source>In this state since</source>
-        <target>In diesem Zustand seit</target>
-      </segment>
-    </unit>
-    <unit id="deb.keys.col.actions">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:312</note>
-      </notes>
-      <segment>
-        <source>Actions</source>
-        <target>Aktionen</target>
-      </segment>
-    </unit>
-    <unit id="deb.keys.actions-of">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:345</note>
-      </notes>
-      <segment>
-        <source>Actions for the key created <ph id="0" equiv="date" disp="keyDate(k)"/></source>
-        <target>Aktionen für den am <ph id="0" equiv="date" disp="keyDate(k)"/> erstellten Schlüssel</target>
-      </segment>
-    </unit>
-    <unit id="deb.keys.fingerprints-of">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:354</note>
-      </notes>
-      <segment>
-        <source>Fingerprint of the key created <ph id="0" equiv="date" disp="keyDate(k)"/></source>
-        <target>Fingerabdruck des am <ph id="0" equiv="date" disp="keyDate(k)"/> erstellten Schlüssels</target>
-      </segment>
-    </unit>
-    <unit id="deb.keys.done.created">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:407</note>
-      </notes>
-      <segment>
-        <source>The next key was created. Both keys sign from the next build.</source>
-        <target>Der nächste Schlüssel wurde erstellt. Ab dem nächsten Build signieren beide Schlüssel.</target>
-      </segment>
-    </unit>
-    <unit id="deb.keys.done.imported">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:417</note>
-      </notes>
-      <segment>
-        <source>The key was imported as the next key. Both keys sign from the next build.</source>
-        <target>Der Schlüssel wurde als nächster Schlüssel importiert. Ab dem nächsten Build signieren beide Schlüssel.</target>
-      </segment>
-    </unit>
-    <unit id="deb.keys.promote.title">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:428</note>
-      </notes>
-      <segment>
-        <source>Promote the next key</source>
-        <target>Nächsten Schlüssel hochstufen</target>
-      </segment>
-    </unit>
-    <unit id="deb.keys.promote.line1">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:430</note>
-      </notes>
-      <segment>
-        <source>The next key, created <ph id="0" equiv="date" disp="keyDate(k)"/>, becomes the primary key. The old primary key is retired: it stops signing, leaves the key file clients fetch and its private key is erased.</source>
-        <target>Der nächste Schlüssel, erstellt am <ph id="0" equiv="date" disp="keyDate(k)"/>, wird zum primären Schlüssel. Der alte primäre Schlüssel wird außer Dienst gestellt: Er signiert nicht mehr, verschwindet aus der Schlüsseldatei, die Clients abrufen, und sein privater Schlüssel wird gelöscht.</target>
-      </segment>
-    </unit>
-    <unit id="deb.keys.promote.line2">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:431</note>
-      </notes>
-      <segment>
-        <source>A client that never replaced its key file fails to update from then on.</source>
-        <target>Ein Client, der seine Schlüsseldatei nie ersetzt hat, kann sich danach nicht mehr aktualisieren.</target>
-      </segment>
-    </unit>
-    <unit id="deb.keys.promote.confirm">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:433</note>
-      </notes>
-      <segment>
-        <source>Promote</source>
-        <target>Hochstufen</target>
-      </segment>
-    </unit>
-    <unit id="deb.keys.done.promoted">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:438</note>
-      </notes>
-      <segment>
-        <source>The key was promoted.</source>
-        <target>Der Schlüssel wurde hochgestuft.</target>
-      </segment>
-    </unit>
-    <unit id="deb.keys.confirm.title">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:448</note>
-      </notes>
-      <segment>
-        <source>Confirm the retirement of the key</source>
-        <target>Außerdienststellung des Schlüssels bestätigen</target>
-      </segment>
-    </unit>
-    <unit id="deb.keys.remove.title">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:449</note>
-      </notes>
-      <segment>
-        <source>Remove the next key</source>
-        <target>Nächsten Schlüssel entfernen</target>
-      </segment>
-    </unit>
-    <unit id="deb.keys.confirm.line1">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:452</note>
-      </notes>
-      <segment>
-        <source>The key created <ph id="0" equiv="date" disp="keyDate(k)"/> is retired and its private key is erased. This cannot be undone.</source>
-        <target>Der am <ph id="0" equiv="date" disp="keyDate(k)"/> erstellte Schlüssel wird außer Dienst gestellt und sein privater Schlüssel gelöscht. Das lässt sich nicht rückgängig machen.</target>
-      </segment>
-    </unit>
-    <unit id="deb.keys.remove.line1">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:453</note>
-      </notes>
-      <segment>
-        <source>The next key, created <ph id="0" equiv="date" disp="keyDate(k)"/>, stops signing and leaves the key file clients fetch. Its private key is erased and the key cannot be imported again.</source>
-        <target>Der nächste Schlüssel, erstellt am <ph id="0" equiv="date" disp="keyDate(k)"/>, signiert nicht mehr und verschwindet aus der Schlüsseldatei, die Clients abrufen. Sein privater Schlüssel wird gelöscht und der Schlüssel kann nicht erneut importiert werden.</target>
-      </segment>
-    </unit>
-    <unit id="deb.keys.confirm.confirm">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:456</note>
-      </notes>
-      <segment>
-        <source>Retire the key</source>
-        <target>Schlüssel außer Dienst stellen</target>
-      </segment>
-    </unit>
-    <unit id="deb.keys.remove.confirm">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:457</note>
-      </notes>
-      <segment>
-        <source>Remove the key</source>
-        <target>Schlüssel entfernen</target>
-      </segment>
-    </unit>
-    <unit id="deb.keys.done.retired">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:462</note>
-      </notes>
-      <segment>
-        <source>The key was retired.</source>
-        <target>Der Schlüssel wurde außer Dienst gestellt.</target>
-      </segment>
-    </unit>
-    <unit id="deb.keys.done.reinstated">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:470</note>
-      </notes>
-      <segment>
-        <source>The key was reinstated.</source>
-        <target>Der Schlüssel wurde wieder eingesetzt.</target>
       </segment>
     </unit>
     <unit id="deb.upstream-keys.remove">
@@ -46525,9 +45976,9 @@
       <notes>
         <note category="location">src/app/features/repositories/mirror-settings.ts:46</note>
         <note category="location">src/app/features/repositories/repository-create.html:216,217</note>
-        <note category="location">src/app/features/repositories/repository-detail.html:144</note>
-        <note category="location">src/app/features/repositories/repository-detail.html:381</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:971</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:147</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:389</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:982</note>
       </notes>
       <segment>
         <source>Mirror</source>
@@ -47992,7 +47443,7 @@
       <notes>
         <note category="location">src/app/features/repositories/remote-cache.ts:50,51</note>
         <note category="location">src/app/features/repositories/remote-cache.ts:247,248</note>
-        <note category="location">src/app/features/repositories/repository-detail.html:761,762</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:772,773</note>
       </notes>
       <segment>
         <source>Advanced</source>
@@ -48791,7 +48242,7 @@
         <note category="location">src/app/features/repositories/repository-create.html:72,74</note>
         <note category="location">src/app/features/repositories/repository-create.ts:416</note>
         <note category="location">src/app/features/repositories/repository-create.ts:648</note>
-        <note category="location">src/app/features/repositories/repository-detail.html:217,218</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:225,226</note>
       </notes>
       <segment>
         <source>Key</source>
@@ -48858,7 +48309,7 @@
       <notes>
         <note category="location">src/app/features/repositories/repository-create.html:156,157</note>
         <note category="location">src/app/features/repositories/repository-create.ts:660</note>
-        <note category="location">src/app/features/repositories/repository-detail.html:362,363</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:370,371</note>
       </notes>
       <segment>
         <source>Members</source>
@@ -48923,8 +48374,8 @@
     <unit id="repo.group.access">
       <notes>
         <note category="location">src/app/features/repositories/repository-create.html:211,212</note>
-        <note category="location">src/app/features/repositories/repository-detail.html:506,507</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:975</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:514,515</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:986</note>
       </notes>
       <segment>
         <source>Access details</source>
@@ -48973,7 +48424,7 @@
     <unit id="repo.api.function-hint">
       <notes>
         <note category="location">src/app/features/repositories/repository-create.html:259,262</note>
-        <note category="location">src/app/features/repositories/repository-detail.html:746,748</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:757,759</note>
       </notes>
       <segment>
         <source><pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code&gt;" dispEnd="&lt;/code&gt;">quader_curl</pc> is the function of the manual&apos;s Personal access tokens: it hands curl the token from <pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code&gt;" dispEnd="&lt;/code&gt;">QUADER_TOKEN</pc> on standard input, so no process list shows it. </source>
@@ -49087,7 +48538,7 @@
     <unit id="repo.detail.api.copy-request">
       <notes>
         <note category="location">src/app/features/repositories/repository-create.ts:457</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:888</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:899</note>
         <note category="location">src/app/features/repositories/repository-set-create.ts:300</note>
       </notes>
       <segment>
@@ -49271,7 +48722,7 @@
     </unit>
     <unit id="repo.tab.deb-keys">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:50,51</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:51,52</note>
       </notes>
       <segment>
         <source>Signing keys</source>
@@ -49280,7 +48731,7 @@
     </unit>
     <unit id="repo.settings.deb-keys-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:52,53</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:53,54</note>
       </notes>
       <segment>
         <source>The keys that sign the repository&apos;s indexes.</source>
@@ -49289,7 +48740,7 @@
     </unit>
     <unit id="repo.settings.deb-index">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:62</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:65</note>
       </notes>
       <segment>
         <source>Indexes</source>
@@ -49298,7 +48749,7 @@
     </unit>
     <unit id="repo.settings.deb-index-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:63,64</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:66,67</note>
       </notes>
       <segment>
         <source>The state of each suite&apos;s indexes, and a rebuild.</source>
@@ -49307,7 +48758,7 @@
     </unit>
     <unit id="repo.settings.reindex">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:78,80</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:81,83</note>
       </notes>
       <segment>
         <source>Package metadata</source>
@@ -49316,7 +48767,7 @@
     </unit>
     <unit id="repo.tab.ansible-imports">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:90,91</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:93,94</note>
       </notes>
       <segment>
         <source>Import tasks</source>
@@ -49325,7 +48776,7 @@
     </unit>
     <unit id="repo.settings.imports-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:92,93</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:95,96</note>
       </notes>
       <segment>
         <source>The imports of published collections and their logs.</source>
@@ -49334,7 +48785,7 @@
     </unit>
     <unit id="repo.tab.ansible-tombstones">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:104,105</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:107,108</note>
       </notes>
       <segment>
         <source>Tombstones</source>
@@ -49343,7 +48794,7 @@
     </unit>
     <unit id="repo.settings.tombstones-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:106,107</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:109,110</note>
       </notes>
       <segment>
         <source>Deleted collection versions whose names stay taken.</source>
@@ -49352,7 +48803,7 @@
     </unit>
     <unit id="repo.detail.consumer">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:127,129</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:130,132</note>
       </notes>
       <segment>
         <source> You may use this repository but not read or change its configuration. </source>
@@ -49361,8 +48812,8 @@
     </unit>
     <unit id="repo.col.format">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:132,133</note>
-        <note category="location">src/app/features/repositories/repository-detail.html:709,710</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:135,136</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:720,721</note>
         <note category="location">src/app/features/repositories/repository-list.html:57,58</note>
         <note category="location">src/app/features/repositories/repository-list.html:61</note>
         <note category="location">src/app/features/repositories/repository-list.ts:363</note>
@@ -49374,7 +48825,7 @@
     </unit>
     <unit id="repo.field.description">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:134,135</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:137,138</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -49383,7 +48834,7 @@
     </unit>
     <unit id="repo.consumer.mirror-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:145,147</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:148,150</note>
       </notes>
       <segment>
         <source>The state of the background passes, and a pass on request.</source>
@@ -49392,7 +48843,7 @@
     </unit>
     <unit id="repo.detail.deleting">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:187,190</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:195,198</note>
       </notes>
       <segment>
         <source>This repository is being deleted. It cannot be changed.</source>
@@ -49401,7 +48852,7 @@
     </unit>
     <unit id="repo.detail.credential-unresolved">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:198,200</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:206,208</note>
       </notes>
       <segment>
         <source> The replica <ph id="0" equiv="INTERPOLATION" disp="{{ check.replica }}"/> cannot read the upstream credential since <ph id="1" equiv="INTERPOLATION_1" disp="{{ check.since | time }}"/>. Its fetches from the upstream fail until the file can be used. </source>
@@ -49410,7 +48861,7 @@
     </unit>
     <unit id="repo.settings.key-help">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:219,221</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:227,229</note>
       </notes>
       <segment>
         <source>Part of the repository&apos;s address. It cannot be changed.</source>
@@ -49419,7 +48870,7 @@
     </unit>
     <unit id="repo.visibility.heading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:242,243</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:250,251</note>
         <note category="location">src/app/features/repositories/repository-visibility.ts:67,68</note>
         <note category="location">src/app/features/upstream/upstream-registry.ts:240</note>
       </notes>
@@ -49430,7 +48881,7 @@
     </unit>
     <unit id="wellknown.managed">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:296</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:304</note>
       </notes>
       <segment>
         <source>Managed in <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a [routerLink]=&quot;adminLink()&quot;&gt;" dispEnd="&lt;/a&gt;">Admin area › Upstream registries</pc>.</source>
@@ -49439,7 +48890,7 @@
     </unit>
     <unit id="wellknown.managed-text">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:298,300</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:306,308</note>
       </notes>
       <segment>
         <source>Managed in Admin area › Upstream registries.</source>
@@ -49448,8 +48899,8 @@
     </unit>
     <unit id="upstream.heading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:307,308</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:969</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:315,316</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:980</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:122</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:163,165</note>
       </notes>
@@ -49460,7 +48911,7 @@
     </unit>
     <unit id="upstream.hosts.none">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:319,321</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:327,329</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:479,481</note>
         <note category="location">src/app/features/upstream/registry-preset-dialog.ts:106,109</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:316,318</note>
@@ -49472,7 +48923,7 @@
     </unit>
     <unit id="wellknown.account.heading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:322,323</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:330,331</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:357,358</note>
       </notes>
       <segment>
@@ -49482,7 +48933,7 @@
     </unit>
     <unit id="wellknown.offline.hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:335,336</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:343,344</note>
       </notes>
       <segment>
         <source>Serve only what is cached; ask the registry nothing.</source>
@@ -49491,7 +48942,7 @@
     </unit>
     <unit id="repo.settings.mirror-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:382,383</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:390,391</note>
       </notes>
       <segment>
         <source>Whether background passes store what the upstream offers, and within which bounds.</source>
@@ -49500,7 +48951,7 @@
     </unit>
     <unit id="mirror.status.unsaved">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:397,399</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:405,407</note>
       </notes>
       <segment>
         <source>The status appears once the repository is saved in mode mirror.</source>
@@ -49509,7 +48960,7 @@
     </unit>
     <unit id="repo.settings.format-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:462,463</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:470,471</note>
       </notes>
       <segment>
         <source>What the format does differently in this repository. The defaults suit most repositories.</source>
@@ -49518,7 +48969,7 @@
     </unit>
     <unit id="repo.settings.notes-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:641,643</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:649,651</note>
       </notes>
       <segment>
         <source>Notes for the people who configure the repository.</source>
@@ -49527,7 +48978,7 @@
     </unit>
     <unit id="repo.settings.service-accounts">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:688,689</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:699,700</note>
       </notes>
       <segment>
         <source>Service accounts</source>
@@ -49536,7 +48987,7 @@
     </unit>
     <unit id="repo.settings.service-accounts-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:690,691</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:701,702</note>
       </notes>
       <segment>
         <source>Accounts that hold their rights on this repository and nowhere else, each with its technical tokens.</source>
@@ -49545,7 +48996,7 @@
     </unit>
     <unit id="repo.settings.details">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:703</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:714</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:489</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:508</note>
       </notes>
@@ -49556,7 +49007,7 @@
     </unit>
     <unit id="repo.settings.details-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:704,707</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:715,718</note>
       </notes>
       <segment>
         <source>The class, the format, the layout and the dates of the repository.</source>
@@ -49565,7 +49016,7 @@
     </unit>
     <unit id="repo.detail.layout">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:711,712</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:722,723</note>
       </notes>
       <segment>
         <source>Layout</source>
@@ -49574,7 +49025,7 @@
     </unit>
     <unit id="repo.detail.project">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:714,715</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:725,726</note>
       </notes>
       <segment>
         <source>Project</source>
@@ -49583,7 +49034,7 @@
     </unit>
     <unit id="repo.detail.created">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:718,719</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:729,730</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:541,542</note>
       </notes>
       <segment>
@@ -49593,7 +49044,7 @@
     </unit>
     <unit id="repo.detail.updated">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:722,723</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:733,734</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:545,546</note>
       </notes>
       <segment>
@@ -49603,7 +49054,7 @@
     </unit>
     <unit id="repo.col.activity">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:726,727</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:737,738</note>
         <note category="location">src/app/features/repositories/repository-list.ts:452</note>
       </notes>
       <segment>
@@ -49613,7 +49064,7 @@
     </unit>
     <unit id="repo.tab.api">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:735</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:746</note>
       </notes>
       <segment>
         <source>API</source>
@@ -49622,7 +49073,7 @@
     </unit>
     <unit id="repo.settings.api-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:736,738</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:747,749</note>
       </notes>
       <segment>
         <source>The stored document, and each unsaved change as the request that saves it.</source>
@@ -49631,7 +49082,7 @@
     </unit>
     <unit id="repo.detail.api.document">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:738,739</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:749,750</note>
       </notes>
       <segment>
         <source>Stored document</source>
@@ -49640,7 +49091,7 @@
     </unit>
     <unit id="repo.detail.api.patch">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:740,741</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:751,752</note>
       </notes>
       <segment>
         <source>Your change as a request</source>
@@ -49649,7 +49100,7 @@
     </unit>
     <unit id="repo.detail.api.nochange">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:751,753</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:762,764</note>
       </notes>
       <segment>
         <source>Change a setting to see the request that saves it.</source>
@@ -49658,7 +49109,7 @@
     </unit>
     <unit id="repo.settings.advanced-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:763,765</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:774,776</note>
       </notes>
       <segment>
         <source>Disable, move or delete this repository.</source>
@@ -49667,7 +49118,7 @@
     </unit>
     <unit id="repo.enable.heading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:770,771</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:781,782</note>
       </notes>
       <segment>
         <source>Enable repository</source>
@@ -49676,7 +49127,7 @@
     </unit>
     <unit id="repo.enable.hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:771,772</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:782,783</note>
       </notes>
       <segment>
         <source>The repository is disabled: it serves nothing and takes no publish.</source>
@@ -49685,8 +49136,8 @@
     </unit>
     <unit id="repo.enable.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:772,774</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1720</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:783,785</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1731</note>
       </notes>
       <segment>
         <source>Enable repository</source>
@@ -49695,7 +49146,7 @@
     </unit>
     <unit id="repo.disable.heading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:774,775</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:785,786</note>
       </notes>
       <segment>
         <source>Disable repository</source>
@@ -49704,7 +49155,7 @@
     </unit>
     <unit id="repo.disable.hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:775,776</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:786,787</note>
       </notes>
       <segment>
         <source>Clients can no longer download from it or publish to it; its content stays.</source>
@@ -49713,8 +49164,8 @@
     </unit>
     <unit id="repo.disable.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:776,778</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1714</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:787,789</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1725</note>
       </notes>
       <segment>
         <source>Disable repository</source>
@@ -49723,7 +49174,7 @@
     </unit>
     <unit id="repo.move.heading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:786,787</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:797,798</note>
       </notes>
       <segment>
         <source>Move to another project</source>
@@ -49732,7 +49183,7 @@
     </unit>
     <unit id="repo.move.hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:788,789</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:799,800</note>
       </notes>
       <segment>
         <source> The repository keeps its key and its content; its address changes. You must be Owner of the target project too. </source>
@@ -49741,7 +49192,7 @@
     </unit>
     <unit id="repo.move.target">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:793,794</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:804,805</note>
       </notes>
       <segment>
         <source>Target project</source>
@@ -49750,7 +49201,7 @@
     </unit>
     <unit id="repo.move.action">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:800,801</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:811,812</note>
       </notes>
       <segment>
         <source> Move repository </source>
@@ -49759,7 +49210,7 @@
     </unit>
     <unit id="repo.delete.heading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:806,807</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:817,818</note>
       </notes>
       <segment>
         <source>Delete repository</source>
@@ -49768,7 +49219,7 @@
     </unit>
     <unit id="repo.detail.delete-note">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:807,808</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:818,819</note>
       </notes>
       <segment>
         <source>Deleting the repository removes it and everything in it for good. It runs as a job, and the key stays taken until it has finished.</source>
@@ -49777,7 +49228,7 @@
     </unit>
     <unit id="repo.detail.delete">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:808,810</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:819,821</note>
       </notes>
       <segment>
         <source>Delete repository</source>
@@ -49844,7 +49295,7 @@
     </unit>
     <unit id="repo.settings.reindex-running">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:425</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:434</note>
       </notes>
       <segment>
         <source>Reading the packages again</source>
@@ -49853,7 +49304,7 @@
     </unit>
     <unit id="repo.settings.npm-reindex-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:430</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:439</note>
       </notes>
       <segment>
         <source>Read the stored tarballs again after a fix of the tarball reader.</source>
@@ -49862,7 +49313,7 @@
     </unit>
     <unit id="repo.settings.nuget-reindex-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:431</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:440</note>
       </notes>
       <segment>
         <source>Read the stored packages again after a fix of the package reader.</source>
@@ -49871,7 +49322,7 @@
     </unit>
     <unit id="repo.no-copy.ahead">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:575</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:586</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:646,647</note>
       </notes>
       <segment>
@@ -49881,7 +49332,7 @@
     </unit>
     <unit id="archive-keys.no-user-id">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:613</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:624</note>
         <note category="location">src/app/shared/archive-keys.ts:117</note>
       </notes>
       <segment>
@@ -49891,7 +49342,7 @@
     </unit>
     <unit id="deb.upstream-keys.remove-title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:616</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:627</note>
       </notes>
       <segment>
         <source>Remove the upstream keys of <ph id="0" equiv="key" disp="this.ref()"/>?</source>
@@ -49900,7 +49351,7 @@
     </unit>
     <unit id="deb.upstream-keys.remove-text">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:618</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:629</note>
       </notes>
       <segment>
         <source>The remote then stores what its upstream sends without checking its signature, and apt verifies it with the keys of each machine. A remote without keys cannot be a mirror or a member of a virtual repository.</source>
@@ -49909,7 +49360,7 @@
     </unit>
     <unit id="deb.upstream-keys.remove-confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:621</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:632</note>
       </notes>
       <segment>
         <source>Remove the keys</source>
@@ -49918,7 +49369,7 @@
     </unit>
     <unit id="deb.upstream-keys.removed">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:649</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:660</note>
       </notes>
       <segment>
         <source>Upstream keys removed.</source>
@@ -49927,7 +49378,7 @@
     </unit>
     <unit id="repo.detail.api.copy-document">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:887</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:898</note>
       </notes>
       <segment>
         <source>Copy the stored document</source>
@@ -49936,7 +49387,7 @@
     </unit>
     <unit id="repo.settings.format-heading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:982</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:993</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="format" disp="this.formatLabel()"/> settings</source>
@@ -49945,8 +49396,8 @@
     </unit>
     <unit id="repo.edit.saved">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1085</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1111</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1096</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1122</note>
       </notes>
       <segment>
         <source>Repository saved.</source>
@@ -49955,7 +49406,7 @@
     </unit>
     <unit id="repo.visibility.lower-managed-title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1235</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1246</note>
       </notes>
       <segment>
         <source>Lower the visibility of <ph id="0" equiv="repository" disp="stored.key"/>?</source>
@@ -49964,7 +49415,7 @@
     </unit>
     <unit id="repo.visibility.lower-managed-confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1237</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1248</note>
       </notes>
       <segment>
         <source>Lower the visibility</source>
@@ -49973,7 +49424,7 @@
     </unit>
     <unit id="repo.visibility.saved">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1248</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1259</note>
       </notes>
       <segment>
         <source>Visibility saved.</source>
@@ -49982,7 +49433,7 @@
     </unit>
     <unit id="repo.malware.saved-on">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1315</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1326</note>
       </notes>
       <segment>
         <source>Only checked artifacts can be downloaded from this repository now.</source>
@@ -49991,7 +49442,7 @@
     </unit>
     <unit id="repo.malware.saved-off">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1316</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1327</note>
       </notes>
       <segment>
         <source>This repository follows the installation&apos;s malware setting again.</source>
@@ -50000,7 +49451,7 @@
     </unit>
     <unit id="repo.cache.store.fixed-mirror">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1340</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1351</note>
       </notes>
       <segment>
         <source>A mirror keeps every artifact it discovers.</source>
@@ -50009,7 +49460,7 @@
     </unit>
     <unit id="repo.cache.store.fixed-installation">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1342</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1353</note>
       </notes>
       <segment>
         <source>The installation lets only checked artifacts be downloaded, and only a kept copy is checked.</source>
@@ -50018,7 +49469,7 @@
     </unit>
     <unit id="repo.cache.store.fixed-malware">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1345</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1356</note>
       </notes>
       <segment>
         <source>Only checked artifacts can be downloaded from this repository, and only a kept copy is checked.</source>
@@ -50027,7 +49478,7 @@
     </unit>
     <unit id="repo.cache.store.fixed-signatures">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1348</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1359</note>
       </notes>
       <segment>
         <source>Only artifacts with a verified signature can be downloaded from this repository, and only a kept copy is verified.</source>
@@ -50036,7 +49487,7 @@
     </unit>
     <unit id="repo.cache.store.fixed-images">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1352</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1363</note>
       </notes>
       <segment>
         <source>Only images scanned for vulnerabilities can be downloaded from this repository, and only a kept copy is scanned.</source>
@@ -50045,7 +49496,7 @@
     </unit>
     <unit id="repo.cache.store.saved-on">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1369</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1380</note>
       </notes>
       <segment>
         <source>This repository keeps a copy of every downloaded artifact again.</source>
@@ -50054,7 +49505,7 @@
     </unit>
     <unit id="repo.cache.store.saved-off">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1370</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1381</note>
       </notes>
       <segment>
         <source>This repository keeps no copy now: every download is fetched from the upstream.</source>
@@ -50063,7 +49514,7 @@
     </unit>
     <unit id="repo.vuln.saved-on">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1409</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1420</note>
       </notes>
       <segment>
         <source>The vulnerability scanning of this repository is saved.</source>
@@ -50072,7 +49523,7 @@
     </unit>
     <unit id="repo.vuln.saved-off">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1410</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1421</note>
       </notes>
       <segment>
         <source>This repository&apos;s versions are no longer checked for vulnerabilities.</source>
@@ -50081,7 +49532,7 @@
     </unit>
     <unit id="repo.links.saved-on">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1472</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1483</note>
       </notes>
       <segment>
         <source>Large downloads of this repository may go by signed links again.</source>
@@ -50090,7 +49541,7 @@
     </unit>
     <unit id="repo.links.saved-off">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1473</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1484</note>
       </notes>
       <segment>
         <source>Quader delivers every download of this repository itself now.</source>
@@ -50099,7 +49550,7 @@
     </unit>
     <unit id="repo.quota.removed">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1512</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1523</note>
       </notes>
       <segment>
         <source>Storage quota of this repository removed.</source>
@@ -50108,7 +49559,7 @@
     </unit>
     <unit id="repo.quota.saved">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1513</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1524</note>
       </notes>
       <segment>
         <source>Storage quota of this repository saved.</source>
@@ -50117,7 +49568,7 @@
     </unit>
     <unit id="delivery.saved-only-allowed-one">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1552</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1563</note>
       </notes>
       <segment>
         <source>Saved. 1 stored package is allowed, and the repository delivers only what is allowed.</source>
@@ -50126,7 +49577,7 @@
     </unit>
     <unit id="delivery.saved-only-allowed">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1554</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1565</note>
       </notes>
       <segment>
         <source>Saved. <ph id="0" equiv="count" disp="allowed"/> stored packages are allowed, and the repository delivers only what is allowed.</source>
@@ -50135,7 +49586,7 @@
     </unit>
     <unit id="delivery.saved-only">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1556</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1567</note>
       </notes>
       <segment>
         <source>Saved. The repository delivers only what is allowed.</source>
@@ -50144,7 +49595,7 @@
     </unit>
     <unit id="delivery.saved-all">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1557</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1568</note>
       </notes>
       <segment>
         <source>Saved. The repository delivers everything except what is blocked.</source>
@@ -50153,7 +49604,7 @@
     </unit>
     <unit id="syncs.settings.saved-paused">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1579</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1590</note>
       </notes>
       <segment>
         <source>Saved. No sync of this repository starts a run until they are resumed.</source>
@@ -50162,7 +49613,7 @@
     </unit>
     <unit id="syncs.settings.saved">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1580</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1591</note>
       </notes>
       <segment>
         <source>Saved. The syncs of this repository run at the new interval from their next run.</source>
@@ -50171,7 +49622,7 @@
     </unit>
     <unit id="repo.members.saved">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1613</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1624</note>
       </notes>
       <segment>
         <source>Members saved.</source>
@@ -50180,7 +49631,7 @@
     </unit>
     <unit id="mirror.paused-notice">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1642</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1653</note>
       </notes>
       <segment>
         <source>Mirror paused.</source>
@@ -50189,7 +49640,7 @@
     </unit>
     <unit id="mirror.resumed-notice">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1642</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1653</note>
       </notes>
       <segment>
         <source>Mirror resumed.</source>
@@ -50198,7 +49649,7 @@
     </unit>
     <unit id="repo.disable.title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1710</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1721</note>
       </notes>
       <segment>
         <source>Disable repository <ph id="0" equiv="key" disp="this.ref()"/>?</source>
@@ -50207,7 +49658,7 @@
     </unit>
     <unit id="repo.disable.text">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1712</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1723</note>
       </notes>
       <segment>
         <source>Clients can no longer download from it or publish to it, and virtual repositories skip it, until it is enabled again. Its content stays.</source>
@@ -50216,7 +49667,7 @@
     </unit>
     <unit id="repo.enable.title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1718</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1729</note>
       </notes>
       <segment>
         <source>Enable repository <ph id="0" equiv="key" disp="this.ref()"/>?</source>
@@ -50225,7 +49676,7 @@
     </unit>
     <unit id="repo.enable.text">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1719</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1730</note>
       </notes>
       <segment>
         <source>Clients can download from it and publish to it again.</source>
@@ -50234,7 +49685,7 @@
     </unit>
     <unit id="repo.disable.done">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1755</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1766</note>
       </notes>
       <segment>
         <source>Repository <ph id="0" equiv="key" disp="this.ref()"/> disabled.</source>
@@ -50243,7 +49694,7 @@
     </unit>
     <unit id="repo.enable.done">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1756</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1767</note>
       </notes>
       <segment>
         <source>Repository <ph id="0" equiv="key" disp="this.ref()"/> enabled.</source>
@@ -50252,7 +49703,7 @@
     </unit>
     <unit id="repo.delete.title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1763</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1774</note>
         <note category="location">src/app/features/repositories/repository-list.ts:552</note>
       </notes>
       <segment>
@@ -50262,7 +49713,7 @@
     </unit>
     <unit id="repo.delete.text">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1765</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1776</note>
         <note category="location">src/app/features/repositories/repository-list.ts:554</note>
       </notes>
       <segment>
@@ -50272,7 +49723,7 @@
     </unit>
     <unit id="repo.delete.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1767</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1778</note>
         <note category="location">src/app/features/repositories/repository-list.ts:556</note>
         <note category="location">src/app/features/repositories/shadowing-dialog.ts:101,103</note>
       </notes>
@@ -50283,7 +49734,7 @@
     </unit>
     <unit id="repo.move.choose">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1807</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1818</note>
       </notes>
       <segment>
         <source>Choose a project</source>
@@ -50292,7 +49743,7 @@
     </unit>
     <unit id="repo.move.title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1847</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1858</note>
       </notes>
       <segment>
         <source>Move repository <ph id="0" equiv="key" disp="this.ref()"/> to project <ph id="1" equiv="project" disp="target"/>?</source>
@@ -50301,7 +49752,7 @@
     </unit>
     <unit id="repo.move.text">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1849</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1860</note>
       </notes>
       <segment>
         <source>The repository gets a new address; clients must switch to it. Policies, pins, virtual memberships and CI mappings that name it in this project stop applying, and the move is refused while any of them exists.</source>
@@ -50310,7 +49761,7 @@
     </unit>
     <unit id="repo.move.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1851</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1862</note>
       </notes>
       <segment>
         <source>Move repository</source>
@@ -50319,7 +49770,7 @@
     </unit>
     <unit id="repo.move.done">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1860</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1871</note>
       </notes>
       <segment>
         <source>Repository moved to project <ph id="0" equiv="project" disp="target"/>.</source>
@@ -50328,7 +49779,7 @@
     </unit>
     <unit id="repo.delete.failed">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1874</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1885</note>
         <note category="location">src/app/features/repositories/repository-list.ts:605</note>
       </notes>
       <segment>
@@ -50338,7 +49789,7 @@
     </unit>
     <unit id="repo.delete.done">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1879</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1890</note>
         <note category="location">src/app/features/repositories/repository-list.ts:595</note>
       </notes>
       <segment>
@@ -50348,7 +49799,7 @@
     </unit>
     <unit id="repo.delete.progress">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1884</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1895</note>
         <note category="location">src/app/features/repositories/repository-list.ts:498</note>
       </notes>
       <segment>
@@ -50358,7 +49809,7 @@
     </unit>
     <unit id="repo.gate.saved-on">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1890</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1901</note>
       </notes>
       <segment>
         <source>Only artifacts with a verified signature can be downloaded from this repository now.</source>
@@ -50367,7 +49818,7 @@
     </unit>
     <unit id="repo.gate.saved-off">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1893</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1904</note>
       </notes>
       <segment>
         <source>This repository serves artifacts whatever their signatures say again.</source>
@@ -50376,7 +49827,7 @@
     </unit>
     <unit id="repo.signatures.saved-off">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1896</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1907</note>
       </notes>
       <segment>
         <source>Quader no longer fetches the upstream&apos;s signatures for this repository.</source>
@@ -50385,7 +49836,7 @@
     </unit>
     <unit id="repo.signatures.saved-on">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1897</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1908</note>
       </notes>
       <segment>
         <source>Quader fetches the upstream&apos;s signatures for this repository again.</source>
@@ -51655,6 +51106,627 @@
       <segment>
         <source>The newest <ph id="0" equiv="count" disp="count"/> of them:</source>
         <target>Die neuesten <ph id="0" equiv="count" disp="count"/> davon:</target>
+      </segment>
+    </unit>
+    <unit id="signing-key.state.primary">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:32</note>
+      </notes>
+      <segment>
+        <source>Primary</source>
+        <target>Primär</target>
+      </segment>
+    </unit>
+    <unit id="signing-key.state.next">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:34</note>
+      </notes>
+      <segment>
+        <source>Next</source>
+        <target>Nächster</target>
+      </segment>
+    </unit>
+    <unit id="signing-key.state.withheld">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:36</note>
+      </notes>
+      <segment>
+        <source>Withheld</source>
+        <target>Zurückgehalten</target>
+      </segment>
+    </unit>
+    <unit id="signing-key.state.retired">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:38</note>
+      </notes>
+      <segment>
+        <source>Retired</source>
+        <target>Außer Dienst</target>
+      </segment>
+    </unit>
+    <unit id="signing-key.state.primary.text">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:45</note>
+      </notes>
+      <segment>
+        <source>Signs every index and is served to clients.</source>
+        <target>Signiert jeden Index und wird an Clients ausgeliefert.</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.state.next.co-sign">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:48</note>
+      </notes>
+      <segment>
+        <source>Co-signs every index and is served to clients, until it is promoted or removed.</source>
+        <target>Signiert jeden Index mit und wird an Clients ausgeliefert, bis er hochgestuft oder entfernt wird.</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.state.next.announce">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:49</note>
+      </notes>
+      <segment>
+        <source>Is served to clients beside the primary key and signs nothing, until it is promoted or removed.</source>
+        <target>Wird neben dem primären Schlüssel an Clients ausgeliefert und signiert nichts, bis er hochgestuft oder entfernt wird.</target>
+      </segment>
+    </unit>
+    <unit id="signing-key.state.withheld.text">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:51</note>
+      </notes>
+      <segment>
+        <source>A restore withheld this key. It neither signs nor is served; its private key is kept until you confirm the retirement or reinstate it.</source>
+        <target>Eine Wiederherstellung hat diesen Schlüssel zurückgehalten. Er signiert nicht und wird nicht ausgeliefert; sein privater Schlüssel bleibt erhalten, bis Sie die Außerdienststellung bestätigen oder ihn wieder einsetzen.</target>
+      </segment>
+    </unit>
+    <unit id="signing-key.state.retired.text">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:53</note>
+      </notes>
+      <segment>
+        <source>Neither signs nor is served; its private key is erased. The certificate stays as the record of what signed.</source>
+        <target>Signiert nicht und wird nicht ausgeliefert; sein privater Schlüssel ist gelöscht. Das Zertifikat bleibt als Nachweis, was signiert hat.</target>
+      </segment>
+    </unit>
+    <unit id="signing-key.err.in-use">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:61</note>
+      </notes>
+      <segment>
+        <source>This key is already known to Quader, in this or another repository, in some state. A retired or withheld key cannot come back by import.</source>
+        <target>Quader kennt diesen Schlüssel bereits, in diesem oder einem anderen Repository, in irgendeinem Zustand. Ein außer Dienst gestellter oder zurückgehaltener Schlüssel kann nicht per Import zurückkehren.</target>
+      </segment>
+    </unit>
+    <unit id="signing-key.err.unsupported">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:63</note>
+      </notes>
+      <segment>
+        <source>Quader cannot use this key. It needs an EdDSALegacy (Ed25519) or RSA primary key of at least 3072 bits that can sign, is not revoked, has no expiry, was not created in the future and has no signing subkeys.</source>
+        <target>Quader kann diesen Schlüssel nicht verwenden. Er braucht einen primären EdDSALegacy-Schlüssel (Ed25519) oder RSA-Schlüssel mit mindestens 3072 Bit, der signieren kann, nicht widerrufen ist, kein Ablaufdatum hat, nicht in der Zukunft erstellt wurde und keine Signatur-Unterschlüssel hat.</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.err.state">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:65</note>
+      </notes>
+      <segment>
+        <source>The key is not in a state that allows this, or there is no next key to promote. The list shows the keys as they are now.</source>
+        <target>Der Schlüssel ist nicht in einem Zustand, der das erlaubt, oder es gibt keinen nächsten Schlüssel zum Hochstufen. Die Liste zeigt die Schlüssel, wie sie jetzt sind.</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.heading">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:85,87</note>
+      </notes>
+      <segment>
+        <source>Signing keys</source>
+        <target>Signaturschlüssel</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.intro">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:93,95</note>
+      </notes>
+      <segment>
+        <source> Every index of this repository is signed. Clients trust the key through the key file the setup snippet installs. To change the key without breaking clients, create a next key, let the clients replace their key file while both keys sign, then promote the next key. </source>
+        <target>Jeder Index dieses Repositorys ist signiert. Clients vertrauen dem Schlüssel über die Schlüsseldatei, die der Einrichtungs-Befehl installiert. Um den Schlüssel zu wechseln, ohne Clients zu brechen, erstellen Sie einen nächsten Schlüssel, lassen die Clients ihre Schlüsseldatei ersetzen, während beide Schlüssel signieren, und stufen den nächsten Schlüssel dann hoch.</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.intro.announce">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:99,102</note>
+      </notes>
+      <segment>
+        <source> Every index of this repository is signed by its primary key alone. To change the key, create a next key: the key file then announces it beside the primary key. Clients that keep the key in a file fetch the file again before you promote the next key; a client that holds only the old key fails to update after the promotion. </source>
+        <target>Jeder Index dieses Repositorys wird allein von seinem primären Schlüssel signiert. Um den Schlüssel zu wechseln, erstellen Sie einen nächsten Schlüssel: Die Schlüsseldatei kündigt ihn dann neben dem primären Schlüssel an. Clients, die den Schlüssel in einer Datei halten, laden die Datei erneut, bevor Sie den nächsten Schlüssel hochstufen; ein Client, der nur den alten Schlüssel hat, kann sich nach dem Hochstufen nicht mehr aktualisieren.</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.no-primary">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:108,110</note>
+      </notes>
+      <segment>
+        <source> This repository has no primary key, so its builds publish nothing and the last published indexes stay served. Reinstate a withheld key, or create a next key and promote it. </source>
+        <target>Dieses Repository hat keinen primären Schlüssel, deshalb veröffentlichen seine Builds nichts und die zuletzt veröffentlichten Indizes bleiben im Umlauf. Setzen Sie einen zurückgehaltenen Schlüssel wieder ein oder erstellen Sie einen nächsten Schlüssel und stufen Sie ihn hoch.</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.withheld-note">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:117,119</note>
+      </notes>
+      <segment>
+        <source> A restore withheld a key because the journal records its retirement. Confirm the retirement to erase the private key, or reinstate the key if the entry is wrong. </source>
+        <target>Eine Wiederherstellung hat einen Schlüssel zurückgehalten, weil das Journal seine Außerdienststellung verzeichnet. Bestätigen Sie die Außerdienststellung, um den privaten Schlüssel zu löschen, oder setzen Sie den Schlüssel wieder ein, wenn der Eintrag falsch ist.</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.overlap">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:125</note>
+      </notes>
+      <segment>
+        <source>Both keys sign since</source>
+        <target>Beide Schlüssel signieren seit</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.overlap-hint">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:125,127</note>
+      </notes>
+      <segment>
+        <source>Quader cannot know which clients replaced their key file. A client that holds only the old key fails to update after the promotion.</source>
+        <target>Quader kann nicht wissen, welche Clients ihre Schlüsseldatei ersetzt haben. Ein Client, der nur den alten Schlüssel hat, kann sich nach dem Hochstufen nicht mehr aktualisieren.</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.announced">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:127</note>
+      </notes>
+      <segment>
+        <source>The next key is announced since</source>
+        <target>Der nächste Schlüssel ist angekündigt seit</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.announced-hint">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:127,130</note>
+      </notes>
+      <segment>
+        <source>Quader cannot know which clients fetched the key file again. A client that holds only the old key fails to update after the promotion.</source>
+        <target>Quader kann nicht wissen, welche Clients die Schlüsseldatei erneut geladen haben. Ein Client, der nur den alten Schlüssel hat, kann sich nach dem Hochstufen nicht mehr aktualisieren.</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.promote">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:172,173</note>
+      </notes>
+      <segment>
+        <source>Promote</source>
+        <target>Hochstufen</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.remove">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:173,174</note>
+      </notes>
+      <segment>
+        <source>Remove</source>
+        <target>Entfernen</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.reinstate">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:175,176</note>
+      </notes>
+      <segment>
+        <source>Reinstate</source>
+        <target>Wieder einsetzen</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.confirm-retirement">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:176,178</note>
+      </notes>
+      <segment>
+        <source>Confirm retirement</source>
+        <target>Außerdienststellung bestätigen</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.key-file">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:190</note>
+      </notes>
+      <segment>
+        <source>Key file</source>
+        <target>Schlüsseldatei</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.next.heading">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:206,208</note>
+      </notes>
+      <segment>
+        <source>Next key</source>
+        <target>Nächster Schlüssel</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.next.exists">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:209,211</note>
+      </notes>
+      <segment>
+        <source> A next key exists. Promote it or remove it before you create another. </source>
+        <target>Ein nächster Schlüssel existiert. Stufen Sie ihn hoch oder entfernen Sie ihn, bevor Sie einen weiteren erstellen.</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.next.intro">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:214,216</note>
+      </notes>
+      <segment>
+        <source> Creating a next key starts the overlap: from the next build both keys sign every index. </source>
+        <target>Ein nächster Schlüssel beginnt die Überlappung: ab dem nächsten Build signieren beide Schlüssel jeden Index.</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.next.intro.announce">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:218,220</note>
+      </notes>
+      <segment>
+        <source> Creating a next key announces it: from the next build the key file serves it beside the primary key. It signs once you promote it. </source>
+        <target>Ein nächster Schlüssel wird angekündigt: Ab dem nächsten Build liefert die Schlüsseldatei ihn neben dem primären Schlüssel aus. Er signiert, sobald Sie ihn hochstufen.</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.generate">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:224,225</note>
+      </notes>
+      <segment>
+        <source> Generate a next key </source>
+        <target>Nächsten Schlüssel erzeugen</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.import">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:227,228</note>
+      </notes>
+      <segment>
+        <source> Import a key </source>
+        <target>Schlüssel importieren</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.import.key">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:234,236</note>
+      </notes>
+      <segment>
+        <source>Armored secret key</source>
+        <target>Geheimer Schlüssel (ASCII-Armor)</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.import.hint">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:246,247</note>
+      </notes>
+      <segment>
+        <source> For an archive whose clients already trust a key. It is sent once over this connection and sealed on the server; it is never shown again. </source>
+        <target>Für ein Archiv, dessen Clients einem Schlüssel bereits vertrauen. Er wird einmal über diese Verbindung gesendet und auf dem Server versiegelt; er wird nie wieder angezeigt.</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.import.pass">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:251,253</note>
+      </notes>
+      <segment>
+        <source>Passphrase</source>
+        <target>Passphrase</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.import.pass-hint">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:262,264</note>
+      </notes>
+      <segment>
+        <source> Only if the key is protected. It is used once and never stored. </source>
+        <target>Nur wenn der Schlüssel geschützt ist. Sie wird einmal verwendet und nie gespeichert.</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.import.submit">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:266,267</note>
+      </notes>
+      <segment>
+        <source> Import as next key </source>
+        <target>Als nächsten Schlüssel importieren</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.loading">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:274,276</note>
+      </notes>
+      <segment>
+        <source>Loading the keys.</source>
+        <target>Die Schlüssel werden geladen.</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.copy-key-file">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:346</note>
+      </notes>
+      <segment>
+        <source>Copy the key file&apos;s address</source>
+        <target>Adresse der Schlüsseldatei kopieren</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.certificate">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:358</note>
+      </notes>
+      <segment>
+        <source>Public certificate</source>
+        <target>Öffentliches Zertifikat</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.copy-certificate">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:359</note>
+      </notes>
+      <segment>
+        <source>Copy public certificate</source>
+        <target>Öffentliches Zertifikat kopieren</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.origin.imported">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:364</note>
+      </notes>
+      <segment>
+        <source>Imported</source>
+        <target>Importiert</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.origin.generated">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:365</note>
+      </notes>
+      <segment>
+        <source>Generated</source>
+        <target>Erzeugt</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.caption">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:366</note>
+      </notes>
+      <segment>
+        <source>Signing keys of this repository</source>
+        <target>Signaturschlüssel dieses Repositorys</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.col.created">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:368</note>
+      </notes>
+      <segment>
+        <source>Key created</source>
+        <target>Schlüssel erstellt</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.col.state">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:369</note>
+      </notes>
+      <segment>
+        <source>State</source>
+        <target>Zustand</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.col.type">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:370</note>
+      </notes>
+      <segment>
+        <source>Type</source>
+        <target>Typ</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.col.origin">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:371</note>
+      </notes>
+      <segment>
+        <source>Origin</source>
+        <target>Herkunft</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.col.since">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:372</note>
+      </notes>
+      <segment>
+        <source>In this state since</source>
+        <target>In diesem Zustand seit</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.col.actions">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:374</note>
+      </notes>
+      <segment>
+        <source>Actions</source>
+        <target>Aktionen</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.actions-of">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:413</note>
+      </notes>
+      <segment>
+        <source>Actions for the key created <ph id="0" equiv="date" disp="keyDate(k)"/></source>
+        <target>Aktionen für den am <ph id="0" equiv="date" disp="keyDate(k)"/> erstellten Schlüssel</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.fingerprints-of">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:422</note>
+      </notes>
+      <segment>
+        <source>Fingerprint of the key created <ph id="0" equiv="date" disp="keyDate(k)"/></source>
+        <target>Fingerabdruck des am <ph id="0" equiv="date" disp="keyDate(k)"/> erstellten Schlüssels</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.done.created">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:477</note>
+      </notes>
+      <segment>
+        <source>The next key was created. Both keys sign from the next build.</source>
+        <target>Der nächste Schlüssel wurde erstellt. Ab dem nächsten Build signieren beide Schlüssel.</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.done.created.announce">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:478</note>
+      </notes>
+      <segment>
+        <source>The next key was created. The key file announces it from the next build.</source>
+        <target>Der nächste Schlüssel wurde erstellt. Die Schlüsseldatei kündigt ihn ab dem nächsten Build an.</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.done.imported">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:489</note>
+      </notes>
+      <segment>
+        <source>The key was imported as the next key. Both keys sign from the next build.</source>
+        <target>Der Schlüssel wurde als nächster Schlüssel importiert. Ab dem nächsten Build signieren beide Schlüssel.</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.done.imported.announce">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:490</note>
+      </notes>
+      <segment>
+        <source>The key was imported as the next key. The key file announces it from the next build.</source>
+        <target>Der Schlüssel wurde als nächster Schlüssel importiert. Die Schlüsseldatei kündigt ihn ab dem nächsten Build an.</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.promote.title">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:501</note>
+      </notes>
+      <segment>
+        <source>Promote the next key</source>
+        <target>Nächsten Schlüssel hochstufen</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.promote.line1">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:503</note>
+      </notes>
+      <segment>
+        <source>The next key, created <ph id="0" equiv="date" disp="keyDate(k)"/>, becomes the primary key. The old primary key is retired: it stops signing, leaves the key file clients fetch and its private key is erased.</source>
+        <target>Der nächste Schlüssel, erstellt am <ph id="0" equiv="date" disp="keyDate(k)"/>, wird zum primären Schlüssel. Der alte primäre Schlüssel wird außer Dienst gestellt: Er signiert nicht mehr, verschwindet aus der Schlüsseldatei, die Clients abrufen, und sein privater Schlüssel wird gelöscht.</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.promote.line2">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:504</note>
+      </notes>
+      <segment>
+        <source>A client that never replaced its key file fails to update from then on.</source>
+        <target>Ein Client, der seine Schlüsseldatei nie ersetzt hat, kann sich danach nicht mehr aktualisieren.</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.promote.confirm">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:506</note>
+      </notes>
+      <segment>
+        <source>Promote</source>
+        <target>Hochstufen</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.done.promoted">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:511</note>
+      </notes>
+      <segment>
+        <source>The key was promoted.</source>
+        <target>Der Schlüssel wurde hochgestuft.</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.confirm.title">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:521</note>
+      </notes>
+      <segment>
+        <source>Confirm the retirement of the key</source>
+        <target>Außerdienststellung des Schlüssels bestätigen</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.remove.title">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:522</note>
+      </notes>
+      <segment>
+        <source>Remove the next key</source>
+        <target>Nächsten Schlüssel entfernen</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.confirm.line1">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:525</note>
+      </notes>
+      <segment>
+        <source>The key created <ph id="0" equiv="date" disp="keyDate(k)"/> is retired and its private key is erased. This cannot be undone.</source>
+        <target>Der am <ph id="0" equiv="date" disp="keyDate(k)"/> erstellte Schlüssel wird außer Dienst gestellt und sein privater Schlüssel gelöscht. Das lässt sich nicht rückgängig machen.</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.remove.line1">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:526</note>
+      </notes>
+      <segment>
+        <source>The next key, created <ph id="0" equiv="date" disp="keyDate(k)"/>, stops signing and leaves the key file clients fetch. Its private key is erased and the key cannot be imported again.</source>
+        <target>Der nächste Schlüssel, erstellt am <ph id="0" equiv="date" disp="keyDate(k)"/>, signiert nicht mehr und verschwindet aus der Schlüsseldatei, die Clients abrufen. Sein privater Schlüssel wird gelöscht und der Schlüssel kann nicht erneut importiert werden.</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.confirm.confirm">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:529</note>
+      </notes>
+      <segment>
+        <source>Retire the key</source>
+        <target>Schlüssel außer Dienst stellen</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.remove.confirm">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:530</note>
+      </notes>
+      <segment>
+        <source>Remove the key</source>
+        <target>Schlüssel entfernen</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.done.retired">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:535</note>
+      </notes>
+      <segment>
+        <source>The key was retired.</source>
+        <target>Der Schlüssel wurde außer Dienst gestellt.</target>
+      </segment>
+    </unit>
+    <unit id="signing-keys.done.reinstated">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:543</note>
+      </notes>
+      <segment>
+        <source>The key was reinstated.</source>
+        <target>Der Schlüssel wurde wieder eingesetzt.</target>
       </segment>
     </unit>
     <unit id="repo.quota.heading">

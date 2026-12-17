@@ -31,11 +31,11 @@ test('R-DEB-015 R-DEB-017 the signing key panel lists the generated key, rotates
 }) => {
   await signInLocal(page);
   const keys = async () => {
-    const res = await admin.get(`${repositoryApi(localKey)}/deb/signing-keys`);
+    const res = await admin.get(`${repositoryApi(localKey)}/signing-keys`);
     expect(res.status(), await res.text()).toBe(200);
     return ((await res.json()) as { keys: { fingerprint: string; state: string }[] }).keys;
   };
-  const table = page.getByTestId('deb-key-table');
+  const table = page.getByTestId('signing-key-table');
 
   await test.step('the panel lists the one generated primary key', async () => {
     await page.goto(`/ui/en/projects/${e2eProject}/repositories/${localKey}/settings`);
@@ -45,7 +45,7 @@ test('R-DEB-015 R-DEB-017 the signing key panel lists the generated key, rotates
     await expect(table.locator('tbody tr').first()).toContainText('Primary');
     await expect(table.locator('tbody tr').first()).toContainText('Generated');
     await expect(table.locator('tbody tr').first()).toContainText('EdDSA Ed25519');
-    await expect(page.getByTestId('deb-no-primary')).toHaveCount(0);
+    await expect(page.getByTestId('signing-no-primary')).toHaveCount(0);
     await expect(page.locator('body')).not.toContainText('PRIVATE KEY');
     for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme });
@@ -59,7 +59,7 @@ test('R-DEB-015 R-DEB-017 the signing key panel lists the generated key, rotates
     await page.getByRole('button', { name: 'Generate a next key' }).click();
     await expect(table.locator('tbody tr')).toHaveCount(2);
     await expect(table.locator('tbody tr').nth(1)).toContainText('Next');
-    await expect(page.getByTestId('deb-overlap')).toContainText('Both keys sign since');
+    await expect(page.getByTestId('signing-overlap')).toContainText('Both keys sign since');
     await expect(page.getByRole('button', { name: 'Generate a next key' })).toHaveCount(0);
     expect((await keys()).map((k) => k.state).sort()).toEqual(['next', 'primary']);
   });

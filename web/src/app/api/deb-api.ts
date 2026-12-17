@@ -1,19 +1,15 @@
 import { Injectable, forwardRef, inject } from '@angular/core';
 import { ApiClient } from './client';
 import { JobReference } from './jobs-api';
-import { seg } from './query';
 import { repositoryUrl } from './repositories-api';
 import { Schema } from './types';
 import { ScreenPublish, TransferOptions, UploadTransfer } from './upload-transfer';
 
 /*
- * The Debian (APT) operations of a repository: signing keys (R-DEB-015, R-DEB-017, R-DEB-032), the index state (R-DEB-014) and the
- * screens' upload of a package (R-DEB-006).
+ * The Debian (APT) operations of a repository: the index state (R-DEB-014) and the screens' upload of a package (R-DEB-006). Its
+ * signing keys are the shared ones of signing-keys-api.ts (R-API-089).
  */
 
-export type DebSigningKey = Schema<'DebSigningKey'>;
-export type DebSigningKeyState = DebSigningKey['state'];
-export type DebSigningKeyCreate = Schema<'DebSigningKeyCreate'>;
 export type DebIndexState = Schema<'DebIndexState'>;
 export type DebSuiteState = DebIndexState['suites'][number];
 /** The answer of an upload: the stored file, its package, version and architecture, and the coordinates it is listed in. */
@@ -23,16 +19,6 @@ export type DebCoordinate = Schema<'DebCoordinate'>;
 
 @Injectable({ providedIn: 'root', useClass: forwardRef(() => HttpDebApi) })
 export abstract class DebApi {
-  /** `GET …/deb/signing-keys`: every key in every state; a private key is never part of the answer. */
-  abstract signingKeys(ref: string): Promise<readonly DebSigningKey[]>;
-  /** `POST …/deb/signing-keys`: creates the next key, generated or imported. */
-  abstract createSigningKey(ref: string, body: DebSigningKeyCreate): Promise<DebSigningKey>;
-  /** `POST …/deb/signing-keys/promote`: the next key becomes primary and the old primary is retired. */
-  abstract promoteSigningKey(ref: string): Promise<DebSigningKey>;
-  /** `DELETE …/deb/signing-keys/{fingerprint}`: retires the next key or confirms the retirement of a withheld key. */
-  abstract retireSigningKey(ref: string, fingerprint: string): Promise<void>;
-  /** `POST …/deb/signing-keys/{fingerprint}/reinstate`: returns a withheld key to primary or next. */
-  abstract reinstateSigningKey(ref: string, fingerprint: string): Promise<DebSigningKey>;
   /** `GET …/deb/index`: each suite's state. */
   abstract indexState(ref: string): Promise<DebIndexState>;
   /** `POST …/reindex`: a full build of every suite; the job that was queued. */
@@ -51,30 +37,6 @@ export class HttpDebApi extends DebApi {
   private readonly client = inject(ApiClient);
   private readonly transfer = inject(UploadTransfer);
   private readonly tokens = inject(ScreenPublish);
-
-  private keysUrl(ref: string): string {
-    return `${repositoryUrl(ref)}/deb/signing-keys`;
-  }
-
-  override async signingKeys(ref: string): Promise<readonly DebSigningKey[]> {
-    return (await this.client.getJson<Schema<'DebSigningKeyList'>>(this.keysUrl(ref))).body.keys;
-  }
-
-  override async createSigningKey(ref: string, body: DebSigningKeyCreate): Promise<DebSigningKey> {
-    return (await this.client.post<DebSigningKey>(this.keysUrl(ref), body)).body;
-  }
-
-  override async promoteSigningKey(ref: string): Promise<DebSigningKey> {
-    return (await this.client.post<DebSigningKey>(`${this.keysUrl(ref)}/promote`)).body;
-  }
-
-  override async retireSigningKey(ref: string, fingerprint: string): Promise<void> {
-    await this.client.delete(`${this.keysUrl(ref)}/${seg(fingerprint)}`);
-  }
-
-  override async reinstateSigningKey(ref: string, fingerprint: string): Promise<DebSigningKey> {
-    return (await this.client.post<DebSigningKey>(`${this.keysUrl(ref)}/${seg(fingerprint)}/reinstate`)).body;
-  }
 
   override async indexState(ref: string): Promise<DebIndexState> {
     return (await this.client.getJson<DebIndexState>(`${repositoryUrl(ref)}/deb/index`)).body;

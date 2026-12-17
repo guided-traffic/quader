@@ -75,7 +75,7 @@ func newActsWorld(t *testing.T) *actsWorld {
 	st.Policy("readers", []string{"read"}, all, reader)
 	w.pkgs = st.Start(t, testenv.ReplicaOptions{Name: "packages-a", Role: "all", Env: []string{"QUADER_DEB_INDEX_WAIT_MAX=2s", "QUADER_DEB_INDEX_DELAY=1s"}})
 	w.api = st.Start(t, testenv.ReplicaOptions{Name: "api-a", Role: "api"})
-	keys := "/api/v1/projects/" + testenv.DefaultProject + "/repositories/" + actsDeb + "/deb/signing-keys"
+	keys := "/api/v1/projects/" + testenv.DefaultProject + "/repositories/" + actsDeb + "/signing-keys"
 	for _, p := range []string{keys, keys + "/promote"} {
 		var body any
 		if p == keys {

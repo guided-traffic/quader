@@ -17,7 +17,6 @@ import (
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/filelinks"
-	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
 	mavendata "github.com/guided-traffic/quader/internal/formatdata/maven"
 	ocidata "github.com/guided-traffic/quader/internal/formatdata/oci"
 	ollamadata "github.com/guided-traffic/quader/internal/formatdata/ollama"
@@ -28,6 +27,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres/listq"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/outboundproxies"
+	"github.com/guided-traffic/quader/internal/repokeys"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/secrets"
 	signingkey "github.com/guided-traffic/quader/internal/signing/key"
@@ -294,7 +294,7 @@ func (a *App) registerSecretsReencrypt(r *jobs.Registry) {
 		Queue: "maintenance", DedupMode: jobs.Exclusive, MaxAttempts: 3,
 		Handler: a.reseal.handler("key ring", func(ctx context.Context, d resealDeps, run *jobs.Run) error {
 			for _, col := range secrets.Columns() {
-				if c := col.String(); c != repository.RepositorySecrets.String() && c != debdata.SigningKeys.String() &&
+				if c := col.String(); c != repository.RepositorySecrets.String() && c != repokeys.SealedColumn.String() &&
 					c != terraformdata.SigningKeys.String() && c != ollamadata.RemoteKeys.String() && c != signingkey.Column().String() &&
 					c != filelinks.SealedColumn().String() && c != oidc.FingerprintKeyColumn().String() &&
 					c != repository.FingerprintKeyColumn().String() && c != outboundproxies.PasswordColumn.String() &&
@@ -307,7 +307,7 @@ func (a *App) registerSecretsReencrypt(r *jobs.Registry) {
 			if err != nil {
 				return err
 			}
-			keys, err := debdata.ResealSigningKeys(ctx, d.db, d.ring, 0)
+			keys, err := repokeys.Reseal(ctx, d.db, d.ring, 0)
 			if err != nil {
 				return err
 			}

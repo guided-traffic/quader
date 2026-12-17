@@ -3,21 +3,15 @@ package deb
 import (
 	"github.com/guided-traffic/quader/internal/backup/tables"
 	"github.com/guided-traffic/quader/internal/meta"
-	"github.com/guided-traffic/quader/internal/secrets"
 )
 
-// SigningKeys is the sealed column of the private keys of the Debian signing keys (R-DEB-015, R-ARCH-021): the key is sealed with the
-// stored-secret key ring, bound to its row (the id) and its column, so a sealed key copied to another row does not open. Registering it
-// is what makes `quader admin secrets status`, the start-up canary and `secrets-reencrypt` cover it; a state `retired` has none (NULL).
-var SigningKeys = secrets.Register("deb_signing_keys", "id", "private_key")
-
-// Registrations of the tables the migrations 00060_deb, 00061_deb_signing_keys, 00062_deb_remote, 00064_deb_remote_files and 00114_remote_curation
+// Registrations of the tables the migrations 00060_deb, 00062_deb_remote, 00064_deb_remote_files and 00114_remote_curation
 // (deb_remote_descriptions, the long descriptions the search of R-DEB-036 reads) create, so that every table
 // carries its export class from its migration on (R-BAK-004).
 //
 // Every table is data (R-DEB-032): a restore brings back the suites with their sequence numbers, the stored files' rows and
-// coordinates, the generations that by-hash retention reads, the marks of withheld files and the signing keys with their sealed private
-// keys. The five tables of a remote are its cache rows: a restore without remote caches deletes them with the cache (R-BAK-008,
+// coordinates, the generations that by-hash retention reads and the marks of withheld files; the signing keys are the custody's
+// (internal/repokeys). The five tables of a remote are its cache rows: a restore without remote caches deletes them with the cache (R-BAK-008,
 // R-DEB-023, H-630); the purge that does so is PurgeRemoteCaches (restore_purge.go), and the descriptions go with their index by the
 // foreign key's cascade. The suites and components recorded of a cached file (migration 00192_deb_remote_coordinates, R-DEB-025) go
 // with the file's item by the same cascade.
@@ -27,7 +21,6 @@ var SigningKeys = secrets.Register("deb_signing_keys", "id", "private_key")
 func init() {
 	for _, t := range []string{
 		"deb_suites", "deb_binaries", "deb_coordinates", "deb_generations", "deb_tombstones",
-		"deb_signing_keys",
 		"deb_remote_releases", "deb_remote_files", "deb_remote_indexes", "deb_remote_entries", "deb_remote_descriptions",
 		"deb_remote_coordinates",
 	} {

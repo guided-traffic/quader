@@ -24,7 +24,7 @@ func TestR_DEB_006_ACopiedVersionIsPublishedInTheTargetSignedWithItsKey(t *testi
 		e.st.Repository(release, "local", "deb", "{}")
 		e.st.Policy("deb-release-writers", []string{"read", "deploy", "delete"}, []string{release}, e.alice)
 	}})
-	keys := "/api/v1/projects/" + project + "/repositories/" + release + "/deb/signing-keys"
+	keys := "/api/v1/projects/" + project + "/repositories/" + release + "/signing-keys"
 	for _, step := range []struct{ path string }{{keys}, {keys + "/promote"}} {
 		var body any
 		if step.path == keys {

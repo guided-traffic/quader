@@ -17,6 +17,8 @@ import { DebApi } from '../../api/deb-api';
 import { SessionApi } from '../../api/session-api';
 import { FakeSessionApi } from '../../api/testing/fakes';
 import { FakeDebApi } from '../../api/testing/fakes-deb';
+import { FakeSigningKeysApi } from '../../api/testing/fakes-signing-keys';
+import { SigningKeysApi } from '../../api/signing-keys-api';
 import { ProjectsApi } from '../../api/projects-api';
 import { FakeProjectsApi, sampleProject } from '../../api/testing/fakes-projects';
 import { FrequentPlaces } from '../../core/frequent-places';
@@ -540,8 +542,8 @@ describe('Repository edit form', () => {
       await openTab(r, 'Signing keys');
       // The key is named by its creation; its fingerprint stands behind its button (R-UI-283).
       expect(text(r.root)).toContain('01.11.2026 09:00:00');
+      expect((r.get(SigningKeysApi) as FakeSigningKeysApi).calls).toContain('list');
       const api = r.get(DebApi) as FakeDebApi;
-      expect(api.calls).toContain('signingKeys');
       expect(api.calls).not.toContain('indexState');
       await openTab(r, 'Index');
       expect(api.calls).toContain('indexState');
@@ -549,7 +551,7 @@ describe('Repository edit form', () => {
       await expectAccessible(r.root);
     });
 
-    it('R-DEB-015 someone who may write repositories or holds manage can promote; a reader of the configuration sees the keys without the buttons', async () => {
+    it('R-UI-290 R-DEB-015 someone who may write repositories or holds manage can promote; a reader of the configuration sees the keys without the buttons', async () => {
       const writer = await openDeb('virtual', undefined, undefined, false);
       await openTab(writer, 'Signing keys');
       expect(text(writer.root)).toContain('Generate a next key');
@@ -597,6 +599,7 @@ describe('Repository edit form', () => {
       expect(text(reader.root)).toContain('You may use this repository but not read or change its configuration.');
       expect(tabNames(reader)).toEqual([]);
       expect((reader.get(DebApi) as FakeDebApi).calls).toEqual([]);
+      expect((reader.get(SigningKeysApi) as FakeSigningKeysApi).calls).toEqual([]);
     });
 
     const KEYS = [

@@ -306,6 +306,9 @@ func layerTable() []layerRule {
 		{"internal/bastion/maintest", layerInfra},
 
 		{"internal/repository", layerDomain},
+		// The custody of the repositories' signing keys (R-REPO-080): states, sealing, journal, replay; one for every format that
+		// declares keys.
+		{"internal/repokeys", layerDomain},
 		{"internal/files", layerDomain},
 		// The storage quotas of repositories and projects (storage.md R-STOR-029): their admission, the project quota and quota-watch.
 		{"internal/quota", layerDomain},

@@ -30,6 +30,7 @@ import (
 	"github.com/guided-traffic/quader/internal/outbound"
 	"github.com/guided-traffic/quader/internal/project"
 	"github.com/guided-traffic/quader/internal/proxy/offline"
+	"github.com/guided-traffic/quader/internal/repokeys"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/scim"
 	"github.com/guided-traffic/quader/internal/secrets"
@@ -125,6 +126,8 @@ type formatPortsArea struct {
 	views    *formathost.ViewAdapters
 	// oci is the OCI data port, which holds the installation's retention of untagged manifests (GET and PUT /api/v1/settings/oci).
 	oci *ocidata.Store
+	// keys is the custody of the repositories' signing keys (R-REPO-080).
+	keys *repokeys.Custody
 }
 
 // exposureArea is the exposure ceiling the decision point applies and the rule

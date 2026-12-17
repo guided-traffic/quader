@@ -10,9 +10,9 @@ import (
 )
 
 // TestSecretsReencryptTask runs the task on a worker of the harness: the
-// registered sealed columns in this process are the repository secrets, the private keys of the Debian signing keys, the
+// registered sealed columns in this process are the repository secrets, the private keys of the repositories' signing keys, the
 // uploaded key of the signing identity and the two columns of the storage keys, so the job walks them with repository.ResealSecrets,
-// debdata.ResealSigningKeys, signingkey.Reseal and keys.Reseal and records what it did (R-ARCH-021 rotation step 3, R-OPS-019,
+// repokeys.Reseal, signingkey.Reseal and keys.Reseal and records what it did (R-ARCH-021 rotation step 3, R-OPS-019,
 // R-SIG-047, R-STOR-084). The remote settings themselves are tested with the
 // component environment (remote_test.go: TestRemoteSecrets).
 func TestSecretsReencryptTask(t *testing.T) {

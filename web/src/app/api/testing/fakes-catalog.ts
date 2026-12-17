@@ -200,6 +200,7 @@ export const GENERIC_FORMAT: FormatDescriptor = {
   systemOnly: false,
   namespaces: null,
   signatureKinds: [{ name: 'signature file', role: 'publisher' }],
+  signingKeys: null,
 };
 
 /**
@@ -236,6 +237,7 @@ export const CLAMAV_DEFINITIONS_FORMAT: FormatDescriptor = {
   systemOnly: true,
   namespaces: null,
   signatureKinds: [],
+  signingKeys: null,
 };
 
 /** The settings schema npm registers (internal/formats/npm/settings.schema.json), as the catalog serves it. */
@@ -508,6 +510,7 @@ export const DEB_FORMAT: FormatDescriptor = {
   wiki: false,
   systemOnly: false,
   signatureKinds: [{ name: 'release signature', role: 'registry' }],
+  signingKeys: { kind: 'openpgp', rotation: 'co-sign' },
   pathPatterns: false,
   // Debian's advisories are not matched yet (internal/api/v1/registry_format_test.go).
   vulnerabilityScanning: false,

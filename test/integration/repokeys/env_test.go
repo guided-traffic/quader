@@ -1,11 +1,11 @@
 //go:build integration
 
-// Package debkeys tests the signing keys of the Debian (APT) repositories against the integration stack (R-DEB-015, R-DEB-017,
-// R-DEB-018, R-DEB-032, T-17 WP2): the first key a repository gets in the transaction that creates it, the management API of the keys
-// with its permissions, the rotation by a co-signing next key, the sealed private keys, the audit events and journal entries of a key
-// change, and the replay of those entries after a restore. The replicas are the production composition root; the replay is run through
-// the handlers the domain registered, in a transaction of its own, the way the replayer does.
-package debkeys
+// Package repokeys tests the custody of the repositories' signing keys against the integration stack (R-REPO-080, R-API-089), through
+// Debian, the co-signing format (R-DEB-015 to R-DEB-018, R-DEB-032): the first key a repository gets in the transaction that creates it,
+// the management API of the keys with its permissions, the rotation by a co-signing next key, the sealed private keys, the audit events
+// and journal entries of a key change, and the replay of those entries after a restore. The replicas are the production composition
+// root; the replay is run through the handlers the custody registered, in a transaction of its own, the way the replayer does.
+package repokeys
 
 import (
 	"context"
@@ -13,13 +13,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/config"
-	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
 	_ "github.com/guided-traffic/quader/internal/formats/all"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/internal/repokeys"
 	"github.com/guided-traffic/quader/internal/secrets"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
@@ -31,32 +30,22 @@ const project = testenv.DefaultProject
 // env is one installation with a replica and the cast of the scenarios: an administrator, a project maintainer (every repository
 // action), a developer and a reader of the project, and a user without any membership.
 type env struct {
-	t     *testing.T
-	st    *testenv.Stack
-	r     *testenv.Replica
-	db    *postgres.DB
-	ring  *secrets.KeyRing
-	store *debdata.Store
-	// events collects what a store built by the test records outside a request.
-	events *captured
+	t    *testing.T
+	st   *testenv.Stack
+	r    *testenv.Replica
+	db   *postgres.DB
+	ring *secrets.KeyRing
+	// custody is the replica's custody of the keys (the one its composition root made last).
+	custody *repokeys.Custody
 
 	tok map[string]string
 	who map[string]testenv.Person
 }
 
-// captured records the events a store of the test writes (the audit writer of the replica records those of the requests).
-type captured struct{ got []audit.Event }
-
-func (c *captured) RecordTx(_ context.Context, _ meta.Tx, ev audit.Event) error {
-	c.got = append(c.got, ev)
-	return nil
-}
-func (c *captured) Record(context.Context, audit.Event) {}
-
 func newEnv(t *testing.T) *env {
 	t.Helper()
-	st := testenv.NewStack(t, testenv.StackOptions{Name: "debkeys"})
-	e := &env{t: t, st: st, events: &captured{}, tok: map[string]string{}, who: map[string]testenv.Person{}}
+	st := testenv.NewStack(t, testenv.StackOptions{Name: "repokeys"})
+	e := &env{t: t, st: st, tok: map[string]string{}, who: map[string]testenv.Person{}}
 	admin := st.User("ops")
 	st.Bind("admin", admin)
 	e.add("admin", admin, scope.Scope{Inherit: true, Admin: true})
@@ -67,6 +56,9 @@ func newEnv(t *testing.T) *env {
 	}
 	e.add("stranger", st.User("stranger"), scope.Scope{Inherit: true})
 	e.r = st.Start(t, testenv.ReplicaOptions{Name: "web-1"})
+	if e.custody = repokeys.Last(); e.custody == nil {
+		t.Fatal("the replica composed no signing-key custody")
+	}
 
 	loaded, err := config.Load(config.Options{Environ: st.Environ(), Command: config.CommandAdmin})
 	if err != nil {
@@ -75,13 +67,10 @@ func newEnv(t *testing.T) *env {
 	if e.ring, err = secrets.Load(loaded.Config.Secrets); err != nil {
 		t.Fatal(err)
 	}
-	if e.db, err = postgres.Open(context.Background(), loaded.Config.Database, "debkeys", meta.RoleWeb, testenv.Quiet()); err != nil {
+	if e.db, err = postgres.Open(context.Background(), loaded.Config.Database, "repokeys", meta.RoleWeb, testenv.Quiet()); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(e.db.Close)
-	if e.store, err = debdata.New(debdata.Options{DB: e.db, Recorder: e.events, Ring: e.ring}); err != nil {
-		t.Fatal(err)
-	}
 	return e
 }
 
@@ -97,7 +86,7 @@ func (e *env) call(who, method, path string, body any) testenv.Answer {
 }
 
 func keysPath(repo string, tail ...string) string {
-	return "/api/v1/projects/" + project + "/repositories/" + repo + "/deb/signing-keys" + strings.Join(tail, "")
+	return "/api/v1/projects/" + project + "/repositories/" + repo + "/signing-keys" + strings.Join(tail, "")
 }
 
 // createRepo creates a repository through the management API (so the creation hook runs) as the administrator.
@@ -144,6 +133,17 @@ func byState(keys []map[string]any, state string) map[string]any {
 	return nil
 }
 
+// primaryOf is the primary key of an answer that lists the keys (a promotion's), nil when there is none.
+func primaryOf(t *testing.T, a testenv.Answer) map[string]any {
+	t.Helper()
+	raw, _ := a.JSON(t)["keys"].([]any)
+	keys := make([]map[string]any, 0, len(raw))
+	for _, k := range raw {
+		keys = append(keys, k.(map[string]any))
+	}
+	return byState(keys, "primary")
+}
+
 func fp(k map[string]any) string {
 	s, _ := k["fingerprint"].(string)
 	return s
@@ -152,8 +152,8 @@ func fp(k map[string]any) string {
 // dbState reads a key row straight from the database: the state and whether it still holds a private key.
 func (e *env) dbState(fingerprint string) (state string, hasPrivate bool) {
 	e.t.Helper()
-	state = e.st.Text(`SELECT state FROM deb_signing_keys WHERE fingerprint = $1`, fingerprint)
-	hasPrivate = e.st.Number(`SELECT count(*) FROM deb_signing_keys WHERE fingerprint = $1 AND private_key IS NOT NULL`, fingerprint) == 1
+	state = e.st.Text(`SELECT state FROM repo_signing_keys WHERE fingerprint = $1`, fingerprint)
+	hasPrivate = e.st.Number(`SELECT count(*) FROM repo_signing_keys WHERE fingerprint = $1 AND private_key IS NOT NULL`, fingerprint) == 1
 	return state, hasPrivate
 }
 

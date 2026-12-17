@@ -217,14 +217,14 @@ export function auditActionLabel(action: string): string {
       return $localize`:@@audit.action.deb.package.restored:Debian package restored from the trash can`;
     case 'deb.reinstate':
       return $localize`:@@audit.action.deb.reinstate:Withheld Debian package reinstated`;
-    case 'deb.signing_key.created':
-      return $localize`:@@audit.action.deb.signing_key.created:Debian signing key created`;
-    case 'deb.signing_key.promoted':
-      return $localize`:@@audit.action.deb.signing_key.promoted:Debian signing key promoted to primary`;
-    case 'deb.signing_key.reinstated':
-      return $localize`:@@audit.action.deb.signing_key.reinstated:Debian signing key reinstated`;
-    case 'deb.signing_key.retired':
-      return $localize`:@@audit.action.deb.signing_key.retired:Debian signing key retired`;
+    case 'repository.signing_key.created':
+      return $localize`:@@audit.action.repository.signing_key.created:Repository signing key created`;
+    case 'repository.signing_key.promoted':
+      return $localize`:@@audit.action.repository.signing_key.promoted:Repository signing key promoted to primary`;
+    case 'repository.signing_key.reinstated':
+      return $localize`:@@audit.action.repository.signing_key.reinstated:Repository signing key reinstated`;
+    case 'repository.signing_key.retired':
+      return $localize`:@@audit.action.repository.signing_key.retired:Repository signing key retired`;
     case 'deb.upstream_signature_invalid':
       return $localize`:@@audit.action.deb.upstream_signature_invalid:Invalid signature of a Debian upstream`;
     case 'endpoint.exposure.created':

@@ -1,6 +1,6 @@
 //go:build integration
 
-package debkeys
+package repokeys
 
 import (
 	"context"
@@ -63,10 +63,10 @@ func TestR_DEB_032_ReplayOfAPromotionWithTheNewKeyPresent(t *testing.T) {
 	a := fp(byState(e.keys("apt-replay"), "primary"))
 	next := e.call("admin", "POST", keysPath("apt-replay"), map[string]any{"generate": true}).JSON(t)
 	b := fp(next)
-	sealedA := e.st.Text(`SELECT private_key FROM deb_signing_keys WHERE fingerprint = $1`, a)
+	sealedA := e.st.Text(`SELECT private_key FROM repo_signing_keys WHERE fingerprint = $1`, a)
 	seq := e.changeSeq(id, "stable")
 
-	res := e.replay(audit.EventDebSigningKeyPromoted, promoted(id, a, b))
+	res := e.replay(audit.EventRepoSigningKeyPromoted, promoted(id, a, b))
 	if res.Outcome != journal.Applied {
 		t.Fatalf("outcome %s (%s)", res.Outcome, res.Subject)
 	}
@@ -76,7 +76,7 @@ func TestR_DEB_032_ReplayOfAPromotionWithTheNewKeyPresent(t *testing.T) {
 	if st, private := e.dbState(a); st != "withheld" || !private {
 		t.Errorf("the old key is %s, private %v: the replay withholds and keeps the sealed key", st, private)
 	}
-	if got := e.st.Text(`SELECT private_key FROM deb_signing_keys WHERE fingerprint = $1`, a); got != sealedA {
+	if got := e.st.Text(`SELECT private_key FROM repo_signing_keys WHERE fingerprint = $1`, a); got != sealedA {
 		t.Error("the replay changed the sealed private key")
 	}
 	if e.changeSeq(id, "stable") <= seq {
@@ -86,18 +86,18 @@ func TestR_DEB_032_ReplayOfAPromotionWithTheNewKeyPresent(t *testing.T) {
 		t.Errorf("a repository with a primary got the note %q", res.Note)
 	}
 	// A withheld key neither signs nor is served.
-	signers, err := e.store.SigningKeys(context.Background(), id)
+	signers, err := e.custody.Signers(context.Background(), id)
 	if err != nil || len(signers) != 1 || signers[0].Fingerprint != b {
 		t.Errorf("signing keys %v, %v", signers, err)
 	}
-	served, _, _ := e.store.PublicCertificates(context.Background(), id)
+	served, _, _ := e.custody.PublicBlock(context.Background(), id)
 	if c, err := openpgp.ParseCertificates(served, time.Now(), openpgp.Limits{}); err != nil || len(c) != 1 || c[0].Fingerprint != b {
 		t.Errorf("signing-key.asc: %v, %v", c, err)
 	}
 	if k := byState(e.keys("apt-replay"), "withheld"); k == nil || fp(k) != a || k["withheldAt"] == nil {
 		t.Errorf("the list does not show the withheld key: %v", e.keys("apt-replay"))
 	}
-	if r := e.replay(audit.EventDebSigningKeyPromoted, promoted(id, a, b)); r.Outcome != journal.AlreadyInEffect {
+	if r := e.replay(audit.EventRepoSigningKeyPromoted, promoted(id, a, b)); r.Outcome != journal.AlreadyInEffect {
 		t.Errorf("a second replay: %s", r.Outcome)
 	}
 
@@ -106,19 +106,19 @@ func TestR_DEB_032_ReplayOfAPromotionWithTheNewKeyPresent(t *testing.T) {
 	if back.Status != 200 || back.JSON(t)["state"] != "next" || back.JSON(t)["fingerprint"] != a {
 		t.Fatalf("reinstate: %d %s", back.Status, back.Body)
 	}
-	if e.eventCount("deb.signing_key.reinstated", "apt-replay") != 1 {
+	if e.eventCount("repository.signing_key.reinstated", "apt-replay") != 1 {
 		t.Error("the reinstatement is not audited")
 	}
-	if again := e.call("maintainer", "POST", keysPath("apt-replay", "/", a, "/reinstate"), nil); again.Status != 409 || again.Code(t) != "deb_key_state" {
+	if again := e.call("maintainer", "POST", keysPath("apt-replay", "/", a, "/reinstate"), nil); again.Status != 409 || again.Code(t) != "signing_key_state" {
 		t.Errorf("reinstating a key that is not withheld: %d %s", again.Status, again.Body)
 	}
 
-	// Or confirms the retirement: the private key is erased and deb.signing_key.retired is written.
+	// Or confirms the retirement: the private key is erased and repository.signing_key.retired is written.
 	if x := e.call("maintainer", "DELETE", keysPath("apt-replay", "/", a), nil); x.Status != 204 {
 		t.Fatalf("retire the reinstated next key: %d", x.Status)
 	}
 	// A withheld key again, then confirmed.
-	e.replay(audit.EventDebSigningKeyRetired, retired(id, b))
+	e.replay(audit.EventRepoSigningKeyRetired, retired(id, b))
 	if st, _ := e.dbState(b); st != "withheld" {
 		t.Fatalf("state %s", st)
 	}
@@ -128,8 +128,8 @@ func TestR_DEB_032_ReplayOfAPromotionWithTheNewKeyPresent(t *testing.T) {
 	if st, private := e.dbState(b); st != "retired" || private {
 		t.Errorf("after the confirmation the key is %s, private %v", st, private)
 	}
-	if e.eventCount("deb.signing_key.retired", "apt-replay") != 2 {
-		t.Errorf("%d retirement events", e.eventCount("deb.signing_key.retired", "apt-replay"))
+	if e.eventCount("repository.signing_key.retired", "apt-replay") != 2 {
+		t.Errorf("%d retirement events", e.eventCount("repository.signing_key.retired", "apt-replay"))
 	}
 }
 
@@ -139,7 +139,7 @@ func TestR_DEB_032_ReplayOfAPromotionWithoutTheNewKey(t *testing.T) {
 	id := e.localRepo("apt-lost")
 	a := fp(byState(e.keys("apt-lost"), "primary"))
 	unknown := strings.Repeat("AB", 20)
-	res := e.replay(audit.EventDebSigningKeyPromoted, promoted(id, a, unknown))
+	res := e.replay(audit.EventRepoSigningKeyPromoted, promoted(id, a, unknown))
 	if res.Outcome != journal.Applied {
 		t.Fatalf("outcome %s", res.Outcome)
 	}
@@ -150,13 +150,13 @@ func TestR_DEB_032_ReplayOfAPromotionWithoutTheNewKey(t *testing.T) {
 		t.Errorf("the old key is %s, private %v", st, private)
 	}
 	// The repository has no primary: the build's failure no_signing_key.
-	if signers, err := e.store.SigningKeys(context.Background(), id); err != nil || len(signers) != 0 {
+	if signers, err := e.custody.Signers(context.Background(), id); err != nil || len(signers) != 0 {
 		t.Errorf("signing keys %v, %v", signers, err)
 	}
-	if served, _, _ := e.store.PublicCertificates(context.Background(), id); len(served) != 0 {
+	if served, _, _ := e.custody.PublicBlock(context.Background(), id); len(served) != 0 {
 		t.Error("signing-key.asc still serves the withheld key")
 	}
-	if r := e.replay(audit.EventDebSigningKeyPromoted, promoted(id, a, unknown)); r.Outcome != journal.AlreadyInEffect {
+	if r := e.replay(audit.EventRepoSigningKeyPromoted, promoted(id, a, unknown)); r.Outcome != journal.AlreadyInEffect {
 		t.Errorf("a second replay: %s", r.Outcome)
 	}
 	// The administrator reinstates the old key: it is the primary again.
@@ -164,19 +164,19 @@ func TestR_DEB_032_ReplayOfAPromotionWithoutTheNewKey(t *testing.T) {
 	if back.Status != 200 || back.JSON(t)["state"] != "primary" {
 		t.Fatalf("reinstate: %d %s", back.Status, back.Body)
 	}
-	if signers, err := e.store.SigningKeys(context.Background(), id); err != nil || len(signers) != 1 {
+	if signers, err := e.custody.Signers(context.Background(), id); err != nil || len(signers) != 1 {
 		t.Errorf("signing keys after the reinstatement: %v, %v", signers, err)
 	}
 	// Or the repository gets a new key in place of the lost one: a next key, promoted without an old primary.
-	e.replay(audit.EventDebSigningKeyRetired, retired(id, a))
+	e.replay(audit.EventRepoSigningKeyRetired, retired(id, a))
 	if x := e.call("admin", "DELETE", keysPath("apt-lost", "/", a), nil); x.Status != 204 {
 		t.Fatalf("confirm: %d %s", x.Status, x.Body)
 	}
 	fresh := e.call("admin", "POST", keysPath("apt-lost"), map[string]any{"generate": true}).JSON(t)
-	if x := e.call("admin", "POST", keysPath("apt-lost", "/promote"), nil); x.Status != 200 || x.JSON(t)["fingerprint"] != fp(fresh) {
+	if x := e.call("admin", "POST", keysPath("apt-lost", "/promote"), nil); x.Status != 200 || fp(primaryOf(t, x)) != fp(fresh) {
 		t.Fatalf("promote without a primary: %d %s", x.Status, x.Body)
 	}
-	entry := e.st.Text(`SELECT entry::text FROM revocation_outbox WHERE event = 'deb.signing_key.promoted' AND entry::text LIKE '%' || $1 || '%'`, fp(fresh))
+	entry := e.st.Text(`SELECT entry::text FROM revocation_outbox WHERE event = 'repository.signing_key.promoted' AND entry::text LIKE '%' || $1 || '%'`, fp(fresh))
 	if strings.Contains(entry, "oldFingerprint") {
 		t.Errorf("a promotion with no old primary names one: %s", entry)
 	}
@@ -190,34 +190,34 @@ func TestR_DEB_032_ReplayOfARetirement(t *testing.T) {
 	other := e.localRepo("apt-retired-other")
 	foreign := fp(byState(e.keys("apt-retired-other"), "primary"))
 
-	if r := e.replay(audit.EventDebSigningKeyRetired, retired(id, b)); r.Outcome != journal.Applied {
+	if r := e.replay(audit.EventRepoSigningKeyRetired, retired(id, b)); r.Outcome != journal.Applied {
 		t.Errorf("the next key: %s", r.Outcome)
 	}
 	if st, private := e.dbState(b); st != "withheld" || !private {
 		t.Errorf("the key is %s, private %v", st, private)
 	}
-	if r := e.replay(audit.EventDebSigningKeyRetired, retired(id, b)); r.Outcome != journal.AlreadyInEffect {
+	if r := e.replay(audit.EventRepoSigningKeyRetired, retired(id, b)); r.Outcome != journal.AlreadyInEffect {
 		t.Errorf("again: %s", r.Outcome)
 	}
 	// A key another repository holds, an unknown key and a repository that is no Debian repository are subject unknown.
-	if r := e.replay(audit.EventDebSigningKeyRetired, retired(id, foreign)); r.Outcome != journal.SubjectUnknown {
+	if r := e.replay(audit.EventRepoSigningKeyRetired, retired(id, foreign)); r.Outcome != journal.SubjectUnknown {
 		t.Errorf("a key of another repository: %s", r.Outcome)
 	}
 	if st, _ := e.dbState(foreign); st != "primary" {
 		t.Errorf("the other repository's key is %s", st)
 	}
-	if r := e.replay(audit.EventDebSigningKeyRetired, retired(id, strings.Repeat("CD", 20))); r.Outcome != journal.SubjectUnknown {
+	if r := e.replay(audit.EventRepoSigningKeyRetired, retired(id, strings.Repeat("CD", 20))); r.Outcome != journal.SubjectUnknown {
 		t.Errorf("an unknown key: %s", r.Outcome)
 	}
 	e.st.Repository("apt-remote", "remote", "deb", "{}")
-	if r := e.replay(audit.EventDebSigningKeyRetired, retired(e.repoID("apt-remote"), a)); r.Outcome != journal.SubjectUnknown {
+	if r := e.replay(audit.EventRepoSigningKeyRetired, retired(e.repoID("apt-remote"), a)); r.Outcome != journal.SubjectUnknown {
 		t.Errorf("a remote repository: %s", r.Outcome)
 	}
-	if r := e.replay(audit.EventDebSigningKeyRetired, retired(999999999, a)); r.Outcome != journal.SubjectUnknown {
+	if r := e.replay(audit.EventRepoSigningKeyRetired, retired(999999999, a)); r.Outcome != journal.SubjectUnknown {
 		t.Errorf("an unknown repository: %s", r.Outcome)
 	}
 	// A forged entry for the primary key costs availability, never the key: it is withheld with its sealed private key.
-	if r := e.replay(audit.EventDebSigningKeyRetired, retired(id, a)); r.Outcome != journal.Applied || !strings.Contains(r.Note, "no primary") {
+	if r := e.replay(audit.EventRepoSigningKeyRetired, retired(id, a)); r.Outcome != journal.Applied || !strings.Contains(r.Note, "no primary") {
 		t.Errorf("the primary key: %s, note %q", r.Outcome, r.Note)
 	}
 	if st, private := e.dbState(a); st != "withheld" || !private {
@@ -228,7 +228,7 @@ func TestR_DEB_032_ReplayOfARetirement(t *testing.T) {
 		t.Fatal("setup")
 	}
 	n := fp(e.call("admin", "POST", keysPath("apt-retired-other"), map[string]any{"generate": true}).JSON(t))
-	if r := e.replay(audit.EventDebSigningKeyPromoted, promoted(other, strings.Repeat("EF", 20), n)); r.Outcome != journal.SubjectUnknown {
+	if r := e.replay(audit.EventRepoSigningKeyPromoted, promoted(other, strings.Repeat("EF", 20), n)); r.Outcome != journal.SubjectUnknown {
 		t.Errorf("a promotion with a foreign old key: %s", r.Outcome)
 	}
 	if st, _ := e.dbState(n); st != "next" {
@@ -238,19 +238,21 @@ func TestR_DEB_032_ReplayOfARetirement(t *testing.T) {
 		t.Errorf("the primary key is %s", st)
 	}
 	// Nothing was erased by any replay: every key that is not retired still holds its private key.
-	if c := e.st.Number(`SELECT count(*) FROM deb_signing_keys WHERE state <> 'retired' AND private_key IS NULL`); c != 0 {
+	if c := e.st.Number(`SELECT count(*) FROM repo_signing_keys WHERE state <> 'retired' AND private_key IS NULL`); c != 0 {
 		t.Errorf("%d keys lost their private key", c)
 	}
 }
 
 func TestR_DEB_032_AMalformedKeyEntryIsSkipped(t *testing.T) {
 	e := newEnv(t)
+	// The fingerprint's form is the kind's, so the entries name a repository that has keys.
+	id := e.localRepo("apt-malformed")
 	for name, entry := range map[string]map[string]any{
 		"no repository":  {"fingerprint": strings.Repeat("A", 40)},
-		"no fingerprint": {"repositoryId": 1},
-		"lower case":     {"repositoryId": 1, "fingerprint": strings.Repeat("a", 40)},
+		"no fingerprint": {"repositoryId": id},
+		"lower case":     {"repositoryId": id, "fingerprint": strings.Repeat("a", 40)},
 	} {
-		if r := e.replay(audit.EventDebSigningKeyRetired, entry); r.Outcome != journal.Skipped {
+		if r := e.replay(audit.EventRepoSigningKeyRetired, entry); r.Outcome != journal.Skipped {
 			t.Errorf("%s: %s", name, r.Outcome)
 		}
 	}

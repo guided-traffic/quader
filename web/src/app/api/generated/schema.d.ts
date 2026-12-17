@@ -10871,7 +10871,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/projects/{projectKey}/repositories/{repoKey}/deb/signing-keys": {
+    "/api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys": {
         parameters: {
             query?: never;
             header?: never;
@@ -10884,28 +10884,29 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List the signing keys of a Debian repository
-         * @description The keys of a local or virtual Debian repository in every state with their fingerprint, algorithm, size, the key's own
-         *     creation time, state, origin, times and public certificate (R-DEB-015). A private key is never part of an answer. Needs
-         *     `read` on the repository. A remote repository answers `400 not_applicable`.
+         * List the signing keys of a repository
+         * @description The keys of a local or virtual repository whose format signs its index, in every state, newest first, with the format's key kind
+         *     and rotation model (R-API-089). A private key is never part of an answer. Needs `read` on the repository. A remote, and a
+         *     repository of a format that declares no keys, answer `400 not_applicable`.
          */
-        get: operations["listDebSigningKeys"];
+        get: operations["listSigningKeys"];
         put?: never;
         /**
-         * Create the next signing key of a Debian repository
-         * @description Creates the next key (R-DEB-017): `{"generate": true}` makes Quader generate an EdDSALegacy key, `{"privateKey": "<armored>",
-         *     "passphrase": "…"}` imports one whose clients already trust it (R-DEB-015). From the next build every suite is signed by the
-         *     primary and the next key. `409` while a next key exists, `409 deb_key_in_use` for a fingerprint known in any state, `422
-         *     deb_key_unsupported` for a key the import rules refuse. Needs `manage` on the repository.
+         * Create the next signing key of a repository
+         * @description Creates the next key (R-REPO-080): `{"generate": true}` makes Quader generate one of the format's kind, `{"privateKey":
+         *     "<armored>", "passphrase": "…"}` imports one whose clients already trust it. What the next key does depends on the format's
+         *     rotation: under `co-sign` every index is signed by both keys from the next build on, under `announce` the next key is served
+         *     beside the primary and the primary alone signs. `409 signing_key_state` while a next key exists, `409 signing_key_known` for a
+         *     fingerprint known in any state, `422 signing_key_unsupported` for a key the kind's import rules refuse. Needs `manage`.
          */
-        post: operations["createDebSigningKey"];
+        post: operations["createNextSigningKey"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/projects/{projectKey}/repositories/{repoKey}/deb/signing-keys/promote": {
+    "/api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys/promote": {
         parameters: {
             query?: never;
             header?: never;
@@ -10922,17 +10923,17 @@ export interface paths {
         /**
          * Make the next signing key the primary one
          * @description Promotes the next key and retires the old primary: it stops signing, leaves `signing-key.asc` and its private key is erased
-         *     (R-DEB-017). Writes the journaled event `deb.signing_key.promoted`. `409 deb_no_next_key` without a next key. A client that
-         *     never replaced its keyring file fails `apt-get update` from then on. Needs `manage` on the repository.
+         *     (R-REPO-080). The format's index is signed again at once. Writes the journaled event `repository.signing_key.promoted`. `409
+         *     signing_key_state` without a next key. A client that trusts only the old key fails from then on. Needs `manage`.
          */
-        post: operations["promoteDebSigningKey"];
+        post: operations["promoteSigningKey"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/projects/{projectKey}/repositories/{repoKey}/deb/signing-keys/{fingerprint}": {
+    "/api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys/{fingerprint}": {
         parameters: {
             query?: never;
             header?: never;
@@ -10941,8 +10942,8 @@ export interface paths {
                 projectKey: components["parameters"]["ProjectKey"];
                 /** @description The repository key (R-REPO-002), unique within its project (Q-REPO-212). */
                 repoKey: components["parameters"]["RepoKey"];
-                /** @description The v4 fingerprint of a Debian signing key, upper-case hexadecimal (R-DEB-015). */
-                fingerprint: components["parameters"]["DebFingerprint"];
+                /** @description The fingerprint of a repository's signing key in its kind's form; for `openpgp` the v4 fingerprint, upper-case hexadecimal (R-REPO-080). */
+                fingerprint: components["parameters"]["KeyFingerprint"];
             };
             cookie?: never;
         };
@@ -10951,17 +10952,17 @@ export interface paths {
         post?: never;
         /**
          * Retire the next signing key, or confirm the retirement of a withheld one
-         * @description Retires the next key before a promotion, or confirms the retirement of a key the journal replay withheld (R-DEB-032); the
-         *     private key is erased and the journaled event `deb.signing_key.retired` is written. The primary key answers `409
-         *     deb_key_state`. Needs `manage` on the repository.
+         * @description Retires the next key before a promotion, or confirms the retirement of a key the journal replay withheld (R-REPO-080); the
+         *     private key is erased and the journaled event `repository.signing_key.retired` is written. The primary key answers `409
+         *     signing_key_state`. Needs `manage`.
          */
-        delete: operations["retireDebSigningKey"];
+        delete: operations["retireSigningKey"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/projects/{projectKey}/repositories/{repoKey}/deb/signing-keys/{fingerprint}/reinstate": {
+    "/api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys/{fingerprint}/reinstate": {
         parameters: {
             query?: never;
             header?: never;
@@ -10970,8 +10971,8 @@ export interface paths {
                 projectKey: components["parameters"]["ProjectKey"];
                 /** @description The repository key (R-REPO-002), unique within its project (Q-REPO-212). */
                 repoKey: components["parameters"]["RepoKey"];
-                /** @description The v4 fingerprint of a Debian signing key, upper-case hexadecimal (R-DEB-015). */
-                fingerprint: components["parameters"]["DebFingerprint"];
+                /** @description The fingerprint of a repository's signing key in its kind's form; for `openpgp` the v4 fingerprint, upper-case hexadecimal (R-REPO-080). */
+                fingerprint: components["parameters"]["KeyFingerprint"];
             };
             cookie?: never;
         };
@@ -10979,10 +10980,10 @@ export interface paths {
         put?: never;
         /**
          * Return a withheld signing key to the repository
-         * @description Returns a key the journal replay withheld (R-DEB-032): to `primary` when the repository has none, else to `next` when it has
-         *     none, else `409 deb_key_state`. Writes `deb.signing_key.reinstated`. Needs `manage` on the repository.
+         * @description Returns a key the journal replay withheld (R-REPO-080): to `primary` when the repository has none, else to `next` when it has
+         *     none, else `409 signing_key_state`. Writes `repository.signing_key.reinstated`. Needs `manage`.
          */
-        post: operations["reinstateDebSigningKey"];
+        post: operations["reinstateSigningKey"];
         delete?: never;
         options?: never;
         head?: never;
@@ -19103,6 +19104,13 @@ export interface components {
              */
             signatureKinds: components["schemas"]["FormatSignatureKind"][];
             /**
+             * @description The signing keys the format's local and virtual repositories sign their index with (R-REPO-080): their `kind` and the
+             *     `rotation` of a next key (`co-sign`: the primary and the next key sign every index; `announce`: the next key is served
+             *     beside the primary and signs nothing until it is promoted). The repository page shows the keys' panel for such a
+             *     repository. `null` for a format that signs no index.
+             */
+            signingKeys: components["schemas"]["FormatSigningKeys"] | null;
+            /**
              * @description The JSON Schema 2020-12 of the format's settings member of a repository document (the member named
              *     after the format, R-REPO-004), which the create form renders and the service validates a document
              *     against (R-ARCH-008). Its properties may carry `x-quader-classes`, the classes the setting applies to;
@@ -19114,6 +19122,13 @@ export interface components {
             settingsSchema: {
                 [key: string]: unknown;
             } | null;
+        };
+        /** @description What a format declares of its repositories' signing keys (R-REPO-080). */
+        FormatSigningKeys: {
+            /** @enum {string} */
+            kind: "openpgp";
+            /** @enum {string} */
+            rotation: "co-sign" | "announce";
         };
         /**
          * @description The rule of a format's namespaces (R-UI-220): a namespace is a prefix of a package name that ends before `separator`, starts
@@ -27609,15 +27624,19 @@ export interface components {
                 sources: boolean;
             };
         };
-        /** @description A signing key of a local or virtual Debian repository (R-DEB-015). The private key is never part of an answer. */
-        DebSigningKey: {
-            /** @description The v4 fingerprint, upper-case hexadecimal. */
-            fingerprint: string;
+        /** @description A signing key of a repository whose format signs its index (R-REPO-080). The private key is never part of an answer. */
+        SigningKey: {
             /**
-             * @description The OpenPGP public-key algorithm, RSA (1) or EdDSALegacy (22) over Ed25519.
-             * @enum {integer}
+             * @description The key kind of the repository's format.
+             * @enum {string}
              */
-            algorithm: 1 | 22;
+            kind: "openpgp";
+            /** @description The fingerprint in the kind's form; for `openpgp` the v4 fingerprint, upper-case hexadecimal. */
+            fingerprint: string;
+            /** @description The name the kind serves the public key under; null for `openpgp`, whose keys have none. */
+            keyName: string | null;
+            /** @description The kind's algorithm number; for `openpgp` the public-key algorithm, RSA (1) or EdDSALegacy (22) over Ed25519. */
+            algorithm: number;
             bits: number;
             /**
              * Format: date-time
@@ -27626,23 +27645,33 @@ export interface components {
             keyCreatedAt: string;
             /**
              * Format: date-time
-             * @description The creation time of the key's earliest valid binding self-signature; signatures wait for it (Q-DEB-40).
+             * @description The creation time of the key's earliest valid binding self-signature; signatures wait for it (Q-DEB-40). Null for a kind
+             *     without a binding time.
              */
-            boundSince: string;
+            boundSince: string | null;
             /** @enum {string} */
             state: "primary" | "next" | "withheld" | "retired";
             /** @enum {string} */
             origin: "generated" | "imported";
-            /** @description The ASCII-armored certificate. */
+            /** @description The public part as the kind serves it; for `openpgp` the ASCII-armored certificate. */
             publicKey: string;
             /** Format: date-time */
             createdAt: string;
+            /** @description `<kind>:<name>` of who created the key; null for a key created without a request or whose creator is gone. */
+            createdBy: string | null;
             /** Format: date-time */
-            promotedAt?: string | null;
+            promotedAt: string | null;
+            /** @description `<kind>:<name>` of who made the key primary; null for none, a restore's replay included. */
+            promotedBy: string | null;
+            /**
+             * Format: date-time
+             * @description When a restore's journal replay withheld the key; null in every other state.
+             */
+            withheldAt: string | null;
             /** Format: date-time */
-            withheldAt?: string | null;
-            /** Format: date-time */
-            retiredAt?: string | null;
+            retiredAt: string | null;
+            /** @description `<kind>:<name>` of who retired the key; null for none. */
+            retiredBy: string | null;
         };
         /** @description The public half of an Ollama remote's own key (formats/ollama.md R-OLL-011). The private half is never part of an answer. */
         OllamaRemoteKey: {
@@ -27692,8 +27721,20 @@ export interface components {
         TerraformSigningKeyList: {
             keys: components["schemas"]["TerraformSigningKey"][];
         };
-        DebSigningKeyList: {
-            keys: components["schemas"]["DebSigningKey"][];
+        SigningKeyList: {
+            /**
+             * @description The key kind the repository's format declares (R-REPO-080).
+             * @enum {string}
+             */
+            kind: "openpgp";
+            /**
+             * @description How the format uses a next key: `co-sign`, every index is signed by the primary and the next key; `announce`, the next key
+             *     is served beside the primary and the index is signed by the primary alone.
+             * @enum {string}
+             */
+            rotation: "co-sign" | "announce";
+            /** @description Every key in every state, newest first. */
+            keys: components["schemas"]["SigningKey"][];
         };
         /**
          * @description Either `generate: true`, or `privateKey` with the optional `passphrase` of an ASCII-armored secret key to import (R-TF-021,
@@ -27706,11 +27747,11 @@ export interface components {
             passphrase?: string;
         };
         /**
-         * @description Either `generate: true`, or `privateKey` with the optional `passphrase` of an ASCII-armored secret key to import (R-DEB-015).
-         *     The passphrase is used once and never stored. The import accepts EdDSALegacy over Ed25519 and RSA of at least 3072 bits
-         *     without an expiry, created no later than the request, with no signing subkeys.
+         * @description Either `generate: true`, or `privateKey` with the optional `passphrase` of a private key to import under the import rules of the
+         *     format's kind (R-REPO-080); for `openpgp` an ASCII-armored secret key of EdDSALegacy over Ed25519 or RSA of at least 3072 bits
+         *     without an expiry, created no later than the request, with no signing subkeys. The passphrase is used once and never stored.
          */
-        DebSigningKeyCreate: {
+        SigningKeyCreate: {
             generate?: boolean;
             privateKey?: string;
             passphrase?: string;
@@ -30088,8 +30129,8 @@ export interface components {
         UpstreamRepositoryKey: string;
         /** @description The v4 fingerprint of a Terraform signing key, upper-case hexadecimal (R-TF-008). */
         TerraformFingerprint: string;
-        /** @description The v4 fingerprint of a Debian signing key, upper-case hexadecimal (R-DEB-015). */
-        DebFingerprint: string;
+        /** @description The fingerprint of a repository's signing key in its kind's form; for `openpgp` the v4 fingerprint, upper-case hexadecimal (R-REPO-080). */
+        KeyFingerprint: string;
         /**
          * @description The Bastion's interface version (R-BAS-009). Required on every request of a Bastion: a request without it, or with
          *     another version, is answered `400 bastion_interface_mismatch` before the operation runs. It is declared optional
@@ -38160,6 +38201,7 @@ export interface operations {
                      *               "role": "publisher"
                      *             }
                      *           ],
+                     *           "signingKeys": null,
                      *           "settingsSchema": null
                      *         }
                      *       ],
@@ -51951,7 +51993,7 @@ export interface operations {
             503: components["responses"]["Unavailable"];
         };
     };
-    listDebSigningKeys: {
+    listSigningKeys: {
         parameters: {
             query?: never;
             header?: never;
@@ -51971,7 +52013,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DebSigningKeyList"];
+                    "application/json": components["schemas"]["SigningKeyList"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -51980,11 +52022,10 @@ export interface operations {
             404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
-            501: components["responses"]["DebNotImplemented"];
             503: components["responses"]["Unavailable"];
         };
     };
-    createDebSigningKey: {
+    createNextSigningKey: {
         parameters: {
             query?: never;
             header?: never;
@@ -51998,7 +52039,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DebSigningKeyCreate"];
+                "application/json": components["schemas"]["SigningKeyCreate"];
             };
         };
         responses: {
@@ -52008,7 +52049,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DebSigningKey"];
+                    "application/json": components["schemas"]["SigningKey"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -52019,11 +52060,10 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
-            501: components["responses"]["DebNotImplemented"];
             503: components["responses"]["Unavailable"];
         };
     };
-    promoteDebSigningKey: {
+    promoteSigningKey: {
         parameters: {
             query?: never;
             header?: never;
@@ -52037,13 +52077,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The new primary key. */
+            /** @description The keys after the promotion. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DebSigningKey"];
+                    "application/json": components["schemas"]["SigningKeyList"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -52053,11 +52093,10 @@ export interface operations {
             409: components["responses"]["Conflict"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
-            501: components["responses"]["DebNotImplemented"];
             503: components["responses"]["Unavailable"];
         };
     };
-    retireDebSigningKey: {
+    retireSigningKey: {
         parameters: {
             query?: never;
             header?: never;
@@ -52066,8 +52105,8 @@ export interface operations {
                 projectKey: components["parameters"]["ProjectKey"];
                 /** @description The repository key (R-REPO-002), unique within its project (Q-REPO-212). */
                 repoKey: components["parameters"]["RepoKey"];
-                /** @description The v4 fingerprint of a Debian signing key, upper-case hexadecimal (R-DEB-015). */
-                fingerprint: components["parameters"]["DebFingerprint"];
+                /** @description The fingerprint of a repository's signing key in its kind's form; for `openpgp` the v4 fingerprint, upper-case hexadecimal (R-REPO-080). */
+                fingerprint: components["parameters"]["KeyFingerprint"];
             };
             cookie?: never;
         };
@@ -52087,11 +52126,10 @@ export interface operations {
             409: components["responses"]["Conflict"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
-            501: components["responses"]["DebNotImplemented"];
             503: components["responses"]["Unavailable"];
         };
     };
-    reinstateDebSigningKey: {
+    reinstateSigningKey: {
         parameters: {
             query?: never;
             header?: never;
@@ -52100,8 +52138,8 @@ export interface operations {
                 projectKey: components["parameters"]["ProjectKey"];
                 /** @description The repository key (R-REPO-002), unique within its project (Q-REPO-212). */
                 repoKey: components["parameters"]["RepoKey"];
-                /** @description The v4 fingerprint of a Debian signing key, upper-case hexadecimal (R-DEB-015). */
-                fingerprint: components["parameters"]["DebFingerprint"];
+                /** @description The fingerprint of a repository's signing key in its kind's form; for `openpgp` the v4 fingerprint, upper-case hexadecimal (R-REPO-080). */
+                fingerprint: components["parameters"]["KeyFingerprint"];
             };
             cookie?: never;
         };
@@ -52113,7 +52151,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DebSigningKey"];
+                    "application/json": components["schemas"]["SigningKey"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -52123,7 +52161,6 @@ export interface operations {
             409: components["responses"]["Conflict"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
-            501: components["responses"]["DebNotImplemented"];
             503: components["responses"]["Unavailable"];
         };
     };

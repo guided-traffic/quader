@@ -353,6 +353,20 @@ func (q *Queries) DebInsertGeneration(ctx context.Context, arg DebInsertGenerati
 	return err
 }
 
+const debRaiseChangeSeq = `-- name: DebRaiseChangeSeq :execrows
+UPDATE deb_suites SET change_seq = change_seq + 1, dirty_since = COALESCE(dirty_since, now()) WHERE repo_id = $1::bigint
+`
+
+// A change of the repository's signing keys raises change_seq of every suite, so that the next build re-signs (R-DEB-017,
+// R-REPO-080): the format's hook of the key custody, also in a restore's replay.
+func (q *Queries) DebRaiseChangeSeq(ctx context.Context, repoID int64) (int64, error) {
+	result, err := q.db.Exec(ctx, debRaiseChangeSeq, repoID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const debRepositoryOf = `-- name: DebRepositoryOf :many
 SELECT r.id, p.key AS project, r.key, r.class, r.format, r.config
   FROM repositories r JOIN project p ON p.id = r.project_id

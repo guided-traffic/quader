@@ -295,6 +295,53 @@ type Descriptor struct {
 	// versions and rows with them (storage.md Q-STOR-792). Kit check 9 replays the journal's removal and restore of a format that
 	// states none, and holds the journal of one that states it to journal a move's removal as a deletion's (Q-STOR-807).
 	RemovalJournal string
+	// SigningKeys declares that the format's local and virtual repositories sign an index they build with keys of the platform's
+	// custody (repositories-and-proxy.md R-REPO-080, ADR-692): the kind of the keys and the rotation model. nil for a format that
+	// signs no index. Every repository of a declaring format but a remote gets its primary key in the transaction that creates it.
+	SigningKeys *SigningKeys
+}
+
+// SigningKeys is what a format declares of its repositories' signing keys (R-REPO-080).
+type SigningKeys struct {
+	// Kind is the kind of the keys: how they are generated, imported, named and served (KeyKindOpenPGP).
+	Kind KeyKind
+	// Rotation is how the format uses a next key (RotationCoSign, RotationAnnounce).
+	Rotation KeyRotation
+}
+
+// KeyKind names a kind of signing key of the platform's custody (R-REPO-080).
+type KeyKind string
+
+// KeyKindOpenPGP is an OpenPGP key of internal/openpgp: generated as Ed25519 (algorithm 22), imported as Ed25519 or RSA of at least
+// 3072 bits, served as an armoured certificate block.
+const KeyKindOpenPGP KeyKind = "openpgp"
+
+// KeyRotation names how a format uses the next key of a repository (R-REPO-080).
+type KeyRotation string
+
+const (
+	// RotationCoSign: every index is signed by the primary and the next key (Debian, R-DEB-017).
+	RotationCoSign KeyRotation = "co-sign"
+	// RotationAnnounce: the next key is served beside the primary, the index is signed by the primary alone (RPM, R-RPM-008).
+	RotationAnnounce KeyRotation = "announce"
+)
+
+// validateSigningKeys refuses a declaration of an unknown kind or rotation, and one of a format that has neither a local nor a virtual
+// class, whose repositories would never hold a key.
+func validateSigningKeys(id ID, d Descriptor) error {
+	sk := d.SigningKeys
+	if sk == nil {
+		return nil
+	}
+	switch {
+	case sk.Kind != KeyKindOpenPGP:
+		return fmt.Errorf("%q declares the signing key kind %q, which the custody does not know", id, sk.Kind)
+	case sk.Rotation != RotationCoSign && sk.Rotation != RotationAnnounce:
+		return fmt.Errorf("%q declares the key rotation %q, which is neither %q nor %q", id, sk.Rotation, RotationCoSign, RotationAnnounce)
+	case !d.Supports(Local) && !d.Supports(Virtual):
+		return fmt.Errorf("%q declares signing keys but has neither a local nor a virtual class", id)
+	}
+	return nil
 }
 
 // DownloadUnit is what a format declares one download from an upstream to be (R-OPS-049, R-OPS-053). A queue row's run, a mirror pass's
@@ -731,6 +778,9 @@ func Validate(f Format) error {
 		return fmt.Errorf("%q was written against contract version %d, this is %d", id, d.ContractVersion, ContractVersion)
 	}
 	if err := validateProperties(id, d); err != nil {
+		return err
+	}
+	if err := validateSigningKeys(id, d); err != nil {
 		return err
 	}
 	if d.VerifyAnnouncedDigests != d.ChecksumAlwaysVerified {

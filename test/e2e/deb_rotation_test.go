@@ -69,7 +69,7 @@ func debRotate(t *testing.T, fx *debFixture, img aptImage, imported bool) {
 	if imported {
 		body = map[string]any{"privateKey": debImportedKeyWithFreshBinding(t)}
 	}
-	fx.adm.do(http.MethodPost, repoAPI(repo)+"/deb/signing-keys", body).want(t, "create the next key of "+repo, 200, 201)
+	fx.adm.do(http.MethodPost, repoAPI(repo)+"/signing-keys", body).want(t, "create the next key of "+repo, 200, 201)
 	next := fx.keyIn(t, repo, "next")
 	if imported && !next.BoundSince.After(next.KeyCreatedAt.Add(30*time.Minute)) {
 		t.Fatalf("the imported key was created %s and bound %s: its self-signature is not fresh", next.KeyCreatedAt, next.BoundSince)
@@ -90,7 +90,7 @@ func debRotate(t *testing.T, fx *debFixture, img aptImage, imported bool) {
 	cell("both keys sign, the new key only", next.PublicKey, true)
 
 	// step 3: promote; the old key stops signing
-	fx.adm.do(http.MethodPost, repoAPI(repo)+"/deb/signing-keys/promote", nil).want(t, "promote the next key of "+repo, 200)
+	fx.adm.do(http.MethodPost, repoAPI(repo)+"/signing-keys/promote", nil).want(t, "promote the next key of "+repo, 200)
 	cur = fx.indexState(t, repo, debSuite, 0)
 	signedByNew := fx.awaitSuite(t, repo, debSuite, cur.ChangeSeq, 4*time.Minute, func(s debSuiteState) bool {
 		return s.PublishedSeq >= cur.ChangeSeq && len(s.SignedBy) == 1

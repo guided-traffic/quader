@@ -212,7 +212,7 @@ var idempotencyExempt = map[string]string{
 	"createSignatureRelease":       notBuilt,
 	"createSigningKey":             notBuilt,
 	"importSigningIdentity":        notBuilt,
-	"createDebSigningKey":          notBuilt,
+	"createNextSigningKey":         notBuilt,
 	"createTerraformSigningKey":    notBuilt,
 	"addAnsibleVersionSignature":   notBuilt,
 }

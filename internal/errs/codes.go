@@ -668,6 +668,10 @@ const (
 	// CodeVirtualCycle and CodeVirtualTooDeep refuse a member list of nested virtual repositories (R-REPO-018).
 	CodeVirtualCycle   = "virtual_cycle"
 	CodeVirtualTooDeep = "virtual_too_deep"
+	// The signing keys of a repository whose format signs its index (R-REPO-080, R-API-089).
+	CodeSigningKeyUnsupported = "signing_key_unsupported"
+	CodeSigningKeyState       = "signing_key_state"
+	CodeSigningKeyKnown       = "signing_key_known"
 )
 
 // The copy and the move of items between repositories (storage.md R-STOR-019, R-STOR-119, Q-STOR-741, Q-STOR-742).
@@ -932,20 +936,12 @@ const (
 	CodeDebFilenameConflict = "deb_filename_conflict"
 	// CodeDebWithheld: deb_withheld (Conflict).
 	CodeDebWithheld = "deb_withheld"
-	// CodeDebNoNextKey: deb_no_next_key (Conflict).
-	CodeDebNoNextKey = "deb_no_next_key"
-	// CodeDebKeyInUse: deb_key_in_use (Conflict).
-	CodeDebKeyInUse = "deb_key_in_use"
-	// CodeDebKeyState: deb_key_state (Conflict).
-	CodeDebKeyState = "deb_key_state"
 	// CodeDebInvalidArchive: deb_invalid_archive (Unprocessable).
 	CodeDebInvalidArchive = "deb_invalid_archive"
 	// CodeDebInvalidControl: deb_invalid_control (Unprocessable).
 	CodeDebInvalidControl = "deb_invalid_control"
 	// CodeDebUnsupportedCompression: deb_unsupported_compression (Unprocessable).
 	CodeDebUnsupportedCompression = "deb_unsupported_compression"
-	// CodeDebKeyUnsupported: deb_key_unsupported (Unprocessable).
-	CodeDebKeyUnsupported = "deb_key_unsupported"
 	// CodeDebUpstreamKeysRequired: deb_upstream_keys_required (Unprocessable).
 	CodeDebUpstreamKeysRequired = "deb_upstream_keys_required"
 	// CodeDebMemberUnverified: deb_member_unverified (Unprocessable).
@@ -1541,6 +1537,9 @@ var registry = []CodeInfo{
 	{CodeVirtualTooDeep, Unprocessable, "Virtual repositories nested too deep", "Through the virtual member at the pointer, more virtual repositories would stand inside each other than repositories.max_virtual_depth allows."},
 	{CodeInvalidDocument, Invalid, "Invalid document", "The configuration document is not valid JSON of the expected shape, or it names a member that does not exist."},
 	{CodeNotApplicable, Invalid, "Not applicable", "The setting does not apply to the repository's class or format."},
+	{CodeSigningKeyUnsupported, Unprocessable, "Unsupported signing key", "The key kind's import rules refuse the key: for an OpenPGP key, it is not an unprotected or passphrase-protected EdDSALegacy (Ed25519) or RSA key of at least 3072 bits that can sign, has no expiry, was not created in the future and has no signing subkeys."},
+	{CodeSigningKeyState, Conflict, "Signing key state", "The operation does not apply to the repository's keys in their state: a next key exists already, there is no next key to promote, or the key is not next or withheld."},
+	{CodeSigningKeyKnown, Conflict, "Signing key known", "The fingerprint is known to a repository in some state; a key is never imported twice."},
 	{CodeUnknownFormat, Invalid, "Unknown format", "The format is not in the format catalog; GET /api/v1/formats lists the formats."},
 	{CodeFormatSystemOnly, Invalid, "Format is system only", "The format has one repository, which Quader declares in the project upstream (systemOnly in GET /api/v1/formats); no repository of it is created."},
 	{CodeUnsupportedClass, Invalid, "Unsupported class", "The class is unknown, or the format does not support it."},
@@ -1658,13 +1657,9 @@ var registry = []CodeInfo{
 	{CodeDebVersionExists, Conflict, "Debian package version exists", "The package, version and architecture are stored with other bytes. A package file is immutable: delete the file first, or upload the changed package under a new version."},
 	{CodeDebFilenameConflict, Conflict, "Debian file name conflict", "Another version of the package has the same file name (versions that differ only by their epoch)."},
 	{CodeDebWithheld, Conflict, "Debian package withheld", "A restore's replay withheld these bytes because their deletion was journaled; an administrator reinstates them first."},
-	{CodeDebNoNextKey, Conflict, "No next signing key", "The repository has no next signing key to promote."},
-	{CodeDebKeyInUse, Conflict, "Signing key known", "The fingerprint is known to a repository in some state; a key is never imported twice."},
-	{CodeDebKeyState, Conflict, "Signing key state", "The operation does not apply to a key in this state."},
 	{CodeDebInvalidArchive, Unprocessable, "Invalid Debian package archive", "The upload is not an ar archive in the layout of deb(5), or a bound of the archive is crossed."},
 	{CodeDebInvalidControl, Unprocessable, "Invalid Debian control file", "The control file breaks the strict syntax Quader copies into its indexes, or a required field is missing or outside its grammar. The detail names the field."},
 	{CodeDebUnsupportedCompression, Unprocessable, "Unsupported control archive compression", "The control archive is compressed with a method other than none, gzip, xz or zstd."},
-	{CodeDebKeyUnsupported, Unprocessable, "Unsupported signing key", "The key is not an unprotected or passphrase-protected EdDSALegacy (Ed25519) or RSA key of at least 3072 bits that can sign, has no expiry, was not created in the future and has no signing subkeys."},
 	{CodeDebUpstreamKeysRequired, Unprocessable, "Upstream keys required", "A mirror, and a remote that is a member of a virtual repository, needs deb.upstreamKeys."},
 	{CodeDebMemberUnverified, Unprocessable, "Debian member unverified", "A remote Debian repository without deb.upstreamKeys cannot be a member of a virtual repository."},
 	{CodeDebMirrorSuitesRequired, Unprocessable, "Mirror suites required", "A remote Debian repository in mode mirror names the suites to mirror in deb.mirror.suites."},

@@ -3,7 +3,7 @@
 // this package holds it, and the composition root binds one value per replica.
 //
 // It is a domain package: it imports neither the format nor the edge, so the values that cross the port are those of
-// internal/formats/deb/rows, a leaf both import. It owns the tables of the migrations 00060_deb, 00061_deb_signing_keys and
+// internal/formats/deb/rows, a leaf both import. It owns the tables of the migrations 00060_deb and
 // 00062_deb_remote and registers them with the backup (tables_deb.go), so that the package must be linked wherever the migrated
 // schema is checked against the registry (cmd/quader/registry.go).
 //
@@ -22,27 +22,23 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
-	"github.com/guided-traffic/quader/internal/secrets"
 )
 
 // Options configure [New].
 type Options struct {
 	// DB reads outside a transaction.
 	DB meta.Runner
-	// Recorder records the events of the writes in their transactions (deb.package.deleted, deb.signing_key.promoted, ...).
+	// Recorder records the events of the writes in their transactions (deb.package.deleted, deb.coordinates.removed, ...).
 	Recorder audit.Recorder
 	// Source gives the source of an audit event for the request in ctx; nil gives none.
 	Source func(ctx context.Context) audit.Source
 	// Actor gives the actor of the request in ctx. A hook that learns of a removal from the item store knows the principal's id and
 	// nothing else; the actor of the request completes the event. nil keeps what the hook passed.
 	Actor func(ctx context.Context) audit.Actor
-	// Ring seals and opens the private signing keys (R-ARCH-021). A process that never signs or creates a key (the restore's
-	// replay) may leave it nil; the key operations then answer an internal error.
-	Ring *secrets.KeyRing
-	// KeysChanged is called in the transaction of every change of a repository's keys, after change_seq of its suites was raised: the
-	// index build's job enqueues a build without delay there (R-DEB-017). nil does nothing.
-	KeysChanged func(ctx context.Context, tx meta.Tx, repoID int64) error
-	// Jobs enqueues the index build (enqueue.go): after a key change when KeysChanged is nil, and for a reindex. nil enqueues nothing.
+	// Keys is the platform's custody of the signing keys (internal/repokeys, R-REPO-080), which signing-key.asc and the index build read.
+	// nil: both answer an internal error.
+	Keys KeyCustody
+	// Jobs enqueues the index build (enqueue.go): after a key change (KeysChanged) and for a reindex. nil enqueues nothing.
 	Jobs Jobs
 	// Blobs reads the stored package files a remote cached, for the job deb-remote-describe (R-DEB-037). nil: no cached file is described.
 	Blobs BlobRanges
@@ -75,10 +71,6 @@ func New(o Options) (*Store, error) {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "deb: the data port needs an audit recorder")
 	}
 	st := &Store{}
-	if o.KeysChanged == nil && o.Jobs != nil {
-		// A change of the keys re-signs every suite: the build runs at once, not after deb.index_delay (R-DEB-017).
-		o.KeysChanged = func(ctx context.Context, tx meta.Tx, repoID int64) error { return st.EnqueueBuild(ctx, tx, repoID, 0) }
-	}
 	g := &group{o: o}
 	*st = Store{
 		o: o, localStore: localStore{g}, keysStore: keysStore{g}, buildStore: buildStore{g}, remoteStore: remoteStore{g},

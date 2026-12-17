@@ -1,12 +1,11 @@
 package audit
 
-// The events of the Debian (APT) format (R-DEB-033). Five of them are journaled (R-HA-054, R-DEB-032, Q-DEB-22, Q-DEB-31, Q-DEB-34):
-// the deletion of a package file, the removal of a file's coordinates, and the promotion and the retirement of a signing key. A
-// restore returns the repository to its snapshot, and the replay of these entries only restricts: it withholds a restored package,
-// removes restored coordinates and withholds a restored key, and never deletes content or erases a private key. The fifth, a package
-// file's restore from the trash can, lifts the mark its deletion's replay wrote, for the same digest only (storage.md Q-STOR-777). The producers record
-// each event in the transaction of the change. The fifth journaled change, the removal of fingerprints from deb.upstreamKeys, is a part
-// of repository.narrowed (R-REPO-061, Q-REPO-274).
+// The events of the Debian (APT) format (R-DEB-033). Three of them are journaled (R-HA-054, R-DEB-032, Q-DEB-22, Q-DEB-34): the
+// deletion of a package file and the removal of a file's coordinates, whose replay after a restore only restricts (it withholds a restored
+// package and removes restored coordinates, and never deletes content), and a package file's restore from the trash can, which lifts the
+// mark its deletion's replay wrote, for the same digest only (storage.md Q-STOR-777). The producers record each event in the transaction
+// of the change. The removal of fingerprints from deb.upstreamKeys is a part of repository.narrowed (R-REPO-061, Q-REPO-274); the events
+// of the signing keys are the platform's repository.signing_key.* (events_signing_keys.go, R-REPO-080).
 //
 // deb.upstream_signature_invalid is a security event about a request that stored nothing, so it goes through the asynchronous buffer
 // like the other events of the remote engine, at most once per repository, directory and hour (R-DEB-033).
@@ -17,10 +16,6 @@ const (
 	EventDebPackageRestored        = "deb.package.restored"
 	EventDebCoordinatesChanged     = "deb.coordinates.changed"
 	EventDebCoordinatesRemoved     = "deb.coordinates.removed"
-	EventDebSigningKeyCreated      = "deb.signing_key.created"
-	EventDebSigningKeyPromoted     = "deb.signing_key.promoted"
-	EventDebSigningKeyRetired      = "deb.signing_key.retired"
-	EventDebSigningKeyReinstated   = "deb.signing_key.reinstated"
 	EventDebReinstate              = "deb.reinstate"
 	EventDebUpstreamSignatureError = "deb.upstream_signature_invalid"
 )
@@ -28,7 +23,6 @@ const (
 const (
 	debSHA256   = `"sha256":{"type":"string","pattern":"^[0-9a-f]{64}$"}`
 	debPath     = `"path":{"type":"string","maxLength":4096}`
-	debFpr      = `"^[0-9A-F]{40}$"`
 	debCoordSet = `{"type":"array","maxItems":1000,"items":{"type":"object","properties":{` +
 		`"distribution":{"type":"string","maxLength":64},"component":{"type":"string","maxLength":64}},` +
 		`"required":["distribution","component"],"additionalProperties":false}}`
@@ -63,33 +57,6 @@ func init() {
 		Name: EventDebCoordinatesRemoved, Category: CategoryContent, Mode: Transactional, Webhook: true, Journal: JournalRevocation,
 		Schema: `{"type":"object","properties":{` + debPath + `,` + debSHA256 + `,"removed":` + debCoordSet + `},` +
 			`"required":["path","sha256","removed"],"additionalProperties":false}`,
-	})
-	Register(EventType{
-		Name: EventDebSigningKeyCreated, Category: CategoryRepository, Mode: Transactional, Webhook: true,
-		Schema: `{"type":"object","properties":{"fingerprint":{"type":"string","pattern":` + debFpr + `},` +
-			`"state":{"type":"string","enum":["primary","next"]},"origin":{"type":"string","enum":["generated","imported"]}},` +
-			`"required":["fingerprint","state","origin"],"additionalProperties":false}`,
-	})
-	// The next key became primary and the old primary was retired (R-DEB-017). A repository that had no primary key (after a
-	// restore's replay withheld it) names no old fingerprint.
-	Register(EventType{
-		Name: EventDebSigningKeyPromoted, Category: CategoryRepository, Mode: Transactional, Webhook: true, Journal: JournalRevocation,
-		Schema: `{"type":"object","properties":{"oldFingerprint":{"type":"string","pattern":` + debFpr + `},` +
-			`"newFingerprint":{"type":"string","pattern":` + debFpr + `}},` +
-			`"required":["newFingerprint"],"additionalProperties":false}`,
-	})
-	// A next key was removed, or the retirement of a withheld key was confirmed: its private key is erased.
-	Register(EventType{
-		Name: EventDebSigningKeyRetired, Category: CategoryRepository, Mode: Transactional, Webhook: true, Journal: JournalRevocation,
-		Schema: `{"type":"object","properties":{"fingerprint":{"type":"string","pattern":` + debFpr + `}},` +
-			`"required":["fingerprint"],"additionalProperties":false}`,
-	})
-	// A withheld key was returned to the repository as primary or next (R-DEB-032).
-	Register(EventType{
-		Name: EventDebSigningKeyReinstated, Category: CategoryRepository, Mode: Transactional, Webhook: true,
-		Schema: `{"type":"object","properties":{"fingerprint":{"type":"string","pattern":` + debFpr + `},` +
-			`"state":{"type":"string","enum":["primary","next"]}},` +
-			`"required":["fingerprint","state"],"additionalProperties":false}`,
 	})
 	// `quader admin deb reinstate`: a package file the replay withheld is served again. Not journaled: it restores access.
 	Register(EventType{

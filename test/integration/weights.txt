@@ -23,7 +23,7 @@ cleanup 16
 cmd/seed 1
 conventions 2
 coordination 223
-debkeys 23
+repokeys 23
 deblocal 150
 debremote 77
 debvirtual 137

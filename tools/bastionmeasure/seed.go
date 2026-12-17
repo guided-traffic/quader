@@ -143,12 +143,12 @@ func (s *seeder) repos() error {
 			return err
 		}
 	}
-	keys := "/api/v1/projects/" + s.project + "/repositories/apt/deb/signing-keys"
+	keys := "/api/v1/projects/" + s.project + "/repositories/apt/signing-keys"
 	a, err := s.adm.must("signing keys", "GET", keys, nil, []int{200})
 	if err != nil {
 		return err
 	}
-	if !strings.Contains(string(a.Body), `"state":"active"`) {
+	if !strings.Contains(string(a.Body), `"state":"primary"`) {
 		if _, err := s.adm.must("generate a key", "POST", keys, jsonBody(map[string]any{"generate": true}), []int{201},
 			"Content-Type", "application/json"); err != nil {
 			return err

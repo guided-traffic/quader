@@ -187,8 +187,8 @@ func TestR_BAS_015_TheMappingTableOfTheFeed(t *testing.T) {
 		{"ollama.manifest.deleted names the repository", FeedEvent{Action: audit.EventOllamaManifestDeleted, Repository: "ai/ollama-local"}, []rawEntry{{kind: iface.FeedContent, repository: "ai/ollama-local"}}},
 		{"deb.package.deleted names the repository", FeedEvent{Action: audit.EventDebPackageDeleted, Repository: "web/apt"}, []rawEntry{{kind: iface.FeedContent, repository: "web/apt"}}},
 		{"deb.coordinates.removed names the repository", FeedEvent{Action: audit.EventDebCoordinatesRemoved, Repository: "web/apt"}, []rawEntry{{kind: iface.FeedContent, repository: "web/apt"}}},
-		{"deb.signing_key.promoted names the repository", FeedEvent{Action: audit.EventDebSigningKeyPromoted, Repository: "web/apt"}, []rawEntry{{kind: iface.FeedContent, repository: "web/apt"}}},
-		{"deb.signing_key.retired names the repository", FeedEvent{Action: audit.EventDebSigningKeyRetired, Repository: "web/apt"}, []rawEntry{{kind: iface.FeedContent, repository: "web/apt"}}},
+		{"repository.signing_key.promoted names the repository", FeedEvent{Action: audit.EventRepoSigningKeyPromoted, Repository: "web/apt"}, []rawEntry{{kind: iface.FeedContent, repository: "web/apt"}}},
+		{"repository.signing_key.retired names the repository", FeedEvent{Action: audit.EventRepoSigningKeyRetired, Repository: "web/apt"}, []rawEntry{{kind: iface.FeedContent, repository: "web/apt"}}},
 		{"ansible.version.deleted names the repository", FeedEvent{Action: audit.EventAnsibleVersionDeleted, Repository: "web/galaxy"}, []rawEntry{{kind: iface.FeedContent, repository: "web/galaxy"}}},
 		{"a deleted manifest without a repository yields no entry", FeedEvent{Action: audit.EventOCIManifestDeleted}, nil},
 		{"ansible.tombstone.cleared frees a number and yields none", FeedEvent{Action: audit.EventAnsibleTombstoneCleared, Repository: "web/galaxy"}, nil},
@@ -305,7 +305,7 @@ func TestR_BAS_015_EveryJournaledEventIsClassified(t *testing.T) {
 	// Every format a Bastion serves has its withdrawals in the feed (R-BAS-055, Q-BAS-175); the number a tombstone frees is none.
 	for _, name := range []string{
 		audit.EventOCIManifestDeleted, audit.EventDebPackageDeleted, audit.EventDebCoordinatesRemoved,
-		audit.EventDebSigningKeyPromoted, audit.EventDebSigningKeyRetired, audit.EventAnsibleVersionDeleted,
+		audit.EventRepoSigningKeyPromoted, audit.EventRepoSigningKeyRetired, audit.EventAnsibleVersionDeleted,
 		audit.EventOllamaManifestDeleted,
 	} {
 		if !slices.Contains(FeedActions(), name) || !withdrawal(name) {

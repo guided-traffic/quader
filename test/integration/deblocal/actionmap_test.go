@@ -96,7 +96,7 @@ func TestR_AUTHZ_007_DebActionMap(t *testing.T) {
 	acme := e.stored(a, "acme-tool")
 	other := e.stored(a, "other-tool")
 	e.waitIndex("stable", e.st.Number(`SELECT change_seq FROM deb_suites s JOIN repositories r ON r.id = s.repo_id WHERE r.key = $1 AND s.suite = 'stable'`, repo))
-	keys := "/api/v1/projects/" + project + "/repositories/" + repo + "/deb/signing-keys"
+	keys := "/api/v1/projects/" + project + "/repositories/" + repo + "/signing-keys"
 	state := "/api/v1/projects/" + project + "/repositories/" + repo + "/deb/index"
 
 	t.Run("R-AUTHZ-007 a read narrowed to packages.include reads the files it names and no index", func(t *testing.T) {

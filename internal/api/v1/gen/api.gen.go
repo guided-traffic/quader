@@ -2611,66 +2611,6 @@ func (e DebSettingsCompression) Valid() bool {
 	}
 }
 
-// Defines values for DebSigningKeyAlgorithm.
-const (
-	DebSigningKeyAlgorithmN1  DebSigningKeyAlgorithm = 1
-	DebSigningKeyAlgorithmN22 DebSigningKeyAlgorithm = 22
-)
-
-// Valid indicates whether the value is a known member of the DebSigningKeyAlgorithm enum.
-func (e DebSigningKeyAlgorithm) Valid() bool {
-	switch e {
-	case DebSigningKeyAlgorithmN1:
-		return true
-	case DebSigningKeyAlgorithmN22:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for DebSigningKeyOrigin.
-const (
-	DebSigningKeyOriginGenerated DebSigningKeyOrigin = "generated"
-	DebSigningKeyOriginImported  DebSigningKeyOrigin = "imported"
-)
-
-// Valid indicates whether the value is a known member of the DebSigningKeyOrigin enum.
-func (e DebSigningKeyOrigin) Valid() bool {
-	switch e {
-	case DebSigningKeyOriginGenerated:
-		return true
-	case DebSigningKeyOriginImported:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for DebSigningKeyState.
-const (
-	DebSigningKeyStateNext     DebSigningKeyState = "next"
-	DebSigningKeyStatePrimary  DebSigningKeyState = "primary"
-	DebSigningKeyStateRetired  DebSigningKeyState = "retired"
-	DebSigningKeyStateWithheld DebSigningKeyState = "withheld"
-)
-
-// Valid indicates whether the value is a known member of the DebSigningKeyState enum.
-func (e DebSigningKeyState) Valid() bool {
-	switch e {
-	case DebSigningKeyStateNext:
-		return true
-	case DebSigningKeyStatePrimary:
-		return true
-	case DebSigningKeyStateRetired:
-		return true
-	case DebSigningKeyStateWithheld:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for DeliveryDecisionDecidedByEffect.
 const (
 	DeliveryDecisionDecidedByEffectAllow DeliveryDecisionDecidedByEffect = "allow"
@@ -3922,6 +3862,39 @@ func (e FormatNamespacesKind) Valid() bool {
 	case FormatNamespacesKindPath:
 		return true
 	case FormatNamespacesKindScope:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FormatSigningKeysKind.
+const (
+	FormatSigningKeysKindOpenpgp FormatSigningKeysKind = "openpgp"
+)
+
+// Valid indicates whether the value is a known member of the FormatSigningKeysKind enum.
+func (e FormatSigningKeysKind) Valid() bool {
+	switch e {
+	case FormatSigningKeysKindOpenpgp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FormatSigningKeysRotation.
+const (
+	FormatSigningKeysRotationAnnounce FormatSigningKeysRotation = "announce"
+	FormatSigningKeysRotationCoSign   FormatSigningKeysRotation = "co-sign"
+)
+
+// Valid indicates whether the value is a known member of the FormatSigningKeysRotation enum.
+func (e FormatSigningKeysRotation) Valid() bool {
+	switch e {
+	case FormatSigningKeysRotationAnnounce:
+		return true
+	case FormatSigningKeysRotationCoSign:
 		return true
 	default:
 		return false
@@ -8620,6 +8593,96 @@ func (e SigningIdentityState) Valid() bool {
 	}
 }
 
+// Defines values for SigningKeyKind.
+const (
+	SigningKeyKindOpenpgp SigningKeyKind = "openpgp"
+)
+
+// Valid indicates whether the value is a known member of the SigningKeyKind enum.
+func (e SigningKeyKind) Valid() bool {
+	switch e {
+	case SigningKeyKindOpenpgp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SigningKeyOrigin.
+const (
+	SigningKeyOriginGenerated SigningKeyOrigin = "generated"
+	SigningKeyOriginImported  SigningKeyOrigin = "imported"
+)
+
+// Valid indicates whether the value is a known member of the SigningKeyOrigin enum.
+func (e SigningKeyOrigin) Valid() bool {
+	switch e {
+	case SigningKeyOriginGenerated:
+		return true
+	case SigningKeyOriginImported:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SigningKeyState.
+const (
+	SigningKeyStateNext     SigningKeyState = "next"
+	SigningKeyStatePrimary  SigningKeyState = "primary"
+	SigningKeyStateRetired  SigningKeyState = "retired"
+	SigningKeyStateWithheld SigningKeyState = "withheld"
+)
+
+// Valid indicates whether the value is a known member of the SigningKeyState enum.
+func (e SigningKeyState) Valid() bool {
+	switch e {
+	case SigningKeyStateNext:
+		return true
+	case SigningKeyStatePrimary:
+		return true
+	case SigningKeyStateRetired:
+		return true
+	case SigningKeyStateWithheld:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SigningKeyListKind.
+const (
+	SigningKeyListKindOpenpgp SigningKeyListKind = "openpgp"
+)
+
+// Valid indicates whether the value is a known member of the SigningKeyListKind enum.
+func (e SigningKeyListKind) Valid() bool {
+	switch e {
+	case SigningKeyListKindOpenpgp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SigningKeyListRotation.
+const (
+	SigningKeyListRotationAnnounce SigningKeyListRotation = "announce"
+	SigningKeyListRotationCoSign   SigningKeyListRotation = "co-sign"
+)
+
+// Valid indicates whether the value is a known member of the SigningKeyListRotation enum.
+func (e SigningKeyListRotation) Valid() bool {
+	switch e {
+	case SigningKeyListRotationAnnounce:
+		return true
+	case SigningKeyListRotationCoSign:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SigningKeyRequestKeyType.
 const (
 	SigningKeyRequestKeyTypeEcdsaP256 SigningKeyRequestKeyType = "ecdsa-p256"
@@ -8730,13 +8793,13 @@ func (e StatusBadgeDocumentLabel) Valid() bool {
 
 // Defines values for StatusBadgeDocumentSchemaVersion.
 const (
-	StatusBadgeDocumentSchemaVersionN1 StatusBadgeDocumentSchemaVersion = 1
+	N1 StatusBadgeDocumentSchemaVersion = 1
 )
 
 // Valid indicates whether the value is a known member of the StatusBadgeDocumentSchemaVersion enum.
 func (e StatusBadgeDocumentSchemaVersion) Valid() bool {
 	switch e {
-	case StatusBadgeDocumentSchemaVersionN1:
+	case N1:
 		return true
 	default:
 		return false
@@ -18242,54 +18305,6 @@ type DebSettings struct {
 // DebSettingsCompression defines model for DebSettings.Compression.
 type DebSettingsCompression string
 
-// DebSigningKey A signing key of a local or virtual Debian repository (R-DEB-015). The private key is never part of an answer.
-type DebSigningKey struct {
-	// Algorithm The OpenPGP public-key algorithm, RSA (1) or EdDSALegacy (22) over Ed25519.
-	Algorithm DebSigningKeyAlgorithm `json:"algorithm"`
-	Bits      int                    `json:"bits"`
-
-	// BoundSince The creation time of the key's earliest valid binding self-signature; signatures wait for it (Q-DEB-40).
-	BoundSince time.Time `json:"boundSince"`
-	CreatedAt  time.Time `json:"createdAt"`
-
-	// Fingerprint The v4 fingerprint, upper-case hexadecimal.
-	Fingerprint string `json:"fingerprint"`
-
-	// KeyCreatedAt The key's own creation time, one hour before the transaction that created it for a generated key (Q-DEB-30).
-	KeyCreatedAt time.Time           `json:"keyCreatedAt"`
-	Origin       DebSigningKeyOrigin `json:"origin"`
-	PromotedAt   *time.Time          `json:"promotedAt,omitempty"`
-
-	// PublicKey The ASCII-armored certificate.
-	PublicKey  string             `json:"publicKey"`
-	RetiredAt  *time.Time         `json:"retiredAt,omitempty"`
-	State      DebSigningKeyState `json:"state"`
-	WithheldAt *time.Time         `json:"withheldAt,omitempty"`
-}
-
-// DebSigningKeyAlgorithm The OpenPGP public-key algorithm, RSA (1) or EdDSALegacy (22) over Ed25519.
-type DebSigningKeyAlgorithm int
-
-// DebSigningKeyOrigin defines model for DebSigningKey.Origin.
-type DebSigningKeyOrigin string
-
-// DebSigningKeyState defines model for DebSigningKey.State.
-type DebSigningKeyState string
-
-// DebSigningKeyCreate Either `generate: true`, or `privateKey` with the optional `passphrase` of an ASCII-armored secret key to import (R-DEB-015).
-// The passphrase is used once and never stored. The import accepts EdDSALegacy over Ed25519 and RSA of at least 3072 bits
-// without an expiry, created no later than the request, with no signing subkeys.
-type DebSigningKeyCreate struct {
-	Generate   *bool   `json:"generate,omitempty"`
-	Passphrase *string `json:"passphrase,omitempty"`
-	PrivateKey *string `json:"privateKey,omitempty"`
-}
-
-// DebSigningKeyList defines model for DebSigningKeyList.
-type DebSigningKeyList struct {
-	Keys []DebSigningKey `json:"keys"`
-}
-
 // DeletionPause defines model for DeletionPause.
 type DeletionPause struct {
 	// Paused Whether deletions are paused.
@@ -19829,6 +19844,12 @@ type FormatDescriptor struct {
 	// signatures (the ClamAV definitions). `name` is the format's own word for the kind and is not translated.
 	SignatureKinds []FormatSignatureKind `json:"signatureKinds"`
 
+	// SigningKeys The signing keys the format's local and virtual repositories sign their index with (R-REPO-080): their `kind` and the
+	// `rotation` of a next key (`co-sign`: the primary and the next key sign every index; `announce`: the next key is served
+	// beside the primary and signs nothing until it is promoted). The repository page shows the keys' panel for such a
+	// repository. `null` for a format that signs no index.
+	SigningKeys *FormatSigningKeys `json:"signingKeys"`
+
 	// SourceAccess Whether a remote of the format fetches sources its upstream's documents name on other hosts and has `remote.sources`, the
 	// access to them (formats/terraform.md R-TF-017, Q-TF-105 to Q-TF-107): an SSH key with the host keys it pins, an S3 access
 	// key, a Google service account's key. `true` for Terraform; every other format answers `422 not_applicable` at
@@ -19909,6 +19930,18 @@ type FormatSignatureKind struct {
 	// Role The role of a signature (R-SIG-001); only `publisher` and `provenance` count for the badge (R-SIG-009).
 	Role SignatureRole `json:"role"`
 }
+
+// FormatSigningKeys What a format declares of its repositories' signing keys (R-REPO-080).
+type FormatSigningKeys struct {
+	Kind     FormatSigningKeysKind     `json:"kind"`
+	Rotation FormatSigningKeysRotation `json:"rotation"`
+}
+
+// FormatSigningKeysKind defines model for FormatSigningKeys.Kind.
+type FormatSigningKeysKind string
+
+// FormatSigningKeysRotation defines model for FormatSigningKeys.Rotation.
+type FormatSigningKeysRotation string
 
 // GenericLatestVersion The latest version of a module in a generic repository (formats/generic.md R-GENERIC-012).
 type GenericLatestVersion struct {
@@ -27536,6 +27569,87 @@ type SigningIdentityImport struct {
 	Passphrase *string `json:"passphrase,omitempty"`
 }
 
+// SigningKey A signing key of a repository whose format signs its index (R-REPO-080). The private key is never part of an answer.
+type SigningKey struct {
+	// Algorithm The kind's algorithm number; for `openpgp` the public-key algorithm, RSA (1) or EdDSALegacy (22) over Ed25519.
+	Algorithm int `json:"algorithm"`
+	Bits      int `json:"bits"`
+
+	// BoundSince The creation time of the key's earliest valid binding self-signature; signatures wait for it (Q-DEB-40). Null for a kind
+	// without a binding time.
+	BoundSince *time.Time `json:"boundSince"`
+	CreatedAt  time.Time  `json:"createdAt"`
+
+	// CreatedBy `<kind>:<name>` of who created the key; null for a key created without a request or whose creator is gone.
+	CreatedBy *string `json:"createdBy"`
+
+	// Fingerprint The fingerprint in the kind's form; for `openpgp` the v4 fingerprint, upper-case hexadecimal.
+	Fingerprint string `json:"fingerprint"`
+
+	// KeyCreatedAt The key's own creation time, one hour before the transaction that created it for a generated key (Q-DEB-30).
+	KeyCreatedAt time.Time `json:"keyCreatedAt"`
+
+	// KeyName The name the kind serves the public key under; null for `openpgp`, whose keys have none.
+	KeyName *string `json:"keyName"`
+
+	// Kind The key kind of the repository's format.
+	Kind       SigningKeyKind   `json:"kind"`
+	Origin     SigningKeyOrigin `json:"origin"`
+	PromotedAt *time.Time       `json:"promotedAt"`
+
+	// PromotedBy `<kind>:<name>` of who made the key primary; null for none, a restore's replay included.
+	PromotedBy *string `json:"promotedBy"`
+
+	// PublicKey The public part as the kind serves it; for `openpgp` the ASCII-armored certificate.
+	PublicKey string     `json:"publicKey"`
+	RetiredAt *time.Time `json:"retiredAt"`
+
+	// RetiredBy `<kind>:<name>` of who retired the key; null for none.
+	RetiredBy *string         `json:"retiredBy"`
+	State     SigningKeyState `json:"state"`
+
+	// WithheldAt When a restore's journal replay withheld the key; null in every other state.
+	WithheldAt *time.Time `json:"withheldAt"`
+}
+
+// SigningKeyKind The key kind of the repository's format.
+type SigningKeyKind string
+
+// SigningKeyOrigin defines model for SigningKey.Origin.
+type SigningKeyOrigin string
+
+// SigningKeyState defines model for SigningKey.State.
+type SigningKeyState string
+
+// SigningKeyCreate Either `generate: true`, or `privateKey` with the optional `passphrase` of a private key to import under the import rules of the
+// format's kind (R-REPO-080); for `openpgp` an ASCII-armored secret key of EdDSALegacy over Ed25519 or RSA of at least 3072 bits
+// without an expiry, created no later than the request, with no signing subkeys. The passphrase is used once and never stored.
+type SigningKeyCreate struct {
+	Generate   *bool   `json:"generate,omitempty"`
+	Passphrase *string `json:"passphrase,omitempty"`
+	PrivateKey *string `json:"privateKey,omitempty"`
+}
+
+// SigningKeyList defines model for SigningKeyList.
+type SigningKeyList struct {
+	// Keys Every key in every state, newest first.
+	Keys []SigningKey `json:"keys"`
+
+	// Kind The key kind the repository's format declares (R-REPO-080).
+	Kind SigningKeyListKind `json:"kind"`
+
+	// Rotation How the format uses a next key: `co-sign`, every index is signed by the primary and the next key; `announce`, the next key
+	// is served beside the primary and the index is signed by the primary alone.
+	Rotation SigningKeyListRotation `json:"rotation"`
+}
+
+// SigningKeyListKind The key kind the repository's format declares (R-REPO-080).
+type SigningKeyListKind string
+
+// SigningKeyListRotation How the format uses a next key: `co-sign`, every index is signed by the primary and the next key; `announce`, the next key
+// is served beside the primary and the index is signed by the primary alone.
+type SigningKeyListRotation string
+
 // SigningKeyRequest A key request (R-SIG-047). Without a URI and an e-mail address the URI is `server.base_url`.
 type SigningKeyRequest struct {
 	Emails *[]string `json:"emails,omitempty"`
@@ -31807,9 +31921,6 @@ type ConfirmShadowing = string
 // Cursor defines model for Cursor.
 type Cursor = string
 
-// DebFingerprint defines model for DebFingerprint.
-type DebFingerprint = string
-
 // DocRepository defines model for DocRepository.
 type DocRepository = string
 
@@ -31827,6 +31938,9 @@ type IfNoneMatch = string
 
 // JobId defines model for JobId.
 type JobId = openapi_types.UUID
+
+// KeyFingerprint defines model for KeyFingerprint.
+type KeyFingerprint = string
 
 // Limit defines model for Limit.
 type Limit = int
@@ -35865,9 +35979,6 @@ type RunRepositoryCleanupRuleJSONRequestBody = CleanupRunInput
 // PutDebCoordinatesJSONRequestBody defines body for PutDebCoordinates for application/json ContentType.
 type PutDebCoordinatesJSONRequestBody = DebCoordinatesRequest
 
-// CreateDebSigningKeyJSONRequestBody defines body for CreateDebSigningKey for application/json ContentType.
-type CreateDebSigningKeyJSONRequestBody = DebSigningKeyCreate
-
 // AskDeliveryRequestJSONRequestBody defines body for AskDeliveryRequest for application/json ContentType.
 type AskDeliveryRequestJSONRequestBody = DeliveryRequestInput
 
@@ -35954,6 +36065,9 @@ type CreateRepositoryServiceAccountTechnicalTokenSecretJSONRequestBody = NewTech
 
 // CreateSignatureReleaseJSONRequestBody defines body for CreateSignatureRelease for application/json ContentType.
 type CreateSignatureReleaseJSONRequestBody = SignatureReleaseRequest
+
+// CreateNextSigningKeyJSONRequestBody defines body for CreateNextSigningKey for application/json ContentType.
+type CreateNextSigningKeyJSONRequestBody = SigningKeyCreate
 
 // CreateTerraformSigningKeyJSONRequestBody defines body for CreateTerraformSigningKey for application/json ContentType.
 type CreateTerraformSigningKeyJSONRequestBody = TerraformSigningKeyCreate
@@ -38156,21 +38270,6 @@ type ServerInterface interface {
 	// GetDebIndexState Read the state of the indexes of a Debian repository
 	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/deb/index)
 	GetDebIndexState(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey, params GetDebIndexStateParams)
-	// ListDebSigningKeys List the signing keys of a Debian repository
-	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/deb/signing-keys)
-	ListDebSigningKeys(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey)
-	// CreateDebSigningKey Create the next signing key of a Debian repository
-	// (POST /api/v1/projects/{projectKey}/repositories/{repoKey}/deb/signing-keys)
-	CreateDebSigningKey(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey)
-	// PromoteDebSigningKey Make the next signing key the primary one
-	// (POST /api/v1/projects/{projectKey}/repositories/{repoKey}/deb/signing-keys/promote)
-	PromoteDebSigningKey(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey)
-	// RetireDebSigningKey Retire the next signing key, or confirm the retirement of a withheld one
-	// (DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/deb/signing-keys/{fingerprint})
-	RetireDebSigningKey(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey, fingerprint DebFingerprint)
-	// ReinstateDebSigningKey Return a withheld signing key to the repository
-	// (POST /api/v1/projects/{projectKey}/repositories/{repoKey}/deb/signing-keys/{fingerprint}/reinstate)
-	ReinstateDebSigningKey(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey, fingerprint DebFingerprint)
 	// ListDeliveryRequests List the requests for an allow of a remote repository
 	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/delivery-requests)
 	ListDeliveryRequests(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string, params ListDeliveryRequestsParams)
@@ -38423,6 +38522,21 @@ type ServerInterface interface {
 	// DeleteSignatureRelease Withdraw a release of the repository's signature gate
 	// (DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/signatures/releases/{sha256})
 	DeleteSignatureRelease(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey, sha256 string)
+	// ListSigningKeys List the signing keys of a repository
+	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys)
+	ListSigningKeys(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey)
+	// CreateNextSigningKey Create the next signing key of a repository
+	// (POST /api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys)
+	CreateNextSigningKey(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey)
+	// PromoteSigningKey Make the next signing key the primary one
+	// (POST /api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys/promote)
+	PromoteSigningKey(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey)
+	// RetireSigningKey Retire the next signing key, or confirm the retirement of a withheld one
+	// (DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys/{fingerprint})
+	RetireSigningKey(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey, fingerprint KeyFingerprint)
+	// ReinstateSigningKey Return a withheld signing key to the repository
+	// (POST /api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys/{fingerprint}/reinstate)
+	ReinstateSigningKey(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey, fingerprint KeyFingerprint)
 	// GetItemStats Read the download statistics of a file
 	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/stats)
 	GetItemStats(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string, params GetItemStatsParams)
@@ -53085,199 +53199,6 @@ func (siw *ServerInterfaceWrapper) GetDebIndexState(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
-// ListDebSigningKeys operation middleware
-func (siw *ServerInterfaceWrapper) ListDebSigningKeys(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "projectKey" -------------
-	var projectKey ProjectKey
-
-	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "repoKey" -------------
-	var repoKey RepoKey
-
-	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListDebSigningKeys(w, r, projectKey, repoKey)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// CreateDebSigningKey operation middleware
-func (siw *ServerInterfaceWrapper) CreateDebSigningKey(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "projectKey" -------------
-	var projectKey ProjectKey
-
-	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "repoKey" -------------
-	var repoKey RepoKey
-
-	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateDebSigningKey(w, r, projectKey, repoKey)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// PromoteDebSigningKey operation middleware
-func (siw *ServerInterfaceWrapper) PromoteDebSigningKey(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "projectKey" -------------
-	var projectKey ProjectKey
-
-	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "repoKey" -------------
-	var repoKey RepoKey
-
-	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.PromoteDebSigningKey(w, r, projectKey, repoKey)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// RetireDebSigningKey operation middleware
-func (siw *ServerInterfaceWrapper) RetireDebSigningKey(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "projectKey" -------------
-	var projectKey ProjectKey
-
-	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "repoKey" -------------
-	var repoKey RepoKey
-
-	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "fingerprint" -------------
-	var fingerprint DebFingerprint
-
-	err = runtime.BindStyledParameterWithOptions("simple", "fingerprint", r.PathValue("fingerprint"), &fingerprint, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fingerprint", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.RetireDebSigningKey(w, r, projectKey, repoKey, fingerprint)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ReinstateDebSigningKey operation middleware
-func (siw *ServerInterfaceWrapper) ReinstateDebSigningKey(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "projectKey" -------------
-	var projectKey ProjectKey
-
-	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "repoKey" -------------
-	var repoKey RepoKey
-
-	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "fingerprint" -------------
-	var fingerprint DebFingerprint
-
-	err = runtime.BindStyledParameterWithOptions("simple", "fingerprint", r.PathValue("fingerprint"), &fingerprint, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fingerprint", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ReinstateDebSigningKey(w, r, projectKey, repoKey, fingerprint)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
 // ListDeliveryRequests operation middleware
 func (siw *ServerInterfaceWrapper) ListDeliveryRequests(w http.ResponseWriter, r *http.Request) {
 
@@ -58080,6 +58001,199 @@ func (siw *ServerInterfaceWrapper) DeleteSignatureRelease(w http.ResponseWriter,
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DeleteSignatureRelease(w, r, projectKey, repoKey, sha256)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListSigningKeys operation middleware
+func (siw *ServerInterfaceWrapper) ListSigningKeys(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey RepoKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListSigningKeys(w, r, projectKey, repoKey)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateNextSigningKey operation middleware
+func (siw *ServerInterfaceWrapper) CreateNextSigningKey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey RepoKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateNextSigningKey(w, r, projectKey, repoKey)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PromoteSigningKey operation middleware
+func (siw *ServerInterfaceWrapper) PromoteSigningKey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey RepoKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PromoteSigningKey(w, r, projectKey, repoKey)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RetireSigningKey operation middleware
+func (siw *ServerInterfaceWrapper) RetireSigningKey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey RepoKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "fingerprint" -------------
+	var fingerprint KeyFingerprint
+
+	err = runtime.BindStyledParameterWithOptions("simple", "fingerprint", r.PathValue("fingerprint"), &fingerprint, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fingerprint", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RetireSigningKey(w, r, projectKey, repoKey, fingerprint)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReinstateSigningKey operation middleware
+func (siw *ServerInterfaceWrapper) ReinstateSigningKey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey RepoKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "fingerprint" -------------
+	var fingerprint KeyFingerprint
+
+	err = runtime.BindStyledParameterWithOptions("simple", "fingerprint", r.PathValue("fingerprint"), &fingerprint, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fingerprint", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReinstateSigningKey(w, r, projectKey, repoKey, fingerprint)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -69322,11 +69436,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys/resign", wrapper.ResignTerraformSigningKey)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys/promote", wrapper.PromoteTerraformSigningKey)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys/{fingerprint}", wrapper.RetireTerraformSigningKey)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/deb/signing-keys", wrapper.ListDebSigningKeys)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/deb/signing-keys", wrapper.CreateDebSigningKey)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/deb/signing-keys/promote", wrapper.PromoteDebSigningKey)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/deb/signing-keys/{fingerprint}", wrapper.RetireDebSigningKey)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/deb/signing-keys/{fingerprint}/reinstate", wrapper.ReinstateDebSigningKey)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys", wrapper.ListSigningKeys)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys", wrapper.CreateNextSigningKey)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys/promote", wrapper.PromoteSigningKey)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys/{fingerprint}", wrapper.RetireSigningKey)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys/{fingerprint}/reinstate", wrapper.ReinstateSigningKey)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/deb/coordinates", wrapper.PutDebCoordinates)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/deb/index", wrapper.GetDebIndexState)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/reindex", wrapper.GetRepositoryReindex)

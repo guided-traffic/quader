@@ -8,20 +8,18 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/backup/tables"
-	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
-	"github.com/guided-traffic/quader/internal/secrets"
 )
 
 var debTables = []string{
 	"deb_suites", "deb_binaries", "deb_coordinates", "deb_generations", "deb_tombstones",
-	"deb_signing_keys", "deb_remote_releases", "deb_remote_files", "deb_remote_indexes", "deb_remote_entries", "deb_remote_coordinates",
+	"deb_remote_releases", "deb_remote_files", "deb_remote_indexes", "deb_remote_entries", "deb_remote_coordinates",
 }
 
-// TestDebMigrations checks 00060_deb, 00061_deb_signing_keys and 00062_deb_remote against the migrated schema (R-DEB-008, R-DEB-015,
-// R-DEB-023, R-BAK-004, R-HA-018) and the serve-facts kinds the item lookup reads from them (R-DEB-022, R-DEB-032, Q-ARCH-381).
+// TestDebMigrations checks 00060_deb and 00062_deb_remote against the migrated schema (R-DEB-008, R-DEB-023, R-BAK-004, R-HA-018) and
+// the serve-facts kinds the item lookup reads from them (R-DEB-022, R-DEB-032, Q-ARCH-381).
 func TestDebMigrations(t *testing.T) {
 	st := getStack(t)
 	_, _, admin := migrated(t, st)
@@ -39,20 +37,13 @@ func TestDebMigrations(t *testing.T) {
 		}
 	})
 
-	t.Run("the sequence numbers of a suite are revision columns, and the private key is a sealed column (R-ARCH-009, R-DEB-015)", func(t *testing.T) {
+	t.Run("the sequence numbers of a suite are revision columns (R-ARCH-009)", func(t *testing.T) {
 		if !meta.IsRevisionColumn("deb_suites", "change_seq") || !meta.IsRevisionColumn("deb_suites", "built_seq") {
 			t.Error("deb_suites.change_seq and built_seq are not registered revision columns")
 		}
 		missing, err := postgres.CheckRevisionColumns(context.Background(), admin, schemaName, meta.DefaultRevisionRegistry())
 		if err != nil || len(missing) != 0 {
 			t.Errorf("revision columns: %v, %v", missing, err)
-		}
-		found := false
-		for _, c := range secrets.Columns() {
-			found = found || c.String() == debdata.SigningKeys.String()
-		}
-		if !found {
-			t.Error("deb_signing_keys.private_key is not in the sealed-column registry")
 		}
 	})
 
@@ -113,28 +104,6 @@ func TestDebMigrations(t *testing.T) {
 		if n := f.count("deb_binaries", "repo_id = $1", repo); n != 1 {
 			t.Errorf("%d binaries after the deletion of one item, want the row to outlive it for the removal hook", n)
 		}
-	})
-
-	t.Run("a repository has one primary and one next key, a fingerprint is known once, and only a retired key has no private part (R-DEB-015)", func(t *testing.T) {
-		f := f.at(t)
-		a := f.repo("deb-keys-a", "deb", "local")
-		b := f.repo("deb-keys-b", "deb", "virtual")
-		const key = `INSERT INTO quader.deb_signing_keys (id, repo_id, fingerprint, algorithm, bits, key_created, bound_since, state, origin, public_key, private_key)
-			VALUES (gen_random_uuid(), $1, $2, $3, 256, now() - interval '1 hour', now() - interval '1 hour', $4, 'generated', 'pub', $5)`
-		fpr := func(c string) string { return strings.Repeat(c, 40) }
-		mustExec(t, admin, key, a, fpr("A"), 22, "primary", "v1:k:sealed")
-		wantState(t, admin, "23505", key, a, fpr("B"), 22, "primary", "v1:k:sealed")
-		mustExec(t, admin, key, a, fpr("B"), 22, "next", "v1:k:sealed")
-		wantState(t, admin, "23505", key, a, fpr("C"), 22, "next", "v1:k:sealed")
-		// Withheld and retired keys are not limited, and a fingerprint is unique in every state and repository.
-		mustExec(t, admin, key, a, fpr("C"), 22, "withheld", "v1:k:sealed")
-		mustExec(t, admin, key, a, fpr("D"), 1, "retired", nil)
-		wantState(t, admin, "23505", key, b, fpr("D"), 22, "primary", "v1:k:sealed")
-		wantState(t, admin, "23514", key, b, fpr("E"), 22, "retired", "v1:k:sealed")
-		wantState(t, admin, "23514", key, b, fpr("F"), 22, "primary", nil)
-		wantState(t, admin, "23514", key, b, fpr("a"), 22, "primary", "v1:k:sealed")
-		wantState(t, admin, "23514", key, b, fpr("G"), 25, "primary", "v1:k:sealed")
-		wantState(t, admin, "23514", key, b, fpr("H"), 22, "lost", "v1:k:sealed")
 	})
 
 	t.Run("release documents, parsed indexes and their entries (R-DEB-023)", func(t *testing.T) {

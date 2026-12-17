@@ -330,6 +330,39 @@ func (e FormatNamespacesKind) Valid() bool {
 	}
 }
 
+// Defines values for FormatSigningKeysKind.
+const (
+	Openpgp FormatSigningKeysKind = "openpgp"
+)
+
+// Valid indicates whether the value is a known member of the FormatSigningKeysKind enum.
+func (e FormatSigningKeysKind) Valid() bool {
+	switch e {
+	case Openpgp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FormatSigningKeysRotation.
+const (
+	Announce FormatSigningKeysRotation = "announce"
+	CoSign   FormatSigningKeysRotation = "co-sign"
+)
+
+// Valid indicates whether the value is a known member of the FormatSigningKeysRotation enum.
+func (e FormatSigningKeysRotation) Valid() bool {
+	switch e {
+	case Announce:
+		return true
+	case CoSign:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GenericSettingsModuleLayout.
 const (
 	GenericSettingsModuleLayoutMaven GenericSettingsModuleLayout = "maven"
@@ -1781,6 +1814,12 @@ type FormatDescriptor struct {
 	// signatures (the ClamAV definitions). `name` is the format's own word for the kind and is not translated.
 	SignatureKinds []FormatSignatureKind `json:"signatureKinds"`
 
+	// SigningKeys The signing keys the format's local and virtual repositories sign their index with (R-REPO-080): their `kind` and the
+	// `rotation` of a next key (`co-sign`: the primary and the next key sign every index; `announce`: the next key is served
+	// beside the primary and signs nothing until it is promoted). The repository page shows the keys' panel for such a
+	// repository. `null` for a format that signs no index.
+	SigningKeys *FormatSigningKeys `json:"signingKeys"`
+
 	// SourceAccess Whether a remote of the format fetches sources its upstream's documents name on other hosts and has `remote.sources`, the
 	// access to them (formats/terraform.md R-TF-017, Q-TF-105 to Q-TF-107): an SSH key with the host keys it pins, an S3 access
 	// key, a Google service account's key. `true` for Terraform; every other format answers `422 not_applicable` at
@@ -1856,6 +1895,18 @@ type FormatSignatureKind struct {
 	// Role The role of a signature (R-SIG-001); only `publisher` and `provenance` count for the badge (R-SIG-009).
 	Role SignatureRole `json:"role"`
 }
+
+// FormatSigningKeys What a format declares of its repositories' signing keys (R-REPO-080).
+type FormatSigningKeys struct {
+	Kind     FormatSigningKeysKind     `json:"kind"`
+	Rotation FormatSigningKeysRotation `json:"rotation"`
+}
+
+// FormatSigningKeysKind defines model for FormatSigningKeys.Kind.
+type FormatSigningKeysKind string
+
+// FormatSigningKeysRotation defines model for FormatSigningKeys.Rotation.
+type FormatSigningKeysRotation string
 
 // GenericSettings The settings of the generic format, the `generic` member of a repository document (R-REPO-004, formats/generic.md
 // R-GENERIC-012). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`;
@@ -3449,9 +3500,6 @@ type CleanupRunId = openapi_types.UUID
 // ConfirmShadowing defines model for ConfirmShadowing.
 type ConfirmShadowing = string
 
-// DebFingerprint defines model for DebFingerprint.
-type DebFingerprint = string
-
 // IdempotencyKey defines model for IdempotencyKey.
 type IdempotencyKey = string
 
@@ -3466,6 +3514,9 @@ type IfNoneMatch = string
 
 // JobId defines model for JobId.
 type JobId = openapi_types.UUID
+
+// KeyFingerprint defines model for KeyFingerprint.
+type KeyFingerprint = string
 
 // PackageId defines model for PackageId.
 type PackageId = string

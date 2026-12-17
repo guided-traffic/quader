@@ -368,19 +368,19 @@ async function openEverySection(page: Page, within: Locator): Promise<void> {
 }
 
 /**
- * A Debian repository's signing keys (R-DEB-018) with a key in each state that has actions, answered in the browser: the section
+ * A Debian repository's signing keys (R-UI-290, R-DEB-018) with a key in each state that has actions, answered in the browser: the section
  * opened with the next key's public certificate unfolded; the menu of the next key; and a promotion the server refuses with a code the
  * page has no sentence for, so the shared error notice stands inside the section (R-UI-216). Nothing is changed on the server.
  */
 export async function* debianKeys(page: Page): AsyncGenerator<string> {
-  const keys = '**/api/v1/projects/*/repositories/*/deb/signing-keys';
+  const keys = '**/api/v1/projects/*/repositories/*/signing-keys';
   await page.route(keys, async (route) => {
     if (route.request().method() !== 'GET') return route.fallback();
     const real = await route.fetch();
-    const body = await read<'DebSigningKeyList'>(real);
+    const body = await read<'SigningKeyList'>(real);
     const primary = body.keys[0];
     if (!primary) return route.fulfill({ response: real });
-    const key = (state: Schema<'DebSigningKey'>['state'], fingerprint: string, extra: Partial<Schema<'DebSigningKey'>> = {}): Schema<'DebSigningKey'> => ({
+    const key = (state: Schema<'SigningKey'>['state'], fingerprint: string, extra: Partial<Schema<'SigningKey'>> = {}): Schema<'SigningKey'> => ({
       ...primary,
       fingerprint,
       state,
@@ -390,7 +390,7 @@ export async function* debianKeys(page: Page): AsyncGenerator<string> {
       createdAt: new Date(Date.now() - 3 * 86_400_000).toISOString(),
       ...extra,
     });
-    return answer<'DebSigningKeyList'>(
+    return answer<'SigningKeyList'>(
       route,
       {
         ...body,
@@ -414,22 +414,22 @@ export async function* debianKeys(page: Page): AsyncGenerator<string> {
   const toggle = page.locator('main quader-disclosure button.toggle').filter({ hasText: ui('ci.issuer.keys', locale) });
   await toggle.click();
   const section = toggle.locator('xpath=ancestor::quader-disclosure[1]');
-  const table = section.locator('[data-testid="deb-key-table"]');
+  const table = section.locator('[data-testid="signing-key-table"]');
   await expect(table.locator('tbody tr')).toHaveCount(3);
   // The next key's certificate, at the table's full width below it (Q-UI-2062).
-  const certificate = section.locator('quader-public-keys button.inline-toggle').filter({ hasText: ui('deb.key.state.next', locale) });
+  const certificate = section.locator('quader-public-keys button.inline-toggle').filter({ hasText: ui('signing-key.state.next', locale) });
   await certificate.click();
   await expect(certificate).toHaveAttribute('aria-expanded', 'true');
   await still(page);
   yield 'keys';
   await menuFrom(page, table.locator('tr[data-state="next"] td.actions button'));
   yield 'key-menu';
-  await page.route('**/api/v1/projects/*/repositories/*/deb/signing-keys/promote', (route) =>
+  await page.route('**/api/v1/projects/*/repositories/*/signing-keys/promote', (route) =>
     problem(route, {
-      type: '/api/v1/problems/deb_key_store_unavailable',
+      type: '/api/v1/problems/signing_key_store_unavailable',
       title: 'Key store unavailable',
       status: 500,
-      code: 'deb_key_store_unavailable',
+      code: 'signing_key_store_unavailable',
       detail: 'the key ring of debian-internal-packages-for-bookworm-and-trixie could not be written: the key store answered 503',
       requestId: REQUEST_ID,
     }, { headers: { 'X-Request-Id': REQUEST_ID } }),

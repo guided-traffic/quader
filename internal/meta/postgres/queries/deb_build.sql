@@ -113,3 +113,8 @@ SELECT DISTINCT g.repo_id
 -- The local repositories with a suite that has changes no build has published yet: the task's safety net (R-DEB-010).
 SELECT DISTINCT s.repo_id FROM deb_suites s JOIN repositories r ON r.id = s.repo_id AND r.class = 'local'
  WHERE s.change_seq > s.built_seq AND s.state <> 'failed';
+
+-- name: DebRaiseChangeSeq :execrows
+-- A change of the repository's signing keys raises change_seq of every suite, so that the next build re-signs (R-DEB-017,
+-- R-REPO-080): the format's hook of the key custody, also in a restore's replay.
+UPDATE deb_suites SET change_seq = change_seq + 1, dirty_since = COALESCE(dirty_since, now()) WHERE repo_id = sqlc.arg(repo_id)::bigint;

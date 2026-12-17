@@ -163,10 +163,6 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | Event | Recorded | Details |
 |---|---|---|
 | `ansible.hub.exchange_failed` | after the request | `reason`, `status` |
-| `deb.signing_key.created` | with the change | `fingerprint`, `origin`, `state` |
-| `deb.signing_key.promoted` | with the change | `newFingerprint`, `oldFingerprint` |
-| `deb.signing_key.reinstated` | with the change | `fingerprint`, `state` |
-| `deb.signing_key.retired` | with the change | `fingerprint` |
 | `deb.upstream_signature_invalid` | after the request | `dir`, `reason` |
 | `mirror.bound_reached` | after the request | `bound`, `limitBytes`, `usedBytes` |
 | `mirror.pass_completed` | after the request | `bytesStored`, `discoveryComplete`, `itemsStored`, `job`, `kind`, `method`, `outcome`, `packages`, `packagesFailed` |
@@ -205,6 +201,10 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `repository.moved_in` | with the change | `configVersion`, `epoch`, `from`, `fromId`, `repository`, `repositoryId`, `to`, `toId` |
 | `repository.narrowed` | with the change | `class`, `format`, `parts`, `project` |
 | `repository.remote_package_shadowed` | with the change | `change`, `claimedBy`, `exposure`, `package`, `unchecked` |
+| `repository.signing_key.created` | with the change | `fingerprint`, `format`, `kind`, `origin`, `state` |
+| `repository.signing_key.promoted` | with the change | `format`, `kind`, `newFingerprint`, `oldFingerprint` |
+| `repository.signing_key.reinstated` | with the change | `fingerprint`, `format`, `kind`, `state` |
+| `repository.signing_key.retired` | with the change | `fingerprint`, `format`, `kind` |
 | `repository.updated` | with the change | `account`, `accountRemoved`, `block`, `bulkId`, `changes`, `class`, `format`, `phase`, `project`, `reason`, `weakened` |
 | `repository.upstream_account.credential_changed` | with the change | `file`, `replaced`, `secretName` |
 | `terraform.signing_key.created` | with the change | `algorithm`, `fingerprint`, `origin`, `state` |

@@ -10282,6 +10282,7 @@ paths:
                     namespaces: null
                     signatureKinds:
                       - { name: signature file, role: publisher }
+                    signingKeys: null
                     settingsSchema: null
                 baseUrl: https://quader.example.com
         "401":
@@ -27148,23 +27149,23 @@ paths:
           $ref: "#/components/responses/Internal"
         "503":
           $ref: "#/components/responses/Unavailable"
-  # >>> T-17 deb
+  # >>> RPM-1 signing keys
   #
-  # The management operations of the Debian (APT) format (R-DEB-009, R-DEB-014, R-DEB-015, R-DEB-017, R-DEB-032) and the reindex
-  # of a repository's derived metadata (R-REPO-016). The operations answer 501 `deb_not_implemented` until the work package that
-  # builds them lands (T-17's plan).
-  /api/v1/projects/{projectKey}/repositories/{repoKey}/deb/signing-keys:
+  # The signing keys of a repository whose format signs an index it builds (repositories-and-proxy.md R-REPO-080, api-and-ui.md
+  # R-API-089): one set of operations for every format that declares keys (Debian, RPM). The public block a client fetches stays the
+  # format's route (`signing-key.asc`).
+  /api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys:
     parameters:
       - $ref: "#/components/parameters/ProjectKey"
       - $ref: "#/components/parameters/RepoKey"
     get:
-      operationId: listDebSigningKeys
-      tags: [deb]
-      summary: List the signing keys of a Debian repository
+      operationId: listSigningKeys
+      tags: [repositories]
+      summary: List the signing keys of a repository
       description: |
-        The keys of a local or virtual Debian repository in every state with their fingerprint, algorithm, size, the key's own
-        creation time, state, origin, times and public certificate (R-DEB-015). A private key is never part of an answer. Needs
-        `read` on the repository. A remote repository answers `400 not_applicable`.
+        The keys of a local or virtual repository whose format signs its index, in every state, newest first, with the format's key kind
+        and rotation model (R-API-089). A private key is never part of an answer. Needs `read` on the repository. A remote, and a
+        repository of a format that declares no keys, answer `400 not_applicable`.
       x-quader-permission:
         action: read
         repository: path.repoKey
@@ -27175,7 +27176,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/DebSigningKeyList"
+                $ref: "#/components/schemas/SigningKeyList"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -27188,19 +27189,18 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Internal"
-        "501":
-          $ref: "#/components/responses/DebNotImplemented"
         "503":
           $ref: "#/components/responses/Unavailable"
     post:
-      operationId: createDebSigningKey
-      tags: [deb]
-      summary: Create the next signing key of a Debian repository
+      operationId: createNextSigningKey
+      tags: [repositories]
+      summary: Create the next signing key of a repository
       description: |
-        Creates the next key (R-DEB-017): `{"generate": true}` makes Quader generate an EdDSALegacy key, `{"privateKey": "<armored>",
-        "passphrase": "…"}` imports one whose clients already trust it (R-DEB-015). From the next build every suite is signed by the
-        primary and the next key. `409` while a next key exists, `409 deb_key_in_use` for a fingerprint known in any state, `422
-        deb_key_unsupported` for a key the import rules refuse. Needs `manage` on the repository.
+        Creates the next key (R-REPO-080): `{"generate": true}` makes Quader generate one of the format's kind, `{"privateKey":
+        "<armored>", "passphrase": "…"}` imports one whose clients already trust it. What the next key does depends on the format's
+        rotation: under `co-sign` every index is signed by both keys from the next build on, under `announce` the next key is served
+        beside the primary and the primary alone signs. `409 signing_key_state` while a next key exists, `409 signing_key_known` for a
+        fingerprint known in any state, `422 signing_key_unsupported` for a key the kind's import rules refuse. Needs `manage`.
       x-quader-permission:
         action: manage
         repository: path.repoKey
@@ -27210,14 +27210,14 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/DebSigningKeyCreate"
+              $ref: "#/components/schemas/SigningKeyCreate"
       responses:
         "201":
           description: The next key.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/DebSigningKey"
+                $ref: "#/components/schemas/SigningKey"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -27234,33 +27234,31 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Internal"
-        "501":
-          $ref: "#/components/responses/DebNotImplemented"
         "503":
           $ref: "#/components/responses/Unavailable"
-  /api/v1/projects/{projectKey}/repositories/{repoKey}/deb/signing-keys/promote:
+  /api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys/promote:
     parameters:
       - $ref: "#/components/parameters/ProjectKey"
       - $ref: "#/components/parameters/RepoKey"
     post:
-      operationId: promoteDebSigningKey
-      tags: [deb]
+      operationId: promoteSigningKey
+      tags: [repositories]
       summary: Make the next signing key the primary one
       description: |
         Promotes the next key and retires the old primary: it stops signing, leaves `signing-key.asc` and its private key is erased
-        (R-DEB-017). Writes the journaled event `deb.signing_key.promoted`. `409 deb_no_next_key` without a next key. A client that
-        never replaced its keyring file fails `apt-get update` from then on. Needs `manage` on the repository.
+        (R-REPO-080). The format's index is signed again at once. Writes the journaled event `repository.signing_key.promoted`. `409
+        signing_key_state` without a next key. A client that trusts only the old key fails from then on. Needs `manage`.
       x-quader-permission:
         action: manage
         repository: path.repoKey
         project: path.projectKey
       responses:
         "200":
-          description: The new primary key.
+          description: The keys after the promotion.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/DebSigningKey"
+                $ref: "#/components/schemas/SigningKeyList"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -27275,23 +27273,21 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Internal"
-        "501":
-          $ref: "#/components/responses/DebNotImplemented"
         "503":
           $ref: "#/components/responses/Unavailable"
-  /api/v1/projects/{projectKey}/repositories/{repoKey}/deb/signing-keys/{fingerprint}:
+  /api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys/{fingerprint}:
     parameters:
       - $ref: "#/components/parameters/ProjectKey"
       - $ref: "#/components/parameters/RepoKey"
-      - $ref: "#/components/parameters/DebFingerprint"
+      - $ref: "#/components/parameters/KeyFingerprint"
     delete:
-      operationId: retireDebSigningKey
-      tags: [deb]
+      operationId: retireSigningKey
+      tags: [repositories]
       summary: Retire the next signing key, or confirm the retirement of a withheld one
       description: |
-        Retires the next key before a promotion, or confirms the retirement of a key the journal replay withheld (R-DEB-032); the
-        private key is erased and the journaled event `deb.signing_key.retired` is written. The primary key answers `409
-        deb_key_state`. Needs `manage` on the repository.
+        Retires the next key before a promotion, or confirms the retirement of a key the journal replay withheld (R-REPO-080); the
+        private key is erased and the journaled event `repository.signing_key.retired` is written. The primary key answers `409
+        signing_key_state`. Needs `manage`.
       x-quader-permission:
         action: manage
         repository: path.repoKey
@@ -27313,22 +27309,20 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Internal"
-        "501":
-          $ref: "#/components/responses/DebNotImplemented"
         "503":
           $ref: "#/components/responses/Unavailable"
-  /api/v1/projects/{projectKey}/repositories/{repoKey}/deb/signing-keys/{fingerprint}/reinstate:
+  /api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys/{fingerprint}/reinstate:
     parameters:
       - $ref: "#/components/parameters/ProjectKey"
       - $ref: "#/components/parameters/RepoKey"
-      - $ref: "#/components/parameters/DebFingerprint"
+      - $ref: "#/components/parameters/KeyFingerprint"
     post:
-      operationId: reinstateDebSigningKey
-      tags: [deb]
+      operationId: reinstateSigningKey
+      tags: [repositories]
       summary: Return a withheld signing key to the repository
       description: |
-        Returns a key the journal replay withheld (R-DEB-032): to `primary` when the repository has none, else to `next` when it has
-        none, else `409 deb_key_state`. Writes `deb.signing_key.reinstated`. Needs `manage` on the repository.
+        Returns a key the journal replay withheld (R-REPO-080): to `primary` when the repository has none, else to `next` when it has
+        none, else `409 signing_key_state`. Writes `repository.signing_key.reinstated`. Needs `manage`.
       x-quader-permission:
         action: manage
         repository: path.repoKey
@@ -27339,7 +27333,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/DebSigningKey"
+                $ref: "#/components/schemas/SigningKey"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -27354,10 +27348,13 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Internal"
-        "501":
-          $ref: "#/components/responses/DebNotImplemented"
         "503":
           $ref: "#/components/responses/Unavailable"
+  # <<< RPM-1 signing keys
+  # >>> T-17 deb
+  #
+  # The management operations of the Debian (APT) format (R-DEB-009, R-DEB-014, R-DEB-032) and the reindex of a repository's derived
+  # metadata (R-REPO-016). The operations answer 501 `deb_not_implemented` until the work package that builds them lands (T-17's plan).
   /api/v1/projects/{projectKey}/repositories/{repoKey}/deb/coordinates:
     parameters:
       - $ref: "#/components/parameters/ProjectKey"
@@ -33575,14 +33572,14 @@ components:
         type: string
         pattern: "^[0-9A-F]{40}$"
         x-quader-reserved-names: [promote, resign]
-    DebFingerprint:
+    KeyFingerprint:
       name: fingerprint
       in: path
       required: true
-      description: The v4 fingerprint of a Debian signing key, upper-case hexadecimal (R-DEB-015).
+      description: The fingerprint of a repository's signing key in its kind's form; for `openpgp` the v4 fingerprint, upper-case hexadecimal (R-REPO-080).
       schema:
         type: string
-        pattern: "^[0-9A-F]{40}$"
+        pattern: "^[0-9A-Fa-f]{16,128}$"
         x-quader-reserved-names: [promote]
     # >>> M13 bastion
     BastionInterface:
@@ -41732,7 +41729,7 @@ components:
     # >>> M1 repository
     FormatDescriptor:
       type: object
-      required: [name, classes, clients, layout, protocolBasePath, upstreamPresets, defaultMetadataTtlSeconds, defaultNotFoundTtlSeconds, defaultMaxArtifactBytes, patternSubject, packageNames, sourceAccess, pathPatterns, priorityMembers, pinsAndClaims, checksumSidecars, vulnerabilityScanning, yanks, copies, renames, mirror, passThrough, wiki, unlistable, systemOnly, namespaces, signatureKinds, settingsSchema]
+      required: [name, classes, clients, layout, protocolBasePath, upstreamPresets, defaultMetadataTtlSeconds, defaultNotFoundTtlSeconds, defaultMaxArtifactBytes, patternSubject, packageNames, sourceAccess, pathPatterns, priorityMembers, pinsAndClaims, checksumSidecars, vulnerabilityScanning, yanks, copies, renames, mirror, passThrough, wiki, unlistable, systemOnly, namespaces, signatureKinds, signingKeys, settingsSchema]
       properties:
         name:
           type: string
@@ -41884,6 +41881,15 @@ components:
             signatures (the ClamAV definitions). `name` is the format's own word for the kind and is not translated.
           items:
             $ref: "#/components/schemas/FormatSignatureKind"
+        signingKeys:
+          description: |
+            The signing keys the format's local and virtual repositories sign their index with (R-REPO-080): their `kind` and the
+            `rotation` of a next key (`co-sign`: the primary and the next key sign every index; `announce`: the next key is served
+            beside the primary and signs nothing until it is promoted). The repository page shows the keys' panel for such a
+            repository. `null` for a format that signs no index.
+          oneOf:
+            - $ref: "#/components/schemas/FormatSigningKeys"
+            - type: "null"
         settingsSchema:
           type: [object, "null"]
           additionalProperties: true
@@ -41895,6 +41901,17 @@ components:
             the label the form shows for each value (R-UI-088). A `title` and a `description` are the texts the form shows,
             in plain words; the member schemas of this document (`NpmSettings`, …) describe each setting for the API
             reader. `null` for a format without settings.
+    FormatSigningKeys:
+      type: object
+      description: What a format declares of its repositories' signing keys (R-REPO-080).
+      required: [kind, rotation]
+      properties:
+        kind:
+          type: string
+          enum: [openpgp]
+        rotation:
+          type: string
+          enum: [co-sign, announce]
     FormatNamespaces:
       type: object
       description: |
@@ -54511,19 +54528,25 @@ components:
               type: boolean
               default: false
               description: Whether `Sources` indexes and source package files are kept.
-    DebSigningKey:
+    SigningKey:
       type: object
-      description: A signing key of a local or virtual Debian repository (R-DEB-015). The private key is never part of an answer.
-      required: [fingerprint, algorithm, bits, keyCreatedAt, boundSince, state, origin, publicKey, createdAt]
+      description: A signing key of a repository whose format signs its index (R-REPO-080). The private key is never part of an answer.
+      required: [kind, fingerprint, keyName, algorithm, bits, keyCreatedAt, boundSince, state, origin, publicKey, createdAt, createdBy, promotedAt, promotedBy, withheldAt, retiredAt, retiredBy]
       properties:
+        kind:
+          type: string
+          enum: [openpgp]
+          description: The key kind of the repository's format.
         fingerprint:
           type: string
-          pattern: "^[0-9A-F]{40}$"
-          description: The v4 fingerprint, upper-case hexadecimal.
+          pattern: "^[0-9A-Fa-f]{16,128}$"
+          description: The fingerprint in the kind's form; for `openpgp` the v4 fingerprint, upper-case hexadecimal.
+        keyName:
+          type: [string, "null"]
+          description: The name the kind serves the public key under; null for `openpgp`, whose keys have none.
         algorithm:
           type: integer
-          enum: [1, 22]
-          description: The OpenPGP public-key algorithm, RSA (1) or EdDSALegacy (22) over Ed25519.
+          description: The kind's algorithm number; for `openpgp` the public-key algorithm, RSA (1) or EdDSALegacy (22) over Ed25519.
         bits:
           type: integer
         keyCreatedAt:
@@ -54531,9 +54554,11 @@ components:
           format: date-time
           description: The key's own creation time, one hour before the transaction that created it for a generated key (Q-DEB-30).
         boundSince:
-          type: string
+          type: [string, "null"]
           format: date-time
-          description: The creation time of the key's earliest valid binding self-signature; signatures wait for it (Q-DEB-40).
+          description: |
+            The creation time of the key's earliest valid binding self-signature; signatures wait for it (Q-DEB-40). Null for a kind
+            without a binding time.
         state:
           type: string
           enum: [primary, next, withheld, retired]
@@ -54542,19 +54567,29 @@ components:
           enum: [generated, imported]
         publicKey:
           type: string
-          description: The ASCII-armored certificate.
+          description: The public part as the kind serves it; for `openpgp` the ASCII-armored certificate.
         createdAt:
           type: string
           format: date-time
+        createdBy:
+          type: [string, "null"]
+          description: "`<kind>:<name>` of who created the key; null for a key created without a request or whose creator is gone."
         promotedAt:
           type: [string, "null"]
           format: date-time
+        promotedBy:
+          type: [string, "null"]
+          description: "`<kind>:<name>` of who made the key primary; null for none, a restore's replay included."
         withheldAt:
           type: [string, "null"]
           format: date-time
+          description: When a restore's journal replay withheld the key; null in every other state.
         retiredAt:
           type: [string, "null"]
           format: date-time
+        retiredBy:
+          type: [string, "null"]
+          description: "`<kind>:<name>` of who retired the key; null for none."
     OllamaRemoteKey:
       type: object
       description: The public half of an Ollama remote's own key (formats/ollama.md R-OLL-011). The private half is never part of an answer.
@@ -54628,15 +54663,26 @@ components:
           maxItems: 1000
           items:
             $ref: "#/components/schemas/TerraformSigningKey"
-    DebSigningKeyList:
+    SigningKeyList:
       type: object
-      required: [keys]
+      required: [kind, rotation, keys]
       properties:
+        kind:
+          type: string
+          enum: [openpgp]
+          description: The key kind the repository's format declares (R-REPO-080).
+        rotation:
+          type: string
+          enum: [co-sign, announce]
+          description: |
+            How the format uses a next key: `co-sign`, every index is signed by the primary and the next key; `announce`, the next key
+            is served beside the primary and the index is signed by the primary alone.
         keys:
           type: array
           maxItems: 1000
+          description: Every key in every state, newest first.
           items:
-            $ref: "#/components/schemas/DebSigningKey"
+            $ref: "#/components/schemas/SigningKey"
     TerraformSigningKeyCreate:
       type: object
       additionalProperties: false
@@ -54655,13 +54701,13 @@ components:
           writeOnly: true
           type: string
           maxLength: 1024
-    DebSigningKeyCreate:
+    SigningKeyCreate:
       type: object
       additionalProperties: false
       description: |
-        Either `generate: true`, or `privateKey` with the optional `passphrase` of an ASCII-armored secret key to import (R-DEB-015).
-        The passphrase is used once and never stored. The import accepts EdDSALegacy over Ed25519 and RSA of at least 3072 bits
-        without an expiry, created no later than the request, with no signing subkeys.
+        Either `generate: true`, or `privateKey` with the optional `passphrase` of a private key to import under the import rules of the
+        format's kind (R-REPO-080); for `openpgp` an ASCII-armored secret key of EdDSALegacy over Ed25519 or RSA of at least 3072 bits
+        without an expiry, created no later than the request, with no signing subkeys. The passphrase is used once and never stored.
       properties:
         generate:
           type: boolean
