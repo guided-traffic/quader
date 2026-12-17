@@ -43,6 +43,7 @@ import { VisibilityApi, VisibilityChoices } from '../../api/visibility-api';
 import { FormatSettings, formatPartNodes } from './format-settings';
 import { MemberPicker, memberCandidates } from './member-picker';
 import { ShadowingConfirm } from './shadowing-dialog';
+import { TermsConfirm } from './terms-dialog';
 import { MirrorSettings, mirrorPointerLabel, mirrorTarget } from './mirror-settings';
 import { CLASSES, classHelp, classLabel, classTrustHint } from './repository-class';
 import { RepositoryFields } from './repository-fields';
@@ -140,6 +141,7 @@ interface CreateDraft {
 export class RepositoryCreate implements HasUnsavedChanges {
   private readonly api = inject(RepositoriesApi);
   private readonly shadowing = inject(ShadowingConfirm);
+  private readonly terms = inject(TermsConfirm);
   private readonly projectsApi = inject(ProjectsApi);
   private readonly router = inject(Router);
   private readonly notifier = inject(Notifier);
@@ -609,10 +611,13 @@ export class RepositoryCreate implements HasUnsavedChanges {
     if (!doc) return;
     this.creating.set(true);
     try {
-      // A virtual repository whose local members would replace what its remote members serve asks first (R-REPO-048, Q-REPO-502);
-      // the confirmed create is a request of its own, with a key of its own, since the refusal is stored under the first key.
-      const created = await this.shadowing.run((confirm) =>
-        this.api.create(this.chosenProject(), doc, confirm ? newIdempotencyKey() : this.idempotencyKey, confirm),
+      // A remote of an upstream whose provider attaches terms asks for them first (R-REPO-062), a virtual repository whose local
+      // members would replace what its remote members serve asks for the names (R-REPO-048, Q-REPO-502); a confirmed create is a
+      // request of its own, with a key of its own, since the refusal is stored under the first key.
+      const created = await this.terms.run((accepted) =>
+        this.shadowing.run((confirm) =>
+          this.api.create(this.chosenProject(), doc, confirm || accepted ? newIdempotencyKey() : this.idempotencyKey, confirm, accepted),
+        ),
       );
       if (!created) return;
       this.created = true;

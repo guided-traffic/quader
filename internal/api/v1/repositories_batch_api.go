@@ -27,6 +27,7 @@ import (
 type batchCreateBody struct {
 	Repositories     []json.RawMessage `json:"repositories"`
 	ConfirmShadowing map[string]string `json:"confirmShadowing"`
+	TermsAccepted    map[string]string `json:"termsAccepted"`
 }
 
 // batchUpdateBody is the body of batch-update.
@@ -37,6 +38,7 @@ type batchUpdateBody struct {
 		Patch   json.RawMessage `json:"patch"`
 	} `json:"updates"`
 	ConfirmShadowing map[string]string `json:"confirmShadowing"`
+	TermsAccepted    map[string]string `json:"termsAccepted"`
 }
 
 // batchDeleteBody is the body of batch-delete.
@@ -110,7 +112,7 @@ func (s *Server) BatchCreateRepositories(w http.ResponseWriter, r *http.Request,
 		entries[i].Body, entries[i].Err = batchDocument(doc, projectKey)
 	}
 	s.batchWrite(w, r, svc, caller, raw, http.StatusCreated, func(ctx context.Context, tx meta.Tx, c repository.Caller) ([]repository.Stored, error) {
-		return svc.BatchCreateTx(ctx, tx, c, projectKey, entries, in.ConfirmShadowing)
+		return svc.BatchCreateTx(ctx, tx, c, projectKey, entries, repository.BatchConfirm{Shadowing: in.ConfirmShadowing, Terms: in.TermsAccepted})
 	}, cfg)
 }
 
@@ -167,7 +169,7 @@ func (s *Server) BatchUpdateRepositories(w http.ResponseWriter, r *http.Request,
 		updates[i].Apply = MergePatcher(patch)
 	}
 	s.batchWrite(w, r, svc, caller, raw, http.StatusOK, func(ctx context.Context, tx meta.Tx, c repository.Caller) ([]repository.Stored, error) {
-		return svc.BatchUpdateTx(ctx, tx, c, projectKey, updates, in.ConfirmShadowing)
+		return svc.BatchUpdateTx(ctx, tx, c, projectKey, updates, repository.BatchConfirm{Shadowing: in.ConfirmShadowing, Terms: in.TermsAccepted})
 	}, cfg)
 }
 

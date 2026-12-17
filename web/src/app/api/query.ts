@@ -28,3 +28,12 @@ export class DotSegmentError extends Error {
     this.name = 'DotSegmentError';
   }
 }
+
+/** The query parameters of a write's confirmations, the shadowing's and the terms', each only where given; none without either. */
+export function confirmations(
+  confirmShadowing: string | null,
+  termsAccepted: string | null,
+): Readonly<Record<string, string>> | undefined {
+  if (!confirmShadowing && !termsAccepted) return undefined;
+  return { ...(confirmShadowing ? { confirmShadowing } : {}), ...(termsAccepted ? { termsAccepted } : {}) };
+}

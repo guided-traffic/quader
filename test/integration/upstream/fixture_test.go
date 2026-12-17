@@ -41,6 +41,19 @@ func declared() (presets, all int) {
 	return presets, len(d)
 }
 
+// withTerms are the keys of the presets whose provider attaches terms (R-REPO-062), which Switch all on leaves off.
+func withTerms() []string {
+	var out []string
+	for _, e := range catalog.Or(nil).List() {
+		for _, p := range e.UpstreamPresets {
+			if p.Terms != nil {
+				out = append(out, p.ID)
+			}
+		}
+	}
+	return out
+}
+
 // fixture is a migrated database whose project upstream the reconcile filled with the catalog of the binary, two web replicas on
 // it, an administrator, an auditor and two plain users.
 type fixture struct {
@@ -150,6 +163,15 @@ func catalogWith(t *testing.T, change func(id catalog.ID, presets []catalog.Upst
 
 // wantStatus asserts the status and the code of an answer; a 422 names the field code in errors[], the top-level code being
 // validation_failed (R-API-009).
+// wantTermsRequired holds r to the refusal of a write that lets a remote use an upstream whose provider's terms it does not confirm
+// (R-REPO-062): 422 upstream_terms_required, a code of its own and not a field's.
+func wantTermsRequired(t *testing.T, r stack.Response) {
+	t.Helper()
+	if r.Status != 422 || r.Code() != "upstream_terms_required" {
+		t.Fatalf("answered %d %q, want 422 upstream_terms_required\n%s", r.Status, r.Code(), r.Body)
+	}
+}
+
 func wantStatus(t *testing.T, r stack.Response, status int, code string) {
 	t.Helper()
 	if status == 422 && code != "" && code != "validation_failed" {

@@ -4,6 +4,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { upstreamName } from '../../core/upstream-project';
 import { presetTermsText, upstreamTokenWords } from './upstream/upstream-words';
+import { ProviderTermsNote } from './upstream/provider-terms';
 import { ApiError, FieldProblem } from '../../api/problem';
 import {
   FormatDescriptor,
@@ -157,7 +158,7 @@ export function upstreamAuthLabel(mode: string): string {
  */
 @Component({
   selector: 'quader-upstream-settings',
-  imports: [Busy, ConnectionTest, Disclosure, ErrorNotice, NgTemplateOutlet, RouterLink, SourceAccess, SourceHosts, ValueList],
+  imports: [Busy, ConnectionTest, Disclosure, ErrorNotice, NgTemplateOutlet, ProviderTermsNote, RouterLink, SourceAccess, SourceHosts, ValueList],
   template: `
     <section class="upstream" [id]="sectionId" tabindex="-1" aria-labelledby="upstream-heading">
       <h2 id="upstream-heading" i18n="@@upstream.heading">Upstream</h2>
@@ -187,6 +188,11 @@ export function upstreamAuthLabel(mode: string): string {
             <!-- The registry is offered to every project already (R-UI-191, Q-UI-836): one line, and nothing stops the create. -->
             @if (termsOf(); as terms) {
               <p class="hint" data-testid="upstream-terms">{{ terms }}</p>
+            }
+            <!-- The terms of the chosen registry's provider (R-REPO-062, Q-UI-2322): the note and the link where the choice is made; the
+                 save asks to confirm them. -->
+            @if (providerTerms(); as terms) {
+              <quader-provider-terms [terms]="terms" />
             }
             @if (centralOf(); as c) {
               <p class="hint central" data-testid="upstream-central">
@@ -1058,6 +1064,9 @@ export class UpstreamSettings {
     const chosen = this.presets().find((p) => this.pressed(p));
     return chosen ? presetTermsText(chosen.id) : null;
   });
+
+  /** The terms the chosen preset's provider attaches to its use through a proxy (R-REPO-062), null for a preset without. */
+  protected readonly providerTerms = computed(() => this.presets().find((p) => this.pressed(p))?.terms ?? null);
 
   /** The chosen preset's well-known repository, where it is active and read (R-UI-191); never on the settings page. */
   protected readonly centralOf = computed(() => {

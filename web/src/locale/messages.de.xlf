@@ -107693,5 +107693,113 @@
         <target>Hier wird noch nichts gezeigt.</target>
       </segment>
     </unit>
+    <unit id="audit.action.repository.upstream_terms.accepted">
+      <notes>
+        <note category="location">src/app/features/audit/audit-labels.ts:435</note>
+      </notes>
+      <segment>
+        <source>Provider&apos;s terms accepted for a remote repository</source>
+        <target>Bedingungen des Anbieters für ein Remote-Repository angenommen</target>
+      </segment>
+    </unit>
+    <unit id="upstream.provider-terms.title">
+      <notes>
+        <note category="location">src/app/features/repositories/terms-dialog.ts:43,45</note>
+      </notes>
+      <segment>
+        <source> Use <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ data.preset.displayName }}"/></pc> under its provider&apos;s terms? </source>
+        <target> <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ data.preset.displayName }}"/></pc> unter den Bedingungen seines Anbieters nutzen? </target>
+      </segment>
+    </unit>
+    <unit id="upstream.provider-terms.audit">
+      <notes>
+        <note category="location">src/app/features/repositories/terms-dialog.ts:50,52</note>
+      </notes>
+      <segment>
+        <source>The audit log records your confirmation.</source>
+        <target>Das Audit-Protokoll hält Ihre Bestätigung fest.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.provider-terms.anaconda">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:106</note>
+      </notes>
+      <segment>
+        <source>Anaconda&apos;s terms of service require a paid plan for an organization of more than 200 employees and forbid a mirror or a proxy of this channel without Anaconda&apos;s authorization.</source>
+        <target>Die Nutzungsbedingungen von Anaconda verlangen für eine Organisation mit mehr als 200 Beschäftigten einen kostenpflichtigen Plan und verbieten einen Mirror oder Proxy dieses Channels ohne Genehmigung von Anaconda.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.provider-terms.anaconda.link">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:116</note>
+      </notes>
+      <segment>
+        <source>Anaconda&apos;s terms of service</source>
+        <target>Nutzungsbedingungen von Anaconda</target>
+      </segment>
+    </unit>
+    <unit id="upstream.provider-terms.link">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:118</note>
+      </notes>
+      <segment>
+        <source>The provider&apos;s terms</source>
+        <target>Bedingungen des Anbieters</target>
+      </segment>
+    </unit>
+    <unit id="upstream.provider-terms.anaconda.confirm">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:126</note>
+      </notes>
+      <segment>
+        <source>We hold Anaconda&apos;s authorization to mirror this channel through a proxy</source>
+        <target>Wir haben Anacondas Genehmigung, diesen Channel per Proxy zu spiegeln</target>
+      </segment>
+    </unit>
+    <unit id="upstream.provider-terms.confirm">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:128</note>
+      </notes>
+      <segment>
+        <source>We meet the provider&apos;s terms</source>
+        <target>Wir erfüllen die Bedingungen des Anbieters</target>
+      </segment>
+    </unit>
+    <unit id="upstream.test.hint.conda-channel-page">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:91</note>
+      </notes>
+      <segment>
+        <source>The address is a web page of anaconda.org, not a channel. A channel&apos;s URL is on conda.anaconda.org, such as https://conda.anaconda.org/conda-forge/; the server&apos;s note names this one&apos;s.</source>
+        <target>Die Adresse ist eine Webseite von anaconda.org, kein Channel. Die URL eines Channels liegt auf conda.anaconda.org, etwa https://conda.anaconda.org/conda-forge/; der Hinweis des Servers nennt die dieses Channels.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.test.hint.conda-subdir-url">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:92</note>
+      </notes>
+      <segment>
+        <source>The address ends in a subdir such as linux-64 or noarch. A channel&apos;s URL ends before its subdirs; the server&apos;s note names it.</source>
+        <target>Die Adresse endet auf einem Subdir wie linux-64 oder noarch. Die URL eines Channels endet vor seinen Subdirs; der Hinweis des Servers nennt sie.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.test.hint.conda-anaconda-terms">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:93</note>
+      </notes>
+      <segment>
+        <source>Anaconda&apos;s channel refused the request. Anaconda&apos;s terms of service require a paid plan for an organization of more than 200 employees and Anaconda&apos;s authorization for a mirror or a proxy.</source>
+        <target>Der Channel von Anaconda hat die Anfrage abgelehnt. Die Nutzungsbedingungen von Anaconda verlangen für eine Organisation mit mehr als 200 Beschäftigten einen kostenpflichtigen Plan und für einen Mirror oder Proxy die Genehmigung von Anaconda.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.test.hint.conda-channel-expected">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:94</note>
+      </notes>
+      <segment>
+        <source>The address answered, but not with a channel&apos;s noarch/repodata.json. A channel&apos;s URL is the one conda&apos;s channels take, such as https://conda.anaconda.org/conda-forge/.</source>
+        <target>Die Adresse hat geantwortet, aber nicht mit der noarch/repodata.json eines Channels. Die URL eines Channels ist die, die conda als Channel nimmt, etwa https://conda.anaconda.org/conda-forge/.</target>
+      </segment>
+    </unit>
   </file>
 </xliff>

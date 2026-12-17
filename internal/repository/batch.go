@@ -59,11 +59,24 @@ type BatchDeleted struct {
 	Err    *errs.Error
 }
 
+// BatchConfirm are the confirmations of a batch-create or a batch-update, by repository key: Shadowing that of an entry's shadowing
+// (confirmShadowing, R-REPO-048), Terms that of the terms of the upstream an entry lets a remote use (termsAccepted, R-REPO-062).
+type BatchConfirm struct {
+	Shadowing map[string]string
+	Terms     map[string]string
+}
+
+// of is the caller of the entry with key.
+func (b BatchConfirm) of(c Caller, key string) Caller {
+	c.ConfirmShadowing, c.TermsAccepted = b.Shadowing[key], b.Terms[key]
+	return c
+}
+
 // BatchCreateTx creates the repositories of entries in project in tx, all or nothing (R-REPO-014). The local and remote repositories
 // are created first and the virtual ones after them, each group in request order, so a virtual repository's members may be
-// repositories of the same batch wherever they stand in it. confirm holds, by key, the confirmation of an entry's shadowing
-// (R-REPO-048). The answer is in request order; a refused entry fails the batch with the refusals of every entry ([batchFailure]).
-func (s *Service) BatchCreateTx(ctx context.Context, tx meta.Tx, c Caller, project string, entries []BatchCreate, confirm map[string]string) ([]Stored, error) {
+// repositories of the same batch wherever they stand in it. confirm holds, by key, the confirmations of an entry (R-REPO-048,
+// R-REPO-062). The answer is in request order; a refused entry fails the batch with the refusals of every entry ([batchFailure]).
+func (s *Service) BatchCreateTx(ctx context.Context, tx meta.Tx, c Caller, project string, entries []BatchCreate, confirm BatchConfirm) ([]Stored, error) {
 	if err := s.CheckBatchSize("repositories", len(entries)); err != nil {
 		return nil, err
 	}
@@ -84,8 +97,7 @@ func (s *Service) BatchCreateTx(ctx context.Context, tx meta.Tx, c Caller, proje
 		if fail.failed(i) {
 			continue
 		}
-		ec := c
-		ec.ConfirmShadowing = confirm[decoded[i].Key]
+		ec := confirm.of(c, decoded[i].Key)
 		err := inEntry(ctx, tx, func() error {
 			var err error
 			out[i], err = s.createTx(ctx, tx, ec, project, decoded[i], "")
@@ -121,7 +133,7 @@ func createOrder(docs []Document) []int {
 // BatchUpdateTx applies the merge patches of updates to repositories of project in tx, in request order and all or nothing
 // (R-REPO-014). An entry without a precondition answers 428 and one that names a key twice 422; a batch in the project upstream
 // fails every entry with 409 managed_by_product (R-REPO-069), although an administrator patches such a repository one at a time.
-func (s *Service) BatchUpdateTx(ctx context.Context, tx meta.Tx, c Caller, project string, updates []BatchUpdate, confirm map[string]string) ([]Stored, error) {
+func (s *Service) BatchUpdateTx(ctx context.Context, tx meta.Tx, c Caller, project string, updates []BatchUpdate, confirm BatchConfirm) ([]Stored, error) {
 	if err := s.CheckBatchSize("updates", len(updates)); err != nil {
 		return nil, err
 	}
@@ -143,8 +155,7 @@ func (s *Service) BatchUpdateTx(ctx context.Context, tx meta.Tx, c Caller, proje
 				"Every entry of a batch-update needs ifMatch: the config_version you loaded, or * to overwrite deliberately.",
 				errs.WithFields(errs.FieldError{Pointer: "/ifMatch", Code: "required", Detail: "the entry needs ifMatch"}))
 		default:
-			ec := c
-			ec.ConfirmShadowing = confirm[u.Key]
+			ec := confirm.of(c, u.Key)
 			err = inEntry(ctx, tx, func() error {
 				var err error
 				out[i], err = s.updateTx(ctx, tx, ec, qname.Repo{Project: project, Key: u.Key}, u.Pre,

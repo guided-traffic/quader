@@ -1170,6 +1170,21 @@ func (e UpstreamApkKeyAlgorithm) Valid() bool {
 	}
 }
 
+// Defines values for UpstreamPresetTermsNote.
+const (
+	Anaconda UpstreamPresetTermsNote = "anaconda"
+)
+
+// Valid indicates whether the value is a known member of the UpstreamPresetTermsNote enum.
+func (e UpstreamPresetTermsNote) Valid() bool {
+	switch e {
+	case Anaconda:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for VisibilityLevel.
 const (
 	VisibilityLevelInternal VisibilityLevel = "internal"
@@ -3494,6 +3509,11 @@ type UpstreamPreset struct {
 	// carries none.
 	Settings *map[string]interface{} `json:"settings,omitempty"`
 
+	// Terms The terms the upstream's provider attaches to its use through a proxy (R-REPO-062, Q-REPO-651); absent for a preset without.
+	// Every preset on one host carries the same terms, and a URL typed on that host is bound by them as well. A write that lets a
+	// remote use the upstream asks for `termsAccepted` (`422 upstream_terms_required`); Switch all on leaves such a repository off.
+	Terms *UpstreamPresetTerms `json:"terms,omitempty"`
+
 	// Url The upstream URL, written as `remote.url` is stored (R-REPO-024), so it compares equal to a stored URL.
 	Url string `json:"url"`
 }
@@ -3504,6 +3524,23 @@ type UpstreamPresetHost struct {
 	Pattern         string `json:"pattern"`
 	SendCredentials bool   `json:"sendCredentials"`
 }
+
+// UpstreamPresetTerms The terms the upstream's provider attaches to its use through a proxy (R-REPO-062, Q-REPO-651); absent for a preset without.
+// Every preset on one host carries the same terms, and a URL typed on that host is bound by them as well. A write that lets a
+// remote use the upstream asks for `termsAccepted` (`422 upstream_terms_required`); Switch all on leaves such a repository off.
+type UpstreamPresetTerms struct {
+	// Note Which sentence the UI shows beside the preset and in the confirming dialog, in the reader's language.
+	Note UpstreamPresetTermsNote `json:"note"`
+
+	// Url The provider's terms (`https://www.anaconda.com/legal/terms/terms-of-service`).
+	Url string `json:"url"`
+
+	// Version The date of the terms the product knows; the value `termsAccepted` confirms.
+	Version string `json:"version"`
+}
+
+// UpstreamPresetTermsNote Which sentence the UI shows beside the preset and in the confirming dialog, in the reader's language.
+type UpstreamPresetTermsNote string
 
 // Version defines model for Version.
 type Version struct {
@@ -3632,6 +3669,9 @@ type SignatureAnchorId = string
 
 // SupportBundleID defines model for SupportBundleID.
 type SupportBundleID = openapi_types.UUID
+
+// TermsAccepted defines model for TermsAccepted.
+type TermsAccepted = string
 
 // TerraformFingerprint defines model for TerraformFingerprint.
 type TerraformFingerprint = string
@@ -3776,6 +3816,14 @@ type CreateProjectRepositoryParams struct {
 	// `confirmation`. A change that shadows nothing ignores it.
 	ConfirmShadowing *ConfirmShadowing `form:"confirmShadowing,omitempty" json:"confirmShadowing,omitempty"`
 
+	// TermsAccepted Confirms the terms the provider of an upstream attaches to its use through a proxy (R-REPO-062, Q-REPO-652): the `version`
+	// of the `terms` a `422 upstream_terms_required` named. A write that leaves a remote switched on at a URL on the host of a
+	// preset with `terms` (a preset's own URL or one typed on its host), where before it was not, needs it: without it the write
+	// answers `422 upstream_terms_required` with the extensions `terms` (`url`, `note`, `version`) and `preset` (`id`,
+	// `displayName`) and stores nothing; with it the write is stored and records `repository.upstream_terms.accepted`. A write
+	// that asks for no terms ignores it.
+	TermsAccepted *TermsAccepted `form:"termsAccepted,omitempty" json:"termsAccepted,omitempty"`
+
 	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
@@ -3819,6 +3867,14 @@ type UpdateRepositoryParams struct {
 	// (`repository.remote_package_shadowed`); where the set differs by then, the answer is `409` again with the new set and its
 	// `confirmation`. A change that shadows nothing ignores it.
 	ConfirmShadowing *ConfirmShadowing `form:"confirmShadowing,omitempty" json:"confirmShadowing,omitempty"`
+
+	// TermsAccepted Confirms the terms the provider of an upstream attaches to its use through a proxy (R-REPO-062, Q-REPO-652): the `version`
+	// of the `terms` a `422 upstream_terms_required` named. A write that leaves a remote switched on at a URL on the host of a
+	// preset with `terms` (a preset's own URL or one typed on its host), where before it was not, needs it: without it the write
+	// answers `422 upstream_terms_required` with the extensions `terms` (`url`, `note`, `version`) and `preset` (`id`,
+	// `displayName`) and stores nothing; with it the write is stored and records `repository.upstream_terms.accepted`. A write
+	// that asks for no terms ignores it.
+	TermsAccepted *TermsAccepted `form:"termsAccepted,omitempty" json:"termsAccepted,omitempty"`
 
 	// IfMatch The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012).
 	IfMatch IfMatch `json:"If-Match"`
@@ -7217,6 +7273,18 @@ func NewCreateProjectRepositoryRequestWithBody(server string, projectKey Project
 
 		}
 
+		if params.TermsAccepted != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "termsAccepted", *params.TermsAccepted, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -7466,6 +7534,18 @@ func NewUpdateRepositoryRequestWithBody(server string, projectKey ProjectKey, re
 		if params.ConfirmShadowing != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "confirmShadowing", *params.ConfirmShadowing, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.TermsAccepted != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "termsAccepted", *params.TermsAccepted, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {

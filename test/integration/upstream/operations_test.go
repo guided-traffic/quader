@@ -190,11 +190,17 @@ func TestR_REPO_073_TheOperationsOfTheWellKnownRepositories(t *testing.T) {
 		wantStatus(t, r, 200, "")
 		body := r.JSON(t)
 		presets, _ := declared()
-		if n := len(body["items"].([]any)); n != presets-2 {
-			t.Fatalf("switched on %d, want %d (every preset but quay, active, and ubuntu-ports, retired)", n, presets-2)
+		want := presets - 2 - len(withTerms())
+		if n := len(body["items"].([]any)); n != want {
+			t.Fatalf("switched on %d, want %d (every preset but quay, active, ubuntu-ports, retired, and those with terms)", n, want)
+		}
+		for _, k := range withTerms() {
+			if r := f.do(f.admin, "GET", items+"/"+k, nil).JSON(t); r["state"] == "active" {
+				t.Errorf("R-REPO-062 Switch all on switched on %s, whose provider attaches terms", k)
+			}
 		}
 		bulk := body["bulkId"].(string)
-		if f.e.Number("SELECT count(*) FROM audit_event WHERE action = 'repository.updated' AND details->>'bulkId' = $1", bulk) != int64(presets-2) {
+		if f.e.Number("SELECT count(*) FROM audit_event WHERE action = 'repository.updated' AND details->>'bulkId' = $1", bulk) != int64(want) {
 			t.Error("the events do not carry the bulk ID")
 		}
 		quay := f.do(f.admin, "GET", items+"/quay", nil).JSON(t)
@@ -206,6 +212,39 @@ func TestR_REPO_073_TheOperationsOfTheWellKnownRepositories(t *testing.T) {
 		again := f.do(f.admin, "POST", items+"/switch-on-all", nil, "Idempotency-Key", "all-on-1")
 		if again.Header.Get("Idempotency-Replayed") != "true" {
 			t.Error("R-API-014 a retried bulk ran again")
+		}
+	})
+	t.Run("R-REPO-062 a remote uses an upstream whose provider attaches terms only once they are confirmed, and the confirmation is audited", func(t *testing.T) {
+		f := f.at(t)
+		r := f.do(f.admin, "PUT", items+"/anaconda-main/state", map[string]any{"state": "on"})
+		wantTermsRequired(t, r)
+		terms, _ := r.JSON(t)["terms"].(map[string]any)
+		preset, _ := r.JSON(t)["preset"].(map[string]any)
+		if terms["note"] != "anaconda" || terms["version"] != "2025-07-15" || terms["url"] != "https://www.anaconda.com/legal/terms/terms-of-service" ||
+			preset["id"] != "anaconda-main" {
+			t.Errorf("the refusal names %v and %v", terms, preset)
+		}
+		if f.events("repository.updated", "anaconda-main") != 0 {
+			t.Error("the refused switch stored a change")
+		}
+		wantTermsRequired(t, f.do(f.admin, "PUT", items+"/anaconda-main/state?termsAccepted=2024-01-01", map[string]any{"state": "on"}))
+		wantStatus(t, f.do(f.admin, "PUT", items+"/anaconda-main/state?termsAccepted=2025-07-15", map[string]any{"state": "on"}), 200, "")
+		if f.events("repository.upstream_terms.accepted", "anaconda-main") != 1 || f.detail("repository.upstream_terms.accepted", "anaconda-main", "preset") != "anaconda-main" {
+			t.Error("the confirmation is not audited with its preset")
+		}
+		if item := f.do(f.admin, "GET", items+"/anaconda-main", nil).JSON(t); item["state"] != "active" || item["terms"] == nil {
+			t.Errorf("anaconda-main after the confirmation: %v, terms %v", item["state"], item["terms"])
+		}
+		// A remote of a project on a URL typed on the provider's host is bound by the same terms (Q-REPO-651).
+		doc := map[string]any{"key": "conda-anaconda", "class": "remote", "format": "conda", "remote": map[string]any{"url": "https://repo.anaconda.com/pkgs/free/"}}
+		create := f.do(f.admin, "POST", "/api/v1/projects/web/repositories", doc, "Idempotency-Key", "terms-1")
+		wantTermsRequired(t, create)
+		if p, _ := create.JSON(t)["preset"].(map[string]any); p["id"] != "anaconda-main" {
+			t.Errorf("a typed URL of the host names the preset %v", p)
+		}
+		wantStatus(t, f.do(f.admin, "POST", "/api/v1/projects/web/repositories?termsAccepted=2025-07-15", doc, "Idempotency-Key", "terms-2"), 201, "")
+		if n := f.e.Number("SELECT count(*) FROM audit_event WHERE action = 'repository.upstream_terms.accepted' AND repository = 'web/conda-anaconda'"); n != 1 {
+			t.Errorf("the confirmed create recorded %d confirmations, want 1", n)
 		}
 	})
 	t.Run("R-REPO-073 the level of one and of all; scanner-trivy's is fixed", func(t *testing.T) {

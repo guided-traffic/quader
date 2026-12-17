@@ -602,7 +602,7 @@ func presetsOf(in []catalog.UpstreamPreset) []gen.UpstreamPreset {
 		for _, h := range p.ExtraHosts {
 			hosts = append(hosts, gen.UpstreamPresetHost{Pattern: h.Pattern, SendCredentials: h.SendCredentials})
 		}
-		preset := gen.UpstreamPreset{Id: p.ID, DisplayName: p.DisplayName, Url: p.URL, ExtraHosts: hosts, Default: p.Default}
+		preset := gen.UpstreamPreset{Id: p.ID, DisplayName: p.DisplayName, Url: p.URL, ExtraHosts: hosts, Default: p.Default, Terms: genTerms(p.Terms)}
 		var settings map[string]any
 		// Register validated the settings against the format's schema, so they are an object (catalog.checkPresetSettings).
 		if len(p.Settings) > 0 && json.Unmarshal(p.Settings, &settings) == nil && len(settings) > 0 {
@@ -611,6 +611,14 @@ func presetsOf(in []catalog.UpstreamPreset) []gen.UpstreamPreset {
 		out = append(out, preset)
 	}
 	return out
+}
+
+// genTerms are the terms of a preset's provider (R-REPO-062), nil for a preset without.
+func genTerms(t *catalog.PresetTerms) *gen.UpstreamPresetTerms {
+	if t == nil {
+		return nil
+	}
+	return &gen.UpstreamPresetTerms{Url: t.URL, Note: gen.UpstreamPresetTermsNote(t.Note), Version: t.Version}
 }
 
 // mirrorFact is the catalog fact Entry.Mirror of a format: whether a remote repository of it can run in mode mirror
@@ -1010,7 +1018,7 @@ func (s *Server) CreateProjectRepository(w http.ResponseWriter, r *http.Request,
 	var caller repository.Caller
 	if err == nil {
 		caller, err = s.writeCaller(r)
-		caller.ConfirmShadowing = confirmed(params.ConfirmShadowing)
+		caller.ConfirmShadowing, caller.TermsAccepted = confirmed(params.ConfirmShadowing), accepted(params.TermsAccepted)
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
@@ -1156,7 +1164,7 @@ func (s *Server) ReplaceRepository(w http.ResponseWriter, r *http.Request, proje
 		if err != nil {
 			return repository.Stored{}, err
 		}
-		caller.ConfirmShadowing = confirmed(params.ConfirmShadowing)
+		caller.ConfirmShadowing, caller.TermsAccepted = confirmed(params.ConfirmShadowing), accepted(params.TermsAccepted)
 		return svc.Replace(r.Context(), caller, name, pre, doc)
 	}, func() ([]byte, *string, error) {
 		_, doc, project, err := s.documentBody(w, r)
@@ -1172,13 +1180,21 @@ func (s *Server) UpdateRepository(w http.ResponseWriter, r *http.Request, projec
 		if err != nil {
 			return repository.Stored{}, err
 		}
-		caller.ConfirmShadowing = confirmed(params.ConfirmShadowing)
+		caller.ConfirmShadowing, caller.TermsAccepted = confirmed(params.ConfirmShadowing), accepted(params.TermsAccepted)
 		return svc.Patch(r.Context(), caller, name, pre, MergePatcher(patch))
 	}, func() ([]byte, *string, error) { return s.patchBody(w, r) })
 }
 
 // confirmed reads the query parameter confirmShadowing, the token of the refusal it confirms (R-REPO-048, Q-REPO-502).
 func confirmed(p *gen.ConfirmShadowing) string {
+	if p == nil {
+		return ""
+	}
+	return *p
+}
+
+// accepted reads the query parameter termsAccepted, the version of the terms of the refusal it confirms (R-REPO-062, Q-REPO-652).
+func accepted(p *gen.TermsAccepted) string {
 	if p == nil {
 		return ""
 	}

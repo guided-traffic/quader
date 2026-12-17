@@ -97,6 +97,39 @@ export function decidedByText(delivery: DeliveryDecision): string | null {
 }
 
 /**
+ * What the terms of an upstream's provider ask, in one sentence, by the note the server names (R-REPO-062, formats/conda.md Q-CONDA-13):
+ * beside the preset where it is offered and in the dialog that confirms the terms. Null for a note this screen does not know.
+ */
+export function providerTermsNote(note: string): string | null {
+  switch (note) {
+    case 'anaconda':
+      return $localize`:@@upstream.provider-terms.anaconda:Anaconda's terms of service require a paid plan for an organization of more than 200\u00a0employees and forbid a mirror or a proxy of this channel without Anaconda's authorization.`;
+    default:
+      return null;
+  }
+}
+
+/** The text of the link to the provider's terms (R-REPO-062). */
+export function providerTermsLink(note: string): string {
+  switch (note) {
+    case 'anaconda':
+      return $localize`:@@upstream.provider-terms.anaconda.link:Anaconda's terms of service`;
+    default:
+      return $localize`:@@upstream.provider-terms.link:The provider's terms`;
+  }
+}
+
+/** The one button that confirms the provider's terms, saying what is confirmed (R-REPO-062, the owner's decision of 2026-12-17). */
+export function providerTermsConfirm(note: string): string {
+  switch (note) {
+    case 'anaconda':
+      return $localize`:@@upstream.provider-terms.anaconda.confirm:We hold Anaconda's authorization to mirror this channel through a proxy`;
+    default:
+      return $localize`:@@upstream.provider-terms.confirm:We meet the provider's terms`;
+  }
+}
+
+/**
  * The sentence under the well-known registries while one whose terms bound what a remote may keep is chosen (formats/terraform.md
  * R-TF-018, Q-TF-13): the Terraform Registry's terms limit its use to Terraform and forbid storing a significant portion of its content,
  * so its preset offers no mirror. Null for every other preset.

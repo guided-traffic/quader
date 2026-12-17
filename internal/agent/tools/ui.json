@@ -2444,6 +2444,7 @@
     "web/src/app/features/repositories/repository-visibility.ts",
     "web/src/app/features/repositories/repository-vulnerabilities.ts",
     "web/src/app/features/repositories/shadowing-dialog.ts",
+    "web/src/app/features/repositories/terms-dialog.ts",
     "web/src/app/features/repositories/virtual-members.html"
    ]
   },

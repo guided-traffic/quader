@@ -18,6 +18,7 @@ import { DistributionMark } from '../../shared/ui/distribution-mark';
 import { LIVE_SLOW_MS, live } from '../../core/live-refresh';
 import { RegistryPresets } from './registry-presets';
 import { UpstreamActions } from './upstream-actions';
+import { ProviderTermsNote } from '../repositories/upstream/provider-terms';
 import { UpstreamStatus } from './upstream-status';
 import {
   cardStatus,
@@ -69,6 +70,7 @@ function replaced(items: readonly UpstreamRepository[], next: readonly UpstreamR
     Busy,
     DataTable,
     ErrorNotice,
+    ProviderTermsNote,
     FormatIconView,
     FormatMark,
     DistributionMark,
@@ -149,6 +151,10 @@ function replaced(items: readonly UpstreamRepository[], next: readonly UpstreamR
                      control alone and its line is the row's (R-UI-176, Q-UI-839). -->
                 @if (r.visibility === 'private' && r.state === 'active') {
                   <span class="secondary">{{ privateNote }}</span>
+                }
+                <!-- The terms of the registry's provider, where it attaches any (R-REPO-062, Q-UI-2322): switching on asks for them. -->
+                @if (r.terms; as terms) {
+                  <quader-provider-terms class="secondary" [terms]="terms" />
                 }
               </span>
             </th>
@@ -245,6 +251,9 @@ function replaced(items: readonly UpstreamRepository[], next: readonly UpstreamR
                     }
                     @if (r.visibility === 'private' && r.state === 'active') {
                       <span class="secondary">{{ privateNote }}</span>
+                    }
+                    @if (r.terms; as terms) {
+                      <quader-provider-terms class="secondary" [terms]="terms" />
                     }
                   </span>
                   @if (retired(r); as w) {

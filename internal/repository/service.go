@@ -250,6 +250,9 @@ type Caller struct {
 	// Q-REPO-502): the token of the refusal shadowing_unconfirmed whose names the caller was shown. A change whose set differs
 	// from the one the token confirms answers 409 again with the new set; nothing is stored.
 	ConfirmShadowing string
+	// TermsAccepted is the request's confirmation of the terms a preset's provider attaches to the upstream the write lets a remote use
+	// (termsAccepted, R-REPO-062, Q-REPO-652): their version, as the refusal upstream_terms_required names it.
+	TermsAccepted string
 
 	// shadow are the guard's answers that the next run of the write decides with (Service.WithShadowing).
 	shadow map[ShadowKey]ShadowAnswer
@@ -347,19 +350,8 @@ func (s *Service) createTx(ctx context.Context, tx meta.Tx, c Caller, project st
 	if wellknown.IsProject(project) && (!c.product.on || kind == "") {
 		return Stored{}, managedByProduct("Nothing is created in the project upstream: its repositories are the ones Quader declares.")
 	}
-	info, v := validate(s.cat, &d, true)
-	if info.SystemOnly && !c.product.on {
-		// Only the product declares a repository of a system-only format (R-CLAMAV-001, ADR-225).
-		v.add("/format", errs.CodeFormatSystemOnly, fmt.Sprintf("the %s format has one repository, which Quader declares in the project upstream", info.ID))
-	}
-	if d.Project != "" && d.Project != project {
-		v.add("/project", codeImmutable, "the project is the one of the address; a repository changes it only by a move")
-	}
-	d.Project = project
-	remoteWriteRules(v, c, nil, &d)
-	// A create is checked against the defaults (Q-VULN-69): otherwise deleting and re-creating a repository would lift
-	// the blocks an Owner may not lift by an update.
-	if err := restrictedVulnerabilities(c, &Document{}, &d); err != nil {
+	v, terms, err := s.createRules(c, project, &d)
+	if err != nil {
 		return Stored{}, err
 	}
 	qs, err := queries(tx)
@@ -439,6 +431,9 @@ func (s *Service) createTx(ctx context.Context, tx meta.Tx, c Caller, project st
 	if err := s.afterWrite(ctx, tx, c, EventCreated, out.Repository, []string{"key", "class", "format"}); err != nil {
 		return Stored{}, err
 	}
+	if err := s.recordTerms(ctx, tx, c, out.Repository, terms); err != nil {
+		return Stored{}, err
+	}
 	// >>> M2 virtual
 	if rel != nil && len(rel.pins) > 0 {
 		if err := s.notifyPins(tx, out.Repository); err != nil {
@@ -447,6 +442,32 @@ func (s *Service) createTx(ctx context.Context, tx meta.Tx, c Caller, project st
 	}
 	// <<< M2 virtual
 	return out, nil
+}
+
+// createRules runs the rules of a create that need no database: the document's validation, the system-only formats, the project of
+// the address, a remote's write rules, its provider's terms (R-REPO-062) and the vulnerability blocks. A field error is collected in
+// the returned validation; a refusal of its own is the error.
+func (s *Service) createRules(c Caller, project string, d *Document) (*validation, *termsUse, error) {
+	info, v := validate(s.cat, d, true)
+	if info.SystemOnly && !c.product.on {
+		// Only the product declares a repository of a system-only format (R-CLAMAV-001, ADR-225).
+		v.add("/format", errs.CodeFormatSystemOnly, fmt.Sprintf("the %s format has one repository, which Quader declares in the project upstream", info.ID))
+	}
+	if d.Project != "" && d.Project != project {
+		v.add("/project", codeImmutable, "the project is the one of the address; a repository changes it only by a move")
+	}
+	d.Project = project
+	remoteWriteRules(v, c, nil, d)
+	terms, err := s.checkTerms(c, nil, d)
+	if err != nil {
+		return nil, nil, err
+	}
+	// A create is checked against the defaults (Q-VULN-69): otherwise deleting and re-creating a repository would lift
+	// the blocks an Owner may not lift by an update.
+	if err := restrictedVulnerabilities(c, &Document{}, d); err != nil {
+		return nil, nil, err
+	}
+	return v, terms, nil
 }
 
 // Get implements R-REPO-010: the stored document, read from PostgreSQL. A
@@ -554,6 +575,10 @@ func (s *Service) updateTx(ctx context.Context, tx meta.Tx, c Caller, name qname
 	if err != nil {
 		return Stored{}, err
 	}
+	terms, err := s.checkTerms(c, &cur, &nd)
+	if err != nil {
+		return Stored{}, err
+	}
 	bastionIDs, err := allowedBastions(ctx, qs, row.ProjectID.String(), nd.Bastions)
 	if err != nil {
 		return Stored{}, err
@@ -623,6 +648,9 @@ func (s *Service) updateTx(ctx context.Context, tx meta.Tx, c Caller, name qname
 		return Stored{}, err
 	}
 	if err := s.recordUpdate(ctx, tx, c, out.Repository, changes, &cur, &nd, curRel, rel); err != nil {
+		return Stored{}, err
+	}
+	if err := s.recordTerms(ctx, tx, c, out.Repository, terms); err != nil {
 		return Stored{}, err
 	}
 	// >>> M2 virtual

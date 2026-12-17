@@ -4,7 +4,7 @@ import { ApiClient } from './client';
 import { ConnectionTestResult, ConnectionTestRun, runConnectionTest } from './connection-test';
 import { Schema } from './types';
 import { UPSTREAM_PROJECT, wellKnownName } from '../core/upstream-project';
-import { seg } from './query';
+import { confirmations, seg } from './query';
 
 /** A well-known repository of the project `upstream` as the admin page shows it (R-REPO-073). */
 export type UpstreamRepository = Schema<'UpstreamRepository'>;
@@ -50,9 +50,15 @@ export abstract class UpstreamApi {
   abstract listForFormat(format: string): Promise<readonly UpstreamRepositorySummary[]>;
   /**
    * `PUT …/{key}/state`: switch on or off. `confirmShadowing` is the confirmation of a refusal `shadowing_unconfirmed`: switching on
-   * a repository that virtual repositories list beside local packages asks first (R-REPO-048, Q-REPO-502).
+   * a repository that virtual repositories list beside local packages asks first (R-REPO-048, Q-REPO-502). `termsAccepted` is the
+   * `version` of the terms of a refusal `upstream_terms_required` (R-REPO-062): switching on a registry whose provider attaches terms.
    */
-  abstract setState(key: string, state: 'on' | 'off', confirmShadowing?: string | null): Promise<LoadedUpstreamRepository>;
+  abstract setState(
+    key: string,
+    state: 'on' | 'off',
+    confirmShadowing?: string | null,
+    termsAccepted?: string | null,
+  ): Promise<LoadedUpstreamRepository>;
   /** `POST …/switch-on-all`: every preset repository that is off, switched on and made internal; `confirmShadowing` as for `setState`. */
   abstract switchOnAll(idempotencyKey: string, confirmShadowing?: string | null): Promise<UpstreamRepositoryBulkResult>;
   /**
@@ -65,10 +71,18 @@ export abstract class UpstreamApi {
   abstract setVisibility(key: string, level: UpstreamVisibilityLevel): Promise<LoadedUpstreamRepository>;
   /** `POST …/set-visibility`: the level of every preset repository that is not retired. */
   abstract setAllVisibility(level: UpstreamVisibilityLevel, idempotencyKey: string): Promise<UpstreamRepositoryBulkResult>;
-  /** `PUT …/{key}/address` with `If-Match`. */
-  abstract setAddress(key: string, address: UpstreamRepositoryAddress, etag: string): Promise<LoadedUpstreamRepository>;
-  /** `DELETE …/{key}/address` with `If-Match`; `removeAccount` where the product's hosts differ from the override's. */
-  abstract resetAddress(key: string, etag: string, removeAccount?: boolean): Promise<LoadedUpstreamRepository>;
+  /** `PUT …/{key}/address` with `If-Match`; `termsAccepted` as for `setState`, for an address that moves a switched-on registry. */
+  abstract setAddress(
+    key: string,
+    address: UpstreamRepositoryAddress,
+    etag: string,
+    termsAccepted?: string | null,
+  ): Promise<LoadedUpstreamRepository>;
+  /**
+   * `DELETE …/{key}/address` with `If-Match`; `removeAccount` where the product's hosts differ from the override's; `termsAccepted` as
+   * for `setState`.
+   */
+  abstract resetAddress(key: string, etag: string, removeAccount?: boolean, termsAccepted?: string | null): Promise<LoadedUpstreamRepository>;
   /** `PUT …/{key}/account` with `If-Match`. */
   abstract setAccount(key: string, account: UpstreamRepositoryAccount, etag: string): Promise<LoadedUpstreamRepository>;
   /** `DELETE …/{key}/account` with `If-Match`. */
@@ -130,8 +144,13 @@ export class HttpUpstreamApi extends UpstreamApi {
     return (await this.client.getJson<Schema<'UpstreamRepositorySummaryList'>>(url)).body.items.map(worded);
   }
 
-  override async setState(key: string, state: 'on' | 'off', confirmShadowing: string | null = null): Promise<LoadedUpstreamRepository> {
-    const r = await this.client.putJson<UpstreamRepository>(`${item(key)}/state`, { state }, confirmShadowing ? { confirmShadowing } : undefined);
+  override async setState(
+    key: string,
+    state: 'on' | 'off',
+    confirmShadowing: string | null = null,
+    termsAccepted: string | null = null,
+  ): Promise<LoadedUpstreamRepository> {
+    const r = await this.client.putJson<UpstreamRepository>(`${item(key)}/state`, { state }, confirmations(confirmShadowing, termsAccepted));
     return loaded(r);
   }
 
@@ -154,15 +173,26 @@ export class HttpUpstreamApi extends UpstreamApi {
     return bulk((await this.client.post<UpstreamRepositoryBulkResult>(`${BASE}/set-visibility`, { level }, { idempotencyKey })).body);
   }
 
-  override async setAddress(key: string, address: UpstreamRepositoryAddress, etag: string): Promise<LoadedUpstreamRepository> {
-    const r = await this.client.put<UpstreamRepository>(`${item(key)}/address`, address, etag);
+  override async setAddress(
+    key: string,
+    address: UpstreamRepositoryAddress,
+    etag: string,
+    termsAccepted: string | null = null,
+  ): Promise<LoadedUpstreamRepository> {
+    const r = await this.client.put<UpstreamRepository>(`${item(key)}/address`, address, etag, confirmations(null, termsAccepted));
     return loaded(r);
   }
 
-  override async resetAddress(key: string, etag: string, removeAccount = false): Promise<LoadedUpstreamRepository> {
+  override async resetAddress(
+    key: string,
+    etag: string,
+    removeAccount = false,
+    termsAccepted: string | null = null,
+  ): Promise<LoadedUpstreamRepository> {
+    const params = { ...(removeAccount ? { removeAccount: true } : {}), ...(termsAccepted ? { termsAccepted } : {}) };
     const r = await this.client.delete<UpstreamRepository>(`${item(key)}/address`, {
       etag,
-      params: removeAccount ? { removeAccount: true } : undefined,
+      params: Object.keys(params).length > 0 ? params : undefined,
     });
     return loaded(r);
   }

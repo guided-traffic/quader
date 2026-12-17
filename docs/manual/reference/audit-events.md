@@ -158,7 +158,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 ## `repository`
 
 <details>
-<summary>49 events</summary>
+<summary>50 events</summary>
 
 | Event | Recorded | Details |
 |---|---|---|
@@ -207,6 +207,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `repository.signing_key.retired` | with the change | `fingerprint`, `format`, `kind` |
 | `repository.updated` | with the change | `account`, `accountRemoved`, `block`, `bulkId`, `changes`, `class`, `format`, `phase`, `project`, `reason`, `weakened` |
 | `repository.upstream_account.credential_changed` | with the change | `file`, `replaced`, `secretName` |
+| `repository.upstream_terms.accepted` | with the change | `preset`, `remote`, `url`, `version` |
 | `terraform.signing_key.created` | with the change | `algorithm`, `fingerprint`, `origin`, `state` |
 | `terraform.signing_key.promoted` | with the change | `newFingerprint`, `oldFingerprint` |
 | `terraform.signing_key.retired` | with the change | `fingerprint` |

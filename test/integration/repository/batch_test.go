@@ -32,7 +32,7 @@ func TestR_REPO_014_BatchOperations(t *testing.T) {
 		var out []repository.Stored
 		err := r.db.InTx(ctx, func(tx meta.Tx) error {
 			var err error
-			out, err = r.svc.BatchCreateTx(ctx, tx, caller, "it", entries, nil)
+			out, err = r.svc.BatchCreateTx(ctx, tx, caller, "it", entries, repository.BatchConfirm{})
 			return err
 		})
 		return out, err
@@ -77,7 +77,7 @@ func TestR_REPO_014_BatchOperations(t *testing.T) {
 				_, err := r.svc.BatchUpdateTx(ctx, tx, caller, "it", []repository.BatchUpdate{
 					{Key: "b-local", Pre: repository.MatchVersion(1), Apply: mergePatch(`{"description":"one"}`)},
 					{Key: "b-remote", Pre: second, Apply: mergePatch(`{"description":"two"}`)},
-				}, nil)
+				}, repository.BatchConfirm{})
 				return err
 			})
 		}

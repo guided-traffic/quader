@@ -10159,6 +10159,21 @@ func (e UpstreamPackageStored) Valid() bool {
 	}
 }
 
+// Defines values for UpstreamPresetTermsNote.
+const (
+	Anaconda UpstreamPresetTermsNote = "anaconda"
+)
+
+// Valid indicates whether the value is a known member of the UpstreamPresetTermsNote enum.
+func (e UpstreamPresetTermsNote) Valid() bool {
+	switch e {
+	case Anaconda:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for UpstreamQueuedState.
 const (
 	UpstreamQueuedRunning UpstreamQueuedState = "running"
@@ -18054,7 +18069,8 @@ type ConnectionTestStage struct {
 	// upstream's stage `format` (ADR-329), whose `detail` is the format's sentence naming the address asked:
 	// `ansible_api_root_expected`, `nuget_service_index_expected`, `nuget_service_index_incomplete`, `npm_registry_expected`,
 	// `oci_registry_expected`, `pypi_simple_index_expected`, `helm_index_expected`, `helm_index_unreadable`, `go_proxy_expected`,
-	// `go_proxy_private`, `maven_repository_expected`, `maven_probe_absent`.
+	// `go_proxy_private`, `maven_repository_expected`, `maven_probe_absent`, `conda_channel_page`, `conda_subdir_url`,
+	// `conda_anaconda_terms`, `conda_channel_expected`.
 	Reason *string                  `json:"reason"`
 	State  ConnectionTestStageState `json:"state"`
 }
@@ -25613,6 +25629,10 @@ type RepositoryBatchCreate struct {
 
 	// Repositories The documents, each the body of a create; at most `repositories.batch_limit`.
 	Repositories []Repository `json:"repositories"`
+
+	// TermsAccepted By repository key, the `version` of the terms of the `422 upstream_terms_required` that entry answered (R-REPO-062,
+	// `termsAccepted` of the single write); an entry that asks for no terms ignores it.
+	TermsAccepted *RepositoryBatchTerms `json:"termsAccepted,omitempty"`
 }
 
 // RepositoryBatchDelete The keys of a batch-delete (R-REPO-014).
@@ -25659,11 +25679,19 @@ type RepositoryBatchStored struct {
 	Repositories []Repository `json:"repositories"`
 }
 
+// RepositoryBatchTerms By repository key, the `version` of the terms of the `422 upstream_terms_required` that entry answered (R-REPO-062,
+// `termsAccepted` of the single write); an entry that asks for no terms ignores it.
+type RepositoryBatchTerms map[string]string
+
 // RepositoryBatchUpdate The entries of a batch-update (R-REPO-014).
 type RepositoryBatchUpdate struct {
 	// ConfirmShadowing By repository key, the `confirmation` of the `409 shadowing_unconfirmed` that entry answered (R-REPO-048); an entry whose
 	// change shadows nothing ignores it.
 	ConfirmShadowing *RepositoryBatchConfirmations `json:"confirmShadowing,omitempty"`
+
+	// TermsAccepted By repository key, the `version` of the terms of the `422 upstream_terms_required` that entry answered (R-REPO-062,
+	// `termsAccepted` of the single write); an entry that asks for no terms ignores it.
+	TermsAccepted *RepositoryBatchTerms `json:"termsAccepted,omitempty"`
 
 	// Updates At most `repositories.batch_limit` entries.
 	Updates []struct {
@@ -30095,6 +30123,11 @@ type UpstreamPreset struct {
 	// carries none.
 	Settings *map[string]interface{} `json:"settings,omitempty"`
 
+	// Terms The terms the upstream's provider attaches to its use through a proxy (R-REPO-062, Q-REPO-651); absent for a preset without.
+	// Every preset on one host carries the same terms, and a URL typed on that host is bound by them as well. A write that lets a
+	// remote use the upstream asks for `termsAccepted` (`422 upstream_terms_required`); Switch all on leaves such a repository off.
+	Terms *UpstreamPresetTerms `json:"terms,omitempty"`
+
 	// Url The upstream URL, written as `remote.url` is stored (R-REPO-024), so it compares equal to a stored URL.
 	Url string `json:"url"`
 }
@@ -30105,6 +30138,23 @@ type UpstreamPresetHost struct {
 	Pattern         string `json:"pattern"`
 	SendCredentials bool   `json:"sendCredentials"`
 }
+
+// UpstreamPresetTerms The terms the upstream's provider attaches to its use through a proxy (R-REPO-062, Q-REPO-651); absent for a preset without.
+// Every preset on one host carries the same terms, and a URL typed on that host is bound by them as well. A write that lets a
+// remote use the upstream asks for `termsAccepted` (`422 upstream_terms_required`); Switch all on leaves such a repository off.
+type UpstreamPresetTerms struct {
+	// Note Which sentence the UI shows beside the preset and in the confirming dialog, in the reader's language.
+	Note UpstreamPresetTermsNote `json:"note"`
+
+	// Url The provider's terms (`https://www.anaconda.com/legal/terms/terms-of-service`).
+	Url string `json:"url"`
+
+	// Version The date of the terms the product knows; the value `termsAccepted` confirms.
+	Version string `json:"version"`
+}
+
+// UpstreamPresetTermsNote Which sentence the UI shows beside the preset and in the confirming dialog, in the reader's language.
+type UpstreamPresetTermsNote string
 
 // UpstreamProductAddress The address the catalog of the running binary declares for the repository (R-REPO-062).
 type UpstreamProductAddress struct {
@@ -30233,6 +30283,11 @@ type UpstreamRepository struct {
 	// StoredFiles The untrashed files the repository holds, for a remote its cache (storage.md R-STOR-003: the folded counter plus the deltas
 	// the fold has not taken yet, so a write shows at once).
 	StoredFiles int64 `json:"storedFiles"`
+
+	// Terms The terms the upstream's provider attaches to its use through a proxy (R-REPO-062, Q-REPO-651); absent for a preset without.
+	// Every preset on one host carries the same terms, and a URL typed on that host is bound by them as well. A write that lets a
+	// remote use the upstream asks for `termsAccepted` (`422 upstream_terms_required`); Switch all on leaves such a repository off.
+	Terms *UpstreamPresetTerms `json:"terms,omitempty"`
 
 	// Visibility A visibility level (R-AUTHZ-033), from the most restrictive: `private` reads for the members of the project and the
 	// principals a grant names; `internal` besides for every internal subject (R-AUTHZ-030); `public` besides for every
@@ -32145,6 +32200,9 @@ type StoragePeriod string
 // SupportBundleID defines model for SupportBundleID.
 type SupportBundleID = openapi_types.UUID
 
+// TermsAccepted defines model for TermsAccepted.
+type TermsAccepted = string
+
 // TerraformFingerprint defines model for TerraformFingerprint.
 type TerraformFingerprint = string
 
@@ -33756,6 +33814,14 @@ type CreateProjectRepositoryParams struct {
 	// `confirmation`. A change that shadows nothing ignores it.
 	ConfirmShadowing *ConfirmShadowing `form:"confirmShadowing,omitempty" json:"confirmShadowing,omitempty"`
 
+	// TermsAccepted Confirms the terms the provider of an upstream attaches to its use through a proxy (R-REPO-062, Q-REPO-652): the `version`
+	// of the `terms` a `422 upstream_terms_required` named. A write that leaves a remote switched on at a URL on the host of a
+	// preset with `terms` (a preset's own URL or one typed on its host), where before it was not, needs it: without it the write
+	// answers `422 upstream_terms_required` with the extensions `terms` (`url`, `note`, `version`) and `preset` (`id`,
+	// `displayName`) and stores nothing; with it the write is stored and records `repository.upstream_terms.accepted`. A write
+	// that asks for no terms ignores it.
+	TermsAccepted *TermsAccepted `form:"termsAccepted,omitempty" json:"termsAccepted,omitempty"`
+
 	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
@@ -33824,6 +33890,14 @@ type UpdateRepositoryParams struct {
 	// `confirmation`. A change that shadows nothing ignores it.
 	ConfirmShadowing *ConfirmShadowing `form:"confirmShadowing,omitempty" json:"confirmShadowing,omitempty"`
 
+	// TermsAccepted Confirms the terms the provider of an upstream attaches to its use through a proxy (R-REPO-062, Q-REPO-652): the `version`
+	// of the `terms` a `422 upstream_terms_required` named. A write that leaves a remote switched on at a URL on the host of a
+	// preset with `terms` (a preset's own URL or one typed on its host), where before it was not, needs it: without it the write
+	// answers `422 upstream_terms_required` with the extensions `terms` (`url`, `note`, `version`) and `preset` (`id`,
+	// `displayName`) and stores nothing; with it the write is stored and records `repository.upstream_terms.accepted`. A write
+	// that asks for no terms ignores it.
+	TermsAccepted *TermsAccepted `form:"termsAccepted,omitempty" json:"termsAccepted,omitempty"`
+
 	// IfMatch The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012).
 	IfMatch IfMatch `json:"If-Match"`
 }
@@ -33838,6 +33912,14 @@ type ReplaceRepositoryParams struct {
 	// (`repository.remote_package_shadowed`); where the set differs by then, the answer is `409` again with the new set and its
 	// `confirmation`. A change that shadows nothing ignores it.
 	ConfirmShadowing *ConfirmShadowing `form:"confirmShadowing,omitempty" json:"confirmShadowing,omitempty"`
+
+	// TermsAccepted Confirms the terms the provider of an upstream attaches to its use through a proxy (R-REPO-062, Q-REPO-652): the `version`
+	// of the `terms` a `422 upstream_terms_required` named. A write that leaves a remote switched on at a URL on the host of a
+	// preset with `terms` (a preset's own URL or one typed on its host), where before it was not, needs it: without it the write
+	// answers `422 upstream_terms_required` with the extensions `terms` (`url`, `note`, `version`) and `preset` (`id`,
+	// `displayName`) and stores nothing; with it the write is stored and records `repository.upstream_terms.accepted`. A write
+	// that asks for no terms ignores it.
+	TermsAccepted *TermsAccepted `form:"termsAccepted,omitempty" json:"termsAccepted,omitempty"`
 
 	// IfMatch The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012).
 	IfMatch IfMatch `json:"If-Match"`
@@ -35454,6 +35536,14 @@ type SetUpstreamRepositoryAccountParams struct {
 
 // ResetUpstreamRepositoryAddressParams defines parameters for ResetUpstreamRepositoryAddress.
 type ResetUpstreamRepositoryAddressParams struct {
+	// TermsAccepted Confirms the terms the provider of an upstream attaches to its use through a proxy (R-REPO-062, Q-REPO-652): the `version`
+	// of the `terms` a `422 upstream_terms_required` named. A write that leaves a remote switched on at a URL on the host of a
+	// preset with `terms` (a preset's own URL or one typed on its host), where before it was not, needs it: without it the write
+	// answers `422 upstream_terms_required` with the extensions `terms` (`url`, `note`, `version`) and `preset` (`id`,
+	// `displayName`) and stores nothing; with it the write is stored and records `repository.upstream_terms.accepted`. A write
+	// that asks for no terms ignores it.
+	TermsAccepted *TermsAccepted `form:"termsAccepted,omitempty" json:"termsAccepted,omitempty"`
+
 	// RemoveAccount Remove the stored account with the reset, where the product's hosts would not receive it otherwise.
 	RemoveAccount *bool `form:"removeAccount,omitempty" json:"removeAccount,omitempty"`
 
@@ -35463,6 +35553,14 @@ type ResetUpstreamRepositoryAddressParams struct {
 
 // SetUpstreamRepositoryAddressParams defines parameters for SetUpstreamRepositoryAddress.
 type SetUpstreamRepositoryAddressParams struct {
+	// TermsAccepted Confirms the terms the provider of an upstream attaches to its use through a proxy (R-REPO-062, Q-REPO-652): the `version`
+	// of the `terms` a `422 upstream_terms_required` named. A write that leaves a remote switched on at a URL on the host of a
+	// preset with `terms` (a preset's own URL or one typed on its host), where before it was not, needs it: without it the write
+	// answers `422 upstream_terms_required` with the extensions `terms` (`url`, `note`, `version`) and `preset` (`id`,
+	// `displayName`) and stores nothing; with it the write is stored and records `repository.upstream_terms.accepted`. A write
+	// that asks for no terms ignores it.
+	TermsAccepted *TermsAccepted `form:"termsAccepted,omitempty" json:"termsAccepted,omitempty"`
+
 	// IfMatch The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012).
 	IfMatch IfMatch `json:"If-Match"`
 }
@@ -35477,6 +35575,14 @@ type SetUpstreamRepositoryStateParams struct {
 	// (`repository.remote_package_shadowed`); where the set differs by then, the answer is `409` again with the new set and its
 	// `confirmation`. A change that shadows nothing ignores it.
 	ConfirmShadowing *ConfirmShadowing `form:"confirmShadowing,omitempty" json:"confirmShadowing,omitempty"`
+
+	// TermsAccepted Confirms the terms the provider of an upstream attaches to its use through a proxy (R-REPO-062, Q-REPO-652): the `version`
+	// of the `terms` a `422 upstream_terms_required` named. A write that leaves a remote switched on at a URL on the host of a
+	// preset with `terms` (a preset's own URL or one typed on its host), where before it was not, needs it: without it the write
+	// answers `422 upstream_terms_required` with the extensions `terms` (`url`, `note`, `version`) and `preset` (`id`,
+	// `displayName`) and stores nothing; with it the write is stored and records `repository.upstream_terms.accepted`. A write
+	// that asks for no terms ignores it.
+	TermsAccepted *TermsAccepted `form:"termsAccepted,omitempty" json:"termsAccepted,omitempty"`
 }
 
 // ListUsageParams defines parameters for ListUsage.
@@ -50865,6 +50971,19 @@ func (siw *ServerInterfaceWrapper) CreateProjectRepository(w http.ResponseWriter
 		return
 	}
 
+	// ------------- Optional query parameter "termsAccepted" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "termsAccepted", r.URL.Query(), &params.TermsAccepted, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "termsAccepted"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "termsAccepted", Err: err})
+		}
+		return
+	}
+
 	headers := r.Header
 
 	// ------------- Optional header parameter "Idempotency-Key" -------------
@@ -51326,6 +51445,19 @@ func (siw *ServerInterfaceWrapper) UpdateRepository(w http.ResponseWriter, r *ht
 		return
 	}
 
+	// ------------- Optional query parameter "termsAccepted" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "termsAccepted", r.URL.Query(), &params.TermsAccepted, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "termsAccepted"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "termsAccepted", Err: err})
+		}
+		return
+	}
+
 	headers := r.Header
 
 	// ------------- Required header parameter "If-Match" -------------
@@ -51398,6 +51530,19 @@ func (siw *ServerInterfaceWrapper) ReplaceRepository(w http.ResponseWriter, r *h
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "confirmShadowing"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "confirmShadowing", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "termsAccepted" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "termsAccepted", r.URL.Query(), &params.TermsAccepted, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "termsAccepted"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "termsAccepted", Err: err})
 		}
 		return
 	}
@@ -66298,6 +66443,19 @@ func (siw *ServerInterfaceWrapper) ResetUpstreamRepositoryAddress(w http.Respons
 	// Parameter object where we will unmarshal all parameters from the context
 	var params ResetUpstreamRepositoryAddressParams
 
+	// ------------- Optional query parameter "termsAccepted" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "termsAccepted", r.URL.Query(), &params.TermsAccepted, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "termsAccepted"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "termsAccepted", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "removeAccount" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "removeAccount", r.URL.Query(), &params.RemoveAccount, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
@@ -66364,6 +66522,19 @@ func (siw *ServerInterfaceWrapper) SetUpstreamRepositoryAddress(w http.ResponseW
 
 	// Parameter object where we will unmarshal all parameters from the context
 	var params SetUpstreamRepositoryAddressParams
+
+	// ------------- Optional query parameter "termsAccepted" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "termsAccepted", r.URL.Query(), &params.TermsAccepted, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "termsAccepted"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "termsAccepted", Err: err})
+		}
+		return
+	}
 
 	headers := r.Header
 
@@ -66454,6 +66625,19 @@ func (siw *ServerInterfaceWrapper) SetUpstreamRepositoryState(w http.ResponseWri
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "confirmShadowing"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "confirmShadowing", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "termsAccepted" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "termsAccepted", r.URL.Query(), &params.TermsAccepted, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "termsAccepted"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "termsAccepted", Err: err})
 		}
 		return
 	}

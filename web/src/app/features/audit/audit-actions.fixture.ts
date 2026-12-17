@@ -217,6 +217,7 @@ export const REGISTERED_AUDIT_ACTIONS: readonly string[] = [
   'repository.signing_key.retired',
   'repository.updated',
   'repository.upstream_account.credential_changed',
+  'repository.upstream_terms.accepted',
   'serviceaccount.created',
   'serviceaccount.deleted',
   'serviceaccount.disabled',

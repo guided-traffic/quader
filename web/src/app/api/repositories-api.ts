@@ -6,7 +6,7 @@ import { ConnectionTestResult, ConnectionTestRun, runConnectionTest } from './co
 import { PageFetcher, collectAll } from './pagination';
 import { Schema } from './types';
 import { withFormatWords } from '../core/format-names';
-import { seg } from './query';
+import { confirmations, seg } from './query';
 
 export type Repository = Schema<'Repository'>;
 /** The answering replica's state of a remote's credential read from a file (R-REPO-033, Q-REPO-497). */
@@ -140,15 +140,23 @@ export abstract class RepositoriesApi {
   /**
    * `POST /api/v1/projects/{project}/repositories`: the repository is created in the project (R-REPO-001). `confirmShadowing`
    * is the `confirmation` of a refusal `shadowing_unconfirmed`: it confirms exactly the names that refusal listed (R-REPO-048,
-   * Q-REPO-502).
+   * Q-REPO-502). `termsAccepted` is the `version` of the terms of a refusal `upstream_terms_required`: a remote that uses an upstream
+   * whose provider attaches terms asks first (R-REPO-062, Q-REPO-652).
    */
-  abstract create(project: string, doc: Repository, idempotencyKey: string, confirmShadowing?: string | null): Promise<Versioned<Repository>>;
-  /** JSON merge patch with the loaded ETag; `confirmShadowing` as for `create`. */
+  abstract create(
+    project: string,
+    doc: Repository,
+    idempotencyKey: string,
+    confirmShadowing?: string | null,
+    termsAccepted?: string | null,
+  ): Promise<Versioned<Repository>>;
+  /** JSON merge patch with the loaded ETag; `confirmShadowing` and `termsAccepted` as for `create`. */
   abstract patch(
     ref: string,
     patch: Readonly<Record<string, unknown>>,
     etag: string,
     confirmShadowing?: string | null,
+    termsAccepted?: string | null,
   ): Promise<Versioned<Repository>>;
   /**
    * `detach` also removes the repository from the virtual repositories that include it; `confirmShadowing` confirms the names a
@@ -238,11 +246,17 @@ export class HttpRepositoriesApi extends RepositoriesApi {
     return { value: r.body, etag: r.etag ?? '' };
   }
 
-  async create(project: string, doc: Repository, idempotencyKey: string, confirmShadowing: string | null = null): Promise<Versioned<Repository>> {
+  async create(
+    project: string,
+    doc: Repository,
+    idempotencyKey: string,
+    confirmShadowing: string | null = null,
+    termsAccepted: string | null = null,
+  ): Promise<Versioned<Repository>> {
     const r = await this.client.post<Repository>(
       `/api/v1/projects/${seg(project)}/repositories`,
       doc,
-      { idempotencyKey, params: confirmShadowing ? { confirmShadowing } : undefined },
+      { idempotencyKey, params: confirmations(confirmShadowing, termsAccepted) },
     );
     return { value: r.body, etag: r.etag ?? '' };
   }
@@ -261,8 +275,9 @@ export class HttpRepositoriesApi extends RepositoriesApi {
     patch: Readonly<Record<string, unknown>>,
     etag: string,
     confirmShadowing: string | null = null,
+    termsAccepted: string | null = null,
   ): Promise<Versioned<Repository>> {
-    const r = await this.client.patch<Repository>(repositoryUrl(ref), patch, etag, confirmShadowing ? { confirmShadowing } : undefined);
+    const r = await this.client.patch<Repository>(repositoryUrl(ref), patch, etag, confirmations(confirmShadowing, termsAccepted));
     return { value: r.body, etag: r.etag ?? '' };
   }
 
@@ -322,3 +337,4 @@ export class HttpRepositoriesApi extends RepositoriesApi {
     return (await this.client.post<RepositorySet>(`/api/v1/projects/${seg(project)}/repositories/quick-setup`, body, { idempotencyKey })).body;
   }
 }
+

@@ -89,6 +89,7 @@ func (s *Server) toUpstream(r *http.Request, it repository.UpstreamItem) gen.Ups
 			},
 		},
 		Account: genAccount(it.Account), AccountRaisesLimit: it.AccountRaisesLimit, Bastions: s.genBastions(it.Bastions),
+		Terms: genTerms(it.Terms),
 	}
 	for _, f := range it.Fixed {
 		out.Fixed = append(out.Fixed, gen.UpstreamRepositoryFixed(f))
@@ -283,7 +284,7 @@ func (s *Server) SetUpstreamRepositoryState(w http.ResponseWriter, r *http.Reque
 	if err == nil {
 		// Switching on a repository that virtual repositories list asks before it lets their local packages shadow (R-REPO-048).
 		c := repositoryCaller(r)
-		c.ConfirmShadowing = confirmed(params.ConfirmShadowing)
+		c.ConfirmShadowing, c.TermsAccepted = confirmed(params.ConfirmShadowing), accepted(params.TermsAccepted)
 		it, err = svc.SetUpstreamState(r.Context(), c, key, in.State == gen.UpstreamRepositoryStateRequestStateOn)
 	}
 	if err != nil {
@@ -442,7 +443,7 @@ type upstreamAddressBody struct {
 }
 
 // SetUpstreamRepositoryAddress implements PUT /api/v1/upstream-repositories/{key}/address.
-func (s *Server) SetUpstreamRepositoryAddress(w http.ResponseWriter, r *http.Request, key gen.UpstreamRepositoryKey, _ gen.SetUpstreamRepositoryAddressParams) {
+func (s *Server) SetUpstreamRepositoryAddress(w http.ResponseWriter, r *http.Request, key gen.UpstreamRepositoryKey, params gen.SetUpstreamRepositoryAddressParams) {
 	svc, err := s.repositoryService()
 	var pre Precondition
 	if err == nil {
@@ -464,7 +465,9 @@ func (s *Server) SetUpstreamRepositoryAddress(w http.ResponseWriter, r *http.Req
 	}
 	var it repository.UpstreamItem
 	if err == nil {
-		it, err = svc.SetUpstreamAddress(r.Context(), repositoryCaller(r), key, repositoryPrecondition(pre), input)
+		c := repositoryCaller(r)
+		c.TermsAccepted = accepted(params.TermsAccepted)
+		it, err = svc.SetUpstreamAddress(r.Context(), c, key, repositoryPrecondition(pre), input)
 	}
 	if err != nil {
 		httpserver.Problem(w, r, repository.UpstreamPointers(err, false))
@@ -483,7 +486,9 @@ func (s *Server) ResetUpstreamRepositoryAddress(w http.ResponseWriter, r *http.R
 	var it repository.UpstreamItem
 	if err == nil {
 		removeAccount := params.RemoveAccount != nil && *params.RemoveAccount
-		it, err = svc.ResetUpstreamAddress(r.Context(), repositoryCaller(r), key, repositoryPrecondition(pre), removeAccount)
+		c := repositoryCaller(r)
+		c.TermsAccepted = accepted(params.TermsAccepted)
+		it, err = svc.ResetUpstreamAddress(r.Context(), c, key, repositoryPrecondition(pre), removeAccount)
 	}
 	if err != nil {
 		httpserver.Problem(w, r, repository.UpstreamPointers(err, false))

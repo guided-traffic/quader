@@ -714,6 +714,9 @@ const (
 	CodeManagedByProduct = "managed_by_product"
 	// CodeUpstreamRetired: a well-known repository the product no longer offers is not switched on (R-REPO-068).
 	CodeUpstreamRetired = "upstream_retired"
+	// CodeUpstreamTermsRequired: a write that would let a remote use an upstream whose preset carries the provider's terms, without
+	// termsAccepted naming their version (R-REPO-062, Q-REPO-652); the members terms and preset name what to confirm.
+	CodeUpstreamTermsRequired = "upstream_terms_required"
 )
 
 // <<< upstream
@@ -1636,6 +1639,7 @@ var registry = []CodeInfo{
 	// >>> upstream
 	{CodeManagedByProduct, Conflict, "Managed by the product", "The object, or the member, belongs to the product: the project upstream and its repositories are maintained by Quader. Nothing is created, moved or deleted there, and the project holds no members, policies, service accounts or CI mappings. An administrator switches a well-known repository on and off, sets its level, its address and its account through the operations of /api/v1/upstream-repositories, and the settings that narrow what it serves through its document. In a 422 the code stands at each member the request may not change."},
 	{CodeUpstreamRetired, Conflict, "Upstream retired", "Quader no longer offers this well-known repository, so it is not switched on. A virtual repository that lists it keeps it as a member that takes no part; remove it from the members."},
+	{CodeUpstreamTermsRequired, Unprocessable, "Upstream terms not confirmed", "The upstream's provider attaches terms to its use, and the write would let the remote use it: a switch-on, a create, or a change of the URL onto the provider's host. The member terms names their url, note and version, preset the preset they come from. Nothing was stored. Read the terms, and send the same write again with termsAccepted set to their version to confirm them; the confirmation is audited."},
 	// <<< upstream
 	//
 	// >>> M1 files

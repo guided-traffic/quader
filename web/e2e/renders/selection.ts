@@ -27,8 +27,9 @@ export const BUDGET: Readonly<Record<Format, readonly string[]>> = {
   ansible: ['new-ansible-local', 'setup-ansible-local', 'repository-settings-ansible', 'package-ansible-versions', 'package-version-ansible-details'],
   // No screen of its own yet: the walks of its screens come with them (formats/alpine.md R-APK-022, package APK-8).
   apk: [],
-  // No screen of its own yet: the walks of its screens come with them (formats/conda.md R-CONDA-022, package CONDA-12).
-  conda: [],
+  // The remote's creation with an upstream that carries terms (R-REPO-062); the walks of its other screens come with them (formats/conda.md
+  // R-CONDA-022, package CONDA-12).
+  conda: ['new-conda-remote-terms'],
   // No screen of its own yet: the walks of its screens come with them (formats/rpm.md R-RPM-026, package RPM-11).
   rpm: [],
   // No screen of its own yet: the walks of its screens come with them (formats/cargo.md R-CARGO-023, package CARGO-9).

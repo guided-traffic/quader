@@ -3121,6 +3121,19 @@ const terraformCreate: Screen[] = [
   // address is; a virtual one its members (R-PYPI-017).
   { id: 'new-pypi-local', path: `/ui/projects/${mainProject}/repositories/new/pypi`, kinds: ['power'], walk: createForm('Local'), de: true },
   { id: 'new-pypi-remote', path: `/ui/projects/${mainProject}/repositories/new/pypi`, kinds: ['power'], walk: pypiRemoteForm, de: true },
+  // A Conda remote of an upstream whose provider attaches terms (R-REPO-062, Q-UI-2321, Q-UI-2322): Anaconda main pressed with the note
+  // and the link, the dialog the create's refusal opens, and a refusal of the confirmed version.
+  {
+    id: 'new-conda-remote-terms',
+    path: `/ui/projects/${mainProject}/repositories/new/conda`,
+    kinds: ['power'],
+    walk: condaTermsForm,
+    de: true,
+    expected: [
+      { match: /^POST \/api\/v1\/projects\/[^/]+\/repositories(\?termsAccepted=[0-9-]+)? answered 422$/, why: 'the create the server refuses until the terms are confirmed, and the confirmed one the walk refuses' },
+    ],
+    notices: [{ match: /upstream_terms_required/, why: 'the refusal of the confirmed version, the state the walk renders' }],
+  },
   { id: 'new-pypi-virtual', path: `/ui/projects/${mainProject}/repositories/new/pypi`, kinds: ['power'], walk: createForm('Virtual') },
   // A Helm repository (formats/helm.md R-HELM-021): the line to OCI under the title (Q-UI-2031); a remote offers the four chart
   // repositories, Prometheus Community in the field, and the connection test's hint for an address that holds no index.yaml.
@@ -3208,6 +3221,65 @@ async function* pypiRemoteForm(page: Page): AsyncGenerator<string> {
   await hintShown(upstream);
   yield 'test-hint';
   await page.unroute('**/upstream-tests');
+}
+
+/** The refusal `upstream_terms_required` as the server writes it for Anaconda main (R-REPO-062, Q-API-596). */
+function anacondaTermsRequired(): Problem {
+  return {
+    type: 'about:blank',
+    title: 'Unprocessable Entity',
+    status: 422,
+    code: 'upstream_terms_required',
+    detail: "The upstream's provider attaches terms to its use; confirm them with termsAccepted=2025-07-15.",
+    terms: { url: 'https://www.anaconda.com/legal/terms/terms-of-service', note: 'anaconda', version: '2025-07-15' },
+    preset: { id: 'anaconda-main', displayName: 'Anaconda main' },
+  };
+}
+
+/**
+ * A new Conda remote of Anaconda main (R-REPO-062, Q-UI-2321, Q-UI-2322): the preset pressed, with the note on Anaconda's terms and the
+ * link under the buttons; then Create, which the server refuses until the terms are confirmed, opens the dialog; then, cancelled and sent
+ * again against a route that refuses the confirmed version too, the form's error. Nothing is created: the server's own refusal opens the
+ * dialog, and the confirmed create is answered by the route.
+ */
+async function* condaTermsForm(page: Page): AsyncGenerator<string> {
+  await chooseProject(page);
+  await page.locator('main input[name="class"][value="remote"]').check();
+  await expect(page.locator('#f-remote-url')).toHaveValue('https://conda.anaconda.org/conda-forge/');
+  await page.locator('main quader-upstream-settings button.preset', { hasText: /^\s*Anaconda main\s*$/ }).click();
+  await expect(page.locator('#f-remote-url')).toHaveValue('https://repo.anaconda.com/pkgs/main/');
+  await expect(page.locator('main quader-provider-terms a')).toBeVisible();
+  yield 'terms';
+  const dialog = page.locator('[data-testid="terms-dialog"]');
+  await page.getByRole('button', { name: ui('repo.wizard.create', locale) }).click();
+  await expect(dialog.locator('a')).toBeVisible();
+  yield 'terms-dialog';
+  await page.getByRole('button', { name: ui('confirm.cancel', locale), exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.route('**/api/v1/projects/*/repositories*', (route) =>
+    route.request().method() === 'POST' ? problem(route, anacondaTermsRequired()) : route.fallback(),
+  );
+  await page.getByRole('button', { name: ui('repo.wizard.create', locale) }).click();
+  await page.locator('[data-testid="terms-confirm"]').click();
+  await expect(page.locator('main [role="alert"]')).toBeVisible();
+  yield 'refused';
+  await page.unroute('**/api/v1/projects/*/repositories*');
+}
+
+/**
+ * Anaconda main's page in the admin area (R-REPO-062, Q-UI-2322): off, with the note on its provider's terms under the state; then the
+ * switch, which the server refuses until the terms are confirmed, opens the dialog. Cancelled, so nothing is switched on.
+ */
+async function* registryTermsWalk(page: Page): AsyncGenerator<string> {
+  await expect(page.locator('main quader-provider-terms a')).toBeVisible();
+  yield 'terms';
+  await page.locator('main .state-row [role="switch"]').click();
+  const dialog = page.locator('[data-testid="terms-dialog"]');
+  await expect(dialog.locator('a')).toBeVisible();
+  yield 'terms-dialog';
+  await page.getByRole('button', { name: ui('confirm.cancel', locale), exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await settle(page);
 }
 
 /**
@@ -6536,6 +6608,15 @@ export const screens: readonly Screen[] = [
   // their place beside it, a notice with an action and an error.
   { id: 'admin-upstream-toasts', path: '/ui/admin/upstream', kinds: ['admin'], walk: toastsWalk, de: true },
   { id: 'admin-upstream-registry', path: '/ui/admin/upstream/debian', kinds: admins },
+  // A registry whose provider attaches terms (R-REPO-062, Q-UI-2322): the note under the state, and the dialog its switch opens.
+  {
+    id: 'admin-upstream-registry-terms',
+    path: '/ui/admin/upstream/anaconda-main',
+    kinds: ['admin'],
+    walk: registryTermsWalk,
+    de: true,
+    expected: [{ match: /^PUT \/api\/v1\/upstream-repositories\/anaconda-main\/state answered 422$/, why: 'the switch the server refuses until the terms are confirmed' }],
+  },
   // One registry's switch saving (R-UI-217): its spinner in the word's box, nothing in the row or the column moved; in German too.
   { id: 'admin-upstream-busy', path: '/ui/admin/upstream', kinds: ['admin'], walk: upstreamSwitchBusy, only: narrowAndWide, de: true },
   // The size of the cache in Details beside Virtual, on and off (R-UI-188), in German too.

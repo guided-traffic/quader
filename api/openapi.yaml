@@ -11280,6 +11280,7 @@ paths:
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/ConfirmShadowing"
+        - $ref: "#/components/parameters/TermsAccepted"
       requestBody:
         required: true
         content:
@@ -11739,6 +11740,7 @@ paths:
       parameters:
         - $ref: "#/components/parameters/IfMatch"
         - $ref: "#/components/parameters/ConfirmShadowing"
+        - $ref: "#/components/parameters/TermsAccepted"
       requestBody:
         required: true
         content:
@@ -11808,6 +11810,7 @@ paths:
       parameters:
         - $ref: "#/components/parameters/IfMatch"
         - $ref: "#/components/parameters/ConfirmShadowing"
+        - $ref: "#/components/parameters/TermsAccepted"
       requestBody:
         required: true
         content:
@@ -20415,6 +20418,7 @@ paths:
         permission: repositories:write-config
       parameters:
         - $ref: "#/components/parameters/ConfirmShadowing"
+        - $ref: "#/components/parameters/TermsAccepted"
       requestBody:
         required: true
         content:
@@ -20468,7 +20472,8 @@ paths:
         session needs one (R-API-007, inside the write). With nothing off the answer lists nothing and nothing is recorded. The
         shadowing check of `setUpstreamRepositoryState` runs once over every repository it switches on: `409
         shadowing_unconfirmed` with all their names until confirmed in `confirmShadowing` (R-REPO-048, Q-REPO-502). The refusal is
-        stored under the `Idempotency-Key`, so the confirmed request carries a key of its own.
+        stored under the `Idempotency-Key`, so the confirmed request carries a key of its own. A repository whose preset carries
+        `terms` stays off: its provider's terms are confirmed one repository at a time (R-REPO-062).
       x-quader-ci: provisioning
       x-quader-permission:
         permission: repositories:write-config
@@ -20699,6 +20704,7 @@ paths:
       x-quader-if-match: required
       parameters:
         - $ref: "#/components/parameters/IfMatch"
+        - $ref: "#/components/parameters/TermsAccepted"
       requestBody:
         required: true
         content:
@@ -20762,6 +20768,7 @@ paths:
       x-quader-if-match: required
       parameters:
         - $ref: "#/components/parameters/IfMatch"
+        - $ref: "#/components/parameters/TermsAccepted"
         - name: removeAccount
           in: query
           required: false
@@ -33636,6 +33643,20 @@ components:
       description: The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012).
       schema:
         type: string
+    TermsAccepted:
+      name: termsAccepted
+      in: query
+      required: false
+      description: |
+        Confirms the terms the provider of an upstream attaches to its use through a proxy (R-REPO-062, Q-REPO-652): the `version`
+        of the `terms` a `422 upstream_terms_required` named. A write that leaves a remote switched on at a URL on the host of a
+        preset with `terms` (a preset's own URL or one typed on its host), where before it was not, needs it: without it the write
+        answers `422 upstream_terms_required` with the extensions `terms` (`url`, `note`, `version`) and `preset` (`id`,
+        `displayName`) and stores nothing; with it the write is stored and records `repository.upstream_terms.accepted`. A write
+        that asks for no terms ignores it.
+      schema:
+        type: string
+        pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
     ConfirmShadowing:
       name: confirmShadowing
       in: query
@@ -41992,6 +42013,28 @@ components:
             this preset's and that omits them (R-REPO-062, Q-REPO-379): Go's module mirror carries `checksumDatabase`, the Debian and
             Ubuntu presets `upstreamKeys`. The creation form shows them as the values in their fields. Absent for a preset that
             carries none.
+        terms:
+          $ref: "#/components/schemas/UpstreamPresetTerms"
+    UpstreamPresetTerms:
+      type: object
+      required: [url, note, version]
+      description: |
+        The terms the upstream's provider attaches to its use through a proxy (R-REPO-062, Q-REPO-651); absent for a preset without.
+        Every preset on one host carries the same terms, and a URL typed on that host is bound by them as well. A write that lets a
+        remote use the upstream asks for `termsAccepted` (`422 upstream_terms_required`); Switch all on leaves such a repository off.
+      properties:
+        url:
+          type: string
+          format: uri
+          description: The provider's terms (`https://www.anaconda.com/legal/terms/terms-of-service`).
+        note:
+          type: string
+          enum: [anaconda]
+          description: Which sentence the UI shows beside the preset and in the confirming dialog, in the reader's language.
+        version:
+          type: string
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          description: The date of the terms the product knows; the value `termsAccepted` confirms.
     UpstreamPresetHost:
       type: object
       required: [pattern, sendCredentials]
@@ -42328,6 +42371,8 @@ components:
           description: |
             An account would lift the upstream's request limit: the preset whose address the repository has says that its vendor allows
             a caller with an account more (Docker Hub), and the repository sends no credential (Q-UI-1160).
+        terms:
+          $ref: "#/components/schemas/UpstreamPresetTerms"
         listedByNames:
           type: array
           maxItems: 100
@@ -43157,6 +43202,16 @@ components:
             $ref: "#/components/schemas/Repository"
         confirmShadowing:
           $ref: "#/components/schemas/RepositoryBatchConfirmations"
+        termsAccepted:
+          $ref: "#/components/schemas/RepositoryBatchTerms"
+    RepositoryBatchTerms:
+      type: object
+      description: |
+        By repository key, the `version` of the terms of the `422 upstream_terms_required` that entry answered (R-REPO-062,
+        `termsAccepted` of the single write); an entry that asks for no terms ignores it.
+      additionalProperties:
+        type: string
+        pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
     RepositoryBatchConfirmations:
       type: object
       description: |
@@ -43195,6 +43250,8 @@ components:
                 description: The merge patch of the entry (RFC 7396), as the body of `PATCH` (R-REPO-011).
         confirmShadowing:
           $ref: "#/components/schemas/RepositoryBatchConfirmations"
+        termsAccepted:
+          $ref: "#/components/schemas/RepositoryBatchTerms"
     RepositoryBatchStored:
       type: object
       description: The documents a batch-create or batch-update stored, in request order, each with the `warnings` of its write.
@@ -46920,7 +46977,8 @@ components:
             upstream's stage `format` (ADR-329), whose `detail` is the format's sentence naming the address asked:
             `ansible_api_root_expected`, `nuget_service_index_expected`, `nuget_service_index_incomplete`, `npm_registry_expected`,
             `oci_registry_expected`, `pypi_simple_index_expected`, `helm_index_expected`, `helm_index_unreadable`, `go_proxy_expected`,
-            `go_proxy_private`, `maven_repository_expected`, `maven_probe_absent`.
+            `go_proxy_private`, `maven_repository_expected`, `maven_probe_absent`, `conda_channel_page`, `conda_subdir_url`,
+            `conda_anaconda_terms`, `conda_channel_expected`.
         detail:
           type: [string, "null"]
         facts:

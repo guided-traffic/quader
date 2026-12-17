@@ -431,6 +431,8 @@ export function auditActionLabel(action: string): string {
       return $localize`:@@audit.action.repository.updated:Repository changed`;
     case 'repository.upstream_account.credential_changed':
       return $localize`:@@audit.action.repository.upstream_account.credential_changed:Upstream account's credential changed`;
+    case 'repository.upstream_terms.accepted':
+      return $localize`:@@audit.action.repository.upstream_terms.accepted:Provider's terms accepted for a remote repository`;
     case 'serviceaccount.created':
       return $localize`:@@audit.action.serviceaccount.created:Service account created`;
     case 'serviceaccount.deleted':

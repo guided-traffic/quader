@@ -101,6 +101,21 @@ export function presetRepository(format: string, p: UpstreamPreset, over: Partia
   };
 }
 
+/** The refusal `upstream_terms_required` of a write that would let the registry r be used without its provider's terms confirmed. */
+export function termsRequired(r: Pick<UpstreamRepository, 'key' | 'displayName' | 'terms'>): ApiError {
+  return new ApiError(
+    422,
+    {
+      code: 'upstream_terms_required',
+      detail: `${r.displayName} is offered under its provider's terms. Nothing was stored.`,
+      terms: r.terms,
+      preset: { id: r.key, displayName: r.displayName },
+      requestId: 'rid-422',
+    },
+    'rid-422',
+  );
+}
+
 /** `scanner-trivy`, the system repository of the image scanning's database (R-REPO-070). */
 export function scannerTrivy(over: Partial<UpstreamRepository> = {}): UpstreamRepository {
   const product = { url: 'https://mirror.gcr.io/', extraHosts: [], upstreamKeys: null };
@@ -188,7 +203,15 @@ export class FakeUpstreamApi extends UpstreamApi {
   formatFailure: ApiError | null = null;
   /** The qualified names of the virtual repositories that list a repository, by its key; `listedBy` counts more where it is set so. */
   listedByNames: Record<string, string[]> = {};
-  readonly calls: { op: string; key?: string; body?: unknown; etag?: string; removeAccount?: boolean; confirmShadowing?: string | null }[] = [];
+  readonly calls: {
+    op: string;
+    key?: string;
+    body?: unknown;
+    etag?: string;
+    removeAccount?: boolean;
+    confirmShadowing?: string | null;
+    termsAccepted?: string | null;
+  }[] = [];
   /**
    * The names a switch on would let local packages replace in the virtual repositories that list the registry: set, switching on
    * answers `409 shadowing_unconfirmed` with them until the request carries `confirmation` (R-REPO-048, Q-REPO-502).
@@ -228,11 +251,24 @@ export class FakeUpstreamApi extends UpstreamApi {
     return this.loaded(this.find(key));
   }
 
-  override async setState(key: string, state: 'on' | 'off', confirmShadowing: string | null = null): Promise<LoadedUpstreamRepository> {
-    this.calls.push({ op: 'state', key, body: { state }, ...(confirmShadowing ? { confirmShadowing } : {}) });
+  override async setState(
+    key: string,
+    state: 'on' | 'off',
+    confirmShadowing: string | null = null,
+    termsAccepted: string | null = null,
+  ): Promise<LoadedUpstreamRepository> {
+    this.calls.push({
+      op: 'state',
+      key,
+      body: { state },
+      ...(confirmShadowing ? { confirmShadowing } : {}),
+      ...(termsAccepted ? { termsAccepted } : {}),
+    });
     this.fail();
-    if (state === 'on') this.askShadowing(confirmShadowing);
     const r = this.find(key);
+    // A registry whose provider attaches terms is switched on only with their version confirmed (R-REPO-062, Q-REPO-652).
+    if (state === 'on' && r.terms && r.state !== 'active' && termsAccepted !== r.terms.version) throw termsRequired(r);
+    if (state === 'on') this.askShadowing(confirmShadowing);
     const next: UpstreamRepositoryState = state === 'on' ? 'active' : 'switched-off';
     return this.store({ ...r, state: next, configVersion: r.configVersion + 1 });
   }
@@ -243,7 +279,7 @@ export class FakeUpstreamApi extends UpstreamApi {
     this.askShadowing(confirmShadowing);
     const changed: UpstreamRepository[] = [];
     this.items = this.items.map((r) => {
-      if (r.kind !== 'preset' || r.state === 'active' || r.state === 'retired') return r;
+      if (r.kind !== 'preset' || r.state === 'active' || r.state === 'retired' || r.terms) return r;
       const next = { ...r, state: 'active' as const, visibility: 'internal' as const, configVersion: r.configVersion + 1 };
       changed.push(next);
       return next;

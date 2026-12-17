@@ -224,6 +224,20 @@ func init() {
 	})
 }
 
+// EventRepositoryUpstreamTermsAccepted is a person's confirmation of the terms a provider attaches to an upstream, made by a write that
+// lets a remote use it: a switch-on, a create, or a change of its URL onto the provider's host (repositories-and-proxy.md R-REPO-062,
+// Q-REPO-652). preset is the preset the terms come from, version and url the terms', remote the URL the repository uses. Not journaled:
+// it changes no access.
+const EventRepositoryUpstreamTermsAccepted = "repository.upstream_terms.accepted"
+
+func init() {
+	Register(EventType{
+		Name: EventRepositoryUpstreamTermsAccepted, Category: CategoryRepository, Mode: Transactional,
+		Schema: `{"type":"object","properties":{"preset":{"type":"string"},"version":{"type":"string"},"url":{"type":"string"},` +
+			`"remote":{"type":"string"}},"required":["preset","version","url","remote"],"additionalProperties":false}`,
+	})
+}
+
 // EventRepositoryUpstreamAccountCredentialChanged is the first read, by any replica, of a value of a declared account's file
 // (repositories-and-proxy.md R-REPO-077, Q-REPO-495): written in the transaction that inserts the value's keyed fingerprint, so a rotation
 // is one event however many replicas read it. file is username or password, secretName the Secret the chart mounts it from, replaced

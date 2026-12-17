@@ -59,6 +59,9 @@ type UpstreamItem struct {
 	// AccountRaisesLimit is whether an account would lift the upstream's limit: the preset its address matches says so and the
 	// repository sends no credential (Q-UI-1160).
 	AccountRaisesLimit bool
+	// Terms are those of the provider of the upstream the repository's address is on (R-REPO-062), nil for one without: the list and
+	// the registry's page show their note and link.
+	Terms *catalog.PresetTerms
 }
 
 // UpstreamClients is whether an administrator switched the clients of a system repository on (R-REPO-075). The address the item
@@ -404,6 +407,9 @@ func (s *Service) upstreamItem(row q.Repository, facts map[int64]q.UpstreamRepos
 		it.Account = UpstreamAccount{AuthMode: a.AuthMode, Source: AccountSourceConfiguration, Configuration: conf}
 	}
 	it.AccountRaisesLimit = d.Class == Remote && accountRaisesLimit(s.cat, row.Format, rs.URL, it.Account.AuthMode != AuthNone)
+	if u, ok := s.termsOf(rs.URL); ok && d.Class == Remote {
+		it.Terms = &u.terms
+	}
 	return it, nil
 }
 
@@ -575,7 +581,7 @@ func (s *Service) setUpstreamStateTx(ctx context.Context, tx meta.Tx, c Caller, 
 }
 
 // SwitchOnAllUpstreamTx switches on every preset repository that is neither active nor retired and makes both its levels internal,
-// in the caller's transaction (R-REPO-068, Q-REPO-384, Q-API-361). It answers the repositories it switched on and the bulk ID their
+// in the caller's transaction (R-REPO-068, Q-REPO-384, Q-API-361), except those whose provider attaches terms (withoutTerms). It answers the repositories it switched on and the bulk ID their
 // events carry; a system repository is never touched. The shadowing check covers every repository it switches on at once
 // (shadowSwitchOn): the caller runs it under WithShadowing.
 func (s *Service) SwitchOnAllUpstreamTx(ctx context.Context, tx meta.Tx, c Caller) ([]UpstreamItem, string, error) {
@@ -585,6 +591,7 @@ func (s *Service) SwitchOnAllUpstreamTx(ctx context.Context, tx meta.Tx, c Calle
 	if err != nil {
 		return nil, "", err
 	}
+	keys = s.withoutTerms(keys)
 	if err := lockUpstreamRows(ctx, tx, keys); err != nil {
 		return nil, "", err
 	}

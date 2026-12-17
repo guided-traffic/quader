@@ -46,6 +46,8 @@ import { AccountAgainAnswer, AccountAgainData, AccountAgainDialog } from './acco
 import { ValueList, ValueText, ValueTextView, aroundValue, valueText } from '../../shared/value-list';
 import { AuthMode, HostRow, authOptions, credentialHostsOf, hostOf, sameHosts } from './upstream-account';
 import { UpstreamActions } from './upstream-actions';
+import { ProviderTermsNote } from '../repositories/upstream/provider-terms';
+import { TermsConfirm } from '../repositories/terms-dialog';
 import { UpstreamStatus } from './upstream-status';
 import { formatSize } from '../packages/format-size';
 import {
@@ -110,6 +112,7 @@ function needsAccount(e: ApiError): boolean {
     JobProgress,
     NgTemplateOutlet,
     PageHeader,
+    ProviderTermsNote,
     RouterLink,
     ScannerReplicas,
     SelectField,
@@ -132,6 +135,7 @@ export class UpstreamRegistry {
   private readonly api = inject(UpstreamApi);
   private readonly repositories = inject(RepositoriesApi);
   private readonly actions = inject(UpstreamActions);
+  private readonly terms = inject(TermsConfirm);
   private readonly session = inject(SessionStore);
   private readonly notifier = inject(Notifier);
   private readonly confirm = inject(Confirm);
@@ -711,7 +715,10 @@ export class UpstreamRegistry {
     this.busy.set('address');
     this.addressError.set(null);
     try {
-      this.take(await this.api.setAddress(r.key, body, this.etag));
+      // An address on the host of a provider whose terms the registry did not use asks for them (R-REPO-062).
+      const saved = await this.terms.run((accepted) => this.api.setAddress(r.key, body, this.etag, accepted));
+      if (!saved) return;
+      this.take(saved);
       this.addressMarks.clear();
       this.notifier.status($localize`:@@wellknown.address.saved:Address saved.`);
     } catch (e) {
@@ -728,7 +735,9 @@ export class UpstreamRegistry {
     this.busy.set('reset');
     this.addressError.set(null);
     try {
-      this.take(await this.api.resetAddress(r.key, this.etag));
+      const saved = await this.terms.run((accepted) => this.api.resetAddress(r.key, this.etag, false, accepted));
+      if (!saved) return;
+      this.take(saved);
       this.notifier.status($localize`:@@wellknown.address.reset-done:The address is Quader's again.`);
     } catch (e) {
       const error = asApiError(e);
@@ -747,7 +756,9 @@ export class UpstreamRegistry {
       });
       if (!answer) return;
       try {
-        this.take(await this.api.resetAddress(r.key, this.etag, true));
+        const saved = await this.terms.run((accepted) => this.api.resetAddress(r.key, this.etag, true, accepted));
+        if (!saved) return;
+        this.take(saved);
         this.notifier.status($localize`:@@wellknown.address.reset-done:The address is Quader's again.`);
       } catch (again) {
         this.addressError.set(asApiError(again));

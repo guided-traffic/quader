@@ -11,6 +11,7 @@ import { VisibilityLevel, VisibilityLevelControl, installationReasons, levelName
 import { SystemClients } from '../../core/system-clients';
 import { repositoryWarningText } from '../repositories/repository-warnings';
 import { ShadowingConfirm } from '../repositories/shadowing-dialog';
+import { TermsConfirm } from '../repositories/terms-dialog';
 import { clientsLoweredWarning, clientsSwitchedText, levelSetText, publicSentence, switchedText } from './upstream-words';
 import { valueText } from '../../shared/value-list';
 import { AgentMark } from '../../shared/agent-fill';
@@ -90,6 +91,7 @@ export class UpstreamActions {
   private readonly notifier = inject(Notifier);
   private readonly systemClients = inject(SystemClients);
   private readonly shadowing = inject(ShadowingConfirm);
+  private readonly terms = inject(TermsConfirm);
 
   /**
    * The levels the caller may choose (R-API-076), for the reasons of a row's select and of the dialog; null when refused (unknown). A
@@ -126,8 +128,11 @@ export class UpstreamActions {
       });
       if (answer === null) return null;
     }
-    // Switching on a registry that virtual repositories list beside local packages asks which names they replace (R-REPO-048).
-    const loaded = await this.shadowing.run((confirm) => this.api.setState(r.key, on ? 'on' : 'off', confirm), 'switch-on', r.displayName);
+    // Switching on a registry whose provider attaches terms asks for them (R-REPO-062); one that virtual repositories list beside local
+    // packages asks which names they replace (R-REPO-048).
+    const loaded = await this.terms.run((accepted) =>
+      this.shadowing.run((confirm) => this.api.setState(r.key, on ? 'on' : 'off', confirm, accepted), 'switch-on', r.displayName),
+    );
     if (!loaded) return null;
     const saved = loaded.value;
     this.notifier.status(switchedText(saved));

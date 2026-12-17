@@ -7768,7 +7768,8 @@ export interface paths {
          *     session needs one (R-API-007, inside the write). With nothing off the answer lists nothing and nothing is recorded. The
          *     shadowing check of `setUpstreamRepositoryState` runs once over every repository it switches on: `409
          *     shadowing_unconfirmed` with all their names until confirmed in `confirmShadowing` (R-REPO-048, Q-REPO-502). The refusal is
-         *     stored under the `Idempotency-Key`, so the confirmed request carries a key of its own.
+         *     stored under the `Idempotency-Key`, so the confirmed request carries a key of its own. A repository whose preset carries
+         *     `terms` stays off: its provider's terms are confirmed one repository at a time (R-REPO-062).
          */
         post: operations["switchOnAllUpstreamRepositories"];
         delete?: never;
@@ -19184,6 +19185,26 @@ export interface components {
             settings?: {
                 [key: string]: unknown;
             };
+            terms?: components["schemas"]["UpstreamPresetTerms"];
+        };
+        /**
+         * @description The terms the upstream's provider attaches to its use through a proxy (R-REPO-062, Q-REPO-651); absent for a preset without.
+         *     Every preset on one host carries the same terms, and a URL typed on that host is bound by them as well. A write that lets a
+         *     remote use the upstream asks for `termsAccepted` (`422 upstream_terms_required`); Switch all on leaves such a repository off.
+         */
+        UpstreamPresetTerms: {
+            /**
+             * Format: uri
+             * @description The provider's terms (`https://www.anaconda.com/legal/terms/terms-of-service`).
+             */
+            url: string;
+            /**
+             * @description Which sentence the UI shows beside the preset and in the confirming dialog, in the reader's language.
+             * @enum {string}
+             */
+            note: "anaconda";
+            /** @description The date of the terms the product knows; the value `termsAccepted` confirms. */
+            version: string;
         };
         UpstreamPresetHost: {
             /** @description A host name pattern of `remote.extraHosts` (R-REPO-024). */
@@ -19415,6 +19436,7 @@ export interface components {
              *     a caller with an account more (Docker Hub), and the repository sends no credential (Q-UI-1160).
              */
             accountRaisesLimit: boolean;
+            terms?: components["schemas"]["UpstreamPresetTerms"];
             /**
              * @description The qualified names (`<project>/<key>`) of those virtual repositories in byte order, at most 100, and at most the first three
              *     on the answer of `listUpstreamRepositories`, whose status column names a few (R-UI-187); `listedBy` minus their number is
@@ -19984,6 +20006,14 @@ export interface components {
             /** @description The documents, each the body of a create; at most `repositories.batch_limit`. */
             repositories: components["schemas"]["Repository"][];
             confirmShadowing?: components["schemas"]["RepositoryBatchConfirmations"];
+            termsAccepted?: components["schemas"]["RepositoryBatchTerms"];
+        };
+        /**
+         * @description By repository key, the `version` of the terms of the `422 upstream_terms_required` that entry answered (R-REPO-062,
+         *     `termsAccepted` of the single write); an entry that asks for no terms ignores it.
+         */
+        RepositoryBatchTerms: {
+            [key: string]: string;
         };
         /**
          * @description By repository key, the `confirmation` of the `409 shadowing_unconfirmed` that entry answered (R-REPO-048); an entry whose
@@ -20007,6 +20037,7 @@ export interface components {
                 patch: Record<string, never>;
             }[];
             confirmShadowing?: components["schemas"]["RepositoryBatchConfirmations"];
+            termsAccepted?: components["schemas"]["RepositoryBatchTerms"];
         };
         /** @description The documents a batch-create or batch-update stored, in request order, each with the `warnings` of its write. */
         RepositoryBatchStored: {
@@ -22393,7 +22424,8 @@ export interface components {
              *     upstream's stage `format` (ADR-329), whose `detail` is the format's sentence naming the address asked:
              *     `ansible_api_root_expected`, `nuget_service_index_expected`, `nuget_service_index_incomplete`, `npm_registry_expected`,
              *     `oci_registry_expected`, `pypi_simple_index_expected`, `helm_index_expected`, `helm_index_unreadable`, `go_proxy_expected`,
-             *     `go_proxy_private`, `maven_repository_expected`, `maven_probe_absent`.
+             *     `go_proxy_private`, `maven_repository_expected`, `maven_probe_absent`, `conda_channel_page`, `conda_subdir_url`,
+             *     `conda_anaconda_terms`, `conda_channel_expected`.
              */
             reason: string | null;
             detail: string | null;
@@ -30266,6 +30298,15 @@ export interface components {
         SignatureAnchorId: string;
         /** @description The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012). */
         IfMatch: string;
+        /**
+         * @description Confirms the terms the provider of an upstream attaches to its use through a proxy (R-REPO-062, Q-REPO-652): the `version`
+         *     of the `terms` a `422 upstream_terms_required` named. A write that leaves a remote switched on at a URL on the host of a
+         *     preset with `terms` (a preset's own URL or one typed on its host), where before it was not, needs it: without it the write
+         *     answers `422 upstream_terms_required` with the extensions `terms` (`url`, `note`, `version`) and `preset` (`id`,
+         *     `displayName`) and stores nothing; with it the write is stored and records `repository.upstream_terms.accepted`. A write
+         *     that asks for no terms ignores it.
+         */
+        TermsAccepted: string;
         /**
          * @description Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
          *     claim serves for those names, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
@@ -39080,6 +39121,15 @@ export interface operations {
                  *     `confirmation`. A change that shadows nothing ignores it.
                  */
                 confirmShadowing?: components["parameters"]["ConfirmShadowing"];
+                /**
+                 * @description Confirms the terms the provider of an upstream attaches to its use through a proxy (R-REPO-062, Q-REPO-652): the `version`
+                 *     of the `terms` a `422 upstream_terms_required` named. A write that leaves a remote switched on at a URL on the host of a
+                 *     preset with `terms` (a preset's own URL or one typed on its host), where before it was not, needs it: without it the write
+                 *     answers `422 upstream_terms_required` with the extensions `terms` (`url`, `note`, `version`) and `preset` (`id`,
+                 *     `displayName`) and stores nothing; with it the write is stored and records `repository.upstream_terms.accepted`. A write
+                 *     that asks for no terms ignores it.
+                 */
+                termsAccepted?: components["parameters"]["TermsAccepted"];
             };
             header?: {
                 /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
@@ -39513,6 +39563,15 @@ export interface operations {
                  *     `confirmation`. A change that shadows nothing ignores it.
                  */
                 confirmShadowing?: components["parameters"]["ConfirmShadowing"];
+                /**
+                 * @description Confirms the terms the provider of an upstream attaches to its use through a proxy (R-REPO-062, Q-REPO-652): the `version`
+                 *     of the `terms` a `422 upstream_terms_required` named. A write that leaves a remote switched on at a URL on the host of a
+                 *     preset with `terms` (a preset's own URL or one typed on its host), where before it was not, needs it: without it the write
+                 *     answers `422 upstream_terms_required` with the extensions `terms` (`url`, `note`, `version`) and `preset` (`id`,
+                 *     `displayName`) and stores nothing; with it the write is stored and records `repository.upstream_terms.accepted`. A write
+                 *     that asks for no terms ignores it.
+                 */
+                termsAccepted?: components["parameters"]["TermsAccepted"];
             };
             header: {
                 /** @description The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012). */
@@ -39631,6 +39690,15 @@ export interface operations {
                  *     `confirmation`. A change that shadows nothing ignores it.
                  */
                 confirmShadowing?: components["parameters"]["ConfirmShadowing"];
+                /**
+                 * @description Confirms the terms the provider of an upstream attaches to its use through a proxy (R-REPO-062, Q-REPO-652): the `version`
+                 *     of the `terms` a `422 upstream_terms_required` named. A write that leaves a remote switched on at a URL on the host of a
+                 *     preset with `terms` (a preset's own URL or one typed on its host), where before it was not, needs it: without it the write
+                 *     answers `422 upstream_terms_required` with the extensions `terms` (`url`, `note`, `version`) and `preset` (`id`,
+                 *     `displayName`) and stores nothing; with it the write is stored and records `repository.upstream_terms.accepted`. A write
+                 *     that asks for no terms ignores it.
+                 */
+                termsAccepted?: components["parameters"]["TermsAccepted"];
             };
             header: {
                 /** @description The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012). */
@@ -46428,6 +46496,15 @@ export interface operations {
                  *     `confirmation`. A change that shadows nothing ignores it.
                  */
                 confirmShadowing?: components["parameters"]["ConfirmShadowing"];
+                /**
+                 * @description Confirms the terms the provider of an upstream attaches to its use through a proxy (R-REPO-062, Q-REPO-652): the `version`
+                 *     of the `terms` a `422 upstream_terms_required` named. A write that leaves a remote switched on at a URL on the host of a
+                 *     preset with `terms` (a preset's own URL or one typed on its host), where before it was not, needs it: without it the write
+                 *     answers `422 upstream_terms_required` with the extensions `terms` (`url`, `note`, `version`) and `preset` (`id`,
+                 *     `displayName`) and stores nothing; with it the write is stored and records `repository.upstream_terms.accepted`. A write
+                 *     that asks for no terms ignores it.
+                 */
+                termsAccepted?: components["parameters"]["TermsAccepted"];
             };
             header?: never;
             path: {
@@ -46656,7 +46733,17 @@ export interface operations {
     };
     setUpstreamRepositoryAddress: {
         parameters: {
-            query?: never;
+            query?: {
+                /**
+                 * @description Confirms the terms the provider of an upstream attaches to its use through a proxy (R-REPO-062, Q-REPO-652): the `version`
+                 *     of the `terms` a `422 upstream_terms_required` named. A write that leaves a remote switched on at a URL on the host of a
+                 *     preset with `terms` (a preset's own URL or one typed on its host), where before it was not, needs it: without it the write
+                 *     answers `422 upstream_terms_required` with the extensions `terms` (`url`, `note`, `version`) and `preset` (`id`,
+                 *     `displayName`) and stores nothing; with it the write is stored and records `repository.upstream_terms.accepted`. A write
+                 *     that asks for no terms ignores it.
+                 */
+                termsAccepted?: components["parameters"]["TermsAccepted"];
+            };
             header: {
                 /** @description The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012). */
                 "If-Match": components["parameters"]["IfMatch"];
@@ -46710,6 +46797,15 @@ export interface operations {
     resetUpstreamRepositoryAddress: {
         parameters: {
             query?: {
+                /**
+                 * @description Confirms the terms the provider of an upstream attaches to its use through a proxy (R-REPO-062, Q-REPO-652): the `version`
+                 *     of the `terms` a `422 upstream_terms_required` named. A write that leaves a remote switched on at a URL on the host of a
+                 *     preset with `terms` (a preset's own URL or one typed on its host), where before it was not, needs it: without it the write
+                 *     answers `422 upstream_terms_required` with the extensions `terms` (`url`, `note`, `version`) and `preset` (`id`,
+                 *     `displayName`) and stores nothing; with it the write is stored and records `repository.upstream_terms.accepted`. A write
+                 *     that asks for no terms ignores it.
+                 */
+                termsAccepted?: components["parameters"]["TermsAccepted"];
                 /** @description Remove the stored account with the reset, where the product's hosts would not receive it otherwise. */
                 removeAccount?: boolean;
             };
