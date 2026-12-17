@@ -16396,10 +16396,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CONDA
 
-38 questions on [spec/formats/conda.md](spec/formats/conda.md).
+46 questions on [spec/formats/conda.md](spec/formats/conda.md).
 
 <details>
-<summary>Q-CONDA: 38 questions</summary>
+<summary>Q-CONDA: 46 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16441,6 +16441,14 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONDA-36](spec/formats/conda.md#q-conda-36--a-replaced-shard-is-kept-seven-days-and-removed-by-the-repositorys-next-commit) | A replaced shard is kept seven days and removed by the repository's next commit | Decided by the development agent on 2026-12-17 | (a) A replaced row keeps `replaced_at`; every commit of the repository deletes its rows replaced more than seven days before the commit's revision | — |
 | [Q-CONDA-37](spec/formats/conda.md#q-conda-37--the-callers-filter-decides-a-name-whole-and-a-package-scoped-caller-is-filtered-not-refused) | The caller's filter decides a name whole, and a package-scoped caller is filtered, not refused | Decided by the development agent on 2026-12-17 | (a) The read is decided by the host's read scope: all, rows or none. A caller of rows gets indexes rendered for it, in which a name passes when the caller may read every live file of it in the subdir; its shard answers `404` otherwise | — |
 | [Q-CONDA-38](spec/formats/conda.md#q-conda-38--a-copy-or-a-move-into-a-conda-repository-is-refused-in-this-phase) | A copy or a move into a Conda repository is refused in this phase | Decided by the development agent on 2026-12-17 | (a) The descriptor declares `NoCopy` with the reason, and `OnCommit` refuses a commit that carries no upload of the format | — |
+| [Q-CONDA-39](spec/formats/conda.md#q-conda-39--the-remotes-catalogue-its-delivery-rules-and-its-probe-land-with-its-read-path) | The remote's catalogue, its delivery rules and its probe land with its read path | Decided by the development agent on 2026-12-17 | (a) CONDA-7 builds the catalogue, the delivery rules and the probe with the read path; CONDA-8 keeps the presets, the connection test's hint, the shadowing check and the caller's filter | — |
+| [Q-CONDA-40](spec/formats/conda.md#q-conda-40--a-replica-keeps-the-shard-indexes-it-read-and-hands-the-gates-read-to-the-fetch) | A replica keeps the shard indexes it read and hands the gate's read to the fetch | Decided by the development agent on 2026-12-17 | (a) A cache per replica of the indexes read, by repository, subdir and stored digest, and a registry by repository and path that hands the gate's read to the fetch, kept one hour and at most 10,000 entries | — |
+| [Q-CONDA-41](spec/formats/conda.md#q-conda-41--a-file-no-record-names-carries-the-property-condaunverified) | A file no record names carries the property `conda.unverified` | Decided by the development agent on 2026-12-17 | (a) The item property `conda.unverified` = `true`, written at the fill; a fill without the gate's read is marked too | — |
+| [Q-CONDA-42](spec/formats/conda.md#q-conda-42--a-shard-is-held-to-its-hash-and-to-the-one-name-its-index-gives-it) | A shard is held to its hash and to the one name its index gives it | Decided by the development agent on 2026-12-17 | (a) The fill reads every record and refuses a shard with a record whose `name` or file name is another: `502 upstream_package_mismatch`, nothing stored; the catalogue holds a shard it reads the same way | — |
+| [Q-CONDA-43](spec/formats/conda.md#q-conda-43--a-classic-index-that-names-a-base_url-is-refused-until-the-built-index-exists) | A classic index that names a `base_url` is refused until the built index exists | Decided by the development agent on 2026-12-17 | (a) `502` with the reason until CONDA-9 | — |
+| [Q-CONDA-44](spec/formats/conda.md#q-conda-44--under-delivery-rules-a-remote-filters-at-the-request) | Under delivery rules a remote filters at the request | Decided by the development agent on 2026-12-17 | (a) The filtered shard index and each filtered shard rendered at the request and kept in the rendition cache under the upstream document's digest and the rules' fingerprint, a filtered shard rendered again from the stored upstream shard when the cache dropped it; the classic index filtered while it is sent, kept for no one | — |
+| [Q-CONDA-45](spec/formats/conda.md#q-conda-45--the-catalogue-reads-seven-subdirs-and-a-probe-is-a-head-of-a-package-file) | The catalogue reads seven subdirs, and a probe is a `HEAD` of a package file | Decided by the development agent on 2026-12-17 | (a) `noarch` and the six platforms conda-forge builds for, each subdir's shards through the catalogue's upstream held to hash and name, a subdir without shards by a streaming scan of its classic index; the hint `condaIndex`; the probe a `HEAD` of a package file | — |
+| [Q-CONDA-46](spec/formats/conda.md#q-conda-46--a-version-the-upstream-dropped-stays-served-by-its-file-and-no-index-lists-it) | A version the upstream dropped stays served by its file, and no index lists it | Decided by the development agent on 2026-12-17 | (a) The indexes are the upstream's; the stored file stays served by its path | — |
 
 </details>
 

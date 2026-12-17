@@ -1,10 +1,12 @@
 # The Conda format
 
-Status: the leaves (packages CONDA-4 and CONDA-5 of [conda-plan.md](../projektplan/plans/conda-plan.md)) and the format with its class
-`local` (CONDA-6) are built: the descriptor, the routes, the upload by `PUT` and through `/files/`, the record and the name's shard
-written at the commit, the shard index and the classic index rendered per request and filtered by the caller, delete and restore. The
-remote and the virtual class (CONDA-7 to CONDA-10), the setup, the runtime and the dependencies (CONDA-11), the screens (CONDA-12) and the
-e2e set (CONDA-13) are not. The requirements are in [spec/formats/conda.md](../spec/formats/conda.md).
+Status: the leaves (packages CONDA-4 and CONDA-5 of [conda-plan.md](../projektplan/plans/conda-plan.md)), the format with its class
+`local` (CONDA-6) and the read path of the class `remote` (CONDA-7) are built: the descriptor, the routes, the upload by `PUT` and through
+`/files/`, the record and the name's shard written at the commit, the shard index and the classic index rendered per request and filtered
+by the caller, delete and restore; a remote's indexes, shards and files, its delivery rules, catalogue and probe. The remote's presets,
+connection test, shadowing check and caller's filter (CONDA-8), the built index and the virtual class (CONDA-9, CONDA-10), the setup, the
+runtime and the dependencies (CONDA-11), the screens (CONDA-12) and the e2e set (CONDA-13) are not. The requirements are in
+[spec/formats/conda.md](../spec/formats/conda.md).
 
 ## The local class
 
@@ -51,11 +53,41 @@ The migration [00298_conda.sql](../../internal/meta/postgres/migrations/00298_co
 `conda_shards` and `conda_index_revisions` are named in `upstream_repository_purge`, which the migration recreates; `conda_records` goes
 with the items.
 
-**What CONDA-7 to CONDA-13 attach to.** The remote adapter and the virtual resolution add their classes to `Classes` in format.go and their
-kinds to the routes (R-CONDA-002's table); `serveIndex` in index.go is the local branch the other classes sit beside. `OnCommit` refuses a
+**What CONDA-8 to CONDA-13 attach to.** The virtual resolution adds its class to `Classes` in format.go and its kinds to the routes
+(R-CONDA-002's table); `serveIndex` in index.go and the file handler branch by class. `OnCommit` refuses a
 commit without an upload of the format, the seam of a remote's fill and of a copy (H-4102). The reindex of R-REPO-016 is a `Reindexer`
 on the data port that writes every name's shard again (H-4101). The setup snippets, `VersionLiner`, `DependencyRanges` and the runtime
 extractor are CONDA-11's; the screens' facts of `about.json` CONDA-12's.
+
+## The remote class
+
+The remote engine owns the request path, freshness, collapsing and the circuit; the format adds where an artifact lies upstream, what it
+is held to, and how a document is served. The gate (`BeforeArtifact`) reads the stored shard index and hands its read to the fetch through
+`pendingFetches`, keyed by repository and path (Q-CONDA-40).
+
+```mermaid
+flowchart LR
+  ix["GET shard index"] --> doc[("stored document<br/>fresh 1,200 s")]
+  doc -- "bases → &quot;&quot;" --> cl["client"]
+  sh["GET &lt;hex&gt;.msgpack.zst"] --> gate["gate<br/>BeforeArtifact"]
+  f["GET &lt;subdir&gt;/&lt;file&gt;"] --> gate
+  gate -- "index cache" --> doc
+  gate -- "base, owner, record" --> pend[("pendingFetches")]
+  pend --> fetch["UpstreamRequest<br/>InspectFill"]
+  fetch -- "held to hash and name,<br/>or sha256 and size" --> item[("item")]
+  item --> rec[("conda_records<br/>OnCommit")]
+```
+
+| File | Responsibility |
+|---|---|
+| [remote.go](../../internal/formats/conda/remote.go) | The descriptor's remote rows; `UpstreamRequest` below the index's bases (`belowBase`), `PrepareFill` (a classic index with a `base_url` refused, H-4103), `Rewrite` of the bases, the gate, the index cache, a file's record from its shard or the classic index |
+| [remote_fill.go](../../internal/formats/conda/remote_fill.go) | `InspectFill`: a shard held to its hash and its one name (`holdShard`, Q-CONDA-42), a file to its record or marked `conda.unverified` (Q-CONDA-41); `commitFill` writes the record row |
+| [handlers_remote.go](../../internal/formats/conda/handlers_remote.go) | The five routes of a remote: the shard index, `repodata.json[.zst]` as stored or inflated while it is sent, a shard, a file (a `HEAD` is the probe), `terms.json`; a package-scoped caller `404` (H-4104) |
+| [delivery.go](../../internal/formats/conda/delivery.go) | Delivery rules: the filtered shard index and filtered shards in the rendition cache, the classic index filtered while it is sent (Q-CONDA-44, H-4105) |
+| [catalogue.go](../../internal/formats/conda/catalogue.go) | The upstream catalogue over seven subdirs, the search with the hint `condaIndex`, `VersionProbe` (Q-CONDA-45) |
+| [remote_purge.go](../../internal/formatdata/conda/remote_purge.go), [fixup/conda.go](../../internal/backup/fixup/conda.go) | The purge of a restore without the remote caches (`conda-remote`, R-BAK-008): each remote's items through the storage delete path, whose hook drops their records, then its cache entries |
+| [condatest/channel.go](../../internal/formats/conda/condatest/channel.go) | `NewChannel`: an upstream channel's indexes, shards and files, with bases, unlisted files and foreign shards, for the kit and the stub |
+| [test/condastub](../../test/condastub/stub.go) | The counting upstream of the integration tier: `conda.localhost` and `cdn.conda.localhost`, `ETag` and `304`, bad shards, tampered and unlisted files, channels without shards or `.zst` |
 
 ## The leaves
 
@@ -69,8 +101,10 @@ extractor are CONDA-11's; the screens' facts of `about.json` CONDA-12's.
 
 | Tier | Where | Seconds | Data |
 |---|---|---|---|
-| Unit and kit, the format | [internal/formats/conda](../../internal/formats/conda): the kit (`TestR_CONDA_001_R_CONDA_002_Conformance`) over an in-memory twin of the data port ([mem_test.go](../../internal/formats/conda/mem_test.go)), the indexes, a file once, the old shards | about 0.6 | `condatest` packages of a few hundred bytes, the leaves' `.tar.bz2` fixture |
+| Unit and kit, the format | [internal/formats/conda](../../internal/formats/conda): the kit (`TestR_CONDA_001_R_CONDA_002_Conformance`, with the remote's checks) over an in-memory twin of the data port ([mem_test.go](../../internal/formats/conda/mem_test.go)), the indexes, a file once, the old shards, a remote's bases, checks and hand-off (`TestR_CONDA_012_*`, `TestR_CONDA_014_*`) | about 0.75 | `condatest` packages of a few hundred bytes, the leaves' `.tar.bz2` fixture |
+| Unit, the stub | [test/condastub](../../test/condastub): `TestR_CONDA_012_TheCountingStubServesAChannel` | about 0.25 | three packages |
 | Integration | [test/integration/condalocal](../../test/integration/condalocal): the routes, the publish through the authentication and the grants, a file once, the index at once, an old shard, the caller's filter, delete and restore, Bearer and Basic | 4.6 and 10.8 in two local runs | `condatest` packages of 300 to 900 bytes |
+| Integration | [test/integration/condaremote](../../test/integration/condaremote): one fetch for two clients, the bases, a shard held to hash and name, `.zst` and plain, no `.zst`, no shards, revalidation, a tampered and an unlisted file, `terms.json`, the delivery rules, the purge of a restore | 5.5 in two local runs | eleven `condatest` packages of 600 to 900 bytes |
 
-Run the integration area with `make integration-run ARGS="./test/integration/condalocal/"`. The format has no e2e leg before CONDA-13;
+Run an integration area with `make integration-run ARGS="./test/integration/condalocal/"` (or `condaremote`). The format has no e2e leg before CONDA-13;
 it is listed in [e2e-legs.sh](../../.github/scripts/e2e-legs.sh) as a format without one.

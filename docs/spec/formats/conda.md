@@ -92,9 +92,10 @@ Priority: **P2** · Covers: PKG-CONDA-001
 Status: **Partly built** (CONDA-6: the format registered with the class `local`, its descriptor's facts of that class,
 [format.go](../../../internal/formats/conda/format.go), the data port [store.go](../../../internal/formats/conda/store.go) and its
 implementation [formatdata/conda](../../../internal/formatdata/conda/store.go), `RemovalLocker`, `ItemsRestorer`, `RawDeployer` and
-`ScreenPublisher`; the kit `TestR_CONDA_001_R_CONDA_002_Conformance`. Not built: the classes `remote` and `virtual`, their presets,
-periods, probe and document bound (CONDA-7, CONDA-8, CONDA-10), `VersionLiner` and `DependencyRanges` (CONDA-11), a copy into a
-Conda repository (H-4102)).
+`ScreenPublisher`; the kit `TestR_CONDA_001_R_CONDA_002_Conformance`. CONDA-7: the class `remote` with its periods, probe, document
+bound, catalogue and version canon, [remote.go](../../../internal/formats/conda/remote.go) and
+[catalogue.go](../../../internal/formats/conda/catalogue.go) (Q-CONDA-39). Not built: the class `virtual` (CONDA-10), the presets
+(CONDA-8), `VersionLiner` and `DependencyRanges` (CONDA-11), a copy into a Conda repository (H-4102)).
 
 The format `conda` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V]). Its package is
 `internal/formats/conda`, its data port `internal/formatdata/conda` (Q-CONDA-1), and its rule libraries the leaves
@@ -106,7 +107,7 @@ leaf `internal/formats/conda/repodata` (Q-CONDA-28). Its descriptor:
 | `name`, display name | `conda`, `Conda` | the name the clients and the CEPs use |
 | `classes` | `["local","remote","virtual"]` | PKG-CONDA-001 |
 | `protocolBasePath` | `/api/conda/{project}/{key}/` | the channel URL (R-CONDA-002) |
-| `upstreamPresets` | `conda-forge`, the default; `bioconda`; Anaconda's `anaconda-main`, `anaconda-r`, `anaconda-msys2` with their terms | R-CONDA-016, Q-CONDA-13 |
+| `upstreamPresets` | `conda-forge`, the default; `bioconda`; Anaconda's `anaconda-main`, `anaconda-r`, `anaconda-msys2` with their terms (CONDA-8) | R-CONDA-016, Q-CONDA-13 |
 | `probePath` | `noarch/repodata.json` | CEP-26: a channel is a URL with `noarch/repodata.json` below it |
 | `defaultMetadataTtlSeconds`, `defaultNotFoundTtlSeconds` | `1200`, `600` | Q-CONDA-12 |
 | `patternSubject`, `packageNames` | `name`, `true` | patterns, claims and rules act on the package name |
@@ -116,11 +117,12 @@ leaf `internal/formats/conda/repodata` (Q-CONDA-28). Its descriptor:
 | `PropertyPrefix` | `conda.` | `conda.name`, `conda.version`, `conda.build`, `conda.buildNumber`, `conda.subdir`, `conda.noarch`, `conda.license` on every package file (R-CONDA-005) |
 | `MaxDocumentBytes` | 256 MiB | a remote's classic `repodata.json.zst` (62 MB for conda-forge's linux-64) and shard index; `proxy.max_metadata_bytes` bounds it too |
 | `VersionCanon` | the version as written, ordered by conda's `VersionOrder` | delivery rules, cleanup and the catalogue (R-CONDA-003) |
+| `Catalogue` | `Lookup`, `Search`, no levels; the hint `condaIndex` | R-CONDA-016, Q-CONDA-45 |
 | `VersionFetch` | `FetchAnyFile`, every package file linked to the version | a version is one name and version, with a file per subdir and build (Q-CONDA-33); reading an index is no fetch |
 | `FileProperties` | `conda.subdir`, `conda.build`, `conda.buildNumber`, `conda.noarch` | the properties that differ between the files of one version (Q-CONDA-33) |
 | `NoCopy` | "a copy of a conda file needs its record and its name's shard in the target channel" | Q-CONDA-38, H-4102 |
 | `DownloadUnit` | `DownloadUnitVersion` | one file is one download |
-| `Probes`, `NoProbe` | none; "no client of the format names a version without fetching it" | no client sent a `HEAD` of a package file [V-run] |
+| `Probes` | a `HEAD` of a package file (`conda.file.get`, *file*) | R-REPO-065 asks every remote format for one; a `HEAD` names one file of a version, and no client sends one [V-run] (Q-CONDA-45) |
 | `RefusedKeys` | every subdir conda knows (`noarch`, `linux-64`, … 19 names) | Q-CONDA-18; the platform's check is built (CONDA-2, R-REPO-002, Q-REPO-650) |
 | Bastion facts | error shape `problem`; no route read with a body but the upload | R-CONDA-024 |
 
@@ -140,8 +142,8 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-CONDA-002, PKG-CONDA-015
 
 Status: **Partly built** (CONDA-6: the routes of the class `local`, [routes.go](../../../internal/formats/conda/routes.go), the problem
-answers, [errors.go](../../../internal/formats/conda/errors.go); integration `condalocal`. Not built: the remote's and the virtual's
-kinds and `conda.terms.get` (CONDA-7, CONDA-10)).
+answers, [errors.go](../../../internal/formats/conda/errors.go); integration `condalocal`. CONDA-7: the remote's kinds and
+`conda.terms.get`; integration `condaremote`. Not built: the virtual's kinds (CONDA-10)).
 
 A repository is one channel; its URL is `<repo>`. The routes below `/api/conda/{project}/{key}/`, mounted by the dispatcher as every
 format's (R-ARCH-005):
@@ -149,7 +151,7 @@ format's (R-ARCH-005):
 | Method and path | Route | Classes | Kind | Answer |
 |---|---|---|---|---|
 | `GET`, `HEAD` `<subdir>/repodata_shards.msgpack.zst` | `conda.shards.get` | all | `Computed` (local, virtual), `Metadata` (remote) | the shard index (R-CONDA-006) |
-| `GET`, `HEAD` `<subdir>/<hex>.msgpack.zst` | `conda.shard.get` | all | `Computed` (local: a row of `conda_shards`, Q-CONDA-35) | one shard, immutable |
+| `GET`, `HEAD` `<subdir>/<hex>.msgpack.zst` | `conda.shard.get` | all | `Computed` (local: a row of `conda_shards`, Q-CONDA-35; remote: an item the engine fetches, Q-CONDA-42) | one shard, immutable |
 | `GET`, `HEAD` `<subdir>/repodata.json`, `<subdir>/repodata.json.zst` | `conda.repodata.get` | all | `Computed` (local), `Metadata` (remote), `Computed` or built (virtual) | the classic index (R-CONDA-007) |
 | `GET`, `HEAD` `<subdir>/<file>` | `conda.file.get` | all | `Download` | a package file |
 | `PUT` `<subdir>/<file>` | `conda.file.put` | local (virtual: CONDA-10) | `Upload` | a file's publish (R-CONDA-008) |
@@ -436,8 +438,11 @@ Acceptance criteria:
 ### R-CONDA-012 · A remote reads its upstream's channel
 Priority: **P2** · Covers: PKG-CONDA-011
 
-Status: **Not built** (package CONDA-7; the rewrite of the bases is CONDA-5's `RewriteIndexBases`,
-[shards.go](../../../internal/formats/conda/repodata/shards.go), unit `TestR_CONDA_012_*`).
+Status: **Built** (CONDA-7): [remote.go](../../../internal/formats/conda/remote.go),
+[remote_fill.go](../../../internal/formats/conda/remote_fill.go), [handlers_remote.go](../../../internal/formats/conda/handlers_remote.go),
+the rewrite of the bases CONDA-5's `RewriteIndexBases` ([shards.go](../../../internal/formats/conda/repodata/shards.go)); the counting stub
+[test/condastub](../../../test/condastub/stub.go) over the channel of [condatest](../../../internal/formats/conda/condatest/channel.go);
+integration `condaremote`, unit `TestR_CONDA_012_*`, the kit's remote checks.
 
 A remote's upstream URL is a channel (`https://conda.anaconda.org/conda-forge/`). The remote asks it:
 
@@ -456,7 +461,10 @@ A remote's upstream URL is a channel (`https://conda.anaconda.org/conda-forge/`)
   index and every byte of its shards pass unchanged, so the upstream's hashes stay true (Q-CONDA-8). A base on another host than the
   upstream's is asked only when that host is in the remote's `extraHosts` (R-REPO-038); otherwise the answer is `502`.
 - **Shards are content-addressed**: a stored shard is never asked again, also after the upstream's index stopped naming it, so a client
-  with an older index keeps working (CEP-16's week).
+  with an older index keeps working (CEP-16's week). A shard is held to its hash and to the one name the index gives it: a record of
+  another name answers `502 upstream_package_mismatch` and nothing is stored (Q-CONDA-42).
+- **One read of the index per replica**: the gate reads the stored shard index once per change and hands the file's base, its shard's
+  name and its record to the fetch it lets through (Q-CONDA-40).
 - **Package files** never change once stored (R-REPO-041): conda-forge's `max-age=1200` on a file [V-live] is no reason to ask again.
 
 Acceptance criteria:
@@ -468,16 +476,17 @@ Acceptance criteria:
 ### R-CONDA-013 · Remote: the classic index, periods and absence
 Priority: **P2** · Covers: PKG-CONDA-011, PKG-CONDA-015
 
-Status: **Partly built**: the platform's part (CONDA-1): `RemoteDocument.Open` reads a stored document as a stream
-([remote.go](../../../internal/formats/remote.go), `openOf` of [metadata.go](../../../internal/proxy/metadata.go)). Not built: the
-format's part (package CONDA-7).
+Status: **Built**: the platform's part (CONDA-1): `RemoteDocument.Open` reads a stored document as a stream
+([remote.go](../../../internal/formats/remote.go), `openOf` of [metadata.go](../../../internal/proxy/metadata.go)); the format's part
+(CONDA-7): [handlers_remote.go](../../../internal/formats/conda/handlers_remote.go),
+[remote.go](../../../internal/formats/conda/remote.go); integration `condaremote`, unit `TestR_CONDA_012_AClassicIndexWithABaseIsRefused`.
 
 - **The classic index** is fetched as the upstream's `repodata.json.zst` (conda-forge's linux-64: 62 MB instead of 484 MB [V-live]) and
   stored once (Q-CONDA-9). `.zst` is served as stored; `repodata.json` by decompressing the stored document while it is sent, never whole
   in memory, through `RemoteDocument.Open` ([remote.go](../../../internal/formats/remote.go) [V]). An upstream without `.zst` is fetched as `repodata.json` and stored as it came;
-  its `.zst` then answers `404`, which every client takes [V-run]. A remote with a delivery rule, or whose upstream index names a
-  `base_url` in its `info` (CEP-15; the remote reads the top-level `info` member of the document while it stores it), serves the built
-  classic index of R-CONDA-018 instead.
+  its `.zst` then answers `404`, which every client takes [V-run]. A remote with a delivery rule serves its stored index filtered while
+  it is sent until R-CONDA-018 builds it (Q-CONDA-44, H-4105); an upstream index that names a `base_url` in its `info` (CEP-15; the
+  remote reads the top-level `info` member of the document while it stores it) answers `502` until then (Q-CONDA-43, H-4103).
 - **Periods** (Q-CONDA-12): a shard index, a classic index and `terms.json` are fresh for `remote.metadataTtlSeconds` (default `1200`, the
   `max-age` conda-forge sends [V-live]), then revalidated with the upstream's `ETag` (R-REPO-027); the upstream's `404` is remembered for
   `notFoundTtlSeconds` (default `600`, R-REPO-028); a stored index stays served while the upstream fails (R-REPO-029).
@@ -499,7 +508,8 @@ Acceptance criteria:
 ### R-CONDA-014 · Remote: what Quader checks of a file
 Priority: **P2** · Covers: PKG-CONDA-011
 
-Status: **Not built** (package CONDA-7).
+Status: **Built** (CONDA-7): [remote_fill.go](../../../internal/formats/conda/remote_fill.go),
+[remote.go](../../../internal/formats/conda/remote.go); integration `condaremote`, unit `TestR_CONDA_014_*`.
 
 - **Against its record** (Q-CONDA-10): before a fill the remote finds the file's record: the name of the file name (R-CONDA-003), that
   name's shard by the hash the stored shard index names (fetched if not stored), the record of the file in it; without a shard index, the
@@ -507,7 +517,7 @@ Status: **Not built** (package CONDA-7).
   (`Digests`, `VerifyAnnouncedDigests`, R-REPO-041): a file whose bytes differ answers `502`, is not stored, and is the security event of
   an integrity mismatch.
 - **A file its upstream does not list** (a file conda-forge moved to a label, a lock file's URL of a file since removed) is fetched and
-  stored unverified, marked so on its page (H-4042): the client that pinned its hash checks it.
+  stored unverified, marked by the item property `conda.unverified` (Q-CONDA-41, H-4042): the client that pinned its hash checks it.
 - **Read once**: the remote reads the stored file as R-CONDA-004 says and keeps the record from the bytes, as a local does, for the view,
   the catalogue and the dependencies; it never changes the record the upstream's index serves.
 
@@ -519,19 +529,23 @@ Acceptance criteria:
 ### R-CONDA-015 · Remote: delivery rules and the caller's read
 Priority: **P2** · Covers: PKG-CONDA-011
 
-Status: **Not built** (package CONDA-8).
+Status: **Partly built** (CONDA-7, Q-CONDA-39): the delivery rules, [delivery.go](../../../internal/formats/conda/delivery.go); kit
+check 23, integration `condaremote`. Not built: the caller's filter (CONDA-8); until then a caller whose read depends on the name gets
+`404` for a remote's indexes and shards (H-4104).
 
 The delivery rules of R-CUR-001 decide by name, and by version only for the names a `package` rule with a range or a `version` rule names.
 So a remote filters its indexes without reading every shard (Q-CONDA-11):
 
 - **The shard index** a client gets lists the names the rules deliver, each with its upstream hash, except a name some version of which
   the rules refuse: that name's shard is fetched, the refused records are taken out, and the new shard is stored content-addressed and
-  listed by its own hash. The rendering is kept under the upstream document's digest and the rule set's revision
-  (`repositories.delivery_rules_revision`, R-CUR-003); it costs one shard fetch per name a version-level rule names, at most once per
-  change of that name's upstream hash.
+  listed by its own hash. The rendering and each filtered shard are kept in the rendition cache under the upstream document's digest
+  and the rule set's fingerprint, a filtered shard rendered again from the stored upstream shard when the cache dropped it (Q-CONDA-44);
+  it costs one shard fetch per name a version-level rule names, at most once per change of that name's upstream hash.
 - **A shard** of a name the rules refuse whole answers the refusal of R-CUR-004; an upstream shard of a name whose versions are filtered
   is not served by its upstream hash.
-- **The classic index** of a remote with a rule is the built one (R-CONDA-018), its records filtered the same way.
+- **The classic index** of a remote with a rule is the stored one filtered while it is sent, its records filtered the same way, until
+  R-CONDA-018 builds it (H-4105).
+- **A version the upstream dropped** stays served by its file while the remote holds it; no index lists it (Q-CONDA-46, H-4106).
 - **A file** of a version the rules refuse answers the refusal at the serve point (R-CUR-003 point 2), as every format's.
 - **A caller whose read depends on the name** (R-AUTHZ-005) gets the shard index without the names it may not read, rendered for it; the
   classic index rendered for it by a streaming filter of the stored or built one, kept for no one (H-4044).
@@ -546,7 +560,9 @@ Acceptance criteria:
 ### R-CONDA-016 · Remote: presets, the connection test, the probe, the catalogue and the shadowing check
 Priority: **P2** · Covers: PKG-CONDA-011
 
-Status: **Not built** (package CONDA-8).
+Status: **Partly built** (CONDA-7, Q-CONDA-39): the probe and the catalogue, [catalogue.go](../../../internal/formats/conda/catalogue.go),
+`TestR_REPO_065_WhatAProbeOfCondaIs`, kit checks 22 and 28. Not built (CONDA-8): the presets, the connection test's hint and the
+shadowing check.
 
 - **Presets** (R-REPO-062, Q-CONDA-13): `conda-forge` (**conda-forge**, `https://conda.anaconda.org/conda-forge/`, the default) and
   `bioconda` (**bioconda**, `https://conda.anaconda.org/bioconda/`); no `extraHosts`: the host serves the files itself [V-live]. Their
@@ -563,8 +579,9 @@ Status: **Not built** (package CONDA-8).
   passes. The hint (`ProbeHinter`): an `anaconda.org/<channel>` page URL is answered "this is the channel's web page; its channel URL is
   `https://conda.anaconda.org/<channel>/`"; a URL ending in a subdir "a channel URL ends before the subdir"; a URL of
   `repo.anaconda.com` names Anaconda's terms (Q-CONDA-13).
-- **The catalogue** (`Catalogue`): a remote's names are the names of its stored shard indexes, its versions of a name those of the name's
-  shards; a remote whose upstream has no shards lists the names of the stored classic index.
+- **The catalogue** (`Catalogue`, Q-CONDA-45): a remote's names are the names of the shard indexes of `noarch` and the six platforms
+  conda-forge builds for, its versions of a name those of the name's shards, newest first by conda's order; a subdir without shards is
+  read from its classic index. The search finds the names that hold the text; its hint is `condaIndex`.
 - **The shadowing check** (R-REPO-048) of a local publish asks a remote member whether its stored shard index (or classic index) names the
   name; it asks the upstream nothing.
 
@@ -821,7 +838,7 @@ no ecosystem of; the page's rows in [spec/README.md](../README.md). Made by the 
 `RemoteDocument.Open` in R-ARCH-008's contract (CONDA-1, made); R-REPO-002's refusal of a format's reserved keys (CONDA-2, made); R-MAL-007's row of a
 zip with zstd members (CONDA-3, made); R-ARCH-003's tree, R-API-079's row and R-MAL-016's row (CONDA-6, made; R-ARCH-005 lists the host's routes and none of a
 format's, so it has no row to add) and R-AUTHZ-034's row (CONDA-6, made); R-REPO-065's
-`NoProbe` row and R-REPO-066's preset repositories (CONDA-8); R-REPO-016's exception for a virtual Conda repository (CONDA-9); R-VULN-056's
+probe row (CONDA-7, made), R-CUR-007's hint `condaIndex` (CONDA-7, made) and R-REPO-066's preset repositories (CONDA-8); R-REPO-016's exception for a virtual Conda repository (CONDA-9); R-VULN-056's
 list of what a version declares and R-SIG-044's row (CONDA-11).
 
 ## Deferred
@@ -1369,6 +1386,138 @@ record and its name's shard written in that channel's commit, which `OnCommit` w
 
 **Choice:** (a). **Applied in the spec:** R-CONDA-001's descriptor table; H-4102.
 
+### Q-CONDA-39 · The remote's catalogue, its delivery rules and its probe land with its read path
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: the plan put the read path in CONDA-7 and the rules, the catalogue and the probe in CONDA-8. A format registered with the class
+`remote` runs the kit's checks 4, 22, 23, 24 and 28, which it cannot skip, and `TestR_REPO_065_*` asks every remote format for its probe.
+
+| Option | For | Against |
+|---|---|---|
+| (a) CONDA-7 builds the catalogue, the delivery rules and the probe with the read path; CONDA-8 keeps the presets, the connection test's hint, the shadowing check and the caller's filter (chosen) | The class registers with every check of the kit; the integration tests reach the read path | A larger package; a caller whose read depends on the name gets `404` until CONDA-8 (H-4104) |
+| (b) The read path unregistered until CONDA-8 | The plan's cut | Code no kit check and no integration test reaches |
+| (c) Skips of the kit's checks | Small | The kit refuses them for a registered class; a hole no other format has |
+
+**Choice:** (a). **Applied in the spec:** R-CONDA-001, R-CONDA-015 and R-CONDA-016's status; H-4104.
+
+### Q-CONDA-40 · A replica keeps the shard indexes it read and hands the gate's read to the fetch
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: an install reads one shard index and then many shards and files, each of which needs the index: a shard's name, a file's base
+and its record. The engine calls the format's gate (`BeforeArtifact`) with the request, and then, on the same replica, `UpstreamRequest`
+and `InspectFill` of the fetch the gate let through without it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A cache per replica of the indexes read, by repository, subdir and stored digest, and a registry by repository and path that hands the gate's read to the fetch, kept one hour and at most 10,000 entries (chosen) | One read of an index per replica and change; no change of the format contract | A fetch the gate did not precede on its replica reads nothing and stores its file unverified (Q-CONDA-41) |
+| (b) The gate's read in the request's context | No registry | The fetch does not run in the gate's context |
+| (c) The contract passes a format's value from the gate to the fetch | General | A change of the shared contract for one format |
+
+**Choice:** (a). **Applied in the spec:** R-CONDA-012, R-CONDA-014.
+
+```mermaid
+sequenceDiagram
+  participant C as client
+  participant G as gate (BeforeArtifact)
+  participant P as pending (repo, path)
+  participant F as fetch (UpstreamRequest, InspectFill)
+  C->>G: GET noarch/a-1.0-0.conda
+  G->>G: stored shard index → shard → record
+  G->>P: put base, owners, record
+  G-->>F: digests of the record
+  F->>P: get
+  F->>F: <base>a-1.0-0.conda, held to sha256 and size
+```
+
+### Q-CONDA-41 · A file no record names carries the property `conda.unverified`
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: R-CONDA-014 stores a file its upstream's indexes do not list and marks it (Q-CONDA-10, H-4042).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The item property `conda.unverified` = `true`, written at the fill; a fill without the gate's read is marked too (chosen) | Shown wherever an item's properties are, no new column; a doubt marks the file, never the reverse | A listed file that a background fill on another replica stored is marked |
+| (b) A column of `conda_records` | Queryable | A migration for a flag the properties carry |
+
+**Choice:** (a). **Applied in the spec:** R-CONDA-014.
+
+### Q-CONDA-42 · A shard is held to its hash and to the one name its index gives it
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects. Closes
+H-4056, which is removed.
+
+Context: an upstream's shard can hold records of another name than the one its index gives it; rattler drops such a record
+[V-doc] `gateway/sharded_subdir/mod.rs`, conda takes it [I], so through a virtual a remote member could add builds of a name the virtual
+takes from an earlier member.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The fill reads every record and refuses a shard with a record whose `name` or file name is another: `502 upstream_package_mismatch`, nothing stored; the catalogue holds a shard it reads the same way (chosen) | No stored or listed shard holds another package; the bytes stay the upstream's | A shard is read once at its fill, a few kilobytes |
+| (b) The foreign records dropped, the rest stored | The name's records reach the client | Bytes that do not hash to the name the index gives |
+| (c) Passed as it came | Nothing to read | H-4056 stays |
+
+**Choice:** (a). **Applied in the spec:** R-CONDA-012.
+
+### Q-CONDA-43 · A classic index that names a `base_url` is refused until the built index exists
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: R-CONDA-013 serves such an index as the built one of R-CONDA-018, which CONDA-9 builds.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `502` with the reason until CONDA-9 (chosen) | No client is sent past Quader to the upstream's base | A client without shards cannot read such a channel through Quader (H-4103) |
+| (b) Served as stored | Works | The client fetches the files from the base, past Quader's checks and rules |
+| (c) The base rewritten while the document is sent | Serves | A streaming rewrite CONDA-9's build replaces |
+
+**Choice:** (a). **Applied in the spec:** R-CONDA-013; H-4103.
+
+### Q-CONDA-44 · Under delivery rules a remote filters at the request
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: Q-CONDA-11 filters the shard index by name and stores a filtered shard; the classic index under rules is the built one, which
+CONDA-9 builds.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The filtered shard index and each filtered shard rendered at the request and kept in the rendition cache under the upstream document's digest and the rules' fingerprint, a filtered shard rendered again from the stored upstream shard when the cache dropped it; the classic index filtered while it is sent, kept for no one (chosen) | No item for bytes the remote derives; a change of the rules counts at the next request; nothing to remove when the rules change | A classic index under rules costs a pass over the stored document per request (H-4105) |
+| (b) A filtered shard stored as an item | Survives a restart | An item no upstream holds, to remove when the rules change |
+
+**Choice:** (a). **Applied in the spec:** R-CONDA-015; H-4105.
+
+### Q-CONDA-45 · The catalogue reads seven subdirs, and a probe is a `HEAD` of a package file
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: R-CUR-007's catalogue asks for a name's versions; a channel lists no subdirs. R-REPO-065 asks every remote format for its probe.
+The upstream search's hint is a code of a closed list (R-CUR-007); a Conda remote searches the indexes it read, which no existing code
+says.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `noarch` and the six platforms conda-forge builds for, each subdir's shards through the catalogue's upstream held to hash and name, a subdir without shards by a streaming scan of its classic index; the hint `condaIndex`; the probe a `HEAD` of a package file (chosen) | Seven index reads per lookup; one file a probe names is one download | A package built only for another subdir (`win-arm64`, `linux-armv7l`) is not found by the catalogue |
+| (b) Every subdir conda knows, 19 | Complete | 19 reads per lookup, most of them `404` |
+
+**Choice:** (a). The hint joins `discover.SearchHints` and the API's `searchHint` enum, an addition to the contract (`contract.txt`).
+**Applied in the spec:** R-CONDA-001, R-CONDA-016; R-CUR-007's table of codes; R-REPO-065's table of probes.
+
+### Q-CONDA-46 · A version the upstream dropped stays served by its file, and no index lists it
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: kit check 24 asks whether a remote's lists keep a version the remote holds after its upstream dropped it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The indexes are the upstream's; the stored file stays served by its path (chosen) | Every shard keeps the upstream's hash; nothing re-encoded | A client that resolves from the index does not find the version (H-4106) |
+| (b) The held records added to the name's shard | The index lists what the remote holds | A new hash per name and change; a shard rewritten per request |
+
+**Choice:** (a). **Applied in the spec:** R-CONDA-015; H-4106.
+
 ## What this does not cover
 
 ### H-4040 · A project with the key `t` cannot carry a channel conda reads
@@ -1386,7 +1535,7 @@ it real: old installers in a team.
 ### H-4042 · A remote stores a file its upstream's index does not list without checking it
 
 Component: the remote's fill (R-CONDA-014). Subject: a file outside the index, such as one conda-forge moved to its `broken` label.
-Dormant until CONDA-7 lands. Stored as its upstream sent it and marked. What makes it real: an upstream that serves bytes its index does
+Live with CONDA-7. Stored as its upstream sent it and marked `conda.unverified` (Q-CONDA-41). What makes it real: an upstream that serves bytes its index does
 not describe; a lock file's own `sha256` still catches it at the client.
 
 ### H-4043 · A local channel has no patch instructions
@@ -1472,18 +1621,10 @@ not see the file. What makes it real: a channel older than CEP-26 (H-4052); cond
 ### H-4055 · One record past 256 KiB fails the build of a classic index
 
 Component: the streaming reader of R-CONDA-007 (Q-CONDA-32). Subject: a member's index with one record larger than the reader's bound.
-Dormant until CONDA-7 and CONDA-9 read upstream indexes. The reader refuses the document, the build fails, and the old build stays served
-until the record is gone. What makes it real: an upstream record with a very long `depends`; conda-forge's noarch's largest is 4,959 bytes,
+Live with CONDA-7 for a remote's reads of its stored classic index (a file's record, the catalogue, the index under rules), which then
+fail; dormant for the build until CONDA-9. The reader refuses the document, the build fails, and the old build stays served until the
+record is gone. What makes it real: an upstream record with a very long `depends`; conda-forge's noarch's largest is 4,959 bytes,
 measured once on 2026-12-17.
-
-### H-4056 · A shard may list records of another package than its name
-
-Component: a remote's shards (R-CONDA-012) and the virtual's choice of a name's member (R-CONDA-017). Subject: an upstream whose shard
-for one name holds records whose `name` member is another. Dormant until CONDA-7 passes shards through. The shard is served by its hash
-as it came. rattler drops a record whose name is not the shard's [V-doc] `gateway/sharded_subdir/mod.rs`; conda's shard reader takes the
-records as they are [I], so through a virtual a remote member could add builds of a name the virtual takes from an earlier member. What
-makes it real: a hostile or broken upstream; `RecordFacts.Name` lets the fill compare each record's name with the shard's before it stores
-the shard.
 
 ### H-4058 · A repository without a later commit keeps its replaced shards
 
@@ -1517,3 +1658,27 @@ real: a shard row lost or written wrong outside a commit; the next commit of the
 Component: the descriptor's `NoCopy` (Q-CONDA-38). Subject: a user who copies a file from one channel to another, or promotes it. Live
 with CONDA-6. The copy is refused with the reason; the file is published to the target by `PUT` instead. What makes it real: a promotion
 flow from a staging channel to a release channel.
+
+### H-4103 · A channel whose classic index names a `base_url` is not served to a client without shards
+
+Component: the remote's classic index (R-CONDA-013, Q-CONDA-43). Subject: an upstream whose `repodata.json` names its files at another
+base (CEP-15), read by conda before 26.5.0. Live with CONDA-7. The remote answers `502` with the reason; a client that reads shards is not
+affected. What makes it real: a channel served from a CDN that writes `base_url` into its classic index; CONDA-9's built index serves it.
+
+### H-4104 · A caller whose read depends on the name gets `404` for a remote's indexes
+
+Component: the remote's indexes and shards (R-CONDA-015, Q-CONDA-39). Subject: a caller granted some names of a remote Conda repository,
+not the repository. Live with CONDA-7. The shard index, the classic index and the shards answer `404` for such a caller; its files by
+their paths are decided by the grant. What makes it real: name-scoped grants on a remote; CONDA-8 filters the indexes for the caller.
+
+### H-4105 · A remote with delivery rules filters its classic index for every request
+
+Component: the classic index under rules (R-CONDA-015, Q-CONDA-44). Subject: a remote of conda-forge's size with a delivery rule, read by
+clients without shards. Live with CONDA-7. Each request streams the stored document through the filter, seconds of CPU for linux-64 [I],
+and keeps nothing. What makes it real: rules on a large remote with conda before 26.5.0; CONDA-9's built index replaces it.
+
+### H-4106 · A version the upstream dropped is served by its file but listed in no index
+
+Component: the remote's indexes (R-CONDA-015, Q-CONDA-46). Subject: a file the remote stored before its upstream removed it from its
+indexes. Live with CONDA-7. A lock file's URL still installs it; conda, mamba and pixi resolving from the index do not find it. What makes it
+real: an upstream that removes builds, as conda-forge moves broken ones to a label.
