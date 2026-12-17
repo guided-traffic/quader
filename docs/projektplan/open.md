@@ -945,7 +945,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    Beside them UI-1 (no word beside a switch, Q-UI-2267; a visibility icon's tooltip says its level's meaning, Q-UI-2268), landed,
    and UI-2 (Upstream registries as cards where the table would stack, the owner's pick of option A on the design canvas; one hover unit for a
    stacked row), landed. UI-3, landed the same afternoon: every list that stacks shows its rows as cards side by side, in the shared data table
-   (the owner's option (a) the same day, after screenshots of Repositories, Projects and the project Upstream). The owner at 13:40:
+   (the owner's option (a) the same day, after screenshots of Repositories, Projects and the project Upstream). UI-4, landed in the evening: the
+   repository list stays a table down to about 945 px with the side bar, the size's meter under the size, and stacks as compact cards
+   with **Set up client** as an icon on the key's line (the owner's drafts C and B1 on the design canvas; the list of every project
+   keeps its cards below about 1,134 px, his "Option A"). UI-5 brings the icon and the compact card to the other repository lists. The owner at 13:40:
    "Die UI Fixes haben Vorrang. Versuche bitte sie zu bevorzugen": a UI fix takes the next free slot and lands before a format's
    package; CONDA-4's verification waits for a slot. Four format planners since about 12:40, one each for RPM, Alpine, Conda and Cargo (the owner: "Ja, RPM, Alpine,
    Conda, Cargo passt mir. Schreib den Plan dafür."; Opkg left the list because OpenWrt 25.12 moved to apk): all four planned the

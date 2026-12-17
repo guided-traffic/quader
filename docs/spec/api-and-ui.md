@@ -42977,11 +42977,12 @@ card's buttons are 40 px. **Applied in the spec:** R-UI-292, R-UI-174.
 
 ### Q-UI-2334 · The repository and the project hold 10 rem each
 
-Status: **Decided by the development agent on 2026-12-17** — it stands until the owner objects. Built:
+Status: **Decided by the owner on 2026-12-17** (package UI-4). Built:
 [repository-list.ts](../../web/src/app/features/repositories/repository-list.ts).
 
 Context: the brief asked that the list of every project be a table at 1,100 px with the side bar; its columns need 807 px at 10 rem and
-10 rem, and the region there is 773 px.
+10 rem, and the region there is 773 px. Shown the renders of option (a), with the list of every project as compact cards at 1,100 px, and
+asked whether that list may stack below about 1,134 px, the owner answered: "Option A".
 
 | Option | For | Against |
 |---|---|---|
