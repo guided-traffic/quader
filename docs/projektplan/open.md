@@ -944,7 +944,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    ([connection-test-plan.md](plans/connection-test-plan.md), R-UI-288): CT-1 landed first, CT-2 and CT-3 on it the same day.
    Beside them UI-1 (no word beside a switch, Q-UI-2267; a visibility icon's tooltip says its level's meaning, Q-UI-2268), landed,
    and UI-2 (Upstream registries as cards where the table would stack, the owner's pick of option A on the design canvas; one hover unit for a
-   stacked row), landed. UI-3 since about 13:45: every list that stacks shows its rows as cards side by side, in the shared data table
+   stacked row), landed. UI-3, landed the same afternoon: every list that stacks shows its rows as cards side by side, in the shared data table
    (the owner's option (a) the same day, after screenshots of Repositories, Projects and the project Upstream). The owner at 13:40:
    "Die UI Fixes haben Vorrang. Versuche bitte sie zu bevorzugen": a UI fix takes the next free slot and lands before a format's
    package; CONDA-4's verification waits for a slot. Four format planners since about 12:40, one each for RPM, Alpine, Conda and Cargo (the owner: "Ja, RPM, Alpine,
