@@ -76,12 +76,13 @@ with librepo 1.21.2 and rpm 6.1.0 with rpm-sequoia (Fedora 45), and zypper 1.14.
 ### R-RPM-001 · The format `rpm`, its classes and the repository address
 Priority: **P2** · Covers: PKG-RPM-001
 
-Built in part (2026-12-17, package RPM-4): [format.go](../../../internal/formats/rpm/format.go) (the descriptor of every class; the
-facts of a remote, `VersionCanon` among them, are declared once the class registers), the class `local`
+Built in part (2026-12-17, package RPM-4): [format.go](../../../internal/formats/rpm/format.go) (the descriptor of every class), the class `local`
 ([class_local.go](../../../internal/formats/rpm/class_local.go)), the data port
 [internal/formatdata/rpm](../../../internal/formatdata/rpm/store.go) and its registration in
 [all.go](../../../internal/formats/all/all.go); unit `TestR_RPM_001_Conformance` (the kit over the local class) and the rows of
-`internal/formats/all`. The classes `remote` and `virtual` and the presets come with RPM-6 and RPM-8.
+`internal/formats/all`. Built (2026-12-17, package RPM-6): the class `remote`
+([class_remote.go](../../../internal/formats/rpm/class_remote.go)) with the facts of a remote, `VersionCanon` among them; unit
+`TestR_RPM_001_Conformance` runs the kit over both classes. The presets' keys and probes come with RPM-7, the class `virtual` with RPM-8.
 
 Quader MUST offer the format `rpm` for all three repository classes. One format serves every distribution whose repositories carry
 `repodata/repomd.xml`: the RHEL family (Rocky Linux, AlmaLinux, CentOS Stream), Fedora, EPEL and openSUSE; its clients are `dnf`
@@ -150,10 +151,12 @@ Built in part (2026-12-17, package RPM-4): the grammar of a path (Q-RPM-41), the
 `TestR_RPM_002_PathsAndRoots`. Built (2026-12-17, package RPM-5): the change of the depth, checked in the transaction of the
 repository's update (`DepthChanged` of [depth.go](../../../internal/formatdata/rpm/depth.go), Q-RPM-45), and the retirement of the roots
 it left (`retireRoot` of [build.go](../../../internal/formatdata/rpm/build.go), Q-RPM-46); unit `TestR_RPM_002_ADepthChangeIsChecked`,
-integration `TestR_RPM_002_AChangeOfTheFolderDepth`.
+integration `TestR_RPM_002_AChangeOfTheFolderDepth`. Built (2026-12-17, package RPM-6): the dot files of a tree (Q-RPM-54).
 
 - **A path** is at most 16 directories and a file, at most 1,024 bytes; each segment 1 to 255 bytes of letters, digits and `._+~^-`,
   starting with a letter, a digit or `_` (Q-RPM-41). Any other path answers `404` `rpm_not_found` before anything is read.
+- **A dot file of a tree** (`.treeinfo`, `.discinfo`) is the one exception: a last segment of a dot and a valid segment, not ending in
+  `.rpm` and not below `repodata/` or `members/`, is a file of the route "any other path" (Q-RPM-54); a directory never starts with a dot.
 
 - **A root** is the directory that holds a `repodata/` folder. The setting `rpm.depth` of a local repository (`0` in the field, a
   number from 0 to 8; an advanced setting) says how many directory levels below the repository name a root: with `0` the repository
@@ -179,7 +182,8 @@ integration `TestR_RPM_002_AChangeOfTheFolderDepth`.
 Acceptance criteria:
 
 - Unit (`formats/rpm`, `TestR_RPM_002_PathsAndRoots`, `TestR_RPM_009_WhatAnUploadRefuses`): with depth 2,
-  `el10/x86_64/hello-1.0-1.noarch.rpm` and `el10/x86_64/sub/dir/world-1.0-1.noarch.rpm` lie in the root `el10/x86_64`;
+  `el10/x86_64/hello-1.0-1.noarch.rpm` and `el10/x86_64/sub/dir/world-1.0-1.noarch.rpm` lie in the root `el10/x86_64`; `.treeinfo` is
+  any other file, `10/.hidden/x`, `el10/repodata/.x` and `.rpm` are no path;
   `PUT el10/hello-1.0-1.noarch.rpm` answers `422` `rpm_path_depth`.
 - Unit (`formatdata/rpm`, `TestR_RPM_002_ADepthChangeIsChecked`; `rpm/repodata`, `TestR_RPM_002_RelocatePrimary`): a package above the
   new depth and two live packages of one `<NEVRA>` that would share a root refuse the change; a taken change moves live and trashed rows
@@ -581,8 +585,9 @@ Built in part (2026-12-17, package RPM-4): the routes of the local class in [rou
 errors of [errors.go](../../../internal/formats/rpm/errors.go); unit `TestR_RPM_014_ErrorsAreOneLineAndA401OffersBasic`, integration
 `rpmlocal`; the metadata and the attached documents (2026-12-17, package RPM-5, `serveGenerated` of
 [handlers.go](../../../internal/formats/rpm/handlers.go), [documents.go](../../../internal/formats/rpm/documents.go)). Until a root's
-first build its `repomd.xml`, `.asc` and metadata files answer `404`. The routes of a remote and a virtual (`members/`, any other path)
-come with RPM-6 and RPM-8.
+first build its `repomd.xml`, `.asc` and metadata files answer `404`. Built (2026-12-17, package RPM-6): the routes of a remote
+([remote_handlers.go](../../../internal/formats/rpm/remote_handlers.go)) and the route "any other path", which answers `404`
+`rpm_not_found` on a local repository; integration `rpmremote`. The routes of a virtual (`members/`, any other path) come with RPM-8.
 
 | Path below `<repo>` | Classes | Route kind | What |
 |---|---|---|---|
@@ -593,7 +598,7 @@ come with RPM-6 and RPM-8.
 | `<root>/comps.xml`, `modules.yaml`, `updateinfo.xml` | all; `PUT` and `DELETE` local | `Metadata`; `Upload`, `Delete` | the attached files (R-RPM-011, Q-RPM-44); `Cache-Control: private, no-cache` |
 | `members/<memberKey>/<path>` | virtual | `Download` | a member's package, by the member's path (R-RPM-019) |
 | `signing-key.asc` | all | `Computed` | local and virtual: the repository's keys; remote: `rpm.upstreamKeys`, `404` without |
-| any other path | remote, virtual | `Download` | a remote passes its upstream's file (a key file at the tree's top, `.treeinfo`, installer images); a virtual answers from its first member that has it |
+| any other path | all; `404` on a local | `Metadata` | a remote passes its upstream's file (a key file at the tree's top, `.treeinfo`, installer images); a virtual answers from its first member that has it |
 
 - `HEAD` is answered for every `GET`; `media.1/media`, which zypper asks first, answers `404` on a local and a virtual [V-run].
 - **Errors** are one line of `text/plain`; a `401` carries `WWW-Authenticate: Basic realm="quader"` (R-AUTH-002), which zypper needs
@@ -613,7 +618,23 @@ Acceptance criteria:
 ### R-RPM-015 · A remote passes an upstream tree through
 Priority: **P2** · Covers: PKG-RPM-014
 
-Not built (package RPM-6).
+Built (2026-12-17, package RPM-6): the adapter of [remote.go](../../../internal/formats/rpm/remote.go) and the reads of
+[remote_handlers.go](../../../internal/formats/rpm/remote_handlers.go); unit `TestR_RPM_015_ARemotePassesTheTreeThrough` and the kit's
+remote checks (`TestR_RPM_001_Conformance`), integration `TestR_RPM_015_R_RPM_016_R_RPM_017_ARemotePassesWhatItsKeysAndRowsVouchFor`.
+
+```mermaid
+flowchart LR
+  dnf["dnf, zypper"] -- "&lt;root&gt;/repodata/repomd.xml, .asc" --> snap["snapshot of the root<br/>(R-RPM-016, R-RPM-017)"]
+  snap -- "period 600 s" --> up["upstream tree"]
+  snap --> roots[("rpm_remote_roots")]
+  roots -- "repomd.xml changed" --> job["rpm-remote-parse"]
+  job -- "primary" --> up
+  job --> rows[("rpm_remote_packages")]
+  dnf -- "a package, a hashed metadata file" --> eng["remote engine:<br/>held to the row, the name, the snapshot"]
+  rows --> eng
+  eng --> up
+  rows --> cat["catalogue, shadowing"]
+```
 
 - **The URL** of a remote is the top of an upstream tree, for instance `https://dl.rockylinux.org/pub/rocky/`, and every path below
   the remote is the same path below that URL: `<remote>/10/BaseOS/x86_64/os/repodata/repomd.xml` is
@@ -634,26 +655,38 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-RPM-014
 
 Built in part (RPM-3: the readers `ReadRepoMD`, `ReadPrimary` and `Decompress` of [upstream.go](../../../internal/formats/rpm/repodata/upstream.go)
-and [stream.go](../../../internal/formats/rpm/repodata/stream.go), unit `TestR_RPM_016_*` and `FuzzR_RPM_016_ReadPrimary`); not built: the
-remote's snapshot, digests, job and rows (package RPM-6).
+and [stream.go](../../../internal/formats/rpm/repodata/stream.go), unit `TestR_RPM_016_*` and `FuzzR_RPM_016_ReadPrimary`). Built
+(2026-12-17, package RPM-6): the snapshot of [remote_snapshot.go](../../../internal/formats/rpm/remote_snapshot.go) (Q-RPM-55), the digests
+of `BeforeArtifact` and `PrepareFill` in [remote.go](../../../internal/formats/rpm/remote.go), the job of
+[remote_parse.go](../../../internal/formatdata/rpm/remote_parse.go) (Q-RPM-57) and its rows (migration `00306_rpm_remote.sql`), the record
+of a cached package of [remote_fill.go](../../../internal/formats/rpm/remote_fill.go) (Q-RPM-59) and the catalogue of
+[remote_catalogue.go](../../../internal/formats/rpm/remote_catalogue.go) (Q-RPM-60); unit `TestR_RPM_016_TheSnapshotAndTheDigests`,
+`TestR_RPM_016_ACachedPackageIsAVersion`, integration `rpmremote`.
 
 - **Periods** (Q-RPM-19): `repomd.xml` and its `.asc` are metadata of the remote's period (600 s); a metadata file whose name carries
   its SHA-256 and every package are immutable; any other file (a metadata file of an older upstream without hashes in its name, a key
   file, `.treeinfo`) is metadata of the period. Not found is remembered 300 s.
-- **One snapshot.** `repomd.xml` and its `.asc` are fetched and stored together; a metadata file a stored `repomd.xml` names is held to
-  the `checksum` it names (`502` `upstream_digest_mismatch` and nothing stored otherwise), whatever its name.
+- **One snapshot** (Q-RPM-55). `repomd.xml` and its `.asc` are fetched and stored together, as the root's row in `rpm_remote_roots`, and
+  served from it; a metadata file a stored `repomd.xml` names is held to the `checksum` it names, a hashed one also to its name's
+  SHA-256 (`502` `upstream_integrity_mismatch` and nothing stored otherwise, Q-RPM-56).
 - **The parse.** When a root's `repomd.xml` changes, a job (`rpm-remote-parse`, keyed `parse:<repository id>`) reads that root's
   `primary` once, streaming and bounded (R-RPM-003's string bounds; 2,000,000 packages per root, 4 GiB decompressed, a token 256 KiB,
   a package element 64 MiB; Q-RPM-38), into rows: name, `<EVR>`, arch,
   `location href`, size and SHA-256 of each package. The rows serve the package lists and pages, the shadowing check, the advisories
-  and the digest check of a package's fill: a package the rows name is held to their SHA-256 (`502` otherwise); one they do not name
-  yet is stored and checked by the parse that names it. `filelists` and `other` are passed through and not parsed.
+  and the digest check of a package's fill: a package the rows name is held to their checksum (SHA-1, SHA-256 or SHA-512; `502`
+  `upstream_integrity_mismatch` otherwise); one they do not name yet is stored, and the parse that names it removes it when its SHA-256
+  differs (H-4120). The parse fetches `primary` through the remote, so it is held to its name and the snapshot; the rows of a root change
+  in one transaction (Q-RPM-57). `filelists` and `other` are passed through and not parsed.
+- **A cached package is a version** of its package (Q-RPM-59): the `<EVR>` the rows name for its path, else the one its file name says.
 - **Cost** [I]: Fedora 43's `Everything` tree lists 77,664 packages in a `primary` of 191 MB uncompressed, 16 MB as zstd [V-live]; its
   parse reads those 16 MB once per change of the tree and writes 77,664 rows of about 150 bytes.
-- The catalogue of a remote (the package list before anything is cached, PKG-RPM-014) is those rows.
+- The catalogue of a remote (the package list before anything is cached, PKG-RPM-014) is those rows, the newest `<EVR>` first; its search
+  finds the names that hold every word asked (Q-RPM-60).
 
 Acceptance criteria:
 
+- Unit (`formats/rpm`, `TestR_RPM_016_*`): a hashed metadata file is held to its name and the snapshot, a package to its row; a stored
+  package becomes the row's version, and goes with its file.
 - Integration `rpmremote`: a package whose bytes differ from the SHA-256 `primary` names answers `502` and is not stored; a changed
   `repomd.xml` at the stub is served after the period and parsed once; the remote's package list shows the stub's packages before any
   was fetched.
@@ -661,20 +694,23 @@ Acceptance criteria:
 ### R-RPM-017 · Remote: the upstream's metadata signature
 Priority: **P2** · Covers: quader-only
 
-Not built (package RPM-6).
+Built (2026-12-17, package RPM-6): the check of [remote_snapshot.go](../../../internal/formats/rpm/remote_snapshot.go) and
+`signing-key.asc` of [remote_handlers.go](../../../internal/formats/rpm/remote_handlers.go); unit `TestR_RPM_017_TheUpstreamKeysDecide`,
+integration `rpmremote`. The presets' keys come with RPM-7.
 
 - **`rpm.upstreamKeys`** of a remote holds the OpenPGP keys that sign its upstream's `repomd.xml` (armoured, at most 64 KiB, a details
   setting). With keys set, a fetched `repomd.xml` is stored only with a `repomd.xml.asc` that one of them verifies; a missing or failing
-  signature keeps the previously stored pair (served, marked stale in the remote's state) or, with none stored, answers `502`
-  `upstream_signature_invalid` (Q-RPM-20).
+  signature keeps the previously stored pair (served; the refusal and the key it names are recorded with the root, H-4018) or, with none
+  stored, answers `502` `rpm_upstream_signature_invalid` (Q-RPM-20, Q-RPM-56). A change of the keys checks the stored pair again before it
+  is served.
 - **Presets carry them** (Q-REPO-379's rule): the release keys of Rocky Linux, AlmaLinux, CentOS Stream and openSUSE as the
   distributions publish them at the time of Quader's release [V-live for Rocky Linux 9 and 10, AlmaLinux 9 and 10, openSUSE Leap 16;
   I for the others]. Fedora and EPEL sign no metadata [V-live: no `repomd.xml.asc`], so their presets carry none and their remotes trust
   TLS (H-4001).
 - `signing-key.asc` of a remote serves `rpm.upstreamKeys`, so a client's setup takes the distribution's keys from the same place as a
   local's (R-RPM-025).
-- A key the upstream adds later (a new release's key) is added to the setting by an administrator; the remote's state names the key
-  that a refused signature was made by.
+- A key the upstream adds later (a new release's key) is added to the setting by an administrator; the refusal names the fingerprint the
+  refused signature claims (in the `502`'s detail, and recorded with the root).
 
 Acceptance criteria:
 
@@ -684,7 +720,10 @@ Acceptance criteria:
 ### R-RPM-018 · Remote: presets, the connection test, the probe, shadowing
 Priority: **P2** · Covers: quader-only
 
-Not built (package RPM-7).
+Built in part (2026-12-17, package RPM-6): the shadowing lookup, `ServesName` of
+[remote_catalogue.go](../../../internal/formats/rpm/remote_catalogue.go) (Q-RPM-58); unit
+`TestR_RPM_018_TheShadowingLookupReadsTheVirtualsRoots`. The presets' keys and probes, the connection test's stage and the hint come with
+RPM-7.
 
 The presets (R-REPO-062; Q-RPM-23), each a tree whose `baseurl`s the setup knows (R-RPM-025), with the file its probe reads:
 
@@ -705,7 +744,9 @@ Every probe answered `200` on 2026-12-17 [V-live]. `download.opensuse.org` redir
 - **The hint** (`ProbeHinter`): a URL that is itself a root (it serves `repodata/repomd.xml`) is accepted and the hint says that this
   remote serves that one repository; a URL that serves an HTML page and no `repodata/` gets the sentence that an RPM remote wants the
   top of a tree or a root.
-- **Shadowing** (R-REPO-048): a name a local member of a virtual holds is looked up in a remote's parsed rows.
+- **Shadowing** (R-REPO-048): a name a local member of a virtual holds is looked up in a remote's parsed rows of the roots the
+  virtual's `rpm.paths` names (Q-RPM-58); with no paths the remote serves no name, and a root not parsed yet answers "not known" and
+  makes the parse job fetch it.
 
 Acceptance criteria:
 
@@ -1028,7 +1069,7 @@ By the owner's rule "Tests stay runnable", each behaviour once, at the cheapest 
 |---|---|---|---|
 | Unit and kit | the reader and its fuzz seeds, `rpmver`, the renderer against `createrepo_c`'s goldens, the frames, the merge of R-RPM-020, the snippets, the presets, the advisory keys, the signature extractor; the kit's checks | two fixture packages of about 7 KB built by `rpmbuild`, goldens of a few KB, packages of a few hundred bytes written by the test writer `rpmtest` | about 8 package seconds |
 | Integration `rpmlocal` | R-RPM-002, R-RPM-005 to R-RPM-014, R-RPM-028 to R-RPM-030 | `rpmtest` packages of a few hundred bytes; fifty for the parallel case | about 12 |
-| Integration `rpmremote` | R-RPM-015 to R-RPM-018 | the counting stub `test/rpmstub`, a signed tree of three tiny packages | about 8 |
+| Integration `rpmremote` | R-RPM-015 to R-RPM-017 | the counting stub `test/rpmstub`, a signed tree of three tiny packages (5.8 KB with its metadata) | about 10 (6.7 to 16.2 measured on four local runs, RPM-6) |
 | Integration `rpmvirtual` | R-RPM-019 to R-RPM-022 | the same | about 6 |
 | e2e `e2e (rpm)` | four cases, one per thing a client does differently | three client images, two packages of a few KB | the step about 90 s; the leg about 10 runner-minutes |
 
@@ -1050,7 +1091,8 @@ that build RPM: Debian's requirements of keys and index state (R-DEB-014 to R-DE
 `…/deb/signing-keys` and `…/deb/index` (RPM-1, RPM-2); R-VULN-003's and R-VULN-009's rows and the default of
 `vulnerabilities.matching.public_upstreams` (RPM-9); R-MAL-016's and R-SIG-044's rows, R-OPS-049's row, R-EP-018's formats (RPM-9,
 RPM-10); bastion.md's section for RPM, R-BAS-141 (made by RPM-5, with the signed metadata it describes; RPM-4 declared the format's
-facts, R-RPM-031).
+facts, R-RPM-031); remote-curation.md's row of the search hint `condaIndex` and the error catalogue's `rpm_upstream_signature_invalid`
+(RPM-6, Q-RPM-56, Q-RPM-60).
 
 ## Deferred
 
@@ -1812,6 +1854,116 @@ header anyway; the verdict comes later from the worker.
 
 **Choice:** (a). **Applied in the spec:** R-RPM-001's table, R-RPM-030.
 
+### Q-RPM-54 · A dot file of a tree is a file of the route "any other path"
+
+Status: **Decided by the development agent** on 2026-12-17 while building RPM-6 — selected from the options below; it stands until the
+owner objects.
+
+Context: R-RPM-014 lets a remote pass `.treeinfo` and the other files of a tree, but the grammar of Q-RPM-41 starts every segment with a
+letter, a digit or `_`, so `.treeinfo` was no path.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A last segment of a dot and a valid segment, not ending in `.rpm`, not below `repodata/` or `members/`, is any other file (chosen) | Installers read `.treeinfo` and `.discinfo` [I]; no directory and no generated path can be hidden | A local repository answers `404` for them as for any other unknown file |
+| (b) Allow a leading dot in every segment | One rule | Hidden directories and `repodata/.x` become paths; `..` needs its own refusal |
+| (c) Keep the grammar | Nothing changes | A remote cannot serve the file an installer reads first |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-002, R-RPM-014.
+
+### Q-RPM-55 · A root's snapshot is a row of the remote's own table, served from it
+
+Status: **Decided by the development agent** on 2026-12-17 while building RPM-6 — selected from the options below; it stands until the
+owner objects.
+
+Context: R-RPM-016 asks for `repomd.xml` and its `.asc` as one snapshot, and R-RPM-017 for a refused pair that never replaces a verified
+one. The remote engine keeps each file as a document of its own, refreshed on its own.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Both files fetched through the engine, verified, and stored together in `rpm_remote_roots` with their SHA-256, the keys' SHA-256 and the signer; the row is what is served; `upstream_repository_purge` deletes it (chosen) | A client never gets a `repomd.xml` with another root's signature; a refused pair leaves the stored one served; the parse and the digests read the same bytes | Both files of every root a remote served are stored twice, as documents and in the row (a few KB each) |
+| (b) Serve the engine's documents and check the signature on each refresh | No table | The two documents refresh apart and can pair a new file with an old signature; nothing keeps the last verified pair |
+| (c) Write the remote's roots into `rpm_roots` | One table of roots | That table is a local's builds and generations; a remote has neither |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-016, R-RPM-017.
+
+### Q-RPM-56 · A refused signature is `rpm_upstream_signature_invalid`, a refused digest `upstream_integrity_mismatch`
+
+Status: **Decided by the development agent** on 2026-12-17 while building RPM-6 — selected from the options below; it stands until the
+owner objects.
+
+Context: R-RPM-016 and R-RPM-017 named the codes `upstream_digest_mismatch` and `upstream_signature_invalid`, which the catalogue of
+codes does not hold.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The platform's `upstream_integrity_mismatch` for a digest, as every format's remote answers it, and a format code `rpm_upstream_signature_invalid` beside Debian's and Alpine's (chosen) | A client and a dashboard see the digest check of every format as one code; the signature code says which setting to change | Three formats with three codes for one kind of refusal |
+| (b) The codes as the spec named them, new in the catalogue | Short names | A second code for the platform's digest check; a platform code for one format's setting |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-016, R-RPM-017.
+
+### Q-RPM-57 · The parse fetches `primary` through the remote and changes a root's rows in one transaction
+
+Status: **Decided by the development agent** on 2026-12-17 while building RPM-6 — selected from the options below; it stands until the
+owner objects.
+
+Context: Q-RPM-21 decided the job; how it reads the file, what a half-written root is and what happens to a package stored before its row
+were open.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `primary` through the remote engine as an artifact (held to its name and the snapshot, cached), the rows replaced in one transaction that fails when the snapshot changed meanwhile, then every stored package whose SHA-256 the new rows contradict removed (chosen) | A reader sees the rows of one `repomd.xml` or of the one before; a wrong package stored before its row goes at the next parse | A root of 77,664 packages holds one transaction for its rows [I]; a package of a SHA-1 or SHA-512 row is not checked after the fact (H-4120) |
+| (b) A plain HTTP fetch outside the engine | Simpler | A second path to the upstream without the engine's policy, proxy, circuit and cache |
+| (c) Rows written in batches of their own transactions | Short transactions | A reader sees half a root |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-016.
+
+### Q-RPM-58 · The shadowing lookup reads the roots a virtual's `rpm.paths` names
+
+Status: **Decided by the development agent** on 2026-12-17 while building RPM-6 — selected from the options below; it stands until the
+owner objects.
+
+Context: R-REPO-048 asks a remote member whether it serves a name; an RPM remote's tree has roots of every release and architecture, and
+only the virtual's `rpm.paths` says which of them it serves (R-RPM-019).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The rows of the roots `rpm.paths` names; no paths, no name served; a root not parsed or not stored answers "not known" and makes the job fetch and parse it (chosen) | A name of a release the virtual does not serve does not shadow a local's package; the lookup reads rows, never the upstream | Until the job ran the check says "not known"; a path the upstream lacks stays unknown (open in RPM-8) |
+| (b) The rows of every root the remote holds | No setting read | A name in any release shadows a local package of a release the virtual never serves |
+| (c) Fetch and parse on the lookup's path | Answers at once | A request waits for a parse of 16 MB |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-018.
+
+### Q-RPM-59 · A cached package is a version: the `<EVR>` of its row, else of its file name
+
+Status: **Decided by the development agent** on 2026-12-17 while building RPM-6 — selected from the options below; it stands until the
+owner objects.
+
+Context: R-API-081 lists what a remote cached as versions of packages; an RPM file's name is a convention, its row is what the upstream
+says.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The name and `<EVR>` of the row at the path, else what the file name says; a file neither names is stored without a version; the version goes with its lead file (chosen) | The list shows what dnf installs; no header is read on the client's path | A package fetched before its row is named by its file name |
+| (b) Read the package's header at the fill | Exact | A read of every fill on the client's path |
+| (c) No versions for a remote | Nothing to keep | A remote lists nothing it cached |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-016.
+
+### Q-RPM-60 · The catalogue is the parsed rows; its search hint is the one of a read index
+
+Status: **Decided by the development agent** on 2026-12-17 while building RPM-6 — selected from the options below; it stands until the
+owner objects.
+
+Context: R-CUR-007 lets a remote list and search its upstream; R-RPM-016 says the rows are the catalogue. The screen's hint is a value of
+a closed list in the API.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Names and versions from the rows of every root held, the newest `<EVR>` first; the hint `condaIndex`, "a word of a package's name, over the indexes Quader read" (chosen) | No change to the API's list and the screens' words; the sentence is true of RPM | The hint's example names a Conda package |
+| (b) A new hint `rpmIndex` | An example dnf users know | A change of the API, the generated client and the translations for one sentence |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-016.
+
 ## What this does not cover
 
 ### H-4000 · A client whose key file is older than the promotion fails until it fetches the key
@@ -1869,7 +2021,7 @@ small.
 
 Component: R-RPM-017. Subject: a remote whose upstream keeps serving an old signed `repomd.xml`. RPM metadata carry no expiry, unlike
 Debian's `Valid-Until`, so neither the remote nor the client notices a frozen upstream. What makes it real: an upstream host that stops
-syncing; the remote's state shows the `revision`'s age.
+syncing; the root's row keeps the `revision`, which no screen shows yet (H-4018).
 
 ### H-4011 · A change of the folder depth is taken without its check
 
@@ -1921,3 +2073,25 @@ Component: the build (R-RPM-012). Subject: a root of many packages. A build read
 them to the publication port in memory: about 15 MB for 10,000 packages and 150 MB for 100,000 [I], beside the replica's other work.
 Live since RPM-5. Not measured. What makes it real: a root of 100,000 packages on a replica with a tight memory limit; roots by release
 and architecture keep each small (H-4008).
+
+### H-4018 · A remote's refused metadata are recorded but shown nowhere
+
+Component: the remote's signature check (R-RPM-017, Q-RPM-55). Subject: a remote with `rpm.upstreamKeys` whose upstream signs a new
+`repomd.xml` with a key the setting lacks. The remote keeps serving the stored pair and records the refusal and the key it names with
+the root; no API and no screen shows that row, so an administrator learns of it only from a client's `502` on a root with no stored pair
+or from packages that stop being updated. Live since RPM-6. What makes it real: a distribution's new release key before an
+administrator adds it. The index state (R-API-090) answers for local and virtual repositories only.
+
+### H-4019 · A file of a tree above the metadata bound cannot be fetched
+
+Component: the remote (R-RPM-015, Q-RPM-19). Subject: a file of the route "any other path" (an installer image of `images/`, an ISO).
+It is a document of the remote's period, bounded as a metadata document, and a larger one fails. Live since RPM-6. What makes it real:
+an installation that boots hosts from a remote's tree; dnf and zypper themselves read no such file.
+
+### H-4120 · A package is held to its row only once a parse names it
+
+Component: the digests (R-RPM-016, Q-RPM-57). Subject: a package fetched through a remote before the parse of its root wrote its row,
+or one whose row names it by SHA-1 or SHA-512. The first is stored unchecked until the parse removes it when its SHA-256 differs; the
+second is checked at the fill but not after a later parse. Live since RPM-6. What makes it real: a client that reads a root's
+`primary` and a package within the first seconds of a new `repomd.xml`, against a forged upstream; the client's own check of the
+package's checksum against `primary` refuses it.

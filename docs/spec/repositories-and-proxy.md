@@ -5365,6 +5365,7 @@ the same. Every format with the classes remote and virtual answers its probes th
 | Terraform | `HEAD` of a provider zip (*file*) | that platform's zip ([formats/terraform.md](formats/terraform.md) R-TF-016, [Q-TF-43](formats/terraform.md#q-tf-43--the-probe-of-the-mirror-is-a-head-of-a-zip)) | the version document names every platform and is read before every install: no probe |
 | Conda | `HEAD` of a package file (*file*) | the file ([formats/conda.md](formats/conda.md) R-CONDA-016, Q-CONDA-45) | conda, mamba and pixi read the indexes and the shards, then fetch the file themselves |
 | Cargo | `HEAD` of a `.crate` | the `.crate` ([formats/cargo.md](formats/cargo.md) R-CARGO-018) | `cargo build` reads the index files, which name every version, and fetches the `.crate` itself: an index file is no probe |
+| RPM | `HEAD` of a package file | the package file ([formats/rpm.md](formats/rpm.md) R-RPM-015) | dnf, yum and zypper read the metadata of whole roots and fetch the files themselves; a `HEAD` of `repomd.xml` is none |
 
 **The decision**, taken on the probe's request when it was answered, in this order; the first that refuses starts nothing and the
 probe's answer is the one it would have been ([Q-REPO-362](#q-repo-362--the-decision-on-a-probe-runs-after-the-answer-on-the-probes-replica)):

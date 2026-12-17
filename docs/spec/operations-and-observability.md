@@ -1047,6 +1047,7 @@ this table before it lands:
 | Maven | `DownloadUnitVersion` | a version's POM, JAR and sources one caller fetches at once, a snapshot build's under its snapshot version (formats/maven.md Q-MVN-24); the documents and the upstream's checksum files are metadata | the row's run (the version's POM and the files it names, formats/maven.md Q-MVN-34) | the same of each version a pass keeps (formats/maven.md R-MVN-015) |
 | apk | `DownloadUnitVersion` | one package file of a version in one architecture directory (formats/alpine.md R-APK-015); the indexes are metadata | the row's run (the version's file in each directory whose index lists it) | the same (formats/alpine.md R-APK-017) |
 | Cargo | `DownloadUnitVersion` | a version's `.crate` (formats/cargo.md R-CARGO-017); the index files and `config.json` are metadata | the row's run (the version's `.crate`) | the version's `.crate` (formats/cargo.md R-CARGO-018) |
+| RPM | `DownloadUnitVersion` | the package files of one version one caller fetches at once, its architectures (formats/rpm.md R-RPM-001); `repomd.xml`, its signature and the metadata files are metadata | the row's run (the package file a probe named) | — (no mirror mode) |
 | the vulnerability database | (OCI) | — | — | the database task's run (origin `scanner_database`), one unit named as its image and tag |
 
 **The key of a unit.** At its begin the engine gives every file the key of its unit (`proxy.DownloadStart.Unit`), and the tracker of the

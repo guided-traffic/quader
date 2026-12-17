@@ -19108,10 +19108,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-51 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+58 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 51 questions</summary>
+<summary>Q-RPM: 58 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19166,6 +19166,13 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-51](spec/formats/rpm.md#q-rpm-51--each-distinct-packet-of-rsaheader-dsaheader-and-openpgp-is-one-signature) | Each distinct packet of RSAHEADER, DSAHEADER and OPENPGP is one signature | Decided by the development agent on 2026-12-17 while building RPM-10 | (a) The packets of `RSAHEADER`, `DSAHEADER` and every `OPENPGP` value decoded from base64, a packet in two tags once, at most 16 | — |
 | [Q-RPM-52](spec/formats/rpm.md#q-rpm-52--the-header-and-payload-signatures-of-rpm-before-414-are-not-read) | The header-and-payload signatures of rpm before 4.14 are not read | Decided by the development agent on 2026-12-17 while building RPM-10 | (a) Only the header signatures; a header without a payload digest is `unsupported`, `version_unsupported` | — |
 | [Q-RPM-53](spec/formats/rpm.md#q-rpm-53--rpmsignaturekey-names-the-fingerprints-the-signatures-claim) | `rpm.signatureKey` names the fingerprints the signatures claim | Decided by the development agent on 2026-12-17 while building RPM-10 | (a) The issuer fingerprints of the header signatures, lower-case hex as `rpm -K` prints them, joined by commas, set at the upload | — |
+| [Q-RPM-54](spec/formats/rpm.md#q-rpm-54--a-dot-file-of-a-tree-is-a-file-of-the-route-any-other-path) | A dot file of a tree is a file of the route "any other path" | Decided by the development agent on 2026-12-17 while building RPM-6 | (a) A last segment of a dot and a valid segment, not ending in `.rpm`, not below `repodata/` or `members/`, is any other file | — |
+| [Q-RPM-55](spec/formats/rpm.md#q-rpm-55--a-roots-snapshot-is-a-row-of-the-remotes-own-table-served-from-it) | A root's snapshot is a row of the remote's own table, served from it | Decided by the development agent on 2026-12-17 while building RPM-6 | (a) Both files fetched through the engine, verified, and stored together in `rpm_remote_roots` with their SHA-256, the keys' SHA-256 and the signer; the row is what is served; `upstream_repository_purge` deletes it | — |
+| [Q-RPM-56](spec/formats/rpm.md#q-rpm-56--a-refused-signature-is-rpm_upstream_signature_invalid-a-refused-digest-upstream_integrity_mismatch) | A refused signature is `rpm_upstream_signature_invalid`, a refused digest `upstream_integrity_mismatch` | Decided by the development agent on 2026-12-17 while building RPM-6 | (a) The platform's `upstream_integrity_mismatch` for a digest, as every format's remote answers it, and a format code `rpm_upstream_signature_invalid` beside Debian's and Alpine's | — |
+| [Q-RPM-57](spec/formats/rpm.md#q-rpm-57--the-parse-fetches-primary-through-the-remote-and-changes-a-roots-rows-in-one-transaction) | The parse fetches `primary` through the remote and changes a root's rows in one transaction | Decided by the development agent on 2026-12-17 while building RPM-6 | (a) `primary` through the remote engine as an artifact (held to its name and the snapshot, cached), the rows replaced in one transaction that fails when the snapshot changed meanwhile, then every stored package whose SHA-256 the new rows contradict removed | — |
+| [Q-RPM-58](spec/formats/rpm.md#q-rpm-58--the-shadowing-lookup-reads-the-roots-a-virtuals-rpmpaths-names) | The shadowing lookup reads the roots a virtual's `rpm.paths` names | Decided by the development agent on 2026-12-17 while building RPM-6 | (a) The rows of the roots `rpm.paths` names; no paths, no name served; a root not parsed or not stored answers "not known" and makes the job fetch and parse it | — |
+| [Q-RPM-59](spec/formats/rpm.md#q-rpm-59--a-cached-package-is-a-version-the--of-its-row-else-of-its-file-name) | A cached package is a version: the `<EVR>` of its row, else of its file name | Decided by the development agent on 2026-12-17 while building RPM-6 | (a) The name and `<EVR>` of the row at the path, else what the file name says; a file neither names is stored without a version; the version goes with its lead file | — |
+| [Q-RPM-60](spec/formats/rpm.md#q-rpm-60--the-catalogue-is-the-parsed-rows-its-search-hint-is-the-one-of-a-read-index) | The catalogue is the parsed rows; its search hint is the one of a read index | Decided by the development agent on 2026-12-17 while building RPM-6 | (a) Names and versions from the rows of every root held, the newest `<EVR>` first; the hint `condaIndex`, "a word of a package's name, over the indexes Quader read" | — |
 
 </details>
 

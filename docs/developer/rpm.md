@@ -3,9 +3,10 @@
 The format `rpm` ([formats/rpm.md](../spec/formats/rpm.md)) is registered with its class `local` (package RPM-4 of
 [rpm-plan.md](../projektplan/plans/rpm-plan.md)): the descriptor of every class, the routes, the upload by `PUT`, the tables
 `rpm_packages` and `rpm_roots` and their data port, delete and restore, and the key files; the signed metadata of every root, the
-attached documents and the change of the folder depth (RPM-5); package signatures (RPM-10, [below](#package-signatures)). The remote
-and the virtual class (RPM-6 to RPM-8), advisories and exposure (RPM-9) and the screens and setup (RPM-11) are not built. Below the
-format lie its rule libraries (RPM-3).
+attached documents and the change of the folder depth (RPM-5); package signatures (RPM-10, [below](#package-signatures)); the class
+`remote` with its snapshot, its parse and its catalogue (RPM-6, [below](#the-remote)). The presets' keys and the connection test's stage
+(RPM-7), the virtual class (RPM-8), advisories and exposure (RPM-9) and the screens and setup (RPM-11) are not built. Below the format lie
+its rule libraries (RPM-3).
 
 
 ## The format
@@ -28,9 +29,9 @@ flowchart LR
 
 | File | Responsibility |
 |---|---|
-| [format.go](../../internal/formats/rpm/format.go) | The descriptor of every class (R-RPM-001): the facts of a remote, `VersionCanon` among them, are declared once its class registers; `Inspect` for the platform's checks; `versionCanon` |
+| [format.go](../../internal/formats/rpm/format.go) | The descriptor of every class (R-RPM-001): the facts of a remote, `VersionCanon` and the probe (a `HEAD` of a package file) among them; `Inspect` for the platform's checks; `versionCanon` |
 | [class_local.go](../../internal/formats/rpm/class_local.go), [settings.go](../../internal/formats/rpm/settings.go), [settings.schema.json](../../internal/formats/rpm/settings.schema.json) | The class `local`; the member `rpm` of a repository document (`depth`, `upstreamKeys`, `paths`) |
-| [paths.go](../../internal/formats/rpm/paths.go) | The grammar of a path (Q-RPM-41), the kinds of path, the root at the folder depth, rpm's file name of a package (Q-RPM-42) |
+| [paths.go](../../internal/formats/rpm/paths.go) | The grammar of a path (Q-RPM-41) and the dot files of a tree (Q-RPM-54), the kinds of path, the root at the folder depth, rpm's file name of a package (Q-RPM-42) |
 | [routes.go](../../internal/formats/rpm/routes.go) | The route table of every class, `Match` (`404 rpm_not_found` outside the grammar), `Classify` (the package and `<version>-<release>` a canonical file name names) |
 | [handlers.go](../../internal/formats/rpm/handlers.go) | The reads: a package as stored, the key files from the custody (`signing-key.asc`, `repomd.xml.key`), the published metadata (`serveGenerated`: `repomd.xml` and `.asc` `no-cache`, a content-addressed file `immutable`); the route's `DELETE` |
 | [documents.go](../../internal/formats/rpm/documents.go) | The attached documents (R-RPM-011): `GET`/`HEAD` with the SHA-256 as `ETag`, `PUT` checked by `CheckAttached`, `DELETE`; `sameDepth`, the refusal of a write a change of the depth overtook (Q-RPM-45) |
@@ -82,6 +83,47 @@ new depth. A `FOR SHARE` there deadlocked fifty parallel uploads with the auto-c
 **Versions.** A version is the `<EVR>` (R-RPM-004); `Classify` names the version `<version>-<release>` of the file name, which has no
 epoch, and the row and the version screens carry the `<EVR>` with it.
 
+## The remote
+
+A remote passes its upstream's tree through byte for byte (R-RPM-015, Q-RPM-18); the remote engine fetches, stores and refreshes, and the
+format decides what a file is held to.
+
+```mermaid
+flowchart LR
+  c["GET &lt;root&gt;/repodata/repomd.xml<br/>or .asc"] --> snap["snapshot: both through the engine,<br/>verified with rpm.upstreamKeys"]
+  snap -- "a new pair verifies" --> rr[("rpm_remote_roots<br/>repomd, signature, signer")]
+  snap -- "refused" --> rr
+  rr -- "served: the stored pair" --> c
+  rr -- "repomd changed:<br/>rpm-remote-parse" --> parse["RemoteParse.Run: primary<br/>through the engine, in one transaction"]
+  parse --> rows[("rpm_remote_packages<br/>name, EVR, arch, checksum")]
+  parse -- "stored package differs" --> rm["removed (items.RemoveIn)"]
+  p["GET &lt;path&gt;.rpm"] -- "BeforeArtifact:<br/>the row's checksum" --> eng["remote engine:<br/>502 on a mismatch"]
+  rows --> p
+  rows --> cat["catalogue, shadowing lookup"]
+  eng -- "fill" --> fill["commitFill: the row's EVR<br/>as the version"]
+```
+
+| File | Responsibility |
+|---|---|
+| [class_remote.go](../../internal/formats/rpm/class_remote.go), [remote.go](../../internal/formats/rpm/remote.go) | The adapter: the same path upstream, the digests a file is held to (`BeforeArtifact`: a hashed metadata file its name's SHA-256 and the snapshot's checksum, a package its row's), `PrepareFill` for an unhashed metadata file, `DropDocumentRows` for the cache cleanup |
+| [remote_snapshot.go](../../internal/formats/rpm/remote_snapshot.go) | The root's pair (Q-RPM-55): fetched through the engine in its period, verified, stored with both bytes; a refused pair keeps the stored one and records why; `FetchRoot` and `ReadRootFile` for the job |
+| [remote_handlers.go](../../internal/formats/rpm/remote_handlers.go) | The reads of a remote: the snapshot, an artifact (a package, a hashed metadata file), a document of the period (`.treeinfo`, a key file, Q-RPM-54), `signing-key.asc` from `rpm.upstreamKeys` |
+| [remote_fill.go](../../internal/formats/rpm/remote_fill.go) | A cached package becomes the version its row names (Q-RPM-59); the version goes with its lead file |
+| [remote_catalogue.go](../../internal/formats/rpm/remote_catalogue.go) | `Bind`, the catalogue over the rows (Q-RPM-60) and `ServesName`, the shadowing lookup in a virtual's `rpm.paths` (Q-RPM-58) |
+| [formatdata/rpm/remote.go](../../internal/formatdata/rpm/remote.go), [remote_parse.go](../../internal/formatdata/rpm/remote_parse.go) | The statements of [rpm_remote.sql](../../internal/meta/postgres/queries/rpm_remote.sql); the job `rpm-remote-parse` (key `parse:<repository id>`, the indexer's `Remote`), `PurgeRemoteCaches` for a restore without the remote caches |
+| [app/wire_rpm_index.go](../../internal/app/wire_rpm_index.go) | The job's runtime: the background upstream, the format's `FetchRoot` and `ReadRootFile`, the item store that removes a refused package |
+
+**The tables** ([00306_rpm_remote.sql](../../internal/meta/postgres/migrations/00306_rpm_remote.sql)). `rpm_remote_roots` holds one row per
+root a remote served: `repomd.xml` and its signature with their SHA-256, the SHA-256 of the keys that verified them and the signer, the
+`revision`, the time of the fetch, the `repomd.xml` the rows were parsed of, and the last refusal. `rpm_remote_packages` holds a root's
+packages, keyed by root and path, and goes with its root. The remote writes no `rpm_roots`; `upstream_repository_purge` is 00303's with
+the delete of `rpm_remote_roots` added.
+
+**What is checked where.** A package is held to its row's checksum by the engine (`integrity.checksumPolicy`, `verify-if-available` by
+default), a hashed metadata file to its name whatever the policy (`AddressedByDigest`). A package fetched before its root's rows exist is
+stored unchecked; the parse that names it removes it if its SHA-256 differs, and the next request fetches it again
+([H-4120](../spec/formats/rpm.md#h-4120--a-package-is-held-to-its-row-only-once-a-parse-names-it)).
+
 ## The leaves
 
 Four leaves under `internal/formats/rpm/` (RPM-3) read an RPM package as rpm reads it, order versions as rpm orders them, write a
@@ -110,6 +152,7 @@ flowchart LR
 | [repodata/stream.go](../../internal/formats/rpm/repodata/stream.go) | `Decompress` by the location's suffix, `Limits`, the streaming reader over `encoding/xml` with its token, element, depth and namespace bounds (R-RPM-016, Q-RPM-38) |
 | [repodata/upstream.go](../../internal/formats/rpm/repodata/upstream.go) | `ReadRepoMD` (checksum kinds, relative locations, one entry per type) and `ReadPrimary` (a `PackageRow` per package with the element's own bytes) (R-RPM-016) |
 | [repodata/merge.go](../../internal/formats/rpm/repodata/merge.go) | `Merge` (a NEVRA once, the first member wins, a claimed name only from its owner), `MergeUpdateinfo`, `MergeComps`, `MergeModules` (R-RPM-019, R-RPM-020, Q-RPM-39, Q-RPM-40) |
+| [rpmtest/rpmtree](../../internal/formats/rpm/rpmtest/rpmtree/rpmtree.go) | A root of an upstream tree for the remote's tests: packages, `repodata/` as the build renders it, a signed `repomd.xml`, a forged package on request |
 | [rpmtest/rpmtest.go](../../internal/formats/rpm/rpmtest/rpmtest.go) | `Build` of a small package from a `Spec` (with `PayloadDigest` its payload's SHA-256 in the header), `BuildSigned` with signature tags made of the header's bytes, and `Header`, `Lead`, `Signature`, `FileOf` for hand-made broken ones; its payload is no cpio archive, so rpm installs none of them |
 
 **What is rpm's and createrepo_c's and what is Quader's.** The header layout, the tag numbers and types, rpmvercmp and the name grammar
@@ -157,4 +200,6 @@ makes them with new keys in the same image and keeps no private key.
 | Unit | `formats/rpm` and `signatures/scheme/openpgp`: the signatures of both signed fixtures named, verified by their keys as `rpm -Kv` named them, `no_key` with another; a packet in two tags once; the gate and the attestation; a changed payload `digest_mismatch`, a header without a payload digest `version_unsupported`, a package above the bound `limits_exceeded` (`TestR_RPM_030_*`) | the signed fixtures (9.4 and 6.6 KB), packages of a few hundred bytes signed in the test | each test under 0.01 |
 | Integration | `rpmlocal`: the upload through the authentication stage, the row, the properties and the root's mark in PostgreSQL, once per root, the refusal of `/files/`, delete, restore and purge with the item's cascade, the key files from the custody (`TestR_RPM_009_R_RPM_013_*`, `TestR_RPM_007_*`); the gate passes the signed fixture and refuses an unsigned package (`TestR_RPM_030_*`, 1.2) | about twenty packages of a few hundred bytes, the signed fixture | 8.1 (RPM-4); RPM-10's case 1.2 more |
 | Integration | `rpmlocal` (RPM-5): a root's signed metadata, documents, a delete and a restore in the next generation, the rotation (`TestR_RPM_005_R_RPM_006_R_RPM_008_R_RPM_011_*`, about 7 s); fifty uploads in parallel and a stopped build (`TestR_RPM_012_*`, about 7 s); the change of the depth (`TestR_RPM_002_*`, about 4.5 s) | fifty-odd packages of a few hundred bytes | about 19 more |
+| Unit and kit | `formats/rpm` (RPM-6): a tree passed through, the snapshot and the digests, the upstream keys, a cached package as its version, the shadowing lookup, the probe (`TestR_RPM_015_*`, `TestR_RPM_016_*`, `TestR_RPM_017_*`, `TestR_RPM_018_*`, `TestR_REPO_065_WhatAProbeOfRPMIs`); the kit's remote checks (`TestR_RPM_001_Conformance`) | a root of up to four packages of a few hundred bytes written by `rpmtree`, its `repomd.xml` signed by a key generated once per run | each under 0.01; the kit 0.05 |
+| Integration | `rpmremote` (RPM-6): the pass-through with the stub's counts, the parse's rows and the catalogue's search, a forged package refused, the upstream keys (stored pair kept, `502` without one, served without keys), a changed `repomd.xml` after its period (`TestR_RPM_015_R_RPM_016_R_RPM_017_*`) | the counting stub [test/rpmstub](../../test/rpmstub/stub.go): three packages of about 510 bytes and a fourth it publishes, 5.8 KB with the metadata | 6.7 to 16.2 for the package on four local runs, the test's body 5 to 11 |
 
