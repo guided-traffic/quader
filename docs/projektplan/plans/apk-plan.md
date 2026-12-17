@@ -4,8 +4,8 @@
 > R-APK-026, Q-APK-1 to Q-APK-18, H-4020 to H-4027) and on the owning pages the presets' rows of R-REPO-062
 > ([repositories-and-proxy.md](../../spec/repositories-and-proxy.md)), R-SIG-002's row ([signatures.md](../../spec/signatures.md)) and
 > the ecosystem `Alpine` in R-VULN-003 ([vulnerability-scanning.md](../../spec/vulnerability-scanning.md)). Ten packages of the format;
-> the key custody and the index regeneration are RPM-1 and RPM-2 of [rpm-plan.md](rpm-plan.md) ([R-REPO-080](../../spec/repositories-and-proxy.md#r-repo-080--signing-keys-of-a-repository-whose-format-signs-its-index), [R-REPO-081](../../spec/repositories-and-proxy.md#r-repo-081--index-builds-of-a-format-that-builds-its-index)), which APK-3 waits for; OpenWrt's ECDSA P-256 key adds a key kind to RPM-1's store (APK-9). One question to the owner:
-> whether OpenWrt is served in this phase (Q-APK-16, recommended yes). A package that lands is deleted here in the same commit.
+> the key custody and the index regeneration are RPM-1 and RPM-2 of [rpm-plan.md](rpm-plan.md) ([R-REPO-080](../../spec/repositories-and-proxy.md#r-repo-080--signing-keys-of-a-repository-whose-format-signs-its-index), [R-REPO-081](../../spec/repositories-and-proxy.md#r-repo-081--index-builds-of-a-format-that-builds-its-index)), which APK-3 waits for; OpenWrt's ECDSA P-256 key adds a key kind to RPM-1's store (APK-9). OpenWrt is served in this phase
+> (Q-APK-16, the owner on 2026-12-17). A package that lands is deleted here in the same commit.
 
 Written by the development agent on 2026-12-17 against `main` at `9c2924ad3`. Marks: **[V]** read in this repository's code or a test's
 record; **[V-doc]** read in apk-tools' source at `v2.14.14`, `v3.0.5` or `v3.0.12` (and `master` at `61ca2f6`), or in OpenWrt's
@@ -147,17 +147,8 @@ maintainer and the build time; the identity, `datahash`, the commit and the SHA-
 **Alpine** and **OpenWrt**. Rendered before landing in both schemes, wide and narrow, with a local of two architecture directories, a version
 of ten dependencies, both setups and the three creation flows (hard rule 11).
 
-## Questions for the owner
+## The owner's answer
 
-**Is OpenWrt served in this phase?** You replaced opkg because OpenWrt moved to apk with 25.12; this is what serving it costs.
-Verified: OpenWrt 25.12.6 runs apk-tools 3.0.5 and reads `packages.adb` (`ndx` lines) and `v3` lines, verifies a 4096-bit RSA signature of
-an index that apk-tools made, and installs from it; its packages are unsigned v3 packages; it sends credentials only from the URL
-[V-docker].
-
-| Option | Cost [I] | For | Against |
-|---|---|---|---|
-| (a) Alpine only | 23 builder-days | 1.5 days less | OpenWrt's users get nothing, though the ADB code they need is built for Alpine anyway |
-| **(b) Alpine and OpenWrt in one format `apk` (recommended)** | 24.5 builder-days; one more client image in the leg (about 15 s) | A team's own router packages in a local, OpenWrt's feeds through a remote, both through a virtual, for 1.5 days: the ECDSA key in the remote's check, the preset with OpenWrt's keys, the token in the URL, one e2e case | On OpenWrt the token stands in a root-only file (H-4020); OSV has no OpenWrt advisories (H-4022) |
-| (c) OpenWrt's remote only | about 23.5 | A cache of OpenWrt's feeds | A local of the team's own packages, where a repository manager helps most, is left out |
-
-Recommendation: (b). The spec is written for (b) (Q-APK-16); (a) deletes APK-9, the fifth e2e case and the OpenWrt rows.
+OpenWrt is served in this phase, in the one format `apk` (Q-APK-16, option (b)): "Ja, OpenWrt nehmen wir mit rein" (2026-12-17). It
+costs 1.5 builder-days (24.5 in all): the ECDSA key in the remote's check, the preset with OpenWrt's keys, the token in the URL, one e2e
+case. On OpenWrt the token stands in a root-only file (H-4020); OSV has no OpenWrt advisories (H-4022).

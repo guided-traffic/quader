@@ -765,7 +765,7 @@ R-APK-018.
 ## Decisions
 
 Each question below was decided by the development agent from the listed options; the choices stand until the owner objects. Q-APK-16
-is asked of the owner in [apk-plan.md](../../projektplan/plans/apk-plan.md#questions-for-the-owner).
+is the owner's.
 
 ### Q-APK-1 · One format `apk` for Alpine and OpenWrt
 
@@ -977,8 +977,7 @@ Context: the brief named the set `e2e (alpine)`; every leg is named by its forma
 
 ### Q-APK-16 · OpenWrt is served in this phase
 
-Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects. Asked
-of the owner in the plan.
+Status: **Decided by the owner on 2026-12-17**: "Ja, OpenWrt nehmen wir mit rein".
 
 Context: the owner replaced opkg because OpenWrt moved to apk. What Alpine needs already covers most of OpenWrt: `Packages.adb`, v3
 packages, deep paths. What OpenWrt adds: an ECDSA P-256 key in the remote's verification, the preset with OpenWrt's keys, the snippet with
