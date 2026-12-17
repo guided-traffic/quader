@@ -965,6 +965,13 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    `http://` carries a visible mark in its details, not only the reserved property), both from LO-112's report; LO-132 to LO-135
    (a copy or restore that leaves work to a queued job a client meets at once, in NuGet, Terraform, npm's signing and every format's
    malware verdict), from LO-88's report by a planner, and LO-140 (links to the web interface's pages), from LO-43's report.
+9. **The open gaps, one dedicated effort after the new registries** (the owner, 2026-12-17: "Alle anderen Lücken machen wir ein
+   andermal. Da müssen wir einmal dediziert herangehen. Schreibe das auf als nächstes Thema nach unseren aktuellen neuen Registries.",
+   [decisions.md](decisions.md#2026-12-17--two-gaps-of-the-cargo-remote-now-every-other-gap-later-as-one-effort-after-the-new-registries)):
+   the next topic once the RPM, Alpine, Conda and Cargo plans of item 8 are built. On 2026-12-17 the spec and security pages held
+   1177 open `H-…` headings: 958 live, 160 dormant, 59 without a mark; 620 on the security pages, 557 on the spec pages; 75 of them
+   numbered H-4000 and above. Until then a builder still closes the gaps its own package names, and a new gap is written on its page
+   as before; only the sweep over all of them waits.
 ## 2 · Open work
 
 - **What LO-89, LO-86, LO-44, LO-43 and LO-88 left** (their builders, 2026-12-15):

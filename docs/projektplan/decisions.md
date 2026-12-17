@@ -5,6 +5,17 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 [decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
 An entry whose result reaches the spec moves there and is deleted here.
 
+## 2026-12-17 · Two gaps of the Cargo remote now; every other gap later, as one effort after the new registries
+
+The owner, asked how many gaps are open besides those the format planners and builders found: "Alle gefundenen Lücken schließen.
+Wieviele Lücken sind sonst noch offen?", and on the answer (1177 open `H-…` headings on the spec and security pages, 958 of them
+live, 75 numbered H-4000 and above): "Die beiden aufgeführten Lücken schließen. Alle anderen Lücken machen wir ein andermal. Da
+müssen wir einmal dediziert herangehen. Schreibe das auf als nächstes Thema nach unseren aktuellen neuen Registries."
+The two are H-4109 (one index line of the upstream that Quader cannot read makes the whole crate unreadable through a Cargo remote)
+and H-4116 (a crate with `-` or `_` in its name that the upstream deletes is not marked as gone), closed in CARGO-6
+([cargo-plan.md](plans/cargo-plan.md)). Every other gap is the next topic after the RPM, Alpine, Conda and Cargo registries
+([open.md](open.md#1--next-in-this-order), item 9).
+
 ## 2026-12-16 late evening · The decided queue to its end, then stop and a morning report
 
 The owner, about 22:40, asked what is open for the night and offered (a) stopping after LO-103, (b) a small sweep of open.md §2's
