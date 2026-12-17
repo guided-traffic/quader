@@ -93,7 +93,7 @@ The format `conda` is registered in `internal/formats/all` ([all.go](../../../in
 | `name`, display name | `conda`, `Conda` | the name the clients and the CEPs use |
 | `classes` | `["local","remote","virtual"]` | PKG-CONDA-001 |
 | `protocolBasePath` | `/api/conda/{project}/{key}/` | the channel URL (R-CONDA-002) |
-| `upstreamPresets` | `conda-forge`, the default; `bioconda` | R-CONDA-016, Q-CONDA-13 |
+| `upstreamPresets` | `conda-forge`, the default; `bioconda`; Anaconda's `anaconda-main`, `anaconda-r`, `anaconda-msys2` with their terms | R-CONDA-016, Q-CONDA-13 |
 | `probePath` | `noarch/repodata.json` | CEP-26: a channel is a URL with `noarch/repodata.json` below it |
 | `defaultMetadataTtlSeconds`, `defaultNotFoundTtlSeconds` | `1200`, `600` | Q-CONDA-12 |
 | `patternSubject`, `packageNames` | `name`, `true` | patterns, claims and rules act on the package name |
@@ -467,8 +467,12 @@ Status: **Not built** (package CONDA-8).
 - **Presets** (R-REPO-062, Q-CONDA-13): `conda-forge` (**conda-forge**, `https://conda.anaconda.org/conda-forge/`, the default) and
   `bioconda` (**bioconda**, `https://conda.anaconda.org/bioconda/`); no `extraHosts`: the host serves the files itself [V-live]. Their
   preset repositories in the project `upstream` (R-REPO-066) are `upstream/conda-forge` and `upstream/bioconda`, so that conda's
-  `channel_alias` pointed at the project makes the channel names people write (`-c conda-forge`) Quader's (R-CONDA-021). Anaconda's own
-  channels are no preset (Q-CONDA-13).
+  `channel_alias` pointed at the project makes the channel names people write (`-c conda-forge`) Quader's (R-CONDA-021). Anaconda's
+  channels are presets too, each with Anaconda's terms (R-REPO-062's `Terms`, Q-CONDA-13): `anaconda-main` (**Anaconda main**,
+  `https://repo.anaconda.com/pkgs/main/`), `anaconda-r` (**Anaconda R**, `…/pkgs/r/`) and `anaconda-msys2` (**Anaconda MSYS2**,
+  `…/pkgs/msys2/`), conda's `default_channels` [V-doc conda `base/constants.py`]. Their note: Anaconda's terms of service require a paid
+  plan for an organisation of more than 200 employees and forbid a mirror or a proxy without Anaconda's authorization; their link:
+  <https://www.anaconda.com/legal/terms/terms-of-service>. Each preset's probe is checked live when CONDA-8 builds it.
 - **The connection test** (R-UI-288, `internal/outbound/conntest.go` [V]) ends with the format's request: `GET noarch/repodata.json`
   below the URL, read up to the probe's bound and cut (`internal/proxy/upstream/probe.go` [V]); `200` with a body that starts with `{`
   passes. The hint (`ProbeHinter`): an `anaconda.org/<channel>` page URL is answered "this is the channel's web page; its channel URL is
@@ -895,11 +899,10 @@ Status: **Decided by the development agent** on 2026-12-17 — selected from the
 
 **Choice:** (a). **Applied in the spec:** R-CONDA-001, R-CONDA-013.
 
-### Q-CONDA-13 · The presets are conda-forge and bioconda; Anaconda's channels are none
+### Q-CONDA-13 · The presets are conda-forge, bioconda and Anaconda's three channels, these with Anaconda's terms
 
-Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+Status: **Decided by the owner on 2026-12-17**: "Ich würde gerne alle drei Upstreams anbieten, Hinweis dazu, Links auf Bedingungen des Anbieters."
 
-The owner's question in [conda-plan.md](../../projektplan/plans/conda-plan.md#questions-for-the-owner) decides whether this stands.
 Context, read on 2026-12-17: Anaconda's terms of service (15 July 2025) require a paid plan for an organisation of more than 200 employees
 or contractors (§1(b)), forbid to "Frame or Mirror the Platform or any Offering, either directly or via a proxy, unless authorized by
 Anaconda" (§3(d)(iv)), and count CI jobs and every unidentified download as users (§5). anaconda.org's terms exclude community channels
@@ -908,11 +911,13 @@ plugin reads [V-doc].
 
 | Option | For | Against |
 |---|---|---|
-| (a) conda-forge (default) and bioconda; Anaconda's channels no preset, their URL accepted with a hint that names the terms (chosen) | The two community channels every scientific team uses, free of the terms; the product does not lead a person into a licence they may not hold | A team with Anaconda's licence types the URL |
-| (b) Anaconda's `main` as a preset with a note | One click for teams with a licence | A proxy of Anaconda's channels is what §3(d)(iv) forbids without Anaconda's authorization; one click makes it easy to do unknowingly |
+| (a) conda-forge (default) and bioconda; Anaconda's channels no preset, their URL accepted with a hint that names the terms | The product leads no one into a licence they may not hold | A team with Anaconda's licence types the URL |
+| (b) Anaconda's `main` as a preset with a note | One click for teams with a licence | One click makes a proxy easy that §3(d)(iv) forbids without authorization |
 | (c) Refuse `repo.anaconda.com` as an upstream | No accidental use | Teams with Anaconda's authorization cannot use Quader for it |
+| (d) Anaconda's `main`, `r` and `msys2` as presets beside conda-forge and bioconda, each with a note and a link to Anaconda's terms (chosen) | conda's default channels are one click away for every team that holds the licence; the note and the link put the terms where the choice is made | A team that does not read the note proxies Anaconda's channels without the licence; the terms are its contract, not Quader's |
 
-**Choice:** (a). **Applied in the spec:** R-CONDA-016, R-CONDA-013 (`terms.json` passes through), R-REPO-062's rows.
+**Choice:** (d). **Applied in the spec:** R-CONDA-016, R-CONDA-013 (`terms.json` passes through), R-REPO-062 (a preset's `Terms` and the
+three rows).
 
 ### Q-CONDA-14 · A virtual takes each name whole from the first member that has it
 
@@ -1068,7 +1073,8 @@ rattler's policy `Require` fails on such a record through Quader. What makes it 
 
 Component: a remote of `repo.anaconda.com` (Q-CONDA-13). Subject: a team with Anaconda's licence that enters the URL. Live once CONDA-7
 lands. conda's terms plugin sends `Anaconda-ToS-Accept` only to `repo.anaconda.com` [V-doc], so Anaconda sees Quader's requests without it.
-What makes it real: Anaconda refusing requests without the header; the owner's question decides whether such remotes are offered.
+What makes it real: Anaconda refusing requests without the header; Anaconda's channels are presets (Q-CONDA-13), so such remotes are a
+click away.
 
 ### H-4049 · A local index above an eighth of the rendition budget is rendered on every request
 

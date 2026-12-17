@@ -3015,6 +3015,12 @@ Priority: **MVP** · Covers: RMT-004
   preset's hosts; any other URL stores none ([Q-REPO-322](#q-repo-322--a-presets-hosts-come-with-its-url)). A merge patch that
   omits `extraHosts` leaves them as stored.
 - **Mirror bound.** Every preset's URL is a well-known upstream for R-REPO-052 ([Q-REPO-323](#q-repo-323--every-preset-is-a-well-known-upstream-for-the-mirror-bound)).
+- **A preset's terms.** A preset whose provider attaches terms to its use carries them (`UpstreamPreset.Terms`: the URL of the provider's
+  terms and the kind of note that says what they ask, worded and translated by the UI); `GET /api/v1/formats` serves them with the preset.
+  Where the preset is offered or its repository of the project `upstream` is switched on (the creation flow's one-click choice, the
+  upstream registries' list and a registry's page), the note and the link stand beside it. Only Anaconda's three channels carry terms
+  ([formats/conda.md](formats/conda.md) Q-CONDA-13, the owner's decision of 2026-12-17). Not built (package CONDA-8 of
+  [conda-plan.md](../projektplan/plans/conda-plan.md)).
 - **A preset's own probe.** A preset may name the resource the upstream test of its URL asks (`UpstreamPreset.ProbePath`, relative to
   the URL) where that registry does not answer the format's probe resource: Google Maven holds none of Maven Central's artifacts
   ([formats/maven.md](formats/maven.md) Q-MVN-33), `registry.ollama.ai` and Hugging Face answer `/v2/` with `404` and `401`
@@ -3060,6 +3066,9 @@ Priority: **MVP** · Covers: RMT-004
 | `apk` | `openwrt` | OpenWrt | `https://downloads.openwrt.org/` | none (carries OpenWrt's keys `openwrt-25.12.pem` and `openwrt-snapshots.pem` as `apk.upstreamKeys`, its probe its own; not built, APK-9) | |
 | `conda` | `conda-forge` | conda-forge | `https://conda.anaconda.org/conda-forge/` | none: the host serves the package files itself ([formats/conda.md](formats/conda.md) R-CONDA-016) | yes |
 | `conda` | `bioconda` | bioconda | `https://conda.anaconda.org/bioconda/` | none | |
+| `conda` | `anaconda-main` | Anaconda main | `https://repo.anaconda.com/pkgs/main/` | none (carries Anaconda's terms, `Terms`; Q-CONDA-13) | |
+| `conda` | `anaconda-r` | Anaconda R | `https://repo.anaconda.com/pkgs/r/` | none (as above) | |
+| `conda` | `anaconda-msys2` | Anaconda MSYS2 | `https://repo.anaconda.com/pkgs/msys2/` | none (as above) | |
 | `cargo` | `crates-io` | crates.io | `https://index.crates.io/` | `static.crates.io` and `crates.io`, no credential (the `.crate` files and the search its `config.json` names, [formats/cargo.md](formats/cargo.md) R-CARGO-015, R-CARGO-018) | yes |
 
 Which registries are presets is [Q-REPO-321](#q-repo-321--which-registries-are-presets). Verified on 2026-11-12 with one request
