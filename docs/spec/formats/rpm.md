@@ -484,8 +484,8 @@ Built (2026-12-17, package RPM-2 the platform's parts, package RPM-5 the format'
 [build](../../../internal/formats/rpm/build/build.go), the table `rpm_root_generations` (migration `00302_rpm_index.sql`), the index
 state's service `rpmIndex` of [wire_rpm_index.go](../../../internal/app/wire_rpm_index.go), the rebuild after a restore (the fixup
 `rpm-index` of [fixup/rpm.go](../../../internal/backup/fixup/rpm.go)); unit `TestR_RPM_012_*`, integration
-`TestR_RPM_012_BuildsUnderLoadAndAStoppedBuild`. `rpm.virtual_index_interval` comes with the virtual's build (RPM-8); the delay bound is
-not measured (H-4008).
+`TestR_RPM_012_BuildsUnderLoadAndAStoppedBuild`. `rpm.virtual_index_interval` and the virtual's build (2026-12-17, package RPM-8,
+R-RPM-021); the delay bound is not measured (H-4008).
 
 A local repository's metadata are built by the platform's index builds of R-REPO-081, as Debian's (R-DEB-010):
 
@@ -521,8 +521,8 @@ sequenceDiagram
 - **Retention.** A superseded generation's files stay for `rpm.metadata_keep` (and the three newest generations always), so a client
   that read an older `repomd.xml` still fetches what it names; removals run only inside the job. A root without packages and documents
   publishes an empty generation; a root that a change of the depth left is retired (Q-RPM-46).
-- **A restore** raises every root's sequences (R-ARCH-009), and the fixup `rpm-index` builds every root of every local repository
-  once the restore is done.
+- **A restore** raises every root's sequences (R-ARCH-009), and the fixup `rpm-index` builds every root of every local and virtual
+  repository once the restore is done.
 - **Recalculation** is the platform's `POST /api/v1/projects/{p}/repositories/{r}/reindex` (R-REPO-016), which rebuilds every root of
   the repository from its rows; a build never reads a package file (PKG-RPM-006).
 - **Cost** [I]: a root of 10,000 packages writes about 25 MB of `primary`, 110 MB of `filelists` and 20 MB of `other` uncompressed,
@@ -539,7 +539,7 @@ rpm:
   index_delay: 2s              # default; 1s–60s: wait after the first change before a build starts
   metadata_keep: 1h            # default; 10m–168h: how long a superseded generation's files, and a retired root's, stay
   index_wait_max: 30s          # default; 1s–120s: the longest wait of an index state read (R-API-090)
-  # virtual_index_interval: 60s  # proposed with RPM-8; 10s–1h: least time between two builds of a virtual repository (R-RPM-021)
+  virtual_index_interval: 60s  # default; 10s–1h: least time between two checks of a virtual repository's members (R-RPM-021)
 ```
 
 Acceptance criteria:
@@ -587,18 +587,20 @@ errors of [errors.go](../../../internal/formats/rpm/errors.go); unit `TestR_RPM_
 [handlers.go](../../../internal/formats/rpm/handlers.go), [documents.go](../../../internal/formats/rpm/documents.go)). Until a root's
 first build its `repomd.xml`, `.asc` and metadata files answer `404`. Built (2026-12-17, package RPM-6): the routes of a remote
 ([remote_handlers.go](../../../internal/formats/rpm/remote_handlers.go)) and the route "any other path", which answers `404`
-`rpm_not_found` on a local repository; integration `rpmremote`. The routes of a virtual (`members/`, any other path) come with RPM-8.
+`rpm_not_found` on a local repository; integration `rpmremote`. Built (2026-12-17, package RPM-8): the routes of a virtual
+([handlers_virtual.go](../../../internal/formats/rpm/handlers_virtual.go), [class_virtual.go](../../../internal/formats/rpm/class_virtual.go));
+unit `TestR_REPO_065_WhatAProbeOfRPMIsThroughAVirtualRepository` and the kit's, integration `rpmvirtual`.
 
 | Path below `<repo>` | Classes | Route kind | What |
 |---|---|---|---|
 | `<root>/repodata/repomd.xml`, `….asc` | all | `Metadata` | the root's index and its signature; `Cache-Control: no-cache` |
 | `<root>/repodata/repomd.xml.key` | local, virtual | `Computed` | the repository's public keys (R-RPM-006); a remote passes its upstream's file through |
 | `<root>/repodata/<file>` | all | `Download` | a metadata file; immutable when content-addressed (`Cache-Control: max-age=31536000, immutable`) |
-| `<path>/<file>.rpm` | all | `Download`; `Upload` (`PUT`, local and virtual), `Delete` (local) | a package |
+| `<path>/<file>.rpm` | all | `Download`; `Upload` (`PUT`, local; through a virtual its deploy target's, Q-RPM-69), `Delete` (local) | a package; through a virtual from the first member that serves it (R-REPO-019) |
 | `<root>/comps.xml`, `modules.yaml`, `updateinfo.xml` | all; `PUT` and `DELETE` local | `Metadata`; `Upload`, `Delete` | the attached files (R-RPM-011, Q-RPM-44); `Cache-Control: private, no-cache` |
-| `members/<memberKey>/<path>` | virtual | `Download` | a member's package, by the member's path (R-RPM-019) |
+| `<root>/members/<memberKey>/<href>` | virtual | `Download` | a member's package `<root>/<href>`, by the path the merged `primary` names (R-RPM-019, Q-RPM-66) |
 | `signing-key.asc` | all | `Computed` | local and virtual: the repository's keys; remote: `rpm.upstreamKeys`, `404` without |
-| any other path | all; `404` on a local | `Metadata` | a remote passes its upstream's file (a key file at the tree's top, `.treeinfo`, installer images); a virtual answers from its first member that has it |
+| any other path | all; `404` on a local | `Metadata` | a remote passes its upstream's file (a key file at the tree's top, `.treeinfo`, installer images); a virtual answers from its first member that has it (Q-RPM-71) |
 
 - `HEAD` is answered for every `GET`; `media.1/media`, which zypper asks first, answers `404` on a local and a virtual [V-run].
 - **Errors** are one line of `text/plain`; a `401` carries `WWW-Authenticate: Basic realm="quader"` (R-AUTH-002), which zypper needs
@@ -769,7 +771,8 @@ flowchart LR
   a root passes, and the stage Signature's request names it. The top of a tree that is no preset fails the test (H-4127).
 - **Shadowing** (R-REPO-048): a name a local member of a virtual holds is looked up in a remote's parsed rows of the roots the
   virtual's `rpm.paths` names (Q-RPM-58); with no paths the remote serves no name, and a root not parsed yet answers "not known" and
-  makes the parse job fetch it.
+  makes the parse job fetch it. A root the upstream lacks is recorded and counts as serving nothing until the remote's period of a
+  missing file has passed (Q-RPM-70).
 
 Acceptance criteria:
 
@@ -784,18 +787,39 @@ Acceptance criteria:
 ### R-RPM-019 · Virtual: roots, the merge and the members' paths
 Priority: **P2** · Covers: PKG-RPM-015
 
-Built in part (RPM-3: the choice of packages, `Merge` of [merge.go](../../../internal/formats/rpm/repodata/merge.go), unit
-`TestR_RPM_019_*`); not built: the virtual's roots, member paths and build (package RPM-8).
+Built (RPM-3: the choice of packages, `Merge` of [merge.go](../../../internal/formats/rpm/repodata/merge.go); 2026-12-17, package RPM-8:
+the roots, the merge of the members' files and the member paths, `buildVirtual` of
+[virtual_build.go](../../../internal/formatdata/rpm/virtual_build.go), `Relocate` and `ReadPackageIDs` of
+[upstream.go](../../../internal/formats/rpm/repodata/upstream.go), `handleMember` of
+[handlers_virtual.go](../../../internal/formats/rpm/handlers_virtual.go)); unit `TestR_RPM_019_*`, integration
+`TestR_RPM_019_R_RPM_020_R_RPM_021_R_RPM_022_AVirtualMergesItsMembersUnderItsOwnKey`.
+
+```mermaid
+flowchart LR
+  L["local member<br/>its published &lt;root&gt;"] --> M
+  R["remote member<br/>snapshot of a root of rpm.paths"] --> M
+  M["merge in member order<br/>rules, claims, first &lt;NEVRA&gt;"] --> P["primary: href members/&lt;key&gt;/&lt;href&gt;<br/>filelists, other by pkgid<br/>updateinfo, group, modules"]
+  P --> S["signed with the virtual's key<br/>&lt;root&gt;/repodata/"]
+  S --> C["dnf, zypper"]
+  C -- "&lt;root&gt;/members/&lt;key&gt;/&lt;href&gt;" --> H["that member, its read and fill rules"]
+```
 
 - **Roots.** A virtual repository serves the roots of its local members and the roots its setting `rpm.paths` lists (paths below its
   remote members, `10/BaseOS/x86_64/os`), as Debian's virtual serves its suites (Q-DEB-21; Q-RPM-24). The setting stands in the
   virtual's form once a remote member is chosen, because a remote member contributes nothing without it; a path of no member answers
-  `404`. At most 256 roots per virtual.
+  `404`. At most 256 roots per virtual. A root of `rpm.paths` that no member has publishes an empty generation, and a remote member's
+  upstream that lacks it is recorded as lacking it (Q-RPM-70).
 - **The merge.** For each root, the members' packages in the members' order; a `<NEVRA>` comes from the first member that has it, so a
   local package shadows a remote's of the same `<NEVRA>`; `filelists` and `other` follow `primary`'s choice by `pkgid` (Q-RPM-25).
-- **Member paths.** Every package's `location href` becomes `members/<memberKey>/<root>/<the member's href>`; such a path resolves on
-  that member, which must be a member of the virtual (`404` otherwise), with the member's read rule and a remote member's fill rule
-  (R-AUTHZ-009), as Debian's (R-DEB-027).
+- **Member paths.** Every package's `location href` becomes `members/<memberKey>/<the member's href>`, below the root, so a client
+  asks `<root>/members/<memberKey>/<href>` (Q-RPM-66); its other bytes stay the member's. Such a path resolves on that member, which must
+  be an active member of the virtual (`404` otherwise), with the virtual's patterns, pins and claims, the member's read rule and a remote
+  member's fill rule (R-AUTHZ-009), as Debian's (R-DEB-027); the answer names the member in `Quader-Resolved-From`. A remote member's
+  package with an `xml:base` is left out (R-RPM-016). A caller who may not fill sees a remote's uncached package listed and gets `404`
+  for it (H-4136).
+- **The gate.** The merged `repomd.xml`, its signature and its files list every member's packages, one merge for every caller: reading
+  them needs read without package restriction on every active member, else `403` `rpm_members_unreadable` (Q-RPM-67, as Debian's
+  Q-DEB-19). A package by its own path and a member path follow the member's read rule alone.
 - **Claims.** A name a local member claims is taken from the claiming member alone (R-REPO-023): a remote's package of that name is
   left out of the merge.
 
@@ -808,8 +832,9 @@ Acceptance criteria:
 ### R-RPM-020 · Virtual: advisories, groups and modules are merged
 Priority: **P2** · Covers: PKG-RPM-015
 
-Built in part (RPM-3: `MergeUpdateinfo`, `MergeComps` and `MergeModules` of [merge.go](../../../internal/formats/rpm/repodata/merge.go),
-unit `TestR_RPM_020_*`); not built: the virtual's build that runs them (package RPM-8).
+Built (RPM-3: `MergeUpdateinfo`, `MergeComps` and `MergeModules` of [merge.go](../../../internal/formats/rpm/repodata/merge.go), unit
+`TestR_RPM_020_*`; 2026-12-17, package RPM-8: the build that runs them, `attached` of
+[virtual_build.go](../../../internal/formatdata/rpm/virtual_build.go)); integration `rpmvirtual`.
 
 Unlike the catalogue's merge (PKG-RPM-015 leaves advisories out), a virtual merges the members' other metadata of a root, so that
 `dnf upgrade --security`, `dnf group install` and the module streams of RHEL 8 and 9 work through it (Q-RPM-26):
@@ -832,7 +857,10 @@ Acceptance criteria:
 ### R-RPM-021 · Virtual: its own key, the build and the refresh
 Priority: **P2** · Covers: PKG-RPM-013, PKG-RPM-015
 
-Not built (package RPM-8).
+Built (2026-12-17, package RPM-8): [virtual_build.go](../../../internal/formatdata/rpm/virtual_build.go),
+[virtual_store.go](../../../internal/formatdata/rpm/virtual_store.go), the task `rpm-index-refresh` of
+[index.go](../../../internal/formatdata/rpm/index.go), the wiring of [wire_rpm_virtual.go](../../../internal/app/wire_rpm_virtual.go),
+migration `00306_rpm_virtual.sql`; unit `TestR_RPM_019_RenderAMergedGeneration`, integration `rpmvirtual`.
 
 - A virtual repository signs its merged `repomd.xml` with its own key (R-RPM-007), as Debian's (Q-RPM-27): its clients trust one key
   whatever its members are. A remote member's upstream signature is checked by that remote (R-RPM-017) before the virtual merges it.
@@ -841,7 +869,12 @@ Not built (package RPM-8).
   A remote member's metadata are decompressed, merged and compressed again: the build's cost grows with the remote root's size (Fedora's
   `Everything`, 1.2 GB uncompressed, takes seconds of CPU [I]).
 - **A member that fails** with a stored copy contributes it; one without fails the build, which keeps the previous generation (Q-DEB-21's
-  rule).
+  rule): the root reads `failed` with the reason `member_unavailable` (an upstream that could not be asked, retried) or `member_invalid`
+  (metadata that do not read or do not hold to their checksums, rebuilt by the member's next change).
+- **Inputs.** A root records the fingerprint of what its merge read: the virtual's configuration and its members', the claims, the
+  signing keys and each member's `repomd.xml`. A build whose inputs did not change publishes nothing and records the check (Q-RPM-68), so
+  the refresh does not make clients download new metadata every interval. Besides the triggers above, a change of the virtual or of a
+  member, a claim and a key change enqueue the build at once.
 
 Acceptance criteria:
 
@@ -852,10 +885,11 @@ Acceptance criteria:
 ### R-RPM-022 · Virtual: uploads go to the deploy target
 Priority: **P2** · Covers: quader-only
 
-Not built (package RPM-8).
+Built (2026-12-17, package RPM-8): the write routes serve the class local alone, and the dispatcher redirects a write to a virtual
+(Q-RPM-69, [routes.go](../../../internal/formats/rpm/routes.go)); integration `rpmvirtual`.
 
-- A `PUT` of a package to a virtual repository publishes it to the virtual's deploy target (a local member) at the same path, under
-  R-RPM-009 and R-RPM-010; without a deploy target it answers `405`.
+- A `PUT` of a package or an attached document to a virtual repository publishes it to the virtual's deploy target (a local member) at
+  the same path, under R-RPM-009 and R-RPM-010; without a deploy target it answers `405` (R-REPO-021).
 
 Acceptance criteria:
 
@@ -1096,7 +1130,7 @@ By the owner's rule "Tests stay runnable", each behaviour once, at the cheapest 
 | Unit and kit | the reader and its fuzz seeds, `rpmver`, the renderer against `createrepo_c`'s goldens, the frames, the merge of R-RPM-020, the snippets, the presets, the advisory keys, the signature extractor; the kit's checks | two fixture packages of about 7 KB built by `rpmbuild`, goldens of a few KB, packages of a few hundred bytes written by the test writer `rpmtest` | about 8 package seconds |
 | Integration `rpmlocal` | R-RPM-002, R-RPM-005 to R-RPM-014, R-RPM-028 to R-RPM-030 | `rpmtest` packages of a few hundred bytes; fifty for the parallel case | about 12 |
 | Integration `rpmremote` | R-RPM-015 to R-RPM-017 | the counting stub `test/rpmstub`, a signed tree of three tiny packages (5.8 KB with its metadata) | about 10 (6.7 to 16.2 measured on four local runs, RPM-6) |
-| Integration `rpmvirtual` | R-RPM-019 to R-RPM-022 | the same | about 6 |
+| Integration `rpmvirtual` | R-RPM-019 to R-RPM-022, Q-RPM-70 | the same stub with an advisory and a module file, packages of a few hundred bytes | 13 to 22 (the package on two local runs, the second beside a lint; the test 12.0 and 20.3, RPM-8) |
 | e2e `e2e (rpm)` | four cases, one per thing a client does differently | three client images, two packages of a few KB | the step about 90 s; the leg about 10 runner-minutes |
 
 - **The e2e cases** (Q-RPM-35), each against a virtual over a local (one package published by `curl -T`) and a remote of the stub (one
@@ -1118,7 +1152,8 @@ that build RPM: Debian's requirements of keys and index state (R-DEB-014 to R-DE
 `vulnerabilities.matching.public_upstreams` (RPM-9); R-MAL-016's and R-SIG-044's rows, R-OPS-049's row, R-EP-018's formats (RPM-9,
 RPM-10); bastion.md's section for RPM, R-BAS-141 (made by RPM-5, with the signed metadata it describes; RPM-4 declared the format's
 facts, R-RPM-031); remote-curation.md's row of the search hint `condaIndex` and the error catalogue's `rpm_upstream_signature_invalid`
-(RPM-6, Q-RPM-56, Q-RPM-60).
+(RPM-6, Q-RPM-56, Q-RPM-60); the task row of `rpm-index-refresh` ([operations-and-observability.md](../operations-and-observability.md)
+R-OPS-019) and the queue `dispatch`'s tasks ([architecture.md](../architecture.md) R-ARCH-016, Q-ARCH-1106) (RPM-8).
 
 ## Deferred
 
@@ -1953,7 +1988,7 @@ only the virtual's `rpm.paths` says which of them it serves (R-RPM-019).
 
 | Option | For | Against |
 |---|---|---|
-| (a) The rows of the roots `rpm.paths` names; no paths, no name served; a root not parsed or not stored answers "not known" and makes the job fetch and parse it (chosen) | A name of a release the virtual does not serve does not shadow a local's package; the lookup reads rows, never the upstream | Until the job ran the check says "not known"; a path the upstream lacks stays unknown (open in RPM-8) |
+| (a) The rows of the roots `rpm.paths` names; no paths, no name served; a root not parsed or not stored answers "not known" and makes the job fetch and parse it (chosen) | A name of a release the virtual does not serve does not shadow a local's package; the lookup reads rows, never the upstream | Until the job ran the check says "not known"; a path the upstream lacks is recorded as lacking it (Q-RPM-70) |
 | (b) The rows of every root the remote holds | No setting read | A name in any release shadows a local package of a release the virtual never serves |
 | (c) Fetch and parse on the lookup's path | Answers at once | A request waits for a parse of 16 MB |
 
@@ -2083,6 +2118,110 @@ signature in it. The key itself was checked (the [developer page](../../develope
 
 **Choice:** (a). **Applied in the spec:** R-RPM-017, R-RPM-018.
 
+### Q-RPM-66 · A member path lies below its root
+
+Status: **Decided by the development agent** on 2026-12-17 while building RPM-8 — selected from the options below; it stands until the
+owner objects. Built: `memberAt` of [paths.go](../../../internal/formats/rpm/paths.go), `Relocate` of
+[upstream.go](../../../internal/formats/rpm/repodata/upstream.go), `handleMember` of
+[handlers_virtual.go](../../../internal/formats/rpm/handlers_virtual.go). Tests: `TestR_RPM_019_AMergedFileIsTheMembersElements`, the
+kinds of `paths_test.go`, integration `rpmvirtual`.
+
+Context: R-RPM-019 wrote the member path as `members/<memberKey>/<root>/<href>` at the repository's top. dnf and zypper resolve a
+`location href` of `primary` against the root's `baseurl`, so a relative `href` can only name a path below the root; reaching the top
+would need `..`, which R-RPM-016 refuses in an upstream's `primary` and clients treat differently, or an absolute URL.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `<root>/members/<memberKey>/<href>`, the `href` `members/<memberKey>/<href>` (chosen) | A relative `href` every client resolves; the root stays in the path the client already uses; the element's other bytes stay the member's | A file below a folder `members` of a root, followed by a valid key and a path, is a member path and no package path, so a local cannot hold one there |
+| (b) The spec's path at the top, with an absolute `href` or an `xml:base` | Matches the earlier text | The merged `primary` would carry the host the build guessed, not the one each client uses; a Bastion and a second host name would break it |
+| (c) An `xml:base` of each member's own URL | No member route | It sends clients past the virtual: its patterns, claims and gate would not apply |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-014, R-RPM-019.
+
+### Q-RPM-67 · The merged metadata need read on every member
+
+Status: **Decided by the development agent** on 2026-12-17 while building RPM-8 — selected from the options below; it stands until the
+owner objects. Built: `virtualGate` of [handlers_virtual.go](../../../internal/formats/rpm/handlers_virtual.go), the code
+`rpm_members_unreadable`. Tests: integration `rpmvirtual`.
+
+Context: a virtual's `repomd.xml` and the files it names list the packages of every member, built once for every caller and signed. A
+caller without read on a member would learn its package names and versions from them.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Reading them needs read without package restriction on every active member, else `403` `rpm_members_unreadable`, as Debian's Q-DEB-19 (chosen) | One build for all callers; nothing listed that the caller may not read; the same rule in both formats | A caller with read on some members reads no merged metadata |
+| (b) A merge per set of readable members | Every caller gets an index | One build and one signature per permission set; the cost grows with the callers |
+| (c) Filter the files when serving | One build | A filtered file no longer matches the checksums of the signed `repomd.xml` |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-019.
+
+### Q-RPM-68 · A virtual's root records the inputs of its merge; an unchanged check publishes nothing
+
+Status: **Decided by the development agent** on 2026-12-17 while building RPM-8 — selected from the options below; it stands until the
+owner objects. Built: `inputs` and `root` of [virtual_build.go](../../../internal/formatdata/rpm/virtual_build.go), the columns
+`rpm_roots.inputs` and `checked_at` (migration `00306_rpm_virtual.sql`), `RpmVirtualsDue` of the queries, the task `rpm-index-refresh`.
+Tests: integration `rpmvirtual`.
+
+Context: R-RPM-021 looks at a remote member's metadata every `rpm.virtual_index_interval`. A build that published a new generation each
+time would give every client a new `repomd.xml` and new files every minute, and keep `rpm.metadata_keep` of generations no one needs.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A root records a fingerprint of what its merge read (the configuration, the claims, the keys, each member's `repomd.xml`); a build with the same fingerprint records the check in `checked_at` and publishes nothing; the task enqueues a virtual whose last build or check is older than the interval (chosen) | A client downloads only what changed; a check costs one `repomd.xml` per member | An input the fingerprint does not name waits for the next change of one it names, so each new input of the merge must join it |
+| (b) Publish on every check | No state | Every client downloads the root each interval |
+| (c) Merge every time and compare the output | Exact | The full merge's cost every interval, for nothing in most |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-021.
+
+### Q-RPM-69 · A write to a virtual is the dispatcher's redirect to its deploy target
+
+Status: **Decided by the development agent** on 2026-12-17 while building RPM-8 — selected from the options below; it stands until the
+owner objects. Built: the routes `rpm.package.put`, `rpm.document.put` and their deletes serve the class local alone
+([routes.go](../../../internal/formats/rpm/routes.go)). Tests: integration `rpmvirtual`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The write routes serve local alone; the dispatcher sends a write to a virtual to its deploy target, `405` without one (R-REPO-021), as Debian's (chosen) | The platform's one redirect, its authorization of the target and its `405` | None found |
+| (b) The format's handler forwards | — | A second path to keep equal to the platform's |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-014, R-RPM-022.
+
+### Q-RPM-70 · A root the upstream lacks is recorded for the remote's period of a missing file
+
+Status: **Decided by the development agent** on 2026-12-17 while building RPM-8 — selected from the options below; it stands until the
+owner objects. Closes the gap of Q-RPM-58, option (a): a path of `rpm.paths` the upstream lacks left the shadowing check undetermined.
+Built: the table `rpm_remote_absent_roots` (migration `00306_rpm_virtual.sql`, transient: a restore drops it and the next lookup asks
+again), `MarkRemoteRootAbsent` of [remote.go](../../../internal/formatdata/rpm/remote.go), the parse job and the virtual's build that
+record a `404`, `RpmRemoteRootsParsed` that counts the root as parsed. Tests: integration `rpmvirtual`, the subtest "a path of
+rpm.paths the upstream lacks settles the shadowing check once".
+
+Context: the root was never parsed, so the lookup answered "not known" for every name and asked for the parse again at each lookup; a
+first publish of a name through the virtual, by a caller who may not shadow, waited for a confirmation it could not get.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A `404` for the root's `repomd.xml` is recorded with the time of its next check, `remote.cache.notFoundTtlSeconds` and at least 60 s; the lookup counts the root as serving nothing until then; a snapshot stored later removes the record; the virtual publishes the root empty (chosen) | The check decides; the upstream is asked once per period, not per lookup; a root that appears later is found within the period | One more table |
+| (b) Count a root known at its first `404` without a record | No table | Every lookup asks the upstream again |
+| (c) Refuse a path of `rpm.paths` the upstream lacks when the virtual is saved | Nothing to record | The upstream's state at save time; a path that appears or vanishes later is the same gap |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-018, R-RPM-019.
+
+### Q-RPM-71 · Any other path of a virtual is its first member's document
+
+Status: **Decided by the development agent** on 2026-12-17 while building RPM-8 — selected from the options below; it stands until the
+owner objects. Built: `serveVirtualFile` of [handlers_virtual.go](../../../internal/formats/rpm/handlers_virtual.go), `LocalDocument` of
+[class_virtual.go](../../../internal/formats/rpm/class_virtual.go).
+
+Context: a tree's other files (`.treeinfo`, a key file at its top) and a root's attached documents have no checksum a client knows
+beforehand, so they cannot be served as an artifact of a member.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The resolver's first match over the members' documents: a local member's attached document, a remote member's file of its period (chosen) | The platform's resolution, the members' order and rules | A file above the document bound fails, as at the remote (H-4019) |
+| (b) Stream it as an artifact | No bound | An artifact needs a digest; none is known for these files |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-014.
+
 ## What this does not cover
 
 ### H-4000 · A client whose key file is older than the promotion fails until it fetches the key
@@ -2204,8 +2343,24 @@ administrator adds it. The index state (R-API-090) answers for local and virtual
 ### H-4019 · A file of a tree above the metadata bound cannot be fetched
 
 Component: the remote (R-RPM-015, Q-RPM-19). Subject: a file of the route "any other path" (an installer image of `images/`, an ISO).
-It is a document of the remote's period, bounded as a metadata document, and a larger one fails. Live since RPM-6. What makes it real:
+It is a document of the remote's period, bounded as a metadata document, and a larger one fails; through a virtual the same
+(Q-RPM-71). Live since RPM-6. What makes it real:
 an installation that boots hosts from a remote's tree; dnf and zypper themselves read no such file.
+
+### H-4136 · A caller who may not fill a remote member sees its uncached packages listed
+
+Component: the member paths (R-RPM-019). Subject: a reader of a virtual whose remote member's `remote.cacheFillAction` the reader does
+not hold. The merged `primary` lists every package of the remote's roots of `rpm.paths`, one merge for every caller (Q-RPM-67); a package
+not yet cached answers `404` at its member path, and dnf fails the transaction. Live since RPM-8. What makes it real: a remote whose
+fill needs more than read, read through a virtual by such callers. What would end it: a cached-only variant of the merged metadata, as
+Debian's Q-DEB-148.
+
+### H-4137 · A virtual's build holds a member's file and the merged files in memory
+
+Component: the virtual's build (R-RPM-021). Subject: a root of a large remote member. The build reads each member's compressed
+`primary`, `filelists` and `other` whole (at most 256 MiB each) before it streams them, and keeps the merged files compressed in chunks
+of a MiB until it publishes; a root of Fedora's `Everything` holds tens of MB at once [I]. Not measured. Live since RPM-8. What makes it
+real: a virtual over a large root on a replica with a tight memory limit, beside H-4017.
 
 ### H-4120 · A package is held to its row only once a parse names it
 

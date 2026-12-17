@@ -5,8 +5,8 @@ The format `rpm` ([formats/rpm.md](../spec/formats/rpm.md)) is registered with i
 `rpm_packages` and `rpm_roots` and their data port, delete and restore, and the key files; the signed metadata of every root, the
 attached documents and the change of the folder depth (RPM-5); package signatures (RPM-10, [below](#package-signatures)); the class
 `remote` with its snapshot, its parse and its catalogue (RPM-6, [below](#the-remote)); the presets with their keys and the connection
-test's stage Signature (RPM-7, [below](#the-presets-keys)). The virtual class (RPM-8), advisories and exposure (RPM-9) and the screens and
-setup (RPM-11) are not built. Below the format lie its rule libraries (RPM-3).
+test's stage Signature (RPM-7, [below](#the-presets-keys)); the class `virtual` with its merged, signed metadata and its member paths
+(RPM-8, [below](#the-virtual)). Advisories and exposure (RPM-9) and the screens and setup (RPM-11) are not built. Below the format lie its rule libraries (RPM-3).
 
 
 ## The format
@@ -74,7 +74,7 @@ flowchart LR
 | [formats/rpm/build/build.go](../../internal/formats/rpm/build/build.go) | The leaf: the root of a path at a depth, a generation's files and `repomd.xml` from frames and documents, the retention's decision for a retired root |
 | [repodata/attached.go](../../internal/formats/rpm/repodata/attached.go) | The three document kinds, `CheckAttached`, `RelocatePrimary` (a stored entry at its new `href`) |
 | [app/wire_rpm_index.go](../../internal/app/wire_rpm_index.go) | The indexer's wiring, the index state service `rpmIndex`, the repository hook that calls `DepthChanged` |
-| [backup/fixup/rpm.go](../../internal/backup/fixup/rpm.go) | After a restore: a full build of every local RPM repository |
+| [backup/fixup/rpm.go](../../internal/backup/fixup/rpm.go) | After a restore: a full build of every local and virtual RPM repository |
 
 **Locks.** An upload or a document write reads the depth in its transaction under `FOR KEY SHARE` of the repository's row, which the
 claims' updates of the row do not block; `DepthChanged` takes the row `FOR UPDATE`, so it waits for those writes and the next ones see the
@@ -125,6 +125,46 @@ the delete of `rpm_remote_roots` added.
 default), a hashed metadata file to its name whatever the policy (`AddressedByDigest`). A package fetched before its root's rows exist is
 stored unchecked; the parse that names it removes it if its SHA-256 differs, and the next request fetches it again
 ([H-4120](../spec/formats/rpm.md#h-4120--a-package-is-held-to-its-row-only-once-a-parse-names-it)).
+
+## The virtual
+
+A virtual repository's roots are its local members' published roots and its `rpm.paths`. The job `rpm-index` builds them as a local
+repository's are (the same `rpm_roots`, publication, signature and retention), but each root's files are a merge of its members' files,
+not of rows (R-RPM-019 to R-RPM-021).
+
+```mermaid
+flowchart LR
+  lg["a local member publishes a root"] -- "EnqueueVirtualBuilds" --> q[["queue index:&lt;virtual&gt;"]]
+  rc["a remote member's changed repomd.xml<br/>(PutRemoteRoot)"] -- "enqueueVirtualsOf" --> q
+  cl["claims, members, keys,<br/>the virtual's document"] --> q
+  t["rpm-index-refresh<br/>every minute"] -- "RpmVirtualsDue<br/>(rpm.virtual_index_interval)" --> q
+  q --> b["buildVirtual: roots, inputs"]
+  b -- "inputs unchanged" --> ck["recordInputs: checked_at"]
+  b -- "changed" --> m["merge: primary in member order,<br/>Relocate to members/&lt;key&gt;/&lt;href&gt;,<br/>filelists and other by pkgid,<br/>updateinfo, group, modules"]
+  m --> r["build.RenderMerged, sign<br/>with the virtual's key"]
+  r --> p["publishRoot: files, built_seq,<br/>generation, inputs"]
+```
+
+| File | Responsibility |
+|---|---|
+| [class_virtual.go](../../internal/formats/rpm/class_virtual.go) | The class `virtual`: resolution `FirstMatch`, a local member's attached document as its `LocalDocument`, no merge on the request path |
+| [handlers_virtual.go](../../internal/formats/rpm/handlers_virtual.go) | The gate of the merged metadata (`rpm_members_unreadable`, Q-RPM-67), a package by its own path through the resolver's artifact tiers, a member path (`handleMember`, Q-RPM-66), any other path from the first member (Q-RPM-71), the probes |
+| [paths.go](../../internal/formats/rpm/paths.go) | `kindMember`: `<root>/members/<key>/<href>`, its root and the member's path |
+| [repodata/upstream.go](../../internal/formats/rpm/repodata/upstream.go), [files.go](../../internal/formats/rpm/repodata/files.go) | `Relocate` (a `primary` element at its member path, its other bytes kept), `ReadPackageIDs` (the elements of `filelists` and `other` by `pkgid`), `Chunker` and `Writer.AddChunk` (the merged elements compressed in frames of about a MiB) |
+| [build/build.go](../../internal/formats/rpm/build/build.go) | `RenderMerged`: a generation from merged chunks, the same files and `repomd.xml` as `Render` |
+| [formatdata/rpm/virtual_build.go](../../internal/formatdata/rpm/virtual_build.go) | `buildVirtual`: the roots, the retirement of a root no longer served, each member's `repomd.xml` (a local member's published one, a remote member's snapshot through `Indexer.Snapshot`), the inputs' fingerprint (Q-RPM-68), the merge and the reasons `member_unavailable` and `member_invalid` |
+| [formatdata/rpm/virtual_store.go](../../internal/formatdata/rpm/virtual_store.go) | The statements of [rpm_virtual.sql](../../internal/meta/postgres/queries/rpm_virtual.sql): the virtuals of a member (nested ones included), the roots a virtual must hold, the check, the due virtuals |
+| [app/wire_rpm_virtual.go](../../internal/app/wire_rpm_virtual.go) | `rpmVirtualRepos` (the members in order with their delivery rules, the packages a member may serve, the configuration's fingerprint), `rpmMemberFiles` (a local member's generated files), the claims hook |
+
+**The tables** ([00306_rpm_virtual.sql](../../internal/meta/postgres/migrations/00306_rpm_virtual.sql)). `rpm_roots` gains `inputs`, the
+fingerprint of a root's last merge, and `checked_at`, its last check. `rpm_remote_absent_roots` records a remote's root whose upstream
+answered `404` for `repomd.xml`, with the time of its next check: the shadowing lookup counts such a root as parsed and serving nothing,
+and a snapshot stored later deletes the record (Q-RPM-70). The table is transient. `upstream_repository_purge` is 00306's with the delete
+of `rpm_remote_absent_roots` added.
+
+**A member path is below its root.** A client resolves an `href` against the root's `baseurl`, so the merged `primary` names
+`members/<key>/<href>` and the client asks `<root>/members/<key>/<href>`; the handler serves `<root>/<href>` of that member after the
+plan of R-REPO-019 admitted it, from a local member's items, a remote member's cache or, for a caller who may fill, its upstream.
 
 ## The presets' keys
 
@@ -193,7 +233,7 @@ flowchart LR
 | [repodata/stream.go](../../internal/formats/rpm/repodata/stream.go) | `Decompress` by the location's suffix, `Limits`, the streaming reader over `encoding/xml` with its token, element, depth and namespace bounds (R-RPM-016, Q-RPM-38) |
 | [repodata/upstream.go](../../internal/formats/rpm/repodata/upstream.go) | `ReadRepoMD` (checksum kinds, relative locations, one entry per type) and `ReadPrimary` (a `PackageRow` per package with the element's own bytes) (R-RPM-016) |
 | [repodata/merge.go](../../internal/formats/rpm/repodata/merge.go) | `Merge` (a NEVRA once, the first member wins, a claimed name only from its owner), `MergeUpdateinfo`, `MergeComps`, `MergeModules` (R-RPM-019, R-RPM-020, Q-RPM-39, Q-RPM-40) |
-| [rpmtest/rpmtree](../../internal/formats/rpm/rpmtest/rpmtree/rpmtree.go) | A root of an upstream tree for the remote's tests: packages, `repodata/` as the build renders it, a signed `repomd.xml`, a forged package on request |
+| [rpmtest/rpmtree](../../internal/formats/rpm/rpmtest/rpmtree/rpmtree.go) | A root of an upstream tree for the remote's tests: packages and attached documents, `repodata/` as the build renders it, a signed `repomd.xml`, a forged package on request |
 | [rpmtest/rpmtest.go](../../internal/formats/rpm/rpmtest/rpmtest.go) | `Build` of a small package from a `Spec` (with `PayloadDigest` its payload's SHA-256 in the header), `BuildSigned` with signature tags made of the header's bytes, and `Header`, `Lead`, `Signature`, `FileOf` for hand-made broken ones; its payload is no cpio archive, so rpm installs none of them |
 
 **What is rpm's and createrepo_c's and what is Quader's.** The header layout, the tag numbers and types, rpmvercmp and the name grammar
@@ -245,4 +285,6 @@ makes them with new keys in the same image and keeps no private key.
 | Integration | `rpmremote` (RPM-6): the pass-through with the stub's counts, the parse's rows and the catalogue's search, a forged package refused, the upstream keys (stored pair kept, `502` without one, served without keys), a changed `repomd.xml` after its period (`TestR_RPM_015_R_RPM_016_R_RPM_017_*`) | the counting stub [test/rpmstub](../../test/rpmstub/stub.go): three packages of about 510 bytes and a fourth it publishes, 5.8 KB with the metadata | 6.7 to 16.2 for the package on four local runs, the test's body 5 to 11 |
 | Unit | `formats/rpm`, `rpm/keys`, `proxy/upstream` (RPM-7): every embedded key read strictly with its pinned fingerprint and 90 days of life (`TestR_RPM_017_TheKeysOfThePresets`); the presets (`TestR_RPM_018_ThePresets`); the hint and the stage Signature's verdicts (`TestR_RPM_018_TheConnectionTestsStages`); a `repomd.xml` named by SHA-512 (`TestR_RPM_016_TheSnapshotAndTheDigests`); the stage reading a detached signature beside the probe (`TestR_REPO_024_AFormatsSignatureStageReadsTheSignatureBesideTheProbe`) | the seven key files (13 KB), a root's `repomd.xml` of a few hundred bytes signed in the test | each under 0.02 |
 | Integration | `rpmremote` (RPM-7): an unsaved remote's connection test against the stub, verified, refused by another key and passed without keys (`TestR_RPM_015_R_RPM_016_R_RPM_017_R_RPM_018_*`, the subtest `R-RPM-018 …`) | the stub's `repomd.xml` and `.asc`, about 2 KB a test | 0.02 |
+| Unit and kit | `formats/rpm`, `repodata`, `rpm/build` (RPM-8): the member path's kinds, a merged file of the fixtures' elements relocated and read back, `xml:base` dropped, a `filelists` element without `pkgid` refused, a merged generation (`TestR_RPM_019_*`), the probes through a virtual (`TestR_REPO_065_WhatAProbeOfRPMIsThroughAVirtualRepository`), the member route's refusal in the kit | the createrepo_c goldens, elements of a few dozen bytes | each under 0.01 |
+| Integration | `rpmvirtual` (RPM-8): the roots of both members, a local `<NEVRA>` first, the member paths, the gate, the merged advisories and modules, the virtual's own key, a claim, a remote member's changed `repomd.xml`, the upload through the deployment target and `405` without one, a path of `rpm.paths` the stub lacks settling the shadowing check once (`TestR_RPM_019_R_RPM_020_R_RPM_021_R_RPM_022_*`) | the stub with an advisory and a module file, five packages of a few hundred bytes | 13.2 and 21.6 the package on two local runs, the second beside a lint; the test 12.0 and 20.3 |
 

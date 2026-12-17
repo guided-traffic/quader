@@ -19125,10 +19125,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-63 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+69 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 63 questions</summary>
+<summary>Q-RPM: 69 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19195,6 +19195,12 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-63](spec/formats/rpm.md#q-rpm-63--the-connection-test-reads-repomdxml-and-its-signature-in-the-stage-signature) | The connection test reads repomd.xml and its signature in the stage Signature | Decided by the development agent on 2026-12-17 while building RPM-7 | (a) The verifier reads the whole `repomd.xml` and the `.asc` the stage asks beside it ([architecture.md](spec/architecture.md) Q-ARCH-1339), with the check of the remote's snapshot; hints only for a web page and for a URL that is no root | — |
 | [Q-RPM-64](spec/formats/rpm.md#q-rpm-64--a-metadata-file-named-by-its-sha-512-is-held-to-its-name) | A metadata file named by its SHA-512 is held to its name | Decided by the development agent on 2026-12-17 while building RPM-7 | (a) A name of 64 or 128 hex digits is a hashed name, held to its SHA-256 or SHA-512 | — |
 | [Q-RPM-65](spec/formats/rpm.md#q-rpm-65--opensuses-preset-carries-no-keys-while-quader-reads-no-version-3-signature) | openSUSE's preset carries no keys while Quader reads no version 3 signature | Decided by the development agent on 2026-12-17 while building RPM-7 | (a) No keys; the remote trusts TLS until `internal/openpgp` verifies version 3 signatures | — |
+| [Q-RPM-66](spec/formats/rpm.md#q-rpm-66--a-member-path-lies-below-its-root) | A member path lies below its root | Decided by the development agent on 2026-12-17 while building RPM-8 | (a) `<root>/members/<memberKey>/<href>`, the `href` `members/<memberKey>/<href>` | — |
+| [Q-RPM-67](spec/formats/rpm.md#q-rpm-67--the-merged-metadata-need-read-on-every-member) | The merged metadata need read on every member | Decided by the development agent on 2026-12-17 while building RPM-8 | (a) Reading them needs read without package restriction on every active member, else `403` `rpm_members_unreadable`, as Debian's Q-DEB-19 | — |
+| [Q-RPM-68](spec/formats/rpm.md#q-rpm-68--a-virtuals-root-records-the-inputs-of-its-merge-an-unchanged-check-publishes-nothing) | A virtual's root records the inputs of its merge; an unchanged check publishes nothing | Decided by the development agent on 2026-12-17 while building RPM-8 | (a) A root records a fingerprint of what its merge read (the configuration, the claims, the keys, each member's `repomd.xml`); a build with the same fingerprint records the check in `checked_at` and publishes nothing; the task enqueues a virtual whose last build or check is older than the interval | — |
+| [Q-RPM-69](spec/formats/rpm.md#q-rpm-69--a-write-to-a-virtual-is-the-dispatchers-redirect-to-its-deploy-target) | A write to a virtual is the dispatcher's redirect to its deploy target | Decided by the development agent on 2026-12-17 while building RPM-8 | (a) The write routes serve local alone; the dispatcher sends a write to a virtual to its deploy target, `405` without one (R-REPO-021), as Debian's | — |
+| [Q-RPM-70](spec/formats/rpm.md#q-rpm-70--a-root-the-upstream-lacks-is-recorded-for-the-remotes-period-of-a-missing-file) | A root the upstream lacks is recorded for the remote's period of a missing file | Decided by the development agent on 2026-12-17 while building RPM-8 | (a) A `404` for the root's `repomd.xml` is recorded with the time of its next check, `remote.cache.notFoundTtlSeconds` and at least 60 s; the lookup counts the root as serving nothing until then; a snapshot stored later removes the record; the virtual publishes the root empty | — |
+| [Q-RPM-71](spec/formats/rpm.md#q-rpm-71--any-other-path-of-a-virtual-is-its-first-members-document) | Any other path of a virtual is its first member's document | Decided by the development agent on 2026-12-17 while building RPM-8 | (a) The resolver's first match over the members' documents: a local member's attached document, a remote member's file of its period | — |
 
 </details>
 
