@@ -1,6 +1,7 @@
 # Conda channels
 
-Status: specified on 2026-12-17; R-CONDA-003 is built, R-CONDA-004 and R-CONDA-005 in part (CONDA-4), the rest not. Every
+Status: specified on 2026-12-17; R-CONDA-003 is built, R-CONDA-004 and R-CONDA-005 in part (CONDA-4), R-CONDA-006, R-CONDA-007 and
+R-CONDA-018 in part (CONDA-5, the codecs), the rest not. Every
 requirement names the package of [conda-plan.md](../../projektplan/plans/conda-plan.md) that builds it (`CONDA-<n>`); three of them are
 small changes of the platform, which the plan's table names. Facts marked [V] were read in the code at `9c2924ad3` (2026-12-17).
 
@@ -91,7 +92,8 @@ Status: **Not built** (packages CONDA-6, CONDA-7, CONDA-10).
 
 The format `conda` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V]). Its package is
 `internal/formats/conda`, its data port `internal/formatdata/conda` (Q-CONDA-1), and its rule libraries the leaves
-`internal/formats/conda/version` and `internal/formats/conda/condapkg`, which both import (Q-CONDA-23). Its descriptor:
+`internal/formats/conda/version` and `internal/formats/conda/condapkg`, which both import (Q-CONDA-23), and the codecs of its indexes the
+leaf `internal/formats/conda/repodata` (Q-CONDA-28). Its descriptor:
 
 | Field | Value | Why |
 |---|---|---|
@@ -259,18 +261,28 @@ Acceptance criteria:
 ### R-CONDA-006 · The sharded index
 Priority: **P2** · Covers: PKG-CONDA-009
 
-Status: **Not built** (packages CONDA-5, CONDA-6, CONDA-7, CONDA-10).
+Status: **Partly built** (CONDA-5: the codecs, [shards.go](../../../internal/formats/conda/repodata/shards.go) over
+[msgpack.go](../../../internal/formats/untrusted/msgpack.go), unit `TestR_CONDA_006_*`; not built: the routes and headers that serve them
+(CONDA-6, CONDA-7, CONDA-10)).
 
 Quader serves CEP-16's sharded index for every class, always: it is no setting (Q-CONDA-2).
 
-- **The shard index** `<subdir>/repodata_shards.msgpack.zst` is a zstd-compressed msgpack map `{"version": 1, "info": {"base_url": "",
-  "shards_base_url": "", "created_at": <time>, "subdir": <subdir>}, "shards": {<name>: <32 bytes>}}`, one entry per package name of the
-  subdir, the value the SHA-256 of that name's shard.
+- **The shard index** `<subdir>/repodata_shards.msgpack.zst` is a zstd-compressed msgpack map `{"info": {"base_url": "", "created_at":
+  <time>, "shards_base_url": "", "subdir": <subdir>}, "shards": {<name>: <32 bytes>}, "version": 1}`, one entry per package name of the
+  subdir, the value the SHA-256 of that name's shard. `created_at` is RFC 3339 in UTC to the second, as conda-forge writes it [V-live],
+  the time of the state the index lists (a local's revision), never of the request; without one it is left out.
 - **A shard** `<subdir>/<hex>.msgpack.zst` is a zstd-compressed msgpack map `{"packages": {<file>: <record>}, "packages.conda":
-  {<file>: <record>}, "removed": []}` of one name's records, `md5` and `sha256` as bytes. Its bytes always hash to `<hex>`: conda keeps a
+  {<file>: <record>}, "removed": []}` of one name's records, `md5` and `sha256` as bytes; `packages` is always written, because rattler
+  reads no shard without it [V-doc]. Its bytes always hash to `<hex>`: conda keeps a
   shard under that hash and never asks again [V-doc], and rattler refuses a shard that does not [V-doc].
-- **Deterministic**: Quader writes its own index and shards with sorted keys and zstd level 3 [I], so the same records give the same bytes
-  on every replica. A shard of a remote's upstream is passed through as it came (R-CONDA-012).
+- **Deterministic** (Q-CONDA-29, Q-CONDA-31): Quader writes its own index and shards with sorted keys, a record's members sorted
+  (R-CONDA-005), every value in msgpack's shortest encoding and zstd level 3 in one frame, so the same records give the same bytes on
+  every replica. A record's JSON values are written as conda's reference indexer writes them (an integer in the shortest integer
+  encoding, a number with a fraction or an exponent as a 64-bit float, an object's members in their order): each of the 56 records of
+  conda-forge's shard of `rich` encodes to conda-forge's bytes, member by member [V-live]. A shard of a remote's upstream is passed
+  through as it came (R-CONDA-012).
+- **Read within bounds** (R-ARCH-028): an index or a shard is decompressed to at most the document bound and checked once before any
+  value is read: its nesting, its number of values, and every length a header declares against what is left of the document.
 - **Headers**: a shard `Cache-Control: public, max-age=31536000, immutable` (CEP-16), a strong `ETag` of its hash; the index `Cache-Control:
   private, max-age=0, must-revalidate` with a strong `ETag` and `304`; `Content-Type: application/octet-stream` (CEP-16 names none).
 - **A subdir without names** answers `404` for its index, which every client takes as empty [V-run]; `noarch` answers an index with an
@@ -278,14 +290,16 @@ Quader serves CEP-16's sharded index for every class, always: it is no setting (
 
 Acceptance criteria:
 
-- Unit (`formatdata/conda`): an index and a shard written and read back; the same records in another order give the same bytes; a shard
-  of conda-forge's `rich` (56 records, 4,316 bytes compressed [V-live]) read.
+- Unit (`conda/repodata`, `untrusted`): an index and a shard written and read back; the same records in another order give the same
+  bytes; a shard of conda-forge's `rich` (56 records, 4,316 bytes compressed [V-live]) read and each record encoded as conda-forge does;
+  the msgpack bounds.
 - Integration (`condalocal`): a shard's hash equals the SHA-256 of its body; `If-None-Match` of the index `304`.
 
 ### R-CONDA-007 · The classic index
 Priority: **P2** · Covers: PKG-CONDA-008, PKG-CONDA-015
 
-Status: **Not built** (packages CONDA-5, CONDA-6, CONDA-7, CONDA-9).
+Status: **Partly built** (CONDA-5: the streaming writer and reader, [repodata.go](../../../internal/formats/conda/repodata/repodata.go),
+unit `TestR_CONDA_007_*`; not built: the routes and headers that serve it (CONDA-6, CONDA-7, CONDA-9)).
 
 Beside the shards, every class serves `<subdir>/repodata.json` and `<subdir>/repodata.json.zst` (CEP-36) for clients that read no shards:
 conda before 26.5.0, mamba and pixi with shards switched off, and tools that read the file.
@@ -296,13 +310,20 @@ conda before 26.5.0, mamba and pixi with shards switched off, and tools that rea
   whose `noarch/repodata.json` is `404` [V-doc]. A platform subdir without packages answers `404` for both, an empty subdir to every client.
 - **No other variant** (Q-CONDA-3): no `current_repodata.json` (conda-libmamba-solver ignores it, conda falls back), no `.bz2` (CEP-36
   deprecates it; pixi takes its `404` [V-run]), no `.jlap` (conda deprecated it; conda-forge serves none [V-live]).
-- **Written by a streaming writer**: no tree of the document is built; records sorted by file name, keys sorted within a record.
+- **Written by a streaming writer**: no tree of the document is built; a local's records sorted by file name, keys sorted within a
+  record; every `.tar.bz2` record before the first `.conda` one.
+- **Read by a streaming reader** (Q-CONDA-32): a remote's stored index and a member's index in a build are read one record at a time,
+  never whole: at most R-ARCH-028's `StreamBytes`, a record at most 256 KiB as written (H-4055), nested no deeper than `JSONDepth`, each
+  record compacted on the way so that only valid JSON leaves the reader; members other than `info`, `packages` and `packages.conda` are
+  passed over. conda-forge's noarch `repodata.json` of 2026-12-17 (202,459,665 bytes, 406,250 records, the largest 4,959 bytes compact)
+  read in 1.5 s, measured once on one core of the development machine.
 - **Headers**: `Content-Type: application/json` (`application/zstd` for `.zst`), `Cache-Control: private, max-age=0, must-revalidate`, a
   strong `ETag`, `304`, and `Last-Modified`.
 
 Acceptance criteria:
 
-- Unit (`formatdata/conda`): the writer's output parses as CEP-36's schema; an empty `noarch`.
+- Unit (`conda/repodata`): the writer's output parses as CEP-36's schema; an empty `noarch`; the reader reads it back and an indented
+  document with `info` last, and refuses a document past each bound or out of form.
 - Integration (`condalocal`): an empty repository's `noarch/repodata.json` `200` with no packages and `linux-64/repodata.json` `404`.
 
 ## The local class
@@ -389,7 +410,8 @@ Acceptance criteria:
 ### R-CONDA-012 · A remote reads its upstream's channel
 Priority: **P2** · Covers: PKG-CONDA-011
 
-Status: **Not built** (package CONDA-7).
+Status: **Not built** (package CONDA-7; the rewrite of the bases is CONDA-5's `RewriteIndexBases`,
+[shards.go](../../../internal/formats/conda/repodata/shards.go), unit `TestR_CONDA_012_*`).
 
 A remote's upstream URL is a channel (`https://conda.anaconda.org/conda-forge/`). The remote asks it:
 
@@ -553,7 +575,8 @@ Acceptance criteria:
 ### R-CONDA-018 · The built classic index of a virtual and of a filtered remote
 Priority: **P2** · Covers: PKG-CONDA-006, PKG-CONDA-007, PKG-CONDA-012
 
-Status: **Not built** (package CONDA-9).
+Status: **Partly built** (CONDA-5: the merge, [merge.go](../../../internal/formats/conda/repodata/merge.go), unit
+`TestR_CONDA_018_*`; not built: the job, its schedule and the reindex (CONDA-9)).
 
 A virtual over a remote of conda-forge would render half a gigabyte of JSON at a request; a remote with rules would filter as much. This is
 Q-ARCH-12's exception (option d): the index misses the bound of a request at its reference size, so it is built by a job (Q-CONDA-15):
@@ -562,7 +585,15 @@ Q-ARCH-12's exception (option d): the index misses the bound of a request at its
   streams the members' classic indexes in resolution order (a remote member's stored `.zst` through `RemoteDocument.Open`), keeps the records
   of the names R-CONDA-017 takes from each member (a remote's records filtered by its rules, R-CONDA-015), writes `repodata.json.zst` with
   an `info` that names no `base_url` and stores it through the publication port (Q-STOR-182). A remote's own build has the remote as its
-  one member. It holds the names taken by earlier members as a set, never a member's records.
+  one member.
+- **The merge** (Q-CONDA-30) reads each member's index twice, in resolution order: the first pass learns the member's names and writes its
+  `.tar.bz2` records, the second writes its `.conda` records, so both sections are written without holding either. A name is the claiming
+  member's, else the first member's whose subdir or `noarch` holds a record of it that the member delivers. The built index lists the
+  records in the members' order, each as its member wrote it, compacted, a file name once. A record whose file name is no conda file name
+  (H-4054), or names another package than the record's `name` member, is left out: a client takes a record's name from that member, so
+  such a record would bring a name in from a member it does not come from. The merge holds the names met and a 128-bit hash of each file
+  name written, never a record, within 500,000 names and 2,000,000 records [I] (conda-forge's noarch: 24,416 and 406,250 [V-live]); a
+  merge past either fails, and the old build stays served.
 - **When**: the first request for a subdir's classic index after a member's state changed starts the build; at most one build per
   repository and subdir runs, and two builds are at least `conda.virtual_index_interval` apart (default `60s`; 10 s to 1 h). The stored build
   is served while the next one runs (H-4045); a first request with no build waits for it up to 50 s [I], below conda's read timeout of
@@ -576,7 +607,8 @@ Acceptance criteria:
 
 - Integration (`condavirtual`): a classic request starts one build; two requests while it runs get the first's result; a member's change and
   a request after the interval build again; the built index holds a name's records from one member; the old build is served while a new
-  one runs. Unit (`formatdata/conda`): the streaming merge over three members of a few records, a name in `noarch` of the first.
+  one runs. Unit (`conda/repodata`): the streaming merge over three members of a few records, a name in `noarch` of the first, a claim, a
+  member's rule, a file name twice, a record Quader cannot read.
 
 ### R-CONDA-019 · Virtual: uploads go to the deploy target
 Priority: **P2** · Covers: PKG-CONDA-004, PKG-CONDA-012
@@ -1132,6 +1164,81 @@ Status: **Decided by the development agent** on 2026-12-17 — selected from the
 conda-index 0.13.0 leaves out (`arch`, `platform` and eight more) are left out too, so a record is the one the reference indexer writes.
 **Applied in the spec:** R-CONDA-005.
 
+### Q-CONDA-28 · The codecs of the indexes are a leaf below the format
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: the plan placed the shards, the classic index and the merge in `internal/formatdata/conda`. A local writes a name's shard at the
+commit and renders its indexes in the format; a remote reads and rewrites its upstream's index in the format; the build of a virtual's
+classic index is a job. R-ARCH-008 keeps a format out of its data port (Q-CONDA-23).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The leaf `internal/formats/conda/repodata` beside `condapkg` (chosen) | The format, its data port and the job write and read an index one way, as Debian's `deb/index` | One more row in the layer table |
+| (b) `internal/formatdata/conda`, as the plan said | One package for the format's data | The format could not write a shard at the commit nor read a remote's index |
+
+**Choice:** (a). **Applied in the spec:** R-CONDA-001, R-CONDA-006, R-CONDA-007, R-CONDA-018.
+
+### Q-CONDA-29 · msgpack is read and written by Quader's own code in `untrusted`
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: go.mod carries `vmihailenco/msgpack` v4.0.4 and v5.4.1, both indirect [V]; a shard index of conda-forge's noarch is 1,167,717
+bytes decompressed with 24,416 names [V-live]; R-ARCH-028 bounds every reader of untrusted content before it allocates.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A reader that checks the whole document once (size, nesting, number of values, every declared length against what is left) and then reads it as a cursor, and a writer of the shortest encodings; a JSON value converted with its members in their order and its numbers as Python's `json` reads them; the bounds `Limits.JSONDepth` and `JSONMembers` (chosen) | No dependency and no second version of one; no length a document declares allocates; Quader's shard records encode to conda-forge's bytes member by member [V-live] | About 500 lines Quader keeps |
+| (b) `vmihailenco/msgpack` v5 as a direct dependency | A tested decoder | Two versions of one library stay in the module; R-ARCH-028's bounds would be checked around a decoder that does not take them [I] |
+
+**Choice:** (a). **Applied in the spec:** R-CONDA-006; [architecture.md](../architecture.md) R-ARCH-028's list of helpers.
+
+### Q-CONDA-30 · The built classic index is merged in two passes over each member
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: a classic index holds `packages` (`.tar.bz2`) before `packages.conda`, and a member's name may be in either; conda-forge's
+linux-64 `repodata.json` is 483,915,216 bytes [V-live]; the merge must hold no member's records (R-CONDA-018).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Two passes per member in resolution order: names and `.tar.bz2` records, then `.conda` records; the records in the members' order (chosen) | Nothing but names and hashes of file names held; no spool; one member at a time | Each member's index decompressed and read twice: conda-forge's noarch as the one member took 5.1 s of one core, measured once |
+| (b) One pass per member, the `.conda` records spooled to a temporary file | One read per member | A spool of up to hundreds of MB per build, and a place to keep it |
+| (c) Every member open at once, a merge sorted by file name | A sorted index | A name's member is known only after every member was read: a pass for the names first anyway |
+
+**Choice:** (a). The records are an object's members, whose order no client reads [I], and a build is stored once, so no two replicas
+must agree on it.
+**Applied in the spec:** R-CONDA-018.
+
+### Q-CONDA-31 · Quader's shards and shard index are canonical: sorted keys, `removed: []`, the state's time
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: conda-forge's shards list a record's members in its indexer's order and leave `removed` out; its index names `created_at` as
+RFC 3339 [V-live]; a shard's name is the hash of its bytes, and a local's shard is written once at the commit and served by every replica.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The index's, its info's and the shard's keys sorted, a record's members sorted (R-CONDA-005), records sorted by file name, `packages`, `packages.conda` and `removed: []` always, `created_at` the caller's time of the state, zstd level 3 in one frame (chosen) | The same records give the same hash on every replica and at every rewrite; readers that require `packages` read every shard | 9 bytes more than conda-forge's shard before compression |
+| (b) conda-forge's member order and `created_at` at the request | Bytes closer to conda-forge's | A hash that depends on when the index was written; two replicas serve two indexes for one state |
+
+**Choice:** (a). **Applied in the spec:** R-CONDA-006.
+
+### Q-CONDA-32 · The classic index is read by a streaming scanner of Quader's own
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: Go's `encoding/json` decoder holds a whole value before it decodes it, and `encoding/json/jsontext` needs `GOEXPERIMENT=jsonv2`
+in Go 1.27.5 [V]; a remote's stored classic index decompresses to half a gigabyte (R-CONDA-013).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A scanner that finds each value's end within its bound, keeps a record at most 256 KiB, compacts it with the standard library (which checks it) and passes over every other member without keeping it (chosen) | Nothing past a record is held; a value is bounded before it is buffered | A scanner Quader keeps |
+| (b) `json.Decoder.Token` and `Decode` per record | The standard library alone | A record or a member passed over is buffered whole, whatever its size |
+| (c) The `jsontext` package under the experiment flag | A tested streaming decoder | A build flag for one package, on an API that may still change |
+
+**Choice:** (a). **Applied in the spec:** R-CONDA-007.
+
 ## What this does not cover
 
 ### H-4040 · A project with the key `t` cannot carry a channel conda reads
@@ -1225,3 +1332,25 @@ of R-ARCH-028 refuses every hard link it hands out. A content file that is one w
 of a `.tar.bz2` stops before it and a `.conda` never opens its content, so such a file is read [V-run]. Two files of `info/` that are one
 are a link inside `info/` in both forms, and the file is refused `400` although conda-package-handling extracts it [V-run]. What makes it real: a build
 tool that links files of `info/` to each other, or one that writes `info/` last.
+
+### H-4054 · A record whose file name Quader cannot read is left out of a built index
+
+Component: the merge of R-CONDA-018 (Q-CONDA-30). Subject: a remote member whose upstream lists a file name outside CEP-26, or one whose
+record names another package. Dormant until CONDA-9 builds an index. The record is counted and left out, so a client of the virtual does
+not see the file. What makes it real: a channel older than CEP-26 (H-4052); conda-forge's noarch has no such file name [V-live].
+
+### H-4055 · One record past 256 KiB fails the build of a classic index
+
+Component: the streaming reader of R-CONDA-007 (Q-CONDA-32). Subject: a member's index with one record larger than the reader's bound.
+Dormant until CONDA-7 and CONDA-9 read upstream indexes. The reader refuses the document, the build fails, and the old build stays served
+until the record is gone. What makes it real: an upstream record with a very long `depends`; conda-forge's noarch's largest is 4,959 bytes,
+measured once on 2026-12-17.
+
+### H-4056 · A shard may list records of another package than its name
+
+Component: a remote's shards (R-CONDA-012) and the virtual's choice of a name's member (R-CONDA-017). Subject: an upstream whose shard
+for one name holds records whose `name` member is another. Dormant until CONDA-7 passes shards through. The shard is served by its hash
+as it came. rattler drops a record whose name is not the shard's [V-doc] `gateway/sharded_subdir/mod.rs`; conda's shard reader takes the
+records as they are [I], so through a virtual a remote member could add builds of a name the virtual takes from an earlier member. What
+makes it real: a hostile or broken upstream; `RecordFacts.Name` lets the fill compare each record's name with the shard's before it stores
+the shard.

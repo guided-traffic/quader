@@ -16302,10 +16302,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CONDA
 
-27 questions on [spec/formats/conda.md](spec/formats/conda.md).
+32 questions on [spec/formats/conda.md](spec/formats/conda.md).
 
 <details>
-<summary>Q-CONDA: 27 questions</summary>
+<summary>Q-CONDA: 32 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16336,6 +16336,11 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONDA-25](spec/formats/conda.md#q-conda-25--a-conda-is-exactly-its-three-stored-members-its-info-member-walked-to-its-end) | A `.conda` is exactly its three stored members, its info member walked to its end | Decided by the development agent on 2026-12-17 | (a) The three members CEP-35 names, each stored, nothing else; every entry of the info member below `info/`, the walk to its end | — |
 | [Q-CONDA-26](spec/formats/conda.md#q-conda-26--a-tarbz2-is-read-until-its-info-run-ends) | A `.tar.bz2` is read until its `info/` run ends | Decided by the development agent on 2026-12-17 | (a) Up to the first entry outside `info/` after one inside it, which is not read, to the end when `info/` lies last | — |
 | [Q-CONDA-27](spec/formats/conda.md#q-conda-27--the-record-keeps-indexjsons-members-as-the-file-holds-them-sorted-and-compact) | The record keeps `index.json`'s members as the file holds them, sorted and compact | Decided by the development agent on 2026-12-17 | (a) Every member of `index.json` but the ten conda-index leaves out, compacted, keys sorted; `md5`, `sha256`, `size` and `run_exports` Quader's own; the members Quader uses checked by their kind | — |
+| [Q-CONDA-28](spec/formats/conda.md#q-conda-28--the-codecs-of-the-indexes-are-a-leaf-below-the-format) | The codecs of the indexes are a leaf below the format | Decided by the development agent on 2026-12-17 | (a) The leaf `internal/formats/conda/repodata` beside `condapkg` | — |
+| [Q-CONDA-29](spec/formats/conda.md#q-conda-29--msgpack-is-read-and-written-by-quaders-own-code-in-untrusted) | msgpack is read and written by Quader's own code in `untrusted` | Decided by the development agent on 2026-12-17 | (a) A reader that checks the whole document once (size, nesting, number of values, every declared length against what is left) and then reads it as a cursor, and a writer of the shortest encodings; a JSON value converted with its members in their order and its numbers as Python's `json` reads them; the bounds `Limits.JSONDepth` and `JSONMembers` | — |
+| [Q-CONDA-30](spec/formats/conda.md#q-conda-30--the-built-classic-index-is-merged-in-two-passes-over-each-member) | The built classic index is merged in two passes over each member | Decided by the development agent on 2026-12-17 | (a) Two passes per member in resolution order: names and `.tar.bz2` records, then `.conda` records; the records in the members' order | — |
+| [Q-CONDA-31](spec/formats/conda.md#q-conda-31--quaders-shards-and-shard-index-are-canonical-sorted-keys-removed--the-states-time) | Quader's shards and shard index are canonical: sorted keys, `removed: []`, the state's time | Decided by the development agent on 2026-12-17 | (a) The index's, its info's and the shard's keys sorted, a record's members sorted (R-CONDA-005), records sorted by file name, `packages`, `packages.conda` and `removed: []` always, `created_at` the caller's time of the state, zstd level 3 in one frame | — |
+| [Q-CONDA-32](spec/formats/conda.md#q-conda-32--the-classic-index-is-read-by-a-streaming-scanner-of-quaders-own) | The classic index is read by a streaming scanner of Quader's own | Decided by the development agent on 2026-12-17 | (a) A scanner that finds each value's end within its bound, keeps a record at most 256 KiB, compacts it with the standard library (which checks it) and passes over every other member without keeping it | — |
 
 </details>
 

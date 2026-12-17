@@ -209,6 +209,11 @@ func layerTable() []layerRule {
 		// R-CONDA-003 to R-CONDA-005, Q-CONDA-23).
 		{"internal/formats/conda/version", layerLeaf},
 		{"internal/formats/conda/condapkg", layerLeaf},
+		// The codecs of a channel's indexes import only internal/formats/untrusted, condapkg, errs, the Zstandard module and the standard
+		// library: the shard index and shards, the classic index's streaming writer and reader, the merge of a virtual's members. A leaf
+		// so that the format (a local's indexes, a remote's read) and the job that builds a virtual's classic index write and read an
+		// index one way (formats/conda.md R-CONDA-006, R-CONDA-007, R-CONDA-018, Q-CONDA-28).
+		{"internal/formats/conda/repodata", layerLeaf},
 		// The Helm version rule imports only github.com/Masterminds/semver/v3, internal/formats/versionkey and the standard library. A
 		// leaf so that the format (edge) and its data port's extractor of kubeVersion read a constraint one way (formats/helm.md
 		// R-HELM-004, R-HELM-022).
