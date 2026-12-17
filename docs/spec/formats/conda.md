@@ -3,7 +3,8 @@
 Status: specified on 2026-12-17; R-CONDA-003, R-CONDA-008, R-CONDA-009 and R-CONDA-011 are built, R-CONDA-012 to R-CONDA-016 too
 (CONDA-7, CONDA-8, the remote class), R-CONDA-017 and R-CONDA-019 too (CONDA-10, the virtual class), R-CONDA-004 and R-CONDA-005 in part
 (CONDA-4, CONDA-6), R-CONDA-006, R-CONDA-007 and R-CONDA-018 in part (CONDA-5, the codecs; CONDA-6, a local's routes), R-CONDA-001,
-R-CONDA-002, R-CONDA-010, R-CONDA-020 and R-CONDA-024 in part (CONDA-6, the local class), the rest not. Every
+R-CONDA-002, R-CONDA-010 and R-CONDA-020 in part (CONDA-6, the local class), R-CONDA-021, R-CONDA-023 and R-CONDA-024 too and
+R-CONDA-022 in part (CONDA-11, the view data, the setup and the declarations), the rest not. Every
 requirement names the package of [conda-plan.md](../../projektplan/plans/conda-plan.md) that builds it (`CONDA-<n>`); three of them are
 small changes of the platform, which the plan's table names. Facts marked [V] were read in the code at `9c2924ad3` (2026-12-17).
 
@@ -97,7 +98,9 @@ implementation [formatdata/conda](../../../internal/formatdata/conda/store.go), 
 bound, catalogue and version canon, [remote.go](../../../internal/formats/conda/remote.go) and
 [catalogue.go](../../../internal/formats/conda/catalogue.go) (Q-CONDA-39). CONDA-8: the presets, [presets.go](../../../internal/formats/conda/presets.go). CONDA-10: the class `virtual`,
 [virtual.go](../../../internal/formats/conda/virtual.go) and [handlers_virtual.go](../../../internal/formats/conda/handlers_virtual.go).
-Not built: `VersionLiner` and `DependencyRanges` (CONDA-11), a copy into a Conda repository (H-4102)).
+CONDA-11: the clients, `VersionLiner` and `DependencyRanges`, [setup.go](../../../internal/formats/conda/setup.go),
+[cleanup.go](../../../internal/formats/conda/cleanup.go), [dependencies.go](../../../internal/formats/conda/dependencies.go).
+Not built: a copy into a Conda repository (H-4102)).
 
 The format `conda` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V]). Its package is
 `internal/formats/conda`, its data port `internal/formatdata/conda` (Q-CONDA-1), and its rule libraries the leaves
@@ -245,8 +248,8 @@ Priority: **P2** · Covers: PKG-CONDA-010
 
 Status: **Partly built** (CONDA-4: the model, [record.go](../../../internal/formats/conda/condapkg/record.go), unit
 `TestR_CONDA_005_*`; CONDA-6: the row of `conda_records` written at the commit and the properties set on the file,
-[hooks.go](../../../internal/formats/conda/hooks.go); not built: the view's facts of `about.json` (CONDA-12) and the dependencies
-(CONDA-11)).
+[hooks.go](../../../internal/formats/conda/hooks.go); CONDA-11: the facts of `about.json` kept as the version's attributes,
+[about.go](../../../internal/formats/conda/condapkg/about.go), and the dependencies read from the records (R-CONDA-023)).
 
 The record of a file is what the indexes list for it (CEP-36): the members of `index.json` as the file holds them (`name`, `version`,
 `build`, `build_number`, `depends`, `constrains`, `license`, `license_family`, `noarch`, `subdir`, `timestamp`, `track_features`,
@@ -762,7 +765,10 @@ Acceptance criteria:
 ### R-CONDA-021 · Setup snippets and guide
 Priority: **P2** · Covers: PKG-CONDA-013, PKG-CONDA-014
 
-Status: **Not built** (package CONDA-11).
+Status: **Built** (CONDA-11): [setup.go](../../../internal/formats/conda/setup.go), [guide.go](../../../internal/formats/conda/guide.go)
+and [guide/](../../../internal/formats/conda/guide/), the template function `formatbase` of
+[setup.go](../../../internal/formats/setup.go) (Q-CONDA-63); unit `TestR_CONDA_021_*`, the kit's check 8. pixi's credential is the same
+`.netrc` line as conda's and mamba's, and the publish is a snippet of each client (Q-CONDA-61).
 
 The setup of a repository (R-UI-049) shows, with the instance's host, the repository's URL and a token placeholder (Q-CONDA-17):
 
@@ -778,12 +784,16 @@ The setup of a repository (R-UI-049) shows, with the instance's host, the reposi
       - https://quader.example.com/api/conda/upstream/conda-forge
   ```
 
-  and `~/.netrc` `machine quader.example.com login token password <token>`. A Miniforge installation also lists `conda-forge` in its own
+  and `~/.netrc` `machine quader.example.com login quader password <token>`, the host without its port (Q-CONDA-61). A Miniforge installation also lists `conda-forge` in its own
   `.condarc`; with `channel_alias` that name reaches `upstream/conda-forge` [V-run].
-- **pixi**: the manifest's `channels = ["https://quader.example.com/api/conda/<p>/<r>"]`, `pixi auth login quader.example.com --token
-  <token>`, and in `~/.pixi/config.toml` `[mirrors]` `"https://conda.anaconda.org/conda-forge" =
+- **pixi**: the manifest's `channels = ["https://quader.example.com/api/conda/<p>/<r>"]`, the same `~/.netrc` line, and in
+  `~/.pixi/config.toml` `[mirrors]` `"https://conda.anaconda.org/conda-forge" =
   ["https://quader.example.com/api/conda/upstream/conda-forge"]` for manifests that name conda-forge [V-doc].
-- **Publish** (local and virtual): `curl -T <file> -u token:<token> https://quader.example.com/api/conda/<p>/<r>/<subdir>/<file>`.
+- **At a Bastion** the snippets name the repository alone: no `channel_alias`, `mirrored_channels` or `[mirrors]`, whose project
+  upstream is the installation's.
+- **Publish** (local and virtual), a snippet of each client: `curl --fail-with-body --config - -T <file> <repo>/<subdir>/` with
+  `user = "quader:<token>"` read from standard input, so the token stands in no command line.
+- **A project keyed `t`**: conda's snippets are the reason alone (H-4040); mamba's and pixi's stand as for any project.
 - **The guide** says what a channel is, why `noarch` and the platform's subdir are read, how to check the setup
   (`conda config --show-sources`, `conda search -c <repo> <name>`), and why a project with the key `t` cannot be used (H-4040).
 
@@ -794,7 +804,9 @@ Acceptance criteria:
 ### R-CONDA-022 · The screens of a Conda repository
 Priority: **P2** · Covers: PKG-CONDA-010, PKG-CONDA-014
 
-Status: **Not built** (package CONDA-12).
+Status: **Partly built** (CONDA-11: the view data, [view.go](../../../internal/formats/conda/view.go): a version's facts of `about.json`,
+its live files with their depends and constrains, the search by summary; unit `TestR_CONDA_023_TheViewDataOfAVersion`. Not built: the
+screens (CONDA-12)).
 
 By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-user-the-plain-user-the-power-user-and-the-administrator)):
 
@@ -820,9 +832,11 @@ Acceptance criteria:
 ### R-CONDA-023 · Advisories, the runtime, dependencies, cleanup, quotas and malware
 Priority: **P2** · Covers: quader-only
 
-Status: **Partly built**: the malware part's scanner (CONDA-3): a zip blob's stored zstd members are walked
-([Q-MAL-166](../malware-scanning.md#q-mal-166--a-zip-blobs-stored-zstd-members-are-read-again-after-the-zip-as-pythons-zipfile-finds-them)).
-Not built: the rest (package CONDA-11).
+Status: **Built**: the malware part's scanner (CONDA-3): a zip blob's stored zstd members are walked ([Q-MAL-166](../malware-scanning.md#q-mal-166--a-zip-blobs-stored-zstd-members-are-read-again-after-the-zip-as-pythons-zipfile-finds-them)).
+CONDA-11: the match spec, [spec.go](../../../internal/formats/conda/version/spec.go) (Q-CONDA-59), `DependencyRanges` and `VersionLiner`
+(Q-CONDA-60), the extractors of the runtime and the dependencies, [facts.go](../../../internal/formatdata/conda/facts.go), written at a
+commit, a removal that leaves files and a restore, and read again by the task describe; unit `TestR_CONDA_023_*`, `TestR_VULN_038_*` and
+`TestR_API_086_*` of `formatdata/conda`, the kit's check 11.
 
 - **Advisories**: none (Q-CONDA-19). OSV has no ecosystem of conda [V-live]; a conda package of a Python distribution is not that
   distribution's PyPI release (other files, other patches, other builds), so Quader matches no PyPI advisory to it. A version's grade is
@@ -830,13 +844,17 @@ Not built: the rest (package CONDA-11).
   among the formats OSV has no ecosystem of.
 - **The runtime** (R-VULN-056): a file declares Python by the spec of its `depends` entry `python` (`python >=3.10,<3.11.0a0`,
   `python >=3.9`), read by the format's extractor into `package_runtimes` and judged by the product `python` of
-  `internal/vuln/runtimeeol` [V]. The format is not graded, so a line's end makes no grade due; the version's page shows it. The format's
+  `internal/vuln/runtimeeol` [V]. A version is all of its live files: each alternative of each file's spec is one need, written in
+  PEP 440 (`3.10.*` as `==3.10.*`, `3.10` as `==3.10`); a file without a bounded `python` (a `noarch: generic` build, `python` alone),
+  a spec conda does not read and a pattern make the version declare nothing (Q-CONDA-59). The format is not graded, so a line's end makes no grade due; the version's page shows it. The format's
   row of `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed` ([runtimes_test.go](../../../internal/formats/all/runtimes_test.go)
   [V]) is `"conda": {runtimeeol.ProductPython}`.
-- **Dependencies** (R-API-086): `depends` by name with its spec, read by conda's match-spec grammar for a version (`>=1.2,<2`, `1.2.*`,
-  `1.2|1.4`, a build part ignored); `DependencyRanges` answers `RangeHolds` for a candidate inside, `RangeOutside` outside, unknown for a
-  spec the grammar does not read.
-- **Cleanup rules** read the order of R-CONDA-003; `VersionLiner` gives major, minor, patch from the first three numeric components. No
+- **Dependencies** (R-API-086): the `depends` of the version's live files, each name and version part once, by name with its spec,
+  read by conda's match-spec grammar for a version (`>=1.2,<2`, `1.2.*`, `1.2|1.4`, a build part ignored); `DependencyRanges` answers
+  `RangeHolds` for a candidate inside, `RangeOutside` outside, unknown for a spec the grammar does not read (H-4150). A virtual package
+  (`__glibc`) is no dependency; `constrains` name none (Q-CONDA-62).
+- **Cleanup rules** read the order of R-CONDA-003; `VersionLiner` gives major, minor, patch from the first three components after the
+  epoch, `0` for a missing one or one that starts with a letter; a version with an epoch is in the line `epoch <n>` (Q-CONDA-60). No
   version is protected by the format. Quotas count every stored file and shard row.
 - **Malware**: every package file is scanned and gated as every stored file (R-MAL-013). A `.conda`'s content lies in zstd members of a
   zip, which ClamAV 1.5.5 does not read ([malware-scanning.md](../malware-scanning.md) R-MAL-007 [V]); the scanner hands a zip blob whole,
@@ -853,8 +871,9 @@ Acceptance criteria:
 ### R-CONDA-024 · Signatures and the Bastion
 Priority: **P2** · Covers: quader-only
 
-Status: **Partly built** (CONDA-6: no signature declared, [signatures.go](../../../internal/formats/conda/signatures.go), and the
-Bastion facts, [bastion.go](../../../internal/formats/conda/bastion.go); the kit's checks. Not built: R-SIG-044's row (CONDA-11)).
+Status: **Built** (CONDA-6: no signature declared, [signatures.go](../../../internal/formats/conda/signatures.go), and the
+Bastion facts, [bastion.go](../../../internal/formats/conda/bastion.go); the kit's checks. CONDA-11: R-SIG-044's row, `Attests` and
+`AttestationSubjects` of [signatures.go](../../../internal/formats/conda/signatures.go), the kit's gate case of a package file).
 
 - **Signatures** (R-SIG-022): the format declares none (Q-CONDA-20). CEP-27 and CEP-50 describe Sigstore attestations a channel serves
   beside a file (`<file>.sigs`), named in its record by `attestations_sha256`; rattler can check them, conda and mamba check none [V-doc],
@@ -908,7 +927,7 @@ zip with zstd members (CONDA-3, made); R-ARCH-003's tree, R-API-079's row and R-
 format's, so it has no row to add) and R-AUTHZ-034's row (CONDA-6, made); R-REPO-065's
 probe row (CONDA-7, made), R-CUR-007's hint `condaIndex` (CONDA-7, made) and R-REPO-066's preset repositories (CONDA-8); R-REPO-048's sentence that names Conda's `NameServer` and the registration's refusal of a format without one (CONDA-10, made,
 [architecture.md](../architecture.md) Q-ARCH-1342); R-REPO-016's exception for a virtual Conda repository (CONDA-9, made); R-VULN-056's
-list of what a version declares and R-SIG-044's row (CONDA-11).
+list of what a version declares and R-SIG-044's row (CONDA-11, made).
 
 ## Deferred
 
@@ -1768,6 +1787,87 @@ Context: a caller's plan drops a member the caller may not read (R-REPO-019 step
 
 **Choice:** (a). **Applied in the spec:** R-CONDA-018; H-4130.
 
+### Q-CONDA-59 · A match spec is read as conda's VersionSpec, and its python as PEP 440 per alternative
+
+Status: **Decided by the development agent** on 2026-12-17 (package CONDA-11) — selected from the options below; it stands until the
+owner objects. Built: [spec.go](../../../internal/formats/conda/version/spec.go),
+[dependencies.go](../../../internal/formats/conda/dependencies.go), `Runtimes` of
+[facts.go](../../../internal/formatdata/conda/facts.go).
+
+Context: a dependency's range and a file's `python` are conda match specs; the end-of-life verdict reads a Python declaration as PEP 440
+(R-VULN-056), and a version is at its runtime's end when every need is.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Quader's port of conda's VersionSpec (`,` before `\|`, a bare version exact, `.*` and `=` a prefix, `~=`, a pattern); each alternative of each live file's `python` one need in PEP 440 (`==3.10`, `==3.10.*`, `!=3.10.*`, the comparisons as written); a file without a bounded `python`, a spec with parentheses and a pattern declare nothing for the version (chosen) | The ranges answer as conda resolves; a version built for several Pythons is at its end only when all of them are; a version is never read narrower than it is, which could grade it ended when it is not | A spec with parentheses or a pattern is unknown (H-4150) |
+| (b) The spec handed to the PEP 440 reader as written | No translation | `3.10.*` and `3.10` mean other things in PEP 440; `\|` is no PEP 440 |
+| (c) Only the first file's `python` | One need | A version's other builds run on other Pythons |
+
+**Choice:** (a). **Applied in the spec:** R-CONDA-023; [vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-056; H-4150.
+
+### Q-CONDA-60 · The cleanup's line is the first three numbers after the epoch, and an epoch is a line of its own
+
+Status: **Decided by the development agent** on 2026-12-17 (package CONDA-11) — selected from the options below; it stands until the
+owner objects. Built: [cleanup.go](../../../internal/formats/conda/cleanup.go), `Numbers` of
+[line.go](../../../internal/formats/conda/version/line.go); the kit's check 11.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Major, minor and patch the leading numbers of the first three components after the epoch, `0` for one missing or one that starts with a letter (`1.0rc1` is 1, 0, 0); a version with an epoch other than 0 in the line `epoch <n>` (chosen) | A rule "keep the newest of each minor" reads `2!0.1` apart from `0.1`, which conda orders after every version without an epoch | — |
+| (b) No `VersionLiner` | Nothing to explain | The rules lose their conditions over the line |
+
+**Choice:** (a). **Applied in the spec:** R-CONDA-023.
+
+### Q-CONDA-61 · pixi's credential is the same `.netrc` line, and the publish by curl is a snippet of each client
+
+Status: **Decided by the development agent** on 2026-12-17 (package CONDA-11) — selected from the options below; it stands until the
+owner objects. It narrows Q-CONDA-16's "pixi's store" for the setup. Built: [setup.go](../../../internal/formats/conda/setup.go).
+
+Context: pixi reads `.netrc` as conda and mamba do and sent its Basic before any challenge [V-run]; `pixi auth login <host> --token
+<token>` takes the token as an argument. None of the three clients uploads to a channel.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One `~/.netrc` line for all three, `login quader`, the host without its port (requests, curl and rattler look a line up by the host name alone), written with `printf`; the publish `curl --config -` with the user on standard input, offered under each client (chosen) | No token in a command line, a process list or a shell history; one setup for three clients; the format needs no client of its own for an upload | The token lies in `~/.netrc` in plain text, as for every format that uses it |
+| (b) `pixi auth login --token` for pixi | pixi's own store, a keyring where there is one | The token stands in the command line |
+| (c) curl as a fourth client | A tab of its own | A client needs an install, and curl installs no conda package |
+
+**Choice:** (a). **Applied in the spec:** R-CONDA-021.
+
+### Q-CONDA-62 · about.json's facts are the version's attributes; its dependencies are the union of its files' depends
+
+Status: **Decided by the development agent** on 2026-12-17 (package CONDA-11) — selected from the options below; it stands until the
+owner objects. Built: `describeVersion` of [hooks.go](../../../internal/formats/conda/hooks.go), `attributesOf` and `describe` of
+[view.go](../../../internal/formats/conda/view.go), `Dependencies` and `PutVersionFacts` of
+[facts.go](../../../internal/formatdata/conda/facts.go).
+
+Context: a version is every file of its name and version (Q-CONDA-33); each file brings its own `about.json` and `depends`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The facts of a file's `about.json` (summary, description, license, home, `dev_url`, `doc_url`, each bounded, a link only `http` or `https`) are written into the version's `attributes` by the commit of a file that has any, index.json's license before about.json's; the files are read from `conda_records` at the page; the dependencies and the runtime are read from the live files' records at a commit, a removal that leaves files and a restore (chosen) | No migration; the search reads the summary from the attributes as Cargo's reads its description; the rows follow the files the indexes list | A removal leaves the facts of the file that wrote them last (H-4151) |
+| (b) A table of facts per file | Each file's own facts | A migration and a join for every list |
+
+The dependencies are the names and version parts of the files' `depends`, each once; a virtual package (`__glibc`, a name CEP-26 refuses)
+is none, and `constrains` name none: they bound a package another dependency brings.
+
+**Choice:** (a). **Applied in the spec:** R-CONDA-005, R-CONDA-022, R-CONDA-023; H-4151.
+
+### Q-CONDA-63 · channel_alias is the repository's address cut by the template function `formatbase`
+
+Status: **Decided by the development agent** on 2026-12-17 (package CONDA-11) — selected from the options below; it stands until the
+owner objects. Built: `formatBase` of [setup.go](../../../internal/formats/setup.go), unit
+`TestR_CONDA_021_TheFormatBaseOfARepositorysAddress`.
+
+Context: `channel_alias` names `<base>/api/conda/upstream` (Q-CONDA-17); a template sees the repository's address and no other.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A template function of every format, `formatbase`, that drops the address's last two segments; the template adds the project upstream; at a Bastion the alias and the mirrors are left out (chosen) | One function, no field of `SetupData` for one format; the guide reaches it too | — |
+| (b) A field of `SetupData` with the project upstream's address | The API computes it once | A field every format carries for one |
+
+**Choice:** (a). **Applied in the spec:** R-CONDA-021.
+
 ## What this does not cover
 
 ### H-4040 · A project with the key `t` cannot carry a channel conda reads
@@ -1961,3 +2061,17 @@ holds in `noarch`. Live with CONDA-10. The virtual's `linux-64` index takes the 
 later one, since the choice of `noarch` cannot know which platform subdirs a client reads with it; a client then sees builds of the name
 from two members. What makes it real: a local that builds a package per platform under a name an upstream publishes as `noarch`; a claim of
 the name by the local keeps the later member away in every subdir.
+
+### H-4150 · A match spec with parentheses or a pattern is read as unknown
+
+Component: the match spec (R-CONDA-023, Q-CONDA-59). Subject: a dependency such as `numpy (>=1.26|<1.20),!=1.25` or `python 3.*.1`. Live
+with CONDA-11. Such a range answers unknown, so "Used by" cannot say whether a version lies inside it, and a version whose `python` is such
+a spec declares no runtime. What makes it real: a recipe that writes parentheses or an inner `*`; conda-forge's recipes write neither in
+the specs read so far [I].
+
+### H-4151 · The facts of about.json are those of the last file that had any
+
+Component: the version's attributes (R-CONDA-023, Q-CONDA-62). Subject: a version whose files' `about.json` differ. Live with CONDA-11.
+The commit of a file with facts writes them over the version's; removing that file leaves them, and restoring an older one does not bring
+its own back. What makes it real: builds of one version whose summaries or licences differ; the next publish of the version writes them
+again.

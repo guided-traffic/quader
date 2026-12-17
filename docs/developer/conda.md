@@ -5,7 +5,8 @@ Status: the leaves (packages CONDA-4 and CONDA-5 of [conda-plan.md](../projektpl
 `/files/`, the record and the name's shard written at the commit, the shard index and the classic index rendered per request and filtered
 by the caller, delete and restore; a remote's indexes, shards and files, its delivery rules, catalogue and probe; the remote's presets,
 connection test, shadowing check and caller's filter (CONDA-8); the virtual class (CONDA-10); the built classic index and the reindex
-(CONDA-9). The setup, the runtime and the dependencies (CONDA-11), the screens (CONDA-12) and the e2e set (CONDA-13) are not. The requirements are in
+(CONDA-9); the view data, the setup and guide, the runtime, the dependencies and the receipt attestation (CONDA-11). The screens
+(CONDA-12) and the e2e set (CONDA-13) are not. The requirements are in
 [spec/formats/conda.md](../spec/formats/conda.md).
 
 ## The local class
@@ -32,13 +33,17 @@ flowchart LR
 | [format.go](../../internal/formats/conda/format.go) | The descriptor of the class `local` (R-CONDA-001): `FetchAnyFile` and the file properties (Q-CONDA-33), the refused keys (Q-CONDA-18), `NoCopy` (Q-CONDA-38); `Inspect` for the platform's checks; the name rule of patterns |
 | [routes.go](../../internal/formats/conda/routes.go) | The layout `<subdir>/<file>`, `parsePath`, `Match`, `Classify` and the five routes of R-CONDA-002 |
 | [upload.go](../../internal/formats/conda/upload.go) | `PUT` and `RawDeploy`: the file read while it spools (`condapkg.Read`), its record with Quader's digests, a file once per path (Q-CONDA-6), the claim and the shadowing check, the answer `201` or `200` |
-| [hooks.go](../../internal/formats/conda/hooks.go) | `OnCommit`: the name's package row, then the repository's revision row (H-4100); the version, the properties, the record, the name's shard, the removal of shards replaced seven days before (Q-CONDA-36), `package.published` |
-| [delete.go](../../internal/formats/conda/delete.go) | `LockRemoval`, `OnItemsRemoved`, `OnItemsRestored`: the records to the trash and back, the versions settled, every touched name's shard written again |
+| [hooks.go](../../internal/formats/conda/hooks.go) | `OnCommit`: the name's package row, then the repository's revision row (H-4100); the version, the properties, the record, `describeVersion` (the facts of `about.json` into the version's attributes, the runtime and dependency rows through `PutVersionFacts`, Q-CONDA-62), the name's shard, the removal of shards replaced seven days before (Q-CONDA-36), `package.published` |
+| [delete.go](../../internal/formats/conda/delete.go) | `LockRemoval`, `OnItemsRemoved`, `OnItemsRestored`: the records to the trash and back, the versions settled and their runtime and dependency rows read again from the files left, every touched name's shard written again |
+| [facts.go](../../internal/formatdata/conda/facts.go) (formatdata) | `Runtimes` (each alternative of each live file's `python` a PEP 440 need, Q-CONDA-59) and `Dependencies` (the files' `depends`, each once); `PutVersionFacts`, and `RuntimeSource` and `DependencySource` of the task describe ([wire_remote_describe.go](../../internal/app/wire_remote_describe.go)) |
 | [index.go](../../internal/formats/conda/index.go) | The shard index and `repodata.json[.zst]`: rendered from rows, kept in the rendition cache under the revision for a caller who reads the whole repository, `ETag`, `304`, `Last-Modified` |
 | [filter.go](../../internal/formats/conda/filter.go) | `readAccess` by the host's read scope; the caller's filter: a name passes when the caller may read every live file of it in the subdir (Q-CONDA-37) |
 | [handlers_local.go](../../internal/formats/conda/handlers_local.go) | A package file as stored, a shard from its row (current or replaced within seven days), both `private, max-age=31536000, immutable` (Q-CONDA-35) |
 | [store.go](../../internal/formats/conda/store.go) | The data port `Store`, implemented by [formatdata/conda](../../internal/formatdata/conda/store.go) over [conda.sql](../../internal/meta/postgres/queries/conda.sql); its row types in [rows](../../internal/formats/conda/rows/rows.go) |
-| [view.go](../../internal/formats/conda/view.go), [signatures.go](../../internal/formats/conda/signatures.go), [bastion.go](../../internal/formats/conda/bastion.go) | The version screens' order (conda's `VersionOrder`), no signature (Q-CONDA-20), the Bastion's facts |
+| [view.go](../../internal/formats/conda/view.go) | The version screens' order (conda's `VersionOrder`); a version's facts of `about.json` from its attributes, its live files with their depends and constrains from `conda_records` (`ViewFiles`), the search by summary (`ViewFind`) |
+| [dependencies.go](../../internal/formats/conda/dependencies.go), [cleanup.go](../../internal/formats/conda/cleanup.go) | `DependencyRanges` by conda's match spec (`version.ParseSpec`, Q-CONDA-59), `VersionLiner` by the three numbers after the epoch (Q-CONDA-60) |
+| [setup.go](../../internal/formats/conda/setup.go), [guide.go](../../internal/formats/conda/guide.go), [guide/](../../internal/formats/conda/guide/) | The clients conda, mamba and pixi; `~/.netrc`, `~/.condarc` with `channel_alias` through `formatbase` (Q-CONDA-63), pixi's manifest and mirrors, install, the publish by curl (Q-CONDA-61); nothing of conda in a project `t` (H-4040) |
+| [signatures.go](../../internal/formats/conda/signatures.go), [bastion.go](../../internal/formats/conda/bastion.go) | No signature (Q-CONDA-20); every package file attested under its file name's name and version (R-SIG-044); the Bastion's facts |
 | [errors.go](../../internal/formats/conda/errors.go) | Problem details; `conda_file_exists` (`409`) beside the reader's `conda_invalid_package` (`400`) |
 | [condatest](../../internal/formats/conda/condatest/condatest.go) | `Build`: a deterministic `.conda` of a few hundred bytes for the tests of the format and of the integration tier |
 
@@ -53,9 +58,9 @@ The migration [00298_conda.sql](../../internal/meta/postgres/migrations/00298_co
 `conda_shards` and `conda_index_revisions` are named in `upstream_repository_purge`, which the migration recreates; `conda_records` goes
 with the items.
 
-**What CONDA-11 to CONDA-13 attach to.** `OnCommit` refuses a
-commit without an upload of the format, the seam of a remote's fill and of a copy (H-4102). The setup snippets, `VersionLiner`, `DependencyRanges` and the runtime
-extractor are CONDA-11's; the screens' facts of `about.json` CONDA-12's.
+**What CONDA-12 and CONDA-13 attach to.** `OnCommit` refuses a commit without an upload of the format, the seam of a remote's fill and
+of a copy (H-4102). The screens read the view data of [view.go](../../internal/formats/conda/view.go): `metadata.files` per version with
+each file's `depends` and `constrains`, `home`, `source` and `documentation`.
 
 ## The remote class
 
@@ -157,8 +162,8 @@ recreates `upstream_repository_purge` with it.
 
 | Package | Responsibility |
 |---|---|
-| [condapkg](../../internal/formats/conda/condapkg) | Names, file names and subdirs (R-CONDA-003); the bounded readers of `.conda` and `.tar.bz2` (R-CONDA-004); the record and its three forms (R-CONDA-005) |
-| [version](../../internal/formats/conda/version) | conda's `VersionOrder` and the stored sort key (R-CONDA-003) |
+| [condapkg](../../internal/formats/conda/condapkg) | Names, file names and subdirs (R-CONDA-003); the bounded readers of `.conda` and `.tar.bz2` (R-CONDA-004); the record and its three forms (R-CONDA-005); the facts of `about.json` and an entry of `depends` (`ParseAbout`, `ParseDepend`) |
+| [version](../../internal/formats/conda/version) | conda's `VersionOrder` and the stored sort key (R-CONDA-003); the version part of a match spec (`ParseSpec`, R-CONDA-023) and a version's leading numbers (`Numbers`) |
 | [repodata](../../internal/formats/conda/repodata) | The shard index and shard codecs (R-CONDA-006), the classic index's streaming writer and reader (R-CONDA-007), the merge of a virtual (R-CONDA-018) |
 
 ## Tests
@@ -166,6 +171,7 @@ recreates `upstream_repository_purge` with it.
 | Tier | Where | Seconds | Data |
 |---|---|---|---|
 | Unit and kit, the format | [internal/formats/conda](../../internal/formats/conda): the kit (`TestR_CONDA_001_R_CONDA_002_Conformance`, with the remote's checks) over an in-memory twin of the data port ([mem_test.go](../../internal/formats/conda/mem_test.go)), the indexes, a file once, the old shards, a remote's bases, checks and hand-off (`TestR_CONDA_012_*`, `TestR_CONDA_014_*`), a caller's filter over a remote's index, the hint, the shadowing check (`TestR_CONDA_015_*`, `TestR_CONDA_016_*`), a virtual's choice and its claims (`TestR_CONDA_017_*`), the probe through a virtual, the build's choice and a local's reindex (`TestR_CONDA_018_*` of [build_test.go](../../internal/formats/conda/build_test.go)) | about 4 | `condatest` packages of a few hundred bytes, the leaves' `.tar.bz2` fixture |
+| Unit, CONDA-11 | the match spec and the numbers of a version ([version](../../internal/formats/conda/version)), `about.json` and `depends` ([condapkg](../../internal/formats/conda/condapkg)), the view data, the snippets of three classes and of a project `t` (`TestR_CONDA_021_*`, `TestR_CONDA_023_*`), the runtime and the dependencies of [formatdata/conda](../../internal/formatdata/conda/facts_test.go), `formatbase` of [internal/formats](../../internal/formats/setup_test.go) | under 1 | literals |
 | Unit, the stub | [test/condastub](../../test/condastub): `TestR_CONDA_012_TheCountingStubServesAChannel` | about 0.25 | three packages |
 | Integration | [test/integration/condalocal](../../test/integration/condalocal): the routes, the publish through the authentication and the grants, a file once, the index at once, an old shard, the caller's filter, delete and restore, Bearer and Basic | 4.6 and 10.8 in two local runs | `condatest` packages of 300 to 900 bytes |
 | Integration | [test/integration/condaremote](../../test/integration/condaremote): one fetch for two clients, the bases, a shard held to hash and name, `.zst` and plain, no `.zst`, no shards, revalidation, a tampered and an unlisted file, `terms.json`, the delivery rules, the purge of a restore, a caller who may read one name, the shadowing check | 4.4 to 6.7 in three local runs | eleven `condatest` packages of 600 to 900 bytes |
