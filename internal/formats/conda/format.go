@@ -1,0 +1,138 @@
+// Package conda is the format of conda channels (formats/conda.md R-CONDA-001 to R-CONDA-025): a repository is one channel with its
+// subdirs, the sharded index of CEP-16 and the classic repodata.json of CEP-36 that conda, mamba and pixi read, and the publish of a
+// .conda or .tar.bz2 file by PUT, which a pipeline sends with curl (Q-CONDA-4).
+//
+//	curl -T f.conda  ─▶ PUT <repo>/<subdir>/<file>                     ─▶ the file read, its record and its name's shard written (R-CONDA-008)
+//	curl -T f.conda  ─▶ PUT /files/<p>/<r>/<subdir>/<file>             ─▶ the same publish
+//	conda install    ─▶ GET <repo>/<subdir>/repodata_shards.msgpack.zst ─▶ the names and their shards' hashes, rendered (R-CONDA-006)
+//	                    GET <repo>/<subdir>/<hex>.msgpack.zst           ─▶ a name's shard, written at the commit (R-CONDA-010)
+//	                    GET <repo>/<subdir>/repodata.json[.zst]         ─▶ the classic index, rendered (R-CONDA-007)
+//	                    GET <repo>/<subdir>/<file>                      ─▶ the stored item
+//	items API, /files/ ─▶ DELETE of a file or a subdir                 ─▶ its record to the trash, its name's shard rewritten (R-CONDA-011)
+//
+// The leaves version, condapkg and repodata order a version, read a package file and write the indexes. This package holds the routes,
+// the publish, the storage hooks (hooks.go, delete.go) over the data port (store.go) that internal/formatdata/conda implements, the
+// indexes of a local repository (index.go) and the caller's filter (filter.go). The classes remote and virtual are packages CONDA-7 to
+// CONDA-10 of conda-plan.md.
+package conda
+
+import (
+	"context"
+	"reflect"
+	"strings"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/catalog"
+	"github.com/guided-traffic/quader/internal/formats/conda/condapkg"
+)
+
+// ID is the format name (Q-CONDA-1).
+const ID formats.ID = "conda"
+
+// Layout is the name of the format's one layout: `<subdir>/<file>` (R-CONDA-002).
+const Layout = "conda"
+
+// knownSubdirs returns the subdirs conda knows (conda 26.11.0's `KNOWN_SUBDIRS`): conda strips one of them from the end of a channel URL,
+// so a repository keyed so cannot be read as a channel (Q-CONDA-18).
+func knownSubdirs() []string {
+	return []string{
+		"emscripten-wasm32", "freebsd-64", "linux-32", "linux-64", "linux-aarch64", "linux-armv6l", "linux-armv7l", "linux-ppc64",
+		"linux-ppc64le", "linux-riscv64", "linux-s390x", "noarch", "osx-64", "osx-arm64", "wasi-wasm32", "win-32", "win-64", "win-arm64",
+		"zos-z",
+	}
+}
+
+// Format implements formats.Format for conda channels.
+type Format struct {
+	formats.Base
+	routes []formats.Route
+}
+
+var _ formats.Format = (*Format)(nil)
+
+// New creates the format.
+func New() *Format {
+	f := &Format{}
+	f.routes = f.buildRoutes()
+	return f
+}
+
+// Descriptor returns the catalog entry of R-CONDA-001 for the class local; the classes remote and virtual, their presets, periods,
+// probes and download unit come with their adapters (packages CONDA-7 and CONDA-10).
+func (f *Format) Descriptor() formats.Descriptor {
+	return formats.Descriptor{
+		Facts: catalog.Facts{
+			Bastion:          bastionFacts(),
+			ID:               ID,
+			DisplayName:      "Conda",
+			Classes:          []formats.Class{formats.Local},
+			Layout:           Layout,
+			ProtocolBasePath: "/api/conda/{project}/{key}/",
+			PatternSubject:   formats.SubjectName,
+			PackageNames:     true,
+			// PackageDocumentPath reports ok false for every name, so a path pattern narrows no package (Q-AUTHZ-343).
+			NoPackageDocument: "a conda channel has no document per package at a path of its name: a subdir's indexes list every package, and a name's shard is named by its hash",
+			PriorityMembers:   true,
+			PinsAndClaims:     true,
+			// A local package name keeps remotes away from it: a write passes the ownership check with the name as the package
+			// (R-CONDA-017).
+			OwnershipDefault:  catalog.OwnershipEnforce,
+			RefusedKeys:       knownSubdirs(),
+			RefusedKeysReason: "conda reads a channel URL that ends in one of its subdirs as that subdir of the channel before it: a Conda repository's key is none of noarch, linux-64 and conda's other subdirs.",
+		},
+		ContractVersion: formats.ContractVersion,
+		Names:           names{},
+		PropertyPrefix:  "conda.",
+		// The subdir, the build and the build number are the file's: one version has a file per subdir and build (Q-CONDA-33).
+		FileProperties: []string{"conda.subdir", "conda.build", "conda.buildNumber", "conda.noarch"},
+		// Any package file of a version: each is the whole version for its subdir and build (Q-CONDA-33).
+		VersionFetch: formats.FetchAnyFile,
+		DataPort:     reflect.TypeFor[Store](),
+		// A copy places a file into another channel, whose record and name's shard it then needs: not in this phase (Q-CONDA-38).
+		NoCopy: "a copy of a conda file needs its record and its name's shard in the target channel, which are not written by a copy yet (formats/conda.md Q-CONDA-38)",
+	}
+}
+
+// Routes returns the endpoint map of R-CONDA-002.
+func (f *Format) Routes() []formats.Route { return f.routes }
+
+// IngestOptions gives a stored package file its media type.
+func (f *Format) IngestOptions(*formats.Request) formats.IngestOptions {
+	return formats.IngestOptions{MediaType: MediaType}
+}
+
+// Inspect reads the identity of a package file that reached the repository by a path of its layout (R-CONDA-004): the file is read as
+// R-CONDA-004 says and must be the file its path names, in its subdir. A refusal is 422 content_refused; the publish answers the same
+// refusals with 400 conda_invalid_package (upload.go).
+func (f *Format) Inspect(ctx context.Context, in formats.InspectInput) (*formats.Inspection, error) {
+	cp, ok := parsePath(in.Path.Path)
+	if !ok || cp.kind != kindFile {
+		return nil, errs.E(errs.Unprocessable, errs.CodeContentRefused,
+			"The path "+in.Path.Path+" is no package file of the layout <subdir>/<name>-<version>-<build>.conda or .tar.bz2.")
+	}
+	p, err := condapkg.Read(ctx, in.Body, cp.file, cp.subdir, in.Limits)
+	if err != nil {
+		if e, ok := errs.As(err); ok && e.Kind == errs.Invalid {
+			return nil, errs.E(errs.Unprocessable, errs.CodeContentRefused, e.Detail, errs.WithCause(err))
+		}
+		return nil, err
+	}
+	return &formats.Inspection{Package: p.Index.Name, Version: p.Index.Version, Properties: propertiesOf(p.Index)}, nil
+}
+
+// propertiesOf are a file's properties (R-CONDA-005) as its index.json names them.
+func propertiesOf(ix condapkg.Index) map[string]string {
+	return condapkg.Record{Index: ix}.Properties()
+}
+
+// names is the format's name rule (R-CONDA-003): CEP-26 allows no capital letter, so a name is compared as written and nothing is
+// folded; a string that is no package name is refused unless it holds a pattern character, which passes through as it stands.
+type names struct{}
+
+func (names) Normalize(name string) (string, bool) {
+	if condapkg.ValidName(name) || strings.ContainsAny(name, `*?[]{},!\`) {
+		return name, true
+	}
+	return "", false
+}

@@ -1,0 +1,76 @@
+package conda
+
+import (
+	"context"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/conda/rows"
+)
+
+// Store is the format's data port (Q-ARCH-193): the tables conda_records, conda_shards and conda_index_revisions, implemented by
+// internal/formatdata/conda and bound by the composition root. The hooks write through it in the item's transaction; the publish and
+// the indexes read through it. Where a method takes a transaction, a nil one reads in a transaction of its own.
+type Store interface {
+	// Record reads the record of a file in any state; found is false for a path that holds no package file.
+	Record(ctx context.Context, tx formats.Tx, repoID int64, subdir, file string) (r rows.Record, found bool, err error)
+	// PutRecord records a stored package file as live in tx.
+	PutRecord(ctx context.Context, tx formats.Tx, r rows.Record) error
+	// TrashRecord marks the record of an item whose file went to the trash in tx; RestoreRecord makes it live again. Each returns the
+	// record it changed; found is false for an item without one.
+	TrashRecord(ctx context.Context, tx formats.Tx, repoID, itemID int64) (r rows.Record, found bool, err error)
+	RestoreRecord(ctx context.Context, tx formats.Tx, repoID, itemID int64) (r rows.Record, found bool, err error)
+	// RemoveRecords drops the records of items whose files were removed for good in tx. In PostgreSQL the item's foreign key has taken
+	// them already; the call states it for every store.
+	RemoveRecords(ctx context.Context, tx formats.Tx, repoID int64, itemIDs []int64) error
+	// Files counts the records of a package version in the repository, live and in the trash, in tx: a version goes with its last
+	// file (R-CONDA-011).
+	Files(ctx context.Context, tx formats.Tx, repoID int64, name, version string) (live, trashed int, err error)
+	// NameRecords reads the live records of a name in a subdir in tx: what the name's shard lists (R-CONDA-010).
+	NameRecords(ctx context.Context, tx formats.Tx, repoID int64, subdir, name string) ([]rows.Record, error)
+	// RaiseRevision raises the repository's index revision in tx and returns it (R-CONDA-010). The row it writes is the one every
+	// commit of the repository waits on in turn, so whatever runs after it in tx runs alone among the repository's commits.
+	RaiseRevision(ctx context.Context, tx formats.Tx, repoID int64) (rows.Revision, error)
+	// Revision reads the repository's index revision with one indexed query; the zero Revision for a repository that never stored a
+	// file.
+	Revision(ctx context.Context, repoID int64) (rows.Revision, error)
+	// PutShard makes s the current shard of its name in tx, written at the time at: the name's current shard before it is replaced as
+	// of at (kept seven days by its hash, Q-CONDA-36); a shard of the same bytes the subdir held before becomes current again. DropShard
+	// replaces the name's current shard by none, for a name without a live file in the subdir.
+	PutShard(ctx context.Context, tx formats.Tx, s rows.Shard, at time.Time) error
+	DropShard(ctx context.Context, tx formats.Tx, repoID int64, subdir, name string, at time.Time) error
+	// PruneShards removes in tx the repository's shards replaced before the time given, and reports how many it removed.
+	PruneShards(ctx context.Context, tx formats.Tx, repoID int64, before time.Time) (int64, error)
+	// Shard reads a shard of a subdir by its hash: the current one, or one replaced at or after since. found is false for none.
+	Shard(ctx context.Context, repoID int64, subdir string, sum [32]byte, since time.Time) (s rows.Shard, found bool, err error)
+	// ShardIndex reads the current shards of a subdir with the revision they were read at, in one snapshot: begin with the revision
+	// (the zero Revision for a repository that never stored a file), then entry for each name, by name.
+	ShardIndex(ctx context.Context, repoID int64, subdir string, begin func(rows.Revision) error, entry func(rows.ShardEntry) error) error
+	// Listing reads the live files of a subdir by name and file name: what the caller's filter decides.
+	Listing(ctx context.Context, repoID int64, subdir string) ([]rows.Listed, error)
+	// ClassicRecords reads the live records of a subdir with the revision they were read at, in one statement: begin with the revision,
+	// then row for each record as it arrives, every .tar.bz2 file before the first .conda one and each group by file name; row must not
+	// keep its argument.
+	ClassicRecords(ctx context.Context, repoID int64, subdir string, begin func(rows.Revision) error, row func(*rows.Classic) error) error
+	// StoredVersions lists at most limit versions of a package that hold a live file, the newest publish first.
+	StoredVersions(ctx context.Context, repoID int64, name string, limit int) ([]string, error)
+	// RecordPublished records package.published of a publish in tx.
+	RecordPublished(ctx context.Context, tx formats.Tx, p rows.Published) error
+}
+
+// portOf asserts the data port a hook or a handler was handed.
+func portOf(data any) (Store, error) {
+	if st, ok := data.(Store); ok && st != nil {
+		return st, nil
+	}
+	return nil, errs.E(errs.Internal, errs.CodeInternal, "conda: the data port is not bound")
+}
+
+// hostPort is the data port of the host a handler or the view runs on.
+func hostPort(h formats.DataPorts) (Store, error) {
+	if h == nil {
+		return portOf(nil)
+	}
+	return portOf(h.FormatData(ID))
+}

@@ -1,7 +1,8 @@
 # Conda channels
 
-Status: specified on 2026-12-17; R-CONDA-003 is built, R-CONDA-004 and R-CONDA-005 in part (CONDA-4), R-CONDA-006, R-CONDA-007 and
-R-CONDA-018 in part (CONDA-5, the codecs), the rest not. Every
+Status: specified on 2026-12-17; R-CONDA-003, R-CONDA-008, R-CONDA-009 and R-CONDA-011 are built, R-CONDA-004 and R-CONDA-005 in part
+(CONDA-4, CONDA-6), R-CONDA-006, R-CONDA-007 and R-CONDA-018 in part (CONDA-5, the codecs; CONDA-6, a local's routes), R-CONDA-001,
+R-CONDA-002, R-CONDA-010, R-CONDA-020 and R-CONDA-024 in part (CONDA-6, the local class), the rest not. Every
 requirement names the package of [conda-plan.md](../../projektplan/plans/conda-plan.md) that builds it (`CONDA-<n>`); three of them are
 small changes of the platform, which the plan's table names. Facts marked [V] were read in the code at `9c2924ad3` (2026-12-17).
 
@@ -88,7 +89,12 @@ requirement names.
 ### R-CONDA-001 · The Conda format and its descriptor
 Priority: **P2** · Covers: PKG-CONDA-001
 
-Status: **Not built** (packages CONDA-6, CONDA-7, CONDA-10).
+Status: **Partly built** (CONDA-6: the format registered with the class `local`, its descriptor's facts of that class,
+[format.go](../../../internal/formats/conda/format.go), the data port [store.go](../../../internal/formats/conda/store.go) and its
+implementation [formatdata/conda](../../../internal/formatdata/conda/store.go), `RemovalLocker`, `ItemsRestorer`, `RawDeployer` and
+`ScreenPublisher`; the kit `TestR_CONDA_001_R_CONDA_002_Conformance`. Not built: the classes `remote` and `virtual`, their presets,
+periods, probe and document bound (CONDA-7, CONDA-8, CONDA-10), `VersionLiner` and `DependencyRanges` (CONDA-11), a copy into a
+Conda repository (H-4102)).
 
 The format `conda` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V]). Its package is
 `internal/formats/conda`, its data port `internal/formatdata/conda` (Q-CONDA-1), and its rule libraries the leaves
@@ -110,7 +116,9 @@ leaf `internal/formats/conda/repodata` (Q-CONDA-28). Its descriptor:
 | `PropertyPrefix` | `conda.` | `conda.name`, `conda.version`, `conda.build`, `conda.buildNumber`, `conda.subdir`, `conda.noarch`, `conda.license` on every package file (R-CONDA-005) |
 | `MaxDocumentBytes` | 256 MiB | a remote's classic `repodata.json.zst` (62 MB for conda-forge's linux-64) and shard index; `proxy.max_metadata_bytes` bounds it too |
 | `VersionCanon` | the version as written, ordered by conda's `VersionOrder` | delivery rules, cleanup and the catalogue (R-CONDA-003) |
-| `VersionFetch` | `FetchLeadFile`, the package file | a version is one build of one subdir; reading an index is no fetch |
+| `VersionFetch` | `FetchAnyFile`, every package file linked to the version | a version is one name and version, with a file per subdir and build (Q-CONDA-33); reading an index is no fetch |
+| `FileProperties` | `conda.subdir`, `conda.build`, `conda.buildNumber`, `conda.noarch` | the properties that differ between the files of one version (Q-CONDA-33) |
+| `NoCopy` | "a copy of a conda file needs its record and its name's shard in the target channel" | Q-CONDA-38, H-4102 |
 | `DownloadUnit` | `DownloadUnitVersion` | one file is one download |
 | `Probes`, `NoProbe` | none; "no client of the format names a version without fetching it" | no client sent a `HEAD` of a package file [V-run] |
 | `RefusedKeys` | every subdir conda knows (`noarch`, `linux-64`, … 19 names) | Q-CONDA-18; the platform's check is built (CONDA-2, R-REPO-002, Q-REPO-650) |
@@ -125,13 +133,15 @@ leaf `internal/formats/conda/repodata` (Q-CONDA-28). Its descriptor:
 
 Acceptance criteria:
 
-- Unit (`formats/all`): the descriptor registers; `TestR_API_079_…` holds `FetchLeadFile`; the kit runs over the format
-  (`TestR_CONDA_001_Conformance`).
+- Unit (`formats/all`): the descriptor registers; `TestR_API_079_…` holds `FetchAnyFile`; the kit runs over the format
+  (`TestR_CONDA_001_R_CONDA_002_Conformance`).
 
 ### R-CONDA-002 · The channel URL and its routes
 Priority: **P2** · Covers: PKG-CONDA-002, PKG-CONDA-015
 
-Status: **Not built** (packages CONDA-6, CONDA-7, CONDA-10).
+Status: **Partly built** (CONDA-6: the routes of the class `local`, [routes.go](../../../internal/formats/conda/routes.go), the problem
+answers, [errors.go](../../../internal/formats/conda/errors.go); integration `condalocal`. Not built: the remote's and the virtual's
+kinds and `conda.terms.get` (CONDA-7, CONDA-10)).
 
 A repository is one channel; its URL is `<repo>`. The routes below `/api/conda/{project}/{key}/`, mounted by the dispatcher as every
 format's (R-ARCH-005):
@@ -139,10 +149,10 @@ format's (R-ARCH-005):
 | Method and path | Route | Classes | Kind | Answer |
 |---|---|---|---|---|
 | `GET`, `HEAD` `<subdir>/repodata_shards.msgpack.zst` | `conda.shards.get` | all | `Computed` (local, virtual), `Metadata` (remote) | the shard index (R-CONDA-006) |
-| `GET`, `HEAD` `<subdir>/<hex>.msgpack.zst` | `conda.shard.get` | all | `Download` | one shard, immutable |
+| `GET`, `HEAD` `<subdir>/<hex>.msgpack.zst` | `conda.shard.get` | all | `Computed` (local: a row of `conda_shards`, Q-CONDA-35) | one shard, immutable |
 | `GET`, `HEAD` `<subdir>/repodata.json`, `<subdir>/repodata.json.zst` | `conda.repodata.get` | all | `Computed` (local), `Metadata` (remote), `Computed` or built (virtual) | the classic index (R-CONDA-007) |
 | `GET`, `HEAD` `<subdir>/<file>` | `conda.file.get` | all | `Download` | a package file |
-| `PUT` `<subdir>/<file>` | `conda.file.put` | local, virtual | `Upload` | a file's publish (R-CONDA-008) |
+| `PUT` `<subdir>/<file>` | `conda.file.put` | local (virtual: CONDA-10) | `Upload` | a file's publish (R-CONDA-008) |
 | `GET`, `HEAD` `terms.json` | `conda.terms.get` | remote | `Metadata` | the upstream's channel terms as it serves them (R-CONDA-013) |
 
 - `<repo>` takes the URL with or without a last slash. A `<subdir>` that is no subdir of CEP-26 is no route. Any other path answers `404`,
@@ -196,7 +206,8 @@ Priority: **P2** · Covers: PKG-CONDA-004, PKG-CONDA-010
 
 Status: **Partly built** (CONDA-4: the readers, their bounds and checks and the refusal `400 conda_invalid_package`,
 [package.go](../../../internal/formats/conda/condapkg/package.go), [record.go](../../../internal/formats/conda/condapkg/record.go), unit
-`TestR_CONDA_004_*`; not built: the publish that calls them (CONDA-6) and a remote fill's `502` (CONDA-7)).
+`TestR_CONDA_004_*`; CONDA-6: the publish that calls them, [upload.go](../../../internal/formats/conda/upload.go), and `Inspect`'s
+`422 content_refused` of a file that reaches the repository otherwise; not built: a remote fill's `502` (CONDA-7)).
 
 Quader reads a package file it stores (an upload, a remote's fill, a copy) with the bounded readers of R-ARCH-028
 (`internal/formats/untrusted` [V]), each within the deadline of its limits:
@@ -229,7 +240,9 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-CONDA-010
 
 Status: **Partly built** (CONDA-4: the model, [record.go](../../../internal/formats/conda/condapkg/record.go), unit
-`TestR_CONDA_005_*`; not built: the row of `conda_records` written at the commit and the properties set on the file (CONDA-6)).
+`TestR_CONDA_005_*`; CONDA-6: the row of `conda_records` written at the commit and the properties set on the file,
+[hooks.go](../../../internal/formats/conda/hooks.go); not built: the view's facts of `about.json` (CONDA-12) and the dependencies
+(CONDA-11)).
 
 The record of a file is what the indexes list for it (CEP-36): the members of `index.json` as the file holds them (`name`, `version`,
 `build`, `build_number`, `depends`, `constrains`, `license`, `license_family`, `noarch`, `subdir`, `timestamp`, `track_features`,
@@ -262,8 +275,9 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-CONDA-009
 
 Status: **Partly built** (CONDA-5: the codecs, [shards.go](../../../internal/formats/conda/repodata/shards.go) over
-[msgpack.go](../../../internal/formats/untrusted/msgpack.go), unit `TestR_CONDA_006_*`; not built: the routes and headers that serve them
-(CONDA-6, CONDA-7, CONDA-10)).
+[msgpack.go](../../../internal/formats/untrusted/msgpack.go), unit `TestR_CONDA_006_*`; CONDA-6: a local's index and shards with their headers,
+[index.go](../../../internal/formats/conda/index.go), [handlers_local.go](../../../internal/formats/conda/handlers_local.go); not built:
+a remote's and a virtual's (CONDA-7, CONDA-10)).
 
 Quader serves CEP-16's sharded index for every class, always: it is no setting (Q-CONDA-2).
 
@@ -283,8 +297,9 @@ Quader serves CEP-16's sharded index for every class, always: it is no setting (
   through as it came (R-CONDA-012).
 - **Read within bounds** (R-ARCH-028): an index or a shard is decompressed to at most the document bound and checked once before any
   value is read: its nesting, its number of values, and every length a header declares against what is left of the document.
-- **Headers**: a shard `Cache-Control: public, max-age=31536000, immutable` (CEP-16), a strong `ETag` of its hash; the index `Cache-Control:
-  private, max-age=0, must-revalidate` with a strong `ETag` and `304`; `Content-Type: application/octet-stream` (CEP-16 names none).
+- **Headers**: a shard `Cache-Control: private, max-age=31536000, immutable` (CEP-16 says `public`; a repository may be private,
+  Q-CONDA-35), a strong `ETag` of its hash and `304`; the index `Cache-Control: private, max-age=0, must-revalidate` with a strong `ETag`,
+  `304` and `Last-Modified`; `Content-Type: application/octet-stream` (CEP-16 names none).
 - **A subdir without names** answers `404` for its index, which every client takes as empty [V-run]; `noarch` answers an index with an
   empty `shards` map, so a channel without packages is a channel.
 
@@ -299,7 +314,8 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-CONDA-008, PKG-CONDA-015
 
 Status: **Partly built** (CONDA-5: the streaming writer and reader, [repodata.go](../../../internal/formats/conda/repodata/repodata.go),
-unit `TestR_CONDA_007_*`; not built: the routes and headers that serve it (CONDA-6, CONDA-7, CONDA-9)).
+unit `TestR_CONDA_007_*`; CONDA-6: a local's classic index and its headers, [index.go](../../../internal/formats/conda/index.go); not
+built: a remote's and a virtual's (CONDA-7, CONDA-9)).
 
 Beside the shards, every class serves `<subdir>/repodata.json` and `<subdir>/repodata.json.zst` (CEP-36) for clients that read no shards:
 conda before 26.5.0, mamba and pixi with shards switched off, and tools that read the file.
@@ -331,7 +347,10 @@ Acceptance criteria:
 ### R-CONDA-008 · Publishing a file
 Priority: **P2** · Covers: PKG-CONDA-004
 
-Status: **Not built** (package CONDA-6).
+Status: **Built** (CONDA-6): [upload.go](../../../internal/formats/conda/upload.go),
+[hooks.go](../../../internal/formats/conda/hooks.go), [formatdata/conda](../../../internal/formatdata/conda/store.go); integration
+`condalocal`, unit `TestR_CONDA_006_R_CONDA_010_TheIndexesOfALocalRepository`. The second check of the acceptance criteria, a
+`noarch: python` file in `linux-64`, is the reader's unit case of R-CONDA-004, not repeated.
 
 A file is published by `PUT <repo>/<subdir>/<file>` with the file as the body (Q-CONDA-4), with `curl -T` or any tool that uploads by a
 plain `PUT` of the file to that path, and by Quader's raw deploy `/files/<p>/<r>/<subdir>/<file>` (R-STOR-007, `RawDeployer`). The caller
@@ -354,10 +373,12 @@ Acceptance criteria:
 ### R-CONDA-009 · A file is published once
 Priority: **P2** · Covers: PKG-CONDA-004
 
-Status: **Not built** (package CONDA-6).
+Status: **Built** (CONDA-6): [upload.go](../../../internal/formats/conda/upload.go), the problem code `conda_file_exists`
+([errors.go](../../../internal/formats/conda/errors.go)); integration `condalocal`, unit
+`TestR_CONDA_009_R_CONDA_010_AFileOnceAndTheOldShards`.
 
-- A path holds one file for good (Q-CONDA-6): a second `PUT` of the same bytes answers `200` and changes nothing; of other bytes `409`
-  with the reason "the channel holds this file with other bytes". A client that pinned a file's `sha256` in a lock file keeps getting
+- A path holds one file for good (Q-CONDA-6): a second `PUT` of the same bytes answers `200` and changes nothing; of other bytes `409
+  conda_file_exists` with the reason "the channel holds this file with other bytes"; a path whose file is in the trash can `409` too. A client that pinned a file's `sha256` in a lock file keeps getting
   those bytes.
 - A deleted file's path takes a new file only after the trash can's period, or after its permanent removal (R-STOR-023), as every format's.
 
@@ -368,13 +389,17 @@ Acceptance criteria:
 ### R-CONDA-010 · What a local repository serves
 Priority: **P2** · Covers: PKG-CONDA-005, PKG-CONDA-006, PKG-CONDA-007, PKG-CONDA-008, PKG-CONDA-009
 
-Status: **Not built** (package CONDA-6).
+Status: **Partly built** (CONDA-6): [hooks.go](../../../internal/formats/conda/hooks.go), [index.go](../../../internal/formats/conda/index.go),
+[filter.go](../../../internal/formats/conda/filter.go), [handlers_local.go](../../../internal/formats/conda/handlers_local.go); integration
+`condalocal`, unit `TestR_CONDA_006_R_CONDA_010_*` and `TestR_CONDA_009_R_CONDA_010_*`. Not built: R-REPO-016's reindex of a local
+Conda repository (H-4101).
 
 A local repository's indexes come from its rows at the request, as Helm's (Q-HELM-5, Q-ARCH-12 option d; Q-CONDA-7):
 
 - **A shard is written at the commit**: the commit of a file, a delete and a restore write the name's shard again from the name's records in
   the same transaction, as a row of `conda_shards` (repository, subdir, name, SHA-256, the bytes), and mark the row it replaces old. An old
-  shard stays served by its hash for seven days, as CEP-16 asks, then the format's cleanup removes it.
+  shard stays served by its hash for seven days, as CEP-16 asks; the repository's next commit after them removes it (Q-CONDA-36, H-4058).
+  A commit takes the name's package row, then the repository's revision row (H-4100).
 - **The shard index** is rendered from the current rows' names and hashes at the request, kept in the rendition cache (R-ARCH-012,
   `RenditionKey` of [host.go](../../../internal/formats/host.go) [V]) under the repository's revision (`conda_index_revisions.revision`,
   raised by every commit, removal and restore, as `helm_index_revisions` [V]).
@@ -382,9 +407,10 @@ A local repository's indexes come from its rows at the request, as Helm's (Q-HEL
   above an eighth of `cache.rendition_bytes` is not kept and is rendered again (H-4049).
 - **After a publish has returned**, the next request on any replica sees the file (R-ARCH-012): there is no asynchronous index, no delay and
   nothing to recalculate. The catalogue's index workers, their pool and the recalculation of a local channel are not needed; R-REPO-016's
-  reindex of a local repository writes every name's shard again from its records.
+  reindex of a local repository writes every name's shard again from its records (not built, H-4101).
 - **Filtered by the caller**: a name the caller may not read is left out of both indexes and its shard answers `404` (R-AUTHZ-016); such a
-  caller gets a rendering of its own, as Helm's (Q-HELM-30).
+  caller gets a rendering of its own, as Helm's (Q-HELM-30). A name passes when the caller may read every live file of it in the subdir
+  (Q-CONDA-37, H-4059).
 
 Acceptance criteria:
 
@@ -394,7 +420,7 @@ Acceptance criteria:
 ### R-CONDA-011 · Deleting a file
 Priority: **P2** · Covers: PKG-CONDA-004
 
-Status: **Not built** (package CONDA-6).
+Status: **Built** (CONDA-6): [delete.go](../../../internal/formats/conda/delete.go); integration `condalocal`.
 
 - A file is deleted through the management API or the screens as every item (R-STOR-018, R-STOR-022); it goes to the trash can, its record leaves the
   indexes in the transaction of the delete, and a restore brings it back with its record. A version is the set of its files: deleting the
@@ -630,7 +656,8 @@ Acceptance criteria:
 ### R-CONDA-020 · The clients and their credentials
 Priority: **P2** · Covers: PKG-CONDA-003
 
-Status: **Not built** (packages CONDA-6, CONDA-13).
+Status: **Partly built** (CONDA-6: Bearer, Basic and the anonymous `401` on a local repository, integration `condalocal`. Not built:
+the e2e case without `.netrc` (CONDA-13)).
 
 - **Clients**: conda (26.5.0 and later read shards; earlier ones the classic index), mamba and micromamba 2 (libmamba), pixi (rattler); the
   e2e set pins conda and mamba of the Miniforge image and pixi (R-CONDA-025). conda-build and rattler-build read channels as conda and
@@ -741,7 +768,8 @@ Acceptance criteria:
 ### R-CONDA-024 · Signatures and the Bastion
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (packages CONDA-6, CONDA-11).
+Status: **Partly built** (CONDA-6: no signature declared, [signatures.go](../../../internal/formats/conda/signatures.go), and the
+Bastion facts, [bastion.go](../../../internal/formats/conda/bastion.go); the kit's checks. Not built: R-SIG-044's row (CONDA-11)).
 
 - **Signatures** (R-SIG-022): the format declares none (Q-CONDA-20). CEP-27 and CEP-50 describe Sigstore attestations a channel serves
   beside a file (`<file>.sigs`), named in its record by `attestations_sha256`; rattler can check them, conda and mamba check none [V-doc],
@@ -749,9 +777,9 @@ Status: **Not built** (packages CONDA-6, CONDA-11).
   unchanged; Quader serves no `.sigs` (H-4047). The `signatures` member of a classic index is Anaconda's own and CEP-36 says to ignore it; a
   remote passes it through, a local writes none. R-SIG-002's row is made with this page. `Attests` "every package file": Quader's receipt
   attestation of each stored file (R-SIG-044's row), never of a shard or an index.
-- **The Bastion** ([bastion.md](../bastion.md)) serves a Conda repository by its rules alone: a package file and a shard are Downloads,
-  immutable, with `Content-Length` and a strong `ETag` of their SHA-256; the indexes and `terms.json` are documents with an `ETag` and
-  `304`; a `PUT` is refused `403 read_only` without its body being read.
+- **The Bastion** ([bastion.md](../bastion.md)) serves a Conda repository by its rules alone: a package file is a Download, immutable,
+  with `Content-Length` and a strong `ETag` of its SHA-256; a local's shard is `Computed` with the strong `ETag` of its hash (Q-CONDA-35);
+  the indexes and `terms.json` are documents with an `ETag` and `304`; a `PUT` is refused `403 read_only` without its body being read.
 
 Acceptance criteria:
 
@@ -762,14 +790,15 @@ Acceptance criteria:
 ### R-CONDA-025 · Test suites and their cost
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (each package lands its own cases).
+Status: **Partly built** (each package lands its own cases; CONDA-6: the kit and the unit cases of the local class, and
+`condalocal`, 4.6 s and 10.8 s in two local runs).
 
 By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), each behaviour once, at the cheapest tier that shows it:
 
 | Tier | Cases | Data | Seconds [I] |
 |---|---|---|---|
 | Unit and kit | names, versions and their order, file names, the readers of `.conda` and `.tar.bz2`, the records, the index and shard codecs, the classic writer and the streaming merge, the hint, the snippets, match-spec ranges, the runtime; the kit's checks | files of a few hundred bytes built in the test, one shard of 4 KB | about 6 |
-| Integration `condalocal` | R-CONDA-002, R-CONDA-006 to R-CONDA-011, R-CONDA-020 | files of 300 to 900 bytes built in the test | about 6 |
+| Integration `condalocal` | R-CONDA-002, R-CONDA-006 to R-CONDA-011, R-CONDA-020 | files of 300 to 900 bytes built in the test | about 6; 4.6 and 10.8 measured in two local runs |
 | Integration `condaremote` | R-CONDA-012 to R-CONDA-016 | the counting stub `test/condastub`: a channel of three names, a shard index, shards and classic indexes of a few hundred bytes | about 8 |
 | Integration `condavirtual` | R-CONDA-017 to R-CONDA-019 | the same | about 7 |
 | e2e `e2e (conda)` | five cases, one per thing a client does differently | the client image; three files of under 1 KB | the step about 90 s; the leg about 9 runner-minutes |
@@ -790,7 +819,8 @@ Made in this change: the presets' rows in R-REPO-062's table ([repositories-and-
 ([signatures.md](../signatures.md)); the sentence of [vulnerability-scanning.md](../vulnerability-scanning.md) that names the formats OSV has
 no ecosystem of; the page's rows in [spec/README.md](../README.md). Made by the packages that build the format (the plan's checklist):
 `RemoteDocument.Open` in R-ARCH-008's contract (CONDA-1, made); R-REPO-002's refusal of a format's reserved keys (CONDA-2, made); R-MAL-007's row of a
-zip with zstd members (CONDA-3, made); R-ARCH-003's tree, R-ARCH-005's route row, R-API-079's row and R-MAL-016's row (CONDA-6); R-REPO-065's
+zip with zstd members (CONDA-3, made); R-ARCH-003's tree, R-API-079's row and R-MAL-016's row (CONDA-6, made; R-ARCH-005 lists the host's routes and none of a
+format's, so it has no row to add) and R-AUTHZ-034's row (CONDA-6, made); R-REPO-065's
 `NoProbe` row and R-REPO-066's preset repositories (CONDA-8); R-REPO-016's exception for a virtual Conda repository (CONDA-9); R-VULN-056's
 list of what a version declares and R-SIG-044's row (CONDA-11).
 
@@ -1247,6 +1277,98 @@ in Go 1.27.5 [V]; a remote's stored classic index decompresses to half a gigabyt
 
 **Choice:** (a). **Applied in the spec:** R-CONDA-007.
 
+### Q-CONDA-33 · A version is one name and version; each package file of it is a file of the version
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: a conda version (`numpy 2.3.5`) is published as many files, one per subdir and build (`py312_0`, `py313_0`), each a whole
+installable package of the version for its platform. R-CONDA-001 named `FetchLeadFile`, which reads one lead file of a version; the
+version's files share no lead.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The version is the name and version; each file links to it; `VersionFetch` `FetchAnyFile`; the subdir, build, build number and `noarch` are the file's properties (`FileProperties`) (chosen) | Cleanup, delivery rules and the screens see one version as conda's order does (R-CONDA-003); a fetch of any file of the version is a fetch of it | — |
+| (b) A version per subdir and build | One file per version | `numpy 2.3.5` listed as many versions; cleanup's "keep the last three" keeps three builds of one release |
+| (c) `FetchLeadFile` with the first file published as the lead | The value R-CONDA-001 named | Which file leads depends on the order of uploads; a fetch of another subdir's file is no fetch of the version |
+
+**Choice:** (a). **Applied in the spec:** R-CONDA-001's descriptor table; R-API-079's row ([api-and-ui.md](../api-and-ui.md)).
+
+### Q-CONDA-34 · A record is the item's row; shards and the revision are the repository's
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: a record belongs to one stored file and goes to the trash and back with it (R-CONDA-011); a shard and the index revision belong
+to a repository; the purge of a retired repository of the project `upstream` deletes a repository's rows by a function
+(`upstream_repository_purge`, R-REPO-067) that `conventions` checks against every table with `repo_id`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `conda_records` keyed by the item, `ON DELETE CASCADE` from `items`, with a `state` live or trashed; `conda_shards` and `conda_index_revisions` keyed by the repository with a foreign key, and both named in the purge function (chosen) | A file removed for good takes its record with it; a trashed file keeps its record for the restore; the purge needs two statements | The migration recreates the purge function |
+| (b) Every table keyed by the repository, records deleted by the hooks | One kind of key | A removal for good that misses the hook leaves a record of a file that is gone |
+
+**Choice:** (a). **Applied in the spec:** R-CONDA-005, R-CONDA-010; the migration `00298_conda.sql`.
+
+### Q-CONDA-35 · A local shard is served from its row as `Computed`, private and immutable
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: R-CONDA-002 named a shard's route a `Download`, which serves a stored item; a local's shard is a row of `conda_shards` written at
+the commit (Q-CONDA-7), not an item. CEP-16 serves shards `public, max-age=31536000, immutable`; a Quader repository may be private, and
+the caller's filter (Q-CONDA-37) answers `404` for a shard of a name the caller may not read.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `Computed`, the body from the row, `Cache-Control: private, max-age=31536000, immutable`, the strong `ETag` `"<hex>"` and `304` (chosen) | No item per shard and no blob to collect; no shared cache keeps a private channel's shard; a client keeps it for good | The kit and the Bastion read the route as a document, not a download |
+| (b) Each shard stored as an item and served as a `Download` | The route kind R-CONDA-002 named | An item, a blob and a scan per shard and per commit; the trash can lists shards |
+| (c) `public` as CEP-16 | conda-forge's header | A proxy between a client and Quader may serve a private channel's shard to another caller |
+
+**Choice:** (a). **Applied in the spec:** R-CONDA-002's table, R-CONDA-006's headers, R-CONDA-024's Bastion.
+
+### Q-CONDA-36 · A replaced shard is kept seven days and removed by the repository's next commit
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: CEP-16 asks that a shard stay served for a while after the index stops naming it, so that a client with an older index still finds
+it; R-CONDA-010 said "the format's cleanup removes it" without naming what runs it. The format has no periodic task today.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A replaced row keeps `replaced_at`; every commit of the repository deletes its rows replaced more than seven days before the commit's revision (chosen) | No task, no schedule, no lock of its own; the delete runs where the repository's rows are already locked | A repository without a commit after the seven days keeps its replaced shards (H-4058) |
+| (b) A periodic task over every repository | Rows go on time | A scheduler and its leader for a few rows; a scan of every repository |
+| (c) Delete at once | No old rows | A client with an index of a minute ago gets `404` for a shard it was told to read |
+
+**Choice:** (a). **Applied in the spec:** R-CONDA-010; H-4058.
+
+### Q-CONDA-37 · The caller's filter decides a name whole, and a package-scoped caller is filtered, not refused
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: a shard lists every file of one name in a subdir and is one set of bytes for every caller, named by its hash. A caller whose read
+depends on the name or the path (a policy with `acme-*`) passes no check on the subdir's path alone; R-AUTHZ-016 asks that what the caller
+may not read be left out, never refused as a whole.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The read is decided by the host's read scope: all, rows or none. A caller of rows gets indexes rendered for it, in which a name passes when the caller may read every live file of it in the subdir; its shard answers `404` otherwise (chosen) | Every shard served is the one the index names, byte for byte and hash for hash; a name-scoped caller reads its names | A name whose files the caller reads only in part is hidden whole (H-4059) |
+| (b) A shard cut to the files the caller may read | Every allowed file shown | Bytes that hash to no name the index can share with another caller; a shard per caller to write and keep |
+| (c) A caller that cannot read the subdir's path is refused | Simple | A caller granted `acme-*` gets `404` for the whole channel |
+
+**Choice:** (a). **Applied in the spec:** R-CONDA-010; H-4059.
+
+### Q-CONDA-38 · A copy or a move into a Conda repository is refused in this phase
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: a copy (R-STOR-019) places an item into another repository without the format's publish; a conda file in a channel needs its
+record and its name's shard written in that channel's commit, which `OnCommit` writes from the upload's read of the file.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The descriptor declares `NoCopy` with the reason, and `OnCommit` refuses a commit that carries no upload of the format (chosen) | No file in a channel without its record; the refusal names the reason | No copy between channels until the copy reads the file (H-4102) |
+| (b) The copy reads the file again in `OnCommit` | Copies work | A read of the blob inside the commit's transaction; the reader's deadline inside a database lock |
+
+**Choice:** (a). **Applied in the spec:** R-CONDA-001's descriptor table; H-4102.
+
 ## What this does not cover
 
 ### H-4040 · A project with the key `t` cannot carry a channel conda reads
@@ -1362,3 +1484,36 @@ as it came. rattler drops a record whose name is not the shard's [V-doc] `gatewa
 records as they are [I], so through a virtual a remote member could add builds of a name the virtual takes from an earlier member. What
 makes it real: a hostile or broken upstream; `RecordFacts.Name` lets the fill compare each record's name with the shard's before it stores
 the shard.
+
+### H-4058 · A repository without a later commit keeps its replaced shards
+
+Component: the shards of a local repository (R-CONDA-010, Q-CONDA-36). Subject: a repository whose last commit replaced shards. Live with
+CONDA-6. Its replaced rows of `conda_shards` stay, and stay served by their hashes, until the repository's next commit after seven days;
+each is one name's shard of a few kilobytes. What makes it real: a channel that is published to once and then only read.
+
+### H-4059 · A name whose files the caller reads in part is hidden whole
+
+Component: the caller's filter (R-CONDA-010, Q-CONDA-37). Subject: a caller with a path pattern that grants some files of one name in a
+subdir, not all. Live with CONDA-6. The name is left out of the caller's indexes and its shard answers `404`, although the caller may
+read some of its files by their paths. What makes it real: a grant by path, not by name; a grant by name (`acme-*`) decides every file of
+the name alike.
+
+### H-4100 · Commits to one Conda repository wait on its revision row in turn
+
+Component: the commit of a local repository (R-CONDA-008, R-CONDA-010). Subject: parallel uploads of different names to one channel.
+Live with CONDA-6. Each commit raises the repository's row of `conda_index_revisions`, after its name's package row, and holds it to the
+end of its transaction, so two commits of one repository run one after the other for that part; commits of one name already did. What
+makes it real: a pipeline that publishes many files to one channel at once; each commit's transaction holds the row for milliseconds [I].
+
+### H-4101 · A local Conda repository has no reindex
+
+Component: R-REPO-016's reindex (R-CONDA-010). Subject: a local Conda repository whose shards a failure left behind its records. Live with
+CONDA-6. The data port implements no `Reindexer`, so the reindex answers `405 not_applicable` ([reindex.go](../../../internal/api/v1/reindex.go)
+[V]); only a commit, a removal and a restore write a name's shard. What makes it
+real: a shard row lost or written wrong outside a commit; the next commit of the name writes it again.
+
+### H-4102 · A copy or a move into a Conda repository is refused
+
+Component: the descriptor's `NoCopy` (Q-CONDA-38). Subject: a user who copies a file from one channel to another, or promotes it. Live
+with CONDA-6. The copy is refused with the reason; the file is published to the target by `PUT` instead. What makes it real: a promotion
+flow from a staging channel to a release channel.

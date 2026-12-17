@@ -939,6 +939,37 @@ type ClusterEpoch struct {
 	ChangedAt pgtype.Timestamptz
 }
 
+type CondaIndexRevision struct {
+	RepoID    int64
+	Revision  int64
+	ChangedAt pgtype.Timestamptz
+}
+
+type CondaRecord struct {
+	ItemID      int64
+	RepoID      int64
+	Subdir      string
+	File        string
+	Name        string
+	Version     string
+	Build       string
+	BuildNumber int64
+	Sha256      []byte
+	Record      []byte
+	StoredAt    pgtype.Timestamptz
+	State       string
+}
+
+type CondaShard struct {
+	RepoID     int64
+	Subdir     string
+	Sha256     []byte
+	Name       string
+	Body       []byte
+	WrittenAt  pgtype.Timestamptz
+	ReplacedAt pgtype.Timestamptz
+}
+
 type DebBinary struct {
 	ItemID       int64
 	RepoID       int64

@@ -35,6 +35,9 @@ func TestR_API_079_EveryFormatWithPackageScreensCountsTheFetchesOfItsVersionsByI
 		// The package file of any architecture directory: each is the whole version for its architecture; the indexes are none
 		// (formats/alpine.md R-APK-001).
 		"apk": formats.FetchAnyFile,
+		// The package file of any subdir and build: each is the whole version for its subdir and build; the indexes and the shards are
+		// none (formats/conda.md R-CONDA-001, Q-CONDA-33).
+		"conda": formats.FetchAnyFile,
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -90,6 +93,8 @@ func TestR_REPO_065_EveryFormatDeclaresItsProbes(t *testing.T) {
 		"maven": {"HEAD maven.file.get"},
 		// No class remote yet; its probes come with it (formats/alpine.md R-APK-015, package APK-4).
 		"apk": nil,
+		// No class remote yet; its probes come with it (formats/conda.md R-CONDA-012, package CONDA-7).
+		"conda": nil,
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -182,6 +187,8 @@ func TestR_OPS_053_EveryRemoteFormatDeclaresWhatOneDownloadIs(t *testing.T) {
 		"maven":       formats.DownloadUnitVersion, // a version's POM, JAR and sources one caller fetches (formats/maven.md Q-MVN-24)
 		// No class remote yet; its row of R-OPS-049 comes with it (formats/alpine.md R-APK-001, package APK-4).
 		"apk": formats.DownloadUnitUndeclared,
+		// No class remote yet; its row of R-OPS-049 comes with it (formats/conda.md R-CONDA-001, package CONDA-7).
+		"conda": formats.DownloadUnitUndeclared,
 	}
 	for _, f := range formats.List() {
 		d := f.Descriptor()
@@ -229,6 +236,9 @@ func TestR_STOR_071_EveryFormatDeclaresWhetherItsClientsCheck(t *testing.T) {
 		// apk checks a package against the identity its signed index names, but the indexes are not built yet (formats/alpine.md
 		// R-APK-006, package APK-3).
 		"apk": nil,
+		// conda, mamba and pixi are said to check a file against the sha256 its record names; no client has been run against Quader
+		// to show it yet (formats/conda.md R-CONDA-005, package CONDA-13).
+		"conda": nil,
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

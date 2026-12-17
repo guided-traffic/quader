@@ -1,0 +1,162 @@
+package conda
+
+import (
+	"context"
+	"slices"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/conda/condapkg"
+	"github.com/guided-traffic/quader/internal/formats/conda/repodata"
+	"github.com/guided-traffic/quader/internal/formats/conda/rows"
+)
+
+// shardKeep is how long a replaced shard stays served by its hash (R-CONDA-010, CEP-16, Q-CONDA-36): a client that read the index before
+// the commit may still ask for it.
+const shardKeep = 7 * 24 * time.Hour
+
+// OnCommit runs in the transaction that wrote a package file (R-CONDA-008). It takes the package row lock of the name, then the
+// repository's index revision (R-CONDA-010), so that the checks after them run alone among the commits that could break them: the path
+// once (Q-CONDA-6) and the name's first version (another publish may have taken it meanwhile). It creates the version, or joins it when
+// the version holds a file of another subdir or build (Q-CONDA-33), sets the file's properties, records the file's record, writes the
+// name's shard again, removes the repository's shards replaced more than seven days ago (Q-CONDA-36) and records package.published.
+// Anything else is refused: a file enters a Conda repository through its upload, the deploy through /files/ included; a file that
+// reached it any other way would be one no index lists.
+func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
+	if p, ok := c.Payload.(*upload); ok {
+		return f.commitFile(ctx, tx, c, p)
+	}
+	return errs.E(errs.Conflict, errs.CodeConflict,
+		"A package file reaches a Conda repository through its upload (PUT of <subdir>/<file>) or a deploy through /files/; "+
+			"a write of another kind is not accepted.")
+}
+
+func (f *Format) commitFile(ctx context.Context, tx formats.Tx, c formats.CommitEvent, p *upload) error {
+	st, err := portOf(c.Data)
+	if err != nil {
+		return err
+	}
+	name, v := p.record.Index.Name, p.record.Index.Version
+	pkg, _, err := c.Packages.EnsureLocked(ctx, c.Repo, name, name)
+	if err != nil {
+		return err
+	}
+	rev, err := st.RaiseRevision(ctx, tx, c.Repo.ID)
+	if err != nil {
+		return err
+	}
+	var sum [32]byte
+	copy(sum[:], c.Digests.SHA256)
+	repeat, err := admit(ctx, st, tx, c.Repo.ID, p.cp, sum)
+	switch {
+	case err != nil:
+		return err
+	case repeat:
+		// The same bytes stored meanwhile: the publish finds the repeat when it asks again (publish).
+		return fileExists(p.cp.path())
+	}
+	live, err := c.Packages.Versions(ctx, pkg)
+	if err != nil {
+		return err
+	}
+	first := len(live) == 0
+	if first && p.shadowSkipped {
+		// The last version went away between the shadowing check and this commit: R-REPO-048 has not been asked.
+		return retryLater(name)
+	}
+	target := formats.Target{Package: name, Version: v, Path: c.Path.Path, Actions: []formats.Action{formats.ActionDeploy}}
+	if err := c.Packages.Claim(ctx, target, formats.OwnershipWrite{Publish: true, FirstVersion: first}); err != nil {
+		return err
+	}
+	claim := ""
+	if first {
+		res, err := c.Packages.AutoClaim(ctx, name)
+		if err != nil {
+			return err
+		}
+		claim = res.String()
+	}
+	if err := joinVersion(ctx, c, pkg, live, v); err != nil {
+		return err
+	}
+	if err := c.Packages.SetProperties(ctx, c.Item, p.record.Properties()); err != nil {
+		return err
+	}
+	if err := st.PutRecord(ctx, tx, recordRow(c, p)); err != nil {
+		return err
+	}
+	if err := writeShard(ctx, tx, st, c.Repo.ID, p.cp.subdir, name, rev.ChangedAt); err != nil {
+		return err
+	}
+	if _, err := st.PruneShards(ctx, tx, c.Repo.ID, rev.ChangedAt.Add(-shardKeep)); err != nil {
+		return err
+	}
+	pub := rows.Published{RepoKey: p.repoKey, Name: name, Version: v, Path: c.Path.Path, SHA256: sum, Size: c.Size, Actor: c.Actor}
+	if first {
+		pub.Claim, pub.ShadowUndetermined, pub.Shadowed = claim, p.shadowing.undetermined, p.shadowing.shadowed
+	}
+	return st.RecordPublished(ctx, tx, pub)
+}
+
+// recordRow is the data port's row of the file the commit stored.
+func recordRow(c formats.CommitEvent, p *upload) rows.Record {
+	ix := p.record.Index
+	return rows.Record{
+		ItemID: c.Item.ID, RepoID: c.Repo.ID, Subdir: p.cp.subdir, File: p.cp.file.String(), Name: ix.Name, Version: ix.Version,
+		Build: ix.Build, BuildNumber: ix.BuildNumber, SHA256: p.record.SHA256, JSON: p.record.JSON(), State: rows.StateLive,
+	}
+}
+
+// joinVersion links the file to its version (Q-CONDA-33): a name and version are one version of the package however many subdirs and
+// builds hold a file of it; the first file creates the version and leads it.
+func joinVersion(ctx context.Context, c formats.CommitEvent, pkg formats.PackageRef, live []formats.VersionRow, v string) error {
+	if i := slices.IndexFunc(live, func(r formats.VersionRow) bool { return r.Version == v }); i >= 0 {
+		return c.Packages.LinkItem(ctx, c.Item, live[i].ID, false)
+	}
+	_, err := c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{Version: v, DisplayVersion: v, LeadItem: &c.Item, CreatedBy: c.Actor})
+	return err
+}
+
+// writeShard writes the shard of a name in a subdir again from its live records in tx (R-CONDA-010), as of the revision's time at: the
+// shard it replaces stays served by its hash for seven days; a name without a live file in the subdir has no current shard.
+func writeShard(ctx context.Context, tx formats.Tx, st Store, repoID int64, subdir, name string, at time.Time) error {
+	recs, err := st.NameRecords(ctx, tx, repoID, subdir, name)
+	if err != nil {
+		return err
+	}
+	if len(recs) == 0 {
+		return st.DropShard(ctx, tx, repoID, subdir, name, at)
+	}
+	body, sum, err := shardOf(recs)
+	if err != nil {
+		return err
+	}
+	return st.PutShard(ctx, tx, rows.Shard{RepoID: repoID, Subdir: subdir, Name: name, SHA256: sum, Body: body}, at)
+}
+
+// shardOf writes a name's shard from its records (R-CONDA-006): a .tar.bz2 file's record in packages, a .conda file's in packages.conda.
+func shardOf(recs []rows.Record) ([]byte, [32]byte, error) {
+	var s repodata.Shard
+	for _, r := range recs {
+		rec, err := condapkg.ParseRecord(r.JSON)
+		if err != nil {
+			return nil, [32]byte{}, err
+		}
+		raw, err := repodata.EncodeRecord(rec)
+		if err != nil {
+			return nil, [32]byte{}, err
+		}
+		fn, err := condapkg.ParseFileName(r.File)
+		if err != nil {
+			return nil, [32]byte{}, err
+		}
+		sr := repodata.ShardRecord{File: r.File, Raw: raw}
+		if fn.Type == condapkg.TarBz2 {
+			s.Packages = append(s.Packages, sr)
+		} else {
+			s.Conda = append(s.Conda, sr)
+		}
+	}
+	return repodata.WriteShard(s)
+}

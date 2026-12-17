@@ -16383,10 +16383,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CONDA
 
-32 questions on [spec/formats/conda.md](spec/formats/conda.md).
+38 questions on [spec/formats/conda.md](spec/formats/conda.md).
 
 <details>
-<summary>Q-CONDA: 32 questions</summary>
+<summary>Q-CONDA: 38 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16422,6 +16422,12 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONDA-30](spec/formats/conda.md#q-conda-30--the-built-classic-index-is-merged-in-two-passes-over-each-member) | The built classic index is merged in two passes over each member | Decided by the development agent on 2026-12-17 | (a) Two passes per member in resolution order: names and `.tar.bz2` records, then `.conda` records; the records in the members' order | — |
 | [Q-CONDA-31](spec/formats/conda.md#q-conda-31--quaders-shards-and-shard-index-are-canonical-sorted-keys-removed--the-states-time) | Quader's shards and shard index are canonical: sorted keys, `removed: []`, the state's time | Decided by the development agent on 2026-12-17 | (a) The index's, its info's and the shard's keys sorted, a record's members sorted (R-CONDA-005), records sorted by file name, `packages`, `packages.conda` and `removed: []` always, `created_at` the caller's time of the state, zstd level 3 in one frame | — |
 | [Q-CONDA-32](spec/formats/conda.md#q-conda-32--the-classic-index-is-read-by-a-streaming-scanner-of-quaders-own) | The classic index is read by a streaming scanner of Quader's own | Decided by the development agent on 2026-12-17 | (a) A scanner that finds each value's end within its bound, keeps a record at most 256 KiB, compacts it with the standard library (which checks it) and passes over every other member without keeping it | — |
+| [Q-CONDA-33](spec/formats/conda.md#q-conda-33--a-version-is-one-name-and-version-each-package-file-of-it-is-a-file-of-the-version) | A version is one name and version; each package file of it is a file of the version | Decided by the development agent on 2026-12-17 | (a) The version is the name and version; each file links to it; `VersionFetch` `FetchAnyFile`; the subdir, build, build number and `noarch` are the file's properties (`FileProperties`) | — |
+| [Q-CONDA-34](spec/formats/conda.md#q-conda-34--a-record-is-the-items-row-shards-and-the-revision-are-the-repositorys) | A record is the item's row; shards and the revision are the repository's | Decided by the development agent on 2026-12-17 | (a) `conda_records` keyed by the item, `ON DELETE CASCADE` from `items`, with a `state` live or trashed; `conda_shards` and `conda_index_revisions` keyed by the repository with a foreign key, and both named in the purge function | — |
+| [Q-CONDA-35](spec/formats/conda.md#q-conda-35--a-local-shard-is-served-from-its-row-as-computed-private-and-immutable) | A local shard is served from its row as `Computed`, private and immutable | Decided by the development agent on 2026-12-17 | (a) `Computed`, the body from the row, `Cache-Control: private, max-age=31536000, immutable`, the strong `ETag` `"<hex>"` and `304` | — |
+| [Q-CONDA-36](spec/formats/conda.md#q-conda-36--a-replaced-shard-is-kept-seven-days-and-removed-by-the-repositorys-next-commit) | A replaced shard is kept seven days and removed by the repository's next commit | Decided by the development agent on 2026-12-17 | (a) A replaced row keeps `replaced_at`; every commit of the repository deletes its rows replaced more than seven days before the commit's revision | — |
+| [Q-CONDA-37](spec/formats/conda.md#q-conda-37--the-callers-filter-decides-a-name-whole-and-a-package-scoped-caller-is-filtered-not-refused) | The caller's filter decides a name whole, and a package-scoped caller is filtered, not refused | Decided by the development agent on 2026-12-17 | (a) The read is decided by the host's read scope: all, rows or none. A caller of rows gets indexes rendered for it, in which a name passes when the caller may read every live file of it in the subdir; its shard answers `404` otherwise | — |
+| [Q-CONDA-38](spec/formats/conda.md#q-conda-38--a-copy-or-a-move-into-a-conda-repository-is-refused-in-this-phase) | A copy or a move into a Conda repository is refused in this phase | Decided by the development agent on 2026-12-17 | (a) The descriptor declares `NoCopy` with the reason, and `OnCommit` refuses a commit that carries no upload of the format | — |
 
 </details>
 

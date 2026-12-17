@@ -1,0 +1,119 @@
+-- The statements of the conda data port (internal/formatdata/conda; formats/conda.md R-CONDA-005, R-CONDA-008 to R-CONDA-011): the record
+-- of a package file an upload writes, its move to the trash and back, the files of a version, a name's shard and the revision every
+-- commit raises, and what the indexes read. Names, versions and file names are as the format read them; a digest travels as bytea.
+
+-- name: CondaRecord :many
+-- The record of a path, in any state.
+SELECT item_id, repo_id, subdir, file, name, version, build, build_number, sha256, record, state
+FROM conda_records
+WHERE repo_id = sqlc.arg(repo_id)::bigint AND subdir = sqlc.arg(subdir)::text AND file = sqlc.arg(file)::text;
+
+-- name: CondaPutRecord :exec
+-- Records a stored package file as live (R-CONDA-008).
+INSERT INTO conda_records (item_id, repo_id, subdir, file, name, version, build, build_number, sha256, record)
+VALUES (sqlc.arg(item_id)::bigint, sqlc.arg(repo_id)::bigint, sqlc.arg(subdir)::text, sqlc.arg(file)::text, sqlc.arg(name)::text,
+        sqlc.arg(version)::text, sqlc.arg(build)::text, sqlc.arg(build_number)::bigint, sqlc.arg(sha256)::bytea,
+        sqlc.arg(record)::bytea);
+
+-- name: CondaSetState :many
+-- Moves the record of an item to the trash or back (R-CONDA-011); returns the record it changed.
+UPDATE conda_records
+   SET state = sqlc.arg(state)::text
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND item_id = sqlc.arg(item_id)::bigint
+RETURNING item_id, repo_id, subdir, file, name, version, build, build_number, sha256, record, state;
+
+-- name: CondaRemoveRecords :exec
+-- Drops the records of items removed for good; the items' foreign key has taken them already in the removal's transaction.
+DELETE FROM conda_records WHERE repo_id = sqlc.arg(repo_id)::bigint AND item_id = ANY(sqlc.arg(item_ids)::bigint[]);
+
+-- name: CondaFiles :one
+-- The files of a package version in a repository, live and in the trash (R-CONDA-011).
+SELECT count(*) FILTER (WHERE state = 'live')::bigint AS live, count(*) FILTER (WHERE state = 'trashed')::bigint AS trashed
+FROM conda_records
+WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND version = sqlc.arg(version)::text;
+
+-- name: CondaNameRecords :many
+-- The live records of a name in a subdir, by file name: what the name's shard lists (R-CONDA-010).
+SELECT item_id, repo_id, subdir, file, name, version, build, build_number, sha256, record, state
+FROM conda_records
+WHERE repo_id = sqlc.arg(repo_id)::bigint AND subdir = sqlc.arg(subdir)::text AND name = sqlc.arg(name)::text AND state = 'live'
+ORDER BY file;
+
+-- name: CondaRaiseRevision :one
+-- Raises the repository's index revision, creating its row at 1; the row lock it takes is held until the transaction ends.
+INSERT INTO conda_index_revisions AS r (repo_id)
+VALUES (sqlc.arg(repo_id)::bigint)
+ON CONFLICT (repo_id) DO UPDATE SET revision = r.revision + 1, changed_at = now()
+RETURNING revision, changed_at;
+
+-- name: CondaRevision :many
+-- The repository's index revision: no row for a repository that never stored a file.
+SELECT revision, changed_at
+FROM conda_index_revisions
+WHERE repo_id = sqlc.arg(repo_id)::bigint;
+
+-- name: CondaReplaceShard :exec
+-- Marks the current shard of a name replaced as of the revision's time, unless it is the shard of the given bytes (Q-CONDA-36).
+UPDATE conda_shards
+   SET replaced_at = timestamptz 'epoch' + sqlc.arg(at_us)::bigint * interval '1 microsecond'
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND subdir = sqlc.arg(subdir)::text AND name = sqlc.arg(name)::text
+   AND replaced_at IS NULL AND sha256 <> sqlc.arg(keep)::bytea;
+
+-- name: CondaPutShard :exec
+-- Makes a shard the current one of its name (R-CONDA-010): a new row, or the row of the same bytes the subdir held before, current again.
+INSERT INTO conda_shards (repo_id, subdir, sha256, name, body, written_at)
+VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(subdir)::text, sqlc.arg(sha256)::bytea, sqlc.arg(name)::text, sqlc.arg(body)::bytea,
+        timestamptz 'epoch' + sqlc.arg(at_us)::bigint * interval '1 microsecond')
+ON CONFLICT (repo_id, subdir, sha256) DO UPDATE SET name = EXCLUDED.name, written_at = EXCLUDED.written_at, replaced_at = NULL;
+
+-- name: CondaPruneShards :execrows
+-- Removes the repository's shards replaced before the time given (Q-CONDA-36).
+DELETE FROM conda_shards
+WHERE repo_id = sqlc.arg(repo_id)::bigint AND replaced_at IS NOT NULL AND replaced_at < timestamptz 'epoch' + sqlc.arg(before_us)::bigint * interval '1 microsecond';
+
+-- name: CondaShard :many
+-- A shard of a subdir by its hash: the current one, or one replaced at or after the time given.
+SELECT name, sha256, body
+FROM conda_shards
+WHERE repo_id = sqlc.arg(repo_id)::bigint AND subdir = sqlc.arg(subdir)::text AND sha256 = sqlc.arg(sha256)::bytea
+  AND (replaced_at IS NULL OR replaced_at >= timestamptz 'epoch' + sqlc.arg(since_us)::bigint * interval '1 microsecond');
+
+-- name: CondaShardIndex :many
+-- The current shards of a subdir with the revision they were read at, in one statement and so one snapshot (R-CONDA-006): no row for a
+-- repository without a revision; one row without a name for a subdir without a current shard; else one row per name, by name byte for
+-- byte.
+WITH rev AS (
+    SELECT revision, changed_at FROM conda_index_revisions WHERE repo_id = sqlc.arg(repo_id)::bigint
+)
+SELECT rev.revision, rev.changed_at, s.name, s.sha256
+FROM rev
+LEFT JOIN conda_shards s ON s.repo_id = sqlc.arg(repo_id)::bigint AND s.subdir = sqlc.arg(subdir)::text AND s.replaced_at IS NULL
+ORDER BY s.name;
+
+-- name: CondaListing :many
+-- The live files of a subdir by name and file name: what the caller's filter decides (R-CONDA-010).
+SELECT name, file
+FROM conda_records
+WHERE repo_id = sqlc.arg(repo_id)::bigint AND subdir = sqlc.arg(subdir)::text AND state = 'live'
+ORDER BY name, file;
+
+-- name: CondaClassicRecords :many
+-- The live records of a subdir with the revision they were read at, in one statement (R-CONDA-007): no row for a repository without a
+-- revision; one row without a file for a subdir without a live record; else one row per file, every .tar.bz2 file before the first
+-- .conda one and each group by file name byte for byte. Read as the rows arrive through CondaClassicRecordsSQL.
+WITH rev AS (
+    SELECT revision, changed_at FROM conda_index_revisions WHERE repo_id = sqlc.arg(repo_id)::bigint
+)
+SELECT rev.revision, rev.changed_at, c.name, c.file, c.record
+FROM rev
+LEFT JOIN conda_records c ON c.repo_id = sqlc.arg(repo_id)::bigint AND c.subdir = sqlc.arg(subdir)::text AND c.state = 'live'
+ORDER BY c.file LIKE '%.conda', c.file;
+
+-- name: CondaStoredVersions :many
+-- The versions of a package with a live file, the newest publish first.
+SELECT version
+FROM conda_records
+WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND state = 'live'
+GROUP BY version
+ORDER BY max(stored_at) DESC, version
+LIMIT sqlc.arg(max_rows)::bigint;

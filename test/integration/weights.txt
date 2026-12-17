@@ -22,6 +22,7 @@ blob 108
 ci 234
 cleanup 16
 cmd/seed 1
+condalocal 11 # not from that run, which predates the package: 10.8 s of one local run, until weights.sh next reads CI
 conventions 2
 coordination 223
 repokeys 23

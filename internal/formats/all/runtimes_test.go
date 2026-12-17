@@ -37,6 +37,8 @@ func TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed(t *testing.T) {
 		"maven": {runtimeeol.ProductJava}, // the Java line the class files of the version's main JAR need (formats/maven.md R-MVN-023)
 		// a package names no release of its distribution; the branch is a directory of its path (formats/alpine.md R-APK-023)
 		"apk": nil,
+		// python of a version's depends comes with the view data (formats/conda.md R-CONDA-023, package CONDA-11)
+		"conda": nil,
 	}
 	declared := func(id formats.ID) []string {
 		return append(slices.Clone(runtimes.ProductsOf(string(id))), runtimes.FactProductsOf(string(id))...)

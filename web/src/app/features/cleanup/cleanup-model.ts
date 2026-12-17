@@ -62,6 +62,9 @@ const CAPS: Readonly<Record<FormatName, ConditionCaps>> = {
   // apk installs the highest version an index lists, so it has no pre-releases; its release line comes with the package screens'
   // details (formats/alpine.md Q-APK-28, package APK-8).
   apk: { versioned: true, lines: false, prereleases: false },
+  // conda installs the highest version a spec allows, an rc or a dev one included, so it has no pre-releases; its release line comes
+  // with the view data (formats/conda.md R-CONDA-003, package CONDA-11).
+  conda: { versioned: true, lines: false, prereleases: false },
 };
 
 export function capsOf(format: string): ConditionCaps {

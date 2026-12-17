@@ -1185,6 +1185,9 @@ const (
 	// CodeCondaInvalidPackage: conda_invalid_package (Invalid), a file name, a .conda or a .tar.bz2, or its info/index.json, that
 	// CEP-26, CEP-35 or Quader's bounds refuse (R-CONDA-003, R-CONDA-004).
 	CodeCondaInvalidPackage = "conda_invalid_package"
+	// CodeCondaFileExists: conda_file_exists (Conflict), a publish to a path the channel holds with other bytes or has in the trash
+	// (R-CONDA-009, Q-CONDA-6).
+	CodeCondaFileExists = "conda_file_exists"
 )
 
 // Codes of the Maven format (formats/maven.md R-MVN-005 to R-MVN-008). A deploy answers each as one line of text, "<code>: <detail>"
@@ -1768,6 +1771,7 @@ var registry = []CodeInfo{
 	{CodeGoSumDBNotRelayed, Forbidden, "Checksum database not relayed", "This repository does not relay the checksum database the go command asked for, to this caller or at all. The go command would otherwise ask the database itself, past Quader: set GOSUMDB as the repository's client setup shows, and name your organization's module prefixes in GONOSUMDB."},
 	{CodeGoNotCached, Conflict, "Go module version not cached", "The remote repository the module version is copied from has cached its .mod or its .zip, not both: the go command fetches a version's .mod alone to resolve the module graph. Download the version through the remote first (go mod download <module>@<version>), or copy it from a repository that holds it whole."},
 	{CodeCondaInvalidPackage, Invalid, "Invalid conda package", "The file is not a conda package Quader reads: a file name that is not <name>-<version>-<build>.conda or .tar.bz2 by CEP-26, a zip or a tar it cannot read or that crosses a bound, no info/index.json or two, an index.json without its name, version, build, build_number or subdir, or one that names another file or another subdir than the path. The detail names the first. Nothing was stored."},
+	{CodeCondaFileExists, Conflict, "Conda file exists", "The channel holds this file with other bytes, or has it in the trash. A published file never changes, since a lock file pins its sha256: publish the change with a new build number, or delete or restore the stored file."},
 	{CodeMavenFileExists, Conflict, "Maven file exists", "The file is stored with other bytes, or was stored with other bytes and removed. A release file never changes, since every client keeps it for good once it read it, and neither does a snapshot build's file: deploy a new version or a new build."},
 	{CodePOMCoordinates, Conflict, "POM coordinates differ from the path", "The groupId, artifactId and version of the POM, its parent's applied, are not those of the path it is deployed to; the detail names both. Deploy the POM at its own coordinates."},
 	{CodeInvalidPOM, Invalid, "Invalid POM", "The POM is not one Quader reads: not the XML of a project, an element of its coordinates or its parent given twice, a coordinate missing, or a property reference the POM alone does not resolve. Nothing was stored."},

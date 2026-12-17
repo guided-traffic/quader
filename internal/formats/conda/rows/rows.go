@@ -1,0 +1,81 @@
+// Package rows holds the values that cross the data port of the conda format (Q-ARCH-193): the record of a file a local repository
+// took (formats/conda.md R-CONDA-005), a name's shard (R-CONDA-010), the repository's index revision and the event of a publish. It is a
+// leaf: the standard library only, so that internal/formatdata/conda and the format share the types without importing each other.
+package rows
+
+import "time"
+
+// The states of a record: live, or with its file in the trash can (R-CONDA-011). A file removed for good takes its record with it.
+const (
+	StateLive    = "live"
+	StateTrashed = "trashed"
+)
+
+// Record is a row of conda_records: one package file of a subdir (R-CONDA-005, R-CONDA-008). What an index lists of the file comes
+// from here and never from the file.
+type Record struct {
+	ItemID, RepoID int64
+	// Subdir and File are the file's path, `<subdir>/<file>`.
+	Subdir, File string
+	// Name, Version, Build and BuildNumber are the file's index.json's, as the file name repeats them.
+	Name, Version, Build string
+	BuildNumber          int64
+	// SHA256 is the file's digest, by which a second upload of the path is told apart (Q-CONDA-6).
+	SHA256 [32]byte
+	// JSON is the record in the form Stored (condapkg.Record.JSON): compact, keys sorted, run_exports included.
+	JSON  []byte
+	State string
+}
+
+// Revision is the repository's index revision (R-CONDA-010): raised by every commit, removal and restore, the key of a rendering.
+// ChangedAt is its time, the created_at of a shard index and the time a shard written by it carries.
+type Revision struct {
+	Revision  int64
+	ChangedAt time.Time
+}
+
+// Shard is a name's shard in a subdir as the commit wrote it (R-CONDA-006, R-CONDA-010): its compressed bytes and their SHA-256, the
+// shard's name.
+type Shard struct {
+	RepoID       int64
+	Subdir, Name string
+	SHA256       [32]byte
+	Body         []byte
+}
+
+// ShardEntry is one entry of a shard index: a name and its current shard's hash.
+type ShardEntry struct {
+	Name   string
+	SHA256 [32]byte
+}
+
+// Listed is one live file of a subdir by its name: what the caller's filter decides (R-CONDA-010).
+type Listed struct {
+	Name, File string
+}
+
+// Classic is one live record of a subdir as the classic index lists it: the file name and the stored record.
+type Classic struct {
+	Name, File string
+	JSON       []byte
+}
+
+// Published is the event package.published of a publish (R-CONDA-008).
+type Published struct {
+	RepoKey string
+	Name    string
+	Version string
+	Path    string
+	SHA256  [32]byte
+	Size    int64
+	Actor   string
+	// Claim is the outcome of the name's auto claim, "" when the publish is not the name's first version.
+	Claim string
+	// ShadowUndetermined says that the shadowing check of the first version could not determine its answer; Shadowed are the pairs of a
+	// virtual repository and its remote member whose package the publish shadows (R-REPO-048).
+	ShadowUndetermined bool
+	Shadowed           []ShadowPair
+}
+
+// ShadowPair names a virtual repository and its remote member, both "<project>/<key>".
+type ShadowPair struct{ Virtual, Remote string }

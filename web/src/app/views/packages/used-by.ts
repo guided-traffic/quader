@@ -46,6 +46,7 @@ const CLIENTS: Readonly<Record<FormatName, string | null>> = {
   go: null,
   maven: null,
   apk: null,
+  conda: null,
 };
 
 /**

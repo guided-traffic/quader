@@ -17,6 +17,7 @@ const OWN_ACCENT: Readonly<Record<FormatName, boolean>> = {
   go: false,
   maven: false,
   apk: false,
+  conda: false,
 };
 
 /**

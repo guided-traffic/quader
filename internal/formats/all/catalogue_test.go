@@ -40,6 +40,7 @@ func TestR_CUR_007_EveryRemoteFormatDeclaresItsCatalogue(t *testing.T) {
 		// A lookup by groupId:artifactId over the artifact's document; the layout has no search and lists no folders (R-MVN-015).
 		"maven": {built: true},
 		"apk":   nil, // no class remote yet (formats/alpine.md R-APK-015, package APK-4)
+		"conda": nil, // no class remote yet (formats/conda.md R-CONDA-012, package CONDA-7)
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

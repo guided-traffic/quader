@@ -501,6 +501,8 @@ const CASE_FOLDED: Readonly<Record<FormatName, boolean>> = {
   maven: false,
   // A package's name is compared as written; apk's names are case-sensitive (formats/alpine.md R-APK-005).
   apk: false,
+  // A package's name is compared as written; CEP-26 allows no capital letter (formats/conda.md R-CONDA-003).
+  conda: false,
 };
 
 /**

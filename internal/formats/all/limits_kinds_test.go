@@ -221,6 +221,15 @@ func TestR_LIM_036_R_LIM_009_EveryRouteOfEveryFormatCountsByItsKind(t *testing.T
 			"apk.keys.list":   formats.Computed,
 			"apk.keys.get":    formats.Computed,
 		},
+		// A package file never changes under its name (Q-CONDA-6); the indexes and a name's shard are rendered from the channel's rows
+		// (formats/conda.md R-CONDA-002, R-CONDA-010).
+		"conda": {
+			"conda.shards.get":   formats.Computed,
+			"conda.shard.get":    formats.Computed,
+			"conda.repodata.get": formats.Computed,
+			"conda.file.get":     formats.Download,
+			"conda.file.put":     formats.Upload,
+		},
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

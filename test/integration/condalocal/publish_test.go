@@ -1,0 +1,210 @@
+//go:build integration
+
+package condalocal
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"net/http"
+	"net/url"
+	"strings"
+	"testing"
+
+	"github.com/klauspost/compress/zstd"
+
+	"github.com/guided-traffic/quader/internal/formats/conda/condatest"
+	"github.com/guided-traffic/quader/internal/formats/conda/repodata"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
+)
+
+// classic is what a test reads of a classic index.
+type classic struct {
+	Info     struct{ Subdir string }
+	Packages map[string]struct {
+		Name, SHA256 string
+	}
+	Conda map[string]struct {
+		Name, Version, SHA256 string
+		RunExports            json.RawMessage `json:"run_exports"`
+	} `json:"packages.conda"`
+}
+
+func readClassic(t *testing.T, body []byte) classic {
+	t.Helper()
+	var c classic
+	if err := json.Unmarshal(body, &c); err != nil {
+		t.Fatalf("the classic index does not read: %v: %s", err, body)
+	}
+	return c
+}
+
+// shards reads a shard index's names and hashes.
+func shards(t *testing.T, body []byte) map[string]string {
+	t.Helper()
+	ix, err := repodata.ReadShardIndex(body, untrusted.DefaultLimits())
+	if err != nil {
+		t.Fatalf("the shard index does not read: %v", err)
+	}
+	out := map[string]string{}
+	for n, h := range ix.Shards {
+		out[n] = hex.EncodeToString(h[:])
+	}
+	return out
+}
+
+// TestR_CONDA_002_R_CONDA_008_To_R_CONDA_011_AChannelOfOneRepository: the routes of an empty channel and the refusals of the dispatcher;
+// a publish by PUT and through /files/ with Basic credentials, listed by the next index at once; the same bytes 200, other bytes 409
+// conda_file_exists, a file in the wrong subdir 400 conda_invalid_package with nothing stored; Basic and Bearer read the private channel
+// and the anonymous caller is challenged; a shard's name is its SHA-256 and the index revalidates with 304; a name's old shard stays
+// served after the name changed; a caller who reads acme-* sees that name and not the other; a delete drops the file from the indexes and
+// the restore brings it back (R-CONDA-002, R-CONDA-006 to R-CONDA-011, R-CONDA-020). One installation, about forty requests of
+// packages below 1 KB.
+func TestR_CONDA_002_R_CONDA_008_To_R_CONDA_011_AChannelOfOneRepository(t *testing.T) {
+	e := newEnv(t)
+	hello := condatest.Spec{Name: "acme-hello", Version: "1.0.0", Build: "py_0", Noarch: "python"}
+	hello2 := condatest.Spec{Name: "acme-hello", Version: "1.1.0", Build: "py_0", Noarch: "python"}
+	tool := condatest.Spec{Name: "acme-tool", Version: "2.0", Build: "h0_0", Subdir: "linux-64"}
+	other := condatest.Spec{Name: "zlib-extra", Version: "1.3.1", Build: "h0_0", Noarch: "generic"}
+	helloPath := "noarch/" + condatest.FileName(hello)
+
+	t.Run("an empty channel and the paths that are no route", func(t *testing.T) {
+		e := e.at(t)
+		a := e.get(e.tokC, "noarch/repodata.json")
+		status(t, a, http.StatusOK, "")
+		if c := readClassic(t, a.Body); c.Info.Subdir != "noarch" || len(c.Packages)+len(c.Conda) != 0 || a.Header.Get("Content-Type") != "application/json" {
+			t.Fatalf("the empty noarch index: %s %s", a.Header.Get("Content-Type"), a.Body)
+		}
+		status(t, e.get(e.tokC, "noarch/repodata_shards.msgpack.zst"), http.StatusOK, "")
+		status(t, e.get(e.tokC, "linux-64/repodata.json"), http.StatusNotFound, "")
+		status(t, e.get(e.tokC, "linux-64/repodata_shards.msgpack.zst"), http.StatusNotFound, "")
+		for _, p := range []string{"noarch/current_repodata.json", "noarch/repodata.jlap", "noarch/repodata.json.bz2", "t/abc/noarch/repodata.json"} {
+			status(t, e.get(e.tokC, p), http.StatusNotFound, "")
+		}
+		status(t, e.put(e.tokA, "noarch/x.json", []byte("{}")), http.StatusNotFound, "")
+		a = e.send(http.MethodDelete, base+helloPath, e.tokA, false, nil)
+		if a.Status != http.StatusMethodNotAllowed || a.Header.Get("Allow") != "GET, HEAD, PUT" {
+			t.Fatalf("DELETE of a file: %d, Allow %q", a.Status, a.Header.Get("Allow"))
+		}
+		a = e.get("", "noarch/repodata.json")
+		if a.Status != http.StatusUnauthorized || a.Header.Get("WWW-Authenticate") == "" {
+			t.Fatalf("the anonymous read: %d, challenge %q", a.Status, a.Header.Get("WWW-Authenticate"))
+		}
+	})
+
+	t.Run("a publish is listed by the next index at once", func(t *testing.T) {
+		e := e.at(t)
+		status(t, e.put("", helloPath, condatest.Build(hello)), http.StatusUnauthorized, "")
+		status(t, e.put(e.tokC, helloPath, condatest.Build(hello)), http.StatusForbidden, "")
+		a := e.put(e.tokA, helloPath, condatest.Build(hello))
+		status(t, a, http.StatusCreated, "")
+		if len(a.Body) != 0 {
+			t.Fatalf("the publish answered a body: %s", a.Body)
+		}
+		c := readClassic(t, e.get(e.tokC, "noarch/repodata.json").Body)
+		rec, ok := c.Conda[condatest.FileName(hello)]
+		sum := sha256.Sum256(condatest.Build(hello))
+		if !ok || rec.Name != "acme-hello" || rec.SHA256 != hex.EncodeToString(sum[:]) || rec.RunExports != nil {
+			t.Fatalf("the index lists %+v", c.Conda)
+		}
+		props := e.st.Text(`SELECT string_agg(p.key || '=' || p.value, ',' ORDER BY p.key) FROM item_properties p JOIN items i ON i.id = p.item_id
+			JOIN repositories r ON r.id = i.repo_id WHERE r.key = $1 AND i.path = $2`, repo, helloPath)
+		if props != "conda.build=py_0,conda.buildNumber=0,conda.license=MIT,conda.name=acme-hello,conda.noarch=python,conda.subdir=noarch,conda.version=1.0.0" {
+			t.Fatalf("the properties are %s", props)
+		}
+		a = e.send(http.MethodPut, files+"linux-64/"+condatest.FileName(tool), e.tokA, false, condatest.Build(tool))
+		status(t, a, http.StatusCreated, "")
+		a = e.get(e.tokC, "linux-64/repodata.json.zst")
+		if a.Status != http.StatusOK || a.Header.Get("Content-Type") != "application/zstd" {
+			t.Fatalf("the compressed index: %d %s", a.Status, a.Header.Get("Content-Type"))
+		}
+		dec, _ := zstd.NewReader(nil)
+		plain, err := dec.DecodeAll(a.Body, nil)
+		dec.Close()
+		if err != nil || len(readClassic(t, plain).Conda) != 1 {
+			t.Fatalf("the compressed index: %v %s", err, plain)
+		}
+	})
+
+	t.Run("a file is published once", func(t *testing.T) {
+		e := e.at(t)
+		status(t, e.put(e.tokA, helloPath, condatest.Build(hello)), http.StatusOK, "")
+		changed := hello
+		changed.Data = "other bytes\n"
+		status(t, e.put(e.tokA, helloPath, condatest.Build(changed)), http.StatusConflict, "conda_file_exists")
+		wrong := "linux-64/" + condatest.FileName(hello)
+		status(t, e.put(e.tokA, wrong, condatest.Build(hello)), http.StatusBadRequest, "conda_invalid_package")
+		if n := e.st.Number(`SELECT count(*) FROM items i JOIN repositories r ON r.id = i.repo_id WHERE r.key = $1 AND i.path = $2`, repo, wrong); n != 0 {
+			t.Fatalf("a refused file left %d items", n)
+		}
+	})
+
+	var oldShard string
+	t.Run("Basic and Bearer read the shards; the index revalidates", func(t *testing.T) {
+		e := e.at(t)
+		a := e.get(e.tokC, "noarch/repodata_shards.msgpack.zst")
+		status(t, a, http.StatusOK, "")
+		oldShard = shards(t, a.Body)["acme-hello"]
+		if oldShard == "" {
+			t.Fatalf("the shard index lists no acme-hello")
+		}
+		a304 := e.get(e.tokC, "noarch/repodata_shards.msgpack.zst", "If-None-Match", a.Header.Get("ETag"))
+		status(t, a304, http.StatusNotModified, "")
+		s := e.send(http.MethodGet, base+"noarch/"+oldShard+".msgpack.zst", e.tokC, true, nil)
+		sum := sha256.Sum256(s.Body)
+		if s.Status != http.StatusOK || hex.EncodeToString(sum[:]) != oldShard || s.Header.Get("ETag") != `"`+oldShard+`"` {
+			t.Fatalf("the shard by Bearer: %d, ETag %q", s.Status, s.Header.Get("ETag"))
+		}
+	})
+
+	t.Run("a name's old shard stays served after the name changed", func(t *testing.T) {
+		e := e.at(t)
+		status(t, e.put(e.tokA, "noarch/"+condatest.FileName(hello2), condatest.Build(hello2)), http.StatusCreated, "")
+		now := shards(t, e.get(e.tokC, "noarch/repodata_shards.msgpack.zst").Body)["acme-hello"]
+		if now == "" || now == oldShard {
+			t.Fatalf("the shard of acme-hello is %q after a second version, %q before", now, oldShard)
+		}
+		status(t, e.get(e.tokC, "noarch/"+oldShard+".msgpack.zst"), http.StatusOK, "")
+	})
+
+	t.Run("a caller who reads one name of two sees one", func(t *testing.T) {
+		e := e.at(t)
+		status(t, e.put(e.tokA, "noarch/"+condatest.FileName(other), condatest.Build(other)), http.StatusCreated, "")
+		names := shards(t, e.get(e.tokC, "noarch/repodata_shards.msgpack.zst").Body)
+		if len(names) != 2 {
+			t.Fatalf("carol sees %v", names)
+		}
+		mine := shards(t, e.get(e.tokD, "noarch/repodata_shards.msgpack.zst").Body)
+		if len(mine) != 1 || mine["acme-hello"] == "" {
+			t.Fatalf("dave sees %v", mine)
+		}
+		c := readClassic(t, e.get(e.tokD, "noarch/repodata.json").Body)
+		if _, ok := c.Conda[condatest.FileName(other)]; ok || len(c.Conda) != 2 {
+			t.Fatalf("dave's classic index lists %v", c.Conda)
+		}
+		status(t, e.get(e.tokD, "noarch/"+names["zlib-extra"]+".msgpack.zst"), http.StatusNotFound, "")
+		status(t, e.get(e.tokD, "noarch/"+names["acme-hello"]+".msgpack.zst"), http.StatusOK, "")
+	})
+
+	items := "/api/v1/projects/" + project + "/repositories/" + repo + "/items?path="
+
+	t.Run("a delete drops the file from the indexes, the restore brings it back", func(t *testing.T) {
+		e := e.at(t)
+		if a := e.st.Do(e.r, http.MethodDelete, items+url.QueryEscape(helloPath), e.tokA, nil); a.Status != http.StatusNoContent {
+			t.Fatalf("the delete: %d %s", a.Status, a.Body)
+		}
+		if _, ok := readClassic(t, e.get(e.tokC, "noarch/repodata.json").Body).Conda[condatest.FileName(hello)]; ok {
+			t.Fatal("the index still lists the deleted file")
+		}
+		if n := e.records("c.state = 'trashed'"); n != 1 {
+			t.Fatalf("%d trashed records", n)
+		}
+		if a := e.st.Do(e.r, http.MethodPost, "/api/v1/trash-can/restorations", e.admin, map[string]any{"operationId": e.operation()}); a.Status != http.StatusOK ||
+			!strings.Contains(string(a.Body), `"restored":1`) {
+			t.Fatalf("the restore: %d %s", a.Status, a.Body)
+		}
+		if _, ok := readClassic(t, e.get(e.tokC, "noarch/repodata.json").Body).Conda[condatest.FileName(hello)]; !ok {
+			t.Fatal("the index does not list the restored file")
+		}
+	})
+}

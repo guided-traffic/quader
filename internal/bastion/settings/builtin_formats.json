@@ -33,6 +33,17 @@
     "matrixParameters": false
   },
   {
+    "id": "conda",
+    "registryRoot": false,
+    "replayHeaders": [],
+    "rateLimitedStatus": 429,
+    "retryAfterMaxSeconds": 0,
+    "boundPrefixes": [],
+    "errorShape": "problem",
+    "readWithBody": [],
+    "matrixParameters": false
+  },
+  {
     "id": "deb",
     "registryRoot": false,
     "replayHeaders": [],

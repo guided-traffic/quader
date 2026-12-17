@@ -20,6 +20,7 @@ import (
 	ansibledata "github.com/guided-traffic/quader/internal/formatdata/ansible"
 	apkdata "github.com/guided-traffic/quader/internal/formatdata/apk"
 	clamavdata "github.com/guided-traffic/quader/internal/formatdata/clamav"
+	condadata "github.com/guided-traffic/quader/internal/formatdata/conda"
 	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
 	gomoddata "github.com/guided-traffic/quader/internal/formatdata/go"
 	helmdata "github.com/guided-traffic/quader/internal/formatdata/helm"
@@ -37,6 +38,7 @@ import (
 	apkformat "github.com/guided-traffic/quader/internal/formats/apk"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	clamavformat "github.com/guided-traffic/quader/internal/formats/clamav"
+	condaformat "github.com/guided-traffic/quader/internal/formats/conda"
 	debformat "github.com/guided-traffic/quader/internal/formats/deb"
 	gomodformat "github.com/guided-traffic/quader/internal/formats/go"
 	helmformat "github.com/guided-traffic/quader/internal/formats/helm"
@@ -311,6 +313,9 @@ var _ mavenformat.Store = (*mavendata.Store)(nil)
 // The same for the apk data port.
 var _ apkformat.Store = (*apkdata.Store)(nil)
 
+// The same for the conda data port.
+var _ condaformat.Store = (*condadata.Store)(nil)
+
 // caches and changes are the replica's: the OCI port keeps the set of image names with a withheld mark in a registered cache, and its
 // reinstate notifies the change area oci_tombstones (R-OCI-033, Q-OCI-278); a restore passes neither.
 func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nugetdata.Jobs, ring *secrets.KeyRing, debCfg config.Deb, ociCfg config.OCI, sig signaturePorts, log *slog.Logger, caches *cache.Registry, changes *cluster.Changes) (map[formats.ID]any, *repokeys.Custody, error) {
@@ -498,10 +503,18 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	if err != nil {
 		return nil, nil, fmt.Errorf("formats: apk data port: %w", err)
 	}
+	// An uploaded package file is recorded as package.published in its transaction (formats/conda.md R-CONDA-008).
+	conda, err := condadata.New(condadata.Options{
+		DB: db, Recorder: rec, Source: caller.SourceFrom,
+		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
+	})
+	if err != nil {
+		return nil, nil, fmt.Errorf("formats: conda data port: %w", err)
+	}
 	ports := map[formats.ID]any{
 		npmformat.ID: st, nugetformat.ID: nuget, ociformat.ID: oci, debformat.ID: deb, ansibleformat.ID: ansible, clamavformat.ID: clamav,
 		terraformformat.ID: terraform, hfformat.ID: hf, ollamaformat.ID: ollama, pypiformat.ID: pypi, helmformat.ID: helm,
-		gomodformat.ID: gomod, mavenformat.ID: maven, apkformat.ID: apk,
+		gomodformat.ID: gomod, mavenformat.ID: maven, apkformat.ID: apk, condaformat.ID: conda,
 	}
 	if err := bindRepoKeys(ports); err != nil {
 		return nil, nil, err

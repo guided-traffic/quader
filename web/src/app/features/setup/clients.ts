@@ -89,6 +89,8 @@ export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]
   ],
   // apk on Alpine and on OpenWrt come with their setup snippets (formats/alpine.md R-APK-021, package APK-8).
   apk: [],
+  // conda, mamba and pixi come with their setup snippets (formats/conda.md R-CONDA-021, package CONDA-11).
+  conda: [],
 };
 
 export function clientsOf(format: string): readonly ClientChoice[] {

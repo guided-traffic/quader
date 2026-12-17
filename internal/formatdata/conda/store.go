@@ -1,0 +1,403 @@
+// Package conda is the data port of the conda format (Q-ARCH-193, formats/conda.md R-CONDA-005, R-CONDA-008 to R-CONDA-011): the
+// statements on conda_records, conda_shards and conda_index_revisions (internal/meta/postgres/queries/conda.sql, migration 00298) behind
+// the Store interface that internal/formats/conda declares, and the event package.published of an upload. The format runs no SQL; this
+// package holds it, and the composition root binds one value per replica. The values that cross it are those of
+// internal/formats/conda/rows, a leaf.
+package conda
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/backup/tables"
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/conda/rows"
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+)
+
+// The tables are data (R-BAK-004): a restore brings back the package files' records with their items, the shards a client may still
+// ask for by hash, and the revision, which a restore raises as every revision column.
+//
+// A table registered twice panics at start-up, so the registration lives here and nowhere else. This package is linked by the
+// composition root and by cmd/quader/registry.go, which `quader migrate` needs to check the migrated schema against the registry.
+func init() {
+	tables.Register("conda_records", tables.Data, tables.Options{})
+	tables.Register("conda_shards", tables.Data, tables.Options{})
+	tables.Register("conda_index_revisions", tables.Data, tables.Options{})
+	meta.RegisterRevisionColumn("conda_index_revisions", "revision")
+}
+
+// Options configure [New].
+type Options struct {
+	// DB reads outside a transaction.
+	DB meta.Runner
+	// Recorder records package.published in the transaction of an upload; nil records none.
+	Recorder audit.Recorder
+	// Source describes the request of an event; Actor its principal.
+	Source func(ctx context.Context) audit.Source
+	Actor  func(ctx context.Context) audit.Actor
+}
+
+// Store implements the data port of the format.
+type Store struct{ o Options }
+
+// New creates the store.
+func New(o Options) (*Store, error) {
+	if o.DB == nil {
+		return nil, errs.E(errs.Internal, errs.CodeInternal, "conda: the data port needs a database")
+	}
+	return &Store{o: o}, nil
+}
+
+var errForeignTx = errors.New("conda: the transaction is not one of internal/meta/postgres")
+
+func txQueries(tx meta.Tx) (*q.Queries, error) {
+	ptx, ok := postgres.Unwrap(tx)
+	if !ok {
+		return nil, errForeignTx
+	}
+	return q.New(ptx), nil
+}
+
+// run runs fn in tx when there is one and in a short transaction of its own otherwise.
+func (s *Store) run(ctx context.Context, tx meta.Tx, fn func(qs *q.Queries) error) error {
+	in := func(tx meta.Tx) error {
+		qs, err := txQueries(tx)
+		if err != nil {
+			return err
+		}
+		return fn(qs)
+	}
+	if tx != nil {
+		return in(tx)
+	}
+	return s.o.DB.InTx(ctx, in)
+}
+
+// us is a time in microseconds since the epoch, as the queries take it: the database's own resolution, and no driver type in the port.
+func us(t time.Time) int64 { return t.UnixMicro() }
+
+func digest(b []byte) (out [32]byte) {
+	copy(out[:], b)
+	return out
+}
+
+func record(itemID, repoID int64, subdir, file, name, version, build string, buildNumber int64, sum, rec []byte, state string) rows.Record {
+	return rows.Record{
+		ItemID: itemID, RepoID: repoID, Subdir: subdir, File: file, Name: name, Version: version, Build: build, BuildNumber: buildNumber,
+		SHA256: digest(sum), JSON: rec, State: state,
+	}
+}
+
+// Record implements the port.
+func (s *Store) Record(ctx context.Context, tx meta.Tx, repoID int64, subdir, file string) (rows.Record, bool, error) {
+	var out rows.Record
+	var found bool
+	err := s.run(ctx, tx, func(qs *q.Queries) error {
+		out, found = rows.Record{}, false
+		rs, err := qs.CondaRecord(ctx, q.CondaRecordParams{RepoID: repoID, Subdir: subdir, File: file})
+		if err != nil || len(rs) == 0 {
+			return err
+		}
+		r := rs[0]
+		out = record(r.ItemID, r.RepoID, r.Subdir, r.File, r.Name, r.Version, r.Build, r.BuildNumber, r.Sha256, r.Record, r.State)
+		found = true
+		return nil
+	})
+	return out, found, err
+}
+
+// PutRecord implements the port.
+func (s *Store) PutRecord(ctx context.Context, tx meta.Tx, r rows.Record) error {
+	arg := q.CondaPutRecordParams{
+		ItemID: r.ItemID, RepoID: r.RepoID, Subdir: r.Subdir, File: r.File, Name: r.Name, Version: r.Version, Build: r.Build,
+		BuildNumber: r.BuildNumber, Sha256: r.SHA256[:], Record: r.JSON,
+	}
+	return s.run(ctx, tx, func(qs *q.Queries) error { return qs.CondaPutRecord(ctx, arg) })
+}
+
+func (s *Store) setState(ctx context.Context, tx meta.Tx, repoID, itemID int64, state string) (rows.Record, bool, error) {
+	var rs []q.CondaSetStateRow
+	err := s.run(ctx, tx, func(qs *q.Queries) (err error) {
+		rs, err = qs.CondaSetState(ctx, q.CondaSetStateParams{State: state, RepoID: repoID, ItemID: itemID})
+		return err
+	})
+	if err != nil || len(rs) == 0 {
+		return rows.Record{}, false, err
+	}
+	r := rs[0]
+	return record(r.ItemID, r.RepoID, r.Subdir, r.File, r.Name, r.Version, r.Build, r.BuildNumber, r.Sha256, r.Record, r.State), true, nil
+}
+
+// TrashRecord implements the port.
+func (s *Store) TrashRecord(ctx context.Context, tx meta.Tx, repoID, itemID int64) (rows.Record, bool, error) {
+	return s.setState(ctx, tx, repoID, itemID, rows.StateTrashed)
+}
+
+// RestoreRecord implements the port.
+func (s *Store) RestoreRecord(ctx context.Context, tx meta.Tx, repoID, itemID int64) (rows.Record, bool, error) {
+	return s.setState(ctx, tx, repoID, itemID, rows.StateLive)
+}
+
+// RemoveRecords implements the port.
+func (s *Store) RemoveRecords(ctx context.Context, tx meta.Tx, repoID int64, itemIDs []int64) error {
+	if len(itemIDs) == 0 {
+		return nil
+	}
+	return s.run(ctx, tx, func(qs *q.Queries) error {
+		return qs.CondaRemoveRecords(ctx, q.CondaRemoveRecordsParams{RepoID: repoID, ItemIds: itemIDs})
+	})
+}
+
+// Files implements the port.
+func (s *Store) Files(ctx context.Context, tx meta.Tx, repoID int64, name, version string) (live, trashed int, err error) {
+	err = s.run(ctx, tx, func(qs *q.Queries) error {
+		r, err := qs.CondaFiles(ctx, q.CondaFilesParams{RepoID: repoID, Name: name, Version: version})
+		live, trashed = int(r.Live), int(r.Trashed)
+		return err
+	})
+	return live, trashed, err
+}
+
+// NameRecords implements the port.
+func (s *Store) NameRecords(ctx context.Context, tx meta.Tx, repoID int64, subdir, name string) ([]rows.Record, error) {
+	var out []rows.Record
+	err := s.run(ctx, tx, func(qs *q.Queries) error {
+		rs, err := qs.CondaNameRecords(ctx, q.CondaNameRecordsParams{RepoID: repoID, Subdir: subdir, Name: name})
+		out = make([]rows.Record, 0, len(rs))
+		for _, r := range rs {
+			out = append(out, record(r.ItemID, r.RepoID, r.Subdir, r.File, r.Name, r.Version, r.Build, r.BuildNumber, r.Sha256, r.Record, r.State))
+		}
+		return err
+	})
+	return out, err
+}
+
+// RaiseRevision implements the port.
+func (s *Store) RaiseRevision(ctx context.Context, tx meta.Tx, repoID int64) (rows.Revision, error) {
+	var out rows.Revision
+	err := s.run(ctx, tx, func(qs *q.Queries) error {
+		r, err := qs.CondaRaiseRevision(ctx, repoID)
+		out = rows.Revision{Revision: r.Revision, ChangedAt: r.ChangedAt.Time}
+		return err
+	})
+	return out, err
+}
+
+// Revision implements the port.
+func (s *Store) Revision(ctx context.Context, repoID int64) (rows.Revision, error) {
+	var rs []q.CondaRevisionRow
+	err := s.run(ctx, nil, func(qs *q.Queries) (err error) {
+		rs, err = qs.CondaRevision(ctx, repoID)
+		return err
+	})
+	if err != nil || len(rs) == 0 {
+		return rows.Revision{}, err
+	}
+	return rows.Revision{Revision: rs[0].Revision, ChangedAt: rs[0].ChangedAt.Time}, nil
+}
+
+// PutShard implements the port.
+func (s *Store) PutShard(ctx context.Context, tx meta.Tx, sh rows.Shard, at time.Time) error {
+	return s.run(ctx, tx, func(qs *q.Queries) error {
+		err := qs.CondaReplaceShard(ctx, q.CondaReplaceShardParams{AtUs: us(at), RepoID: sh.RepoID, Subdir: sh.Subdir, Name: sh.Name, Keep: sh.SHA256[:]})
+		if err != nil {
+			return err
+		}
+		return qs.CondaPutShard(ctx, q.CondaPutShardParams{
+			RepoID: sh.RepoID, Subdir: sh.Subdir, Sha256: sh.SHA256[:], Name: sh.Name, Body: sh.Body, AtUs: us(at),
+		})
+	})
+}
+
+// DropShard implements the port.
+func (s *Store) DropShard(ctx context.Context, tx meta.Tx, repoID int64, subdir, name string, at time.Time) error {
+	return s.run(ctx, tx, func(qs *q.Queries) error {
+		return qs.CondaReplaceShard(ctx, q.CondaReplaceShardParams{AtUs: us(at), RepoID: repoID, Subdir: subdir, Name: name, Keep: []byte{}})
+	})
+}
+
+// PruneShards implements the port.
+func (s *Store) PruneShards(ctx context.Context, tx meta.Tx, repoID int64, before time.Time) (int64, error) {
+	var n int64
+	err := s.run(ctx, tx, func(qs *q.Queries) (err error) {
+		n, err = qs.CondaPruneShards(ctx, q.CondaPruneShardsParams{RepoID: repoID, BeforeUs: us(before)})
+		return err
+	})
+	return n, err
+}
+
+// Shard implements the port.
+func (s *Store) Shard(ctx context.Context, repoID int64, subdir string, sum [32]byte, since time.Time) (rows.Shard, bool, error) {
+	var rs []q.CondaShardRow
+	err := s.run(ctx, nil, func(qs *q.Queries) (err error) {
+		rs, err = qs.CondaShard(ctx, q.CondaShardParams{RepoID: repoID, Subdir: subdir, Sha256: sum[:], SinceUs: us(since)})
+		return err
+	})
+	if err != nil || len(rs) == 0 {
+		return rows.Shard{}, false, err
+	}
+	r := rs[0]
+	return rows.Shard{RepoID: repoID, Subdir: subdir, Name: r.Name, SHA256: digest(r.Sha256), Body: r.Body}, true, nil
+}
+
+// ShardIndex implements the port: one statement, so the shards and their revision are one snapshot.
+func (s *Store) ShardIndex(ctx context.Context, repoID int64, subdir string, begin func(rows.Revision) error, entry func(rows.ShardEntry) error) error {
+	var rs []q.CondaShardIndexRow
+	err := s.run(ctx, nil, func(qs *q.Queries) (err error) {
+		rs, err = qs.CondaShardIndex(ctx, q.CondaShardIndexParams{RepoID: repoID, Subdir: subdir})
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	if len(rs) == 0 {
+		return begin(rows.Revision{})
+	}
+	if err := begin(rows.Revision{Revision: rs[0].Revision, ChangedAt: rs[0].ChangedAt.Time}); err != nil {
+		return err
+	}
+	for _, r := range rs {
+		if !r.Name.Valid {
+			continue // a revision without a current shard in the subdir
+		}
+		if err := entry(rows.ShardEntry{Name: r.Name.String, SHA256: digest(r.Sha256)}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Listing implements the port.
+func (s *Store) Listing(ctx context.Context, repoID int64, subdir string) ([]rows.Listed, error) {
+	var out []rows.Listed
+	err := s.run(ctx, nil, func(qs *q.Queries) error {
+		rs, err := qs.CondaListing(ctx, q.CondaListingParams{RepoID: repoID, Subdir: subdir})
+		out = make([]rows.Listed, 0, len(rs))
+		for _, r := range rs {
+			out = append(out, rows.Listed{Name: r.Name, File: r.File})
+		}
+		return err
+	})
+	return out, err
+}
+
+// ClassicRecords implements the port: the rows are read as they arrive, in one transaction, never all at once.
+func (s *Store) ClassicRecords(ctx context.Context, repoID int64, subdir string, begin func(rows.Revision) error, row func(*rows.Classic) error) error {
+	return s.o.DB.InTx(ctx, func(tx meta.Tx) error {
+		ptx, ok := postgres.Unwrap(tx)
+		if !ok {
+			return errForeignTx
+		}
+		rs, err := ptx.Query(ctx, q.CondaClassicRecordsSQL, repoID, subdir)
+		if err != nil {
+			return err
+		}
+		defer rs.Close()
+		begun := false
+		var r q.CondaClassicRecordsRow
+		var out rows.Classic
+		for rs.Next() {
+			if err := rs.Scan(&r.Revision, &r.ChangedAt, &r.Name, &r.File, &r.Record); err != nil {
+				return err
+			}
+			if !begun {
+				begun = true
+				if err := begin(rows.Revision{Revision: r.Revision, ChangedAt: r.ChangedAt.Time}); err != nil {
+					return err
+				}
+			}
+			if !r.File.Valid {
+				continue // a revision without a live record in the subdir
+			}
+			out = rows.Classic{Name: r.Name.String, File: r.File.String, JSON: r.Record}
+			if err := row(&out); err != nil {
+				return err
+			}
+		}
+		if err := rs.Err(); err != nil {
+			return err
+		}
+		if !begun {
+			return begin(rows.Revision{})
+		}
+		return nil
+	})
+}
+
+// StoredVersions implements the port.
+func (s *Store) StoredVersions(ctx context.Context, repoID int64, name string, limit int) ([]string, error) {
+	var out []string
+	err := s.run(ctx, nil, func(qs *q.Queries) (err error) {
+		out, err = qs.CondaStoredVersions(ctx, q.CondaStoredVersionsParams{RepoID: repoID, Name: name, MaxRows: int64(max(limit, 0))})
+		return err
+	})
+	return out, err
+}
+
+// RecordPublished writes package.published of an uploaded package file, with the guards of a first version (audit.PublishGuards: the
+// auto claim's outcome, an undetermined shadowing check), and repository.remote_package_shadowed when the version shadows a remote
+// member's package on the strength of manage (R-REPO-048), in the transaction of the upload.
+func (s *Store) RecordPublished(ctx context.Context, tx meta.Tx, in rows.Published) error {
+	if s.o.Recorder == nil {
+		return nil
+	}
+	details := audit.Published{
+		Package: in.Name, Version: in.Version, Files: []audit.PublishedFile{audit.File(in.Path, in.SHA256, in.Size)},
+		// The package is the unit its files' events name, so that the audit log shows a version's files of several subdirs and builds
+		// as one row (R-OPS-056).
+		Format: "conda", Unit: in.Name,
+	}
+	details.Guards(in.Claim, in.ShadowUndetermined)
+	raw, err := details.Data()
+	if err != nil {
+		return err
+	}
+	if err := s.o.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventPackagePublished, in.RepoKey, in.Name, in.Actor, raw)); err != nil {
+		return err
+	}
+	if len(in.Shadowed) == 0 {
+		return nil
+	}
+	exposure := make([]map[string]string, len(in.Shadowed))
+	for i, p := range in.Shadowed {
+		exposure[i] = map[string]string{"virtual": p.Virtual, "remote": p.Remote}
+	}
+	raw, err = json.Marshal(map[string]any{"package": in.Name, "exposure": exposure})
+	if err != nil {
+		return err
+	}
+	return s.o.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventRepositoryRemotePackageShadowed, in.RepoKey, in.Name, in.Actor, raw))
+}
+
+func (s *Store) event(ctx context.Context, typ, repoKey, name, actorID string, details []byte) audit.Event {
+	ev := audit.Event{
+		Type: typ, Outcome: audit.Success,
+		Subject:    audit.Subject{Kind: "package", Name: repoKey + "/" + name},
+		Repository: repoKey, Path: name, Details: details,
+	}
+	if s.o.Source != nil {
+		ev.Source = s.o.Source(ctx)
+	}
+	ev.Actor = s.actorOf(ctx, actorID)
+	return ev
+}
+
+// actorOf describes the actor of an event by the principal's id: the actor of the request when it is that principal, else a user with
+// that id.
+func (s *Store) actorOf(ctx context.Context, id string) audit.Actor {
+	if s.o.Actor != nil {
+		if a := s.o.Actor(ctx); a.Kind != "" && a.ID == id {
+			return a
+		}
+	}
+	if id == "" {
+		return audit.Actor{Kind: "system", Name: "conda"}
+	}
+	return audit.Actor{Kind: "user", ID: id}
+}

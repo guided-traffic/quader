@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/ansible"
 	"github.com/guided-traffic/quader/internal/formats/apk"
 	"github.com/guided-traffic/quader/internal/formats/clamav"
+	"github.com/guided-traffic/quader/internal/formats/conda"
 	"github.com/guided-traffic/quader/internal/formats/deb"
 	"github.com/guided-traffic/quader/internal/formats/generic"
 	gomod "github.com/guided-traffic/quader/internal/formats/go"
@@ -40,4 +41,5 @@ func init() {
 	formats.Register(gomod.New())
 	formats.Register(maven.New())
 	formats.Register(apk.New())
+	formats.Register(conda.New())
 }

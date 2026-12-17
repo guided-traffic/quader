@@ -13,7 +13,7 @@ import type { Screen } from './screens';
  */
 
 /** The formats the render set knows, by their IDs: every format internal/formats/all registers (a workflow test holds the list). */
-export const FORMATS = ['ansible', 'apk', 'clamav', 'deb', 'generic', 'go', 'helm', 'huggingface', 'maven', 'npm', 'nuget', 'oci', 'ollama', 'pypi', 'terraform'] as const;
+export const FORMATS = ['ansible', 'apk', 'clamav', 'conda', 'deb', 'generic', 'go', 'helm', 'huggingface', 'maven', 'npm', 'nuget', 'oci', 'ollama', 'pypi', 'terraform'] as const;
 export type Format = (typeof FORMATS)[number];
 
 /** The most pairs of screen and kind of user a format's budget may name: its push cost is this constant, whatever its screens are. */
@@ -27,6 +27,8 @@ export const BUDGET: Readonly<Record<Format, readonly string[]>> = {
   ansible: ['new-ansible-local', 'setup-ansible-local', 'repository-settings-ansible', 'package-ansible-versions', 'package-version-ansible-details'],
   // No screen of its own yet: the walks of its screens come with them (formats/alpine.md R-APK-022, package APK-8).
   apk: [],
+  // No screen of its own yet: the walks of its screens come with them (formats/conda.md R-CONDA-022, package CONDA-12).
+  conda: [],
   clamav: ['clamav-setup', 'clamav-databases', 'clamav-database', 'clamav-version-details'],
   deb: ['new-deb-local', 'setup-deb', 'repository-settings-deb', 'repository-settings-deb-keys', 'package-deb', 'package-version-deb-details'],
   generic: ['setup-generic', 'repository-generic', 'repository-settings-generic', 'repository-settings-generic-advanced'],
