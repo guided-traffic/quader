@@ -12,19 +12,31 @@ import { FormatMark } from '../../shared/format-icon';
 import { DistributionMark } from '../../shared/ui/distribution-mark';
 import { RowDescription } from '../../shared/ui/row-description';
 import { ProjectLink } from '../../shared/ui/project-link';
-import { classIcon, classLabel, repositoryVisibilityColumn, shownClass } from '../repositories/repository-class';
+import {
+  classIcon,
+  classLabel,
+  repositoryActionsColumn,
+  repositoryClassColumn,
+  repositoryKeyColumn,
+  repositoryProjectColumn,
+  repositoryVisibilityColumn,
+  setupClientLabel,
+  setupClientTip,
+  shownClass,
+} from '../repositories/repository-class';
+import { Tooltip } from '../../shared/ui/tooltip';
 import { Loading } from '../../shared/ui/loading';
 
 /**
  * The repositories of one format the reader may use (R-UI-124, Q-UI-481): a tile of **Guides** leads here. The rows are built from
  * the parts of every repository list (Q-UI-425, Q-UI-426, Q-UI-430, R-UI-020): the format's icon before the key with the description
- * under it, the project by its mark and its name, the visibility and the class with their icons, and **Set up client** as the row's action (Q-UI-487), which
- * opens the repository's page (R-UI-120). The virtual repositories come first, the recommended address. A reader without a repository of the format, or one who wants to read before choosing, finds the
+ * under it, the project by its mark and its name, the visibility and the class with their icons, and **Set up client** as the row's action, an
+ * icon button (R-UI-292), which opens the repository's page (R-UI-120). Where the columns do not fit the rows are compact cards. The virtual repositories come first, the recommended address. A reader without a repository of the format, or one who wants to read before choosing, finds the
  * guide of each class below the list: that page writes `<project>` and `<repository>` into the addresses.
  */
 @Component({
   selector: 'quader-guide-format',
-  imports: [Loading, RouterLink, PageHeader, ErrorNotice, DataTable, DistributionMark, FormatMark, RowDescription, VisibilityIcon, ProjectLink],
+  imports: [Loading, RouterLink, PageHeader, ErrorNotice, DataTable, DistributionMark, FormatMark, RowDescription, Tooltip, VisibilityIcon, ProjectLink],
   template: `
     @if (formatFailure(); as f) {
       <quader-error-notice [error]="f" (retry)="formatFailure.retry()" />
@@ -49,7 +61,8 @@ import { Loading } from '../../shared/ui/loading';
       >
         @for (r of rows(); track refOf(r)) {
           <!-- The parts of the repository list (Q-UI-430, R-UI-020): the format's icon before the key, the description under it, the
-               project by its mark and its name, the visibility and the class with their icons. -->
+               project by its mark and its name, the visibility and the class with their icons; its columns and its compact cards
+               (R-UI-292, Q-UI-2339). -->
           <tr>
             <th scope="row">
               <span class="icon-name">
@@ -72,13 +85,12 @@ import { Loading } from '../../shared/ui/loading';
               @let k = kind(r);
               <span class="class-name"><span class="material-icons" aria-hidden="true">{{ classIcon(k) }}</span>{{ classText(k) }}</span>
             </td>
-            <td class="actions with-setup">
-              <!-- The row's action (Q-UI-487): a quiet button, its accessible name ending with the key, as in a project's list. Every
-                   row has one: a system repository of upstream, which answers no client, is not listed (Q-UI-901). -->
+            <td class="actions">
+              <!-- The row's action, as in a project's list (R-UI-292): the quiet icon button with its tooltip, the key in its name.
+                   Every row has one: a system repository of upstream, which answers no client, is not listed (Q-UI-901). -->
               @if (setupLink(r); as setup) {
-                <a class="btn btn-tertiary row-setup" [routerLink]="setup"
-                  ><ng-container i18n="@@repo.content.tab.setup">Set up client</ng-container
-                  ><span class="visually-hidden" translate="no">&ngsp;{{ r.key }}</span></a
+                <a class="btn btn-tertiary btn-icon row-setup" [routerLink]="setup" [quaderTooltip]="setupTip" [attr.aria-label]="setupLabel(r)"
+                  ><span class="material-icons" aria-hidden="true">terminal</span></a
                 >
               }
             </td>
@@ -156,20 +168,22 @@ export class GuideFormat {
    */
   protected readonly formatFailure = failureOf(this.formats, { also: [this.repositories] });
   protected readonly listFailure = failureOf(this.repositories);
-  /** The columns of the repository list (Q-UI-330): the repository takes what the others leave. */
+  /**
+   * The columns of the list of every project's repositories (Q-UI-330, R-UI-292): the repository and the project hold 10 rem and share
+   * the rest by their content, so a project's name of two words keeps its line where a key leaves room; the visibility and the class are
+   * the facts of a compact card, and the row's action is Set up client as an icon (Q-UI-2339).
+   */
   protected readonly columns: readonly TableColumn[] = [
-    { id: 'key', label: $localize`:@@repo.col.repository:Repository`, width: '14rem', prefer: true },
-    { id: 'project', label: $localize`:@@repo.col.project:Project`, width: '11rem' },
+    repositoryKeyColumn(false),
+    repositoryProjectColumn(),
     repositoryVisibilityColumn(),
-    // The help of every repository list's Class, beside the help of Visibility (R-UI-020).
-    {
-      id: 'class',
-      label: $localize`:@@repo.col.class:Class`,
-      help: $localize`:@@repo.help.class:Local repositories hold what you upload, remote repositories fetch and cache from another registry, virtual repositories combine other repositories behind one address.`,
-      width: '5rem',
-    },
-    { id: 'actions', label: $localize`:@@repo.col.actions:Actions`, hideLabel: true, width: '9rem' },
+    repositoryClassColumn(),
+    repositoryActionsColumn(),
   ];
+  protected readonly setupTip = setupClientTip();
+  protected setupLabel(r: RepositorySummary): string {
+    return setupClientLabel(r.key);
+  }
   protected readonly emptyText = $localize`:@@guides.format.empty:You can use no repository of this package type. The guides below explain each kind.`;
 
   protected repositoryLink(r: RepositorySummary): string[] {

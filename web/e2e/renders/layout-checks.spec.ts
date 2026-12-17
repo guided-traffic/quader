@@ -687,6 +687,53 @@ test.describe('a compact card: the facts on one line, the actions in its corner 
     expect(Math.abs((phone!.buttons[0]!.top + phone!.buttons[0]!.bottom) / 2 - (phone!.key.top + phone!.key.bottom) / 2)).toBeLessThanOrEqual(1);
     expect(phone!.text!.top).toBeGreaterThanOrEqual(phone!.actions.bottom - 1);
   });
+
+  test('R-UI-292 a compact card without an action gives its name the whole line, and puts its facts on one line before its named fields wherever their columns stand', async ({
+    page,
+  }) => {
+    // A project of the projects list: its mark and name, its description a line without a name, its level, two named counts, and its
+    // size, the last column, a fact again; no action cell. A second card offers one action that its row may lack (a search hit).
+    const card = (actions: string) => `<tr class="card">
+       <th scope="row"><span class="icon-name"><span class="mark" style="display: block; inline-size: 32px; block-size: 32px"></span><span class="icon-name-text"><a href="#" class="name">Customer portal release engineering and delivery</a></span></span></th>
+       <td>Release pipelines, signing keys and the delivery automation.</td>
+       <td class="level" data-fact>Internal</td>
+       <td class="num" data-label="Repositories">2</td>
+       <td class="num" data-label="Members">0</td>
+       <td class="num" data-fact>62.4 GiB</td>${actions}
+     </tr>`;
+    const found = await check(
+      page,
+      `<div class="quader-data-table stacked fact-cards" style="inline-size: 358px"><div class="table-frame"><div class="table-scroll"><table class="data"><tbody>
+       ${card('')}${card('<td class="actions"></td>')}
+       </tbody></table></div></div></div>`,
+      '',
+      true,
+    );
+    expect(found, describe(found)).toEqual([]);
+    const cards = await page.evaluate(() =>
+      [...document.querySelectorAll('tr.card')].map((tr) => {
+        const box = (e: Element) => e.getBoundingClientRect();
+        const facts = [...tr.querySelectorAll('td[data-fact]')].map(box);
+        const named = [...tr.querySelectorAll('td[data-label]')].map(box);
+        const th = tr.querySelector('th')!;
+        return {
+          pad: parseFloat(getComputedStyle(th).paddingInlineEnd),
+          factsTop: facts.map((f) => Math.round(f.top)),
+          factsBottom: Math.max(...facts.map((f) => f.bottom)),
+          namedTop: Math.min(...named.map((n) => n.top)),
+          description: box(tr.querySelector('td:not([data-fact]):not([data-label]):not(.actions)')!).bottom,
+        };
+      }),
+    );
+    for (const c of cards) {
+      // No room kept for buttons the card has none of: the cells' 8 px alone.
+      expect(c.pad).toBe(8);
+      // The level and the size on one line, under the description and above the counts.
+      expect(new Set(c.factsTop).size).toBe(1);
+      expect(c.factsTop[0]!).toBeGreaterThanOrEqual(Math.floor(c.description));
+      expect(c.namedTop).toBeGreaterThanOrEqual(Math.floor(c.factsBottom));
+    }
+  });
 });
 
 test.describe('a button joined to a field (R-UI-175)', () => {

@@ -4,7 +4,17 @@ import { FormatCatalog } from '../../app/core/format-names';
 import { LIVE_IDLE_MS, live } from '../../app/core/live-refresh';
 import { setupCommands } from '../../app/core/project-links';
 import { repositoryDescription, wordedByProduct } from '../../app/core/upstream-project';
-import { classIcon, classLabel, classTip, shownClass } from '../../app/features/repositories/repository-class';
+import {
+  classIcon,
+  classLabel,
+  classTip,
+  repositoryActionsColumn,
+  repositoryClassColumn,
+  repositoryKeyColumn,
+  setupClientLabel,
+  setupClientTip,
+  shownClass,
+} from '../../app/features/repositories/repository-class';
 import { FormatMark } from '../../app/shared/format-icon';
 import { failureOf, valueOf } from '../../app/shared/paged-resource';
 import { DataTable, TableColumn } from '../../app/shared/ui/data-table';
@@ -30,7 +40,8 @@ interface Row {
  * project's repositories in the columns a visitor can use, the same cells, classes and words (repository-list.html), composed here
  * rather than shared, since that list is a screen of acts (its filters drawer, deletions, the system section). **Repository** (the
  * format's icon with its name as the tooltip, its key, its description under it, R-UI-020), **Class** (a system-only format's says
- * System), and the row's **Set up client**, none for a system repository that answers no client. No **Visibility**: a Bastion shows public
+ * System), and the row's **Set up client**, an icon button (R-UI-292), none for a system repository that answers no client; where the
+ * columns do not fit the rows are the compact cards of that list. No **Visibility**: a Bastion shows public
  * repositories alone, so the column would say Public in every row. The rest as on the main installation: none for a
  * system repository that answers no client. The public set is whole, so **Filter repositories** filters in the browser by key and
  * description; every public repository is listed, an empty one too. While the repositories are hidden (R-UI-274) the address is not
@@ -72,11 +83,10 @@ interface Row {
               ><span class="material-icons" aria-hidden="true">{{ classIcon(row.class) }}</span>{{ classText(row.class) }}</span
             >
           </td>
-          <td class="actions" [class.with-setup]="setupLink(row) !== null">
+          <td class="actions">
             @if (setupLink(row); as setup) {
-              <a class="btn btn-tertiary row-setup" [routerLink]="setup"
-                ><ng-container i18n="@@repo.content.tab.setup">Set up client</ng-container
-                ><span class="visually-hidden" translate="no">&ngsp;{{ row.key }}</span></a
+              <a class="btn btn-tertiary btn-icon row-setup" [routerLink]="setup" [quaderTooltip]="setupTip" [attr.aria-label]="setupLabel(row)"
+                ><span class="material-icons" aria-hidden="true">terminal</span></a
               >
             }
           </td>
@@ -100,15 +110,12 @@ export class ProjectRepositoriesPage {
   protected readonly caption = $localize`:@@repo.list.caption:Repositories`;
   protected readonly emptyText = $localize`:@@bastion.repositories.empty:This project shows no repository here.`;
   protected readonly emptyFilteredText = $localize`:@@repo.list.empty-filtered:No repository matches.`;
-  protected readonly columns: readonly TableColumn[] = [
-    { id: 'key', label: $localize`:@@repo.col.repository:Repository`, width: '14rem', prefer: true },
-    {
-      id: 'class',
-      label: $localize`:@@repo.col.class:Class`,
-      help: $localize`:@@repo.help.class:Local repositories hold what you upload, remote repositories fetch and cache from another registry, virtual repositories combine other repositories behind one address.`,
-    },
-    { id: 'actions', label: $localize`:@@repo.col.actions:Actions`, hideLabel: true },
-  ];
+  /** The repository list's columns and compact cards (R-UI-292, Q-UI-2339): the class is the card's one fact. */
+  protected readonly columns: readonly TableColumn[] = [repositoryKeyColumn(true), repositoryClassColumn(), repositoryActionsColumn()];
+  protected readonly setupTip = setupClientTip();
+  protected setupLabel(row: Row): string {
+    return setupClientLabel(row.key);
+  }
 
   private readonly list = resource({ loader: () => this.repositories.list() });
   private readonly formats = resource({ loader: () => this.catalog.formats() });

@@ -133,7 +133,7 @@ describe("A Bastion's project view (R-UI-273, R-UI-274)", () => {
     backend = null;
   });
 
-  it('R-UI-273 a project opens on its repositories and its packages are the second tab', async () => {
+  it('R-UI-273 R-UI-292 a project opens on its repositories, Set up client an icon in each row and the compact cards of the repository list, and its packages are the second tab', async () => {
     const http = setup();
     const harness = await RouterTestingHarness.create();
     const answers = catalogue(false);
@@ -157,6 +157,16 @@ describe("A Bastion's project view (R-UI-273, R-UI-274)", () => {
       '/projects/platform/repositories/downloads/setup',
       '/projects/platform/repositories/npm/setup',
     ]);
+    // As in the main installation's list (R-UI-292): Set up client the icon button named for its row, the repository 10 rem, the class
+    // the compact card's one fact.
+    expect([...root.querySelectorAll('tbody a.row-setup')].map((a) => [a.classList.contains('btn-icon'), a.getAttribute('aria-label')])).toEqual([
+      [true, 'Set up client for images'],
+      [true, 'Set up client for downloads'],
+      [true, 'Set up client for npm'],
+    ]);
+    expect([...root.querySelectorAll<HTMLElement>('thead th')].map((th) => th.style.minInlineSize)).toEqual(['10rem', '', '']);
+    expect(root.querySelector('quader-data-table')!.classList.contains('fact-cards')).toBe(true);
+    expect([...root.querySelectorAll('tbody td[data-fact]')].map((c) => c.className)).toEqual(['class-cell', 'class-cell', 'class-cell']);
     expect(texts(root, 'tbody .secondary')).toEqual(['A cache of the npm packages the teams use.']);
     expect(trail()).toEqual(['Projects', 'Platform team']);
 

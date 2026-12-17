@@ -1157,37 +1157,6 @@ td.class-cell .material-icons {
       vertical-align: baseline;
     }
   }
-
-  // A stacked row whose action is the word **Set up client** (the repositories behind a format's tile, a project's repositories at a
-  // Bastion; Q-UI-306, Q-UI-426, Q-UI-487): the name and the menu on the first line, **Set up client** on a line of its own at the
-  // block's end, so the name and its description keep the row's width on a phone.
-  tr:has(> td.actions.with-setup)::after {
-    content: '';
-    order: 3;
-    flex-basis: 100%;
-    block-size: 0;
-  }
-
-  tr > td.actions.with-setup {
-    display: contents;
-
-    > .btn-icon {
-      order: 0;
-      align-self: flex-start;
-      margin-inline-start: auto;
-    }
-
-    > .row-setup,
-    > .deleting {
-      flex: none;
-      order: 4;
-    }
-
-    // The button's word starts where the lines above start (the cells' padding, not the button's).
-    > .row-setup {
-      margin-inline-start: calc(var(--quader-space-2) - var(--quader-space-3));
-    }
-  }
 }
 
 // A compact card (R-UI-292, the owner's draft B1 of 2026-12-17): a list whose columns are `fact`s (data-table.ts) shows the facts of a
@@ -1209,6 +1178,11 @@ td.class-cell .material-icons {
 
   tbody tr:has(> td.actions > .btn ~ .btn) {
     --quader-card-actions: calc(2 * var(--quader-card-button));
+  }
+
+  // A row without an action (a system repository that answers no client, a list without actions) leaves the name its whole line.
+  tbody tr:not(:has(> td.actions > .btn)) {
+    --quader-card-actions: 0px;
   }
 
   // The format's icon hangs before the start of the card's lines (the description and the facts start under the key).
@@ -1238,6 +1212,12 @@ td.class-cell .material-icons {
     align-self: center;
   }
 
+  // The named fields after the line of facts, wherever their columns stand: the projects list's size is its last column, and its
+  // facts stood on two lines around the counts (Q-UI-2342). A line without a name (a project, a description) keeps its place.
+  tbody tr > td[data-label] {
+    order: 3;
+  }
+
   tbody tr > td.actions {
     --quader-control-height: var(--quader-card-button);
 
@@ -1264,6 +1244,13 @@ td.class-cell .material-icons {
   .quader-data-table.stacked.fact-cards table.data tbody tr {
     --quader-card-button: 40px;
   }
+}
+
+// In the table of a list of compact cards the name's description is its one muted line, cut with an ellipsis, its whole text the
+// title; on a card two lines and Show more (R-UI-292, Q-UI-2335, Q-UI-2340). A description in a column of its own keeps its two lines.
+.quader-data-table.fact-cards:not(.stacked) th[scope='row'] quader-row-description {
+  --quader-description-lines: 1;
+  --quader-description-more: none;
 }
 
 // A package's name in a list's first cell with what stands beside it (R-ANS-057, R-UI-220): the name, whose namespace is a link of its

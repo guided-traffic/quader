@@ -33,6 +33,22 @@ describe('Start page', () => {
     await expectAccessible(root);
   });
 
+  it('R-UI-292 the level and the size are the facts of a compact card, the size with its meter under the figure in the table; the counts and the role keep their names', async () => {
+    const { root } = await renderScreen(ProjectsHome, {
+      setup: (get) => {
+        const fake = get(ProjectsApi) as FakeProjectsApi;
+        fake.projects = fake.projects.map((p, i) => (i === 0 ? { ...p, logicalBytes: 9 * 2 ** 20, quotaBytes: 10 * 2 ** 20 } : p));
+      },
+    });
+    expect(root.querySelector('quader-data-table')!.classList.contains('fact-cards')).toBe(true);
+    const row = root.querySelector('tbody tr')!;
+    const cells = [...row.querySelectorAll('td')];
+    expect(cells.filter((c) => c.hasAttribute('data-fact')).map((c) => c.className)).toEqual(['level', 'num']);
+    expect(cells.filter((c) => c.hasAttribute('data-label')).map((c) => c.getAttribute('data-label'))).toEqual(['Your role', 'Repositories', 'Members']);
+    expect(row.querySelector('td.num[data-fact] quader-quota-size')!.classList.contains('under')).toBe(true);
+    expect(row.querySelector('td.num[data-fact] quader-storage-meter')).not.toBeNull();
+  });
+
   it('R-UI-166 the start page is the list of projects under one heading: no Recently opened, no address field, no Set up client', async () => {
     const { root, fixture, get } = await renderScreen(ProjectsHome, { setup: () => visited('web/generic-local', 'web/releases') });
     await settle(fixture);

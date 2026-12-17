@@ -137,7 +137,7 @@ side bar (**Tokens**). The description is one sentence, the header's `descriptio
     **Actions for &lt;name&gt;** (**Actions for user:bob**), the entries `.menu-item`s with their words. A menu never has one entry;
   - beside the menu at most one frequent action stands on its own: the copy button of a value (its icon with name and tooltip, also
     where it is a row's one action, [Q-UI-642](../spec/api-and-ui.md#q-ui-642--a-copy-button-stays-the-copy-icon-also-where-it-is-a-rows-one-action)),
-    or **Set up client** in a project's repository list, an icon button there (R-UI-292; never for a system repository of `upstream`, which answers no client:
+    or **Set up client** in a list of repositories, an icon button (R-UI-292; never for a system repository of `upstream`, which answers no client:
     `setupCommands` is `null` for it, [Q-UI-896](../spec/api-and-ui.md#q-ui-896--no-screen-offers-a-client-action-for-a-system-repository-one-function-decides-the-link)). The menu may offer it again;
   - opening the thing is its name, the link in the first column; a row whose only action would open it has no action cell;
   - a credential's **Revoke** is never in a menu: a token row keeps **Rotate** and **Revoke** as two words
@@ -150,7 +150,8 @@ side bar (**Tokens**). The description is one sentence, the header's `descriptio
   most two lines of `64ch`, and **Show more** under it where it is cut, which opens it downward
   ([R-UI-275](../spec/api-and-ui.md#r-ui-275--a-lists-description-is-bounded-and-opens-downward-and-the-name-takes-only-the-room-the-other-columns-leave)).
   A list that needs its rows low sets `--quader-description-lines: 1` and `--quader-description-more: none`: one line, its whole text
-  the title (the repository list's table, R-UI-292).
+  the title. A list of compact cards does it for the name's description in its table
+  ([Q-UI-2340](../spec/api-and-ui.md#q-ui-2340--a-list-of-compact-cards-shows-the-names-description-in-one-line-in-its-table)).
 - **The columns come from the job of the list's kind of user** (R-UI-067, [Q-UI-330](../spec/api-and-ui.md#q-ui-330--a-list-takes-its-columns-from-the-job-of-its-kind-of-user-the-important-properties-are-columns-and-the-address-takes-no-more-than-its-share)). Ask first what the list is for: the
   properties its user decides on get columns of their own, the column that names the thing gets the most room, and nothing is
   packed under the name but its description. The repository lists are the example: in a project (find and set up) repository,
@@ -199,20 +200,19 @@ side bar (**Tokens**). The description is one sentence, the header's `descriptio
   |---|---|
   | Head | The row's check box where it has one, its name (`th scope="row"`: icon, name, badges, key, description), the actions menu at its end |
   | Lines | One per field: the column's name in a column as wide as the list's longest name (at most two fifths of a card, never narrower than its longest word, [Q-UI-1068](../spec/api-and-ui.md#q-ui-1068--a-stacked-rows-column-name-wraps-between-its-words-never-inside-one)), the value beside it; an empty field ("–") left out ([Q-UI-1050](../spec/api-and-ui.md#q-ui-1050--a-stacked-row-is-a-grid-of-names-and-values-one-field-a-line)) |
-  | Foot | **Set up client**, where the row has it as a word (a format's repositories under **Guides**, a Bastion's) |
 
   **The compact card** (opt-in, the owner, 2026-12-17: "Und wir bauen auch B1, für den Fall das für C zu wenig Platz ist und wir Karten
   brauchen.", [R-UI-292](../spec/api-and-ui.md#r-ui-292--the-repository-list-stays-a-table-longer-and-its-cards-are-compact)): mark a column
   whose value says itself `fact: true` (a level or a class with its icon and word, a size). Its cells stand on the card's one line of facts
   without their names, and the card's actions (an icon button and ⋮) stand in its top end corner, 40 px where the list is narrower than
-  40 rem. The repository list uses it; the projects list, the search's **Repositories** tab, the guides' and a Bastion's repository lists
-  would gain from it.
+  40 rem. Every list of repositories uses it, its columns from `repository-class.ts` (`repositoryKeyColumn` and its neighbours,
+  [Q-UI-2339](../spec/api-and-ui.md#q-ui-2339--every-list-of-repositories-takes-its-columns-and-set-up-client-from-one-place)), and the
+  projects list for its visibility and size.
 
   | | Card | Compact card |
   |---|---|---|
   | Head | Name, menu at its end | Mark and key, the icon button and ⋮ in the corner |
   | Facts | A named line each | One line, no names |
-  | Foot | **Set up client** | none |
   | Height (repository, measured) | 165 px | 86–110 px |
 
   The table sets `data-label` and measures the names, also those of a list in a card of a stacked list; `stackLabel: false` where the
@@ -483,11 +483,11 @@ No list shows an address field ([Q-UI-426](../spec/api-and-ui.md#q-ui-426--a-pro
     or a command of it ([Q-UI-898](../spec/api-and-ui.md#q-ui-898--nothing-offers-what-a-system-repository-refuses-no-address-no-download-no-command)).
     Where it is listed among other repositories (the list of every project's repositories, the search's suggestions and results) it carries the neutral badge
     **System** after its key ([Q-UI-902](../spec/api-and-ui.md#q-ui-902--where-a-system-repository-is-listed-among-others-it-carries-the-badge-system)).
-    A project's list and the list of every project's repositories offer **Set up client** in the row as a quiet icon button,
-    `btn btn-tertiary btn-icon row-setup` with the icon `terminal`, the tooltip "Set up client" and the name "Set up client for {key}"
-    ([R-UI-292](../spec/api-and-ui.md#r-ui-292--the-repository-list-stays-a-table-longer-and-its-cards-are-compact)); the repositories behind
-    a format's tile keep the word, `btn btn-tertiary row-setup`, its accessible name ending with the key; on a page and in a header it is a default button, never
-    blue ([Q-UI-487](../spec/api-and-ui.md#q-ui-487--set-up-client-is-a-default-button-on-a-page-and-a-quiet-row-action-in-a-table-row)). The search results offer neither ([Q-UI-426](../spec/api-and-ui.md#q-ui-426--a-projects-repository-list-has-no-client-address-its-row-offers-set-up-client)).
+    Every list of repositories (a project's, every project's, a format's under **Guides**, the search's **Repositories**, a project's at a
+    Bastion) offers **Set up client** in the row as a quiet icon button, `btn btn-tertiary btn-icon row-setup` with the icon `terminal`,
+    the tooltip "Set up client" and the name "Set up client for {key}" (`setupClientTip`, `setupClientLabel`,
+    [R-UI-292](../spec/api-and-ui.md#r-ui-292--the-repository-list-stays-a-table-longer-and-its-cards-are-compact)); on a page and in a header it is a default button, never
+    blue ([Q-UI-487](../spec/api-and-ui.md#q-ui-487--set-up-client-is-a-default-button-on-a-page-and-a-quiet-row-action-in-a-table-row)).
   - A field alone on its line, or a stack of the addresses of one thing, fills the line up to `--quader-address-measure`
     (40 rem, 70 characters), so a stack is one width ([Q-UI-301](../spec/api-and-ui.md#q-ui-301--a-field-alone-on-its-line-fills-the-line-up-to-a-measure-of-70-characters));
     a longer address widens its field up to the line, so it is never cut beside empty room

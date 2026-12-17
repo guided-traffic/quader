@@ -42,7 +42,7 @@ describe('The results page of the search (R-UI-098)', () => {
     await expectAccessible(r.root);
   });
 
-  it('R-UI-098 R-UI-102 the Repositories tab is built from the parts of the repository list: the format icon before the key, the project by its mark and name, visibility and class, no address', async () => {
+  it('R-UI-098 R-UI-102 R-UI-292 the Repositories tab is built from the parts of the repository list: the format icon before the key, the project by its mark and name, visibility and class, Set up client as its icon, no address', async () => {
     const r = await open('generic');
     const rows = [...r.root.querySelectorAll('tbody tr')];
     expect(rows.length).toBeGreaterThan(0);
@@ -54,10 +54,19 @@ describe('The results page of the search (R-UI-098)', () => {
     expect(project.querySelector('quader-project-mark')).toBeTruthy();
     expect(project.querySelector('a')!.getAttribute('href')).toMatch(/^\/projects\/[^/]+$/);
     const heads = [...r.root.querySelectorAll('thead th')].map((th) => text(th).replace(/info$/, ''));
-    expect(heads.map((h) => h.split(' ')[0])).toEqual(['Repository', 'Project', 'Visibility', 'Class']);
-    // The address means nothing without its client (Q-UI-426): no field and no copy button.
+    expect(heads.map((h) => h.split(' ')[0])).toEqual(['Repository', 'Project', 'Visibility', 'Class', 'Actions']);
+    // The address means nothing without its client (Q-UI-426): no field and no copy button; Set up client leads to it, the repository
+    // list's icon button named for its row (R-UI-292).
     expect(addressValues(r.root)).toEqual([]);
     expect(first.querySelector('quader-copy-button')).toBeNull();
+    const key = text(first.querySelector('th .icon-name-text > a')!);
+    const setup = first.querySelector<HTMLAnchorElement>('td.actions a.row-setup.btn-icon')!;
+    expect(setup.getAttribute('aria-label')).toBe(`Set up client for ${key}`);
+    expect(setup.getAttribute('href')).toBe(`${first.querySelector('th a')!.getAttribute('href')}/setup`);
+    // The repository list's least widths and compact cards: the repository and the project 10 rem, visibility and class the facts.
+    expect([...r.root.querySelectorAll<HTMLElement>('thead th')].map((th) => th.style.minInlineSize)).toEqual(['10rem', '10rem', '', '', '']);
+    expect(r.root.querySelector('quader-data-table')!.classList.contains('fact-cards')).toBe(true);
+    expect([...first.querySelectorAll('td[data-fact]')].map((c) => c.className)).toEqual(['level', 'class-cell']);
   });
 
   it('R-UI-098 kind=package opened directly shows the Packages tab with where each is, and Load more after 25 rows', async () => {
@@ -199,7 +208,7 @@ describe('The results page of the search (R-UI-098)', () => {
     expect(short.repos.listFilters.filter((f) => f.q !== undefined)).toEqual([]);
   });
 
-  it('R-UI-193 a system repository is found and carries the badge System; a repository of upstream that clients use does not', async () => {
+  it('R-UI-193 a system repository is found and carries the badge System and no Set up client; a repository of upstream that clients use does not', async () => {
     const r = await open('upstream', undefined, (get) => {
       const repos = get(RepositoriesApi) as FakeRepositoriesApi;
       repos.repositories = [
@@ -212,6 +221,8 @@ describe('The results page of the search (R-UI-098)', () => {
       ['npmjs', []],
       ['scanner-trivy', ['System']],
     ]);
+    // It answers no client (Q-UI-896): its row offers no Set up client.
+    expect([...r.root.querySelectorAll('tbody tr')].map((tr) => tr.querySelectorAll('td.actions a.row-setup').length)).toEqual([1, 0]);
   });
 
   it('R-UI-098 R-UI-099 no link of the page leads into the admin area', async () => {

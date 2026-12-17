@@ -48,7 +48,21 @@ import { FormatMark } from '../../shared/format-icon';
 import { FrequentPlaces } from '../../core/frequent-places';
 import { setupCommands } from '../../core/project-links';
 import { Tooltip } from '../../shared/ui/tooltip';
-import { classFilterQuery, classFilterValues, classIcon, classLabel, classTip, repositoryVisibilityColumn, shownClass } from './repository-class';
+import {
+  classFilterQuery,
+  classFilterValues,
+  classIcon,
+  classLabel,
+  classTip,
+  repositoryActionsColumn,
+  repositoryClassColumn,
+  repositoryKeyColumn,
+  repositoryProjectColumn,
+  repositoryVisibilityColumn,
+  setupClientLabel,
+  setupClientTip,
+  shownClass,
+} from './repository-class';
 import { Busy } from '../../shared/ui/busy';
 import { QuotaSize, sizeCellTitle } from '../../shared/quota/quota-size';
 import { ShadowingConfirm } from './shadowing-dialog';
@@ -434,17 +448,12 @@ export class RepositoryList {
    * size are `fact`s: on a card they stand on one line under the name, and the project on a line of its own above them (R-UI-292).
    */
   private readonly allColumns = computed<readonly TableColumn[]>(() => [
-    { id: 'key', label: $localize`:@@repo.col.repository:Repository`, width: '10rem', prefer: this.inProject() },
+    repositoryKeyColumn(this.inProject()),
     // Its mark and "Customer portal" on one line where the list is at its least; wider, the columns share the room by their content.
     // On a card it is a line of its own under the name, its mark saying what it is (R-UI-292).
-    { id: 'project', label: $localize`:@@repo.col.project:Project`, width: '10rem', stackLabel: false },
-    { ...repositoryVisibilityColumn(), fact: true },
-    {
-      id: 'class',
-      label: $localize`:@@repo.col.class:Class`,
-      help: $localize`:@@repo.help.class:Local repositories hold what you upload, remote repositories fetch and cache from another registry, virtual repositories combine other repositories behind one address.`,
-      fact: true,
-    },
+    repositoryProjectColumn(),
+    repositoryVisibilityColumn(),
+    repositoryClassColumn(),
     {
       id: 'size',
       label: $localize`:@@repo.col.size:Size`,
@@ -460,7 +469,7 @@ export class RepositoryList {
       narrow: true,
     },
     // **Set up client** and the menu.
-    { id: 'actions', label: $localize`:@@repo.col.actions:Actions`, hideLabel: true },
+    repositoryActionsColumn(),
   ]);
 
   protected readonly classIcon = classIcon;
@@ -509,9 +518,9 @@ export class RepositoryList {
   protected readonly systemBadge = systemBadge();
 
   /** The tooltip of a row's Set up client, an icon button (R-UI-292); its accessible name names the repository. */
-  protected readonly setupTip = $localize`:@@repo.content.tab.setup:Set up client`;
+  protected readonly setupTip = setupClientTip();
   protected setupLabel(row: RepositorySummary): string {
-    return $localize`:@@repo.list.setup-for:Set up client for ${row.key}:key:`;
+    return setupClientLabel(row.key);
   }
 
   protected actionsLabel(row: RepositorySummary): string {

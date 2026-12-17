@@ -246,7 +246,7 @@ export const bastionScreens: readonly Screen[] = [
   { id: 'bastion-start', path: `${B}/`, kinds: ['anonymous'], de: true },
   { id: 'bastion-start-empty', path: `${B}/`, kinds: ['anonymous'], walk: emptyStart, de: true },
   // A project's view (R-UI-273): its repositories, a repository of images, of npm packages, the ClamAV definitions; the files above.
-  { id: 'bastion-project-repositories', path: `${P}/repositories`, kinds: ['anonymous'], walk: filterRepositories, de: true },
+  { id: 'bastion-project-repositories', path: `${P}/repositories`, kinds: ['anonymous'], walk: filterRepositories, de: true, tables: 'quader-data-table' },
   // The list of images and npm's are tables from 1,024 px, in German too (the owner's "Paketliste bei 1024 px: Option e").
   { id: 'bastion-repository-images', path: `${P}/repositories/${remoteSource.key}`, kinds: ['anonymous'], walk: repositoryOpened, de: true, tables: repositoryItems },
   // A row opened on a page that starts to scroll by it (R-UI-215, the owner's list of 2026-12-02): no column of the list moves.

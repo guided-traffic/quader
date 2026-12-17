@@ -30,7 +30,20 @@ import { ProjectLink } from '../../shared/ui/project-link';
 import { ProjectLevel, ProjectMark } from '../../shared/ui/project-mark';
 import { packageCommands } from '../packages/package-links';
 import { projectRoleLabel } from '../projects/project-roles';
-import { classIcon, classLabel, classTip, repositoryVisibilityColumn, shownClass } from '../repositories/repository-class';
+import {
+  classIcon,
+  classLabel,
+  classTip,
+  repositoryActionsColumn,
+  repositoryClassColumn,
+  repositoryKeyColumn,
+  repositoryProjectColumn,
+  repositoryVisibilityColumn,
+  setupClientLabel,
+  setupClientTip,
+  shownClass,
+} from '../repositories/repository-class';
+import { setupCommands } from '../../core/project-links';
 import { Tooltip } from '../../shared/ui/tooltip';
 import { MalwareMark, malwareShown } from '../../shared/malware/malware-mark';
 import { MalwareSignaturesStore } from '../../core/malware-signatures';
@@ -67,7 +80,7 @@ const whereColumn: TableColumn = { id: 'where', label: $localize`:@@search.col.w
  * The results page of the main area (R-UI-098, Q-UI-411): Enter in the top bar's field without a picked suggestion opens it. Its
  * tabs are the lists of the three kinds with `q`, each the list the caller may read: Repositories (`GET /repositories?q=`) from the
  * parts of the repository list (Q-UI-430, R-UI-020: the format's icon, the key with its description, the project by its mark and its
- * name, visibility and class; no address, Q-UI-426), Packages (`GET /packages?q=`, the columns of Q-UI-314 with where each is), Projects (`GET
+ * name, visibility and class, Set up client as an icon, R-UI-292; no address, Q-UI-426), Packages (`GET /packages?q=`, the columns of Q-UI-314 with where each is), Projects (`GET
  * /projects?q=`, the start page's columns). `kind` chooses the tab; without it, the first group that had a suggestion when Enter
  * was pressed (navigation state `firstKind`), else Repositories. The page has no users, groups or admin pages and no link into the
  * admin area (R-UI-099). It takes over the stopgap's page of Q-UI-390 (Q-UI-415).
@@ -120,8 +133,8 @@ const whereColumn: TableColumn = { id: 'where', label: $localize`:@@search.col.w
           >
             @for (row of repositories.items(); track refOf(row)) {
               <!-- The parts of the repository list (Q-UI-430, R-UI-020): the format's icon before the key, the description under it,
-                   the project by its mark and its name, visibility and class; no address, which means nothing without its client
-                   (Q-UI-426). -->
+                   the project by its mark and its name, visibility and class, and Set up client as its icon (R-UI-292, Q-UI-2341); no
+                   address, which means nothing without its client (Q-UI-426). -->
               <tr>
                 <th scope="row">
                   <span class="icon-name">
@@ -147,6 +160,14 @@ const whereColumn: TableColumn = { id: 'where', label: $localize`:@@search.col.w
                   <span class="class-name" [quaderTooltip]="classTip(k)" [attr.tabindex]="classTip(k) ? 0 : null"
                     ><span class="material-icons" aria-hidden="true">{{ classIcon(k) }}</span>{{ classText(k) }}</span
                   >
+                </td>
+                <!-- None for a system repository, which answers no client (Q-UI-896). -->
+                <td class="actions">
+                  @if (setupLink(row); as setup) {
+                    <a class="btn btn-tertiary btn-icon row-setup" [routerLink]="setup" [quaderTooltip]="setupTip" [attr.aria-label]="setupLabel(row)"
+                      ><span class="material-icons" aria-hidden="true">terminal</span></a
+                    >
+                  }
                 </td>
               </tr>
             }
@@ -453,18 +474,26 @@ export class SearchResults {
       : $localize`:@@search.results.none:Nothing you may read matches “${this.term()}:text:”.`,
   );
 
-  /** The repository list's parts (Q-UI-430): the repository takes what the others leave (Q-UI-330). */
+  /**
+   * The columns of the list of every project's repositories (Q-UI-430, R-UI-292): the repository and the project hold 10 rem and share the
+   * rest by their content (Q-UI-330), visibility and class are the facts of a compact card, and the row's Set up client is an icon
+   * (Q-UI-2339, Q-UI-2341).
+   */
   protected readonly repositoryColumns: readonly TableColumn[] = [
-    { id: 'key', label: $localize`:@@repo.col.repository:Repository`, width: '14rem', prefer: true },
-    { id: 'project', label: $localize`:@@projects.col.project:Project`, width: '11rem' },
+    repositoryKeyColumn(false),
+    repositoryProjectColumn(),
     repositoryVisibilityColumn(),
-    {
-      id: 'class',
-      label: $localize`:@@repo.col.class:Class`,
-      help: $localize`:@@repo.help.class:Local repositories hold what you upload, remote repositories fetch and cache from another registry, virtual repositories combine other repositories behind one address.`,
-      width: '5rem',
-    },
+    repositoryClassColumn(),
+    repositoryActionsColumn(),
   ];
+  protected readonly setupTip = setupClientTip();
+  protected setupLabel(row: RepositorySummary): string {
+    return setupClientLabel(row.key);
+  }
+  /** Set up client of a row's repository (R-UI-126); none for a system repository, which answers no client (Q-UI-896). */
+  protected setupLink(row: RepositorySummary): string[] | null {
+    return setupCommands(refOf(row));
+  }
   /** What a reader chooses a package by (Q-UI-314), with where it is: the project and the repository that hold it. */
   private readonly malwareMarks = inject(MalwareSignaturesStore);
   /** The hits carry the malware state of their newest version (R-MAL-039): the column **Malware scan** (R-UI-255). */

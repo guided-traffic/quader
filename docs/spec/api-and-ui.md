@@ -9140,7 +9140,8 @@ the reader did not choose.
 - **A tab is the list of its kind with `q`**, 25 rows at a time with **Load more** (R-API-010): Repositories, `GET
   /api/v1/repositories?q=`, built from the parts of the repository list
   ([Q-UI-430](#q-ui-430--the-searchs-repository-rows-are-built-from-the-parts-of-the-repository-list): the format's icon, the key
-  with its description, the project by its mark and its name, visibility and class, R-UI-020; no address and no copy button, Q-UI-426);
+  with its description, the project by its mark and its name, visibility and class, R-UI-020; **Set up client** as the row's icon,
+  R-UI-292, [Q-UI-2341](#q-ui-2341--the-searchs-repositories-offer-set-up-client); no address and no copy button, Q-UI-426);
   Packages, `GET /api/v1/packages?q=`, with the columns of Q-UI-314 and **Where**;
   Files, `GET /api/v1/search/items` with its filters (R-UI-015);
   Projects, `GET /api/v1/projects?q=`, with the start page's columns (Q-UI-311), the project's mark before its name;
@@ -9618,7 +9619,7 @@ Priority: **MVP** · Covers: quader-only
   parts of every repository list ([Q-UI-430](#q-ui-430--the-searchs-repository-rows-are-built-from-the-parts-of-the-repository-list),
   Q-UI-425, Q-UI-426, R-UI-020): **Repository** (the format's icon, the key as a link to the repository, the description as its muted
   second line), **Project** (its mark and its name, R-UI-102), **Visibility**, **Class** (icon and name), and at the row's end **Set up
-  client** in the form of a row's action (R-UI-126). The format is the page's, so its name is no column; its icon leads every row as in
+  client** as the repository list's icon button (R-UI-126, R-UI-292), and its compact cards where the columns do not fit. The format is the page's, so its name is no column; its icon leads every row as in
   every list of repositories. An empty list says that the reader can use no repository of the format. Below the list, **Without
   a repository**: one link per class the format has, to the guide of that class.
 - **`/guides/{format}/{class}`**: the page of R-UI-120 without a repository. The header names the format and the class; the
@@ -10521,11 +10522,10 @@ renders, 2026-11-18).
   |---|---|
   | Head | The row's check box where it has one, its name (`th scope="row"`: icon, name, badges, key, description), the actions menu at the head's end |
   | Lines | One per field: its column's name in a column as wide as the list's longest name, at most two fifths of a card, and its value beside it ([Q-UI-1050](#q-ui-1050--a-stacked-row-is-a-grid-of-names-and-values-one-field-a-line)); an empty field left out |
-  | Foot | **Set up client**, where the row has it as a word (a format's repositories under **Guides**, a project's at a Bastion) |
 
   A list may mark columns whose values say themselves as facts (`fact` of the data table): its cards are compact, the facts on one
   line without their names, the actions in the card's top end corner (R-UI-292,
-  [Q-UI-2333](#q-ui-2333--the-compact-card-is-a-column-flag-of-the-data-table)); the repository list does.
+  [Q-UI-2333](#q-ui-2333--the-compact-card-is-a-column-flag-of-the-data-table)); every list of repositories and the projects list do.
 
   A field stands at the same place in every card. The column of names is never narrower than the longest word of the names, so a name
   wraps between its words and never inside one, and a list inside a stacked list (a package's versions opened under its card) measures
@@ -14354,7 +14354,7 @@ the catalogue of the project view ([bastion.md](bastion.md) R-BAS-130, its data 
   [Q-UI-1648](#q-ui-1648--a-bastions-list-of-repositories-composes-the-main-installations-cells)): the main installation's list in the
   columns a visitor can use, the same cells, classes and words: **Repository** (the format's icon, its key, its description under it in
   the product's words for a repository it declares, R-UI-020), **Class** (System for a system-only format's), the row's **Set up client**
-  (none for a system repository that answers no client); no **Visibility**, since every repository a Bastion lists is public. **Filter repositories** filters by key and description in the browser: the public set is whole.
+  as the repository list's icon button (none for a system repository that answers no client) and that list's compact cards (R-UI-292); no **Visibility**, since every repository a Bastion lists is public. **Filter repositories** filters by key and description in the browser: the public set is whole.
   Every public repository is listed, an empty one too.
 - **A repository** (`/projects/<project>/repositories/<key>`, titled by its key,
   [Q-UI-1649](#q-ui-1649--a-bastions-repository-page-shows-its-formats-list-under-the-main-installations-head-for-a-visitor)) by its
@@ -15520,6 +15520,13 @@ Built (2026-12-17, package UI-4): [repository-list.ts](../../web/src/app/feature
 [row-description.ts](../../web/src/app/shared/ui/row-description.ts). Used by a project's repositories, the list of every project and the
 system repositories of `upstream` (R-UI-192), which are the same component.
 
+Built (2026-12-17, package UI-5): the shared columns and Set up client of
+[repository-class.ts](../../web/src/app/features/repositories/repository-class.ts), used by
+[guide-format.ts](../../web/src/app/features/guides/guide-format.ts), [search-results.ts](../../web/src/app/features/search/search-results.ts)
+and the Bastion's [project-repositories-page.ts](../../web/src/bastion/pages/project-repositories-page.ts); the facts of
+[projects-home.ts](../../web/src/app/features/projects/projects-home.ts); the one line of a list of compact cards, its named fields after
+its facts and its card without an action in [_list-screens.scss](../../web/src/styles/_list-screens.scss).
+
 **The table (draft C).**
 
 | Part | Before | Now |
@@ -15557,6 +15564,33 @@ one line of facts, without its column's name, and the card's actions (Set up cli
 A card of a key and its facts is 86 px high, of a key, one line of description and its facts 94 px, of two lines 110 px (fixture, 32 px
 buttons); a card was 165 px before. Where the list is narrower than 40 rem the buttons are 40 px, for the finger.
 
+**The other lists (package UI-5).** Every list that shows repositories looks and acts as the repository list
+([Q-UI-2339](#q-ui-2339--every-list-of-repositories-takes-its-columns-and-set-up-client-from-one-place)): its columns from
+[repository-class.ts](../../web/src/app/features/repositories/repository-class.ts), **Set up client** the icon button wherever the row has
+a client to set up, the description one line in the table
+([Q-UI-2340](#q-ui-2340--a-list-of-compact-cards-shows-the-names-description-in-one-line-in-its-table)), and the compact card where the
+columns do not fit. A card's named fields stand after its line of facts, and a card without an action keeps no room for one.
+
+| List | Columns (facts in bold) | Set up client |
+|---|---|---|
+| A project's, every project's (R-UI-020) | Repository, Project, **Visibility**, **Class**, **Size**, Last activity | Icon and ⋮ |
+| A format's under **Guides** (R-UI-124) | Repository, Project, **Visibility**, **Class** | Icon (before: the word) |
+| The search's **Repositories** (R-UI-098) | Repository, Project, **Visibility**, **Class** | Icon, new ([Q-UI-2341](#q-ui-2341--the-searchs-repositories-offer-set-up-client)) |
+| A project's at a Bastion (R-UI-273) | Repository, **Class** | Icon (before: the word) |
+| The projects list (R-UI-166) | Project, Description, **Visibility**, Your role, Repositories, Members, **Size**, the meter under the size ([Q-UI-2342](#q-ui-2342--the-projects-lists-level-and-size-are-the-facts-of-a-compact-card)) | — |
+
+Measured with the seed data (the least width of a list's columns is its room in the window where it starts to stack; the window is the list
+plus 55 px without the side bar, plus 327 px with it, so a threshold under 1,024 px with the side bar is derived):
+
+| List | Least width of its columns, EN (before) | DE | A table from (window) | Card heights at 600 px, EN (before) |
+|---|---|---|---|---|
+| A format's under **Guides** (npm) | 677 px (870) | 700 px | EN: 732 px without the side bar, at 1,024 px with it (1,197 before); DE: 755 px without, 1,027 px with it (derived), so cards at 1,024 px | 110–138 px (150–166) |
+| The search's **Repositories** ("web") | 677 px (694) | 700 px | as **Guides** | 110–138 px (126–142) |
+| A project's at a Bastion (no side bar) | 366 px | 366 px | 413 px | 102–134 px at 390 px |
+| The projects list (administrator) | 974 px (1,030) | 1,007 px | EN: 1,301 px with the side bar (1,357 before); DE: 1,334 px | 126–162 px (142–178) |
+
+The project's list and the list of every project measure as UI-4 left them (618 and 807 px in English, 641 and 833 px in German).
+
 Acceptance criteria:
 
 - Unit test: a column marked `fact` flags its cells `data-fact`, labels them with no name, and marks the table `fact-cards`; unmarked, the
@@ -15572,6 +15606,13 @@ Acceptance criteria:
   (`R-UI-292 a compact card holds its facts on one line …`, `make ui-layout-test`).
 - The render run's report names no `stacked` finding for `repositories` from 1,024 px, in English and German (`tables` of
   [screens.ts](../../web/e2e/renders/screens.ts)).
+- Unit tests: a format's repositories under **Guides**, the search's **Repositories** and a project's at a Bastion have Set up client as the
+  icon button named for its row, the least widths of 10 rem and their facts (`R-UI-124 R-UI-292 …`, `guides.spec.ts`; `R-UI-098 R-UI-102
+  R-UI-292 …`, `search-results.spec.ts`; `R-UI-273 R-UI-292 …`, `project-view.spec.ts`); a system repository found has none (`R-UI-193 …`);
+  the projects list's level and size are facts, the meter under the size (`R-UI-292 the level and the size …`, `projects-home.spec.ts`).
+- Fixture test with the app's stylesheet in Chromium, Firefox and WebKit: a card without an action keeps no room for one, and its facts
+  stand on one line before its named fields whatever their columns' order (`R-UI-292 a compact card without an action …`,
+  `make ui-layout-test`).
 
 ## Decisions
 
@@ -24759,9 +24800,10 @@ miss the row's action in a list.
 [guide-format.ts](../../web/src/app/features/guides/guide-format.ts), the header in
 [repository-content.html](../../web/src/app/features/repositories/content/repository-content.html).
 
-*Amended on 2026-12-17 (R-UI-292, [Q-UI-2332](#q-ui-2332--the-repository-list-stays-a-table-longer-and-stacks-as-compact-cards)):* in the
-repository list the quiet row action is an icon button, the icon `terminal` with the tooltip "Set up client" and the name "Set up client for
-{key}"; a format's repositories under **Guides** keep the word.
+*Amended on 2026-12-17 (R-UI-292, [Q-UI-2332](#q-ui-2332--the-repository-list-stays-a-table-longer-and-stacks-as-compact-cards),
+[Q-UI-2339](#q-ui-2339--every-list-of-repositories-takes-its-columns-and-set-up-client-from-one-place)):* in every list of repositories,
+a format's under **Guides** and a project's at a Bastion included, the quiet row action is an icon button, the icon `terminal` with the
+tooltip "Set up client" and the name "Set up client for {key}".
 
 ### Q-UI-488 · The format tiles take the page's width
 
@@ -42995,7 +43037,7 @@ asked whether that list may stack below about 1,134 px, the owner answered: "Opt
 ### Q-UI-2335 · In the table a repository's description is one line, with its whole text as the title
 
 Status: **Decided by the development agent on 2026-12-17** — it stands until the owner objects. Built:
-[row-description.ts](../../web/src/app/shared/ui/row-description.ts), [repository-list.scss](../../web/src/app/features/repositories/repository-list.scss).
+[row-description.ts](../../web/src/app/shared/ui/row-description.ts), `.fact-cards` in [_list-screens.scss](../../web/src/styles/_list-screens.scss) (Q-UI-2340).
 
 | Option | For | Against |
 |---|---|---|
@@ -43028,6 +43070,72 @@ Status: **Decided by the development agent on 2026-12-17** — it stands until t
 | (c) Last activity a fact | One line fewer | "3 days ago" says no subject without its name |
 
 **Choice:** (a). **Applied in the spec:** R-UI-292.
+
+### Q-UI-2339 · Every list of repositories takes its columns and Set up client from one place
+
+Status: **Decided by the development agent on 2026-12-17** (package UI-5) — it stands until the owner objects. Built:
+[repository-class.ts](../../web/src/app/features/repositories/repository-class.ts) (`repositoryKeyColumn`, `repositoryProjectColumn`,
+`repositoryVisibilityColumn`, `repositoryClassColumn`, `repositoryActionsColumn`, `setupClientTip`, `setupClientLabel`).
+
+Context: UI-4 built R-UI-292 into the repository list alone; a format's repositories under **Guides**, the search's **Repositories** and
+a project's at a Bastion kept 14 and 11 rem, the word **Set up client** and the cards of named fields.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The columns, their least widths, their facts, the icon's tooltip and its name are functions every list calls; each list keeps its own row (chosen) | A width or a fact changes once for five lists; the Bastion's bundle takes functions, no screen of the main installation | The row's markup is still written in each list |
+| (b) One row component for every list | One markup | A `<tr>` component breaks the table's roles and the data table's cell measurement; the lists differ in their cells (deletion, badges, the Bastion's words) |
+| (c) Each list copies the repository list's values | Nothing shared | The lists drift apart again, as they had |
+
+**Choice:** (a). **Applied in the spec:** R-UI-292, R-UI-124, R-UI-273; Q-UI-487 amended.
+
+### Q-UI-2340 · A list of compact cards shows the name's description in one line in its table
+
+Status: **Decided by the development agent on 2026-12-17** (package UI-5) — it stands until the owner objects. Built:
+`.fact-cards:not(.stacked)` in [_list-screens.scss](../../web/src/styles/_list-screens.scss).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The table of a list with compact cards cuts the description under the name to one line, its whole text the title (chosen) | Every list of repositories gets the low rows of Q-UI-2335 by its `fact` columns; a description in a column of its own (the projects list's) keeps its two lines | The rule follows the cards' flag, not a flag of its own |
+| (b) Each list sets the two custom properties in its own stylesheet, as the repository list did | Explicit per list | Four more copies of one rule |
+| (c) Every list's description one line | One rule | A list of packages or tokens loses the second line it has room for |
+
+**Choice:** (a). **Applied in the spec:** R-UI-292.
+
+### Q-UI-2341 · The search's repositories offer Set up client
+
+Status: **Decided by the development agent on 2026-12-17** (package UI-5) — it stands until the owner objects. Built:
+[search-results.ts](../../web/src/app/features/search/search-results.ts).
+
+Context: the search's **Repositories** offered no row action (Q-UI-426, Q-UI-430). R-UI-292 asks that a repository act the same wherever
+a list shows it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) **Set up client** as the icon button, none for a system repository (chosen) | A repository found is one click from its setup, as in every other list of it; the icon costs one column of 64 px, and with the narrower repository and project the tab needs 677 px (694 before): a table at 1,024 px with the side bar in English, 3 px short of it in German | One column more |
+| (b) No row action, as before | Narrower | The one list of repositories that acts differently |
+
+**Choice:** (a). The search's hits carry no state of **ClamAV definition updates**, so `upstream/clamav` offers no Set up client there even
+while it serves clients, as under **Guides** (Q-UI-901). **Applied in the spec:** R-UI-098, R-UI-292.
+
+### Q-UI-2342 · The projects list's level and size are the facts of a compact card
+
+Status: **Decided by the development agent on 2026-12-17** (package UI-5) — it stands until the owner objects. Built:
+[projects-home.ts](../../web/src/app/features/projects/projects-home.ts), `td[data-label]` of the compact card in
+[_list-screens.scss](../../web/src/styles/_list-screens.scss).
+
+Context: the brief asked whether a project's facts fit the `fact` line and to leave the list as it was where its card gains nothing. Its
+columns: the project, its description (a line of its own), **Visibility**, **Your role**, **Owners** on demand, **Repositories**,
+**Members**, **Size**. A level and a size say themselves; a role word, a count of repositories and a count of members do not.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Visibility and size are facts; the meter under the size in the table; the named fields after the line of facts (chosen) | Cards 16 to 20 px lower (measured: 126–162 px at 600 px, 142–178 before); the table from 974 px of list (1,030 before); the size's meter where the repository list has it | The facts are the first and the last column, so a card's named fields move behind them (`order`), which every compact card now does |
+| (b) The meter under the size only | Narrower table | Measured: the card 20 px higher, the meter under the figure in a named line |
+| (c) Leave the list | Nothing changes | The meter stands beside the figure in one list and under it in the other |
+| (d) (a), and the name and the description at 10 and 11 rem | A table at 1,280 px with the side bar (938 px of list) | Rendered: "Customer portal release engineering and delivery" in four lines and its key in two, every description cut after two lines; worse to read than its cards, as Q-UI-2334 (b) found |
+
+**Choice:** (a). The built-in project's level is the dash (Q-UI-844): on its card's line of facts it stands without a name before the
+size. **Applied in the spec:** R-UI-292, R-UI-174.
 
 ### Q-API-600 · The signing keys and the index state carry Alpine's RSA keys and directories
 

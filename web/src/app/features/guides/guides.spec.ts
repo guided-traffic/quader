@@ -28,7 +28,7 @@ describe('Guides', () => {
     await expectAccessible(r.root);
   });
 
-  it('R-UI-124 a tile leads to the repositories of its format, built from the parts of the repository list: virtual first, Set up client per row', async () => {
+  it('R-UI-124 R-UI-292 a tile leads to the repositories of its format, built from the parts of the repository list: virtual first, Set up client per row as its icon, the compact cards of that list', async () => {
     const r = await renderScreen(GuideFormat, { inputs: { format: 'npm' }, setup: catalog });
     expect(text(r.root.querySelector('h1')!)).toBe('npm repositories');
     expect([...r.root.querySelectorAll('thead th')].map((th) => text(th).replace(/info$/, ''))).toEqual([
@@ -51,11 +51,20 @@ describe('Guides', () => {
     expect(rows[0]!.querySelector('td.project-cell quader-project-link')).not.toBeNull();
     expect(text(rows[0]!.querySelector('td.class-cell')!)).toContain('Virtual');
     expect(text(rows[0]!.querySelector('th')!)).toContain('Recommended');
-    // The row's action in the form of a row (Q-UI-487): quiet, its name ending with the key.
-    const setup = rows[0]!.querySelector<HTMLAnchorElement>('td.actions a.btn');
-    expect(text(setup!)).toBe('Set up client npm-all');
-    expect(setup?.classList.contains('btn-tertiary')).toBe(true);
-    expect(setup?.getAttribute('href')).toBe('/projects/web/repositories/npm-all/setup');
+    // The row's action as in the repository list (R-UI-292): the quiet icon button, its name for its row, its tooltip what it does.
+    const setup = rows[0]!.querySelector<HTMLAnchorElement>('td.actions a.btn')!;
+    expect(setup.classList.contains('btn-tertiary')).toBe(true);
+    expect(setup.classList.contains('btn-icon')).toBe(true);
+    expect(text(setup)).toBe('terminal');
+    expect(setup.getAttribute('aria-label')).toBe('Set up client for npm-all');
+    expect(r.root.ownerDocument.getElementById(setup.getAttribute('aria-describedby') ?? '')?.textContent?.trim()).toBe('Set up client');
+    expect(setup.getAttribute('href')).toBe('/projects/web/repositories/npm-all/setup');
+    // The repository list's least widths and compact cards: the repository and the project 10 rem, visibility and class the card's
+    // facts, the project a line of its own without its name.
+    expect([...r.root.querySelectorAll<HTMLElement>('thead th')].map((th) => th.style.minInlineSize)).toEqual(['10rem', '10rem', '', '', '']);
+    expect(r.root.querySelector('quader-data-table')!.classList.contains('fact-cards')).toBe(true);
+    expect([...rows[0]!.querySelectorAll('td[data-fact]')].map((c) => c.className)).toEqual(['level', 'class-cell']);
+    expect(rows[0]!.querySelector('td.project-cell')!.hasAttribute('data-label')).toBe(false);
     // The guide without a repository is behind the list, one link per class of the format.
     const classes = [...r.root.querySelectorAll<HTMLAnchorElement>('section.classes a')].map((a) => a.getAttribute('href'));
     expect(classes).toEqual(['/guides/npm/local', '/guides/npm/remote', '/guides/npm/virtual']);
@@ -80,7 +89,7 @@ describe('Guides', () => {
     expect(keys).toContain('npmjs');
     expect(keys).not.toContain('scanner-trivy');
     // Every row left has its Set up client.
-    expect(r.root.querySelectorAll('tbody td.actions.with-setup a.row-setup')).toHaveLength(keys.length);
+    expect(r.root.querySelectorAll('tbody td.actions a.row-setup.btn-icon')).toHaveLength(keys.length);
   });
 
   it('R-UI-124 a reader without a repository of the format is told so, and the class guides stay', async () => {

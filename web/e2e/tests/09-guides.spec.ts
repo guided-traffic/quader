@@ -47,8 +47,8 @@ test('E2.13 R-UI-049 R-UI-124 Guides lead from a tile to the page Set up client 
     await expect(row).toContainText('Virtual');
     await expect(page.getByRole('link', { name: /^A local repository/ })).toBeVisible();
     await expectAccessible(page, 'guides of npm');
-    // The row's action ends its accessible name with the key (Q-UI-487).
-    await row.getByRole('link', { name: `Set up client ${virtualKey}`, exact: true }).click();
+    // The row's action is the repository list's icon button, named for its row (R-UI-292).
+    await row.getByRole('link', { name: `Set up client for ${virtualKey}`, exact: true }).click();
   });
 
   await test.step('Set up client of the virtual repository: the client is one control, the snippets come first, the explanation after', async () => {

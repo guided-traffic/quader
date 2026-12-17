@@ -128,8 +128,9 @@ const OWNERS_ID = 'projects.owners';
             }
           </td>
           <!-- A figure at the column's end (Q-UI-574), the exact bytes its title; the caller's share (Q-STOR-545). -->
-          <!-- With a storage quota the meter of its share before the figure, the exact figures its title (R-STOR-029). -->
-          <td class="num" [attr.title]="sizeTitle(p.logicalBytes, p.quotaBytes, exactBytes(p.logicalBytes))"><quader-quota-size [used]="p.logicalBytes" [quota]="p.quotaBytes" /></td>
+          <!-- With a storage quota the meter of its share under the figure, so the column is as narrow as its figure, as in the repository
+               list (R-UI-292), the exact figures its title (R-STOR-029). -->
+          <td class="num" [attr.title]="sizeTitle(p.logicalBytes, p.quotaBytes, exactBytes(p.logicalBytes))"><quader-quota-size [used]="p.logicalBytes" [quota]="p.quotaBytes" meter="under" /></td>
         </tr>
       }
     </quader-data-table>
@@ -247,7 +248,8 @@ export class ProjectsHome {
     { id: 'name', label: $localize`:@@projects.col.project:Project`, width: '12rem' },
     // Stacked, the description is the line under the name and needs no name of its own (R-UI-174).
     { id: 'description', label: $localize`:@@projects-home.col.description:Description`, width: '12rem', stackLabel: false },
-    { id: 'visibility', label: $localize`:@@projects.col.visibility:Visibility` },
+    // The level and the size say themselves: on a card they are its one line of facts (R-UI-292, Q-UI-2342).
+    { id: 'visibility', label: $localize`:@@projects.col.visibility:Visibility`, fact: true },
     {
       id: 'role',
       label: $localize`:@@projects.col.role:Your role`,
@@ -261,6 +263,7 @@ export class ProjectsHome {
       id: 'size',
       label: $localize`:@@projects.col.size:Size`,
       numeric: true,
+      fact: true,
       help: $localize`:@@projects.help.size:The gross size of the artifacts in the project's repositories you can read: every file in full, also where the store keeps one copy for several.`,
     },
   ];

@@ -105,13 +105,13 @@ test('R-UI-066 a list of repositories, a project\'s and every project\'s, offers
     await expect(page.getByRole('textbox', { name: `Client address of ${key}` })).toHaveCount(0);
     await expect(page.getByRole('searchbox', { name: 'Filter repositories' })).toHaveValue(key);
     await expectAccessible(page, 'repository list of a project');
-    await page.getByRole('link', { name: `Set up client ${key}` }).click();
+    await page.getByRole('link', { name: `Set up client for ${key}`, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/projects/${e2eProject}/repositories/${key}/setup$`));
 
     // The list of every project, under Your work, has no field either: its row offers Set up client (Q-UI-1042).
     await page.goto(`/ui/en/repositories?q=${key}`);
     await expect(page.getByRole('textbox', { name: `Client address of ${key}` })).toHaveCount(0);
-    await page.getByRole('link', { name: `Set up client ${key}` }).click();
+    await page.getByRole('link', { name: `Set up client for ${key}`, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/projects/${e2eProject}/repositories/${key}/setup$`));
     await signOut(page);
   } finally {

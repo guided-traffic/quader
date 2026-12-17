@@ -2,15 +2,60 @@ import { FormatDescriptor, RepositoryClass } from '../../api/repositories-api';
 import type { TableColumn } from '../../shared/ui/data-table';
 
 /**
- * The column **Visibility** of a list of repositories (R-UI-020, the owner's rule of 2026-12-02): the level of what the repository holds,
- * its icon and its word, a column of its own after the repository; its help says what each level means for every row.
+ * The columns every list of repositories shares (R-UI-292, Q-UI-2339): a project's list, the list of every project, a format's under
+ * **Guides**, the search's **Repositories** and a project's at a Bastion. Each list picks the ones it shows; their least widths, their help
+ * and which are facts of a compact card are the same wherever a repository is listed.
+ *
+ * **Repository**: the format's icon, the key and its description; 10 rem least, so the list stays a table as long as its columns fit
+ * (Q-UI-2334). Where `prefer` it takes what the others leave (Q-UI-330); where not, it shares the room with the project by content.
+ */
+export function repositoryKeyColumn(prefer: boolean): TableColumn {
+  return { id: 'key', label: $localize`:@@repo.col.repository:Repository`, width: '10rem', prefer };
+}
+
+/** **Project**: its mark and its name, 10 rem least; on a compact card a line of its own without its name (Q-UI-2337). */
+export function repositoryProjectColumn(): TableColumn {
+  return { id: 'project', label: $localize`:@@repo.col.project:Project`, width: '10rem', stackLabel: false };
+}
+
+/**
+ * **Visibility** (R-UI-020, the owner's rule of 2026-12-02): the level of what the repository holds, its icon and its word, a column of
+ * its own after the repository; its help says what each level means for every row. A fact of the compact card (R-UI-292).
  */
 export function repositoryVisibilityColumn(): TableColumn {
   return {
     id: 'visibility',
     label: $localize`:@@projects.col.visibility:Visibility`,
     help: $localize`:@@repo.help.visibility:Who can read what the repository holds. Private: the project's members and whom a policy names. Internal: everyone signed in except external users. Public: anyone, also without signing in.`,
+    fact: true,
   };
+}
+
+/** **Class**: its icon and its name, as wide as its longest; a fact of the compact card (R-UI-292). */
+export function repositoryClassColumn(): TableColumn {
+  return {
+    id: 'class',
+    label: $localize`:@@repo.col.class:Class`,
+    help: $localize`:@@repo.help.class:Local repositories hold what you upload, remote repositories fetch and cache from another registry, virtual repositories combine other repositories behind one address.`,
+    fact: true,
+  };
+}
+
+/** The row's actions (**Set up client**, and a menu where the list has one): icon buttons, as wide as they are, no name shown. */
+export function repositoryActionsColumn(): TableColumn {
+  return { id: 'actions', label: $localize`:@@repo.col.actions:Actions`, hideLabel: true };
+}
+
+/**
+ * **Set up client** of a row: the quiet icon button `terminal` (R-UI-292), this its tooltip, and `setupClientLabel` its accessible
+ * name, which names the row's repository.
+ */
+export function setupClientTip(): string {
+  return $localize`:@@repo.content.tab.setup:Set up client`;
+}
+
+export function setupClientLabel(key: string): string {
+  return $localize`:@@repo.list.setup-for:Set up client for ${key}:key:`;
 }
 
 /** The classes of the repository document (`Repository.class` of the API), in the order a form offers them. */

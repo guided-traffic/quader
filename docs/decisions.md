@@ -19818,10 +19818,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1123 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1127 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1123 questions</summary>
+<summary>Q-UI: 1127 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20948,6 +20948,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2335](spec/api-and-ui.md#q-ui-2335--in-the-table-a-repositorys-description-is-one-line-with-its-whole-text-as-the-title) | In the table a repository's description is one line, with its whole text as the title | Decided by the development agent on 2026-12-17 | (a) One line with an ellipsis, no Show more, the whole text the title | — |
 | [Q-UI-2336](spec/api-and-ui.md#q-ui-2336--a-deletions-progress-stands-under-the-key) | A deletion's progress stands under the key | Decided by the development agent on 2026-12-17 | (a) Under the key, in the name's cell | — |
 | [Q-UI-2337](spec/api-and-ui.md#q-ui-2337--on-a-compact-card-the-project-is-a-line-of-its-own-and-last-activity-a-named-field) | On a compact card the project is a line of its own and Last activity a named field | Decided by the development agent on 2026-12-17 | (a) The project a line of its own without its name; Last activity a named field | — |
+| [Q-UI-2339](spec/api-and-ui.md#q-ui-2339--every-list-of-repositories-takes-its-columns-and-set-up-client-from-one-place) | Every list of repositories takes its columns and Set up client from one place | Decided by the development agent on 2026-12-17 | (a) The columns, their least widths, their facts, the icon's tooltip and its name are functions every list calls; each list keeps its own row | — |
+| [Q-UI-2340](spec/api-and-ui.md#q-ui-2340--a-list-of-compact-cards-shows-the-names-description-in-one-line-in-its-table) | A list of compact cards shows the name's description in one line in its table | Decided by the development agent on 2026-12-17 | (a) The table of a list with compact cards cuts the description under the name to one line, its whole text the title | — |
+| [Q-UI-2341](spec/api-and-ui.md#q-ui-2341--the-searchs-repositories-offer-set-up-client) | The search's repositories offer Set up client | Decided by the development agent on 2026-12-17 | (a) **Set up client** as the icon button, none for a system repository | — |
+| [Q-UI-2342](spec/api-and-ui.md#q-ui-2342--the-projects-lists-level-and-size-are-the-facts-of-a-compact-card) | The projects list's level and size are the facts of a compact card | Decided by the development agent on 2026-12-17 | (a) Visibility and size are facts; the meter under the size in the table; the named fields after the line of facts | — |
 
 </details>
 
