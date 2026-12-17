@@ -620,7 +620,7 @@ Priority: **P2** · Covers: PKG-RPM-014
 
 Built (2026-12-17, package RPM-6): the adapter of [remote.go](../../../internal/formats/rpm/remote.go) and the reads of
 [remote_handlers.go](../../../internal/formats/rpm/remote_handlers.go); unit `TestR_RPM_015_ARemotePassesTheTreeThrough` and the kit's
-remote checks (`TestR_RPM_001_Conformance`), integration `TestR_RPM_015_R_RPM_016_R_RPM_017_ARemotePassesWhatItsKeysAndRowsVouchFor`.
+remote checks (`TestR_RPM_001_Conformance`), integration `TestR_RPM_015_R_RPM_016_R_RPM_017_R_RPM_018_ARemotePassesWhatItsKeysAndRowsVouchFor`.
 
 ```mermaid
 flowchart LR
@@ -668,7 +668,8 @@ of a cached package of [remote_fill.go](../../../internal/formats/rpm/remote_fil
   file, `.treeinfo`) is metadata of the period. Not found is remembered 300 s.
 - **One snapshot** (Q-RPM-55). `repomd.xml` and its `.asc` are fetched and stored together, as the root's row in `rpm_remote_roots`, and
   served from it; a metadata file a stored `repomd.xml` names is held to the `checksum` it names, a hashed one also to its name's
-  SHA-256 (`502` `upstream_integrity_mismatch` and nothing stored otherwise, Q-RPM-56).
+  SHA-256, or SHA-512 as openSUSE names its files (`502` `upstream_integrity_mismatch` and nothing stored otherwise, Q-RPM-56,
+  Q-RPM-64).
 - **The parse.** When a root's `repomd.xml` changes, a job (`rpm-remote-parse`, keyed `parse:<repository id>`) reads that root's
   `primary` once, streaming and bounded (R-RPM-003's string bounds; 2,000,000 packages per root, 4 GiB decompressed, a token 256 KiB,
   a package element 64 MiB; Q-RPM-38), into rows: name, `<EVR>`, arch,
@@ -696,17 +697,19 @@ Priority: **P2** · Covers: quader-only
 
 Built (2026-12-17, package RPM-6): the check of [remote_snapshot.go](../../../internal/formats/rpm/remote_snapshot.go) and
 `signing-key.asc` of [remote_handlers.go](../../../internal/formats/rpm/remote_handlers.go); unit `TestR_RPM_017_TheUpstreamKeysDecide`,
-integration `rpmremote`. The presets' keys come with RPM-7.
+integration `rpmremote`. Built (2026-12-17, package RPM-7): the presets' keys, the leaf [keys](../../../internal/formats/rpm/keys/keys.go);
+unit `TestR_RPM_017_TheKeysOfThePresets`.
 
 - **`rpm.upstreamKeys`** of a remote holds the OpenPGP keys that sign its upstream's `repomd.xml` (armoured, at most 64 KiB, a details
   setting). With keys set, a fetched `repomd.xml` is stored only with a `repomd.xml.asc` that one of them verifies; a missing or failing
   signature keeps the previously stored pair (served; the refusal and the key it names are recorded with the root, H-4018) or, with none
   stored, answers `502` `rpm_upstream_signature_invalid` (Q-RPM-20, Q-RPM-56). A change of the keys checks the stored pair again before it
   is served.
-- **Presets carry them** (Q-REPO-379's rule): the release keys of Rocky Linux, AlmaLinux, CentOS Stream and openSUSE as the
-  distributions publish them at the time of Quader's release [V-live for Rocky Linux 9 and 10, AlmaLinux 9 and 10, openSUSE Leap 16;
-  I for the others]. Fedora and EPEL sign no metadata [V-live: no `repomd.xml.asc`], so their presets carry none and their remotes trust
-  TLS (H-4001).
+- **Presets carry them** (Q-REPO-379's rule, Q-RPM-61): the release keys of Rocky Linux 8, 9 and 10, AlmaLinux 8, 9 and 10 and CentOS's
+  signing key, which signs CentOS Stream 9 and 10, as the distributions publish them at the time of Quader's release; each verified with
+  Quader's own check the `repomd.xml` of `BaseOS` of its release on 2026-12-17 [V-live]. Fedora and EPEL sign no metadata [V-live: no
+  `repomd.xml.asc`], so their presets carry none and their remotes trust TLS (H-4001). openSUSE signs its `repomd.xml` with a version 3
+  signature, which Quader does not verify [V-live], so its preset carries none either (Q-RPM-65, H-4126).
 - `signing-key.asc` of a remote serves `rpm.upstreamKeys`, so a client's setup takes the distribution's keys from the same place as a
   local's (R-RPM-025).
 - A key the upstream adds later (a new release's key) is added to the setting by an administrator; the refusal names the fingerprint the
@@ -720,10 +723,14 @@ Acceptance criteria:
 ### R-RPM-018 · Remote: presets, the connection test, the probe, shadowing
 Priority: **P2** · Covers: quader-only
 
-Built in part (2026-12-17, package RPM-6): the shadowing lookup, `ServesName` of
+Built (2026-12-17, package RPM-6): the shadowing lookup, `ServesName` of
 [remote_catalogue.go](../../../internal/formats/rpm/remote_catalogue.go) (Q-RPM-58); unit
-`TestR_RPM_018_TheShadowingLookupReadsTheVirtualsRoots`. The presets' keys and probes, the connection test's stage and the hint come with
-RPM-7.
+`TestR_RPM_018_TheShadowingLookupReadsTheVirtualsRoots`. Built (2026-12-17, package RPM-7): the presets of
+[presets.go](../../../internal/formats/rpm/presets.go), the hint and the stage Signature of
+[probe_hint.go](../../../internal/formats/rpm/probe_hint.go) and [remote_probe.go](../../../internal/formats/rpm/remote_probe.go) (Q-RPM-63,
+[architecture.md](../architecture.md) Q-ARCH-1339); unit
+`TestR_RPM_018_ThePresets`, `TestR_RPM_018_TheConnectionTestsStages`, integration
+`TestR_RPM_015_R_RPM_016_R_RPM_017_R_RPM_018_ARemotePassesWhatItsKeysAndRowsVouchFor`.
 
 The presets (R-REPO-062; Q-RPM-23), each a tree whose `baseurl`s the setup knows (R-RPM-025), with the file its probe reads:
 
@@ -734,24 +741,43 @@ The presets (R-REPO-062; Q-RPM-23), each a tree whose `baseurl`s the setup knows
 | `centos-stream` | CentOS Stream | `https://mirror.stream.centos.org/` | `10-stream/BaseOS/x86_64/os/repodata/repomd.xml` | CentOS's signing key |
 | `fedora` | Fedora | `https://dl.fedoraproject.org/pub/fedora/linux/` | `development/rawhide/Everything/x86_64/os/repodata/repomd.xml` | none |
 | `epel` | EPEL | `https://dl.fedoraproject.org/pub/epel/` | `10/Everything/x86_64/repodata/repomd.xml` | none |
-| `opensuse` | openSUSE | `https://download.opensuse.org/` | `tumbleweed/repo/oss/repodata/repomd.xml` | the openSUSE project's key |
+| `opensuse` | openSUSE | `https://downloadcontentcdn.opensuse.org/` | `tumbleweed/repo/oss/repodata/repomd.xml` | none: a version 3 signature (H-4126) |
 
-Every probe answered `200` on 2026-12-17 [V-live]. `download.opensuse.org` redirects metadata files to `downloadcontentcdn.opensuse.org`
-[V-live]; the preset names it in `extraHosts` without the credential.
+Every probe answered `200` on 2026-12-17 [V-live]. `download.opensuse.org` answers `repomd.xml` itself and redirects every other file to
+a mirror near the asker (`mirror.stadtwerke-soest.de` from Germany), a host no preset can name; its content host
+`downloadcontentcdn.opensuse.org` answers every file itself, the same `repomd.xml` included [V-live], so the preset names that host
+(Q-RPM-62).
 
-- **The connection test** (R-UI-288) of an RPM remote ends with the format's stage: it reads the probe's `repomd.xml`, says how many
-  `data` elements it names and whether a `repomd.xml.asc` verifies with `rpm.upstreamKeys` (or that the remote has no keys).
-- **The hint** (`ProbeHinter`): a URL that is itself a root (it serves `repodata/repomd.xml`) is accepted and the hint says that this
-  remote serves that one repository; a URL that serves an HTML page and no `repodata/` gets the sentence that an RPM remote wants the
-  top of a tree or a root.
+- **The connection test** (R-UI-288) of an RPM remote ends with the stage Signature (Q-RPM-63): it reads the probe's `repomd.xml` whole
+  and `repomd.xml.asc` beside it, and says how many metadata files `repomd.xml` lists (`dataFiles`), the request for the signature and
+  its status, how many keys `rpm.upstreamKeys` holds (`upstreamKeys`, `none` without) and the key that verified the pair by its user
+  ID (`signedBy`; its fingerprint is a detail, [api-and-ui.md](../api-and-ui.md) R-UI-283). With keys, a signature they do not verify,
+  or none, fails it with `rpm_upstream_signature_invalid` and the sentence a remote's refusal has, which names the key the signature names; the stage then shows the signature's request and answer. A
+  `repomd.xml` Quader does not read fails it with `rpm_repomd_unreadable`. Without keys it passes.
+
+```mermaid
+flowchart LR
+  http["HTTP: GET &lt;root&gt;/repodata/repomd.xml"] --> fmt["Format: the hint"]
+  fmt --> sig["Signature: repomd.xml read,<br/>GET repomd.xml.asc,<br/>verified with rpm.upstreamKeys"]
+  sig -- "a key verifies" --> ok["passed: signedBy"]
+  sig -- "no keys" --> none["passed: upstreamKeys none"]
+  sig -- "refused" --> bad["rpm_upstream_signature_invalid,<br/>the .asc request and answer"]
+```
+
+- **The hint** (`ProbeHinter`) fails the stage Format: a web page answered with `2xx` gets `rpm_root_expected`, the sentence that an RPM
+  remote's URL is the top of a tree or a root; `404` or `410` gets `rpm_root_absent`, the sentence that the URL is no root. A URL that is
+  a root passes, and the stage Signature's request names it. The top of a tree that is no preset fails the test (H-4127).
 - **Shadowing** (R-REPO-048): a name a local member of a virtual holds is looked up in a remote's parsed rows of the roots the
   virtual's `rpm.paths` names (Q-RPM-58); with no paths the remote serves no name, and a root not parsed yet answers "not known" and
   makes the parse job fetch it.
 
 Acceptance criteria:
 
-- Unit (`formats/rpm`): the presets register, `rocky` the default; `TestR_REPO_065_…` holds each preset's probe path.
-- Integration `rpmremote`: the connection test against the stub shows the format's stage with the signature verified.
+- Unit (`formats/rpm`): the presets register, `rocky` the default, each with its probe path and its keys (`TestR_RPM_018_ThePresets`);
+  the stage Signature and the hint (`TestR_RPM_018_TheConnectionTestsStages`); the keys pinned by fingerprint
+  (`TestR_RPM_017_TheKeysOfThePresets`).
+- Integration `rpmremote`: the connection test against the stub shows the format's stage with the signature verified, another key
+  refused with the signature's request, and no keys passed.
 
 ## The virtual class
 
@@ -1964,6 +1990,99 @@ a closed list in the API.
 
 **Choice:** (a). **Applied in the spec:** R-RPM-016.
 
+### Q-RPM-61 · The presets carry their distributions' release keys, embedded and pinned
+
+Status: **Decided by the development agent** on 2026-12-17 while building RPM-7 — selected from the options below; it stands until the
+owner objects. Built: the leaf [keys](../../../internal/formats/rpm/keys/keys.go), `keySettings` of
+[presets.go](../../../internal/formats/rpm/presets.go). Tests: `TestR_RPM_017_TheKeysOfThePresets`, `TestR_RPM_018_ThePresets`.
+
+Context: a remote with `rpm.upstreamKeys` stores only metadata they verify (R-RPM-017); a preset without them trusts TLS alone. Each
+distribution publishes its keys at its own address and lists their fingerprints on a second page ([rpm.md](../../developer/rpm.md#the-presets-keys)).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The keys of the releases a preset serves, embedded as published, each fingerprint pinned by a test that fails 90 days before an expiry (chosen) | As Debian's and Alpine's presets (Q-REPO-379); nothing fetched at run time; a key change is visible in a diff | A new release's key is a release of Quader |
+| (b) Fetch the key file from the distribution at the remote's creation | New keys without a release | A key from the same host as the metadata vouches for nothing the TLS did not |
+| (c) No keys | Nothing to keep | Every preset trusts TLS alone |
+
+**Choice:** (a). AlmaLinux's file for release 8 holds an expired key beside the current one; the leaf holds the current one alone, which
+signs every root of release 8 today [V-live]. CentOS Stream's file is the one with SHA-256 self-signatures, which CentOS Stream 10
+ships. **Applied in the spec:** R-RPM-017, R-RPM-018; [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-062's rows.
+
+### Q-RPM-62 · openSUSE's preset names the host that serves every file itself
+
+Status: **Decided by the development agent** on 2026-12-17 while building RPM-7 — selected from the options below; it stands until the
+owner objects. Built: [presets.go](../../../internal/formats/rpm/presets.go). Tests: `TestR_RPM_018_ThePresets`.
+
+Context: `download.opensuse.org` answers `repomd.xml` itself and redirects every other file, a metadata file and a package alike, to a
+mirror near the asker (MirrorCache); a remote follows a redirect only to its URL's host and its `extraHosts` (R-REPO-033).
+`downloadcontentcdn.opensuse.org` answers every file with `200`, the same `repomd.xml` as `download.opensuse.org` [V-live, 2026-12-17].
+
+| Option | For | Against |
+|---|---|---|
+| (a) The URL `https://downloadcontentcdn.opensuse.org/`, no further host (chosen) | Every file from one host and one tree, as Q-RPM-22 asks of every preset | Not the address openSUSE's documentation names |
+| (b) `download.opensuse.org` with `downloadcontentcdn.opensuse.org` as a further host, as planned | The documented address | Every redirect to a mirror is refused: from Germany every file but `repomd.xml` |
+| (c) `download.opensuse.org` and any host as a further host | Mirrors near the installation | Files from hosts nobody chose; one root's files from different mirrors |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-018; [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-062's row.
+
+### Q-RPM-63 · The connection test reads repomd.xml and its signature in the stage Signature
+
+Status: **Decided by the development agent** on 2026-12-17 while building RPM-7 — selected from the options below; it stands until the
+owner objects. Built: [remote_probe.go](../../../internal/formats/rpm/remote_probe.go); the words of the hints, the reasons and the
+facts `dataFiles` and `upstreamKeys` in [connection-test-words.ts](../../../web/src/app/shared/ui/connection-test-words.ts), and the
+download sentence of `rpm_upstream_signature_invalid` (the class integrity, [failure.go](../../../internal/proxy/failure.go)) in
+[download-words.ts](../../../web/src/app/features/repositories/downloads/download-words.ts), each with its German unit. Tests:
+`TestR_RPM_018_TheConnectionTestsStages`, integration `rpmremote`, `download-words.spec.ts`.
+
+Context: R-RPM-018 asked the test to say how many files `repomd.xml` lists and whether `repomd.xml.asc` verifies, and the hint to accept a
+root with a sentence. A hint fails the stage Format ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-024), so it cannot
+accept anything; a verifier is handed only the probe's answer.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The verifier reads the whole `repomd.xml` and the `.asc` the stage asks beside it ([architecture.md](../architecture.md) Q-ARCH-1339), with the check of the remote's snapshot; hints only for a web page and for a URL that is no root (chosen) | The test passes exactly where the remote's first `repomd.xml` would be stored; a refusal shows the request of the signature | A tree's top that is no preset has no root the test knows (H-4127) |
+| (b) A stage of the format's own that reads the signature without the platform | No contract change | A format's code would send the test's requests |
+| (c) The probe asks the `.asc` alone | No second request | A verdict without the data it signs |
+
+**Choice:** (a). Without keys the stage passes and says so, as an apk remote's test does (Q-REPO-659). The key that verified is named by
+its user ID, not its fingerprint, which the render check `hash-primary` refused as the first name of a thing on the screen (R-UI-283); the
+fingerprint stands in a refusal's sentence, under **Technical details**. **Applied in the spec:** R-RPM-018.
+
+### Q-RPM-64 · A metadata file named by its SHA-512 is held to its name
+
+Status: **Decided by the development agent** on 2026-12-17 while building RPM-7 — selected from the options below; it stands until the
+owner objects. Built: `hashedName` of [paths.go](../../../internal/formats/rpm/paths.go), `BeforeArtifact` of
+[remote.go](../../../internal/formats/rpm/remote.go). Tests: `TestR_RPM_016_TheSnapshotAndTheDigests`.
+
+Context: openSUSE names its metadata files by their SHA-512, 128 hex digits [V-live: Tumbleweed and Leap 16.0]; RPM-6 took a hashed name
+to be 64. A file with another name is a document of the period, bounded at 16 MiB, and Tumbleweed's `primary` is 17,490,452 bytes,
+Leap 16.0's 19,123,505 [V-live], so a remote of the preset `opensuse` could not read them.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A name of 64 or 128 hex digits is a hashed name, held to its SHA-256 or SHA-512 (chosen) | openSUSE's trees are served as every other; the engine verifies both digests | None found |
+| (b) Raise the bound of a document | No change of the grammar | The files would be documents refetched every period and held to nothing but the snapshot |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-016.
+
+### Q-RPM-65 · openSUSE's preset carries no keys while Quader reads no version 3 signature
+
+Status: **Decided by the development agent** on 2026-12-17 while building RPM-7 — selected from the options below; it stands until the
+owner objects. Built: [presets.go](../../../internal/formats/rpm/presets.go). Tests: `TestR_RPM_018_ThePresets`.
+
+Context: openSUSE signs `repomd.xml` of Tumbleweed, Leap 16.0 and Leap 15.6 with a version 3 signature (RSA, SHA-512) of the openSUSE
+Project Signing Key `AD48 5664 E901 B867 051A B15F 35A2 F86E 29B7 00A4` [V-live]; `internal/openpgp` reads versions 4 and 6 and finds no
+signature in it. The key itself was checked (the [developer page](../../developer/rpm.md#the-presets-keys)).
+
+| Option | For | Against |
+|---|---|---|
+| (a) No keys; the remote trusts TLS until `internal/openpgp` verifies version 3 signatures (chosen) | The preset works; zypper still checks the signature with its own keys | Quader's rows and advisories of an openSUSE remote rest on TLS (H-4126) |
+| (b) Verify version 3 signatures in `internal/openpgp` | The preset gets its keys | A change of the shared verifier, which RFC 9580 lets refuse version 3, beyond this package |
+| (c) The key anyway | Nothing to build | Every root refused: the preset would be broken |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-017, R-RPM-018.
+
 ## What this does not cover
 
 ### H-4000 · A client whose key file is older than the promotion fails until it fetches the key
@@ -1974,7 +2093,7 @@ again. What makes it real: a promotion without the announcement period, or hosts
 
 ### H-4001 · Fedora's and EPEL's metadata are unsigned; their remotes trust TLS
 
-Component: the remote's signature check (R-RPM-017). Subject: remotes of the presets `fedora` and `epel`. Live once RPM-7 lands. The
+Component: the remote's signature check (R-RPM-017). Subject: remotes of the presets `fedora` and `epel`. Live since RPM-7. The
 metadata are checked by nothing but TLS to `dl.fedoraproject.org`; packages keep their Fedora and EPEL signatures, which the client
 checks with `gpgcheck=1`. What makes it real: a compromised upstream host or a TLS interception the outbound trust store accepts.
 
@@ -2102,3 +2221,19 @@ Component: the shadowing lookup (R-RPM-018, Q-RPM-58). Subject: a virtual reposi
 upstream does not serve. The root is never parsed, so the lookup answers "not known" for every name and asks for the parse again at each
 lookup; a first publish through the virtual waits for a confirmation it cannot get. Dormant until RPM-8 brings the class virtual. What
 makes it real: a path mistyped or retired upstream; RPM-8 records the refusal per root, so the root counts as serving nothing.
+
+### H-4126 · openSUSE's metadata are checked by TLS alone
+
+Component: the remote's signature check (R-RPM-017, Q-RPM-65). Subject: remotes of the preset `opensuse`, and any remote of an upstream
+that signs `repomd.xml` with a version 3 signature, whose keys refuse every root. Live since RPM-7. The remote stores what
+`downloadcontentcdn.opensuse.org` sends; zypper checks the signature itself with `repo_gpgcheck`, so a client is not misled, but Quader's
+parsed rows and the catalogue rest on TLS to that host. What makes it real: a compromised content host or a TLS interception the outbound
+trust store accepts. What would end it: version 3 signatures verified by `internal/openpgp`, and the openSUSE key in the preset.
+
+### H-4127 · The connection test of a tree's top that is no preset fails
+
+Component: the connection test (R-RPM-018, Q-RPM-63). Subject: a remote whose URL is the top of a tree that no preset names, such as a
+company's mirror of Rocky Linux. The test asks `<url>repodata/repomd.xml`, which a tree's top does not have, and fails at Format with
+`rpm_root_absent`, although the remote serves every root below it. Live since RPM-7. What makes it real: every remote of a mirror; the
+hint says to test the URL of a root instead. What would end it: the file to try of the upstream test
+([repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-546) opened to RPM, naming a root's `repomd.xml`.

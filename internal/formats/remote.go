@@ -513,6 +513,9 @@ type RemoteCaps struct {
 	Hint ProbeHinter
 	// Verify judges the probe's answer with the remote's settings (Q-ARCH-1335); nil for an adapter whose test has no stage Signature.
 	Verify ProbeVerifier
+	// SignatureFile names the detached signature beside the probe's file that the stage Signature hands Verify (Q-ARCH-1339); nil for
+	// an adapter whose probe's file carries its signature, or that has no Verify.
+	SignatureFile ProbeSignatureFile
 	// Rows drops the rows the format parsed from metadata documents the cache cleanup removes (storage.md R-STOR-045, Q-STOR-787); nil for
 	// an adapter whose fill writes none (Descriptor.DocumentRows false).
 	Rows DocumentRowsDropper
@@ -571,6 +574,15 @@ type ProbeHinter interface {
 type ProbeVerifier interface {
 	ProbeBodyBytes() int64
 	ProbeVerify(a ProbeAnswer, settings json.RawMessage) ProbeVerdict
+}
+
+// ProbeSignatureFile is an optional interface of a [ProbeVerifier] whose upstream signs the probe's file in a detached signature beside
+// it (formats/rpm.md R-RPM-018, Q-ARCH-1339): RPM's repomd.xml.asc beside repomd.xml. The stage Signature then also asks the probe's
+// address with the suffix ProbeSignatureSuffix names, through the same client, and hands the answer, whatever its status, to
+// ProbeVerify as ProbeAnswer.Signature; a failure of the stage shows that request and its answer. Register derives the catalog's
+// VerifySignatureSuffix from it.
+type ProbeSignatureFile interface {
+	ProbeSignatureSuffix() string
 }
 
 // RemoteCapabilities returns the capabilities Register recorded for a format; the zero value for an ID that

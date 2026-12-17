@@ -2919,7 +2919,7 @@ egress rules, proxy and credentials that real fetches use (Q-REPO-90).
   | HTTP | `request` (`GET` and the address asked), `status`, `protocol`, `server` | `upstream_server_error` (an answer from 500 on), `too_many_redirects`, `insecure_redirect`, `foreign_redirect`, `timeout`, `request_failed`; any answer below 500 passes |
   | Credential | `credential` (`none`, `basic`, `bearer`: how the probe carried it, never its value); for a Bearer challenge the facts of R-REPO-064 | `credential_refused` (`401` or `403` to the credential sent), `login_required` (`401` or `403` without one), the reasons of R-REPO-064 |
   | Format | `probePath` (`none`: the URL itself) or `file`, `contentType` | the format's `hint` code (below), `probe_not_found` (`404` or `410`), `probe_error` (another status from 400 on); a challenge followed to its token service passes |
-  | Signature, only for a format that verifies its upstream with keys of its settings (apk) | the format's: apk's `signedBy` (the key's algorithm and size), `keyId`, `packages` | the format's code (`apk_upstream_signature_invalid`, `apk_index_unreadable`), `probe_error` (an answer that is not `2xx`), `response_too_large` (more than the format reads) ([Q-REPO-659](#q-repo-659--a-formats-own-stage-of-the-upstream-test-reads-the-whole-answer-with-the-formats-settings)) |
+  | Signature, only for a format that verifies its upstream with keys of its settings (apk, RPM) | the format's: apk's `signedBy` (the key's algorithm and size), `keyId`, `packages`; RPM's `dataFiles`, `request` and `status` of the `repomd.xml.asc` it asks beside the probe ([architecture.md](architecture.md) Q-ARCH-1339), `upstreamKeys` (their number, or `none`), `signedBy` (the key's user ID; a fingerprint is a detail, R-UI-283) | the format's code (`apk_upstream_signature_invalid`, `apk_index_unreadable`, `rpm_upstream_signature_invalid`, `rpm_repomd_unreadable`), `probe_error` (an answer that is not `2xx`), `response_too_large` (more than the format reads), the request's reasons for the signature's request ([Q-REPO-659](#q-repo-659--a-formats-own-stage-of-the-upstream-test-reads-the-whole-answer-with-the-formats-settings)) |
 
   A failed stage carries its last request and answer (`exchange`): the method, the address without the values of its query, the
   status, the head with every credential header `[redacted]`, and the first KiB of the body, in which every value of the repository's
@@ -2941,6 +2941,8 @@ egress rules, proxy and credentials that real fetches use (Q-REPO-90).
   | NuGet | `nuget_service_index_incomplete` | `2xx` with a service index that lacks a resource Quader needs, named as the first request names it (Q-NUGET-14) |
   | npm | `npm_registry_expected` | a web page below `500` at `-/ping`: `https://www.npmjs.com/` answers `403` with one |
   | OCI | `oci_registry_expected` | a web page below `500` at `/v2/`: `https://docker.io/` answers `200` with one, `hub.docker.com` `404` |
+  | RPM | `rpm_root_expected` | a web page with `2xx`: a distribution's site, not its tree ([formats/rpm.md](formats/rpm.md) R-RPM-018) |
+  | RPM | `rpm_root_absent` | `404` or `410`: the URL is no root; a tree's top is tested at a root only for a preset ([formats/rpm.md](formats/rpm.md) H-4127) |
 
   The hook does not read an answer whose Bearer challenge the stage Credential followed: the challenge is the registry's API, whatever
   page it carries (Quay answers `/v2/` with `401`, the challenge and `text/html` [V-live 2026-12-17]).
@@ -3090,11 +3092,11 @@ Priority: **MVP** · Covers: RMT-004
 | `maven` | `google` | Google Maven | `https://maven.google.com/` | `dl.google.com`, no credential (every path redirects there; its probe is its own, [formats/maven.md](formats/maven.md) R-MVN-015) | |
 | `maven` | `gradle-plugins` | Gradle Plugin Portal | `https://plugins.gradle.org/m2/` | `plugins-artifacts.gradle.org`, `repo.maven.apache.org`, no credential (a plugin's file and every other path redirect there) | |
 | `rpm` | `rocky` | Rocky Linux | `https://dl.rockylinux.org/pub/rocky/` | none (the preset carries `rpm.upstreamKeys`, the release keys; its probe is `10/BaseOS/x86_64/os/repodata/repomd.xml`, [formats/rpm.md](formats/rpm.md) R-RPM-018) | yes |
-| `rpm` | `almalinux` | AlmaLinux | `https://repo.almalinux.org/almalinux/` | none (keys and probe as above) | |
-| `rpm` | `centos-stream` | CentOS Stream | `https://mirror.stream.centos.org/` | none (keys; probe `10-stream/BaseOS/x86_64/os/repodata/repomd.xml`) | |
+| `rpm` | `almalinux` | AlmaLinux | `https://repo.almalinux.org/almalinux/` | none (the release keys and the probe as above) | |
+| `rpm` | `centos-stream` | CentOS Stream | `https://mirror.stream.centos.org/` | none (CentOS's signing key; probe `10-stream/BaseOS/x86_64/os/repodata/repomd.xml`) | |
 | `rpm` | `fedora` | Fedora | `https://dl.fedoraproject.org/pub/fedora/linux/` | none (no keys: Fedora signs no metadata; probe `development/rawhide/Everything/x86_64/os/repodata/repomd.xml`) | |
 | `rpm` | `epel` | EPEL | `https://dl.fedoraproject.org/pub/epel/` | none (no keys; probe `10/Everything/x86_64/repodata/repomd.xml`) | |
-| `rpm` | `opensuse` | openSUSE | `https://download.opensuse.org/` | `downloadcontentcdn.opensuse.org`, no credential (metadata files redirect there; keys; probe `tumbleweed/repo/oss/repodata/repomd.xml`) | |
+| `rpm` | `opensuse` | openSUSE | `https://downloadcontentcdn.opensuse.org/` | none (the content host serves every file itself, [formats/rpm.md](formats/rpm.md) Q-RPM-62; no keys: a version 3 signature, H-4126; probe `tumbleweed/repo/oss/repodata/repomd.xml`) | |
 | `apk` | `alpine` | Alpine Linux | `https://cdn.alpinelinux.org/` | none (carries Alpine's 18 index keys as `apk.upstreamKeys`, [formats/alpine.md](formats/alpine.md) R-APK-017) | yes |
 | `apk` | `openwrt` | OpenWrt | `https://downloads.openwrt.org/` | none (carries OpenWrt's keys `openwrt-25.12.pem` and `openwrt-snapshots.pem` as `apk.upstreamKeys`, its probe its own; not built, APK-9) | |
 | `conda` | `conda-forge` | conda-forge | `https://conda.anaconda.org/conda-forge/` | none: the host serves the package files itself ([formats/conda.md](formats/conda.md) R-CONDA-016) | yes |
@@ -3110,7 +3112,8 @@ with `401` and the token services above (ghcr.io's challenge also names a defaul
 service index and Galaxy's `/api/` answer 200; `dists/trixie/InRelease`, `debian-security/dists/trixie-security/InRelease`,
 `dists/noble/InRelease` of Ubuntu's archive and ports and `dists/noble-security/InRelease` of its security archive, over `https`,
 answer 200. The RPM presets' probes answered 200 on 2026-12-17, one request each; a `repomd.xml.asc` beside them for Rocky Linux,
-AlmaLinux, CentOS Stream and openSUSE, none for Fedora and EPEL ([formats/rpm.md](formats/rpm.md) R-RPM-017).
+AlmaLinux, CentOS Stream and openSUSE, none for Fedora and EPEL, and the presets' keys verified those of Rocky Linux and AlmaLinux 8, 9
+and 10 and of CentOS Stream 9 and 10 ([formats/rpm.md](formats/rpm.md) R-RPM-017).
 
 By hand on 2026-11-12, through a Quader remote of each new preset created from its URL alone, on the UI development profile of a
 workstation with internet access: a pull of an image by the registry protocol (the challenge, an anonymous token, the index, a

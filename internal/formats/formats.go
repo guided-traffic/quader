@@ -669,6 +669,7 @@ func CapabilitiesOf(f Format) Capabilities {
 		c.Remote.Index, _ = ra.(IndexReader)
 		c.Remote.Hint, _ = ra.(ProbeHinter)
 		c.Remote.Verify, _ = ra.(ProbeVerifier)
+		c.Remote.SignatureFile, _ = ra.(ProbeSignatureFile)
 		c.Remote.Rows, _ = ra.(DocumentRowsDropper)
 		c.Remote.Versions, _ = ra.(VersionLister)
 		c.Remote.StoredDeletion, _ = ra.(StoredDeletion)
@@ -755,6 +756,9 @@ func CatalogEntry(f Format) catalog.Entry {
 	}
 	if v := caps.Remote.Verify; v != nil {
 		e.Verify, e.VerifyBodyBytes = v.ProbeVerify, v.ProbeBodyBytes()
+		if sf := caps.Remote.SignatureFile; sf != nil {
+			e.VerifySignatureSuffix = sf.ProbeSignatureSuffix()
+		}
 	}
 	e.ClientDigest = slices.ContainsFunc(f.Routes(), func(r Route) bool { return r.ClientDigest.Checks })
 	if x := f.Exposure(); x != nil {

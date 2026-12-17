@@ -1,24 +1,30 @@
 package rpm
 
-import "github.com/guided-traffic/quader/internal/formats/catalog"
+import (
+	"encoding/json"
+
+	"github.com/guided-traffic/quader/internal/formats/catalog"
+	"github.com/guided-traffic/quader/internal/formats/rpm/keys"
+)
 
 // upstreamPresets are the public trees a remote proposes (R-RPM-018, R-REPO-062, Q-RPM-23), Rocky Linux the default: the top of a
-// distribution's tree, whose every release, repository and architecture one remote serves (R-RPM-015). Each probes the repomd.xml of
-// one root the tree serves today. The descriptor states them once the class remote is registered (package RPM-6); the distributions'
-// keys as rpm.upstreamKeys, openSUSE's content host and the hint come with package RPM-7.
+// distribution's tree, whose every release, repository and architecture one remote serves (R-RPM-015), on a host that serves every file
+// itself (Q-RPM-22, Q-RPM-62). Each probes the repomd.xml of one root the tree serves today. A distribution that signs its repomd.xml
+// in a form Quader verifies brings its release keys as rpm.upstreamKeys (Q-RPM-61, the leaf internal/formats/rpm/keys); Fedora and EPEL
+// sign none (H-4001), openSUSE signs with a version 3 signature, which Quader does not read (H-4126).
 func upstreamPresets() []catalog.UpstreamPreset {
 	return []catalog.UpstreamPreset{
 		{
 			ID: "rocky", DisplayName: "Rocky Linux", URL: "https://dl.rockylinux.org/pub/rocky/", Default: true,
-			ProbePath: "10/BaseOS/x86_64/os/repodata/repomd.xml",
+			ProbePath: "10/BaseOS/x86_64/os/repodata/repomd.xml", Settings: keySettings(keys.Rocky()),
 		},
 		{
 			ID: "almalinux", DisplayName: "AlmaLinux", URL: "https://repo.almalinux.org/almalinux/",
-			ProbePath: "10/BaseOS/x86_64/os/repodata/repomd.xml",
+			ProbePath: "10/BaseOS/x86_64/os/repodata/repomd.xml", Settings: keySettings(keys.AlmaLinux()),
 		},
 		{
 			ID: "centos-stream", DisplayName: "CentOS Stream", URL: "https://mirror.stream.centos.org/",
-			ProbePath: "10-stream/BaseOS/x86_64/os/repodata/repomd.xml",
+			ProbePath: "10-stream/BaseOS/x86_64/os/repodata/repomd.xml", Settings: keySettings(keys.CentOS()),
 		},
 		{
 			ID: "fedora", DisplayName: "Fedora", URL: "https://dl.fedoraproject.org/pub/fedora/linux/",
@@ -29,8 +35,19 @@ func upstreamPresets() []catalog.UpstreamPreset {
 			ProbePath: "10/Everything/x86_64/repodata/repomd.xml",
 		},
 		{
-			ID: "opensuse", DisplayName: "openSUSE", URL: "https://download.opensuse.org/",
+			// download.opensuse.org redirects every file but repomd.xml to a mirror near the asker, a host no preset can name; its content
+			// host answers every file itself, the same repomd.xml included (Q-RPM-62).
+			ID: "opensuse", DisplayName: "openSUSE", URL: "https://downloadcontentcdn.opensuse.org/",
 			ProbePath: "tumbleweed/repo/oss/repodata/repomd.xml",
 		},
 	}
+}
+
+// keySettings is the rpm member a preset carries: its distribution's keys as rpm.upstreamKeys.
+func keySettings(armored []byte) json.RawMessage {
+	raw, err := json.Marshal(map[string]string{"upstreamKeys": string(armored)})
+	if err != nil {
+		panic("rpm: the preset's keys do not marshal: " + err.Error())
+	}
+	return raw
 }

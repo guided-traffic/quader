@@ -274,6 +274,8 @@ export function contentSentence(code: string): string | null {
       return $localize`:@@downloads.why.deb-signature:No key of the repository's upstream keys verifies the upstream's release, so Quader read none of its indexes. A Maintainer or Owner can check the upstream keys in the repository's settings.`;
     case 'apk_upstream_signature_invalid':
       return $localize`:@@downloads.why.apk-signature:No key of the repository's upstream keys verifies the upstream's index, so it was not stored. A Maintainer or Owner can check the upstream keys in the repository's settings.`;
+    case 'rpm_upstream_signature_invalid':
+      return $localize`:@@downloads.why.rpm-signature:No key of the repository's upstream keys verifies the upstream's repomd.xml, so Quader read none of its metadata. A Maintainer or Owner can check the upstream keys in the repository's settings.`;
     case 'apk_identity_mismatch':
       return $localize`:@@downloads.why.apk-identity:The package does not match the checksum the upstream's signed index lists for it, so it was not stored.`;
     default:

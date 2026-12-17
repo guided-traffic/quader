@@ -4,9 +4,9 @@ The format `rpm` ([formats/rpm.md](../spec/formats/rpm.md)) is registered with i
 [rpm-plan.md](../projektplan/plans/rpm-plan.md)): the descriptor of every class, the routes, the upload by `PUT`, the tables
 `rpm_packages` and `rpm_roots` and their data port, delete and restore, and the key files; the signed metadata of every root, the
 attached documents and the change of the folder depth (RPM-5); package signatures (RPM-10, [below](#package-signatures)); the class
-`remote` with its snapshot, its parse and its catalogue (RPM-6, [below](#the-remote)). The presets' keys and the connection test's stage
-(RPM-7), the virtual class (RPM-8), advisories and exposure (RPM-9) and the screens and setup (RPM-11) are not built. Below the format lie
-its rule libraries (RPM-3).
+`remote` with its snapshot, its parse and its catalogue (RPM-6, [below](#the-remote)); the presets with their keys and the connection
+test's stage Signature (RPM-7, [below](#the-presets-keys)). The virtual class (RPM-8), advisories and exposure (RPM-9) and the screens and
+setup (RPM-11) are not built. Below the format lie its rule libraries (RPM-3).
 
 
 ## The format
@@ -39,7 +39,7 @@ flowchart LR
 | [hooks.go](../../internal/formats/rpm/hooks.go) | `OnCommit` writes the version, the properties and the row under the package's lock and records `package.published`, refuses a commit whose depth changed meanwhile and answers the root's `change_seq`; `LockRemoval`, `OnItemsRemoved`, `OnItemsRestored` keep rows and versions in step with the items |
 | [store.go](../../internal/formats/rpm/store.go) | The data port `Store` and `KeyStore`, implemented by [formatdata/rpm](../../internal/formatdata/rpm/store.go) over [rpm.sql](../../internal/meta/postgres/queries/rpm.sql); its row types in [rows](../../internal/formats/rpm/rows/rows.go) |
 | [signatures.go](../../internal/formats/rpm/signatures.go) | The signature adapter: the header signatures of a stored package, `Gate`, `AttestationSubjects`, the property `rpm.signatureKey` ([below](#package-signatures)) |
-| [view.go](../../internal/formats/rpm/view.go), [setup.go](../../internal/formats/rpm/setup.go), [presets.go](../../internal/formats/rpm/presets.go) | The version screens' order (rpmvercmp, its sort key), no clients before RPM-11, the six presets the remote declares with RPM-6 |
+| [view.go](../../internal/formats/rpm/view.go), [setup.go](../../internal/formats/rpm/setup.go) | The version screens' order (rpmvercmp, its sort key), no clients before RPM-11 |
 | [errors.go](../../internal/formats/rpm/errors.go) | One line `<code>: <message>` of `text/plain`; a `401` with `Basic realm="quader"` (R-RPM-014, R-RPM-024) |
 
 **The tables** ([00299_rpm.sql](../../internal/meta/postgres/migrations/00299_rpm.sql)). `rpm_packages` holds one row per stored package
@@ -105,11 +105,13 @@ flowchart LR
 
 | File | Responsibility |
 |---|---|
-| [class_remote.go](../../internal/formats/rpm/class_remote.go), [remote.go](../../internal/formats/rpm/remote.go) | The adapter: the same path upstream, the digests a file is held to (`BeforeArtifact`: a hashed metadata file its name's SHA-256 and the snapshot's checksum, a package its row's), `PrepareFill` for an unhashed metadata file, `DropDocumentRows` for the cache cleanup |
+| [class_remote.go](../../internal/formats/rpm/class_remote.go), [remote.go](../../internal/formats/rpm/remote.go) | The adapter: the same path upstream, the digests a file is held to (`BeforeArtifact`: a hashed metadata file its name's SHA-256 or SHA-512 and the snapshot's checksum, a package its row's), `PrepareFill` for an unhashed metadata file, `DropDocumentRows` for the cache cleanup |
 | [remote_snapshot.go](../../internal/formats/rpm/remote_snapshot.go) | The root's pair (Q-RPM-55): fetched through the engine in its period, verified, stored with both bytes; a refused pair keeps the stored one and records why; `FetchRoot` and `ReadRootFile` for the job |
 | [remote_handlers.go](../../internal/formats/rpm/remote_handlers.go) | The reads of a remote: the snapshot, an artifact (a package, a hashed metadata file), a document of the period (`.treeinfo`, a key file, Q-RPM-54), `signing-key.asc` from `rpm.upstreamKeys` |
 | [remote_fill.go](../../internal/formats/rpm/remote_fill.go) | A cached package becomes the version its row names (Q-RPM-59); the version goes with its lead file |
 | [remote_catalogue.go](../../internal/formats/rpm/remote_catalogue.go) | `Bind`, the catalogue over the rows (Q-RPM-60) and `ServesName`, the shadowing lookup in a virtual's `rpm.paths` (Q-RPM-58) |
+| [presets.go](../../internal/formats/rpm/presets.go), [keys/](../../internal/formats/rpm/keys/keys.go) | The six presets (R-RPM-018) and the release keys three of them carry as `rpm.upstreamKeys` ([below](#the-presets-keys)) |
+| [probe_hint.go](../../internal/formats/rpm/probe_hint.go), [remote_probe.go](../../internal/formats/rpm/remote_probe.go) | The connection test: the hint on the URL (`rpm_root_expected`, `rpm_root_absent`) and the stage Signature, `repomd.xml` and `repomd.xml.asc` verified with `rpm.upstreamKeys` as the snapshot verifies them (Q-RPM-63) |
 | [formatdata/rpm/remote.go](../../internal/formatdata/rpm/remote.go), [remote_parse.go](../../internal/formatdata/rpm/remote_parse.go) | The statements of [rpm_remote.sql](../../internal/meta/postgres/queries/rpm_remote.sql); the job `rpm-remote-parse` (key `parse:<repository id>`, the indexer's `Remote`), `PurgeRemoteCaches` for a restore without the remote caches |
 | [app/wire_rpm_index.go](../../internal/app/wire_rpm_index.go) | The job's runtime: the background upstream, the format's `FetchRoot` and `ReadRootFile`, the item store that removes a refused package |
 
@@ -123,6 +125,45 @@ the delete of `rpm_remote_roots` added.
 default), a hashed metadata file to its name whatever the policy (`AddressedByDigest`). A package fetched before its root's rows exist is
 stored unchecked; the parse that names it removes it if its SHA-256 differs, and the next request fetches it again
 ([H-4120](../spec/formats/rpm.md#h-4120--a-package-is-held-to-its-row-only-once-a-parse-names-it)).
+
+## The presets' keys
+
+Rocky Linux, AlmaLinux and CentOS Stream sign each root's `repomd.xml` with a detached `repomd.xml.asc`; their presets carry the release
+keys as `rpm.upstreamKeys`, so that a remote made from one verifies from its first request (Q-RPM-61). Fedora and EPEL publish no
+`repomd.xml.asc`, and openSUSE signs with a version 3 signature that Quader does not read
+([H-4126](../spec/formats/rpm.md#h-4126--opensuses-metadata-are-checked-by-tls-alone)): those presets carry none.
+
+```mermaid
+flowchart LR
+  src["the distribution's HTTPS source"] -- "download, untrusted:<br/>own empty folder" --> gpg["gpg --show-keys"]
+  second["a second published place"] -- "the fingerprint" --> cmp{"same?"}
+  gpg --> cmp
+  cmp -- "yes" --> file["keys/&lt;distribution&gt;.asc"]
+  file --> test["TestR_RPM_017_TheKeysOfThePresets:<br/>fingerprint pinned, expiry 90 days ahead"]
+  file --> live["checked once against the live<br/>repomd.xml.asc of every root"]
+```
+
+| File | Fingerprint | Source | Second place |
+|---|---|---|---|
+| `rocky-8.asc` | `7051 C470 A929 F454 CEBE 37B7 15AF 5DAC 6D74 5A60` | `https://dl.rockylinux.org/pub/rocky/RPM-GPG-KEY-Rocky-8` | `https://rockylinux.org/keys` |
+| `rocky-9.asc` | `21CB 256A E16F C54C 6E65 2949 702D 426D 350D 275D` | `https://dl.rockylinux.org/pub/rocky/RPM-GPG-KEY-Rocky-9` | `https://rockylinux.org/keys` |
+| `rocky-10.asc` | `FC22 6859 C086 0BF0 DDB9 5B08 5B10 6C73 6FED FC85` | `https://dl.rockylinux.org/pub/rocky/RPM-GPG-KEY-Rocky-10` | `https://rockylinux.org/keys` |
+| `almalinux-8.asc` | `BC5E DDCA DF50 2C07 7F15 8288 2AE8 1E8A CED7 258B` | `https://repo.almalinux.org/almalinux/RPM-GPG-KEY-AlmaLinux-8` | `https://almalinux.org/security/` |
+| `almalinux-9.asc` | `BF18 AC28 7617 8908 D6E7 1267 D36C B86C B86B 3716` | `https://repo.almalinux.org/almalinux/RPM-GPG-KEY-AlmaLinux-9` | `https://almalinux.org/security/` |
+| `almalinux-10.asc` | `EE6D B7B9 8F5B F5ED D9DA 0DE5 DEE5 C11C C2A1 E572` | `https://repo.almalinux.org/almalinux/RPM-GPG-KEY-AlmaLinux-10` | `https://almalinux.org/security/` |
+| `centos-official.asc` | `99DB 70FA E1D7 CE22 7FB6 4882 05B5 55B3 8483 C65D` | `https://www.centos.org/keys/RPM-GPG-KEY-CentOS-Official-SHA256` | `https://www.centos.org/keys/`; the same bytes as `RPM-GPG-KEY-centosofficial-SHA256` of the `centos-stream-release` package's dist-git on gitlab.com |
+
+Obtained and checked on 2026-12-17. Each file is the distribution's own, byte for byte, except `almalinux-8.asc`: AlmaLinux's file also
+holds the key that expired on 2024-01-12 (`5E9B 8F56 17B5 066C E920 57C3 488F CF7C 3ABB 34F8`), which the strict parse of
+`rpm.upstreamKeys` refuses, so the file is the one current key exported alone (`gpg --armor --export`). The live `repomd.xml` and
+`repomd.xml.asc` of Rocky Linux and AlmaLinux 8, 9 and 10 and of CentOS Stream 9 and 10 were verified once with these keys by
+`internal/openpgp`. openSUSE's key, `AD48 5664 E901 B867 051A B15F 35A2 F86E 29B7 00A4` (`repomd.xml.key` of
+`download.opensuse.org`, the same bytes as `gpg-pubkey-29b700a4-6a17fa38.asc` of the `openSUSE-build-key` package on src.opensuse.org),
+is not embedded while its signatures do not read.
+
+**Renewing a key.** A distribution that rotates or extends a key is a release of Quader: fetch the file again in an empty folder, read it
+with `gpg --show-keys` only, check the fingerprint at the second place, replace the file and the pinned fingerprint in
+[keys_test.go](../../internal/formats/rpm/keys/keys_test.go), and update this table. The test fails 90 days before a key expires.
 
 ## The leaves
 
@@ -202,4 +243,6 @@ makes them with new keys in the same image and keeps no private key.
 | Integration | `rpmlocal` (RPM-5): a root's signed metadata, documents, a delete and a restore in the next generation, the rotation (`TestR_RPM_005_R_RPM_006_R_RPM_008_R_RPM_011_*`, about 7 s); fifty uploads in parallel and a stopped build (`TestR_RPM_012_*`, about 7 s); the change of the depth (`TestR_RPM_002_*`, about 4.5 s) | fifty-odd packages of a few hundred bytes | about 19 more |
 | Unit and kit | `formats/rpm` (RPM-6): a tree passed through, the snapshot and the digests, the upstream keys, a cached package as its version, the shadowing lookup, the probe (`TestR_RPM_015_*`, `TestR_RPM_016_*`, `TestR_RPM_017_*`, `TestR_RPM_018_*`, `TestR_REPO_065_WhatAProbeOfRPMIs`); the kit's remote checks (`TestR_RPM_001_Conformance`) | a root of up to four packages of a few hundred bytes written by `rpmtree`, its `repomd.xml` signed by a key generated once per run | each under 0.01; the kit 0.05 |
 | Integration | `rpmremote` (RPM-6): the pass-through with the stub's counts, the parse's rows and the catalogue's search, a forged package refused, the upstream keys (stored pair kept, `502` without one, served without keys), a changed `repomd.xml` after its period (`TestR_RPM_015_R_RPM_016_R_RPM_017_*`) | the counting stub [test/rpmstub](../../test/rpmstub/stub.go): three packages of about 510 bytes and a fourth it publishes, 5.8 KB with the metadata | 6.7 to 16.2 for the package on four local runs, the test's body 5 to 11 |
+| Unit | `formats/rpm`, `rpm/keys`, `proxy/upstream` (RPM-7): every embedded key read strictly with its pinned fingerprint and 90 days of life (`TestR_RPM_017_TheKeysOfThePresets`); the presets (`TestR_RPM_018_ThePresets`); the hint and the stage Signature's verdicts (`TestR_RPM_018_TheConnectionTestsStages`); a `repomd.xml` named by SHA-512 (`TestR_RPM_016_TheSnapshotAndTheDigests`); the stage reading a detached signature beside the probe (`TestR_REPO_024_AFormatsSignatureStageReadsTheSignatureBesideTheProbe`) | the seven key files (13 KB), a root's `repomd.xml` of a few hundred bytes signed in the test | each under 0.02 |
+| Integration | `rpmremote` (RPM-7): an unsaved remote's connection test against the stub, verified, refused by another key and passed without keys (`TestR_RPM_015_R_RPM_016_R_RPM_017_R_RPM_018_*`, the subtest `R-RPM-018 …`) | the stub's `repomd.xml` and `.asc`, about 2 KB a test | 0.02 |
 

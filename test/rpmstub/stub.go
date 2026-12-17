@@ -77,7 +77,7 @@ type stubKey struct {
 func New() (*Server, error) {
 	s := &Server{keys: map[string]stubKey{}, signer: "a"}
 	for _, n := range []string{"a", "b"} {
-		secret, public, fp, err := openpgp.Generate("rpmstub "+n, time.Now().Add(-time.Hour))
+		secret, public, fp, err := openpgp.Generate(UserID(n), time.Now().Add(-time.Hour))
 		if err != nil {
 			return nil, err
 		}
@@ -95,6 +95,9 @@ func New() (*Server, error) {
 
 // KeyArmored is the public key of a stub key, armoured, as rpm.upstreamKeys holds it.
 func (s *Server) KeyArmored(name string) string { return string(s.keys[name].public) }
+
+// UserID is the user ID of the stub key name, the name a connection test shows for the key that verified (R-RPM-018).
+func UserID(name string) string { return "rpmstub " + name }
 
 // Fingerprint is the fingerprint of a stub key, as Quader names it.
 func (s *Server) Fingerprint(name string) string { return s.keys[name].fp }

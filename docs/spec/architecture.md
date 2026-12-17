@@ -2178,6 +2178,7 @@ type RemoteCaps struct {
 	VersionProbe VersionProber  // what a download of one version starts from (remote-curation.md R-CUR-011, Q-CUR-80); a Catalogue implements it
 	Hint       ProbeHinter      // what the upstream test's answer says of the address (R-REPO-024, ADR-329); nil adds nothing
 	Verify     ProbeVerifier    // the upstream test's stage Signature, with the format's settings (Q-ARCH-1335); nil: no such stage
+	SignatureFile ProbeSignatureFile // the detached signature beside the probe's file that stage reads too (Q-ARCH-1339); nil: none
 	Index      IndexReader      // Read the index of a level (formats/debian.md R-DEB-036, remote-curation.md Q-CUR-270); nil for a catalogue that asks its upstream itself
 	Rows       DocumentRowsDropper // the rows parsed from the metadata documents remote-cache-cleanup removes (storage.md R-STOR-045); nil for a fill that writes none
 	Versions   VersionLister       // the versions the upstream offers, read from the documents the remote fetches anyway (R-REPO-079); nil for a format whose upstream says none
@@ -2292,6 +2293,14 @@ type ProbeHinter interface {
 type ProbeVerifier interface {
 	ProbeBodyBytes() int64
 	ProbeVerify(a ProbeAnswer, settings json.RawMessage) ProbeVerdict
+}
+
+// ProbeSignatureFile names the detached signature an upstream signs the probe's file with beside it (RPM's repomd.xml.asc,
+// formats/rpm.md R-RPM-018): the stage Signature also asks the probe's address with the suffix and hands the answer, whatever its
+// status, to ProbeVerify as ProbeAnswer.Signature; its request is the stage's. Register derives catalog.Entry.VerifySignatureSuffix
+// from it (Q-ARCH-1339).
+type ProbeSignatureFile interface {
+	ProbeSignatureSuffix() string
 }
 
 // Catalogue is a remote adapter's view of its upstream for a person (remote-curation.md R-CUR-007, Q-CUR-109): the browsing calls of
@@ -3474,8 +3483,8 @@ R-ARCH-025 says which changes keep the version (Q-ARCH-280).
 **Optional behaviour.** `Format` holds what every format answers. A behaviour that only some formats have, or that
 the core cannot call yet, is an optional interface of this package, found by `CapabilitiesOf` when the format registers
 and recorded in the registry (`CapabilitiesFor`, `RemoteCapabilities`); the core never asks the format value (the architecture
-test allows that assertion in `CapabilitiesOf` alone). Today there are 64: 34 on the format and 30 on its remote adapter, the
-fields of `Capabilities` and of `RemoteCaps` (`Capabilities.Remote`). Register derives a catalog fact from seven of them (the
+test allows that assertion in `CapabilitiesOf` alone). Today there are 65: 34 on the format and 31 on its remote adapter, the
+fields of `Capabilities` and of `RemoteCaps` (`Capabilities.Remote`). Register derives a catalog fact from eight of them (the
 `Entry` field named in the row). `TestR_ARCH_008_TheTablesOfOptionalInterfacesNameWhatCapabilitiesOfReads` holds the two
 tables and the three numbers to `CapabilitiesOf`.
 
@@ -3544,6 +3553,7 @@ tables and the three numbers to `CapabilitiesOf`.
 | `IndexReader` | `Index` | **Read the index** of a level of the upstream the catalogue searches | R-DEB-036, Q-CUR-270 |
 | `ProbeHinter` | `Hint` | what the upstream test's answer says of the address; `Entry.Hint` | R-REPO-024, [ADR-329](../decisions.md#adr-329--the-upstream-test-asks-the-format-what-the-probes-answer-says-of-the-address) |
 | `ProbeVerifier` | `Verify` | the upstream test's stage Signature: the whole answer judged with the format's settings; `Entry.Verify`, `Entry.VerifyBodyBytes` | R-REPO-024, [Q-ARCH-1335](#q-arch-1335--a-format-verifies-the-upstream-tests-answer-with-its-settings-in-a-stage-of-its-own) |
+| `ProbeSignatureFile` | `SignatureFile` | the detached signature beside the probe's file, which that stage asks and hands the verifier; `Entry.VerifySignatureSuffix` | R-REPO-024, [Q-ARCH-1339](#q-arch-1339--the-stage-signature-reads-a-detached-signature-beside-the-probes-file) |
 | `DocumentRowsDropper` | `Rows` | the rows a fill parsed from the metadata documents remote-cache-cleanup removes, dropped in its transaction; with `Descriptor.DocumentRows` | R-STOR-045, [Q-STOR-787](storage.md#q-stor-787--a-formats-hook-drops-the-rows-of-the-documents-the-cache-cleanup-removes), [ADR-551](../decisions.md#adr-551--the-format-contract-gains-the-hook-that-drops-the-rows-of-a-removed-document) |
 | `VersionLister` | `Versions` | the versions a stored document names and the ones a document the upstream deleted took with it, for the mark of a held version the upstream no longer offers | R-REPO-079, [Q-REPO-620](repositories-and-proxy.md#q-repo-620--the-fact-that-the-upstream-no-longer-offers-a-version-is-kept-per-package-and-version), [ADR-684](../decisions.md#adr-684--the-format-contract-gains-the-versions-a-remotes-documents-name) |
 | `StoredDeletion` (of a `VersionLister`) | `StoredDeletion` | what the 404 or 410 of a document the remote had stored took with it, where a 404 of a document never stored says nothing | R-REPO-079, [Q-REPO-661](repositories-and-proxy.md#q-repo-661--a-stored-documents-404-is-asked-of-the-format-apart), [ADR-701](../decisions.md#adr-701--the-format-contract-gains-the-spellings-of-a-package-document-the-deletion-of-a-stored-document-and-cargos-search-hint) |
@@ -17223,6 +17233,22 @@ search a hint of the closed list `discover.SearchHints` (Q-CARGO-51). The surfac
 **Choice:** (a). **Applied in the spec:** R-ARCH-008's blocks and table; [repositories-and-proxy.md](repositories-and-proxy.md)
 Q-REPO-660, Q-REPO-661; [remote-curation.md](remote-curation.md) Q-CUR-166's table.
 
+### Q-ARCH-1339 · The stage Signature reads a detached signature beside the probe's file
+Status: **Decided by the development agent** on 2026-12-17 (package RPM-7) — selected from the options below; it stands until the
+owner objects. Built: `ProbeSignatureFile` and `RemoteCaps.SignatureFile` of [remote.go](../../internal/formats/remote.go),
+`Entry.VerifySignatureSuffix` and `ProbeAnswer.Signature` of [catalog.go](../../internal/formats/catalog/catalog.go), `detached` of
+[probe.go](../../internal/proxy/upstream/probe.go); RPM's [remote_probe.go](../../internal/formats/rpm/remote_probe.go). Tests:
+`TestR_REPO_024_AFormatsSignatureStageReadsTheSignatureBesideTheProbe` (`proxy/upstream`), `TestR_RPM_018_TheConnectionTestsStages`
+(`formats/rpm`).
+Context: an RPM upstream signs `repomd.xml` in a second file, `repomd.xml.asc` ([formats/rpm.md](formats/rpm.md) R-RPM-017). A
+`ProbeVerifier` (Q-ARCH-1335) is handed the probe's answer alone, so the stage could not say whether the remote's keys verify the
+upstream.
+| (a) An optional interface on the verifier names a suffix; the stage asks the probe's address with it through the test's client and hands the answer, any status, to the verifier (chosen) | An addition: `ContractVersion` stays (R-ARCH-025); the request is the stage's own, so a failure shows the signature's request and answer (R-UI-288); the format judges a missing file, which is a refusal only with keys | Four lines more in the surface file |
+| (b) The verifier gets a function that fetches a path | Any number of files | A format's code would send requests of the test, which the contract keeps out of it |
+| (c) RPM's probe asks `.asc` and the stage Format `repomd.xml` | No contract change | The probe would no longer be the file a client reads first; the hint reads the wrong answer |
+**Choice:** (a). The answer of the signature is bounded as every other answer of the test (64 KiB). Registration refuses a suffix
+without a verifier or with `/`, `?` or `#`. **Applied in the spec:** R-ARCH-008's contract block and its table of optional
+interfaces; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-024's table of stages.
 ## What this does not cover
 
 ### H-1 · Format code runs in-process without isolation

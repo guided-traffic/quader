@@ -1,13 +1,14 @@
 //go:build integration
 
 // Package rpmremote tests what only the integration stack shows of the remote class of the rpm format (formats/rpm.md R-RPM-015 to
-// R-RPM-017) against the counting tree of test/rpmstub: repomd.xml, its signature, a metadata file, a dot file and a package passed
+// R-RPM-018) against the counting tree of test/rpmstub: repomd.xml, its signature, a metadata file, a dot file and a package passed
 // through byte for byte, a package fetched once; the job rpm-remote-parse writing the rows of a root's primary, the catalogue's search
 // over them before a package was fetched, a package whose bytes differ from primary refused with nothing stored, a changed repomd.xml
 // served after its period and parsed once; a pair another key signs refused, the stored pair served instead and the refusal recorded with
-// the signing key, and the same pair served by a remote without keys. The adapter's grammar, digests and refusals, the kit's checks and
-// the shadowing lookup are the unit tests' (internal/formats/rpm). The stub runs in the test process on plain HTTP and the installation
-// admits its loopback address as an operator would; packages of a few hundred bytes, metadata of about 2 KB.
+// the signing key, and the same pair served by a remote without keys; the connection test's stage Signature (conntest_test.go). The
+// adapter's grammar, digests and refusals, the kit's checks and the shadowing lookup are the unit tests' (internal/formats/rpm). The
+// stub runs in the test process on plain HTTP and the installation admits its loopback address as an operator would; packages of a few
+// hundred bytes, metadata of about 2 KB.
 //
 // What these tests do not prove, and who does: that dnf and zypper install through a remote, which is the e2e set rpm's (package RPM-12).
 package rpmremote
@@ -161,7 +162,7 @@ func refused(t *testing.T, a testenv.Answer, code string) {
 	}
 }
 
-func TestR_RPM_015_R_RPM_016_R_RPM_017_ARemotePassesWhatItsKeysAndRowsVouchFor(t *testing.T) {
+func TestR_RPM_015_R_RPM_016_R_RPM_017_R_RPM_018_ARemotePassesWhatItsKeysAndRowsVouchFor(t *testing.T) {
 	e := newEnv(t)
 	libfoo, libbar := rpmstub.Packages[0], rpmstub.Packages[1]
 
@@ -263,5 +264,10 @@ func TestR_RPM_015_R_RPM_016_R_RPM_017_ARemotePassesWhatItsKeysAndRowsVouchFor(t
 		if n := e.gets(e.primary()); n != 1 {
 			t.Errorf("the stub served the new primary %d times, want once", n)
 		}
+	})
+
+	t.Run("R-RPM-018 the connection test verifies repomd.xml with the keys", func(t *testing.T) {
+		e := e.at(t)
+		connectionTest(e)
 	})
 }

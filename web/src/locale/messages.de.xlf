@@ -107865,5 +107865,68 @@
         <target>Hier wird noch nichts gezeigt.</target>
       </segment>
     </unit>
+    <unit id="downloads.why.rpm-signature">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:278</note>
+      </notes>
+      <segment>
+        <source>No key of the repository&apos;s upstream keys verifies the upstream&apos;s repomd.xml, so Quader read none of its metadata. A Maintainer or Owner can check the upstream keys in the repository&apos;s settings.</source>
+        <target>Die repomd.xml des Upstreams lässt sich mit keinem Upstream-Schlüssel des Repositorys prüfen; Quader hat keine seiner Metadaten gelesen. Ein Maintainer oder Eigentümer kann die Upstream-Schlüssel in den Einstellungen des Repositorys prüfen.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.test.hint.rpm-root-expected">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:94</note>
+      </notes>
+      <segment>
+        <source>The address answered with a web page. An RPM remote&apos;s URL is the top of a distribution&apos;s tree, such as https://dl.rockylinux.org/pub/rocky/, or a root, the folder that holds repodata/.</source>
+        <target>Die Adresse hat mit einer Webseite geantwortet. Die URL eines RPM-Remotes ist die Spitze des Baums einer Distribution, etwa https://dl.rockylinux.org/pub/rocky/, oder eine Wurzel, der Ordner, der repodata/ hält.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.test.hint.rpm-root-absent">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:95</note>
+      </notes>
+      <segment>
+        <source>The address holds no repodata/repomd.xml, so it is no root. The top of a tree is tested at one of its roots only for a preset: test the URL of a root below it.</source>
+        <target>Die Adresse hält kein repodata/repomd.xml und ist daher keine Wurzel. Die Spitze eines Baums wird nur bei einem bekannten Upstream an einer seiner Wurzeln getestet: Testen Sie die URL einer Wurzel darunter.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.test.rpm-signature-invalid">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:96</note>
+      </notes>
+      <segment>
+        <source>No key of the upstream keys verifies the repository&apos;s repomd.xml; the server&apos;s note says why.</source>
+        <target>Kein Upstream-Schlüssel bestätigt die repomd.xml des Repositorys; der Hinweis des Servers sagt, warum.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.test.rpm-repomd-unreadable">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:97</note>
+      </notes>
+      <segment>
+        <source>The address answered, but not with a repomd.xml dnf reads.</source>
+        <target>Die Adresse hat geantwortet, aber nicht mit einer repomd.xml, die dnf liest.</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.data-files">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:166</note>
+      </notes>
+      <segment>
+        <source>Metadata files listed</source>
+        <target>Aufgeführte Metadatendateien</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.upstream-keys">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:167</note>
+      </notes>
+      <segment>
+        <source>Upstream keys</source>
+        <target>Upstream-Schlüssel</target>
+      </segment>
+    </unit>
   </file>
 </xliff>

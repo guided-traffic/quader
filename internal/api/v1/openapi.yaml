@@ -46957,7 +46957,7 @@ components:
           description: |
             `address`, `dns`, `tcp`, `tls`, then the protocol's: the language model's `http`, `authentication`, `models`, `tool_call`;
             a remote repository's upstream's `http`, `credential`, `format`, and `signature` for a format that verifies its upstream
-            with keys of its settings (apk, Q-ARCH-1335).
+            with keys of its settings (apk, RPM; Q-ARCH-1335, Q-ARCH-1339).
         state:
           type: string
           enum: [passed, failed, skipped, not_reached]
@@ -46973,13 +46973,14 @@ components:
             `upstream_server_error`, `too_many_redirects`, `insecure_redirect`, `foreign_redirect`, `login_required`,
             `credential_refused`, `credential_withheld`, `token_service_invalid`, `token_service_not_allowed`, `token_service_insecure`,
             `token_service_failed`, `probe_not_found`, `probe_error`. The upstream's stage `signature` (Q-REPO-659): `response_too_large`,
-            `probe_error` and the format's `apk_upstream_signature_invalid` or `apk_index_unreadable`. The formats' hints, of the
+            `probe_error`, the request's reasons for a signature asked beside the probe, and the format's `apk_upstream_signature_invalid`,
+            `apk_index_unreadable`, `rpm_upstream_signature_invalid` or `rpm_repomd_unreadable`. The formats' hints, of the
             upstream's stage `format` (ADR-329), whose `detail` is the format's sentence naming the address asked:
             `ansible_api_root_expected`, `nuget_service_index_expected`, `nuget_service_index_incomplete`, `npm_registry_expected`,
             `oci_registry_expected`, `pypi_simple_index_expected`, `helm_index_expected`, `helm_index_unreadable`, `go_proxy_expected`,
             `go_proxy_private`, `maven_repository_expected`, `maven_probe_absent`, `conda_channel_page`, `conda_subdir_url`,
             `conda_anaconda_terms`, `conda_channel_expected`, `cargo_sparse_index_expected`, `cargo_git_index`,
-            `cargo_config_unreadable`.
+            `cargo_config_unreadable`, `rpm_root_expected`, `rpm_root_absent`.
         detail:
           type: [string, "null"]
         facts:

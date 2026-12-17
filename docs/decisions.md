@@ -15060,10 +15060,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-367 questions on [spec/architecture.md](spec/architecture.md).
+368 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 367 questions</summary>
+<summary>Q-ARCH: 368 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15433,6 +15433,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1336](spec/architecture.md#q-arch-1336--a-route-names-the-authorization-scheme-it-reads-in-one-field) | A route names the authorization scheme it reads in one field | Decided by the development agent on 2026-12-17 (CARGO-1) | (a) `AuthScheme AuthScheme`, a string type with the values none, `token` and `bare`; Register refuses another; the dispatcher answers the stage the scheme of the route it matched | [ADR-693](#adr-693--a-route-names-the-authorization-scheme-it-reads-and-the-format-contract-rises-to-27) |
 | [Q-ARCH-1337](spec/architecture.md#q-arch-1337--the-name-guides-gain-cargo-an-addition-to-the-frozen-contract) | The name guides gain `cargo`, an addition to the frozen contract | Decided by the development agent on 2026-12-17 (package CARGO-5) | (a), recorded as [ADR-700](#adr-700--the-name-guides-gain-cargo). | [ADR-475](#adr-475--a-lookup-refuses-a-name-of-no-shape-and-the-catalogue-names-a-guide-and-the-sites-search), [ADR-700](#adr-700--the-name-guides-gain-cargo) |
 | [Q-ARCH-1338](spec/architecture.md#q-arch-1338--the-contract-gains-a-documents-spellings-a-stored-documents-deletion-and-the-search-hint-cargosearch-as-additions) | The contract gains a document's spellings, a stored document's deletion and the search hint `cargoSearch`, as additions | Decided by the development agent on 2026-12-17 (package CARGO-6) | (a) Two optional interfaces and one list value, added; `ContractVersion` stays 27 | [ADR-701](#adr-701--the-format-contract-gains-the-spellings-of-a-package-document-the-deletion-of-a-stored-document-and-cargos-search-hint) |
+| [Q-ARCH-1339](spec/architecture.md#q-arch-1339--the-stage-signature-reads-a-detached-signature-beside-the-probes-file) | The stage Signature reads a detached signature beside the probe's file | Decided by the development agent on 2026-12-17 (package RPM-7) | (a) An optional interface on the verifier names a suffix; the stage asks the probe's address with it through the test's client and hands the answer, any status, to the verifier | — |
 | [Q-ARCH-1342](spec/architecture.md#q-arch-1342--register-refuses-a-format-whose-remote-cannot-answer-the-shadowing-check) | Register refuses a format whose remote cannot answer the shadowing check | Decided by the development agent on 2026-12-17 | (a) `Register` refuses a format with package names, `NoPackageDocument` and the classes `remote` and `virtual` whose remote adapter does not implement `NameServer`, with a message naming what is missing | [ADR-699](#adr-699--register-refuses-a-format-whose-remote-cannot-answer-the-shadowing-check) |
 
 </details>
@@ -19108,10 +19109,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-58 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+63 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 58 questions</summary>
+<summary>Q-RPM: 63 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19173,6 +19174,11 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-58](spec/formats/rpm.md#q-rpm-58--the-shadowing-lookup-reads-the-roots-a-virtuals-rpmpaths-names) | The shadowing lookup reads the roots a virtual's `rpm.paths` names | Decided by the development agent on 2026-12-17 while building RPM-6 | (a) The rows of the roots `rpm.paths` names; no paths, no name served; a root not parsed or not stored answers "not known" and makes the job fetch and parse it | — |
 | [Q-RPM-59](spec/formats/rpm.md#q-rpm-59--a-cached-package-is-a-version-the--of-its-row-else-of-its-file-name) | A cached package is a version: the `<EVR>` of its row, else of its file name | Decided by the development agent on 2026-12-17 while building RPM-6 | (a) The name and `<EVR>` of the row at the path, else what the file name says; a file neither names is stored without a version; the version goes with its lead file | — |
 | [Q-RPM-60](spec/formats/rpm.md#q-rpm-60--the-catalogue-is-the-parsed-rows-its-search-hint-is-the-one-of-a-read-index) | The catalogue is the parsed rows; its search hint is the one of a read index | Decided by the development agent on 2026-12-17 while building RPM-6 | (a) Names and versions from the rows of every root held, the newest `<EVR>` first; the hint `condaIndex`, "a word of a package's name, over the indexes Quader read" | — |
+| [Q-RPM-61](spec/formats/rpm.md#q-rpm-61--the-presets-carry-their-distributions-release-keys-embedded-and-pinned) | The presets carry their distributions' release keys, embedded and pinned | Decided by the development agent on 2026-12-17 while building RPM-7 | (a) The keys of the releases a preset serves, embedded as published, each fingerprint pinned by a test that fails 90 days before an expiry | — |
+| [Q-RPM-62](spec/formats/rpm.md#q-rpm-62--opensuses-preset-names-the-host-that-serves-every-file-itself) | openSUSE's preset names the host that serves every file itself | Decided by the development agent on 2026-12-17 while building RPM-7 | (a) The URL `https://downloadcontentcdn.opensuse.org/`, no further host | — |
+| [Q-RPM-63](spec/formats/rpm.md#q-rpm-63--the-connection-test-reads-repomdxml-and-its-signature-in-the-stage-signature) | The connection test reads repomd.xml and its signature in the stage Signature | Decided by the development agent on 2026-12-17 while building RPM-7 | (a) The verifier reads the whole `repomd.xml` and the `.asc` the stage asks beside it ([architecture.md](spec/architecture.md) Q-ARCH-1339), with the check of the remote's snapshot; hints only for a web page and for a URL that is no root | — |
+| [Q-RPM-64](spec/formats/rpm.md#q-rpm-64--a-metadata-file-named-by-its-sha-512-is-held-to-its-name) | A metadata file named by its SHA-512 is held to its name | Decided by the development agent on 2026-12-17 while building RPM-7 | (a) A name of 64 or 128 hex digits is a hashed name, held to its SHA-256 or SHA-512 | — |
+| [Q-RPM-65](spec/formats/rpm.md#q-rpm-65--opensuses-preset-carries-no-keys-while-quader-reads-no-version-3-signature) | openSUSE's preset carries no keys while Quader reads no version 3 signature | Decided by the development agent on 2026-12-17 while building RPM-7 | (a) No keys; the remote trusts TLS until `internal/openpgp` verifies version 3 signatures | — |
 
 </details>
 

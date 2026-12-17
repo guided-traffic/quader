@@ -513,6 +513,11 @@ type Entry struct {
 	// formats.ProbeVerifier; VerifyBodyBytes bounds the body it reads. Nil: the test has no such stage.
 	Verify          func(a ProbeAnswer, settings json.RawMessage) ProbeVerdict
 	VerifyBodyBytes int64
+	// VerifySignatureSuffix names the detached signature the upstream signs the probe's file with, beside it: the stage Signature also
+	// asks the probe's address with this suffix and hands Verify the answer as ProbeAnswer.Signature (RPM's ".asc" of repomd.xml,
+	// formats/rpm.md R-RPM-018, Q-ARCH-1339). formats.Register derives it from the verifier's optional formats.ProbeSignatureFile; ""
+	// asks nothing more.
+	VerifySignatureSuffix string
 
 	// settings is the compiled SettingsSchema, filled by Register.
 	settings *settingsSchema
@@ -529,6 +534,9 @@ type ProbeAnswer struct {
 	// answer held more.
 	Body []byte
 	Cut  bool
+	// Signature is the answer for the detached signature beside the probe's file (the entry's VerifySignatureSuffix), any status, for a
+	// Verify whose entry names one; nil otherwise.
+	Signature *ProbeAnswer
 }
 
 // WebPage reports whether the answer is a page for a browser: its media type is text/html or application/xhtml+xml, or, without a
@@ -727,7 +735,8 @@ func check(e Entry) error {
 	case e.SystemOnly && (e.Supports(Remote) || e.Supports(Virtual)):
 		return fmt.Errorf("%q is system only and declares the class remote or virtual: only the product writes its repository (R-CLAMAV-001)", e.ID)
 	}
-	for _, checkFacts := range []func(Facts) error{checkRemoteFacts, checkPresets, checkBastion, checkBoundPaths, checkRefusedKeys} {
+	signature := func(Facts) error { return checkSignatureSuffix(e) }
+	for _, checkFacts := range []func(Facts) error{checkRemoteFacts, checkPresets, checkBastion, checkBoundPaths, checkRefusedKeys, signature} {
 		if err := checkFacts(e.Facts); err != nil {
 			return err
 		}
@@ -738,6 +747,15 @@ func check(e Entry) error {
 			return fmt.Errorf("%q lists class %q invalidly", e.ID, c)
 		}
 		seen[c] = true
+	}
+	return nil
+}
+
+// checkSignatureSuffix refuses a signature suffix without a verifier to hand the signature to, and one that is more than the end of a
+// file name (Q-ARCH-1339).
+func checkSignatureSuffix(e Entry) error {
+	if e.VerifySignatureSuffix != "" && (e.Verify == nil || strings.ContainsAny(e.VerifySignatureSuffix, "/?#")) {
+		return fmt.Errorf("%q names the signature suffix %q, which needs a verifier and is the end of a file name (Q-ARCH-1339)", e.ID, e.VerifySignatureSuffix)
 	}
 	return nil
 }

@@ -311,6 +311,7 @@ type probeCheck struct {
 	hint               func(catalog.ProbeAnswer) (catalog.ProbeHint, bool)
 	verify             func(catalog.ProbeAnswer, json.RawMessage) catalog.ProbeVerdict
 	verifyBytes        int64
+	signatureSuffix    string // the detached signature beside the probe's file the stage Signature also asks (Q-ARCH-1339)
 	settings           json.RawMessage
 
 	// The probe's answer, read by the stages after HTTP.
@@ -339,7 +340,7 @@ func (c *Clients) probe(ctx context.Context, cl *Client, q probeOf, progress out
 	if e, ok := c.cat.Lookup(q.format); ok {
 		// A preset's URL asks the preset's probe path where the format's is not on that registry (Q-MVN-33).
 		pc.probePath, pc.challengeReachable, registryRoot, pc.hint = e.ProbePathFor(s.URL), e.ProbeChallengeReachable, e.RegistryRoot, e.Hint
-		pc.verify, pc.verifyBytes = e.Verify, e.VerifyBodyBytes
+		pc.verify, pc.verifyBytes, pc.signatureSuffix = e.Verify, e.VerifyBodyBytes, e.VerifySignatureSuffix
 	}
 	pc.target = probeURL(cl.origin, pc.probePath, registryRoot)
 	if file != "" {
@@ -561,8 +562,10 @@ func (p *probeCheck) format(_ context.Context, s *outbound.Step) error {
 
 // signature judges the probe's whole answer with the format's member of the repository's settings (Q-ARCH-1335): the format's
 // verdict passes the stage or fails it with the format's code. It follows a passed stage Format, so the answer is no error; an answer
-// larger than the format reads fails, and so does one that is not 2xx, which holds nothing the format signs.
-func (p *probeCheck) signature(_ context.Context, s *outbound.Step) error {
+// larger than the format reads fails, and so does one that is not 2xx, which holds nothing the format signs. A format whose upstream
+// signs the file beside it is handed that answer too (Q-ARCH-1339): its request and status are facts of the stage, and a failure shows
+// it as the stage's last request and answer.
+func (p *probeCheck) signature(ctx context.Context, s *outbound.Step) error {
 	s.Answer(p.exchange)
 	switch {
 	case p.status < http.StatusOK || p.status >= http.StatusMultipleChoices:
@@ -571,6 +574,13 @@ func (p *probeCheck) signature(_ context.Context, s *outbound.Step) error {
 		return outbound.Failed(ReasonResponseTooLarge, "GET "+p.asked+" answered more than the "+strconv.FormatInt(p.verifyBytes>>20, 10)+" MiB the test reads to verify it")
 	}
 	a := catalog.ProbeAnswer{Address: p.asked, Status: p.status, ContentType: p.header.Get("Content-Type"), Body: p.whole}
+	if p.signatureSuffix != "" {
+		sig, err := p.detached(ctx, s)
+		if err != nil {
+			return err
+		}
+		a.Signature = sig
+	}
 	v := p.verify(a, p.settings)
 	for _, f := range v.Facts {
 		s.Fact(f.Name, f.Value)
@@ -579,6 +589,32 @@ func (p *probeCheck) signature(_ context.Context, s *outbound.Step) error {
 		return outbound.Failed(v.Code, v.Message)
 	}
 	return nil
+}
+
+// detached asks the detached signature beside the probe's file, the probe's address with the format's suffix, through the test's
+// client and with the repository's credential as the probe was (Q-ARCH-1339). Any answer is the format's to judge; a request that
+// fails fails the stage.
+func (p *probeCheck) detached(ctx context.Context, s *outbound.Step) (*catalog.ProbeAnswer, error) {
+	u := *p.target
+	u.Path, u.RawPath = u.Path+p.signatureSuffix, ""
+	asked := addressOf(&u)
+	ctx = outbound.WithCall(ctx, outbound.Call{Repo: p.cl.key, FlightRole: probeFlightRole})
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	if err != nil {
+		return nil, outbound.Failed(outbound.ReasonRequestFailed, "the request for the signature cannot be built from the probe's address")
+	}
+	resp, err := p.t.Client().Do(req) //nolint:gosec // G704: beside the probe's file on the upstream an administrator tests; the client checks every address against the egress policy (R-REPO-038)
+	if err != nil {
+		return nil, redirectFailure(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, maxProbeBody+1))
+	s.Fact("request", "GET "+asked)
+	s.Fact("status", resp.Status)
+	return &catalog.ProbeAnswer{
+		Address: asked, Status: resp.StatusCode, ContentType: resp.Header.Get("Content-Type"), Body: body[:min(len(body), maxProbeBody)],
+		Cut: len(body) > maxProbeBody,
+	}, nil
 }
 
 // addressOf is an address as a test names it: scheme, host, port and path, without the query, the user information and the

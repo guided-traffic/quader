@@ -7,9 +7,11 @@ import (
 	"net/http/httptest"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats/catalog"
+	"github.com/guided-traffic/quader/internal/outbound"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -87,4 +89,59 @@ func TestR_REPO_024_AFormatsSignatureStageVerifiesTheWholeAnswer(t *testing.T) {
 	if slices.Contains(rec.planned, StageSignature) {
 		t.Fatalf("a format without a verifier plans %v", rec.planned)
 	}
+}
+
+// verifyDetached is the verifier of the test format detachedfmt: the file beside the probe's, its address with ".sig", is "signed"
+// when it holds the probe's body reversed.
+func verifyDetached(a catalog.ProbeAnswer, _ json.RawMessage) catalog.ProbeVerdict {
+	if a.Signature == nil || a.Signature.Status != http.StatusOK {
+		return catalog.ProbeVerdict{Code: "detachedfmt_unsigned", Message: a.Address + " has no signature beside it"}
+	}
+	want := slices.Clone(a.Body)
+	slices.Reverse(want)
+	if !bytes.Equal(a.Signature.Body, want) || a.Signature.Address != a.Address+".sig" {
+		return catalog.ProbeVerdict{Code: "detachedfmt_forged", Message: a.Signature.Address + " does not sign " + a.Address}
+	}
+	return catalog.ProbeVerdict{Facts: []catalog.ProbeFact{{Name: "signedBy", Value: "reversal"}}}
+}
+
+// TestR_REPO_024_AFormatsSignatureStageReadsTheSignatureBesideTheProbe: a verifier whose entry names a signature suffix is handed the
+// answer at the probe's address with it, whatever its status (Q-ARCH-1339); the stage says that request and its status, and a failure
+// shows it as the stage's exchange. Milliseconds; answers of a few bytes.
+func TestR_REPO_024_AFormatsSignatureStageReadsTheSignatureBesideTheProbe(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/signed/file", "/unsigned/file", "/forged/file":
+			_, _ = w.Write([]byte("abc"))
+		case "/signed/file.sig":
+			_, _ = w.Write([]byte("cba"))
+		case "/forged/file.sig":
+			_, _ = w.Write([]byte("abc"))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	f := newFixture(t, fixtureOpts{servers: []*httptest.Server{srv}})
+	test := func(id int64, dir string) outbound.TestResult {
+		r := repo(id, "r"+strconv.FormatInt(id, 10), 1)
+		r.Format = "detachedfmt"
+		return f.clients.TestSaved(t.Context(), r, settings(srv.URL+"/"+dir+"/file", repository.AuthNone), "", nil)
+	}
+
+	res := test(411, "signed")
+	wantPassed(t, res)
+	st := res.Stages[len(res.Stages)-1]
+	facts := map[string]string{}
+	for _, x := range st.Facts {
+		facts[x.Name] = x.Value
+	}
+	if st.Name != StageSignature || facts["request"] != "GET "+srv.URL+"/signed/file.sig" || facts["status"] != "200 OK" || facts["signedBy"] != "reversal" {
+		t.Fatalf("the signed file: %+v", st)
+	}
+	failed := wantFailure(t, test(412, "unsigned"), StageSignature, "detachedfmt_unsigned")
+	if failed.Exchange == nil || failed.Exchange.Status != http.StatusNotFound || !strings.HasSuffix(failed.Exchange.URL, "/unsigned/file.sig") {
+		t.Fatalf("the failure shows %+v, want the signature's request and its 404", failed.Exchange)
+	}
+	wantFailure(t, test(413, "forged"), StageSignature, "detachedfmt_forged")
 }

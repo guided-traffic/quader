@@ -528,6 +528,7 @@ formats.ProbeRoute: field File bool
 formats.ProbeRoute: field Method string
 formats.ProbeRoute: field Route string
 formats.ProbeRoute: field What string
+formats.ProbeSignatureFile: method ProbeSignatureSuffix() string
 formats.ProbeVerdict: alias catalog.ProbeVerdict
 formats.ProbeVerifier: method ProbeBodyBytes() int64
 formats.ProbeVerifier: method ProbeVerify(ProbeAnswer, json.RawMessage) ProbeVerdict
@@ -596,6 +597,7 @@ formats.RemoteCaps: field Refusal RefusalReader
 formats.RemoteCaps: field Revalidate Revalidator
 formats.RemoteCaps: field Rows DocumentRowsDropper
 formats.RemoteCaps: field Shared SharedContent
+formats.RemoteCaps: field SignatureFile ProbeSignatureFile
 formats.RemoteCaps: field Signatures SignatureFetcher
 formats.RemoteCaps: field Signs bool
 formats.RemoteCaps: field Spellings DocumentSpeller
@@ -1213,6 +1215,7 @@ catalog.Entry: field SpellingRewrite func(string) []Rewrite
 catalog.Entry: field Spellings func(string, string) (string, string)
 catalog.Entry: field Verify func(ProbeAnswer, json.RawMessage) ProbeVerdict
 catalog.Entry: field VerifyBodyBytes int64
+catalog.Entry: field VerifySignatureSuffix string
 catalog.Entry: field VersionCanon VersionCanon
 catalog.Entry: field VersionOrder VersionOrder
 catalog.Entry: method HasSettings() bool
@@ -1285,6 +1288,7 @@ catalog.ProbeAnswer: field Address string
 catalog.ProbeAnswer: field Body []byte
 catalog.ProbeAnswer: field ContentType string
 catalog.ProbeAnswer: field Cut bool
+catalog.ProbeAnswer: field Signature *ProbeAnswer
 catalog.ProbeAnswer: field Status int
 catalog.ProbeAnswer: method WebPage() bool
 catalog.ProbeFact: field Name string
