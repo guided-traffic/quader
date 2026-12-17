@@ -17120,8 +17120,8 @@ Context: apk's connection test ends in the index's signature ([formats/alpine.md
 | (b) `ProbeHinter` takes the settings and the whole body | One hook | Every hint's signature changes, and every test reads the whole answer |
 | (c) The test asks apk's code directly | No contract change | The test, a domain package, would import a format |
 
-**Choice:** (a). The surface file changes with this decision; the ADR that R-ARCH-025's rule asks for is open (no number was free to this
-package). **Applied in the spec:** R-ARCH-008's contract block and its table of optional interfaces.
+**Choice:** (a). The surface file changes with this decision, recorded in
+[ADR-695](../decisions.md#adr-695--a-format-verifies-the-upstream-tests-answer-with-its-settings). **Applied in the spec:** R-ARCH-008's contract block and its table of optional interfaces.
 
 ## What this does not cover
 

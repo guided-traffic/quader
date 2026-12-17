@@ -1481,6 +1481,8 @@ An apk upstream has no search and no package documents.
 
 **Choice:** (a). **Applied in the spec:** R-APK-017.
 
+The hint `apkIndex` is an addition to the format contract: [ADR-697](../../decisions.md#adr-697--the-upstream-search-of-an-apk-remote-has-a-hint-of-its-own).
+
 ### Q-APK-44 · The connection test reads the probe's index within bounds of its own
 
 Status: **Decided by the development agent** on 2026-12-17 (package APK-4) — selected from the options below; it stands until the owner objects.

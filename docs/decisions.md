@@ -14353,6 +14353,48 @@ of its own; no existing sentence says that.
 
 **Spec:** [remote-curation.md](spec/remote-curation.md) R-CUR-007; [formats/conda.md](spec/formats/conda.md) R-CONDA-016, Q-CONDA-45.
 
+### ADR-695 · A format verifies the upstream test's answer with its settings
+
+**Status:** Decided by the development agent on 2026-12-17, building package APK-4
+([Q-ARCH-1335](spec/architecture.md#q-arch-1335--a-format-verifies-the-upstream-tests-answer-with-its-settings-in-a-stage-of-its-own)).
+An addition: `ContractVersion` stays where it stands.
+
+**Context.** An apk remote's connection test ends in the signature of the probe's index, checked with the keys of `apk.upstreamKeys`
+([formats/alpine.md](spec/formats/alpine.md) R-APK-017). The contract's `ProbeHinter` reads 64 KiB of the answer and no settings, so no
+format could judge the whole answer with its own settings.
+
+**Decision.** An optional interface `formats.ProbeVerifier` gives a format a stage Signature of the upstream test: its read bound and its
+verdict over the whole answer with the format's settings. The catalog entry carries `Verify` and `VerifyBodyBytes`, so the test asks the
+catalog as it asks for the hint, and runs the stage only for a format that has it.
+
+**Consequences.** `internal/formats/testdata/contract.txt` records the interface and the entry's fields; apk implements it, a later
+signing format (RPM's remote) can.
+
+**Alternatives considered.** `ProbeHinter` with the settings and the whole body: every hint's signature changes and every test reads the
+whole answer.
+
+**Spec:** [architecture.md](spec/architecture.md) R-ARCH-008, R-ARCH-025; [repositories-and-proxy.md](spec/repositories-and-proxy.md)
+R-REPO-024; [formats/alpine.md](spec/formats/alpine.md) R-APK-017.
+
+### ADR-697 · The upstream search of an apk remote has a hint of its own
+
+**Status:** Decided by the development agent on 2026-12-17, building package APK-4
+([Q-APK-43](spec/formats/alpine.md#q-apk-43--the-upstream-catalogue-reads-the-stored-indexes)). An addition: `ContractVersion` stays where
+it stands.
+
+**Context.** The hint under a remote's upstream search is a code from the closed list `discover.SearchHints`
+([Q-CUR-166](spec/remote-curation.md#q-cur-166--the-hint-under-the-upstream-search-is-a-code-the-screen-says-in-its-language)). An apk
+remote searches the rows of the indexes it has stored and those `apk.mirror.directories` names, not the upstream, which has no search.
+
+**Decision.** `discover.SearchHintApkIndex` (`apkIndex`) joins the list and the API's `searchHint` enum; apk's `CatalogueCaps` names it
+with `Search`, and the screen writes its sentence with `$localize`.
+
+**Consequences.** `internal/formats/testdata/contract.txt` records the constant.
+
+**Alternatives considered.** Conda's `condaIndex` (ADR-694): its sentence names a channel's indexes, which apk does not have.
+
+**Spec:** [remote-curation.md](spec/remote-curation.md) R-CUR-007; [formats/alpine.md](spec/formats/alpine.md) R-APK-015, Q-APK-43.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -14885,7 +14927,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-APK-40](spec/formats/alpine.md#q-apk-40--a-remote-serves-no-key-files) | A remote serves no key files | Decided by the development agent on 2026-12-17 (package APK-4) | (a) `-/keys/` of a remote answers `404` | — |
 | [Q-APK-41](spec/formats/alpine.md#q-apk-41--a-mirror-reads-the-directories-apkmirrordirectories-names) | A mirror reads the directories `apk.mirror.directories` names | Decided by the development agent on 2026-12-17 (package APK-4) | (a) A setting of the format, `apk.mirror.directories` (at most 64 paths), whose indexes the method `listing` reads; without it only `names` | — |
 | [Q-APK-42](spec/formats/alpine.md#q-apk-42--an-index-that-does-not-parse-answers-upstream_error) | An index that does not parse answers `upstream_error` | Decided by the development agent on 2026-12-17 (package APK-4) | (a) `502 upstream_error` with the reader's reason, the stored copy served until it expires | — |
-| [Q-APK-43](spec/formats/alpine.md#q-apk-43--the-upstream-catalogue-reads-the-stored-indexes) | The upstream catalogue reads the stored indexes | Decided by the development agent on 2026-12-17 (package APK-4) | (a) Lookup and search over the rows of the stored indexes and those of `apk.mirror.directories`, hint `apkIndex`, no levels | — |
+| [Q-APK-43](spec/formats/alpine.md#q-apk-43--the-upstream-catalogue-reads-the-stored-indexes) | The upstream catalogue reads the stored indexes | Decided by the development agent on 2026-12-17 (package APK-4) | (a) Lookup and search over the rows of the stored indexes and those of `apk.mirror.directories`, hint `apkIndex`, no levels | [ADR-697](#adr-697--the-upstream-search-of-an-apk-remote-has-a-hint-of-its-own) |
 | [Q-APK-44](spec/formats/alpine.md#q-apk-44--the-connection-test-reads-the-probes-index-within-bounds-of-its-own) | The connection test reads the probe's index within bounds of its own | Decided by the development agent on 2026-12-17 (package APK-4) | (a) At most 16 MiB of the answer and 64 MiB uncompressed | — |
 
 </details>
@@ -15260,7 +15302,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1327](spec/architecture.md#q-arch-1327--a-subtest-takes-its-own-view-of-every-helper-that-keeps-a-test-and-a-check-names-a-call-on-the-parents) | A subtest takes its own view of every helper that keeps a test, and a check names a call on the parent's | Decided by the development agent on 2026-12-16 | (a) Every helper type that keeps a test has a view per test, and a subtest takes it first (`st := st.For(t)`, `e := e.at(t)`); a source check names a call of a parent-bound helper inside a subtest | — |
 | [Q-ARCH-1329](spec/architecture.md#q-arch-1329--the-flush-of-the-tokens-last-uses-skips-a-row-another-transaction-holds) | The flush of the tokens' last uses skips a row another transaction holds | Decided by the development agent on 2026-12-16 | (a) `FOR NO KEY UPDATE SKIP LOCKED` in the flush's statement | — |
 | [Q-ARCH-1334](spec/architecture.md#q-arch-1334--apks-rule-libraries-are-leaves-so-the-data-port-renders-the-indexes) | apk's rule libraries are leaves, so the data port renders the indexes | Decided by the development agent on 2026-12-17 (package APK-3) | (a) The four libraries and a new renderer of a directory's two indexes (`dirindex`) are leaves, as Debian's and RPM's are | — |
-| [Q-ARCH-1335](spec/architecture.md#q-arch-1335--a-format-verifies-the-upstream-tests-answer-with-its-settings-in-a-stage-of-its-own) | A format verifies the upstream test's answer with its settings in a stage of its own | Decided by the development agent on 2026-12-17 (package APK-4) | (a) An optional interface `ProbeVerifier` with its bound and its verdict; the catalog entry carries both, so the test asks the catalog as it asks for the hint | — |
+| [Q-ARCH-1335](spec/architecture.md#q-arch-1335--a-format-verifies-the-upstream-tests-answer-with-its-settings-in-a-stage-of-its-own) | A format verifies the upstream test's answer with its settings in a stage of its own | Decided by the development agent on 2026-12-17 (package APK-4) | (a) An optional interface `ProbeVerifier` with its bound and its verdict; the catalog entry carries both, so the test asks the catalog as it asks for the hint | [ADR-695](#adr-695--a-format-verifies-the-upstream-tests-answer-with-its-settings) |
 | [Q-ARCH-1336](spec/architecture.md#q-arch-1336--a-route-names-the-authorization-scheme-it-reads-in-one-field) | A route names the authorization scheme it reads in one field | Decided by the development agent on 2026-12-17 (CARGO-1) | (a) `AuthScheme AuthScheme`, a string type with the values none, `token` and `bare`; Register refuses another; the dispatcher answers the stage the scheme of the route it matched | [ADR-693](#adr-693--a-route-names-the-authorization-scheme-it-reads-and-the-format-contract-rises-to-27) |
 
 </details>
@@ -16580,7 +16622,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-163](spec/remote-curation.md#q-cur-163--the-background-engine-of-the-role-api-shares-the-caches-of-its-read-only-view) | The background engine of the role api shares the caches of its read-only view | Decided by the development agent on 2026-11-24 | (a) The engine takes the view (`proxy.Options.View`) and reads the state and the negative L1 through the view's two caches | — |
 | [Q-CUR-164](spec/remote-curation.md#q-cur-164--the-catalogue-keeps-a-page-that-found-nothing-only-when-it-asked-the-upstream) | The catalogue keeps a page that found nothing only when it asked the upstream | Decided by the development agent on 2026-11-24 | (a) A page that found nothing is kept only when a request of the call reached the network; the engine sees it in the budget's `Spend`, which the lent upstream calls before every request | — |
 | [Q-CUR-165](spec/remote-curation.md#q-cur-165--a-level-the-upstream-does-not-have-says-so-with-the-formats-naming-rule-and-one-suggestion-built-from-it) | A level the upstream does not have says so, with the format's naming rule and one suggestion built from it | Decided by the development agent on 2026-11-24 | 1 (a), 2 as stated, 3 (a), 4 (a). | [ADR-277](#adr-277--a-remote-repository-can-be-curated-delivery-rules-in-two-modes-an-upstream-catalogue-downloads-ahead-and-their-queue-requests-with-examination) |
-| [Q-CUR-166](spec/remote-curation.md#q-cur-166--the-hint-under-the-upstream-search-is-a-code-the-screen-says-in-its-language) | The hint under the upstream search is a code the screen says in its language | Decided by the development agent on 2026-11-24 | (a) A code: `discover.CatalogueCaps.SearchHint` from a closed list in the leaf (`discover.SearchHints`), one per upstream whose hint differs; `UnavailableError.Hint` for a search the engine turns off; the API's `searchHint` enum replaces `searchNote` and `searchReason`; the screen writes the sentence per code with `$localize` | [ADR-277](#adr-277--a-remote-repository-can-be-curated-delivery-rules-in-two-modes-an-upstream-catalogue-downloads-ahead-and-their-queue-requests-with-examination), [ADR-360](#adr-360--the-upstream-search-of-a-hugging-face-remote-has-a-hint-of-its-own), [ADR-453](#adr-453--the-upstream-search-of-a-helm-remote-has-a-hint-of-its-own), [ADR-475](#adr-475--a-lookup-refuses-a-name-of-no-shape-and-the-catalogue-names-a-guide-and-the-sites-search), [ADR-694](#adr-694--the-upstream-search-of-a-conda-remote-has-a-hint-of-its-own) |
+| [Q-CUR-166](spec/remote-curation.md#q-cur-166--the-hint-under-the-upstream-search-is-a-code-the-screen-says-in-its-language) | The hint under the upstream search is a code the screen says in its language | Decided by the development agent on 2026-11-24 | (a) A code: `discover.CatalogueCaps.SearchHint` from a closed list in the leaf (`discover.SearchHints`), one per upstream whose hint differs; `UnavailableError.Hint` for a search the engine turns off; the API's `searchHint` enum replaces `searchNote` and `searchReason`; the screen writes the sentence per code with `$localize` | [ADR-277](#adr-277--a-remote-repository-can-be-curated-delivery-rules-in-two-modes-an-upstream-catalogue-downloads-ahead-and-their-queue-requests-with-examination), [ADR-360](#adr-360--the-upstream-search-of-a-hugging-face-remote-has-a-hint-of-its-own), [ADR-453](#adr-453--the-upstream-search-of-a-helm-remote-has-a-hint-of-its-own), [ADR-475](#adr-475--a-lookup-refuses-a-name-of-no-shape-and-the-catalogue-names-a-guide-and-the-sites-search), [ADR-694](#adr-694--the-upstream-search-of-a-conda-remote-has-a-hint-of-its-own), [ADR-697](#adr-697--the-upstream-search-of-an-apk-remote-has-a-hint-of-its-own) |
 | [Q-CUR-167](spec/remote-curation.md#q-cur-167--a-bulks-expansion-reaches-the-hosts-the-catalogue-reaches-a-rows-fetch-reaches-no-more) | A bulk's expansion reaches the hosts the catalogue reaches; a row's fetch reaches no more | Decided by the development agent on 2026-11-24 | (a) The expansion's upstream reaches the hosts of `catalogueHosts` (the mirror's hosts and the preset's catalogue hosts), as hosts without a credential; a row's run keeps the mirror's hosts | — |
 | [Q-CUR-168](spec/remote-curation.md#q-cur-168--the-tab-downloads-lists-the-repositorys-bulks-over-its-rows-a-failed-one-says-what-failed-and-starts-again) | The tab Downloads lists the repository's bulks over its rows; a failed one says what failed and starts again | Decided by the development agent on 2026-11-24 | (a) `GET download-bulks` lists a repository's bulks newest first; the tab shows them in a table over its rows (five and **Load more**), with the state, the counters, the failure in words and one action; the notice of a start says that the bulk reads the versions first and leads to the bulk | — |
 | [Q-CUR-169](spec/remote-curation.md#q-cur-169--a-download-failure-is-said-in-the-screens-language-from-its-code-the-servers-english-sentence-folds-under-it) | A download failure is said in the screen's language from its code; the server's English sentence folds under it | Decided by the development agent on 2026-11-24 | (a) The screen writes the sentence from `code` and the members with `$localize`; a code it does not know reads as its class's sentence; the failure gains `target` (the address the upstream named and Quader refused, without its query); a bulk's bounds get a code each and a bulk without a planner `catalogue_unavailable`; `detail` stays the API's English sentence and folds under **Technical details** | — |
