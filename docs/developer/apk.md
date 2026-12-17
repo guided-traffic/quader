@@ -29,7 +29,7 @@ flowchart LR
 | [store.go](../../internal/formats/apk/store.go) | The data port `Store`, implemented by [formatdata/apk](../../internal/formatdata/apk/store.go) over [apk.sql](../../internal/meta/postgres/queries/apk.sql); its row types in [rows](../../internal/formats/apk/rows/rows.go) |
 | [exposure.go](../../internal/formats/apk/exposure.go), [view.go](../../internal/formats/apk/view.go), [signatures.go](../../internal/formats/apk/signatures.go) | Exposure by name (Q-APK-29), the version screens' order (no prereleases, Q-APK-28), no signature adapter before APK-7 |
 | [errors.go](../../internal/formats/apk/errors.go) | Problem details with the codes `apk_not_found`, `apk_name_mismatch`, `apk_arch_mismatch`, `apk_package_exists` (Q-APK-14) |
-| [apktest](../../internal/formats/apk/apktest/package.go) | `Build`: a deterministic v2 package of about 350 bytes for the tests of the format and of the integration tier |
+| [apktest](../../internal/formats/apk/apktest/package.go) | `Build`: a deterministic v2 package of about 575 bytes for the tests of the format and of the integration tier, written as abuild writes one (the directories before their files, each file's SHA-1 in a PAX record), so apk 3.0.12 and 2.14.13 install it (`TestR_APK_026_ABuiltPackageHoldsItsDirectories`) |
 
 The table `apk_packages` ([00296_apk.sql](../../internal/meta/postgres/migrations/00296_apk.sql)) holds one row per stored `.apk`, keyed
 by its item and removed with it (Q-APK-25); a trashed item's row is kept with `state = 'trashed'` and comes back with the restore. A
@@ -98,7 +98,7 @@ Each fixture is committed beside the script that made it; the scripts pin their 
 | Tier | Where | Seconds | Data |
 |---|---|---|---|
 | Unit, the leaves | `apkfile`, `adb`, `apkindex`, `version` | about 1, most of it the RSA test keys (2,048 bits, once per test binary) | the fixtures above |
-| Unit and kit, the format | [internal/formats/apk](../../internal/formats/apk): the kit (`TestR_APK_001_R_APK_026_Conformance`) over an in-memory twin of the data port ([mem_test.go](../../internal/formats/apk/mem_test.go)), the routes, the upload's answers, exposure | about 1 | `apktest` packages of about 350 bytes, OpenWrt's `464xlat-13.apk` |
+| Unit and kit, the format | [internal/formats/apk](../../internal/formats/apk): the kit (`TestR_APK_001_R_APK_026_Conformance`) over an in-memory twin of the data port ([mem_test.go](../../internal/formats/apk/mem_test.go)), the routes, the upload's answers, exposure | about 1 | `apktest` packages of about 575 bytes, OpenWrt's `464xlat-13.apk` |
 | Integration | [test/integration/apklocal](../../test/integration/apklocal): the upload through the authentication and the grants, the row and the properties in PostgreSQL, delete, restore, purge | about 8, of which the stack's start 7 | Alpine's `libjpeg-9f-r0.apk`, `apktest` packages |
 
 The tests name their requirement (`TestR_APK_003_…`). Run the integration area with

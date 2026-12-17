@@ -43,7 +43,7 @@ func mustPut(t *testing.T, h *formattest.Host, p string, body []byte, status int
 }
 
 // TestR_APK_013_AnUploadStoresThePackage holds the publish of R-APK-013 to its answer, its row and its properties, and a second upload of
-// the same bytes to 200 without a change. Milliseconds; a package of about 350 bytes.
+// the same bytes to 200 without a change. Milliseconds; a package of about 575 bytes.
 func TestR_APK_013_AnUploadStoresThePackage(t *testing.T) {
 	h := newHost(t)
 	pkg := apktest.Build(apktest.Spec{Name: "libfoo", Version: "1.0-r0", Arch: "x86_64", Origin: "foo", Depends: []string{"so:libc.musl-x86_64.so.1"}})
@@ -90,7 +90,7 @@ func must(r *formattest.Response, err error) *formattest.Response {
 
 // TestR_APK_013_RefusedUploadsStoreNothing holds the refusals of R-APK-013 and Q-APK-10: a file name that is not the package's, another
 // architecture, a datahash that does not match, a file that is no package, other bytes of a stored name and version, and one in the
-// trash. Milliseconds; packages of about 350 bytes.
+// trash. Milliseconds; packages of about 575 bytes.
 func TestR_APK_013_RefusedUploadsStoreNothing(t *testing.T) {
 	h := newHost(t)
 	foo := apktest.Package("libfoo", "1.0-r0", "x86_64")
@@ -129,7 +129,7 @@ func TestR_APK_013_RefusedUploadsStoreNothing(t *testing.T) {
 
 // TestR_APK_013_ADirectoryIsAnotherFile holds a name and version to one version of the package however many directories hold a file of
 // it (Q-APK-26), a noarch package to any architecture directory, and a v3 package to its own format. Milliseconds; OpenWrt's committed
-// 464xlat-13.apk (4,751 bytes) and packages of about 350 bytes.
+// 464xlat-13.apk (4,751 bytes) and packages of about 575 bytes.
 func TestR_APK_013_ADirectoryIsAnotherFile(t *testing.T) {
 	h := newHost(t)
 	mustPut(t, h, testDir+"/libfoo-1.0-r0.apk", apktest.Package("libfoo", "1.0-r0", "x86_64"), http.StatusCreated, "")
@@ -156,7 +156,7 @@ func TestR_APK_013_ADirectoryIsAnotherFile(t *testing.T) {
 
 // TestR_APK_014_ADeletedVersionMayComeBack holds the removal of R-APK-014: the trash keeps a version while one of its files is there and
 // a restore lists it again; a file deleted for good takes its version, and the name and version may be published again with other
-// bytes (Q-APK-10). Milliseconds; packages of about 350 bytes.
+// bytes (Q-APK-10). Milliseconds; packages of about 575 bytes.
 func TestR_APK_014_ADeletedVersionMayComeBack(t *testing.T) {
 	ctx := context.Background()
 	h := newHost(t)
@@ -196,7 +196,7 @@ func TestR_APK_014_ADeletedVersionMayComeBack(t *testing.T) {
 }
 
 // TestR_APK_013_TheDeployThroughFiles holds RawDeploy to the publish (R-APK-013): a package's path stores it, any other path is 400
-// invalid_path. Milliseconds; a package of about 350 bytes.
+// invalid_path. Milliseconds; a package of about 575 bytes.
 func TestR_APK_013_TheDeployThroughFiles(t *testing.T) {
 	ctx := context.Background()
 	h := newHost(t)

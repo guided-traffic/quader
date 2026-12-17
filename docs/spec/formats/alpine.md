@@ -450,7 +450,7 @@ directories is one version of the package with one file per directory (Q-APK-26)
 Acceptance criteria:
 
 - Integration (`apklocal`, `TestR_APK_013_R_APK_014_AnUploadDeleteAndRestore`, about 8 s of which the stack's start is 7, packages of about
-  350 bytes built in the test and Alpine's committed `libjpeg-9f-r0.apk`): the answers above; the metadata row and the properties; a package
+  575 bytes built in the test and Alpine's committed `libjpeg-9f-r0.apk`): the answers above; the metadata row and the properties; a package
   whose `datahash` does not match is refused and nothing is stored.
 - Unit (`internal/formats/apk`, milliseconds): the refusals, the same bytes again, another directory, a v3 package, the deploy through
   `/files/`.
@@ -757,7 +757,7 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 | Tier | Cases | Data | Seconds [I] |
 |---|---|---|---|
 | Unit and kit | the readers and writers, the version order, the key checks, the snippets, the adapter, the scheme; the kit's checks; fuzz targets in the nightly's fuzz job | two real packages (1,268 and 4,751 bytes), goldens of apk-tools of at most 4 KiB each, keys of 2,048 bits generated once per test binary | about 6 |
-| Integration `apklocal` | R-APK-006, R-APK-009, R-APK-011, R-APK-013, R-APK-014, R-APK-023 | packages of 300 to 1,300 bytes built in the test | about 8 |
+| Integration `apklocal` | R-APK-006, R-APK-009, R-APK-011, R-APK-013, R-APK-014, R-APK-023 | packages of about 575 bytes built in the test and Alpine's 1,268-byte `libjpeg-9f-r0.apk` | about 8 |
 | Integration `apkremote` | R-APK-015 to R-APK-017 | the counting stub `test/apkstub`: two directories, three packages, indexes signed with a test key | about 8 |
 | Integration `apkvirtual` | R-APK-018, R-APK-019 | the same | about 4 |
 | e2e `e2e (apk)` | five cases, one per thing a client does differently (Q-APK-15) | the stub's packages; three client images of 8.5 to 11.4 MB [V-docker] | the step about 60 s; the leg about 9 runner-minutes |

@@ -1,12 +1,14 @@
 // Package apktest builds apk packages for the format's tests and its integration tests (formats/alpine.md R-APK-026): a v2 package of a
-// few hundred bytes, written as abuild writes one (a control member with .PKGINFO, a data member whose SHA-256 the .PKGINFO names),
-// without a signature. Nothing of the product imports it.
+// few hundred bytes, written as abuild writes one (a control member with .PKGINFO, a data member whose SHA-256 the .PKGINFO names and
+// which holds every directory before what is in it and every file with its SHA-1 in a PAX record), without a signature. apk installs it (`apk add --allow-untrusted`). Nothing of the
+// product imports it.
 package apktest
 
 import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"crypto/sha1" //nolint:gosec // G505: apk names the checksum of a file in a package SHA-1; a test helper writes it, nothing is protected by it
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -26,7 +28,7 @@ type Spec struct {
 	DataHash string
 }
 
-// Package is the v2 package of name, version and arch (300 to 400 bytes).
+// Package is the v2 package of name, version and arch (550 to 600 bytes).
 func Package(name, version, arch string) []byte {
 	return Build(Spec{Name: name, Version: version, Arch: arch})
 }
@@ -36,7 +38,14 @@ func Build(s Spec) []byte {
 	if s.Data == "" {
 		s.Data = s.Name + " " + s.Version + " for " + s.Arch + "\n"
 	}
-	data := member([]entry{{"usr/share/" + s.Name + "/README", s.Data}}, true)
+	// apk refuses a file whose directory has no entry of its own ("no dirent in archive"), so the directories come first, parents
+	// before children, as abuild's tar writes them.
+	data := member([]entry{
+		{name: "usr/", dir: true},
+		{name: "usr/share/", dir: true},
+		{name: "usr/share/" + s.Name + "/", dir: true},
+		{name: "usr/share/" + s.Name + "/README", body: s.Data},
+	}, true)
 	sum := sha256.Sum256(data)
 	hash := hex.EncodeToString(sum[:])
 	if s.DataHash != "" {
@@ -51,23 +60,34 @@ func Build(s Spec) []byte {
 		info += "depend = " + d + "\n"
 	}
 	info += "datahash = " + hash + "\n"
-	return append(member([]entry{{".PKGINFO", info}}, false), data...)
+	return append(member([]entry{{name: ".PKGINFO", body: info}}, false), data...)
 }
 
-type entry struct{ name, body string }
+// entry is a file of a tar, or a directory when dir is set.
+type entry struct {
+	name, body string
+	dir        bool
+}
 
-// member is one gzip member of tar entries; end writes the tar's end, which only the data member carries.
-func member(entries []entry, end bool) []byte {
+// member is one gzip member of tar entries; data marks the data member, which carries the files' checksums and the tar's end.
+func member(entries []entry, data bool) []byte {
 	var buf bytes.Buffer
 	zw := gzip.NewWriter(&buf)
 	tw := tar.NewWriter(zw)
 	for _, e := range entries {
 		h := &tar.Header{Name: e.name, Mode: 0o644, Size: int64(len(e.body)), ModTime: time.Unix(0, 0), Typeflag: tar.TypeReg}
+		if e.dir {
+			h.Mode, h.Typeflag = 0o755, tar.TypeDir
+		} else if data {
+			// apk 3 refuses a file without its checksum ("file format is obsolete"), apk 2.14 warns; abuild-tar writes it so.
+			sum := sha1.Sum([]byte(e.body)) //nolint:gosec // G401: apk's file checksum, see the import
+			h.Format, h.PAXRecords = tar.FormatPAX, map[string]string{"APK-TOOLS.checksum.SHA1": hex.EncodeToString(sum[:])}
+		}
 		must(tw.WriteHeader(h))
 		_, err := tw.Write([]byte(e.body))
 		must(err)
 	}
-	if end {
+	if data {
 		must(tw.Close())
 	} else {
 		must(tw.Flush())

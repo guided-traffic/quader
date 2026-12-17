@@ -4,7 +4,7 @@
 // PUT through the authentication stage and the grants, the row the data port writes in PostgreSQL and the properties of the item
 // (R-APK-013), a package stored once per directory (Q-APK-10), and the delete, the restore from the trash can and the purge (R-APK-014).
 // The layout, the readers and the refusals that need no database are the unit tests' and the kit's. Alpine's committed
-// libjpeg-9f-r0.apk (1,268 bytes) and packages of about 350 bytes built in the test.
+// libjpeg-9f-r0.apk (1,268 bytes) and packages of about 575 bytes built in the test.
 package apklocal
 
 import (
