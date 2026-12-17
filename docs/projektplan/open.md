@@ -937,9 +937,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    **In work since the evening of 2026-12-15** (the owner: "Bitte setze zunächst die noch offenen Builder um und beginne danach mit
    der nightly Aufgabe", [decisions.md](decisions.md#2026-12-15-evening--the-open-builders-then-the-nightly-the-agent-harness-from-0300)):
    four builders again since about 02:20 on 2026-12-16 (the owner: "Okay, unsere Tokens wurden zurückgesetzt. Die Arbeit kann somit
-   beginnen.", [decisions.md](decisions.md#2026-12-16-night--the-tokens-are-reset-four-builders-again)): a nightly dispatched by
-   hand and followed to its end, and the night stops
-   ([decisions.md](decisions.md#2026-12-16-late-evening--the-decided-queue-to-its-end-then-stop-and-a-morning-report)). AG-6 runs the manual's search for agents at `quader-docs.guided-traffic.com/mcp` since 2026-12-16; its privacy
+   beginnen.", [decisions.md](decisions.md#2026-12-16-night--the-tokens-are-reset-four-builders-again)): ended on the morning of
+   2026-12-17 with the nightly dispatched by hand after chain 66 (49940575233, green, below) and the morning report; nothing is in
+   work ([decisions.md](decisions.md#2026-12-16-late-evening--the-decided-queue-to-its-end-then-stop-and-a-morning-report)). AG-6 runs the manual's search for agents at `quader-docs.guided-traffic.com/mcp` since 2026-12-16; its privacy
    notice says an address is forgotten at the latest two minutes after its last request since v0.325.1 (the owner's flux repository
    5bb3ba3).
    Planned from the builders' reports, decided by the development agent on 2026-12-15:
@@ -1063,7 +1063,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 - **What SW-1, SW-3, SW-12, SW-14 and SW-22 left** (their builders, 2026-12-14):
   - SW-12: the measurement's V-5b failed once locally (a repository snapshot refilled on a download path, 5 statements); the first
-    nightly shows whether it holds. Issues #58 and #59 are closed with the first green `vuln-perf` run's link.
+    nightly shows whether it holds. Issues #58 and #59 are closed with the first green `vuln-perf` run's link: 49940575233 of
+    2026-12-17 (above).
   - SW-14: the owner's installation pulled moving tags and runs Valkey 9.2.0 and an older build of PostgreSQL 18.7; its manifests
     under `apps/quader` of his Flux repository are pinned to the same digests once `k8s-main-delta` is back (its Valkey, Sentinel
     and PostgreSQL pods hang there terminating, and a rolling update could wait on them; NotReady since 2026-12-12).
@@ -1109,6 +1110,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   24 of 30 runs without the fix.
 - **v0.318.0's release (49765131118, 05d00c2a6, 2026-12-16):** `Build Docker Image` failed once: `ng build` ended with `SIGSEGV` on a
   small runner; the rerun of the failed job passed and published the image, the chart and the Terraform provider. Once; watched.
+- **The nightly of 2026-12-17 (49940575233, dispatched by hand on 94c952fd1, v0.327.1):** all 64 jobs green, 00:21 to 05:07 UTC.
+  `Vulnerability scanning performance` met every target of R-VULN-028, V-4 at 4.136 ms against 5 ms (rounds 5.69, 4.14 and 3.08 ms,
+  median 1.44 ms; LO-150's fewer round trips), V-5 with V-5b held; `Latency` passed `TestR_DEB_010_DelayBound` (900 uploads on
+  10,000 files, delay p99 1.76 s against 6 s). The first green `vuln-perf` run: issues #58 and #59 can be closed with its link
+  (left to the owner, the morning report of 2026-12-17).
 - **The nightly of 2026-12-16 (49678236850, dispatched by hand on d64c096df, v0.313.0):** `UI layout checks (every screen, part 1
   of 6)` passed its 204 screens with no layout finding but failed its render walk: the backend asked `registry.npmjs.org` for
   `gitlab-ai-provider` through a remote's upstream search (Q-UI-2149); LO-142 seeds it. `e2e (backup)` failed its point-in-time
@@ -1248,6 +1254,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   dump and always were: nine in ten publishes are a first publish that writes a claimed-name match, the shape V-4 keeps; the code
   called them "not in the dump" and now says what they are
   ([Q-VULN-382](../spec/vulnerability-scanning.md#q-vuln-382--v-4-measures-the-first-publish-of-a-name-the-npm-dump-holds-with-its-claimed-name-match)).
+  Met again after LO-150 in the full nightly of 2026-12-17 (49940575233): 4.136 ms, rounds 5.69, 4.14 and 3.08 ms.
 - **Chain 46's gate (2026-12-16):** the new `TestR_DEB_020_ThePatchOfNullRemovesTheKeysUnlessTheRemoteIsAMirrorOrAVirtualMember`
   failed every run (its builder had reported the area green): the first read after the removal answered 502 for about 20 ms, while
   the serving replica still held the keys and the stored release was no longer marked verified (Q-REPO-606's window). The test now
