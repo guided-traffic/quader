@@ -16540,10 +16540,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CONDA
 
-50 questions on [spec/formats/conda.md](spec/formats/conda.md).
+53 questions on [spec/formats/conda.md](spec/formats/conda.md).
 
 <details>
-<summary>Q-CONDA: 50 questions</summary>
+<summary>Q-CONDA: 53 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16597,6 +16597,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONDA-48](spec/formats/conda.md#q-conda-48--the-connection-tests-hint-has-four-codes-and-names-anacondas-terms-only-on-a-refusal) | The connection test's hint has four codes and names Anaconda's terms only on a refusal | Decided by the development agent on 2026-12-17 (package CONDA-8) | (a) The terms' hint only when `repo.anaconda.com` refuses (`4xx`); the terms stand beside the preset and in the dialog (R-REPO-062); a fourth code for a web page or another body where a channel's index belongs | — |
 | [Q-CONDA-49](spec/formats/conda.md#q-conda-49--the-shadowing-check-reads-the-indexes-a-remote-stores-and-is-always-known) | The shadowing check reads the indexes a remote stores and is always known | Decided by the development agent on 2026-12-17 (package CONDA-8) | (a) The versions the remote holds, then each subdir's stored shard index (else its classic index), streamed; always known | — |
 | [Q-CONDA-50](spec/formats/conda.md#q-conda-50--anacondas-terms-are-the-version-of-15-july-2025) | Anaconda's terms are the version of 15 July 2025 | Decided by the development agent on 2026-12-17 (package CONDA-8) | (a) The terms' date, `2025-07-15` | [ADR-698](#adr-698--an-upstream-preset-carries-its-providers-terms) |
+| [Q-CONDA-51](spec/formats/conda.md#q-conda-51--a-virtuals-choice-of-each-name-is-kept-in-the-replicas-memory-and-asked-again-of-the-claims) | A virtual's choice of each name is kept in the replica's memory and asked again of the claims | Decided by the development agent on 2026-12-17 (package CONDA-10) | (a) The choice (each name's member, the hashes, the rendered index) kept per replica in a bounded cache of 200,000 names under the members' states; every reuse asks again the claims the choice asked, and a changed answer makes the choice again | — |
+| [Q-CONDA-52](spec/formats/conda.md#q-conda-52--a-virtuals-classic-index-is-merged-at-the-request-until-the-built-index-replaces-it) | A virtual's classic index is merged at the request until the built index replaces it | Decided by the development agent on 2026-12-17 (package CONDA-10) | (a) The members' classic indexes streamed through R-CONDA-018's merge while the answer is sent, each record kept from the member R-CONDA-017 takes its name from, kept for no one | — |
+| [Q-CONDA-53](spec/formats/conda.md#q-conda-53--a-callers-narrower-read-hides-a-chosen-name-and-brings-no-other-members-in) | A caller's narrower read hides a chosen name and brings no other member's in | Decided by the development agent on 2026-12-17 (package CONDA-10) | (a) One choice for every caller; of the names chosen from a member, the caller sees those that member's indexes show it | — |
 
 </details>
 

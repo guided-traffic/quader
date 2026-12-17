@@ -3,8 +3,8 @@
 Status: the leaves (packages CONDA-4 and CONDA-5 of [conda-plan.md](../projektplan/plans/conda-plan.md)), the format with its class
 `local` (CONDA-6) and the read path of the class `remote` (CONDA-7) are built: the descriptor, the routes, the upload by `PUT` and through
 `/files/`, the record and the name's shard written at the commit, the shard index and the classic index rendered per request and filtered
-by the caller, delete and restore; a remote's indexes, shards and files, its delivery rules, catalogue and probe. The remote's presets,
-connection test, shadowing check and caller's filter (CONDA-8), the built index and the virtual class (CONDA-9, CONDA-10), the setup, the
+by the caller, delete and restore; a remote's indexes, shards and files, its delivery rules, catalogue and probe; the remote's presets,
+connection test, shadowing check and caller's filter (CONDA-8); the virtual class (CONDA-10). The built index (CONDA-9), the setup, the
 runtime and the dependencies (CONDA-11), the screens (CONDA-12) and the e2e set (CONDA-13) are not. The requirements are in
 [spec/formats/conda.md](../spec/formats/conda.md).
 
@@ -53,8 +53,7 @@ The migration [00298_conda.sql](../../internal/meta/postgres/migrations/00298_co
 `conda_shards` and `conda_index_revisions` are named in `upstream_repository_purge`, which the migration recreates; `conda_records` goes
 with the items.
 
-**What CONDA-8 to CONDA-13 attach to.** The virtual resolution adds its class to `Classes` in format.go and its kinds to the routes
-(R-CONDA-002's table); `serveIndex` in index.go and the file handler branch by class. `OnCommit` refuses a
+**What CONDA-9 to CONDA-13 attach to.** `OnCommit` refuses a
 commit without an upload of the format, the seam of a remote's fill and of a copy (H-4102). The reindex of R-REPO-016 is a `Reindexer`
 on the data port that writes every name's shard again (H-4101). The setup snippets, `VersionLiner`, `DependencyRanges` and the runtime
 extractor are CONDA-11's; the screens' facts of `about.json` CONDA-12's.
@@ -93,6 +92,29 @@ flowchart LR
 | [condatest/channel.go](../../internal/formats/conda/condatest/channel.go) | `NewChannel`: an upstream channel's indexes, shards and files, with bases, unlisted files and foreign shards, for the kit and the stub |
 | [test/condastub](../../test/condastub/stub.go) | The counting upstream of the integration tier: `conda.localhost` and `cdn.conda.localhost`, `ETag` and `304`, bad shards, tampered and unlisted files, channels without shards or `.zst` |
 
+## The virtual class
+
+A virtual repository takes each name whole from one member (R-CONDA-017, Q-CONDA-14). The core merges nothing: every route of the class
+branches to the handlers of [handlers_virtual.go](../../internal/formats/conda/handlers_virtual.go), which ask the choice of the subdir.
+A write route goes to the deploy target through the platform's redirect (R-CONDA-019), with no code of the format.
+
+```mermaid
+flowchart LR
+  req["GET &lt;subdir&gt;/…<br/>of a virtual"] --> view["virtualView<br/>Plan, the members' states"]
+  view -- "kept choice,<br/>claims still the same" --> choice["vchoice<br/>name → member, hash, inSub"]
+  view -- "else" --> parts["each member's names<br/>in the subdir and noarch"]
+  parts --> pick["pick<br/>first holder, claims asked"]
+  pick --> choice
+  choice --> ix["shard index<br/>rendered once, filtered per caller"]
+  choice --> sh["a shard, a file<br/>from the name's member"]
+  choice --> cl["repodata.json<br/>merged while sent"]
+```
+
+| File | Responsibility |
+|---|---|
+| [virtual.go](../../internal/formats/conda/virtual.go) | The class's descriptor rows and `VirtualAdapter` (`FirstMatch`, no core merge); the view of a subdir: the members in resolution order, a local's names from its rows, a remote's from the index it serves (else its classic index, and then no shard index); the key of the members' states; `pick`; the replica's `choiceCache` of 200,000 names, reused while the claims it asked answer the same (Q-CONDA-51) |
+| [handlers_virtual.go](../../internal/formats/conda/handlers_virtual.go) | The shard index (`404` when a member has none of the subdir), a shard by its hash from the name's member, a file from the name's member when the name's plan admits it, the classic index through `repodata.Merge` with the choice as `Keep` (Q-CONDA-52, H-4122); a caller's narrower read as the member's own indexes show it (`show`, Q-CONDA-53); `Quader-Resolved-From` |
+
 ## The leaves
 
 | Package | Responsibility |
@@ -105,10 +127,11 @@ flowchart LR
 
 | Tier | Where | Seconds | Data |
 |---|---|---|---|
-| Unit and kit, the format | [internal/formats/conda](../../internal/formats/conda): the kit (`TestR_CONDA_001_R_CONDA_002_Conformance`, with the remote's checks) over an in-memory twin of the data port ([mem_test.go](../../internal/formats/conda/mem_test.go)), the indexes, a file once, the old shards, a remote's bases, checks and hand-off (`TestR_CONDA_012_*`, `TestR_CONDA_014_*`), a caller's filter over a remote's index, the hint, the shadowing check (`TestR_CONDA_015_*`, `TestR_CONDA_016_*`) | about 0.8 | `condatest` packages of a few hundred bytes, the leaves' `.tar.bz2` fixture |
+| Unit and kit, the format | [internal/formats/conda](../../internal/formats/conda): the kit (`TestR_CONDA_001_R_CONDA_002_Conformance`, with the remote's checks) over an in-memory twin of the data port ([mem_test.go](../../internal/formats/conda/mem_test.go)), the indexes, a file once, the old shards, a remote's bases, checks and hand-off (`TestR_CONDA_012_*`, `TestR_CONDA_014_*`), a caller's filter over a remote's index, the hint, the shadowing check (`TestR_CONDA_015_*`, `TestR_CONDA_016_*`), a virtual's choice and its claims (`TestR_CONDA_017_*`), the probe through a virtual | about 1 | `condatest` packages of a few hundred bytes, the leaves' `.tar.bz2` fixture |
 | Unit, the stub | [test/condastub](../../test/condastub): `TestR_CONDA_012_TheCountingStubServesAChannel` | about 0.25 | three packages |
 | Integration | [test/integration/condalocal](../../test/integration/condalocal): the routes, the publish through the authentication and the grants, a file once, the index at once, an old shard, the caller's filter, delete and restore, Bearer and Basic | 4.6 and 10.8 in two local runs | `condatest` packages of 300 to 900 bytes |
 | Integration | [test/integration/condaremote](../../test/integration/condaremote): one fetch for two clients, the bases, a shard held to hash and name, `.zst` and plain, no `.zst`, no shards, revalidation, a tampered and an unlisted file, `terms.json`, the delivery rules, the purge of a restore, a caller who may read one name, the shadowing check | 4.4 to 6.7 in three local runs | eleven `condatest` packages of 600 to 900 bytes |
+| Integration | [test/integration/condavirtual](../../test/integration/condavirtual): a local and a remote of the stub under one virtual; uploads to the deploy target, a name from the local alone, a local `noarch` build keeping a remote's `linux-64` out, a claimed name served by no member, a shard and a file from the name's member, the classic index of the same choice, the shadowing check of a deployer's first publish | 4.0 and 4.6 in two local runs | nine `condatest` packages of 600 to 900 bytes |
 
-Run an integration area with `make integration-run ARGS="./test/integration/condalocal/"` (or `condaremote`). The format has no e2e leg before CONDA-13;
+Run an integration area with `make integration-run ARGS="./test/integration/condalocal/"` (or `condaremote`, `condavirtual`). The format has no e2e leg before CONDA-13;
 it is listed in [e2e-legs.sh](../../.github/scripts/e2e-legs.sh) as a format without one.
