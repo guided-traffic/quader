@@ -20693,6 +20693,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2267](spec/api-and-ui.md#q-ui-2267--a-switch-shows-its-state-without-a-word-beside-it) | A switch shows its state without a word beside it | Decided by the owner on 2026-12-17 | (a), and no option for the word: pre-alpha keeps no second look. | — |
 | [Q-UI-2268](spec/api-and-ui.md#q-ui-2268--a-visibility-icons-tooltip-says-what-its-level-means) | A visibility icon's tooltip says what its level means | Decided by the owner on 2026-12-17 | (a), and the sentences shortened to who finds or reads: service accounts, CI jobs and the bandwidth of a public registry stay in the level controls. | — |
 | [Q-UI-2271](spec/api-and-ui.md#q-ui-2271--upstream-registries-stand-side-by-side-as-cards-where-the-table-would-stack) | Upstream registries stand side by side as cards where the table would stack | Decided by the owner on 2026-12-17 | (a), the table unchanged where its columns fit. | — |
+| [Q-UI-2272](spec/api-and-ui.md#q-ui-2272--a-stacked-row-is-one-hover-unit) | A stacked row is one hover unit | Decided by the development agent on 2026-12-17 after the owner's report of Q-UI-2271 ("so werden wie in dem Screenshot zusehen einzelne Zeilen hervorgehoben") | (a) A stacked row fills the block (`tr`) and clears its cells | — |
 
 </details>
 

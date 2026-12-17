@@ -487,6 +487,35 @@ test.describe("a technical token's name fits its column (R-UI-171)", () => {
   });
 });
 
+test.describe('a hovered row is one unit (R-UI-174)', () => {
+  // A list's row with the app's stylesheet, stacked at 390 px and as a table at 900 px; the pointer on its first field's value.
+  const hoverRow = (stacked: boolean): string =>
+    `<div class="quader-data-table${stacked ? ' stacked' : ''}" style="inline-size: ${stacked ? 390 : 900}px"><div class="table-frame"><div class="table-scroll"><table class="data"><tbody><tr id="row">
+       <th scope="row"><a href="#">Docker Hub</a></th>
+       <td id="field" data-label="Visibility">Internal</td>
+       <td data-label="Size">8.6 MiB</td>
+       <td class="actions"><a class="btn btn-tertiary" href="#">Details</a></td>
+     </tr></tbody></table></div></div></div>`;
+  const fills = (page: Page): Promise<{ row: string; cells: string[] }> =>
+    page.evaluate(() => {
+      const row = document.getElementById('row')!;
+      return { row: getComputedStyle(row).backgroundColor, cells: [...row.children].map((c) => getComputedStyle(c).backgroundColor) };
+    });
+
+  test('R-UI-174 a hovered stacked row is filled as one block and its cells are clear; a hovered row of a table fills each cell', async ({ page }) => {
+    await check(page, hoverRow(true), '', true);
+    await page.hover('#field');
+    const stacked = await fills(page);
+    expect(stacked.row).not.toBe('rgba(0, 0, 0, 0)');
+    expect(new Set(stacked.cells)).toEqual(new Set(['rgba(0, 0, 0, 0)']));
+    await check(page, hoverRow(false), '', true);
+    await page.hover('#field');
+    const wide = await fills(page);
+    expect(wide.row).toBe('rgba(0, 0, 0, 0)');
+    expect(new Set(wide.cells)).toEqual(new Set([stacked.row]));
+  });
+});
+
 test.describe('a button joined to a field (R-UI-175)', () => {
   test('R-UI-175 a joined button that the line rule gave margins of -8 px is 48 px beside a field of 32 and is found', async ({
     page,

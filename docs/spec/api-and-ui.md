@@ -10488,14 +10488,18 @@ renders, 2026-11-18).
   ([Q-UI-1900](#q-ui-1900--a-stacked-cells-link-stands-on-the-lines-top-so-its-first-line-is-the-names)). A meter takes a line of its own: its column's name,
   the bar and its figure on one line, the state under the bar
   ([Q-UI-763](#q-ui-763--a-meter-in-a-stacked-row-is-a-line-of-its-own-name-bar-and-figure-on-one-line)).
+- A stacked row is one hover unit: the block takes the hover's fill and its cells stay clear; a row of a table keeps the fill of each
+  cell. Each cell's own fill left the gaps between a block's lines bare, so the block stood in stripes (the owner, 2026-12-17,
+  [Q-UI-2272](#q-ui-2272--a-stacked-row-is-one-hover-unit)).
 - A screen may show the stacked rows in a form of its own (`stackedElsewhere`; the upstream registries' cards, R-UI-187): the table keeps
   its rows only to measure, shows no frame while `stacked`, and is measured with the class off.
 
 Acceptance criteria:
 
-- Fixture test with the app's stylesheet in Chromium, Firefox and WebKit: a table whose stacked rows stand elsewhere and whose columns fit
-  is the finding `stacked-fits` (`R-UI-174 a table whose stacked rows stand elsewhere, shown so although its columns fit, is found; …`,
-  `make ui-layout-test`).
+- Fixture test with the app's stylesheet in Chromium, Firefox and WebKit: a hovered stacked row has the fill and its cells none; a hovered
+  row of a table has none and each cell the fill (`R-UI-174 a hovered stacked row is filled as one block and its cells are clear; a hovered
+  row of a table fills each cell`, `make ui-layout-test`). A table whose stacked rows stand elsewhere and whose columns fit is the finding
+  `stacked-fits` (`R-UI-174 a table whose stacked rows stand elsewhere, shown so although its columns fit, is found; …`).
 - Unit test: the table stacks where its least width exceeds its region's and not where it fits, measured again when its rows
   change, and a stacked table measures the longest name its rows show for their column of names, never narrower than their longest
   word, also a list in a block of a stacked list; a column of relative times holds the widest wording (`data-table.spec.ts`).
@@ -42614,6 +42618,21 @@ either form on every switch. **Cost:** the cards stand in the page's document at
 registry, 27 on the renders' installation), and the table's rows where the cards stand; a walk finds the control shown by `:visible`.
 
 **Applied in the spec:** R-UI-187, R-UI-174; Q-UI-830 amended.
+
+### Q-UI-2272 · A stacked row is one hover unit
+
+Status: **Decided by the development agent on 2026-12-17** after the owner's report of Q-UI-2271 ("so werden wie in dem Screenshot zusehen
+einzelne Zeilen hervorgehoben") — it stands until the owner objects. Built: [_list-screens.scss](../../web/src/styles/_list-screens.scss).
+
+Context: a row of a table fills each cell on hover (`tbody tr:hover > *`); a stacked row is a block whose cells stand a line each with
+gaps between them, so the block showed stripes of fill with bare gaps.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A stacked row fills the block (`tr`) and clears its cells (chosen) | One unit, padding and gaps included; every list that stacks; a row of a table unchanged | — |
+| (b) Fill the cells and close the gaps with margins | No rule on the row | The gaps are the block's spacing; every cell's margins would change its layout |
+
+**Choice:** (a). **Applied in the spec:** R-UI-174.
 
 ## What this does not cover
 
