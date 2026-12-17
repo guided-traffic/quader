@@ -618,6 +618,20 @@ func (l virtualLocals) HoldsVersion(ctx context.Context, m repository.Repository
 	return len(vs) > 0, err
 }
 
+// ShadowSpellings is the Spellings of the virtual engine (virtual.Options): the further paths of a package document that a remote
+// member's upstream may hold under another spelling of the name (formats.DocumentSpeller, ADR-701); none for a format without them.
+func ShadowSpellings(format, docPath string) []string {
+	sp := formats.RemoteCapabilities(formats.ID(format)).Spellings
+	if sp == nil {
+		return nil
+	}
+	var out []string
+	for _, p := range sp.DocumentSpellings(formats.Path{Path: docPath}) {
+		out = append(out, p.Path)
+	}
+	return out
+}
+
 // ShadowDocuments is the Documents of the virtual engine (virtual.Options) for the shadowing check of a configuration change
 // (R-REPO-048, Q-REPO-502), the same decision ShadowCheck makes for a publish: the format's package document of a name, or "" for a
 // format whose remote members answer by a name server; ok is false for a format with neither. find is nil for formats.Lookup.

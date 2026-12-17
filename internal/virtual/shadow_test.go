@@ -360,3 +360,60 @@ func TestNameServersAnswerTheCheckOfAFormatWithoutADocument(t *testing.T) {
 		}
 	})
 }
+
+// TestR_REPO_048_TheFurtherSpellingsOfADocumentAreReadAndProbed: a format whose upstream holds a package's document under one spelling of
+// the name (Cargo's index file of acme-core for the canonical acme_core, ADR-701) names the further paths; the check reads the stored
+// state of each and probes each until one is served. In memory, no data.
+func TestR_REPO_048_TheFurtherSpellingsOfADocumentAreReadAndProbed(t *testing.T) {
+	const doc, other = "ac/me/acme_core", "ac/me/acme-core"
+	check := func(t *testing.T, w *world) (virtual.ShadowOutcome, error) {
+		t.Helper()
+		r, err := virtual.New(virtual.Options{
+			Router: w.router, Decider: w.authz, Locals: w.rows, Remotes: w.remote,
+			Spellings: func(format, p string) []string {
+				if format != remote.Format || p != doc {
+					t.Errorf("spellings asked for %s %s", format, p)
+				}
+				return []string{other}
+			},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		idx, _ := w.authz.Begin(t.Context(), ciBot, qr("npm-local"), qr("npm-all"))
+		return r.ShadowCheck(t.Context(), virtual.Caller{Subject: ciBot, Index: idx}, local, "acme_core", doc)
+	}
+	t.Run("R-REPO-048 the upstream's document under the other spelling serves the name", func(t *testing.T) {
+		w := shadowWorld(t)
+		w.remote.SetPathProbe("npm-remote", other, virtual.ProbeResult{Outcome: virtual.Served})
+		out, err := check(t, w)
+		if err != nil || out.Proceed || out.Code != errs.CodeShadowsRemotePackage {
+			t.Fatalf("out %+v err %v", out, err)
+		}
+		if got := w.remote.Calls(); !slices.Equal(got, []string{
+			"state:npm-remote:" + doc, "state:npm-remote:" + other, "probe:npm-remote:" + doc, "probe:npm-remote:" + other,
+		}) {
+			t.Fatalf("calls %v, want both paths' state, then both probes", got)
+		}
+	})
+	t.Run("R-REPO-048 a document stored under the other spelling serves the name without a probe", func(t *testing.T) {
+		w := shadowWorld(t)
+		w.remote.SetPathState("npm-remote", other, virtual.EntryState{Stored: true})
+		out, err := check(t, w)
+		if err != nil || out.Proceed || w.remote.Count("probe:") != 0 {
+			t.Fatalf("out %+v err %v calls %v", out, err, w.remote.Calls())
+		}
+	})
+	t.Run("R-REPO-048 no spelling served proceeds; one undetermined is undetermined", func(t *testing.T) {
+		w := shadowWorld(t)
+		if out, err := check(t, w); err != nil || !out.Proceed || w.remote.Count("probe:") != 2 {
+			t.Fatalf("out %+v err %v calls %v", out, err, w.remote.Calls())
+		}
+		w = shadowWorld(t)
+		w.remote.SetPathProbe("npm-remote", other, virtual.ProbeResult{Outcome: virtual.Undetermined, RetryAfter: 7 * time.Second})
+		out, err := check(t, w)
+		if err != nil || out.Proceed || out.Code != errs.CodeShadowCheckUnavailable || out.RetryAfter != 7*time.Second {
+			t.Fatalf("out %+v err %v", out, err)
+		}
+	})
+}

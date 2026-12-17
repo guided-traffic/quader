@@ -38,24 +38,31 @@ func upstreamListing(l formats.VersionListing) packages.UpstreamListing {
 var _ proxy.DeletionHook = (*adapter)(nil)
 
 // DeletesVersions implements [proxy.DeletionHook]: the format names what the document took with it.
-func (a *adapter) DeletesVersions(path, variant string) bool {
-	if a.caps.Versions == nil {
-		return false
-	}
-	_, _, ok := a.caps.Versions.DeletedVersions(formats.Path{Path: path}, variant)
+func (a *adapter) DeletesVersions(path, variant string, stored bool) bool {
+	_, _, ok := a.deleted(path, variant, stored)
 	return ok
 }
 
 // DocumentDeleted implements [proxy.DeletionHook]: the upstream answered 404 or 410 for a document, and the held versions it took with it
 // (one version, or every version of its package) are marked as no longer offered (R-REPO-079).
-func (a *adapter) DocumentDeleted(ctx context.Context, tx meta.Tx, path, variant string) error {
-	if a.caps.Versions == nil {
-		return nil
-	}
-	pkg, version, ok := a.caps.Versions.DeletedVersions(formats.Path{Path: path}, variant)
+func (a *adapter) DocumentDeleted(ctx context.Context, tx meta.Tx, path, variant string, stored bool) error {
+	pkg, version, ok := a.deleted(path, variant, stored)
 	if !ok {
 		return nil
 	}
 	_, err := packages.RecordUpstreamDeleted(ctx, tx, a.ref.ID, pkg, version)
 	return err
+}
+
+// deleted asks the format what a deleted document took with it: a document the cache held asks [formats.StoredDeletion] where the format
+// has one (Q-REPO-661), any other its [formats.VersionLister].
+func (a *adapter) deleted(path, variant string, stored bool) (string, string, bool) {
+	p := formats.Path{Path: path}
+	if stored && a.caps.StoredDeletion != nil {
+		return a.caps.StoredDeletion.DeletedStoredVersions(p, variant)
+	}
+	if a.caps.Versions == nil {
+		return "", "", false
+	}
+	return a.caps.Versions.DeletedVersions(p, variant)
 }

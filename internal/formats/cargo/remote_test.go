@@ -5,6 +5,7 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -93,29 +94,45 @@ func TestR_CARGO_015_ACrateIsAddressedByTheUpstreamsDl(t *testing.T) {
 	})
 }
 
-// TestR_CARGO_016_AnUpstreamsIndexFileIsReadWhole: a fetched index file is kept only when every line is one of the crate, with a version
-// and a SHA-256 as its cksum: one broken line answers 502 for the whole file, so the stored file stays. Unit, files of a few hundred
-// bytes.
-func TestR_CARGO_016_AnUpstreamsIndexFileIsReadWhole(t *testing.T) {
+// TestR_CARGO_016_AnUnreadableLineCostsOnlyItsVersion: a fetched index file keeps every line that is one of the crate, with a version
+// and a SHA-256 as its cksum; a line that is not is left out alone, and only a file of which no line is read answers 502, so the stored
+// file stays. Unit, files of a few hundred bytes.
+func TestR_CARGO_016_AnUnreadableLineCostsOnlyItsVersion(t *testing.T) {
 	good := cargotest.Line(kitCrate, kitKept, kitCrateFile(kitKept), false)
+	with := func(bad []byte) []byte { return append(append([]byte{}, bad...), good...) }
 	for _, c := range []struct {
 		name string
 		doc  []byte
+		want []string // the versions read; nil with a 502
 		ok   bool
 	}{
-		{"two lines", append(append([]byte{}, good...), cargotest.Line("Kit-Core", kitRefused, kitCrateFile(kitRefused), true)...), true},
-		{"no line", nil, true},
-		{"a line of another crate", cargotest.Line("kit-other", "1.0.0", kitCrateFile("1.0.0"), false), false},
-		{"the other spelling", cargotest.Line("kit_core", "1.0.0", kitCrateFile("1.0.0"), false), false},
-		{"no version", bytes.Replace(good, []byte(`"1.2.0"`), []byte(`"1.2"`), 1), false},
-		{"no SHA-256", bytes.Replace(good, []byte(`"cksum":"`), []byte(`"cksum":"x`), 1), false},
-		{"no JSON", append(append([]byte{}, good...), []byte("<html>\n")...), false},
+		{
+			"two lines", append(append([]byte{}, good...), cargotest.Line("Kit-Core", kitRefused, kitCrateFile(kitRefused), true)...),
+			[]string{kitKept, kitRefused},
+			true,
+		},
+		{"no line", nil, nil, true},
+		{"a line of another crate", with(cargotest.Line("kit-other", "1.0.0", kitCrateFile("1.0.0"), false)), []string{kitKept}, true},
+		{"the other spelling", with(cargotest.Line("kit_core", "1.0.0", kitCrateFile("1.0.0"), false)), []string{kitKept}, true},
+		{"no version", with(bytes.Replace(good, []byte(`"1.2.0"`), []byte(`"1.2"`), 1)), []string{kitKept}, true},
+		{"no SHA-256", with(bytes.Replace(good, []byte(`"cksum":"`), []byte(`"cksum":"x`), 1)), []string{kitKept}, true},
+		{"no JSON", append(append([]byte{}, good...), []byte("<html>\n")...), []string{kitKept}, true},
+		{"no line read", []byte("<html>\n<body>\n"), nil, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			_, err := remoteAdapter{}.PrepareFill(context.Background(), formats.RemoteContext{}, formats.Path{Path: names.IndexPath(kitCrate)}, "",
+			prep, err := remoteAdapter{}.PrepareFill(context.Background(), formats.RemoteContext{}, formats.Path{Path: names.IndexPath(kitCrate)}, "",
 				bytes.NewReader(c.doc), int64(len(c.doc)))
 			if e, _ := errs.As(err); c.ok != (err == nil) || err != nil && e.Kind != errs.UpstreamFailed {
 				t.Fatalf("PrepareFill: %v, want ok %v or a 502", err, c.ok)
+			}
+			var got []string
+			if fill, ok := prep.Data.(indexFill); ok {
+				for _, l := range fill.lines {
+					got = append(got, l.vers)
+				}
+			}
+			if !slices.Equal(got, c.want) {
+				t.Fatalf("versions read %v, want %v", got, c.want)
 			}
 		})
 	}
@@ -185,5 +202,29 @@ func TestR_CARGO_016_HeldLinesStayInTheIndexFile(t *testing.T) {
 	fill(false, now.Add(time.Minute), now)
 	if yanked() {
 		t.Fatal("the upstream's unyank is not recorded")
+	}
+}
+
+// TestR_REPO_079_AStoredIndexFilesDeletionMarksItsCrate: the upstream's 404 of an index file the remote had stored marks its crate in
+// every spelling, while a 404 of a file never stored marks only a name of one spelling, since Cargo asks the others too (Q-CARGO-46).
+// Unit, paths only.
+func TestR_REPO_079_AStoredIndexFilesDeletionMarksItsCrate(t *testing.T) {
+	for _, c := range []struct {
+		name         string
+		stored, left bool // what DeletedStoredVersions and DeletedVersions answer
+	}{
+		{"serde", true, true},
+		{"serde_json", true, false},
+		{"kit-core", true, false},
+	} {
+		p := formats.Path{Path: names.IndexPath(c.name)}
+		pkg, _, stored := remoteAdapter{}.DeletedStoredVersions(p, "")
+		_, _, left := remoteAdapter{}.DeletedVersions(p, "")
+		if stored != c.stored || left != c.left || pkg != names.Canonical(c.name) {
+			t.Fatalf("%s: stored %v %q, never stored %v; want %v, %v", c.name, stored, pkg, left, c.stored, c.left)
+		}
+	}
+	if _, _, ok := (remoteAdapter{}).DeletedStoredVersions(formats.Path{Path: UpstreamDiscoveryPath}, ""); ok {
+		t.Fatal("config.json's 404 marks a crate")
 	}
 }

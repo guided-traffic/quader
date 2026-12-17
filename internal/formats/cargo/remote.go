@@ -59,8 +59,9 @@ func remoteFacts(d *formats.Descriptor) {
 	d.ChecksumAlwaysVerified, d.VerifyAnnouncedDigests = true, true
 	// A HEAD of a .crate names one version without its bytes; an index file lists every version and is none (R-CARGO-018).
 	d.Probes = []formats.ProbeRoute{{Route: routeCrate, Method: http.MethodHead, What: "a HEAD of a crate file"}}
-	// The upstream catalogue: the lookup by exact name over the crate's index file (catalogue.go).
-	d.Catalogue = formats.CatalogueDeclaration{Lookup: true, NoSearch: noSearch, NoLevels: noLevels}
+	// The upstream catalogue: the lookup by exact name over the crate's index file, the search through the upstream's web API
+	// (catalogue.go).
+	d.Catalogue = formats.CatalogueDeclaration{Lookup: true, Search: true, NoLevels: noLevels}
 	d.VersionCanon = versionCanon{} // the canonical version of R-CARGO-005: delivery rules and the catalogue
 	// A version is one .crate (R-OPS-049).
 	d.DownloadUnit = formats.DownloadUnitVersion
@@ -76,9 +77,10 @@ func (f *Format) Remote() formats.RemoteAdapter { return remoteAdapter{} }
 type remoteAdapter struct{ formats.RemoteBase }
 
 var (
-	_ formats.RemoteAdapter = remoteAdapter{}
-	_ formats.Discoverer    = remoteAdapter{}
-	_ formats.VersionLister = remoteAdapter{}
+	_ formats.RemoteAdapter  = remoteAdapter{}
+	_ formats.Discoverer     = remoteAdapter{}
+	_ formats.VersionLister  = remoteAdapter{}
+	_ formats.StoredDeletion = remoteAdapter{}
 )
 
 // UpstreamRequest maps a stored path to its upstream request (R-CARGO-015): config.json and an index file below the upstream's URL,
@@ -176,8 +178,8 @@ func lineOf(doc []byte, found bool, name, v string) (upstreamLine, bool) {
 func (remoteAdapter) AcceptResponse(formats.Path, *http.Response) error { return nil }
 
 // PrepareFill reads a fetched document before it is stored (R-CARGO-015, R-CARGO-016): config.json must be a registry's configuration
-// (parseConfig), an index file one line of a version of the crate per line (readIndex). Anything else is 502 upstream_error, and the
-// stored document stays. The lines of an index file go to OnFill, which records a held version's yank (hooks_remote.go).
+// (parseConfig), an index file lines of versions of the crate, of which a line Quader cannot read is left out (readIndex). A file of no
+// line read and anything else is 502 upstream_error, and the stored document stays. The lines of an index file go to OnFill, which records a held version's yank (hooks_remote.go).
 func (remoteAdapter) PrepareFill(_ context.Context, _ formats.RemoteContext, p formats.Path, _ string, body io.ReaderAt, size int64) (formats.Prepared, error) {
 	lname, index := names.ParseIndexPath(p.Path)
 	if p.Path != UpstreamDiscoveryPath && !index {
@@ -299,12 +301,23 @@ func (remoteAdapter) ListedVersions(_ formats.Path, _ string, data any) (formats
 	return formats.VersionListing{Packages: []formats.ListedPackage{{Name: fill.canonical, Versions: vs}}}, true
 }
 
-// DeletedVersions implements [formats.VersionLister]: the upstream's 404 of an index file is the crate's deletion only where the name
-// has one spelling. A name with - or _ is asked in both spellings by Cargo, and the upstream holds one of them, so the absence of the
-// other says nothing (Q-CARGO-46).
+// DeletedVersions implements [formats.VersionLister]: the upstream's 404 of an index file the remote never stored is the crate's
+// deletion only where the name has one spelling. A name with - or _ is asked in both spellings by Cargo, and the upstream holds one of
+// them, so the absence of another says nothing; a stored file's 404 is DeletedStoredVersions' (Q-CARGO-46).
 func (remoteAdapter) DeletedVersions(p formats.Path, _ string) (string, string, bool) {
 	lname, ok := names.ParseIndexPath(p.Path)
 	if !ok || strings.ContainsAny(lname, "-_") {
+		return "", "", false
+	}
+	return names.Canonical(lname), "", true
+}
+
+// DeletedStoredVersions implements [formats.StoredDeletion]: the 404 of an index file the remote had stored is the crate's deletion,
+// whatever its spelling. The upstream answered for that spelling before, the one it serves of the name; Cargo's probe of another
+// spelling finds no stored file and goes to DeletedVersions (Q-CARGO-46).
+func (remoteAdapter) DeletedStoredVersions(p formats.Path, _ string) (string, string, bool) {
+	lname, ok := names.ParseIndexPath(p.Path)
+	if !ok {
 		return "", "", false
 	}
 	return names.Canonical(lname), "", true

@@ -5,7 +5,8 @@
 // fetched once from the address the upstream's dl names on a second host and checked against its line's cksum, an unknown crate's 404
 // remembered, an upstream failure answered 502, a version the upstream drops kept as a held line, a yank upstream recorded, a delivery
 // rule's held-back version left out, the search passed through once, an upstream with auth-required read with the remote's token,
-// checksumPolicy ignore refused, and the purge of a restore (R-BAK-008). The dl expansion, the reading of an index file, the held lines
+// checksumPolicy ignore refused, an unreadable line left out alone, the deletion of a crate with "_" marked, a mirror pass, the shadowing
+// check over the other spelling (catalogue_test.go), and the purge of a restore (R-BAK-008). The dl expansion, the reading of an index file, the held lines
 // of the data port, the catalogue and the probe are the unit tests' and the kit's (internal/formats/cargo). The stub runs in the test
 // process on TLS as index.crates.localhost, static.crates.localhost and crates.localhost; the replica reaches them through
 // app.Options.DialOverride, and the egress rules admit the loopback address the stub listens on, as an operator would. Crates of two

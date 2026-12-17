@@ -16,6 +16,15 @@ type VersionLister interface {
 	DeletedVersions(p Path, variant string) (pkg, version string, ok bool)
 }
 
+// StoredDeletion is an optional interface of a [VersionLister] whose package has more than one document name at the upstream, of which
+// the upstream serves one: Cargo asks every spelling of a crate's name, and a 404 for one it never served says nothing (formats/cargo.md
+// Q-CARGO-46). The 404 or 410 of a document the remote had stored, which the upstream answered for before, is the deletion of what it
+// named; the core asks DeletedStoredVersions in place of [VersionLister.DeletedVersions] for such a document (ADR-701). It is pure, as
+// DeletedVersions is. Register reads it off the adapter into RemoteCaps.StoredDeletion.
+type StoredDeletion interface {
+	DeletedStoredVersions(p Path, variant string) (pkg, version string, ok bool)
+}
+
 // VersionListing is what a stored document says of the versions its upstream offers ([VersionLister.ListedVersions]).
 type VersionListing struct {
 	// Packages are the packages the document names, each with the versions it names, as the format stores names and versions in its rows.

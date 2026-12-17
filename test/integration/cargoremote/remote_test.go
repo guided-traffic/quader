@@ -52,6 +52,7 @@ func TestR_CARGO_015_To_R_CARGO_017_ARemoteReadsASparseIndex(t *testing.T) {
 	secret := version("secret", "0.1.0")
 	e.stub.SetCrate("private", "secret", secret)
 	e.repo("cargo-private", "private", withToken)
+	publisher := catalogueRepos(e)
 	e.start()
 
 	t.Run("an index file twice is asked once, and the remote's config.json names the remote", func(t *testing.T) {
@@ -200,6 +201,8 @@ func TestR_CARGO_015_To_R_CARGO_017_ARemoteReadsASparseIndex(t *testing.T) {
 			t.Errorf("%d %.300s, want 422 not_applicable at /remote/integrity/checksumPolicy", a.Status, a.Body)
 		}
 	})
+
+	catalogueCases(t, e, publisher)
 
 	t.Run("the purge of a restore leaves nothing and the next request reads the upstream again", func(t *testing.T) {
 		e := e.at(t)

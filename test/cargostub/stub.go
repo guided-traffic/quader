@@ -56,6 +56,8 @@ type Version struct {
 	Yanked        bool
 	// Tampered serves bytes that differ from Body in their last byte, while the line states Body's digest.
 	Tampered bool
+	// Raw, when set, is the version's line as the index file serves it, "\n" included: a line no reader may take for valid.
+	Raw []byte
 }
 
 type registry struct {
@@ -246,8 +248,11 @@ func (s *Server) index(w http.ResponseWriter, r *http.Request, g *registry, rest
 	write(w, "text/plain", b)
 }
 
-// Line is a version's line of its index file: name, vers, deps, cksum, features and yanked, as crates.io writes them.
+// Line is a version's line of its index file: name, vers, deps, cksum, features and yanked, as crates.io writes them; Raw when set.
 func Line(v Version) []byte {
+	if v.Raw != nil {
+		return v.Raw
+	}
 	sum := sha256.Sum256(v.Body)
 	b, _ := json.Marshal(map[string]any{
 		"name": v.Name, "vers": v.Version, "deps": []any{}, "cksum": hex.EncodeToString(sum[:]), "features": map[string]any{},

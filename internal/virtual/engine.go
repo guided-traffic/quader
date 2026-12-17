@@ -43,6 +43,10 @@ type Options struct {
 	// Q-REPO-502): its canonical path, or "" for a format whose remote members are asked by Names; ok is false for a format with
 	// neither, whose names shadow nothing. Nil leaves every remote member of such a check unchecked.
 	Documents func(format, name string) (path string, ok bool)
+	// Spellings names the further paths at which a remote member's upstream may hold the package document of a format whose names
+	// have two spellings there (formats.DocumentSpeller, ADR-701): the shadowing check reads and probes each besides the canonical
+	// path. Nil, and an answer of none, asks the canonical path alone.
+	Spellings func(format, docPath string) []string
 	// Caches registers the merged-metadata cache (CacheMerged); nil keeps none.
 	Caches *cache.Registry
 	// CacheBytes is proxy.merged_metadata_cache_bytes; 0 turns the cache off.

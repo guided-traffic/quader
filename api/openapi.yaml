@@ -46978,7 +46978,8 @@ components:
             `ansible_api_root_expected`, `nuget_service_index_expected`, `nuget_service_index_incomplete`, `npm_registry_expected`,
             `oci_registry_expected`, `pypi_simple_index_expected`, `helm_index_expected`, `helm_index_unreadable`, `go_proxy_expected`,
             `go_proxy_private`, `maven_repository_expected`, `maven_probe_absent`, `conda_channel_page`, `conda_subdir_url`,
-            `conda_anaconda_terms`, `conda_channel_expected`.
+            `conda_anaconda_terms`, `conda_channel_expected`, `cargo_sparse_index_expected`, `cargo_git_index`,
+            `cargo_config_unreadable`.
         detail:
           type: [string, "null"]
         facts:
@@ -57078,7 +57079,7 @@ components:
           description: The deepest hit the upstream's search reaches; null when it says nothing.
         searchHint:
           type: [string, "null"]
-          enum: [dockerHub, dockerHubUnavailable, quay, ghcr, gitlab, ociRegistry, npmRegistry, npmNoSearch, nugetSearch, nugetNoSearch, galaxy, galaxyNoSearch, aptIndex, huggingFace, helmIndex, condaIndex, apkIndex, noSearch, null]
+          enum: [dockerHub, dockerHubUnavailable, quay, ghcr, gitlab, ociRegistry, npmRegistry, npmNoSearch, nugetSearch, nugetNoSearch, galaxy, galaxyNoSearch, aptIndex, huggingFace, helmIndex, condaIndex, apkIndex, cargoSearch, noSearch, null]
 
           description: |
             The code of the sentence the screen shows under the search field, in its own language (Q-CUR-166): what a person can type
@@ -57088,7 +57089,8 @@ components:
             `npmNoSearch` npm's; `nugetSearch` and `nugetNoSearch` NuGet's; `galaxy` and `galaxyNoSearch` Ansible Galaxy's; `aptIndex`
             Debian's; `huggingFace` the Hugging Face Hub's (formats/huggingface.md R-HF-015); `helmIndex` a Helm remote's index
             (formats/helm.md R-HELM-014); `condaIndex` a Conda remote's indexes (formats/conda.md R-CONDA-016); `apkIndex` an apk
-            remote's stored indexes (formats/alpine.md R-APK-017); `noSearch` an upstream without a search and without a hint of its own.
+            remote's stored indexes (formats/alpine.md R-APK-017); `cargoSearch` the web API a Cargo registry's config.json
+            names (formats/cargo.md R-CARGO-018); `noSearch` an upstream without a search and without a hint of its own.
             Null where the format names none.
 
         guide:

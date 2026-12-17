@@ -186,6 +186,9 @@ describe('A server text in the screen\'s language (R-UI-214)', () => {
       'go_proxy_private',
       'maven_repository_expected',
       'maven_probe_absent',
+      'cargo_sparse_index_expected',
+      'cargo_git_index',
+      'cargo_config_unreadable',
     ];
     const said = codes.filter((c) => reasonText(c) === general);
     expect(said).toEqual([]);

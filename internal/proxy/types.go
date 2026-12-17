@@ -514,9 +514,10 @@ type StoredDocument struct {
 
 // DeletionHook is the optional interface of an [Adapter] that learns of the upstream's 404 or 410 for a document, whether or not the
 // cache holds it (repositories-and-proxy.md R-REPO-079): the versions such a document took with it are marked as no longer offered.
+// stored says that the cache held the document, not yet gone: the upstream answered for this very path before (Q-REPO-661).
 // DeletesVersions answers without I/O, so that a 404 of a document that names no version costs no transaction; DocumentDeleted runs in
 // a transaction of the engine's own after the negative entry and the gone mark are recorded. An error is logged and changes no answer.
 type DeletionHook interface {
-	DeletesVersions(path, variant string) bool
-	DocumentDeleted(ctx context.Context, tx meta.Tx, path, variant string) error
+	DeletesVersions(path, variant string, stored bool) bool
+	DocumentDeleted(ctx context.Context, tx meta.Tx, path, variant string, stored bool) error
 }

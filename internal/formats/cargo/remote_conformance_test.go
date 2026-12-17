@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strconv"
+	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/cargo/cargotest"
@@ -86,10 +88,7 @@ func remoteConformance(fx *formattest.Fixture) {
 		{Name: "a dl of another scheme", Doc: []byte(`{"dl":"file:///etc/{crate}"}`)},
 		{Name: "an api that is no URL", Doc: []byte(`{"dl":"https://static.crates.io/crates","api":"crates.io"}`)},
 	}
-	fx.Catalogue = &formattest.CatalogueFixture{Cases: []formattest.CatalogueCase{{
-		Name: "a sparse index", Base: kitUpstream, Limit: 1, Package: kitCrate, Absent: "kit-absent", Malformed: "kit core",
-		Documents: map[string][]byte{index: kitRemote("1.0.0", kitKept, kitRefused).Docs[index]},
-	}}}
+	fx.Catalogue = catalogueFixture()
 	fx.Delivery = &formattest.DeliveryFixture{
 		Remote:   func() *formattest.MemRemote { return kitRemote(kitKept, kitRefused) },
 		Upstream: kitUpstream,
@@ -122,6 +121,34 @@ func remoteConformance(fx *formattest.Fixture) {
 		formattest.ContentCase{Name: "a remote's search, passed through", Path: pathCrates + "?q=kit", Remote: searched},
 		formattest.ContentCase{Name: "a remote's search from its rows", Path: pathCrates + "?q=kit", Remote: remote},
 	)
+}
+
+// catalogueFixture is check 22's cases (R-CARGO-018): crates.io's shape, whose config.json names an api on its own host that answers the
+// search page by page (Q-CARGO-51); a registry whose config.json names no api, which offers no search; and one whose api answers no search
+// route, which the engine turns off. Each looks the kit's crate up over its index file.
+func catalogueFixture() *formattest.CatalogueFixture {
+	index := names.IndexPath(kitCrate)
+	docs := func(config string) map[string][]byte {
+		return map[string][]byte{UpstreamDiscoveryPath: []byte(config), index: kitRemote("1.0.0", kitKept, kitRefused).Docs[index]}
+	}
+	hits := []string{
+		`{"name":"kit-core","max_version":"1.9.7","description":"The kit.","downloads":12}`,
+		`{"name":"kit_tools","max_version":"0.2.0","description":"The kit's tools."}`,
+		`{"name":"Kit","max_version":"3.0.0+build.1","description":null}`,
+	}
+	search := map[string]formattest.CannedAnswer{}
+	for n := 1; n <= len(hits); n++ {
+		body := `{"crates":[` + strings.Join(hits[:n], ",") + `],"meta":{"total":3}}`
+		search["https://kit.test/api/v1/crates?per_page="+strconv.Itoa(n)+"&q=kit"] = formattest.CannedAnswer{Body: []byte(body)}
+	}
+	lookup := formattest.CatalogueCase{Base: kitUpstream, Limit: 1, Package: kitCrate, Absent: "kit-absent", Malformed: "kit core"}
+	withAPI, noAPI, noRoute := lookup, lookup, lookup
+	withAPI.Name, withAPI.Search, withAPI.Answers = "crates.io's shape: the search on the api's host", "kit", search
+	withAPI.Documents = docs(string(kitConfig))
+	noAPI.Name, noAPI.Documents = "a sparse index without an api", docs(`{"dl":"https://index.kit.test/crates"}`)
+	noRoute.Name, noRoute.Search, noRoute.ExpectSearchUnavailable = "an api without the search route", "kit", true
+	noRoute.Documents = docs(string(kitConfig))
+	return &formattest.CatalogueFixture{Cases: []formattest.CatalogueCase{withAPI, noAPI, noRoute}}
 }
 
 // heldRow is the row a remote's fill writes for a version of the kit's crate.

@@ -957,7 +957,9 @@ and writes its row there.
    Where its upstream's documents say which versions it offers, the remote adapter implements `formats.VersionLister` in its
    `upstream_versions.go` (R-REPO-079): `ListedVersions` reads what its `PrepareFill` returned as `Prepared.Data` (return the parsed list
    there, not only the rows `OnFill` writes) and says `Partial` for a document of some versions, `Every` for one of every package and a
-   `Covers` where its list speaks for only some versions; `DeletedVersions` names what a document's 404 took with it. Kit check 24 then
+   `Covers` where its list speaks for only some versions; `DeletedVersions` names what a document's 404 took with it, and
+   `formats.StoredDeletion` what the 404 of a document the cache held took, where a 404 of one it never held says nothing (Cargo's
+   spellings, Q-REPO-661). Kit check 24 then
    holds the same `Delivery` fixture to it. A format whose upstream cannot say it implements nothing and says why on its spec page.
    Where a remote's screens show a state its fills write from an upstream's page (a yank, a deprecation), the remote adapter
    implements `formats.ViewRefresher` in its `view_refresh.go`: `ViewPages` names those pages of a package and, with a version, those of

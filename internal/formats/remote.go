@@ -437,6 +437,15 @@ type FolderDocument interface {
 	DocumentEntries(doc Path) (prefix string, ok bool)
 }
 
+// DocumentSpeller is the optional interface of a [RemoteAdapter] whose upstream holds a package's document at the path of one spelling of
+// its name, which a client finds by asking the spellings in turn: Cargo's index file of `acme-core`, whose canonical name `acme_core` names
+// another path (formats/cargo.md R-CARGO-004). The shadowing check of repositories-and-proxy.md R-REPO-048 reads the stored state of every
+// path DocumentSpellings names besides the canonical document, and probes each until one is served (ADR-701, Q-REPO-660). It returns
+// nothing for a document whose name has one spelling.
+type DocumentSpeller interface {
+	DocumentSpellings(doc Path) []Path
+}
+
 // RemoteCaps are the optional interfaces a format's remote adapter implements, as Register found them.
 // A field is nil for a capability the adapter does not have.
 type RemoteCaps struct {
@@ -485,6 +494,9 @@ type RemoteCaps struct {
 	// Folder names the package documents that are folders, whose stored entries below them count as the document in the shadowing
 	// check (ADR-581); nil for an adapter whose documents are stored at their own paths.
 	Folder FolderDocument
+	// Spellings names the further paths of a package document the upstream may hold under another spelling of the name, which the
+	// shadowing check reads and probes as well (ADR-701); nil for an adapter whose names have one spelling.
+	Spellings DocumentSpeller
 	// Signatures fetches a remote's signatures in the background (signatures.md R-SIG-026); nil for a format whose signatures come with
 	// what a client fetches anyway.
 	Signatures SignatureFetcher
@@ -507,6 +519,9 @@ type RemoteCaps struct {
 	// Versions reads which versions the upstream offers from the documents the remote fetches anyway, and which ones a document the
 	// upstream deleted took with it (repositories-and-proxy.md R-REPO-079); nil for a format whose upstream says neither.
 	Versions VersionLister
+	// StoredDeletion names what the 404 or 410 of a document the remote had stored took with it, where the 404 of a document it never
+	// stored says nothing (ADR-701); nil for an adapter whose VersionLister speaks for both.
+	StoredDeletion StoredDeletion
 	// Refresh names the documents a remote's screens show its upstream's state of a package from, which a screen's read renews past
 	// their period (repositories-and-proxy.md Q-REPO-625); nil for a format whose screens show no state its upstream changes.
 	Refresh ViewRefresher

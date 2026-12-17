@@ -662,6 +662,7 @@ func CapabilitiesOf(f Format) Capabilities {
 		c.Remote.DocumentNamed, _ = ra.(DocumentNamedArtifacts)
 		c.Remote.Names, _ = ra.(NameServer)
 		c.Remote.Folder, _ = ra.(FolderDocument)
+		c.Remote.Spellings, _ = ra.(DocumentSpeller)
 		c.Remote.Signatures, _ = ra.(SignatureFetcher)
 		c.Remote.Catalogue, _ = ra.(Catalogue)
 		c.Remote.VersionProbe, _ = ra.(VersionProber)
@@ -670,6 +671,7 @@ func CapabilitiesOf(f Format) Capabilities {
 		c.Remote.Verify, _ = ra.(ProbeVerifier)
 		c.Remote.Rows, _ = ra.(DocumentRowsDropper)
 		c.Remote.Versions, _ = ra.(VersionLister)
+		c.Remote.StoredDeletion, _ = ra.(StoredDeletion)
 		c.Remote.Refresh, _ = ra.(ViewRefresher)
 	}
 	return c

@@ -14473,6 +14473,46 @@ field without the help R-CUR-029 requires).
 **Spec:** [architecture.md](spec/architecture.md) Q-ARCH-1337; [remote-curation.md](spec/remote-curation.md) R-CUR-029;
 [formats/cargo.md](spec/formats/cargo.md) Q-CARGO-48.
 
+### ADR-701 · The format contract gains the spellings of a package document, the deletion of a stored document and Cargo's search hint
+
+**Status:** Decided by the development agent on 2026-12-17 (package CARGO-6), building
+[Q-CARGO-46](spec/formats/cargo.md#q-cargo-46--an-index-files-404-is-a-deletion-where-the-remote-stored-that-spellings-file-or-the-name-has-one-spelling),
+[Q-CARGO-51](spec/formats/cargo.md#q-cargo-51--the-catalogue-searches-through-the-upstreams-api-within-its-first-100-hits) and
+[Q-CARGO-52](spec/formats/cargo.md#q-cargo-52--the-shadowing-check-also-reads-the-spelling-of-a-name-with-every-_-written--)
+([Q-ARCH-1338](spec/architecture.md#q-arch-1338--the-contract-gains-a-documents-spellings-a-stored-documents-deletion-and-the-search-hint-cargosearch-as-additions)).
+An addition: `ContractVersion` stays 27.
+
+**Context.** A Cargo upstream serves a crate's index file under the one spelling the crate was published with, while Quader keys a
+crate by its canonical name, which folds `-` and `_`. The shadowing check read one path, the canonical document, and missed `acme-core`
+for `acme_core`; the upstream's 404 said nothing of a crate with `-` or `_`, since Cargo asks every spelling. Cargo's catalogue searches
+through the upstream's web API and needs a hint the screen words.
+
+**Decision.**
+
+- The optional interface `DocumentSpeller` on a remote adapter, read into `RemoteCaps.Spellings`: `DocumentSpellings(doc)` names the
+  further paths of a package document. The shadowing check (`virtual.Options.Spellings`, `formathost.ShadowSpellings`) reads each path's
+  stored entry and probes them in order; the first served decides
+  ([Q-REPO-660](spec/repositories-and-proxy.md#q-repo-660--the-shadowing-check-reads-every-spelling-of-the-package-document-the-format-names)).
+- The optional interface `StoredDeletion` beside `VersionLister`, read into `RemoteCaps.StoredDeletion`:
+  `DeletedStoredVersions(p, variant)` answers the upstream's 404 or 410 of a document the cache held. The engine's
+  `proxy.DeletionHook` gains the argument `stored` (`DeletesVersions(path, variant, stored)`,
+  `DocumentDeleted(ctx, tx, path, variant, stored)`), set from the fetch's stored entry not yet gone
+  ([Q-REPO-661](spec/repositories-and-proxy.md#q-repo-661--a-stored-documents-404-is-asked-of-the-format-apart)).
+- The search hint `cargoSearch` appended to `discover.SearchHints`, before `noSearch`; the API's enum and the screen's words in English
+  and German.
+- `internal/formats/testdata/contract.txt` records the additions.
+
+**Consequences.** Cargo implements all three; no other format changes, and an adapter without the interfaces behaves as before. A
+format whose names have several spellings at its upstream can name them for the check and the deletion the same way.
+
+**Alternatives considered.** `PackageDocumentPath` returning several paths, and `DeletedVersions` taking `stored`: every format's adapter
+would change for one format, and the contract would rise to 28. A `NameServer` for Cargo: it answers from index rows, which a remote has
+only of crates it fetched.
+
+**Spec:** [architecture.md](spec/architecture.md) R-ARCH-008; [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-048,
+R-REPO-079; [remote-curation.md](spec/remote-curation.md) Q-CUR-166; [formats/cargo.md](spec/formats/cargo.md) R-CARGO-016,
+R-CARGO-018.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -15020,10 +15060,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-366 questions on [spec/architecture.md](spec/architecture.md).
+367 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 366 questions</summary>
+<summary>Q-ARCH: 367 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15392,6 +15432,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1335](spec/architecture.md#q-arch-1335--a-format-verifies-the-upstream-tests-answer-with-its-settings-in-a-stage-of-its-own) | A format verifies the upstream test's answer with its settings in a stage of its own | Decided by the development agent on 2026-12-17 (package APK-4) | (a) An optional interface `ProbeVerifier` with its bound and its verdict; the catalog entry carries both, so the test asks the catalog as it asks for the hint | [ADR-695](#adr-695--a-format-verifies-the-upstream-tests-answer-with-its-settings) |
 | [Q-ARCH-1336](spec/architecture.md#q-arch-1336--a-route-names-the-authorization-scheme-it-reads-in-one-field) | A route names the authorization scheme it reads in one field | Decided by the development agent on 2026-12-17 (CARGO-1) | (a) `AuthScheme AuthScheme`, a string type with the values none, `token` and `bare`; Register refuses another; the dispatcher answers the stage the scheme of the route it matched | [ADR-693](#adr-693--a-route-names-the-authorization-scheme-it-reads-and-the-format-contract-rises-to-27) |
 | [Q-ARCH-1337](spec/architecture.md#q-arch-1337--the-name-guides-gain-cargo-an-addition-to-the-frozen-contract) | The name guides gain `cargo`, an addition to the frozen contract | Decided by the development agent on 2026-12-17 (package CARGO-5) | (a), recorded as [ADR-700](#adr-700--the-name-guides-gain-cargo). | [ADR-475](#adr-475--a-lookup-refuses-a-name-of-no-shape-and-the-catalogue-names-a-guide-and-the-sites-search), [ADR-700](#adr-700--the-name-guides-gain-cargo) |
+| [Q-ARCH-1338](spec/architecture.md#q-arch-1338--the-contract-gains-a-documents-spellings-a-stored-documents-deletion-and-the-search-hint-cargosearch-as-additions) | The contract gains a document's spellings, a stored document's deletion and the search hint `cargoSearch`, as additions | Decided by the development agent on 2026-12-17 (package CARGO-6) | (a) Two optional interfaces and one list value, added; `ContractVersion` stays 27 | [ADR-701](#adr-701--the-format-contract-gains-the-spellings-of-a-package-document-the-deletion-of-a-stored-document-and-cargos-search-hint) |
 | [Q-ARCH-1342](spec/architecture.md#q-arch-1342--register-refuses-a-format-whose-remote-cannot-answer-the-shadowing-check) | Register refuses a format whose remote cannot answer the shadowing check | Decided by the development agent on 2026-12-17 | (a) `Register` refuses a format with package names, `NoPackageDocument` and the classes `remote` and `virtual` whose remote adapter does not implement `NameServer`, with a message naming what is missing | [ADR-699](#adr-699--register-refuses-a-format-whose-remote-cannot-answer-the-shadowing-check) |
 
 </details>
@@ -16354,10 +16395,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CARGO
 
-49 questions on [spec/formats/cargo.md](spec/formats/cargo.md).
+53 questions on [spec/formats/cargo.md](spec/formats/cargo.md).
 
 <details>
-<summary>Q-CARGO: 49 questions</summary>
+<summary>Q-CARGO: 53 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16406,10 +16447,14 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CARGO-43](spec/formats/cargo.md#q-cargo-43--a-crate-is-attested-under-its-canonical-name-and-its-version-as-published) | A `.crate` is attested under its canonical name and its version as published | Decided by the development agent on 2026-12-17 | (a) The canonical name and the version as published, the package row's | — |
 | [Q-CARGO-44](spec/formats/cargo.md#q-cargo-44--a-route-has-one-kind-in-every-class-the-index-file-metadata-the-search-volatile) | A route has one kind in every class: the index file `Metadata`, the search `Volatile` | Decided by the development agent on 2026-12-17 (CARGO-5) | (a) `Metadata` and `Volatile` for every class, as NuGet's routes do | — |
 | [Q-CARGO-45](spec/formats/cargo.md#q-cargo-45--the-crates-address-is-expanded-from-dl-when-it-is-fetched) | The `.crate`'s address is expanded from `dl` when it is fetched | Decided by the development agent on 2026-12-17 (CARGO-5) | (a) `UpstreamRequest` expands the discovery document's `dl` with the name and version of the path; the line's `cksum` read from the stored index file only when the template names `{sha256-checksum}` | — |
-| [Q-CARGO-46](spec/formats/cargo.md#q-cargo-46--an-index-files-404-is-a-deletion-only-for-a-name-without---and-_) | An index file's `404` is a deletion only for a name without `-` and `_` | Decided by the development agent on 2026-12-17 (CARGO-5) | (a) A `404` marks the crate's held versions only when its name has neither `-` nor `_`, the one spelling that names the canonical name alone | — |
+| [Q-CARGO-46](spec/formats/cargo.md#q-cargo-46--an-index-files-404-is-a-deletion-where-the-remote-stored-that-spellings-file-or-the-name-has-one-spelling) | An index file's `404` is a deletion where the remote stored that spelling's file, or the name has one spelling | Decided by the development agent on 2026-12-17 (CARGO-5; option (c) by the owner's order of 2026-12-17 to close the gap of option (a), CARGO-6) | (c) (a), and a `404` of an index file the remote had stored marks the crate in any spelling (`StoredDeletion`, Q-REPO-661) | [ADR-701](#adr-701--the-format-contract-gains-the-spellings-of-a-package-document-the-deletion-of-a-stored-document-and-cargos-search-hint) |
 | [Q-CARGO-47](spec/formats/cargo.md#q-cargo-47--a-fill-writes-the-version-row-from-its-line-and-an-upstreams-change-of-a-held-line-is-recorded-without-an-event) | A fill writes the version row from its line, and an upstream's change of a held line is recorded without an event | Decided by the development agent on 2026-12-17 (CARGO-5) | (a) The `.crate`'s fill writes the version row from the line it was checked against (name, version, `rust_version`, `links`, the line); a later fill of the index file writes a changed line and its `yanked` onto the held rows and raises the revision | — |
 | [Q-CARGO-48](spec/formats/cargo.md#q-cargo-48--a-remotes-catalogue-looks-a-crate-up-by-its-name-and-names-the-guide-cargo) | A remote's catalogue looks a crate up by its name and names the guide `cargo` | Decided by the development agent on 2026-12-17 (CARGO-5) | (a) The lookup by exact name now, search `none` with a new guide `cargo`; the search with CARGO-6 | [ADR-700](#adr-700--the-name-guides-gain-cargo) |
-| [Q-CARGO-49](spec/formats/cargo.md#q-cargo-49--an-upstreams-index-file-is-read-whole-or-refused-whole) | An upstream's index file is read whole or refused whole | Decided by the development agent on 2026-12-17 (CARGO-5) | (a) One line Quader cannot read (no JSON, another crate's name, no SemVer `vers`, no `cksum` of 64 hexadecimal digits) refuses the file with `502`; a stored file stays | — |
+| [Q-CARGO-49](spec/formats/cargo.md#q-cargo-49--an-unreadable-line-of-an-upstreams-index-file-is-left-out-alone) | An unreadable line of an upstream's index file is left out, alone | Decided by the development agent on 2026-12-17 (CARGO-5; option (b) by the owner's order of 2026-12-17 to close the gap of option (a), CARGO-6) | (b) The line is left out of the served file and of the lines a fill records; the others are served; a file of no line read stays `502` | — |
+| [Q-CARGO-50](spec/formats/cargo.md#q-cargo-50--the-hint-names-a-web-page-a-git-index-and-an-unreadable-answer-a-401-is-the-stage-credentials) | The hint names a web page, a git index and an unreadable answer; a `401` is the stage Credential's | Decided by the development agent on 2026-12-17 (CARGO-6) | (a) Three hints: a web page, a git index's address, a success that is no `config.json` | — |
+| [Q-CARGO-51](spec/formats/cargo.md#q-cargo-51--the-catalogue-searches-through-the-upstreams-api-within-its-first-100-hits) | The catalogue searches through the upstream's `api` within its first 100 hits | Decided by the development agent on 2026-12-17 (CARGO-6) | (a) `per_page` alone, the first 100 hits, `Truncated` past them; a hit by its canonical name with `max_version`, the description and the downloads; the hint `cargoSearch` | [ADR-701](#adr-701--the-format-contract-gains-the-spellings-of-a-package-document-the-deletion-of-a-stored-document-and-cargos-search-hint) |
+| [Q-CARGO-52](spec/formats/cargo.md#q-cargo-52--the-shadowing-check-also-reads-the-spelling-of-a-name-with-every-_-written--) | The shadowing check also reads the spelling of a name with every `_` written `-` | Decided by the development agent on 2026-12-17 (CARGO-6) | (a) The format names the further spelling with every `_` written `-` (`DocumentSpeller`, Q-REPO-660); the check reads and probes both | [ADR-701](#adr-701--the-format-contract-gains-the-spellings-of-a-package-document-the-deletion-of-a-stored-document-and-cargos-search-hint) |
+| [Q-CARGO-53](spec/formats/cargo.md#q-cargo-53--a-mirror-pass-names-crates-by-the-includes-literal-names-and-plans-every-listed-version) | A mirror pass names crates by the include's literal names and plans every listed version | Decided by the development agent on 2026-12-17 (CARGO-6) | (a) Method `names` only: the literal names of the include patterns, canonical, admitted by the scope; a plan of every version the index file lists, yanked ones included, newest first | — |
 
 </details>
 
@@ -16724,7 +16769,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-163](spec/remote-curation.md#q-cur-163--the-background-engine-of-the-role-api-shares-the-caches-of-its-read-only-view) | The background engine of the role api shares the caches of its read-only view | Decided by the development agent on 2026-11-24 | (a) The engine takes the view (`proxy.Options.View`) and reads the state and the negative L1 through the view's two caches | — |
 | [Q-CUR-164](spec/remote-curation.md#q-cur-164--the-catalogue-keeps-a-page-that-found-nothing-only-when-it-asked-the-upstream) | The catalogue keeps a page that found nothing only when it asked the upstream | Decided by the development agent on 2026-11-24 | (a) A page that found nothing is kept only when a request of the call reached the network; the engine sees it in the budget's `Spend`, which the lent upstream calls before every request | — |
 | [Q-CUR-165](spec/remote-curation.md#q-cur-165--a-level-the-upstream-does-not-have-says-so-with-the-formats-naming-rule-and-one-suggestion-built-from-it) | A level the upstream does not have says so, with the format's naming rule and one suggestion built from it | Decided by the development agent on 2026-11-24 | 1 (a), 2 as stated, 3 (a), 4 (a). | [ADR-277](#adr-277--a-remote-repository-can-be-curated-delivery-rules-in-two-modes-an-upstream-catalogue-downloads-ahead-and-their-queue-requests-with-examination) |
-| [Q-CUR-166](spec/remote-curation.md#q-cur-166--the-hint-under-the-upstream-search-is-a-code-the-screen-says-in-its-language) | The hint under the upstream search is a code the screen says in its language | Decided by the development agent on 2026-11-24 | (a) A code: `discover.CatalogueCaps.SearchHint` from a closed list in the leaf (`discover.SearchHints`), one per upstream whose hint differs; `UnavailableError.Hint` for a search the engine turns off; the API's `searchHint` enum replaces `searchNote` and `searchReason`; the screen writes the sentence per code with `$localize` | [ADR-277](#adr-277--a-remote-repository-can-be-curated-delivery-rules-in-two-modes-an-upstream-catalogue-downloads-ahead-and-their-queue-requests-with-examination), [ADR-360](#adr-360--the-upstream-search-of-a-hugging-face-remote-has-a-hint-of-its-own), [ADR-453](#adr-453--the-upstream-search-of-a-helm-remote-has-a-hint-of-its-own), [ADR-475](#adr-475--a-lookup-refuses-a-name-of-no-shape-and-the-catalogue-names-a-guide-and-the-sites-search), [ADR-694](#adr-694--the-upstream-search-of-a-conda-remote-has-a-hint-of-its-own), [ADR-697](#adr-697--the-upstream-search-of-an-apk-remote-has-a-hint-of-its-own) |
+| [Q-CUR-166](spec/remote-curation.md#q-cur-166--the-hint-under-the-upstream-search-is-a-code-the-screen-says-in-its-language) | The hint under the upstream search is a code the screen says in its language | Decided by the development agent on 2026-11-24 | (a) A code: `discover.CatalogueCaps.SearchHint` from a closed list in the leaf (`discover.SearchHints`), one per upstream whose hint differs; `UnavailableError.Hint` for a search the engine turns off; the API's `searchHint` enum replaces `searchNote` and `searchReason`; the screen writes the sentence per code with `$localize` | [ADR-277](#adr-277--a-remote-repository-can-be-curated-delivery-rules-in-two-modes-an-upstream-catalogue-downloads-ahead-and-their-queue-requests-with-examination), [ADR-360](#adr-360--the-upstream-search-of-a-hugging-face-remote-has-a-hint-of-its-own), [ADR-453](#adr-453--the-upstream-search-of-a-helm-remote-has-a-hint-of-its-own), [ADR-475](#adr-475--a-lookup-refuses-a-name-of-no-shape-and-the-catalogue-names-a-guide-and-the-sites-search), [ADR-694](#adr-694--the-upstream-search-of-a-conda-remote-has-a-hint-of-its-own), [ADR-697](#adr-697--the-upstream-search-of-an-apk-remote-has-a-hint-of-its-own), [ADR-701](#adr-701--the-format-contract-gains-the-spellings-of-a-package-document-the-deletion-of-a-stored-document-and-cargos-search-hint) |
 | [Q-CUR-167](spec/remote-curation.md#q-cur-167--a-bulks-expansion-reaches-the-hosts-the-catalogue-reaches-a-rows-fetch-reaches-no-more) | A bulk's expansion reaches the hosts the catalogue reaches; a row's fetch reaches no more | Decided by the development agent on 2026-11-24 | (a) The expansion's upstream reaches the hosts of `catalogueHosts` (the mirror's hosts and the preset's catalogue hosts), as hosts without a credential; a row's run keeps the mirror's hosts | — |
 | [Q-CUR-168](spec/remote-curation.md#q-cur-168--the-tab-downloads-lists-the-repositorys-bulks-over-its-rows-a-failed-one-says-what-failed-and-starts-again) | The tab Downloads lists the repository's bulks over its rows; a failed one says what failed and starts again | Decided by the development agent on 2026-11-24 | (a) `GET download-bulks` lists a repository's bulks newest first; the tab shows them in a table over its rows (five and **Load more**), with the state, the counters, the failure in words and one action; the notice of a start says that the bulk reads the versions first and leads to the bulk | — |
 | [Q-CUR-169](spec/remote-curation.md#q-cur-169--a-download-failure-is-said-in-the-screens-language-from-its-code-the-servers-english-sentence-folds-under-it) | A download failure is said in the screen's language from its code; the server's English sentence folds under it | Decided by the development agent on 2026-11-24 | (a) The screen writes the sentence from `code` and the members with `$localize`; a code it does not know reads as its class's sentence; the failure gains `target` (the address the upstream named and Quader refused, without its query); a bulk's bounds get a code each and a bulk without a planner `catalogue_unavailable`; `detail` stays the API's English sentence and folds under **Technical details** | — |
@@ -18692,10 +18737,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-336 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+338 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 336 questions</summary>
+<summary>Q-REPO: 338 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19035,6 +19080,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-657](spec/repositories-and-proxy.md#q-repo-657--the-shared-index-frame-is-code-in-one-package-each-format-keeps-its-units-in-a-table-of-its-own) | The shared index frame is code in one package; each format keeps its units in a table of its own | Decided by the development agent on 2026-12-17 (package APK-3) | (a) The frame in a domain package `internal/formatdata/indexjob` (the key, the arguments, the reindex's upgrade, the raise in the pre-commit step, the states, the wait, the snapshot, the publication and its outcome); each format keeps its unit table with the shared columns and its statements | — |
 | [Q-REPO-658](spec/repositories-and-proxy.md#q-repo-658--the-kind-rsa-names-its-keys-by-their-repository-and-fingerprints-them-by-the-public-key) | The kind rsa names its keys by their repository and fingerprints them by the public key | Decided by the development agent on 2026-12-17 (package APK-3) | (a) The fingerprint the SHA-256 of the `SubjectPublicKeyInfo` (lower-case hexadecimal, what `openssl pkey -pubin -outform DER \| sha256sum` prints of the key file); the name `<repository key>-<8 hex digits of the key id>.rsa.pub`; the kind handed the repository (`Owner`), from which the OpenPGP kind makes its user id; an encrypted PKCS#8 import of PBES2 with PBKDF2 (at most 1,000,000 iterations) and AES-CBC | — |
 | [Q-REPO-659](spec/repositories-and-proxy.md#q-repo-659--a-formats-own-stage-of-the-upstream-test-reads-the-whole-answer-with-the-formats-settings) | A format's own stage of the upstream test reads the whole answer with the format's settings | Decided by the development agent on 2026-12-17 (package APK-4) | (a) A stage `signature` after Format, only for a format that declares a verifier: the one probe's body is read up to the format's bound, and the format judges it with its member of the saved document or the unsaved section | — |
+| [Q-REPO-660](spec/repositories-and-proxy.md#q-repo-660--the-shadowing-check-reads-every-spelling-of-the-package-document-the-format-names) | The shadowing check reads every spelling of the package document the format names | Decided by the development agent on 2026-12-17 (package CARGO-6) | (a) The format names further paths (`DocumentSpeller`); steps 1 and 2 read each, step 5 probes them in order until one is served | [ADR-701](#adr-701--the-format-contract-gains-the-spellings-of-a-package-document-the-deletion-of-a-stored-document-and-cargos-search-hint) |
+| [Q-REPO-661](spec/repositories-and-proxy.md#q-repo-661--a-stored-documents-404-is-asked-of-the-format-apart) | A stored document's 404 is asked of the format apart | Decided by the development agent on 2026-12-17 (package CARGO-6, by the owner's order of 2026-12-17 to close Cargo's gap of a crate with `-` or `_` deleted upstream) | (a) The engine hands its deletion hook `stored`; a format's optional `StoredDeletion` answers a stored document's 404, its `VersionLister` every other | [ADR-701](#adr-701--the-format-contract-gains-the-spellings-of-a-package-document-the-deletion-of-a-stored-document-and-cargos-search-hint) |
 
 </details>
 

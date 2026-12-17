@@ -38,36 +38,53 @@ type indexFill struct {
 	lines            []upstreamLine
 }
 
-// readIndex reads an upstream's index file of the lower-case name lname (R-CARGO-016, Q-CARGO-49): every line that is not blank must be
-// a line of that crate, the name in any case, a version of R-CARGO-005 and a cksum of 64 hexadecimal digits, as Cargo needs every line
-// it reads to be. One line that is not is 502 upstream_error for the whole file, and the stored file stays. A file of no line is read as
-// none.
+// readIndex reads an upstream's index file of the lower-case name lname (R-CARGO-016, Q-CARGO-49): a line is read when it is one of
+// that crate, the name in any case, a version of R-CARGO-005 and a cksum of 64 hexadecimal digits, as Cargo needs every line it reads
+// to be. A line that is not is left out, alone: the crate's other versions stay served, and Cargo, which skips a line it cannot parse,
+// resolves as it would against the upstream. A file of which no line is read is no index file, 502 upstream_error, and the stored file
+// stays. A file of no line is read as none.
 func readIndex(doc []byte, lname string) ([]upstreamLine, error) {
 	var out []upstreamLine
+	why, first := "", 0
 	for i, raw := range bytes.Split(doc, []byte("\n")) {
 		if len(bytes.TrimSpace(raw)) == 0 {
 			continue
 		}
-		l, err := index.ParseLine(raw)
-		if err != nil {
-			return nil, notAnIndex(names.IndexPath(lname), lineNumber(i)+" is no line of the Book's index format")
+		l, bad := readLine(raw, lname)
+		if bad != "" {
+			if why == "" {
+				why, first = bad, i
+			}
+			continue
 		}
-		if strings.ToLower(l.Name) != lname || names.Valid(l.Name) != nil {
-			return nil, notAnIndex(names.IndexPath(lname), lineNumber(i)+" names another crate")
-		}
-		v, err := semver.Parse(l.Vers)
-		if err != nil {
-			return nil, notAnIndex(names.IndexPath(lname), lineNumber(i)+" names no version")
-		}
-		var sum [32]byte
-		if n, err := hex.Decode(sum[:], []byte(l.Cksum)); err != nil || n != len(sum) || len(l.Cksum) != 2*len(sum) {
-			return nil, notAnIndex(names.IndexPath(lname), lineNumber(i)+" has no SHA-256 as its cksum")
-		}
-		out = append(out, upstreamLine{
-			raw: append(bytes.Clone(raw), '\n'), name: l.Name, vers: l.Vers, versionCanon: v.Canon(), cksum: sum, yanked: l.Yanked,
-		})
+		out = append(out, l)
+	}
+	if len(out) == 0 && why != "" {
+		return nil, notAnIndex(names.IndexPath(lname), lineNumber(first)+" "+why)
 	}
 	return out, nil
+}
+
+// readLine reads one line of the index file of lname, or says why it is no line of that crate.
+func readLine(raw []byte, lname string) (upstreamLine, string) {
+	l, err := index.ParseLine(raw)
+	if err != nil {
+		return upstreamLine{}, "is no line of the Book's index format"
+	}
+	if strings.ToLower(l.Name) != lname || names.Valid(l.Name) != nil {
+		return upstreamLine{}, "names another crate"
+	}
+	v, err := semver.Parse(l.Vers)
+	if err != nil {
+		return upstreamLine{}, "names no version"
+	}
+	var sum [32]byte
+	if n, err := hex.Decode(sum[:], []byte(l.Cksum)); err != nil || n != len(sum) || len(l.Cksum) != 2*len(sum) {
+		return upstreamLine{}, "has no SHA-256 as its cksum"
+	}
+	return upstreamLine{
+		raw: append(bytes.Clone(raw), '\n'), name: l.Name, vers: l.Vers, versionCanon: v.Canon(), cksum: sum, yanked: l.Yanked,
+	}, ""
 }
 
 // handleRemoteIndex is GET and HEAD of a remote's `<dir>/<lname>` (R-CARGO-015, R-CARGO-016): the stored upstream file (fresh,

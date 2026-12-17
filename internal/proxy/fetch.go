@@ -729,20 +729,20 @@ func (f *fetcher) notFound(ctx context.Context, resp *http.Response) flightResul
 		}
 	}
 	if rq.Kind == Metadata {
-		e.versionsDeleted(ctx, rq)
+		e.versionsDeleted(ctx, rq, f.haveStored)
 	}
 	return flightResult{negative: true, status: resp.StatusCode}
 }
 
 // versionsDeleted hands the upstream's 404 or 410 for a document to the adapter's [DeletionHook], which marks the versions the document
-// took with it as no longer offered (R-REPO-079). The mark is a fact for the screens: a failure to record it is logged and changes neither
-// the answer nor the negative entry.
-func (e *Engine) versionsDeleted(ctx context.Context, rq Request) {
+// took with it as no longer offered (R-REPO-079); stored says that the cache held the document (Q-REPO-661). The mark is a fact for the
+// screens: a failure to record it is logged and changes neither the answer nor the negative entry.
+func (e *Engine) versionsDeleted(ctx context.Context, rq Request, stored bool) {
 	h, ok := rq.Adapter.(DeletionHook)
-	if !ok || !h.DeletesVersions(rq.Path, rq.Variant) {
+	if !ok || !h.DeletesVersions(rq.Path, rq.Variant, stored) {
 		return
 	}
-	err := e.o.Runner.InTx(ctx, func(tx meta.Tx) error { return h.DocumentDeleted(ctx, tx, rq.Path, rq.Variant) })
+	err := e.o.Runner.InTx(ctx, func(tx meta.Tx) error { return h.DocumentDeleted(ctx, tx, rq.Path, rq.Variant, stored) })
 	if err != nil {
 		e.log.Warn("recording the versions a deleted document took with it failed", "repo", rq.Remote.Repo.Name, "path", rq.Path, "error", err)
 	}

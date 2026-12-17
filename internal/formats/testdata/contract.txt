@@ -234,6 +234,7 @@ formats.Discoverer: method ParseDiscovery(context.Context, RemoteContext, []byte
 formats.DocumentNamedArtifacts: method NamingDocument(Path) (Path, bool)
 formats.DocumentRewriter: method PackageDocumentRewrite() []catalog.Rewrite
 formats.DocumentRowsDropper: method DropDocumentRows(context.Context, Tx, RemovedDocuments) error
+formats.DocumentSpeller: method DocumentSpellings(Path) []Path
 formats.DownloadGrants: method URL(*Request, string) (string, error)
 formats.DownloadPather: method DownloadPath(string) (string, bool)
 formats.DownloadUnit: type uint8
@@ -597,7 +598,9 @@ formats.RemoteCaps: field Rows DocumentRowsDropper
 formats.RemoteCaps: field Shared SharedContent
 formats.RemoteCaps: field Signatures SignatureFetcher
 formats.RemoteCaps: field Signs bool
+formats.RemoteCaps: field Spellings DocumentSpeller
 formats.RemoteCaps: field Stood StoodChallengeReader
+formats.RemoteCaps: field StoredDeletion StoredDeletion
 formats.RemoteCaps: field Verify ProbeVerifier
 formats.RemoteCaps: field VersionProbe VersionProber
 formats.RemoteCaps: field Versions VersionLister
@@ -838,6 +841,7 @@ formats.StagedFillInspector: method InspectsStagedFill(Path) bool
 formats.StoodChallengeReader: method StoodMissing(Path, http.Header) bool
 formats.Stored: field Tags map[string]string
 formats.Stored: field Versions []string
+formats.StoredDeletion: method DeletedStoredVersions(Path, string) (string, string, bool)
 formats.StoredQuery: field Limit int
 formats.StoredQuery: field Package string
 formats.StoredQuery: field Repo RepoRef
@@ -1637,6 +1641,7 @@ discover.PassFull: value PassKind = "full"
 discover.PassIncremental: value PassKind = "incremental"
 discover.SearchHintApkIndex: value SearchHint = "apkIndex"
 discover.SearchHintAptIndex: value SearchHint = "aptIndex"
+discover.SearchHintCargoSearch: value SearchHint = "cargoSearch"
 discover.SearchHintCondaIndex: value SearchHint = "condaIndex"
 discover.SearchHintDockerHub: value SearchHint = "dockerHub"
 discover.SearchHintDockerHubUnavailable: value SearchHint = "dockerHubUnavailable"

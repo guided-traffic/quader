@@ -107828,5 +107828,41 @@
         <target>Ein Crate</target>
       </segment>
     </unit>
+    <unit id="upstream.hint.cargo-search">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:152</note>
+      </notes>
+      <segment>
+        <source>Search for a crate&apos;s name or a word of its description, for example serde.</source>
+        <target>Suchen Sie nach dem Namen eines Crates oder einem Wort aus seiner Beschreibung, z. B. serde.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.test.hint.cargo-sparse-index-expected">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:91</note>
+      </notes>
+      <segment>
+        <source>The address answered with a web page, not as a sparse index. A sparse index&apos;s URL is what Cargo&apos;s index = &quot;sparse+…&quot; takes, such as https://index.crates.io/.</source>
+        <target>Die Adresse hat mit einer Webseite geantwortet, nicht als Sparse-Index. Die URL eines Sparse-Index ist die, die index = &quot;sparse+…&quot; von Cargo nimmt, etwa https://index.crates.io/.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.test.hint.cargo-git-index">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:92</note>
+      </notes>
+      <segment>
+        <source>The address is a git index. Quader reads sparse indexes only: crates.io&apos;s is https://index.crates.io/.</source>
+        <target>Die Adresse ist ein Git-Index. Quader liest nur Sparse-Indizes: Der von crates.io ist https://index.crates.io/.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.test.hint.cargo-config-unreadable">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:93</note>
+      </notes>
+      <segment>
+        <source>The address answered, but not with a sparse index&apos;s config.json, which names dl.</source>
+        <target>Die Adresse hat geantwortet, aber nicht mit der config.json eines Sparse-Index, die dl nennt.</target>
+      </segment>
+    </unit>
   </file>
 </xliff>

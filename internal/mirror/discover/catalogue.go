@@ -75,6 +75,8 @@ const (
 	SearchHintCondaIndex SearchHint = "condaIndex"
 	// SearchHintApkIndex: words of a package's name, over the directories whose index Quader read (apk).
 	SearchHintApkIndex SearchHint = "apkIndex"
+	// SearchHintCargoSearch: a crate's name or a word of its description, through the web API the registry's config.json names (Cargo).
+	SearchHintCargoSearch SearchHint = "cargoSearch"
 
 	// SearchHintNoSearch: no search; a package's exact name. The hint of a format without one of its own.
 	SearchHintNoSearch SearchHint = "noSearch"
@@ -86,7 +88,7 @@ func SearchHints() []SearchHint {
 		SearchHintDockerHub, SearchHintDockerHubUnavailable, SearchHintQuay, SearchHintGHCR, SearchHintGitLab, SearchHintOCIRegistry,
 		SearchHintNpmRegistry, SearchHintNpmNoSearch, SearchHintNuGetSearch, SearchHintNuGetNoSearch, SearchHintGalaxy,
 		SearchHintGalaxyNoSearch, SearchHintAptIndex, SearchHintHuggingFace, SearchHintHelmIndex, SearchHintCondaIndex, SearchHintApkIndex,
-		SearchHintNoSearch,
+		SearchHintCargoSearch, SearchHintNoSearch,
 	}
 }
 

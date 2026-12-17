@@ -222,26 +222,41 @@ func (r *Resolver) serves(ctx context.Context, c Caller, x Exposure, name, docPa
 		// Without the remote engine nothing can be asked, and an unreachable upstream fails closed.
 		return shadowResult{outcome: Undetermined}
 	}
-	st, err := r.o.Remotes.EntryState(ctx, repoID(x.Remote), docPath)
-	if err != nil {
-		return shadowResult{err: err}
+	// The document's path and, for a format whose upstream holds it under one spelling of the name, the paths of the others
+	// (ADR-701): stored state first for each, then a probe of each until one is served.
+	paths := []string{docPath}
+	if r.o.Spellings != nil {
+		paths = append(paths, r.o.Spellings(x.Remote.Format, docPath)...)
 	}
-	if st.Stored {
-		// A stored document is served, also one the upstream deleted: the cache keeps serving it (R-REPO-029, Q-REPO-494). A folder
-		// document (Ollama's tags) is stored with an entry below it (ADR-581).
-		return shadowResult{outcome: Served}
-	}
-	pr, err := r.o.Remotes.Probe(ctx, RemoteCall{
-		Remote: x.Remote, Addressed: x.Virtual, Path: docPath, Package: name, Subject: c.Subject, Endpoint: c.Subject.Endpoint,
-	})
-	if err != nil {
-		if ctx.Err() != nil {
-			return shadowResult{err: ctx.Err()}
+	for _, p := range paths {
+		st, err := r.o.Remotes.EntryState(ctx, repoID(x.Remote), p)
+		if err != nil {
+			return shadowResult{err: err}
 		}
-		// Every failure the engine did not classify is undetermined (step 5).
-		return shadowResult{outcome: Undetermined}
+		if st.Stored {
+			// A stored document is served, also one the upstream deleted: the cache keeps serving it (R-REPO-029, Q-REPO-494). A folder
+			// document (Ollama's tags) is stored with an entry below it (ADR-581).
+			return shadowResult{outcome: Served}
+		}
 	}
-	return shadowResult{outcome: pr.Outcome, retry: pr.RetryAfter}
+	res := shadowResult{outcome: NotServed}
+	for _, p := range paths {
+		pr, err := r.o.Remotes.Probe(ctx, RemoteCall{
+			Remote: x.Remote, Addressed: x.Virtual, Path: p, Package: name, Subject: c.Subject, Endpoint: c.Subject.Endpoint,
+		})
+		switch {
+		case err != nil && ctx.Err() != nil:
+			return shadowResult{err: ctx.Err()}
+		case err != nil:
+			// Every failure the engine did not classify is undetermined (step 5).
+			res.outcome = Undetermined
+		case pr.Outcome == Served:
+			return shadowResult{outcome: Served}
+		case pr.Outcome == Undetermined:
+			res.outcome, res.retry = Undetermined, max(res.retry, pr.RetryAfter)
+		}
+	}
+	return res
 }
 
 // holdsManage reports whether the caller holds manage on the name in the local repository, or

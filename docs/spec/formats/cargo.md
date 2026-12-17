@@ -1,8 +1,8 @@
 # Cargo registries
 
 Status: specified on 2026-12-17 for block D's Cargo row; the format with its class `local` is built (CARGO-1 to CARGO-4): R-CARGO-002 to
-R-CARGO-014 and R-CARGO-026 for a local repository, R-CARGO-001 in part; the class `remote` (CARGO-5): R-CARGO-015 to R-CARGO-017,
-R-CARGO-018 in part; the virtual class, the view data, the screens and the e2e set are not. Every requirement names the package of
+R-CARGO-014 and R-CARGO-026 for a local repository, R-CARGO-001 in part; the class `remote` (CARGO-5, CARGO-6): R-CARGO-015 to
+R-CARGO-018; the virtual class, the view data, the screens and the e2e set are not. Every requirement names the package of
 [cargo-plan.md](../../projektplan/plans/cargo-plan.md) that builds it (`CARGO-<n>`); one package changes the platform (CARGO-1, a bare
 token on Cargo's routes), and the plan's table says why. Facts marked [V] were read in the code at `9c2924ad3` (2026-12-17).
 
@@ -96,8 +96,10 @@ facts, [format.go](../../../internal/formats/cargo/format.go), kit `TestR_CARGO_
 `upstreamPresets`, `probePath`, the periods, `MaxDocumentBytes`, `VersionCanon`, `DownloadUnit`, `ChecksumAlwaysVerified`, `Probes`, and
 on the remote adapter `Discoverer`, `Catalogue` (the lookup) and `VersionProber`, [remote.go](../../../internal/formats/cargo/remote.go);
 `cargo` among `RemoteFormatName` of the API;
-not built: the class `virtual` (CARGO-8), `clients` (CARGO-9), `Ecosystem` and `FillInspector` (CARGO-7), `MirrorLister`, `ProbeHinter`
-and the catalogue's search (CARGO-6)).
+CARGO-6: `MirrorLister`, `ProbeHinter`, the catalogue's search, `DocumentSpeller` and `StoredDeletion`
+([catalogue.go](../../../internal/formats/cargo/catalogue.go), [mirror.go](../../../internal/formats/cargo/mirror.go),
+[probe_hint.go](../../../internal/formats/cargo/probe_hint.go)); not built: the class `virtual` (CARGO-8), `clients` (CARGO-9),
+`Ecosystem` and `FillInspector` (CARGO-7)).
 
 The format `cargo` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V]). Its package is
 `internal/formats/cargo`, its data port `internal/formatdata/cargo` (Q-CARGO-1). Its descriptor:
@@ -564,7 +566,7 @@ sequenceDiagram
 
 - **The upstream URL is a sparse index's URL** (Q-CARGO-15), normalized with a last slash and without `sparse+` (a leading `sparse+` is
   removed when the URL is saved): `https://index.crates.io/`, another Quader's Cargo repository, any sparse registry. A git index's URL
-  is refused at the connection test's hint (R-CARGO-018).
+  is named as such by the connection test's hint (R-CARGO-018).
 - **The upstream's `config.json`** is the remote's discovery document (`Discoverer`, [remote.go](../../../internal/formats/remote.go)
   [V]): stored, revalidated under the metadata period, parsed into its `dl` template, its `api` and its `auth-required`. Every other
   request of a fetch reads it. A `config.json` without a `dl`, a `dl` that expands to no absolute `http` or `https` URL, or an `api` with
@@ -600,8 +602,9 @@ Priority: **P2** · Covers: PKG-CARGO-010
 
 Status: **Built** (CARGO-5): [remote_index.go](../../../internal/formats/cargo/remote_index.go) (the index file read whole and served with
 its held lines), [hooks_remote.go](../../../internal/formats/cargo/hooks_remote.go) (an upstream's change of a held version recorded);
-unit `TestR_CARGO_016_AnUpstreamsIndexFileIsReadWhole`, `TestR_CARGO_016_HeldLinesStayInTheIndexFile`, integration `cargoremote`, kit
-`TestR_CARGO_001_Conformance`.
+unit `TestR_CARGO_016_AnUnreadableLineCostsOnlyItsVersion`, `TestR_CARGO_016_HeldLinesStayInTheIndexFile`,
+`TestR_REPO_079_AStoredIndexFilesDeletionMarksItsCrate`, integration `cargoremote`, kit `TestR_CARGO_001_Conformance`. CARGO-6: an
+unreadable line costs only its version (Q-CARGO-49), and a stored file's `404` marks a crate of any spelling (Q-CARGO-46).
 
 - **Periods** (Q-CARGO-16): an index file and `config.json` are fresh for `cache.metadataTtlSeconds` (`600`, crates.io's `max-age`
   [V-live]) and revalidated after it with `If-None-Match`; an answer of `404` is remembered `cache.notFoundTtlSeconds` (`600`), so that
@@ -609,9 +612,13 @@ unit `TestR_CARGO_016_AnUpstreamsIndexFileIsReadWhole`, `TestR_CARGO_016_HeldLin
 - **Immutables**: a `.crate` never changes; a stored one is never fetched again (R-REPO-041).
 - **Absences**: the upstream's `404` and `410` of an index file are the crate's absence, answered `404`; any other failure answers `502`
   with R-CARGO-008's body naming the upstream, never `404`. An absence marks the versions the remote holds as gone from the upstream
-  (R-REPO-079) only for a name without `-` and `_` (Q-CARGO-46, H-4116).
-- **An index file is read whole** (Q-CARGO-49): every line must be a JSON object of the file's name in any case, a SemVer `vers` and a
-  `cksum` of 64 hexadecimal digits; one line that is not refuses the file with `502`, and a stored file stays (H-4109).
+  (R-REPO-079) when the remote had stored that spelling's file, which the upstream served before, or when the name has neither `-` nor
+  `_`; Cargo's probe of a spelling the upstream never served marks nothing (Q-CARGO-46).
+- **An unreadable line costs only its version** (Q-CARGO-49): a line is read when it is a JSON object of the file's name in any case, a
+  SemVer `vers` and a `cksum` of 64 hexadecimal digits. A line that is not is left out of the served file, the held line of its version
+  takes its place where the remote holds it, and the crate's other versions stay served; Cargo itself skips a line it cannot parse
+  (`Summaries::parse` of `src/sources/registry/index/mod.rs` [V-doc]). A file of which no line is read is no index file: `502`, and a
+  stored file stays.
 - **Held lines** (Q-CARGO-18, R-REPO-079): the index file a remote serves is the stored one's lines and, appended, the line of every version
   the remote holds that the stored file no longer lists; such a version carries R-REPO-079's mark, and a client's `Cargo.lock` keeps
   resolving it.
@@ -626,7 +633,10 @@ Acceptance criteria:
 - Integration (`cargoremote`): an unknown crate `404`, then no request for 600 s; the stub's `500` `502`; a version the stub drops after
   the remote stored it stays a line; the stub's yank shows after the period and on the version row; a rule that holds back `1.1.0` leaves
   its line out and answers its `.crate` `403`.
-- Unit (`cargo`): a file with one broken line is refused whole; a held line is appended once, in the stored spelling.
+- Integration (`cargoremote`): a file with one unreadable line serves the other version and its `.crate`; a crate with `_` the stub
+  deletes after the remote stored it is marked, while the `404` of the other spelling of a crate the stub serves marks nothing.
+- Unit (`cargo`): each kind of unreadable line is left out alone, a file of no readable line is refused; a held line is appended once, in
+  the stored spelling; a stored file's `404` names its crate in every spelling.
 
 ### R-CARGO-017 · Remote: every `.crate` is checked against its line
 Priority: **P2** · Covers: PKG-CARGO-010
@@ -650,10 +660,12 @@ Acceptance criteria:
 ### R-CARGO-018 · Remote: the preset, the connection test, the probe, the catalogue, the shadowing check, the mirror
 Priority: **P2** · Covers: PKG-CARGO-010, PKG-CARGO-011
 
-Status: **Partly built** (CARGO-5): the preset ([presets.go](../../../internal/formats/cargo/presets.go)), the probe path, the probe,
-the catalogue's lookup by exact name and `VersionProbe` with the guide `cargo` ([catalogue.go](../../../internal/formats/cargo/catalogue.go),
-Q-CARGO-48); unit `TestR_REPO_065_WhatAProbeOfCargoIs`, kit `TestR_CARGO_001_Conformance`. Not built (CARGO-6): the hint, the catalogue's
-search, the shadowing check's case, the mirror.
+Status: **Built** (CARGO-5, CARGO-6): the preset ([presets.go](../../../internal/formats/cargo/presets.go)), the probe path, the probe,
+the catalogue's lookup, search and `VersionProbe` ([catalogue.go](../../../internal/formats/cargo/catalogue.go), Q-CARGO-48, Q-CARGO-51),
+the hint ([probe_hint.go](../../../internal/formats/cargo/probe_hint.go), Q-CARGO-50), the shadowing check's other spelling (Q-CARGO-52),
+the mirror ([mirror.go](../../../internal/formats/cargo/mirror.go), Q-CARGO-53); unit `TestR_REPO_065_WhatAProbeOfCargoIs`,
+`TestR_CARGO_018_TheHintNamesTheSparseIndex`, `TestR_REPO_048_ACratesIndexFileIsAlsoAskedWithHyphens`, kit
+`TestR_CARGO_001_Conformance`, integration `cargoremote`.
 
 - **The preset** (R-REPO-062, Q-CARGO-19), a switched-off repository of the project `upstream` from the release that brings the format
   (R-REPO-066):
@@ -663,25 +675,36 @@ search, the shadowing check's case, the mirror.
 | `crates-io` | crates.io | `https://index.crates.io/` | `static.crates.io` (the `.crate` files) and `crates.io` (the search), no credential | yes |
 
 - **The connection test** (R-UI-288) ends with the format's probe, `GET <url>config.json` (`probePath`): it passes when the answer is a
-  JSON object with a `dl`. The format's hint (`ProbeHinter`): for an answer of `text/html`, "This address is a web site. A sparse index's
-  URL is what Cargo's `index = "sparse+…"` takes, such as https://index.crates.io/"; for the address of a git index (a host's `.git`
-  repository, `github.com/rust-lang/crates.io-index`), "This is a git index. Quader reads sparse indexes only: crates.io's is
-  https://index.crates.io/"; for a `401` of a registry with `auth-required`, "This registry needs a token: set Authentication".
+  JSON object with a `dl`. The format's hint (`ProbeHinter`, Q-CARGO-50) reads an answer that is no such `config.json`:
+
+| Code | When | The words (English) |
+|---|---|---|
+| `cargo_git_index` | the answer is a success, `404` or `410`, and the address is a git index's (a folder ending in `.git` or named `crates.io-index`) | The address is a git index. Quader reads sparse indexes only: crates.io's is https://index.crates.io/. |
+| `cargo_sparse_index_expected` | the answer is a success, `404` or `410` that is a web page | The address answered with a web page, not as a sparse index. A sparse index's URL is what Cargo's index = "sparse+…" takes, such as https://index.crates.io/. |
+| `cargo_config_unreadable` | another success | The address answered, but not with a sparse index's config.json, which names dl. |
+
 - **The probe** (R-REPO-065): `HEAD` of `cargo.crate.get`, "a HEAD of a crate file".
-- **The catalogue** (R-CUR-007, Q-CARGO-48): `Lookup` by exact name (the crate's index file, every spelling of the canonical name), a
-  name of no crate's shape refused as `400 validation_failed` before any request; the guide `cargo` ("A crate", `serde`) under the
-  lookup; `Search` through the upstream's search where its `config.json` names an `api` (CARGO-6); `VersionProbe` names a version's
-  `.crate`.
-- **The shadowing check** (R-REPO-048) reads a crate's index file as its package document.
-- **The mirror** (R-REPO-051, `MirrorLister`): `names`, the crate names the include patterns name literally; a pass's plan is their lines
-  within the version bounds (R-REPO-052).
+- **The catalogue** (R-CUR-007): `Lookup` by exact name (Q-CARGO-48: the crate's index file in the spelling asked, all `_` and all `-`), a
+  name of no crate's shape refused as `400 validation_failed` before any request. `Search` (Q-CARGO-51) where the upstream's
+  `config.json` names an `api`: `GET <api>/api/v1/crates?q=&per_page=`, the Book's web API, within a window of the first 100 hits; a hit
+  is named by its canonical name with its `max_version`, its description and its downloads; the hint `cargoSearch`. An upstream without
+  an `api` searches `none` with the guide `cargo` ("A crate", `serde`); one whose `api` answers the search `404`, `405` or `501` is
+  `UnavailableError`. `VersionProbe` names a version's `.crate`.
+- **The shadowing check** (R-REPO-048, Q-CARGO-52) reads a crate's index file as its package document, in the canonical spelling and,
+  for a name with `_`, the spelling with every `_` written `-` (`DocumentSpeller`): crates.io serves only the spelling a crate was
+  published under [V-live], so the first publish of `acme_core` is held to `acme-core` on a remote.
+- **The mirror** (R-REPO-051, Q-CARGO-53): `names` only, the crate names the include patterns name literally, canonical and admitted by
+  the scope; a pass's plan is every version the index file lists, yanked ones included, newest first, each its `.crate`, within the
+  version bounds (R-REPO-052).
 
 Acceptance criteria:
 
-- Unit (`cargo`, `TestR_CARGO_018_TheHintNamesTheSparseIndex`): an HTML page gives the first hint, the git index's address the second, a
-  `401` the third, a `config.json` none.
-- Kit: the probe and the catalogue. Integration (`cargoremote`): a pass with `include: ["hello"]` stores that crate's versions and no
-  other's; a publish to a local whose virtual's remote serves the name is refused as R-REPO-048 says.
+- Unit (`cargo`, `TestR_CARGO_018_TheHintNamesTheSparseIndex`): a web page gives `cargo_sparse_index_expected`, a git index's address
+  `cargo_git_index`, a JSON answer without `dl` `cargo_config_unreadable`, a `config.json` and a failure none.
+- Kit: the probe and the catalogue's three cases (crates.io's shape, no `api`, an `api` without the route).
+- Integration (`cargoremote`): a pass with `include: ["hello"]` stores that crate's versions and asks for no other crate; a publish of
+  `acme_core` to a local whose virtual's remote serves `acme-core` is refused with `403 shadows_remote_package`, and one of a name no
+  remote serves is published.
 
 ## The virtual class
 
@@ -893,7 +916,7 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 |---|---|---|---|
 | Unit and kit | names, versions, requirements, the `.crate` reader, the frame, the line, the bare token, the hint, the snippets, the range, the extractor; the kit's checks | strings and `.crate` files of a few hundred bytes built in the test | about 5 |
 | Integration `cargolocal` | R-CARGO-002 to R-CARGO-014, R-CARGO-025 | publish bodies of 300 to 900 bytes built in the test | about 6 |
-| Integration `cargoremote` | R-CARGO-014 to R-CARGO-018 | the counting stub `test/cargostub` with crates of two files and about 300 bytes, its `dl` on a second host | about 7, of which about 5 the stack (measured 7.2 s for the area) |
+| Integration `cargoremote` | R-CARGO-014 to R-CARGO-018 | the counting stub `test/cargostub` with crates of two files and about 300 bytes, its `dl` on a second host | about 9, of which about 5 the stack (measured 8.6 s for the area); CARGO-6's four cases 1.4 [V-run] |
 | Integration `cargovirtual` | R-CARGO-014, R-CARGO-019, R-CARGO-020 | the same | about 4 |
 | e2e `e2e (cargo)` | two cases, one per thing Cargo does differently (R-CARGO-021) | the image `rust:1.100.1-slim-trixie`; two crates of one line; the stub as upstream | the step about 60 s; the leg about 8 runner-minutes |
 
@@ -915,7 +938,9 @@ Made in this change: the preset's row in R-REPO-062's table ([repositories-and-p
 ([signatures.md](../signatures.md)); the page's rows in [spec/README.md](../README.md). Made by the packages that build the format (the
 plan's checklist): R-AUTH-001's paragraph and client table, R-ARCH-008's route field, R-BAS-019's credential (CARGO-1, with its ADR);
 R-ARCH-003's tree, R-ARCH-005's route row and R-API-079's row (CARGO-3); R-MAL-016's row, R-SIG-044's and R-SIG-063's rows, R-STOR-071's
-row, the two codes of `CopyCode` (CARGO-4); R-REPO-065's probe row, R-REPO-066's preset repository and R-OPS-049's row (CARGO-6); the
+row, the two codes of `CopyCode` (CARGO-4); R-REPO-065's probe row, R-REPO-066's preset repository, R-REPO-048's other spellings and
+R-REPO-079's stored deletion (Q-REPO-660, Q-REPO-661), R-OPS-049's row, the search hint `cargoSearch` of Q-CUR-166's table, the
+contract's `DocumentSpeller` and `StoredDeletion` (Q-ARCH-1338, ADR-701), the probe's three reason codes in the API (CARGO-6); the
 ecosystems of R-VULN-003, the default of `vulnerabilities.matching.public_upstreams` of R-VULN-010 and the formats R-EP-018 names (CARGO-7).
 
 ## Deferred
@@ -929,7 +954,8 @@ ecosystems of R-VULN-003, the default of `vulnerabilities.matching.public_upstre
 
 - **Dependency confusion.** A virtual repository merges crate names; a claim of the local's crate keeps every remote away from its
   canonical name, its other spelling of `-` and `_` included (R-CARGO-019, R-REPO-023), and the first publish of a name a remote serves is
-  a `manage` holder's decision (R-REPO-048). A name nobody claimed is merged (H-4064). Outside Quader, a dependency written without
+  a `manage` holder's decision (R-REPO-048), the check reading a remote's index file in both spellings of an all-`-` or all-`_` name
+  (Q-CARGO-52, H-4123). A name nobody claimed is merged (H-4064). Outside Quader, a dependency written without
   `registry =` becomes a crates.io dependency (H-4060).
 - **What a remote stores is what its line names.** Every `.crate` is held to the `cksum` of the line the client will read, whatever the
   policy (R-CARGO-017).
@@ -1567,20 +1593,23 @@ URLs a document names (`DocumentNamedArtifacts`, the URL map's rows) and the dis
 
 **Choice:** (a). **Applied in the spec:** R-CARGO-015.
 
-### Q-CARGO-46 · An index file's `404` is a deletion only for a name without `-` and `_`
+### Q-CARGO-46 · An index file's `404` is a deletion where the remote stored that spelling's file, or the name has one spelling
 
-Status: **Decided by the development agent** on 2026-12-17 (CARGO-5) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-17 (CARGO-5; option (c) by the owner's order of 2026-12-17 to close the gap of
+option (a), CARGO-6) — selected from the options below; it stands until the owner objects.
 
 Context: the engine asks a format which versions an absent document means are gone upstream (`DeletedVersions`, R-REPO-079). A crate's
 index file is named by its spelling in lower case, while Quader keys a crate by its canonical name, which folds `-` and `_` (R-CARGO-004);
-Cargo asks the other spellings of a name it does not find [V-doc].
+Cargo asks the other spellings of a name it does not find [V-doc]. The engine knows at the `404` whether it held the document, which the
+upstream answered for before ([fetch.go](../../../internal/proxy/fetch.go) `haveStored` [V]).
 
 | Option | For | Against |
 |---|---|---|
-| (a) A `404` marks the crate's held versions only when its name has neither `-` nor `_`, the one spelling that names the canonical name alone (chosen) | A probe of another spelling never marks a crate gone that the upstream serves under its own | A crate with `-` or `_` deleted upstream keeps no mark (H-4116) |
+| (a) A `404` marks the crate's held versions only when its name has neither `-` nor `_` | A probe of another spelling never marks a crate gone that the upstream serves under its own | A crate with `-` or `_` deleted upstream keeps no mark |
 | (b) Every `404` marks the canonical name's versions | Every deletion marked | Cargo's probe of `acme-core` marks `acme_core` gone while the upstream serves it |
+| (c) (a), and a `404` of an index file the remote had stored marks the crate in any spelling (`StoredDeletion`, Q-REPO-661) (chosen) | The spelling the upstream answered for is the one whose `404` counts; a probe of another spelling finds no stored file | A small optional interface in the contract and an argument of the engine's deletion hook; a crate whose stored file the cache cleanup removed is marked by none of its `404`s |
 
-**Choice:** (a). **Applied in the spec:** R-CARGO-016.
+**Choice:** (c). **Applied in the spec:** R-CARGO-016; [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-079.
 
 ### Q-CARGO-47 · A fill writes the version row from its line, and an upstream's change of a held line is recorded without an event
 
@@ -1608,16 +1637,81 @@ the upstream's `api` is CARGO-6's (R-CARGO-018).
 
 **Choice:** (a). **Applied in the spec:** R-CARGO-018; [remote-curation.md](../remote-curation.md) R-CUR-029.
 
-### Q-CARGO-49 · An upstream's index file is read whole or refused whole
+### Q-CARGO-49 · An unreadable line of an upstream's index file is left out, alone
 
-Status: **Decided by the development agent** on 2026-12-17 (CARGO-5) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-17 (CARGO-5; option (b) by the owner's order of 2026-12-17 to close the gap of
+option (a), CARGO-6) — selected from the options below; it stands until the owner objects.
+
+Context: Cargo skips a line it cannot parse and reads the others (`Summaries::parse` of `src/sources/registry/index/mod.rs`, "Attempt
+forwards-compatibility on the index by ignoring everything that we ourselves don't understand" [V-doc]). Quader needs a line's name and
+version for the delivery rules and the reader's right to each version, and its `cksum` to check the `.crate` (R-CARGO-017).
 
 | Option | For | Against |
 |---|---|---|
-| (a) One line Quader cannot read (no JSON, another crate's name, no SemVer `vers`, no `cksum` of 64 hexadecimal digits) refuses the file with `502`; a stored file stays (chosen) | What is stored is what every reader can rely on; a held line, a version row and a fill all read the same lines | One bad line makes the crate unreadable through the remote until the upstream fixes it (H-4109) |
-| (b) Skip the line | The other versions stay readable | A line Cargo would read served without it, or a version missing without a word |
+| (a) One line Quader cannot read (no JSON, another crate's name, no SemVer `vers`, no `cksum` of 64 hexadecimal digits) refuses the file with `502` | What is stored is read the same by every reader | One bad line makes the whole crate unreadable through the remote until the upstream mends it |
+| (b) The line is left out of the served file and of the lines a fill records; the others are served; a file of no line read stays `502` (chosen) | The crate's other versions stay served; Cargo resolves as against the upstream, which it would read the same way | The left-out version is missing without a word to the client; a held version whose line went bad counts as no longer listed (R-REPO-079) and is served from its held line |
+| (c) The line passed through verbatim | Cargo sees what the upstream wrote | A line whose version Quader cannot read escapes the delivery rules and the read check; its `.crate` has no `cksum` to be held to |
 
-**Choice:** (a). **Applied in the spec:** R-CARGO-016.
+**Choice:** (b). **Applied in the spec:** R-CARGO-016.
+
+### Q-CARGO-50 · The hint names a web page, a git index and an unreadable answer; a `401` is the stage Credential's
+
+Status: **Decided by the development agent** on 2026-12-17 (CARGO-6) — selected from the options below; it stands until the owner objects.
+
+Context: R-CARGO-018 planned a hint for a `401` of a registry with `auth-required`. The connection test's stage Credential answers a
+`401` or `403` as `login_required` or `credential_refused` before the stage Format runs ([conntest.go](../../../internal/outbound/conntest.go)
+[V]), so a format's hint for it is never shown.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Three hints: a web page, a git index's address, a success that is no `config.json` (chosen) | Each names what the administrator entered and what to enter instead; the `401` keeps the platform's words | A third code and its words in two languages |
+| (b) The planned three, with the `401` | As planned | A hint no test ever shows |
+
+**Choice:** (a). **Applied in the spec:** R-CARGO-018; [remote-curation.md](../remote-curation.md)'s reason codes (Q-CUR-166).
+
+### Q-CARGO-51 · The catalogue searches through the upstream's `api` within its first 100 hits
+
+Status: **Decided by the development agent** on 2026-12-17 (CARGO-6) — selected from the options below; it stands until the owner objects.
+
+Context: the Book's web API has `q` and `per_page` (at most 100) [V-doc]; crates.io also takes `page`, and answers a deep page `400`
+"Page N is unavailable for performance reasons" (page 6 of 50 answered, pages 199 to 201 of 50 and page 101 of 100 refused [V-live]).
+The catalogue's search is a person's (R-CUR-007), and a hit is named as kit check 22 demands, by the normalized name.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `per_page` alone, the first 100 hits, `Truncated` past them; a hit by its canonical name with `max_version`, the description and the downloads; the hint `cargoSearch` (chosen) | Every registry of the Book answers it; one request a page | A hit past the hundredth is reached by a narrower word or the lookup (H-4124) |
+| (b) crates.io's `page` | Deeper pages on crates.io | Not the Book's; a deep page is refused there anyway |
+
+**Choice:** (a). **Applied in the spec:** R-CARGO-018; [remote-curation.md](../remote-curation.md) Q-CUR-166's table.
+
+### Q-CARGO-52 · The shadowing check also reads the spelling of a name with every `_` written `-`
+
+Status: **Decided by the development agent** on 2026-12-17 (CARGO-6) — selected from the options below; it stands until the owner objects.
+
+Context: the shadowing check reads a remote's package document at `PackageDocumentPath(canonical)`, the canonical spelling with `_`.
+crates.io serves an index file only under the spelling the crate was published with: `se/rd/serde_json` answers `200` and
+`se/rd/serde-json` `404` [V-live]. A crate published as `acme-core` is not found at `ac/me/acme_core`, and the first publish of
+`acme_core` to a local would pass: dependency confusion.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The format names the further spelling with every `_` written `-` (`DocumentSpeller`, Q-REPO-660); the check reads and probes both (chosen) | crates.io's two common spellings both held; one request more for a name with `_`, none for one without | A name of mixed spellings (`a-b_c`) is checked in two of its spellings (H-4123) |
+| (b) Every spelling of the name | Complete | `2^n` requests for `n` separators, a crate of eight a 256-request check |
+| (c) The upstream's search | One request | Not every registry has an `api`; the search is fuzzy and windowed |
+
+**Choice:** (a). **Applied in the spec:** R-CARGO-018; [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-048.
+
+### Q-CARGO-53 · A mirror pass names crates by the include's literal names and plans every listed version
+
+Status: **Decided by the development agent** on 2026-12-17 (CARGO-6) — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Method `names` only: the literal names of the include patterns, canonical, admitted by the scope; a plan of every version the index file lists, yanked ones included, newest first (chosen) | A `Cargo.lock` that pinned a version yanked since still resolves; no listing of the upstream needed | A pattern without a literal name mirrors nothing |
+| (b) A listing of every crate | Patterns of any shape | A sparse index has no list of its crates; crates.io's search is windowed (Q-CARGO-51) |
+| (c) Skip yanked versions | Less to store | A locked build of a yanked version fails offline |
+
+**Choice:** (a). **Applied in the spec:** R-CARGO-018.
 
 ## What this does not cover
 
@@ -1696,16 +1790,15 @@ Component: the index file (R-CARGO-006, Q-CARGO-35). Subject: a crate with many 
 request, a `304` included, reads the crate's lines and asks the caller's read of each version's `.crate`. What makes it real: a crate of
 thousands of versions in a busy repository; the measurement that would show it is not made.
 
-### H-4109 · An upstream index file with one line Quader cannot read leaves the crate unreadable through the remote
+### H-4123 · A crate name of mixed spellings is checked in two of them
 
-Component: the remote's index file (R-CARGO-016, Q-CARGO-49). Subject: a crate of a sparse registry that writes a line without a SemVer
-`vers` or a `cksum`, or with another crate's name. Live since CARGO-5. The fill answers `502` until the upstream mends the line; a stored
-file stays served under its period and then fails as well. What makes it real: a registry other than crates.io, which checks every
-publish; Cargo itself would skip such a line [I].
+Component: the shadowing check (R-REPO-048, Q-CARGO-52) and the remote's lookup (Q-CARGO-48). Subject: a crate such as `a-b_c` on a
+remote, whose index file the upstream holds under that spelling only. Live since CARGO-6. The check reads `a_b_c` and `a-b-c`, both `404`,
+and the first publish of `a_b_c` to a local passes beside the remote's crate. What makes it real: a crate on crates.io whose name mixes
+`-` and `_`, which crates.io allows and few crates do.
 
-### H-4116 · A crate with `-` or `_` in its name deleted upstream is not marked as gone
+### H-4124 · The catalogue's search shows the first 100 hits
 
-Component: the remote's absences (R-CARGO-016, Q-CARGO-46). Subject: a crate such as `serde_json` that its upstream deletes after the
-remote stored versions of it. Live since CARGO-5. The upstream's `404` does not mark the held versions (R-REPO-079), so the screens do not
-say that the upstream no longer offers them; the held lines are served as before. What makes it real: a deletion or a takedown on the
-upstream of a crate whose name has `-` or `_`, most of crates.io's.
+Component: the remote's catalogue (R-CARGO-018, Q-CARGO-51). Subject: a word that more than 100 crates of the upstream match. Live since
+CARGO-6. The search ends at the hundredth hit with `Truncated`; the person narrows the word or looks the crate up by its name. What makes
+it real: a common word on crates.io, such as `serde`.

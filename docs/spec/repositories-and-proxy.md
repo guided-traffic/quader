@@ -1902,6 +1902,11 @@ R-NUGET-015):
    `cacheFillAction: deploy` a stored document would advertise versions on behalf of a publisher
    who need not hold that action.
 
+A format whose upstream holds a package document under one of several spellings of the name names the further paths
+(`DocumentSpeller`, [Q-REPO-660](#q-repo-660--the-shadowing-check-reads-every-spelling-of-the-package-document-the-format-names)): steps 1
+and 2 read each path, step 5 probes them in turn, and the first that is served decides; not served when none is, undetermined when one is
+undetermined and none served (Cargo: a crate's index file also with every `_` written `-`, formats/cargo.md R-CARGO-018).
+
 A format without a package document (Debian, Helm, Conda, apk) is asked through its `NameServer` instead, per pair (V, R), from the rows of the
 indexes R holds ([Q-REPO-270](#q-repo-270--a-format-without-a-package-document-answers-the-shadowing-check-from-its-index-rows-in-the-scope-of-the-virtual-repository));
 `Register` refuses such a format with the classes `remote` and `virtual` that has none ([architecture.md](architecture.md) Q-ARCH-1342).
@@ -2111,7 +2116,8 @@ Priority: **MVP** · Covers: quader-only
     `debian-security`, `ubuntu`, `ubuntu-security`, `ubuntu-ports` (Debian), `github` (generic), `galaxy` (Ansible Galaxy), `terraform-registry`,
     `opentofu-registry` (Terraform), `huggingface` (Hugging Face), `ollama`, `huggingface-gguf` (Ollama), `pypi` (PyPI),
     `prometheus-community`, `jetstack`, `argo`, `grafana` (Helm), `golang` (Go), `maven-central`, `google`, `gradle-plugins` (Maven),
-    `alpine` (apk). A new format's presets appear with the release that brings the format (R-REPO-067);
+    `alpine` (apk),
+    `crates-io` (Cargo). A new format's presets appear with the release that brings the format (R-REPO-067);
   - the **system repositories** the product declares for its own work, today three: `scanner-trivy` (R-REPO-070), a remote of the
     format `oci`, `scanner-grype` (R-REPO-070), a local repository of the format `generic`, and `clamav` (R-REPO-075), a local repository of the format `clamav`, which an administrator may also offer to the
     company's ClamAV installations. A system repository's class is the
@@ -5234,6 +5240,10 @@ Information gelangt."
 | Hugging Face | a model's info, a revision's info and the refs name commits; nothing lists every commit | a model's info: the model; the info at a commit: that commit |
 | Debian | none: an index is one suite, component and architecture's, and a package missing from one is not missing from the archive (formats/debian.md R-DEB-021) | none |
 | Generic | none: a generic remote holds files, not versions | none |
+| Cargo | a crate's index file, every version of its spelling it lists (a line Quader cannot read lists none) | an index file the remote had stored: the crate; one it never stored: the crate only for a name without `-` and `_`, since Cargo asks the other spellings ([formats/cargo.md](formats/cargo.md) Q-CARGO-46) |
+
+A 404 or 410 of a document the cache held, which the upstream answered for before, is asked of the format's `StoredDeletion` where it
+has one ([Q-REPO-661](#q-repo-661--a-stored-documents-404-is-asked-of-the-format-apart)): Cargo's names a crate in every spelling there.
 
 A role of Ansible names none: its version list names only the versions whose archives the host rule admits (R-ANS-020), so a version it
 leaves out is not one the Galaxy deleted.
@@ -5354,6 +5364,7 @@ the same. Every format with the classes remote and virtual answers its probes th
 | apk | `HEAD` of a package file a stored index of its directory lists | the package file ([formats/alpine.md](formats/alpine.md) R-APK-017) | apk reads the indexes of whole directories and fetches the files itself; a `HEAD` of an index is none |
 | Terraform | `HEAD` of a provider zip (*file*) | that platform's zip ([formats/terraform.md](formats/terraform.md) R-TF-016, [Q-TF-43](formats/terraform.md#q-tf-43--the-probe-of-the-mirror-is-a-head-of-a-zip)) | the version document names every platform and is read before every install: no probe |
 | Conda | `HEAD` of a package file (*file*) | the file ([formats/conda.md](formats/conda.md) R-CONDA-016, Q-CONDA-45) | conda, mamba and pixi read the indexes and the shards, then fetch the file themselves |
+| Cargo | `HEAD` of a `.crate` | the `.crate` ([formats/cargo.md](formats/cargo.md) R-CARGO-018) | `cargo build` reads the index files, which name every version, and fetches the `.crate` itself: an index file is no probe |
 
 **The decision**, taken on the probe's request when it was answered, in this order; the first that refuses starts nothing and the
 probe's answer is the one it would have been ([Q-REPO-362](#q-repo-362--the-decision-on-a-probe-runs-after-the-answer-on-the-probes-replica)):
@@ -14347,6 +14358,45 @@ single write, which now asks for terms.
 | (c) A batch has no confirmation; such an entry is refused | Smaller API | A batch could never create such a remote |
 
 **Choice:** (a).
+
+### Q-REPO-660 · The shadowing check reads every spelling of the package document the format names
+
+Status: **Decided by the development agent** on 2026-12-17 (package CARGO-6) — selected from the options below; it stands until the
+owner objects. Built: `serves` of [shadow.go](../../internal/virtual/shadow.go), `ShadowSpellings` of
+[virtual.go](../../internal/formathost/virtual.go), [ADR-701](../decisions.md#adr-701--the-format-contract-gains-the-spellings-of-a-package-document-the-deletion-of-a-stored-document-and-cargos-search-hint).
+Tests: `TestR_REPO_048_TheFurtherSpellingsOfADocumentAreReadAndProbed` (unit), integration `cargoremote`.
+
+Context: "Whether R serves n" reads one path, the canonical package document. A Cargo upstream holds a crate's index file only under the
+spelling it was published with, and the canonical spelling writes `-` as `_` ([formats/cargo.md](formats/cargo.md) Q-CARGO-52).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The format names further paths (`DocumentSpeller`); steps 1 and 2 read each, step 5 probes them in order until one is served (chosen) | One request more only where a format names one; the order of the steps stands | A format's names decide how many probes a publish waits for |
+| (b) A `NameServer` for Cargo | Exists | A NameServer answers from index rows; a Cargo remote has none of crates it never fetched |
+| (c) Cargo's `PackageDocumentPath` returns the hyphen spelling | No contract change | The underscore spelling then goes unchecked |
+
+**Choice:** (a). **Applied in the spec:** R-REPO-048.
+
+### Q-REPO-661 · A stored document's 404 is asked of the format apart
+
+Status: **Decided by the development agent** on 2026-12-17 (package CARGO-6, by the owner's order of 2026-12-17 to close Cargo's gap of a
+crate with `-` or `_` deleted upstream) — selected from the options below; it stands until the owner objects. Built: `versionsDeleted` of
+[fetch.go](../../internal/proxy/fetch.go) and `DeletionHook` of [types.go](../../internal/proxy/types.go) (the argument `stored`),
+`deleted` of [upstream_versions.go](../../internal/formathost/upstream_versions.go), `formats.StoredDeletion`,
+[ADR-701](../decisions.md#adr-701--the-format-contract-gains-the-spellings-of-a-package-document-the-deletion-of-a-stored-document-and-cargos-search-hint).
+Tests: `TestR_REPO_079_AStoredDocumentsDeletionIsAskedOfTheFormatsStoredDeletion` (unit), integration `cargoremote`.
+
+Context: `DeletedVersions` sees only the path of a 404. A Cargo client asks every spelling of a crate's name, and the upstream answers one;
+a 404 of another spelling says nothing, so Cargo marked no crate with `-` or `_` (formats/cargo.md Q-CARGO-46). The engine knows at the
+404 whether it held the document, not yet gone, which the upstream answered for before.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The engine hands its deletion hook `stored`; a format's optional `StoredDeletion` answers a stored document's 404, its `VersionLister` every other (chosen) | Pure, as `DeletedVersions` is; no format but the one that needs it changes | A second method of the same shape |
+| (b) `DeletedVersions` gains the argument | One method | Every format's adapter changes for one format's need |
+| (c) The format reads its own rows at the 404 | No contract change | The hook is pure by its contract; a read in the engine's transaction for every 404 |
+
+**Choice:** (a). A stored document whose entry the cache cleanup removed counts as never stored. **Applied in the spec:** R-REPO-079.
 
 ## What this does not cover
 

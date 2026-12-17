@@ -2142,6 +2142,14 @@ type FolderDocument interface {
 	DocumentEntries(doc Path) (prefix string, ok bool)
 }
 
+// DocumentSpeller: an optional interface of a RemoteAdapter whose upstream holds a package's document at the path of one spelling of the
+// name, which a client finds by asking the spellings in turn (Cargo's index file of acme-core for the canonical acme_core). The shadowing
+// check of repositories-and-proxy.md R-REPO-048 reads the stored state of every path DocumentSpellings names besides the canonical
+// document and probes each until one is served (ADR-701, Q-REPO-660); none for a name with one spelling.
+type DocumentSpeller interface {
+	DocumentSpellings(doc Path) []Path
+}
+
 // RemoteCaps are the optional interfaces Register found on a format's remote adapter; a field is nil for one the
 // adapter lacks. They are the Remote field of Capabilities, and RemoteCapabilities returns them by format ID.
 type RemoteCaps struct {
@@ -2164,6 +2172,7 @@ type RemoteCaps struct {
 	DocumentNamed DocumentNamedArtifacts // the document that alone gives an artifact's upstream address (Q-REPO-552, Q-REPO-570); nil for none
 	Names      NameServer    // the shadowing check from the rows of the remote's indexes, for a format without a package document; nil otherwise, and Register refuses nil for a format with package names, NoPackageDocument and the classes remote and virtual (Q-ARCH-1342)
 	Folder     FolderDocument // the package documents that are folders, whose stored entries count as the document in the shadowing check; nil for none
+	Spellings  DocumentSpeller // the further paths of a package document under the name's other spellings, read and probed by the shadowing check; nil for none
 	Signatures SignatureFetcher // the background fetch of a remote's signatures (signatures.md R-SIG-026); nil for a format whose signatures come with what a client fetches anyway
 	Catalogue  Catalogue        // the view of the upstream for a person (remote-curation.md R-CUR-007); nil until the format's catalogue is built
 	VersionProbe VersionProber  // what a download of one version starts from (remote-curation.md R-CUR-011, Q-CUR-80); a Catalogue implements it
@@ -2172,6 +2181,7 @@ type RemoteCaps struct {
 	Index      IndexReader      // Read the index of a level (formats/debian.md R-DEB-036, remote-curation.md Q-CUR-270); nil for a catalogue that asks its upstream itself
 	Rows       DocumentRowsDropper // the rows parsed from the metadata documents remote-cache-cleanup removes (storage.md R-STOR-045); nil for a fill that writes none
 	Versions   VersionLister       // the versions the upstream offers, read from the documents the remote fetches anyway (R-REPO-079); nil for a format whose upstream says none
+	StoredDeletion StoredDeletion  // what the 404 or 410 of a document the remote had stored took with it (Q-REPO-661); nil asks Versions
 	Refresh    ViewRefresher       // the pages a remote's screens show the upstream's state of a package from, renewed past their period when read (Q-REPO-625); nil renews none
 }
 
@@ -2207,6 +2217,13 @@ type RemovedDocument struct {
 type VersionLister interface {
 	ListedVersions(p Path, variant string, data any) (l VersionListing, ok bool)
 	DeletedVersions(p Path, variant string) (pkg, version string, ok bool)
+}
+
+// StoredDeletion is an optional interface of a VersionLister whose package has more than one document name at the upstream, of which the
+// upstream serves one (Cargo's spellings of a crate's name): the core asks DeletedStoredVersions in place of DeletedVersions after the
+// upstream answered 404 or 410 for a document the cache held, which the upstream answered for before (Q-REPO-661). It is pure.
+type StoredDeletion interface {
+	DeletedStoredVersions(p Path, variant string) (pkg, version string, ok bool)
 }
 
 // VersionListing names the packages a document names with their versions, as the format stores names and versions. Partial: it names
@@ -3457,7 +3474,7 @@ R-ARCH-025 says which changes keep the version (Q-ARCH-280).
 **Optional behaviour.** `Format` holds what every format answers. A behaviour that only some formats have, or that
 the core cannot call yet, is an optional interface of this package, found by `CapabilitiesOf` when the format registers
 and recorded in the registry (`CapabilitiesFor`, `RemoteCapabilities`); the core never asks the format value (the architecture
-test allows that assertion in `CapabilitiesOf` alone). Today there are 62: 34 on the format and 28 on its remote adapter, the
+test allows that assertion in `CapabilitiesOf` alone). Today there are 64: 34 on the format and 30 on its remote adapter, the
 fields of `Capabilities` and of `RemoteCaps` (`Capabilities.Remote`). Register derives a catalog fact from seven of them (the
 `Entry` field named in the row). `TestR_ARCH_008_TheTablesOfOptionalInterfacesNameWhatCapabilitiesOfReads` holds the two
 tables and the three numbers to `CapabilitiesOf`.
@@ -3520,6 +3537,7 @@ tables and the three numbers to `CapabilitiesOf`.
 | `DocumentNamedArtifacts` | `DocumentNamed` | an artifact whose upstream address only a document gives, its package's or the repository's one, filled after that document | R-REPO-043, [Q-REPO-552](repositories-and-proxy.md#q-repo-552--an-artifact-whose-upstream-address-only-its-packages-document-names-is-fetched-after-that-document), [Q-REPO-570](repositories-and-proxy.md#q-repo-570--the-document-that-names-an-artifact-may-be-the-repositorys-one-document), [ADR-447](../decisions.md#adr-447--the-document-that-names-an-artifact-is-the-formats-to-name) |
 | `NameServer` | `Names` | the shadowing check answered from the remote's indexes, for an upstream without a document per package; required of a format with package names, no package document and the classes `remote` and `virtual` | R-REPO-048, [ADR-172](../decisions.md#adr-172--the-format-contract-gains-the-remote-name-index-and-the-serve-facts-kinds-deb_local-and-deb_remote), [Q-ARCH-1342](#q-arch-1342--register-refuses-a-format-whose-remote-cannot-answer-the-shadowing-check) |
 | `FolderDocument` | `Folder` | a package document that is the folder of its versions' entries, stored when one of them is, for the shadowing check | R-REPO-048, [ADR-581](../decisions.md#adr-581--the-format-contract-gains-the-package-document-that-is-a-folder-of-entries) |
+| `DocumentSpeller` | `Spellings` | the paths of a package document under the name's other spellings, which the upstream may hold it at, for the shadowing check | R-REPO-048, [ADR-701](../decisions.md#adr-701--the-format-contract-gains-the-spellings-of-a-package-document-the-deletion-of-a-stored-document-and-cargos-search-hint) |
 | `SignatureFetcher` | `Signatures` | a remote's signatures fetched in the background where a client's fetch does not bring them | R-SIG-026 |
 | `Catalogue` | `Catalogue` | the view of the upstream for a person: browse, search, a package | R-CUR-007 |
 | `VersionProber` | `VersionProbe` | what a download of one version starts from | R-CUR-011 |
@@ -3528,6 +3546,7 @@ tables and the three numbers to `CapabilitiesOf`.
 | `ProbeVerifier` | `Verify` | the upstream test's stage Signature: the whole answer judged with the format's settings; `Entry.Verify`, `Entry.VerifyBodyBytes` | R-REPO-024, [Q-ARCH-1335](#q-arch-1335--a-format-verifies-the-upstream-tests-answer-with-its-settings-in-a-stage-of-its-own) |
 | `DocumentRowsDropper` | `Rows` | the rows a fill parsed from the metadata documents remote-cache-cleanup removes, dropped in its transaction; with `Descriptor.DocumentRows` | R-STOR-045, [Q-STOR-787](storage.md#q-stor-787--a-formats-hook-drops-the-rows-of-the-documents-the-cache-cleanup-removes), [ADR-551](../decisions.md#adr-551--the-format-contract-gains-the-hook-that-drops-the-rows-of-a-removed-document) |
 | `VersionLister` | `Versions` | the versions a stored document names and the ones a document the upstream deleted took with it, for the mark of a held version the upstream no longer offers | R-REPO-079, [Q-REPO-620](repositories-and-proxy.md#q-repo-620--the-fact-that-the-upstream-no-longer-offers-a-version-is-kept-per-package-and-version), [ADR-684](../decisions.md#adr-684--the-format-contract-gains-the-versions-a-remotes-documents-name) |
+| `StoredDeletion` (of a `VersionLister`) | `StoredDeletion` | what the 404 or 410 of a document the remote had stored took with it, where a 404 of a document never stored says nothing | R-REPO-079, [Q-REPO-661](repositories-and-proxy.md#q-repo-661--a-stored-documents-404-is-asked-of-the-format-apart), [ADR-701](../decisions.md#adr-701--the-format-contract-gains-the-spellings-of-a-package-document-the-deletion-of-a-stored-document-and-cargos-search-hint) |
 | `ViewRefresher` | `Refresh` | the pages a remote's screens show the upstream's state of a package from, which a screen's read renews in the background past their period | R-REPO-027, [Q-REPO-625](repositories-and-proxy.md#q-repo-625--a-screens-read-renews-a-remotes-stale-page-of-the-package-in-the-background), [Q-REPO-627](repositories-and-proxy.md#q-repo-627--every-remote-format-names-the-pages-its-screens-show-the-upstreams-state-from) |
 
 One optional interface of the contract lies outside this package: `match.QualifiedAdapter`, of a vulnerability adapter whose advisories
@@ -17182,6 +17201,27 @@ closed list `discover.NameGuides` ([formats/cargo.md](formats/cargo.md) Q-CARGO-
 
 **Choice:** (a), recorded as [ADR-700](../decisions.md#adr-700--the-name-guides-gain-cargo). **Applied in the spec:**
 [remote-curation.md](remote-curation.md) R-CUR-029's list and table.
+
+### Q-ARCH-1338 · The contract gains a document's spellings, a stored document's deletion and the search hint `cargoSearch`, as additions
+
+Status: **Decided by the development agent** on 2026-12-17 (package CARGO-6) — selected from the options below; it stands until the
+owner objects. Built: `DocumentSpeller`, `StoredDeletion`, `RemoteCaps.Spellings` and `RemoteCaps.StoredDeletion` of
+[remote.go](../../internal/formats/remote.go) and [upstream_versions.go](../../internal/formats/upstream_versions.go),
+`SearchHintCargoSearch` of [catalogue.go](../../internal/mirror/discover/catalogue.go), the regenerated
+[contract.txt](../../internal/formats/testdata/contract.txt), [ADR-701](../decisions.md#adr-701--the-format-contract-gains-the-spellings-of-a-package-document-the-deletion-of-a-stored-document-and-cargos-search-hint).
+
+Context: Cargo's remote needs the shadowing check to read a crate's index file in a second spelling
+([formats/cargo.md](formats/cargo.md) Q-CARGO-52), the deletion of a stored index file to count in any spelling (Q-CARGO-46), and its
+search a hint of the closed list `discover.SearchHints` (Q-CARGO-51). The surface is frozen (R-ARCH-025).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Two optional interfaces and one list value, added; `ContractVersion` stays 27 (chosen) | No format but Cargo changes; an adapter without them behaves as before | Three more members of the surface file |
+| (b) The methods `DeletedVersions` and `PackageDocumentPath` changed for every format | One method each | Every format's adapter changes for one format's need; `ContractVersion` rises |
+| (c) The hint `noSearch` for Cargo's search | No value added | The screen tells the reader that a searching upstream offers no search |
+
+**Choice:** (a). **Applied in the spec:** R-ARCH-008's blocks and table; [repositories-and-proxy.md](repositories-and-proxy.md)
+Q-REPO-660, Q-REPO-661; [remote-curation.md](remote-curation.md) Q-CUR-166's table.
 
 ## What this does not cover
 

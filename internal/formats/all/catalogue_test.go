@@ -47,8 +47,9 @@ func TestR_CUR_007_EveryRemoteFormatDeclaresItsCatalogue(t *testing.T) {
 		"conda": {search: "search", built: true},
 
 		"rpm": nil, // no class remote yet (formats/rpm.md R-RPM-016, package RPM-6)
-		// A lookup by exact name over the crate's index file; a sparse index serves no search, and a crate name has no levels (R-CARGO-018).
-		"cargo": {built: true},
+		// A lookup by exact name over the crate's index file and the search through the upstream's api; a crate name has no levels
+		// (R-CARGO-018).
+		"cargo": {search: "search", built: true},
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
