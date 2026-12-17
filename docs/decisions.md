@@ -14568,6 +14568,33 @@ snippet: the plain path would start with a value the reader must look up.
 **Spec:** [spec/formats/rpm.md](spec/formats/rpm.md) R-RPM-025, Q-RPM-60, Q-RPM-72; [spec/architecture.md](spec/architecture.md)
 R-ARCH-008, Q-ARCH-1346; [spec/api-and-ui.md](spec/api-and-ui.md) R-API-030, Q-API-609.
 
+### ADR-709 · The Host answers whether a caller without a credential may read the repository
+
+**Status:** Decided by the development agent on 2026-12-18 (package FIX-2), building
+[Q-CARGO-67](spec/formats/cargo.md#q-cargo-67--auth-required-follows-the-anonymous-read-of-the-repository).
+An addition: `ContractVersion` stays 27.
+
+**Context.** Cargo's `config.json` tells the client whether to send its token on every read (`auth-required`). The format read it from
+the repository's visibility, but an anonymous read is the decision point's: a virtual repository needs every member public as well
+(R-AUTHZ-009 rule 6), and the endpoint's exposure and a Bastion's distribution narrow it. A public virtual over a private member said
+no token is needed and then refused the anonymous read.
+
+**Decision.**
+
+- `Host.ReadableAnonymously(ctx, rq)`: `authz.Decider.ReadableOn` on the request's index for `edge.AnonymousOf(rq.Subject)`, the
+  anonymous subject of the request's endpoint and Bastion, which the client setup's `RequiresAuth` asks too. A question: nothing is
+  audited or counted; a failure to decide answers `false`.
+- The kit's Host answers it by rule 6 over its options: the repository public and, for a virtual one, every member.
+- `internal/formats/testdata/contract.txt` records the addition.
+
+**Consequences.** Cargo's `auth-required` and the setup's login come from one decision. No other format changes.
+
+**Alternatives considered.** The format comparing the visibility of the virtual and its members: rule 6 a second time, without the
+exposure and the distribution. The visibility handed in `Request`: a value the dispatcher would compute for every request, used by one
+route.
+
+**Spec:** [architecture.md](spec/architecture.md) R-ARCH-009; [formats/cargo.md](spec/formats/cargo.md) R-CARGO-003, R-CARGO-019.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -16464,17 +16491,17 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CARGO
 
-66 questions on [spec/formats/cargo.md](spec/formats/cargo.md).
+67 questions on [spec/formats/cargo.md](spec/formats/cargo.md).
 
 <details>
-<summary>Q-CARGO: 66 questions</summary>
+<summary>Q-CARGO: 67 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
 | [Q-CARGO-1](spec/formats/cargo.md#q-cargo-1--a-format-of-its-own-at-apicargo) | A format of its own at `/api/cargo/` | Decided by the development agent on 2026-12-17 | (a) ID `cargo`, directories `internal/formats/cargo` and `internal/formatdata/cargo`; a shared package's file for the format carries the word `cargo` (`wire_cargo_remote.go`, `<n>_cargo.sql`) | — |
 | [Q-CARGO-2](spec/formats/cargo.md#q-cargo-2--the-sparse-index-only) | The sparse index only | Decided by the development agent on 2026-12-17 | (a) The sparse index only, no setting | — |
 | [Q-CARGO-3](spec/formats/cargo.md#q-cargo-3--the-repository-url-is-the-index-configjson-names-the-storage-path-and-the-repository) | The repository URL is the index; `config.json` names the storage path and the repository | Decided by the development agent on 2026-12-17 | (a) `sparse+<repo>/` is the index; `dl` is `<repo>/crates/{crate}/{crate}-{version}.crate`, `api` is `<repo>` | — |
-| [Q-CARGO-4](spec/formats/cargo.md#q-cargo-4--auth-required-follows-the-visibility) | `auth-required` follows the visibility | Decided by the development agent on 2026-12-17 | (a) `true` unless the visibility is `public` | — |
+| [Q-CARGO-4](spec/formats/cargo.md#q-cargo-4--auth-required-follows-the-visibility) | `auth-required` follows the visibility | Superseded by [Q-CARGO-67](spec/formats/cargo.md#q-cargo-67--auth-required-follows-the-anonymous-read-of-the-repository) on 2026-12-18 | (a) `true` unless the visibility is `public` | — |
 | [Q-CARGO-5](spec/formats/cargo.md#q-cargo-5--a-bare-token-is-a-quader-token-on-cargos-routes) | A bare token is a Quader token on Cargo's routes | Decided by the development agent on 2026-12-17 | (a) The route declares its scheme: Galaxy's `Token` and Cargo's bare token are values of one field of `formats.Route`; the stage and the Bastion read a bare well-formed token on a route that declares it, method `cargo_token` | [ADR-693](#adr-693--a-route-names-the-authorization-scheme-it-reads-and-the-format-contract-rises-to-27) |
 | [Q-CARGO-6](spec/formats/cargo.md#q-cargo-6--cratesios-name-rules-one-crate-per-canonical-name) | crates.io's name rules; one crate per canonical name | Decided by the development agent on 2026-12-17 | (a) crates.io's rules; the identity the lower-case name with `-` as `_`; a second spelling refused in a local | — |
 | [Q-CARGO-7](spec/formats/cargo.md#q-cargo-7--versions-and-requirements-in-a-leaf-of-the-format) | Versions and requirements in a leaf of the format | Decided by the development agent on 2026-12-17 | (a) `internal/formats/cargo/semver`: SemVer 2.0 versions and Cargo's requirement grammar, tested against the Book's tables | — |
@@ -16537,6 +16564,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CARGO-64](spec/formats/cargo.md#q-cargo-64--the-install-line-names-the-registry-where-the-organizations-crates-are) | The install line names the registry where the organization's crates are | Decided by the development agent on 2026-12-17 (CARGO-9) | (a) `cargo add <crate> --registry <name>` on a local and a virtual repository, `cargo add <crate>` on a remote; the guide gives crates.io's plain line through a virtual | — |
 | [Q-CARGO-65](spec/formats/cargo.md#q-cargo-65--ci-writes-the-jobs-whole-configtoml-and-gives-the-token-by-cargos-variable) | CI writes the job's whole config.toml and gives the token by Cargo's variable | Decided by the development agent on 2026-12-17 (CARGO-9) | (a) The guide's lines write `${CARGO_HOME:-$HOME/.cargo}/config.toml` whole and set the variable from the CI's secret | — |
 | [Q-CARGO-66](spec/formats/cargo.md#q-cargo-66--the-block-crate-holds-what-only-a-crate-has-its-checksum-a-detail-with-a-copy-action) | The block Crate holds what only a crate has, its checksum a detail with a copy action | Decided by the development agent on 2026-12-17 (CARGO-9) | (a) **Crate** in the details with the crate's own facts and the `cksum` with its copy action, wrapped anywhere; **Features** under it, each with what it enables or "Enables nothing"; `links` labelled **Native library** | — |
+| [Q-CARGO-67](spec/formats/cargo.md#q-cargo-67--auth-required-follows-the-anonymous-read-of-the-repository) | `auth-required` follows the anonymous read of the repository | Decided by the development agent on 2026-12-18 (FIX-2) | (a) `false` exactly when the decision point lets an anonymous caller read the repository, asked through `Host.ReadableAnonymously` | [ADR-709](#adr-709--the-host-answers-whether-a-caller-without-a-credential-may-read-the-repository) |
 
 </details>
 

@@ -155,10 +155,16 @@ func (a *Access) Readable(ctx context.Context, keys []qname.Repo) ([]qname.Repo,
 
 // ReadableAnonymously filters repository keys to those an anonymous caller on the
 // same endpoint may read, on the request's index: whether a repository needs a
-// credential (R-API-030). The endpoint ceiling and the runtime switch of
-// anonymous access apply as for any anonymous request.
+// credential (R-API-030).
 func (a *Access) ReadableAnonymously(ctx context.Context, keys []qname.Repo) ([]qname.Repo, error) {
-	return a.D.ReadableOn(ctx, a.Index(), authz.Subject{Anonymous: true, Endpoint: a.Subject.Endpoint}, keys)
+	return a.D.ReadableOn(ctx, a.Index(), AnonymousOf(a.Subject), keys)
+}
+
+// AnonymousOf is the subject of a caller without a credential on the endpoint sub came on and through its Bastion: the subject a
+// question of whether a repository needs a credential there decides (R-API-030, Cargo's auth-required). The endpoint's ceiling, the
+// Bastion's distribution and the runtime switch of anonymous access apply as for any anonymous request.
+func AnonymousOf(sub authz.Subject) authz.Subject {
+	return authz.Subject{Anonymous: true, Endpoint: sub.Endpoint, CacheFill: sub.CacheFill, Bastion: sub.Bastion}
 }
 
 // ReadableByCertificate filters repository keys to those a certificate subject on the named endpoint may read, on the request's index:

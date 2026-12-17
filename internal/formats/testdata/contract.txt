@@ -336,6 +336,7 @@ formats.Host: method Logins() CommandLineLogins
 formats.Host: method Markup() Markup
 formats.Host: method Packages() PackageStore
 formats.Host: method PathsAllowed(context.Context, *Request, Action, []string) ([]bool, error)
+formats.Host: method ReadableAnonymously(context.Context, *Request) bool
 formats.Host: method RecordRefusal(context.Context, *Request, *rules.Refusal)
 formats.Host: method Remote() RemoteFetcher
 formats.Host: method Renditions() RenditionCache

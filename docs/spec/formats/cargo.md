@@ -193,10 +193,10 @@ Acceptance criteria:
 ### R-CARGO-003 · `config.json`
 Priority: **P2** · Covers: PKG-CARGO-002, PKG-CARGO-005
 
-Status: **Built** for the class `local` (CARGO-3): [config.go](../../../internal/formats/cargo/config.go); integration `cargolocal`
-(the second endpoint's base URL is not part of the case).
+Status: **Built** (CARGO-3, FIX-2): [config.go](../../../internal/formats/cargo/config.go); integration `cargolocal` (the second
+endpoint's base URL is not part of the case) and `cargovirtual`.
 
-Every repository, of every class, answers its own `config.json` (Q-CARGO-3, Q-CARGO-4):
+Every repository, of every class, answers its own `config.json` (Q-CARGO-3, Q-CARGO-67):
 
 ```json
 {
@@ -208,9 +208,10 @@ Every repository, of every class, answers its own `config.json` (Q-CARGO-3, Q-CA
 
 - **`dl`** names the storage path of R-CARGO-002 with Cargo's markers; **`api`** is `<repo>` without a last slash, so Cargo's
   `<api>/api/v1/…` and `<api>/me` fall below the repository.
-- **`auth-required`** is `true` unless the repository's visibility is `public` (R-AUTHZ-033), and then `false`: a public repository is read
-  by Cargo without a token, a private or internal one with it. There is no setting of its own (PKG-CARGO-005's anonymous download is the
-  visibility `public`).
+- **`auth-required`** is `false` when a caller without a credential may read the repository on the endpoint the request came on, and
+  `true` otherwise: the coarse check's read for an anonymous caller, which the setup's login asks too (R-AUTHZ-033, R-AUTHZ-009 rule 6).
+  A public local or remote repository is read by Cargo without a token; a private or internal one, and a public virtual one over a member
+  that is not public, with it. There is no setting of its own (PKG-CARGO-005's anonymous download is the visibility `public`).
 - A caller who may not read the repository gets `401` with the challenge of R-CARGO-009 for `config.json` as for every route, after which
   Cargo asks again with its token.
 - The document is `application/json`, `Cache-Control: no-cache`, with a strong `ETag` and `304`.
@@ -220,6 +221,8 @@ Acceptance criteria:
 
 - Integration (`cargolocal`): a private repository's `config.json` `401` anonymously and the document above with a token; a public one's
   `auth-required` `false` anonymously; `dl` and `api` on the base URL of a second endpoint when asked there.
+- Integration (`cargovirtual`): a public virtual repository over members that are not public answers `401` anonymously and
+  `auth-required` `true` with a token.
 
 ### R-CARGO-004 · Crate names
 Priority: **P2** · Covers: PKG-CARGO-002
@@ -747,7 +750,7 @@ crates.io's index, which the setup replaces with the same virtual repository [V-
   from the first member in (tier, position) is served; the other answers `404`, which sends Cargo on to the next spelling (Q-CARGO-54,
   H-4132). A merge of another spelling that fails marks the answer partial.
 - **A `.crate`** comes from the member whose line the index file served, by the same rule, so its bytes are the `cksum` the client read.
-- **`config.json`** names the virtual (R-CARGO-003); its `auth-required` follows the virtual's visibility.
+- **`config.json`** names the virtual (R-CARGO-003); its `auth-required` is `false` only when the virtual and every member are public.
 - A member that cannot answer is left out and the merge goes on (R-REPO-020). A caller who may not fill a remote member sees its stored
   versions only (R-AUTHZ-008); a crate the caller may not read in a member is left out (R-AUTHZ-009).
 - **A remote answers clients directly too**: the virtual repository is the recommended registry, not the only one.
@@ -1021,8 +1024,8 @@ R-API-087's row and R-STOR-038's row (CARGO-7); R-VULN-003's source RustSec and 
 - **Credentials stay out of URLs and files the setup writes**: the token goes to `cargo login` on standard input or to Cargo's variable;
   the bare token is a credential only on Cargo's routes (R-CARGO-009). `cargo:token` keeps it in plain text, which the guide says and for
   which it names the system's stores.
-- **A public repository** answers `auth-required: false`, so Cargo sends no token on reads; what a public repository holds is read
-  anonymously by design (H-4062).
+- **A repository an anonymous caller reads** answers `auth-required: false`, so Cargo sends no token on reads; what it holds is read
+  anonymously by design (H-4062). Every other one answers `true`, a public virtual repository over a member that is not public included.
 
 ## Decisions
 
@@ -1071,7 +1074,9 @@ Status: **Decided by the development agent** on 2026-12-17 — selected from the
 
 ### Q-CARGO-4 · `auth-required` follows the visibility
 
-Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+Status: **Superseded by [Q-CARGO-67](#q-cargo-67--auth-required-follows-the-anonymous-read-of-the-repository)** on 2026-12-18: a public
+virtual repository over members that are not public answered `false`, which no anonymous caller can use (R-AUTHZ-009 rule 6). The
+decision as it stood follows.
 
 Context: with `auth-required` Cargo sends the token on every read, without it on none, and a registry with `auth-required` needs a
 credential provider on every machine [V-doc]. The catalogue's PKG-CARGO-005 asks for a switch "anonymous download and search".
@@ -1959,6 +1964,22 @@ a detail and never names anything ([R-UI-283](../api-and-ui.md#r-ui-283--a-hash-
 
 **Choice:** (a). **Applied in the spec:** R-CARGO-023.
 
+### Q-CARGO-67 · `auth-required` follows the anonymous read of the repository
+
+Status: **Decided by the development agent** on 2026-12-18 (FIX-2) — selected from the options below; it stands until the owner objects.
+
+Context: Q-CARGO-4 read `auth-required` from the repository's visibility. An anonymous read through a virtual repository needs the virtual
+and every member public (R-AUTHZ-009 rule 6), so a public virtual over a private member said no token is needed and refused Cargo, which
+then sent none. An anonymous read is also narrowed by the endpoint's exposure and a Bastion's distribution.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `false` exactly when the decision point lets an anonymous caller read the repository, asked through `Host.ReadableAnonymously` (chosen) | The coarse check's own decision, the one the setup's login already asks; rule 6, the exposure and the distribution in one place | A host question more in the format contract (ADR-709) |
+| (b) The format compares the visibility of the virtual and its members | No change of the contract | Rule 6 written a second time in a format, without the exposure and the distribution |
+| (c) Always `true` on a virtual repository | Simple | An all-public virtual needs a credential provider on every machine for nothing |
+
+**Choice:** (a). **Applied in the spec:** R-CARGO-003, R-CARGO-019.
+
 ## What this does not cover
 
 ### H-4060 · A dependency written without `registry =` is a crates.io dependency outside Quader
@@ -1978,7 +1999,7 @@ the virtual's.
 
 ### H-4062 · A public repository's hidden crates cannot be read with Cargo
 
-Component: `auth-required` (R-CARGO-003, Q-CARGO-4). Subject: a public repository with a path or name rule that hides crates from
+Component: `auth-required` (R-CARGO-003, Q-CARGO-67). Subject: a public repository with a path or name rule that hides crates from
 anonymous readers. Dormant until CARGO-3 lands. `auth-required` is `false`, so Cargo sends no token on reads, and the hidden crates are
 absent for members too. What makes it real: a public repository that also holds restricted crates; a private repository beside it closes
 it.

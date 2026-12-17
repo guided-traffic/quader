@@ -6,7 +6,8 @@
 // from that member, a caller who may not fill the remote member seeing what it stored, a crate the first local member claims served from
 // it alone and the stub never asked, the spelling of the first member that holds the crate, a publish, a yank and an unyank through the
 // virtual repository landing in its deploy target and refused without one, a first publish through it refused by the shadowing check
-// over the other spelling, and the search over the members. The merge's rule, the restricted member, the line left out and the spelling's
+// over the other spelling, the search over the members, and auth-required of a public virtual repository over members that are not
+// public. The merge's rule, the restricted member, the line left out and the spelling's
 // decision over fakes are the unit tests' and the kit's (internal/formats/cargo). The stub runs in the test process on TLS; the replica
 // reaches it through app.Options.DialOverride. Crates of two files and about 300 bytes, built in the test.
 //
@@ -36,7 +37,7 @@ func TestMain(m *testing.M) { os.Exit(testenv.Main(m)) }
 const (
 	project = testenv.DefaultProject
 	// first and second are the local members, remote the stub's registry after them; all is the virtual repository over the three
-	// with first as its deploy target, readOnly the same members without one.
+	// with first as its deploy target, readOnly the same members without one, and public.
 	first    = "cargo-first"
 	second   = "cargo-second"
 	remote   = "cargo-remote"
@@ -110,6 +111,10 @@ func newEnv(t *testing.T) *tenv {
 	}
 	e.st.Exec(`INSERT INTO virtual_deploy_targets (virtual_id, target_id)
 		SELECT v.id, m.id FROM repositories v, repositories m WHERE v.key = $1 AND m.key = $2`, all, first)
+	// The read-only virtual repository is public over members that are not: an anonymous caller is refused through it (R-AUTHZ-009
+	// rule 6), so its config.json says auth-required.
+	e.st.Exec("UPDATE project SET visibility = 'public' WHERE key = $1", project)
+	e.st.Exec("UPDATE repositories SET visibility_artifacts = 'public' WHERE key = $1", readOnly)
 	ops, carol, dave := e.st.User("ops"), e.st.User("carol"), e.st.User("dave")
 	e.st.Bind("admin", ops)
 	e.admin = e.st.Token(ops, scope.Scope{Inherit: true, Admin: true})

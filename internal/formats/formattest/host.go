@@ -594,6 +594,23 @@ func (h *Host) WikiReadable(_ context.Context, _ *formats.Request, t formats.Tar
 	return ok
 }
 
+// ReadableAnonymously implements formats.Host as R-AUTHZ-009 rule 6 decides it for the options' repositories: the request's
+// repository has public artifacts and, when it is virtual, so has every member of the options. It is a question and records nothing.
+func (h *Host) ReadableAnonymously(_ context.Context, rq *formats.Request) bool {
+	public := func(r *repository.Repository) bool { return r.Visibility.Artifacts == repository.LevelPublic }
+	if rq == nil || rq.Repo == nil || !public(rq.Repo) {
+		return false
+	}
+	if rq.Repo.Class == repository.Virtual {
+		for i := range h.opts.Members {
+			if !public(&h.opts.Members[i]) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 // PathsAllowed implements formats.Host: the Allow function of the options decides each path with the coordinate the format's Classify
 // gives it, and nothing is recorded as an Authorize call (the listing form writes no audit event). Each path is one of the request's
 // decisions, in the package Classify places it in (check 21).

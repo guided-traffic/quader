@@ -1,5 +1,5 @@
 {{if .Anonymous}}This repository is open to anonymous readers: Cargo reads it without a token. A publish and a yank always need one.
-{{else}}Cargo sends the token as it is, in the `Authorization` header: to every request of a registry whose `config.json` says `auth-required`, as this repository does unless it is public, and to every publish and yank. Quader reads it there without a scheme, and also as `Bearer` or as the password of Basic. A private registry needs Cargo 1.74 or later.
+{{else}}Cargo sends the token as it is, in the `Authorization` header: to every request of a registry whose `config.json` says `auth-required`, as this repository does unless anyone may read it without one, and to every publish and yank. Quader reads it there without a scheme, and also as `Bearer` or as the password of Basic. A private registry needs Cargo 1.74 or later.
 
 `cargo login --registry {{registryname .Key}}` reads the token from standard input and hands it to the registry's credential provider. The snippet's provider, `cargo:token`, keeps it in `~/.cargo/credentials.toml` in plain text. The system's store keeps it better: set the registry's `credential-provider` to `cargo:libsecret` on Linux, `cargo:macos-keychain` on macOS or `cargo:wincred` on Windows, and `cargo login` writes the token there.
 

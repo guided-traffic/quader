@@ -18,8 +18,9 @@ import (
 )
 
 // Integration, area cargovirtual: one installation, two local members and a remote member of the stub in two virtual repositories, one
-// with the first local member as its deploy target (R-CARGO-019, R-CARGO-020, the search of R-CARGO-014). Seven crate versions of about
-// 300 bytes on the stub and four published in the test. The subtests run in order: the restricted caller reads what the first stored.
+// with the first local member as its deploy target, the other public (R-CARGO-019, R-CARGO-020, the search of R-CARGO-014, auth-required
+// of R-CARGO-003). Seven crate versions of about 300 bytes on the stub and four published in the test. The subtests run in order: the
+// restricted caller reads what the first stored.
 func TestR_CARGO_019_R_CARGO_020_AVirtualRegistryMergesItsMembers(t *testing.T) {
 	e := newEnv(t)
 	// hello 1.0.0 in both local members and the stub, with different bytes; dual-name in the second member, which the stub serves as
@@ -141,6 +142,20 @@ func TestR_CARGO_019_R_CARGO_020_AVirtualRegistryMergesItsMembers(t *testing.T) 
 		got = search(t, e.do(http.MethodGet, all, "api/v1/crates?q=hello", e.admin, nil))
 		if got.names != "hello" || got.max != "1.0.0" || got.total != 3 {
 			t.Errorf("the search for hello: %+v, want hello once with the first member's 1.0.0 and the total of the three members", got)
+		}
+	})
+
+	t.Run("R-CARGO-003 a public virtual repository over members that are not public says auth-required", func(t *testing.T) {
+		e := e.at(t)
+		if a := e.do(http.MethodGet, readOnly, "config.json", "", nil); a.Status != http.StatusUnauthorized {
+			t.Fatalf("config.json read anonymously: %d %.300s, want 401, since no member is public", a.Status, a.Body)
+		}
+		a := e.do(http.MethodGet, readOnly, "config.json", e.carol, nil)
+		var c struct {
+			AuthRequired bool `json:"auth-required"`
+		}
+		if a.Status != http.StatusOK || json.Unmarshal(a.Body, &c) != nil || !c.AuthRequired {
+			t.Errorf("config.json with a token: %d %.300s, want auth-required, so that Cargo sends the token on every read", a.Status, a.Body)
 		}
 	})
 }

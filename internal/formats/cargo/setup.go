@@ -33,7 +33,7 @@ const login = `printf '%s\n' "` + formats.SetupTokenRef + `" | cargo login --reg
 // through a remote; `publish = [...]` in Cargo.toml and `cargo publish --registry`. A template sees [formats.SetupData] and never a token:
 // the credential is the reference the shell expands, in a line the API drops for a reader who asked for snippets without one.
 //
-// A repository open to anonymous readers (`auth-required` false, Q-CARGO-4) gets no login among the configure snippets: Cargo reads it
+// A repository open to anonymous readers (`auth-required` false, Q-CARGO-67) gets no login among the configure snippets: Cargo reads it
 // without a token. Its publish still needs one, so the publish snippet logs in first. The API shows a publish only to a caller who may
 // deploy there, so a remote never shows it, and a virtual repository's goes to its deploy target (R-CARGO-020).
 func (f *Format) SetupTemplates() []formats.SetupTemplate {

@@ -32,6 +32,7 @@ import (
 	"github.com/guided-traffic/quader/internal/malware/gate"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/packages"
+	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/quota"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 	rulestore "github.com/guided-traffic/quader/internal/remotecuration/rules/store"
@@ -319,6 +320,14 @@ func (h *Host) WikiReadable(ctx context.Context, rq *formats.Request, t formats.
 		return false
 	}
 	return true
+}
+
+// ReadableAnonymously implements [formats.Host]: authz.Decider.ReadableOn on the request's index for the anonymous subject of the
+// request's endpoint and Bastion (edge.AnonymousOf), the question the client setup asks for its RequiresAuth. A failure to decide
+// answers false: the client is told to send its credential.
+func (h *Host) ReadableAnonymously(ctx context.Context, rq *formats.Request) bool {
+	keys, err := h.o.Decider.ReadableOn(ctx, rq.Index, edge.AnonymousOf(rq.Subject), []qname.Repo{rq.Repo.Name})
+	return err == nil && len(keys) == 1
 }
 
 // Authorize implements [formats.Host]: the decision on the request's index, then
