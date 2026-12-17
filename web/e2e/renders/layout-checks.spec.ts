@@ -736,6 +736,37 @@ test.describe('a compact card: the facts on one line, the actions in its corner 
   });
 });
 
+test.describe("a page header's actions stand on the middle of the heading's first line (R-UI-175)", () => {
+  // The page header as page-header.ts renders it, with its own styles read from the component: the heading, its sentence and the page's
+  // one action, as the projects list has them. Below about 880 px of window the heading's line (its size at a line of 1.25) is lower
+  // than a button of 32 px; at 600 px the heading is 24 px on a line of 30 px.
+  const headerCss = (): string =>
+    /styles: `([\s\S]*?)`,/.exec(readFileSync(join(web, 'src', 'app', 'shared', 'ui', 'page-header.ts'), 'utf8'))![1]!;
+  const header =
+    '<quader-page-header><header class="page-header-row"><div class="page-header-main"><div class="page-header-title"><h1>Projects</h1></div>' +
+    '<p class="page-header-description">Find a project and explore the repositories and packages it holds.</p></div>' +
+    '<div class="page-header-actions"><button type="button" class="btn btn-confirm">New project</button></div></header></quader-page-header>';
+
+  test('R-UI-175 a box that grew from the line\'s top to the button puts the button below the line\'s middle at 600 px, and is found', async ({ page, browserName }) => {
+    // 1.5 px in Chromium, the renders' engine; Firefox and WebKit measure the same box within the check's 1 px.
+    test.skip(browserName !== 'chromium', 'the defect measures within the tolerance in this engine');
+    await page.setViewportSize({ width: 600, height: 800 });
+    const grown = headerCss() + ' quader-page-header .page-header-actions { min-block-size: calc(var(--quader-heading-1) * 1.25); margin-block-start: 0; }';
+    const found = await check(page, header, grown, true);
+    expect(only(found, 'off-line'), describe(found)).toHaveLength(1);
+  });
+
+  test('R-UI-175 the header as the app styles it keeps the button on the middle of the heading\'s line, where the line is lower than the button and where it is higher', async ({
+    page,
+  }) => {
+    for (const width of [600, 800, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      const found = await check(page, header, headerCss(), true);
+      expect(found, `${width} px: ${describe(found)}`).toEqual([]);
+    }
+  });
+});
+
 test.describe('a button joined to a field (R-UI-175)', () => {
   test('R-UI-175 a joined button that the line rule gave margins of -8 px is 48 px beside a field of 32 and is found', async ({
     page,

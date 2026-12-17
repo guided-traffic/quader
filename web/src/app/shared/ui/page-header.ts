@@ -93,13 +93,19 @@ import { AddressField } from '../address-field';
     }
 
     /* The actions stand on the middle of the heading's first line (R-UI-175): a box as high as that line (main.scss: the heading's
-       size at a line of 1.25) centres them on it; at the row's top they stood 2 px above it, a small button 6 px. */
+       size at a line of 1.25) centres them on it; at the row's top they stood 2 px above it, a small button 6 px. Where a control is
+       higher than the line (below about 880 px of window the heading's line is under 32 px, 30 px at 600 px), the box is as high as
+       the control and starts half the difference above the line, so its middle stays the line's: a box that grew from the line's top
+       put "New project" 1.5 px below it at 600 px. */
     quader-page-header .page-header-actions {
+      --quader-heading-line: calc(var(--quader-heading-1) * 1.25);
+
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: var(--quader-space-2);
-      min-block-size: calc(var(--quader-heading-1) * 1.25);
+      min-block-size: max(var(--quader-heading-line), var(--quader-control-height));
+      margin-block-start: min(0px, (var(--quader-heading-line) - var(--quader-control-height)) / 2);
     }
 
     quader-page-header .page-header-actions:empty {

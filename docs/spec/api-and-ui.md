@@ -5952,7 +5952,8 @@ werden und damit auch das Menü bekommen". The site of R-API-054, opened in a br
   a heading through `docHref(page, anchor)`, typed by `docs-pages.generated.ts`, which `go generate` writes from the sources: a link to a
   page or heading that does not exist fails the build. A Bastion serves no documentation: a view it shares links none there
   (`DOCS_SERVED`, an Ansible role's "How to publish a role").
-- **Page** ([Q-UI-1671](#q-ui-1671--the-page-three-columns-in-quaders-frame)). A header in the frame's fill (the mark and "Quader Docs",
+- **Page** ([Q-UI-1671](#q-ui-1671--the-page-three-columns-in-quaders-frame)). A header in the frame's fill (the mark and "Quader Docs" on
+  one line, [Q-UI-2345](#q-ui-2345--the-documentations-header-keeps-the-sites-name-on-one-line-the-search-gives-up-the-room),
   the search field, the version, the theme toggle, **Open Quader**); the navigation of every section (its icon, its pages, the current section open, the
   current page `aria-current`), 16 rem, sticky, a scroll of its own as a navigation column (R-UI-215, Q-UI-1112), a drawer below
   1,024 px; breadcrumbs; the title as the one `h1`, the summary as the lead; the text column at most 52 rem with body text of 16 px on
@@ -10616,13 +10617,16 @@ button and the name shared some height. The owner had objected to this class of 
   a control with a word of its own (a badge, a status, a chip), which may wrap to a line of its own as a word does.
 - The shared rule that does it is one of the global styles
   ([Q-UI-720](#q-ui-720--a-control-is-centred-on-the-line-by-margins-of-half-the-difference-read-from-the-lines-height));
-  a screen does not centre a control by hand.
+  a screen does not centre a control by hand. A page header's actions stand on the middle of the heading's first line at every width,
+  also where the heading's line is lower than a button ([Q-UI-2344](#q-ui-2344--a-page-headers-actions-are-centred-on-the-headings-line-also-where-a-button-is-higher-than-the-line)).
 
 Acceptance criteria:
 
 - The render run's report names no `off-line`, `icon-apart` and `row-offset` finding (R-UI-176).
 - The owner's row (`repository-oci` as the power user, the images of a repository) is 49 px high, its button's middle and its
   name's middle within 1 px.
+- Fixture test with the page header's own styles: its action on the heading's line at 600, 800 and 1,440 px, and the box that grew from
+  the line's top found at 600 px in Chromium (`R-UI-175 the header as the app styles it …`, `make ui-layout-test`).
 
 ### R-UI-176 · The checks of a control's line are proven on their own pages, and the render set shows every row with a control
 Priority: **MVP** · Covers: quader-only
@@ -15562,7 +15566,9 @@ one line of facts, without its column's name, and the card's actions (Set up cli
 | Last activity | A named field, as on every card |
 
 A card of a key and its facts is 86 px high, of a key, one line of description and its facts 94 px, of two lines 110 px (fixture, 32 px
-buttons); a card was 165 px before. Where the list is narrower than 40 rem the buttons are 40 px, for the finger.
+buttons); a card was 165 px before. Where the list is narrower than 40 rem the buttons are 40 px, for the finger. A fact without a value
+(the built-in project's level, the dash) is left off the line of facts, as an empty field is left off a card
+([Q-UI-2346](#q-ui-2346--a-fact-without-a-value-is-left-off-a-cards-line-of-facts)).
 
 **The other lists (package UI-5).** Every list that shows repositories looks and acts as the repository list
 ([Q-UI-2339](#q-ui-2339--every-list-of-repositories-takes-its-columns-and-set-up-client-from-one-place)): its columns from
@@ -15613,6 +15619,9 @@ Acceptance criteria:
 - Fixture test with the app's stylesheet in Chromium, Firefox and WebKit: a card without an action keeps no room for one, and its facts
   stand on one line before its named fields whatever their columns' order (`R-UI-292 a compact card without an action …`,
   `make ui-layout-test`).
+- Unit tests: a fact whose one shown text is the dash is marked empty, a level and a size are not (`R-UI-292 a fact whose one shown text
+  is the dash …`, `data-table.spec.ts`); the built-in project's level on the projects list is (`R-UI-292 R-UI-190 the built-in project's
+  level …`, `projects-home.spec.ts`).
 
 ## Decisions
 
@@ -43169,8 +43178,63 @@ columns: the project, its description (a line of its own), **Visibility**, **You
 | (c) Leave the list | Nothing changes | The meter stands beside the figure in one list and under it in the other |
 | (d) (a), and the name and the description at 10 and 11 rem | A table at 1,280 px with the side bar (938 px of list) | Rendered: "Customer portal release engineering and delivery" in four lines and its key in two, every description cut after two lines; worse to read than its cards, as Q-UI-2334 (b) found |
 
-**Choice:** (a). The built-in project's level is the dash (Q-UI-844): on its card's line of facts it stands without a name before the
-size. **Applied in the spec:** R-UI-292, R-UI-174.
+**Choice:** (a). The built-in project's level is the dash (Q-UI-844): on its card's line of facts it stood without a name before the
+size; it is left off since [Q-UI-2346](#q-ui-2346--a-fact-without-a-value-is-left-off-a-cards-line-of-facts). **Applied in the spec:**
+R-UI-292, R-UI-174.
+
+### Q-UI-2344 · A page header's actions are centred on the heading's line also where a button is higher than the line
+
+Status: **Decided by the development agent on 2026-12-17** (package UI-6) — it stands until the owner objects. Built:
+`.page-header-actions` of [page-header.ts](../../web/src/app/shared/ui/page-header.ts).
+
+Context: the heading's line is its size at a line of 1.25, the size `clamp(1.5rem, …, 1.875rem)`: below about 880 px of window the line is
+lower than a button of 32 px (30 px at 600 px). The actions' box, as high as the line at least, grew to the button from the line's top, so
+"New project", "New repository" and "New Bastion" stood 1.5 px below the line's middle at 600 px (`off-line`), on every page with a header
+action.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The box as high as the line or the control, whichever is higher, starting half the difference above the line (chosen) | One rule of the shared header; any control up to `--quader-control-height` is centred on the line, a smaller one too | A button higher than the line reaches above the header's row by half the difference, 1 px at 600 px |
+| (b) The heading's least size 25.6 px, so its line is never lower than a button | Nothing to centre | Every page's heading grows on a phone for one button |
+| (c) The header's row aligned on the first baseline | The browser does it | The button's word on the heading's baseline puts its middle off the line's by the two sizes' difference |
+
+**Choice:** (a). **Applied in the spec:** R-UI-175.
+
+### Q-UI-2345 · The documentation's header keeps the site's name on one line; the search gives up the room
+
+Status: **Decided by the development agent on 2026-12-17** (package UI-6) — it stands until the owner objects. Built: `.brand` of
+[docs.scss](../../web/src/docs/docs.scss).
+
+Context: between 600 and 1,023 px the header holds the navigation's button, the mark and "Quader Docs", the search, the version, the
+theme toggle and **Open Quader**. The name shrank with the search and broke under its mark, and the button, centred on the header, stood
+13.6 px below the name's first line (`off-line`, `docs-home` at 800 and 600 px).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The name keeps its width and its line, the search shrinks (chosen) | The header is one line of 48 px at every width; the search field is still a field of its own | The field is narrower between 600 and 800 px |
+| (b) "Docs" left out below 800 px, as below 600 px | More room for the search | The site's name changes with the window |
+
+**Choice:** (a). **Applied in the spec:** R-UI-050.
+
+### Q-UI-2346 · A fact without a value is left off a card's line of facts
+
+Status: **Decided by the development agent on 2026-12-17** (package UI-6) — it stands until the owner objects. Built: `emptyCell` of
+[data-table.ts](../../web/src/app/shared/ui/data-table.ts).
+
+Context: the built-in project shows no level of its own: its cell is the dash, heard as "Each registry has its own visibility."
+(Q-UI-844). On the projects list's compact card the dash stood without a name before the size, "– 0 B". A stacked row already leaves an
+empty field out (Q-UI-1050), but the data table took a cell for empty only when it was the bare dash or `<quader-no-value>`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The data table takes a cell whose one shown text is the dash for empty, whatever is beside it for the ear (chosen) | Every list, every card, one rule; the table keeps the dash and its sentence | A card says nothing of the project's level; its registries say theirs |
+| (b) The project's level renders `<quader-no-value>` | No new rule | "None" in place of the sentence that says why |
+| (c) The projects list leaves the cell empty on a card | — | A list knows nothing of its stacking; the cell must stay for the table |
+
+**Choice:** (a). Of the lists with facts (a project's and every project's repositories, the projects list, a format's under **Guides**,
+the search's **Repositories**, a project's at a Bastion) only the projects list had a fact of no value; the search's **Projects** tab, with
+cards of named fields, left the built-in project's "Visibility –" on its card the same way and now leaves it out. **Applied in the spec:**
+R-UI-292, R-UI-174.
 
 ### Q-API-600 · The signing keys and the index state carry Alpine's RSA keys and directories
 

@@ -85,10 +85,23 @@ export function splitNeed(columns: readonly TableColumn[], need: number, least: 
 
 export type SortDirection = 'asc' | 'desc';
 
-/** A cell without a value: empty, a bare "–", or only `<quader-no-value>` (Q-UI-561). */
+/**
+ * A cell without a value: empty, a bare "–", or only `<quader-no-value>` (Q-UI-561); also a cell whose one shown text is the dash beside a
+ * sentence for the ear (the built-in project's level, Q-UI-844). A stacked row leaves its line out, and a compact card its fact
+ * (R-UI-292): a dash without a name says nothing on a card.
+ */
 function emptyCell(cell: HTMLTableCellElement, text: string): boolean {
   if (cell.children.length === 0) return text === '' || text === '–';
-  return cell.children.length === 1 && cell.firstElementChild?.tagName === 'QUADER-NO-VALUE';
+  if (cell.children.length === 1 && cell.firstElementChild?.tagName === 'QUADER-NO-VALUE') return true;
+  return text.includes('–') && shownText(cell) === '–';
+}
+
+/** The text of a cell a reader sees: its text outside `.visually-hidden`. */
+function shownText(cell: HTMLTableCellElement): string {
+  const walker = cell.ownerDocument.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+  let shown = '';
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) if (!n.parentElement?.closest('.visually-hidden')) shown += n.nodeValue ?? '';
+  return shown.trim();
 }
 
 /**

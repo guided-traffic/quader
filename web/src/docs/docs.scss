@@ -103,10 +103,14 @@ a {
   font-size: var(--quader-text-size);
 }
 
+// The site's name keeps its one line and its width; the search gives up the room (at 800 and 600 px the name wrapped under its mark
+// and the navigation's button stood 13.6 px below its first line).
 .brand {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: var(--quader-space-2);
+  white-space: nowrap;
   color: inherit;
   text-decoration: none;
   font-weight: 600;

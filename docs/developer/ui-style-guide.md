@@ -205,7 +205,8 @@ side bar (**Tokens**). The description is one sentence, the header's `descriptio
   brauchen.", [R-UI-292](../spec/api-and-ui.md#r-ui-292--the-repository-list-stays-a-table-longer-and-its-cards-are-compact)): mark a column
   whose value says itself `fact: true` (a level or a class with its icon and word, a size). Its cells stand on the card's one line of facts
   without their names, and the card's actions (an icon button and ⋮) stand in its top end corner, 40 px where the list is narrower than
-  40 rem. Every list of repositories uses it, its columns from `repository-class.ts` (`repositoryKeyColumn` and its neighbours,
+  40 rem. A fact whose one shown text is the dash is left off the line, a sentence for the ear beside it or not
+  ([Q-UI-2346](../spec/api-and-ui.md#q-ui-2346--a-fact-without-a-value-is-left-off-a-cards-line-of-facts)). Every list of repositories uses it, its columns from `repository-class.ts` (`repositoryKeyColumn` and its neighbours,
   [Q-UI-2339](../spec/api-and-ui.md#q-ui-2339--every-list-of-repositories-takes-its-columns-and-set-up-client-from-one-place)), and the
   projects list for its visibility and size.
 
@@ -592,7 +593,8 @@ vertical-align: top;                                                     // in r
   (`<button class="btn btn-icon on-line">`, `<quader-copy-button class="on-line">`); in a table's cell the rule of the data table
   does it for the cell's direct children.
 - A box of controls beside a heading (a page's actions, a file's actions) is as high as the heading's line, with its controls
-  centred in it.
+  centred in it; where a control is higher than the line (a page's heading below about 880 px of window), the box is as high as the
+  control and starts half the difference above the line ([Q-UI-2344](../spec/api-and-ui.md#q-ui-2344--a-page-headers-actions-are-centred-on-the-headings-line-also-where-a-button-is-higher-than-the-line)).
 - Never `vertical-align: middle` (the middle of the lower-case letters, 1.5 to 1.7 px under the line's) and never
   `align-items: last baseline` for a mark: `make web-lint` refuses both (R-UI-175, except a table cell's own alignment).
 - The exceptions are layouts, not places

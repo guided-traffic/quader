@@ -339,6 +339,38 @@ describe('Data table', () => {
     expect(await seriousViolations(root)).toEqual([]);
   });
 
+  it('R-UI-292 a fact whose one shown text is the dash, with a sentence for the ear beside it, has no value and leaves the card\'s line of facts', async () => {
+    @Component({
+      imports: [DataTable],
+      template: `
+        <quader-data-table caption="Things" [columns]="columns">
+          <tr>
+            <th scope="row">one</th>
+            <td><span aria-hidden="true">–</span><span class="visually-hidden">Each registry has its own visibility.</span></td>
+            <td><span class="material-icons" aria-hidden="true">lock</span>Private</td>
+            <td>0 B</td>
+          </tr>
+        </quader-data-table>
+      `,
+    })
+    class Dash {
+      readonly columns: readonly TableColumn[] = [
+        { id: 'name', label: 'Name' },
+        { id: 'visibility', label: 'Visibility', fact: true },
+        { id: 'class', label: 'Class', fact: true },
+        { id: 'size', label: 'Size', fact: true },
+      ];
+    }
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({ imports: [Dash] }).compileComponents();
+    const fixture = TestBed.createComponent(Dash);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const cells = [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('tbody td')];
+    expect(cells.map((c) => c.hasAttribute('data-empty'))).toEqual([true, false, false]);
+  });
+
   it('R-UI-146 a cell without a value is the dash with the accessible name None, and a stacked row leaves its line out', async () => {
     @Component({
       imports: [DataTable, NoValue],

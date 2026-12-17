@@ -5,7 +5,7 @@ import { RepositoriesApi } from '../../api/repositories-api';
 import { SessionApi } from '../../api/session-api';
 import { FakeSessionApi } from '../../api/testing/fakes';
 import { FakeRepositoriesApi } from '../../api/testing/fakes-catalog';
-import { FakeProjectsApi } from '../../api/testing/fakes-projects';
+import { FakeProjectsApi, sampleProject } from '../../api/testing/fakes-projects';
 import { BrowserStorage } from '../../core/storage';
 import { expectAccessible, renderScreen, settle, text } from '../../testing/screen';
 import { ProjectsHome } from './projects-home';
@@ -47,6 +47,21 @@ describe('Start page', () => {
     expect(cells.filter((c) => c.hasAttribute('data-label')).map((c) => c.getAttribute('data-label'))).toEqual(['Your role', 'Repositories', 'Members']);
     expect(row.querySelector('td.num[data-fact] quader-quota-size')!.classList.contains('under')).toBe(true);
     expect(row.querySelector('td.num[data-fact] quader-storage-meter')).not.toBeNull();
+  });
+
+  it("R-UI-292 R-UI-190 the built-in project's level, the bare dash, is left off its card's line of facts; another project's level stays", async () => {
+    const { root } = await renderScreen(ProjectsHome, {
+      setup: (get) => {
+        const fake = get(ProjectsApi) as FakeProjectsApi;
+        fake.projects = [sampleProject({ key: 'upstream', displayName: 'Upstream', owners: [], members: 0, logicalBytes: 0 }), ...fake.projects];
+      },
+    });
+    const level = (key: string) =>
+      [...root.querySelectorAll('tbody tr')].find((tr) => tr.querySelector('th')!.textContent!.includes(key))!.querySelector('td.level')!;
+    // The dash says nothing without its column's name (Q-UI-1050): the card leaves it out and shows the size alone. Heard in the table.
+    expect(level('upstream').hasAttribute('data-empty')).toBe(true);
+    expect(text(level('upstream'))).toContain('Each registry has its own visibility.');
+    expect(level('web').hasAttribute('data-empty')).toBe(false);
   });
 
   it('R-UI-166 the start page is the list of projects under one heading: no Recently opened, no address field, no Set up client', async () => {

@@ -19977,10 +19977,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1130 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1133 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1130 questions</summary>
+<summary>Q-UI: 1133 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21114,6 +21114,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2340](spec/api-and-ui.md#q-ui-2340--a-list-of-compact-cards-shows-the-names-description-in-one-line-in-its-table) | A list of compact cards shows the name's description in one line in its table | Decided by the development agent on 2026-12-17 | (a) The table of a list with compact cards cuts the description under the name to one line, its whole text the title | — |
 | [Q-UI-2341](spec/api-and-ui.md#q-ui-2341--the-searchs-repositories-offer-set-up-client) | The search's repositories offer Set up client | Decided by the development agent on 2026-12-17 | (a) **Set up client** as the icon button, none for a system repository | — |
 | [Q-UI-2342](spec/api-and-ui.md#q-ui-2342--the-projects-lists-level-and-size-are-the-facts-of-a-compact-card) | The projects list's level and size are the facts of a compact card | Decided by the development agent on 2026-12-17 | (a) Visibility and size are facts; the meter under the size in the table; the named fields after the line of facts | — |
+| [Q-UI-2344](spec/api-and-ui.md#q-ui-2344--a-page-headers-actions-are-centred-on-the-headings-line-also-where-a-button-is-higher-than-the-line) | A page header's actions are centred on the heading's line also where a button is higher than the line | Decided by the development agent on 2026-12-17 | (a) The box as high as the line or the control, whichever is higher, starting half the difference above the line | — |
+| [Q-UI-2345](spec/api-and-ui.md#q-ui-2345--the-documentations-header-keeps-the-sites-name-on-one-line-the-search-gives-up-the-room) | The documentation's header keeps the site's name on one line; the search gives up the room | Decided by the development agent on 2026-12-17 | (a) The name keeps its width and its line, the search shrinks | — |
+| [Q-UI-2346](spec/api-and-ui.md#q-ui-2346--a-fact-without-a-value-is-left-off-a-cards-line-of-facts) | A fact without a value is left off a card's line of facts | Decided by the development agent on 2026-12-17 | (a) The data table takes a cell whose one shown text is the dash for empty, whatever is beside it for the ear | — |
 
 </details>
 
