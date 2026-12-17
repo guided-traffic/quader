@@ -14425,6 +14425,32 @@ could not ask again).
 **Spec:** [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-062, Q-REPO-651; [formats/conda.md](spec/formats/conda.md)
 R-CONDA-016, Q-CONDA-50.
 
+### ADR-699 · Register refuses a format whose remote cannot answer the shadowing check
+
+**Status:** Decided by the development agent on 2026-12-17, building package CONDA-10
+([Q-ARCH-1342](spec/architecture.md#q-arch-1342--register-refuses-a-format-whose-remote-cannot-answer-the-shadowing-check)). A rule of
+the registration: no method or field changes its meaning, and `ContractVersion` stays where it stands.
+
+**Context.** The shadowing check of a first publish asks a remote member whether it serves the name, by its package document or, for a
+format whose packages have none, by `NameServer` ([repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-048). A format with
+neither got an empty basis from the check, and the commit refused every first publish through a virtual repository with
+`503 shadow_check_unavailable`; only a client's publish showed it.
+
+**Decision.** `Register` refuses a format whose descriptor has package names, `NoPackageDocument` and the classes `remote` and `virtual`
+and whose remote adapter does not implement `NameServer` (`Capabilities.Remote.Names` is nil); the panic's message names the missing
+interface and R-REPO-048. The fixture format of the kit's defects (`ClaimsNoDocument`) gains a `NameServer`, so that its defect stays the
+one of check 10.
+
+**Consequences.** A format of that shape builds its `NameServer` before, or with, its class `virtual`. On 2026-12-17 no registered format is
+refused; APK's and RPM's virtual classes meet the rule when they land. `internal/formats/testdata/contract.txt` is unchanged: it records
+the code's declarations, and the rule is a check of them.
+
+**Alternatives considered.** A check of the conformance kit (it runs only where a format's tests run the kit with a virtual fixture, and the
+binary still starts); a shadowing check that treats such a remote as serving no name (every first publish would pass unchecked).
+
+**Spec:** [architecture.md](spec/architecture.md) R-ARCH-008, Q-ARCH-1342; [repositories-and-proxy.md](spec/repositories-and-proxy.md)
+R-REPO-048; [formats/conda.md](spec/formats/conda.md) R-CONDA-016.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -14966,10 +14992,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-364 questions on [spec/architecture.md](spec/architecture.md).
+365 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 364 questions</summary>
+<summary>Q-ARCH: 365 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15337,6 +15363,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1334](spec/architecture.md#q-arch-1334--apks-rule-libraries-are-leaves-so-the-data-port-renders-the-indexes) | apk's rule libraries are leaves, so the data port renders the indexes | Decided by the development agent on 2026-12-17 (package APK-3) | (a) The four libraries and a new renderer of a directory's two indexes (`dirindex`) are leaves, as Debian's and RPM's are | — |
 | [Q-ARCH-1335](spec/architecture.md#q-arch-1335--a-format-verifies-the-upstream-tests-answer-with-its-settings-in-a-stage-of-its-own) | A format verifies the upstream test's answer with its settings in a stage of its own | Decided by the development agent on 2026-12-17 (package APK-4) | (a) An optional interface `ProbeVerifier` with its bound and its verdict; the catalog entry carries both, so the test asks the catalog as it asks for the hint | [ADR-695](#adr-695--a-format-verifies-the-upstream-tests-answer-with-its-settings) |
 | [Q-ARCH-1336](spec/architecture.md#q-arch-1336--a-route-names-the-authorization-scheme-it-reads-in-one-field) | A route names the authorization scheme it reads in one field | Decided by the development agent on 2026-12-17 (CARGO-1) | (a) `AuthScheme AuthScheme`, a string type with the values none, `token` and `bare`; Register refuses another; the dispatcher answers the stage the scheme of the route it matched | [ADR-693](#adr-693--a-route-names-the-authorization-scheme-it-reads-and-the-format-contract-rises-to-27) |
+| [Q-ARCH-1342](spec/architecture.md#q-arch-1342--register-refuses-a-format-whose-remote-cannot-answer-the-shadowing-check) | Register refuses a format whose remote cannot answer the shadowing check | Decided by the development agent on 2026-12-17 | (a) `Register` refuses a format with package names, `NoPackageDocument` and the classes `remote` and `virtual` whose remote adapter does not implement `NameServer`, with a message naming what is missing | [ADR-699](#adr-699--register-refuses-a-format-whose-remote-cannot-answer-the-shadowing-check) |
 
 </details>
 

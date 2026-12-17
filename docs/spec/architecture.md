@@ -2162,7 +2162,7 @@ type RemoteCaps struct {
 	Revalidate Revalidator   // the format's own revalidation request; nil for the engine's conditional GET
 	Redirects  RedirectNamer // the documents that are the name a redirect within the upstream's origin gives a path; nil for none
 	DocumentNamed DocumentNamedArtifacts // the document that alone gives an artifact's upstream address (Q-REPO-552, Q-REPO-570); nil for none
-	Names      NameServer    // the shadowing check from the rows of the remote's indexes, for a format without a package document; nil otherwise
+	Names      NameServer    // the shadowing check from the rows of the remote's indexes, for a format without a package document; nil otherwise, and Register refuses nil for a format with package names, NoPackageDocument and the classes remote and virtual (Q-ARCH-1342)
 	Folder     FolderDocument // the package documents that are folders, whose stored entries count as the document in the shadowing check; nil for none
 	Signatures SignatureFetcher // the background fetch of a remote's signatures (signatures.md R-SIG-026); nil for a format whose signatures come with what a client fetches anyway
 	Catalogue  Catalogue        // the view of the upstream for a person (remote-curation.md R-CUR-007); nil until the format's catalogue is built
@@ -3518,7 +3518,7 @@ tables and the three numbers to `CapabilitiesOf`.
 | `Revalidator` | `Revalidate` | an expired document revalidated by a request of the format's own (a `HEAD`) | R-OCI-022, ADR-161 |
 | `RedirectNamer` | `Redirects` | a document that is the name a redirect within the upstream's origin gives a path | R-GENERIC-021, [Q-ARCH-1176](#q-arch-1176--a-format-may-keep-a-redirect-within-the-upstreams-origin-as-a-document) |
 | `DocumentNamedArtifacts` | `DocumentNamed` | an artifact whose upstream address only a document gives, its package's or the repository's one, filled after that document | R-REPO-043, [Q-REPO-552](repositories-and-proxy.md#q-repo-552--an-artifact-whose-upstream-address-only-its-packages-document-names-is-fetched-after-that-document), [Q-REPO-570](repositories-and-proxy.md#q-repo-570--the-document-that-names-an-artifact-may-be-the-repositorys-one-document), [ADR-447](../decisions.md#adr-447--the-document-that-names-an-artifact-is-the-formats-to-name) |
-| `NameServer` | `Names` | the shadowing check answered from the remote's indexes, for an upstream without a document per package | R-REPO-048, [ADR-172](../decisions.md#adr-172--the-format-contract-gains-the-remote-name-index-and-the-serve-facts-kinds-deb_local-and-deb_remote) |
+| `NameServer` | `Names` | the shadowing check answered from the remote's indexes, for an upstream without a document per package; required of a format with package names, no package document and the classes `remote` and `virtual` | R-REPO-048, [ADR-172](../decisions.md#adr-172--the-format-contract-gains-the-remote-name-index-and-the-serve-facts-kinds-deb_local-and-deb_remote), [Q-ARCH-1342](#q-arch-1342--register-refuses-a-format-whose-remote-cannot-answer-the-shadowing-check) |
 | `FolderDocument` | `Folder` | a package document that is the folder of its versions' entries, stored when one of them is, for the shadowing check | R-REPO-048, [ADR-581](../decisions.md#adr-581--the-format-contract-gains-the-package-document-that-is-a-folder-of-entries) |
 | `SignatureFetcher` | `Signatures` | a remote's signatures fetched in the background where a client's fetch does not bring them | R-SIG-026 |
 | `Catalogue` | `Catalogue` | the view of the upstream for a person: browse, search, a package | R-CUR-007 |
@@ -17140,6 +17140,28 @@ receives a host that offers only `FormatData` (no `RemoteFetcher`, no request), 
 | (c) The check fetches through the remote engine | The engine's freshness | A request per publish and remote member; the check gets no request to fetch with |
 
 **Choice:** (a).
+
+### Q-ARCH-1342 · Register refuses a format whose remote cannot answer the shadowing check
+
+Status: **Decided by the development agent on 2026-12-17**, building package CONDA-10 — selected from the options below; it stands until
+the owner objects. Built: `checkNameServer` of [formats.go](../../internal/formats/formats.go), unit
+`TestR_REPO_048_RegisterRefusesAFormatWhoseRemoteCannotAnswerTheShadowingCheck`; [ADR-699](../decisions.md#adr-699--register-refuses-a-format-whose-remote-cannot-answer-the-shadowing-check).
+
+Context: the shadowing check of a first publish (repositories-and-proxy.md R-REPO-048) asks each remote member of a virtual repository
+whether it serves the name: through the package document, or through `NameServer` for a format whose packages have none
+(`Facts.NoPackageDocument`). For a format with neither, `shadowCheck` of [formathost/virtual.go](../../internal/formathost/virtual.go)
+answers "proceed" with an empty basis, and the commit's confirmation of that basis refuses every first publish through a virtual
+repository with `503 shadow_check_unavailable`. Nothing caught the gap before a client published.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `Register` refuses a format with package names, `NoPackageDocument` and the classes `remote` and `virtual` whose remote adapter does not implement `NameServer`, with a message naming what is missing (chosen) | The gap fails at the start of every test and of the binary, before a format's virtual class can land without it; one check, no change of a declaration | A format with that shape must build its `NameServer` with its remote, before its virtual |
+| (b) A kit check of the virtual class | Near the other virtual checks | Runs only where a format's tests run the kit with a virtual fixture; the binary would still start |
+| (c) `shadowCheck` treats such a remote as serving no name | No refusal | Every first publish passes unchecked: the dependency confusion R-REPO-048 exists to stop |
+
+**Choice:** (a). Over the registered formats on 2026-12-17 it refuses none: Debian's, Helm's and Conda's remotes implement `NameServer`,
+the other formats with the class `remote` have a package document, and generic has no package names. APK's virtual (package APK-5, with
+its `NameServer`) and RPM's (package RPM-8, whose remote has none yet) meet it when they land.
 
 ## What this does not cover
 

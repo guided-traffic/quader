@@ -179,6 +179,10 @@ The routing above is the same for everybody; the engine ([virtual.md](../develop
   refuse a `deploy` holder; a `manage` holder proceeds on an undetermined answer and the commit records it. The probe stores nothing and no
   negative entry is read or written, so a forged entry in Valkey cannot admit a write. Each remote repository is probed once per publish
   (Q-REPO-115).
+- **Every remote format can answer the check.** A format whose packages have no document is asked through its `NameServer`, and `Register`
+  refuses one with package names and the classes `remote` and `virtual` that has none, so no format lands whose check has nothing to ask
+  ([formats.go](../../internal/formats/formats.go) `checkNameServer`;
+  [Q-ARCH-1342](../spec/architecture.md#q-arch-1342--register-refuses-a-format-whose-remote-cannot-answer-the-shadowing-check)).
 - **A configuration change during a first publish cannot let it through unchecked.** The check runs before the transaction, on the
   replica's snapshot, and hands what it read to the commit (`ShadowBasis`); the publish's pre-commit step reads it again after it holds
   the local repository L's row. What moved answers 503 `shadow_check_unavailable` and stores nothing, and the next attempt is checked; a

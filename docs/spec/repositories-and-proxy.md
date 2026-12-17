@@ -1902,8 +1902,9 @@ R-NUGET-015):
    `cacheFillAction: deploy` a stored document would advertise versions on behalf of a publisher
    who need not hold that action.
 
-A format without a package document (Debian, Helm) is asked through its `NameServer` instead, per pair (V, R), from the rows of the
-indexes R holds ([Q-REPO-270](#q-repo-270--a-format-without-a-package-document-answers-the-shadowing-check-from-its-index-rows-in-the-scope-of-the-virtual-repository)).
+A format without a package document (Debian, Helm, Conda) is asked through its `NameServer` instead, per pair (V, R), from the rows of the
+indexes R holds ([Q-REPO-270](#q-repo-270--a-format-without-a-package-document-answers-the-shadowing-check-from-its-index-rows-in-the-scope-of-the-virtual-repository));
+`Register` refuses such a format with the classes `remote` and `virtual` that has none ([architecture.md](architecture.md) Q-ARCH-1342).
 A scope R has not read yet enqueues its fill through the background path, and the check asks again while the fill runs (after
 50 ms, each pause doubled up to 1 s) until it has settled the scope, at most 10 s: the first publish waits for one fill, as a format
 with a package document waits for its one probe. A scope still unread after that, and a failing answer, is undetermined with

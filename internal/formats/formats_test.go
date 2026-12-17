@@ -346,6 +346,43 @@ func TestR_ARCH_010_RegisterChecksTheClassMatrix(t *testing.T) {
 	})
 }
 
+// TestR_REPO_048_RegisterRefusesAFormatWhoseRemoteCannotAnswerTheShadowingCheck: a format with package names, no document per package and
+// the classes remote and virtual needs a remote adapter that implements NameServer, or no first publish into a local member of a virtual
+// repository with a remote member would pass the shadowing check (Q-ARCH-1342); with one it registers, and so does a format with a
+// package document or without the class virtual.
+func TestR_REPO_048_RegisterRefusesAFormatWhoseRemoteCannotAnswerTheShadowingCheck(t *testing.T) {
+	shaped := func(id string, classes []Class, nodoc string, remote RemoteAdapter) fake {
+		d := valid(id)
+		d.Classes, d.Catalogue, d.VersionCanon = classes, testCatalogue, anyCanon{}
+		d.PackageNames, d.Names, d.NoPackageDocument = true, identity{}, nodoc
+		d.DownloadUnit = DownloadUnitFile
+		f := fake{d: d, remote: remote}
+		if slices.Contains(classes, Virtual) {
+			f.virt = stubVirtual{}
+		}
+		return f
+	}
+	all := []Class{Local, Remote, Virtual}
+	const why = "a channel has no document per package"
+	t.Run("without a NameServer", func(t *testing.T) {
+		mustPanic(t, shaped("probe-names-none", all, why, stubRemote{}), "does not implement NameServer")
+	})
+	for name, f := range map[string]fake{
+		"with a NameServer":         shaped("probe-names-served", all, why, namesRemote{}),
+		"with a package document":   shaped("probe-names-doc", all, "", stubRemote{}),
+		"without the class virtual": shaped("probe-names-novirt", []Class{Local, Remote}, why, stubRemote{}),
+	} {
+		t.Run(name+" registers", func(t *testing.T) { Register(f) })
+	}
+}
+
+// namesRemote is a remote adapter that answers the shadowing check from its indexes.
+type namesRemote struct{ stubRemote }
+
+func (namesRemote) ServesName(context.Context, Host, NameQuery) (bool, bool, error) {
+	return false, true, nil
+}
+
 type (
 	// stubRemote is a remote adapter with the floor of the upstream catalogue, which Register requires of every remote adapter
 	// (R-CUR-007, Q-CUR-109); bareRemote is one without it.

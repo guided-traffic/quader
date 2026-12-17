@@ -1231,7 +1231,21 @@ func (f Format) Remote() formats.RemoteAdapter {
 	if f.has(string(DropsDocumentRows)) || f.has(string(DropsUndeclaredRows)) {
 		return droppingRemote{remoteAdapter{f: f}}
 	}
+	if f.has(string(ClaimsNoDocument)) {
+		return namingRemote{remoteAdapter{f: f}}
+	}
 	return remoteAdapter{f: f}
+}
+
+// namingRemote is the remote adapter of a format that says its packages have no document (ClaimsNoDocument): Register asks such a format
+// for the shadowing check's NameServer (Q-ARCH-1342), so that the defect check 10 finds is the only one.
+type namingRemote struct{ remoteAdapter }
+
+var _ formats.NameServer = namingRemote{}
+
+// ServesName implements formats.NameServer: the test format's remote serves no name.
+func (namingRemote) ServesName(context.Context, formats.Host, formats.NameQuery) (bool, bool, error) {
+	return false, true, nil
 }
 
 // droppingRemote is the remote adapter with the hook that drops the rows of removed documents (DropsDocumentRows, DropsUndeclaredRows).

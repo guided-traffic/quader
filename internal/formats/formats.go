@@ -838,7 +838,7 @@ func Validate(f Format) error {
 			return fmt.Errorf("%q narrows exposure by version and has no view adapter that says which version is a pre-release", id)
 		}
 	}
-	for _, check := range []func(Format, Descriptor) error{checkNoPackageDocument, checkSystemOnly, checkView, checkProbes, checkCopy, checkCatalogue, checkSignatures, checkDownloadUnit, checkBoundPaths, checkBoundRegistry} {
+	for _, check := range []func(Format, Descriptor) error{checkNoPackageDocument, checkNameServer, checkSystemOnly, checkView, checkProbes, checkCopy, checkCatalogue, checkSignatures, checkDownloadUnit, checkBoundPaths, checkBoundRegistry} {
 		if err := check(f, d); err != nil {
 			return err
 		}
@@ -1321,4 +1321,17 @@ func checkNoPackageDocument(_ Format, d Descriptor) error {
 		return fmt.Errorf("%q says why its packages have no document and has no package names", d.ID)
 	}
 	return nil
+}
+
+// checkNameServer holds a format whose remote and virtual repositories meet in a virtual repository to an answer of the shadowing check
+// (repositories-and-proxy.md R-REPO-048, architecture.md Q-ARCH-1342): the check of a first publish asks each remote member whether it
+// serves the name, by its package document or, for a format whose packages have none, by its remote adapter's NameServer. Without
+// either the check records nothing it asked, and the commit refuses every first publish into a local member of such a virtual repository
+// with 503 shadow_check_unavailable.
+func checkNameServer(f Format, d Descriptor) error {
+	if !d.PackageNames || d.NoPackageDocument == "" || !d.Supports(Remote) || !d.Supports(Virtual) || CapabilitiesOf(f).Remote.Names != nil {
+		return nil
+	}
+	return fmt.Errorf("%q has package names, the classes remote and virtual and no document per package, and its remote adapter does not "+
+		"implement NameServer: the shadowing check of a first publish cannot ask a remote member whether it serves a name (R-REPO-048)", d.ID)
 }
