@@ -322,6 +322,67 @@ func (z *ZipReader) StreamEntry(e ZipEntry, max int64, dst io.Writer) (int64, er
 	return n, nil
 }
 
+// OpenEntry opens one entry as a stream, for a reader that walks it and keeps little: a conda package's info member, a tar that is
+// decompressed while it is read (formats/conda.md R-CONDA-004). max is the bound for this entry, Limits.StreamBytes when it is not
+// positive. The bounds of the declaration are CheckEntry's and are checked before a byte is inflated; the bytes do not count against
+// Limits.UncompressedBytes, as StreamEntry's. The stream ends at the declared size: a stream that disagrees with its declaration fails
+// Refused, a broken store with its own error. The caller closes it.
+func (z *ZipReader) OpenEntry(e ZipEntry, max int64) (io.ReadCloser, error) {
+	if max <= 0 {
+		max = z.l.StreamBytes
+	}
+	e, max, err := z.declared(e, max)
+	if err != nil {
+		return nil, err
+	}
+	if err := checkSize(e, max); err != nil {
+		return nil, err
+	}
+	if err := z.checkRatio(e); err != nil {
+		return nil, err
+	}
+	if err := z.ctx.Err(); err != nil {
+		return nil, err
+	}
+	rc, err := z.zr.File[e.index].Open()
+	if err != nil {
+		return nil, z.src.failure(Refused("the entry cannot be opened", errs.WithCause(err)))
+	}
+	return &entryStream{z: z, e: e, rc: rc, r: io.LimitReader(WithContext(z.ctx, rc), e.Size+1)}, nil
+}
+
+// entryStream is an entry OpenEntry opened: it counts the bytes and holds them to the declared size.
+type entryStream struct {
+	z  *ZipReader
+	e  ZipEntry
+	rc io.ReadCloser
+	r  io.Reader
+	n  int64
+}
+
+func (s *entryStream) Read(p []byte) (int, error) {
+	n, err := s.r.Read(p)
+	s.n += int64(n)
+	if s.n > s.e.Size {
+		return n, Refused(fmt.Sprintf("entry %q is not as large as its header says", shorten(s.e.Name)))
+	}
+	switch {
+	case err == nil:
+		return n, nil
+	case errors.Is(err, io.EOF):
+		if s.n != s.e.Size {
+			return n, Refused(fmt.Sprintf("entry %q is not as large as its header says", shorten(s.e.Name)))
+		}
+		return n, io.EOF
+	}
+	if cerr := s.z.ctx.Err(); cerr != nil {
+		return n, cerr
+	}
+	return n, s.z.src.failure(Refused(fmt.Sprintf("entry %q is damaged", shorten(s.e.Name)), errs.WithCause(err)))
+}
+
+func (s *entryStream) Close() error { return s.rc.Close() }
+
 // writeErr keeps the error of the destination, so that StreamEntry tells it from a damaged entry.
 type writeErr struct {
 	w   io.Writer

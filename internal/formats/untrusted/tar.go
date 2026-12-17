@@ -90,7 +90,8 @@ func ResolveLink(links map[string]string, name string) (string, bool) {
 	return "", false
 }
 
-// TarReader reads a gzip-compressed tar archive (a plain one with [Uncompressed]) within the limits of R-ARCH-028.
+// TarReader reads a gzip-compressed tar archive (a plain one with [Uncompressed], a Zstandard or bzip2 one with [ZstdCompressed] or
+// [Bzip2Compressed]) within the limits of R-ARCH-028.
 // It refuses what two readers could resolve differently: a name used twice (a
 // directory's trailing slash does not make a second name), a link (a contained
 // symbolic link only when [ContainedSymlinks] admits it), a device, a sparse file
@@ -112,6 +113,7 @@ type TarReader struct {
 	symlinks bool
 	globals  bool
 	plain    bool
+	codec    *tarCodec
 	entries  int
 	regular  int
 	names    map[string]struct{}
@@ -179,9 +181,18 @@ func (t *TarReader) start() error {
 	t.br = bufio.NewReaderSize(t.src, 32<<10)
 	t.cr = &countReader{br: t.br, st: t.st, guard: maxGzipHeaderBytes}
 	var r io.Reader = t.cr
-	if t.plain {
+	limit := t.l.StreamBytes + int64(t.l.Entries)*entryOverhead + 1<<20
+	switch {
+	case t.plain:
 		t.cr.guard = 0
-	} else {
+	case t.codec != nil:
+		t.cr.guard = 0
+		dr, err := t.codec.open(t.cr, t.l, limit)
+		if err != nil {
+			return t.classify(err)
+		}
+		r = dr
+	default:
 		zr, err := gzip.NewReader(t.cr)
 		if err != nil {
 			return t.classify(err)
@@ -190,7 +201,6 @@ func (t *TarReader) start() error {
 		zr.Multistream(false)
 		r = zr
 	}
-	limit := t.l.StreamBytes + int64(t.l.Entries)*entryOverhead + 1<<20
 	t.inf = &inflatedReader{r: r, st: t.st, limit: limit}
 	t.tr = tar.NewReader(t.inf)
 	return nil
@@ -279,16 +289,24 @@ func (t *TarReader) Read(p []byte) (int, error) {
 	n, err := t.tr.Read(p)
 	t.read += int64(n)
 	t.curRead += int64(n)
-	switch {
-	case t.read > t.l.UncompressedBytes:
-		return n, TooLarge(fmt.Sprintf("more than %d bytes were read into memory", t.l.UncompressedBytes))
-	case t.curRead > int64(t.l.Ratio)*(t.cr.n-t.curStart)+ratioSlack:
-		return n, TooLarge(fmt.Sprintf("entry %q compresses by more than %d:1", shorten(t.cur.Name), t.l.Ratio))
+	if over := t.overRead(); over != nil {
+		return n, over
 	}
 	if err != nil && !errors.Is(err, io.EOF) {
 		return n, t.classify(err)
 	}
 	return n, err
+}
+
+// overRead is the bound the bytes read so far cross: Limits.UncompressedBytes in all, or Limits.Ratio for the current entry.
+func (t *TarReader) overRead() error {
+	switch {
+	case t.read > t.l.UncompressedBytes:
+		return TooLarge(fmt.Sprintf("more than %d bytes were read into memory", t.l.UncompressedBytes))
+	case t.curRead > int64(t.l.Ratio)*(t.cr.n-t.curStart)+ratioSlack:
+		return TooLarge(fmt.Sprintf("entry %q compresses by more than %d:1", shorten(t.cur.Name), t.l.Ratio))
+	}
+	return nil
 }
 
 // Stream copies the content of the current entry to dst and keeps none of it: a digest of a member, a count. The bytes count
@@ -346,6 +364,11 @@ func (t *TarReader) ReadEntry(max int64) ([]byte, error) {
 		}
 		return nil, err
 	}
+	// io.ReadFull drops the error of a read that filled the buffer: a decompressor that hands out a whole entry at once (bzip2's
+	// blocks) would pass the ratio unseen.
+	if err := t.overRead(); err != nil {
+		return nil, err
+	}
 	return data, nil
 }
 
@@ -396,8 +419,11 @@ func (t *TarReader) classify(err error) error {
 	if _, ok := errs.As(err); ok {
 		return err
 	}
-	if t.plain {
+	switch {
+	case t.plain:
 		return Refused("the content is not a valid tar archive", errs.WithCause(err))
+	case t.codec != nil:
+		return Refused("the content is not a valid "+t.codec.name+"-compressed tar archive", errs.WithCause(err))
 	}
 	return Refused("the content is not a valid gzip-compressed tar archive", errs.WithCause(err))
 }
