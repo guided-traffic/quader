@@ -22,6 +22,17 @@
     "matrixParameters": false
   },
   {
+    "id": "cargo",
+    "registryRoot": false,
+    "replayHeaders": [],
+    "rateLimitedStatus": 429,
+    "retryAfterMaxSeconds": 0,
+    "boundPrefixes": [],
+    "errorShape": "galaxy",
+    "readWithBody": [],
+    "matrixParameters": false
+  },
+  {
     "id": "clamav",
     "registryRoot": false,
     "replayHeaders": [],

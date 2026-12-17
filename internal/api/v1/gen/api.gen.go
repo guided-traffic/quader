@@ -3776,6 +3776,7 @@ func (e FormatDescriptorPatternSubject) Valid() bool {
 const (
 	FormatNameAnsible     FormatName = "ansible"
 	FormatNameApk         FormatName = "apk"
+	FormatNameCargo       FormatName = "cargo"
 	FormatNameClamav      FormatName = "clamav"
 	FormatNameConda       FormatName = "conda"
 	FormatNameDeb         FormatName = "deb"
@@ -3799,6 +3800,8 @@ func (e FormatName) Valid() bool {
 	case FormatNameAnsible:
 		return true
 	case FormatNameApk:
+		return true
+	case FormatNameCargo:
 		return true
 	case FormatNameClamav:
 		return true
@@ -4568,6 +4571,7 @@ func (e LimitWhoUserKind) Valid() bool {
 const (
 	LocalFormatNameAnsible     LocalFormatName = "ansible"
 	LocalFormatNameApk         LocalFormatName = "apk"
+	LocalFormatNameCargo       LocalFormatName = "cargo"
 	LocalFormatNameConda       LocalFormatName = "conda"
 	LocalFormatNameDeb         LocalFormatName = "deb"
 	LocalFormatNameGeneric     LocalFormatName = "generic"
@@ -4590,6 +4594,8 @@ func (e LocalFormatName) Valid() bool {
 	case LocalFormatNameAnsible:
 		return true
 	case LocalFormatNameApk:
+		return true
+	case LocalFormatNameCargo:
 		return true
 	case LocalFormatNameConda:
 		return true

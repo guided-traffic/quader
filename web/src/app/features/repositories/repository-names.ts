@@ -41,6 +41,7 @@ const EXAMPLES: Readonly<Record<FormatName, string | null>> = {
   apk: 'acme-*',
   conda: 'acme-*',
   rpm: 'acme-*',
+  cargo: 'acme_*',
 };
 
 /** The sentence of a refused owner or reservation, in the screen's language (R-UI-214); else the field's message. */

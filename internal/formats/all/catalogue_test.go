@@ -44,6 +44,7 @@ func TestR_CUR_007_EveryRemoteFormatDeclaresItsCatalogue(t *testing.T) {
 		// (formats/conda.md R-CONDA-016).
 		"conda": {search: "search", built: true},
 		"rpm":   nil, // no class remote yet (formats/rpm.md R-RPM-016, package RPM-6)
+		"cargo": nil, // no class remote yet (formats/cargo.md R-CARGO-018, package CARGO-5)
 
 	}
 	seen := map[formats.ID]bool{}

@@ -96,6 +96,11 @@ func TestR_AUTHZ_005_EveryFormatTellsAPatternInsideAPackage(t *testing.T) {
 			inside: []string{"el10/x86_64/hello-1.0-1.el10.x86_64.rpm"},
 			taken:  []string{"el10/x86_64/**", "el10/x86_64/repodata/repomd.xml", "el10/**", "**"},
 		},
+		// A .crate lies below crates/<name>/; a crate's index file is its document (formats/cargo.md R-CARGO-002).
+		"cargo": {
+			inside: []string{"crates/serde/serde-1.0.228.crate"},
+			taken:  []string{"crates/**", "se/rd/serde", "se/**", "config.json", "**"},
+		},
 	}
 	reg := catalog.Default()
 	for _, e := range reg.List() {
@@ -130,7 +135,7 @@ func TestR_AUTHZ_005_EveryFormatTellsAPatternInsideAPackage(t *testing.T) {
 // (Q-AUTHZ-343); kit check 10 holds each format's PackageDocumentPath to what it says. Today these are Debian and the ClamAV
 // definitions; every other format with package names has a document per package and takes path patterns as before.
 func TestR_AUTHZ_005_EveryFormatSaysWhetherItsPackagesHaveAPath(t *testing.T) {
-	without := map[string]bool{"deb": true, "clamav": true, "npm": false, "nuget": false, "oci": false, "ansible": false, "generic": false, "terraform": false, "huggingface": false, "ollama": false, "pypi": false, "helm": true, "go": false, "maven": false, "apk": true, "conda": true, "rpm": true}
+	without := map[string]bool{"deb": true, "clamav": true, "npm": false, "nuget": false, "oci": false, "ansible": false, "generic": false, "terraform": false, "huggingface": false, "ollama": false, "pypi": false, "helm": true, "go": false, "maven": false, "apk": true, "conda": true, "rpm": true, "cargo": false}
 	reg := catalog.Default()
 	for _, e := range reg.List() {
 		want, ok := without[string(e.ID)]

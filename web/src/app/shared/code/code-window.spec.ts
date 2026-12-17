@@ -73,7 +73,7 @@ describe('code window (R-UI-121)', () => {
 describe('format accent (R-UI-121)', () => {
   it('R-UI-121 each format of the catalog has its accent pair, a format without one the neutral pair, and an image its own glyph', () => {
     for (const f of ['npm', 'oci', 'nuget', 'deb', 'ansible', 'generic']) expect(formatAccent(f)).toBe(`var(--quader-format-accent-${f})`);
-    expect(formatAccent('cargo')).toBe('var(--quader-format-accent)');
+    expect(formatAccent('cocoapods')).toBe('var(--quader-format-accent)');
     expect(formatAccent(null)).toBe('var(--quader-format-accent)');
     expect(formatGlyph('oci')).toBe('layers');
     expect(formatGlyph('npm')).toBe('parcel');

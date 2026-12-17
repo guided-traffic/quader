@@ -155,7 +155,7 @@ describe('A text the product writes in the reader\'s language (R-UI-272)', () =>
   it('R-UI-272 a format is named by the UI for generic and clamav, by the server otherwise, by its key when the server names it not', () => {
     expect(formatDisplayName('generic', 'Generic')).toBe('Generic');
     expect(formatDisplayName('npm', 'npm')).toBe('npm');
-    expect(formatDisplayName('cargo', null)).toBe('cargo');
+    expect(formatDisplayName('cocoapods', null)).toBe('cocoapods');
     const [oci] = withFormatWords([{ ...OCI_FORMAT, upstreamPresets: [{ ...OCI_PRESETS[0]!, displayName: 'Stored' }] }]);
     expect(oci!.upstreamPresets[0]!.displayName).toBe('Docker Hub');
     expect(withFormatWords([GENERIC_FORMAT])[0]!.displayName).toBe('Generic');
@@ -164,6 +164,6 @@ describe('A text the product writes in the reader\'s language (R-UI-272)', () =>
   it('R-UI-272 a client is named by the UI\'s table, the server\'s name only for a client the table does not know', () => {
     expect(clientLabel('nuget', 'nuget', 'nuget.exe')).toBe('NuGet CLI (nuget.exe)');
     expect(clientLabel('oci', 'docker', 'Docker CLI (with Buildx)')).toBe('Docker CLI (with Buildx)');
-    expect(clientLabel('cargo', 'cargo', 'Cargo')).toBe('Cargo');
+    expect(clientLabel('cocoapods', 'pod', 'CocoaPods')).toBe('CocoaPods');
   });
 });

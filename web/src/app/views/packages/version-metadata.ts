@@ -505,6 +505,9 @@ const CASE_FOLDED: Readonly<Record<FormatName, boolean>> = {
   conda: false,
   // A package's name is compared as written; RPM's names are case-sensitive (formats/rpm.md R-RPM-004).
   rpm: false,
+  // A crate's name is compared as written here; the index folds case and - and _ (formats/cargo.md R-CARGO-004), which the view data
+  // brings (package CARGO-7).
+  cargo: false,
 };
 
 /**

@@ -25,6 +25,7 @@ func TestR_STOR_029_EveryFormatAnswersAQuotaRefusalInItsOwnShape(t *testing.T) {
 		"apk":   507, // problem details; apk prints the status, curl the detail (formats/alpine.md Q-APK-14)
 		"conda": 507, // problem details; conda, mamba and pixi print the status, curl the detail (formats/conda.md R-CONDA-002)
 		"rpm":   507, // one line of text; dnf prints the status, curl the text (formats/rpm.md R-RPM-014)
+		"cargo": 507, // Cargo's error list; cargo prints the status and the detail (formats/cargo.md R-CARGO-008)
 	}
 	refusal := quota.Exceeded(quota.ScopeRepository, "web-frontend/npm-local", 10<<30, 10<<30, -1)
 	seen := map[formats.ID]bool{}

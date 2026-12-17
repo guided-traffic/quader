@@ -41,6 +41,8 @@ func TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed(t *testing.T) {
 		"conda": nil,
 		// a package's requirements name packages and capabilities of its distribution, never a runtime's release (formats/rpm.md R-RPM-001)
 		"rpm": nil,
+		// rust_version is the oldest Rust that builds the crate, and every newer Rust builds it (formats/cargo.md R-CARGO-024, Q-CARGO-23)
+		"cargo": nil,
 	}
 	declared := func(id formats.ID) []string {
 		return append(slices.Clone(runtimes.ProductsOf(string(id))), runtimes.FactProductsOf(string(id))...)

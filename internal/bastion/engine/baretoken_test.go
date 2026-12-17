@@ -2,6 +2,7 @@ package engine
 
 import (
 	"net/http"
+	"slices"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/auth/token"
@@ -13,12 +14,14 @@ import (
 // Bearer; on another format's path, below /files/ and below /v2/ it is refused without a request, as the main installation refuses it
 // without a lookup. Every format whose routes declare the bare token is the one the Bastion names.
 func TestR_BAS_019_ABareTokenIsReadOnCargosPathsOnly(t *testing.T) {
+	var declaring []string
 	for _, f := range formats.List() {
-		for _, r := range f.Routes() {
-			if r.AuthScheme == formats.AuthSchemeBare && string(f.Descriptor().ID) != bareTokenFormat {
-				t.Fatalf("route %q of %q declares the bare token, the Bastion reads it on /api/%s/ only", r.Name, f.Descriptor().ID, bareTokenFormat)
-			}
+		if slices.ContainsFunc(f.Routes(), func(r formats.Route) bool { return r.AuthScheme == formats.AuthSchemeBare }) {
+			declaring = append(declaring, string(f.Descriptor().ID))
 		}
+	}
+	if !slices.Equal(declaring, []string{bareTokenFormat}) {
+		t.Fatalf("the formats whose routes declare the bare token are %v, the Bastion reads it on /api/%s/ only", declaring, bareTokenFormat)
 	}
 	raw := newToken(t, token.TypePAT)
 	header := func(v string) http.Header { return http.Header{"Authorization": {v}} }

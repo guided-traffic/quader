@@ -317,9 +317,9 @@ func Configuration(handover bool) iface.Configuration {
 // notice and NuGet with its warning as a replay header (R-BAS-099 row 5); Terraform with its discovery document as a bound prefix;
 // Hugging Face with the six headers its client reads of an answer (formats/huggingface.md R-HF-010, R-HF-033); Ollama with the manifest's
 // digest as a replay header (formats/ollama.md R-OLL-003) and the bound prefix /v2/ its BoundRegistry derives (R-EP-022); Maven with
-// matrix parameters (formats/maven.md Q-MVN-51); Debian, apk and Conda with the defaults; RPM with the defaults and its text errors (formats/rpm.md R-RPM-014). The error shapes and the read routes that take a body are the formats' declarations (R-BAS-095): npm's npm
+// matrix parameters (formats/maven.md Q-MVN-51); Debian, apk and Conda with the defaults; RPM with the defaults and its text errors (formats/rpm.md R-RPM-014); Cargo with the defaults and its galaxy errors (formats/cargo.md R-CARGO-008). The error shapes and the read routes that take a body are the formats' declarations (R-BAS-095): npm's npm
 // with its three audit routes, Hugging Face's npm with its two paths-info routes, NuGet's text, OCI's and Ollama's distribution,
-// OCI's with the token service's POST, Ansible Galaxy's galaxy, problem for the rest. Generic, which /files/ serves, has no entry.
+// OCI's with the token service's POST, Ansible Galaxy's and Cargo's galaxy, problem for the rest. Generic, which /files/ serves, has no entry.
 func Formats() iface.HandshakeFormats {
 	plain := func(id string) iface.HandshakeFormat {
 		return iface.HandshakeFormat{
@@ -363,7 +363,9 @@ func Formats() iface.HandshakeFormats {
 	maven.ErrorShape, maven.MatrixParameters = iface.ErrorShapeText, true
 	rpm := plain("rpm")
 	rpm.ErrorShape = iface.ErrorShapeText
-	return iface.HandshakeFormats{ansible, plain("apk"), clamav, plain("conda"), plain("deb"), gomod, helm, hf, maven, npm, nuget, oci, ollama, pypi, rpm, terraform}
+	cargo := plain("cargo")
+	cargo.ErrorShape = iface.ErrorShapeGalaxy
+	return iface.HandshakeFormats{ansible, plain("apk"), cargo, clamav, plain("conda"), plain("deb"), gomod, helm, hf, maven, npm, nuget, oci, ollama, pypi, rpm, terraform}
 }
 
 // SetDelay makes every request wait before it is answered.

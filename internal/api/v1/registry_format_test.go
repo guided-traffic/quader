@@ -154,6 +154,7 @@ func TestR_UI_052_TheFormatListSaysWhichFormatsAreScanned(t *testing.T) {
 	want := map[string]bool{
 		"npm": true, "nuget": true, "oci": true, "deb": true, "generic": false, "ansible": false, "clamav": false, "terraform": false,
 		"huggingface": false, "ollama": false, "pypi": true, "helm": false, "go": true, "maven": true, "apk": false, "conda": false, "rpm": false,
+		"cargo": false, // its advisories come with package CARGO-7 (formats/cargo.md R-CARGO-024)
 	}
 	seen := 0
 	for _, f := range body.Formats {

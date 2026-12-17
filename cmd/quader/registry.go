@@ -10,6 +10,7 @@ import (
 	_ "github.com/guided-traffic/quader/internal/cluster"
 	_ "github.com/guided-traffic/quader/internal/formatdata/ansible"
 	_ "github.com/guided-traffic/quader/internal/formatdata/apk"
+	_ "github.com/guided-traffic/quader/internal/formatdata/cargo"
 	_ "github.com/guided-traffic/quader/internal/formatdata/clamav"
 	_ "github.com/guided-traffic/quader/internal/formatdata/conda"
 	_ "github.com/guided-traffic/quader/internal/formatdata/deb"

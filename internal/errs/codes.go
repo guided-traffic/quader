@@ -1203,6 +1203,12 @@ const (
 	// CodeCargoUnsupportedDependency: cargo_unsupported_dependency (Invalid), a dependency of Cargo's unstable artifact dependencies
 	// (R-CARGO-010).
 	CodeCargoUnsupportedDependency = "cargo_unsupported_dependency"
+	// CodeCargoNameTaken: cargo_name_taken (Conflict), a publish whose name is a held crate's canonical name in another spelling
+	// (R-CARGO-004).
+	CodeCargoNameTaken = "cargo_name_taken"
+	// CodeCargoVersionExists: cargo_version_exists (Conflict), a publish of a version the repository holds, has in the trash or
+	// deleted with another .crate (R-CARGO-011).
+	CodeCargoVersionExists = "cargo_version_exists"
 )
 
 // Codes of the Go format (formats/go.md R-GO-003 to R-GO-007, Q-GO-2). The publish answers each as one line of text,
@@ -1823,6 +1829,8 @@ var registry = []CodeInfo{
 	{CodeCargoInvalidCrate, Invalid, "Invalid .crate", "The .crate is not one Quader reads: not a gzip-compressed tar, an entry outside the folder <name>-<version>/, a link, more than 10,000 entries, an entry or the whole beyond its bound, or no Cargo.toml of at most 1 MiB that TOML reads. The detail names the entry and the rule. Nothing was stored."},
 	{CodeCargoManifestMismatch, Invalid, "Cargo.toml differs from the publish", "The Cargo.toml of the .crate names another package name or version than the publish, or another links or rust-version where either is set. Publish the .crate that cargo package wrote for this version. Nothing was stored."},
 	{CodeCargoUnsupportedDependency, Invalid, "Unsupported dependency", "A dependency of the publish is one of Cargo's unstable artifact dependencies (artifact, bindep_target or lib), which a registry's index cannot list. The detail names the dependency. Nothing was stored."},
+	{CodeCargoNameTaken, Conflict, "Crate name taken", "The repository holds a crate whose name differs from the publish's only by case or by - and _: one crate per canonical name. Publish under the spelling the detail names. Nothing was stored."},
+	{CodeCargoVersionExists, Conflict, "Crate version exists", "The crate version is published with another .crate, is in the trash, or was published with another .crate and deleted; build metadata is ignored. A published version is never replaced, since every Cargo.lock that uses it pins its checksum: publish a new version."},
 	{CodeInvalidModule, Invalid, "Invalid module", "The module path, the version, the zip or its go.mod is not one the go command takes: a path or a version it refuses or that is not canonical, a file outside <module>@<version>/, two names equal under case folding, a link, a file beyond its bound, or a go.mod that does not name the module. The detail names the file and the rule. Nothing was stored."},
 	{CodeGoVersionExists, Conflict, "Go module version exists", "The module version is published with other files, is in the trash, or was published with other files and deleted. A published version is never replaced, since every go.sum that uses it pins its h1: hashes: publish a new version."},
 	{CodeGoPathConfused, Conflict, "Module path differs only by case", "The repository holds a module whose path differs from the publish's only by case. A module path is its identity, case and all, and two paths a person reads as one are refused: publish under the held module's path."},

@@ -54,6 +54,7 @@ function custom(letter: string, pending: boolean): FormatIcon {
  * | `apk` | custom, pending | no permission recorded for Alpine Linux's logo |
  * | `conda` | custom, pending | no permission recorded for the conda project's logo |
  * | `rpm` | custom, pending | no permission recorded for the RPM project's logo |
+ * | `cargo` | custom, pending | no permission recorded for the Rust project's Cargo logo |
  * | `generic` | custom | plain files have no brand |
  */
 const FORMAT_ICONS: Readonly<Record<FormatName, FormatIcon>> = {
@@ -73,6 +74,7 @@ const FORMAT_ICONS: Readonly<Record<FormatName, FormatIcon>> = {
   apk: custom('A', true),
   conda: custom('C', true),
   rpm: custom('R', true),
+  cargo: custom('C', true),
   generic: custom('', false),
 };
 

@@ -796,10 +796,10 @@ func TestEveryFormatHasItsSetInE2ESh(t *testing.T) {
 // has none: its /files/ protocol is curl's, which the sets push (e03, e16) and edge drive; clamav is the scanner's signature
 // database, which no client fetches; apk has none until its clients' cases (formats/alpine.md R-APK-026, package APK-10), conda none
 // until its clients' cases (formats/conda.md R-CONDA-025, package CONDA-13), rpm none until its clients' cases (formats/rpm.md R-RPM-032,
-// package RPM-12).
+// package RPM-12), cargo none until its clients' cases (formats/cargo.md R-CARGO-027, package CARGO-10).
 func TestEveryRegisteredFormatHasAnE2ELeg(t *testing.T) {
 	t.Parallel()
-	without := map[string]bool{"generic": true, "clamav": true, "apk": true, "conda": true, "rpm": true}
+	without := map[string]bool{"generic": true, "clamav": true, "apk": true, "conda": true, "rpm": true, "cargo": true}
 	for _, id := range registeredFormats(t) {
 		if !without[id] && !slices.Contains(e2eFormats, id) {
 			t.Errorf("the format %s has no e2e leg: add it to FORMATS of .github/scripts/e2e-legs.sh and e2eFormats here (docs/developer/e2e.md, \"What a new format adds to the tests\")", id)

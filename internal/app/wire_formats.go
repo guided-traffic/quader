@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"maps"
 	"sync"
 	"sync/atomic"
 
@@ -19,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/files"
 	ansibledata "github.com/guided-traffic/quader/internal/formatdata/ansible"
 	apkdata "github.com/guided-traffic/quader/internal/formatdata/apk"
+	cargodata "github.com/guided-traffic/quader/internal/formatdata/cargo"
 	clamavdata "github.com/guided-traffic/quader/internal/formatdata/clamav"
 	condadata "github.com/guided-traffic/quader/internal/formatdata/conda"
 	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
@@ -38,6 +40,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	ansibleformat "github.com/guided-traffic/quader/internal/formats/ansible"
 	apkformat "github.com/guided-traffic/quader/internal/formats/apk"
+	cargoformat "github.com/guided-traffic/quader/internal/formats/cargo"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	clamavformat "github.com/guided-traffic/quader/internal/formats/clamav"
 	condaformat "github.com/guided-traffic/quader/internal/formats/conda"
@@ -321,6 +324,9 @@ var _ apkformat.Store = (*apkdata.Store)(nil)
 // The same for the conda data port.
 var _ condaformat.Store = (*condadata.Store)(nil)
 
+// The same for the Cargo data port.
+var _ cargoformat.Store = (*cargodata.Store)(nil)
+
 // The same for the RPM data port, and the keys the key files serve.
 var (
 	_ rpmformat.Store    = (*rpmdata.Store)(nil)
@@ -506,13 +512,9 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	if err != nil {
 		return nil, nil, fmt.Errorf("formats: go data port: %w", err)
 	}
-	// A deployed file is recorded as package.published in its transaction (formats/maven.md R-MVN-006).
-	maven, err := mavendata.New(mavendata.Options{
-		DB: db, Recorder: rec, Source: caller.SourceFrom,
-		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
-	})
+	recorded, err := recordedPorts(db, rec)
 	if err != nil {
-		return nil, nil, fmt.Errorf("formats: maven data port: %w", err)
+		return nil, nil, err
 	}
 	// An uploaded package is recorded as package.published in its transaction (formats/alpine.md R-APK-013); the keys of the custody sign
 	// the indexes the job apk-index builds (R-APK-009, R-APK-010).
@@ -548,13 +550,31 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	ports := map[formats.ID]any{
 		npmformat.ID: st, nugetformat.ID: nuget, ociformat.ID: oci, debformat.ID: deb, ansibleformat.ID: ansible, clamavformat.ID: clamav,
 		terraformformat.ID: terraform, hfformat.ID: hf, ollamaformat.ID: ollama, pypiformat.ID: pypi, helmformat.ID: helm,
-		gomodformat.ID: gomod, mavenformat.ID: maven, apkformat.ID: apk, condaformat.ID: conda,
+		gomodformat.ID: gomod, apkformat.ID: apk, condaformat.ID: conda,
 		rpmformat.ID: rpm,
 	}
+	maps.Copy(ports, recorded)
 	if err := bindRepoKeys(ports); err != nil {
 		return nil, nil, err
 	}
 	return ports, custody, nil
+}
+
+// recordedPorts are the data ports that need the database and the audit recorder alone.
+func recordedPorts(db meta.Runner, rec audit.Recorder) (map[formats.ID]any, error) {
+	actor := func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) }
+	// A deployed file is recorded as package.published in its transaction (formats/maven.md R-MVN-006).
+	maven, err := mavendata.New(mavendata.Options{DB: db, Recorder: rec, Source: caller.SourceFrom, Actor: actor})
+	if err != nil {
+		return nil, fmt.Errorf("formats: maven data port: %w", err)
+	}
+	// A publish and a yank are recorded as package.published and package.metadata_changed in their transactions (formats/cargo.md
+	// R-CARGO-010, R-CARGO-012).
+	cargo, err := cargodata.New(cargodata.Options{DB: db, Recorder: rec, Source: caller.SourceFrom, Actor: actor})
+	if err != nil {
+		return nil, fmt.Errorf("formats: cargo data port: %w", err)
+	}
+	return map[formats.ID]any{mavenformat.ID: maven, cargoformat.ID: cargo}, nil
 }
 
 // bindFormatPorts binds the ports and checks them against the formats: a format that

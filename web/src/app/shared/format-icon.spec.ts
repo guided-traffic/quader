@@ -63,7 +63,7 @@ describe('formatIcon', () => {
   });
 
   it('R-UI-020 the generic format, which has no brand, and a format the UI does not name get the bare box, not pending', () => {
-    for (const name of ['generic', 'cargo', '', 'toString', '__proto__']) {
+    for (const name of ['generic', 'cocoapods', '', 'toString', '__proto__']) {
       expect(formatIcon(name)).toEqual({ kind: 'custom', letter: '', pending: false });
     }
   });
@@ -144,7 +144,7 @@ describe('FormatIconView', () => {
     // A letter as text, in the SVG or not, is visible text of the search's suggestion, a chip or a row that the element's name lacks:
     // axe's label-content-name-mismatch in the browser (tests/23-search.spec.ts, the suggestions of an npm repository and an npm
     // package, 2026-12-02). jsdom has no layout, so axe cannot find it here; the absence of text is what holds it.
-    for (const format of [...FORMATS, 'cargo']) {
+    for (const format of [...FORMATS, 'cocoapods']) {
       const r = await render(format);
       expect(r.root.textContent?.trim(), format).toBe('');
       expect(r.root.querySelector('svg text'), format).toBeNull();

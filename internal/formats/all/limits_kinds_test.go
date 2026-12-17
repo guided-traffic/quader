@@ -242,6 +242,21 @@ func TestR_LIM_036_R_LIM_009_EveryRouteOfEveryFormatCountsByItsKind(t *testing.T
 			"rpm.repodata.get":    formats.Download,
 			"rpm.signing_key.get": formats.Computed,
 		},
+		// A .crate never changes under its name (R-CARGO-011); config.json, an index file and the search are rendered from the
+		// registry's rows; a yank and a change of owners are the web API's operations (formats/cargo.md R-CARGO-002).
+		"cargo": {
+			"cargo.config.get":    formats.Computed,
+			"cargo.index.get":     formats.Computed,
+			"cargo.crate.get":     formats.Download,
+			"cargo.publish":       formats.Upload,
+			"cargo.yank":          formats.Admin,
+			"cargo.unyank":        formats.Admin,
+			"cargo.search":        formats.Computed,
+			"cargo.owners.get":    formats.Computed,
+			"cargo.owners.add":    formats.Admin,
+			"cargo.owners.remove": formats.Admin,
+			"cargo.me":            formats.Computed,
+		},
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

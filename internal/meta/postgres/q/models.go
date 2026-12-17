@@ -642,6 +642,26 @@ type BreakGlassPassword struct {
 	FirstSeenAt pgtype.Timestamptz
 }
 
+type CargoVersion struct {
+	RepoID       int64
+	NameCanon    string
+	Name         string
+	VersionCanon string
+	Version      string
+	Seq          pgtype.Int8
+	Cksum        []byte
+	Line         []byte
+	Yanked       bool
+	YankReason   string
+	Facts        json.RawMessage
+	Readme       []byte
+	ReadmeCut    bool
+	PublishedAt  pgtype.Timestamptz
+	ChangedAt    pgtype.Timestamptz
+	State        string
+	RemovedAt    pgtype.Timestamptz
+}
+
 type CiDelegation struct {
 	ID                   pgtype.UUID
 	IssuerID             pgtype.UUID

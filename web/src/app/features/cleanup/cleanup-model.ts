@@ -68,6 +68,9 @@ const CAPS: Readonly<Record<FormatName, ConditionCaps>> = {
   // dnf installs the highest version the metadata list, so RPM has no pre-releases (a tilde only sorts a version lower); its release
   // line comes with the package screens (formats/rpm.md R-RPM-004, package RPM-11).
   rpm: { versioned: true, lines: false, prereleases: false },
+  // SemVer 2 has pre-releases (formats/cargo.md R-CARGO-005); the release line comes with VersionLiner (formats/cargo.md R-CARGO-024,
+  // package CARGO-7).
+  cargo: { versioned: true, lines: false, prereleases: true },
 };
 
 export function capsOf(format: string): ConditionCaps {

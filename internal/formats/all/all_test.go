@@ -41,6 +41,9 @@ func TestR_API_079_EveryFormatWithPackageScreensCountsTheFetchesOfItsVersionsByI
 		// The package file of any root: each is the whole version for its architecture; the metadata and the key files are none
 		// (formats/rpm.md R-RPM-002).
 		"rpm": formats.FetchAnyFile,
+		// The .crate; an index file, which a resolution reads of many crates, config.json and the web API are none
+		// (formats/cargo.md R-CARGO-001).
+		"cargo": formats.FetchLeadFile,
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -100,6 +103,8 @@ func TestR_REPO_065_EveryFormatDeclaresItsProbes(t *testing.T) {
 		"conda": {"HEAD conda.file.get file"},
 		// No class remote yet; its probes come with it (formats/rpm.md R-RPM-018, package RPM-6).
 		"rpm": nil,
+		// No class remote yet; its probes come with it (formats/cargo.md R-CARGO-018, package CARGO-5).
+		"cargo": nil,
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -195,6 +200,8 @@ func TestR_OPS_053_EveryRemoteFormatDeclaresWhatOneDownloadIs(t *testing.T) {
 		"conda": formats.DownloadUnitVersion, // a package file one caller fetches (formats/conda.md R-CONDA-001)
 		// No class remote yet; its row of R-OPS-049 comes with it (formats/rpm.md R-RPM-015, package RPM-6).
 		"rpm": formats.DownloadUnitUndeclared,
+		// No class remote yet; its row of R-OPS-049 comes with it (formats/cargo.md R-CARGO-001, package CARGO-5).
+		"cargo": formats.DownloadUnitUndeclared,
 	}
 	for _, f := range formats.List() {
 		d := f.Descriptor()
@@ -248,6 +255,9 @@ func TestR_STOR_071_EveryFormatDeclaresWhetherItsClientsCheck(t *testing.T) {
 		// dnf checks a package against the checksum its signed repomd.xml names, but the metadata is not built yet (formats/rpm.md
 		// R-RPM-005, package RPM-5).
 		"rpm": nil,
+		// Cargo checks every .crate against the cksum of its line; the route declares it with the signed link's row (formats/cargo.md
+		// R-CARGO-002, package CARGO-4).
+		"cargo": nil,
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

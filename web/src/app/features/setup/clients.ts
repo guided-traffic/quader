@@ -93,6 +93,8 @@ export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]
   conda: [],
   // dnf, yum and zypper come with their setup snippets (formats/rpm.md R-RPM-025, package RPM-11).
   rpm: [],
+  // cargo comes with its setup snippets (formats/cargo.md R-CARGO-022, package CARGO-9).
+  cargo: [],
 };
 
 export function clientsOf(format: string): readonly ClientChoice[] {

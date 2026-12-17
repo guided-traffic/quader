@@ -45,7 +45,7 @@ describe('The cleanup rules in words and as a form (R-STOR-037, R-STOR-038)', ()
     expect(capsOfRepository('generic', 'none')).toEqual(capsOf('generic'));
     expect(capsOfRepository('npm', 'maven')).toEqual(capsOf('npm'));
     // A format the table does not know is offered no order condition.
-    expect(capsOf('cargo').lines).toBe(false);
+    expect(capsOf('cocoapods').lines).toBe(false);
     expect(capsOfAll(['npm', 'deb'])).toEqual({ versioned: true, lines: false, prereleases: false });
     expect(unitOf(['oci'])).toBe('tag');
     expect(unitOf(['generic'])).toBe('file');

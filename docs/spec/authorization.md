@@ -475,6 +475,7 @@ This requirement is the one place that says what is wiki; a format page marks it
 | Alpine (apk) | none: a package's description is a fact of the version ([formats/alpine.md](formats/alpine.md) R-APK-003) | — |
 | Conda | none: `about.json`'s summary and description are facts of the version ([formats/conda.md](formats/conda.md) R-CONDA-005) | — |
 | RPM | none: a package's summary and description are facts of the version ([formats/rpm.md](formats/rpm.md) R-RPM-003) | — |
+| Cargo | none: the description and the README a publish sends are facts of the version ([formats/cargo.md](formats/cargo.md) R-CARGO-007) | — |
 | Debian | none ([formats/debian.md](formats/debian.md): there is no README) | — |
 | Ollama | none: a model has no README Quader reads; its licence and template are layers of the artifact | — |
 | ClamAV | none: a definition file has no documentation | — |

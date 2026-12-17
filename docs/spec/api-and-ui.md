@@ -2195,6 +2195,7 @@ format ([Q-API-340](#q-api-340--the-format-contract-declares-what-a-fetch-of-a-v
   | `FetchAnyFile` | apk | the package file of every architecture directory linked to the version ([formats/alpine.md](formats/alpine.md) R-APK-001, Q-APK-26) | the indexes `APKINDEX.tar.gz` and `Packages.adb`, the key files |
   | `FetchAnyFile` | Conda | the package file of every subdir and build linked to the version ([formats/conda.md](formats/conda.md) R-CONDA-001, Q-CONDA-33) | the indexes, the shards |
   | `FetchAnyFile` | RPM | the package file of every root linked to the version, each the whole version for its architecture ([formats/rpm.md](formats/rpm.md) R-RPM-002) | `repomd.xml` and the metadata files, the key files |
+  | `FetchLeadFile` | Cargo | the `.crate` ([formats/cargo.md](formats/cargo.md) R-CARGO-001) | `config.json`, the index files, the search |
   | none | generic | (no package screens: each file has its own statistics, R-STOR-015) | |
 
 - One pull is one download: a client that resolves a tag with a `HEAD` and pulls the index by its digest (containerd, Docker with the

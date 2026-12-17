@@ -19,6 +19,7 @@ bastionreg 30
 bastionsetup 7
 bastionshared 8
 blob 108
+cargolocal 7 # not from that run, which predates the package: 6.8 s of one local run, until weights.sh next reads CI
 ci 234
 cleanup 16
 cmd/seed 1

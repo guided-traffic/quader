@@ -9,6 +9,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/ansible"
 	"github.com/guided-traffic/quader/internal/formats/apk"
+	"github.com/guided-traffic/quader/internal/formats/cargo"
 	"github.com/guided-traffic/quader/internal/formats/clamav"
 	"github.com/guided-traffic/quader/internal/formats/conda"
 	"github.com/guided-traffic/quader/internal/formats/deb"
@@ -44,4 +45,5 @@ func init() {
 	formats.Register(apk.New())
 	formats.Register(conda.New())
 	formats.Register(rpm.New())
+	formats.Register(cargo.New())
 }

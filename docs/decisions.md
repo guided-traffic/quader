@@ -16212,10 +16212,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CARGO
 
-33 questions on [spec/formats/cargo.md](spec/formats/cargo.md).
+39 questions on [spec/formats/cargo.md](spec/formats/cargo.md).
 
 <details>
-<summary>Q-CARGO: 33 questions</summary>
+<summary>Q-CARGO: 39 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16252,6 +16252,12 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CARGO-31](spec/formats/cargo.md#q-cargo-31--cargotoml-is-scanned-for-its-nesting-and-its-keys-before-burntsushitoml-parses-it) | `Cargo.toml` is scanned for its nesting and its keys before BurntSushi/toml parses it | Decided by the development agent on 2026-12-17 | (a) One linear scan of keys, strings, comments, arrays and inline tables: 32 levels, 32 parts a key, 32,768 parts in the paths of all keys | — |
 | [Q-CARGO-32](spec/formats/cargo.md#q-cargo-32--a-crate-holds-no-link) | A `.crate` holds no link | Decided by the development agent on 2026-12-17 | (a) No link of any kind; directories and files below the folder only | — |
 | [Q-CARGO-33](spec/formats/cargo.md#q-cargo-33--the-publish-json-is-checked-where-a-value-names-a-crate-a-version-or-a-kind) | The publish JSON is checked where a value names a crate, a version or a kind | Decided by the development agent on 2026-12-17 | (a) The name, the version, each dependency's name, renamed key, requirement and kind, and `rust_version`; feature names, `target` and the screens' texts as sent | — |
+| [Q-CARGO-34](spec/formats/cargo.md#q-cargo-34--one-row-per-crate-version-holds-its-line-its-texts-its-yank-and-its-tombstone) | One row per crate version holds its line, its texts, its yank and its tombstone | Decided by the development agent on 2026-12-17 | (a) `cargo_versions` keyed by repository, canonical name and canonical version, with the spelling, the version, `seq`, `cksum`, the line, the yank, the publish's texts and a `state` of `live`, `trashed` or `deleted`; a foreign key to the repository, named in the purge function | — |
+| [Q-CARGO-35](spec/formats/cargo.md#q-cargo-35--an-index-file-is-read-from-the-rows-on-every-request) | An index file is read from the rows on every request | Decided by the development agent on 2026-12-17 | (a) Read per request, the `ETag` the SHA-256 of the body, `304` on a match | — |
+| [Q-CARGO-36](spec/formats/cargo.md#q-cargo-36--owners-are-three-routes-and-every-reader-of-the-repository-gets-their-403) | Owners are three routes, and every reader of the repository gets their `403` | Decided by the development agent on 2026-12-17 | (a) `cargo.owners.get` (`Computed`), `cargo.owners.add` (`PUT`) and `cargo.owners.remove` (`DELETE`), both `Admin` with the action `read` | — |
+| [Q-CARGO-37](spec/formats/cargo.md#q-cargo-37--the-search-is-the-repositorys-read-its-crates-are-filtered-it-reads-at-most-1000-crates) | The search is the repository's read; its crates are filtered; it reads at most 1,000 crates | Decided by the development agent on 2026-12-17 | (a) Decided by the host's read scope: a reader of the whole repository is answered without a per-crate check; a reader of some crates gets the crates whose versions it may read, counted in `total`; at most the first 1,000 matching crates are read, the exact name first | — |
+| [Q-CARGO-38](spec/formats/cargo.md#q-cargo-38--the-repositorys-own-index-url-is-the-one-of-the-endpoint-the-publish-came-on) | The repository's own index URL is the one of the endpoint the publish came on | Decided by the development agent on 2026-12-17 | (a) The repository's URL on the endpoint of the request, with or without `sparse+` and a last `/` | — |
+| [Q-CARGO-39](spec/formats/cargo.md#q-cargo-39--a-yank-in-the-state-it-asks-for-changes-nothing-cargos-yank-keeps-the-platforms-reason) | A yank in the state it asks for changes nothing; Cargo's yank keeps the platform's reason | Decided by the development agent on 2026-12-17 | (a) The same state again answers `200` and writes no row, event or revision; Cargo's yank of a version the platform yanked keeps its reason; the platform's yank with another reason changes the reason | — |
 
 </details>
 

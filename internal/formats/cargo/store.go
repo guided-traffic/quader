@@ -1,0 +1,53 @@
+package cargo
+
+import (
+	"context"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/cargo/rows"
+)
+
+// Store is the format's data port (Q-ARCH-193): the table cargo_versions, implemented by internal/formatdata/cargo and bound by the
+// composition root. The hooks and the yank write through it in the item's or the yank's transaction; the publish, the index files, the
+// search and the package view read through it. Where a method takes a transaction, a nil one reads in a transaction of its own.
+type Store interface {
+	// Version reads the row of a crate version by its canonical name and canonical version, in any state; found is false for a version
+	// the repository never took.
+	Version(ctx context.Context, tx formats.Tx, repoID int64, canonical, versionCanon string) (v rows.Version, found bool, err error)
+	// Spelling reads the spelling of a crate the repository holds or held, a tombstone's included (R-CARGO-004); found is false for a
+	// canonical name it never took.
+	Spelling(ctx context.Context, tx formats.Tx, repoID int64, canonical string) (name string, found bool, err error)
+	// PutVersion records a stored version as live in tx; a tombstone of the version becomes live with the new row.
+	PutVersion(ctx context.Context, tx formats.Tx, v rows.Version) error
+	// Lines reads the live lines of a crate in the order of their publishes (R-CARGO-006).
+	Lines(ctx context.Context, repoID int64, canonical string) ([]rows.Line, error)
+	// SetYank sets a live version's yank in tx, which holds the crate's lock, and records package.metadata_changed with the change yank
+	// or unyank (R-CARGO-012). changed is false when the version held the yank and the reason already, and then nothing is recorded.
+	SetYank(ctx context.Context, tx formats.Tx, c rows.YankChange) (changed bool, err error)
+	// Yanks reads the yanks of the live versions of the crates named in a repository.
+	Yanks(ctx context.Context, repoID int64, canonicals []string) ([]rows.Yank, error)
+	// Search reads at most limit crates of a repository whose canonical name contains query, the exact name first and then by name,
+	// each with its live versions (R-CARGO-014).
+	Search(ctx context.Context, repoID int64, query string, limit int) ([]rows.Crate, error)
+	// StoredVersions lists at most limit live versions of a crate, the newest publish first.
+	StoredVersions(ctx context.Context, repoID int64, canonical string, limit int) ([]string, error)
+	// RecordPublished records package.published of a publish in tx.
+	RecordPublished(ctx context.Context, tx formats.Tx, p rows.Published) error
+}
+
+// portOf asserts the data port a hook or a handler was handed.
+func portOf(data any) (Store, error) {
+	if st, ok := data.(Store); ok && st != nil {
+		return st, nil
+	}
+	return nil, errs.E(errs.Internal, errs.CodeInternal, "cargo: the data port is not bound")
+}
+
+// hostPort is the data port of the host a handler or the view runs on.
+func hostPort(h formats.DataPorts) (Store, error) {
+	if h == nil {
+		return portOf(nil)
+	}
+	return portOf(h.FormatData(ID))
+}

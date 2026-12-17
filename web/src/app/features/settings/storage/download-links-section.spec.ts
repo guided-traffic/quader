@@ -94,11 +94,11 @@ describe('Admin area › Settings › Storage: the section Download links (R-UI-
         routes: [
           { format: 'oci', route: 'oci.blob.get' },
           { format: 'ansible', route: 'ansible.artifact.get' },
-          { format: 'cargo', route: 'cargo.crate.get' },
+          { format: 'cocoapods', route: 'cocoapods.pod.get' },
         ],
       });
     });
-    expect(status(root)).toBe('On Large downloads of Ansible Galaxy, cargo, and OCI (Docker) go directly from the object store.');
+    expect(status(root)).toBe('On Large downloads of Ansible Galaxy, cocoapods, and OCI (Docker) go directly from the object store.');
     expect(root.querySelector('[data-testid="links-status"] .ok')).not.toBeNull();
   });
 

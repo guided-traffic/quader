@@ -1,7 +1,8 @@
 # Cargo registries
 
-Status: specified on 2026-12-17 for block D's Cargo row; R-CARGO-005 is built, R-CARGO-004, R-CARGO-006, R-CARGO-007 and R-CARGO-010
-in part (CARGO-2: the rule libraries), the rest not. Every requirement names the package of
+Status: specified on 2026-12-17 for block D's Cargo row; the format with its class `local` is built (CARGO-1 to CARGO-3): R-CARGO-002 to
+R-CARGO-012 and R-CARGO-014 for a local repository, R-CARGO-001 in part; delete, restore, copy, signatures, the remote and the virtual
+class, the view data, the screens and the e2e set are not. Every requirement names the package of
 [cargo-plan.md](../../projektplan/plans/cargo-plan.md) that builds it (`CARGO-<n>`); one package changes the platform (CARGO-1, a bare
 token on Cargo's routes), and the plan's table says why. Facts marked [V] were read in the code at `9c2924ad3` (2026-12-17).
 
@@ -89,7 +90,11 @@ the requirement names.
 ### R-CARGO-001 · The Cargo format and its descriptor
 Priority: **P2** · Covers: PKG-CARGO-001
 
-Status: **Not built** (packages CARGO-2 to CARGO-8).
+Status: **Partly built** (CARGO-3: the format registered with the class `local`, `name`, display name, `protocolBasePath`,
+`patternSubject`, `packageNames`, `priorityMembers`, `pinsAndClaims`, `ownershipDefault`, `PropertyPrefix`, `VersionFetch`, the Bastion
+facts, [format.go](../../../internal/formats/cargo/format.go), kit `TestR_CARGO_001_Conformance`; not built: the classes `remote` and
+`virtual` and the fields only they read, `upstreamPresets`, `probePath`, the periods, `VersionCanon`, `ChecksumAlwaysVerified`, `Probes`
+(CARGO-5, CARGO-6, CARGO-8), `clients` (CARGO-9), `Ecosystem` (CARGO-7), `DownloadUnit`'s route fact with the signed link (CARGO-4)).
 
 The format `cargo` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V]). Its package is
 `internal/formats/cargo`, its data port `internal/formatdata/cargo` (Q-CARGO-1). Its descriptor:
@@ -134,7 +139,9 @@ Acceptance criteria:
 ### R-CARGO-002 · The repository URL, the sparse index and the web API below it
 Priority: **P2** · Covers: PKG-CARGO-002, PKG-CARGO-003
 
-Status: **Not built** (packages CARGO-3, CARGO-5, CARGO-8).
+Status: **Built** for the class `local` (CARGO-3): [routes.go](../../../internal/formats/cargo/routes.go), every route with its own matcher
+and `AuthScheme: formats.AuthSchemeBare`; integration `cargolocal`. Not built: the kinds of the remote and the virtual (CARGO-5, CARGO-8),
+the signed link's route fact (CARGO-4).
 
 The routes below `/api/cargo/{project}/{key}/`, mounted by the dispatcher as every format's (R-ARCH-005), each matched by the route's own
 `Match` ([route.go](../../../internal/formats/route.go) [V]):
@@ -148,7 +155,8 @@ The routes below `/api/cargo/{project}/{key}/`, mounted by the dispatcher as eve
 | `DELETE` `api/v1/crates/<name>/<version>/yank`, `PUT` `…/unyank` | `cargo.yank`, `cargo.unyank` | local, virtual | `Admin` | R-CARGO-012 |
 | `GET` `api/v1/crates` | `cargo.search` | all | `Computed` (local, virtual), `Volatile` (remote) | R-CARGO-014 |
 | `GET` `api/v1/crates/<name>/owners` | `cargo.owners.get` | all | `Computed` | R-CARGO-014 |
-| `PUT`, `DELETE` `api/v1/crates/<name>/owners` | `cargo.owners.change` | all | `Admin` | R-CARGO-014 |
+| `PUT` `api/v1/crates/<name>/owners` | `cargo.owners.add` | all | `Admin`, the action `read` (Q-CARGO-36) | R-CARGO-014 |
+| `DELETE` `api/v1/crates/<name>/owners` | `cargo.owners.remove` | all | `Admin`, the action `read` (Q-CARGO-36) | R-CARGO-014 |
 | `GET` `me` | `cargo.me` | all | `Computed` | `303` to the token page (R-CARGO-014) |
 
 - **The sparse index only** (Q-CARGO-2): the index URL is `sparse+<repo>/`; no git index is served, and no setting switches one on. Cargo
@@ -171,7 +179,8 @@ Acceptance criteria:
 ### R-CARGO-003 · `config.json`
 Priority: **P2** · Covers: PKG-CARGO-002, PKG-CARGO-005
 
-Status: **Not built** (package CARGO-3).
+Status: **Built** for the class `local` (CARGO-3): [config.go](../../../internal/formats/cargo/config.go); integration `cargolocal`
+(the second endpoint's base URL is not part of the case).
 
 Every repository, of every class, answers its own `config.json` (Q-CARGO-3, Q-CARGO-4):
 
@@ -201,9 +210,10 @@ Acceptance criteria:
 ### R-CARGO-004 · Crate names
 Priority: **P2** · Covers: PKG-CARGO-002
 
-Status: **Partly built** (CARGO-2: the rules, the canonical name, the index path and the storage path,
-[names.go](../../../internal/formats/cargo/names/names.go), unit `TestR_CARGO_004_*`; not built: the refusal of a second spelling,
-`409 cargo_name_taken`, and its integration case (CARGO-3)).
+Status: **Built** (CARGO-2: the rules, the canonical name, the index path and the storage path,
+[names.go](../../../internal/formats/cargo/names/names.go), unit `TestR_CARGO_004_*`; CARGO-3: the refusal of a second spelling,
+`409 cargo_name_taken`, in [publish.go](../../../internal/formats/cargo/publish.go), the spelling kept by the version rows in every state
+(Q-CARGO-34); integration `cargolocal`).
 
 - **A name** is what crates.io allows (Q-CARGO-6), the Book's list [V-doc] `registry-index.md`: ASCII letters, digits, `-` and `_`, the
   first a letter, at most 64 characters, and not a reserved name of Windows (`con`, `prn`, `aux`, `nul`, `com1` to `com9`, `lpt1` to
@@ -253,9 +263,10 @@ Acceptance criteria:
 ### R-CARGO-006 · An index file
 Priority: **P2** · Covers: PKG-CARGO-002, PKG-CARGO-012
 
-Status: **Partly built** (CARGO-2: the line, its encoding and its reading,
-[line.go](../../../internal/formats/cargo/index/line.go), unit `TestR_CARGO_006_*`; not built: the index file, its answer and its filter
-(CARGO-3)).
+Status: **Built** for the class `local` (CARGO-2: the line, its encoding and its reading,
+[line.go](../../../internal/formats/cargo/index/line.go), unit `TestR_CARGO_006_*`; CARGO-3: the index file, its answer and its filter,
+[index.go](../../../internal/formats/cargo/index.go), [filter.go](../../../internal/formats/cargo/filter.go), integration `cargolocal`).
+The reindex's answer is the platform's.
 
 - **One line per version**, a JSON object and `\n`, the versions in the order they were published. The fields are the Book's
   ([V-doc] `registry-index.md`): `name`, `vers`, `deps` (each `name`, `req`, `features`, `optional`, `default_features`, `target`,
@@ -266,8 +277,8 @@ Status: **Partly built** (CARGO-2: the line, its encoding and its reading,
 - **The answer**: `200` `text/plain; charset=utf-8`, `Cache-Control: no-cache`, a strong `ETag` of the body's SHA-256 and `Last-Modified`
   of the crate's last change; `If-None-Match` answers `304`. A crate the repository does not hold, or that the caller may not read
   (R-AUTHZ-016), answers `404`, never `403`, `410` or `451`, which Cargo would take as an error ([V-doc] `http_remote.rs`).
-- **No recalculation** (PKG-CARGO-012): the file is computed per request from the version rows and kept as a rendition per package
-  revision (R-ARCH-012), so it is current after every commit and has nothing to rebuild; the reindex of R-REPO-016 answers a Cargo
+- **No recalculation** (PKG-CARGO-012): the file is read per request from the version rows, one indexed query of the crate's lines
+  (Q-CARGO-35), so it is current after every commit and has nothing to rebuild; the reindex of R-REPO-016 answers a Cargo
   repository `405` as it answers every local repository whose metadata is rendered from rows, and `400` a remote or a virtual one.
 - **Delivery and exposure** (R-CUR-001, R-EP-012) leave a held-back or hidden version's line out of the file, and its `.crate` answers
   `404`; every class passes its lines through one filter.
@@ -281,9 +292,10 @@ Acceptance criteria:
 ### R-CARGO-007 · A `.crate` and what is read of it
 Priority: **P2** · Covers: PKG-CARGO-006
 
-Status: **Partly built** (CARGO-2: the reader, its bounds, `Cargo.toml` and its check,
+Status: **Built** (CARGO-2: the reader, its bounds, `Cargo.toml` and its check,
 [crate.go](../../../internal/formats/cargo/crate/crate.go), [manifest.go](../../../internal/formats/cargo/crate/manifest.go), unit
-`TestR_CARGO_007_*`; not built: what the publish keeps (CARGO-3)).
+`TestR_CARGO_007_*`; CARGO-3: what the publish keeps, [publish.go](../../../internal/formats/cargo/publish.go),
+[hooks.go](../../../internal/formats/cargo/hooks.go)).
 
 - **The `.crate`** is a gzipped tar, read through `internal/formats/untrusted`'s tar reader (`NewTarGz`,
   [tar.go](../../../internal/formats/untrusted/tar.go) [V]) within R-ARCH-028's bounds: every entry below `<name>-<version>/` of the
@@ -298,6 +310,9 @@ Status: **Partly built** (CARGO-2: the reader, its bounds, `Cargo.toml` and its 
   [V]); the line; the properties `cargo.name`, `cargo.version`, `cargo.rustVersion`, `cargo.links`; for the screens the publish's
   `description`, `license`, `license_file`, `keywords`, `categories`, `authors`, `homepage`, `documentation`, `repository` and the
   `readme` text, cut at 64 KiB and marked.
+- **A `.crate` that reaches a repository by its path** (`Inspect`, which no route of the format reaches: `/files/` answers `409`) is read
+  against the path's name and version; its `Cargo.toml` must set neither `links` nor `rust-version`, which only a publish's JSON names,
+  else `422 content_refused`.
 
 Acceptance criteria:
 
@@ -308,7 +323,8 @@ Acceptance criteria:
 ### R-CARGO-008 · Errors in Cargo's form
 Priority: **P2** · Covers: PKG-CARGO-009
 
-Status: **Not built** (package CARGO-3).
+Status: **Built** (CARGO-3): [errors.go](../../../internal/formats/cargo/errors.go), the codes `cargo_name_taken` and
+`cargo_version_exists` in [codes.go](../../../internal/errs/codes.go); integration `cargolocal`.
 
 - **Every error** of a Cargo route, the chain's refusals included (`registerShape`, [errors.go](../../../internal/api/dispatch/errors.go)
   [V]), is `application/json` `{"errors":[{"status":"<code>","code":"<code>","title":"<status text>.","detail":"<text>"}]}`: the body of
@@ -331,8 +347,9 @@ Priority: **P2** · Covers: PKG-CARGO-004, PKG-CARGO-005
 Status: **Partly built** (CARGO-1: the scheme `formats.AuthSchemeBare` of `Route.AuthScheme`, the stage's reading of it in
 `credentialHeader` of [stage.go](../../../internal/auth/stage.go) and the Bastion's in `parseCredential` of
 [credential.go](../../../internal/bastion/engine/credential.go), unit `TestR_CARGO_009_*` and
-`TestR_BAS_019_ABareTokenIsReadOnCargosPathsOnly`; not built: the routes that declare it, `auth-required` and the integration and e2e
-criteria (CARGO-3)).
+`TestR_BAS_019_ABareTokenIsReadOnCargosPathsOnly`, which holds that `cargo` alone declares the scheme; CARGO-3: every route declares it
+in [routes.go](../../../internal/formats/cargo/routes.go), `auth-required` in [config.go](../../../internal/formats/cargo/config.go),
+integration `cargolocal`; not built: the e2e case (CARGO-10)).
 
 - **A bare token** (Q-CARGO-5): on every Cargo route, `Authorization: <token>` without a scheme is a Quader token, with the checks of a
   `Bearer` token (syntax, checksum, lookup, type, binding, scope) and the method `cargo_token`. The route declares the scheme
@@ -348,7 +365,8 @@ criteria (CARGO-3)).
 Acceptance criteria:
 
 - Unit (`auth`): a bare well-formed token on a route that declares the scheme is the token, method `cargo_token`; on any other route
-  `unsupported_scheme` without a lookup; a bare value that fails the syntax is refused without a lookup. Unit (`bastion/engine`): the same
+  `unsupported_scheme` without a lookup; a bare value that fails the syntax is refused without a lookup. A path below `<repo>/` that no
+  route matches is no Cargo route: a bare token there answers `401` (Cargo asks no such path). Unit (`bastion/engine`): the same
   split on `/api/cargo/…` and `/api/npm/…`.
 - Integration (`cargolocal`): a bare token, `Bearer` and `Basic` read a private repository's index file; none answers `401`.
 - e2e (`cargo`): R-CARGO-027's cases authenticate with a bare token.
@@ -358,10 +376,12 @@ Acceptance criteria:
 ### R-CARGO-010 · Publishing a crate version
 Priority: **P2** · Covers: PKG-CARGO-006
 
-Status: **Partly built** (CARGO-2: the frame, the JSON's checks and the line, [frame.go](../../../internal/formats/cargo/index/frame.go),
-[publish.go](../../../internal/formats/cargo/index/publish.go), [line.go](../../../internal/formats/cargo/index/line.go), unit
-`TestR_CARGO_010_*`; not built: the route, the checks of `deploy`, claims, shadowing and a version once, the store and the answer
-(CARGO-3)).
+Status: **Built** for the class `local` (CARGO-2: the frame, the JSON's checks and the line,
+[frame.go](../../../internal/formats/cargo/index/frame.go), [publish.go](../../../internal/formats/cargo/index/publish.go),
+[line.go](../../../internal/formats/cargo/index/line.go), unit `TestR_CARGO_010_*`; CARGO-3: the route, the checks of `deploy`, claims,
+shadowing and a version once, the store and the answer, [publish.go](../../../internal/formats/cargo/publish.go),
+[hooks.go](../../../internal/formats/cargo/hooks.go), integration `cargolocal`). The repository's own index URL is recognized on the
+endpoint the publish came on (Q-CARGO-38, H-4069).
 
 `cargo publish --registry <name>` sends the publish of the Web API (Q-CARGO-8):
 
@@ -377,7 +397,7 @@ Status: **Partly built** (CARGO-2: the frame, the JSON's checks and the line, [f
   and the screens' texts are taken as sent (Q-CARGO-33, H-4067).
 - **The line** is written from the JSON as the Book maps it ([V-doc] `registry-index.md`): `vers` as sent; each dependency's
   `version_req` as `req`; a renamed one's `explicit_name_in_toml` as `name` and its `name` as `package`; `registry` as sent, except an
-  index URL of this repository on any of its endpoints, with or without `sparse+` and a last `/`, which becomes none (Cargo already sends
+  index URL of this repository on the endpoint the publish came on (Q-CARGO-38), with or without `sparse+` and a last `/`, which becomes none (Cargo already sends
   none for the same registry [V-run]); `features` as sent; `links`
   and `rust_version` as sent; `cksum` of R-CARGO-007; `pubtime` the publish's time in UTC, `yyyy-mm-ddThh:mm:ssZ`; `yanked` `false`.
 - **The answer** is `200` `{"warnings":{"invalid_categories":[],"invalid_badges":[],"other":[]}}`. The version's line is in the index file
@@ -399,7 +419,9 @@ Acceptance criteria:
 ### R-CARGO-011 · A version is published once
 Priority: **P2** · Covers: PKG-CARGO-006
 
-Status: **Not built** (packages CARGO-3, CARGO-4).
+Status: **Partly built** (CARGO-3: a version once and the repeat, [publish.go](../../../internal/formats/cargo/publish.go), checked again
+in `OnCommit` of [hooks.go](../../../internal/formats/cargo/hooks.go), integration `cargolocal`; the tombstone's states are kept by the
+table (Q-CARGO-34); not built: the delete that writes the tombstone and its integration case (CARGO-4)).
 
 - A version is published once (Q-CARGO-10): `Cargo.lock` pins its `cksum` in every consumer. A second publish of the same version (build
   metadata ignored) whose `.crate` has the same SHA-256 answers `200` with `other: ["<name>@<version> is published with the same file"]`
@@ -416,13 +438,16 @@ Acceptance criteria:
 ### R-CARGO-012 · Yank and unyank
 Priority: **P2** · Covers: PKG-CARGO-008
 
-Status: **Not built** (package CARGO-3).
+Status: **Partly built** (CARGO-3: [yank.go](../../../internal/formats/cargo/yank.go), the `Yanker` held by the kit's fixture, the
+version's details marked by `Describe` of [view.go](../../../internal/formats/cargo/view.go); integration `cargolocal` on the line; not
+built: the remote's recorded yank (CARGO-5) and the e2e case (CARGO-10)).
 
 - **One operation** (Q-CARGO-12): `cargo yank` and the platform's operation of yanked versions ([api-and-ui.md](../api-and-ui.md)
   R-API-085) both run the format's `Yanker` ([yank.go](../../../internal/formats/yank.go) [V]) on a version of a local repository, by a
   holder of `deploy` on the crate; the audit event is `package.metadata_changed` with the change `yank` or `unyank`.
 - **`DELETE <repo>/api/v1/crates/<name>/<version>/yank`** sets the line's `yanked` to `true`, **`PUT …/unyank`** to `false`; both
-  answer `200 {"ok":true}`, also when the version already was in that state. An unknown crate or version answers `404`.
+  answer `200 {"ok":true}`, also when the version already was in that state, which changes nothing; Cargo's yank of a version the
+  platform yanked keeps the reason (Q-CARGO-39). An unknown crate or version answers `404`.
 - **A reason**: the platform's operation takes one of at most 512 characters (`MaxYankReason` [V]) for the screens; Cargo's protocol has
   none, and the line carries none.
 - **What clients do** ([V-doc] `sources/registry/mod.rs`): a new resolution skips a yanked version; a version locked in `Cargo.lock`
@@ -459,17 +484,21 @@ Acceptance criteria:
 ### R-CARGO-014 · Search, owners and `/me`
 Priority: **P2** · Covers: PKG-CARGO-009
 
-Status: **Not built** (packages CARGO-3, CARGO-5, CARGO-8).
+Status: **Built** for the class `local` (CARGO-3): [search.go](../../../internal/formats/cargo/search.go),
+[owners.go](../../../internal/formats/cargo/owners.go), integration `cargolocal`. Not built: the remote's and the virtual's search
+(CARGO-5, CARGO-8).
 
 - **Search** (Q-CARGO-14): `GET <repo>/api/v1/crates?q=<q>&per_page=<n>`, `per_page` 10 by default and at most 100, unknown parameters
   ignored. A local answers the crates whose canonical name contains the canonical form of `q`, an exact name first, then by name:
   `{"crates":[{"name","max_version","description"}],"meta":{"total":<n>}}`, `max_version` the highest version that is not yanked, else
-  the highest. A remote passes the query to its upstream's `api` (R-CARGO-015) as a `Volatile` query, kept per replica for the metadata
+  the highest, and `description` that version's; a `per_page` that is no number is the default. A local reads at most the first 1,000
+  matching crates (Q-CARGO-37, H-4068). A remote passes the query to its upstream's `api` (R-CARGO-015) as a `Volatile` query, kept per replica for the metadata
   period, for a caller who may fill the remote; a caller who may not gets the remote's stored crates as a local answers them. A virtual
   answers its local members' matches first and then its remote members', each name once, `total` the sum of the members' totals.
-  The search reads what the caller may read; delivery rules leave a name out whose every version is held back (H-4064).
-- **Owners** (Q-CARGO-13): Quader has no crate owners; who may publish a crate is decided by the repository's members and their roles.
-  `GET`, `PUT` and `DELETE <repo>/api/v1/crates/<name>/owners` answer `403` with the detail "Quader has no crate owners: who may publish
+  The search reads what the caller may read: a caller whose grant names crates gets the crates it names, counted in `total`, not a
+  refusal (Q-CARGO-37); delivery rules leave a name out whose every version is held back (H-4064).
+- **Owners** (Q-CARGO-13, Q-CARGO-36): Quader has no crate owners; who may publish a crate is decided by the repository's members and
+  their roles. `GET`, `PUT` and `DELETE <repo>/api/v1/crates/<name>/owners` answer every caller who may read the repository `403` with the detail "Quader has no crate owners: who may publish
   <name> is decided by the members of <p>/<r>, <members URL>", which `cargo owner` prints [V-run].
 - **`/me`**: `GET <repo>/me` answers `303` to the token page of the person's settings (`<base>/ui/user-settings/tokens`), so the URL
   `cargo login` prints opens the place a token is made. It needs no credential.
@@ -791,15 +820,18 @@ Acceptance criteria:
 ### R-CARGO-026 · Signatures and the Bastion
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (packages CARGO-3, CARGO-4).
+Status: **Partly built** (CARGO-3: the Bastion facts, [bastion.go](../../../internal/formats/cargo/bastion.go); the format declares no
+signature with the reason that CARGO-4 brings the receipt attestation, [signatures.go](../../../internal/formats/cargo/signatures.go); not
+built: `Attests` (CARGO-4)).
 
 - **Signatures** (R-SIG-022): the format declares none (Q-CARGO-22). Neither crates.io nor Cargo knows a signature of a crate; Cargo checks
   the `cksum` of the index line, which is no signature. R-SIG-002's row is made with this page. `Attests` "every `.crate`": Quader's receipt
   attestation of each stored `.crate` (R-SIG-044's row).
 - **The Bastion** (bastion.md) serves a Cargo repository by its rules alone: `.crate` files are Downloads, immutable, with
   `Content-Length` and a strong `ETag` of their SHA-256; `config.json` and index files are documents with an `ETag` and `304`, rendered
-  for the Bastion's base URL (R-CARGO-002); the search is `Volatile`, passed through; owners and `/me` are passed through; a publish, a yank
-  and an unyank are refused `403 read_only` with the shape `galaxy` without the body being read.
+  for the Bastion's base URL (R-CARGO-002); the search is `Volatile`, passed through; the owners' `GET` and `/me` are passed through; a
+  publish, a yank, an unyank and the owners' `PUT` and `DELETE` are refused `403 read_only` with the shape `galaxy` without the body being
+  read (Q-CARGO-36).
 
 Acceptance criteria:
 
@@ -1322,6 +1354,91 @@ publishes, and the Book leaves a registry to check what it wants ([V-doc] `regis
 
 **Choice:** (a). **Applied in the spec:** R-CARGO-010.
 
+### Q-CARGO-34 · One row per crate version holds its line, its texts, its yank and its tombstone
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: an index file lists every version of a crate in publish order and changes only by a yank (R-CARGO-006); a removed version keeps
+its `cksum` and the crate keeps its spelling (R-CARGO-004, R-CARGO-011); the platform's package rows hold versions, not lines.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `cargo_versions` keyed by repository, canonical name and canonical version, with the spelling, the version, `seq`, `cksum`, the line, the yank, the publish's texts and a `state` of `live`, `trashed` or `deleted`; a foreign key to the repository, named in the purge function (chosen) | One indexed read gives a crate's lines in order; the spelling and the tombstone stay when the `.crate` goes; a yank is one row's update | The line's `yanked` and the column are written together |
+| (b) The line kept as an item beside the `.crate` | Served like a file | A crate's index file is many items; a yank rewrites a file |
+| (c) The line rebuilt from the package version's attributes | No table of the format | The JSON's dependencies would have to be kept anyway; a tombstone has no version row |
+
+**Choice:** (a). **Applied in the spec:** R-CARGO-004, R-CARGO-006, R-CARGO-011.
+
+### Q-CARGO-35 · An index file is read from the rows on every request
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: R-CARGO-006 named a rendition per package revision (R-ARCH-012). A local's index file is the concatenation of its crate's lines,
+which one indexed query returns in order; Cargo revalidates it with `If-None-Match` on every resolution.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Read per request, the `ETag` the SHA-256 of the body, `304` on a match (chosen) | Current at once after a commit and a yank on every replica; no cache to invalidate; the same path for a caller whose read is filtered | Every read costs the query and the filter, also when the answer is `304` (H-4108) |
+| (b) A rendition per package revision | A repeated read costs a cache lookup | The rendition key must carry the caller's filter and the endpoint's view; a yank must raise the revision before the next read on every replica |
+
+**Choice:** (a). **Applied in the spec:** R-CARGO-006.
+
+### Q-CARGO-36 · Owners are three routes, and every reader of the repository gets their `403`
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: `cargo owner` sends `GET`, `PUT` and `DELETE` to one path (R-CARGO-014); a route has one kind, and a route of the kind `Admin`
+asks the action its declaration names. Q-CARGO-13 answers all three with a sentence about members.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `cargo.owners.get` (`Computed`), `cargo.owners.add` (`PUT`) and `cargo.owners.remove` (`DELETE`), both `Admin` with the action `read` (chosen) | Each method one route, as every other route of the format; the sentence reaches every reader, who is the person `cargo owner` would help; the Bastion refuses the two writes `403 read_only` without asking | Two route names for one refusal |
+| (b) One route `cargo.owners.change` for `PUT` and `DELETE`, the action `deploy` | The spec's first table | A reader gets a bare `403` without the sentence |
+
+**Choice:** (a). **Applied in the spec:** R-CARGO-002, R-CARGO-014, R-CARGO-026.
+
+### Q-CARGO-37 · The search is the repository's read; its crates are filtered; it reads at most 1,000 crates
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: a search answers from many crates (R-BAS-081); a caller's grant may name crates alone (R-AUTHZ-016), as a conda channel's does
+([conda.md](conda.md) Q-CONDA-37); `per_page` is at most 100 and Cargo shows one page.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Decided by the host's read scope: a reader of the whole repository is answered without a per-crate check; a reader of some crates gets the crates whose versions it may read, counted in `total`; at most the first 1,000 matching crates are read, the exact name first (chosen) | A package-scoped reader finds its crates; the work of a search is bounded | `total` and the page stop at the 1,000 crates read (H-4068) |
+| (b) The read of the search path alone | One decision | A reader of some crates is refused the search |
+| (c) Every matching crate read | An exact `total` | A one-letter query reads every version of the repository |
+
+**Choice:** (a). **Applied in the spec:** R-CARGO-014.
+
+### Q-CARGO-38 · The repository's own index URL is the one of the endpoint the publish came on
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: Cargo sends no `registry` for a dependency of the registry it publishes to [V-run]; a hand-made publish or a crate published
+through one registry name and depending through another may send the repository's URL; R-CARGO-010 named every endpoint's URL.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The repository's URL on the endpoint of the request, with or without `sparse+` and a last `/` (chosen) | The URL the request itself proves; no list of endpoints read in the publish | The same repository's URL on another endpoint stays in the line (H-4069) |
+| (b) Every endpoint's URL of the repository | The spec's first text | The publish reads the endpoint configuration and every host root to rebuild each URL |
+
+**Choice:** (a). **Applied in the spec:** R-CARGO-010.
+
+### Q-CARGO-39 · A yank in the state it asks for changes nothing; Cargo's yank keeps the platform's reason
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: Cargo asserts `{"ok":true}` and sends no reason (R-CARGO-012); the platform's operation takes a reason for the screens.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The same state again answers `200` and writes no row, event or revision; Cargo's yank of a version the platform yanked keeps its reason; the platform's yank with another reason changes the reason (chosen) | A repeated `cargo yank` is harmless; the reason a person wrote is not erased by a client that cannot send one | — |
+| (b) Every yank writes the row | One path | An audit event and a revision for nothing; Cargo's yank clears the reason |
+
+**Choice:** (a). **Applied in the spec:** R-CARGO-012.
+
 ## What this does not cover
 
 ### H-4060 · A dependency written without `registry =` is a crates.io dependency outside Quader
@@ -1379,3 +1496,29 @@ Component: the publish's checks (R-CARGO-010, Q-CARGO-33). Subject: a publish by
 A holder of `deploy` who sends the JSON by hand can give a feature name, a feature's value or a dependency's `target` that Cargo's own
 manifest parser would refuse; the line carries it, and how Cargo treats such a line it reads is not verified [I]. What makes it real: a
 hand-made publish; a crate Cargo published is not affected, since Cargo sends what its parser accepted.
+
+### H-4068 · A search reads at most 1,000 crates
+
+Component: the search of a local (R-CARGO-014, Q-CARGO-37). Subject: a query that matches more than 1,000 crates of one repository. Live
+since CARGO-3. `meta.total` counts only the crates read, and a crate past the first 1,000 by name is not found by that query. What makes
+it real: a repository of more than 1,000 crates and a short query; a longer query finds the crate.
+
+### H-4069 · A dependency that names the repository on another endpoint keeps its `registry`
+
+Component: the publish's line (R-CARGO-010, Q-CARGO-38). Subject: a publish whose JSON names the repository's index URL on another
+endpoint than the publish's. Live since CARGO-3. The line keeps that URL as `registry`, so Cargo reads the dependency from that endpoint,
+which a client without access to it cannot. What makes it real: a hand-made publish, or a crate published through a Bastion or a second
+endpoint while its `Cargo.toml` names the repository by the first; Cargo itself sends no `registry` for the registry it publishes to.
+
+### H-4107 · The platform's delete of a `.crate` leaves its line in the index file
+
+Component: the local class (R-CARGO-013). Subject: a `.crate` deleted through the platform's operations. Live from CARGO-3 until CARGO-4
+lands. The format has no hook of the delete yet, so the version's row stays live: the index file lists a version whose `.crate` answers
+`404`, and Cargo fails the build that selects it. What makes it real: a delete of a version in the screens or the API; a yank is the way
+to withdraw a version until CARGO-4.
+
+### H-4108 · Every read of an index file reads its crate's rows
+
+Component: the index file (R-CARGO-006, Q-CARGO-35). Subject: a crate with many versions read by many clients. Live since CARGO-3. Each
+request, a `304` included, reads the crate's lines and asks the caller's read of each version's `.crate`. What makes it real: a crate of
+thousands of versions in a busy repository; the measurement that would show it is not made.

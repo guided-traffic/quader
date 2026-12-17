@@ -263,7 +263,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 409 Conflict
 
 <details>
-<summary>125 codes</summary>
+<summary>127 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -286,6 +286,8 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `block_exists` | **Signer already blocked.** A block of this signer exists. Lift it first to block it with another reason. |
 | `break_glass_immutable` | **The local administrator is immutable.** The local administrator cannot be deleted or renamed through the API; it is set in the Helm configuration. |
 | `cache_delete_running` | **Cache deletion running.** A deletion of the repository's cache is queued or running; the extension job names it. Wait for it to end, or read its job. |
+| `cargo_name_taken` | **Crate name taken.** The repository holds a crate whose name differs from the publish's only by case or by - and \_: one crate per canonical name. Publish under the spelling the detail names. Nothing was stored. |
+| `cargo_version_exists` | **Crate version exists.** The crate version is published with another .crate, is in the trash, or was published with another .crate and deleted; build metadata is ignored. A published version is never replaced, since every Cargo.lock that uses it pins its checksum: publish a new version. |
 | `certificate_in_use` | **Client certificate in use.** Remote repositories name the client certificate; the member repositories names them. Choose another certificate in their settings first. |
 | `checksum_mismatch` | **Checksum mismatch.** A checksum declared for a file differs from the digest Quader computed of its content; the members path, algorithm, declared and computed name the file and both digests. A checksum file uploaded after its file is not stored; one uploaded before its file refuses that file's upload, and nothing is stored. Correct the checksum or the file and upload again. |
 | `ci_provider_app_only` | **Connect through the app.** The provider connection has an app registration: connect through it instead of pasting a token. |
