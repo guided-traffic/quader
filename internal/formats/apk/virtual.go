@@ -1,0 +1,767 @@
+package apk
+
+import (
+	"bytes"
+	"cmp"
+	"context"
+	"crypto/sha256"
+	"encoding/binary"
+	"encoding/hex"
+	"io"
+	"log/slog"
+	"net/http"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/apk/apkfile"
+	"github.com/guided-traffic/quader/internal/formats/apk/dirindex"
+	"github.com/guided-traffic/quader/internal/observability"
+	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/remotecuration/rules"
+	"github.com/guided-traffic/quader/internal/workmem"
+)
+
+// The virtual class (formats/alpine.md R-APK-018, R-APK-019, Q-APK-9, Q-APK-45 to Q-APK-50). An index of a virtual repository is the
+// merge of its members' files of the same directory (merge.go), signed with the virtual repository's own key; a package file is served
+// from the member whose entry the merge kept. The core resolves no path of it: the handlers plan the members, read their files and keep
+// the merge in the replica's rendition cache, keyed by everything it was made of. An upload goes to the deploy target, which the
+// dispatcher redirects it to (R-REPO-021).
+//
+//	GET <dir>/APKINDEX.tar.gz, Packages.adb ─▶ plan (members the caller reads, fill right) ─▶ per member its two files of <dir>:
+//	                 a local's generated items, a remote's stored indexes (fresh 600 s for a caller who may fill it, held to its keys)
+//	                 ─▶ key: the members, their files' sums, settings, delivery rules, stored rows; the virtual's keys
+//	                 ─▶ kept and its claim decisions unchanged: served; else merged, signed, kept unless a member was left out
+//	GET <dir>/<name>-<version>.apk ─▶ the same merge ─▶ the member that won the name and version, if the package's plan admits it
+
+// virtualFacts are the descriptor's rows of the class virtual (R-APK-001, R-APK-018).
+func virtualFacts(d *formats.Descriptor) { d.Classes = append(d.Classes, formats.Virtual) }
+
+// Virtual returns the format's virtual adapter.
+func (f *Format) Virtual() formats.VirtualAdapter { return virtualAdapter{} }
+
+// virtualAdapter is what the format contributes to the core's virtual resolution: nothing is resolved by the core, so no path is merged
+// (Strategy) and Merge and LocalDocument are never asked.
+type virtualAdapter struct{}
+
+var _ formats.VirtualAdapter = virtualAdapter{}
+
+// Strategy: no path is merged by the core; the handlers merge an index and serve a package from its member.
+func (virtualAdapter) Strategy(formats.Path) formats.Strategy { return formats.FirstMatch }
+
+// Merge is never asked: no path is merged by the core.
+func (virtualAdapter) Merge(context.Context, *formats.Request, formats.Path, []formats.MemberDocument) (formats.MergeResult, error) {
+	return formats.MergeResult{}, errNoCoreMerge()
+}
+
+// LocalDocument is never asked: the merged-metadata cache keeps no apk document.
+func (virtualAdapter) LocalDocument(context.Context, *formats.Request, formats.RepoRef, formats.Path, string) ([]byte, formats.RevSeq, bool, error) {
+	return nil, 0, false, errNoCoreMerge()
+}
+
+// ArtifactPrefix: a package's files are not below one prefix per package.
+func (virtualAdapter) ArtifactPrefix(string) string { return "" }
+
+func errNoCoreMerge() error {
+	return errs.E(errs.Internal, errs.CodeInternal, "The apk format merges its indexes in its own handlers, not in the core.")
+}
+
+// The Cache-Status of a merge a member was left out of (R-REPO-020): it is never kept.
+const statusPartial = "quader; detail=partial"
+
+// resolvedFromHeader names the member that served a package file (R-REPO-019); an endpoint with exposure rules sends none (R-EP-018).
+const resolvedFromHeader = "Quader-Resolved-From"
+
+// virtualRenderVersion is part of a kept merge's key: a change of what the merge writes raises it.
+const virtualRenderVersion = 1
+
+// vfile is one index file of a member: whether it has it, what identifies its bytes, and how they are read.
+type vfile struct {
+	path  string
+	found bool
+	sum   [32]byte
+	// id is a local file's item and modification, which the sum alone does not tell when a generation is published again.
+	id   string
+	read func(ctx context.Context) ([]byte, error)
+}
+
+// vmember is one member of a directory's merge.
+type vmember struct {
+	pm  formats.PlannedMember
+	mrq *formats.Request
+	// set is a remote member's delivery rules, nil for none (R-CUR-003).
+	set   *rules.Set
+	files []vfile
+	// stored are the packages a remote member a caller may not fill stored in the directory, by name and version, with their identity:
+	// its part lists them alone (R-AUTHZ-008); nil for every other member.
+	stored map[string][]byte
+	// failure is what left a remote member out (R-REPO-020).
+	failure error
+}
+
+// vmerge is one request's merge of a directory.
+type vmerge struct {
+	f      *Format
+	rq     *formats.Request
+	st     Store
+	dir    string
+	family []string
+	plan   *formats.VirtualPlan
+	ms     []*vmember
+	keys   []string // the virtual repository's key files, the primary first
+	// decisions are the answers of the claims, pin rules and patterns about each name in each member, in the order the merge asked them.
+	decisions []decision
+	asked     map[decisionKey]bool
+	askErr    error
+}
+
+// decision is one answer of Resolver.KeepsAway about a name in a member (R-REPO-023): a kept merge is served only while every answer it
+// was made under is the same, since a claim set by hand changes no member's file.
+type decision struct {
+	member int
+	name   string
+	away   bool
+}
+
+type decisionKey struct {
+	member int
+	name   string
+}
+
+// vresult is a directory's merge as it is served: the files of the family, the winners, when it was made and whether it is partial.
+type vresult struct {
+	files   [][]byte
+	winners map[string]int
+	at      time.Time
+	partial bool
+	m       *vmerge
+}
+
+// handleVirtualIndex answers GET and HEAD of an index of a virtual repository (R-APK-018): the merge of its members' files of the
+// directory, signed with its own key, with the ETag of its SHA-256 and the time it was made as Last-Modified, which apk's
+// If-Modified-Since compares (Q-APK-47). A member's detached `.adb.asc` signs the member's file, not the merge: a virtual repository
+// serves none (Q-APK-48).
+func (f *Format) handleVirtualIndex(ctx context.Context, rq *formats.Request, w http.ResponseWriter, ap apkPath) error {
+	gone := errs.NotFoundBecause("the directory has no index " + rq.Path.Path)
+	if strings.HasSuffix(ap.file, ".asc") {
+		return errs.NotFoundBecause("a virtual repository signs its indexes itself and serves no detached signature " + rq.Path.Path)
+	}
+	family := indexFamily(ap.file)
+	res, err := f.virtualMerge(ctx, rq, ap.dir, family)
+	if err != nil {
+		return err
+	}
+	body := res.files[slices.Index(family, ap.file)]
+	if body == nil {
+		return res.m.plan.Unknown(gone)
+	}
+	status := ""
+	if res.partial {
+		status = statusPartial
+	}
+	contentType := dirindex.MediaV3
+	if ap.file == IndexV2 {
+		contentType = dirindex.MediaV2
+	}
+	return writeDoc(rq, w, sha256.Sum256(body), res.at, status, body, contentType)
+}
+
+// serveVirtualPackage answers GET and HEAD of a package file through a virtual repository (R-APK-019): from the member whose entry the
+// merge of its directory kept, so that its identity is the one the client checks, and only when the package's own plan (its claims and
+// the caller's read on that member) admits the member. A package no merged entry names is 404. A local member serves its item, a remote
+// one through its engine for a caller who may fill it (a HEAD a probe), else from its cache.
+func (f *Format) serveVirtualPackage(ctx context.Context, rq *formats.Request, w http.ResponseWriter, ap apkPath) error {
+	gone := errs.NotFoundBecause("the repository holds no package file " + rq.Path.Path)
+	if ap.name == "" {
+		return gone
+	}
+	res, err := f.virtualMerge(ctx, rq, ap.dir, indexFamily(IndexV2))
+	if err != nil {
+		return err
+	}
+	at, ok := res.winners[entryKey(ap.name, ap.version)]
+	if !ok {
+		rq.Host.Resolver().Resolved(rq, formats.ResolvedNone)
+		return res.m.plan.Unknown(gone)
+	}
+	m := res.m.ms[at]
+	plan, err := rq.Host.Resolver().Plan(ctx, rq, rq.Path, f.Classify(rq.Path))
+	if err != nil {
+		return err
+	}
+	if !plan.Admitted || !slices.ContainsFunc(plan.Members, func(pm formats.PlannedMember) bool { return pm.Member.ID == m.pm.Member.ID }) {
+		rq.Host.Resolver().Resolved(rq, formats.ResolvedNone)
+		return plan.Unknown(gone)
+	}
+	return serveMember(ctx, rq, w, m, ap, gone)
+}
+
+// serveMember serves a package file of the member whose entry the merge kept.
+func serveMember(ctx context.Context, rq *formats.Request, w http.ResponseWriter, m *vmember, ap apkPath, gone error) error {
+	if !rq.Endpoint.Rules {
+		w.Header().Set(resolvedFromHeader, m.pm.Member.Name.String())
+	}
+	out := mediaWriter{ResponseWriter: w}
+	missing := func() error {
+		w.Header().Del(resolvedFromHeader)
+		rq.Host.Resolver().Resolved(rq, formats.ResolvedNone)
+		return gone
+	}
+	if m.pm.Tier == formats.TierLocal || !m.pm.MayFill {
+		var it formats.Item
+		var found bool
+		var err error
+		source := formats.ResolvedLocal
+		if m.pm.Tier == formats.TierLocal {
+			it, found, err = rq.Host.Items().Stat(ctx, m.pm.Member, rq.Path)
+		} else {
+			source = formats.ResolvedCache
+			it, found, err = rq.Host.Remote().Cached(ctx, m.mrq, rq.Path)
+		}
+		switch {
+		case err != nil:
+			return err
+		case !found || it.Folder:
+			return missing()
+		}
+		if source == formats.ResolvedCache {
+			if err := rq.Host.Remote().Gate(ctx, m.mrq, rq.Path); err != nil {
+				return err
+			}
+		}
+		rq.Host.Resolver().Resolved(rq, source)
+		return rq.Host.Items().Serve(ctx, m.mrq, out, it, formats.ServeStored)
+	}
+	_, stored, err := rq.Host.Remote().Cached(ctx, m.mrq, rq.Path)
+	if err != nil {
+		return err
+	}
+	if err := rq.Host.Remote().Artifact(ctx, m.mrq, rq.Path, formats.Digests{}, out); err != nil {
+		w.Header().Del(resolvedFromHeader)
+		return err
+	}
+	source := formats.ResolvedUpstream
+	if stored {
+		source = formats.ResolvedCache
+	}
+	rq.Host.Resolver().Resolved(rq, source)
+	if rq.Method == http.MethodHead {
+		m.mrq.Host.Remote().Probed(ctx, m.mrq, formats.Probe{Name: ap.name, Version: ap.version, Files: []formats.Path{rq.Path}})
+	}
+	return nil
+}
+
+// virtualMerge is the merge of the family's files of the directory dir for the request's caller: kept when its key and its decisions
+// are unchanged, made and kept otherwise; a merge a member was left out of is made on every request and never kept (R-REPO-020). When
+// every member was left out and none holds a file, the first failure answers.
+func (f *Format) virtualMerge(ctx context.Context, rq *formats.Request, dir string, family []string) (*vresult, error) {
+	st, err := hostPort(rq.Host)
+	if err != nil {
+		return nil, err
+	}
+	p := formats.Path{Path: dir + "/" + family[0]}
+	plan, err := rq.Host.Resolver().Plan(ctx, rq, p, f.Classify(p))
+	if err != nil {
+		return nil, err
+	}
+	vm := &vmerge{f: f, rq: rq, st: st, dir: dir, family: family, plan: plan, asked: map[decisionKey]bool{}}
+	if !plan.Admitted {
+		return &vresult{files: make([][]byte, len(family)), m: vm}, nil
+	}
+	if err := vm.collect(ctx); err != nil {
+		return nil, err
+	}
+	keyFiles, err := st.Keys(ctx, rq.RepoRef().ID)
+	if err != nil {
+		return nil, err
+	}
+	for _, k := range keyFiles {
+		vm.keys = append(vm.keys, k.Name, k.Public)
+	}
+	partial := slices.ContainsFunc(vm.ms, func(m *vmember) bool { return m.failure != nil })
+	key := vm.key()
+	if !partial {
+		if kept, ok := rq.Host.Renditions().Get(key); ok {
+			res, ok, err := vm.unpack(ctx, kept)
+			if err != nil || ok {
+				return res, err
+			}
+		}
+	}
+	res, err := vm.render(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if res.partial {
+		return res, nil
+	}
+	rq.Host.Renditions().Put(key, vm.pack(res))
+	return res, nil
+}
+
+// collect reads the plan's members in the resolution order, local before remote and each in its position, with what identifies their
+// files of the directory: a local member's generated items; a remote member's stored indexes, through its engine (fresh, revalidated or
+// fetched) for a caller who may fill it and from its cache otherwise. A remote member that cannot be asked is left out with the failure.
+func (vm *vmerge) collect(ctx context.Context) error {
+	pms := slices.Clone(vm.plan.Members)
+	slices.SortStableFunc(pms, func(a, b formats.PlannedMember) int {
+		return cmp.Or(cmp.Compare(a.Tier, b.Tier), cmp.Compare(a.Position, b.Position))
+	})
+	for _, pm := range pms {
+		mrq, ok, err := memberRequest(vm.rq, pm.Member.Name)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			continue
+		}
+		m := &vmember{pm: pm, mrq: mrq}
+		if pm.Tier != formats.TierLocal {
+			m.set = formats.Delivery(mrq)
+		}
+		for _, name := range vm.family {
+			vf, err := vm.file(ctx, m, vm.dir+"/"+name)
+			if err != nil {
+				if !leftOut(ctx, m, err) {
+					return err
+				}
+				m.failure, m.files = err, nil
+				break
+			}
+			m.files = append(m.files, vf)
+		}
+		if m.failure == nil && pm.Tier != formats.TierLocal && !pm.MayFill {
+			if err := vm.storedOf(ctx, m); err != nil {
+				return err
+			}
+		}
+		vm.ms = append(vm.ms, m)
+	}
+	return nil
+}
+
+// leftOut reports whether a remote member is left out of the merge for err: its upstream failed or it cannot be read (R-REPO-020). A local
+// member's error and a cancelled request fail the request.
+func leftOut(ctx context.Context, m *vmember, err error) bool {
+	return m.pm.Tier != formats.TierLocal && ctx.Err() == nil && errs.IsMemberFailure(err)
+}
+
+// file reads what identifies a member's file at path.
+func (vm *vmerge) file(ctx context.Context, m *vmember, path string) (vfile, error) {
+	h := vm.rq.Host
+	p := formats.Path{Path: path}
+	vf := vfile{path: path}
+	open := func(it formats.Item) func(ctx context.Context) ([]byte, error) {
+		return func(ctx context.Context) ([]byte, error) {
+			rc, err := h.Items().Open(ctx, it)
+			if err != nil {
+				return nil, err
+			}
+			defer func() { _ = rc.Close() }()
+			return io.ReadAll(io.LimitReader(rc, MaxDocumentBytes+1))
+		}
+	}
+	switch {
+	case m.pm.Tier == formats.TierLocal:
+		it, found, err := h.Items().Stat(ctx, m.pm.Member, p)
+		if err != nil || !found || it.Folder {
+			return vf, err
+		}
+		vf.found, vf.read = true, open(it)
+		copy(vf.sum[:], it.Digests.SHA256)
+		vf.id = strconv.FormatInt(it.Ref.ID, 10) + "@" + strconv.FormatInt(it.Modified.UnixNano(), 10)
+	case m.pm.MayFill:
+		doc, err := h.Remote().Metadata(ctx, m.mrq, p, "")
+		switch {
+		case isNotFound(err) || (err == nil && doc.Status.Negative):
+			return vf, nil
+		case err != nil:
+			return vf, err
+		}
+		vf.found, vf.sum, vf.read = true, doc.Digest, doc.Bytes
+	default:
+		it, found, err := h.Remote().Cached(ctx, m.mrq, p)
+		if err != nil || !found || it.Folder {
+			return vf, err
+		}
+		vf.found, vf.read = true, open(it)
+		copy(vf.sum[:], it.Digests.SHA256)
+	}
+	return vf, nil
+}
+
+// storedOf reads what a remote member stored of the directory, for a caller who may not fill it: its part lists those packages alone.
+func (vm *vmerge) storedOf(ctx context.Context, m *vmember) error {
+	pkgs, err := vm.st.DirPackages(ctx, m.pm.Member.ID, vm.dir)
+	if err != nil {
+		return err
+	}
+	m.stored = make(map[string][]byte, len(pkgs))
+	for _, p := range pkgs {
+		m.stored[entryKey(p.Name, p.Version)] = p.Identity
+	}
+	return nil
+}
+
+// key is the kept merge's key: the virtual repository, its settings and keys, the directory and the family, and of each member in the
+// resolution order its id, tier, fill right, settings, delivery rules, its files' sums and what it stored where that decides its part.
+func (vm *vmerge) key() formats.RenditionKey {
+	h := sha256.New()
+	field := func(s string) {
+		_, _ = io.WriteString(h, s)
+		_, _ = h.Write([]byte{0})
+	}
+	field(vm.rq.Repo.Name.String())
+	for _, k := range vm.keys {
+		field(k)
+	}
+	for _, m := range vm.ms {
+		field(strconv.FormatInt(m.pm.Member.ID, 10))
+		field(strconv.Itoa(int(m.pm.Tier)) + "/" + strconv.FormatBool(m.pm.MayFill) + "/" + strconv.FormatInt(m.mrq.Repo.Version, 10))
+		field(m.set.Fingerprint())
+		for _, vf := range m.files {
+			field(vf.path + "/" + strconv.FormatBool(vf.found) + "/" + hex.EncodeToString(vf.sum[:]) + "/" + vf.id)
+		}
+		if m.stored != nil {
+			names := make([]string, 0, len(m.stored))
+			for k, id := range m.stored {
+				names = append(names, k+"\x00"+hex.EncodeToString(id))
+			}
+			slices.Sort(names)
+			field(strings.Join(names, "\n"))
+		}
+	}
+	return formats.RenditionKey{
+		Repo: vm.rq.RepoRef(), Variant: "virtual@" + vm.dir + "@" + vm.family[0] + "@" + hex.EncodeToString(h.Sum(nil)),
+		Encoding: "identity", Settings: strconv.FormatInt(vm.rq.Repo.Version, 10), RenderVersion: virtualRenderVersion,
+	}
+}
+
+// render reads every member's files, holds a remote member's to its keys, and merges them. A remote member whose file does not read or
+// that its keys no longer verify is left out (R-APK-016, R-REPO-020).
+func (vm *vmerge) render(ctx context.Context) (*vresult, error) {
+	signers, err := vm.st.Signers(ctx, vm.rq.RepoRef().ID)
+	if err != nil {
+		return nil, err
+	}
+	if len(signers) == 0 {
+		return nil, errs.E(errs.Unavailable, errs.CodeUnavailable,
+			"The virtual repository has no primary signing key to sign its indexes with (R-APK-010).")
+	}
+	var parts []mergePart
+	var owners []int // the place in vm.ms of each part
+	for i, m := range vm.ms {
+		if m.failure != nil {
+			continue
+		}
+		files, err := vm.read(ctx, m)
+		if err != nil {
+			if !leftOut(ctx, m, err) {
+				return nil, err
+			}
+			m.failure = err
+			continue
+		}
+		parts, owners = append(parts, mergePart{files: files, keep: vm.keep(ctx, i, m)}), append(owners, i)
+	}
+	if first := vm.allFailed(); first != nil {
+		return nil, first
+	}
+	repo := vm.rq.Repo.Name.String()
+	mg, err := mergeDirectory(dirindex.Description(repo, vm.dir), vm.dir, vm.family, parts, signers)
+	if err == nil {
+		err = vm.askErr
+	}
+	if err != nil {
+		return nil, err
+	}
+	if mg.dropped > 0 {
+		vm.log(ctx).Info("a virtual repository's merged index left out entries of a member whose pkgname-spec differs from the first member's",
+			"repository", repo, "dir", vm.dir, "entries", mg.dropped)
+	}
+	winners := make(map[string]int, len(mg.winners))
+	for k, part := range mg.winners {
+		winners[k] = owners[part]
+	}
+	res := &vresult{files: mg.files, winners: winners, at: vm.f.stamps.date(vm.stampKey(), mg.files, time.Now()), m: vm}
+	res.partial = slices.ContainsFunc(vm.ms, func(m *vmember) bool { return m.failure != nil })
+	if res.partial {
+		for _, m := range vm.ms {
+			if m.failure != nil {
+				vm.log(ctx).Warn("a remote member was left out of a virtual repository's merged index", "repository", repo, "dir", vm.dir,
+					"member", m.pm.Member.Name.String(), "error", m.failure)
+			}
+		}
+	}
+	return res, nil
+}
+
+// stampKey names the directory's family of the virtual repository in the replica's stamps.
+func (vm *vmerge) stampKey() string {
+	return strconv.FormatInt(vm.rq.RepoRef().ID, 10) + "@" + vm.dir + "@" + vm.family[0]
+}
+
+// stampBook dates the merges a replica makes (Q-APK-47): a merge is dated when it is made, to the second, and at least a second after the
+// previous merge of the same files when its bytes differ, so that apk's If-Modified-Since, which compares whole seconds, sees every change
+// this replica serves; the same bytes made again keep their date. Another replica dates by its own clock (H-4119).
+type stampBook struct {
+	mu sync.Mutex
+	at map[string]stamp
+}
+
+type stamp struct {
+	sum [32]byte
+	at  time.Time
+}
+
+// maxStamps bounds the book: past it the book starts afresh, and a merge is dated by the clock alone once.
+const maxStamps = 1 << 14
+
+// date is the Last-Modified of the files made now for key.
+func (b *stampBook) date(key string, files [][]byte, now time.Time) time.Time {
+	h := sha256.New()
+	for _, f := range files {
+		sum := sha256.Sum256(f)
+		_, _ = h.Write(sum[:])
+		if f == nil {
+			_, _ = h.Write([]byte{0}) // a file no member has differs from one that lists nothing
+		}
+	}
+	var sum [32]byte
+	copy(sum[:], h.Sum(nil))
+	now = now.UTC().Truncate(time.Second)
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.at == nil || len(b.at) >= maxStamps {
+		b.at = map[string]stamp{}
+	}
+	last, ok := b.at[key]
+	switch {
+	case ok && last.sum == sum:
+		return last.at
+	case ok && !now.After(last.at):
+		now = last.at.Add(time.Second)
+	}
+	b.at[key] = stamp{sum: sum, at: now}
+	return now
+}
+
+// allFailed is the first failure when every member was left out and none holds a file: the answer of R-REPO-019 step 7.
+func (vm *vmerge) allFailed() error {
+	var first error
+	for _, m := range vm.ms {
+		if m.failure == nil {
+			return nil
+		}
+		if first == nil {
+			first = m.failure
+		}
+	}
+	return first
+}
+
+// read reads and parses a member's files; a remote member's are held to the keys now in force (Q-APK-37).
+func (vm *vmerge) read(ctx context.Context, m *vmember) ([]*indexFile, error) {
+	out := make([]*indexFile, len(m.files))
+	for j, vf := range m.files {
+		if !vf.found {
+			continue
+		}
+		doc, err := vf.read(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if len(doc) > MaxDocumentBytes {
+			return nil, indexTooLarge()
+		}
+		release, err := workmem.Charge(ctx, indexReadCost(int64(len(doc))))
+		if err != nil {
+			return nil, err
+		}
+		f, err := readIndexFile(doc, vm.family[j] != IndexV2, indexLimits)
+		release()
+		if err != nil {
+			return nil, err
+		}
+		if m.pm.Tier != formats.TierLocal {
+			verify := func(keys upstreamKeys) error {
+				_, err := f.verify(keys)
+				return err
+			}
+			if err := currentKeys(ctx, m.mrq, vf.path, vf.sum, verify); err != nil {
+				return nil, err
+			}
+		}
+		out[j] = f
+	}
+	return out, nil
+}
+
+// keep is what a member lets into the merge: a name the claims, pin rules or patterns keep away from it is not (asked once per name and
+// recorded), nor a version a remote member's delivery rules hold back, nor, for a caller who may not fill a remote member, a package it
+// has not stored with the identity the index names.
+func (vm *vmerge) keep(ctx context.Context, i int, m *vmember) func(apkfile.Info) bool {
+	return func(e apkfile.Info) bool {
+		if vm.keptAway(ctx, i, e.Name) {
+			return false
+		}
+		if m.set != nil && !m.set.Decide(e.Name, e.Version).Delivered {
+			return false
+		}
+		if m.stored != nil {
+			id, ok := m.stored[entryKey(e.Name, e.Version)]
+			return ok && bytes.Equal(id, e.Hash)
+		}
+		return true
+	}
+}
+
+// keptAway asks once per name and member whether the claims, pin rules or patterns keep the name from the member at place i, and records
+// the answer; an error is kept for the merge to return.
+func (vm *vmerge) keptAway(ctx context.Context, i int, name string) bool {
+	k := decisionKey{member: i, name: name}
+	if away, ok := vm.asked[k]; ok {
+		return away
+	}
+	away, err := vm.rq.Host.Resolver().KeepsAway(ctx, vm.rq, vm.ms[i].pm.Member, name)
+	if err != nil {
+		vm.askErr = cmp.Or(vm.askErr, err)
+		return true
+	}
+	vm.asked[k] = away
+	vm.decisions = append(vm.decisions, decision{member: i, name: name, away: away})
+	return away
+}
+
+func (vm *vmerge) log(ctx context.Context) *slog.Logger {
+	if vm.rq.Log != nil {
+		return vm.rq.Log
+	}
+	return observability.LoggerFrom(ctx)
+}
+
+// pack is a merge as the rendition cache keeps it: the time it was made, its decisions, its winners and its files, each a length and
+// its bytes; a file no member has is a length of -1.
+func (vm *vmerge) pack(res *vresult) []byte {
+	var b bytes.Buffer
+	put := func(p []byte, absent bool) {
+		n := int64(len(p))
+		if absent {
+			n = -1
+		}
+		b.Write(binary.AppendVarint(nil, n))
+		b.Write(p)
+	}
+	put([]byte(strconv.FormatInt(res.at.Unix(), 10)), false)
+	var d strings.Builder
+	for _, x := range vm.decisions {
+		d.WriteString(strconv.Itoa(x.member))
+		if x.away {
+			d.WriteString(" 1 ")
+		} else {
+			d.WriteString(" 0 ")
+		}
+		d.WriteString(x.name)
+		d.WriteByte('\n')
+	}
+	put([]byte(d.String()), false)
+	var wn strings.Builder
+	for k, i := range res.winners {
+		wn.WriteString(strconv.Itoa(i))
+		wn.WriteByte(' ')
+		wn.WriteString(k)
+		wn.WriteByte('\n')
+	}
+	put([]byte(wn.String()), false)
+	for _, f := range res.files {
+		put(f, f == nil)
+	}
+	return b.Bytes()
+}
+
+// unpack reads a kept merge; ok is false when one of its decisions is no longer the answer of the claims, pin rules and patterns, or the
+// entry does not read, and the merge is made again.
+func (vm *vmerge) unpack(ctx context.Context, kept []byte) (*vresult, bool, error) {
+	var sections [][]byte
+	var absent []bool
+	for len(kept) > 0 {
+		n, k := binary.Varint(kept)
+		if k <= 0 || n < -1 || n > int64(len(kept)-k) {
+			return nil, false, nil
+		}
+		kept = kept[k:]
+		if n < 0 {
+			sections, absent = append(sections, nil), append(absent, true)
+			continue
+		}
+		sections, absent = append(sections, kept[:n]), append(absent, false)
+		kept = kept[n:]
+	}
+	if len(sections) != 3+len(vm.family) {
+		return nil, false, nil
+	}
+	unix, err := strconv.ParseInt(string(sections[0]), 10, 64)
+	if err != nil {
+		return nil, false, nil
+	}
+	ok, err := vm.valid(ctx, string(sections[1]))
+	if err != nil || !ok {
+		return nil, false, err
+	}
+	res := &vresult{at: time.Unix(unix, 0).UTC(), winners: map[string]int{}, m: vm}
+	for line := range strings.Lines(string(sections[2])) {
+		i, k, found := strings.Cut(strings.TrimSuffix(line, "\n"), " ")
+		at, err := strconv.Atoi(i)
+		if !found || err != nil || at < 0 || at >= len(vm.ms) {
+			return nil, false, nil
+		}
+		res.winners[k] = at
+	}
+	for j := range vm.family {
+		if !absent[3+j] {
+			res.files = append(res.files, sections[3+j])
+		} else {
+			res.files = append(res.files, nil)
+		}
+	}
+	return res, true, nil
+}
+
+// valid reports whether a kept merge's decisions are still the answers of the claims, pin rules and patterns.
+func (vm *vmerge) valid(ctx context.Context, text string) (bool, error) {
+	for line := range strings.Lines(text) {
+		i, rest, ok1 := strings.Cut(strings.TrimSuffix(line, "\n"), " ")
+		bit, name, ok2 := strings.Cut(rest, " ")
+		at, err := strconv.Atoi(i)
+		if !ok1 || !ok2 || err != nil || at < 0 || at >= len(vm.ms) {
+			return false, nil
+		}
+		away, err := vm.rq.Host.Resolver().KeepsAway(ctx, vm.rq, vm.ms[at].pm.Member, name)
+		if err != nil {
+			return false, err
+		}
+		if away != (bit == "1") {
+			return false, nil
+		}
+	}
+	return true, nil
+}
+
+// memberRequest is the request made for the member of the virtual repository that key names; ok is false for a key that names none of
+// its active local or remote members.
+func memberRequest(rq *formats.Request, key qname.Repo) (*formats.Request, bool, error) {
+	for _, m := range rq.Repo.Members() {
+		if m.Name == key {
+			if m.Disabled || string(m.Lifecycle) != "active" || (m.Class != formats.Local && m.Class != formats.Remote) {
+				return nil, false, nil
+			}
+			mrq, err := rq.Member(&m)
+			return mrq, err == nil, err
+		}
+	}
+	return nil, false, nil
+}

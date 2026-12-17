@@ -12,8 +12,8 @@ import (
 
 // conformance is the fixture of the kit (R-APK-001, R-APK-002, R-APK-015): an upload goes through the PUT route into the in-memory
 // twin of the data port and is read back through the GET route; a delete, the trash and its restore move the rows (R-APK-014). The
-// remote passes its upstream's signed indexes and packages through, decided by the rows of the stored indexes (R-APK-015); the
-// checks of the virtual class are skipped until package APK-5 joins.
+// remote passes its upstream's signed indexes and packages through, decided by the rows of the stored indexes (R-APK-015); the virtual
+// class merges in its own handlers, so the core's merge check has nothing to ask (merge_test.go, R-APK-018).
 func conformance() formattest.Fixture {
 	const lib, dir = "libfoo", "v3.25/main/x86_64"
 	seed := func(steps ...func(h *formattest.Host) error) func(h *formattest.Host) error {
@@ -140,8 +140,8 @@ func conformance() formattest.Fixture {
 			Passthrough: []string{dir + "/" + IndexV2, dir + "/" + IndexV3},
 			Artifact:    file("2.0-r0"), KeptArtifact: file("1.0-r0"),
 			NoHeld: "a remote serves its upstream's signed indexes unchanged, which Quader cannot change without breaking the upstream's " +
-				"signature: a package the upstream dropped stays downloadable by its path, and a virtual repository over the remote, whose " +
-				"indexes Quader signs, keeps listing it (R-APK-018, package APK-5)",
+				"signature: a package the upstream dropped stays downloadable by its path; a virtual repository over the remote, whose indexes " +
+				"Quader signs, lists only what the delivery rules deliver (R-APK-018)",
 			Seed: stocked,
 		},
 		Catalogue: &formattest.CatalogueFixture{Cases: []formattest.CatalogueCase{{
@@ -150,7 +150,7 @@ func conformance() formattest.Fixture {
 			Seed: stocked,
 		}}},
 		Skip: map[formattest.Check]string{
-			formattest.CheckMerge: "local class only: the virtual class joins with R-APK-018 (package APK-5)",
+			formattest.CheckMerge: "the core merges no path: the handlers merge a directory's two indexes and sign them with the virtual repository's key (R-APK-018, Q-APK-45)",
 			formattest.CheckWiki:  "no wiki content: a package's description is shown as the version's facts (R-APK-022)",
 			formattest.CheckSetup: "no clients yet: the setup snippets and the guide of apk are R-APK-021's (package APK-8)",
 		},

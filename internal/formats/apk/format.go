@@ -40,6 +40,8 @@ type Format struct {
 	routes []formats.Route
 	// port is the data port the composition root bound (Bind): the catalogue and the mirror are handed an upstream and no Host.
 	port atomic.Pointer[portBox]
+	// stamps date a virtual repository's merges on this replica (Q-APK-47).
+	stamps stampBook
 }
 
 var _ formats.Format = (*Format)(nil)
@@ -51,8 +53,7 @@ func New() *Format {
 	return f
 }
 
-// Descriptor returns the catalog entry of R-APK-001 for the classes local and remote (remoteFacts); the class virtual comes with its
-// adapter (package APK-5).
+// Descriptor returns the catalog entry of R-APK-001 for the classes local, remote (remoteFacts) and virtual (virtualFacts).
 func (f *Format) Descriptor() formats.Descriptor {
 	d := formats.Descriptor{
 		Facts: catalog.Facts{
@@ -91,6 +92,7 @@ func (f *Format) Descriptor() formats.Descriptor {
 		NoCopy: "a copy of an apk package comes with the indexes of its directories (formats/alpine.md Q-APK-27)",
 	}
 	remoteFacts(&d)
+	virtualFacts(&d)
 	return d
 }
 

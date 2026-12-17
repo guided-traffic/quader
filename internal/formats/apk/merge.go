@@ -1,0 +1,193 @@
+package apk
+
+import (
+	"bytes"
+	"crypto"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/apk/adb"
+	"github.com/guided-traffic/quader/internal/formats/apk/apkfile"
+	"github.com/guided-traffic/quader/internal/formats/apk/apkindex"
+	"github.com/guided-traffic/quader/internal/formats/apk/dirindex"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
+)
+
+// The merge of a virtual repository's directory (formats/alpine.md R-APK-018, R-APK-019, Q-APK-9, Q-APK-46): the members' index files of
+// one directory, in the resolution order, become the virtual repository's files of the same names, signed with its own key. It reads no
+// package file and asks nothing: virtual.go hands it the members' parsed files and what each lets in.
+//
+//	members' files ─▶ winners: per name and version the first member that lists it in any file of the family, among the entries it lets in
+//	               ─▶ per file: the winners' entries of that file; Packages.adb only those of the first holder's pkgname-spec
+//	               ─▶ one holder whose every entry won: its file signed again byte for byte; else written anew, the virtual's description
+
+// indexFile is an index file read: a v2 APKINDEX.tar.gz or an ADB index, with the bytes it was read from.
+type indexFile struct {
+	v2  *apkindex.Index
+	v3  *adb.Index
+	doc []byte
+}
+
+// readIndexFile reads an index file within lim; v3 says that it is an ADB index. An index that does not parse is 502 upstream_error
+// with the reader's reason (Q-APK-42): it is an upstream's or a member's index the virtual repository cannot read.
+func readIndexFile(doc []byte, v3 bool, lim untrusted.Limits) (*indexFile, error) {
+	f := &indexFile{doc: doc}
+	var err error
+	if v3 {
+		f.v3, err = adb.ReadIndex(bytes.NewReader(doc), lim)
+	} else {
+		f.v2, err = apkindex.Read(bytes.NewReader(doc), lim)
+	}
+	if err != nil {
+		return nil, unreadableIndex(err)
+	}
+	return f, nil
+}
+
+// entries are the packages the file lists, in its order.
+func (f *indexFile) entries() []apkfile.Info {
+	if f.v3 != nil {
+		return f.v3.Packages
+	}
+	return f.v2.Packages
+}
+
+// mergePart is one member's part of a directory's merge.
+type mergePart struct {
+	// files are the member's files of the family, by the family's order; nil for a file it does not have.
+	files []*indexFile
+	// keep reports whether an entry of the member takes part: the claims, pin rules and patterns, the remote's delivery rules, and for
+	// a caller who may not fill a remote what it stored (R-APK-019, R-AUTHZ-008). nil keeps every entry.
+	keep func(e apkfile.Info) bool
+}
+
+// merged is a directory's merge: the virtual repository's file per name of the family (nil where no member has one), and per name and
+// version the part whose package a client fetches.
+type merged struct {
+	files   [][]byte
+	winners map[string]int
+	// dropped counts the entries of an ADB index left out for a pkgname-spec other than the first holder's.
+	dropped int
+}
+
+// entryKey is a name and version as the winners hold them.
+func entryKey(name, version string) string { return name + "\x00" + version }
+
+// mergeDirectory merges the parts' files of the directory dir: family names the files, v2's APKINDEX.tar.gz first when it is one of them
+// (indexFamily). description is the virtual repository's (R-APK-007), signers its keys, the primary first.
+func mergeDirectory(description, dir string, family []string, parts []mergePart, signers []dirindex.Signer) (merged, error) {
+	out := merged{files: make([][]byte, len(family)), winners: map[string]int{}}
+	kept := make([]map[*apkfile.Info]bool, len(parts))
+	for i, p := range parts {
+		kept[i] = map[*apkfile.Info]bool{}
+		for _, f := range p.files {
+			if f == nil {
+				continue
+			}
+			es := f.entries()
+			for k := range es {
+				e := &es[k]
+				if p.keep != nil && !p.keep(*e) {
+					continue
+				}
+				kept[i][e] = true
+				if _, won := out.winners[entryKey(e.Name, e.Version)]; !won {
+					out.winners[entryKey(e.Name, e.Version)] = i
+				}
+			}
+		}
+	}
+	for j, name := range family {
+		body, dropped, err := mergeFile(description, dir, name != IndexV2, j, parts, kept, out.winners, signers)
+		if err != nil {
+			return merged{}, err
+		}
+		out.files[j], out.dropped = body, out.dropped+dropped
+	}
+	return out, nil
+}
+
+// mergeFile writes the virtual repository's file j of the family: nil when no part has it.
+func mergeFile(description, dir string, v3 bool, j int, parts []mergePart, kept []map[*apkfile.Info]bool, winners map[string]int,
+	signers []dirindex.Signer,
+) ([]byte, int, error) {
+	var (
+		holders []int
+		list    []apkfile.Info
+		spec    string
+		dropped int
+		whole   = true // every entry of the one holder is listed
+	)
+	seen := map[string]bool{}
+	for i, p := range parts {
+		if j >= len(p.files) || p.files[j] == nil {
+			continue
+		}
+		f := p.files[j]
+		if len(holders) == 0 && v3 {
+			spec = f.v3.PkgnameSpec
+		}
+		holders = append(holders, i)
+		es := f.entries()
+		for k := range es {
+			e := &es[k]
+			key := entryKey(e.Name, e.Version)
+			switch {
+			case !kept[i][e] || winners[key] != i || seen[key]:
+				whole = false
+			case v3 && f.v3.PkgnameSpec != spec:
+				// apk fetches every entry of the file by the one pkgname-spec: an entry another member places elsewhere would send it to a
+				// path that holds no such package (R-APK-018).
+				dropped++
+				whole = false
+			default:
+				seen[key] = true
+				list = append(list, *e)
+			}
+		}
+	}
+	if len(holders) == 0 {
+		return nil, 0, nil
+	}
+	var buf bytes.Buffer
+	var err error
+	switch one := parts[holders[0]].files[j]; {
+	case len(holders) == 1 && whole && v3:
+		err = one.v3.Resign(&buf, v3Signers(signers))
+	case len(holders) == 1 && whole:
+		err = one.v2.Resign(&buf, one.doc, v2Signers(signers))
+	case v3:
+		err = adb.WriteIndex(&buf, adb.IndexDoc{Description: description, PkgnameSpec: spec, Packages: list}, v3Signers(signers))
+	default:
+		err = apkindex.Write(&buf, description, dirindex.Arch(dir), list, v2Signers(signers))
+	}
+	if err != nil {
+		return nil, 0, errs.E(errs.Internal, errs.CodeInternal, "The merged index of "+dir+" cannot be written.", errs.WithCause(err))
+	}
+	return buf.Bytes(), dropped, nil
+}
+
+func v2Signers(ss []dirindex.Signer) []apkindex.Signer {
+	out := make([]apkindex.Signer, len(ss))
+	for i, s := range ss {
+		out[i] = apkindex.Signer{KeyName: s.KeyName, Key: s.Key}
+	}
+	return out
+}
+
+func v3Signers(ss []dirindex.Signer) []crypto.Signer {
+	out := make([]crypto.Signer, len(ss))
+	for i, s := range ss {
+		out[i] = s.Key
+	}
+	return out
+}
+
+// indexFamily is the index files of a directory one merge decides together, for the index file asked (Q-APK-46): APKINDEX.tar.gz and
+// Packages.adb, which list the packages of one directory, so that a package file is one member's whichever of the two a client read;
+// any other ADB index (OpenWrt's packages.adb) alone.
+func indexFamily(file string) []string {
+	if file == IndexV2 || file == IndexV3 {
+		return []string{IndexV2, IndexV3}
+	}
+	return []string{file}
+}

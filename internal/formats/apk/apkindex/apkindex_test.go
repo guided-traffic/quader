@@ -123,6 +123,43 @@ func TestR_APK_007_ASignedIndexVerifies(t *testing.T) {
 	}
 }
 
+// TestR_APK_018_AnIndexIsSignedAgainByteForByte: a virtual repository signs a member's index again (R-APK-018): its index member stays
+// byte for byte, the member's signature is replaced by one per signer in their order, and the result verifies with the new keys alone; a
+// doc that is not the one read is refused.
+func TestR_APK_018_AnIndexIsSignedAgainByteForByte(t *testing.T) {
+	a, b, c := keys(t)
+	var buf bytes.Buffer
+	if err := Write(&buf, "upstream", "x86_64", packages(t), []Signer{{"upstream.rsa.pub", a}}); err != nil {
+		t.Fatal(err)
+	}
+	doc := buf.Bytes()
+	ix, err := Read(bytes.NewReader(doc), limits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if err := ix.Resign(&out, doc, []Signer{{"virtual-1.rsa.pub", b}, {"virtual-2.rsa.pub", c}}); err != nil {
+		t.Fatal(err)
+	}
+	re, err := Read(bytes.NewReader(out.Bytes()), limits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.HasSuffix(out.Bytes(), doc[ix.memberAt:]) || !bytes.Equal(re.Signed.SHA256, ix.Signed.SHA256) || len(re.Signatures) != 2 ||
+		re.Signatures[0].KeyName != "virtual-1.rsa.pub" || re.Description != "upstream" || len(re.Packages) != 2 {
+		t.Fatalf("%+v", re)
+	}
+	if _, err := re.Verify([]*rsa.PublicKey{&a.PublicKey}); !errors.Is(err, ErrNoTrustedSignature) {
+		t.Errorf("the member's key still verifies: %v", err)
+	}
+	if n, err := re.Verify([]*rsa.PublicKey{&c.PublicKey}); err != nil || n != 0 {
+		t.Errorf("the second signer: %d %v", n, err)
+	}
+	if err := ix.Resign(&out, doc[:len(doc)-1], nil); err == nil {
+		t.Error("a doc that is not the one read is signed again")
+	}
+}
+
 // TestR_APK_007_RefusedIndexes: what Read refuses, each 422 content_refused or 413.
 func TestR_APK_007_RefusedIndexes(t *testing.T) {
 	a, _, _ := keys(t)

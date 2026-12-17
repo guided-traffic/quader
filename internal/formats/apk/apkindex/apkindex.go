@@ -11,6 +11,7 @@ import (
 	"compress/gzip"
 	"crypto"
 	"crypto/rsa"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -34,6 +35,8 @@ type Index struct {
 	Signatures  []apkfile.Signature
 	// Signed holds the digests of the index member, the bytes every signature covers.
 	Signed apkfile.Digests
+	// memberAt is where the index member begins in the bytes Read read: the member a virtual repository signs again (Resign).
+	memberAt int64
 }
 
 // ErrNoTrustedSignature is the error of an index that no RSA signature member verifies with a key of the set.
@@ -99,6 +102,7 @@ func Read(r io.Reader, lim untrusted.Limits) (*Index, error) {
 			return nil, err
 		}
 		ix.Signed = m.Digests()
+		ix.memberAt = m.Consumed() - m.InMember()
 	}
 	if end, err := m.AtEnd(); err != nil || !end {
 		if err != nil {
@@ -314,6 +318,30 @@ func Write(w io.Writer, description, arch string, pkgs []apkfile.Info, signers [
 		}
 	}
 	_, err = w.Write(member)
+	return err
+}
+
+// Resign writes the index doc, the bytes Read read into ix, signed by signers instead of its own signature members: the index member
+// byte for byte, so that its description and every entry stay as they are, ahead of it one RSA256 signature member per signer in their
+// order (formats/alpine.md R-APK-018). A doc whose index member is not the one Read read is refused.
+func (ix *Index) Resign(w io.Writer, doc []byte, signers []Signer) error {
+	if ix.memberAt < 0 || ix.memberAt > int64(len(doc)) {
+		return errors.New("apkindex: the bytes are not the index that was read")
+	}
+	member := doc[ix.memberAt:]
+	if sum := sha256.Sum256(member); !bytes.Equal(sum[:], ix.Signed.SHA256) {
+		return errors.New("apkindex: the bytes are not the index that was read")
+	}
+	for _, s := range signers {
+		sig, err := apkfile.Sign(s.Key, s.KeyName, ix.Signed)
+		if err != nil {
+			return err
+		}
+		if _, err := w.Write(sig); err != nil {
+			return err
+		}
+	}
+	_, err := w.Write(member)
 	return err
 }
 

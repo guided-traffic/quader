@@ -9,6 +9,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formatdata/indexjob"
+	"github.com/guided-traffic/quader/internal/formats/apk/dirindex"
 	"github.com/guided-traffic/quader/internal/formats/apk/rows"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -144,6 +145,52 @@ func (s *Store) Keys(ctx context.Context, repoID int64) ([]rows.KeyFile, error) 
 		}
 	}
 	return out, nil
+}
+
+// Signers opens the keys that sign a repository's indexes, the primary first and the next key during a rotation (R-APK-010, R-APK-012):
+// a local repository's build and a virtual repository's merge (R-APK-018). None when the repository has no primary key.
+func (s *Store) Signers(ctx context.Context, repoID int64) ([]dirindex.Signer, error) {
+	out, _, err := s.signers(ctx, repoID)
+	return out, err
+}
+
+// signers is Signers with the keys' fingerprints. The secrets are cleared once parsed.
+func (s *Store) signers(ctx context.Context, repoID int64) ([]dirindex.Signer, []string, error) {
+	if s.o.Keys == nil {
+		return nil, nil, errors.New("apk: the signing keys are read from a custody the data port was not given")
+	}
+	keys, err := s.o.Keys.Signers(ctx, repoID)
+	if err != nil {
+		return nil, nil, err
+	}
+	out := make([]dirindex.Signer, 0, len(keys))
+	fps := make([]string, 0, len(keys))
+	for _, k := range keys {
+		priv, perr := repokeys.ParseRSASecret(k.Secret)
+		clear(k.Secret)
+		name, nerr := keyNameOf(k)
+		if err := errors.Join(perr, nerr); err != nil {
+			return nil, nil, fmt.Errorf("apk: a signing key cannot be read back: %w", err)
+		}
+		out = append(out, dirindex.Signer{KeyName: name, Key: priv})
+		fps = append(fps, k.Fingerprint)
+	}
+	return out, fps, nil
+}
+
+// DirPackages are the live package rows of a repository's directory, by name and version: what a remote member a caller may not fill
+// has stored of a directory (R-APK-018).
+func (s *Store) DirPackages(ctx context.Context, repoID int64, dir string) ([]rows.Package, error) {
+	var out []rows.Package
+	err := s.run(ctx, nil, func(qs *q.Queries) error {
+		rs, err := qs.ApkDirPackages(ctx, q.ApkDirPackagesParams{RepoID: repoID, Dirs: []string{dir}})
+		out = make([]rows.Package, 0, len(rs))
+		for _, r := range rs {
+			out = append(out, packageOf(r))
+		}
+		return err
+	})
+	return out, err
 }
 
 // Dirs lists the architecture directories of a repository with their index state (R-APK-009, R-API-090).

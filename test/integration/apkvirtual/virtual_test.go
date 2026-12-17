@@ -1,0 +1,167 @@
+//go:build integration
+
+package apkvirtual
+
+import (
+	"bytes"
+	"crypto"
+	"crypto/rsa"
+	"crypto/x509"
+	"encoding/pem"
+	"net/http"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/guided-traffic/quader/internal/formats/apk/adb"
+	"github.com/guided-traffic/quader/internal/formats/apk/apkfile"
+	"github.com/guided-traffic/quader/internal/formats/apk/apkindex"
+	"github.com/guided-traffic/quader/internal/formats/apk/apktest"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/test/apkstub"
+)
+
+// indexes reads both indexes of a directory of a repository; verify reports whether the key verifies both.
+func (e *env) indexes(repo, dir string) (*apkindex.Index, *adb.Index) {
+	e.t.Helper()
+	a2, a3 := e.get(repo, dir+"/APKINDEX.tar.gz"), e.get(repo, dir+"/Packages.adb")
+	if a2.Status != http.StatusOK || a3.Status != http.StatusOK {
+		e.t.Fatalf("the indexes of %s/%s = %d %s, %d %s", repo, dir, a2.Status, a2.Body, a3.Status, a3.Body)
+	}
+	v2, err := apkindex.Read(bytes.NewReader(a2.Body), untrusted.Limits{})
+	if err != nil {
+		e.t.Fatalf("APKINDEX.tar.gz: %v", err)
+	}
+	v3, err := adb.ReadIndex(bytes.NewReader(a3.Body), untrusted.Limits{})
+	if err != nil {
+		e.t.Fatalf("Packages.adb: %v", err)
+	}
+	return v2, v3
+}
+
+func verifies(v2 *apkindex.Index, v3 *adb.Index, k *rsa.PublicKey) bool {
+	_, err2 := v2.Verify([]*rsa.PublicKey{k})
+	_, err3 := v3.Verify([]crypto.PublicKey{k})
+	return err2 == nil && err3 == nil
+}
+
+// listed are an index's entries as name-version.
+func listed(es []apkfile.Info) []string {
+	out := make([]string, len(es))
+	for i, p := range es {
+		out[i] = p.Name + "-" + p.Version
+	}
+	slices.Sort(out)
+	return out
+}
+
+func entry(es []apkfile.Info, name string) apkfile.Info {
+	for _, p := range es {
+		if p.Name == name {
+			return p
+		}
+	}
+	return apkfile.Info{}
+}
+
+// stubKey is the stub's public key a.
+func (e *env) stubKey() *rsa.PublicKey {
+	e.t.Helper()
+	block, _ := pem.Decode([]byte(e.stub.KeyPEM("a")))
+	pub, err := x509.ParsePKIXPublicKey(block.Bytes)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	return pub.(*rsa.PublicKey)
+}
+
+// TestR_APK_018_R_APK_019_AVirtualRepositoryMergesSignsAndServesItsMembers: three packages published through the virtual repository
+// reach the local member; both indexes of v3.25/main/x86_64 list the local's packages and the remote's, verify with the virtual
+// repository's key and with no member's, list libfoo 1.0-r0 of both members once with the local's identity, and leave out the remote's
+// libbar 1.0-r0, whose name the local claims, though it is higher than the local's 0.9-r0; each package is served from the member whose
+// entry won; the remote's directory the local lacks is its index signed again, its index member byte for byte. One installation, the
+// stub's three packages and three of about 600 bytes built here, two keys of 2048 bits.
+func TestR_APK_018_R_APK_019_AVirtualRepositoryMergesSignsAndServesItsMembers(t *testing.T) {
+	e := newEnv(t)
+	dir := apkstub.MainDir
+	ours := map[string][]byte{
+		"libfoo-1.0-r0": apktest.Build(apktest.Spec{Name: "libfoo", Version: "1.0-r0", Arch: "x86_64", Origin: "acme", Data: "acme's libfoo\n"}),
+		"libbar-0.9-r0": apktest.Package("libbar", "0.9-r0", "x86_64"),
+		"mine-1.0-r0":   apktest.Package("mine", "1.0-r0", "x86_64"),
+	}
+
+	t.Run("R-APK-019 an upload through the virtual repository reaches its deploy target", func(t *testing.T) {
+		e := e.at(t)
+		for name, body := range ours {
+			if a := e.put(virtual, dir+"/"+name+".apk", body); a.Status != http.StatusCreated {
+				t.Fatalf("PUT %s = %d %s", name, a.Status, a.Body)
+			}
+		}
+		e.waitDir(dir)
+		v2, _ := e.indexes(local, dir)
+		if got := listed(v2.Packages); !slices.Equal(got, []string{"libbar-0.9-r0", "libfoo-1.0-r0", "mine-1.0-r0"}) {
+			t.Fatalf("the local member lists %v", got)
+		}
+	})
+
+	t.Run("R-APK-018 both indexes merge the members, signed with the virtual repository's key", func(t *testing.T) {
+		e := e.at(t)
+		mine, _ := e.indexes(local, dir)
+		v2, v3 := e.indexes(virtual, dir)
+		want := []string{"libbar-0.9-r0", "libfoo-1.0-r0", "mine-1.0-r0"}
+		if got2, got3 := listed(v2.Packages), listed(v3.Packages); !slices.Equal(got2, want) || !slices.Equal(got3, want) {
+			t.Errorf("the virtual repository lists %v and %v, want %v: libfoo once, the remote's claimed libbar 1.0-r0 left out", got2, got3, want)
+		}
+		if !bytes.Equal(entry(v2.Packages, "libfoo").Hash, entry(mine.Packages, "libfoo").Hash) {
+			t.Error("libfoo is listed with the remote's identity, not the first member's")
+		}
+		if !verifies(v2, v3, &e.virtualKey.PublicKey) || verifies(v2, v3, &e.localKey.PublicKey) || verifies(v2, v3, e.stubKey()) {
+			t.Error("the merged indexes verify with a member's key or not with the virtual repository's")
+		}
+		if v2.Description != project+"/"+virtual+" v3.25/main" {
+			t.Errorf("APKINDEX.tar.gz describes itself as %q", v2.Description)
+		}
+		keys := e.get(virtual, "-/keys/")
+		if keys.Status != http.StatusOK || !strings.HasPrefix(string(keys.Body), virtual+"-") {
+			t.Errorf("-/keys/ of the virtual repository = %d %s", keys.Status, keys.Body)
+		}
+		a := e.get(virtual, dir+"/APKINDEX.tar.gz")
+		if again := e.get(virtual, dir+"/APKINDEX.tar.gz", "If-None-Match", a.Header.Get("ETag")); again.Status != http.StatusNotModified {
+			t.Errorf("a client holding the merge got %d", again.Status)
+		}
+	})
+
+	t.Run("R-APK-019 a package is served from the member whose entry won", func(t *testing.T) {
+		e := e.at(t)
+		for file, from := range map[string]string{"libfoo-1.0-r0": local, "mine-1.0-r0": local, "libbar-0.9-r0": local} {
+			a := e.get(virtual, dir+"/"+file+".apk")
+			if a.Status != http.StatusOK || !bytes.Equal(a.Body, ours[file]) || a.Header.Get("Quader-Resolved-From") != project+"/"+from {
+				t.Errorf("%s = %d from %q, want the bytes of %s", file, a.Status, a.Header.Get("Quader-Resolved-From"), from)
+			}
+		}
+		if a := e.get(virtual, dir+"/libbar-1.0-r0.apk"); a.Status != http.StatusNotFound {
+			t.Errorf("the remote's claimed libbar-1.0-r0 = %d, want 404", a.Status)
+		}
+	})
+
+	t.Run("R-APK-018 a directory one member holds is its index signed again", func(t *testing.T) {
+		e := e.at(t)
+		community := apkstub.CommunityDir
+		v2, v3 := e.indexes(virtual, community)
+		upstream, err := apkindex.Read(bytes.NewReader(e.stub.File(community+"/APKINDEX.tar.gz")), untrusted.Limits{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(v2.Signed.SHA256, upstream.Signed.SHA256) || v2.Description != upstream.Description {
+			t.Errorf("the index member is not the upstream's: %q", v2.Description)
+		}
+		if !verifies(v2, v3, &e.virtualKey.PublicKey) || verifies(v2, v3, e.stubKey()) {
+			t.Error("the remote's index is not signed with the virtual repository's key alone")
+		}
+		a := e.get(virtual, community+"/tool-2.0-r0.apk")
+		if a.Status != http.StatusOK || !bytes.Equal(a.Body, e.stub.File(community+"/tool-2.0-r0.apk")) ||
+			a.Header.Get("Quader-Resolved-From") != project+"/"+remote {
+			t.Errorf("tool-2.0-r0 = %d from %q, want the remote's", a.Status, a.Header.Get("Quader-Resolved-From"))
+		}
+	})
+}

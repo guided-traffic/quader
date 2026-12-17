@@ -183,3 +183,23 @@ func TestR_APK_017_TheConnectionTestVerifiesTheProbesIndex(t *testing.T) {
 		t.Fatal("the probe reads less than an index")
 	}
 }
+
+// TestR_APK_019_TheShadowingCheckReadsWhatARemoteMemberHolds: a first publish's shadowing check (R-REPO-048) finds a name a remote
+// member's stored index lists or whose package it stored, and no other; the answer is always known.
+func TestR_APK_019_TheShadowingCheckReadsWhatARemoteMemberHolds(t *testing.T) {
+	h := newHost(t)
+	tw := twinOf(h)
+	if err := tw.PutRemoteIndex(context.Background(), nil, 1, rows.RemoteIndex{Path: testDir + "/" + IndexV2},
+		[]rows.RemoteEntry{{IndexPath: testDir + "/" + IndexV2, Dir: testDir, Name: "libfoo", Version: "1.0-r0"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := tw.PutPackage(context.Background(), nil, rows.Package{RepoID: 1, ItemID: 7, Name: "tool", Version: "2.0-r0", State: rows.StateLive}); err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]bool{"libfoo": true, "tool": true, "mine": false} {
+		served, known, err := remoteAdapter{}.ServesName(context.Background(), h, formats.NameQuery{Remote: formats.RepoRef{ID: 1}, Name: name})
+		if err != nil || !known || served != want {
+			t.Errorf("%s: served %v, known %v, %v; want served %v and known", name, served, known, err, want)
+		}
+	}
+}

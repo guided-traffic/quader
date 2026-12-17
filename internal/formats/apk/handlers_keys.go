@@ -30,7 +30,7 @@ func (f *Format) handleKeys(ctx context.Context, rq *formats.Request, w http.Res
 	if err := rq.Host.Authorize(ctx, rq, formats.Target{Path: rq.Path.Path, Actions: []formats.Action{formats.ActionRead}}); err != nil {
 		return err
 	}
-	if rq.Repo.Class != formats.Local {
+	if rq.Repo.Class != formats.Local && rq.Repo.Class != formats.Virtual {
 		return errs.NotFoundBecause("the repository serves no signing keys")
 	}
 	// The list's path reaches the handler as the folder -/keys, a key file's as -/keys/<keyfile>.

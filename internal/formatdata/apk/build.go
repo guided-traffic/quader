@@ -3,7 +3,6 @@ package apk
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"time"
 
@@ -15,7 +14,6 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/qname"
-	"github.com/guided-traffic/quader/internal/repokeys"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -169,28 +167,9 @@ func packageOf(r q.ApkDirPackagesRow) rows.Package {
 	}
 }
 
-// signers opens the keys that sign, the primary first (R-APK-012), with their fingerprints. The secrets are cleared once parsed.
+// signers opens the keys that sign, the primary first (R-APK-012), with their fingerprints.
 func (x *Indexer) signers(ctx context.Context, repoID int64) ([]dirindex.Signer, []string, error) {
-	if x.Store.o.Keys == nil {
-		return nil, nil, errors.New("apk: the index build reads the signing keys from a custody it was not given")
-	}
-	keys, err := x.Store.o.Keys.Signers(ctx, repoID)
-	if err != nil {
-		return nil, nil, err
-	}
-	out := make([]dirindex.Signer, 0, len(keys))
-	fps := make([]string, 0, len(keys))
-	for _, k := range keys {
-		priv, perr := repokeys.ParseRSASecret(k.Secret)
-		clear(k.Secret)
-		name, nerr := keyNameOf(k)
-		if err := errors.Join(perr, nerr); err != nil {
-			return nil, nil, fmt.Errorf("apk: a signing key cannot be read back: %w", err)
-		}
-		out = append(out, dirindex.Signer{KeyName: name, Key: priv})
-		fps = append(fps, k.Fingerprint)
-	}
-	return out, fps, nil
+	return x.Store.signers(ctx, repoID)
 }
 
 // indexPaths are the paths of a directory's two indexes.

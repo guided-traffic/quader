@@ -1,0 +1,198 @@
+package apk
+
+import (
+	"bytes"
+	"crypto"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/formats/apk/adb"
+	"github.com/guided-traffic/quader/internal/formats/apk/apkfile"
+	"github.com/guided-traffic/quader/internal/formats/apk/dirindex"
+)
+
+// The merge of a virtual repository's directory (merge.go): which member wins a name and version, what a member's part lets in, and
+// which key signs the result. The members' files are made in memory; no package file is read.
+
+const mergeDir = "v3.25/main/x86_64"
+
+// virtualSigner is the virtual repository's key in these tests: otherKey, which no member signs with.
+func virtualSigner() []dirindex.Signer {
+	return []dirindex.Signer{{KeyName: "apk-virtual-00000000.rsa.pub", Key: otherKey()}}
+}
+
+// memberFiles reads a member's two files of the family; nil bytes leave a file out.
+func memberFiles(t *testing.T, v2, v3 []byte) []*indexFile {
+	t.Helper()
+	out := make([]*indexFile, 2)
+	for j, doc := range [][]byte{v2, v3} {
+		if doc == nil {
+			continue
+		}
+		f, err := readIndexFile(doc, j == 1, indexLimits)
+		if err != nil {
+			t.Fatalf("member file %d: %v", j, err)
+		}
+		out[j] = f
+	}
+	return out
+}
+
+// mergedEntries reads a merged file back and verifies it with the virtual repository's key, never with a member's; the entries are
+// sorted, as a written index sorts them.
+func mergedEntries(t *testing.T, doc []byte, v3 bool) (*indexFile, []string) {
+	t.Helper()
+	f, err := readIndexFile(doc, v3, indexLimits)
+	if err != nil {
+		t.Fatalf("the merged file does not read: %v", err)
+	}
+	virtualKeys, err := keysOf(keyMember(otherKey()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	memberKeys, err := keysOf(keyMember(upstreamKey()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.verify(virtualKeys); err != nil {
+		t.Errorf("the virtual repository's key does not verify the merged file: %v", err)
+	}
+	if _, err := f.verify(memberKeys); err == nil {
+		t.Error("a member's key verifies the merged file")
+	}
+	var names []string
+	for _, e := range f.entries() {
+		names = append(names, e.Name+"-"+e.Version+"@"+string(e.Hash[:2]))
+	}
+	slices.Sort(names)
+	return f, names
+}
+
+// TestR_APK_018_TheFirstMemberWinsANameAndVersionInBothIndexes: libfoo 1.0-r0 of both members is listed once, with the first member's
+// identity, in both files, and a package only the second member's v2 index lists is listed from it; the files are written anew with the
+// virtual repository's description and signed with its key.
+func TestR_APK_018_TheFirstMemberWinsANameAndVersionInBothIndexes(t *testing.T) {
+	foo := newRemotePkg("libfoo", "1.0-r0", "x86_64")
+	other := foo
+	other.info.Hash = slices.Repeat([]byte{'B'}, len(foo.info.Hash))
+	foo.info.Hash = slices.Repeat([]byte{'A'}, len(foo.info.Hash))
+	bar := newRemotePkg("libbar", "1.0-r0", "x86_64")
+	parts := []mergePart{
+		{files: memberFiles(t, indexV2("x86_64", upstreamKey(), foo), indexV3(upstreamKey(), foo))},
+		{files: memberFiles(t, indexV2("x86_64", upstreamKey(), other, bar), indexV3(upstreamKey(), other))},
+	}
+	mg, err := mergeDirectory("acme/apk-virtual "+mergeDir, mergeDir, indexFamily(IndexV2), parts, virtualSigner())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mg.winners[entryKey("libfoo", "1.0-r0")] != 0 || mg.winners[entryKey("libbar", "1.0-r0")] != 1 {
+		t.Errorf("winners = %v, want libfoo from the first member and libbar from the second", mg.winners)
+	}
+	v2, names2 := mergedEntries(t, mg.files[0], false)
+	if want := []string{"libbar-1.0-r0@" + string(bar.info.Hash[:2]), "libfoo-1.0-r0@AA"}; !slices.Equal(names2, want) {
+		t.Errorf("APKINDEX.tar.gz lists %q, want %q", names2, want)
+	}
+	v3, names3 := mergedEntries(t, mg.files[1], true)
+	if want := []string{"libfoo-1.0-r0@AA"}; !slices.Equal(names3, want) {
+		t.Errorf("Packages.adb lists %q, want %q", names3, want)
+	}
+	if v2.v2.Description != "acme/apk-virtual "+mergeDir || v3.v3.Description != "acme/apk-virtual "+mergeDir {
+		t.Errorf("descriptions %q and %q, want the virtual repository's", v2.v2.Description, v3.v3.Description)
+	}
+}
+
+// TestR_APK_018_WhatAMemberLetsInIsAllItListsForTheMerge: a name a claim keeps from the second member is not listed from it, though it
+// holds a higher version than the first, and the first member's lower version is.
+func TestR_APK_018_WhatAMemberLetsInIsAllItListsForTheMerge(t *testing.T) {
+	mine := newRemotePkg("libbar", "0.9-r0", "x86_64")
+	theirs := newRemotePkg("libbar", "1.0-r0", "x86_64")
+	tool := newRemotePkg("tool", "2.0-r0", "x86_64")
+	claimed := func(e apkfile.Info) bool { return e.Name != "libbar" }
+	parts := []mergePart{
+		{files: memberFiles(t, indexV2("x86_64", upstreamKey(), mine), nil)},
+		{files: memberFiles(t, indexV2("x86_64", upstreamKey(), theirs, tool), nil), keep: claimed},
+	}
+	mg, err := mergeDirectory("acme/apk-virtual "+mergeDir, mergeDir, indexFamily(IndexV2), parts, virtualSigner())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, names := mergedEntries(t, mg.files[0], false)
+	want := []string{"libbar-0.9-r0@" + string(mine.info.Hash[:2]), "tool-2.0-r0@" + string(tool.info.Hash[:2])}
+	if !slices.Equal(names, want) {
+		t.Errorf("APKINDEX.tar.gz lists %q, want %q", names, want)
+	}
+	if _, ok := mg.winners[entryKey("libbar", "1.0-r0")]; ok {
+		t.Error("the claimed name's version of the second member won")
+	}
+	if mg.files[1] != nil {
+		t.Error("a Packages.adb no member has was written")
+	}
+}
+
+// TestR_APK_018_OneMembersIndexIsSignedAgainByteForByte: when one member alone has a file and every entry of it won, the file is its
+// own, signed again with the virtual repository's key: the upstream's description and index stay as they were.
+func TestR_APK_018_OneMembersIndexIsSignedAgainByteForByte(t *testing.T) {
+	tool := newRemotePkg("tool", "2.0-r0", "x86_64")
+	member := memberFiles(t, indexV2("x86_64", upstreamKey(), tool), indexV3(upstreamKey(), tool))
+	parts := []mergePart{{files: []*indexFile{nil, nil}}, {files: member}}
+	mg, err := mergeDirectory("acme/apk-virtual "+mergeDir, mergeDir, indexFamily(IndexV2), parts, virtualSigner())
+	if err != nil {
+		t.Fatal(err)
+	}
+	v2, _ := mergedEntries(t, mg.files[0], false)
+	if v2.v2.Description != "fake upstream" || v2.v2.Signed.SHA256 == nil || !bytes.Equal(v2.v2.Signed.SHA256, member[0].v2.Signed.SHA256) {
+		t.Errorf("the v2 index member changed: %q", v2.v2.Description)
+	}
+	v3, _ := mergedEntries(t, mg.files[1], true)
+	if v3.v3.Description != "fake upstream" {
+		t.Errorf("the v3 index was written anew: %q", v3.v3.Description)
+	}
+}
+
+// TestR_APK_018_AnEntryOfAnotherPkgnameSpecIsLeftOutOfPackagesAdb: apk fetches every entry of a Packages.adb by its one pkgname-spec,
+// so a second member's entry placed by another spec is left out of the merged Packages.adb; its v2 entry stays and the package stays
+// the second member's.
+func TestR_APK_018_AnEntryOfAnotherPkgnameSpecIsLeftOutOfPackagesAdb(t *testing.T) {
+	foo := newRemotePkg("libfoo", "1.0-r0", "x86_64")
+	bar := newRemotePkg("libbar", "1.0-r0", "x86_64")
+	var placed bytes.Buffer
+	doc := adb.IndexDoc{Description: "fake upstream", PkgnameSpec: "${arch}/${name}-${version}.apk", Packages: infosOf([]remotePkg{bar})}
+	if err := adb.WriteIndex(&placed, doc, []crypto.Signer{upstreamKey()}); err != nil {
+		t.Fatal(err)
+	}
+	parts := []mergePart{
+		{files: memberFiles(t, indexV2("x86_64", upstreamKey(), foo), indexV3(upstreamKey(), foo))},
+		{files: memberFiles(t, indexV2("x86_64", upstreamKey(), bar), placed.Bytes())},
+	}
+	mg, err := mergeDirectory("acme/apk-virtual "+mergeDir, mergeDir, indexFamily(IndexV2), parts, virtualSigner())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, names3 := mergedEntries(t, mg.files[1], true)
+	if len(names3) != 1 || mg.dropped != 1 {
+		t.Errorf("Packages.adb lists %q and dropped %d, want libfoo alone and one dropped", names3, mg.dropped)
+	}
+	_, names2 := mergedEntries(t, mg.files[0], false)
+	if len(names2) != 2 || mg.winners[entryKey("libbar", "1.0-r0")] != 1 {
+		t.Errorf("APKINDEX.tar.gz lists %q and winners are %v, want both and libbar from the second member", names2, mg.winners)
+	}
+}
+
+// TestR_APK_018_AChangedMergeIsDatedAfterThePrevious: apk compares If-Modified-Since in whole seconds, so a merge whose bytes changed
+// within the second of the previous one is dated a second after it; the same bytes made again keep their date (Q-APK-47).
+func TestR_APK_018_AChangedMergeIsDatedAfterThePrevious(t *testing.T) {
+	var b stampBook
+	now := time.Date(2026, 12, 17, 12, 0, 0, 200e6, time.UTC)
+	first := b.date("1@d@x", [][]byte{[]byte("a"), nil}, now)
+	if same := b.date("1@d@x", [][]byte{[]byte("a"), nil}, now.Add(3*time.Second)); !same.Equal(first) {
+		t.Errorf("the same bytes are dated %v, want %v", same, first)
+	}
+	changed := b.date("1@d@x", [][]byte{[]byte("b"), nil}, now.Add(500*time.Millisecond))
+	if want := first.Add(time.Second); !changed.Equal(want) {
+		t.Errorf("a change in the same second is dated %v, want %v", changed, want)
+	}
+	if other := b.date("1@d@x", [][]byte{[]byte("b"), {}}, now); !other.After(changed) {
+		t.Errorf("a file that appeared is dated %v, not after %v", other, changed)
+	}
+}

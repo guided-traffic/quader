@@ -31,7 +31,11 @@ func (f *Format) serveRemoteIndex(ctx context.Context, rq *formats.Request, w ht
 		return err
 	}
 	if _, v3, ok := remoteIndex(rq.Path); ok {
-		if err := f.currentKeys(ctx, rq, v3, doc.Digest, body); err != nil {
+		verify := func(keys upstreamKeys) error {
+			_, _, err := verifyIndex(body, v3, keys, indexLimits)
+			return err
+		}
+		if err := currentKeys(ctx, rq, rq.Path.Path, doc.Digest, verify); err != nil {
 			return err
 		}
 	}
@@ -42,9 +46,10 @@ func (f *Format) serveRemoteIndex(ctx context.Context, rq *formats.Request, w ht
 	return writeDoc(rq, w, doc.Digest, doc.FetchedAt, doc.Status.Header, body, contentType)
 }
 
-// currentKeys holds a stored index to the keys now in force (R-APK-016, Q-APK-37): a record of these bytes that names these keys
-// passes without a read; otherwise the bytes are parsed and verified with the keys, and the record is told that they verify.
-func (f *Format) currentKeys(ctx context.Context, rq *formats.Request, v3 bool, digest [32]byte, body []byte) error {
+// currentKeys holds the stored index at path of the remote rq addresses to the keys now in force (R-APK-016, Q-APK-37): a record of these
+// bytes that names these keys passes without a read; otherwise verify checks the bytes with the keys, and the record is told that they
+// verify. A virtual repository holds a remote member's index to them the same way before it merges it (R-APK-018).
+func currentKeys(ctx context.Context, rq *formats.Request, path string, digest [32]byte, verify func(upstreamKeys) error) error {
 	keys, err := keysOf(apkMember(rq.Repo.Config))
 	if err != nil {
 		return err
@@ -54,18 +59,18 @@ func (f *Format) currentKeys(ctx context.Context, rq *formats.Request, v3 bool, 
 		return err
 	}
 	repoID := rq.RepoRef().ID
-	rec, found, err := st.RemoteIndex(ctx, nil, repoID, rq.Path.Path)
+	rec, found, err := st.RemoteIndex(ctx, nil, repoID, path)
 	if err != nil {
 		return err
 	}
 	if found && rec.DocSHA256 == digest && rec.KeysSHA256 == keys.sum {
 		return nil
 	}
-	if _, _, err := verifyIndex(body, v3, keys, indexLimits); err != nil {
+	if err := verify(keys); err != nil {
 		return err
 	}
 	if found && rec.DocSHA256 == digest {
-		return st.SetRemoteIndexKeys(ctx, repoID, rq.Path.Path, digest, keys.sum)
+		return st.SetRemoteIndexKeys(ctx, repoID, path, digest, keys.sum)
 	}
 	return nil
 }

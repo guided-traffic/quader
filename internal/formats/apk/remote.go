@@ -1,7 +1,6 @@
 package apk
 
 import (
-	"bytes"
 	"context"
 	"crypto/rsa"
 	"errors"
@@ -15,7 +14,6 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/apk/adb"
 	"github.com/guided-traffic/quader/internal/formats/apk/apkfile"
-	"github.com/guided-traffic/quader/internal/formats/apk/apkindex"
 	"github.com/guided-traffic/quader/internal/formats/apk/rows"
 	"github.com/guided-traffic/quader/internal/formats/apk/version"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
@@ -24,7 +22,7 @@ import (
 	"github.com/guided-traffic/quader/internal/workmem"
 )
 
-// The remote class (formats/alpine.md R-APK-015 to R-APK-017, Q-APK-36 to Q-APK-45). The remote engine owns the request path, the
+// The remote class (formats/alpine.md R-APK-015 to R-APK-017, Q-APK-36 to Q-APK-44). The remote engine owns the request path, the
 // freshness, the collapsing of fetches, the negative cache and the circuit (repositories-and-proxy.md R-REPO-025 to R-REPO-031); this
 // file is what apk adds to it. Every path below remote.url is the same path upstream: Alpine's and OpenWrt's trees are passed through.
 //
@@ -196,24 +194,29 @@ func (remoteAdapter) PrepareFill(ctx context.Context, rc formats.RemoteContext, 
 // parsed packages.
 func indexReadCost(size int64) int64 { return min(size*12, 512<<20) }
 
-// verifyIndex parses an upstream index and verifies it with the keys (R-APK-015, R-APK-016): a v2 index's signature members by every RSA
-// key of the set, a v3 index's signature block by its key id, the reader held to lim. It returns the packages the index lists and the
-// key that verified it.
+// verifyIndex parses an upstream index and verifies it with the keys (R-APK-015, R-APK-016), the reader held to lim. It returns the
+// packages the index lists and the key that verified it.
 func verifyIndex(doc []byte, v3 bool, keys upstreamKeys, lim untrusted.Limits) ([]apkfile.Info, adb.PublicKey, error) {
-	if v3 {
-		ix, err := adb.ReadIndex(bytes.NewReader(doc), lim)
-		if err != nil {
-			return nil, adb.PublicKey{}, unreadableIndex(err)
-		}
-		i, err := ix.Verify(keys.all())
-		if err != nil {
-			return nil, adb.PublicKey{}, signatureInvalid("no key of apk.upstreamKeys verifies a signature block of it" + namedKeys(blockKeys(ix.Signatures)))
-		}
-		return ix.Packages, keys.keys[i], nil
-	}
-	ix, err := apkindex.Read(bytes.NewReader(doc), lim)
+	f, err := readIndexFile(doc, v3, lim)
 	if err != nil {
-		return nil, adb.PublicKey{}, unreadableIndex(err)
+		return nil, adb.PublicKey{}, err
+	}
+	k, err := f.verify(keys)
+	if err != nil {
+		return nil, adb.PublicKey{}, err
+	}
+	return f.entries(), k, nil
+}
+
+// verify verifies a parsed upstream index with the keys: a v2 index's signature members by every RSA key of the set, a v3 index's
+// signature block by its key id. It returns the key that verified it.
+func (f *indexFile) verify(keys upstreamKeys) (adb.PublicKey, error) {
+	if f.v3 != nil {
+		i, err := f.v3.Verify(keys.all())
+		if err != nil {
+			return adb.PublicKey{}, signatureInvalid("no key of apk.upstreamKeys verifies a signature block of it" + namedKeys(blockKeys(f.v3.Signatures)))
+		}
+		return keys.keys[i], nil
 	}
 	var rsaKeys []*rsa.PublicKey
 	var of []int // the index in keys.keys of each of rsaKeys
@@ -222,15 +225,15 @@ func verifyIndex(doc []byte, v3 bool, keys upstreamKeys, lim untrusted.Limits) (
 			rsaKeys, of = append(rsaKeys, r), append(of, i)
 		}
 	}
-	i, err := ix.Verify(rsaKeys)
+	i, err := f.v2.Verify(rsaKeys)
 	if err != nil {
-		names := make([]string, 0, len(ix.Signatures))
-		for _, s := range ix.Signatures {
+		names := make([]string, 0, len(f.v2.Signatures))
+		for _, s := range f.v2.Signatures {
 			names = append(names, s.KeyName)
 		}
-		return nil, adb.PublicKey{}, signatureInvalid("no key of apk.upstreamKeys verifies a signature member of it" + namedKeys(names))
+		return adb.PublicKey{}, signatureInvalid("no key of apk.upstreamKeys verifies a signature member of it" + namedKeys(names))
 	}
-	return ix.Packages, keys.keys[of[i]], nil
+	return keys.keys[of[i]], nil
 }
 
 // blockKeys are the key ids a v3 index's signature blocks name, in hexadecimal.
