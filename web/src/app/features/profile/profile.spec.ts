@@ -356,6 +356,18 @@ describe('Personal tokens (R-UI-029)', () => {
     expect(text(root)).not.toContain('Administrator rights inactive');
   });
 
+  it('R-UI-171 R-UI-029 a token\'s system capabilities follow its grants as a list of identifiers, one piece each with its comma', async () => {
+    const t = sampleToken({ description: 'audit', scope: { inherit: false, repositories: [], system: ['audit:read', 'policies:read'] } });
+    const { root } = await renderScreen(ProfileTokens, {
+      setup: (get) => {
+        (get(TokensApi) as FakeTokensApi).tokenList = [t];
+      },
+    });
+    const list = root.querySelector('tbody quader-id-list')!;
+    expect([...list.querySelectorAll('.id-item')].map((i) => i.textContent)).toEqual(['audit:read,', 'policies:read']);
+    expect(text(list.closest('td')!)).toContain('No repository access; system: audit:read, policies:read');
+  });
+
   it('R-UI-029 a restricted scope sends the repositories and actions', async () => {
     const { fixture, root, get } = await renderScreen(ProfileTokens);
     buttonByText(root, 'Create token').click();

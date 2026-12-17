@@ -18,6 +18,22 @@ describe('Policy list table and filter panel (R-UI-027, R-UI-020)', () => {
     expect(root.querySelector('th[aria-sort]')!.getAttribute('aria-sort')).toBe('descending');
   });
 
+  it('R-UI-171 R-UI-027 a policy\'s repositories and actions are lists of identifiers: the first three repositories, then the rest counted', async () => {
+    const base = samplePolicy();
+    const { root } = await renderScreen(PolicyList, {
+      setup: (get) => {
+        (get(PolicyApi) as FakePolicyApi).policies = [
+          samplePolicy({ resources: { ...base.resources, repositories: ['web/generic-local', 'assets', 'npm-*', 'docs', 'charts'] } }),
+        ];
+      },
+    });
+    const [repos, actions] = [...root.querySelectorAll('tbody tr td.wrap')];
+    const items = (cell: Element) => [...cell.querySelectorAll('quader-id-list .id-item')].map((i) => i.textContent);
+    expect(items(repos!)).toEqual(['web/generic-local,', 'assets,', 'npm-*']);
+    expect(text(repos!)).toBe('web/generic-local, assets, npm-* and 2 more');
+    expect(items(actions!)).toEqual(['read,', 'annotate,', 'deploy']);
+  });
+
   it('R-UI-027 R-UI-100 a link with a principal shows the filter as a chip beside Filters, counted on the button', async () => {
     const { root } = await renderScreen(PolicyList, { inputs: { principal: 'user:alice' } });
     expect(chipTexts(root)).toEqual(['Principal: alice']);

@@ -3,6 +3,8 @@ import { RouterLink } from '@angular/router';
 import { Checkbox } from '../ui/checkbox';
 import { Token, TokenScope } from '../../api/tokens-api';
 import { DataTable, TableColumn } from '../ui/data-table';
+import { IdList } from '../ui/id-list';
+import { aroundValue } from '../value-list';
 import { formatTime } from '../time-format';
 import { TimeAgo } from '../ui/time-ago';
 import { Tooltip } from '../ui/tooltip';
@@ -12,22 +14,24 @@ export const EXPIRING_SOON_DAYS = 7;
 
 /** One-line summary of what a token may do (R-AUTH-024); the full scope is in the API. */
 export function scopeSummary(scope: TokenScope): string {
-  const parts: string[] = [];
-  if (scope.admin) {
-    parts.push($localize`:@@token-table.scope.admin:Administrator: everything on this installation`);
-  } else if (scope.inherit) {
-    parts.push($localize`:@@token-table.scope.inherit:All repository permissions of the owner, without administration`);
-  } else {
-    const grants = scope.repositories ?? [];
-    parts.push(
-      grants.length === 0
-        ? $localize`:@@token-table.scope.none:No repository access`
-        : $localize`:@@token-table.scope.grants:Repository grants: ${grants.length}:count:`,
-    );
-  }
   const system = scope.system ?? [];
-  if (system.length > 0) parts.push($localize`:@@token-table.scope.system:system: ${system.join(', ')}:list:`);
-  return parts.join('; ');
+  const grants = scopeGrants(scope);
+  return system.length > 0 ? `${grants}; ${systemScopeWords(system.join(', '))}` : grants;
+}
+
+/** What a token may do in its repositories, or as an administrator: the summary without its system capabilities. */
+export function scopeGrants(scope: TokenScope): string {
+  if (scope.admin) return $localize`:@@token-table.scope.admin:Administrator: everything on this installation`;
+  if (scope.inherit) return $localize`:@@token-table.scope.inherit:All repository permissions of the owner, without administration`;
+  const grants = scope.repositories ?? [];
+  return grants.length === 0
+    ? $localize`:@@token-table.scope.none:No repository access`
+    : $localize`:@@token-table.scope.grants:Repository grants: ${grants.length}:count:`;
+}
+
+/** "system: audit:read, policies:read": a token's system capabilities (R-AUTH-025), `list` in the language's place. */
+export function systemScopeWords(list: string): string {
+  return $localize`:@@token-table.scope.system:system: ${list}:list:`;
 }
 
 /**
@@ -72,7 +76,7 @@ export function expiresSoon(token: Pick<Token, 'state' | 'expiresAt'>, now: numb
  */
 @Component({
   selector: 'quader-token-table',
-  imports: [DataTable, Checkbox, RouterLink, TimeAgo, Tooltip],
+  imports: [DataTable, Checkbox, IdList, RouterLink, TimeAgo, Tooltip],
   template: `
     <quader-data-table
       [caption]="caption"
@@ -113,7 +117,9 @@ export function expiresSoon(token: Pick<Token, 'state' | 'expiresAt'>, now: numb
             <td class="wrap" translate="no">{{ ownerName(t) }}</td>
           }
           <td>
-            {{ summary(t) }}
+            <!-- The system capabilities are a list of identifiers, which wraps between its items (Q-UI-2348). -->
+            @let system = t.scope.system ?? [];
+            {{ grants(t) }}@if (system.length > 0) {;&ngsp;{{ systemWords.before }}<quader-id-list translate="no" [ids]="system" />{{ systemWords.stop }}{{ systemWords.after }}}
             @if (adminInactive(t)) {
               <br /><span class="badge warn"
                 ><span class="material-icons" aria-hidden="true">warning</span
@@ -275,9 +281,12 @@ export class TokenTable {
     return t.state === 'active' && t.scope.admin === true && t.ownerIsAdmin === false;
   }
 
-  protected summary(t: Token): string {
-    return scopeSummary(t.scope);
+  protected grants(t: Token): string {
+    return scopeGrants(t.scope);
   }
+
+  /** The words around a token's system capabilities. */
+  protected readonly systemWords = aroundValue(systemScopeWords);
 
   protected soon(t: Token): boolean {
     return expiresSoon(t, this.now());

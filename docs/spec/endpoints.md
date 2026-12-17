@@ -1385,7 +1385,8 @@ Acceptance criteria:
 Priority: **MVP** · Covers: quader-only
 
 - **Routes** ([api-and-ui.md](api-and-ui.md) R-UI-003): `/admin/endpoints` (the list: name, base URL,
-  hosts, surface, exposure mode, rule count, pool; inert names flagged), `/admin/endpoints/{endpoint}`
+  hosts, surface, exposure mode, rule count, pool; inert names flagged; the surface a list of identifiers that wraps between its items,
+  [Q-UI-2348](api-and-ui.md#q-ui-2348--a-list-of-identifiers-in-a-cell-is-one-piece-per-item)), `/admin/endpoints/{endpoint}`
   (the configuration read-only, marked as coming from the configuration file, its links to the web interface among the details
   (Q-EP-114), and the rule list in the shared data table:
   rule (name and description), repository, packages and paths, versions, pre-releases, enabled, and the row's copy button and

@@ -7,6 +7,8 @@ import { TextField } from '../../shared/access/fields';
 import { Needs } from '../../shared/access/needs';
 import { PagedResource } from '../../shared/paged-resource';
 import { DataTable, TableColumn, TableSort } from '../../shared/ui/data-table';
+import { IdList } from '../../shared/ui/id-list';
+import { aroundValue } from '../../shared/value-list';
 import { RowDescription } from '../../shared/ui/row-description';
 import { FilterPanel } from '../../shared/ui/filter-panel';
 import { ListChip, ListHead } from '../../shared/ui/list-head';
@@ -30,9 +32,9 @@ export function principalSummary(policy: Pick<PermissionPolicy, 'entries'>): str
   return parts.join(', ');
 }
 
-/** The union of the actions of all entries, in canonical order. */
-export function actionSummary(policy: Pick<PermissionPolicy, 'entries'>): string {
-  return expandActions(policy.entries.flatMap((e) => e.actions)).join(', ');
+/** The union of the actions of all entries, in canonical order: a list of identifiers (`<quader-id-list>`, Q-UI-2348). */
+export function policyActions(policy: Pick<PermissionPolicy, 'entries'>): string[] {
+  return expandActions(policy.entries.flatMap((e) => e.actions));
 }
 
 /**
@@ -43,7 +45,7 @@ export function actionSummary(policy: Pick<PermissionPolicy, 'entries'>): string
  */
 @Component({
   selector: 'quader-policy-list',
-  imports: [PageHeader, RouterLink, DataTable, FilterPanel, ListHead, Needs, NoValue, PrincipalField, ProjectLink, RowDescription, TextField],
+  imports: [PageHeader, RouterLink, DataTable, IdList, FilterPanel, ListHead, Needs, NoValue, PrincipalField, ProjectLink, RowDescription, TextField],
   templateUrl: './policy-list.html',
   styleUrl: '../../shared/access/access.scss',
 })
@@ -108,7 +110,7 @@ export class PolicyList {
     { id: 'actions', label: $localize`:@@policies.col.actions:Actions` },
   ];
   protected readonly principalSummary = principalSummary;
-  protected readonly actionSummary = actionSummary;
+  protected readonly policyActions = policyActions;
 
   constructor() {
     effect(() => {
@@ -165,9 +167,12 @@ export class PolicyList {
     return p.project ? ['/projects', p.project, 'policies', p.name] : ['/admin/permissions', p.name];
   }
 
-  protected repositorySummary(p: PermissionPolicy): string {
+  /** The first three repositories as a list of identifiers (Q-UI-2348), and the words around it for the rest ("and 2 more"). */
+  protected repositoryList(p: PermissionPolicy): { readonly ids: readonly string[]; readonly before: string; readonly after: string } {
     const repos = p.resources.repositories ?? [];
-    const shown = repos.slice(0, 3).join(', ');
-    return repos.length > 3 ? $localize`:@@policies.sum.more:${shown}:list: and ${repos.length - 3}:count:\u00a0more` : shown;
+    if (repos.length <= 3) return { ids: repos, before: '', after: '' };
+    const rest = repos.length - 3;
+    const around = aroundValue((list) => $localize`:@@policies.sum.more:${list}:list: and ${rest}:count:\u00a0more`);
+    return { ids: repos.slice(0, 3), before: around.before, after: around.stop + around.after };
   }
 }

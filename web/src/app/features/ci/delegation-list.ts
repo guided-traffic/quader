@@ -14,6 +14,7 @@ import { asApiError } from '../../shared/paged-resource';
 import { Busy } from '../../shared/ui/busy';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { Help } from '../../shared/ui/help';
+import { IdList } from '../../shared/ui/id-list';
 import { PrincipalLine } from '../../shared/ui/principal-line';
 import { PrincipalChoice } from '../../shared/ui/principal-field';
 import { IssuerProfileInput, profileOf } from './ci-profiles';
@@ -27,7 +28,7 @@ import { DelegationPin, delegateParts, displayPins } from './delegation-words';
  */
 @Component({
   selector: 'quader-ci-delegation-list',
-  imports: [Busy, CdkMenu, CdkMenuItem, CdkMenuTrigger, DataTable, ErrorNotice, Help, Needs, PrincipalLine, RouterLink],
+  imports: [Busy, CdkMenu, CdkMenuItem, CdkMenuTrigger, DataTable, ErrorNotice, Help, IdList, Needs, PrincipalLine, RouterLink],
   template: `
     <div class="toolbar">
       @if (writable()) {
@@ -72,7 +73,7 @@ import { DelegationPin, delegateParts, displayPins } from './delegation-words';
           </th>
           <td class="wrap" translate="no">
             @for (pin of pinsOf(d); track pin.kind) {
-              <div>{{ pin.claim }} {{ pin.ids.join(', ') }}</div>
+              <div>{{ pin.claim }}&ngsp;<quader-id-list [ids]="pin.ids" /></div>
             }
           </td>
           <td class="wrap" translate="no">
@@ -80,7 +81,11 @@ import { DelegationPin, delegateParts, displayPins } from './delegation-words';
               <div>{{ r }}</div>
             }
           </td>
-          <td translate="no">{{ d.allowedActions.join(', ') }}</td>
+          <td translate="no">
+            @if (d.allowedActions.length > 0) {
+              <quader-id-list [ids]="d.allowedActions" />
+            }
+          </td>
           <td class="num">{{ lifetime(d) }}</td>
           <td class="num">{{ d.mappingCount }}</td>
           <td class="actions">

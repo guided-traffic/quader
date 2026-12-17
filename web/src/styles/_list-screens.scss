@@ -692,6 +692,15 @@ td.class-cell .material-icons {
       vertical-align: top;
     }
 
+    // A list of identifiers (`<quader-id-list>`: an endpoint's surface, a policy's actions) wraps between its items, never inside one
+    // (R-UI-171, Q-UI-2348): each identifier with its comma is a piece that keeps its line, so the column's least width is its widest
+    // piece. As text the cell's whole value was one identifier: on a card at 1,100 px "ui, api, ci_exchange, packages," / "files" was
+    // an identifier in two lines.
+    .id-item {
+      display: inline-block;
+      white-space: nowrap;
+    }
+
     // A long address or identifier wraps instead of pushing the action column out of view.
     td code {
       overflow-wrap: anywhere;
@@ -1075,12 +1084,12 @@ td.class-cell .material-icons {
       color: var(--quader-text-muted);
     }
 
-    // A list's link (`listed-link`), a repository name's piece and a value in `code` are boxes of their own (inline-block), and such a box
-    // stands on the baseline of its last line: a policy's name of two lines put "Through" beside its second line (who may publish at
-    // 390 px, 2026-12-10), a search hit's repository put "Where" and a scanner's file "Working on" beside theirs. On the line's top the
-    // box's first line is the value's first, where the name stands (Q-UI-762). `baseline-source: first` would say it too, but WebKit has
-    // none.
-    td[data-label] :is(a:not(.btn), .piece, code[translate='no']) {
+    // A list's link (`listed-link`), a repository name's piece, an item of a list of identifiers and a value in `code` are boxes of
+    // their own (inline-block), and such a box stands on the baseline of its last line: a policy's name of two lines put "Through"
+    // beside its second line (who may publish at 390 px, 2026-12-10), a search hit's repository put "Where" and a scanner's file
+    // "Working on" beside theirs. On the line's top the box's first line is the value's first, where the name stands (Q-UI-762).
+    // `baseline-source: first` would say it too, but WebKit has none.
+    td[data-label] :is(a:not(.btn), .piece, .id-item, code[translate='no']) {
       vertical-align: top;
     }
 
@@ -1132,6 +1141,14 @@ td.class-cell .material-icons {
     // A key or an identifier that a table keeps on one line breaks where its field's column of values ends, if it is longer than
     // the column (Q-UI-1050): on one line it pushed the block past the panel at 390 px (a job's progress). One that fits keeps its line.
     td[data-label][translate='no'] {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    // An item of a list of identifiers moves to the next line whole, and breaks inside itself only where it is longer than its field's
+    // column of values (Q-UI-2348), as a value of running text does (Q-UI-1213).
+    td[data-label] .id-item {
+      max-inline-size: 100%;
       white-space: normal;
       overflow-wrap: anywhere;
     }

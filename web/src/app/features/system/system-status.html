@@ -529,14 +529,16 @@
           <th scope="row" translate="no">{{ r.name }}</th>
           <td translate="no">{{ r.role }}</td>
           <td translate="no">{{ r.activeKeyId }}</td>
-          <td translate="no">{{ r.keyIds.join(', ') }}</td>
+          <td translate="no">
+            @if (r.keyIds.length > 0) {
+              <quader-id-list [ids]="r.keyIds" />
+            }
+          </td>
           <td>
             @if (gapOf(r.name); as gap) {
               <span class="bad"
                 ><span class="material-icons" aria-hidden="true">error</span
-                ><ng-container i18n="@@system.keys.replicas.missing">Lacks</ng-container>&ngsp;<span translate="no">{{
-                  gap.missing.join(', ')
-                }}</span></span
+                ><ng-container i18n="@@system.keys.replicas.missing">Lacks</ng-container>&ngsp;<quader-id-list translate="no" [ids]="gap.missing" /></span
               >
             } @else {
               <span class="ok"

@@ -2,6 +2,7 @@ import { Component, computed, inject, resource, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Endpoint, EndpointsApi } from '../../api/endpoints-api';
 import { DataTable, TableColumn, TableSort } from '../../shared/ui/data-table';
+import { IdList } from '../../shared/ui/id-list';
 import { NoValue } from '../../shared/ui/no-value';
 import { failureOf, valueOf } from '../../shared/paged-resource';
 import { PageHeader } from '../../shared/ui/page-header';
@@ -14,7 +15,7 @@ import { PageHeader } from '../../shared/ui/page-header';
  */
 @Component({
   selector: 'quader-endpoint-list',
-  imports: [PageHeader, RouterLink, DataTable, NoValue],
+  imports: [PageHeader, RouterLink, DataTable, IdList, NoValue],
   template: `
     <!-- The sentence under the title is the header's, as on every page (Q-UI-569). -->
     <quader-page-header heading="Endpoints" i18n-heading="@@ep.list.heading" [description]="hint" />
@@ -45,7 +46,7 @@ import { PageHeader } from '../../shared/ui/page-header';
           @if (e.configuration; as c) {
             <td translate="no"><span class="ellipsis" [attr.title]="c.baseUrl">{{ c.baseUrl }}</span></td>
             <td translate="no"><span class="ellipsis" [attr.title]="c.hosts.join(', ')">{{ c.hosts.join(', ') }}</span></td>
-            <td translate="no">{{ c.surface.join(', ') }}</td>
+            <td translate="no"><quader-id-list [ids]="c.surface" /></td>
             <td>
               @if (c.exposure === 'all') {
                 <span class="warn"

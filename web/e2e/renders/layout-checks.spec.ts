@@ -1938,6 +1938,61 @@ test.describe("the shared patterns with the app's stylesheet (R-UI-176)", () => 
     ).toEqual(['latest']);
   });
 
+  // An endpoint's surface and a policy's repositories (Q-UI-2348): a list of identifiers is one piece per item, each with its comma
+  // (`<quader-id-list>`). On a card it wraps between its items; an item moves to the next line whole, breaks inside itself only where it is
+  // longer than its field's column of values, and one broken with room is found. In a table's column that wraps, the column's least width
+  // is its widest item.
+  const idItems = (ids: readonly string[]): string =>
+    `<quader-id-list>${ids.map((id, i) => `<span class="id-item">${id}${i < ids.length - 1 ? ',' : ''}</span>`).join(' ')}</quader-id-list>`;
+  const idListCard = (ids: readonly string[]): string => `<div class="quader-data-table stacked" style="inline-size:358px"><div class="table-frame"><div class="table-scroll"><table class="data"><tbody>
+      <tr>
+        <th scope="row"><span>default</span></th>
+        <td data-label="Surface" translate="no">${idItems(ids)}</td>
+        <td data-label="Rules (enabled)">1 (0)</td>
+      </tr></tbody></table></div></div></div>`;
+  const itemLines = (page: Page): Promise<string[]> =>
+    page.$$eval('.id-item', (items) =>
+      items.map((item) => {
+        const tops = new Set<number>();
+        const range = document.createRange();
+        range.selectNodeContents(item);
+        for (const r of Array.from(range.getClientRects())) if (r.width > 0.5) tops.add(Math.round(r.top));
+        return `${item.textContent}${tops.size}`;
+      }),
+    );
+  test("R-UI-171 a list of identifiers on a card wraps between its items; an item longer than its field breaks, one broken with room is found", async ({
+    page,
+  }) => {
+    const surface = ['ui', 'api', 'ci_exchange', 'packages', 'files', 'web/generic-local', 'web/npm-internal'];
+    const card = await check(page, idListCard(surface), '', true);
+    expect(card.filter((f) => f.check === 'broken'), describe(card)).toEqual([]);
+    // Every item on one line, the list on more than one.
+    expect(await itemLines(page)).toEqual(surface.map((id, i) => `${id}${i < surface.length - 1 ? ',' : ''}1`));
+    const listTops = await page.$$eval('.id-item', (items) => new Set(items.map((i) => Math.round(i.getBoundingClientRect().top))).size);
+    expect(listTops).toBeGreaterThan(1);
+    const long = 'customer-portal-release-engineering/npm-internal-mirror-of-the-registry';
+    const longer = await check(page, idListCard(['ui', long]), '', true);
+    expect(longer.filter((f) => f.check === 'broken'), describe(longer)).toEqual([]);
+    const [short, wide] = await itemLines(page);
+    expect(short).toBe('ui,1');
+    expect(wide).toMatch(new RegExp(`^${long}[2-9]$`));
+    const squeezed = await check(page, idListCard(surface), '.id-item:nth-child(3) { inline-size: 40px; }', true);
+    expect(only(squeezed, 'broken').map((f) => f.text), describe(squeezed)).toEqual(['ci_exchange,']);
+  });
+
+  test("R-UI-171 a table's column of a list of identifiers that wraps is at least as wide as its widest item, which keeps its line", async ({
+    page,
+  }) => {
+    const table = `<div class="quader-data-table" style="inline-size:min-content"><div class="table-frame"><div class="table-scroll"><table class="data" style="inline-size:min-content"><tbody>
+      <tr>
+        <th scope="row"><span>publishers</span></th>
+        <td class="wrap" translate="no">${idItems(['web/generic-local', 'assets', 'npm-*'])}</td>
+      </tr></tbody></table></div></div></div>`;
+    const found = await check(page, table, '', true);
+    expect(found.filter((f) => f.check === 'broken'), describe(found)).toEqual([]);
+    expect(await itemLines(page)).toEqual(['web/generic-local,1', 'assets,1', 'npm-*1']);
+  });
+
   // A Debian repository's versions opened in its packages at 390 px in German (2026-11-24): the column of names was the list's around
   // them, 82 px for "Aktualisiert", and "Veröffentlicht" broke inside itself there. A name of two words wraps between them.
   const namedFacts = (

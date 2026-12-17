@@ -38,6 +38,7 @@ import { failureOf, valueOf } from '../../shared/paged-resource';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { ScannerReplicas } from '../../shared/scanner/scanner-replicas';
 import { databaseLag, scannerGroups, waitingScanners } from '../../shared/scanner/scanner-model';
+import { IdList } from '../../shared/ui/id-list';
 import { NoValue } from '../../shared/ui/no-value';
 import { TechnicalDetails } from '../../shared/technical-details';
 import { SystemRefresh } from './system-refresh';
@@ -66,7 +67,7 @@ export const PRIMARY_DISAGREEMENT_GRACE_MS = 30_000;
  */
 @Component({
   selector: 'quader-system-status',
-  imports: [Busy, Loading, DataTable, TimePipe, ErrorNotice, HashDetails, JobProgress, JobTable, NoValue, ScannerReplicas, TasksCard, TechnicalDetails],
+  imports: [Busy, Loading, DataTable, TimePipe, ErrorNotice, HashDetails, IdList, JobProgress, JobTable, NoValue, ScannerReplicas, TasksCard, TechnicalDetails],
   templateUrl: './system-status.html',
   styleUrl: './system-status.scss',
 })

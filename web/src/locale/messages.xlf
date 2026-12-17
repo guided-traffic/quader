@@ -12184,7 +12184,7 @@
     </unit>
     <unit id="ci.delegations.add">
       <notes>
-        <note category="location">src/app/features/ci/delegation-list.ts:34,36</note>
+        <note category="location">src/app/features/ci/delegation-list.ts:35,37</note>
       </notes>
       <segment>
         <source>New delegation</source>
@@ -12192,7 +12192,7 @@
     </unit>
     <unit id="ci.delegations.add-disabled">
       <notes>
-        <note category="location">src/app/features/ci/delegation-list.ts:36,39</note>
+        <note category="location">src/app/features/ci/delegation-list.ts:37,40</note>
       </notes>
       <segment>
         <source>New delegation</source>
@@ -12200,7 +12200,7 @@
     </unit>
     <unit id="ci.delegations.hint">
       <notes>
-        <note category="location">src/app/features/ci/delegation-list.ts:41,44</note>
+        <note category="location">src/app/features/ci/delegation-list.ts:42,45</note>
       </notes>
       <segment>
         <source> A delegation lets a user or a group write the mappings of some CI repositories of this issuer, within the repositories, actions and lifetime it names. </source>
@@ -12208,7 +12208,7 @@
     </unit>
     <unit id="ci.delegations.loading">
       <notes>
-        <note category="location">src/app/features/ci/delegation-list.ts:52,53</note>
+        <note category="location">src/app/features/ci/delegation-list.ts:53,54</note>
       </notes>
       <segment>
         <source>Loading the delegations.</source>
@@ -12216,7 +12216,7 @@
     </unit>
     <unit id="ci.delegations.empty">
       <notes>
-        <note category="location">src/app/features/ci/delegation-list.ts:56,58</note>
+        <note category="location">src/app/features/ci/delegation-list.ts:57,59</note>
       </notes>
       <segment>
         <source>No delegation. Only the administrators write the mappings of this issuer.</source>
@@ -12224,8 +12224,8 @@
     </unit>
     <unit id="ci.delegations.no-delegate">
       <notes>
-        <note category="location">src/app/features/ci/delegation-list.ts:65,66</note>
-        <note category="location">src/app/features/ci/delegation-list.ts:140</note>
+        <note category="location">src/app/features/ci/delegation-list.ts:66,67</note>
+        <note category="location">src/app/features/ci/delegation-list.ts:145</note>
       </notes>
       <segment>
         <source>No delegate</source>
@@ -12233,7 +12233,7 @@
     </unit>
     <unit id="ci.delegations.edit">
       <notes>
-        <note category="location">src/app/features/ci/delegation-list.ts:94</note>
+        <note category="location">src/app/features/ci/delegation-list.ts:99</note>
       </notes>
       <segment>
         <source>Edit</source>
@@ -12241,7 +12241,7 @@
     </unit>
     <unit id="ci.delegations.delete">
       <notes>
-        <note category="location">src/app/features/ci/delegation-list.ts:94,96</note>
+        <note category="location">src/app/features/ci/delegation-list.ts:99,101</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -12249,7 +12249,7 @@
     </unit>
     <unit id="ci.delegations.open">
       <notes>
-        <note category="location">src/app/features/ci/delegation-list.ts:99</note>
+        <note category="location">src/app/features/ci/delegation-list.ts:104</note>
       </notes>
       <segment>
         <source>Open</source>
@@ -12257,7 +12257,7 @@
     </unit>
     <unit id="ci.delegations.caption">
       <notes>
-        <note category="location">src/app/features/ci/delegation-list.ts:139</note>
+        <note category="location">src/app/features/ci/delegation-list.ts:144</note>
       </notes>
       <segment>
         <source>Delegations of the issuer&apos;s mappings</source>
@@ -12265,7 +12265,7 @@
     </unit>
     <unit id="ci.delegations.no-delegate-help">
       <notes>
-        <note category="location">src/app/features/ci/delegation-list.ts:141</note>
+        <note category="location">src/app/features/ci/delegation-list.ts:146</note>
       </notes>
       <segment>
         <source>The user or the group was deleted. The delegation and its mappings stay, and nobody writes them until an administrator names a delegate again or deletes the delegation.</source>
@@ -12273,7 +12273,7 @@
     </unit>
     <unit id="ci.delegations.col.delegate">
       <notes>
-        <note category="location">src/app/features/ci/delegation-list.ts:145</note>
+        <note category="location">src/app/features/ci/delegation-list.ts:150</note>
       </notes>
       <segment>
         <source>Delegate</source>
@@ -12281,7 +12281,7 @@
     </unit>
     <unit id="ci.delegations.col.delegate-help">
       <notes>
-        <note category="location">src/app/features/ci/delegation-list.ts:146</note>
+        <note category="location">src/app/features/ci/delegation-list.ts:151</note>
       </notes>
       <segment>
         <source>The user or the group that writes the mappings of the delegation, from the main area&apos;s CI mappings.</source>
@@ -12289,7 +12289,7 @@
     </unit>
     <unit id="ci.delegations.col.ids">
       <notes>
-        <note category="location">src/app/features/ci/delegation-list.ts:150</note>
+        <note category="location">src/app/features/ci/delegation-list.ts:155</note>
       </notes>
       <segment>
         <source>CI repositories</source>
@@ -12297,7 +12297,7 @@
     </unit>
     <unit id="ci.delegations.col.ids-help">
       <notes>
-        <note category="location">src/app/features/ci/delegation-list.ts:151</note>
+        <note category="location">src/app/features/ci/delegation-list.ts:156</note>
       </notes>
       <segment>
         <source>The IDs at the CI system a mapping of the delegation may pin: a repository, or every repository of a group.</source>
@@ -12305,7 +12305,7 @@
     </unit>
     <unit id="ci.delegations.col.repositories">
       <notes>
-        <note category="location">src/app/features/ci/delegation-list.ts:155</note>
+        <note category="location">src/app/features/ci/delegation-list.ts:160</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -12313,7 +12313,7 @@
     </unit>
     <unit id="ci.delegations.col.repositories-help">
       <notes>
-        <note category="location">src/app/features/ci/delegation-list.ts:156</note>
+        <note category="location">src/app/features/ci/delegation-list.ts:161</note>
       </notes>
       <segment>
         <source>The repositories of Quader a mapping of the delegation may grant on.</source>
@@ -12321,7 +12321,7 @@
     </unit>
     <unit id="ci.delegations.col.actions-allowed">
       <notes>
-        <note category="location">src/app/features/ci/delegation-list.ts:158</note>
+        <note category="location">src/app/features/ci/delegation-list.ts:163</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -12329,7 +12329,7 @@
     </unit>
     <unit id="ci.delegations.col.ttl">
       <notes>
-        <note category="location">src/app/features/ci/delegation-list.ts:159</note>
+        <note category="location">src/app/features/ci/delegation-list.ts:164</note>
       </notes>
       <segment>
         <source>Maximum lifetime</source>
@@ -12337,7 +12337,7 @@
     </unit>
     <unit id="ci.delegations.col.mappings">
       <notes>
-        <note category="location">src/app/features/ci/delegation-list.ts:160</note>
+        <note category="location">src/app/features/ci/delegation-list.ts:165</note>
       </notes>
       <segment>
         <source>Mappings</source>
@@ -12345,7 +12345,7 @@
     </unit>
     <unit id="ci.delegations.col.menu">
       <notes>
-        <note category="location">src/app/features/ci/delegation-list.ts:161</note>
+        <note category="location">src/app/features/ci/delegation-list.ts:166</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -12353,7 +12353,7 @@
     </unit>
     <unit id="ci.delegations.actions-of">
       <notes>
-        <note category="location">src/app/features/ci/delegation-list.ts:189</note>
+        <note category="location">src/app/features/ci/delegation-list.ts:194</note>
       </notes>
       <segment>
         <source>Actions for the delegation to <ph id="0" equiv="name" disp="this.nameOf(d)"/></source>
@@ -12361,7 +12361,7 @@
     </unit>
     <unit id="ci.delegations.delete-title">
       <notes>
-        <note category="location">src/app/features/ci/delegation-list.ts:219</note>
+        <note category="location">src/app/features/ci/delegation-list.ts:224</note>
       </notes>
       <segment>
         <source>Delete the delegation to <ph id="0" equiv="name" disp="name"/>?</source>
@@ -12369,7 +12369,7 @@
     </unit>
     <unit id="ci.delegations.delete-none">
       <notes>
-        <note category="location">src/app/features/ci/delegation-list.ts:222</note>
+        <note category="location">src/app/features/ci/delegation-list.ts:227</note>
       </notes>
       <segment>
         <source>The delegation has no mapping. Its delegate can no longer write mappings of this issuer.</source>
@@ -12377,7 +12377,7 @@
     </unit>
     <unit id="ci.delegations.delete-one">
       <notes>
-        <note category="location">src/app/features/ci/delegation-list.ts:224</note>
+        <note category="location">src/app/features/ci/delegation-list.ts:229</note>
       </notes>
       <segment>
         <source>Its mapping is deleted with it, and the tokens issued through it are revoked at once:</source>
@@ -12385,7 +12385,7 @@
     </unit>
     <unit id="ci.delegations.delete-many">
       <notes>
-        <note category="location">src/app/features/ci/delegation-list.ts:225</note>
+        <note category="location">src/app/features/ci/delegation-list.ts:230</note>
       </notes>
       <segment>
         <source>Its <ph id="0" equiv="count" disp="names.length"/> mappings are deleted with it, and the tokens issued through them are revoked at once:</source>
@@ -12393,7 +12393,7 @@
     </unit>
     <unit id="ci.delegations.delete-confirm">
       <notes>
-        <note category="location">src/app/features/ci/delegation-list.ts:227</note>
+        <note category="location">src/app/features/ci/delegation-list.ts:232</note>
       </notes>
       <segment>
         <source>Delete delegation</source>
@@ -12401,7 +12401,7 @@
     </unit>
     <unit id="ci.delegations.deleted">
       <notes>
-        <note category="location">src/app/features/ci/delegation-list.ts:232</note>
+        <note category="location">src/app/features/ci/delegation-list.ts:237</note>
       </notes>
       <segment>
         <source>Delegation deleted.</source>
@@ -20284,7 +20284,7 @@
     <unit id="ep.col.base-url">
       <notes>
         <note category="location">src/app/features/endpoints/endpoint-detail.html:39</note>
-        <note category="location">src/app/features/endpoints/endpoint-list.ts:99</note>
+        <note category="location">src/app/features/endpoints/endpoint-list.ts:100</note>
       </notes>
       <segment>
         <source>Base URL</source>
@@ -20293,7 +20293,7 @@
     <unit id="ep.col.mode">
       <notes>
         <note category="location">src/app/features/endpoints/endpoint-detail.html:40</note>
-        <note category="location">src/app/features/endpoints/endpoint-list.ts:108</note>
+        <note category="location">src/app/features/endpoints/endpoint-list.ts:109</note>
       </notes>
       <segment>
         <source>Exposure</source>
@@ -20302,7 +20302,7 @@
     <unit id="ep.col.surface">
       <notes>
         <note category="location">src/app/features/endpoints/endpoint-detail.html:43</note>
-        <note category="location">src/app/features/endpoints/endpoint-list.ts:103</note>
+        <note category="location">src/app/features/endpoints/endpoint-list.ts:104</note>
       </notes>
       <segment>
         <source>Surface</source>
@@ -20327,7 +20327,7 @@
     <unit id="ep.col.hosts">
       <notes>
         <note category="location">src/app/features/endpoints/endpoint-detail.html:50</note>
-        <note category="location">src/app/features/endpoints/endpoint-list.ts:100</note>
+        <note category="location">src/app/features/endpoints/endpoint-list.ts:101</note>
       </notes>
       <segment>
         <source>Hosts</source>
@@ -20352,7 +20352,7 @@
     <unit id="ep.col.pool">
       <notes>
         <note category="location">src/app/features/endpoints/endpoint-detail.html:54</note>
-        <note category="location">src/app/features/endpoints/endpoint-list.ts:112</note>
+        <note category="location">src/app/features/endpoints/endpoint-list.ts:113</note>
       </notes>
       <segment>
         <source>Pool</source>
@@ -20648,7 +20648,7 @@
     </unit>
     <unit id="ep.list.heading">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-list.ts:20</note>
+        <note category="location">src/app/features/endpoints/endpoint-list.ts:21</note>
       </notes>
       <segment>
         <source>Endpoints</source>
@@ -20656,7 +20656,7 @@
     </unit>
     <unit id="ep.list.loading">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-list.ts:29,30</note>
+        <note category="location">src/app/features/endpoints/endpoint-list.ts:30,31</note>
       </notes>
       <segment>
         <source>Loading the endpoints.</source>
@@ -20664,7 +20664,7 @@
     </unit>
     <unit id="ep.list.empty">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-list.ts:34,35</note>
+        <note category="location">src/app/features/endpoints/endpoint-list.ts:35,36</note>
       </notes>
       <segment>
         <source>There is no endpoint yet.</source>
@@ -20672,7 +20672,7 @@
     </unit>
     <unit id="ep.badge.inert">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-list.ts:42,44</note>
+        <note category="location">src/app/features/endpoints/endpoint-list.ts:43,45</note>
       </notes>
       <segment>
         <source>Not configured</source>
@@ -20680,7 +20680,7 @@
     </unit>
     <unit id="ep.mode.all">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-list.ts:53,54</note>
+        <note category="location">src/app/features/endpoints/endpoint-list.ts:54,55</note>
       </notes>
       <segment>
         <source>all (rules have no effect)</source>
@@ -20688,7 +20688,7 @@
     </unit>
     <unit id="ep.mode.rules">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-list.ts:56,58</note>
+        <note category="location">src/app/features/endpoints/endpoint-list.ts:57,59</note>
       </notes>
       <segment>
         <source>rules</source>
@@ -20696,7 +20696,7 @@
     </unit>
     <unit id="ep.inert.text">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-list.ts:70,71</note>
+        <note category="location">src/app/features/endpoints/endpoint-list.ts:71,72</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {No longer configured: 1 rule without effect.} other {No longer configured: <ph id="0" equiv="INTERPOLATION"/> rules without effect.}}</source>
@@ -20704,7 +20704,7 @@
     </unit>
     <unit id="ep.list.caption">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-list.ts:95</note>
+        <note category="location">src/app/features/endpoints/endpoint-list.ts:96</note>
       </notes>
       <segment>
         <source>Endpoints</source>
@@ -20712,7 +20712,7 @@
     </unit>
     <unit id="ep.list.hint">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-list.ts:96</note>
+        <note category="location">src/app/features/endpoints/endpoint-list.ts:97</note>
       </notes>
       <segment>
         <source>Endpoints come from the Helm configuration. Exposure rules decide what an endpoint in mode &quot;rules&quot; makes retrievable.</source>
@@ -20720,7 +20720,7 @@
     </unit>
     <unit id="ep.col.name">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-list.ts:98</note>
+        <note category="location">src/app/features/endpoints/endpoint-list.ts:99</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -20728,7 +20728,7 @@
     </unit>
     <unit id="ep.help.surface">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-list.ts:104</note>
+        <note category="location">src/app/features/endpoints/endpoint-list.ts:105</note>
       </notes>
       <segment>
         <source>Which parts of Quader this endpoint serves: the web interface, the management API, the CI token exchange, package clients and file downloads.</source>
@@ -20736,7 +20736,7 @@
     </unit>
     <unit id="ep.help.mode">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-list.ts:109</note>
+        <note category="location">src/app/features/endpoints/endpoint-list.ts:110</note>
       </notes>
       <segment>
         <source>In mode &quot;all&quot; the endpoint serves every repository its surface allows; in mode &quot;rules&quot; only what its exposure rules select.</source>
@@ -20744,7 +20744,7 @@
     </unit>
     <unit id="ep.col.rules">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-list.ts:111</note>
+        <note category="location">src/app/features/endpoints/endpoint-list.ts:112</note>
       </notes>
       <segment>
         <source>Rules (enabled)</source>
@@ -29401,7 +29401,7 @@
     <unit id="token-table.scope.admin">
       <notes>
         <note category="location">src/app/features/permissions/explanation-words.ts:368</note>
-        <note category="location">src/app/shared/access/token-table.ts:17</note>
+        <note category="location">src/app/shared/access/token-table.ts:24</note>
       </notes>
       <segment>
         <source>Administrator: everything on this installation</source>
@@ -29410,7 +29410,7 @@
     <unit id="token-table.scope.inherit">
       <notes>
         <note category="location">src/app/features/permissions/explanation-words.ts:369</note>
-        <note category="location">src/app/shared/access/token-table.ts:19</note>
+        <note category="location">src/app/shared/access/token-table.ts:25</note>
       </notes>
       <segment>
         <source>All repository permissions of the owner, without administration</source>
@@ -29419,7 +29419,7 @@
     <unit id="token-table.scope.none">
       <notes>
         <note category="location">src/app/features/permissions/explanation-words.ts:370</note>
-        <note category="location">src/app/shared/access/token-table.ts:24</note>
+        <note category="location">src/app/shared/access/token-table.ts:28</note>
       </notes>
       <segment>
         <source>No repository access</source>
@@ -30511,7 +30511,7 @@
     <unit id="policies.principal">
       <notes>
         <note category="location">src/app/features/permissions/policy-list.html:15,17</note>
-        <note category="location">src/app/features/permissions/policy-list.ts:80</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:82</note>
       </notes>
       <segment>
         <source>Principal</source>
@@ -30528,7 +30528,7 @@
     <unit id="policies.repository">
       <notes>
         <note category="location">src/app/features/permissions/policy-list.html:24</note>
-        <note category="location">src/app/features/permissions/policy-list.ts:81</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:83</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -30537,7 +30537,7 @@
     <unit id="policies.project">
       <notes>
         <note category="location">src/app/features/permissions/policy-list.html:26</note>
-        <note category="location">src/app/features/permissions/policy-list.ts:82</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:84</note>
       </notes>
       <segment>
         <source>Project</source>
@@ -30546,7 +30546,7 @@
     <unit id="policies.list.loading">
       <notes>
         <note category="location">src/app/features/permissions/policy-list.html:37,38</note>
-        <note category="location">src/app/features/projects/project-policies.ts:30,31</note>
+        <note category="location">src/app/features/projects/project-policies.ts:31,32</note>
       </notes>
       <segment>
         <source>Loading the policies.</source>
@@ -30562,7 +30562,7 @@
     </unit>
     <unit id="policies.sum.users">
       <notes>
-        <note category="location">src/app/features/permissions/policy-list.ts:27</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:29</note>
       </notes>
       <segment>
         <source>Users: <ph id="0" equiv="count" disp="count.user"/></source>
@@ -30570,7 +30570,7 @@
     </unit>
     <unit id="policies.sum.groups">
       <notes>
-        <note category="location">src/app/features/permissions/policy-list.ts:28</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:30</note>
       </notes>
       <segment>
         <source>Groups: <ph id="0" equiv="count" disp="count.group"/></source>
@@ -30578,7 +30578,7 @@
     </unit>
     <unit id="policies.sum.sas">
       <notes>
-        <note category="location">src/app/features/permissions/policy-list.ts:29</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:31</note>
       </notes>
       <segment>
         <source>Service accounts: <ph id="0" equiv="count" disp="count.sa"/></source>
@@ -30586,7 +30586,7 @@
     </unit>
     <unit id="policies.empty-none">
       <notes>
-        <note category="location">src/app/features/permissions/policy-list.ts:74</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:76</note>
       </notes>
       <segment>
         <source>There is no policy yet.</source>
@@ -30594,7 +30594,7 @@
     </unit>
     <unit id="policies.empty">
       <notes>
-        <note category="location">src/app/features/permissions/policy-list.ts:75</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:77</note>
       </notes>
       <segment>
         <source>No policy matches.</source>
@@ -30602,7 +30602,7 @@
     </unit>
     <unit id="policies.caption">
       <notes>
-        <note category="location">src/app/features/permissions/policy-list.ts:86</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:88</note>
       </notes>
       <segment>
         <source>Permission policies</source>
@@ -30610,7 +30610,7 @@
     </unit>
     <unit id="policies.col.name">
       <notes>
-        <note category="location">src/app/features/permissions/policy-list.ts:88</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:90</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -30618,7 +30618,7 @@
     </unit>
     <unit id="policies.col.project">
       <notes>
-        <note category="location">src/app/features/permissions/policy-list.ts:93</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:95</note>
       </notes>
       <segment>
         <source>Project</source>
@@ -30626,7 +30626,7 @@
     </unit>
     <unit id="policies.help.project">
       <notes>
-        <note category="location">src/app/features/permissions/policy-list.ts:95</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:97</note>
       </notes>
       <segment>
         <source>The project a policy belongs to; a dash is a global policy. A project&apos;s policy grants on that project&apos;s repositories only.</source>
@@ -30634,7 +30634,7 @@
     </unit>
     <unit id="policies.col.description">
       <notes>
-        <note category="location">src/app/features/permissions/policy-list.ts:97</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:99</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -30642,7 +30642,7 @@
     </unit>
     <unit id="policies.col.principals">
       <notes>
-        <note category="location">src/app/features/permissions/policy-list.ts:100</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:102</note>
       </notes>
       <segment>
         <source>Principals</source>
@@ -30650,7 +30650,7 @@
     </unit>
     <unit id="policies.help.principals">
       <notes>
-        <note category="location">src/app/features/permissions/policy-list.ts:101</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:103</note>
       </notes>
       <segment>
         <source>Who the policy grants to, counted by kind: users, groups and service accounts.</source>
@@ -30658,7 +30658,7 @@
     </unit>
     <unit id="policies.col.resources">
       <notes>
-        <note category="location">src/app/features/permissions/policy-list.ts:105</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:107</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -30666,7 +30666,7 @@
     </unit>
     <unit id="policies.help.resources">
       <notes>
-        <note category="location">src/app/features/permissions/policy-list.ts:106</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:108</note>
       </notes>
       <segment>
         <source>The repository keys or patterns the policy covers. Open the policy to see which repositories they match now.</source>
@@ -30674,7 +30674,7 @@
     </unit>
     <unit id="policies.col.actions">
       <notes>
-        <note category="location">src/app/features/permissions/policy-list.ts:108</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:110</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -30682,10 +30682,10 @@
     </unit>
     <unit id="policies.sum.more">
       <notes>
-        <note category="location">src/app/features/permissions/policy-list.ts:171</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:175</note>
       </notes>
       <segment>
-        <source><ph id="0" equiv="list" disp="shown"/> and <ph id="1" equiv="count" disp="repos.length - 3"/> more</source>
+        <source><ph id="0" equiv="list" disp="list"/> and <ph id="1" equiv="count" disp="rest"/> more</source>
       </segment>
     </unit>
     <unit id="policy.action.manage-project">
@@ -31538,7 +31538,7 @@
     <unit id="token-table.soon">
       <notes>
         <note category="location">src/app/features/profile/profile-ollama-keys.ts:121,122</note>
-        <note category="location">src/app/shared/access/token-table.ts:142,143</note>
+        <note category="location">src/app/shared/access/token-table.ts:148,149</note>
       </notes>
       <segment>
         <source>Expires soon</source>
@@ -31547,7 +31547,7 @@
     <unit id="token-table.never">
       <notes>
         <note category="location">src/app/features/profile/profile-ollama-keys.ts:125,127</note>
-        <note category="location">src/app/shared/access/token-table.ts:146,148</note>
+        <note category="location">src/app/shared/access/token-table.ts:152,154</note>
       </notes>
       <segment>
         <source>Never</source>
@@ -31556,7 +31556,7 @@
     <unit id="token-table.not-used">
       <notes>
         <note category="location">src/app/features/profile/profile-ollama-keys.ts:132,134</note>
-        <note category="location">src/app/shared/access/token-table.ts:153,155</note>
+        <note category="location">src/app/shared/access/token-table.ts:159,161</note>
       </notes>
       <segment>
         <source>Not used yet</source>
@@ -31565,7 +31565,7 @@
     <unit id="token-table.revoke">
       <notes>
         <note category="location">src/app/features/profile/profile-ollama-keys.ts:139,140</note>
-        <note category="location">src/app/shared/access/token-table.ts:185,186</note>
+        <note category="location">src/app/shared/access/token-table.ts:191,192</note>
       </notes>
       <segment>
         <source>Revoke</source>
@@ -31574,7 +31574,7 @@
     <unit id="token-table.state.expired">
       <notes>
         <note category="location">src/app/features/profile/profile-ollama-keys.ts:144,145</note>
-        <note category="location">src/app/shared/access/token-table.ts:191,193</note>
+        <note category="location">src/app/shared/access/token-table.ts:197,199</note>
       </notes>
       <segment>
         <source>Expired</source>
@@ -31583,7 +31583,7 @@
     <unit id="token-table.state.revoked">
       <notes>
         <note category="location">src/app/features/profile/profile-ollama-keys.ts:147,148</note>
-        <note category="location">src/app/shared/access/token-table.ts:194,196</note>
+        <note category="location">src/app/shared/access/token-table.ts:200,202</note>
       </notes>
       <segment>
         <source>Revoked</source>
@@ -31641,7 +31641,7 @@
     <unit id="token-table.scope">
       <notes>
         <note category="location">src/app/features/profile/profile-ollama-keys.ts:191</note>
-        <note category="location">src/app/shared/access/token-table.ts:245</note>
+        <note category="location">src/app/shared/access/token-table.ts:251</note>
       </notes>
       <segment>
         <source>Scope</source>
@@ -31650,7 +31650,7 @@
     <unit id="token-table.expires">
       <notes>
         <note category="location">src/app/features/profile/profile-ollama-keys.ts:192</note>
-        <note category="location">src/app/shared/access/token-table.ts:249</note>
+        <note category="location">src/app/shared/access/token-table.ts:255</note>
       </notes>
       <segment>
         <source>Expires</source>
@@ -31659,7 +31659,7 @@
     <unit id="token-table.last-used">
       <notes>
         <note category="location">src/app/features/profile/profile-ollama-keys.ts:193</note>
-        <note category="location">src/app/shared/access/token-table.ts:252</note>
+        <note category="location">src/app/shared/access/token-table.ts:258</note>
       </notes>
       <segment>
         <source>Last used</source>
@@ -31668,7 +31668,7 @@
     <unit id="token-table.actions">
       <notes>
         <note category="location">src/app/features/profile/profile-ollama-keys.ts:194</note>
-        <note category="location">src/app/shared/access/token-table.ts:260</note>
+        <note category="location">src/app/shared/access/token-table.ts:266</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -32212,7 +32212,7 @@
     <unit id="project-policies.create">
       <notes>
         <note category="location">src/app/features/projects/project-list-pages.ts:17,20</note>
-        <note category="location">src/app/features/projects/project-policies.ts:42,45</note>
+        <note category="location">src/app/features/projects/project-policies.ts:43,46</note>
       </notes>
       <segment>
         <source>Create policy</source>
@@ -32477,7 +32477,7 @@
     </unit>
     <unit id="project-policies.empty">
       <notes>
-        <note category="location">src/app/features/projects/project-policies.ts:35,37</note>
+        <note category="location">src/app/features/projects/project-policies.ts:36,38</note>
       </notes>
       <segment>
         <source>The project has no permission policy yet.</source>
@@ -32485,7 +32485,7 @@
     </unit>
     <unit id="project-policies.inert">
       <notes>
-        <note category="location">src/app/features/projects/project-policies.ts:50,52</note>
+        <note category="location">src/app/features/projects/project-policies.ts:51,53</note>
       </notes>
       <segment>
         <source>Grants nothing</source>
@@ -32493,7 +32493,7 @@
     </unit>
     <unit id="project-policies.you-manage">
       <notes>
-        <note category="location">src/app/features/projects/project-policies.ts:53,56</note>
+        <note category="location">src/app/features/projects/project-policies.ts:54,57</note>
       </notes>
       <segment>
         <source>You manage the entries</source>
@@ -32501,7 +32501,7 @@
     </unit>
     <unit id="project-policies.caption">
       <notes>
-        <note category="location">src/app/features/projects/project-policies.ts:90</note>
+        <note category="location">src/app/features/projects/project-policies.ts:96</note>
       </notes>
       <segment>
         <source>Permission policies of the project</source>
@@ -32509,7 +32509,7 @@
     </unit>
     <unit id="project-policies.col.name">
       <notes>
-        <note category="location">src/app/features/projects/project-policies.ts:92</note>
+        <note category="location">src/app/features/projects/project-policies.ts:98</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -32517,7 +32517,7 @@
     </unit>
     <unit id="project-policies.col.description">
       <notes>
-        <note category="location">src/app/features/projects/project-policies.ts:93</note>
+        <note category="location">src/app/features/projects/project-policies.ts:99</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -32525,7 +32525,7 @@
     </unit>
     <unit id="project-policies.col.principals">
       <notes>
-        <note category="location">src/app/features/projects/project-policies.ts:94</note>
+        <note category="location">src/app/features/projects/project-policies.ts:100</note>
       </notes>
       <segment>
         <source>Principals</source>
@@ -32533,7 +32533,7 @@
     </unit>
     <unit id="project-policies.col.actions">
       <notes>
-        <note category="location">src/app/features/projects/project-policies.ts:95</note>
+        <note category="location">src/app/features/projects/project-policies.ts:101</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -68960,7 +68960,7 @@
     <unit id="jobs.cancelling">
       <notes>
         <note category="location">src/app/features/system/jobs-page.ts:218</note>
-        <note category="location">src/app/features/system/system-status.ts:276</note>
+        <note category="location">src/app/features/system/system-status.ts:277</note>
       </notes>
       <segment>
         <source>Job <ph id="0" equiv="kind" disp="job.kind"/> is being cancelled.</source>
@@ -69588,7 +69588,7 @@
     <unit id="system.keys.active">
       <notes>
         <note category="location">src/app/features/system/system-status.html:455,456</note>
-        <note category="location">src/app/features/system/system-status.ts:112</note>
+        <note category="location">src/app/features/system/system-status.ts:113</note>
       </notes>
       <segment>
         <source>Active key ID</source>
@@ -69676,7 +69676,7 @@
     </unit>
     <unit id="system.keys.replicas.missing">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:537</note>
+        <note category="location">src/app/features/system/system-status.html:541</note>
       </notes>
       <segment>
         <source>Lacks</source>
@@ -69684,7 +69684,7 @@
     </unit>
     <unit id="system.keys.replicas.complete">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:544,546</note>
+        <note category="location">src/app/features/system/system-status.html:546,548</note>
       </notes>
       <segment>
         <source>Complete</source>
@@ -69692,7 +69692,7 @@
     </unit>
     <unit id="system.keys.step.incompatible">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:557,561</note>
+        <note category="location">src/app/features/system/system-status.html:559,563</note>
       </notes>
       <segment>
         <source>Next step: give every replica the key files it lacks. Re-encryption stays disabled until all rings hold the same key IDs.</source>
@@ -69700,7 +69700,7 @@
     </unit>
     <unit id="system.keys.step.reencrypt">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:566,570</note>
+        <note category="location">src/app/features/system/system-status.html:568,572</note>
       </notes>
       <segment>
         <source>Next step: re-encrypt the values that are still sealed under an old key ID.</source>
@@ -69708,7 +69708,7 @@
     </unit>
     <unit id="system.keys.step.remove">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:574,577</note>
+        <note category="location">src/app/features/system/system-status.html:576,579</note>
       </notes>
       <segment>
         <source>Next step: no values are left under an old key ID, so its key file can be removed from every replica.</source>
@@ -69716,7 +69716,7 @@
     </unit>
     <unit id="system.keys.last">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:583,584</note>
+        <note category="location">src/app/features/system/system-status.html:585,586</note>
       </notes>
       <segment>
         <source>Last re-encryption</source>
@@ -69724,7 +69724,7 @@
     </unit>
     <unit id="system.keys.reencrypt">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:604,606</note>
+        <note category="location">src/app/features/system/system-status.html:606,608</note>
       </notes>
       <segment>
         <source> Re-encrypt now </source>
@@ -69732,7 +69732,7 @@
     </unit>
     <unit id="system.keys.reencrypt-reason">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:608,612</note>
+        <note category="location">src/app/features/system/system-status.html:610,614</note>
       </notes>
       <segment>
         <source> Disabled while the key rings are not compatible. </source>
@@ -69740,7 +69740,7 @@
     </unit>
     <unit id="system.keys.loading">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:613,617</note>
+        <note category="location">src/app/features/system/system-status.html:615,619</note>
       </notes>
       <segment>
         <source>Loading the key rings.</source>
@@ -69748,7 +69748,7 @@
     </unit>
     <unit id="system.jobs.heading">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:620,621</note>
+        <note category="location">src/app/features/system/system-status.html:622,623</note>
       </notes>
       <segment>
         <source>Recent jobs</source>
@@ -69756,7 +69756,7 @@
     </unit>
     <unit id="jobs.empty-recent">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:625,627</note>
+        <note category="location">src/app/features/system/system-status.html:627,629</note>
       </notes>
       <segment>
         <source>No job has run yet.</source>
@@ -69764,7 +69764,7 @@
     </unit>
     <unit id="system.jobs.loading">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:634,637</note>
+        <note category="location">src/app/features/system/system-status.html:636,639</note>
       </notes>
       <segment>
         <source>Loading the recent jobs.</source>
@@ -69772,7 +69772,7 @@
     </unit>
     <unit id="system.install.revision-of">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:85</note>
+        <note category="location">src/app/features/system/system-status.ts:86</note>
       </notes>
       <segment>
         <source>Revision of Quader <ph id="0" equiv="version" disp="version"/></source>
@@ -69780,8 +69780,8 @@
     </unit>
     <unit id="system.col.name">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:90</note>
-        <note category="location">src/app/features/system/system-status.ts:110</note>
+        <note category="location">src/app/features/system/system-status.ts:91</note>
+        <note category="location">src/app/features/system/system-status.ts:111</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -69789,7 +69789,7 @@
     </unit>
     <unit id="system.col.node">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:91</note>
+        <note category="location">src/app/features/system/system-status.ts:92</note>
       </notes>
       <segment>
         <source>Node</source>
@@ -69797,7 +69797,7 @@
     </unit>
     <unit id="system.col.version">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:92</note>
+        <note category="location">src/app/features/system/system-status.ts:93</note>
       </notes>
       <segment>
         <source>Version</source>
@@ -69805,8 +69805,8 @@
     </unit>
     <unit id="system.col.state">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:93</note>
-        <note category="location">src/app/features/system/system-status.ts:114</note>
+        <note category="location">src/app/features/system/system-status.ts:94</note>
+        <note category="location">src/app/features/system/system-status.ts:115</note>
       </notes>
       <segment>
         <source>State</source>
@@ -69814,7 +69814,7 @@
     </unit>
     <unit id="system.col.heartbeat">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:94</note>
+        <note category="location">src/app/features/system/system-status.ts:95</note>
       </notes>
       <segment>
         <source>Heartbeat</source>
@@ -69822,7 +69822,7 @@
     </unit>
     <unit id="system.col.valkey">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:95</note>
+        <note category="location">src/app/features/system/system-status.ts:96</note>
       </notes>
       <segment>
         <source>Valkey</source>
@@ -69830,7 +69830,7 @@
     </unit>
     <unit id="system.keys.caption">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:98</note>
+        <note category="location">src/app/features/system/system-status.ts:99</note>
       </notes>
       <segment>
         <source>Key IDs and sealed values</source>
@@ -69838,7 +69838,7 @@
     </unit>
     <unit id="system.keys.col.id">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:102</note>
+        <note category="location">src/app/features/system/system-status.ts:103</note>
       </notes>
       <segment>
         <source>Key ID</source>
@@ -69846,7 +69846,7 @@
     </unit>
     <unit id="system.keys.col.sealed">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:103</note>
+        <note category="location">src/app/features/system/system-status.ts:104</note>
       </notes>
       <segment>
         <source>Sealed values</source>
@@ -69854,7 +69854,7 @@
     </unit>
     <unit id="system.keys.col.canary-by">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:104</note>
+        <note category="location">src/app/features/system/system-status.ts:105</note>
       </notes>
       <segment>
         <source>Canary (reported by <ph id="0" equiv="replica" disp="by"/>)</source>
@@ -69862,7 +69862,7 @@
     </unit>
     <unit id="system.keys.col.status">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:105</note>
+        <note category="location">src/app/features/system/system-status.ts:106</note>
       </notes>
       <segment>
         <source>Status</source>
@@ -69870,7 +69870,7 @@
     </unit>
     <unit id="system.keys.replicas.caption">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:108</note>
+        <note category="location">src/app/features/system/system-status.ts:109</note>
       </notes>
       <segment>
         <source>Key rings of the live replicas</source>
@@ -69878,7 +69878,7 @@
     </unit>
     <unit id="system.keys.replicas.role">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:111</note>
+        <note category="location">src/app/features/system/system-status.ts:112</note>
       </notes>
       <segment>
         <source>Role</source>
@@ -69886,7 +69886,7 @@
     </unit>
     <unit id="system.keys.replicas.ring">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:113</note>
+        <note category="location">src/app/features/system/system-status.ts:114</note>
       </notes>
       <segment>
         <source>Key IDs held</source>
@@ -69894,7 +69894,7 @@
     </unit>
     <unit id="system.replicas.caption">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:118</note>
+        <note category="location">src/app/features/system/system-status.ts:119</note>
       </notes>
       <segment>
         <source>Replicas of the role <ph id="0" equiv="role" disp="role"/></source>
@@ -69902,7 +69902,7 @@
     </unit>
     <unit id="system.replicas.caption-pool">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:119</note>
+        <note category="location">src/app/features/system/system-status.ts:120</note>
       </notes>
       <segment>
         <source>Replicas of the pool <ph id="0" equiv="pool" disp="pool"/> of the role <ph id="1" equiv="role" disp="role"/></source>
@@ -69910,7 +69910,7 @@
     </unit>
     <unit id="system.reencrypt.started">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:253</note>
+        <note category="location">src/app/features/system/system-status.ts:254</note>
       </notes>
       <segment>
         <source>Re-encryption started.</source>
@@ -69918,7 +69918,7 @@
     </unit>
     <unit id="system.reencrypt.failed">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:256</note>
+        <note category="location">src/app/features/system/system-status.ts:257</note>
       </notes>
       <segment>
         <source>Re-encryption could not be started.</source>
@@ -69926,7 +69926,7 @@
     </unit>
     <unit id="jobs.cancel.failed">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:278</note>
+        <note category="location">src/app/features/system/system-status.ts:279</note>
       </notes>
       <segment>
         <source>The job could not be cancelled.</source>
@@ -69934,7 +69934,7 @@
     </unit>
     <unit id="system.jobs.caption">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:284</note>
+        <note category="location">src/app/features/system/system-status.ts:285</note>
       </notes>
       <segment>
         <source>Recent jobs</source>
@@ -69942,7 +69942,7 @@
     </unit>
     <unit id="system.reencrypt.progress">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:285</note>
+        <note category="location">src/app/features/system/system-status.ts:286</note>
       </notes>
       <segment>
         <source>Re-encryption</source>
@@ -69950,7 +69950,7 @@
     </unit>
     <unit id="system.check.objectStore">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:291</note>
+        <note category="location">src/app/features/system/system-status.ts:292</note>
       </notes>
       <segment>
         <source>Object store: blob requests on this replica fail with a retryable 503; everything else keeps working.</source>
@@ -69958,7 +69958,7 @@
     </unit>
     <unit id="system.check.valkey">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:293</note>
+        <note category="location">src/app/features/system/system-status.ts:294</note>
       </notes>
       <segment>
         <source>Valkey: no request fails, but remote fetches are collapsed per replica only, the negative cache is per replica, rate limits fall back to per-replica shares, and changes arrive through the change-log poll.</source>
@@ -69966,7 +69966,7 @@
     </unit>
     <unit id="system.check.vulnScannerTrivy">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:295</note>
+        <note category="location">src/app/features/system/system-status.ts:296</note>
       </notes>
       <segment>
         <source>Image scanning: the Trivy scanner of this replica cannot analyse images (its analyser is missing or does not run, its certificate did not load, or its working directory is not writable), so new images get no vulnerability results until it works again.</source>
@@ -69974,7 +69974,7 @@
     </unit>
     <unit id="system.check.vulnScannerGrype">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:297</note>
+        <note category="location">src/app/features/system/system-status.ts:298</note>
       </notes>
       <segment>
         <source>Image scanning: the Grype scanner of this replica cannot analyse images (its analyser is missing or does not run, its certificate did not load, or its working directory is not writable), so new images get no vulnerability results until it works again.</source>
@@ -69982,7 +69982,7 @@
     </unit>
     <unit id="system.check.malwareScannerClamav">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:299</note>
+        <note category="location">src/app/features/system/system-status.ts:300</note>
       </notes>
       <segment>
         <source>Malware scan: this worker has no ClamAV scanner to call (malware.scanner.url is empty), so new artifacts stay unchecked.</source>
@@ -69990,7 +69990,7 @@
     </unit>
     <unit id="system.check.malwareUpdaterFreshclam">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:301</note>
+        <note category="location">src/app/features/system/system-status.ts:302</note>
       </notes>
       <segment>
         <source>Malware signatures: this worker has no updater to fetch them from (malware.updater.url is empty), so no signature database is imported.</source>
@@ -70252,7 +70252,7 @@
     <unit id="token-table.empty">
       <notes>
         <note category="location">src/app/features/tokens/token-admin.ts:83</note>
-        <note category="location">src/app/shared/access/token-table.ts:207</note>
+        <note category="location">src/app/shared/access/token-table.ts:213</note>
       </notes>
       <segment>
         <source>No token matches.</source>
@@ -78866,7 +78866,7 @@
     </unit>
     <unit id="token-table.scope.grants">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:25</note>
+        <note category="location">src/app/shared/access/token-table.ts:29</note>
       </notes>
       <segment>
         <source>Repository grants: <ph id="0" equiv="count" disp="grants.length"/></source>
@@ -78874,15 +78874,15 @@
     </unit>
     <unit id="token-table.scope.system">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:29</note>
+        <note category="location">src/app/shared/access/token-table.ts:34</note>
       </notes>
       <segment>
-        <source>system: <ph id="0" equiv="list" disp="system.join(&apos;, &apos;)"/></source>
+        <source>system: <ph id="0" equiv="list" disp="list"/></source>
       </segment>
     </unit>
     <unit id="token-table.name.upload">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:45</note>
+        <note category="location">src/app/shared/access/token-table.ts:49</note>
       </notes>
       <segment>
         <source>Upload from the screen</source>
@@ -78890,7 +78890,7 @@
     </unit>
     <unit id="token-table.name.npm-web-login">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:47</note>
+        <note category="location">src/app/shared/access/token-table.ts:51</note>
       </notes>
       <segment>
         <source>npm login on <ph id="0" equiv="time" disp="at"/></source>
@@ -78898,7 +78898,7 @@
     </unit>
     <unit id="token-table.name.device-login">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:49</note>
+        <note category="location">src/app/shared/access/token-table.ts:53</note>
       </notes>
       <segment>
         <source>Command-line login on <ph id="0" equiv="time" disp="at"/></source>
@@ -78906,7 +78906,7 @@
     </unit>
     <unit id="token-table.name.terraform-login">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:51</note>
+        <note category="location">src/app/shared/access/token-table.ts:55</note>
       </notes>
       <segment>
         <source>Terraform login on <ph id="0" equiv="time" disp="at"/></source>
@@ -78914,7 +78914,7 @@
     </unit>
     <unit id="tokens.list.loading">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:84,85</note>
+        <note category="location">src/app/shared/access/token-table.ts:88,89</note>
       </notes>
       <segment>
         <source>Loading the tokens.</source>
@@ -78922,7 +78922,7 @@
     </unit>
     <unit id="token-table.admin-inactive">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:121,123</note>
+        <note category="location">src/app/shared/access/token-table.ts:127,129</note>
       </notes>
       <segment>
         <source>Administrator rights inactive: the owner is no administrator now</source>
@@ -78930,7 +78930,7 @@
     </unit>
     <unit id="token-table.unknown-endpoints">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:129,131</note>
+        <note category="location">src/app/shared/access/token-table.ts:135,137</note>
       </notes>
       <segment>
         <source>Bound to an endpoint that is not configured:</source>
@@ -78938,7 +78938,7 @@
     </unit>
     <unit id="token-table.check">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:167,168</note>
+        <note category="location">src/app/shared/access/token-table.ts:173,174</note>
       </notes>
       <segment>
         <source>Check access</source>
@@ -78946,7 +78946,7 @@
     </unit>
     <unit id="token-table.explain">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:173,174</note>
+        <note category="location">src/app/shared/access/token-table.ts:179,180</note>
       </notes>
       <segment>
         <source>Explain</source>
@@ -78954,7 +78954,7 @@
     </unit>
     <unit id="token-table.rotate">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:179,180</note>
+        <note category="location">src/app/shared/access/token-table.ts:185,186</note>
       </notes>
       <segment>
         <source>Rotate</source>
@@ -78962,7 +78962,7 @@
     </unit>
     <unit id="token-table.caption">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:228</note>
+        <note category="location">src/app/shared/access/token-table.ts:234</note>
       </notes>
       <segment>
         <source>Tokens</source>
@@ -78970,7 +78970,7 @@
     </unit>
     <unit id="token-table.rotate-tip">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:229</note>
+        <note category="location">src/app/shared/access/token-table.ts:235</note>
       </notes>
       <segment>
         <source>Rotate: a new value now, the old one ends after the overlap you choose</source>
@@ -78978,7 +78978,7 @@
     </unit>
     <unit id="token-table.select">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:239</note>
+        <note category="location">src/app/shared/access/token-table.ts:245</note>
       </notes>
       <segment>
         <source>Select</source>
@@ -78986,7 +78986,7 @@
     </unit>
     <unit id="token-table.token">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:241</note>
+        <note category="location">src/app/shared/access/token-table.ts:247</note>
       </notes>
       <segment>
         <source>Token</source>
@@ -78994,7 +78994,7 @@
     </unit>
     <unit id="token-table.owner">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:242</note>
+        <note category="location">src/app/shared/access/token-table.ts:248</note>
       </notes>
       <segment>
         <source>Owner</source>
@@ -79002,7 +79002,7 @@
     </unit>
     <unit id="token-table.help.scope">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:246</note>
+        <note category="location">src/app/shared/access/token-table.ts:252</note>
       </notes>
       <segment>
         <source>What the token may do: all permissions of its owner, or only the listed repository grants.</source>
@@ -79010,7 +79010,7 @@
     </unit>
     <unit id="token-table.help.last-used">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:253</note>
+        <note category="location">src/app/shared/access/token-table.ts:259</note>
       </notes>
       <segment>
         <source>The last time the token authenticated a request. Not every use is recorded immediately.</source>
@@ -79018,7 +79018,7 @@
     </unit>
     <unit id="token-table.created">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:258</note>
+        <note category="location">src/app/shared/access/token-table.ts:264</note>
       </notes>
       <segment>
         <source>Created</source>
@@ -79026,7 +79026,7 @@
     </unit>
     <unit id="token-table.select-one">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:292</note>
+        <note category="location">src/app/shared/access/token-table.ts:301</note>
       </notes>
       <segment>
         <source>Select <ph id="0" equiv="description" disp="description"/></source>

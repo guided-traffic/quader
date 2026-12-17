@@ -4,8 +4,9 @@ import { PermissionPolicy, PolicyApi } from '../../api/authz-api';
 import { SessionStore } from '../../core/session-store';
 import { PagedResource } from '../../shared/paged-resource';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
+import { IdList } from '../../shared/ui/id-list';
 import { RowDescription } from '../../shared/ui/row-description';
-import { actionSummary, principalSummary } from '../permissions/policy-list';
+import { policyActions, principalSummary } from '../permissions/policy-list';
 import { ProjectNeeds, createState } from './project-access';
 
 /**
@@ -15,7 +16,7 @@ import { ProjectNeeds, createState } from './project-access';
  */
 @Component({
   selector: 'quader-project-policies',
-  imports: [RouterLink, DataTable, ProjectNeeds, RowDescription],
+  imports: [RouterLink, DataTable, IdList, ProjectNeeds, RowDescription],
   template: `
     <!-- A delegated manager changes the entries of its policies: "read only" would be wrong for it (R-AUTHZ-025). -->
     @if (!delegate()) {
@@ -55,7 +56,12 @@ import { ProjectNeeds, createState } from './project-access';
           </th>
           <td><quader-row-description [text]="p.description" [of]="p.name" /></td>
           <td>{{ principalSummary(p) }}</td>
-          <td translate="no">{{ actionSummary(p) }}</td>
+          <td translate="no">
+            @let actions = policyActions(p);
+            @if (actions.length > 0) {
+              <quader-id-list [ids]="actions" />
+            }
+          </td>
         </tr>
       }
     </quader-data-table>
@@ -86,7 +92,7 @@ export class ProjectPolicies {
       !this.session.has('policies:read') && !this.session.isOwnerOf(this.project()) && this.session.managesPolicy(this.project()),
   );
   protected readonly principalSummary = principalSummary;
-  protected readonly actionSummary = actionSummary;
+  protected readonly policyActions = policyActions;
   protected readonly caption = $localize`:@@project-policies.caption:Permission policies of the project`;
   protected readonly columns: readonly TableColumn[] = [
     { id: 'name', label: $localize`:@@project-policies.col.name:Name` },

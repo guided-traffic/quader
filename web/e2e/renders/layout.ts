@@ -531,15 +531,17 @@ export function layoutFindings(): LayoutFinding[] {
     return !!t && getComputedStyle(t).display !== 'table';
   };
   // In a block of a stacked list an identifier longer than its field's column of values cannot stand on one line, and breaks there
-  // (Q-UI-1050): an image's media type of 45 characters at 390 px. Measured, not named: one that would fit and broke is a finding.
+  // (Q-UI-1050): an image's media type of 45 characters at 390 px. Measured, not named: one that would fit and broke is a finding. An
+  // item of a list of identifiers (`.id-item`, Q-UI-2348) is measured against its cell's column of values.
   const widerThanItsField = (el: Element): boolean => {
-    if (!el.matches('td') || !stackedTable(el)) return false;
-    const before = getComputedStyle(el, '::before');
+    const cell = el.matches('td') ? el : el.matches('.id-item') ? el.closest('td') : null;
+    if (!cell || !stackedTable(cell)) return false;
+    const before = getComputedStyle(cell, '::before');
     const name =
       before.content !== 'none' && before.display !== 'inline' ? parseFloat(before.width) || 0 : 0;
-    const cs = getComputedStyle(el);
+    const cs = getComputedStyle(cell);
     const room =
-      el.getBoundingClientRect().width -
+      cell.getBoundingClientRect().width -
       parseFloat(cs.paddingLeft) -
       parseFloat(cs.paddingRight) -
       name;
@@ -556,9 +558,11 @@ export function layoutFindings(): LayoutFinding[] {
     ],
     ['header', 'table.data thead th:not(.wrap-label)'],
     ['time', 'time'],
+    // A cell that holds a list of identifiers (`<quader-id-list>`, Q-UI-2348) wraps between its items: each item is measured, not
+    // the cell, in a cell that wraps (`td.wrap`, a policy's actions) too.
     [
       'identifier',
-      'td[translate="no"]:not(.wrap), th[scope="row"][translate="no"]:not(.wrap-name)',
+      'td[translate="no"]:not(.wrap):not(:has(.id-item)), th[scope="row"][translate="no"]:not(.wrap-name), table.data .id-item',
     ],
     // A number and its unit stay on one line; the label of a column of figures is no number. A header that may wrap (`th.wrap-label`:
     // every sortable header, and one declared `wrap`, Q-UI-1666) is measured by broken-word for a word broken inside itself,

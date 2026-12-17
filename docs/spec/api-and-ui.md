@@ -10380,6 +10380,15 @@ the cell's second line (the signatures' **Signed**
 with "signer not trusted", Q-UI-1076). A list of facts (`dl.facts`) puts each term above its value below 36 rem of content, so a
 value has the whole line and breaks inside itself only where it is longer than that line (Q-UI-1077).
 
+A list of identifiers in a list's cell (an endpoint's surface, a policy's repositories and actions, a delegation's IDs and actions, a
+token's system capabilities, a replica's key IDs) wraps between its items and never inside one: each item with the comma after it is one
+piece (`<quader-id-list>`), so no line starts with a comma; on a card an item breaks inside itself only where it is longer than its
+field's column of values, and in a table the column is at least as wide as its widest item. As one text the whole list was one
+identifier, so "ui, api, ci_exchange, packages," / "files" on the endpoints' card at 1,100 px was an identifier in two lines
+([Q-UI-2348](#q-ui-2348--a-list-of-identifiers-in-a-cell-is-one-piece-per-item),
+[Q-UI-2349](#q-ui-2349--the-lists-of-identifiers-that-take-the-pieces-and-those-that-stay-text),
+[Q-UI-2350](#q-ui-2350--a-tables-column-of-a-list-of-identifiers-holds-its-widest-item)).
+
 A heading wraps between its words, after a hyphen, or at a soft hyphen, where the browser draws the hyphen; never between two letters
 of a word (the German heading of the authentication settings read "Authentifizierungseinstellung" / "en" at 390 px). A German word
 longer than 20 letters carries a soft hyphen at a joint of its compound, so that no run of letters is longer, and breaks there with a
@@ -10399,6 +10408,13 @@ Acceptance criteria:
 - Fixtures (`layout-checks.spec.ts`, three engines): a malware find's "· found 1 hour ago" wrapped to the start of a line is found; the
   same on one line, the place and the time a line each, and a wrapped line of facts whose first dots the clip hides pass. The web lint
   refuses a separator drawn by CSS in any other way (`separator-rule.mjs`, tested by `lint-rules.test.mjs`).
+- Fixtures (`layout-checks.spec.ts`, three engines, the app's stylesheet): a list of identifiers on a card of 358 px wraps between its
+  items, each on one line, an item longer than its field breaks, and one squeezed with room is found (`R-UI-171 a list of identifiers on a
+  card wraps …`); in a table's column that wraps at its least width every item keeps its line (`R-UI-171 a table's column of a list of
+  identifiers …`). Unit tests: each item carries its comma (`id-list.spec.ts`); a token's system capabilities follow its grants as
+  such a list (`R-UI-171 R-UI-029 a token's system capabilities …`, `profile.spec.ts`); a policy's first three repositories and its
+  actions are such lists, the rest counted after them (`R-UI-171 R-UI-027 a policy's repositories and actions …`,
+  `policy-list-table.spec.ts`).
 - Fixture (`layout-checks.spec.ts`, three engines): a token's hint in a stacked row at 390 px beside the German actions stays one line,
   cut at its edge, with no finding; as a value of running text it breaks (`R-UI-171 a token's hint narrower than its room stays one line,
   cut with an ellipsis at its edge; as a value of running text it breaks`).
@@ -43261,6 +43277,62 @@ system repository out (Q-UI-901), so ClamAV's guide said that the reader could u
 
 **Choice:** (a). `scanner-trivy` answers no client in any state and stays out of the guides and without Set up client.
 **Applied in the spec:** R-UI-190, R-UI-193, R-UI-098; Q-UI-2341 amended.
+
+### Q-UI-2348 · A list of identifiers in a cell is one piece per item
+
+Status: **Decided by the development agent on 2026-12-17** (package UI-7) — it stands until the owner objects. Built:
+[id-list.ts](../../web/src/app/shared/ui/id-list.ts), `.id-item` of [_list-screens.scss](../../web/src/styles/_list-screens.scss), the
+check `broken` of [layout.ts](../../web/e2e/renders/layout.ts).
+
+Context: an endpoint's surface was the text "ui, api, ci_exchange, packages, files" in a cell marked `translate="no"`, which R-UI-171 keeps
+on one line as one identifier. On a card (R-UI-174) the cell wraps where the field's column ends: at 1,100 px the list wrapped after
+"packages,", and the check `broken` found an identifier in two lines. Nothing kept an item whole: a key with a hyphen ("web/generic-local")
+could break at it, in a card and in a table's column that wraps.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The list is `<quader-id-list>`: each item with its comma an inline box, apart by a space; the check measures each item, not the cell (chosen) | The list wraps between its items, an item never breaks while it fits, no line starts with a comma; one component and one rule of the list styles for every list | A screen passes an array, not a joined text |
+| (b) The check takes a cell of commas for a list | No change of a screen | An item still breaks at its hyphen; the check guesses from the text |
+| (c) The data table splits a cell's text at its commas | No change of a screen | The table rewrites text Angular owns; a comma inside a value splits it |
+
+**Choice:** (a). An item longer than its field's column of values breaks inside itself where it must, as a value of running text does
+(Q-UI-1213). **Applied in the spec:** R-UI-171, R-EP-017.
+
+### Q-UI-2349 · The lists of identifiers that take the pieces, and those that stay text
+
+Status: **Decided by the development agent on 2026-12-17** (package UI-7) — it stands until the owner objects. Built: the screens below.
+
+Context: Q-UI-2348 gives a list of identifiers its pieces. A list's cell holds a joined list in more places, and not every one is a list
+of identifiers.
+
+| List | Cell | Form |
+|---|---|---|
+| Endpoints | Surface | Pieces |
+| Permission policies, a project's policies | Repositories (the first three, then "and 2 more"), Actions | Pieces |
+| A CI issuer's delegations | The IDs of a pin, Actions | Pieces |
+| Tokens (a person's, the admin area's) | Scope: the system capabilities after the grants | Pieces |
+| System, Key IDs per replica | Key IDs, the IDs a replica lacks | Pieces |
+| Endpoints | Hosts | Text, cut with an ellipsis, the whole list the title (R-UI-173) |
+| The claim tester | Expected and actual values | Text in a cell that wraps: a value may be a pattern of any length, no identifier |
+| Repository reach, a holder's actions | Actions as words | Text: words without hyphens, which wrap between them already |
+
+**Choice:** pieces for every list of identifiers in a list's cell; the rest stay text, for the reasons in the table. **Applied in the
+spec:** R-UI-171.
+
+### Q-UI-2350 · A table's column of a list of identifiers holds its widest item
+
+Status: **Decided by the development agent on 2026-12-17** (package UI-7) — it stands until the owner objects. Built: `.id-item` of
+[_list-screens.scss](../../web/src/styles/_list-screens.scss).
+
+Context: in a table a column that wraps takes its least width from its longest word (Q-UI-563); a policy's repository "web/generic-local"
+broke at its hyphen there. A column that never wraps (an endpoint's surface) keeps its whole list on one line.
+
+| Option | For | Against |
+|---|---|---|
+| (a) An item keeps its line in a table: a column that wraps is at least as wide as its widest item (chosen) | An item is read whole wherever it stands | A list with a long key stacks a little earlier |
+| (b) An item may break at its hyphens in a table, whole on a card only | The table stays a table longer | The same key whole on a card and broken in the table |
+
+**Choice:** (a). The list's least width still decides when the rows stack (Q-UI-680). **Applied in the spec:** R-UI-171.
 
 ### Q-API-600 · The signing keys and the index state carry Alpine's RSA keys and directories
 

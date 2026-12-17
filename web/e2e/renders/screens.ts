@@ -6732,7 +6732,8 @@ export const screens: readonly Screen[] = [
     tables: 'quader-limit-rules quader-data-table',
     de: true,
   },
-  { id: 'admin-endpoints', path: '/ui/admin/endpoints', kinds: admins },
+  // In German too: its card's names are wider, so the surface's list wraps in a narrower column of values (Q-UI-2348).
+  { id: 'admin-endpoints', path: '/ui/admin/endpoints', kinds: admins, de: true },
   // The endpoint every installation has (R-EP-001).
   { id: 'admin-endpoint', path: '/ui/admin/endpoints/default', kinds: admins, walk: endpointWithoutPageLinks },
   { id: 'admin-endpoint-menu', path: '/ui/admin/endpoints/default', kinds: ['admin'], walk: rowMenuOpen },

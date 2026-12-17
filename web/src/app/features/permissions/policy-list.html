@@ -67,8 +67,19 @@
         }
       </td>
       <td>{{ principalSummary(p) }}</td>
-      <td class="wrap" translate="no">{{ repositorySummary(p) }}</td>
-      <td class="wrap" translate="no">{{ actionSummary(p) }}</td>
+      <!-- Lists of identifiers wrap between their items, never inside one (Q-UI-2348). -->
+      <td class="wrap" translate="no">
+        @let repos = repositoryList(p);
+        @if (repos.ids.length > 0) {
+          {{ repos.before }}<quader-id-list [ids]="repos.ids" />{{ repos.after }}
+        }
+      </td>
+      <td class="wrap" translate="no">
+        @let actions = policyActions(p);
+        @if (actions.length > 0) {
+          <quader-id-list [ids]="actions" />
+        }
+      </td>
     </tr>
   }
 </quader-data-table>

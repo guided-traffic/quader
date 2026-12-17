@@ -164,7 +164,9 @@ side bar (**Tokens**). The description is one sentence, the header's `descriptio
   [Q-UI-1064](../spec/api-and-ui.md#q-ui-1064--an-age-and-its-badge-are-one-value-that-never-breaks));
   a column whose values wrap (a name, a description, a project, a scope) declares its least, and those share the rest by their
   content. Only a list with one wrapping column lets it `prefer`. A row's header that is an identifier carries `translate="no"`
-  and stays on one line; a value longer than any column (a UUID) is cut on one line with its whole value as its `title`. A hash is
+  and stays on one line; a value longer than any column (a UUID) is cut on one line with its whole value as its `title`. A list of
+  identifiers in a cell (a surface, a policy's actions) is `<quader-id-list [ids]>`, never a joined text: it wraps between its items,
+  each whole ([Q-UI-2348](../spec/api-and-ui.md#q-ui-2348--a-list-of-identifiers-in-a-cell-is-one-piece-per-item)). A hash is
   never a column, a row's name or a heading ([R-UI-283](../spec/api-and-ui.md#r-ui-283--a-hash-is-a-detail)): it opens whole from
   the row's `<quader-hash-details>`. The rest of this item holds where it does not contradict this.
 - **The list's budget is its columns' widths** ([Q-UI-308](../spec/api-and-ui.md#q-ui-308--every-list-takes-its-layout-from-the-data-table-a-column-budget-a-least-width-for-its-name-one-alignment-stacked-rows)). A column of `<quader-data-table>` declares its least width
