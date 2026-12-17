@@ -112,6 +112,16 @@ func remoteConformance(fx *formattest.Fixture) {
 		KeptArtifact: kitFile(kitKept),
 		NoHeld: "a remote's indexes are its upstream's, a shard named by the hash of its records: a version the upstream dropped stays " +
 			"served by its file while the remote holds it, and no index lists it (formats/conda.md H-4106)",
+		// The classic index under rules is the remote's build (R-CONDA-018): the twin holds what the remote stored of its upstream, and
+		// builds when the request asks for it, as the job does.
+		Seed: func(h *formattest.Host) error {
+			t := twinOf(h)
+			for p, b := range up.Docs {
+				t.storeDocument(h.Ref().ID, p, b)
+			}
+			t.buildsFor(h)
+			return nil
+		},
 	}
 	terms := &formattest.ContentRemote{
 		URL: kitUpstream,

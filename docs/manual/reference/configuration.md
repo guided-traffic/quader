@@ -386,6 +386,17 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 
 </details>
 
+## `conda`
+
+<details>
+<summary>1 key</summary>
+
+| Key and variable | Type and default | Description |
+|---|---|---|
+| `conda.virtual_index_interval` `QUADER_CONDA_VIRTUAL_INDEX_INTERVAL` | duration, 10s to 1h; default `1m` | Least time between two builds of the classic index (repodata.json) of one subdir of a virtual Conda repository or of a remote with delivery rules; the old build is served until the next one is stored. |
+
+</details>
+
 ## `config_as_code`
 
 <details>

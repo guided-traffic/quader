@@ -10,8 +10,8 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/conda/rows"
 )
 
-// Store is the format's data port (Q-ARCH-193): the tables conda_records, conda_shards and conda_index_revisions, implemented by
-// internal/formatdata/conda and bound by the composition root. The hooks write through it in the item's transaction; the publish and
+// Store is the format's data port (Q-ARCH-193): the tables conda_records, conda_shards, conda_index_revisions and conda_builds,
+// implemented by internal/formatdata/conda and bound by the composition root. The hooks write through it in the item's transaction; the publish and
 // the indexes read through it. Where a method takes a transaction, a nil one reads in a transaction of its own.
 type Store interface {
 	// Record reads the record of a file in any state; found is false for a path that holds no package file.
@@ -62,6 +62,26 @@ type Store interface {
 	// (R-CONDA-016, the shadowing check).
 	RemoteIndexes(ctx context.Context, repoID int64) ([]rows.StoredDocument, error)
 	OpenDocument(ctx context.Context, d rows.StoredDocument) (io.ReadCloser, error)
+
+	// The built classic index (R-CONDA-018, build.go) and the reindex (R-REPO-016).
+
+	// Build reads the build of a subdir; found is false for a subdir never built. Its Doc is read with OpenDocument. BuildSubdirs lists
+	// the subdirs a repository has a build of, built or failed.
+	Build(ctx context.Context, repoID int64, subdir string) (b rows.Build, found bool, err error)
+	BuildSubdirs(ctx context.Context, repoID int64) ([]string, error)
+	// PutBuild stores what write writes as the build of b's subdir with b's fingerprint and members; the build it replaces is released.
+	PutBuild(ctx context.Context, b rows.Build, write func(io.Writer) error) error
+	// FailBuild records that the build of a subdir failed for the state the fingerprint names; a build stored before stays.
+	FailBuild(ctx context.Context, repoID int64, subdir, fingerprint, reason string) error
+	// RequestBuild asks for the build of a subdir (the job conda-index), after the delay that keeps conda.virtual_index_interval since
+	// the subdir's last build.
+	RequestBuild(ctx context.Context, repoID int64, subdir string) error
+	// ClaimsFingerprint names the claims of every Conda repository: a change of one changes which member a name is taken from.
+	ClaimsFingerprint(ctx context.Context) (string, error)
+	// IndexedNames lists every name a local repository's live records or current shards list, by subdir and name: what its reindex
+	// writes the shard of again. Update runs fn in a transaction of its own.
+	IndexedNames(ctx context.Context, repoID int64) ([]rows.IndexedName, error)
+	Update(ctx context.Context, fn func(tx formats.Tx) error) error
 }
 
 // portOf asserts the data port a hook or a handler was handed.

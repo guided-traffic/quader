@@ -11071,11 +11071,11 @@ export interface paths {
          * @description The newest job of the kind that rebuilds the repository's derived metadata (R-REPO-016), whatever its state, or `null` when
          *     none is kept: the job a reindex started on another screen, by another administrator or through this API runs as, with its
          *     progress and, once it ended, its result. A screen that offers the reindex reads it again while it is seen, so a reindex
-         *     started elsewhere shows in place (R-UI-213, Q-NUGET-183). For a Debian repository the kind is that of every index build,
-         *     also the automatic ones. `triggeredBy` and `replica` are given only to a caller who holds `settings:read` or started the
+         *     started elsewhere shows in place (R-UI-213, Q-NUGET-183). For a Debian or a Conda repository the kind is that of every index
+         *     build, also the automatic ones. `triggeredBy` and `replica` are given only to a caller who holds `settings:read` or started the
          *     job, as `GET /api/v1/system/jobs/{id}` gives the job only to those. It is refused where the `POST` is: `400 not_applicable`
-         *     for a remote repository and for a virtual one of a format other than Debian, `405 not_applicable` for a format without a
-         *     reindex. Needs `manage` on the repository.
+         *     for a remote repository and for a virtual one of a format other than Debian and Conda, `405 not_applicable` for a format
+         *     without a reindex. Needs `manage` on the repository.
          */
         get: operations["getRepositoryReindex"];
         put?: never;
@@ -11094,7 +11094,9 @@ export interface paths {
          *     repository rebuilds the rows of its modules from the stored archives' paths, then of every provider version whose stored files
          *     prove it (the stored `SHA256SUMS` is what the zips' digests render and its signature verifies under a key of the repository), and
          *     adds the signature of a key that signs now where it is missing; its result counts `read`, `written`, `skipped`, `providersRead`,
-         *     `providersWritten` and `providersSkipped` (R-TF-011, Q-TF-57). A
+         *     `providersWritten` and `providersSkipped` (R-TF-011, Q-TF-57). A local Conda repository writes every name's shard again from
+         *     its rows under a new revision; a virtual Conda repository builds the classic index of every subdir it holds a build of again
+         *     from its members' stored indexes (R-CONDA-018, Q-REPO-668). A
          *     reindex while an automatic build waits upgrades that job to a full build and answers `202` with it; a reindex
          *     that meets a waiting or running reindex answers `409 reindex_running` naming the job. A remote repository serves the
          *     upstream's index and a virtual one of another format merges its members at each request, so both answer
@@ -52484,7 +52486,7 @@ export interface operations {
                     "application/json": components["schemas"]["RepositoryReindex"];
                 };
             };
-            /** @description The repository has no index of its own to rebuild (`not_applicable`): it is remote, or virtual of a format other than Debian. */
+            /** @description The repository has no index of its own to rebuild (`not_applicable`): it is remote, or virtual of a format other than Debian and Conda. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -52538,7 +52540,7 @@ export interface operations {
                     "application/json": components["schemas"]["JobReferenceEnvelope"];
                 };
             };
-            /** @description The repository has no index of its own to rebuild (`not_applicable`): it is remote, or virtual of a format other than Debian; or the request cannot be read or has a body that asks for something (`malformed_request`, `invalid_header`). */
+            /** @description The repository has no index of its own to rebuild (`not_applicable`): it is remote, or virtual of a format other than Debian and Conda; or the request cannot be read or has a body that asks for something (`malformed_request`, `invalid_header`). */
             400: {
                 headers: {
                     [name: string]: unknown;

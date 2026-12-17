@@ -69,9 +69,10 @@ func (e *tenv) at(t *testing.T) *tenv {
 	return &c
 }
 
-// newEnv makes the installation. Its one replica starts after the members joined and reads them in its first snapshot; the local member
-// holds nothing yet: the test publishes through the virtual repository.
-func newEnv(t *testing.T) *tenv {
+// newEnv makes the installation. Its one replica starts after the members joined and after seed wrote what else the test needs (a
+// delivery rule), and reads them in its first snapshot; the local member holds nothing yet: the test publishes through the virtual
+// repository.
+func newEnv(t *testing.T, seed ...func(st *testenv.Stack)) *tenv {
 	t.Helper()
 	ss, err := stubkit.NewSelfSigned("condavirtual", condastub.LoopbackHosts()...)
 	if err != nil {
@@ -107,6 +108,9 @@ func newEnv(t *testing.T) *tenv {
 	e.st.Policy("conda-readers", []string{"read"}, []string{local, remote, all}, dave)
 	e.st.Policy("conda-deployers", []string{"read", "deploy"}, []string{local, all}, dave)
 	e.dave = e.st.Token(dave, scope.Default())
+	for _, f := range seed {
+		f(e.st)
+	}
 	e.r = e.st.Start(t, testenv.ReplicaOptions{Name: "all-1", Role: "all", DialOverride: run.DialOverride()})
 	return e
 }
@@ -136,6 +140,11 @@ func remoteConfig(t *testing.T, url string) string {
 // send is a client's request below a repository's URL with the token as Basic credentials, as conda's .netrc sends them.
 func (e *tenv) send(method, repo, p, token string, body []byte) testenv.Answer {
 	e.t.Helper()
+	return e.do(method, repo, p, token, body, nil)
+}
+
+func (e *tenv) do(method, repo, p, token string, body []byte, header http.Header) testenv.Answer {
+	e.t.Helper()
 	var rd io.Reader
 	if body != nil {
 		rd = bytes.NewReader(body)
@@ -147,6 +156,9 @@ func (e *tenv) send(method, repo, p, token string, body []byte) testenv.Answer {
 	}
 	req.Host = testenv.DefaultHost
 	req.Header.Set("Authorization", "Basic "+base64.StdEncoding.EncodeToString([]byte("ci:"+token)))
+	for k, v := range header {
+		req.Header[k] = v
+	}
 	c := &http.Client{Timeout: 10 * time.Second}
 	if strings.HasPrefix(origin, "https:") {
 		c.Transport = &http.Transport{TLSClientConfig: testenv.TLSConfig(e.t)}
@@ -158,6 +170,12 @@ func (e *tenv) send(method, repo, p, token string, body []byte) testenv.Answer {
 	defer res.Body.Close()
 	b, _ := io.ReadAll(res.Body)
 	return testenv.Answer{Status: res.StatusCode, Header: res.Header, Body: b}
+}
+
+// sendHeader is the administrator's GET of a path below a repository with one header more.
+func (e *tenv) sendHeader(repo, p, name, value string) testenv.Answer {
+	e.t.Helper()
+	return e.do(http.MethodGet, repo, p, e.admin, nil, http.Header{name: []string{value}})
 }
 
 // get is the administrator's GET of a path below a repository.

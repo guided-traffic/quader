@@ -330,11 +330,10 @@ func (f *Format) serveMemberFile(ctx context.Context, rq *formats.Request, w htt
 }
 
 // handleVirtualRepodata is GET and HEAD of `<subdir>/repodata.json` and `.json.zst` of a virtual repository (R-CONDA-017, R-CONDA-018):
-// the members' classic indexes merged while the answer is sent, each record kept from the member its name is chosen from and shown to the
-// caller as that member's indexes show it, a remote member's under its delivery rules (repodata.Merge). Nothing is kept: the merge reads
-// every member's classic index twice per request until the built index replaces it (package CONDA-9, H-4122). A caller who reads every
-// member whole gets a validator of the choice; any other caller none, as its index is made for it. A platform subdir no member lists a
-// name in is 404.
+// the build of the members' classic indexes (handlers_built.go), each record kept from the member its name is chosen from and, for a
+// caller whose read depends on the name, shown as that member's indexes show it. A request whose members are not the build's, or that a
+// member was left out of, gets the members' indexes merged while the answer is sent (H-4130); a caller who reads every member whole then
+// gets a validator of the choice, any other caller none, as its index is made for it. A platform subdir no member lists a name in is 404.
 func (f *Format) handleVirtualRepodata(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	cp, ok := parsePath(rq.Path.Path)
 	if !ok {
@@ -350,6 +349,20 @@ func (f *Format) handleVirtualRepodata(ctx context.Context, rq *formats.Request,
 	show, err := v.show(ctx, rq)
 	if err != nil {
 		return err
+	}
+	b, ok, err := f.virtualBuilt(ctx, rq, v)
+	if err != nil {
+		return err
+	}
+	if ok {
+		var keep func(condapkg.FileName) bool
+		if show != nil {
+			keep = func(fn condapkg.FileName) bool {
+				p, ok := v.c.picks[fn.Name]
+				return ok && show(p.member, fn.Name)
+			}
+		}
+		return serveBuild(ctx, rq, w, b, cp, keep)
 	}
 	zst := cp.kind == kindRepodataZst
 	etag := ""
@@ -378,13 +391,35 @@ func (f *Format) handleVirtualRepodata(ctx context.Context, rq *formats.Request,
 	return writeMerged(ctx, w, cp.subdir, members, zst)
 }
 
-// classicMembers are the members of the merge of the view's subdir: each member's classic index of it and what it keeps, the records of
-// the names chosen from it that the caller sees and, of a remote, that its rules deliver.
+// classicMembers are the members of the request's merge of the view's subdir: a remote member's classic index read through its engine.
 func (v *vview) classicMembers(ctx context.Context, rq *formats.Request, show func(int, string) bool) ([]repodata.Member, error) {
 	st, err := hostPort(rq.Host)
 	if err != nil {
 		return nil, err
 	}
+	return v.mergeMembers(ctx, st, show, func(m *vmember) (func(context.Context) (io.ReadCloser, error), error) {
+		var doc *formats.RemoteDocument
+		var zst bool
+		var err error
+		if m.failure == nil { // a member that failed is left out of the merge, as of the shard index
+			doc, zst, err = classicDoc(ctx, m.mrq, v.subdir, false)
+		}
+		if err := noFill(err); err != nil {
+			return nil, err
+		}
+		if doc == nil || doc.Status.Negative || doc.Open == nil {
+			return nil, nil
+		}
+		return func(ctx context.Context) (io.ReadCloser, error) { return openDoc(ctx, doc, zst) }, nil
+	})
+}
+
+// mergeMembers are the members of the merge of the view's subdir, the request's and the build's: each member's classic index of it (a
+// local's rendered from its rows, a remote's as remote opens it) and what it keeps, the records of the names chosen from it that show lets
+// pass (nil: every name) and, of a remote, that its rules deliver.
+func (v *vview) mergeMembers(ctx context.Context, st Store, show func(int, string) bool,
+	remote func(m *vmember) (func(context.Context) (io.ReadCloser, error), error),
+) ([]repodata.Member, error) {
 	out := make([]repodata.Member, len(v.ms))
 	for i, m := range v.ms {
 		set := m.set
@@ -393,25 +428,20 @@ func (v *vview) classicMembers(ctx context.Context, rq *formats.Request, show fu
 			return ok && p.member == i && p.inSub && (show == nil || show(i, fn.Name)) &&
 				(set == nil || set.Decide(fn.Name, fn.Version).Delivered)
 		}
-		switch {
-		case m.local():
-			// Rendered once for both of the merge's reads; a platform subdir the member lists nothing in is no index.
-			r, err := renderRepodata(ctx, st, m.pm.Member.ID, v.subdir, nil)
-			if err != nil {
+		if !m.local() {
+			var err error
+			if out[i].Open, err = remote(m); err != nil {
 				return nil, err
 			}
-			if r.found {
-				out[i].Open = func(context.Context) (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(r.body)), nil }
-			}
-		case m.failure != nil:
-		default:
-			doc, zst, err := classicDoc(ctx, m.mrq, v.subdir, false)
-			if err := noFill(err); err != nil {
-				return nil, err
-			}
-			if doc != nil && !doc.Status.Negative && doc.Open != nil {
-				out[i].Open = func(ctx context.Context) (io.ReadCloser, error) { return openDoc(ctx, doc, zst) }
-			}
+			continue
+		}
+		// Rendered once for both of the merge's reads; a platform subdir the member lists nothing in is no index.
+		r, err := renderRepodata(ctx, st, m.pm.Member.ID, v.subdir, nil)
+		if err != nil {
+			return nil, err
+		}
+		if r.found {
+			out[i].Open = func(context.Context) (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(r.body)), nil }
 		}
 	}
 	return out, nil

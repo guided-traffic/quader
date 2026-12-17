@@ -32,7 +32,7 @@ import (
 //	choose      ─▶ per name the first member that holds it in the subdir or noarch and is not kept away from it
 //	shard index ─▶ each name its chosen member lists in the subdir, with that member's shard's hash; 404 unless every member has shards
 //	shard <hex> ─▶ from the member whose shard of a chosen name has the hash          file ─▶ from the member the name is chosen from
-//	classic     ─▶ the members' classic indexes merged while they are sent, each record kept from the name's member (H-4122)
+//	classic     ─▶ the build of the members' classic indexes, each record kept from the name's member (build.go, handlers_built.go)
 //
 // An upload goes to the deploy target, which the dispatcher redirects it to (R-CONDA-019, R-REPO-021).
 
@@ -101,6 +101,10 @@ type vmember struct {
 	sub, arch vheld
 	// failure is what left a remote member out (R-REPO-020): it holds nothing in the choice, which is then partial and kept for no one.
 	failure error
+	// classic is a remote member's stored classic index of the subdir as the build reads it (build.go), classicZst whether it is the
+	// .zst; nil for a request, which reads it through the member's engine.
+	classic    *formats.RemoteDocument
+	classicZst bool
 }
 
 // local reports whether the member is a local repository.
@@ -355,6 +359,14 @@ func (f *Format) choose(ctx context.Context, rq *formats.Request, v *vview, key 
 	if err != nil {
 		return nil, err
 	}
+	return choice(ctx, st, v, key, func(ctx context.Context, m *vmember, name string) (bool, error) {
+		return rq.Host.Resolver().KeepsAway(ctx, rq, m.pm.Member, name)
+	})
+}
+
+// choice is the choice of the view's subdir with keeps as the claims, pin rules and patterns in effect (Resolver.KeepsAway): the
+// request's, and the build's (build.go) with the repository model's.
+func choice(ctx context.Context, st Store, v *vview, key string, keeps func(ctx context.Context, m *vmember, name string) (bool, error)) (*vchoice, error) {
 	c := &vchoice{key: key, shards: true}
 	parts := make([]vpart, len(v.ms))
 	for i, m := range v.ms {
@@ -373,7 +385,7 @@ func (f *Format) choose(ctx context.Context, rq *formats.Request, v *vview, key 
 		if a, ok := asked[k]; ok {
 			return a, nil
 		}
-		a, err := rq.Host.Resolver().KeepsAway(ctx, rq, v.ms[i].pm.Member, name)
+		a, err := keeps(ctx, v.ms[i], name)
 		if err != nil {
 			return false, err
 		}
@@ -381,6 +393,7 @@ func (f *Format) choose(ctx context.Context, rq *formats.Request, v *vview, key 
 		c.decisions = append(c.decisions, decision{member: i, name: name, away: a})
 		return a, nil
 	}
+	var err error
 	if c.picks, err = pick(parts, away); err != nil {
 		return nil, err
 	}

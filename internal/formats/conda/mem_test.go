@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -31,6 +32,12 @@ type twin struct {
 	docs map[int64][]twinDoc
 	// now is the clock of a revision; the zero func is time.Now.
 	now func() time.Time
+	// builds are the built classic indexes by repository and subdir, their bytes by hash in blobs; requested counts the requests of a
+	// build, and onRequest, when set, runs the build a request asks for.
+	builds    map[string]rows.Build
+	blobs     map[[32]byte][]byte
+	requested int
+	onRequest func(repoID int64, subdir string) error
 }
 
 type twinDoc struct {
@@ -139,13 +146,18 @@ func (t *twin) NameRecords(_ context.Context, _ formats.Tx, repoID int64, subdir
 func (t *twin) RaiseRevision(_ context.Context, _ formats.Tx, repoID int64) (rows.Revision, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	r := rows.Revision{Revision: t.revs[repoID].Revision + 1, ChangedAt: t.clock()}
+	t.revs[repoID] = r
+	return r, nil
+}
+
+// clock is the twin's time: now, or t.now.
+func (t *twin) clock() time.Time {
 	now := time.Now
 	if t.now != nil {
 		now = t.now
 	}
-	r := rows.Revision{Revision: t.revs[repoID].Revision + 1, ChangedAt: now().UTC().Truncate(time.Microsecond)}
-	t.revs[repoID] = r
-	return r, nil
+	return now().UTC().Truncate(time.Microsecond)
 }
 
 func (t *twin) Revision(_ context.Context, repoID int64) (rows.Revision, error) {
@@ -298,6 +310,9 @@ func (t *twin) RemoteIndexes(_ context.Context, repoID int64) ([]rows.StoredDocu
 func (t *twin) OpenDocument(_ context.Context, d rows.StoredDocument) (io.ReadCloser, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	if b, ok := t.blobs[d.SHA256]; ok {
+		return io.NopCloser(bytes.NewReader(b)), nil
+	}
 	for _, ds := range t.docs {
 		for _, x := range ds {
 			if x.SHA256 == d.SHA256 {
@@ -316,6 +331,126 @@ func (t *twin) storeDocument(repoID int64, path string, body []byte) {
 		t.docs = map[int64][]twinDoc{}
 	}
 	t.docs[repoID] = append(t.docs[repoID], twinDoc{StoredDocument: rows.StoredDocument{Path: path, SHA256: sha256.Sum256(body), Size: int64(len(body))}, body: body})
+}
+
+func buildKey(repoID int64, subdir string) string { return fmt.Sprintf("%d/%s", repoID, subdir) }
+
+func (t *twin) Build(_ context.Context, repoID int64, subdir string) (rows.Build, bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	b, ok := t.builds[buildKey(repoID, subdir)]
+	return b, ok, nil
+}
+
+func (t *twin) BuildSubdirs(_ context.Context, repoID int64) ([]string, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var out []string
+	for _, b := range t.builds {
+		if b.RepoID == repoID {
+			out = append(out, b.Subdir)
+		}
+	}
+	slices.Sort(out)
+	return out, nil
+}
+
+func (t *twin) PutBuild(_ context.Context, b rows.Build, write func(io.Writer) error) error {
+	var buf bytes.Buffer
+	if err := write(&buf); err != nil {
+		return err
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.builds == nil {
+		t.builds, t.blobs = map[string]rows.Build{}, map[[32]byte][]byte{}
+	}
+	sum := sha256.Sum256(buf.Bytes())
+	t.blobs[sum] = buf.Bytes()
+	b.Doc = rows.StoredDocument{Path: b.Subdir + "/" + FileRepodataZst, SHA256: sum, Size: int64(buf.Len())}
+	b.BuiltAt, b.Failed, b.Failure = t.clock(), "", ""
+	t.builds[buildKey(b.RepoID, b.Subdir)] = b
+	return nil
+}
+
+func (t *twin) FailBuild(_ context.Context, repoID int64, subdir, fingerprint, reason string) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.builds == nil {
+		t.builds, t.blobs = map[string]rows.Build{}, map[[32]byte][]byte{}
+	}
+	b := t.builds[buildKey(repoID, subdir)]
+	b.RepoID, b.Subdir, b.Failed, b.Failure = repoID, subdir, fingerprint, reason
+	t.builds[buildKey(repoID, subdir)] = b
+	return nil
+}
+
+func (t *twin) RequestBuild(_ context.Context, repoID int64, subdir string) error {
+	t.mu.Lock()
+	t.requested++
+	run := t.onRequest
+	t.mu.Unlock()
+	if run == nil {
+		return nil
+	}
+	return run(repoID, subdir)
+}
+
+func (t *twin) ClaimsFingerprint(context.Context) (string, error) { return "", nil }
+
+func (t *twin) IndexedNames(_ context.Context, repoID int64) ([]rows.IndexedName, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	seen := map[rows.IndexedName]bool{}
+	for _, id := range t.order {
+		if r := t.records[id]; r.RepoID == repoID && r.State == rows.StateLive {
+			seen[rows.IndexedName{Subdir: r.Subdir, Name: r.Name}] = true
+		}
+	}
+	for _, s := range t.shards {
+		if s.RepoID == repoID && s.replacedAt.IsZero() {
+			seen[rows.IndexedName{Subdir: s.Subdir, Name: s.Name}] = true
+		}
+	}
+	out := make([]rows.IndexedName, 0, len(seen))
+	for n := range seen {
+		out = append(out, n)
+	}
+	slices.SortFunc(out, func(a, b rows.IndexedName) int { return strings.Compare(a.Subdir+"/"+a.Name, b.Subdir+"/"+b.Name) })
+	return out, nil
+}
+
+func (t *twin) Update(_ context.Context, fn func(tx formats.Tx) error) error { return fn(nil) }
+
+// buildsFor makes the twin build what a request of the Host asks for at once, as the job conda-index would: the Host's repository, a
+// remote under its rules or a virtual repository over the Host's members, read without a claim.
+func (t *twin) buildsFor(h *formattest.Host) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.onRequest = func(repoID int64, subdir string) error {
+		return RunIndex(context.Background(), t, hostSource{h}, repoID, []string{subdir}, false, 0)
+	}
+}
+
+// hostSource is the repository model of a Host for a build.
+type hostSource struct{ h *formattest.Host }
+
+func (s hostSource) BuildRepository(_ context.Context, id int64, subdir string) (BuildRepo, bool, error) {
+	repo := s.h.Repo()
+	if id != s.h.Ref().ID {
+		return BuildRepo{}, false, nil
+	}
+	out := BuildRepo{Ref: s.h.Ref(), Version: repo.Version, Rules: repo.Delivery(), Admitted: true}
+	if repo.Class != formats.Virtual || subdir == "" {
+		return out, true, nil
+	}
+	out.Rules = nil
+	for _, m := range repo.Members() {
+		id, _ := strconv.ParseInt(m.ID, 10, 64)
+		ref := formats.RepoRef{ID: id, Name: m.Name, Class: m.Class, Format: formats.ID(m.Format)}
+		out.Members = append(out.Members, BuildMember{Ref: ref, Version: m.Version, Rules: m.Delivery()})
+	}
+	return out, true, nil
 }
 
 // proceedResolver lets every first version through the shadowing check.

@@ -991,6 +991,19 @@ type ClusterEpoch struct {
 	ChangedAt pgtype.Timestamptz
 }
 
+type CondaBuild struct {
+	ID                pgtype.Int8
+	RepoID            int64
+	Subdir            string
+	Fingerprint       string
+	Members           []int64
+	BlobSha256        []byte
+	Size              int64
+	BuiltAt           pgtype.Timestamptz
+	FailedFingerprint string
+	Failure           string
+}
+
 type CondaIndexRevision struct {
 	RepoID    int64
 	Revision  int64

@@ -52,7 +52,11 @@ type BlobReader interface {
 }
 
 // Store implements the data port of the format.
-type Store struct{ o Options }
+type Store struct {
+	o Options
+	// b is what the built classic index needs (BindBuilds).
+	b Builds
+}
 
 // New creates the store.
 func New(o Options) (*Store, error) {

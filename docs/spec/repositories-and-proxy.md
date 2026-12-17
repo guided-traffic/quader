@@ -1110,7 +1110,7 @@ Priority: **P1** · Covers: REPO-009, API-041, OPS-070
 |---|---|
 | Request | `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/reindex`, no body (`{}` is taken as none) |
 | Success | 202 with a job reference |
-| Errors | 400 `not_applicable` for a remote repository and for a virtual one other than Debian's; 400 `malformed_request` at the member's pointer for a body that asks for anything, such as `{"dryRun": true}` ([api-and-ui.md](api-and-ui.md) [Q-API-580](api-and-ui.md#q-api-580--a-reindex-refuses-a-body-that-asks-for-anything)); 404; 405 `not_applicable` for a format without a reindex; 409 `reindex_running` naming the queued or running job; 503 in read-only maintenance |
+| Errors | 400 `not_applicable` for a remote repository and for a virtual one other than Debian's and Conda's; 400 `malformed_request` at the member's pointer for a body that asks for anything, such as `{"dryRun": true}` ([api-and-ui.md](api-and-ui.md) [Q-API-580](api-and-ui.md#q-api-580--a-reindex-refuses-a-body-that-asks-for-anything)); 404; 405 `not_applicable` for a format without a reindex; 409 `reindex_running` naming the queued or running job; 503 in read-only maintenance |
 | Permission | `manage` on the repository (an administrator's `content:bypass` holds it everywhere) |
 
 What a reindex does, by format and class ([Q-REPO-603](#q-repo-603--r-ops-022-is-merged-into-r-repo-016-and-only-a-repository-with-an-index-of-its-own-is-reindexed)):
@@ -1122,7 +1122,9 @@ What a reindex does, by format and class ([Q-REPO-603](#q-repo-603--r-ops-022-is
 | local Ansible Galaxy (`ansible-reindex`) | 202 | rereads the archives and rewrites the row of every stored version ([formats/ansible.md](formats/ansible.md) R-ANS-012, Q-ANS-26, Q-ANS-32) |
 | local Terraform (`terraform-reindex`) | 202 | writes the rows of every stored module archive again from its path and its item ([formats/terraform.md](formats/terraform.md) R-TF-011) |
 | local or virtual Debian (`deb-index`, the kind of every index build) | 202 | every suite, from the rows; a virtual repository merges its members again ([formats/debian.md](formats/debian.md) R-DEB-026) |
-| any remote | 400 | nothing: its index is the upstream's |
+| local Conda (`conda-index`) | 202 | writes every name's shard again from the rows, under a new revision ([formats/conda.md](formats/conda.md) R-CONDA-018, [Q-REPO-668](#q-repo-668--a-conda-repository-is-reindexed-by-the-job-that-builds-its-classic-index)) |
+| virtual Conda (`conda-index`, the kind of every build of its classic index) | 202 | every subdir it holds a build of, from its members' stored indexes (R-CONDA-018) |
+| any remote | 400 | nothing: its index is the upstream's; a Conda remote with delivery rules builds its classic index by itself (R-CONDA-018) |
 | a virtual one of another format | 400 | nothing: it merges its members at each request (R-REPO-020) |
 | a local one of another format | 405 | nothing: its metadata is rendered from rows at each request (R-ARCH-012) |
 
@@ -1133,7 +1135,7 @@ What a reindex does, by format and class ([Q-REPO-603](#q-repo-603--r-ops-022-is
   were dropped when it was merged here: a reindex steps through the repository with a checkpoint and is cheap enough to run whole, the
   formats that store files already reread them (R-OPS-022's `deep`), and a dry run would do the same work as the run.
 - A reindex is a job of [architecture.md](architecture.md) R-ARCH-016 on the key `index:<repository id>`, with progress and a result
-  of its format's own. For a format with a job-built index (the exception of R-ARCH-012; the Debian format) it is a `coalesce` enqueue
+  of its format's own. For a format with a job-built index (the exception of R-ARCH-012; the Debian and the Conda format) it is a `coalesce` enqueue
   of the build's own kind with arguments that mark it a full reindex ([Q-ARCH-384](architecture.md#q-arch-384--a-coalesce-enqueue-adjusts-the-waiting-job-an-earlier-run-time-moves-it-a-merge-of-arguments-upgrades-it)):
   a reindex while an automatic rebuild waits upgrades that job to a full reindex and moves it to now, and the answer is `202` with
   that job; a reindex while one runs automatically waits as the one job behind it. Only a reindex that meets a waiting or running
@@ -1142,7 +1144,7 @@ What a reindex does, by format and class ([Q-REPO-603](#q-repo-603--r-ops-022-is
   previous metadata until the rebuilt metadata commits.
 - The request is recorded as the job (its target is the repository and its creator the caller); there is no audit event of its own.
 - `GET` on the same path answers `200` with `{"job": …}`, the newest job of the format's reindex kind for the repository whatever its
-  state (for Debian the kind of every index build, also the automatic ones), or `{"job": null}` when none is kept. It needs `manage`
+  state (for Debian and Conda the kind of every index build, also the automatic ones), or `{"job": null}` when none is kept. It needs `manage`
   on the repository and answers `400` and `405` as the `POST` does. `triggeredBy` and `replica` are given only to a caller who holds
   `settings:read` or started the job, the readers of `GET /api/v1/system/jobs/{id}` (R-API-015). A screen that offers the reindex
   reads it while it is seen, so a reindex started elsewhere shows in place ([api-and-ui.md](api-and-ui.md) R-UI-213,
@@ -1150,10 +1152,11 @@ What a reindex does, by format and class ([Q-REPO-603](#q-repo-603--r-ops-022-is
   Debian one.
 
 Built: [reindex.go](../../internal/api/v1/reindex.go) (`reindexerOf` decides the class and the format; `VirtualIndexer` marks
-Debian's; `asksNothing` refuses a body), the formats' data ports named in the table. Tests:
+Debian's and Conda's; `asksNothing` refuses a body), the formats' data ports named in the table. Tests:
 `TestR_REPO_016_OnlyARepositoryWithAnIndexOfItsOwnIsReindexed` ([reindex_test.go](../../internal/api/v1/reindex_test.go), every answer
 validated against the document), `TestR_REPO_016_AReindexRefusesABodyThatAsksForAnything` (the same file), the formats' reindexes in
-their integration areas (`npm`, `nuget`, `ansiblelocal`, `terraformlocal`, `repokeys`, `debvirtual`).
+their integration areas (`npm`, `nuget`, `ansiblelocal`, `terraformlocal`, `repokeys`, `debvirtual`), and Conda's in the unit
+tests of [build_test.go](../../internal/formats/conda/build_test.go).
 
 Acceptance criteria:
 
@@ -14401,6 +14404,25 @@ a 404 of another spelling says nothing, so Cargo marked no crate with `-` or `_`
 | (c) The format reads its own rows at the 404 | No contract change | The hook is pure by its contract; a read in the engine's transaction for every 404 |
 
 **Choice:** (a). A stored document whose entry the cache cleanup removed counts as never stored. **Applied in the spec:** R-REPO-079.
+
+### Q-REPO-668 · A Conda repository is reindexed by the job that builds its classic index
+
+Status: **Decided by the development agent** on 2026-12-17 (package CONDA-9) — selected from the options below; it stands until the owner
+objects. Built: `Reindex` and `IndexesVirtual` of [build.go](../../internal/formatdata/conda/build.go), `RunIndex` of
+[build.go](../../internal/formats/conda/build.go). Tests: `TestR_CONDA_018_TheBuildMakesTheChoiceOfTheVirtualRepository`,
+`TestR_CONDA_018_AReindexWritesALocalRepositorysShardsAgain` (unit).
+
+Context: a virtual Conda repository keeps a built classic index per subdir ([formats/conda.md](formats/conda.md) R-CONDA-018), and a
+local one keeps its shards as stored documents written at each publish (R-CONDA-010). Both are an index of the repository's own, which
+R-REPO-016 reindexes ([Q-REPO-603](#q-repo-603--r-ops-022-is-merged-into-r-repo-016-and-only-a-repository-with-an-index-of-its-own-is-reindexed)).
+
+| Option | For | Against |
+|---|---|---|
+| (a) One job kind, `conda-index` on `index:<repository id>`: a local repository's reindex writes every shard again, a virtual one's builds every subdir again; a reindex is a coalesce enqueue that upgrades a waiting build (chosen) | Debian's frame of R-REPO-016 as it stands: one key, so a reindex and an automatic build never run at once; `GET` reads the newest build | A second exception to "a virtual repository answers `400`" |
+| (b) A virtual Conda repository answers `400`; only the local one is reindexed | The exception stays Debian's alone | A wrong build stays until a member changes or the interval passes; nothing rebuilds it at once |
+| (c) A kind of its own for the local reindex beside `conda-index` | Its own name in the job list | Two kinds on one key for one format; `GET` would have to read both |
+
+**Choice:** (a). A remote Conda repository keeps `400`: its own build under delivery rules follows its upstream by itself.
 
 ## What this does not cover
 

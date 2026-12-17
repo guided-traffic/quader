@@ -108,6 +108,7 @@ func (a *App) wireFormatPorts(ctx context.Context, in infra) (formatPortsArea, e
 	}
 	a.registerNuGetSymbolLag(ports)
 	a.bindNuGetNuspec(in, ports)
+	a.bindCondaBuilds(in, ports)
 	if a.sub.JobLoops {
 		if err := a.startRemoteCacheCleanup(in); err != nil {
 			return formatPortsArea{}, err
@@ -135,6 +136,7 @@ func (a *App) wireFormatPorts(ctx context.Context, in infra) (formatPortsArea, e
 		}
 		a.startNuGetSymbols(in, ports)
 		a.startHelmRemote(ports)
+		a.startCondaIndex(ports)
 		a.startSignatureFetch(in)
 	}
 	ociStore, _ := ports[ociformat.ID].(*ocidata.Store)
@@ -245,6 +247,7 @@ func (a *App) registerFormatJobs(r *jobs.Registry) {
 	nugetdata.RegisterReindexJob(r, a.nugetReindex.handler("NuGet reindex", runLate))
 	helmdata.RegisterIndexFillJob(r, a.helmIndexFill.handler("Helm remote index fill", runLate))
 	helmdata.RegisterDescribeJob(r, a.helmDescribe.handler("Helm describe", runLate))
+	r.RegisterKind(condadata.IndexJobKind, condadata.IndexJobSpec(a.condaIndex.handler("Conda index build", runLate)))
 	a.registerRemoteDescribeTask(r)
 	a.registerDownloadJobs(r)
 	a.registerCleanupJobs(r)

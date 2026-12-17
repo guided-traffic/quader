@@ -4,8 +4,8 @@ Status: the leaves (packages CONDA-4 and CONDA-5 of [conda-plan.md](../projektpl
 `local` (CONDA-6) and the read path of the class `remote` (CONDA-7) are built: the descriptor, the routes, the upload by `PUT` and through
 `/files/`, the record and the name's shard written at the commit, the shard index and the classic index rendered per request and filtered
 by the caller, delete and restore; a remote's indexes, shards and files, its delivery rules, catalogue and probe; the remote's presets,
-connection test, shadowing check and caller's filter (CONDA-8); the virtual class (CONDA-10). The built index (CONDA-9), the setup, the
-runtime and the dependencies (CONDA-11), the screens (CONDA-12) and the e2e set (CONDA-13) are not. The requirements are in
+connection test, shadowing check and caller's filter (CONDA-8); the virtual class (CONDA-10); the built classic index and the reindex
+(CONDA-9). The setup, the runtime and the dependencies (CONDA-11), the screens (CONDA-12) and the e2e set (CONDA-13) are not. The requirements are in
 [spec/formats/conda.md](../spec/formats/conda.md).
 
 ## The local class
@@ -53,9 +53,8 @@ The migration [00298_conda.sql](../../internal/meta/postgres/migrations/00298_co
 `conda_shards` and `conda_index_revisions` are named in `upstream_repository_purge`, which the migration recreates; `conda_records` goes
 with the items.
 
-**What CONDA-9 to CONDA-13 attach to.** `OnCommit` refuses a
-commit without an upload of the format, the seam of a remote's fill and of a copy (H-4102). The reindex of R-REPO-016 is a `Reindexer`
-on the data port that writes every name's shard again (H-4101). The setup snippets, `VersionLiner`, `DependencyRanges` and the runtime
+**What CONDA-11 to CONDA-13 attach to.** `OnCommit` refuses a
+commit without an upload of the format, the seam of a remote's fill and of a copy (H-4102). The setup snippets, `VersionLiner`, `DependencyRanges` and the runtime
 extractor are CONDA-11's; the screens' facts of `about.json` CONDA-12's.
 
 ## The remote class
@@ -82,7 +81,7 @@ flowchart LR
 | [remote.go](../../internal/formats/conda/remote.go) | The descriptor's remote rows; `UpstreamRequest` below the index's bases (`belowBase`), `PrepareFill` (a classic index with a `base_url` refused, H-4103), `Rewrite` of the bases, the gate, the index cache, a file's record from its shard or the classic index |
 | [remote_fill.go](../../internal/formats/conda/remote_fill.go) | `InspectFill`: a shard held to its hash and its one name (`holdShard`, Q-CONDA-42), a file to its record or marked `conda.unverified` (Q-CONDA-41); `commitFill` writes the record row |
 | [handlers_remote.go](../../internal/formats/conda/handlers_remote.go) | The five routes of a remote: the shard index, `repodata.json[.zst]` as stored or inflated while it is sent, a shard, a file (a `HEAD` is the probe), `terms.json`; for a package-scoped caller the shard index without the names it may not read (`filterIndex`, Q-CONDA-47) |
-| [delivery.go](../../internal/formats/conda/delivery.go) | Delivery rules: the filtered shard index and filtered shards in the rendition cache, the classic index filtered while it is sent (Q-CONDA-44, H-4105); a caller's shard by its owners' names (`shardReadable`, Q-CONDA-47) |
+| [delivery.go](../../internal/formats/conda/delivery.go) | Delivery rules: the filtered shard index and filtered shards in the rendition cache (Q-CONDA-44); the classic index under rules is the build (below); a caller's shard by its owners' names (`shardReadable`, Q-CONDA-47) |
 | [filter.go](../../internal/formats/conda/filter.go) | A caller's read of a channel's documents: `readAccess`, a local's `callerFilter` by the files it holds (Q-CONDA-37), a remote's `remoteFilter` by name (Q-CONDA-47) |
 | [presets.go](../../internal/formats/conda/presets.go) | The five presets, Anaconda's three with their terms (Q-CONDA-13, Q-CONDA-50, R-REPO-062) |
 | [probe_hint.go](../../internal/formats/conda/probe_hint.go) | The connection test's four hints (Q-CONDA-48) |
@@ -113,7 +112,46 @@ flowchart LR
 | File | Responsibility |
 |---|---|
 | [virtual.go](../../internal/formats/conda/virtual.go) | The class's descriptor rows and `VirtualAdapter` (`FirstMatch`, no core merge); the view of a subdir: the members in resolution order, a local's names from its rows, a remote's from the index it serves (else its classic index, and then no shard index); the key of the members' states; `pick`; the replica's `choiceCache` of 200,000 names, reused while the claims it asked answer the same (Q-CONDA-51) |
-| [handlers_virtual.go](../../internal/formats/conda/handlers_virtual.go) | The shard index (`404` when a member has none of the subdir), a shard by its hash from the name's member, a file from the name's member when the name's plan admits it, the classic index through `repodata.Merge` with the choice as `Keep` (Q-CONDA-52, H-4122); a caller's narrower read as the member's own indexes show it (`show`, Q-CONDA-53); `Quader-Resolved-From` |
+| [handlers_virtual.go](../../internal/formats/conda/handlers_virtual.go) | The shard index (`404` when a member has none of the subdir), a shard by its hash from the name's member, a file from the name's member when the name's plan admits it, the classic index from the build, merged per request only for a caller the build does not serve (Q-CONDA-57, H-4130); a caller's narrower read as the member's own indexes show it (`show`, Q-CONDA-53); `Quader-Resolved-From` |
+
+## The built classic index
+
+A virtual repository and a remote with delivery rules serve `repodata.json[.zst]` of a subdir from a build (R-CONDA-018): one job of the
+kind `conda-index` in the queue `index` on the key `index:<repository id>`, the subdirs it builds in its arguments (Q-CONDA-54). The build
+is a blob named by a row of `conda_builds` (transient for the backup, purged with a remote's caches, Q-CONDA-55). It makes the choice of
+the shard index with the same code (`choice`, `mergeMembers` of [virtual.go](../../internal/formats/conda/virtual.go) and
+[handlers_virtual.go](../../internal/formats/conda/handlers_virtual.go)) over the members' stored states, never a caller's (Q-CONDA-56).
+
+```mermaid
+sequenceDiagram
+  participant C as client
+  participant H as handlers_built.go
+  participant S as conda_builds
+  participant J as job conda-index
+  C->>H: GET linux-64/repodata.json.zst
+  H->>S: build of the subdir, its fingerprint
+  alt the same members' states
+    S-->>C: the build (ETag of its blob)
+  else stale, a build exists
+    H->>J: RequestBuild (after the interval)
+    S-->>C: the old build
+  else no build yet
+    H->>J: RequestBuild (now)
+    H->>S: poll every 250 ms, up to 50 s
+    S-->>C: the new build, or 503 with Retry-After
+  end
+  J->>S: RunIndex: pick, merge, store the blob and the row
+```
+
+| File | Responsibility |
+|---|---|
+| [build.go](../../internal/formats/conda/build.go) | `RunIndex`: per subdir the fingerprint of the members' states, the claims and the rules; a build only when it changed and the interval passed; a virtual's build through `choice` and `mergeMembers`, a remote's through `classicKeep`; a failure recorded with its fingerprint; a local's reindex writes every name's shard again under a new revision |
+| [handlers_built.go](../../internal/formats/conda/handlers_built.go) | `built`: the build when it has the request's states, the old one while a new one is asked for, the first request's wait (`503` with `Retry-After` after 50 s or at once on a recorded failure); `serveBuild` with its `ETag`, `304` and a caller's narrower read filtered while it is sent |
+| [build.go](../../internal/formatdata/conda/build.go) (formatdata) | The job's kind and spec (queue `index`, coalesce), `RequestBuild` (the delay from `built_at` and the interval, the subdirs merged into a waiting job), the blob and the row (`PutBuild`, `FailBuild`), `Reindex` and `IndexesVirtual` of R-REPO-016 (Q-REPO-668) |
+| [wire_conda_index.go](../../internal/app/wire_conda_index.go) | The job's handler, the data port's queue, blobs and interval (`conda.virtual_index_interval`, default 60 s), `BuildRepository`: a repository's rules, a virtual's direct members in resolution order and its claims |
+
+The migration [00305_conda_builds.sql](../../internal/meta/postgres/migrations/00305_conda_builds.sql) holds `conda_builds` and
+recreates `upstream_repository_purge` with it.
 
 ## The leaves
 
@@ -127,11 +165,12 @@ flowchart LR
 
 | Tier | Where | Seconds | Data |
 |---|---|---|---|
-| Unit and kit, the format | [internal/formats/conda](../../internal/formats/conda): the kit (`TestR_CONDA_001_R_CONDA_002_Conformance`, with the remote's checks) over an in-memory twin of the data port ([mem_test.go](../../internal/formats/conda/mem_test.go)), the indexes, a file once, the old shards, a remote's bases, checks and hand-off (`TestR_CONDA_012_*`, `TestR_CONDA_014_*`), a caller's filter over a remote's index, the hint, the shadowing check (`TestR_CONDA_015_*`, `TestR_CONDA_016_*`), a virtual's choice and its claims (`TestR_CONDA_017_*`), the probe through a virtual | about 1 | `condatest` packages of a few hundred bytes, the leaves' `.tar.bz2` fixture |
+| Unit and kit, the format | [internal/formats/conda](../../internal/formats/conda): the kit (`TestR_CONDA_001_R_CONDA_002_Conformance`, with the remote's checks) over an in-memory twin of the data port ([mem_test.go](../../internal/formats/conda/mem_test.go)), the indexes, a file once, the old shards, a remote's bases, checks and hand-off (`TestR_CONDA_012_*`, `TestR_CONDA_014_*`), a caller's filter over a remote's index, the hint, the shadowing check (`TestR_CONDA_015_*`, `TestR_CONDA_016_*`), a virtual's choice and its claims (`TestR_CONDA_017_*`), the probe through a virtual, the build's choice and a local's reindex (`TestR_CONDA_018_*` of [build_test.go](../../internal/formats/conda/build_test.go)) | about 4 | `condatest` packages of a few hundred bytes, the leaves' `.tar.bz2` fixture |
 | Unit, the stub | [test/condastub](../../test/condastub): `TestR_CONDA_012_TheCountingStubServesAChannel` | about 0.25 | three packages |
 | Integration | [test/integration/condalocal](../../test/integration/condalocal): the routes, the publish through the authentication and the grants, a file once, the index at once, an old shard, the caller's filter, delete and restore, Bearer and Basic | 4.6 and 10.8 in two local runs | `condatest` packages of 300 to 900 bytes |
 | Integration | [test/integration/condaremote](../../test/integration/condaremote): one fetch for two clients, the bases, a shard held to hash and name, `.zst` and plain, no `.zst`, no shards, revalidation, a tampered and an unlisted file, `terms.json`, the delivery rules, the purge of a restore, a caller who may read one name, the shadowing check | 4.4 to 6.7 in three local runs | eleven `condatest` packages of 600 to 900 bytes |
 | Integration | [test/integration/condavirtual](../../test/integration/condavirtual): a local and a remote of the stub under one virtual; uploads to the deploy target, a name from the local alone, a local `noarch` build keeping a remote's `linux-64` out, a claimed name served by no member, a shard and a file from the name's member, the classic index of the same choice, the shadowing check of a deployer's first publish | 4.0 and 4.6 in two local runs | nine `condatest` packages of 600 to 900 bytes |
+| Integration | [test/integration/condavirtual/build_test.go](../../test/integration/condavirtual/build_test.go): one build for two first requests and `304`, the old build while a member's change waits for the interval, the new build after it, a filtered remote's build | about 1.2 of the area's run | the area's packages and one of 700 bytes |
 
 Run an integration area with `make integration-run ARGS="./test/integration/condalocal/"` (or `condaremote`, `condavirtual`). The format has no e2e leg before CONDA-13;
 it is listed in [e2e-legs.sh](../../.github/scripts/e2e-legs.sh) as a format without one.

@@ -20,7 +20,8 @@ import (
 //	shard index  ─▶ a name the rules refuse whole is dropped; a name whose versions they decide has its shard fetched, its refused
 //	                records taken out and the rest written as a new shard, listed by its own hash; every other name keeps its upstream hash
 //	shard <hex>  ─▶ of a name refused whole: the refusal; the upstream shard of a filtered name: 404; a filtered shard: from the rendering
-//	classic      ─▶ the stored classic index filtered while it is sent (repodata.Merge with Keep), kept for no one (H-4105)
+//	classic      ─▶ the build of R-CONDA-018 (build.go), stored as a blob and served to every caller; a caller's narrower read
+//	                filters the build while it is sent
 //	file         ─▶ the engine's refusal before the upstream is asked (R-CUR-003)
 //
 // A remote without rules and a system read pay nothing: the stored index is served as stored (R-ARCH-027).
@@ -187,9 +188,9 @@ func classicKeep(set *rules.Set, filter nameFilter) func(condapkg.FileName) bool
 	return func(fn condapkg.FileName) bool { return filter(fn.Name) && set.Decide(fn.Name, fn.Version).Delivered }
 }
 
-// writeFilteredClassic writes the stored classic index doc filtered while it is sent (R-CONDA-015): the records keep lets pass, as the
-// upstream wrote them, compressed when zst. Nothing is kept: the stored index is read twice per request (repodata.Merge), which a built
-// index replaces for the rules (R-CONDA-018, H-4105); a caller's filter stays per request (H-4044).
+// writeFilteredClassic writes the stored classic index doc filtered while it is sent: the records keep lets pass, as the upstream wrote
+// them, compressed when zst. A remote without rules uses it for a caller's narrower read (H-4044); under rules the build of
+// R-CONDA-018 is what is filtered. Nothing is kept: the stored index is read twice per request (repodata.Merge).
 func writeFilteredClassic(ctx context.Context, w io.Writer, subdir string, doc *formats.RemoteDocument, storedZst, zst bool, keep func(condapkg.FileName) bool) error {
 	out := w
 	var zw io.WriteCloser

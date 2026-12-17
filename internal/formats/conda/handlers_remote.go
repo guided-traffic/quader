@@ -11,6 +11,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/conda/condapkg"
 	"github.com/guided-traffic/quader/internal/formats/conda/repodata"
 )
 
@@ -149,6 +150,7 @@ func filterIndex(body []byte, filter nameFilter) ([]byte, error) {
 // handleRemoteRepodata is GET and HEAD of `<subdir>/repodata.json` and `.json.zst` of a remote (R-CONDA-013, Q-CONDA-9): the upstream's
 // repodata.json.zst stored once, `.zst` served as stored and repodata.json decompressed while it is sent, never whole in memory. An
 // upstream without a .zst is asked for repodata.json, which is served as stored; its .zst is then 404. An upstream without either is 404.
+// Under delivery rules the remote's build is served (R-CONDA-018, handlers_built.go).
 func (f *Format) handleRemoteRepodata(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	cp, ok := parsePath(rq.Path.Path)
 	if !ok {
@@ -167,16 +169,22 @@ func (f *Format) handleRemoteRepodata(ctx context.Context, rq *formats.Request, 
 		return absent(cp.path(), doc)
 	}
 	cacheStatus(w, doc)
-	set := formats.Delivery(rq)
+	if set := formats.Delivery(rq); set != nil {
+		// Under rules the build is served (R-CONDA-018): the stored index filtered once per state, not per request.
+		b, err := remoteBuilt(ctx, rq, set, cp.subdir)
+		if err != nil {
+			return err
+		}
+		var keep func(condapkg.FileName) bool
+		if filter != nil {
+			keep = func(fn condapkg.FileName) bool { return filter(fn.Name) }
+		}
+		return serveBuild(ctx, rq, w, b, cp, keep)
+	}
 	inflate := storedZst && !wantZst
-	keep := classicKeep(set, filter)
+	keep := classicKeep(nil, filter)
 	form := ""
-	switch {
-	case keep != nil && wantZst:
-		form = "-zst" + set.Fingerprint()
-	case keep != nil:
-		form = "-json" + set.Fingerprint()
-	case inflate:
+	if inflate {
 		form = "-json"
 	}
 	etag := docETag(doc.Digest, form)

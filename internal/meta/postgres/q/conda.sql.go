@@ -11,6 +11,114 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const condaBuild = `-- name: CondaBuild :many
+SELECT fingerprint, members, blob_sha256, size, built_at, failed_fingerprint, failure
+FROM conda_builds
+WHERE repo_id = $1::bigint AND subdir = $2::text
+`
+
+type CondaBuildParams struct {
+	RepoID int64
+	Subdir string
+}
+
+type CondaBuildRow struct {
+	Fingerprint       string
+	Members           []int64
+	BlobSha256        []byte
+	Size              int64
+	BuiltAt           pgtype.Timestamptz
+	FailedFingerprint string
+	Failure           string
+}
+
+// The built classic index of a subdir (R-CONDA-018): no row for a subdir never built.
+func (q *Queries) CondaBuild(ctx context.Context, arg CondaBuildParams) ([]CondaBuildRow, error) {
+	rows, err := q.db.Query(ctx, condaBuild, arg.RepoID, arg.Subdir)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CondaBuildRow{}
+	for rows.Next() {
+		var i CondaBuildRow
+		if err := rows.Scan(
+			&i.Fingerprint,
+			&i.Members,
+			&i.BlobSha256,
+			&i.Size,
+			&i.BuiltAt,
+			&i.FailedFingerprint,
+			&i.Failure,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const condaBuildDelay = `-- name: CondaBuildDelay :one
+SELECT COALESCE(GREATEST(0, (EXTRACT(EPOCH FROM (built_at - now())) * 1000000)::bigint + $1::bigint), 0)::bigint
+FROM (SELECT max(built_at) AS built_at FROM conda_builds WHERE repo_id = $2::bigint AND subdir = $3::text) b
+`
+
+type CondaBuildDelayParams struct {
+	IntervalUs int64
+	RepoID     int64
+	Subdir     string
+}
+
+// How long a build of a subdir waits so that two builds are at least the interval apart (R-CONDA-018): zero for a subdir never built.
+func (q *Queries) CondaBuildDelay(ctx context.Context, arg CondaBuildDelayParams) (int64, error) {
+	row := q.db.QueryRow(ctx, condaBuildDelay, arg.IntervalUs, arg.RepoID, arg.Subdir)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const condaBuildSubdirs = `-- name: CondaBuildSubdirs :many
+SELECT subdir FROM conda_builds WHERE repo_id = $1::bigint ORDER BY subdir
+`
+
+// The subdirs a repository has a build of or a failed one: what its reindex builds again.
+func (q *Queries) CondaBuildSubdirs(ctx context.Context, repoID int64) ([]string, error) {
+	rows, err := q.db.Query(ctx, condaBuildSubdirs, repoID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var subdir string
+		if err := rows.Scan(&subdir); err != nil {
+			return nil, err
+		}
+		items = append(items, subdir)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const condaClaimsFingerprint = `-- name: CondaClaimsFingerprint :one
+SELECT COALESCE(md5(string_agg(id::text || ':' || claims_version::text, ',' ORDER BY id)), '')::text
+  FROM repositories WHERE format = 'conda'
+`
+
+// A digest of the claim revisions of the Conda repositories: a change of a claim changes which member a virtual repository takes a name
+// from (R-REPO-023, R-CONDA-017).
+func (q *Queries) CondaClaimsFingerprint(ctx context.Context) (string, error) {
+	row := q.db.QueryRow(ctx, condaClaimsFingerprint)
+	var column_1 string
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const condaClassicRecords = `-- name: CondaClassicRecords :many
 WITH rev AS (
     SELECT revision, changed_at FROM conda_index_revisions WHERE repo_id = $1::bigint
@@ -63,6 +171,30 @@ func (q *Queries) CondaClassicRecords(ctx context.Context, arg CondaClassicRecor
 	return items, nil
 }
 
+const condaFailBuild = `-- name: CondaFailBuild :exec
+INSERT INTO conda_builds (repo_id, subdir, failed_fingerprint, failure)
+VALUES ($1::bigint, $2::text, $3::text, left($4::text, 1024))
+ON CONFLICT (repo_id, subdir) DO UPDATE SET failed_fingerprint = EXCLUDED.failed_fingerprint, failure = EXCLUDED.failure
+`
+
+type CondaFailBuildParams struct {
+	RepoID      int64
+	Subdir      string
+	Fingerprint string
+	Failure     string
+}
+
+// Records that the build of a subdir failed for a state; the build stored before stays served.
+func (q *Queries) CondaFailBuild(ctx context.Context, arg CondaFailBuildParams) error {
+	_, err := q.db.Exec(ctx, condaFailBuild,
+		arg.RepoID,
+		arg.Subdir,
+		arg.Fingerprint,
+		arg.Failure,
+	)
+	return err
+}
+
 const condaFiles = `-- name: CondaFiles :one
 SELECT count(*) FILTER (WHERE state = 'live')::bigint AS live, count(*) FILTER (WHERE state = 'trashed')::bigint AS trashed
 FROM conda_records
@@ -86,6 +218,40 @@ func (q *Queries) CondaFiles(ctx context.Context, arg CondaFilesParams) (CondaFi
 	var i CondaFilesRow
 	err := row.Scan(&i.Live, &i.Trashed)
 	return i, err
+}
+
+const condaIndexedNames = `-- name: CondaIndexedNames :many
+SELECT subdir, name FROM conda_records WHERE repo_id = $1::bigint AND state = 'live'
+UNION
+SELECT subdir, name FROM conda_shards WHERE repo_id = $1::bigint AND replaced_at IS NULL
+ORDER BY subdir, name
+`
+
+type CondaIndexedNamesRow struct {
+	Subdir string
+	Name   string
+}
+
+// Every name a local repository lists or should list, by subdir: the names of its live records and of its current shards (R-REPO-016's
+// reindex of a local Conda repository, which writes each one's shard again).
+func (q *Queries) CondaIndexedNames(ctx context.Context, repoID int64) ([]CondaIndexedNamesRow, error) {
+	rows, err := q.db.Query(ctx, condaIndexedNames, repoID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CondaIndexedNamesRow{}
+	for rows.Next() {
+		var i CondaIndexedNamesRow
+		if err := rows.Scan(&i.Subdir, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const condaListing = `-- name: CondaListing :many
@@ -203,6 +369,37 @@ func (q *Queries) CondaPruneShards(ctx context.Context, arg CondaPruneShardsPara
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const condaPutBuild = `-- name: CondaPutBuild :exec
+INSERT INTO conda_builds (repo_id, subdir, fingerprint, members, blob_sha256, size, built_at)
+VALUES ($1::bigint, $2::text, $3::text, $4::bigint[],
+        $5::bytea, $6::bigint, now())
+ON CONFLICT (repo_id, subdir) DO UPDATE
+   SET fingerprint = EXCLUDED.fingerprint, members = EXCLUDED.members, blob_sha256 = EXCLUDED.blob_sha256, size = EXCLUDED.size,
+       built_at = EXCLUDED.built_at, failed_fingerprint = '', failure = ''
+`
+
+type CondaPutBuildParams struct {
+	RepoID      int64
+	Subdir      string
+	Fingerprint string
+	Members     []int64
+	BlobSha256  []byte
+	Size        int64
+}
+
+// Stores a build of a subdir: its blob, the state it was built from and the time; a failure recorded before is cleared.
+func (q *Queries) CondaPutBuild(ctx context.Context, arg CondaPutBuildParams) error {
+	_, err := q.db.Exec(ctx, condaPutBuild,
+		arg.RepoID,
+		arg.Subdir,
+		arg.Fingerprint,
+		arg.Members,
+		arg.BlobSha256,
+		arg.Size,
+	)
+	return err
 }
 
 const condaPutRecord = `-- name: CondaPutRecord :exec

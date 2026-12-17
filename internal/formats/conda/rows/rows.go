@@ -86,3 +86,23 @@ type StoredDocument struct {
 	SHA256 [32]byte
 	Size   int64
 }
+
+// Build is the built classic index of a subdir of a virtual repository or of a remote with delivery rules (R-CONDA-018): the stored
+// repodata.json.zst, the state of the members it was built from and when. Doc is the zero StoredDocument for a subdir whose first build
+// failed; Failed is the fingerprint of the state the last failed build was asked for, and Failure its reason.
+type Build struct {
+	RepoID      int64
+	Subdir      string
+	Fingerprint string
+	Members     []int64
+	Doc         StoredDocument
+	BuiltAt     time.Time
+	Failed      string
+	Failure     string
+}
+
+// Built reports whether the build holds an index.
+func (b Build) Built() bool { return b.Doc.Size > 0 }
+
+// IndexedName is a name of a local repository's subdir: one its records or its current shards list.
+type IndexedName struct{ Subdir, Name string }

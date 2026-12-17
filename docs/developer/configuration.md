@@ -386,6 +386,8 @@ ansible:
   max_archive_bytes: 1GiB          # default; 1MiB to 16GiB, the largest collection archive a publish or an upload through /files/ accepts (R-ANS-008, R-ANS-031)
   role_archive_max_bytes: 256MiB   # default; 1MiB to 4GiB, the largest role archive a remote fetches and keeps (R-ANS-020)
   import_task_keep: 720h           # default; 24h to 8760h, how long an import task stays readable (R-ANS-009)
+conda:
+  virtual_index_interval: 60s      # default; 10s to 1h, the least time between two builds of a subdir's classic index of a virtual Conda repository or a remote with delivery rules (R-CONDA-018)
 ui:
   readme:
     max_source_bytes: 512KiB         # default; 1KiB to 16MiB, a longer README is cut and flagged (R-UI-008)

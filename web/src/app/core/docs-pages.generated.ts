@@ -610,6 +610,7 @@ export interface DocPages {
     | 'ci'
     | 'cleanup'
     | 'cluster'
+    | 'conda'
     | 'config_as_code'
     | 'content_types'
     | 'database'

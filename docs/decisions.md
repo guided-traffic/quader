@@ -16629,10 +16629,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CONDA
 
-53 questions on [spec/formats/conda.md](spec/formats/conda.md).
+57 questions on [spec/formats/conda.md](spec/formats/conda.md).
 
 <details>
-<summary>Q-CONDA: 53 questions</summary>
+<summary>Q-CONDA: 57 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16689,6 +16689,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONDA-51](spec/formats/conda.md#q-conda-51--a-virtuals-choice-of-each-name-is-kept-in-the-replicas-memory-and-asked-again-of-the-claims) | A virtual's choice of each name is kept in the replica's memory and asked again of the claims | Decided by the development agent on 2026-12-17 (package CONDA-10) | (a) The choice (each name's member, the hashes, the rendered index) kept per replica in a bounded cache of 200,000 names under the members' states; every reuse asks again the claims the choice asked, and a changed answer makes the choice again | — |
 | [Q-CONDA-52](spec/formats/conda.md#q-conda-52--a-virtuals-classic-index-is-merged-at-the-request-until-the-built-index-replaces-it) | A virtual's classic index is merged at the request until the built index replaces it | Decided by the development agent on 2026-12-17 (package CONDA-10) | (a) The members' classic indexes streamed through R-CONDA-018's merge while the answer is sent, each record kept from the member R-CONDA-017 takes its name from, kept for no one | — |
 | [Q-CONDA-53](spec/formats/conda.md#q-conda-53--a-callers-narrower-read-hides-a-chosen-name-and-brings-no-other-members-in) | A caller's narrower read hides a chosen name and brings no other member's in | Decided by the development agent on 2026-12-17 (package CONDA-10) | (a) One choice for every caller; of the names chosen from a member, the caller sees those that member's indexes show it | — |
+| [Q-CONDA-54](spec/formats/conda.md#q-conda-54--one-job-per-repository-builds-the-subdirs-its-requests-named) | One job per repository builds the subdirs its requests named | Decided by the development agent on 2026-12-17 (package CONDA-9) | (a) The key `index:<repository id>`, the subdirs in the arguments; a request merges its subdir into the waiting job | — |
+| [Q-CONDA-55](spec/formats/conda.md#q-conda-55--a-build-is-a-blob-named-by-a-transient-row-not-an-item) | A build is a blob named by a transient row, not an item | Decided by the development agent on 2026-12-17 (package CONDA-9) | (a) A row of `conda_builds` per repository and subdir that names the blob, with the fingerprint and the members it was built from; transient, a restore builds again | — |
+| [Q-CONDA-56](spec/formats/conda.md#q-conda-56--the-build-reads-the-members-stored-states-never-a-callers) | The build reads the members' stored states, never a caller's | Decided by the development agent on 2026-12-17 (package CONDA-9) | (a) The request reads the remote members' indexes through their engines; the job reads what they stored (a local's rows, a remote's stored indexes), the members and claims of the repository model, and makes the choice with the request's code (`choice`, `part`, `pick`); one function names the state both read | — |
+| [Q-CONDA-57](spec/formats/conda.md#q-conda-57--the-build-serves-the-callers-of-its-members-any-other-request-is-merged) | The build serves the callers of its members; any other request is merged | Decided by the development agent on 2026-12-17 (package CONDA-9) | (a) A request whose members are the build's is served the build, filtered while it is sent for a caller whose read depends on the name; any other request (a member it may not read, a member left out, a read of Quader's own) gets the merge of the request | — |
 
 </details>
 
@@ -18746,10 +18750,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-338 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+339 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 338 questions</summary>
+<summary>Q-REPO: 339 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19091,6 +19095,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-659](spec/repositories-and-proxy.md#q-repo-659--a-formats-own-stage-of-the-upstream-test-reads-the-whole-answer-with-the-formats-settings) | A format's own stage of the upstream test reads the whole answer with the format's settings | Decided by the development agent on 2026-12-17 (package APK-4) | (a) A stage `signature` after Format, only for a format that declares a verifier: the one probe's body is read up to the format's bound, and the format judges it with its member of the saved document or the unsaved section | — |
 | [Q-REPO-660](spec/repositories-and-proxy.md#q-repo-660--the-shadowing-check-reads-every-spelling-of-the-package-document-the-format-names) | The shadowing check reads every spelling of the package document the format names | Decided by the development agent on 2026-12-17 (package CARGO-6) | (a) The format names further paths (`DocumentSpeller`); steps 1 and 2 read each, step 5 probes them in order until one is served | [ADR-701](#adr-701--the-format-contract-gains-the-spellings-of-a-package-document-the-deletion-of-a-stored-document-and-cargos-search-hint) |
 | [Q-REPO-661](spec/repositories-and-proxy.md#q-repo-661--a-stored-documents-404-is-asked-of-the-format-apart) | A stored document's 404 is asked of the format apart | Decided by the development agent on 2026-12-17 (package CARGO-6, by the owner's order of 2026-12-17 to close Cargo's gap of a crate with `-` or `_` deleted upstream) | (a) The engine hands its deletion hook `stored`; a format's optional `StoredDeletion` answers a stored document's 404, its `VersionLister` every other | [ADR-701](#adr-701--the-format-contract-gains-the-spellings-of-a-package-document-the-deletion-of-a-stored-document-and-cargos-search-hint) |
+| [Q-REPO-668](spec/repositories-and-proxy.md#q-repo-668--a-conda-repository-is-reindexed-by-the-job-that-builds-its-classic-index) | A Conda repository is reindexed by the job that builds its classic index | Decided by the development agent on 2026-12-17 (package CONDA-9) | (a) One job kind, `conda-index` on `index:<repository id>`: a local repository's reindex writes every shard again, a virtual one's builds every subdir again; a reindex is a coalesce enqueue that upgrades a waiting build | — |
 
 </details>
 

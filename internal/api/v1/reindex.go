@@ -21,8 +21,8 @@ import (
 
 // Reindexer is what a format with a job-built index offers the reindex endpoint (R-REPO-016, R-ARCH-012 item 2, Q-ARCH-384). The
 // composition root offers every data port that implements it, by format ID (Options.Reindexers); a format that does not has no
-// reindex and answers 405 not_applicable. The Debian data port implements it (formatdata/deb/enqueue.go) and the index builder's job
-// does the work; the Ansible Galaxy, npm, NuGet and Terraform data ports implement it with a reindex job of their own
+// reindex and answers 405 not_applicable. The Debian and Conda data ports implement it (formatdata/deb/enqueue.go,
+// formatdata/conda/build.go) and the index builder's job does the work; the Ansible Galaxy, npm, NuGet and Terraform data ports implement it with a reindex job of their own
 // (formatdata/ansible/reindex.go, formatdata/npm/reindex.go, formatdata/nuget/symbols_reindex.go, formatdata/terraform/reindex.go).
 type Reindexer interface {
 	// Reindex enqueues, in tx, the full rebuild of the repository's index and returns its job. A build that waits automatically is
@@ -34,7 +34,7 @@ type Reindexer interface {
 }
 
 // VirtualIndexer is a Reindexer whose format keeps a job-built index for a virtual repository too (Debian's merged and signed suites,
-// R-DEB-026): its virtual repository is reindexed like a local one. A virtual repository of any other format renders its metadata from
+// R-DEB-026; Conda's built classic index, R-CONDA-018): its virtual repository is reindexed like a local one. A virtual repository of any other format renders its metadata from
 // its members per request and has nothing to rebuild; its merged cache is dropped by the cache invalidation (R-REPO-045).
 type VirtualIndexer interface {
 	IndexesVirtual() bool

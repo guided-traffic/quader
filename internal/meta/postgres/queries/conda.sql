@@ -127,3 +127,47 @@ SELECT e.path, e.blob_sha256, b.size
  WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.variant = '' AND e.kind = 'metadata' AND e.upstream_gone_at IS NULL
    AND (right(e.path, 28) = '/repodata_shards.msgpack.zst' OR right(e.path, 18) = '/repodata.json.zst' OR right(e.path, 14) = '/repodata.json')
  ORDER BY e.path;
+
+-- name: CondaIndexedNames :many
+-- Every name a local repository lists or should list, by subdir: the names of its live records and of its current shards (R-REPO-016's
+-- reindex of a local Conda repository, which writes each one's shard again).
+SELECT subdir, name FROM conda_records WHERE repo_id = sqlc.arg(repo_id)::bigint AND state = 'live'
+UNION
+SELECT subdir, name FROM conda_shards WHERE repo_id = sqlc.arg(repo_id)::bigint AND replaced_at IS NULL
+ORDER BY subdir, name;
+
+-- name: CondaBuild :many
+-- The built classic index of a subdir (R-CONDA-018): no row for a subdir never built.
+SELECT fingerprint, members, blob_sha256, size, built_at, failed_fingerprint, failure
+FROM conda_builds
+WHERE repo_id = sqlc.arg(repo_id)::bigint AND subdir = sqlc.arg(subdir)::text;
+
+-- name: CondaBuildSubdirs :many
+-- The subdirs a repository has a build of or a failed one: what its reindex builds again.
+SELECT subdir FROM conda_builds WHERE repo_id = sqlc.arg(repo_id)::bigint ORDER BY subdir;
+
+-- name: CondaPutBuild :exec
+-- Stores a build of a subdir: its blob, the state it was built from and the time; a failure recorded before is cleared.
+INSERT INTO conda_builds (repo_id, subdir, fingerprint, members, blob_sha256, size, built_at)
+VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(subdir)::text, sqlc.arg(fingerprint)::text, sqlc.arg(members)::bigint[],
+        sqlc.arg(blob_sha256)::bytea, sqlc.arg(size)::bigint, now())
+ON CONFLICT (repo_id, subdir) DO UPDATE
+   SET fingerprint = EXCLUDED.fingerprint, members = EXCLUDED.members, blob_sha256 = EXCLUDED.blob_sha256, size = EXCLUDED.size,
+       built_at = EXCLUDED.built_at, failed_fingerprint = '', failure = '';
+
+-- name: CondaFailBuild :exec
+-- Records that the build of a subdir failed for a state; the build stored before stays served.
+INSERT INTO conda_builds (repo_id, subdir, failed_fingerprint, failure)
+VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(subdir)::text, sqlc.arg(fingerprint)::text, left(sqlc.arg(failure)::text, 1024))
+ON CONFLICT (repo_id, subdir) DO UPDATE SET failed_fingerprint = EXCLUDED.failed_fingerprint, failure = EXCLUDED.failure;
+
+-- name: CondaBuildDelay :one
+-- How long a build of a subdir waits so that two builds are at least the interval apart (R-CONDA-018): zero for a subdir never built.
+SELECT COALESCE(GREATEST(0, (EXTRACT(EPOCH FROM (built_at - now())) * 1000000)::bigint + sqlc.arg(interval_us)::bigint), 0)::bigint
+FROM (SELECT max(built_at) AS built_at FROM conda_builds WHERE repo_id = sqlc.arg(repo_id)::bigint AND subdir = sqlc.arg(subdir)::text) b;
+
+-- name: CondaClaimsFingerprint :one
+-- A digest of the claim revisions of the Conda repositories: a change of a claim changes which member a virtual repository takes a name
+-- from (R-REPO-023, R-CONDA-017).
+SELECT COALESCE(md5(string_agg(id::text || ':' || claims_version::text, ',' ORDER BY id)), '')::text
+  FROM repositories WHERE format = 'conda';
