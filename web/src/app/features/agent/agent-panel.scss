@@ -145,14 +145,24 @@
     box-sizing: border-box;
     resize: none;
   }
-
-  .hint {
-    margin: 0;
-  }
 }
 
+// The keys' hint and the buttons on one line: the hint at the start wraps in its own room, the buttons at the end never wrap. The
+// hint's padding centres its first line on the 32 px buttons, also where it wraps to a second line (R-UI-170).
 .agent-ask-actions {
   display: flex;
-  justify-content: flex-end;
+  align-items: flex-start;
   gap: var(--quader-space-2);
+
+  .hint {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    margin: 0;
+    padding-block: calc((var(--quader-control-height) - var(--quader-line)) / 2);
+  }
+
+  .btn {
+    flex: none;
+    white-space: nowrap;
+  }
 }

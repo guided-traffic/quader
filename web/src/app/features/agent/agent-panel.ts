@@ -135,8 +135,8 @@ import { AgentText } from './agent-markdown';
         (input)="draft.set($any($event.target).value)"
         (keydown.enter)="enter($event)"
       ></textarea>
-      <p id="agent-field-hint" class="hint" i18n="@@agent.field.hint">Enter sends, Shift+Enter starts a new line.</p>
       <div class="agent-ask-actions">
+        <p id="agent-field-hint" class="hint" i18n="@@agent.field.hint">Enter sends, Shift+Enter starts a new line.</p>
         @if (chat.busy()) {
           <button type="button" class="btn btn-default" data-testid="agent-stop" (click)="chat.stop()" i18n="@@agent.stop">Stop</button>
         }

@@ -558,6 +558,9 @@ visitor); the render screen `projects-anonymous-assistant`.
   visitor's empty panel says that the assistant reads what is public, prepares nothing that needs a sign-in, and keeps the conversation
   on the page only
   ([Q-UI-2230](api-and-ui.md#q-ui-2230--the-assistants-empty-panel-names-the-service-and-tells-a-visitor-what-needs-a-sign-in)).
+- Below the field one line holds the keys' hint, "Enter sends, Shift+Enter starts a new line.", at its start and **Send** at its end;
+  the hint wraps in its own room, the button never
+  ([Q-AGENT-72](#q-agent-72--the-keys-hint-stands-on-the-line-of-send)).
 - Both schemes, wide and narrow, German and English.
 
 Acceptance criteria:
@@ -932,7 +935,7 @@ runs against the stub.
 | Tier | What | Run time, data |
 |---|---|---|
 | Unit | the loop against the stub, the registry and its completeness, the splitter, the fusion, the limiter, `llms.txt`; the view in words before the last question, names and never ids or hashes, every parameter of the registry a name or left out, the cut at 4 KiB | milliseconds, bytes (the view's six tests about 0.02 s, 6 KiB for the cut); the registry's tests over `api/openapi.yaml` and the templates about 2 s, the web's about 1 s (built); the splitter's test of the release's manual about 0.3 s |
-| Web unit | the panel, the stream's reader, the history and its sign-out, the marks, the view without secrets, the Markdown; the fill of the form of a new repository and of the dialog of a new project; the trail, the button by allowed and the deny list, the visitor's panel that stores nothing | about 0.5 s, bytes (built: 19 tests; AG-11 adds 6) |
+| Web unit | the panel, the stream's reader, the history and its sign-out, the marks, the view without secrets, the Markdown; the fill of the form of a new repository and of the dialog of a new project; the trail, the button by allowed and the deny list, the visitor's panel that stores nothing, the keys' hint on the line of **Send** | about 0.5 s, bytes (built: 19 tests; AG-11 adds 6) |
 | Integration `agent` | the setting, rights, secrets, history, limit, one turn at a time across replicas, the round trip, the docs tool, who may use it, a visitor's turn, the usage read; the view the stub sees, the same for a repository the user may not read as for one that does not exist; a status that names nothing of the endpoint | about 8 s, kilobytes (built: four tests, one replica of `web`, one of `api` for the usage read, a pool of the test's own as a second replica, a stub endpoint and an MCP stub) |
 | Unit | the model's SPDX document from `model.sums`, and the release job's `model-refs.sh` against it | tens of milliseconds, bytes |
 | Unit (`ciworkflows`) | the stage `docs-search-source` copies every package of the three programs' closure for linux/amd64 and linux/arm64; the indexer is built without the commit and the date | 0.8 s (two `go list -deps`), no data |
@@ -959,8 +962,8 @@ Q-AGENT-53 to Q-AGENT-56 while AG-10 was built, Q-AGENT-58 to Q-AGENT-61 while A
 nachvollziehen können", "es muss möglich sein den Agent Chat für alle User freizugeben oder zu sperren und mit white/black-lists für
 spezifische User zu konkretisieren", "es müssen auch anonyme user freigegeben oder gesperrt werden können, damit sie sich beim
 einrichten von public repos unterstützen lassen können", "der Agent muss wissen wohin der Nutzer gerade Navigiert hat und muss
-daduech in der Lage seine eine Nutzerfrage im aktuellen Kontext zu beantworten". The owner reversed Q-AGENT-60 on 2026-12-17
-(AG-13).
+daduech in der Lage seine eine Nutzerfrage im aktuellen Kontext zu beantworten". The owner reversed Q-AGENT-60 and decided Q-AGENT-72
+on 2026-12-17 (AG-13).
 
 ### Q-AGENT-1 · A chat in Quader's UI on the administrator's model endpoint; quader-docs gets no chat
 
@@ -1958,6 +1961,20 @@ one (H-3900).
 revisit this if administrators wanted the panel to link a privacy notice of the service.
 
 **Applied in the spec:** R-AGENT-001, R-AGENT-013; [security/agent.md](../security/agent.md) H-3900.
+
+### Q-AGENT-72 · The keys' hint stands on the line of Send
+
+Status: **Decided by the owner on 2026-12-17** (package AG-13): "Bringe den Text: "Enter sends, Shift+Enter starts a new line." auf
+die gleiche Zeile wie Send um Platz zu sparen." Built: [agent-panel.ts](../../web/src/app/features/agent/agent-panel.ts) and its
+styles. Test: the first `R-AGENT-013` test of [agent-panel.spec.ts](../../web/src/app/features/agent/agent-panel.spec.ts).
+
+Until AG-13 the hint stood on a line of its own between the field and the buttons.
+
+**Choice:** the hint at the start of the buttons' line, **Stop** and **Send** at its end. The hint wraps in the room the buttons leave;
+a button never wraps or shrinks. The field still names the hint as its description (`aria-describedby`), so a screen reader reads it
+with the field.
+
+**Applied in the spec:** R-AGENT-013.
 
 ### Q-AGENT-61 · A visitor's conversation is kept in the page's memory only
 

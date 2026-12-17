@@ -3570,7 +3570,7 @@
     </unit>
     <unit id="agent.field.hint">
       <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:138,139</note>
+        <note category="location">src/app/features/agent/agent-panel.ts:139,140</note>
       </notes>
       <segment>
         <source>Enter sends, Shift+Enter starts a new line.</source>

@@ -47,11 +47,15 @@ async function ask(r: Awaited<ReturnType<typeof panel>>, question: string): Prom
 }
 
 describe('The assistant panel (R-AGENT-013)', () => {
-  it('R-AGENT-013 starts empty with what the assistant does, names no service, and has no settings', async () => {
+  it('R-AGENT-013 starts empty with what the assistant does, names no service, has no settings, and keeps the keys\' hint on Send\'s line', async () => {
     const r = await panel();
     const intro = text(r.root.querySelector('[data-testid="agent-intro"]')!);
     expect(intro).toContain('It never saves: you check a form and save it yourself.');
     expect(intro).not.toContain('service');
+    const hint = r.root.querySelector('#agent-field-hint')!;
+    expect(text(hint)).toBe('Enter sends, Shift+Enter starts a new line.');
+    expect(hint.parentElement).toBe(button(r.root, 'Send').parentElement);
+    expect(r.root.querySelector('#agent-field')!.getAttribute('aria-describedby')).toBe('agent-field-hint');
     expect(r.root.querySelector('[data-testid="agent-visitor"]')).toBeNull();
     expect(r.root.querySelector('[data-testid="agent-new"]')).toBeNull();
     expect(r.root.querySelectorAll('select, input[type="checkbox"], quader-disclosure')).toHaveLength(0);
