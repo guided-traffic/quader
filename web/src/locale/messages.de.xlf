@@ -107523,5 +107523,14 @@
         <target>Hier wird noch nichts gezeigt.</target>
       </segment>
     </unit>
+    <unit id="upstream.hint.conda-index">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:154</note>
+      </notes>
+      <segment>
+        <source>Search for a word of a package&apos;s name, for example numpy; Quader searches the indexes it has read.</source>
+        <target>Suchen Sie nach einem Wort aus dem Namen eines Pakets, z. B. numpy; Quader durchsucht die Indizes, die es gelesen hat.</target>
+      </segment>
+    </unit>
   </file>
 </xliff>

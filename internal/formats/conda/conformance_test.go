@@ -18,8 +18,8 @@ import (
 
 // conformance is the fixture of the kit over the local class (R-CONDA-001, R-CONDA-002): an upload goes through the PUT route into the
 // in-memory twin of the data port and is read back through the GET route; the indexes are rendered from the twin's rows; a delete, the
-// trash and its restore move the records and the shards (R-CONDA-011). The checks of the remote and the virtual class are skipped until
-// their packages join.
+// trash and its restore move the records and the shards (R-CONDA-011). The class remote's fixtures are remote_conformance_test.go's; the
+// virtual class's check is skipped until its package joins.
 func conformance() formattest.Fixture {
 	hello := condatest.Spec{Name: "acme-hello", Version: "1.0.0", Build: "py_0", Noarch: "python"}
 	hello2 := condatest.Spec{Name: "acme-hello", Version: "1.1.0", Build: "py_0", Noarch: "python"}
@@ -57,7 +57,7 @@ func conformance() formattest.Fixture {
 	}
 	held := seed(uploaded(hello), uploaded(hello2), uploaded(tool))
 	versions := []string{"0.9", "1.0rc1", "1.0", "1.0.post1", "1.1", "2!0.1"}
-	return formattest.Fixture{
+	fx := formattest.Fixture{
 		Host: hostOptions,
 		Rejects: []string{
 			"noarch//acme-hello-1.0.0-py_0.conda", "acme-hello-1.0.0-py_0.conda", "noarch/../acme-hello-1.0.0-py_0.conda",
@@ -126,16 +126,13 @@ func conformance() formattest.Fixture {
 			},
 		},
 		Skip: map[formattest.Check]string{
-			formattest.CheckRewrite:         "local class only: the remote class joins with R-CONDA-012 (package CONDA-7)",
-			formattest.CheckMerge:           "local class only: the virtual class joins with R-CONDA-018 (package CONDA-10)",
-			formattest.CheckDelivery:        "local class only: no remote class, so no delivery rules (remote-curation.md R-CUR-023)",
-			formattest.CheckUpstreamDeleted: "local class only: no remote class, so no upstream that deletes (repositories-and-proxy.md R-REPO-029)",
-			formattest.CheckCatalogue:       "local class only: no remote class, so no upstream catalogue (remote-curation.md R-CUR-023)",
-			formattest.CheckVersionPlan:     "local class only: no remote class, so no download ahead and no mirror pass (remote-curation.md R-CUR-011)",
-			formattest.CheckWiki:            "no wiki content: a package's about.json is shown as the version's facts (R-CONDA-022)",
-			formattest.CheckSetup:           "no clients yet: the setup snippets and the guide of conda, mamba and pixi are R-CONDA-021's (package CONDA-11)",
+			formattest.CheckMerge: "no virtual class yet: it joins with R-CONDA-017 (package CONDA-10)",
+			formattest.CheckWiki:  "no wiki content: a package's about.json is shown as the version's facts (R-CONDA-022)",
+			formattest.CheckSetup: "no clients yet: the setup snippets and the guide of conda, mamba and pixi are R-CONDA-021's (package CONDA-11)",
 		},
 	}
+	remoteConformance(&fx)
+	return fx
 }
 
 // shardName is the hash of the shard of the specs' files, one name in one subdir, as the commit writes it.

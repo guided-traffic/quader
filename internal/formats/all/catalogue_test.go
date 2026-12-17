@@ -40,8 +40,11 @@ func TestR_CUR_007_EveryRemoteFormatDeclaresItsCatalogue(t *testing.T) {
 		// A lookup by groupId:artifactId over the artifact's document; the layout has no search and lists no folders (R-MVN-015).
 		"maven": {built: true},
 		"apk":   nil, // no class remote yet (formats/alpine.md R-APK-015, package APK-4)
-		"conda": nil, // no class remote yet (formats/conda.md R-CONDA-012, package CONDA-7)
+		// A lookup by exact name over the shards and the search over the names of the stored indexes; a channel's subdirs are no levels
+		// (formats/conda.md R-CONDA-016).
+		"conda": {search: "search", built: true},
 		"rpm":   nil, // no class remote yet (formats/rpm.md R-RPM-016, package RPM-6)
+
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -110,6 +113,7 @@ func TestR_CUR_006_EveryRemoteFormatHasItsVersionCanon(t *testing.T) {
 			"1.2.3": "", "v1.2": "", "v1.2.3+build": "", "latest": "", "": "",
 		},
 		"maven": {"1.0": "1.0", " 4.3-SNAPSHOT ": "4.3-SNAPSHOT", "1.0-RC1": "1.0-RC1", "2.0.v20261213": "2.0.v20261213", "[1.0,2.0)": "", "1.0.": "", "": ""},
+		"conda": {"1.26.4": "1.26.4", "2!1.0": "2!1.0", "1.0rc1": "1.0rc1", "1.0-1": "", ">=1.0": "", "": ""},
 	}
 	for _, f := range formats.List() {
 		if d := f.Descriptor(); d.VersionCanon != nil && table[d.ID] == nil {

@@ -159,11 +159,14 @@ func (p *planRemote) Artifact(ctx context.Context, rq *formats.Request, path for
 }
 
 func (p *planRemote) Cached(_ context.Context, rq *formats.Request, path formats.Path) (formats.Item, bool, error) {
-	data, ok := p.h.liveData(path.Path)
-	if !ok {
+	p.h.mu.Lock()
+	rec, ok := p.h.items[path.Path]
+	p.h.mu.Unlock()
+	if !ok || rec.removed {
 		return formats.Item{}, false, nil
 	}
-	return formats.Item{Ref: formats.ItemRef{Repo: rq.RepoRef(), Path: path.Path}, Size: int64(len(data))}, true, nil
+	// The item opens through the host's item store, as a cached item of the engine does (a format reads a stored shard or .mod).
+	return formats.Item{Ref: formats.ItemRef{Repo: rq.RepoRef(), Path: path.Path}, Size: int64(len(rec.data)), Handle: rec}, true, nil
 }
 
 // liveData returns the content of the live item at p.

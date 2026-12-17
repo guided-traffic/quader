@@ -1617,6 +1617,7 @@ discover.NameRuleLowercaseDigitsUnderscore: value NameRule = "lowercaseDigitsUnd
 discover.PassFull: value PassKind = "full"
 discover.PassIncremental: value PassKind = "incremental"
 discover.SearchHintAptIndex: value SearchHint = "aptIndex"
+discover.SearchHintCondaIndex: value SearchHint = "condaIndex"
 discover.SearchHintDockerHub: value SearchHint = "dockerHub"
 discover.SearchHintDockerHubUnavailable: value SearchHint = "dockerHubUnavailable"
 discover.SearchHintGHCR: value SearchHint = "ghcr"

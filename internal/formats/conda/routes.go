@@ -18,6 +18,7 @@ const (
 	routeRepodataGet = "conda.repodata.get"
 	routeFileGet     = "conda.file.get"
 	routeFilePut     = "conda.file.put"
+	routeTermsGet    = "conda.terms.get"
 
 	paramName = "name"
 )
@@ -156,6 +157,14 @@ func matchKind(kinds ...pathKind) func(string) (formats.Params, bool) {
 	}
 }
 
+// matchTerms matches terms.json at the channel's root.
+func matchTerms(escaped string) (formats.Params, bool) {
+	if strings.TrimPrefix(escaped, "/") != FileTerms {
+		return nil, false
+	}
+	return formats.Params{}, true
+}
+
 func (f *Format) buildRoutes() []formats.Route {
 	const read, deploy = formats.ActionRead, formats.ActionDeploy
 	files := []string{
@@ -181,6 +190,11 @@ func (f *Format) buildRoutes() []formats.Route {
 		{
 			Name: routeFileGet, Method: http.MethodGet, Template: "/{subdir}/{file}", Action: read,
 			Kind: formats.Download, Examples: files, Match: matchKind(kindFile), PackageParam: paramName, Handler: f.handleFile,
+		},
+		{
+			// A remote passes its upstream's terms through, so that conda's terms plugin sees them (R-CONDA-013, Q-CONDA-13).
+			Name: routeTermsGet, Method: http.MethodGet, Template: "/" + FileTerms, Action: read, Kind: formats.Metadata,
+			Classes: []formats.Class{formats.Remote}, Examples: []string{FileTerms}, Match: matchTerms, Handler: f.handleRemoteTerms,
 		},
 		{
 			Name: routeFilePut, Method: http.MethodPut, Template: "/{subdir}/{file}", Action: deploy,

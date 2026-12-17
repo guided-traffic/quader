@@ -45,7 +45,7 @@ func sortedNames[T any](m map[string]T) []string {
 // of the files: an upload writes its file and then takes the name's package row in OnCommit, so a removal that deleted rows first and
 // locked the package in its hook could wait for an upload that waits for it.
 func (f *Format) LockRemoval(ctx context.Context, _ formats.Tx, w formats.PackageWriter, repo formats.RepoRef, paths []string) error {
-	if repo.Class != formats.Local {
+	if !holdsRecords(repo) {
 		return nil
 	}
 	names := map[string]bool{}
@@ -62,13 +62,14 @@ func (f *Format) LockRemoval(ctx context.Context, _ formats.Tx, w formats.Packag
 	return nil
 }
 
-// OnItemsRemoved runs in the transaction that removed package files of a local repository (R-CONDA-011): the delete of a file or a
-// subdir through the items API or /files/, a move out of the repository, a cleanup rule, the purge of the trash. A trashed file's record
-// goes to the trash with it; a file removed for good takes its record along. A version goes with the last of its files: to the trash
-// while one of them is there, for good when none is left, so the path may be published again (Q-CONDA-6). The names' shards are written
-// again in the same transaction, so the indexes drop the file at once (R-CONDA-010).
+// OnItemsRemoved runs in the transaction that removed package files of a local or a remote repository (R-CONDA-011, R-CONDA-014): the
+// delete of a file or a subdir through the items API or /files/, a move out of the repository, a cleanup rule, the purge of the trash. A
+// trashed file's record goes to the trash with it; a file removed for good takes its record along. A version goes with the last of its
+// files: to the trash while one of them is there, for good when none is left, so the path may be published again (Q-CONDA-6). A local's
+// shards are written again in the same transaction, so the indexes drop the file at once (R-CONDA-010); a remote's indexes are its
+// upstream's.
 func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
-	if e.Repo.Class != formats.Local {
+	if !holdsRecords(e.Repo) {
 		return nil
 	}
 	groups := filesOf(e.Items)
@@ -96,7 +97,15 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 			return err
 		}
 	}
+	if e.Repo.Class != formats.Local {
+		return nil
+	}
 	return rewriteShards(ctx, tx, st, e.Repo.ID, groups, names)
+}
+
+// holdsRecords reports whether the repository keeps a record per stored package file: a local and a remote; a virtual stores nothing.
+func holdsRecords(repo formats.RepoRef) bool {
+	return repo.Class == formats.Local || repo.Class == formats.Remote
 }
 
 // dropRecords moves the records of removed files to the trash with them, or drops the records of files removed for good.
@@ -161,9 +170,9 @@ func rewriteShards(ctx context.Context, tx formats.Tx, st Store, repoID int64, g
 }
 
 // OnItemsRestored runs in the transaction that restored package files from the trash (R-CONDA-011, storage.md R-STOR-022): a restored
-// file's record is live again and its name's shard lists it; the item store brings its version back.
+// file's record is live again and a local's shard of its name lists it; the item store brings its version back.
 func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
-	if e.Repo.Class != formats.Local {
+	if !holdsRecords(e.Repo) {
 		return nil
 	}
 	groups := filesOf(e.Items)
@@ -188,6 +197,9 @@ func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.I
 		if _, _, err := e.Packages.BumpRevision(ctx, pkg); err != nil {
 			return err
 		}
+	}
+	if e.Repo.Class != formats.Local {
+		return nil
 	}
 	return rewriteShards(ctx, tx, st, e.Repo.ID, groups, names)
 }

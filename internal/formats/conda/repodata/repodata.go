@@ -136,6 +136,9 @@ func NewReader(r io.Reader, l untrusted.Limits) *Reader {
 // writes it first).
 func (r *Reader) Info() Info { return r.info }
 
+// InfoRead reports whether the document's info has been read: a remote reads a stored index no further than its info (R-CONDA-013).
+func (r *Reader) InfoRead() bool { return r.seen["info"] }
+
 // Next returns the next record, or io.EOF after the document's end.
 func (r *Reader) Next() (Entry, error) {
 	if r.done {

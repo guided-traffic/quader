@@ -43,6 +43,9 @@ type renderer func(ctx context.Context, filter nameFilter) (rendering, error)
 // handleShardIndex is GET and HEAD of `<subdir>/repodata_shards.msgpack.zst` of a local repository (R-CONDA-006, R-CONDA-010): the
 // current shards' names and hashes, rendered at the request, keyed by the repository's revision and filtered by what the caller reads.
 func (f *Format) handleShardIndex(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	if rq.RepoRef().Class == formats.Remote {
+		return f.handleRemoteShardIndex(ctx, rq, w)
+	}
 	return f.serveIndex(ctx, rq, w, mediaShardIndex, func(st Store, cp condaPath) renderer {
 		return func(ctx context.Context, filter nameFilter) (rendering, error) {
 			return renderShardIndex(ctx, st, rq.RepoRef().ID, cp.subdir, filter)
@@ -53,6 +56,9 @@ func (f *Format) handleShardIndex(ctx context.Context, rq *formats.Request, w ht
 // handleRepodata is GET and HEAD of `<subdir>/repodata.json` and `<subdir>/repodata.json.zst` of a local repository (R-CONDA-007,
 // R-CONDA-010): the live records written by the streaming writer, the `.zst` the same bytes compressed.
 func (f *Format) handleRepodata(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	if rq.RepoRef().Class == formats.Remote {
+		return f.handleRemoteRepodata(ctx, rq, w)
+	}
 	media := mediaRepodata
 	if strings.HasSuffix(rq.Path.Path, ".zst") {
 		media = mediaRepodataZst

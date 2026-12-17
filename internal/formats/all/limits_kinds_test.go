@@ -222,8 +222,9 @@ func TestR_LIM_036_R_LIM_009_EveryRouteOfEveryFormatCountsByItsKind(t *testing.T
 			"apk.keys.get":    formats.Computed,
 		},
 		// A package file never changes under its name (Q-CONDA-6); the indexes and a name's shard are rendered from the channel's rows
-		// (formats/conda.md R-CONDA-002, R-CONDA-010).
+		// (formats/conda.md R-CONDA-002, R-CONDA-010); a remote's terms.json is its upstream's document (R-CONDA-013).
 		"conda": {
+			"conda.terms.get":    formats.Metadata,
 			"conda.shards.get":   formats.Computed,
 			"conda.shard.get":    formats.Computed,
 			"conda.repodata.get": formats.Computed,

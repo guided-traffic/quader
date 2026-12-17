@@ -6877,6 +6877,7 @@ func (e RemoteDownloadSyncOutcome) Valid() bool {
 // Defines values for RemoteFormatName.
 const (
 	RemoteFormatNameAnsible     RemoteFormatName = "ansible"
+	RemoteFormatNameConda       RemoteFormatName = "conda"
 	RemoteFormatNameDeb         RemoteFormatName = "deb"
 	RemoteFormatNameGeneric     RemoteFormatName = "generic"
 	RemoteFormatNameGo          RemoteFormatName = "go"
@@ -6895,6 +6896,8 @@ const (
 func (e RemoteFormatName) Valid() bool {
 	switch e {
 	case RemoteFormatNameAnsible:
+		return true
+	case RemoteFormatNameConda:
 		return true
 	case RemoteFormatNameDeb:
 		return true
@@ -9883,6 +9886,7 @@ func (e UpstreamCatalogueSearch) Valid() bool {
 // Defines values for UpstreamCatalogueSearchHint.
 const (
 	UpstreamCatalogueSearchHintAptIndex             UpstreamCatalogueSearchHint = "aptIndex"
+	UpstreamCatalogueSearchHintCondaIndex           UpstreamCatalogueSearchHint = "condaIndex"
 	UpstreamCatalogueSearchHintDockerHub            UpstreamCatalogueSearchHint = "dockerHub"
 	UpstreamCatalogueSearchHintDockerHubUnavailable UpstreamCatalogueSearchHint = "dockerHubUnavailable"
 	UpstreamCatalogueSearchHintGalaxy               UpstreamCatalogueSearchHint = "galaxy"
@@ -9905,6 +9909,8 @@ const (
 func (e UpstreamCatalogueSearchHint) Valid() bool {
 	switch e {
 	case UpstreamCatalogueSearchHintAptIndex:
+		return true
+	case UpstreamCatalogueSearchHintCondaIndex:
 		return true
 	case UpstreamCatalogueSearchHintDockerHub:
 		return true
@@ -29614,7 +29620,8 @@ type UpstreamCatalogue struct {
 	// `dockerHubUnavailable` Docker Hub's search while it is off for the cache period (R-CUR-008); `npmRegistry` and
 	// `npmNoSearch` npm's; `nugetSearch` and `nugetNoSearch` NuGet's; `galaxy` and `galaxyNoSearch` Ansible Galaxy's; `aptIndex`
 	// Debian's; `huggingFace` the Hugging Face Hub's (formats/huggingface.md R-HF-015); `helmIndex` a Helm remote's index
-	// (formats/helm.md R-HELM-014); `noSearch` an upstream without a search and without a hint of its own. Null where the format names none.
+	// (formats/helm.md R-HELM-014); `condaIndex` a Conda remote's indexes (formats/conda.md R-CONDA-016); `noSearch` an
+	// upstream without a search and without a hint of its own. Null where the format names none.
 	SearchHint *UpstreamCatalogueSearchHint `json:"searchHint"`
 
 	// SearchWindow The deepest hit the upstream's search reaches; null when it says nothing.
@@ -29643,7 +29650,8 @@ type UpstreamCatalogueSearch string
 // `dockerHubUnavailable` Docker Hub's search while it is off for the cache period (R-CUR-008); `npmRegistry` and
 // `npmNoSearch` npm's; `nugetSearch` and `nugetNoSearch` NuGet's; `galaxy` and `galaxyNoSearch` Ansible Galaxy's; `aptIndex`
 // Debian's; `huggingFace` the Hugging Face Hub's (formats/huggingface.md R-HF-015); `helmIndex` a Helm remote's index
-// (formats/helm.md R-HELM-014); `noSearch` an upstream without a search and without a hint of its own. Null where the format names none.
+// (formats/helm.md R-HELM-014); `condaIndex` a Conda remote's indexes (formats/conda.md R-CONDA-016); `noSearch` an
+// upstream without a search and without a hint of its own. Null where the format names none.
 type UpstreamCatalogueSearchHint string
 
 // UpstreamCatalogueSizes defines model for UpstreamCatalogue.Sizes.

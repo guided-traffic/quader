@@ -96,8 +96,8 @@ func TestR_REPO_065_EveryFormatDeclaresItsProbes(t *testing.T) {
 		"maven": {"HEAD maven.file.get"},
 		// No class remote yet; its probes come with it (formats/alpine.md R-APK-015, package APK-4).
 		"apk": nil,
-		// No class remote yet; its probes come with it (formats/conda.md R-CONDA-012, package CONDA-7).
-		"conda": nil,
+		// A HEAD of a package file names that file; a version's other builds and subdirs are left alone (formats/conda.md R-CONDA-016).
+		"conda": {"HEAD conda.file.get file"},
 		// No class remote yet; its probes come with it (formats/rpm.md R-RPM-018, package RPM-6).
 		"rpm": nil,
 	}
@@ -191,9 +191,8 @@ func TestR_OPS_053_EveryRemoteFormatDeclaresWhatOneDownloadIs(t *testing.T) {
 		"go":          formats.DownloadUnitVersion, // a version's .mod and zip one caller fetches (formats/go.md R-GO-001)
 		"maven":       formats.DownloadUnitVersion, // a version's POM, JAR and sources one caller fetches (formats/maven.md Q-MVN-24)
 		// No class remote yet; its row of R-OPS-049 comes with it (formats/alpine.md R-APK-001, package APK-4).
-		"apk": formats.DownloadUnitUndeclared,
-		// No class remote yet; its row of R-OPS-049 comes with it (formats/conda.md R-CONDA-001, package CONDA-7).
-		"conda": formats.DownloadUnitUndeclared,
+		"apk":   formats.DownloadUnitUndeclared,
+		"conda": formats.DownloadUnitVersion, // a package file one caller fetches (formats/conda.md R-CONDA-001)
 		// No class remote yet; its row of R-OPS-049 comes with it (formats/rpm.md R-RPM-015, package RPM-6).
 		"rpm": formats.DownloadUnitUndeclared,
 	}

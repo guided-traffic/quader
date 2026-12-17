@@ -25,6 +25,9 @@ func (f *Format) handleFile(ctx context.Context, rq *formats.Request, w http.Res
 	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
 		return err
 	}
+	if rq.RepoRef().Class == formats.Remote {
+		return f.handleRemoteFile(ctx, rq, w)
+	}
 	it, found, err := rq.Host.Items().Stat(ctx, rq.RepoRef(), rq.Path)
 	if err != nil {
 		return err
@@ -55,6 +58,9 @@ func (w fileWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 // wrote, current or replaced within seven days (Q-CONDA-36). A caller whose read depends on the package gets it when the name passes its
 // filter (Q-CONDA-37), else 404, as for a hash the repository does not hold.
 func (f *Format) handleShard(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	if rq.RepoRef().Class == formats.Remote {
+		return f.handleRemoteShard(ctx, rq, w)
+	}
 	cp, ok := parsePath(rq.Path.Path)
 	if !ok || cp.kind != kindShard {
 		return notFound(rq.Path.Path)

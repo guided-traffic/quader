@@ -1,0 +1,323 @@
+//go:build integration
+
+package condaremote
+
+import (
+	"bytes"
+	"encoding/hex"
+	"encoding/json"
+	"net/http"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/guided-traffic/quader/internal/formats/conda/condatest"
+	"github.com/guided-traffic/quader/internal/formats/conda/repodata"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/test/condastub"
+	"github.com/guided-traffic/quader/test/integration/testenv"
+	"github.com/guided-traffic/quader/test/stubkit"
+)
+
+// The packages of the stub's channels.
+var (
+	hello10 = condatest.Spec{Name: "acme-hello", Version: "1.0.0", Build: "py_0", Noarch: "python"}
+	hello11 = condatest.Spec{Name: "acme-hello", Version: "1.1.0", Build: "py_0", Noarch: "python"}
+	tool    = condatest.Spec{Name: "acme-tool", Version: "2.0", Build: "h0_0", Subdir: "linux-64"}
+	badsh   = condatest.Spec{Name: "acme-badshard", Version: "1.0", Build: "py_0", Noarch: "python"}
+	foreign = condatest.Spec{Name: "acme-foreign", Version: "1.0", Build: "py_0", Noarch: "python"}
+	other   = condatest.Spec{Name: "acme-other", Version: "9.0", Build: "py_0", Noarch: "python"}
+	tamper  = condatest.Spec{Name: "acme-tamper", Version: "1.0", Build: "py_0", Noarch: "python"}
+	loose   = condatest.Spec{Name: "acme-unlisted", Version: "1.0", Build: "py_0", Noarch: "python"}
+)
+
+// file is the path of a spec's package file.
+func file(s condatest.Spec) string {
+	sub := s.Subdir
+	if sub == "" {
+		sub = "noarch"
+	}
+	return sub + "/" + condatest.FileName(s)
+}
+
+// shardIndex reads an answer as a shard index.
+func shardIndex(t *testing.T, a testenv.Answer) repodata.ShardIndex {
+	t.Helper()
+	if a.Status != http.StatusOK {
+		t.Fatalf("the shard index: %d %s", a.Status, snippet(a.Body))
+	}
+	ix, err := repodata.ReadShardIndex(a.Body, untrusted.DefaultLimits())
+	if err != nil {
+		t.Fatalf("the shard index does not read: %v", err)
+	}
+	return ix
+}
+
+// shardFiles are the file names a shard lists.
+func shardFiles(t *testing.T, body []byte) []string {
+	t.Helper()
+	s, err := repodata.ReadShard(body, untrusted.DefaultLimits())
+	if err != nil {
+		t.Fatalf("the shard does not read: %v", err)
+	}
+	var out []string
+	for _, r := range append(s.Packages, s.Conda...) {
+		out = append(out, r.File)
+	}
+	slices.Sort(out)
+	return out
+}
+
+// classicFiles are the file names a classic index lists.
+func classicFiles(t *testing.T, a testenv.Answer) []string {
+	t.Helper()
+	var doc struct {
+		Packages      map[string]json.RawMessage `json:"packages"`
+		PackagesConda map[string]json.RawMessage `json:"packages.conda"`
+	}
+	if a.Status != http.StatusOK || json.Unmarshal(a.Body, &doc) != nil {
+		t.Fatalf("the classic index: %d %s", a.Status, snippet(a.Body))
+	}
+	var out []string
+	for f := range doc.Packages {
+		out = append(out, f)
+	}
+	for f := range doc.PackagesConda {
+		out = append(out, f)
+	}
+	slices.Sort(out)
+	return out
+}
+
+// Integration, area condaremote: one installation, four remotes over the stub (a channel with shards and its bases on a CDN host, one
+// without shards, one without a .zst, the first again under delivery rules), eleven packages of 600 to 900 bytes (R-CONDA-012 to
+// R-CONDA-015). The stub's counts show each document and shard asked once, a revalidation with the stored ETag, and nothing asked for a
+// refused file; the items show what a refusal leaves unstored.
+func TestR_CONDA_012_ARemoteServesAnUpstreamChannel(t *testing.T) {
+	e := newEnv(t)
+	e.stub.SetChannel("main", condastub.Options{
+		CDN: true, BadShards: []string{badsh.Name}, Foreign: map[string]condatest.Spec{"noarch/" + foreign.Name: other},
+		Tampered: []string{file(tamper)}, Unlisted: []string{file(loose)}, Terms: []byte(`{"name":"Acme terms"}`),
+	}, hello10, hello11, tool, badsh, foreign, tamper, loose)
+	e.stub.SetChannel("classic", condastub.Options{NoShards: true}, hello10, hello11)
+	e.stub.SetChannel("plain", condastub.Options{NoZst: true}, hello10)
+	e.repo("conda-remote", "main", nil)
+	e.repo("conda-classic", "classic", nil)
+	e.repo("conda-plain", "plain", nil)
+	e.repo("conda-rules", "main", nil)
+	e.st.DeliveryRule("conda-rules", testenv.VersionRule(hello10.Name, hello10.Version, "block"))
+	e.st.DeliveryRule("conda-rules", testenv.PackageRule(tool.Name, "block"))
+	e.start()
+	up := e.stub.Channel("main")
+
+	t.Run("the shard index of two clients is asked once and served with its bases empty", func(t *testing.T) {
+		e := e.at(t)
+		var wg sync.WaitGroup
+		answers := make([]testenv.Answer, 2)
+		for i := range answers {
+			wg.Go(func() { answers[i] = e.get("conda-remote", "noarch/repodata_shards.msgpack.zst") })
+		}
+		wg.Wait()
+		for _, a := range answers {
+			ix := shardIndex(t, a)
+			if ix.Info.BaseURL != "" || ix.Info.ShardsBaseURL != "" {
+				t.Errorf("the bases are %q and %q, want both empty", ix.Info.BaseURL, ix.Info.ShardsBaseURL)
+			}
+			if hex.EncodeToString(sum(ix, hello10.Name)) != up.Hashes["noarch/"+hello10.Name] {
+				t.Errorf("the index names another hash of %s than the upstream's", hello10.Name)
+			}
+		}
+		if n := e.requests(condastub.KindShardIndex, "/main/noarch/repodata_shards.msgpack.zst"); n != 1 {
+			t.Errorf("the upstream's shard index was asked %d times, want once", n)
+		}
+	})
+
+	t.Run("a shard is fetched once from its shards base on the CDN host and kept", func(t *testing.T) {
+		e := e.at(t)
+		p := up.ShardPath("noarch", hello10.Name)
+		for range 2 {
+			a := e.get("conda-remote", p)
+			if a.Status != http.StatusOK || !bytes.Equal(a.Body, up.Shards[p]) {
+				t.Fatalf("the shard: %d %s", a.Status, snippet(a.Body))
+			}
+			if !strings.Contains(a.Header.Get("Cache-Control"), "immutable") {
+				t.Errorf("the shard's Cache-Control is %q, want immutable", a.Header.Get("Cache-Control"))
+			}
+		}
+		if n := e.requests(condastub.KindShard, "/main/shards/"+p); n != 1 {
+			t.Errorf("the shard was asked %d times on the CDN host, want once", n)
+		}
+		if n := e.stub.Counts().Sum(func(en stubkit.Entry) bool {
+			return en.Kind == condastub.KindShard && stubkit.HostName(en.Host) == condastub.Host
+		}); n != 0 {
+			t.Errorf("the channel's own host was asked %d times for a shard", n)
+		}
+	})
+
+	t.Run("a shard whose bytes miss their hash and one that lists another name are 502 and not stored", func(t *testing.T) {
+		e := e.at(t)
+		for _, c := range []struct{ name, code string }{
+			{badsh.Name, "upstream_integrity_mismatch"},
+			{foreign.Name, "upstream_package_mismatch"},
+		} {
+			p := up.ShardPath("noarch", c.name)
+			a := e.get("conda-remote", p)
+			if a.Status != http.StatusBadGateway || a.Code(t) != c.code {
+				t.Errorf("the shard of %s: %d %s, want 502 %s", c.name, a.Status, snippet(a.Body), c.code)
+			}
+			if n := e.stored("conda-remote", p); n != 0 {
+				t.Errorf("the shard of %s was stored", c.name)
+			}
+		}
+		if a := e.get("conda-remote", "noarch/"+strings.Repeat("0", 64)+".msgpack.zst"); a.Status != http.StatusNotFound {
+			t.Errorf("a hash the index does not name: %d, want 404", a.Status)
+		}
+	})
+
+	t.Run("a file is fetched once from its base, held to its record and recorded", func(t *testing.T) {
+		e := e.at(t)
+		for range 2 {
+			if a := e.get("conda-remote", file(hello11)); a.Status != http.StatusOK || !bytes.Equal(a.Body, up.Files[file(hello11)]) {
+				t.Fatalf("the file: %d %s", a.Status, snippet(a.Body))
+			}
+		}
+		if n := e.requests(condastub.KindFile, "/main/pkgs/"+file(hello11)); n != 1 {
+			t.Errorf("the file was asked %d times on the CDN host, want once", n)
+		}
+		if n := e.st.Number(`SELECT count(*) FROM conda_records WHERE repo_id = $1 AND name = $2 AND version = $3`,
+			e.repoID("conda-remote"), hello11.Name, hello11.Version); n != 1 {
+			t.Errorf("%d records of the stored file, want 1", n)
+		}
+		a := e.get("conda-remote", file(tamper))
+		if a.Status != http.StatusBadGateway || a.Code(t) != "upstream_integrity_mismatch" || e.stored("conda-remote", file(tamper)) != 0 {
+			t.Errorf("a tampered file: %d %s, stored %d; want 502 upstream_integrity_mismatch and nothing stored", a.Status, snippet(a.Body),
+				e.stored("conda-remote", file(tamper)))
+		}
+	})
+
+	t.Run("a file no record names is stored and marked", func(t *testing.T) {
+		e := e.at(t)
+		if a := e.get("conda-remote", file(loose)); a.Status != http.StatusOK {
+			t.Fatalf("the unlisted file: %d %s", a.Status, snippet(a.Body))
+		}
+		if v := e.st.Text(`SELECT p.value FROM item_properties p JOIN items i ON i.id = p.item_id
+			WHERE i.repo_id = $1 AND i.path = $2 AND p.key = 'conda.unverified'`, e.repoID("conda-remote"), file(loose)); v != "true" {
+			t.Errorf("the unlisted file's mark is %q, want true", v)
+		}
+	})
+
+	t.Run("the classic index is fetched once as .zst and served in both forms", func(t *testing.T) {
+		e := e.at(t)
+		plain := e.get("conda-remote", "noarch/repodata.json")
+		if got := classicFiles(t, plain); !slices.Contains(got, condatest.FileName(hello10)) {
+			t.Errorf("the classic index lists %v", got)
+		}
+		zst := e.get("conda-remote", "noarch/repodata.json.zst")
+		if zst.Status != http.StatusOK || !bytes.Equal(zst.Body, up.Docs["noarch/repodata.json.zst"]) {
+			t.Errorf("the .zst: %d, %d bytes, want the upstream's %d", zst.Status, len(zst.Body), len(up.Docs["noarch/repodata.json.zst"]))
+		}
+		if n := e.requests(condastub.KindRepodata, "/main/noarch/repodata.json.zst"); n != 1 {
+			t.Errorf("the .zst was asked %d times, want once", n)
+		}
+		if n := e.requests(condastub.KindRepodata, "/main/noarch/repodata.json"); n != 0 {
+			t.Errorf("the plain document was asked %d times, want never", n)
+		}
+	})
+
+	t.Run("a channel without a .zst is served its plain document, and its .zst is 404", func(t *testing.T) {
+		e := e.at(t)
+		if got := classicFiles(t, e.get("conda-plain", "noarch/repodata.json")); !slices.Equal(got, []string{condatest.FileName(hello10)}) {
+			t.Errorf("the classic index lists %v", got)
+		}
+		if a := e.get("conda-plain", "noarch/repodata.json.zst"); a.Status != http.StatusNotFound {
+			t.Errorf("the .zst: %d, want 404", a.Status)
+		}
+	})
+
+	t.Run("a channel without shards answers 404 for its shard index and holds a file to its classic record", func(t *testing.T) {
+		e := e.at(t)
+		if a := e.get("conda-classic", "noarch/repodata_shards.msgpack.zst"); a.Status != http.StatusNotFound {
+			t.Errorf("the shard index: %d, want 404", a.Status)
+		}
+		if a := e.get("conda-classic", "noarch/repodata_shards.msgpack.zst"); a.Status != http.StatusNotFound {
+			t.Errorf("the shard index again: %d, want 404", a.Status)
+		}
+		if n := e.requests(condastub.KindShardIndex, "/classic/noarch/repodata_shards.msgpack.zst"); n != 1 {
+			t.Errorf("the absent shard index was asked %d times, want once", n)
+		}
+		if a := e.get("conda-classic", file(hello10)); a.Status != http.StatusOK {
+			t.Errorf("the file: %d %s", a.Status, snippet(a.Body))
+		}
+		if v := e.st.Text(`SELECT coalesce(max(p.value), '') FROM item_properties p JOIN items i ON i.id = p.item_id
+			WHERE i.repo_id = $1 AND i.path = $2 AND p.key = 'conda.unverified'`, e.repoID("conda-classic"), file(hello10)); v != "" {
+			t.Errorf("a file its classic record names is marked unverified")
+		}
+	})
+
+	t.Run("a stale shard index is revalidated with its ETag", func(t *testing.T) {
+		e := e.at(t)
+		e.expire("conda-remote")
+		e.stub.Reset()
+		shardIndex(t, e.get("conda-remote", "noarch/repodata_shards.msgpack.zst"))
+		got := e.stub.Counts()
+		if n := got.Sum(func(en stubkit.Entry) bool { return en.Kind == condastub.KindShardIndex && en.Statuses["304"] == 1 }); n != 1 {
+			t.Errorf("the revalidation was answered 304 %d times, want once: %+v", n, got.Entries)
+		}
+	})
+
+	t.Run("terms.json is the upstream's", func(t *testing.T) {
+		e := e.at(t)
+		if a := e.get("conda-remote", "terms.json"); a.Status != http.StatusOK || string(a.Body) != `{"name":"Acme terms"}` {
+			t.Errorf("terms.json: %d %s", a.Status, snippet(a.Body))
+		}
+		if a := e.get("conda-plain", "terms.json"); a.Status != http.StatusNotFound {
+			t.Errorf("terms.json of a channel without: %d, want 404", a.Status)
+		}
+	})
+
+	t.Run("the purge of a restore empties a remote's cache, and the next request fetches again", func(t *testing.T) {
+		e := e.at(t)
+		purgeAndRefetch(t, e, "conda-classic", "classic", file(hello10))
+	})
+
+	t.Run("R-CONDA-015 the rules filter the shard index, the shards, the classic index and the files", func(t *testing.T) {
+		e := e.at(t)
+		ix := shardIndex(t, e.get("conda-rules", "noarch/repodata_shards.msgpack.zst"))
+		filtered := hex.EncodeToString(sum(ix, hello10.Name))
+		if filtered == up.Hashes["noarch/"+hello10.Name] || filtered == strings.Repeat("0", 64) {
+			t.Fatalf("the index names %s by the upstream's hash or not at all", hello10.Name)
+		}
+		a := e.get("conda-rules", "noarch/"+filtered+".msgpack.zst")
+		if a.Status != http.StatusOK || !slices.Equal(shardFiles(t, a.Body), []string{condatest.FileName(hello11)}) {
+			t.Errorf("the filtered shard: %d, lists %v", a.Status, shardFiles(t, a.Body))
+		}
+		if a := e.get("conda-rules", up.ShardPath("noarch", hello10.Name)); a.Status != http.StatusNotFound {
+			t.Errorf("the upstream's shard of a filtered name: %d, want 404", a.Status)
+		}
+		lx := shardIndex(t, e.get("conda-rules", "linux-64/repodata_shards.msgpack.zst"))
+		if _, ok := lx.Shards[tool.Name]; ok {
+			t.Errorf("the index lists %s, which a rule refuses whole", tool.Name)
+		}
+		if a := e.get("conda-rules", up.ShardPath("linux-64", tool.Name)); a.Status != http.StatusForbidden {
+			t.Errorf("the shard of a name refused whole: %d, want 403", a.Status)
+		}
+		if got := classicFiles(t, e.get("conda-rules", "noarch/repodata.json")); slices.Contains(got, condatest.FileName(hello10)) ||
+			!slices.Contains(got, condatest.FileName(hello11)) {
+			t.Errorf("the classic index under the rules lists %v", got)
+		}
+		e.stub.Reset()
+		if a := e.get("conda-rules", file(hello10)); a.Status != http.StatusForbidden || a.Code(t) != "not_allowed_in_repository" {
+			t.Errorf("the refused file: %d %s", a.Status, snippet(a.Body))
+		}
+		if n := e.stub.Counts().Total(); n != 0 {
+			t.Errorf("the refused file asked the upstream %d times", n)
+		}
+	})
+}
+
+// sum is a name's hash in an index, zeroes when it lists none.
+func sum(ix repodata.ShardIndex, name string) []byte {
+	h := ix.Shards[name]
+	return h[:]
+}

@@ -150,6 +150,8 @@ export function searchHintText(hint: SearchHint | null | undefined): string | nu
       return $localize`:@@upstream.hint.helm-index:Search for words of a chart's name, description or keywords, for example prometheus; Quader searches the index it has read.`;
     case 'huggingFace':
       return $localize`:@@upstream.hint.hugging-face:Search for a word of a model's ID, its organization or its name, for example Qwen2.5; open a model by its full ID, for example Qwen/Qwen2.5-0.5B-Instruct.`;
+    case 'condaIndex':
+      return $localize`:@@upstream.hint.conda-index:Search for a word of a package's name, for example numpy; Quader searches the indexes it has read.`;
     case 'noSearch':
       return $localize`:@@upstream.hint.no-search:This upstream offers no search; enter a package's exact name.`;
     case null:
@@ -300,6 +302,7 @@ export function notCoveredText(format: string): string {
     case 'pypi':
     case 'go':
     case 'maven':
+    case 'conda':
       break;
     default:
       unnamedFormat(f);
@@ -322,6 +325,7 @@ const SECTION_EXAMPLES: Readonly<Record<RemoteFormatName, string>> = {
   helm: 'kube-*',
   go: 'golang.org/x/*',
   maven: 'org.apache.maven:*',
+  conda: 'r-*',
 };
 
 export function sectionExample(format: string): string {
@@ -353,6 +357,7 @@ const TOKEN_ONLY: Readonly<Record<RemoteFormatName, boolean>> = {
   helm: false,
   go: false,
   maven: false,
+  conda: false,
 };
 
 /** The token field of a format that takes a token alone; null for every other format. */

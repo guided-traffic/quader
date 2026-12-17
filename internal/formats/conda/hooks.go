@@ -21,9 +21,12 @@ const shardKeep = 7 * 24 * time.Hour
 // once (Q-CONDA-6) and the name's first version (another publish may have taken it meanwhile). It creates the version, or joins it when
 // the version holds a file of another subdir or build (Q-CONDA-33), sets the file's properties, records the file's record, writes the
 // name's shard again, removes the repository's shards replaced more than seven days ago (Q-CONDA-36) and records package.published.
-// Anything else is refused: a file enters a Conda repository through its upload, the deploy through /files/ included; a file that
-// reached it any other way would be one no index lists.
+// A remote's fill is commitFill's (remote_fill.go). Anything else is refused: a file enters a local Conda repository through its upload,
+// the deploy through /files/ included; a file that reached it any other way would be one no index lists.
 func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
+	if c.Origin == formats.OriginFill {
+		return f.commitFill(ctx, tx, c)
+	}
 	if p, ok := c.Payload.(*upload); ok {
 		return f.commitFile(ctx, tx, c, p)
 	}
@@ -83,7 +86,7 @@ func (f *Format) commitFile(ctx context.Context, tx formats.Tx, c formats.Commit
 	if err := c.Packages.SetProperties(ctx, c.Item, p.record.Properties()); err != nil {
 		return err
 	}
-	if err := st.PutRecord(ctx, tx, recordRow(c, p)); err != nil {
+	if err := st.PutRecord(ctx, tx, recordRow(c, p.cp, p.record)); err != nil {
 		return err
 	}
 	if err := writeShard(ctx, tx, st, c.Repo.ID, p.cp.subdir, name, rev.ChangedAt); err != nil {
@@ -97,15 +100,6 @@ func (f *Format) commitFile(ctx context.Context, tx formats.Tx, c formats.Commit
 		pub.Claim, pub.ShadowUndetermined, pub.Shadowed = claim, p.shadowing.undetermined, p.shadowing.shadowed
 	}
 	return st.RecordPublished(ctx, tx, pub)
-}
-
-// recordRow is the data port's row of the file the commit stored.
-func recordRow(c formats.CommitEvent, p *upload) rows.Record {
-	ix := p.record.Index
-	return rows.Record{
-		ItemID: c.Item.ID, RepoID: c.Repo.ID, Subdir: p.cp.subdir, File: p.cp.file.String(), Name: ix.Name, Version: ix.Version,
-		Build: ix.Build, BuildNumber: ix.BuildNumber, SHA256: p.record.SHA256, JSON: p.record.JSON(), State: rows.StateLive,
-	}
 }
 
 // joinVersion links the file to its version (Q-CONDA-33): a name and version are one version of the package however many subdirs and

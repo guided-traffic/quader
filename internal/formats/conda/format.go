@@ -9,11 +9,12 @@
 //	                    GET <repo>/<subdir>/repodata.json[.zst]         ─▶ the classic index, rendered (R-CONDA-007)
 //	                    GET <repo>/<subdir>/<file>                      ─▶ the stored item
 //	items API, /files/ ─▶ DELETE of a file or a subdir                 ─▶ its record to the trash, its name's shard rewritten (R-CONDA-011)
+//	remote             ─▶ the upstream's indexes stored, its shards and files fetched once and checked (R-CONDA-012 to R-CONDA-014)
 //
 // The leaves version, condapkg and repodata order a version, read a package file and write the indexes. This package holds the routes,
 // the publish, the storage hooks (hooks.go, delete.go) over the data port (store.go) that internal/formatdata/conda implements, the
-// indexes of a local repository (index.go) and the caller's filter (filter.go). The classes remote and virtual are packages CONDA-7 to
-// CONDA-10 of conda-plan.md.
+// indexes of a local repository (index.go), the caller's filter (filter.go) and the remote class (remote.go, remote_fill.go,
+// handlers_remote.go). The virtual class is package CONDA-10 of conda-plan.md.
 package conda
 
 import (
@@ -47,21 +48,26 @@ func knownSubdirs() []string {
 type Format struct {
 	formats.Base
 	routes []formats.Route
+
+	// indexes are the stored shard indexes of remotes this replica read last, parsed (remote.go).
+	indexes *indexCache
+	// pending is what the gate of a remote read for the fetches it let through (remote.go).
+	pending *pendingFetches
 }
 
 var _ formats.Format = (*Format)(nil)
 
 // New creates the format.
 func New() *Format {
-	f := &Format{}
+	f := &Format{indexes: &indexCache{}, pending: &pendingFetches{}}
 	f.routes = f.buildRoutes()
 	return f
 }
 
-// Descriptor returns the catalog entry of R-CONDA-001 for the class local; the classes remote and virtual, their presets, periods,
-// probes and download unit come with their adapters (packages CONDA-7 and CONDA-10).
+// Descriptor returns the catalog entry of R-CONDA-001: the class local here, the class remote and its rows from remoteFacts (remote.go).
+// The class virtual joins with its adapter (package CONDA-10), the presets with CONDA-8.
 func (f *Format) Descriptor() formats.Descriptor {
-	return formats.Descriptor{
+	d := formats.Descriptor{
 		Facts: catalog.Facts{
 			Bastion:          bastionFacts(),
 			ID:               ID,
@@ -92,6 +98,8 @@ func (f *Format) Descriptor() formats.Descriptor {
 		// A copy places a file into another channel, whose record and name's shard it then needs: not in this phase (Q-CONDA-38).
 		NoCopy: "a copy of a conda file needs its record and its name's shard in the target channel, which are not written by a copy yet (formats/conda.md Q-CONDA-38)",
 	}
+	remoteFacts(&d)
+	return d
 }
 
 // Routes returns the endpoint map of R-CONDA-002.

@@ -1,0 +1,282 @@
+package conda
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"io"
+	"net/http"
+	"slices"
+	"strings"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/conda/condapkg"
+	"github.com/guided-traffic/quader/internal/formats/conda/repodata"
+	"github.com/guided-traffic/quader/internal/formats/conda/version"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/mirror/discover"
+)
+
+// The upstream catalogue of a remote (remote-curation.md R-CUR-007, formats/conda.md R-CONDA-016): a remote's names are the names of its
+// subdirs' shard indexes, a name's versions those of its shards; a subdir without a shard index is read from its classic index. Nothing
+// is stored (R-CUR-008): an index is read through u.Document, which answers the stored copy where the remote holds one, a shard through
+// u.Get, held to its hash and its name.
+//
+//	Search(text)          ─▶ the shard index of each subdir ─▶ the names that hold the text, by name
+//	Package(name)         ─▶ the same ─▶ the name's shard of each subdir ─▶ its versions, newest first by conda's order
+//	VersionProbe(name, v) ─▶ the same ─▶ the version's files of every subdir
+
+// noLevels is the declaration's reason the catalogue has no levels.
+const noLevels = "a channel's subdirs are the platforms a package is built for, not levels above it: a lookup reads every subdir"
+
+// catalogueSubdirs are the subdirs the catalogue reads: noarch and the platforms conda-forge builds for [V-live].
+func catalogueSubdirs() []string {
+	return []string{noarch, "linux-64", "linux-aarch64", "linux-ppc64le", "osx-64", "osx-arm64", "win-64"}
+}
+
+var (
+	_ formats.Catalogue  = remoteAdapter{}
+	_ discover.Catalogue = remoteAdapter{}
+)
+
+// CatalogueCaps implements [discover.Catalogue].
+func (remoteAdapter) CatalogueCaps(context.Context, discover.Upstream) (discover.CatalogueCaps, error) {
+	return discover.CatalogueCaps{
+		Search: discover.SearchIndex, SearchHint: discover.SearchHintCondaIndex, LevelsReason: noLevels, Sizes: "unknown",
+	}, nil
+}
+
+// Search implements [discover.Catalogue]: the names of the subdirs' indexes that hold the text without regard to case, by name.
+func (remoteAdapter) Search(ctx context.Context, u discover.Upstream, q discover.SearchQuery) (discover.SearchPage, error) {
+	text := strings.ToLower(strings.TrimSpace(q.Text))
+	if text == "" {
+		return discover.SearchPage{Total: -1, Done: true}, nil
+	}
+	names, err := catalogueNames(ctx, u)
+	if err != nil {
+		return discover.SearchPage{}, err
+	}
+	var hits []discover.Hit
+	for _, n := range names {
+		if strings.Contains(n, text) {
+			hits = append(hits, discover.Hit{Name: n})
+		}
+	}
+	page := discover.SearchPage{Total: len(hits)}
+	page.Hits, page.Cursor, page.Done = discover.PageHits(hits, q.Cursor, q.Limit, discover.MaxSearchHits)
+	return page, nil
+}
+
+// Children implements [discover.Catalogue]: a channel has no levels above a package.
+func (remoteAdapter) Children(context.Context, discover.Upstream, discover.LevelRequest) (discover.LevelPage, error) {
+	return discover.LevelPage{}, discover.ErrNotOffered
+}
+
+// Package implements [discover.Catalogue]: the versions the name's records name in every subdir, newest first by conda's order
+// (R-CONDA-003).
+func (remoteAdapter) Package(ctx context.Context, u discover.Upstream, name string, rq discover.VersionsRequest) (discover.PackageInfo, error) {
+	name = strings.TrimSpace(name)
+	if !condapkg.ValidName(name) {
+		return discover.PackageInfo{}, formats.NameShapeError("A Conda lookup takes a package's name, for example numpy or r-base.")
+	}
+	files, err := catalogueFiles(ctx, u, name, catalogueShard)
+	if err != nil || len(files) == 0 {
+		return discover.PackageInfo{}, err
+	}
+	var vs []version.Version
+	seen := map[string]bool{}
+	for _, f := range files {
+		if seen[f.version] {
+			continue
+		}
+		seen[f.version] = true
+		if v, err := version.Parse(f.version); err == nil {
+			vs = append(vs, v)
+		}
+	}
+	slices.SortFunc(vs, func(a, b version.Version) int { return version.Compare(b, a) })
+	facts := make([]discover.VersionFacts, len(vs))
+	for i, v := range vs {
+		facts[i] = discover.VersionFacts{Version: v.String()}
+	}
+	info := discover.PackageInfo{Found: true, Name: name}
+	info.Versions, info.Total, info.Cursor, info.Done = discover.PageVersions(facts, rq)
+	return info, nil
+}
+
+// VersionProbe implements [formats.VersionProber] (remote-curation.md R-CUR-011): the version's files of every subdir; a version no
+// record names is not there. It runs in a download's run, whose upstream stores what it reads: the shards are stored as a client's request
+// stores them (storedShard).
+func (remoteAdapter) VersionProbe(ctx context.Context, u discover.Upstream, name, v string) (formats.Probe, bool, error) {
+	name, v = strings.TrimSpace(name), strings.TrimSpace(v)
+	if !condapkg.ValidName(name) {
+		return formats.Probe{}, false, nil
+	}
+	files, err := catalogueFiles(ctx, u, name, storedShard)
+	if err != nil {
+		return formats.Probe{}, false, err
+	}
+	p := formats.Probe{Name: name, Version: v}
+	for _, f := range files {
+		if f.version == v && len(p.Files) < formats.MaxProbeFiles {
+			p.Files = append(p.Files, formats.Path{Path: f.path})
+		}
+	}
+	return p, len(p.Files) > 0, nil
+}
+
+// catalogueFile is one file of a name the catalogue read.
+type catalogueFile struct {
+	path, version string
+}
+
+// catalogueNames are the names of the subdirs' shard indexes, sorted; without any, the names of their classic indexes.
+func catalogueNames(ctx context.Context, u discover.Upstream) ([]string, error) {
+	set := map[string]bool{}
+	sharded := false
+	for _, sub := range catalogueSubdirs() {
+		ix, found, err := catalogueIndex(ctx, u, sub)
+		if err != nil {
+			return nil, err
+		}
+		sharded = sharded || found
+		for n := range ix.shards {
+			set[n] = true
+		}
+	}
+	if !sharded {
+		for _, sub := range catalogueSubdirs() {
+			if err := eachClassicRecord(ctx, u, sub, func(fn condapkg.FileName, _ []byte) { set[fn.Name] = true }); err != nil {
+				return nil, err
+			}
+		}
+	}
+	out := make([]string, 0, len(set))
+	for n := range set {
+		out = append(out, n)
+	}
+	slices.Sort(out)
+	return out, nil
+}
+
+// shardReader reads a name's shard of a subdir, held to its hash and its name.
+type shardReader func(ctx context.Context, u discover.Upstream, ix *remoteIndex, subdir string, sum [32]byte, name string) (repodata.Shard, error)
+
+// catalogueFiles are the name's files in every subdir: from its shard where the subdir has a shard index, else from its classic index.
+func catalogueFiles(ctx context.Context, u discover.Upstream, name string, shard shardReader) ([]catalogueFile, error) {
+	var out []catalogueFile
+	for _, sub := range catalogueSubdirs() {
+		ix, found, err := catalogueIndex(ctx, u, sub)
+		if err != nil {
+			return nil, err
+		}
+		if !found {
+			err = eachClassicRecord(ctx, u, sub, func(fn condapkg.FileName, _ []byte) {
+				if fn.Name == name {
+					out = append(out, catalogueFile{path: sub + "/" + fn.String(), version: fn.Version})
+				}
+			})
+			if err != nil {
+				return nil, err
+			}
+			continue
+		}
+		sum, ok := ix.shards[name]
+		if !ok {
+			continue
+		}
+		s, err := shard(ctx, u, ix, sub, sum, name)
+		if err != nil {
+			return nil, err
+		}
+		for _, sec := range [][]repodata.ShardRecord{s.Packages, s.Conda} {
+			for _, r := range sec {
+				if facts, err := r.Facts(); err == nil {
+					out = append(out, catalogueFile{path: sub + "/" + r.File, version: facts.Version})
+				}
+			}
+		}
+	}
+	return out, nil
+}
+
+// catalogueIndex reads a subdir's shard index through u; found is false when the upstream has none.
+func catalogueIndex(ctx context.Context, u discover.Upstream, subdir string) (*remoteIndex, bool, error) {
+	b, found, err := u.Document(ctx, subdir+"/"+FileShardIndex, "")
+	if err != nil || !found {
+		return &remoteIndex{}, false, err
+	}
+	ix, err := readStoredIndex(bytes.NewReader(b), int64(len(b)))
+	if err != nil {
+		return nil, false, err
+	}
+	return &remoteIndex{shards: ix.Shards, base: ix.Info.BaseURL, shardsBase: ix.Info.ShardsBaseURL}, true, nil
+}
+
+// catalogueShard reads a name's shard through u without storing it, held to its hash and its name (Q-CONDA-42).
+func catalogueShard(ctx context.Context, u discover.Upstream, ix *remoteIndex, subdir string, sum [32]byte, name string) (repodata.Shard, error) {
+	target, err := belowBase(u.Base(), subdir, ix.shardsBase, hex.EncodeToString(sum[:])+shardExt)
+	if err != nil {
+		return repodata.Shard{}, err
+	}
+	resp, err := u.Get(ctx, target, "", maxShardBytes)
+	if err != nil {
+		return repodata.Shard{}, err
+	}
+	if resp.Status != http.StatusOK {
+		return repodata.Shard{}, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError,
+			"The upstream answered "+http.StatusText(resp.Status)+" for the shard of "+name+" its index names.")
+	}
+	if sha256.Sum256(resp.Body) != sum {
+		return repodata.Shard{}, errs.E(errs.UpstreamFailed, errs.CodeUpstreamIntegrityMismatch,
+			"The upstream's shard of "+name+" does not have the hash its index names.")
+	}
+	return holdShard(resp.Body, name)
+}
+
+// storedShard reads a name's shard through u as an artifact, which the engine fetches through the gate and stores: held to its hash and
+// to its name (BeforeArtifact, InspectFill).
+func storedShard(ctx context.Context, u discover.Upstream, _ *remoteIndex, subdir string, sum [32]byte, name string) (repodata.Shard, error) {
+	body, found, err := u.Artifact(ctx, shardPath(subdir, sum), maxShardBytes)
+	switch {
+	case err != nil:
+		return repodata.Shard{}, err
+	case !found || body == nil:
+		return repodata.Shard{}, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The shard of "+name+" its index names could not be read.")
+	}
+	return holdShard(body, name)
+}
+
+// eachClassicRecord calls fn for each record of a subdir's classic index the upstream has, the .zst where it has one, read through u by
+// a streaming scan.
+func eachClassicRecord(ctx context.Context, u discover.Upstream, subdir string, fn func(condapkg.FileName, []byte)) error {
+	b, found, err := u.Document(ctx, subdir+"/"+FileRepodataZst, "")
+	zst := true
+	if err == nil && !found {
+		b, found, err = u.Document(ctx, subdir+"/"+FileRepodata, "")
+		zst = false
+	}
+	if err != nil || !found {
+		return err
+	}
+	rd, _, err := classicReader(bytes.NewReader(b), zst)
+	if err != nil {
+		return invalidUpstream("classic index", err)
+	}
+	r := repodata.NewReader(untrusted.WithContext(ctx, rd), untrusted.DefaultLimits())
+	for {
+		e, err := r.Next()
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return invalidUpstream("classic index", err)
+		}
+		if f, err := condapkg.ParseFileName(e.File); err == nil && f.Type == e.Type {
+			fn(f, e.Record)
+		}
+	}
+}
