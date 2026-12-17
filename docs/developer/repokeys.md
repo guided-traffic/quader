@@ -6,7 +6,7 @@ the states, the sealing, the journal and its replay, the re-seal walk and the cr
 [R-API-089](../spec/api-and-ui.md#r-api-089--the-signing-keys-of-a-repository) and
 [R-UI-290](../spec/api-and-ui.md#r-ui-290--the-signing-keys-panel); the decision is
 [ADR-692](../decisions.md#adr-692--the-format-contract-declares-a-formats-signing-keys); the security view is
-[repository-signing-keys.md](../security/repository-signing-keys.md). Debian is the one declaring format today ([deb.md](deb.md#signing-keys)).
+[repository-signing-keys.md](../security/repository-signing-keys.md). Debian declares the kind `openpgp` ([deb.md](deb.md#signing-keys)), Alpine the kind `rsa` ([apk.md](apk.md#the-indexes-and-the-key)).
 
 ```mermaid
 flowchart TB
@@ -17,8 +17,8 @@ flowchart TB
   API[api/v1 signing_keys.go] --> C[Custody]
   H --> C
   BLD[format's index build] -->|Signers| C
-  ASC[format's signing-key.asc] -->|PublicBlock| C
-  C --> K[Kind: openpgp]
+  ASC[format's signing-key.asc, -/keys/] -->|PublicBlock, List| C
+  C --> K[Kind: openpgp, rsa]
   C --> T[(repo_signing_keys)]
   C -->|Format.Changed| P
   J[journal replay] -->|withhold, promote| C
@@ -28,8 +28,9 @@ flowchart TB
 
 | File | Responsibility |
 |---|---|
-| [kind.go](../../internal/repokeys/kind.go) | `Kind` (generate, import, fingerprint form, public block), `Material`, `ErrRefused`, the kind registry `KindOf` |
+| [kind.go](../../internal/repokeys/kind.go) | `Kind` (generate, import, fingerprint form, public block), `Owner` (the repository a key is made for, which names its key file), `Material`, `ErrRefused`, the kind registry `KindOf` |
 | [openpgp.go](../../internal/repokeys/openpgp.go) | the kind `openpgp` over [internal/openpgp](../../internal/openpgp): Ed25519 generation, Debian's import rules (R-DEB-015) |
+| [rsa.go](../../internal/repokeys/rsa.go) | the kind `rsa` (R-APK-010, Q-REPO-658): 4,096-bit generation, the import of PKCS#1 and PKCS#8 (PBES2 with PBKDF2 and AES-CBC, one derivation at a time), the SHA-256 fingerprint, `RSAKeyID`, `RSAKeyName` (`<repository key>-<8 hex>.rsa.pub`), `ParseRSASecret` for the build |
 | [format.go](../../internal/repokeys/format.go) | `Format` (kind, rotation, the port's `Changed` and `Created`), `Bind`, `Declared`; a repository has keys when its format is bound and it is local or virtual |
 | [keyset.go](../../internal/repokeys/keyset.go) | `Rotation` (`co-sign`, `announce`), `Key`, `SigningKey`, and the pure state rules: what signs and what is served per model, the plans of create, promote, retire, reinstate and of the replay's two entries |
 | [custody.go](../../internal/repokeys/custody.go) | `Custody`: `OnCreated`, `List`, `PublicBlock`, `Signers`, `CreateNext`, `Promote`, `Retire`, `Reinstate`; each change locks the repository row, reads the keys `FOR UPDATE`, writes, calls `Format.Changed`, records the audit event and the journal entry in one transaction; `New` keeps the custody composed last for `Last()` |
@@ -40,7 +41,8 @@ flowchart TB
 | [app/wire_repokeys.go](../../internal/app/wire_repokeys.go) | `bindRepoKeys`: binds each declaring format to its kind and port, registers its creation hook once per process |
 | [api/v1/signing_keys.go](../../internal/api/v1/signing_keys.go) | the five operations `…/signing-keys` through `SigningKeyCustody` |
 | [00296_repo_signing_keys.sql](../../internal/meta/postgres/migrations/00296_repo_signing_keys.sql) | the table, the per-kind check `repo_signing_keys_kind`, Debian's keys taken over as retired (Q-REPO-641) |
-| [repository-signing-keys.ts](../../web/src/app/features/repositories/repository-signing-keys.ts) | the panel; its texts follow the rotation the list answers and its key file address is `signing-key.asc` below the protocol path (Q-UI-2300) |
+| [00300_apk_index.sql](../../internal/meta/postgres/migrations/00300_apk_index.sql) | the check's branch of the kind `rsa` (64 lower-case hex digits, no binding time, 2,048 to 8,192 bits, the key file's name) |
+| [repository-signing-keys.ts](../../web/src/app/features/repositories/repository-signing-keys.ts) | the panel; its texts follow the rotation the list answers and its key file address is `signing-key.asc` below the protocol path (Q-UI-2300), which is not yet Alpine's `-/keys/` |
 
 ## How to give a format signing keys
 
@@ -53,13 +55,15 @@ flowchart TB
 4. Add the format's cases to the integration area [repokeys](../../test/integration/repokeys) (one small case per thing it does
    differently), and the panel's render for the format.
 
-A new kind (Alpine's `rsa`) implements `Kind`, registers itself in `init`, and a migration widens `repo_signing_keys_kind` by its branch.
+A new kind (OpenWrt's ECDSA keys next) implements `Kind`, registers itself in `init`, adds its `formats.KeyKind`, and a migration widens
+`repo_signing_keys_kind` by its branch, as `rsa` did.
 
 ## Tests
 
 | Tier | Where | What | Time, data |
 |---|---|---|---|
 | unit | [custody_test.go](../../internal/repokeys/custody_test.go) | both rotation models over a fake kind and an in-memory row store: the first key, co-sign and announce signers and block, promotion, retirement, a known fingerprint, the replay, the row binding of a sealed key | 0.4 s, no I/O |
+| unit | [rsa_test.go](../../internal/repokeys/rsa_test.go) | the kind `rsa`: a generated key verifies, the import's forms and refusals, the key id against apk's | 0.8 s, generated keys of 1,024, 2,048 and 4,096 bits |
 | unit | [signing_keys_test.go](../../internal/api/v1/signing_keys_test.go) | the handlers over a fake custody | under 1 s |
 | integration | [repokeys](../../test/integration/repokeys), [postgres](../../test/integration/postgres/repo_keys_test.go) | Debian's cases through the production composition root; the migration's constraints and the re-seal walk | about 15 s and 2 s |
 | web unit | `repository-signing-keys.spec.ts` | the panel, co-sign and announce, the key file address | under 2 s |

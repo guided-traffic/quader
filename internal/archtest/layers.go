@@ -11,7 +11,7 @@ import (
 type layer int
 
 const (
-	layerLeaf   layer = iota // config, errs, buildinfo, qname, observability, cache, meta, rowfilter, backup/tables, backup/target, tlsfiles, formats/catalog, wellknown, formats/untrusted, formats/versionkey, formats/indexbuild, servefacts, formats/nuget/{id,version,nupkg,nuspec}, formats/deb/{control,debfile,version,index,archivekeys,advisorykey}, formats/oci/manifest, formats/chartarchive, formats/terraform/{version,moduledoc,hclread,providerdocs}, formats/pypi/{pep440,names,dist}, formats/helm/version, formats/go/{modpath,version,gomodfile,modzip}, formats/rpm/{rpmfile,rpmver,repodata,rpmtest}, formats/maven2/{version,layout}, formats/maven/{pom,metadata,jar}, formats/<id>/rows, auth/scope, ci/{reason,claims,subject}, auth/jws, vuln/{advisory,match,osv,metrics,runtimeeol}, mirror/discover, docs/manual: usable from every layer
+	layerLeaf   layer = iota // config, errs, buildinfo, qname, observability, cache, meta, rowfilter, backup/tables, backup/target, tlsfiles, formats/catalog, wellknown, formats/untrusted, formats/versionkey, formats/indexbuild, servefacts, formats/nuget/{id,version,nupkg,nuspec}, formats/deb/{control,debfile,version,index,archivekeys,advisorykey}, formats/oci/manifest, formats/chartarchive, formats/terraform/{version,moduledoc,hclread,providerdocs}, formats/pypi/{pep440,names,dist}, formats/helm/version, formats/go/{modpath,version,gomodfile,modzip}, formats/rpm/{rpmfile,rpmver,repodata,rpmtest}, formats/apk/{version,apkfile,adb,apkindex,dirindex}, formats/maven2/{version,layout}, formats/maven/{pom,metadata,jar}, formats/<id>/rows, auth/scope, ci/{reason,claims,subject}, auth/jws, vuln/{advisory,match,osv,metrics,runtimeeol}, mirror/discover, docs/manual: usable from every layer
 	layerInfra               // meta/postgres, blob, cluster, outbound, secrets
 	layerDomain              // repository, proxy, virtual, formatdata, authz, project, auth, jobs, audit, backup, manual, mirror, remotecuration/{rules/store,catalogue,queue,requests,retention}
 	layerEdge                // httpserver, api/v1, webui, formats
@@ -238,6 +238,16 @@ func layerTable() []layerRule {
 		{"internal/formats/rpm/rpmver", layerLeaf},
 		{"internal/formats/rpm/repodata", layerLeaf},
 		{"internal/formats/rpm/rpmtest", layerLeaf},
+		// The apk rule libraries import only errs, internal/formats/untrusted, internal/formats/versionkey, the standard library and each
+		// other: apk's version order and dependency grammar (version), the reader of a v2 package and its signatures (apkfile), the ADB
+		// files of a v3 package and index (adb), the v2 index (apkindex) and the renderer of a directory's two indexes (dirindex). Leaves
+		// so that the format (edge) reads a package and the data port's index build (domain) writes the indexes one way (formats/alpine.md
+		// R-APK-003 to R-APK-008, architecture.md Q-ARCH-1334).
+		{"internal/formats/apk/version", layerLeaf},
+		{"internal/formats/apk/apkfile", layerLeaf},
+		{"internal/formats/apk/adb", layerLeaf},
+		{"internal/formats/apk/apkindex", layerLeaf},
+		{"internal/formats/apk/dirindex", layerLeaf},
 		// The rules of the Maven 2 layout import only internal/formats/versionkey, the standard library and each other: Maven
 		// Resolver's version order, its ranges and their sort key (version) and the layout's paths (layout). Leaves that name no
 		// format, so that the formats maven and generic read a path and a version one way (formats/maven.md R-MVN-003, R-MVN-004;

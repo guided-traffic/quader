@@ -81,6 +81,9 @@ func (f *Format) Descriptor() formats.Descriptor {
 		Limits:       untrusted.Limits{Entries: 1000, UncompressedBytes: 64 << 20, Ratio: 100, ManifestEntryBytes: 1 << 20},
 		VersionFetch: formats.FetchAnyFile, // a version is one .apk per architecture directory (R-API-079)
 		DataPort:     reflect.TypeFor[Store](),
+		// Every local repository has its own RSA key, which signs both indexes; during a rotation the active and the next key co-sign
+		// them, since apk has no channel to hand a client a new key (R-APK-010, R-APK-012).
+		SigningKeys: &formats.SigningKeys{Kind: formats.KeyKindRSA, Rotation: formats.RotationCoSign},
 		// A copy places a package into another repository's directory, whose index then lists it: it comes with the indexes (Q-APK-27).
 		NoCopy: "a copy of an apk package comes with the indexes of its directories (formats/alpine.md Q-APK-27)",
 	}

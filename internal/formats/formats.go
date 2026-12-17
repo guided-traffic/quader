@@ -305,7 +305,7 @@ type Descriptor struct {
 
 // SigningKeys is what a format declares of its repositories' signing keys (R-REPO-080).
 type SigningKeys struct {
-	// Kind is the kind of the keys: how they are generated, imported, named and served (KeyKindOpenPGP).
+	// Kind is the kind of the keys: how they are generated, imported, named and served (KeyKindOpenPGP, KeyKindRSA).
 	Kind KeyKind
 	// Rotation is how the format uses a next key (RotationCoSign, RotationAnnounce).
 	Rotation KeyRotation
@@ -317,6 +317,10 @@ type KeyKind string
 // KeyKindOpenPGP is an OpenPGP key of internal/openpgp: generated as Ed25519 (algorithm 22), imported as Ed25519 or RSA of at least
 // 3072 bits, served as an armoured certificate block.
 const KeyKindOpenPGP KeyKind = "openpgp"
+
+// KeyKindRSA is a raw RSA key as abuild makes it and apk reads it (formats/alpine.md R-APK-010): generated with 4096 bits, imported as a
+// PEM PKCS#1 or PKCS#8 key of 2048 to 8192 bits, served as a PEM SubjectPublicKeyInfo under a key file name of its own.
+const KeyKindRSA KeyKind = "rsa"
 
 // KeyRotation names how a format uses the next key of a repository (R-REPO-080).
 type KeyRotation string
@@ -336,7 +340,7 @@ func validateSigningKeys(id ID, d Descriptor) error {
 		return nil
 	}
 	switch {
-	case sk.Kind != KeyKindOpenPGP:
+	case sk.Kind != KeyKindOpenPGP && sk.Kind != KeyKindRSA:
 		return fmt.Errorf("%q declares the signing key kind %q, which the custody does not know", id, sk.Kind)
 	case sk.Rotation != RotationCoSign && sk.Rotation != RotationAnnounce:
 		return fmt.Errorf("%q declares the key rotation %q, which is neither %q nor %q", id, sk.Rotation, RotationCoSign, RotationAnnounce)

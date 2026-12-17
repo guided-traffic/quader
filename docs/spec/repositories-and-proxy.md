@@ -6290,6 +6290,12 @@ packages, and the integration acceptance's RPM half comes with them. Built: [int
 [repokeys](../../test/integration/repokeys) with Debian's moved cases; `TestRepoSigningKeysMigration` and
 `TestRepoSigningKeysAreResealed` of the area `postgres`. Debian's keys of R-DEB-015 to R-DEB-018 are what it generalizes.
 
+Built (2026-12-17, package APK-3): the kind `rsa` ([rsa.go](../../internal/repokeys/rsa.go), the check's branch in migration
+[00300_apk_index.sql](../../internal/meta/postgres/migrations/00300_apk_index.sql), [Q-REPO-658](#q-repo-658--the-kind-rsa-names-its-keys-by-their-repository-and-fingerprints-them-by-the-public-key)),
+declared by Alpine (`{kind: rsa, rotation: co-sign}`, [formats/alpine.md](formats/alpine.md) R-APK-010). A kind is handed the repository
+it makes a key for (`Owner`), which an RSA key's file name starts with. Tests: `TestR_APK_010_*` of
+[rsa_test.go](../../internal/repokeys/rsa_test.go) (about 1 s with a key of 4096 bits).
+
 ```mermaid
 stateDiagram-v2
   [*] --> primary: create hook (local, virtual)
@@ -6307,7 +6313,7 @@ stateDiagram-v2
 
 - **A format declares** that its local and virtual repositories sign their index: `Descriptor.SigningKeys` with the key **kind** and the
   **rotation model** (Q-RPM-12 of [formats/rpm.md](formats/rpm.md)). Debian declares `{kind: openpgp, rotation: co-sign}`, RPM `{kind:
-  openpgp, rotation: announce}`. A repository of such a format gets its primary key in the transaction that creates it (one create hook
+  openpgp, rotation: announce}`, Alpine `{kind: rsa, rotation: co-sign}`. A repository of such a format gets its primary key in the transaction that creates it (one create hook
   of the platform for every declaring format, where Debian registered its own, Q-REPO-273), and a remote has none.
 - **One custody** (`internal/repokeys`, the table `repo_signing_keys`, which replaces `deb_signing_keys` and takes its keys as
   retired, [Q-REPO-641](#q-repo-641--the-migration-takes-debians-keys-as-retired)): each key with its repository,
@@ -6318,9 +6324,10 @@ stateDiagram-v2
 - **A key kind** is what differs between formats' keys, behind one interface: generate a key, parse an import under the kind's rules,
   the fingerprint's form (and the column's check of it), the algorithm and size, the public block served to clients (an armoured OpenPGP
   certificate for `openpgp`), and whether a binding time applies. `openpgp` is `internal/openpgp`'s, with Debian's generation and import
-  rules (Q-DEB-10). **Alpine's extension point**: a second kind `rsa` for abuild's RSA keys, whose public block is a PEM public key served
-  under a file name the key carries (`key_name`, the column that kind needs), whose fingerprint is the SHA-256 of that block and which has
-  no binding time; nothing else of the custody changes for it.
+  rules (Q-DEB-10). `rsa` is abuild's raw RSA keys, which apk reads: generated with 4096 bits, imported as a PEM PKCS#1 or PKCS#8 key of
+  2048 to 8192 bits, its public part a PEM `SubjectPublicKeyInfo` served under the file name the key carries (`key_name`,
+  `<repository key>-<8 hex digits of the key id>.rsa.pub`), its fingerprint the SHA-256 of the `SubjectPublicKeyInfo` in lower-case
+  hexadecimal, no binding time (Q-REPO-658). A further kind (OpenWrt's ECDSA P-256 keys) adds its file and its branch of the column's check.
 - **A rotation model** is how a format uses a `next` key: `co-sign` (every index is signed by the primary and the next key, Debian's
   R-DEB-017) or `announce` (the next key is served with the primary in the public block, the index is signed by the primary alone,
   RPM's R-RPM-008). The operations are the same for both, Debian's of today: create the next key (generated or imported), promote it,
@@ -6350,15 +6357,15 @@ Priority: **P2** · Covers: quader-only
 Built (2026-12-17, packages RPM-2 and APK-3): the time rule, the retention rule and the outcomes in the leaf
 [internal/formats/indexbuild](../../internal/formats/indexbuild); the job's frame, the raise of the units' sequences, their states, the
 wait and the publication in [internal/formatdata/indexjob](../../internal/formatdata/indexjob) (Q-REPO-657); the index state of R-API-090
-with its screen R-UI-291, and the shared metrics ([wire_index.go](../../internal/app/wire_index.go)). Debian builds on them; RPM's
-index build (package RPM-5) will. Tests: `TestR_REPO_081_PickDate`, `TestR_REPO_081_Retain` of
+with its screen R-UI-291, and the shared metrics ([wire_index.go](../../internal/app/wire_index.go)). Debian and Alpine
+([formats/alpine.md](formats/alpine.md) R-APK-009) build on them; RPM's index build (package RPM-5) will. Tests: `TestR_REPO_081_PickDate`, `TestR_REPO_081_Retain` of
 [indexbuild_test.go](../../internal/formats/indexbuild/indexbuild_test.go) and the raise's cases of
 [indexjob_test.go](../../internal/formatdata/indexjob/indexjob_test.go) (unit, milliseconds); Debian's build cases of the integration areas
-`deblocal` and `debvirtual`, unchanged, on the frame. Debian's builds of R-DEB-010, R-DEB-012 and R-DEB-014 are what it generalizes.
+`deblocal` and `debvirtual`, unchanged, on the frame; Alpine's of `apklocal`. Debian's builds of R-DEB-010, R-DEB-012 and R-DEB-014 are what it generalizes.
 
 ```mermaid
 flowchart LR
-  change[upload, delete, key change] -->|enqueue index:repo id| job[format's job<br/>deb-index, rpm-index]
+  change[upload, delete, key change] -->|enqueue index:repo id| job[format's job<br/>deb-index, rpm-index, apk-index]
   job -->|PickDate, Retain| leaf[indexbuild leaf]
   job -->|publish one generation per unit| store[(items, unit rows)]
   job -->|outcome, delay| metrics[quader_index_*<br/>format, class]
@@ -14206,8 +14213,10 @@ Context: the screen needs to know which formats have an index state. The signing
 Status: **Decided by the development agent** on 2026-12-17 (package APK-3) — selected from the options below; it stands until the
 owner objects. Built: [internal/formatdata/indexjob](../../internal/formatdata/indexjob), Debian's
 [build.go](../../internal/formatdata/deb/build.go), [changes.go](../../internal/formatdata/deb/changes.go) and
-[enqueue.go](../../internal/formatdata/deb/enqueue.go) on it. Tests: the raise's cases of
-[indexjob_test.go](../../internal/formatdata/indexjob/indexjob_test.go) (unit); Debian's areas `deblocal` and `debvirtual`.
+[enqueue.go](../../internal/formatdata/deb/enqueue.go) on it, Alpine's [build.go](../../internal/formatdata/apk/build.go) and
+[index.go](../../internal/formatdata/apk/index.go) over its table `apk_index_dirs`. Tests: the raise's cases of
+[indexjob_test.go](../../internal/formatdata/indexjob/indexjob_test.go) (unit); Debian's areas `deblocal` and `debvirtual`, Alpine's
+`apklocal`.
 
 Context: after RPM-2 the job's frame, the sequences per unit and the publication were Debian's code. The leaf `indexbuild` may import the
 standard library alone, so the frame, which enqueues jobs, takes a transaction's pre-commit step and writes through the item store's port,
@@ -14223,6 +14232,28 @@ cannot live there. Debian's `deb_suites` holds Debian's own columns (`release_da
 **Choice:** (a).
 
 **Applied in the spec:** R-REPO-081; [architecture.md](architecture.md) R-ARCH-003.
+
+### Q-REPO-658 · The kind rsa names its keys by their repository and fingerprints them by the public key
+
+Status: **Decided by the development agent** on 2026-12-17 (package APK-3) — selected from the options below; it stands until the
+owner objects. Built: [rsa.go](../../internal/repokeys/rsa.go), the branch `rsa` of `repo_signing_keys_kind` in
+[00300_apk_index.sql](../../internal/meta/postgres/migrations/00300_apk_index.sql). Tests: `TestR_APK_010_*` of
+[rsa_test.go](../../internal/repokeys/rsa_test.go) (unit).
+
+Context: apk finds a v2 index's key by the file name in `/etc/apk/keys/` and a v3 index's by the key id, the first 16 bytes of SHA-512 over
+the PKCS#1 public key ([formats/alpine.md](formats/alpine.md) R-APK-008, R-APK-010, R-APK-011). The custody stores a fingerprint per key,
+unique over every repository, and a kind's `Generate` and `Import` were handed the OpenPGP user id alone, which an RSA key does not carry.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The fingerprint the SHA-256 of the `SubjectPublicKeyInfo` (lower-case hexadecimal, what `openssl pkey -pubin -outform DER \| sha256sum` prints of the key file); the name `<repository key>-<8 hex digits of the key id>.rsa.pub`; the kind handed the repository (`Owner`), from which the OpenPGP kind makes its user id; an encrypted PKCS#8 import of PBES2 with PBKDF2 (at most 1,000,000 iterations) and AES-CBC (chosen) | A fingerprint an operator can compute from the file a client holds; a file name that says which repository a client trusts; one signature for both kinds | The interface of a kind changes once |
+| (b) The key id as the fingerprint | The value apk prints | 32 hex digits, which `repo_signing_keys`'s uniqueness and the screens treat as a fingerprint without being one |
+| (c) The name `quader-<key id>.rsa.pub` | No repository needed | A client's key directory does not say which repository a file trusts |
+
+**Choice:** (a). The algorithm column holds 1, as OpenPGP numbers RSA, so the screens name both kinds' RSA keys one way. A PEM block
+encrypted with `Proc-Type` headers (OpenSSL's legacy form) is refused with the hint to convert it to PKCS#8.
+
+**Applied in the spec:** R-REPO-080; [formats/alpine.md](formats/alpine.md) R-APK-010, R-APK-011.
 
 ## What this does not cover
 

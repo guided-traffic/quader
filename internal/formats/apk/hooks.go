@@ -17,7 +17,8 @@ var (
 // OnCommit runs in the transaction that wrote a package file (R-APK-013). It takes the package row lock of the name, so that the checks
 // after it run alone among the commits that could break them: the name and version once per directory (Q-APK-10), and the name's first
 // version (another publish may have taken it meanwhile). It creates the version, or joins it when another directory holds the same name
-// and version (Q-APK-26), sets the file's properties and records the file's row and package.published. Anything else is refused: a
+// and version (Q-APK-26), sets the file's properties, records the file's row and package.published, and marks the directory, whose
+// indexes then list the package (R-APK-009). Anything else is refused: a
 // package enters an apk repository through its upload, the deploy through /files/ included; a file that reached it any other way would
 // be one no index lists.
 func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
@@ -77,6 +78,9 @@ func (f *Format) commitPackage(ctx context.Context, tx formats.Tx, c formats.Com
 	if err := st.PutPackage(ctx, tx, in.row(c, p.ap)); err != nil {
 		return err
 	}
+	if err := st.DirsChanged(ctx, tx, c.Repo.ID, []string{p.ap.dir}, func(_ string, seq int64) { p.changeSeq = seq }); err != nil {
+		return err
+	}
 	pub := rows.Published{RepoKey: p.repoKey, Name: name, Version: v, Path: c.Path.Path, Size: c.Size, Actor: c.Actor}
 	copy(pub.SHA256[:], c.Digests.SHA256)
 	if first {
@@ -95,11 +99,23 @@ func (f *Format) joinVersion(ctx context.Context, c formats.CommitEvent, pkg for
 	return err
 }
 
-// removed is a package file among the items of a removal or a restore.
+// removed is a package file among the items of a removal or a restore, with its directory.
 type removed struct {
 	item      formats.ItemRef
 	name, v   string
+	dir       string
 	versionID formats.VersionID
+}
+
+// dirsOf are the directories of the package files of an event, sorted: the units whose indexes change (R-APK-009).
+func dirsOf(groups map[string][]removed) []string {
+	seen := map[string]bool{}
+	for _, files := range groups {
+		for _, r := range files {
+			seen[r.dir] = true
+		}
+	}
+	return sortedNames(seen)
 }
 
 // packagesOf picks the package files of an event's items, by name; an index or anything else is none of a version.
@@ -110,7 +126,7 @@ func packagesOf(items []formats.RemovedItem) map[string][]removed {
 		if !ok || ap.kind != kindPackage || ap.name == "" {
 			continue
 		}
-		out[ap.name] = append(out[ap.name], removed{item: it.Item, name: ap.name, v: ap.version, versionID: it.Version})
+		out[ap.name] = append(out[ap.name], removed{item: it.Item, name: ap.name, v: ap.version, dir: ap.dir, versionID: it.Version})
 	}
 	return out
 }
@@ -149,7 +165,7 @@ func (f *Format) LockRemoval(ctx context.Context, _ formats.Tx, w formats.Packag
 // directory through the items API or /files/, a move out of the repository, a cleanup rule, the purge of the trash. A trashed file's row
 // goes to the trash with it; a file removed for good takes its row along. A version goes with the last of its
 // files: to the trash while one of them is there, for good when none is left, so the name and version may be published again
-// (Q-APK-10). The indexes, built from the live rows, drop the file.
+// (Q-APK-10). The directories are marked, so their indexes, built from the live rows, drop the file (R-APK-009).
 func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
 	if e.Repo.Class != formats.Local {
 		return nil
@@ -178,7 +194,7 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 			return err
 		}
 	}
-	return nil
+	return st.DirsChanged(ctx, tx, e.Repo.ID, dirsOf(groups), nil)
 }
 
 // dropRows moves the rows of removed files to the trash with them, or drops the rows of files removed for good.
@@ -222,7 +238,7 @@ func settleVersions(ctx context.Context, tx formats.Tx, st Store, e formats.Item
 }
 
 // OnItemsRestored runs in the transaction that restored package files from the trash (R-APK-014, storage.md R-STOR-022): a restored
-// file's row is live again, so the indexes list it; the item store brings its version back.
+// file's row is live again and its directory is marked, so the indexes list it (R-APK-009); the item store brings its version back.
 func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
 	if e.Repo.Class != formats.Local {
 		return nil
@@ -249,5 +265,5 @@ func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.I
 			return err
 		}
 	}
-	return nil
+	return st.DirsChanged(ctx, tx, e.Repo.ID, dirsOf(groups), nil)
 }

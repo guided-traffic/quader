@@ -333,12 +333,15 @@ func (e FormatNamespacesKind) Valid() bool {
 // Defines values for FormatSigningKeysKind.
 const (
 	Openpgp FormatSigningKeysKind = "openpgp"
+	Rsa     FormatSigningKeysKind = "rsa"
 )
 
 // Valid indicates whether the value is a known member of the FormatSigningKeysKind enum.
 func (e FormatSigningKeysKind) Valid() bool {
 	switch e {
 	case Openpgp:
+		return true
+	case Rsa:
 		return true
 	default:
 		return false

@@ -1,29 +1,39 @@
-// Package apk is the data port of the apk format (Q-ARCH-193, formats/alpine.md R-APK-013, R-APK-014): the statements on apk_packages
-// (internal/meta/postgres/queries/apk.sql, migration 00296) behind the Store interface that internal/formats/apk declares, and the event
-// package.published of an upload. The format runs no SQL; this package holds it, and the composition root binds one value per replica.
-// The values that cross it are those of internal/formats/apk/rows, a leaf.
+// Package apk is the data port of the apk format (Q-ARCH-193, formats/alpine.md R-APK-006 to R-APK-014): the statements on apk_packages
+// and apk_index_dirs (internal/meta/postgres/queries/apk.sql and apk_index.sql, migrations 00297 and 00300) behind the Store interface
+// that internal/formats/apk declares, the event package.published of an upload, and the index build of a local repository's
+// architecture directories on the shared frame (internal/formatdata/indexjob, index.go and build.go). The format runs no SQL; this
+// package holds it, and the composition root binds one value per replica. The values that cross it are those of
+// internal/formats/apk/rows, a leaf.
 package apk
 
 import (
 	"context"
 	"encoding/json"
 	"errors"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/backup/tables"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formatdata/indexjob"
 	"github.com/guided-traffic/quader/internal/formats/apk/rows"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
-// The table is data (R-BAK-004): a restore brings back the package files' rows with their items.
+// The tables are data (R-BAK-004): a restore brings back the package files' rows with their items, and the architecture directories with
+// their sequence numbers; the signing keys are the custody's (internal/repokeys). Clients hold a directory's changeSeq for the index
+// state read (R-API-090): a restore raises both numbers by 2^32 so that none repeats with different content (R-ARCH-009), and the
+// fix-up apk-index rebuilds every directory (internal/backup/fixup).
 //
 // A table registered twice panics at start-up, so the registration lives here and nowhere else. This package is linked by the
 // composition root and by cmd/quader/registry.go, which `quader migrate` needs to check the migrated schema against the registry.
 func init() {
 	tables.Register("apk_packages", tables.Data, tables.Options{})
+	tables.Register("apk_index_dirs", tables.Data, tables.Options{})
+	meta.RegisterRevisionColumn("apk_index_dirs", "change_seq")
+	meta.RegisterRevisionColumn("apk_index_dirs", "built_seq")
 }
 
 // Options configure [New].
@@ -35,6 +45,12 @@ type Options struct {
 	// Source describes the request of an event; Actor its principal.
 	Source func(ctx context.Context) audit.Source
 	Actor  func(ctx context.Context) audit.Actor
+	// Jobs is the queue the index builds are enqueued on (R-APK-009); nil enqueues none (the restore's replay, whose fix-up enqueues the
+	// full builds).
+	Jobs indexjob.Queue
+	// Keys is the custody of the repositories' signing keys (R-APK-010); IndexDelay is apk.index_delay, DefaultIndexDelay when zero.
+	Keys       KeyCustody
+	IndexDelay time.Duration
 }
 
 // Store implements the data port of the format.

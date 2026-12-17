@@ -10,7 +10,7 @@ import (
 // answers, and every replica of every role knows the same list. The archtest CheckLogComponents proves that every constant name the
 // code passes after "component" is here; a name computed at run time is added by hand below, with the place that computes it.
 var registeredComponents = []string{
-	"admin", "agent", "audit", "auth", "authz", "backup", "bastion", "bastion-catalogue", "blob", "budget", "cache", "catalogue", "changes",
+	"admin", "agent", "apk-index", "audit", "auth", "authz", "backup", "bastion", "bastion-catalogue", "blob", "budget", "cache", "catalogue", "changes",
 	"ci", "ci-exchange", "ci_account", "cleanup", "client-certificates", "configuration", "deb-index", "deb-mirror", "deb-remote", "delivery-rules", "docs",
 	"download-links", "downloads", "engine", "files", "formathost", "formats", "guard", "gui", "health", "http", "invalidation",
 	"jobs", "journal", "leases", "limits", "link", "log-levels", "login", "malware", "malware-database", "malware-model-check",

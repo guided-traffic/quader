@@ -25,8 +25,8 @@ func (openPGP) Name() string { return KindOpenPGP }
 
 func (openPGP) ValidFingerprint(text string) bool { return openPGPFingerprint.MatchString(text) }
 
-func (openPGP) Generate(userID string, created, now time.Time) (Material, error) {
-	secret, _, _, err := openpgp.Generate(userID, created)
+func (openPGP) Generate(owner Owner, created, now time.Time) (Material, error) {
+	secret, _, _, err := openpgp.Generate("quader "+owner.Ref(), created)
 	if err != nil {
 		return Material{}, err
 	}
@@ -38,7 +38,7 @@ func (openPGP) Generate(userID string, created, now time.Time) (Material, error)
 	return openPGPMaterial(key)
 }
 
-func (openPGP) Import(armored, passphrase []byte, now time.Time) (Material, error) {
+func (openPGP) Import(_ Owner, armored, passphrase []byte, now time.Time) (Material, error) {
 	key, err := openpgp.ParseSecret(armored, passphrase, now, openpgp.Limits{})
 	if err != nil {
 		if errors.Is(err, openpgp.ErrInvalid) || errors.Is(err, openpgp.ErrUnsupportedKey) {

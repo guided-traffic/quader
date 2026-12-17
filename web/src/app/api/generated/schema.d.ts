@@ -19133,7 +19133,7 @@ export interface components {
         /** @description What a format declares of its repositories' signing keys (R-REPO-080). */
         FormatSigningKeys: {
             /** @enum {string} */
-            kind: "openpgp";
+            kind: "openpgp" | "rsa";
             /** @enum {string} */
             rotation: "co-sign" | "announce";
         };
@@ -27665,12 +27665,21 @@ export interface components {
              * @description The key kind of the repository's format.
              * @enum {string}
              */
-            kind: "openpgp";
-            /** @description The fingerprint in the kind's form; for `openpgp` the v4 fingerprint, upper-case hexadecimal. */
+            kind: "openpgp" | "rsa";
+            /**
+             * @description The fingerprint in the kind's form; for `openpgp` the v4 fingerprint, upper-case hexadecimal; for `rsa` the SHA-256 of the
+             *     key's SubjectPublicKeyInfo, lower-case hexadecimal.
+             */
             fingerprint: string;
-            /** @description The name the kind serves the public key under; null for `openpgp`, whose keys have none. */
+            /**
+             * @description The name the kind serves the public key under: for `rsa` the key file `<repository key>-<8 hex digits>.rsa.pub` an apk client
+             *     keeps in `/etc/apk/keys/` (R-APK-011); null for `openpgp`, whose keys have none.
+             */
             keyName: string | null;
-            /** @description The kind's algorithm number; for `openpgp` the public-key algorithm, RSA (1) or EdDSALegacy (22) over Ed25519. */
+            /**
+             * @description The kind's algorithm number; for `openpgp` the public-key algorithm, RSA (1) or EdDSALegacy (22) over Ed25519; for `rsa`
+             *     always 1.
+             */
             algorithm: number;
             bits: number;
             /**
@@ -27761,11 +27770,14 @@ export interface components {
             units: components["schemas"]["IndexUnit"][];
         };
         /**
-         * @description One unit of an index (R-REPO-081): a Debian suite, an RPM root. `state` is `current` while `publishedSeq` equals `changeSeq`,
-         *     `pending` while a build is due, `failed` when the last build published nothing.
+         * @description One unit of an index (R-REPO-081): a Debian suite, an RPM root, an apk architecture directory. `state` is `current` while
+         *     `publishedSeq` equals `changeSeq`, `pending` while a build is due, `failed` when the last build published nothing.
          */
         IndexUnit: {
-            /** @description The format's name of the unit; empty for an RPM repository's root at depth 0. */
+            /**
+             * @description The format's name of the unit: a Debian suite, an RPM root (empty at depth 0), an apk architecture directory
+             *     (`v3.25/main/x86_64`).
+             */
             unit: string;
             /** Format: int64 */
             changeSeq: number;
@@ -27782,7 +27794,7 @@ export interface components {
             state: "pending" | "current" | "failed";
             /** @description Why the last build failed (`no_signing_key`, `member_unverified: <key>`, ...), while the state is `failed`. */
             reason?: string | null;
-            /** @description The fingerprints of the keys that signed the published generation. */
+            /** @description The fingerprints of the keys that signed the published generation, in the form of the format's key kind. */
             signedBy?: string[];
             deb?: components["schemas"]["DebIndexUnit"];
         };
@@ -27791,7 +27803,7 @@ export interface components {
              * @description The key kind the repository's format declares (R-REPO-080).
              * @enum {string}
              */
-            kind: "openpgp";
+            kind: "openpgp" | "rsa";
             /**
              * @description How the format uses a next key: `co-sign`, every index is signed by the primary and the next key; `announce`, the next key
              *     is served beside the primary and the index is signed by the primary alone.
@@ -27814,7 +27826,9 @@ export interface components {
         /**
          * @description Either `generate: true`, or `privateKey` with the optional `passphrase` of a private key to import under the import rules of the
          *     format's kind (R-REPO-080); for `openpgp` an ASCII-armored secret key of EdDSALegacy over Ed25519 or RSA of at least 3072 bits
-         *     without an expiry, created no later than the request, with no signing subkeys. The passphrase is used once and never stored.
+         *     without an expiry, created no later than the request, with no signing subkeys; for `rsa` one PEM RSA private key of 2048 to 8192
+         *     bits in PKCS#1 (`RSA PRIVATE KEY`) or PKCS#8 (`PRIVATE KEY`, or `ENCRYPTED PRIVATE KEY` under PBES2 with PBKDF2 and AES-CBC).
+         *     The passphrase is used once and never stored.
          */
         SigningKeyCreate: {
             generate?: boolean;

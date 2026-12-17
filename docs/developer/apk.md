@@ -2,7 +2,8 @@
 
 Status: the leaves (package APK-1 of [apk-plan.md](../projektplan/plans/apk-plan.md)) and the format with its class `local` (APK-2) are
 built: the descriptor, the routes, the upload by `PUT` and through `/files/`, the table `apk_packages` and its data port, delete and
-restore. The indexes and the repository's key (APK-3), the remote and the virtual class (APK-4, APK-5) are not. The requirements are in
+restore; so are the indexes of every architecture directory and the repository's key (APK-3). The remote and the virtual class (APK-4,
+APK-5) are not. The requirements are in
 [spec/formats/alpine.md](../spec/formats/alpine.md).
 
 ## The format
@@ -16,14 +17,19 @@ flowchart LR
   del["delete, purge, restore<br/>of the platform"] --> rm["OnItemsRemoved,<br/>OnItemsRestored"]
   rm --> row
   rm --> ver
-  row -. "APK-3" .-> idx["APKINDEX.tar.gz,<br/>Packages.adb"]
+  hook -- "DirsChanged" --> dirs[("apk_index_dirs")]
+  rm -- "DirsChanged" --> dirs
+  dirs -- "apk-index job" --> idx["APKINDEX.tar.gz,<br/>Packages.adb"]
 ```
 
 | File | Responsibility |
 |---|---|
 | [format.go](../../internal/formats/apk/format.go) | The descriptor of the class `local` (R-APK-001), `Inspect` for the platform's checks, the name rule of patterns |
 | [routes.go](../../internal/formats/apk/routes.go) | The layout `<path>/<arch>/` (Q-APK-2), `Match`, `Classify`, the cut of `<name>-<version>.apk` (R-APK-002) |
-| [handlers.go](../../internal/formats/apk/handlers.go) | The reads: a package file as stored; the index and the key routes answer `404` until APK-3 |
+| [handlers.go](../../internal/formats/apk/handlers.go) | The reads: a package file as stored |
+| [index.go](../../internal/formats/apk/index.go) | `handleIndex`: a directory's `APKINDEX.tar.gz` and `Packages.adb`, the generated items of the local class (R-APK-006) |
+| [handlers_keys.go](../../internal/formats/apk/handlers_keys.go) | `-/keys/` and a key file (R-APK-011): the names and the PEM public keys of the primary and the next key, an ETag, no `Content-Disposition` (Q-APK-35) |
+| [dirindex](../../internal/formats/apk/dirindex/dirindex.go) | A leaf: `Render` makes both indexes of one directory from its packages and signers (R-APK-006 to R-APK-008, R-APK-012); the description of Q-APK-31, a signed empty v2 index (Q-APK-32) |
 | [upload.go](../../internal/formats/apk/upload.go) | `PUT` and `RawDeploy`: the package read while it spools (v2 by gzip, v3 by `ADB`), the file name and the architecture held to the package, a version once per directory (Q-APK-10), the answer |
 | [hooks.go](../../internal/formats/apk/hooks.go) | `OnCommit` writes the row, the version (one across directories, Q-APK-26) and the properties under the package's lock; `LockRemoval`, `OnItemsRemoved`, `OnItemsRestored` keep the rows and versions in step with the items |
 | [store.go](../../internal/formats/apk/store.go) | The data port `Store`, implemented by [formatdata/apk](../../internal/formatdata/apk/store.go) over [apk.sql](../../internal/meta/postgres/queries/apk.sql); its row types in [rows](../../internal/formats/apk/rows/rows.go) |
@@ -36,11 +42,39 @@ by its item and removed with it (Q-APK-25); a trashed item's row is kept with `s
 `noarch` package is stored in each architecture directory it is uploaded to, with the directory's architecture in `arch` and its own in
 `package_arch`.
 
-**What APK-3 attaches to.** The index builder reads the live rows of one directory (the index `apk_packages_dir` on
-`(repo_id, dir) WHERE state = 'live'`); every upload, removal and restore raises the package's revision in the same transaction (the generic rows' writes, `BumpRevision` in
-hooks.go), which is where the index job is to be enqueued.
-The two stubs `handleIndex` and `handleKeys` in handlers.go are replaced by the generated items and the key files; exposure turns on
-`Versions` in exposure.go when the index filters by them, and the kit's check 35 then needs its documents.
+## The indexes and the key
+
+A change of a live package marks its directory: `OnCommit`, `OnItemsRemoved` and `OnItemsRestored` call the port's `DirsChanged` in
+their transaction, which raises `change_seq` of the directory's row in `apk_index_dirs`
+([00300_apk_index.sql](../../internal/meta/postgres/migrations/00300_apk_index.sql)) and enqueues one `apk-index` job per repository on
+the shared frame ([index-builds.md](index-builds.md)). The upload answers the new `changeSeq` and its `directory`, the unit a CI job
+names in `GET …/index?waitFor=<directory>:<changeSeq>` (R-API-090).
+
+```mermaid
+sequenceDiagram
+  participant H as hooks.go
+  participant D as apk_index_dirs
+  participant J as apk-index job
+  participant C as repokeys custody
+  participant I as items
+  H->>D: DirsChanged: change_seq + 1 (same transaction)
+  H->>J: enqueue after index_delay
+  J->>D: due directories (REPEATABLE READ snapshot)
+  J->>C: Signers: primary, then next
+  J->>I: publish APKINDEX.tar.gz, Packages.adb
+  J->>D: built_seq, generation, signed_by
+```
+
+| File | Responsibility |
+|---|---|
+| [formatdata/apk/index.go](../../internal/formatdata/apk/index.go) | `DirsChanged`, `KeysChanged` (every directory, built at once), `Reindex`, `EnqueueFullBuilds` of a restore, the state of `GET …/index` (`Dirs`, `WaitDir`), `Keys` for `-/keys/`, `RegisterJobs` |
+| [formatdata/apk/build.go](../../internal/formatdata/apk/build.go) | `Indexer.Build`: per due directory its live packages, `dirindex.Render` with the custody's signers, the publication of both files; a directory without packages loses its files and its row; no primary key fails the directory with `no_signing_key` |
+| [wire_apk_index.go](../../internal/app/wire_apk_index.go) | The indexer's start and the index state service of R-API-090 |
+| [backup/fixup/apk.go](../../internal/backup/fixup/apk.go) | A restore rebuilds every directory |
+
+The configuration is `apk.index_delay` and `apk.index_wait_max` ([configuration.md](configuration.md)). The key kind is `rsa` of
+[repokeys.md](repokeys.md); a key file is named `<repository key>-<8 hex of the key id>.rsa.pub` (Q-REPO-658). Exposure still filters by
+name only (Q-APK-29), so the indexes list every live package.
 
 ## The leaves
 
@@ -99,7 +133,8 @@ Each fixture is committed beside the script that made it; the scripts pin their 
 |---|---|---|---|
 | Unit, the leaves | `apkfile`, `adb`, `apkindex`, `version` | about 1, most of it the RSA test keys (2,048 bits, once per test binary) | the fixtures above |
 | Unit and kit, the format | [internal/formats/apk](../../internal/formats/apk): the kit (`TestR_APK_001_R_APK_026_Conformance`) over an in-memory twin of the data port ([mem_test.go](../../internal/formats/apk/mem_test.go)), the routes, the upload's answers, exposure | about 1 | `apktest` packages of about 575 bytes, OpenWrt's `464xlat-13.apk` |
-| Integration | [test/integration/apklocal](../../test/integration/apklocal): the upload through the authentication and the grants, the row and the properties in PostgreSQL, delete, restore, purge | about 8, of which the stack's start 7 | Alpine's `libjpeg-9f-r0.apk`, `apktest` packages |
+| Unit, the indexes | `dirindex` (both indexes, co-signing, the empty v2 index), [repokeys](../../internal/repokeys/rsa_test.go) (the kind `rsa`) | about 1.5, most of it 4,096-bit keys | `apktest` packages, `464xlat-13.apk`, `adb/testdata/test-rsa.pub` |
+| Integration | [test/integration/apklocal](../../test/integration/apklocal): the upload through the authentication and the grants, the row and the properties in PostgreSQL, delete, restore, purge; the indexes after two uploads, a reindex, a next key and the deletes ([index_test.go](../../test/integration/apklocal/index_test.go)) | about 14, of which the stack's start 7 | Alpine's `libjpeg-9f-r0.apk`, `apktest` packages, `464xlat-13.apk` |
 
 The tests name their requirement (`TestR_APK_003_…`). Run the integration area with
 `make integration-run ARGS="./test/integration/apklocal/"`.

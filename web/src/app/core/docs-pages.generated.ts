@@ -599,6 +599,7 @@ export interface DocPages {
     | 'agent'
     | 'ansible'
     | 'api'
+    | 'apk'
     | 'audit'
     | 'auth'
     | 'authz'

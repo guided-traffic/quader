@@ -18,7 +18,7 @@ import (
 // a built package are stored with their rows and properties and read back; the same bytes again answer 200, other bytes 409
 // apk_package_exists, a package whose datahash does not match 422 with nothing stored; the deploy through /files/ is the upload; a
 // delete trashes the file, its row and its version, the restore brings all three back, and the purge drops the row so the name and
-// version take other bytes (R-APK-013, R-APK-014, Q-APK-10). The indexes that drop and list the package again are APK-3's. One
+// version take other bytes (R-APK-013, R-APK-014, Q-APK-10). The indexes that drop and list the package are index_test.go's. One
 // installation, about twenty requests of packages below 1.3 KB.
 func TestR_APK_013_R_APK_014_AnUploadDeleteAndRestore(t *testing.T) {
 	e := newEnv(t)

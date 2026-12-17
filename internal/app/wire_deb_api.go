@@ -8,6 +8,7 @@ import (
 	v1 "github.com/guided-traffic/quader/internal/api/v1"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
+	apkformat "github.com/guided-traffic/quader/internal/formats/apk"
 	debformat "github.com/guided-traffic/quader/internal/formats/deb"
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -51,6 +52,9 @@ func (a *App) indexStates() map[string]v1.IndexStateService {
 			return vs.RuntimeLines(ctx, []string{runtimeeol.ProductDebian, runtimeeol.ProductUbuntu})
 		}
 		out[string(debformat.ID)] = debIndex{st: st, max: a.cfg.Deb.IndexWaitMax, lines: lines, now: time.Now}
+	}
+	if st, ok := a.apkStore(); ok {
+		out[string(apkformat.ID)] = apkIndex{st: st, max: a.cfg.Apk.IndexWaitMax}
 	}
 	if len(out) == 0 {
 		return nil

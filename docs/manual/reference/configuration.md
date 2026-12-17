@@ -56,6 +56,18 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 
 </details>
 
+## `apk`
+
+<details>
+<summary>2 keys</summary>
+
+| Key and variable | Type and default | Description |
+|---|---|---|
+| `apk.index_delay` `QUADER_APK_INDEX_DELAY` | duration, 1s to 60s; default `2s` | Time a change of an architecture directory waits before the build of its two indexes starts, so a burst of uploads is one build. The delay bound of an upload to its published indexes is this value plus 5 s (jobs.poll\_interval more while Valkey is unavailable). |
+| `apk.index_wait_max` `QUADER_APK_INDEX_WAIT_MAX` | duration, 1s to 120s; default `30s` | The longest wait of an index state read with waitFor on an apk repository; a longer request answers with the state it has reached. The wait ends at nine tenths of api.handler\_timeout at the latest, so the read answers before that bound cuts it off. |
+
+</details>
+
 ## `audit`
 
 <details>

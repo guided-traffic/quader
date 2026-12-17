@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"os"
 	"slices"
 	"sync"
 
@@ -21,11 +22,27 @@ type twin struct {
 	rows      map[int64]rows.Package
 	order     []int64
 	published []rows.Published
+	// changed are the directories the hooks marked, in their order; keys the key files the repository serves.
+	changed []string
+	keys    []rows.KeyFile
 }
 
 var _ Store = (*twin)(nil)
 
-func newTwin() *twin { return &twin{rows: map[int64]rows.Package{}} }
+func newTwin() *twin {
+	return &twin{rows: map[int64]rows.Package{}, keys: []rows.KeyFile{testKeyFile()}}
+}
+
+// testKeyName is the key file the twin serves: the public key of the v3 index fixture, named as R-APK-011 names a key.
+const testKeyName = "alpine-local-a5356d6c.rsa.pub"
+
+func testKeyFile() rows.KeyFile {
+	pub, err := os.ReadFile("adb/testdata/test-rsa.pub")
+	if err != nil {
+		panic(err)
+	}
+	return rows.KeyFile{Name: testKeyName, Public: string(pub)}
+}
 
 func (t *twin) Package(_ context.Context, _ formats.Tx, repoID int64, path string) (rows.Package, bool, error) {
 	t.mu.Lock()
@@ -109,6 +126,24 @@ func (t *twin) StoredVersions(_ context.Context, repoID int64, name string, limi
 		}
 	}
 	return out, nil
+}
+
+func (t *twin) DirsChanged(_ context.Context, _ formats.Tx, _ int64, dirs []string, raised func(string, int64)) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.changed = append(t.changed, dirs...)
+	if raised != nil {
+		for _, d := range dirs {
+			raised(d, int64(slices.Index(t.changed, d)+1))
+		}
+	}
+	return nil
+}
+
+func (t *twin) Keys(context.Context, int64) ([]rows.KeyFile, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return slices.Clone(t.keys), nil
 }
 
 func (t *twin) RecordPublished(_ context.Context, _ formats.Tx, p rows.Published) error {

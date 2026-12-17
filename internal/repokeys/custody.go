@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -114,7 +115,7 @@ func (c *Custody) OnCreated(ctx context.Context, tx meta.Tx, repoID int64, ref, 
 	if ref != "" {
 		repo.Ref = ref
 	}
-	m, err := c.generate(ctx, rs, f.Kind, repo.Ref)
+	m, err := c.generate(ctx, rs, f.Kind, ownerOf(repo.Ref))
 	if err != nil {
 		return err
 	}
@@ -133,12 +134,18 @@ func (c *Custody) OnCreated(ctx context.Context, tx meta.Tx, repoID int64, ref, 
 }
 
 // generate makes a key with the database's clock: created an hour before now.
-func (c *Custody) generate(ctx context.Context, rs rowStore, k Kind, ref string) (Material, error) {
+func (c *Custody) generate(ctx context.Context, rs rowStore, k Kind, owner Owner) (Material, error) {
 	now, err := rs.now(ctx)
 	if err != nil {
 		return Material{}, err
 	}
-	return k.Generate("quader "+ref, now.Add(-keyLead), now)
+	return k.Generate(owner, now.Add(-keyLead), now)
+}
+
+// ownerOf reads the owner of a key from "<project>/<key>".
+func ownerOf(ref string) Owner {
+	project, key, _ := strings.Cut(ref, "/")
+	return Owner{Project: project, Key: key}
 }
 
 // insert seals the secret key under the row it will occupy and stores the key. The row's id is made here because the sealed value is
@@ -284,21 +291,22 @@ type NewKey struct {
 // transaction of their own.
 func (c *Custody) readImport(ctx context.Context, in NewKey) (Material, error) {
 	var (
-		kind Kind
-		now  time.Time
+		kind  Kind
+		owner Owner
+		now   time.Time
 	)
 	if err := c.inTx(ctx, func(_ meta.Tx, rs rowStore) error {
-		_, f, err := lookup(ctx, rs, in.RepoID, false)
+		repo, f, err := lookup(ctx, rs, in.RepoID, false)
 		if err != nil {
 			return err
 		}
-		kind = f.Kind
+		kind, owner = f.Kind, ownerOf(repo.Ref)
 		now, err = rs.now(ctx)
 		return err
 	}); err != nil {
 		return Material{}, err
 	}
-	m, err := kind.Import(in.Armored, in.Passphrase, now)
+	m, err := kind.Import(owner, in.Armored, in.Passphrase, now)
 	if errors.Is(err, ErrRefused) {
 		return Material{}, errs.E(errs.Unprocessable, errs.CodeSigningKeyUnsupported, "The signing key is refused: "+err.Error(), errs.WithCause(err))
 	}
@@ -333,7 +341,7 @@ func (c *Custody) CreateNext(ctx context.Context, in NewKey) (Key, error) {
 		origin, m := OriginImported, imported
 		if in.Generate {
 			origin = OriginGenerated
-			if m, err = c.generate(ctx, rs, f.Kind, repo.Ref); err != nil {
+			if m, err = c.generate(ctx, rs, f.Kind, ownerOf(repo.Ref)); err != nil {
 				return err
 			}
 		} else {

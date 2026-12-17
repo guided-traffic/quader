@@ -14561,10 +14561,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-240 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
+241 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-API: 240 questions</summary>
+<summary>Q-API: 241 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14808,15 +14808,16 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-592](spec/api-and-ui.md#q-api-592--the-assistants-usage-is-one-list-per-period-sorted-and-paged-with-its-sums) | The assistant's usage is one list per period, sorted and paged, with its sums | Decided by the development agent on 2026-12-16 | (a) `GET /api/v1/agent/usage?period=today\|7d\|30d\|90d` or `from` and `to` (UTC days), `sort` by each figure or the name, `limit` and `cursor`, the period's `sums` beside the page; summed in PostgreSQL, sorted and cut on the replica | — |
 | [Q-API-593](spec/api-and-ui.md#q-api-593--the-assistants-status-says-whether-the-caller-may-use-it-and-answers-every-caller) | The assistant's status says whether the caller may use it, and answers every caller | Decided by the development agent on 2026-12-16 | (a) The status answers `{"available", "allowed"}` and is `public` | — |
 | [Q-API-595](spec/api-and-ui.md#q-api-595--the-assistants-status-names-the-service-only-to-a-caller-who-may-use-it) | The assistant's status names the service only to a caller who may use it | Reversed by the owner on 2026-12-17 | (a) `service` in `GET /api/v1/agent` while `allowed`, absent otherwise | — |
+| [Q-API-600](spec/api-and-ui.md#q-api-600--the-signing-keys-and-the-index-state-carry-alpines-rsa-keys-and-directories) | The signing keys and the index state carry Alpine's RSA keys and directories | Decided by the development agent on 2026-12-17 | (a) `kind` is `openpgp` or `rsa`; `signedBy` takes either fingerprint form; `unit` up to 512 characters | — |
 
 </details>
 
 ### Q-APK
 
-29 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
+35 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
 
 <details>
-<summary>Q-APK: 29 questions</summary>
+<summary>Q-APK: 35 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14849,15 +14850,21 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-APK-27](spec/formats/alpine.md#q-apk-27--no-copy-of-a-package-until-the-indexes-exist) | No copy of a package until the indexes exist | Decided by the development agent on 2026-12-17 | (a) The format refuses a copy with its reason until APK-3 | — |
 | [Q-APK-28](spec/formats/alpine.md#q-apk-28--no-apk-version-is-a-prerelease) | No apk version is a prerelease | Decided by the development agent on 2026-12-17 | (a) `Prerelease` is false for every version | — |
 | [Q-APK-29](spec/formats/alpine.md#q-apk-29--exposure-by-name-until-the-indexes-filter-versions) | Exposure by name until the indexes filter versions | Decided by the development agent on 2026-12-17 | (a) Rules by name only until APK-3, which offers versions and ranges when the index filters them | — |
+| [Q-APK-30](spec/formats/alpine.md#q-apk-30--a-row-per-architecture-directory-carries-its-indexs-sequences) | A row per architecture directory carries its index's sequences | Decided by the development agent on 2026-12-17 | (a) A table `apk_index_dirs`, one row per directory that holds or held a package, made by the first package's raise | — |
+| [Q-APK-31](spec/formats/alpine.md#q-apk-31--an-index-is-described-by-the-repository-and-the-path-always) | An index is described by the repository and the path, always | Decided by the development agent on 2026-12-17 | (a) Always `<project>/<repository> <path>`, the path the directories above the architecture | — |
+| [Q-APK-32](spec/formats/alpine.md#q-apk-32--a-directory-of-v3-packages-only-keeps-an-empty-signed-v2-index) | A directory of v3 packages only keeps an empty, signed v2 index | Decided by the development agent on 2026-12-17 | (a) Both files in every directory with a package; the v2 index lists nothing when no v2 package is there | — |
+| [Q-APK-33](spec/formats/alpine.md#q-apk-33--the-published-pair-is-dated-by-the-database-a-second-after-the-previous) | The published pair is dated by the database, a second after the previous | Decided by the development agent on 2026-12-17 | (a) The database's time to the second, at least one second after the directory's previous pair | — |
+| [Q-APK-34](spec/formats/alpine.md#q-apk-34--an-import-the-key-kind-refuses-is-the-custodys-422) | An import the key kind refuses is the custody's 422 | Decided by the development agent on 2026-12-17 | (a) The custody's `signing_key_unsupported` | — |
+| [Q-APK-35](spec/formats/alpine.md#q-apk-35--a-key-file-carries-no-content-disposition) | A key file carries no Content-Disposition | Decided by the development agent on 2026-12-17 | (a) The platform's rule: no `Content-Disposition` on a computed answer | — |
 
 </details>
 
 ### Q-ARCH
 
-361 questions on [spec/architecture.md](spec/architecture.md).
+362 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 361 questions</summary>
+<summary>Q-ARCH: 362 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15221,6 +15228,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1321](spec/architecture.md#q-arch-1321--a-test-of-a-cluster-limiter-runs-on-valkey-and-the-harness-fails-one-that-proved-the-fallback) | A test of a cluster limiter runs on Valkey, and the harness fails one that proved the fallback | Decided by the development agent on 2026-12-16 | (a) The harness checks: a replica of a stack without Valkey reads its metrics when it stops and fails its test if it refused a request on its share, unless `StackOptions.LimiterFallback` says the test is about the fallback; a test on Valkey whose refusal a share makes too asserts the mode with `Stack.ExpectClusterLimiter` (`ExpectClusterLimits` for the download limits) | — |
 | [Q-ARCH-1327](spec/architecture.md#q-arch-1327--a-subtest-takes-its-own-view-of-every-helper-that-keeps-a-test-and-a-check-names-a-call-on-the-parents) | A subtest takes its own view of every helper that keeps a test, and a check names a call on the parent's | Decided by the development agent on 2026-12-16 | (a) Every helper type that keeps a test has a view per test, and a subtest takes it first (`st := st.For(t)`, `e := e.at(t)`); a source check names a call of a parent-bound helper inside a subtest | — |
 | [Q-ARCH-1329](spec/architecture.md#q-arch-1329--the-flush-of-the-tokens-last-uses-skips-a-row-another-transaction-holds) | The flush of the tokens' last uses skips a row another transaction holds | Decided by the development agent on 2026-12-16 | (a) `FOR NO KEY UPDATE SKIP LOCKED` in the flush's statement | — |
+| [Q-ARCH-1334](spec/architecture.md#q-arch-1334--apks-rule-libraries-are-leaves-so-the-data-port-renders-the-indexes) | apk's rule libraries are leaves, so the data port renders the indexes | Decided by the development agent on 2026-12-17 (package APK-3) | (a) The four libraries and a new renderer of a directory's two indexes (`dirindex`) are leaves, as Debian's and RPM's are | — |
 | [Q-ARCH-1336](spec/architecture.md#q-arch-1336--a-route-names-the-authorization-scheme-it-reads-in-one-field) | A route names the authorization scheme it reads in one field | Decided by the development agent on 2026-12-17 (CARGO-1) | (a) `AuthScheme AuthScheme`, a string type with the values none, `token` and `bare`; Register refuses another; the dispatcher answers the stage the scheme of the route it matched | [ADR-693](#adr-693--a-route-names-the-authorization-scheme-it-reads-and-the-format-contract-rises-to-27) |
 
 </details>
@@ -18490,10 +18498,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-331 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+332 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 331 questions</summary>
+<summary>Q-REPO: 332 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18828,6 +18836,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-649](spec/repositories-and-proxy.md#q-repo-649--a-stored-document-is-read-as-a-stream-beside-its-bytes) | A stored document is read as a stream beside its bytes | Decided by the development agent on 2026-12-17 (package CONDA-1) | (a) `Open` beside `Bytes`: the replica's bytes cache when it holds the document, else the object store's read, verified as an artifact's and never put into the cache; a lost object before the first byte is filled again as for `Bytes` | — |
 | [Q-REPO-650](spec/repositories-and-proxy.md#q-repo-650--a-key-a-formats-clients-read-as-part-of-its-protocol-is-refused-at-the-create-as-a-reserved-name) | A key a format's clients read as part of its protocol is refused at the create, as a reserved name | Decided by the development agent on 2026-12-17 (package CONDA-2) | (a) The format's list and reason in the catalog; the create answers 422 `reserved_name` with the reason; Register refuses an entry that is no key, a key twice, keys without a reason and a preset whose id is one | — |
 | [Q-REPO-657](spec/repositories-and-proxy.md#q-repo-657--the-shared-index-frame-is-code-in-one-package-each-format-keeps-its-units-in-a-table-of-its-own) | The shared index frame is code in one package; each format keeps its units in a table of its own | Decided by the development agent on 2026-12-17 (package APK-3) | (a) The frame in a domain package `internal/formatdata/indexjob` (the key, the arguments, the reindex's upgrade, the raise in the pre-commit step, the states, the wait, the snapshot, the publication and its outcome); each format keeps its unit table with the shared columns and its statements | — |
+| [Q-REPO-658](spec/repositories-and-proxy.md#q-repo-658--the-kind-rsa-names-its-keys-by-their-repository-and-fingerprints-them-by-the-public-key) | The kind rsa names its keys by their repository and fingerprints them by the public key | Decided by the development agent on 2026-12-17 (package APK-3) | (a) The fingerprint the SHA-256 of the `SubjectPublicKeyInfo` (lower-case hexadecimal, what `openssl pkey -pubin -outform DER \| sha256sum` prints of the key file); the name `<repository key>-<8 hex digits of the key id>.rsa.pub`; the kind handed the repository (`Owner`), from which the OpenPGP kind makes its user id; an encrypted PKCS#8 import of PBES2 with PBKDF2 (at most 1,000,000 iterations) and AES-CBC | — |
 
 </details>
 

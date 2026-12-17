@@ -143,9 +143,10 @@ Acceptance criteria:
 ### R-APK-002 · The repository URL, the layout and the routes
 Priority: **P2** · Covers: PKG-APK-002
 
-Built in part (2026-12-17, package APK-2): [routes.go](../../../internal/formats/apk/routes.go) (the layout, `Match`, `Classify`),
-[handlers.go](../../../internal/formats/apk/handlers.go). Until APK-3 builds the indexes and the keys, `apk.index.get`, `apk.keys.list` and
-`apk.keys.get` answer `404` as a path without a stored file does.
+Built (2026-12-17, packages APK-2 and APK-3) for the local class: [routes.go](../../../internal/formats/apk/routes.go) (the layout, `Match`,
+`Classify`), [handlers.go](../../../internal/formats/apk/handlers.go), [index.go](../../../internal/formats/apk/index.go) (the indexes) and
+[handlers_keys.go](../../../internal/formats/apk/handlers_keys.go) (`-/keys/`). A remote's and a virtual repository's indexes and keys come with
+APK-4 and APK-5.
 
 A repository holds packages in **architecture directories**: `<path>/<arch>/`, where `<path>` is zero to six directories and `<arch>`
 the last directory (Q-APK-2). Alpine's mirrors use `<branch>/<repository>/<arch>/` (`v3.25/main/x86_64/`); OpenWrt's
@@ -261,7 +262,10 @@ Acceptance criteria:
 ### R-APK-006 · The two indexes of an architecture directory
 Priority: **P2** · Covers: PKG-APK-003
 
-Not built (package APK-3).
+Built (2026-12-17, package APK-3) for the local class: [dirindex.go](../../../internal/formats/apk/dirindex/dirindex.go) renders both
+indexes of a directory from its rows, [build.go](../../../internal/formatdata/apk/build.go) publishes them,
+[index.go](../../../internal/formats/apk/index.go) serves them. A directory of v3 packages only keeps a signed `APKINDEX.tar.gz` that lists
+nothing (Q-APK-32).
 
 Every architecture directory of a local repository that holds a package has two indexes, built from one snapshot of its rows and published
 together (Q-APK-3):
@@ -280,15 +284,18 @@ Acceptance criteria:
 
 - Integration (`apklocal`, R-APK-009's case): after an upload of one v2 and one v3 package to `v3.25/main/x86_64/`, the v2 index lists the
   v2 package and `Packages.adb` both, and both verify with the repository's public key in Go's `crypto/rsa`.
+- Unit (`internal/formats/apk/dirindex`, about 0.7 s with three keys of 2048 bits): the same split of the packages, the description and the
+  `pkgname-spec`; a directory of v3 packages only has an empty, signed v2 index.
 
 ### R-APK-007 · The v2 index `APKINDEX.tar.gz`
 Priority: **P2** · Covers: PKG-APK-003
 
 Built in part (2026-12-17, package APK-1): [apkindex.go](../../../internal/formats/apk/apkindex/apkindex.go) writes the index member, the entries and the
 signature members, and reads and verifies an index for the remote (R-APK-015, R-APK-016); one entry outside R-APK-005 refuses the whole
-index (Q-APK-20). The generation, the description `<p>/<r> <path>` and the routes are APK-3's.
+index (Q-APK-20). Built by APK-3: the generation from the rows ([dirindex.go](../../../internal/formats/apk/dirindex/dirindex.go)) and the
+route; the description is always `<project>/<repository> <path>`, never the repository's own description (Q-APK-31).
 
-- **The index member** is a gzip of a tar of `DESCRIPTION` (the repository's description cut to 160 bytes, or `<p>/<r> <path>`) and
+- **The index member** is a gzip of a tar of `DESCRIPTION` (`<project>/<repository> <path>`, cut to 160 bytes, Q-APK-31) and
   `APKINDEX`, with modification times 0 and owner `root`.
 - **An entry** per v2 package, sorted by name and then by apk's version order, the fields in apk 3.0.12's order, each line only when the
   package has a value, `S:` and `I:` always (Q-APK-21): `C:Q1<base64 identity>`, `P:` name, `V:` version, `A:` **the directory's
@@ -335,7 +342,12 @@ Acceptance criteria:
 ### R-APK-009 · Index generation: the job, its delay, the recalculation
 Priority: **P2** · Covers: PKG-APK-004
 
-Not built (package APK-3, on RPM-1 and RPM-2).
+Built (2026-12-17, package APK-3) for the local class, on the shared frame of the index builds
+([internal/formatdata/indexjob](../../../internal/formatdata/indexjob/frame.go), [repositories-and-proxy.md](../repositories-and-proxy.md)
+R-REPO-081): the job `apk-index` ([build.go](../../../internal/formatdata/apk/build.go), [index.go](../../../internal/formatdata/apk/index.go)),
+the table `apk_index_dirs` (migration 00300, Q-APK-30), the hooks that mark a directory ([hooks.go](../../../internal/formats/apk/hooks.go)),
+`apk.index_delay` and `apk.index_wait_max` ([configuration.md](../../developer/configuration.md)), the index state (R-API-090) whose unit is a
+directory, and the restore's fix-up `apk-index`.
 
 The indexes are built by the platform's index job of signed operating-system repositories, which the RPM plan specifies after Debian's
 `deb-index` ([debian.md](debian.md) R-DEB-010): coalesced per repository, enqueued in the transaction of every upload, delete and key
@@ -344,8 +356,10 @@ directory's previous pair of indexes or its new pair, never one of each. What ap
 
 - **The unit of a build** is an architecture directory: a change marks its directory, a key change every directory of the repository.
 - **No clock rule.** apk's indexes carry no date and their signatures no time, so a build needs none of Debian's `Date` rules; each
-  published file carries the build's time as its `modified_at`, which never goes backwards for a path (R-STOR-012), for apk's
-  `If-Modified-Since` [V-doc].
+  published file carries the build's time as its `modified_at`: the database's time to the second, and at least a second after the
+  directory's previous pair, so that it never goes backwards for a path (R-STOR-012) and apk's `If-Modified-Since` sees every new pair
+  [V-doc] (Q-APK-33).
+- **A directory without a live package** loses both indexes and its row in the build after its last package left (R-APK-006).
 - **A build never reads a package file**: everything it lists comes from the data port's rows.
 - **Delay bound**: from the answer of an upload to the commit of the generation that lists it, the platform's bound (Debian's, p99 at most
   the delay setting + 5 s while Valkey is available).
@@ -354,13 +368,17 @@ directory's previous pair of indexes or its new pair, never one of each. What ap
 
 Acceptance criteria:
 
-- Integration (`apklocal`, about 3 s): an upload is listed by both indexes within the bound; a delete removes it; a reindex rebuilds a
-  directory whose generated items were removed; two uploads in one second yield one build.
+- Integration (`apklocal`, `TestR_APK_006_R_APK_009_R_APK_011_R_APK_012_TheIndexesFollowTheRowsAndTheKeys`): an upload is listed by both
+  indexes within the bound; a delete removes it; a reindex rebuilds a directory whose generated items were removed; two uploads in one second
+  yield one build.
+- Unit (`internal/formats/apk`, milliseconds): an upload, a move to the trash and a restore each mark the file's directory and no other.
 
 ### R-APK-010 · The repository's signing key
 Priority: **P2** · Covers: PKG-APK-006, PKG-APK-008
 
-Not built (package APK-3, on RPM-1 and RPM-2).
+Built (2026-12-17, package APK-3): the key kind `rsa` of the platform's custody ([rsa.go](../../../internal/repokeys/rsa.go),
+[repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-080, Q-REPO-658), declared by the format with co-signing
+([format.go](../../../internal/formats/apk/format.go)). A virtual repository gets its key with APK-5, where its class is built.
 
 Every local and virtual repository has its own key, generated when the repository is created; there is no installation-wide key store to
 pick from (Q-APK-4). The key's custody (where the private key lives, sealed with the stored-secret key ring, R-ARCH-021; the states next,
@@ -370,7 +388,7 @@ active, retired; the API; the audit events; backup and restore) is the platform 
 | Topic | apk's need |
 |---|---|
 | Key type | RSA, 4096 bits, generated; PKCS#1 v1.5 signatures. Not OpenPGP: apk reads raw keys [V-doc] |
-| Import | a PEM private key in PKCS#1 (`BEGIN RSA PRIVATE KEY`, what `abuild-keygen` and `openssl genrsa -traditional` write) or PKCS#8 (`BEGIN PRIVATE KEY`, also encrypted, its passphrase used once and not kept); RSA of 2048 to 8192 bits; anything else answers 422 `invalid_value` |
+| Import | a PEM private key in PKCS#1 (`BEGIN RSA PRIVATE KEY`, what `abuild-keygen` and `openssl genrsa -traditional` write) or PKCS#8 (`BEGIN PRIVATE KEY`, or `BEGIN ENCRYPTED PRIVATE KEY` under PBES2 with PBKDF2 of at most 1,000,000 iterations and AES-CBC, its passphrase used once and not kept); RSA of 2048 to 8192 bits; anything else answers the custody's 422 `signing_key_unsupported` (Q-APK-34) |
 | Key id | the first 16 bytes of SHA-512 over the PKCS#1 `RSAPublicKey` DER: the v3 signature block's key id (R-APK-008) |
 | Signatures | `.SIGN.RSA256.<keyfile>` over SHA-256 (R-APK-007); the v3 signature block over SHA-512 (R-APK-008) |
 | The file name | `<keyfile>` of R-APK-011 |
@@ -381,21 +399,24 @@ active, retired; the API; the audit events; backup and restore) is the platform 
 
 Acceptance criteria:
 
-- Unit (`internal/formats/apk`, about 2 s with the key generation): a generated key signs an index that verifies; an imported PKCS#1 key, an
-  encrypted PKCS#8 key and a 2,048-bit key are taken; a DSA key, an EC key and a 1,024-bit RSA key answer 422; the key id equals the one
-  `apk adbdump` printed for the same key's signature (committed).
+- Unit (`internal/repokeys`, about 1 s with the generation of a 4096-bit key): a generated key signs what its served public key verifies;
+  an imported PKCS#1 key, a PKCS#8 key and an encrypted PKCS#8 key of 2,048 bits are taken; a DSA key, an EC key, a 1,024-bit RSA key, a
+  wrong passphrase and a PBKDF2 count above the bound are refused; the key id equals the one `apk adbdump` printed for the same key's
+  signature (`adb/testdata/keyids.txt`).
 
 ### R-APK-011 · The public key file
 Priority: **P2** · Covers: PKG-APK-009
 
-Not built (package APK-3).
+Built (2026-12-17, package APK-3) for the local class: [handlers_keys.go](../../../internal/formats/apk/handlers_keys.go), the name by
+`RSAKeyName` ([rsa.go](../../../internal/repokeys/rsa.go)). A remote's `404` `apk_no_keys` comes with its class (APK-4).
 
 - **The name** is `<repository key>-<the first 8 hex digits of the key id>.rsa.pub` (`alpine-local-1a2b3c4d.rsa.pub`), at most 81
   characters, so the signature entry `.SIGN.RSA256.<keyfile>` stays within a tar name of 100 bytes (Q-APK-5). apk finds a v2 index's key
   by this name in `/etc/apk/keys/` [V-doc]; the name also tells a reader of that directory which repository the file trusts.
 - `GET <repo>/-/keys/` answers the names of the repository's signing keys, the active one first and the next one during a rotation, one per
-  line; `GET <repo>/-/keys/<keyfile>` answers the public key as PEM `SubjectPublicKeyInfo` (`application/x-pem-file`) with
-  `Content-Disposition: attachment; filename="<keyfile>"` and its SHA-256 as `ETag`.
+  line; `GET <repo>/-/keys/<keyfile>` answers the public key as PEM `SubjectPublicKeyInfo` (`application/x-pem-file`) with its SHA-256 as
+  `ETag`, and `304` to a client that holds it. Like every answer Quader computes it carries no `Content-Disposition` (R-ARCH-007): the setup's
+  key command names the file it writes (Q-APK-35).
 - A remote repository serves no keys (`404` `apk_no_keys`): its client trusts the upstream's keys, which Alpine's and OpenWrt's images
   already hold [V-docker] (R-APK-021).
 - Permission: `read` without package restriction; anonymous where the repository allows anonymous reads.
@@ -404,11 +425,14 @@ Acceptance criteria:
 
 - Integration (`apklocal`, in R-APK-009's case): the listed file's key verifies both indexes; a caller without `read` gets the platform's
   `401` or `404`.
+- Unit (`internal/formats/apk`, milliseconds, and the kit's content headers): the list names the files in their order, a key file is its
+  PEM with its ETag and `304` for a client that holds it.
 
 ### R-APK-012 · Key rotation: co-signed indexes
 Priority: **P2** · Covers: PKG-APK-006
 
-Not built (package APK-3).
+Built (2026-12-17, package APK-3): the format declares the rotation `co-sign`; every build signs with the custody's signers in their order
+([build.go](../../../internal/formatdata/apk/build.go)), and a change of the keys raises every directory and builds at once (`KeysChanged`).
 
 apk has no channel through which a repository could hand clients a new key, so a new key reaches a client only when its file is copied
 into `/etc/apk/keys/` (as for Debian, [debian.md](debian.md) R-DEB-017). The platform's rotation (create the next key, distribute, promote)
@@ -423,17 +447,18 @@ applies, with apk's means:
 
 Acceptance criteria:
 
-- Unit (`internal/formats/apk`, milliseconds): an index co-signed by keys A and B verifies with A alone and with B alone, in the v2 and the
-  v3 form.
+- Unit (`internal/formats/apk/dirindex`, in R-APK-006's time): an index co-signed by keys A and B verifies with A alone and with B alone, in
+  the v2 and the v3 form, and not with a third key.
+- Integration (`apklocal`, in R-APK-009's case): after a next key is generated, `-/keys/` lists both files and both indexes verify with each.
 
 ## The local class
 
 ### R-APK-013 · Publishing a package
 Priority: **P2** · Covers: PKG-APK-012
 
-Built (2026-12-17, package APK-2) but for the indexes, which list nothing before APK-3, and the deploy through a virtual (APK-5):
+Built (2026-12-17, packages APK-2 and APK-3) but for the deploy through a virtual (APK-5):
 [upload.go](../../../internal/formats/apk/upload.go) (the read, the checks, the answer, `RawDeploy` for `/files/`),
-[hooks.go](../../../internal/formats/apk/hooks.go) (the row and the version under the package's lock). The same version in several
+[hooks.go](../../../internal/formats/apk/hooks.go) (the row and the version under the package's lock, the mark of the directory). The same version in several
 directories is one version of the package with one file per directory (Q-APK-26).
 
 `PUT <repo>/<path>/<arch>/<name>-<version>.apk` with the file as the body (`curl -T`), with the platform's `deploy` on the path:
@@ -444,7 +469,8 @@ directories is one version of the package with one file per directory (Q-APK-26)
   each architecture directory a client reads it from, as Alpine's builders place it.
 - **A version once** (Q-APK-10): a second upload of the same name and version to the same directory answers `200` without a change when
   the file's SHA-256 is the stored one, else `409` `apk_package_exists`. Another directory is another package file.
-- The answer is `201` with the package's metadata; the indexes list it within R-APK-009's bound.
+- The answer is `201` with the package's metadata, its `directory` and the directory's `changeSeq`; the indexes list it within R-APK-009's
+  bound, which `GET …/index?waitFor=<directory>:<changeSeq>` waits for (R-API-090).
 - Through a virtual repository the upload goes to its deploy target (R-REPO-023).
 
 Acceptance criteria:
@@ -458,8 +484,9 @@ Acceptance criteria:
 ### R-APK-014 · Deleting a package
 Priority: **P2** · Covers: PKG-APK-012
 
-Built in part (2026-12-17, package APK-2): [hooks.go](../../../internal/formats/apk/hooks.go) (`OnItemsRemoved` trashes or drops the
-row and the version without a live file, `OnItemsRestored` brings the row back). The indexes that drop and list it again come with APK-3.
+Built (2026-12-17, packages APK-2 and APK-3): [hooks.go](../../../internal/formats/apk/hooks.go) (`OnItemsRemoved` trashes or drops the
+row and the version without a live file, `OnItemsRestored` brings the row back; both mark the directories, whose indexes drop and list
+the package again, R-APK-009).
 
 - A package file is deleted by the platform's delete of an item or a version (R-STOR-022): it goes to the trash can, its row leaves the
   indexes in the next build, and a restore lists it again. A version's delete takes its file from every directory.
@@ -469,7 +496,7 @@ row and the version without a live file, `OnItemsRestored` brings the row back).
 Acceptance criteria:
 
 - Integration (`apklocal`, in R-APK-013's case): delete, the row and the version trashed, restore, both live again, purge, the name and
-  version published with other bytes; the indexes without and with the package come with APK-3.
+  version published with other bytes; the indexes without the package are R-APK-009's case.
 
 ## The remote class
 
@@ -1212,6 +1239,89 @@ builds. The format contract's kit holds a format that offers versions to filter 
 | (b) Versions and ranges now | The full set at once | A rule by version that filters nothing a client reads |
 
 **Choice:** (a). The ranges of apk's order are built and tested already (`exposure.go`). **Applied in the spec:** R-APK-025.
+
+### Q-APK-30 · A row per architecture directory carries its index's sequences
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: the shared index frame needs a unit with `change_seq`, `built_seq` and a state per unit (R-REPO-081, Q-REPO-657); apk's unit is
+the architecture directory (R-APK-009), whose packages are rows of `apk_packages`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A table `apk_index_dirs`, one row per directory that holds or held a package, made by the first package's raise (chosen) | The frame's queries as Debian's suites have them; the index state reads one row per unit; a key change raises every row in one statement | A row to drop when the directory empties (the build does it) |
+| (b) The sequences on the packages' rows | No second table | A unit's numbers spread over its rows; a directory without packages has nowhere to record that its indexes were dropped |
+
+**Choice:** (a). **Applied in the spec:** R-APK-009.
+
+### Q-APK-31 · An index is described by the repository and the path, always
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: both indexes carry a description that `apk update` prints per repository line [V-doc]; R-APK-007 allowed the repository's own
+description or `<project>/<repository> <path>`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Always `<project>/<repository> <path>`, the path the directories above the architecture (chosen) | `apk update` tells two lines of one repository apart; no text a person wrote reaches every client | A repository's description is not shown |
+| (b) The repository's description when it has one | The owner's words | Every line of the repository prints the same text; a description changes every index |
+
+**Choice:** (a). **Applied in the spec:** R-APK-007, R-APK-008.
+
+### Q-APK-32 · A directory of v3 packages only keeps an empty, signed v2 index
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: Alpine 3.22 to 3.25 read `APKINDEX.tar.gz` by default (R-APK-006); a directory may hold v3 packages only.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Both files in every directory with a package; the v2 index lists nothing when no v2 package is there (chosen) | A plain line reads an empty directory instead of failing with `404`; one rule for the pair | A file that lists nothing |
+| (b) No `APKINDEX.tar.gz` without a v2 package | No empty file | `apk update` fails for a plain line, and the pair is published in two shapes |
+
+**Choice:** (a). **Applied in the spec:** R-APK-006.
+
+### Q-APK-33 · The published pair is dated by the database, a second after the previous
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: apk asks with `If-Modified-Since` [V-doc], which compares whole seconds; two builds in one second, or replicas whose clocks
+differ, could date a new pair at or before the previous.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The database's time to the second, at least one second after the directory's previous pair (chosen) | One clock for every replica; a new pair is never older for a client that holds the previous | A pair may be dated a second ahead of the clock |
+| (b) The replica's clock | No read | Replicas disagree; a pair can go backwards |
+
+**Choice:** (a). **Applied in the spec:** R-APK-009.
+
+### Q-APK-34 · An import the key kind refuses is the custody's 422
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: R-APK-010 named `422 invalid_value` for a refused import; the custody answers every kind's refusal with `422
+signing_key_unsupported` and a sentence of the reason (R-REPO-080), which the screen already explains.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The custody's `signing_key_unsupported` (chosen) | One code for every format's refusal; the screen's sentence for it applies | The page's earlier code changes |
+| (b) `invalid_value` for apk | As first written | A code per kind for the same refusal |
+
+**Choice:** (a). **Applied in the spec:** R-APK-010.
+
+### Q-APK-35 · A key file carries no Content-Disposition
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: R-APK-011 asked for `Content-Disposition: attachment` on a key file; the platform's content wrapper gives that header to stored
+downloads only and removes it from every answer Quader computes (R-ARCH-007).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The platform's rule: no `Content-Disposition` on a computed answer (chosen) | One header policy for every route; apk and `curl -o` name the file themselves | A browser saves the file under the URL's last segment, which is the key file's name anyway |
+| (b) The key routes as downloads | The header | A key file treated as stored content by the admission and the download statistics |
+
+**Choice:** (a). **Applied in the spec:** R-APK-011.
 
 ## What this does not cover
 

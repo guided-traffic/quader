@@ -73,13 +73,12 @@ func conformance() formattest.Fixture {
 			{Name: "a package file, HEAD", Method: http.MethodHead, Path: file("1.0-r0"), Seed: held},
 			{Name: "a package file the repository does not hold", Path: file("9.0-r0"), Seed: held, Status: http.StatusNotFound},
 			{Name: "a directory's v2 index", Path: dir + "/" + IndexV2, Seed: held, Status: http.StatusNotFound},
-			{Name: "the key list", Path: "-/keys/", Seed: held, Status: http.StatusNotFound},
-			{Name: "a key", Path: "-/keys/quader-0123abcd.rsa.pub", Seed: held, Status: http.StatusNotFound},
+			{Name: "the key list", Path: "-/keys/", Seed: held},
+			{Name: "a key", Path: "-/keys/" + testKeyName, Seed: held},
+			{Name: "a key the repository does not have", Path: "-/keys/quader-0123abcd.rsa.pub", Seed: held, Status: http.StatusNotFound},
 		},
 		NoContent: map[string]string{
-			routeIndexGet: "the indexes are built by R-APK-006 to R-APK-009 (package APK-3); until then every index answers 404",
-			routeKeysList: "the repository's key is R-APK-010's and R-APK-011's (package APK-3); until then the key list answers 404 apk_no_keys",
-			routeKeysGet:  "the repository's key is R-APK-010's and R-APK-011's (package APK-3); until then a key answers 404 apk_no_keys",
+			routeIndexGet: "the indexes are generated items the job apk-index publishes (R-APK-009), which the kit does not run; the integration test apklocal serves them",
 		},
 		Changes: []formattest.ChangeCase{
 			{Name: "a first version (OnCommit)", Package: lib, Do: do(uploaded(dir, lib, "1.0-r0", "x86_64"))},

@@ -3,6 +3,8 @@
 // and the format share the types without importing each other.
 package rows
 
+import "time"
+
 // The generations of a package file (R-APK-003, R-APK-004).
 const (
 	FormatV2 = "v2"
@@ -75,3 +77,22 @@ type Published struct {
 
 // ShadowPair names a virtual repository and its remote member, both "<project>/<key>".
 type ShadowPair struct{ Virtual, Remote string }
+
+// Dir is an architecture directory of a local repository as the unit of its index build (R-APK-009): the sequences every format's units
+// carry (repositories-and-proxy.md R-REPO-081), the state of its last build and the fingerprints of the keys that signed the published
+// pair of indexes.
+type Dir struct {
+	Dir                             string
+	ChangeSeq, BuiltSeq, Generation int64
+	// PublishedAt is the time the published pair carries as its modified_at; nil before the first build.
+	PublishedAt *time.Time
+	State       string
+	Reason      string
+	SignedBy    []string
+}
+
+// KeyFile is a public key a client fetches from -/keys/ (R-APK-011): its file name and the PEM SubjectPublicKeyInfo.
+type KeyFile struct {
+	Name   string
+	Public string
+}

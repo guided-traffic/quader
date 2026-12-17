@@ -12,8 +12,8 @@ import (
 // composition root. The hooks write through it in the item's transaction; the publish and the screens read through it. Where a method
 // takes a transaction, a nil one reads in a transaction of its own.
 //
-// The index builds (R-APK-009, package APK-3) read the live rows of a directory from it; every write below names the directory it
-// changes, which is the unit a build marks.
+// The index build (R-APK-009) reads the live rows of a directory from it; the hooks name every directory a write changes (DirsChanged),
+// the unit a build marks.
 type Store interface {
 	// Package reads the row of a path in any state; found is false for a path that holds no package file.
 	Package(ctx context.Context, tx formats.Tx, repoID int64, path string) (p rows.Package, found bool, err error)
@@ -33,6 +33,13 @@ type Store interface {
 	StoredVersions(ctx context.Context, repoID int64, name string, limit int) ([]string, error)
 	// RecordPublished records package.published of a publish in tx.
 	RecordPublished(ctx context.Context, tx formats.Tx, p rows.Published) error
+	// DirsChanged marks the architecture directories whose live packages a write in tx changed: their change sequence is raised and the
+	// build that publishes their indexes is enqueued after apk.index_delay, both when tx commits (R-APK-009). raised, when not nil, is
+	// told each directory's change sequence after the raise, before the commit.
+	DirsChanged(ctx context.Context, tx formats.Tx, repoID int64, dirs []string, raised func(dir string, changeSeq int64)) error
+	// Keys returns the key files of a repository's signing keys a client fetches, the primary first and the next key during a rotation
+	// (R-APK-011); none when the repository has neither.
+	Keys(ctx context.Context, repoID int64) ([]rows.KeyFile, error)
 }
 
 // portOf asserts the data port a hook or a handler was handed.

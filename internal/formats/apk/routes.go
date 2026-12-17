@@ -115,7 +115,7 @@ func parseReserved(rest string) (apkPath, bool) {
 		return apkPath{}, false
 	case file == "":
 		return apkPath{kind: kindKeyList}, true
-	case len(file) > maxKeyFileBytes || !strings.HasSuffix(file, keyExt) || !validDir(strings.TrimSuffix(file, keyExt)):
+	case len(file) > maxKeyFileBytes || !strings.HasSuffix(file, keyExt) || !validFile(strings.TrimSuffix(file, keyExt)):
 		return apkPath{}, false
 	}
 	return apkPath{kind: kindKey, file: file}, true

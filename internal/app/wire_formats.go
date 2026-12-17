@@ -25,6 +25,7 @@ import (
 	gomoddata "github.com/guided-traffic/quader/internal/formatdata/go"
 	helmdata "github.com/guided-traffic/quader/internal/formatdata/helm"
 	hfdata "github.com/guided-traffic/quader/internal/formatdata/huggingface"
+	"github.com/guided-traffic/quader/internal/formatdata/indexjob"
 	mavendata "github.com/guided-traffic/quader/internal/formatdata/maven"
 	"github.com/guided-traffic/quader/internal/formatdata/npm"
 	nugetdata "github.com/guided-traffic/quader/internal/formatdata/nuget"
@@ -89,7 +90,7 @@ func (a *App) wireFormatPorts(ctx context.Context, in infra) (formatPortsArea, e
 	if err := requireInputs(AreaFormatPorts, given("database", in.db), given("audit recorder", in.rec)); err != nil {
 		return formatPortsArea{}, err
 	}
-	ports, keys, err := formatPorts(in.db, in.rec, in.blobs, in.queue, in.ring, a.cfg.Deb, a.cfg.OCI, a.signaturePorts(), a.log, in.caches, in.changes)
+	ports, keys, err := formatPorts(in.db, in.rec, in.blobs, in.queue, in.ring, formatConfigs{Deb: a.cfg.Deb, OCI: a.cfg.OCI, Apk: a.cfg.Apk}, a.signaturePorts(), a.log, in.caches, in.changes)
 	if err != nil {
 		return formatPortsArea{}, err
 	}
@@ -118,6 +119,7 @@ func (a *App) wireFormatPorts(ctx context.Context, in infra) (formatPortsArea, e
 			return formatPortsArea{}, err
 		}
 		a.startDebIndexer(ports)
+		a.startApkIndexer(ports)
 		if err := a.startAnsibleReindex(in, ports); err != nil {
 			return formatPortsArea{}, err
 		}
@@ -223,6 +225,7 @@ func (a *App) registerFormatJobs(r *jobs.Registry) {
 		})))
 	r.RegisterTask(mavendata.SweepJobKind, jobs.TaskSpec{Schedule: mavendata.SweepSchedule, Mutating: true})
 	debdata.RegisterJobs(r, a.debHandlers())
+	apkdata.RegisterJobs(r, a.ApkIndexer)
 	ansibledata.RegisterJobs(r, ansibledata.Handlers{Reindex: a.ansibleReindexHandler(), DocsFill: a.ansibleDocsFillHandler(), Describe: a.ansibleDescribe.handler("Ansible Galaxy remote describe", runLate), ImportTaskKeep: a.cfg.Ansible.ImportTaskKeep})
 	terraformdata.RegisterJobs(r, a.terraformReindex.handler("Terraform reindex", runLate), a.terraformResign.handler("Terraform re-signing", runLate),
 		a.terraformDocs.handler("Terraform provider documentation fetch", runLate))
@@ -324,9 +327,17 @@ var (
 	_ rpmformat.KeyStore = (*rpmdata.Store)(nil)
 )
 
+// formatConfigs are the sections of the configuration the data ports read.
+type formatConfigs struct {
+	Deb config.Deb
+	OCI config.OCI
+	Apk config.Apk
+}
+
 // caches and changes are the replica's: the OCI port keeps the set of image names with a withheld mark in a registered cache, and its
 // reinstate notifies the change area oci_tombstones (R-OCI-033, Q-OCI-278); a restore passes neither.
-func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nugetdata.Jobs, ring *secrets.KeyRing, debCfg config.Deb, ociCfg config.OCI, sig signaturePorts, log *slog.Logger, caches *cache.Registry, changes *cluster.Changes) (map[formats.ID]any, *repokeys.Custody, error) {
+func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nugetdata.Jobs, ring *secrets.KeyRing, cfg formatConfigs, sig signaturePorts, log *slog.Logger, caches *cache.Registry, changes *cluster.Changes) (map[formats.ID]any, *repokeys.Custody, error) {
+	debCfg, ociCfg := cfg.Deb, cfg.OCI
 	// The custody of the signing keys of every format that declares them (R-REPO-080); the formats' ports read the keys through it.
 	custody, err := repokeys.New(repokeys.Options{
 		DB: db, Ring: ring, Recorder: rec, Source: caller.SourceFrom,
@@ -503,11 +514,17 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	if err != nil {
 		return nil, nil, fmt.Errorf("formats: maven data port: %w", err)
 	}
-	// An uploaded package is recorded as package.published in its transaction (formats/alpine.md R-APK-013).
-	apk, err := apkdata.New(apkdata.Options{
-		DB: db, Recorder: rec, Source: caller.SourceFrom,
+	// An uploaded package is recorded as package.published in its transaction (formats/alpine.md R-APK-013); the keys of the custody sign
+	// the indexes the job apk-index builds (R-APK-009, R-APK-010).
+	apkOpts := apkdata.Options{
+		DB: db, Recorder: rec, Source: caller.SourceFrom, Keys: custody, IndexDelay: cfg.Apk.IndexDelay,
 		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
-	})
+	}
+	// The index build's queue: the restore's refusing queue has no Running and enqueues no build, as it enqueues no job.
+	if jq, ok := queue.(indexjob.Queue); ok {
+		apkOpts.Jobs = jq
+	}
+	apk, err := apkdata.New(apkOpts)
 	if err != nil {
 		return nil, nil, fmt.Errorf("formats: apk data port: %w", err)
 	}

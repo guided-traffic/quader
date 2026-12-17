@@ -3859,12 +3859,15 @@ func (e FormatNamespacesKind) Valid() bool {
 // Defines values for FormatSigningKeysKind.
 const (
 	FormatSigningKeysKindOpenpgp FormatSigningKeysKind = "openpgp"
+	FormatSigningKeysKindRsa     FormatSigningKeysKind = "rsa"
 )
 
 // Valid indicates whether the value is a known member of the FormatSigningKeysKind enum.
 func (e FormatSigningKeysKind) Valid() bool {
 	switch e {
 	case FormatSigningKeysKindOpenpgp:
+		return true
+	case FormatSigningKeysKindRsa:
 		return true
 	default:
 		return false
@@ -8614,12 +8617,15 @@ func (e SigningIdentityState) Valid() bool {
 // Defines values for SigningKeyKind.
 const (
 	SigningKeyKindOpenpgp SigningKeyKind = "openpgp"
+	SigningKeyKindRsa     SigningKeyKind = "rsa"
 )
 
 // Valid indicates whether the value is a known member of the SigningKeyKind enum.
 func (e SigningKeyKind) Valid() bool {
 	switch e {
 	case SigningKeyKindOpenpgp:
+		return true
+	case SigningKeyKindRsa:
 		return true
 	default:
 		return false
@@ -8671,12 +8677,15 @@ func (e SigningKeyState) Valid() bool {
 // Defines values for SigningKeyListKind.
 const (
 	SigningKeyListKindOpenpgp SigningKeyListKind = "openpgp"
+	SigningKeyListKindRsa     SigningKeyListKind = "rsa"
 )
 
 // Valid indicates whether the value is a known member of the SigningKeyListKind enum.
 func (e SigningKeyListKind) Valid() bool {
 	switch e {
 	case SigningKeyListKindOpenpgp:
+		return true
+	case SigningKeyListKindRsa:
 		return true
 	default:
 		return false
@@ -9480,13 +9489,13 @@ func (e TerraformProviderDocSource) Valid() bool {
 
 // Defines values for TerraformSigningKeyAlgorithm.
 const (
-	Rsa TerraformSigningKeyAlgorithm = "rsa"
+	TerraformSigningKeyAlgorithmRsa TerraformSigningKeyAlgorithm = "rsa"
 )
 
 // Valid indicates whether the value is a known member of the TerraformSigningKeyAlgorithm enum.
 func (e TerraformSigningKeyAlgorithm) Valid() bool {
 	switch e {
-	case Rsa:
+	case TerraformSigningKeyAlgorithmRsa:
 		return true
 	default:
 		return false
@@ -20196,8 +20205,8 @@ type IndexState struct {
 	Units []IndexUnit `json:"units"`
 }
 
-// IndexUnit One unit of an index (R-REPO-081): a Debian suite, an RPM root. `state` is `current` while `publishedSeq` equals `changeSeq`,
-// `pending` while a build is due, `failed` when the last build published nothing.
+// IndexUnit One unit of an index (R-REPO-081): a Debian suite, an RPM root, an apk architecture directory. `state` is `current` while
+// `publishedSeq` equals `changeSeq`, `pending` while a build is due, `failed` when the last build published nothing.
 type IndexUnit struct {
 	ChangeSeq int64 `json:"changeSeq"`
 
@@ -20212,11 +20221,12 @@ type IndexUnit struct {
 	// Reason Why the last build failed (`no_signing_key`, `member_unverified: <key>`, ...), while the state is `failed`.
 	Reason *string `json:"reason,omitempty"`
 
-	// SignedBy The fingerprints of the keys that signed the published generation.
+	// SignedBy The fingerprints of the keys that signed the published generation, in the form of the format's key kind.
 	SignedBy *[]string      `json:"signedBy,omitempty"`
 	State    IndexUnitState `json:"state"`
 
-	// Unit The format's name of the unit; empty for an RPM repository's root at depth 0.
+	// Unit The format's name of the unit: a Debian suite, an RPM root (empty at depth 0), an apk architecture directory
+	// (`v3.25/main/x86_64`).
 	Unit string `json:"unit"`
 }
 
@@ -27634,7 +27644,8 @@ type SigningIdentityImport struct {
 
 // SigningKey A signing key of a repository whose format signs its index (R-REPO-080). The private key is never part of an answer.
 type SigningKey struct {
-	// Algorithm The kind's algorithm number; for `openpgp` the public-key algorithm, RSA (1) or EdDSALegacy (22) over Ed25519.
+	// Algorithm The kind's algorithm number; for `openpgp` the public-key algorithm, RSA (1) or EdDSALegacy (22) over Ed25519; for `rsa`
+	// always 1.
 	Algorithm int `json:"algorithm"`
 	Bits      int `json:"bits"`
 
@@ -27646,13 +27657,15 @@ type SigningKey struct {
 	// CreatedBy `<kind>:<name>` of who created the key; null for a key created without a request or whose creator is gone.
 	CreatedBy *string `json:"createdBy"`
 
-	// Fingerprint The fingerprint in the kind's form; for `openpgp` the v4 fingerprint, upper-case hexadecimal.
+	// Fingerprint The fingerprint in the kind's form; for `openpgp` the v4 fingerprint, upper-case hexadecimal; for `rsa` the SHA-256 of the
+	// key's SubjectPublicKeyInfo, lower-case hexadecimal.
 	Fingerprint string `json:"fingerprint"`
 
 	// KeyCreatedAt The key's own creation time, one hour before the transaction that created it for a generated key (Q-DEB-30).
 	KeyCreatedAt time.Time `json:"keyCreatedAt"`
 
-	// KeyName The name the kind serves the public key under; null for `openpgp`, whose keys have none.
+	// KeyName The name the kind serves the public key under: for `rsa` the key file `<repository key>-<8 hex digits>.rsa.pub` an apk client
+	// keeps in `/etc/apk/keys/` (R-APK-011); null for `openpgp`, whose keys have none.
 	KeyName *string `json:"keyName"`
 
 	// Kind The key kind of the repository's format.
@@ -27686,7 +27699,9 @@ type SigningKeyState string
 
 // SigningKeyCreate Either `generate: true`, or `privateKey` with the optional `passphrase` of a private key to import under the import rules of the
 // format's kind (R-REPO-080); for `openpgp` an ASCII-armored secret key of EdDSALegacy over Ed25519 or RSA of at least 3072 bits
-// without an expiry, created no later than the request, with no signing subkeys. The passphrase is used once and never stored.
+// without an expiry, created no later than the request, with no signing subkeys; for `rsa` one PEM RSA private key of 2048 to 8192
+// bits in PKCS#1 (`RSA PRIVATE KEY`) or PKCS#8 (`PRIVATE KEY`, or `ENCRYPTED PRIVATE KEY` under PBES2 with PBKDF2 and AES-CBC).
+// The passphrase is used once and never stored.
 type SigningKeyCreate struct {
 	Generate   *bool   `json:"generate,omitempty"`
 	Passphrase *string `json:"passphrase,omitempty"`

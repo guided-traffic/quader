@@ -47,6 +47,8 @@ type Config struct {
 	OCI OCI `yaml:"oci"`
 	// The Debian (APT) format's index timing (deb.go).
 	Deb Deb `yaml:"deb"`
+	// The Alpine (apk) format's index timing (apk.go).
+	Apk Apk `yaml:"apk"`
 	// The Ansible Galaxy format's limits and retention (ansible.go).
 	Ansible Ansible `yaml:"ansible"`
 	// The Hugging Face format's Xet reads (huggingface.go).

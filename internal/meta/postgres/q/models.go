@@ -245,6 +245,19 @@ type ApiToken struct {
 	PublicKey         pgtype.Text
 }
 
+type ApkIndexDir struct {
+	RepoID      int64
+	Dir         string
+	ChangeSeq   int64
+	BuiltSeq    int64
+	Generation  int64
+	DirtySince  pgtype.Timestamptz
+	PublishedAt pgtype.Timestamptz
+	State       string
+	Reason      pgtype.Text
+	SignedBy    []string
+}
+
 type ApkPackage struct {
 	ItemID           int64
 	RepoID           int64

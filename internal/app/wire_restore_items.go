@@ -47,7 +47,7 @@ func restoreItemStore(cfg *config.Config, db meta.Runner, rec audit.Recorder, lo
 	if !ok {
 		return nil, errRestoreRunner
 	}
-	ports, _, err := formatPorts(db, rec, nil, refusedJobs{}, nil, config.Deb{}, config.OCI{}, signaturePorts{}, log, nil, nil)
+	ports, _, err := formatPorts(db, rec, nil, refusedJobs{}, nil, formatConfigs{}, signaturePorts{}, log, nil, nil)
 	if err != nil {
 		return nil, err
 	}

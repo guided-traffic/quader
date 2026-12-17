@@ -9,23 +9,33 @@ import (
 // Kind is what differs between the keys of formats (R-REPO-080): how a key is generated and imported, the form of its fingerprint, and
 // the public block clients fetch. The custody stores what a kind returns and never looks inside a key.
 //
-// openpgp is the one kind built (openpgp.go). Alpine's rsa (abuild's RSA keys) is the extension point: its Material carries a KeyName,
-// the file name its public key is served under, and a zero BoundSince, since it has no binding time; the migration that adds it widens
-// the check repo_signing_keys_kind by its branch, and nothing else of the custody changes.
+// Two kinds are built: openpgp (openpgp.go) and rsa (rsa.go, abuild's raw RSA keys, which apk reads). An rsa key's Material carries a
+// KeyName, the file name its public key is served under, and a zero BoundSince, since it has no binding time. A further kind (OpenWrt's
+// ECDSA P-256 keys) adds its file and widens the check repo_signing_keys_kind by its branch; nothing else of the custody changes.
 type Kind interface {
-	// Name is the kind's name in repo_signing_keys.kind, the API and the audit events ("openpgp").
+	// Name is the kind's name in repo_signing_keys.kind, the API and the audit events ("openpgp", "rsa").
 	Name() string
-	// Generate makes a key named by userID ("quader <project>/<repo>") whose creation time is created; now is the database's time,
-	// against which the key is read back.
-	Generate(userID string, created, now time.Time) (Material, error)
-	// Import reads a private key a person gives, under the kind's rules at the database's time now; the passphrase is used once. A key
-	// the rules refuse is an error that wraps [ErrRefused] and whose text names the reason without key material.
-	Import(armored, passphrase []byte, now time.Time) (Material, error)
+	// Generate makes a key for the repository owner whose creation time is created; now is the database's time, against which the key
+	// is read back.
+	Generate(owner Owner, created, now time.Time) (Material, error)
+	// Import reads a private key a person gives for the repository owner, under the kind's rules at the database's time now; the
+	// passphrase is used once. A key the rules refuse is an error that wraps [ErrRefused] and whose text names the reason without key
+	// material.
+	Import(owner Owner, text, passphrase []byte, now time.Time) (Material, error)
 	// ValidFingerprint reports whether text is a fingerprint in the kind's form (the journal's entries are checked with it).
 	ValidFingerprint(text string) bool
 	// PublicBlock is the one block a client fetches: the public parts of the served keys, primary first.
 	PublicBlock(publics []string) ([]byte, error)
 }
+
+// Owner is the repository a key is made or imported for: an OpenPGP key's user id names it ("quader <project>/<key>"), an RSA key's
+// file name starts with its key.
+type Owner struct {
+	Project, Key string
+}
+
+// Ref is "<project>/<key>".
+func (o Owner) Ref() string { return o.Project + "/" + o.Key }
 
 // Material is a key as a kind made or read it: what the custody stores of it. Secret is the private key, which the custody seals at
 // once and clears.

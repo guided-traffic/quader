@@ -41916,7 +41916,7 @@ components:
       properties:
         kind:
           type: string
-          enum: [openpgp]
+          enum: [openpgp, rsa]
         rotation:
           type: string
           enum: [co-sign, announce]
@@ -54583,18 +54583,24 @@ components:
       properties:
         kind:
           type: string
-          enum: [openpgp]
+          enum: [openpgp, rsa]
           description: The key kind of the repository's format.
         fingerprint:
           type: string
           pattern: "^[0-9A-Fa-f]{16,128}$"
-          description: The fingerprint in the kind's form; for `openpgp` the v4 fingerprint, upper-case hexadecimal.
+          description: |
+            The fingerprint in the kind's form; for `openpgp` the v4 fingerprint, upper-case hexadecimal; for `rsa` the SHA-256 of the
+            key's SubjectPublicKeyInfo, lower-case hexadecimal.
         keyName:
           type: [string, "null"]
-          description: The name the kind serves the public key under; null for `openpgp`, whose keys have none.
+          description: |
+            The name the kind serves the public key under: for `rsa` the key file `<repository key>-<8 hex digits>.rsa.pub` an apk client
+            keeps in `/etc/apk/keys/` (R-APK-011); null for `openpgp`, whose keys have none.
         algorithm:
           type: integer
-          description: The kind's algorithm number; for `openpgp` the public-key algorithm, RSA (1) or EdDSALegacy (22) over Ed25519.
+          description: |
+            The kind's algorithm number; for `openpgp` the public-key algorithm, RSA (1) or EdDSALegacy (22) over Ed25519; for `rsa`
+            always 1.
         bits:
           type: integer
         keyCreatedAt:
@@ -54724,14 +54730,16 @@ components:
     IndexUnit:
       type: object
       description: |
-        One unit of an index (R-REPO-081): a Debian suite, an RPM root. `state` is `current` while `publishedSeq` equals `changeSeq`,
-        `pending` while a build is due, `failed` when the last build published nothing.
+        One unit of an index (R-REPO-081): a Debian suite, an RPM root, an apk architecture directory. `state` is `current` while
+        `publishedSeq` equals `changeSeq`, `pending` while a build is due, `failed` when the last build published nothing.
       required: [unit, changeSeq, publishedSeq, generation, state]
       properties:
         unit:
           type: string
-          maxLength: 255
-          description: The format's name of the unit; empty for an RPM repository's root at depth 0.
+          maxLength: 512
+          description: |
+            The format's name of the unit: a Debian suite, an RPM root (empty at depth 0), an apk architecture directory
+            (`v3.25/main/x86_64`).
         changeSeq:
           type: integer
           format: int64
@@ -54755,10 +54763,10 @@ components:
         signedBy:
           type: array
           maxItems: 2
-          description: The fingerprints of the keys that signed the published generation.
+          description: The fingerprints of the keys that signed the published generation, in the form of the format's key kind.
           items:
             type: string
-            pattern: "^[0-9A-F]{40}$"
+            pattern: "^([0-9A-F]{40}|[0-9a-f]{64})$"
         deb:
           $ref: "#/components/schemas/DebIndexUnit"
     SigningKeyList:
@@ -54767,7 +54775,7 @@ components:
       properties:
         kind:
           type: string
-          enum: [openpgp]
+          enum: [openpgp, rsa]
           description: The key kind the repository's format declares (R-REPO-080).
         rotation:
           type: string
@@ -54805,7 +54813,9 @@ components:
       description: |
         Either `generate: true`, or `privateKey` with the optional `passphrase` of a private key to import under the import rules of the
         format's kind (R-REPO-080); for `openpgp` an ASCII-armored secret key of EdDSALegacy over Ed25519 or RSA of at least 3072 bits
-        without an expiry, created no later than the request, with no signing subkeys. The passphrase is used once and never stored.
+        without an expiry, created no later than the request, with no signing subkeys; for `rsa` one PEM RSA private key of 2048 to 8192
+        bits in PKCS#1 (`RSA PRIVATE KEY`) or PKCS#8 (`PRIVATE KEY`, or `ENCRYPTED PRIVATE KEY` under PBES2 with PBKDF2 and AES-CBC).
+        The passphrase is used once and never stored.
       properties:
         generate:
           type: boolean

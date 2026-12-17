@@ -3,15 +3,17 @@
 Perspective: who holds the key that makes the clients of a repository trust the index Quader builds for it, how it is created, kept,
 rotated and restored, and what each party (a manager, a reader, the operator of the database, a holder of the journal) can do to it. The
 keys are one custody for every format that declares them in its contract (`Descriptor.SigningKeys`, ADR-692; today Debian with the
-rotation `co-sign`): [internal/repokeys](../../internal/repokeys) (the custody [custody.go](../../internal/repokeys/custody.go), the
+kind `openpgp` and Alpine with the kind `rsa`, both with the rotation `co-sign`): [internal/repokeys](../../internal/repokeys) (the custody [custody.go](../../internal/repokeys/custody.go), the
 states [keyset.go](../../internal/repokeys/keyset.go), the replay [journal.go](../../internal/repokeys/journal.go), the re-seal walk
 [reseal.go](../../internal/repokeys/reseal.go)), its statements ([repo_keys.sql](../../internal/meta/postgres/queries/repo_keys.sql)),
 the management API ([signing_keys.go](../../internal/api/v1/signing_keys.go)), the format's public key route (Debian's
-[handlers_keys.go](../../internal/formats/deb/handlers_keys.go)) and the OpenPGP library of the kind `openpgp`
-([internal/openpgp](../../internal/openpgp)). The requirements are
+[handlers_keys.go](../../internal/formats/deb/handlers_keys.go), Alpine's
+[handlers_keys.go](../../internal/formats/apk/handlers_keys.go)), the OpenPGP library of the kind `openpgp`
+([internal/openpgp](../../internal/openpgp)) and the kind `rsa` ([rsa.go](../../internal/repokeys/rsa.go)). The requirements are
 [R-REPO-080](../spec/repositories-and-proxy.md#r-repo-080--signing-keys-of-a-repository-whose-format-signs-its-index),
 [R-API-089](../spec/api-and-ui.md#r-api-089--the-signing-keys-of-a-repository) and, for what Debian's clients need,
-[R-DEB-015 to R-DEB-018 and R-DEB-032](../spec/formats/debian.md#r-deb-015--signing-keys-one-per-repository-where-the-private-key-lives);
+[R-DEB-015 to R-DEB-018 and R-DEB-032](../spec/formats/debian.md#r-deb-015--signing-keys-one-per-repository-where-the-private-key-lives),
+for Alpine's [R-APK-010 to R-APK-012](../spec/formats/alpine.md#r-apk-010--the-repositorys-signing-key);
 the developer view is [repokeys.md](../developer/repokeys.md).
 
 A client trusts a repository because it holds the repository's public key. Whoever can make Quader sign with that key, or learn it,
@@ -25,7 +27,7 @@ flowchart LR
   C -->|journaled promote, retire| J[(journal, object store)]
   J -->|replay after a restore: withhold, never erase| C
   B[format's index build] -->|Signers, one signing call| C
-  K[client] -->|signing-key.asc| F[format route] -->|PublicBlock| C
+  K[client] -->|signing-key.asc, -/keys/| F[format route] -->|PublicBlock, key files| C
 ```
 
 ## Who may do what
@@ -34,6 +36,7 @@ flowchart LR
 |---|---|---|---|
 | List the keys | `read` on the repository | nothing; the answer holds fingerprints, states, times and public certificates, never a private key | none |
 | Fetch `signing-key.asc` | `read` on the repository, decided on the file with no package ([R-DEB-004](../spec/formats/debian.md)) | nothing; the primary and the next certificate as one block, the SHA-256 as its ETag | none |
+| Fetch Alpine's `-/keys/` and a key file | `read` on the repository | nothing; the list names the primary's and the next key's file, a file is one PEM public key, the SHA-256 as its ETag | none |
 | Create the first key | the creation of the repository (`repositories:write-config` or project Owner) | the custody's hook generates the primary key in the creating transaction, so a local or virtual repository of a declaring format never exists without one | `repository.signing_key.created` |
 | Create the next key (generate or import) | `manage` | a `next` key; the format's index is marked changed | `repository.signing_key.created` |
 | Promote | `manage` | the next key becomes primary; the old primary is retired and its private key erased | `repository.signing_key.promoted` (journaled) |
@@ -49,10 +52,12 @@ of a restore (below).
 
 ## Custody of the private key
 
-- **Generation.** Quader generates an OpenPGP v4 key, public-key algorithm 22 (EdDSALegacy) over Ed25519, with the system's random
-  source, in the process that serves the request or creates the repository ([openpgp.Generate](../../internal/openpgp/secret.go)). Its
-  creation time is the database's transaction time minus one hour and its binding self-signature carries that time, so no signature
-  Quader makes precedes its key.
+- **Generation.** For the kind `openpgp`, Quader generates an OpenPGP v4 key, public-key algorithm 22 (EdDSALegacy) over Ed25519, with
+  the system's random source, in the process that serves the request or creates the repository
+  ([openpgp.Generate](../../internal/openpgp/secret.go)). Its creation time is the database's transaction time minus one hour and its
+  binding self-signature carries that time, so no signature Quader makes precedes its key. For the kind `rsa`, an RSA key of 4,096 bits
+  from the same source ([rsa.go](../../internal/repokeys/rsa.go)); it has no creation time a client checks, and its fingerprint is the
+  SHA-256 of its public part. Generating it takes about a second of one core, inside the transaction that creates the repository.
 - **Sealing.** The secret key is stored in `repo_signing_keys.private_key`, sealed with the stored-secret key ring (AES-256-GCM) under the
   row's id as additional data ([data-and-secret-flow.md](data-and-secret-flow.md#the-stored-secret-key-ring)). The id is made before the
   insert, so a sealed value cannot be moved to another row or repository and still open (integration test
@@ -76,6 +81,9 @@ here: the migration that made this table took Debian's keys as retired
   and one derivation runs at a time per process: a Maintainer cannot end an `api` replica with one import. Every refusal is 422 `signing_key_unsupported`. A fingerprint that any repository
   of any format holds in any state answers 409 `signing_key_known`, so a retired or withheld key cannot come back by import, and one key cannot serve two
   repositories.
+  For the kind `rsa` the rules of R-APK-010: PKCS#1 or PKCS#8, RSA of 2,048 to 8,192 bits, a consistent key; an encrypted PKCS#8 key under
+  PBES2 with PBKDF2 of at most 1,000,000 iterations and AES-CBC, its derivation one at a time per process like the Argon2 of `openpgp`;
+  OpenSSL's `Proc-Type` encryption is refused.
 - **Backups** carry the sealed key (export class `data`), so a restore with the key ring in escrow keeps the repository's signature
   identity ([backup-and-restore.md](backup-and-restore.md)).
 
@@ -83,10 +91,11 @@ here: the migration that made this table took Debian's keys as retired
 
 A key change reaches a client only when its keyring file is replaced, so a rotation has an overlap in which the client can fetch both keys.
 The next key is created (generated or imported) and the public block serves both certificates from the next build. What signs in the
-overlap is the format's rotation model: `co-sign` (Debian) signs every `InRelease` and `Release.gpg` with the primary and the next key;
+overlap is the format's rotation model: `co-sign` (Debian, Alpine) signs every `InRelease` and `Release.gpg`, every `APKINDEX.tar.gz`
+and `Packages.adb`, with the primary and the next key;
 `announce` (RPM's, because its clients refuse a second signature, Q-RPM-9) signs with the primary alone. The overlap ends by a promotion (the next key becomes primary, the old key is retired and its
 private key erased) or by retiring the next key. Both write a journaled event, and every key change calls the format's hook, which marks its
-index changed (for Debian, `change_seq` of every suite) and enqueues a build at once, so the next build re-signs.
+index changed (`change_seq` of every Debian suite, of every Alpine directory) and enqueues a build at once, so the next build re-signs.
 
 All changes of one repository's keys run one after the other: each starts by locking the repository row, and READ COMMITTED gives the
 statement after it a fresh snapshot. Two requests that create a next key at once give one 201 and the rest 409 `signing_key_state`; two

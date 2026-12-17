@@ -35,11 +35,11 @@ func (fakeKind) material(seed string, created time.Time) Material {
 	return Material{Fingerprint: fp, Algorithm: 22, Bits: 256, Created: created, BoundSince: created, Public: "public " + fp, Secret: []byte("secret " + fp)}
 }
 
-func (k fakeKind) Generate(_ string, created, _ time.Time) (Material, error) {
+func (k fakeKind) Generate(_ Owner, created, _ time.Time) (Material, error) {
 	return k.material(rand.Text(), created), nil
 }
 
-func (k fakeKind) Import(armored, _ []byte, now time.Time) (Material, error) {
+func (k fakeKind) Import(_ Owner, armored, _ []byte, now time.Time) (Material, error) {
 	if string(armored) == "refused" {
 		return Material{}, fmt.Errorf("a key of 1024 bits: %w", ErrRefused)
 	}

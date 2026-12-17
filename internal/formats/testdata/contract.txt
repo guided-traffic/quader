@@ -1070,6 +1070,7 @@ formats.GuideRepositoryPlaceholder: value = "<repository>"
 formats.GuideTroubleshooting: value = "troubleshooting"
 formats.GuideWhat: value = "what"
 formats.KeyKindOpenPGP: value KeyKind = "openpgp"
+formats.KeyKindRSA: value KeyKind = "rsa"
 formats.KindArtifact: value = catalog.KindArtifact
 formats.KindMetadata: value = catalog.KindMetadata
 formats.KindOther: value = catalog.KindOther

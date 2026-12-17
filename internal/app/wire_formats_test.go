@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/audit"
-	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/formats"
 	_ "github.com/guided-traffic/quader/internal/formats/all" // the formats the replica registers
 	"github.com/guided-traffic/quader/internal/formats/catalog"
@@ -56,7 +55,7 @@ func (sidecar) PackageDocumentPath(string) (formats.Path, bool) {
 // a binding missing or wrong (typed wiring).
 func TestR_ARCH_009_AMissingDataPortBindingIsAStartupError(t *testing.T) {
 	t.Run("the formats of this build pass with the bindings the root makes", func(t *testing.T) {
-		ports, _, err := formatPorts(noRunner{}, audit.Nop{}, nil, jobs.NewQueue(jobs.QueueOptions{}), nil, config.Deb{}, config.OCI{}, signaturePorts{}, slog.New(slog.DiscardHandler), nil, nil)
+		ports, _, err := formatPorts(noRunner{}, audit.Nop{}, nil, jobs.NewQueue(jobs.QueueOptions{}), nil, formatConfigs{}, signaturePorts{}, slog.New(slog.DiscardHandler), nil, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

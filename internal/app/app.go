@@ -33,6 +33,7 @@ import (
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/docserver"
+	apkdata "github.com/guided-traffic/quader/internal/formatdata/apk"
 	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
 	mavendata "github.com/guided-traffic/quader/internal/formatdata/maven"
 	ocidata "github.com/guided-traffic/quader/internal/formatdata/oci"
@@ -232,6 +233,8 @@ type App struct {
 	remoteCacheDelete late[*remotecache.Deleter]
 	debRemote         late[*debdata.RemoteJobs]
 	debIndexer        late[*debdata.Indexer]
+	// apkIndexer is the builder of the job apk-index (wire_apk_index.go).
+	apkIndexer late[*apkdata.Indexer]
 	// ansibleReindex is the handler of the job ansible-reindex (wire_ansible.go).
 	ansibleReindex late[jobs.Handler]
 	// ansibleDescribe is the handler of the job ansible-remote-describe, which records the upstream's deprecation of a collection a remote

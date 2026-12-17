@@ -116,6 +116,8 @@ type upload struct {
 	repoKey       string
 	shadowing     shadowing
 	shadowSkipped bool
+	// changeSeq is the directory's change sequence after the commit's raise (R-APK-009), set in the commit's pre-commit step.
+	changeSeq int64
 }
 
 // outcome is what a publish did: stored the package, or found the same bytes stored (Q-APK-10).
@@ -124,6 +126,8 @@ type outcome struct {
 	in     *incoming
 	sha256 []byte
 	repeat bool
+	// changeSeq is the directory's change sequence the stored package raised; 0 for a repeat, which changed nothing.
+	changeSeq int64
 }
 
 // handlePut is PUT <repo>/<path>/<arch>/<name>-<version>.apk with the file as the body (R-APK-013): 201 with the package, 200 for the
@@ -225,6 +229,9 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request, declared form
 		return outcome{}, err
 	}
 	o.repeat = done.Identical
+	if !o.repeat {
+		o.changeSeq = up.changeSeq
+	}
 	return o, nil
 }
 
@@ -305,22 +312,26 @@ func retryLater(name string) error {
 		name+" lost its last version while this upload ran; try again.", errs.WithRetryAfter(time.Second))
 }
 
-// Answer is the body of a publish (R-APK-013): the stored package as the indexes will list it.
+// Answer is the body of a publish (R-APK-013): the stored package as the indexes will list it, and the change sequence of its directory,
+// which `GET …/index?waitFor=<directory>:<changeSeq>` waits for (R-APK-009, R-API-090); absent for the same bytes again.
 type Answer struct {
-	Path     string `json:"path"`
-	Name     string `json:"name"`
-	Version  string `json:"version"`
-	Arch     string `json:"arch"`
-	Format   string `json:"format"`
-	Checksum string `json:"checksum"`
-	SHA256   string `json:"sha256"`
-	Size     int64  `json:"size"`
+	Path      string `json:"path"`
+	Name      string `json:"name"`
+	Version   string `json:"version"`
+	Arch      string `json:"arch"`
+	Format    string `json:"format"`
+	Checksum  string `json:"checksum"`
+	SHA256    string `json:"sha256"`
+	Size      int64  `json:"size"`
+	Directory string `json:"directory"`
+	ChangeSeq int64  `json:"changeSeq,omitempty"`
 }
 
 func writeAnswer(w http.ResponseWriter, status int, o outcome) error {
 	body, err := json.Marshal(Answer{
 		Path: o.ap.path(), Name: o.in.info.Name, Version: o.in.info.Version, Arch: o.in.info.Arch, Format: o.in.format,
-		Checksum: o.in.info.Checksum(), SHA256: hex.EncodeToString(o.sha256), Size: o.in.info.FileSize,
+		Checksum: o.in.info.Checksum(), SHA256: hex.EncodeToString(o.sha256), Size: o.in.info.FileSize, Directory: o.ap.dir,
+		ChangeSeq: o.changeSeq,
 	})
 	if err != nil {
 		return err

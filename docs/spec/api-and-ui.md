@@ -3306,8 +3306,9 @@ Priority: **P2** · Covers: quader-only
 Built (2026-12-17, package RPM-1), with Debian as the one declaring format: [signing_keys.go](../../internal/api/v1/signing_keys.go),
 the paths `/signing-keys` of [openapi.yaml](../../api/openapi.yaml). Tests: `TestR_API_089_*` of
 [signing_keys_test.go](../../internal/api/v1/signing_keys_test.go) (unit) and of the integration area
-[repokeys](../../test/integration/repokeys). The format catalog (`GET /api/v1/formats`) names each format's `signingKeys` (its kind and
-rotation model, or `null`), which decides where the panel of R-UI-290 shows. The keys of
+[repokeys](../../test/integration/repokeys). Alpine declares the kind `rsa` (package APK-3,
+[Q-API-600](#q-api-600--the-signing-keys-and-the-index-state-carry-alpines-rsa-keys-and-directories)). The format catalog
+(`GET /api/v1/formats`) names each format's `signingKeys` (its kind and rotation model, or `null`), which decides where the panel of R-UI-290 shows. The keys of
 [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-080, for every format that declares them, below `/api/v1/projects/{projectKey}/repositories/{repoKey}`; they replace Debian's
 `…/deb/signing-keys` operations (R-DEB-015 to R-DEB-018), whose behaviour they keep:
 
@@ -3320,8 +3321,8 @@ rotation model, or `null`), which decides where the panel of R-UI-290 shows. The
 | `POST …/signing-keys/{fingerprint}/reinstate` (`reinstateSigningKey`) | `200`: a withheld key back to `primary` when the repository has none, else to `next` when it has none, else `409 signing_key_state` | `manage` |
 
 - A remote, and a repository of a format that declares no keys, answer `400 not_applicable`.
-- The public block a client fetches stays the format's route (`signing-key.asc` of Debian and RPM), since a client reaches it with the
-  format's credentials.
+- The public block a client fetches stays the format's route (`signing-key.asc` of Debian and RPM, `-/keys/<key name>` of Alpine), since a
+  client reaches it with the format's credentials.
 
 Acceptance criteria:
 
@@ -3335,7 +3336,8 @@ Built (2026-12-17, package RPM-2), with Debian as the one format that builds its
 `indexStates` of [wire_deb_api.go](../../internal/app/wire_deb_api.go), the path `/index` of [openapi.yaml](../../api/openapi.yaml). Tests:
 `TestR_API_090_*` of [index_state_test.go](../../internal/api/v1/index_state_test.go) and
 [indexbuild_test.go](../../internal/formats/indexbuild/indexbuild_test.go) (unit); Debian's state cases of the integration areas
-`deblocal`, `debvirtual` and `bastion`, moved to the shared operation. The format catalog (`GET /api/v1/formats`) names each format's
+`deblocal`, `debvirtual` and `bastion`, moved to the shared operation. Alpine's unit is an architecture directory (package APK-3,
+`apkIndex` of [wire_apk_index.go](../../internal/app/wire_apk_index.go), integration area `apklocal`). The format catalog (`GET /api/v1/formats`) names each format's
 `indexState`, true where the composition root wired a state for the format
 ([Q-REPO-648](repositories-and-proxy.md#q-repo-648--the-catalogs-indexstate-comes-from-the-composition-root-not-from-the-formats-contract)),
 which decides where the panel of R-UI-291 shows. The answer's shape is
@@ -3357,7 +3359,7 @@ sequenceDiagram
 
 | Operation | Answer | Permission |
 |---|---|---|
-| `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/index` (`getIndexState`) | each unit of the index (a suite, a root) with `changeSeq`, `publishedSeq`, `generation`, `publishedAt`, `state`, a failure's `reason` and the fingerprints that signed it, plus the format's own members of the unit (Debian's components, release and members' releases; RPM's package count) | `read` on the repository |
+| `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/index` (`getIndexState`) | each unit of the index (a suite, a root, a directory) with `changeSeq`, `publishedSeq`, `generation`, `publishedAt`, `state`, a failure's `reason` and the fingerprints that signed it, plus the format's own members of the unit (Debian's components, release and members' releases; RPM's package count) | `read` on the repository |
 | The same with `?waitFor=<unit>:<changeSeq>[,…]` | waits until each named unit's `publishedSeq` reaches its value or the format's `index_wait_max` passed, at most nine tenths of the handler's time (Q-DEB-167); answers the state either way | `read` |
 
 - A remote, and a repository of a format without a built index, answer `400 not_applicable`
@@ -42853,6 +42855,23 @@ derives a table's roles from its display would read the cards as text, and Firef
 | (b) Nothing, as before | — | Rests on each engine's handling of a table's display |
 
 **Choice:** (a). The keyboard's order is the document's, so the cards are reached in the rows' order. **Applied in the spec:** R-UI-174.
+
+### Q-API-600 · The signing keys and the index state carry Alpine's RSA keys and directories
+
+Status: **Decided by the development agent on 2026-12-17** (package APK-3) — it stands until the owner objects. Built:
+[openapi.yaml](../../api/openapi.yaml) (`FormatSigningKeys`, `SigningKey`, `SigningKeyList`, `IndexUnit`).
+
+Context: Alpine's keys are bare RSA keys ([alpine.md](formats/alpine.md) R-APK-010), fingerprinted by the lower-case SHA-256 of their
+public part ([Q-REPO-658](repositories-and-proxy.md#q-repo-658--the-kind-rsa-names-its-keys-by-their-repository-and-fingerprints-them-by-the-public-key)),
+and its index unit is an architecture directory such as `v3.25/main/x86_64`. The schemas allowed only `openpgp`, a 40-character
+upper-case fingerprint in `signedBy` and a unit of 255 characters, less than a directory of R-APK-002 may take.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `kind` is `openpgp` or `rsa`; `signedBy` takes either fingerprint form; `unit` up to 512 characters (chosen) | One set of operations for every format, as R-API-089 and R-API-090 mean; a client tells the kind from `kind` | The fingerprint's pattern has two forms |
+| (b) Operations of Alpine's own | Shapes of its own | A second set of operations for the same keys and the same state |
+
+**Choice:** (a). **Applied in the spec:** R-API-089, R-API-090.
 
 ## What this does not cover
 
