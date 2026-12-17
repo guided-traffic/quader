@@ -1,0 +1,5 @@
+A local repository is a conda channel that holds the packages you publish. A channel is an address: the client adds a subdir to it and reads that subdir's index, `noarch/` for packages that run anywhere and the subdir of its own platform, such as `linux-64/` or `osx-arm64/`. Both are read on every resolve; a subdir without packages is an empty one.
+
+- A file is published once. The same bytes again are accepted and change nothing, so a retry succeeds; other bytes under the same file name are refused with `409`, also while the file is in the trash, because lock files pin its `sha256`. Build a new build number to replace a broken one.
+- A version is every file of one name and version, whatever its subdir and build.
+- A local repository serves your packages alone. For conda-forge's packages through Quader as well, use {{if .ProjectVirtual}}`{{.ProjectVirtual}}`, this project's virtual repository{{else}}a virtual repository with this one and a remote of conda-forge among its members{{end}}.

@@ -62,9 +62,9 @@ const CAPS: Readonly<Record<FormatName, ConditionCaps>> = {
   // apk installs the highest version an index lists, so it has no pre-releases (formats/alpine.md Q-APK-28); its leading numbers are the
   // upstream's free text (2024a, a date), so it has no release line, as Debian has none (Q-APK-57).
   apk: { versioned: true, lines: false, prereleases: false },
-  // conda installs the highest version a spec allows, an rc or a dev one included, so it has no pre-releases; its release line comes
-  // with the view data (formats/conda.md R-CONDA-003, package CONDA-11).
-  conda: { versioned: true, lines: false, prereleases: false },
+  // conda installs the highest version a spec allows, an rc or a dev one included, so it has no pre-releases; its release line is the
+  // first three numbers after the epoch (formats/conda.md R-CONDA-003, Q-CONDA-60).
+  conda: { versioned: true, lines: true, prereleases: false },
   // dnf installs the highest version the metadata list, so RPM has no pre-releases (a tilde only sorts a version lower); the release
   // line of an <EVR> is not decided yet (formats/rpm.md R-RPM-004).
   rpm: { versioned: true, lines: false, prereleases: false },

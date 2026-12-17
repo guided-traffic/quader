@@ -20,6 +20,7 @@ const MediaType = "application/octet-stream"
 type upload struct {
 	cp            condaPath
 	record        condapkg.Record
+	about         condapkg.About
 	repoKey       string
 	shadowing     shadowing
 	shadowSkipped bool
@@ -87,7 +88,7 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request, declared form
 	if err != nil {
 		return outcome{}, ioError(err)
 	}
-	rec, err := f.read(ctx, sp, cp)
+	rec, about, err := f.read(ctx, sp, cp)
 	if err != nil {
 		return outcome{}, err
 	}
@@ -108,7 +109,7 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request, declared form
 	if err != nil {
 		return outcome{}, err
 	}
-	up := &upload{cp: cp, record: rec, repoKey: rq.Repo.Name.String(), shadowing: shadow, shadowSkipped: skipped}
+	up := &upload{cp: cp, record: rec, about: about, repoKey: rq.Repo.Name.String(), shadowing: shadow, shadowSkipped: skipped}
 	c := formats.Commit{
 		Path: formats.Path{Path: cp.path()}, MediaType: MediaType, CreateOnly: true, Payload: up,
 		Inspection: &formats.Inspection{Package: name, Version: v, Properties: rec.Properties()},
@@ -132,18 +133,20 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request, declared form
 }
 
 // read reads the spooled file within the format's bounds and makes its record from the digests of the stored bytes (R-CONDA-004,
-// R-CONDA-005). A file Quader does not read, or whose index.json contradicts the path, is 400 conda_invalid_package.
-func (f *Format) read(ctx context.Context, sp formats.Spooled, cp condaPath) (condapkg.Record, error) {
+// R-CONDA-005), and the facts of its about.json the screens show (R-CONDA-022). A file Quader does not read, or whose index.json
+// contradicts the path, is 400 conda_invalid_package.
+func (f *Format) read(ctx context.Context, sp formats.Spooled, cp condaPath) (condapkg.Record, condapkg.About, error) {
 	lim := untrusted.DefaultLimits().Tighten(f.Descriptor().Limits)
 	p, err := condapkg.Read(ctx, sp, cp.file, cp.subdir, lim)
 	if err != nil {
-		return condapkg.Record{}, err
+		return condapkg.Record{}, condapkg.About{}, err
 	}
 	d := condapkg.Digests{Size: sp.Size()}
 	ds := sp.Digests()
 	copy(d.MD5[:], ds.MD5)
 	copy(d.SHA256[:], ds.SHA256)
-	return p.NewRecord(d)
+	rec, err := p.NewRecord(d)
+	return rec, condapkg.ParseAbout(p.About), err
 }
 
 // admit applies Q-CONDA-6 to a path: a path the repository holds no record of passes; the same bytes live again are a repeat; other

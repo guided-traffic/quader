@@ -91,6 +91,7 @@ func (f *Format) Descriptor() formats.Descriptor {
 			RefusedKeysReason: "conda reads a channel URL that ends in one of its subdirs as that subdir of the channel before it: a Conda repository's key is none of noarch, linux-64 and conda's other subdirs.",
 		},
 		ContractVersion: formats.ContractVersion,
+		Clients:         clients(), // conda, mamba and pixi read; a publish is curl's PUT (setup.go, R-CONDA-021)
 		Names:           names{},
 		PropertyPrefix:  "conda.",
 		// The subdir, the build and the build number are the file's: one version has a file per subdir and build (Q-CONDA-33).

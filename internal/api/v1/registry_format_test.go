@@ -148,8 +148,8 @@ func TestR_UI_052_TheFormatListSaysWhichFormatsAreScanned(t *testing.T) {
 	// (formats/ollama.md R-OLL-017); a PyPI version is matched by its normalized name (formats/pypi.md R-PYPI-023); a Helm chart has no
 	// advisory source, its vulnerabilities are its images' (formats/helm.md R-HELM-022); a Go module is matched by its module path
 	// (formats/go.md R-GO-020); a Maven version is matched by its `groupId:artifactId` (formats/maven.md R-MVN-023); an apk version is
-	// not matched until its advisory keys (formats/alpine.md R-APK-023, package APK-6); a Conda version is not matched until its view data
-	// (formats/conda.md R-CONDA-023, package CONDA-11); an RPM version is not matched until its advisories (formats/rpm.md R-RPM-027,
+	// not matched until its advisory keys (formats/alpine.md R-APK-023, package APK-6); a Conda package has no advisory source
+	// (formats/conda.md Q-CONDA-19); an RPM version is not matched until its advisories (formats/rpm.md R-RPM-027,
 	// package RPM-9); a crate is matched by its canonical name (formats/cargo.md R-CARGO-024).
 	want := map[string]bool{
 		"npm": true, "nuget": true, "oci": true, "deb": true, "generic": false, "ansible": false, "clamav": false, "terraform": false,

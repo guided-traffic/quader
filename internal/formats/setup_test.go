@@ -50,3 +50,23 @@ func TestR_CARGO_022_ARegistryNameIsMadeOfTheKey(t *testing.T) {
 		}
 	}
 }
+
+// TestR_CONDA_021_TheFormatBaseOfARepositorysAddress: the address conda's channel_alias names (formats/conda.md R-CONDA-021, Q-CONDA-63),
+// cut from a repository's address with a port, without one, and from the guide's placeholders, as the templates reach it. Strings, under
+// a millisecond.
+func TestR_CONDA_021_TheFormatBaseOfARepositorysAddress(t *testing.T) {
+	tm := template.Must(template.New("t").Funcs(SetupFuncs()).Parse(`{{formatbase .}}`))
+	for in, want := range map[string]string{
+		"https://quader.example.com/api/conda/data/conda-local/": "https://quader.example.com/api/conda",
+		"https://q.example:8443/api/conda/p/r":                   "https://q.example:8443/api/conda",
+		"https://q.example/api/conda/<project>/<repository>/":    "https://q.example/api/conda",
+		"https://q.example/p/r/":                                 "https://q.example",
+		"https://q.example/r/":                                   "https://q.example/r",
+		"no url/":                                                "no url",
+	} {
+		var b bytes.Buffer
+		if err := tm.Execute(&b, in); err != nil || b.String() != want {
+			t.Errorf("%q: %q, %v, want %q", in, b.String(), err, want)
+		}
+	}
+}

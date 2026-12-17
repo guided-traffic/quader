@@ -21,6 +21,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	ansibleformat "github.com/guided-traffic/quader/internal/formats/ansible"
 	cargoformat "github.com/guided-traffic/quader/internal/formats/cargo"
+	condaformat "github.com/guided-traffic/quader/internal/formats/conda"
 	debformat "github.com/guided-traffic/quader/internal/formats/deb"
 	gomodformat "github.com/guided-traffic/quader/internal/formats/go"
 	helmformat "github.com/guided-traffic/quader/internal/formats/helm"
@@ -223,7 +224,7 @@ func runtimeSources() map[string]runtimes.Source {
 		string(npmformat.ID): npmdata.RuntimeSource, string(nugetformat.ID): nugetdata.RuntimeSource,
 		string(ansibleformat.ID): ansibledata.RuntimeSource, string(pypiformat.ID): pypidata.RuntimeSource,
 		string(helmformat.ID): helmdata.RuntimeSource, string(mavenformat.ID): mavendata.RuntimeSource,
-		string(terraformformat.ID): terraformdata.RuntimeSource,
+		string(terraformformat.ID): terraformdata.RuntimeSource, string(condaformat.ID): condadata.RuntimeSource,
 	}
 }
 
@@ -233,6 +234,6 @@ func dependencySources() map[string]dependents.Source {
 		string(debformat.ID): debdata.DependencySource, string(ansibleformat.ID): ansibledata.DependencySource,
 		string(pypiformat.ID): pypidata.DependencySource, string(helmformat.ID): helmdata.DependencySource,
 		string(gomodformat.ID): gomoddata.DependencySource, string(mavenformat.ID): mavendata.DependencySource,
-		string(cargoformat.ID): cargodata.DependencySource,
+		string(cargoformat.ID): cargodata.DependencySource, string(condaformat.ID): condadata.DependencySource,
 	}
 }

@@ -39,6 +39,28 @@ export const RENDERED_SNIPPET_IDS: Readonly<Record<string, readonly string[]>> =
     'freshclam.configure.conf',
     'freshclam.install',
   ],
+  'conda:conda': [
+    'conda.configure.channels',
+    'conda.configure.netrc',
+    'conda.install',
+    'conda.install.remote',
+    'conda.publish.curl',
+  ],
+  'conda:mamba': [
+    'mamba.configure.channels',
+    'mamba.configure.netrc',
+    'mamba.install',
+    'mamba.install.remote',
+    'mamba.publish.curl',
+  ],
+  'conda:pixi': [
+    'pixi.configure.channels',
+    'pixi.configure.mirrors',
+    'pixi.configure.netrc',
+    'pixi.install',
+    'pixi.install.remote',
+    'pixi.publish.curl',
+  ],
   'deb:apt': [
     'apt.configure.list',
     'apt.configure.list-scoped',

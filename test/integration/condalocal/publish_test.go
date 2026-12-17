@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/conda/condatest"
 	"github.com/guided-traffic/quader/internal/formats/conda/repodata"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/packages/view"
 )
 
 // classic is what a test reads of a classic index.
@@ -205,6 +206,40 @@ func TestR_CONDA_002_R_CONDA_008_To_R_CONDA_011_AChannelOfOneRepository(t *testi
 		}
 		if _, ok := readClassic(t, e.get(e.tokC, "noarch/repodata.json").Body).Conda[condatest.FileName(hello)]; !ok {
 			t.Fatal("the index does not list the restored file")
+		}
+	})
+
+	t.Run("R_CONDA_023_AVersionIsReadForItsViewItsRuntimeAndItsDependencies", func(t *testing.T) {
+		e := e.at(t)
+		for py, spec := range map[string]string{"310": ">=3.10,<3.11.0a0", "311": ">=3.11,<3.12.0a0"} {
+			lib := condatest.Spec{
+				Name: "acme-lib", Version: "2.0", Build: "py" + py + "_0", Subdir: "linux-64",
+				Depends: []string{"python " + spec, "zlib-extra 1.3.*", "__glibc >=2.17"},
+			}
+			status(t, e.put(e.tokA, "linux-64/"+condatest.FileName(lib), condatest.Build(lib)), http.StatusCreated, "")
+		}
+		of := `FROM package_versions pv JOIN packages p ON p.id = pv.package_id JOIN repositories r ON r.id = p.repo_id
+			WHERE r.key = $1 AND p.name = 'acme-lib' AND pv.version = '2.0'`
+		if got := e.st.Text(`SELECT string_agg(pr.declared, ' | ' ORDER BY pr.declared) FROM package_runtimes pr WHERE pr.version_id = (SELECT pv.id `+of+`)`, repo); got != ">=3.10,<3.11.0a0 | >=3.11,<3.12.0a0" {
+			t.Fatalf("the runtimes of acme-lib 2.0: %q", got)
+		}
+		if got := e.st.Text(`SELECT string_agg(pd.name || ' ' || pd.range, ' | ' ORDER BY pd.name, pd.range) FROM package_dependencies pd WHERE pd.version_id = (SELECT pv.id `+of+`)`, repo); !strings.Contains(got, "zlib-extra 1.3.*") || strings.Contains(got, "__glibc") {
+			t.Fatalf("the dependencies of acme-lib 2.0: %q", got)
+		}
+		v := e.st.Do(e.r, http.MethodGet, "/api/v1/packages/"+view.ID("conda", "acme-lib")+"/versions/2.0", e.tokC, nil)
+		if v.Status != http.StatusOK || !strings.Contains(string(v.Body), `"path":"linux-64/acme-lib-2.0-py311_0.conda"`) || !strings.Contains(string(v.Body), `{"name":"zlib-extra","spec":"1.3.*"}`) {
+			t.Fatalf("version 2.0: %d %s", v.Status, v.Body)
+		}
+		if got := e.st.Text(`SELECT pv.attributes ->> 'summary' `+of, repo); got != "acme-lib for the tests." {
+			t.Fatalf("the summary of acme-lib 2.0: %q", got)
+		}
+		l := e.st.Do(e.r, http.MethodGet, "/api/v1/packages?format=conda&q=lib+for+the", e.tokC, nil)
+		if !strings.Contains(string(l.Body), `"name":"acme-lib"`) || !strings.Contains(string(l.Body), `"description":"acme-lib for the tests."`) {
+			t.Errorf("the search by summary: %d %s", l.Status, l.Body)
+		}
+		d := e.st.Do(e.r, http.MethodGet, "/api/v1/packages/"+view.ID("conda", "zlib-extra")+"/versions/1.3.1/dependents", e.tokC, nil)
+		if d.Status != http.StatusOK || !strings.Contains(string(d.Body), `"name":"acme-lib"`) || !strings.Contains(string(d.Body), `"holds":"yes"`) {
+			t.Fatalf("the dependents of zlib-extra 1.3.1: %d %s", d.Status, d.Body)
 		}
 	})
 }

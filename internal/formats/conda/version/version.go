@@ -1,7 +1,7 @@
 // Package version reads a conda version and orders it as conda's VersionOrder does (formats/conda.md R-CONDA-003): the class of
 // conda/models/version.py, read in conda 26.9.4 and 26.11.0, whose code of the order is the same in both. A version is held to the
 // characters CEP-26 allows (digits, lowercase letters, ".", "_", "+" and "!", at most 64), a stricter set than VersionOrder reads
-// (Q-CONDA-24).
+// (Q-CONDA-24). It also reads the version part of a match spec as conda's VersionSpec does (spec.go, R-CONDA-023).
 //
 // The package is a leaf: it imports internal/formats/versionkey and the standard library only, so that the format, its data port and
 // the grading of a runtime order a version one way.

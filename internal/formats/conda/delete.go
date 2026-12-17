@@ -126,7 +126,7 @@ func dropRecords(ctx context.Context, tx formats.Tx, st Store, repoID int64, fil
 }
 
 // settleVersions trashes or deletes the versions of removed files that hold no live file any more: deleted when no file of the version
-// is left in the trash either.
+// is left in the trash either. A version that keeps a live file declares what its live files declare (R-CONDA-023).
 func settleVersions(ctx context.Context, tx formats.Tx, st Store, e formats.ItemsEvent, files []removed) error {
 	done := map[formats.VersionID]bool{}
 	for _, r := range files {
@@ -139,6 +139,9 @@ func settleVersions(ctx context.Context, tx formats.Tx, st Store, e formats.Item
 			return err
 		}
 		if live > 0 {
+			if err := st.PutVersionFacts(ctx, tx, int64(r.versionID), e.Repo.ID, r.cp.file.Name, r.cp.file.Version); err != nil {
+				return err
+			}
 			continue
 		}
 		if err := e.Packages.TrashOrDeleteVersion(ctx, r.versionID, trashed == 0); err != nil {
@@ -169,8 +172,24 @@ func rewriteShards(ctx context.Context, tx formats.Tx, st Store, repoID int64, g
 	return nil
 }
 
+// redeclare writes what the versions of restored files declare from their live files again (R-CONDA-023).
+func redeclare(ctx context.Context, tx formats.Tx, st Store, repoID int64, files []removed) error {
+	done := map[formats.VersionID]bool{}
+	for _, r := range files {
+		if r.versionID == 0 || done[r.versionID] {
+			continue
+		}
+		done[r.versionID] = true
+		if err := st.PutVersionFacts(ctx, tx, int64(r.versionID), repoID, r.cp.file.Name, r.cp.file.Version); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // OnItemsRestored runs in the transaction that restored package files from the trash (R-CONDA-011, storage.md R-STOR-022): a restored
-// file's record is live again and a local's shard of its name lists it; the item store brings its version back.
+// file's record is live again, its version declares what its live files declare, and a local's shard of its name lists it; the item
+// store brings its version back.
 func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
 	if !holdsRecords(e.Repo) {
 		return nil
@@ -193,6 +212,9 @@ func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.I
 			if _, _, err := st.RestoreRecord(ctx, tx, e.Repo.ID, r.item.ID); err != nil {
 				return err
 			}
+		}
+		if err := redeclare(ctx, tx, st, e.Repo.ID, groups[n]); err != nil {
+			return err
 		}
 		if _, _, err := e.Packages.BumpRevision(ctx, pkg); err != nil {
 			return err

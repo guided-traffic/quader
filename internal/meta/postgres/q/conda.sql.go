@@ -853,3 +853,196 @@ func (q *Queries) CondaStoredVersions(ctx context.Context, arg CondaStoredVersio
 	}
 	return items, nil
 }
+
+const condaVersionAttributes = `-- name: CondaVersionAttributes :many
+SELECT pv.id, COALESCE(pv.attributes, '{}'::jsonb)::text AS attributes
+FROM package_versions pv
+WHERE pv.id = ANY($1::bigint[])
+`
+
+type CondaVersionAttributesRow struct {
+	ID         int64
+	Attributes string
+}
+
+// The attributes of the given versions: the facts of about.json the version's files brought (formats/conda.md R-CONDA-023).
+func (q *Queries) CondaVersionAttributes(ctx context.Context, ids []int64) ([]CondaVersionAttributesRow, error) {
+	rows, err := q.db.Query(ctx, condaVersionAttributes, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CondaVersionAttributesRow{}
+	for rows.Next() {
+		var i CondaVersionAttributesRow
+		if err := rows.Scan(&i.ID, &i.Attributes); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const condaVersionRecords = `-- name: CondaVersionRecords :many
+SELECT record
+FROM conda_records
+WHERE repo_id = $1::bigint AND name = $2::text AND version = $3::text AND state = 'live'
+ORDER BY subdir, file
+`
+
+type CondaVersionRecordsParams struct {
+	RepoID  int64
+	Name    string
+	Version string
+}
+
+// The records of the live files of a package version in a repository: what the version declares, its runtime and its dependencies, is
+// read from them at a commit, a removal and a restore (formats/conda.md R-CONDA-023).
+func (q *Queries) CondaVersionRecords(ctx context.Context, arg CondaVersionRecordsParams) ([][]byte, error) {
+	rows, err := q.db.Query(ctx, condaVersionRecords, arg.RepoID, arg.Name, arg.Version)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := [][]byte{}
+	for rows.Next() {
+		var record []byte
+		if err := rows.Scan(&record); err != nil {
+			return nil, err
+		}
+		items = append(items, record)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const condaVersionsRecords = `-- name: CondaVersionsRecords :many
+SELECT pv.id, c.record
+  FROM package_versions pv
+  JOIN packages p ON p.id = pv.package_id
+  JOIN conda_records c ON c.repo_id = p.repo_id AND c.name = p.name AND c.version = pv.version
+ WHERE pv.id = ANY($1::bigint[]) AND c.state = 'live'
+ ORDER BY pv.id, c.subdir, c.file
+`
+
+type CondaVersionsRecordsRow struct {
+	ID     int64
+	Record []byte
+}
+
+// The records of the live files of the given package versions, for the task describe's reading of their runtime and dependencies
+// (R-API-086, R-VULN-038): the version's repository, name and version. A version without a live file is absent.
+func (q *Queries) CondaVersionsRecords(ctx context.Context, ids []int64) ([]CondaVersionsRecordsRow, error) {
+	rows, err := q.db.Query(ctx, condaVersionsRecords, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CondaVersionsRecordsRow{}
+	for rows.Next() {
+		var i CondaVersionsRecordsRow
+		if err := rows.Scan(&i.ID, &i.Record); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const condaViewFiles = `-- name: CondaViewFiles :many
+SELECT pv.id AS version_id, c.subdir, c.file, c.record, c.stored_at,
+       EXISTS (SELECT 1 FROM item_properties ip WHERE ip.item_id = c.item_id AND ip.key = 'conda.unverified')::boolean AS unverified
+  FROM package_versions pv
+  JOIN packages p ON p.id = pv.package_id
+  JOIN conda_records c ON c.repo_id = p.repo_id AND c.name = p.name AND c.version = pv.version
+ WHERE pv.id = ANY($1::bigint[]) AND c.state = 'live'
+ ORDER BY pv.id, c.subdir, c.file
+`
+
+type CondaViewFilesRow struct {
+	VersionID  int64
+	Subdir     string
+	File       string
+	Record     []byte
+	StoredAt   pgtype.Timestamptz
+	Unverified bool
+}
+
+// The live files of the given package versions with their records, the time each was stored and whether a remote stored it unverified
+// (R-CONDA-023, R-CONDA-015): what the version page lists, by subdir and file name.
+func (q *Queries) CondaViewFiles(ctx context.Context, ids []int64) ([]CondaViewFilesRow, error) {
+	rows, err := q.db.Query(ctx, condaViewFiles, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CondaViewFilesRow{}
+	for rows.Next() {
+		var i CondaViewFilesRow
+		if err := rows.Scan(
+			&i.VersionID,
+			&i.Subdir,
+			&i.File,
+			&i.Record,
+			&i.StoredAt,
+			&i.Unverified,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const condaViewFind = `-- name: CondaViewFind :many
+SELECT pv.id
+  FROM package_versions pv
+  JOIN packages p ON p.id = pv.package_id
+  JOIN repositories r ON r.id = p.repo_id
+  JOIN project rp ON rp.id = r.project_id
+ WHERE pv.trashed_at IS NULL AND r.format = 'conda'
+   AND (rp.key || '/' || r.key) = ANY($1::text[])
+   AND COALESCE(pv.attributes ->> 'summary', '') ~ $2::text
+ ORDER BY pv.id
+ LIMIT $3::int
+`
+
+type CondaViewFindParams struct {
+	Repos   []string
+	Text    string
+	MaxRows int32
+}
+
+// Versions of the given conda repositories (qualified names, <project>/<key>) whose summary contains the text in any case (text is
+// textfold.Pattern of it, Q-HA-511; R-CONDA-023). At most max_rows rows; the caller asks for one more than it accepts and intersects the
+// ids with what the subject may read.
+func (q *Queries) CondaViewFind(ctx context.Context, arg CondaViewFindParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, condaViewFind, arg.Repos, arg.Text, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

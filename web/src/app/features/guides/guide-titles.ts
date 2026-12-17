@@ -212,6 +212,16 @@ function guideTitles(): Readonly<Record<string, string>> {
     'cargo.maintain': $localize`:@@guide.title.cargo.maintain:Yank and delete`,
     'cargo.lockfiles': $localize`:@@guide.title.cargo.lockfiles:Cargo.lock and checksums`,
     'cargo.troubleshooting': $localize`:@@guide.title.cargo.troubleshooting:Troubleshooting`,
+    // conda (formats/conda.md R-CONDA-021)
+    'conda.local.what': $localize`:@@guide.title.conda.local.what:What a local repository is`,
+    'conda.remote.what': $localize`:@@guide.title.conda.remote.what:What a remote repository is`,
+    'conda.virtual.what': $localize`:@@guide.title.conda.virtual.what:What a virtual repository is`,
+    'conda.configure': $localize`:@@guide.title.conda.configure:Point the client at the channel`,
+    'conda.authenticate': $localize`:@@guide.title.conda.authenticate:Where the client reads the token`,
+    'conda.install': $localize`:@@guide.title.conda.install:Install packages`,
+    'conda.publish': $localize`:@@guide.title.conda.publish:Publish a package file`,
+    'conda.maintain': $localize`:@@guide.title.conda.maintain:Delete and replace`,
+    'conda.troubleshooting': $localize`:@@guide.title.conda.troubleshooting:Troubleshooting`,
   };
 }
 

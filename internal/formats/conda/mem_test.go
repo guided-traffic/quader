@@ -38,6 +38,16 @@ type twin struct {
 	blobs     map[[32]byte][]byte
 	requested int
 	onRequest func(repoID int64, subdir string) error
+	// versions are the package versions PutVersionFacts named, by id; attrs the attributes VersionAttributes answers, by id, which
+	// a test sets: the attributes themselves live in the host's package store.
+	versions map[int64]twinVersion
+	attrs    map[int64][]byte
+}
+
+// twinVersion is a package version of a repository.
+type twinVersion struct {
+	repoID        int64
+	name, version string
 }
 
 type twinDoc struct {
@@ -289,6 +299,55 @@ func (t *twin) StoredVersions(_ context.Context, repoID int64, name string, limi
 	}
 	return out, nil
 }
+
+// PutVersionFacts notes the version: the rows of its dependencies and runtime are internal/formatdata/conda's.
+func (t *twin) PutVersionFacts(_ context.Context, _ formats.Tx, versionID, repoID int64, name, version string) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.versions == nil {
+		t.versions = map[int64]twinVersion{}
+	}
+	t.versions[versionID] = twinVersion{repoID: repoID, name: name, version: version}
+	return nil
+}
+
+func (t *twin) VersionAttributes(_ context.Context, versionIDs []int64) (map[int64][]byte, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	out := map[int64][]byte{}
+	for _, id := range versionIDs {
+		if a, ok := t.attrs[id]; ok {
+			out[id] = a
+		}
+	}
+	return out, nil
+}
+
+// ViewFiles reads the live records of the versions PutVersionFacts named, by subdir and file name; the twin keeps no item
+// properties, so no file is unverified.
+func (t *twin) ViewFiles(_ context.Context, versionIDs []int64) ([]rows.ViewFile, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var out []rows.ViewFile
+	for _, id := range versionIDs {
+		v, ok := t.versions[id]
+		if !ok {
+			continue
+		}
+		var fs []rows.ViewFile
+		for _, r := range t.records {
+			if r.RepoID == v.repoID && r.Name == v.name && r.Version == v.version && r.State == rows.StateLive {
+				fs = append(fs, rows.ViewFile{VersionID: id, Subdir: r.Subdir, File: r.File, JSON: r.JSON, StoredAt: time.Unix(0, 0)})
+			}
+		}
+		slices.SortFunc(fs, func(a, b rows.ViewFile) int { return strings.Compare(a.Subdir+"/"+a.File, b.Subdir+"/"+b.File) })
+		out = append(out, fs...)
+	}
+	return out, nil
+}
+
+// ViewFind finds nothing: the summary lives in the attributes, which the PostgreSQL port searches.
+func (t *twin) ViewFind(context.Context, []string, string, int) ([]int64, error) { return nil, nil }
 
 func (t *twin) RecordPublished(_ context.Context, _ formats.Tx, p rows.Published) error {
 	t.mu.Lock()

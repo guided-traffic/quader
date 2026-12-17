@@ -37,8 +37,8 @@ func TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed(t *testing.T) {
 		"maven": {runtimeeol.ProductJava}, // the Java line the class files of the version's main JAR need (formats/maven.md R-MVN-023)
 		// a package names no release of its distribution; the branch is a directory of its path (formats/alpine.md R-APK-023)
 		"apk": nil,
-		// python of a version's depends comes with the view data (formats/conda.md R-CONDA-023, package CONDA-11)
-		"conda": nil,
+		// the python its files' depends name, each alternative a PEP 440 need (formats/conda.md R-CONDA-023, Q-CONDA-59)
+		"conda": {runtimeeol.ProductPython},
 		// a package's requirements name packages and capabilities of its distribution, never a runtime's release (formats/rpm.md R-RPM-001)
 		"rpm": nil,
 		// rust_version is the oldest Rust that builds the crate, and every newer Rust builds it (formats/cargo.md R-CARGO-024, Q-CARGO-23)

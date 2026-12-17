@@ -49,6 +49,16 @@ type ShardEntry struct {
 	SHA256 [32]byte
 }
 
+// ViewFile is one live file of a package version as its page shows it (R-CONDA-022): the record as stored, when the file was stored, and
+// whether a remote stored it unverified (Q-CONDA-41).
+type ViewFile struct {
+	VersionID    int64
+	Subdir, File string
+	JSON         []byte
+	StoredAt     time.Time
+	Unverified   bool
+}
+
 // Listed is one live file of a subdir by its name: what the caller's filter decides (R-CONDA-010).
 type Listed struct {
 	Name, File string

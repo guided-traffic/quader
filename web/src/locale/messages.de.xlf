@@ -109147,5 +109147,140 @@
         <target>Stellt bereit (<ph id="0" equiv="arch" disp="arch"/>)</target>
       </segment>
     </unit>
+    <unit id="guide.title.conda.local.what">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:193</note>
+      </notes>
+      <segment>
+        <source>What a local repository is</source>
+        <target>Was ein lokales Repository ist</target>
+      </segment>
+    </unit>
+    <unit id="guide.title.conda.remote.what">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:194</note>
+      </notes>
+      <segment>
+        <source>What a remote repository is</source>
+        <target>Was ein Remote-Repository ist</target>
+      </segment>
+    </unit>
+    <unit id="guide.title.conda.virtual.what">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:195</note>
+      </notes>
+      <segment>
+        <source>What a virtual repository is</source>
+        <target>Was ein virtuelles Repository ist</target>
+      </segment>
+    </unit>
+    <unit id="guide.title.conda.configure">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:196</note>
+      </notes>
+      <segment>
+        <source>Point the client at the channel</source>
+        <target>Den Client auf den Kanal richten</target>
+      </segment>
+    </unit>
+    <unit id="guide.title.conda.authenticate">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:197</note>
+      </notes>
+      <segment>
+        <source>Where the client reads the token</source>
+        <target>Wo der Client das Token liest</target>
+      </segment>
+    </unit>
+    <unit id="guide.title.conda.install">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:198</note>
+      </notes>
+      <segment>
+        <source>Install packages</source>
+        <target>Pakete installieren</target>
+      </segment>
+    </unit>
+    <unit id="guide.title.conda.publish">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:199</note>
+      </notes>
+      <segment>
+        <source>Publish a package file</source>
+        <target>Eine Paketdatei veröffentlichen</target>
+      </segment>
+    </unit>
+    <unit id="guide.title.conda.maintain">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:200</note>
+      </notes>
+      <segment>
+        <source>Delete and replace</source>
+        <target>Löschen und ersetzen</target>
+      </segment>
+    </unit>
+    <unit id="guide.title.conda.troubleshooting">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:201</note>
+      </notes>
+      <segment>
+        <source>Troubleshooting</source>
+        <target>Fehlerbehebung</target>
+      </segment>
+    </unit>
+    <unit id="setup.caption.conda-netrc">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:349</note>
+      </notes>
+      <segment>
+        <source>The client reads this host&apos;s token from `~/.netrc`, a file only you can read.</source>
+        <target>Der Client liest das Token dieses Hosts aus `~/.netrc`, einer Datei, die nur Sie lesen können.</target>
+      </segment>
+    </unit>
+    <unit id="setup.caption.condarc">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:351</note>
+      </notes>
+      <segment>
+        <source>Save as `~/.condarc`: this repository is the one channel, and a bare name such as `conda-forge` comes through Quader.</source>
+        <target>Als `~/.condarc` speichern: Dieses Repository ist der einzige Kanal, und ein bloßer Name wie `conda-forge` kommt über Quader.</target>
+      </segment>
+    </unit>
+    <unit id="setup.caption.mambarc">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:353</note>
+      </notes>
+      <segment>
+        <source>Save as `~/.condarc`: this repository is the one channel, and conda-forge and its mirrors come through Quader.</source>
+        <target>Als `~/.condarc` speichern: Dieses Repository ist der einzige Kanal, und conda-forge und seine Spiegel kommen über Quader.</target>
+      </segment>
+    </unit>
+    <unit id="setup.caption.pixi-manifest">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:355</note>
+      </notes>
+      <segment>
+        <source>Add to the workspace&apos;s `pixi.toml`: pixi reads its packages from this repository.</source>
+        <target>Zur `pixi.toml` des Workspace hinzufügen: pixi liest seine Pakete aus diesem Repository.</target>
+      </segment>
+    </unit>
+    <unit id="setup.caption.pixi-mirrors">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:357</note>
+      </notes>
+      <segment>
+        <source>Add to `~/.pixi/config.toml`: a manifest that names conda-forge reads it through Quader.</source>
+        <target>Zu `~/.pixi/config.toml` hinzufügen: Ein Manifest, das conda-forge nennt, liest es über Quader.</target>
+      </segment>
+    </unit>
+    <unit id="setup.caption.conda-curl">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:368</note>
+      </notes>
+      <segment>
+        <source>Uploads the package file to its subdir, with the token from standard input.</source>
+        <target>Lädt die Paketdatei in ihr Subdir hoch, mit dem Token aus der Standardeingabe.</target>
+      </segment>
+    </unit>
   </file>
 </xliff>

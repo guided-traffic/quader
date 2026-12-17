@@ -1,0 +1,2 @@
+- **Delete** a file or a whole version on the repository's pages, with the delete permission. It goes to the trash can and leaves the indexes at once; a restore brings it back. A version is all of its files: deleting the version deletes every subdir's and every build's.
+- **Replace** a broken build by a new one with a higher build number: the file name of a published build holds its bytes for good, also while it is in the trash.

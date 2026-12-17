@@ -56,6 +56,16 @@ type Store interface {
 	ClassicRecords(ctx context.Context, repoID int64, subdir string, begin func(rows.Revision) error, row func(*rows.Classic) error) error
 	// StoredVersions lists at most limit versions of a package that hold a live file, the newest publish first.
 	StoredVersions(ctx context.Context, repoID int64, name string, limit int) ([]string, error)
+	// PutVersionFacts writes in tx the rows of what a package version declares, read from the live records of its name and version in
+	// the repository: the packages its files depend on and the Python they need (R-CONDA-023, internal/formatdata/conda facts.go).
+	PutVersionFacts(ctx context.Context, tx formats.Tx, versionID, repoID int64, name, version string) error
+	// VersionAttributes reads the attributes of package versions by their ids: the facts of about.json a commit kept (R-CONDA-022).
+	VersionAttributes(ctx context.Context, versionIDs []int64) (map[int64][]byte, error)
+	// ViewFiles reads the live files of package versions for a version's page (R-CONDA-022): by version, subdir and file name, each
+	// with its stored record, when it was stored and whether it is unverified (Q-CONDA-41).
+	ViewFiles(ctx context.Context, versionIDs []int64) ([]rows.ViewFile, error)
+	// ViewFind returns at most limit versions of the repositories (qualified names) whose summary holds the text in any case (R-API-062).
+	ViewFind(ctx context.Context, repos []string, text string, limit int) ([]int64, error)
 	// RecordPublished records package.published of a publish in tx.
 	RecordPublished(ctx context.Context, tx formats.Tx, p rows.Published) error
 	// RemoteIndexes lists the shard indexes and classic indexes a remote stores, by path; OpenDocument reads one of them as it is stored

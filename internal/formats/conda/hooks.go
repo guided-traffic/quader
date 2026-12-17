@@ -80,13 +80,17 @@ func (f *Format) commitFile(ctx context.Context, tx formats.Tx, c formats.Commit
 		}
 		claim = res.String()
 	}
-	if err := joinVersion(ctx, c, pkg, live, v); err != nil {
+	vid, err := joinVersion(ctx, c, pkg, live, v)
+	if err != nil {
 		return err
 	}
 	if err := c.Packages.SetProperties(ctx, c.Item, p.record.Properties()); err != nil {
 		return err
 	}
 	if err := st.PutRecord(ctx, tx, recordRow(c, p.cp, p.record)); err != nil {
+		return err
+	}
+	if err := describeVersion(ctx, tx, st, c, vid, p.record, p.about); err != nil {
 		return err
 	}
 	if err := writeShard(ctx, tx, st, c.Repo.ID, p.cp.subdir, name, rev.ChangedAt); err != nil {
@@ -103,13 +107,24 @@ func (f *Format) commitFile(ctx context.Context, tx formats.Tx, c formats.Commit
 }
 
 // joinVersion links the file to its version (Q-CONDA-33): a name and version are one version of the package however many subdirs and
-// builds hold a file of it; the first file creates the version and leads it.
-func joinVersion(ctx context.Context, c formats.CommitEvent, pkg formats.PackageRef, live []formats.VersionRow, v string) error {
+// builds hold a file of it; the first file creates the version and leads it. It returns the version.
+func joinVersion(ctx context.Context, c formats.CommitEvent, pkg formats.PackageRef, live []formats.VersionRow, v string) (formats.VersionID, error) {
 	if i := slices.IndexFunc(live, func(r formats.VersionRow) bool { return r.Version == v }); i >= 0 {
-		return c.Packages.LinkItem(ctx, c.Item, live[i].ID, false)
+		return live[i].ID, c.Packages.LinkItem(ctx, c.Item, live[i].ID, false)
 	}
-	_, err := c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{Version: v, DisplayVersion: v, LeadItem: &c.Item, CreatedBy: c.Actor})
-	return err
+	return c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{Version: v, DisplayVersion: v, LeadItem: &c.Item, CreatedBy: c.Actor})
+}
+
+// describeVersion writes what a version declares once a file of it is recorded, in the commit's transaction: the facts of the file's
+// about.json as the version's attributes, which the screens and the search read (R-CONDA-022, view.go), where the file has any; and the
+// rows of the dependencies and the runtime of the version's live files (R-CONDA-023, Store.PutVersionFacts).
+func describeVersion(ctx context.Context, tx formats.Tx, st Store, c formats.CommitEvent, vid formats.VersionID, rec condapkg.Record, about condapkg.About) error {
+	if a := attributesOf(rec, about); a != nil {
+		if err := c.Packages.SetVersionAttributes(ctx, vid, a); err != nil {
+			return err
+		}
+	}
+	return st.PutVersionFacts(ctx, tx, int64(vid), c.Repo.ID, rec.Index.Name, rec.Index.Version)
 }
 
 // writeShard writes the shard of a name in a subdir again from its live records in tx (R-CONDA-010), as of the revision's time at: the

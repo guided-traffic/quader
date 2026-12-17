@@ -171,3 +171,53 @@ FROM (SELECT max(built_at) AS built_at FROM conda_builds WHERE repo_id = sqlc.ar
 -- from (R-REPO-023, R-CONDA-017).
 SELECT COALESCE(md5(string_agg(id::text || ':' || claims_version::text, ',' ORDER BY id)), '')::text
   FROM repositories WHERE format = 'conda';
+
+-- name: CondaVersionRecords :many
+-- The records of the live files of a package version in a repository: what the version declares, its runtime and its dependencies, is
+-- read from them at a commit, a removal and a restore (formats/conda.md R-CONDA-023).
+SELECT record
+FROM conda_records
+WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND version = sqlc.arg(version)::text AND state = 'live'
+ORDER BY subdir, file;
+
+-- name: CondaVersionsRecords :many
+-- The records of the live files of the given package versions, for the task describe's reading of their runtime and dependencies
+-- (R-API-086, R-VULN-038): the version's repository, name and version. A version without a live file is absent.
+SELECT pv.id, c.record
+  FROM package_versions pv
+  JOIN packages p ON p.id = pv.package_id
+  JOIN conda_records c ON c.repo_id = p.repo_id AND c.name = p.name AND c.version = pv.version
+ WHERE pv.id = ANY(sqlc.arg(ids)::bigint[]) AND c.state = 'live'
+ ORDER BY pv.id, c.subdir, c.file;
+
+-- name: CondaVersionAttributes :many
+-- The attributes of the given versions: the facts of about.json the version's files brought (formats/conda.md R-CONDA-023).
+SELECT pv.id, COALESCE(pv.attributes, '{}'::jsonb)::text AS attributes
+FROM package_versions pv
+WHERE pv.id = ANY(sqlc.arg(ids)::bigint[]);
+
+-- name: CondaViewFiles :many
+-- The live files of the given package versions with their records, the time each was stored and whether a remote stored it unverified
+-- (R-CONDA-023, R-CONDA-015): what the version page lists, by subdir and file name.
+SELECT pv.id AS version_id, c.subdir, c.file, c.record, c.stored_at,
+       EXISTS (SELECT 1 FROM item_properties ip WHERE ip.item_id = c.item_id AND ip.key = 'conda.unverified')::boolean AS unverified
+  FROM package_versions pv
+  JOIN packages p ON p.id = pv.package_id
+  JOIN conda_records c ON c.repo_id = p.repo_id AND c.name = p.name AND c.version = pv.version
+ WHERE pv.id = ANY(sqlc.arg(ids)::bigint[]) AND c.state = 'live'
+ ORDER BY pv.id, c.subdir, c.file;
+
+-- name: CondaViewFind :many
+-- Versions of the given conda repositories (qualified names, <project>/<key>) whose summary contains the text in any case (text is
+-- textfold.Pattern of it, Q-HA-511; R-CONDA-023). At most max_rows rows; the caller asks for one more than it accepts and intersects the
+-- ids with what the subject may read.
+SELECT pv.id
+  FROM package_versions pv
+  JOIN packages p ON p.id = pv.package_id
+  JOIN repositories r ON r.id = p.repo_id
+  JOIN project rp ON rp.id = r.project_id
+ WHERE pv.trashed_at IS NULL AND r.format = 'conda'
+   AND (rp.key || '/' || r.key) = ANY(sqlc.arg(repos)::text[])
+   AND COALESCE(pv.attributes ->> 'summary', '') ~ sqlc.arg(text)::text
+ ORDER BY pv.id
+ LIMIT sqlc.arg(max_rows)::int;

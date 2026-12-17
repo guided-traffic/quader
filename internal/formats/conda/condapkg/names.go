@@ -1,6 +1,6 @@
 // Package condapkg holds the rules of a conda package file (formats/conda.md R-CONDA-003 to R-CONDA-005): the names, builds and subdirs
-// of CEP-26, the file name, the readers of a .conda and a .tar.bz2 over internal/formats/untrusted with their bounds, and the record a
-// channel's indexes list for a file.
+// of CEP-26, the file name, the readers of a .conda and a .tar.bz2 over internal/formats/untrusted with their bounds, the record a
+// channel's indexes list for a file, the facts of its about.json and an entry of its depends (about.go).
 //
 // The package is a leaf: it imports internal/formats/untrusted, internal/formats/conda/version, errs and the standard library only, so
 // that the format (its publish and a remote's fill) and its data port (the indexes) read a file and its record one way (Q-CONDA-23).

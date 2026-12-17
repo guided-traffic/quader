@@ -30,6 +30,7 @@ const UnverifiedProperty = "conda.unverified"
 type filled struct {
 	cp         condaPath
 	record     condapkg.Record
+	about      condapkg.About
 	unverified bool
 }
 
@@ -122,7 +123,7 @@ func (f *Format) inspectFile(ctx context.Context, cp condaPath, fx fetch, known 
 		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamIntegrityMismatch, "The upstream sent "+strconv.FormatInt(sp.Size(), 10)+
 			" bytes of "+cp.file.String()+", whose record names "+strconv.FormatInt(fx.record.size, 10)+"; it is not stored.")
 	}
-	rec, err := f.read(ctx, sp, cp)
+	rec, about, err := f.read(ctx, sp, cp)
 	if err != nil {
 		if e, ok := errs.As(err); ok && (e.Kind == errs.Invalid || e.Kind == errs.TooLarge || e.Code == untrusted.CodeRefused) {
 			return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamPackageMismatch, "The upstream's "+cp.file.String()+
@@ -133,7 +134,7 @@ func (f *Format) inspectFile(ctx context.Context, cp condaPath, fx fetch, known 
 	ix := rec.Index
 	return &formats.Inspection{
 		Package: ix.Name, Version: ix.Version, Properties: fillProperties(rec, !known || !fx.record.listed),
-		Payload: &filled{cp: cp, record: rec, unverified: !known || !fx.record.listed},
+		Payload: &filled{cp: cp, record: rec, about: about, unverified: !known || !fx.record.listed},
 	}, nil
 }
 
@@ -147,8 +148,8 @@ func fillProperties(rec condapkg.Record, unverified bool) map[string]string {
 }
 
 // commitFill records a package file a remote stored (R-CONDA-014), so that the screens, the cleanup and the catalogue see a remote's
-// versions as a local's: the name's package row lock first, the version created or joined (Q-CONDA-33), the file's properties and its
-// record from the stored bytes. A remote claims nothing, publishes nothing and writes no shard: its indexes are its upstream's. A shard
+// versions as a local's: the name's package row lock first, the version created or joined (Q-CONDA-33), the file's properties, its
+// record from the stored bytes and the version's facts (describeVersion). A remote claims nothing, publishes nothing and writes no shard: its indexes are its upstream's. A shard
 // becomes an item and nothing else.
 func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
 	cp, ok := parsePath(c.Path.Path)
@@ -178,13 +179,17 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	if err != nil {
 		return err
 	}
-	if err := joinVersion(ctx, c, pkg, live, v); err != nil {
+	vid, err := joinVersion(ctx, c, pkg, live, v)
+	if err != nil {
 		return err
 	}
 	if err := c.Packages.SetProperties(ctx, c.Item, fillProperties(fp.record, fp.unverified)); err != nil {
 		return err
 	}
-	return st.PutRecord(ctx, tx, recordRow(c, fp.cp, fp.record))
+	if err := st.PutRecord(ctx, tx, recordRow(c, fp.cp, fp.record)); err != nil {
+		return err
+	}
+	return describeVersion(ctx, tx, st, c, vid, fp.record, fp.about)
 }
 
 // recordRow is the data port's row of the file a commit stored.

@@ -58,7 +58,8 @@ func conformance() formattest.Fixture {
 	held := seed(uploaded(hello), uploaded(hello2), uploaded(tool))
 	versions := []string{"0.9", "1.0rc1", "1.0", "1.0.post1", "1.1", "2!0.1"}
 	fx := formattest.Fixture{
-		Host: hostOptions,
+		Host:        hostOptions,
+		OptionNames: optionNames(),
 		Rejects: []string{
 			"noarch//acme-hello-1.0.0-py_0.conda", "acme-hello-1.0.0-py_0.conda", "noarch/../acme-hello-1.0.0-py_0.conda",
 			"Linux-64/acme-hello-1.0.0-py_0.conda", "noarch/sub/acme-hello-1.0.0-py_0.conda", "noarch/acme-hello-1.0.0-py_0.zip",
@@ -96,6 +97,9 @@ func conformance() formattest.Fixture {
 			{Name: "a name's shard, HEAD", Method: http.MethodHead, Path: "noarch/" + shardName(hello, hello2) + shardExt, Seed: held},
 			{Name: "a shard the channel does not hold", Path: "noarch/" + zeroShard + shardExt, Seed: held, Status: http.StatusNotFound},
 		},
+		GateCases: []formattest.GateCase{
+			{Name: "a package file is attested and judged by no gate", Seed: held, Path: file(hello), Want: formats.GateNone, Attested: true},
+		},
 		Changes: []formattest.ChangeCase{
 			{Name: "a first version (OnCommit)", Package: "acme-hello", Do: do(uploaded(hello))},
 			{Name: "a second version (OnCommit)", Package: "acme-hello", Seed: uploaded(hello), Do: do(uploaded(hello2))},
@@ -113,9 +117,25 @@ func conformance() formattest.Fixture {
 		},
 		View: &formattest.ViewFixture{
 			Versions: versions, Package: "acme-hello",
-			NoPrereleases:  "conda installs the highest version a spec allows, an rc or a dev one included (formats/conda.md R-CONDA-003)",
-			NoVersionLine:  "the version line of the cleanup rules comes with the view data (R-CONDA-021, package CONDA-11)",
-			NoDependencies: "a package's dependencies are read for the screens with the view data (R-CONDA-023, package CONDA-11)",
+			NoPrereleases: "conda installs the highest version a spec allows, an rc or a dev one included (formats/conda.md R-CONDA-003)",
+			// The first three numbers after the epoch, a missing one or one that starts with a letter "0"; an epoch is a line of its own
+			// (Q-CONDA-60).
+			Lines: map[string]formattest.Line{
+				"0.9": {Major: "0", Minor: "9", Patch: "0"}, "1.0rc1": {Major: "1", Minor: "0", Patch: "0"},
+				"1.0": {Major: "1", Minor: "0", Patch: "0"}, "1.0.post1": {Major: "1", Minor: "0", Patch: "0"},
+				"1.1": {Major: "1", Minor: "1", Patch: "0"}, "2!0.1": {Major: "0", Minor: "1", Patch: "0", Line: "epoch 2"},
+			},
+			// The version part of a match spec as conda's VersionSpec reads it (R-CONDA-023, Q-CONDA-59): a bare version exact, ".*" a
+			// prefix, "," before "|"; parentheses are refused and read as unknown.
+			Ranges: []formattest.RangeCase{
+				{Range: ">=1.0,<2.0a0", Version: "1.1", Want: formats.RangeHolds},
+				{Range: "1.0.*", Version: "1.0.post1", Want: formats.RangeHolds},
+				{Range: "1.0", Version: "1.0.post1", Want: formats.RangeOutside},
+				{Range: "0.9|>=2!0", Version: "2!0.1", Want: formats.RangeHolds},
+				{Range: ">=1.0,<1.1", Version: "1.0rc1", Want: formats.RangeOutside},
+				{Range: "(>=1.0)", Version: "1.0", Want: formats.RangeUnknown},
+				{Range: "", Version: "0.9", Want: formats.RangeHolds},
+			},
 			Seed: func(h *formattest.Host) error {
 				for _, v := range versions {
 					if err := uploaded(condatest.Spec{Name: "acme-hello", Version: v, Build: "py_0", Noarch: "python"})(h); err != nil {
@@ -128,7 +148,6 @@ func conformance() formattest.Fixture {
 		Skip: map[formattest.Check]string{
 			formattest.CheckMerge: "the core merges no path: the handlers choose each name's member and serve its shards and files from it (R-CONDA-017, Q-CONDA-14)",
 			formattest.CheckWiki:  "no wiki content: a package's about.json is shown as the version's facts (R-CONDA-022)",
-			formattest.CheckSetup: "no clients yet: the setup snippets and the guide of conda, mamba and pixi are R-CONDA-021's (package CONDA-11)",
 		},
 	}
 	remoteConformance(&fx)

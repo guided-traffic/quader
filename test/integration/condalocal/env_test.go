@@ -4,8 +4,8 @@
 // through the dispatcher, the publish by PUT and through /files/ with Basic and Bearer credentials and the grants (R-CONDA-008,
 // R-CONDA-020), a file published once (R-CONDA-009), the indexes rendered from PostgreSQL's rows at once after a commit, a name's old
 // shard served by its hash after the name changed, the caller's filter (R-CONDA-010), and the delete and the restore from the trash can
-// (R-CONDA-011). The readers, the codecs and the rules that need no database are the unit tests' and the kit's. Packages of 600 to
-// 900 bytes built in the test.
+// (R-CONDA-011), and a version's view, runtime and dependencies read from PostgreSQL's rows (R-CONDA-023). The readers, the codecs and
+// the rules that need no database are the unit tests' and the kit's. Packages of 600 to 900 bytes built in the test.
 package condalocal
 
 import (

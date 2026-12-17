@@ -289,9 +289,28 @@ func HostVariable(prefix, host string) string {
 // SetupFuncs are the template functions of [SetupTemplate.Template] and [GuideSection.Markdown] that do not quote: the quoting
 // functions are the API's (shell, powershell, cmd, xml), the address functions too (schemeless, hostname, trimslash, registryhost).
 // hostport gives a URL's host with its port, the form in which Terraform and OpenTofu name the host of a credentials block
-// (formats/terraform.md R-TF-012); a value that is no URL gives itself. registryname and envname are registryName and envName.
+// (formats/terraform.md R-TF-012); a value that is no URL gives itself. registryname and envname are registryName and envName,
+// formatbase is formatBase.
 func SetupFuncs() template.FuncMap {
-	return template.FuncMap{"hostvar": HostVariable, "hostport": HostPort, "registryname": registryName, "envname": envName}
+	return template.FuncMap{
+		"hostvar": HostVariable, "hostport": HostPort, "registryname": registryName, "envname": envName, "formatbase": formatBase,
+	}
+}
+
+// formatBase is the address a repository's address lies under with the project's and the repository's keys: the URL without its
+// trailing slash and its last two path segments ("https://q.example/api/conda" of "https://q.example/api/conda/p/r/"), for a client
+// setting that names the repositories of another project by their key (conda's channel_alias, formats/conda.md R-CONDA-021). A value
+// that is no URL or has fewer than two path segments gives itself without its trailing slash.
+func formatBase(registryURL string) string {
+	u, err := url.Parse(registryURL)
+	if err != nil || u.Host == "" {
+		return strings.TrimSuffix(registryURL, "/")
+	}
+	segs := strings.Split(strings.Trim(u.EscapedPath(), "/"), "/")
+	if len(segs) < 2 {
+		return strings.TrimSuffix(registryURL, "/")
+	}
+	return u.Scheme + "://" + u.Host + strings.TrimSuffix("/"+strings.Join(segs[:len(segs)-2], "/"), "/")
 }
 
 // registryName is the name a client's configuration knows a repository by, made of its key (formats/cargo.md R-CARGO-022,
