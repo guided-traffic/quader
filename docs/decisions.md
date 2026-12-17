@@ -14513,6 +14513,37 @@ only of crates it fetched.
 R-REPO-079; [remote-curation.md](spec/remote-curation.md) Q-CUR-166; [formats/cargo.md](spec/formats/cargo.md) R-CARGO-016,
 R-CARGO-018.
 
+### ADR-704 · The connection test's stage Signature reads a detached signature beside the probe's file
+
+**Status:** Decided by the development agent on 2026-12-17 (package RPM-7), building
+[Q-RPM-63](spec/formats/rpm.md#q-rpm-63--the-connection-test-reads-repomdxml-and-its-signature-in-the-stage-signature)
+([Q-ARCH-1339](spec/architecture.md#q-arch-1339--the-stage-signature-reads-a-detached-signature-beside-the-probes-file)).
+An addition: `ContractVersion` stays 27.
+
+**Context.** The stage Signature of the connection test (R-UI-288) hands a format's `ProbeVerifier` the probe's answer alone
+(Q-ARCH-1335). An RPM upstream signs `repomd.xml` in a second file, `repomd.xml.asc`, so the stage could not say whether the remote's
+keys verify the upstream.
+
+**Decision.**
+
+- The optional interface `ProbeSignatureFile` on a `ProbeVerifier`, read into `RemoteCaps.SignatureFile`: `ProbeSignatureSuffix()`
+  names the suffix of the detached signature beside the probe's file.
+- Register derives the catalog entry's `VerifySignatureSuffix` from it and refuses a suffix without a verifier or with `/`, `?` or `#`.
+- The stage asks the probe's address with the suffix through the test's own client and hands the answer, whatever its status, to
+  `ProbeVerify` as `ProbeAnswer.Signature`; the answer is bounded as every other answer of the test (64 KiB), and a failed stage shows
+  that request and its answer.
+- `internal/formats/testdata/contract.txt` records the addition.
+
+**Consequences.** RPM implements it; no other format changes, and a verifier without the interface behaves as before. A format whose
+upstream signs its probe's file beside it names the suffix the same way.
+
+**Alternatives considered.** A function that fetches any path, handed to the verifier: a format's code would send the test's requests,
+which the contract keeps out of it. RPM's probe asking `repomd.xml.asc` and the stage Format `repomd.xml`: the probe would no longer be
+the file a client reads first.
+
+**Spec:** [architecture.md](spec/architecture.md) R-ARCH-008; [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-024;
+[formats/rpm.md](spec/formats/rpm.md) R-RPM-018.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -15432,11 +15463,11 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1329](spec/architecture.md#q-arch-1329--the-flush-of-the-tokens-last-uses-skips-a-row-another-transaction-holds) | The flush of the tokens' last uses skips a row another transaction holds | Decided by the development agent on 2026-12-16 | (a) `FOR NO KEY UPDATE SKIP LOCKED` in the flush's statement | — |
 | [Q-ARCH-1330](spec/architecture.md#q-arch-1330--a-formats-data-port-opens-a-remotes-stored-documents-through-the-blob-store) | A format's data port opens a remote's stored documents through the blob store | Decided by the development agent on 2026-12-17 | (a) The data port lists the stored index documents of a remote (`remote_cache_entries`) and opens one through a blob reader the composition root hands it, as npm's describe does | — |
 | [Q-ARCH-1334](spec/architecture.md#q-arch-1334--apks-rule-libraries-are-leaves-so-the-data-port-renders-the-indexes) | apk's rule libraries are leaves, so the data port renders the indexes | Decided by the development agent on 2026-12-17 (package APK-3) | (a) The four libraries and a new renderer of a directory's two indexes (`dirindex`) are leaves, as Debian's and RPM's are | — |
-| [Q-ARCH-1335](spec/architecture.md#q-arch-1335--a-format-verifies-the-upstream-tests-answer-with-its-settings-in-a-stage-of-its-own) | A format verifies the upstream test's answer with its settings in a stage of its own | Decided by the development agent on 2026-12-17 (package APK-4) | (a) An optional interface `ProbeVerifier` with its bound and its verdict; the catalog entry carries both, so the test asks the catalog as it asks for the hint | [ADR-695](#adr-695--a-format-verifies-the-upstream-tests-answer-with-its-settings) |
+| [Q-ARCH-1335](spec/architecture.md#q-arch-1335--a-format-verifies-the-upstream-tests-answer-with-its-settings-in-a-stage-of-its-own) | A format verifies the upstream test's answer with its settings in a stage of its own | Decided by the development agent on 2026-12-17 (package APK-4) | (a) An optional interface `ProbeVerifier` with its bound and its verdict; the catalog entry carries both, so the test asks the catalog as it asks for the hint | [ADR-695](#adr-695--a-format-verifies-the-upstream-tests-answer-with-its-settings), [ADR-704](#adr-704--the-connection-tests-stage-signature-reads-a-detached-signature-beside-the-probes-file) |
 | [Q-ARCH-1336](spec/architecture.md#q-arch-1336--a-route-names-the-authorization-scheme-it-reads-in-one-field) | A route names the authorization scheme it reads in one field | Decided by the development agent on 2026-12-17 (CARGO-1) | (a) `AuthScheme AuthScheme`, a string type with the values none, `token` and `bare`; Register refuses another; the dispatcher answers the stage the scheme of the route it matched | [ADR-693](#adr-693--a-route-names-the-authorization-scheme-it-reads-and-the-format-contract-rises-to-27) |
 | [Q-ARCH-1337](spec/architecture.md#q-arch-1337--the-name-guides-gain-cargo-an-addition-to-the-frozen-contract) | The name guides gain `cargo`, an addition to the frozen contract | Decided by the development agent on 2026-12-17 (package CARGO-5) | (a), recorded as [ADR-700](#adr-700--the-name-guides-gain-cargo). | [ADR-475](#adr-475--a-lookup-refuses-a-name-of-no-shape-and-the-catalogue-names-a-guide-and-the-sites-search), [ADR-700](#adr-700--the-name-guides-gain-cargo) |
 | [Q-ARCH-1338](spec/architecture.md#q-arch-1338--the-contract-gains-a-documents-spellings-a-stored-documents-deletion-and-the-search-hint-cargosearch-as-additions) | The contract gains a document's spellings, a stored document's deletion and the search hint `cargoSearch`, as additions | Decided by the development agent on 2026-12-17 (package CARGO-6) | (a) Two optional interfaces and one list value, added; `ContractVersion` stays 27 | [ADR-701](#adr-701--the-format-contract-gains-the-spellings-of-a-package-document-the-deletion-of-a-stored-document-and-cargos-search-hint) |
-| [Q-ARCH-1339](spec/architecture.md#q-arch-1339--the-stage-signature-reads-a-detached-signature-beside-the-probes-file) | The stage Signature reads a detached signature beside the probe's file | Decided by the development agent on 2026-12-17 (package RPM-7) | (a) An optional interface on the verifier names a suffix; the stage asks the probe's address with it through the test's client and hands the answer, any status, to the verifier | — |
+| [Q-ARCH-1339](spec/architecture.md#q-arch-1339--the-stage-signature-reads-a-detached-signature-beside-the-probes-file) | The stage Signature reads a detached signature beside the probe's file | Decided by the development agent on 2026-12-17 (package RPM-7) | (a), recorded as [ADR-704](#adr-704--the-connection-tests-stage-signature-reads-a-detached-signature-beside-the-probes-file). | [ADR-704](#adr-704--the-connection-tests-stage-signature-reads-a-detached-signature-beside-the-probes-file) |
 | [Q-ARCH-1342](spec/architecture.md#q-arch-1342--register-refuses-a-format-whose-remote-cannot-answer-the-shadowing-check) | Register refuses a format whose remote cannot answer the shadowing check | Decided by the development agent on 2026-12-17 | (a) `Register` refuses a format with package names, `NoPackageDocument` and the classes `remote` and `virtual` whose remote adapter does not implement `NameServer`, with a message naming what is missing | [ADR-699](#adr-699--register-refuses-a-format-whose-remote-cannot-answer-the-shadowing-check) |
 
 </details>
@@ -19192,7 +19223,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-60](spec/formats/rpm.md#q-rpm-60--the-catalogue-is-the-parsed-rows-its-search-hint-is-the-one-of-a-read-index) | The catalogue is the parsed rows; its search hint is the one of a read index | Decided by the development agent on 2026-12-17 while building RPM-6 | (a) Names and versions from the rows of every root held, the newest `<EVR>` first; the hint `condaIndex`, "a word of a package's name, over the indexes Quader read" | — |
 | [Q-RPM-61](spec/formats/rpm.md#q-rpm-61--the-presets-carry-their-distributions-release-keys-embedded-and-pinned) | The presets carry their distributions' release keys, embedded and pinned | Decided by the development agent on 2026-12-17 while building RPM-7 | (a) The keys of the releases a preset serves, embedded as published, each fingerprint pinned by a test that fails 90 days before an expiry | — |
 | [Q-RPM-62](spec/formats/rpm.md#q-rpm-62--opensuses-preset-names-the-host-that-serves-every-file-itself) | openSUSE's preset names the host that serves every file itself | Decided by the development agent on 2026-12-17 while building RPM-7 | (a) The URL `https://downloadcontentcdn.opensuse.org/`, no further host | — |
-| [Q-RPM-63](spec/formats/rpm.md#q-rpm-63--the-connection-test-reads-repomdxml-and-its-signature-in-the-stage-signature) | The connection test reads repomd.xml and its signature in the stage Signature | Decided by the development agent on 2026-12-17 while building RPM-7 | (a) The verifier reads the whole `repomd.xml` and the `.asc` the stage asks beside it ([architecture.md](spec/architecture.md) Q-ARCH-1339), with the check of the remote's snapshot; hints only for a web page and for a URL that is no root | — |
+| [Q-RPM-63](spec/formats/rpm.md#q-rpm-63--the-connection-test-reads-repomdxml-and-its-signature-in-the-stage-signature) | The connection test reads repomd.xml and its signature in the stage Signature | Decided by the development agent on 2026-12-17 while building RPM-7 | (a) The verifier reads the whole `repomd.xml` and the `.asc` the stage asks beside it ([architecture.md](spec/architecture.md) Q-ARCH-1339), with the check of the remote's snapshot; hints only for a web page and for a URL that is no root | [ADR-704](#adr-704--the-connection-tests-stage-signature-reads-a-detached-signature-beside-the-probes-file) |
 | [Q-RPM-64](spec/formats/rpm.md#q-rpm-64--a-metadata-file-named-by-its-sha-512-is-held-to-its-name) | A metadata file named by its SHA-512 is held to its name | Decided by the development agent on 2026-12-17 while building RPM-7 | (a) A name of 64 or 128 hex digits is a hashed name, held to its SHA-256 or SHA-512 | — |
 | [Q-RPM-65](spec/formats/rpm.md#q-rpm-65--opensuses-preset-carries-no-keys-while-quader-reads-no-version-3-signature) | openSUSE's preset carries no keys while Quader reads no version 3 signature | Decided by the development agent on 2026-12-17 while building RPM-7 | (a) No keys; the remote trusts TLS until `internal/openpgp` verifies version 3 signatures | — |
 | [Q-RPM-66](spec/formats/rpm.md#q-rpm-66--a-member-path-lies-below-its-root) | A member path lies below its root | Decided by the development agent on 2026-12-17 while building RPM-8 | (a) `<root>/members/<memberKey>/<href>`, the `href` `members/<memberKey>/<href>` | — |

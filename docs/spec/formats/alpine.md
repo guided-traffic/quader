@@ -1,8 +1,9 @@
 # Alpine and OpenWrt apk repositories
 
-Status: specified on 2026-12-17; the readers and writers are built (APK-1), the format and its class local without indexes (APK-2). Every requirement names the package of
+Status: specified on 2026-12-17; built: the readers and writers (APK-1), the format and its class local (APK-2), its indexes (APK-3), the
+remote (APK-4) with OpenWrt's feeds (APK-9) and the virtual (APK-5). Every requirement names the package of
 [apk-plan.md](../../projektplan/plans/apk-plan.md) that builds it (`APK-<n>`). The key custody and the index regeneration of signed
-operating-system repositories are [R-REPO-080](../repositories-and-proxy.md#r-repo-080--signing-keys-of-a-repository-whose-format-signs-its-index) and [R-REPO-081](../repositories-and-proxy.md#r-repo-081--index-builds-of-a-format-that-builds-its-index) (packages RPM-1 and RPM-2), which this format waits for (R-APK-009, R-APK-010). Facts marked
+operating-system repositories are [R-REPO-080](../repositories-and-proxy.md#r-repo-080--signing-keys-of-a-repository-whose-format-signs-its-index) and [R-REPO-081](../repositories-and-proxy.md#r-repo-081--index-builds-of-a-format-that-builds-its-index) (packages RPM-1 and RPM-2), which this format uses (R-APK-009, R-APK-010). Facts marked
 [V] were read in this repository's code at `9c2924ad3` (2026-12-17).
 
 This page specifies how Quader serves apk repositories: the format `apk` with the classes `local`, `remote` and `virtual`, for Alpine
@@ -745,7 +746,7 @@ Not built (package APK-10).
 ### R-APK-021 · Setup snippets and guide
 Priority: **P2** · Covers: PKG-APK-013
 
-Not built (package APK-8; OpenWrt's snippet APK-9).
+Not built (package APK-8).
 
 The setup of a repository (R-API-030) offers two clients (Q-APK-6). Every snippet is run as root, names the repository's real paths (the
 `<path>` directories it holds; `v3.25/main` for an empty one) and its current `<keyfile>`s:

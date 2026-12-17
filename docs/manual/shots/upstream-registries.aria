@@ -1,4 +1,4 @@
-- heading "Upstream registries 40" [level=1]
+- heading "Upstream registries 41" [level=1]
 - paragraph: The public registries this installation offers to every project. Each is off until you switch it on.
 - button "Set visibility of all"
 - button "Switch all on"
@@ -17,8 +17,8 @@
       - option "Internal" [selected]
       - option "Public"
     - text: 0 B
-- heading "Alpine (apk) 0 of 1 on" [level=2]
-- list "Alpine (apk) 0 of 1 on":
+- heading "Alpine (apk) 0 of 2 on" [level=2]
+- list "Alpine (apk) 0 of 2 on":
   - listitem:
     - link "Alpine Linux":
       - /url: /ui/admin/upstream/alpine
@@ -26,6 +26,17 @@
     - switch "Switch on Alpine Linux"
     - img "Internal": shield
     - combobox "Visibility of Alpine Linux":
+      - option "Private"
+      - option "Internal" [selected]
+      - option "Public"
+    - text: 0 B
+  - listitem:
+    - link "OpenWrt":
+      - /url: /ui/admin/upstream/openwrt
+    - text: upstream/openwrt
+    - switch "Switch on OpenWrt"
+    - img "Internal": shield
+    - combobox "Visibility of OpenWrt":
       - option "Private"
       - option "Internal" [selected]
       - option "Public"

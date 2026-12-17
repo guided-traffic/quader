@@ -17248,8 +17248,9 @@ upstream.
 | (a) An optional interface on the verifier names a suffix; the stage asks the probe's address with it through the test's client and hands the answer, any status, to the verifier (chosen) | An addition: `ContractVersion` stays (R-ARCH-025); the request is the stage's own, so a failure shows the signature's request and answer (R-UI-288); the format judges a missing file, which is a refusal only with keys | Four lines more in the surface file |
 | (b) The verifier gets a function that fetches a path | Any number of files | A format's code would send requests of the test, which the contract keeps out of it |
 | (c) RPM's probe asks `.asc` and the stage Format `repomd.xml` | No contract change | The probe would no longer be the file a client reads first; the hint reads the wrong answer |
-**Choice:** (a). The answer of the signature is bounded as every other answer of the test (64 KiB). Registration refuses a suffix
-without a verifier or with `/`, `?` or `#`. **Applied in the spec:** R-ARCH-008's contract block and its table of optional
+**Choice:** (a), recorded as [ADR-704](../decisions.md#adr-704--the-connection-tests-stage-signature-reads-a-detached-signature-beside-the-probes-file).
+The answer of the signature is bounded as every other answer of the test (64 KiB). Registration refuses a suffix without a verifier or
+with `/`, `?` or `#`. **Applied in the spec:** R-ARCH-008's contract block and its table of optional
 interfaces; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-024's table of stages.
 ## What this does not cover
 

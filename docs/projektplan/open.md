@@ -949,7 +949,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    repository list stays a table down to about 945 px with the side bar, the size's meter under the size, and stacks as compact cards
    with **Set up client** as an icon on the key's line (the owner's drafts C and B1 on the design canvas; the list of every project
    keeps its cards below about 1,134 px, his "Option A"). UI-5, landed the same evening, brings the icon and the compact card to the guides, the search, a Bastion's list and the projects
-   list; UI-6 fixes what their renders showed beside them (the page header's button at 600 px, `docs-home`'s toggle, a fact without a value). The owner at 13:40:
+   list; UI-6, landed at night, fixes what their renders showed beside them (the page header's button at 600 px, `docs-home`'s toggle, a fact
+   without a value; `docs-home`'s search placeholder is cut at 600 px, accepted by the development agent), UI-7 a list of identifiers that wrapped
+   inside an item, FIX-1 a version page built without its repository's class (a yanked Cargo version showed no yank on its own page); UI-8 in work. The owner at 13:40:
    "Die UI Fixes haben Vorrang. Versuche bitte sie zu bevorzugen": a UI fix takes the next free slot and lands before a format's
    package; CONDA-4's verification waits for a slot. Four format planners since about 12:40, one each for RPM, Alpine, Conda and Cargo (the owner: "Ja, RPM, Alpine,
    Conda, Cargo passt mir. Schreib den Plan dafür."; Opkg left the list because OpenWrt 25.12 moved to apk): all four planned the
@@ -957,7 +959,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    [cargo-plan.md](plans/cargo-plan.md)), about 110 builder-days; RPM-1 and RPM-2 (the shared signing keys and index builds) come
    first, APK-3 waits for them, RPM-7 for CT-2. Builders at about 13:00: RPM-1, RPM-3, APK-1 (with OpenWrt's ECDSA key and package)
    and CONDA-4; landed in the afternoon RPM-1 to RPM-4, APK-1 to APK-3, CONDA-1 to CONDA-6, CARGO-1 and CARGO-2. In the evening RPM-5, RPM-6, RPM-10, APK-4,
-   APK-5, CONDA-7, CONDA-8, CONDA-10 and CARGO-3 to CARGO-6 (H-4109 and H-4116 closed by the owner's word). To check, from
+   APK-5, CONDA-7, CONDA-8, CONDA-10 and CARGO-3 to CARGO-6 (H-4109 and H-4116 closed by the owner's word); at night RPM-7, RPM-8, APK-9,
+   CONDA-9, CARGO-7 and CARGO-8. To check, from
    RPM-4's builder and not verified: Debian's hook may read `deb_binaries` after the cascade of a permanent delete has removed them. For the owner after the release that brings RPM-1: each Debian local and virtual repository of his installation signs
    nothing until a manager creates and promotes a next key ([H-4010](../spec/repositories-and-proxy.md#h-4010--after-the-update-that-brings-r-repo-080-a-debian-repository-has-no-signing-key-until-a-manager-rotates)). The owner decided Q-APK-16 the same day: "Ja, OpenWrt nehmen wir mit rein" (in the format `apk`). The owner decided Q-CONDA-13 the
    same day: Anaconda's `main`, `r` and `msys2` are presets with a note and a link to Anaconda's terms, switched on only after a
