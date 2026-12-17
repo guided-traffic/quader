@@ -14,6 +14,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats/cargo/cargotest"
 	"github.com/guided-traffic/quader/internal/formats/cargo/index"
+	"github.com/guided-traffic/quader/internal/packages/view"
 )
 
 // lines reads an index file: one JSON line per version.
@@ -208,6 +209,12 @@ func TestR_CARGO_002_To_R_CARGO_012_R_CARGO_014_ARegistryOfOneRepository(t *test
 		ls := lines(t, e.get(e.tokC, "ac/me/acme_core").Body)
 		if len(ls) != 2 || !ls[0].Yanked || ls[1].Yanked {
 			t.Fatalf("the lines after a yank: %+v", ls)
+		}
+		// The version's page shows the yank as the list does: the core names the version's repository to Describe, which reads the
+		// yank by it (R-CARGO-012, R-API-085).
+		v := e.st.Do(e.r, http.MethodGet, "/api/v1/packages/"+view.ID("cargo", "acme_core")+"/versions/1.0.0", e.tokC, nil)
+		if v.Status != http.StatusOK || !strings.Contains(string(v.Body), `"yanked":{`) {
+			t.Fatalf("the page of the yanked version: %d %s", v.Status, v.Body)
 		}
 		// A yanked version stays fetchable: a lock file that names it still builds (R-CARGO-012).
 		status(t, e.get(e.tokC, "crates/acme_core/acme_core-1.0.0.crate"), http.StatusOK, "")

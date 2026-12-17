@@ -941,9 +941,7 @@ func (s *Service) packages(ctx context.Context, sc Scope, p q.PackageViewListPar
 		l := picks[j].row
 		latests[i] = l
 		pkgs[i].LatestVersion, pkgs[i].LatestVersionID, pkgs[i].LatestRepo = l.Version, l.VersionID, sc.topo.Name(l.RepoID)
-		byFormat[pkgs[i].Format] = append(byFormat[pkgs[i].Format], Version{
-			ID: l.VersionID, Format: l.Format, Repo: sc.topo.Name(l.RepoID).String(), Package: l.Name, Version: l.Version,
-		})
+		byFormat[pkgs[i].Format] = append(byFormat[pkgs[i].Format], sc.topo.Version(l.VersionID, l.Format, l.RepoID, l.Name, l.Version))
 	}
 	data := map[int64]Data{}
 	for format, vs := range byFormat {
@@ -1877,8 +1875,7 @@ func (s *Service) Version(ctx context.Context, sc Scope, format, name, version s
 	if m, ok := a.(HolderMarker); ok {
 		vs := make([]Version, len(g.rows))
 		for i, r := range g.rows {
-			class, _ := sc.topo.Class(r.RepoID)
-			vs[i] = Version{ID: r.VersionID, Format: format, Repo: sc.topo.Name(r.RepoID).String(), RepoID: r.RepoID, Class: class, Package: r.Name, Version: version}
+			vs[i] = sc.topo.Version(r.VersionID, format, r.RepoID, r.Name, version)
 		}
 		if marks, err = m.HolderMarks(ctx, vs); err != nil {
 			return VersionDetail{}, false, err
@@ -1901,7 +1898,7 @@ func (s *Service) Version(ctx context.Context, sc Scope, format, name, version s
 		}
 		return visible[v]
 	}
-	got, err := a.Describe(ctx, []Version{{ID: pri.VersionID, Format: format, Repo: sc.topo.Name(pri.RepoID).String(), Package: pri.Name, Version: version}},
+	got, err := a.Describe(ctx, []Version{sc.topo.Version(pri.VersionID, format, pri.RepoID, pri.Name, version)},
 		FieldSummary|FieldDetails|FieldFacts, isVisible)
 	if err != nil {
 		return VersionDetail{}, false, err
@@ -1930,7 +1927,7 @@ func (s *Service) Version(ctx context.Context, sc Scope, format, name, version s
 		}
 	}
 	if z, ok := a.(Sizer); ok {
-		sizes, err := z.Sizes(ctx, []Version{{ID: pri.VersionID, Format: format, Repo: sc.topo.Name(pri.RepoID).String(), Package: pri.Name, Version: version}})
+		sizes, err := z.Sizes(ctx, []Version{sc.topo.Version(pri.VersionID, format, pri.RepoID, pri.Name, version)})
 		if err != nil {
 			return VersionDetail{}, false, err
 		}
@@ -2070,7 +2067,7 @@ func (s *Service) ReadmeOf(ctx context.Context, sc Scope, format, name, version 
 	if !sc.MayReadWiki(sc.topo.Name(pri.RepoID), name, version) {
 		return Readme{}, false, nil // a README the caller may not read is one that is not there (R-API-058)
 	}
-	got, err := a.Describe(ctx, []Version{{ID: pri.VersionID, Format: format, Repo: sc.topo.Name(pri.RepoID).String(), Package: pri.Name, Version: version}},
+	got, err := a.Describe(ctx, []Version{sc.topo.Version(pri.VersionID, format, pri.RepoID, pri.Name, version)},
 		FieldDetails|FieldReadme, func(string) bool { return false })
 	if err != nil {
 		return Readme{}, false, err
