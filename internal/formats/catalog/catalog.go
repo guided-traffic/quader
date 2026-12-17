@@ -485,6 +485,12 @@ type Entry struct {
 	// API should answer. formats.Register derives it from the remote adapter's optional formats.ProbeHinter. Nil: the format adds
 	// nothing to the test.
 	Hint func(ProbeAnswer) (ProbeHint, bool)
+	// Verify judges the whole answer of the upstream test's probe with the format's member of the remote's settings, after the stage
+	// Format: a stage Signature of the test (R-REPO-024, Q-ARCH-1335), where the format's remote verifies what it fetches with keys of
+	// its settings (Alpine's signed index, formats/alpine.md R-APK-017). formats.Register derives it from the remote adapter's optional
+	// formats.ProbeVerifier; VerifyBodyBytes bounds the body it reads. Nil: the test has no such stage.
+	Verify          func(a ProbeAnswer, settings json.RawMessage) ProbeVerdict
+	VerifyBodyBytes int64
 
 	// settings is the compiled SettingsSchema, filled by Register.
 	settings *settingsSchema
@@ -518,6 +524,20 @@ func (a ProbeAnswer) WebPage() bool {
 type ProbeHint struct {
 	Code    string
 	Message string
+}
+
+// ProbeVerdict is what a format's Verify says of a probe's answer: the facts it learned and, for a failure, a stable code and the
+// English sentence. Code "" passes the stage.
+type ProbeVerdict struct {
+	Facts   []ProbeFact
+	Code    string
+	Message string
+}
+
+// ProbeFact is a fact of a stage: a name and a value that is data.
+type ProbeFact struct {
+	Name  string
+	Value string
 }
 
 // Registry holds the formats of one process or one test. It is safe for

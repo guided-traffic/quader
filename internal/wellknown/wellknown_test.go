@@ -29,6 +29,7 @@ func TestR_REPO_066_TheProductDeclaresOneRepositoryPerPresetAndTheSystemReposito
 	}
 	want := []string{
 		"ansible:galaxy",
+		"apk:alpine",
 		"deb:debian", "deb:debian-security", "deb:ubuntu", "deb:ubuntu-security", "deb:ubuntu-ports",
 		"generic:github",
 		"go:golang",

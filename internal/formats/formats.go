@@ -102,6 +102,9 @@ type (
 	ProbeAnswer = catalog.ProbeAnswer
 	// ProbeHint is what a [ProbeHinter] says of it.
 	ProbeHint = catalog.ProbeHint
+	// ProbeVerdict is what a [ProbeVerifier] says of the answer, with its facts.
+	ProbeVerdict = catalog.ProbeVerdict
+	ProbeFact    = catalog.ProbeFact
 	// Tx is the storage transaction as a format holds it: opaque, with no way to
 	// run SQL (meta.Tx's own rule). A format passes it to its data port and never
 	// unwraps it.
@@ -664,6 +667,7 @@ func CapabilitiesOf(f Format) Capabilities {
 		c.Remote.VersionProbe, _ = ra.(VersionProber)
 		c.Remote.Index, _ = ra.(IndexReader)
 		c.Remote.Hint, _ = ra.(ProbeHinter)
+		c.Remote.Verify, _ = ra.(ProbeVerifier)
 		c.Remote.Rows, _ = ra.(DocumentRowsDropper)
 		c.Remote.Versions, _ = ra.(VersionLister)
 		c.Remote.Refresh, _ = ra.(ViewRefresher)
@@ -746,6 +750,9 @@ func CatalogEntry(f Format) catalog.Entry {
 	e.Mirror = caps.Remote.Mirror != nil
 	if h := caps.Remote.Hint; h != nil {
 		e.Hint = h.ProbeHint
+	}
+	if v := caps.Remote.Verify; v != nil {
+		e.Verify, e.VerifyBodyBytes = v.ProbeVerify, v.ProbeBodyBytes()
 	}
 	e.ClientDigest = slices.ContainsFunc(f.Routes(), func(r Route) bool { return r.ClientDigest.Checks })
 	if x := f.Exposure(); x != nil {

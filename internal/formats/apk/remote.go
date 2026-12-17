@@ -1,0 +1,407 @@
+package apk
+
+import (
+	"bytes"
+	"context"
+	"crypto/rsa"
+	"errors"
+	"io"
+	"net/http"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/apk/adb"
+	"github.com/guided-traffic/quader/internal/formats/apk/apkfile"
+	"github.com/guided-traffic/quader/internal/formats/apk/apkindex"
+	"github.com/guided-traffic/quader/internal/formats/apk/rows"
+	"github.com/guided-traffic/quader/internal/formats/apk/version"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/mirror/discover"
+	"github.com/guided-traffic/quader/internal/upstreamurl"
+	"github.com/guided-traffic/quader/internal/workmem"
+)
+
+// The remote class (formats/alpine.md R-APK-015 to R-APK-017, Q-APK-36 to Q-APK-45). The remote engine owns the request path, the
+// freshness, the collapsing of fetches, the negative cache and the circuit (repositories-and-proxy.md R-REPO-025 to R-REPO-031); this
+// file is what apk adds to it. Every path below remote.url is the same path upstream: Alpine's and OpenWrt's trees are passed through.
+//
+//	GET <dir>/APKINDEX.tar.gz, <dir>/*.adb ─▶ the stored upstream index (fresh 600 s), byte for byte (handlers_remote.go)
+//	                  PrepareFill: at most 64 MiB, parsed (256 MiB uncompressed, 100:1), a signature verified with apk.upstreamKeys
+//	                  OnFill: the index's record (its sum, the keys' sum) and the rows of its packages
+//	                  the handler: a key change since the record verifies the stored bytes again with the keys now in force (Q-APK-37)
+//	                  remote-cache-cleanup: DropDocumentRows takes the record and the rows with the index (R-STOR-045)
+//	GET <dir>/*.adb.asc ─▶ passed through beside its index, not checked (apk does not read it)
+//	GET <dir>/<name>-<version>.apk ─▶ BeforeArtifact: a row of the directory's indexes names the file, or the indexes are read (Q-APK-38)
+//	                  InspectFill: the package's identity is the one a row names, else 502 apk_identity_mismatch (remote_fill.go)
+//	                  OnCommit: the version, the properties and the file's row (remote_fill.go)
+
+// The facts of a remote (Q-APK-18): an index is fresh for 600 s, an absence remembered 300 s.
+const (
+	remoteMetadataTTL = 600
+	remoteNotFoundTTL = 300
+)
+
+// ProbePath is the upstream test's probe below a remote's URL (R-APK-017): the v2 index of Alpine's newest stable main for x86_64,
+// which every Alpine mirror serves.
+const ProbePath = "latest-stable/main/x86_64/" + IndexV2
+
+// indexLimits bound the reading of an upstream index (R-APK-015): 256 MiB uncompressed at most, by at most 100:1.
+var indexLimits = untrusted.Limits{UncompressedBytes: 256 << 20, Ratio: 100}
+
+// remoteFacts are the descriptor's rows of the class remote (R-APK-001, R-APK-015, R-APK-017).
+func remoteFacts(d *formats.Descriptor) {
+	metadataTTL, notFoundTTL := remoteMetadataTTL, remoteNotFoundTTL
+	d.Classes = append(d.Classes, formats.Remote)
+	// A package file is answered from the remote engine's answer and never read back from the store (R-REPO-044, Q-REPO-595).
+	d.PassThrough = true
+	d.UpstreamPresets = upstreamPresets()
+	d.ProbePath = ProbePath
+	d.DefaultMetadataTTLSeconds, d.DefaultNotFoundTTLSeconds = &metadataTTL, &notFoundTTL
+	d.SettingsSchema = settingsSchema
+	// A HEAD of a package file names one version (R-APK-017); an index is no probe: it names every package of a directory.
+	d.Probes = []formats.ProbeRoute{{Route: routePackageGet, Method: http.MethodHead, What: "a HEAD of a package file"}}
+	// The upstream catalogue: the lookup by exact name and the search over the rows of the stored indexes (catalogue.go).
+	d.Catalogue = formats.CatalogueDeclaration{Lookup: true, Search: true, NoLevels: noLevels}
+	d.VersionCanon = versionCanon{}
+	// The files of one version a caller fetches, one per architecture directory, are one download (R-OPS-049).
+	d.DownloadUnit = formats.DownloadUnitVersion
+	// A remote's fill records the packages of an index; the cache cleanup takes them with the index (storage.md R-STOR-045).
+	d.DocumentRows = true
+}
+
+// Remote returns the format's remote adapter.
+func (f *Format) Remote() formats.RemoteAdapter { return remoteAdapter{f: f} }
+
+// remoteAdapter embeds the defaults of the contract: apk passes no query through to an upstream.
+type remoteAdapter struct {
+	formats.RemoteBase
+	f *Format
+}
+
+var (
+	_ formats.RemoteAdapter       = remoteAdapter{}
+	_ formats.DocumentRowsDropper = remoteAdapter{}
+)
+
+// remoteIndex reports whether a path is an index a remote verifies: APKINDEX.tar.gz, or an ADB index (Packages.adb, OpenWrt's
+// packages.adb); v3 is true for the latter. An `.adb.asc` is no such index: it is passed through unchecked.
+func remoteIndex(p formats.Path) (ap apkPath, v3, ok bool) {
+	ap, ok = parsePath(p.Path)
+	if !ok || p.Folder || ap.kind != kindIndex || strings.HasSuffix(ap.file, ".asc") {
+		return apkPath{}, false, false
+	}
+	return ap, ap.file != IndexV2, true
+}
+
+// UpstreamRequest maps a stored path to the same path below remote.url (R-APK-015). Quader's own paths (-/keys/) are never asked.
+func (remoteAdapter) UpstreamRequest(ctx context.Context, rc formats.RemoteContext, p formats.Path, _ string) (*http.Request, error) {
+	if rc.Upstream == nil {
+		return nil, errs.E(errs.Internal, errs.CodeInternal, "apk: the remote has no upstream URL")
+	}
+	ap, ok := parsePath(p.Path)
+	if !ok || p.Folder || (ap.kind != kindIndex && ap.kind != kindPackage) {
+		return nil, errs.E(errs.NotFound, errs.CodeAPKNotFound, "The upstream of an apk remote is asked for indexes and package files only.")
+	}
+	u, err := upstreamurl.Path(rc.Upstream, p.Path)
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	if err != nil {
+		return nil, errs.E(errs.Internal, errs.CodeInternal, "", errs.WithCause(err))
+	}
+	return req, nil
+}
+
+// indexTooLarge is the 502 of an index above the bound: nothing is stored, the stored index stays.
+func indexTooLarge() error {
+	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge,
+		"The upstream's index is larger than "+strconv.Itoa(MaxDocumentBytes>>20)+" MiB, the most an apk remote reads; the index it stored "+
+			"before, if any, is served.")
+}
+
+// AcceptResponse refuses an index that announces more than MaxDocumentBytes before a byte is read.
+func (remoteAdapter) AcceptResponse(p formats.Path, resp *http.Response) error {
+	if _, _, ok := remoteIndex(p); ok && resp.StatusCode == http.StatusOK && resp.ContentLength > MaxDocumentBytes {
+		return indexTooLarge()
+	}
+	return nil
+}
+
+// ExpectsType declares the types an upstream serves the files with: Alpine's CDN serves both an index and a package as
+// application/octet-stream [V-live]. No HTML page is any of them.
+func (remoteAdapter) ExpectsType(p formats.Path, mediaType string) bool {
+	ap, ok := parsePath(p.Path)
+	if !ok {
+		return false
+	}
+	t := strings.ToLower(mediaType)
+	switch {
+	case t == "application/octet-stream":
+		return true
+	case ap.kind == kindIndex && strings.HasSuffix(ap.file, ".asc"):
+		return t == "text/plain" || t == "application/pgp-signature"
+	case ap.kind == kindIndex:
+		return t == "application/gzip" || t == "application/x-gzip" || t == "application/x-tar"
+	case ap.kind == kindPackage:
+		return t == MediaType || t == "application/gzip" || t == "application/x-gzip"
+	}
+	return false
+}
+
+// indexFill is the fill's Data: the record of the index and the rows of its packages.
+type indexFill struct {
+	record  rows.RemoteIndex
+	entries []rows.RemoteEntry
+}
+
+// PrepareFill reads a fetched upstream index before anything is stored (R-APK-015, R-APK-016): above MaxDocumentBytes, an index that
+// does not parse (502 upstream_error, Q-APK-42) or that no key of apk.upstreamKeys verifies (502 apk_upstream_signature_invalid) is not
+// stored, and the stored copy is served until it expires. The parse's work memory is charged to the replica's memory guard first. A
+// detached `.adb.asc` is stored as it came.
+func (remoteAdapter) PrepareFill(ctx context.Context, rc formats.RemoteContext, p formats.Path, _ string, body io.ReaderAt, size int64) (formats.Prepared, error) {
+	ap, v3, ok := remoteIndex(p)
+	if !ok {
+		return formats.Prepared{}, nil
+	}
+	if size > MaxDocumentBytes {
+		return formats.Prepared{}, indexTooLarge()
+	}
+	keys, err := keysOf(rc.Settings)
+	if err != nil {
+		return formats.Prepared{}, err
+	}
+	release, err := workmem.Charge(ctx, indexReadCost(size))
+	if err != nil {
+		return formats.Prepared{}, err
+	}
+	defer release()
+	doc := make([]byte, size)
+	if _, err := body.ReadAt(doc, 0); err != nil && !errors.Is(err, io.EOF) {
+		return formats.Prepared{}, err
+	}
+	pkgs, _, err := verifyIndex(doc, v3, keys, indexLimits)
+	if err != nil {
+		return formats.Prepared{}, err
+	}
+	fill := &indexFill{record: rows.RemoteIndex{Path: p.Path, Dir: ap.dir, DocSHA256: sha256Of(doc), KeysSHA256: keys.sum}}
+	fill.entries = entriesOf(p.Path, ap.dir, pkgs)
+	return formats.Prepared{Data: fill}, nil
+}
+
+// indexReadCost is the work memory of reading an index of size bytes: its bytes, what they decompress to at a usual 1:5, and the
+// parsed packages.
+func indexReadCost(size int64) int64 { return min(size*12, 512<<20) }
+
+// verifyIndex parses an upstream index and verifies it with the keys (R-APK-015, R-APK-016): a v2 index's signature members by every RSA
+// key of the set, a v3 index's signature block by its key id, the reader held to lim. It returns the packages the index lists and the
+// key that verified it.
+func verifyIndex(doc []byte, v3 bool, keys upstreamKeys, lim untrusted.Limits) ([]apkfile.Info, adb.PublicKey, error) {
+	if v3 {
+		ix, err := adb.ReadIndex(bytes.NewReader(doc), lim)
+		if err != nil {
+			return nil, adb.PublicKey{}, unreadableIndex(err)
+		}
+		i, err := ix.Verify(keys.all())
+		if err != nil {
+			return nil, adb.PublicKey{}, signatureInvalid("no key of apk.upstreamKeys verifies a signature block of it" + namedKeys(blockKeys(ix.Signatures)))
+		}
+		return ix.Packages, keys.keys[i], nil
+	}
+	ix, err := apkindex.Read(bytes.NewReader(doc), lim)
+	if err != nil {
+		return nil, adb.PublicKey{}, unreadableIndex(err)
+	}
+	var rsaKeys []*rsa.PublicKey
+	var of []int // the index in keys.keys of each of rsaKeys
+	for i, k := range keys.keys {
+		if r, ok := k.Key.(*rsa.PublicKey); ok {
+			rsaKeys, of = append(rsaKeys, r), append(of, i)
+		}
+	}
+	i, err := ix.Verify(rsaKeys)
+	if err != nil {
+		names := make([]string, 0, len(ix.Signatures))
+		for _, s := range ix.Signatures {
+			names = append(names, s.KeyName)
+		}
+		return nil, adb.PublicKey{}, signatureInvalid("no key of apk.upstreamKeys verifies a signature member of it" + namedKeys(names))
+	}
+	return ix.Packages, keys.keys[of[i]], nil
+}
+
+// blockKeys are the key ids a v3 index's signature blocks name, in hexadecimal.
+func blockKeys(sigs []adb.Signature) []string {
+	out := make([]string, 0, len(sigs))
+	for _, s := range sigs {
+		out = append(out, hexOf(s.KeyID[:]))
+	}
+	return out
+}
+
+// namedKeys is the clause that names the keys an index's signatures name: the connection test and the 502 say which key the upstream
+// signs with (R-APK-017).
+func namedKeys(names []string) string {
+	if len(names) == 0 {
+		return " (it carries no signature)"
+	}
+	if len(names) > 4 {
+		names = append(names[:4:4], "…")
+	}
+	return " (it names the key " + strings.Join(names, ", ") + ")"
+}
+
+// unreadableIndex is the 502 of an index that does not parse (Q-APK-42, H-4029): the reader's refusal, named.
+func unreadableIndex(err error) error {
+	if e, ok := errs.As(err); ok && (e.Kind == errs.Internal || e.Kind == errs.Unavailable) {
+		return err
+	}
+	detail := err.Error()
+	if e, ok := errs.As(err); ok && e.Detail != "" {
+		detail = e.Detail
+	}
+	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's index is no apk index Quader reads: "+detail, errs.WithCause(err))
+}
+
+// entriesOf are the rows of an index's packages; a name and version listed twice keeps its first entry, as the table's key does.
+func entriesOf(indexPath, dir string, pkgs []apkfile.Info) []rows.RemoteEntry {
+	out := make([]rows.RemoteEntry, 0, len(pkgs))
+	seen := make(map[string]bool, len(pkgs))
+	for _, i := range pkgs {
+		k := i.Name + "\x00" + i.Version
+		if seen[k] {
+			continue
+		}
+		seen[k] = true
+		out = append(out, rows.RemoteEntry{
+			IndexPath: indexPath, Dir: dir, Name: i.Name, Version: i.Version, PackageArch: i.Arch, Identity: i.Hash, Size: max(i.FileSize, 0),
+		})
+	}
+	return out
+}
+
+// OnFill records the index and the rows of its packages in the fill's transaction (R-APK-015): the record names the stored bytes and
+// the keys that verified them (Q-APK-37). A fetch older than the stored index records nothing, as the engine keeps the newer (R-REPO-026).
+func (remoteAdapter) OnFill(ctx context.Context, tx formats.Tx, ev formats.FillEvent) (formats.FillDecision, error) {
+	fill, ok := ev.Prepared.Data.(*indexFill)
+	if !ok || ev.StoredAt.After(ev.FetchedAt) {
+		return formats.FillByFetchTime, nil
+	}
+	st, err := portOf(ev.Data)
+	if err != nil {
+		return formats.FillByFetchTime, err
+	}
+	return formats.FillByFetchTime, st.PutRemoteIndex(ctx, tx, ev.Repo.ID, fill.record, fill.entries)
+}
+
+// DropDocumentRows implements [formats.DocumentRowsDropper]: the cache cleanup that removes stored upstream indexes takes their records
+// and rows, in the cleanup's transaction (storage.md R-STOR-045). The packages the remote stored keep their own rows.
+func (remoteAdapter) DropDocumentRows(ctx context.Context, tx formats.Tx, e formats.RemovedDocuments) error {
+	var paths []string
+	for _, d := range e.Documents {
+		if _, _, ok := remoteIndex(d.Path); ok {
+			paths = append(paths, d.Path.Path)
+		}
+	}
+	if len(paths) == 0 {
+		return nil
+	}
+	st, err := portOf(e.Data)
+	if err != nil {
+		return err
+	}
+	return st.DropRemoteIndexes(ctx, tx, e.Repo.ID, paths)
+}
+
+// Rewrite returns an index unchanged: it is passed through byte for byte, its signature the upstream's (R-APK-015).
+func (remoteAdapter) Rewrite(_ context.Context, _ formats.RemoteContext, _ formats.Path, doc []byte, _ formats.LinkBuilder) ([]byte, error) {
+	return doc, nil
+}
+
+// directoryIndexes are the indexes of a directory a package file is looked up in, in the order they are read (Q-APK-38): the v2 index
+// first, which every Alpine branch serves, then the v3 index. OpenWrt's packages.adb joins with its preset (package APK-9).
+func directoryIndexes(dir string) []string {
+	return []string{dir + "/" + IndexV2, dir + "/" + IndexV3}
+}
+
+// BeforeArtifact is the road every package file of a remote takes (R-APK-015, Q-APK-38): a file the remote holds is served as it is
+// stored; for any other a row of the directory's stored indexes must name it, and when none does the directory's indexes are read
+// through the engine (fresh, revalidated or fetched and verified), which writes their rows. A file no index of its directory lists is
+// 404, so a client that asks for a package before its index triggers the index's fill. The identity is checked by InspectFill. The cache
+// view never contacts the upstream.
+func (remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *formats.Request, p formats.Path) (formats.Digests, error) {
+	ap, ok := parsePath(p.Path)
+	if !ok || ap.kind != kindPackage || rq.CacheView {
+		return formats.Digests{}, nil
+	}
+	if _, found, err := h.Remote().Cached(ctx, rq, p); err != nil || found {
+		return formats.Digests{}, err
+	}
+	listed, err := listedFile(ctx, h, rq, ap)
+	if err != nil || listed {
+		return formats.Digests{}, err
+	}
+	return formats.Digests{}, errs.E(errs.NotFound, errs.CodeNotFound, "No index of the directory "+ap.dir+" lists "+ap.file+".",
+		errs.WithCause(errors.New("apk: no upstream index lists the file")))
+}
+
+// listedFile reports whether a row of the directory's stored indexes names the file, reading the indexes through the engine until one
+// does.
+func listedFile(ctx context.Context, h formats.Host, rq *formats.Request, ap apkPath) (bool, error) {
+	if ap.name == "" {
+		return false, nil
+	}
+	st, err := hostPort(h)
+	if err != nil {
+		return false, err
+	}
+	repoID := rq.RepoRef().ID
+	if es, err := st.RemoteFileEntries(ctx, nil, repoID, ap.dir, ap.name, ap.version); err != nil || len(es) > 0 {
+		return len(es) > 0, err
+	}
+	for _, ix := range directoryIndexes(ap.dir) {
+		doc, err := h.Remote().Metadata(ctx, rq, formats.Path{Path: ix}, "")
+		switch {
+		case isNotFound(err) || (err == nil && doc.Status.Negative):
+			continue
+		case err != nil:
+			return false, err
+		}
+		if es, err := st.RemoteFileEntries(ctx, nil, repoID, ap.dir, ap.name, ap.version); err != nil || len(es) > 0 {
+			return len(es) > 0, err
+		}
+	}
+	return false, nil
+}
+
+func isNotFound(err error) bool {
+	e, ok := errs.As(err)
+	return ok && e.Kind == errs.NotFound
+}
+
+// ProbeContent implements [formats.RemoteAdapter]: the probe names the files of a version, which are all of it (R-REPO-065).
+func (remoteAdapter) ProbeContent(_ context.Context, _ discover.Upstream, p formats.Probe) ([]discover.Item, error) {
+	return formats.ProbeFiles(p), nil
+}
+
+// versionCanon is the format's version canon (remote-curation.md R-CUR-006): a version of R-APK-005 as written.
+type versionCanon struct{}
+
+// Canonical implements [catalog.VersionCanon].
+func (versionCanon) Canonical(v string) (string, bool) {
+	v = strings.TrimSpace(v)
+	return v, version.Valid(v)
+}
+
+// sortedByVersion orders entries newest first by apk's order (R-APK-005), then by directory.
+func sortedByVersion(es []rows.RemoteEntry) {
+	slices.SortStableFunc(es, func(a, b rows.RemoteEntry) int {
+		if c := version.Compare(b.Version, a.Version); c != 0 {
+			return c
+		}
+		return strings.Compare(a.Dir, b.Dir)
+	})
+}

@@ -10,10 +10,10 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 )
 
-// conformance is the fixture of the kit over the local class (R-APK-001, R-APK-002): an upload goes through the PUT route into the
-// in-memory twin of the data port and is read back through the GET route; a delete, the trash and its restore move the rows
-// (R-APK-014). The indexes and the keys answer 404 until package APK-3 builds them; the checks of the remote and the virtual class are
-// skipped until their packages join.
+// conformance is the fixture of the kit (R-APK-001, R-APK-002, R-APK-015): an upload goes through the PUT route into the in-memory
+// twin of the data port and is read back through the GET route; a delete, the trash and its restore move the rows (R-APK-014). The
+// remote passes its upstream's signed indexes and packages through, decided by the rows of the stored indexes (R-APK-015); the
+// checks of the virtual class are skipped until package APK-5 joins.
 func conformance() formattest.Fixture {
 	const lib, dir = "libfoo", "v3.25/main/x86_64"
 	seed := func(steps ...func(h *formattest.Host) error) func(h *formattest.Host) error {
@@ -40,10 +40,20 @@ func conformance() formattest.Fixture {
 		}
 	}
 	file := func(v string) string { return dir + "/" + FileName(lib, v) }
+	const upstream = "https://apk.upstream.test"
+	kept, refused, dev := newRemotePkg(lib, "1.0-r0", "x86_64"), newRemotePkg(lib, "2.0-r0", "x86_64"), newRemotePkg(lib+"-dev", "1.0-r0", "x86_64")
+	ix2, ix3 := indexV2("x86_64", upstreamKey(), kept, refused, dev), indexV3(upstreamKey(), kept, refused, dev)
+	stocked := func(h *formattest.Host) error {
+		if err := listed(h, dir, kept, refused, dev); err != nil {
+			return err
+		}
+		bound(h)
+		return nil
+	}
 	held := seed(uploaded(dir, lib, "1.0-r0", "x86_64"), uploaded(dir, lib, "1.1-r0", "x86_64"))
 	versions := []string{"0.9-r0", "1.0_rc1-r0", "1.0-r0", "1.0-r1", "1.0_p1-r0", "1.1-r0"}
 	return formattest.Fixture{
-		Host: hostOptions,
+		Host: remoteHost,
 		Rejects: []string{
 			"v3.25//x86_64/libfoo-1.0-r0.apk", "-/x86_64/libfoo-1.0-r0.apk", "libfoo-1.0-r0.apk", "x86_64/../libfoo-1.0-r0.apk",
 			"a/b/c/d/e/f/g/x86_64/libfoo-1.0-r0.apk", strings.Repeat("a", 65) + "/x86_64/libfoo-1.0-r0.apk", "-/keys/x/y",
@@ -109,15 +119,40 @@ func conformance() formattest.Fixture {
 				return nil
 			},
 		},
+		Remote: &formattest.RemoteFixture{
+			Upstream: upstream, Settings: keyMember(upstreamKey()),
+			Identity: "an apk upstream's indexes are signed and hold no address: they are passed through byte for byte (R-APK-015)",
+			Docs: []formattest.RemoteDoc{
+				{Name: "a v2 index", Path: dir + "/" + IndexV2, Body: ix2},
+				{Name: "a v3 index", Path: dir + "/" + IndexV3, Body: ix3},
+			},
+		},
+		// The delivery rules of a remote (check 23, R-CUR-004): a package file is decided by the version its stored index lists; the
+		// upstream's signed indexes are passed through unchanged, as a Debian remote passes its InRelease (Q-CUR-9).
+		Delivery: &formattest.DeliveryFixture{
+			Remote: func() *formattest.MemRemote {
+				return &formattest.MemRemote{
+					Docs:      map[string][]byte{dir + "/" + IndexV2: ix2, dir + "/" + IndexV3: ix3},
+					Artifacts: map[string][]byte{file("1.0-r0"): kept.body, file("2.0-r0"): refused.body},
+				}
+			},
+			Upstream: upstream, Package: lib, Refused: "2.0-r0", Kept: "1.0-r0",
+			Passthrough: []string{dir + "/" + IndexV2, dir + "/" + IndexV3},
+			Artifact:    file("2.0-r0"), KeptArtifact: file("1.0-r0"),
+			NoHeld: "a remote serves its upstream's signed indexes unchanged, which Quader cannot change without breaking the upstream's " +
+				"signature: a package the upstream dropped stays downloadable by its path, and a virtual repository over the remote, whose " +
+				"indexes Quader signs, keeps listing it (R-APK-018, package APK-5)",
+			Seed: stocked,
+		},
+		Catalogue: &formattest.CatalogueFixture{Cases: []formattest.CatalogueCase{{
+			Name: "a remote with a stored index", Base: upstream + "/", Settings: keyMember(upstreamKey()), Limit: 1,
+			Search: lib, Package: lib, Absent: "absent-package",
+			Seed: stocked,
+		}}},
 		Skip: map[formattest.Check]string{
-			formattest.CheckRewrite:         "local class only: the remote class joins with R-APK-015 (package APK-4)",
-			formattest.CheckMerge:           "local class only: the virtual class joins with R-APK-018 (package APK-5)",
-			formattest.CheckDelivery:        "local class only: no remote class, so no delivery rules (remote-curation.md R-CUR-023)",
-			formattest.CheckUpstreamDeleted: "local class only: no remote class, so no upstream that deletes (repositories-and-proxy.md R-REPO-029)",
-			formattest.CheckCatalogue:       "local class only: no remote class, so no upstream catalogue (remote-curation.md R-CUR-023)",
-			formattest.CheckVersionPlan:     "local class only: no remote class, so no download ahead and no mirror pass (remote-curation.md R-CUR-011)",
-			formattest.CheckWiki:            "no wiki content: a package's description is shown as the version's facts (R-APK-022)",
-			formattest.CheckSetup:           "no clients yet: the setup snippets and the guide of apk are R-APK-021's (package APK-8)",
+			formattest.CheckMerge: "local class only: the virtual class joins with R-APK-018 (package APK-5)",
+			formattest.CheckWiki:  "no wiki content: a package's description is shown as the version's facts (R-APK-022)",
+			formattest.CheckSetup: "no clients yet: the setup snippets and the guide of apk are R-APK-021's (package APK-8)",
 		},
 	}
 }

@@ -97,10 +97,11 @@ func TestR_REPO_065_EveryFormatDeclaresItsProbes(t *testing.T) {
 		"go": {"HEAD go.zip.get"},
 		// A HEAD of a version's file names its version; a document is no probe (formats/maven.md R-MVN-015).
 		"maven": {"HEAD maven.file.get"},
-		// No class remote yet; its probes come with it (formats/alpine.md R-APK-015, package APK-4).
-		"apk": nil,
+		// A HEAD of a package file names its version; an index is no probe (formats/alpine.md R-APK-015).
+		"apk": {"HEAD apk.package.get"},
 		// A HEAD of a package file names that file; a version's other builds and subdirs are left alone (formats/conda.md R-CONDA-016).
 		"conda": {"HEAD conda.file.get file"},
+
 		// No class remote yet; its probes come with it (formats/rpm.md R-RPM-018, package RPM-6).
 		"rpm": nil,
 		// No class remote yet; its probes come with it (formats/cargo.md R-CARGO-018, package CARGO-5).
@@ -195,9 +196,9 @@ func TestR_OPS_053_EveryRemoteFormatDeclaresWhatOneDownloadIs(t *testing.T) {
 		"helm":        formats.DownloadUnitVersion, // a chart archive and its .prov one caller fetches (R-HELM-001)
 		"go":          formats.DownloadUnitVersion, // a version's .mod and zip one caller fetches (formats/go.md R-GO-001)
 		"maven":       formats.DownloadUnitVersion, // a version's POM, JAR and sources one caller fetches (formats/maven.md Q-MVN-24)
-		// No class remote yet; its row of R-OPS-049 comes with it (formats/alpine.md R-APK-001, package APK-4).
-		"apk":   formats.DownloadUnitUndeclared,
-		"conda": formats.DownloadUnitVersion, // a package file one caller fetches (formats/conda.md R-CONDA-001)
+		"apk":         formats.DownloadUnitVersion, // a package file one caller fetches (formats/alpine.md R-APK-015)
+		"conda":       formats.DownloadUnitVersion, // a package file one caller fetches (formats/conda.md R-CONDA-001)
+
 		// No class remote yet; its row of R-OPS-049 comes with it (formats/rpm.md R-RPM-015, package RPM-6).
 		"rpm": formats.DownloadUnitUndeclared,
 		// No class remote yet; its row of R-OPS-049 comes with it (formats/cargo.md R-CARGO-001, package CARGO-5).

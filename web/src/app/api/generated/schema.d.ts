@@ -19270,6 +19270,21 @@ export interface components {
              */
             created: string;
         };
+        /**
+         * @description One public key of `apk.upstreamKeys` (formats/alpine.md R-APK-016): its algorithm and size, which a person compares with what
+         *     the upstream publishes, and its key id, the detail a v3 index's signature names (R-UI-283).
+         */
+        UpstreamApkKey: {
+            /**
+             * @description The kind of the key.
+             * @enum {string}
+             */
+            algorithm: "RSA" | "ECDSA P-256";
+            /** @description The size of the key in bits. */
+            bits: number;
+            /** @description The key id, the first 16 bytes of the SHA-512 of the key's public part (R-APK-008), lower-case hexadecimal. */
+            keyId: string;
+        };
         /** @description The address the catalog of the running binary declares for the repository (R-REPO-062). */
         UpstreamProductAddress: {
             url: string;
@@ -19532,7 +19547,7 @@ export interface components {
          * @description The formats whose classes contain `remote`. The create form offers these for a remote repository.
          * @enum {string}
          */
-        RemoteFormatName: "ansible" | "conda" | "deb" | "generic" | "go" | "helm" | "huggingface" | "maven" | "npm" | "nuget" | "oci" | "ollama" | "pypi" | "terraform";
+        RemoteFormatName: "ansible" | "apk" | "conda" | "deb" | "generic" | "go" | "helm" | "huggingface" | "maven" | "npm" | "nuget" | "oci" | "ollama" | "pypi" | "terraform";
         /**
          * @description The formats whose classes contain `virtual`. The create form offers these for a virtual repository.
          * @enum {string}
@@ -19731,6 +19746,7 @@ export interface components {
             go?: components["schemas"]["GoSettings"];
             generic?: components["schemas"]["GenericSettings"];
             rpm?: components["schemas"]["RpmSettings"];
+            apk?: components["schemas"]["ApkSettings"];
             vulnerabilities?: components["schemas"]["VulnerabilitySettings"];
             malware?: components["schemas"]["RepositoryMalwareSettings"];
             signatures?: components["schemas"]["RepositorySignatureSettings"];
@@ -22357,7 +22373,8 @@ export interface components {
         ConnectionTestStage: {
             /**
              * @description `address`, `dns`, `tcp`, `tls`, then the protocol's: the language model's `http`, `authentication`, `models`, `tool_call`;
-             *     a remote repository's upstream's `http`, `credential`, `format`.
+             *     a remote repository's upstream's `http`, `credential`, `format`, and `signature` for a format that verifies its upstream
+             *     with keys of its settings (apk, Q-ARCH-1335).
              */
             name: string;
             /** @enum {string} */
@@ -22371,11 +22388,12 @@ export interface components {
              *     `no_model`, `no_tool_call`, `other_tool`. The upstream's (R-REPO-024, R-REPO-064): `offline`, `upstream_secret_unavailable`,
              *     `upstream_server_error`, `too_many_redirects`, `insecure_redirect`, `foreign_redirect`, `login_required`,
              *     `credential_refused`, `credential_withheld`, `token_service_invalid`, `token_service_not_allowed`, `token_service_insecure`,
-             *     `token_service_failed`, `probe_not_found`, `probe_error`. The formats' hints, of the upstream's
-             *     stage `format` (ADR-329), whose `detail` is the format's sentence naming the address asked: `ansible_api_root_expected`,
-             *     `nuget_service_index_expected`, `nuget_service_index_incomplete`, `npm_registry_expected`, `oci_registry_expected`,
-             *     `pypi_simple_index_expected`, `helm_index_expected`, `helm_index_unreadable`, `go_proxy_expected`, `go_proxy_private`,
-             *     `maven_repository_expected`, `maven_probe_absent`.
+             *     `token_service_failed`, `probe_not_found`, `probe_error`. The upstream's stage `signature` (Q-REPO-659): `response_too_large`,
+             *     `probe_error` and the format's `apk_upstream_signature_invalid` or `apk_index_unreadable`. The formats' hints, of the
+             *     upstream's stage `format` (ADR-329), whose `detail` is the format's sentence naming the address asked:
+             *     `ansible_api_root_expected`, `nuget_service_index_expected`, `nuget_service_index_incomplete`, `npm_registry_expected`,
+             *     `oci_registry_expected`, `pypi_simple_index_expected`, `helm_index_expected`, `helm_index_unreadable`, `go_proxy_expected`,
+             *     `go_proxy_private`, `maven_repository_expected`, `maven_probe_absent`.
              */
             reason: string | null;
             detail: string | null;
@@ -22478,6 +22496,13 @@ export interface components {
             format: string;
             remote: components["schemas"]["RemoteSettings"];
             path?: components["schemas"]["UpstreamTestPath"];
+            /**
+             * @description The format's member of the repository document the section is for, as `RepositorySettings` names it (Q-API-601): apk's
+             *     `upstreamKeys`, which the stage `signature` verifies the probe's index with. It is validated like that member at a create,
+             *     its errors pointing below `/settings`, and a preset's URL brings the preset's member. A format without a member answers
+             *     `422 not_applicable` at `/settings`.
+             */
+            settings?: Record<string, never>;
         };
         /** @description What the test of a saved upstream asks besides the format's probe resource. */
         UpstreamTestOptions: {
@@ -27453,6 +27478,34 @@ export interface components {
              */
             paths: string[];
         };
+        /**
+         * @description The settings of the apk format, the `apk` member of a repository document (R-REPO-004, formats/alpine.md R-APK-016,
+         *     R-APK-017). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`;
+         *     `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. Both settings are a
+         *     remote repository's; a setting that does not apply to the class of the repository answers 422 `not_applicable`. The
+         *     repository document reads back the read-only `upstreamKeyList` beside the keys.
+         */
+        ApkSettings: {
+            /**
+             * @description Remote, required (Q-APK-8). The public keys the upstream signs its indexes with, as PEM (`PUBLIC KEY` or `RSA PUBLIC KEY`):
+             *     1 to 32 RSA keys of 2048 bits or more or ECDSA P-256 keys. The remote stores an index only when one of them verifies it,
+             *     and a change of them verifies the stored indexes again (R-APK-016). A block that does not parse or holds anything but such a
+             *     public key answers 422 `invalid_value` with the reason. A create from a preset's URL takes the preset's keys.
+             */
+            upstreamKeys?: string;
+            /** @description Remote, read-only. The keys of `upstreamKeys` in their order, each with its algorithm, its size and its key id. */
+            readonly upstreamKeyList?: components["schemas"]["UpstreamApkKey"][];
+            /** @description Remote (R-APK-017, Q-APK-41). What a mirror of an apk tree keeps; present in both modes and effective in mode `mirror`. */
+            mirror?: {
+                /**
+                 * @description The architecture directories whose packages a mirror keeps, such as `v3.25/main/x86_64`: their indexes are read on
+                 *     every pass and each package they list is planned. Without them a mirror keeps the packages its include patterns name
+                 *     exactly.
+                 * @default []
+                 */
+                directories: string[];
+            };
+        };
         /** @description The import task of a publish (R-ANS-009), final when it is created. */
         AnsibleImportTask: {
             /** Format: uuid */
@@ -29310,11 +29363,12 @@ export interface components {
              *     `dockerHubUnavailable` Docker Hub's search while it is off for the cache period (R-CUR-008); `npmRegistry` and
              *     `npmNoSearch` npm's; `nugetSearch` and `nugetNoSearch` NuGet's; `galaxy` and `galaxyNoSearch` Ansible Galaxy's; `aptIndex`
              *     Debian's; `huggingFace` the Hugging Face Hub's (formats/huggingface.md R-HF-015); `helmIndex` a Helm remote's index
-             *     (formats/helm.md R-HELM-014); `condaIndex` a Conda remote's indexes (formats/conda.md R-CONDA-016); `noSearch` an
-             *     upstream without a search and without a hint of its own. Null where the format names none.
+             *     (formats/helm.md R-HELM-014); `condaIndex` a Conda remote's indexes (formats/conda.md R-CONDA-016); `apkIndex` an apk
+             *     remote's stored indexes (formats/alpine.md R-APK-017); `noSearch` an upstream without a search and without a hint of its own.
+             *     Null where the format names none.
              * @enum {string|null}
              */
-            searchHint: "dockerHub" | "dockerHubUnavailable" | "quay" | "ghcr" | "gitlab" | "ociRegistry" | "npmRegistry" | "npmNoSearch" | "nugetSearch" | "nugetNoSearch" | "galaxy" | "galaxyNoSearch" | "aptIndex" | "huggingFace" | "helmIndex" | "condaIndex" | "noSearch" | null;
+            searchHint: "dockerHub" | "dockerHubUnavailable" | "quay" | "ghcr" | "gitlab" | "ociRegistry" | "npmRegistry" | "npmNoSearch" | "nugetSearch" | "nugetNoSearch" | "galaxy" | "galaxyNoSearch" | "aptIndex" | "huggingFace" | "helmIndex" | "condaIndex" | "apkIndex" | "noSearch" | null;
             /**
              * @description The code of the guide "How to find a package's name" the screen shows under the lookup, in its own language (R-CUR-029,
              *     Q-CUR-274): where the provider's site shows a package's name, the shapes the lookup takes and an example of each. Every

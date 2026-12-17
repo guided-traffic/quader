@@ -96,3 +96,21 @@ type KeyFile struct {
 	Name   string
 	Public string
 }
+
+// RemoteIndex is a row of apk_remote_indexes: an upstream index a remote stored (formats/alpine.md R-APK-015), its architecture
+// directory, the SHA-256 of the stored bytes and the SHA-256 of the apk.upstreamKeys that verified them (R-APK-016).
+type RemoteIndex struct {
+	Path, Dir  string
+	DocSHA256  [32]byte
+	KeysSHA256 [32]byte
+}
+
+// RemoteEntry is a row of apk_remote_entries: a package an upstream index lists, by its directory, name and version, with the identity
+// the index names for it (the 20-byte SHA-1 of a v2 package, the 32-byte SHA-256 of a v3 one) and the size of its file.
+type RemoteEntry struct {
+	IndexPath, Dir string
+	Name, Version  string
+	PackageArch    string
+	Identity       []byte
+	Size           int64
+}

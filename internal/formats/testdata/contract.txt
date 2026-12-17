@@ -520,12 +520,16 @@ formats.Probe: field Files []Path
 formats.Probe: field Name string
 formats.Probe: field Version string
 formats.ProbeAnswer: alias catalog.ProbeAnswer
+formats.ProbeFact: alias catalog.ProbeFact
 formats.ProbeHint: alias catalog.ProbeHint
 formats.ProbeHinter: method ProbeHint(ProbeAnswer) (ProbeHint, bool)
 formats.ProbeRoute: field File bool
 formats.ProbeRoute: field Method string
 formats.ProbeRoute: field Route string
 formats.ProbeRoute: field What string
+formats.ProbeVerdict: alias catalog.ProbeVerdict
+formats.ProbeVerifier: method ProbeBodyBytes() int64
+formats.ProbeVerifier: method ProbeVerify(ProbeAnswer, json.RawMessage) ProbeVerdict
 formats.Protection: field Detail string
 formats.Protection: field Kind string
 formats.Query: field Package string
@@ -594,6 +598,7 @@ formats.RemoteCaps: field Shared SharedContent
 formats.RemoteCaps: field Signatures SignatureFetcher
 formats.RemoteCaps: field Signs bool
 formats.RemoteCaps: field Stood StoodChallengeReader
+formats.RemoteCaps: field Verify ProbeVerifier
 formats.RemoteCaps: field VersionProbe VersionProber
 formats.RemoteCaps: field Versions VersionLister
 formats.RemoteContext: field Data any
@@ -1201,6 +1206,8 @@ catalog.Entry: field Names Names
 catalog.Entry: field PropertyPrefix string
 catalog.Entry: field SpellingRewrite func(string) []Rewrite
 catalog.Entry: field Spellings func(string, string) (string, string)
+catalog.Entry: field Verify func(ProbeAnswer, json.RawMessage) ProbeVerdict
+catalog.Entry: field VerifyBodyBytes int64
 catalog.Entry: field VersionCanon VersionCanon
 catalog.Entry: field VersionOrder VersionOrder
 catalog.Entry: method HasSettings() bool
@@ -1272,8 +1279,13 @@ catalog.ProbeAnswer: field ContentType string
 catalog.ProbeAnswer: field Cut bool
 catalog.ProbeAnswer: field Status int
 catalog.ProbeAnswer: method WebPage() bool
+catalog.ProbeFact: field Name string
+catalog.ProbeFact: field Value string
 catalog.ProbeHint: field Code string
 catalog.ProbeHint: field Message string
+catalog.ProbeVerdict: field Code string
+catalog.ProbeVerdict: field Facts []ProbeFact
+catalog.ProbeVerdict: field Message string
 catalog.Registry: method CanonicalVersion(string, string) (string, bool)
 catalog.Registry: method FileProperties() []string
 catalog.Registry: method Freeze()
@@ -1616,6 +1628,7 @@ discover.NameRuleLowercaseDigits: value NameRule = "lowercaseDigits"
 discover.NameRuleLowercaseDigitsUnderscore: value NameRule = "lowercaseDigitsUnderscore"
 discover.PassFull: value PassKind = "full"
 discover.PassIncremental: value PassKind = "incremental"
+discover.SearchHintApkIndex: value SearchHint = "apkIndex"
 discover.SearchHintAptIndex: value SearchHint = "aptIndex"
 discover.SearchHintCondaIndex: value SearchHint = "condaIndex"
 discover.SearchHintDockerHub: value SearchHint = "dockerHub"

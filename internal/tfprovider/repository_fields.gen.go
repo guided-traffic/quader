@@ -56,6 +56,43 @@ func repositoryFields() []field {
 			},
 		},
 		{
+			name:        "apk",
+			json:        "apk",
+			kind:        kindObject,
+			block:       blockFormat,
+			description: "The settings of the apk format, the `apk` member of a repository document (R-REPO-004, formats/alpine.md R-APK-016, R-APK-017). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. Both settings are a remote repository's; a setting that does not apply to the class of the repository answers 422 `not_applicable`. The repository document reads back the read-only `upstreamKeyList` beside the keys.",
+			fields: []field{
+				{
+					name:        "mirror",
+					json:        "mirror",
+					kind:        kindObject,
+					description: "Remote (R-APK-017, Q-APK-41). What a mirror of an apk tree keeps; present in both modes and effective in mode `mirror`.",
+					fields: []field{
+						{
+							name:        "directories",
+							json:        "directories",
+							kind:        kindStrings,
+							description: "The architecture directories whose packages a mirror keeps, such as `v3.25/main/x86_64`: their indexes are read on every pass and each package they list is planned. Without them a mirror keeps the packages its include patterns name exactly.",
+							maxItems:    64,
+							unique:      true,
+							item: &field{
+								kind:      kindString,
+								pattern:   "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}(/[A-Za-z0-9][A-Za-z0-9._+-]{0,63}){0,6}$",
+								maxLength: 455,
+							},
+						},
+					},
+				},
+				{
+					name:        "upstream_keys",
+					json:        "upstreamKeys",
+					kind:        kindString,
+					description: "Remote, required (Q-APK-8). The public keys the upstream signs its indexes with, as PEM (`PUBLIC KEY` or `RSA PUBLIC KEY`): 1 to 32 RSA keys of 2048 bits or more or ECDSA P-256 keys. The remote stores an index only when one of them verifies it, and a change of them verifies the stored indexes again (R-APK-016). A block that does not parse or holds anything but such a public key answers 422 `invalid_value` with the reason. A create from a preset's URL takes the preset's keys.",
+					maxLength:   262144,
+				},
+			},
+		},
+		{
 			name:        "bastions",
 			json:        "bastions",
 			kind:        kindStrings,

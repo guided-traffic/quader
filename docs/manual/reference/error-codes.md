@@ -588,11 +588,13 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 502 Bad Gateway
 
 <details>
-<summary>39 codes</summary>
+<summary>41 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
 | `agent_model_failed` | **Model endpoint failed.** The model endpoint refused the call, failed or did not answer in time. The detail names its status; an instance administrator tests the endpoint under Settings, Assistant. |
+| `apk_identity_mismatch` | **Upstream package mismatch.** The upstream answered a package file whose identity is not the one the upstream's signed index names for that file name. Nothing was stored. |
+| `apk_upstream_signature_invalid` | **Upstream index not signed.** The upstream's apk index is not signed by a key of apk.upstreamKeys of the remote repository. Nothing was stored; a copy stored before is served until it expires. Add the upstream's key to apk.upstreamKeys if it changed its key. |
 | `archive_digest_mismatch` | **Advisory archive digest mismatch.** The MD5 of the downloaded archive differs from the digest the source announced; the previous data stays in force. |
 | `archive_limit` | **Advisory archive refused.** The archive is not a valid zip archive, or it crossed a bound of the archive as a whole (entries, declared or inflated size, names); the previous data stays in force. |
 | `archive_too_large` | **Advisory archive too large.** The advisory archive is larger than its source's max\_archive\_size (vulnerabilities.sources.osv, or vulnerabilities.images.database for the image scanning's database, whose layer's declared size is checked before it is fetched); the previous data stays in force. |

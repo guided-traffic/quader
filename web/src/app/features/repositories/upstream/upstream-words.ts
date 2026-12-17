@@ -148,6 +148,8 @@ export function searchHintText(hint: SearchHint | null | undefined): string | nu
       return $localize`:@@upstream.hint.apt-index:Search for words of a package's name or description, for example nginx; Quader searches only the suites whose index it has read.`;
     case 'helmIndex':
       return $localize`:@@upstream.hint.helm-index:Search for words of a chart's name, description or keywords, for example prometheus; Quader searches the index it has read.`;
+    case 'apkIndex':
+      return $localize`:@@upstream.hint.apk-index:Search for words of a package's name, for example nginx; Quader searches the indexes it has read and those of the directories set to mirror.`;
     case 'huggingFace':
       return $localize`:@@upstream.hint.hugging-face:Search for a word of a model's ID, its organization or its name, for example Qwen2.5; open a model by its full ID, for example Qwen/Qwen2.5-0.5B-Instruct.`;
     case 'condaIndex':
@@ -294,6 +296,7 @@ export function notCoveredText(format: string): string {
     case 'oci':
       return $localize`:@@upstream.verdict.not-covered.oci:An image is analysed for vulnerabilities once its platforms are stored.`;
     case 'deb':
+    case 'apk':
     case 'generic':
     case 'npm':
     case 'nuget':
@@ -317,6 +320,7 @@ const SECTION_EXAMPLES: Readonly<Record<RemoteFormatName, string>> = {
   oci: 'library/*',
   ansible: 'community.*',
   deb: 'lib*',
+  apk: 'py3-*',
   generic: 'nightly/**',
   terraform: 'registry.terraform.io/hashicorp/*',
   huggingface: 'Qwen/*',
@@ -349,6 +353,7 @@ const TOKEN_ONLY: Readonly<Record<RemoteFormatName, boolean>> = {
   oci: false,
   ansible: false,
   deb: false,
+  apk: false,
   generic: false,
   terraform: false,
   huggingface: true,

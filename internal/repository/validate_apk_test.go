@@ -1,0 +1,55 @@
+package repository
+
+import (
+	"encoding/json"
+	"testing"
+
+	"github.com/guided-traffic/quader/internal/formats/catalog"
+)
+
+func apkDoc(class Class, member string) *Document {
+	d := &Document{Class: class, Format: apkFormat}
+	if member != "" {
+		d.APK = json.RawMessage(member)
+	}
+	return d
+}
+
+// TestR_APK_016_ARemotesKeysAreRequiredCheckedAndListed: an apk remote without upstream keys, with keys that do not parse or with a
+// private key is refused at /apk/upstreamKeys; valid keys are listed read-only with their algorithm, size and key id, and a list a
+// client writes back is dropped and derived again. A local repository's member is not checked. One P-256 key made for the test.
+func TestR_APK_016_ARemotesKeysAreRequiredCheckedAndListed(t *testing.T) {
+	key := testPEMKey(t)
+	keys, _ := json.Marshal(key)
+	entry := catalog.Entry{ID: apkFormat}
+	for name, member := range map[string]string{
+		"no member":     "",
+		"no keys":       `{"upstreamKeys":""}`,
+		"no key":        `{"upstreamKeys":"not a key"}`,
+		"a private key": `{"upstreamKeys":"-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----\n"}`,
+	} {
+		v := &validation{}
+		validateAPK(v, entry, apkDoc(Remote, member))
+		if len(v.fields) != 1 || v.fields[0].Pointer != apkKeysPointer || v.fields[0].Code != codeInvalidValue {
+			t.Errorf("%s: %+v", name, v.fields)
+		}
+	}
+
+	d := apkDoc(Remote, `{"upstreamKeys":`+string(keys)+`,"upstreamKeyList":[{"algorithm":"RSA","bits":1,"keyId":"x"}]}`)
+	stripAPKReadOnly(entry, d)
+	v := &validation{}
+	validateAPK(v, entry, d)
+	var got struct {
+		List []apkListedKey `json:"upstreamKeyList"`
+	}
+	if err := json.Unmarshal(d.APK, &got); err != nil || len(v.fields) != 0 || len(got.List) != 1 ||
+		got.List[0].Algorithm != "ECDSA P-256" || got.List[0].Bits != 256 || len(got.List[0].KeyID) != 32 {
+		t.Fatalf("valid keys: %+v, %s", v.fields, d.APK)
+	}
+
+	v = &validation{}
+	validateAPK(v, entry, apkDoc(Local, `{"upstreamKeys":"not a key"}`))
+	if len(v.fields) != 0 {
+		t.Fatalf("a local repository: %+v", v.fields)
+	}
+}

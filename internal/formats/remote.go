@@ -499,6 +499,8 @@ type RemoteCaps struct {
 	Index IndexReader
 	// Hint reads the answer of the upstream test's probe (R-REPO-024, ADR-329); nil for an adapter that adds nothing to the test.
 	Hint ProbeHinter
+	// Verify judges the probe's answer with the remote's settings (Q-ARCH-1335); nil for an adapter whose test has no stage Signature.
+	Verify ProbeVerifier
 	// Rows drops the rows the format parsed from metadata documents the cache cleanup removes (storage.md R-STOR-045, Q-STOR-787); nil for
 	// an adapter whose fill writes none (Descriptor.DocumentRows false).
 	Rows DocumentRowsDropper
@@ -544,6 +546,16 @@ type RemovedDocument struct {
 // else, and its sentence names the address and never repeats the body. Register derives the catalog's Hint from it.
 type ProbeHinter interface {
 	ProbeHint(a ProbeAnswer) (h ProbeHint, ok bool)
+}
+
+// ProbeVerifier is an optional interface of a [RemoteAdapter]: the format judges the whole answer of the upstream test's probe with
+// its member of the remote's settings, where its remote verifies what it fetches with keys of its settings (formats/alpine.md
+// R-APK-017, Q-ARCH-1335). The test gives it a stage Signature after the stage Format, which it runs on an answer of 2xx only; a
+// verdict with a code fails the stage. ProbeBodyBytes bounds the body the test reads for it; ProbeVerify reads the answer and the
+// settings and nothing else. Register derives the catalog's Verify from it.
+type ProbeVerifier interface {
+	ProbeBodyBytes() int64
+	ProbeVerify(a ProbeAnswer, settings json.RawMessage) ProbeVerdict
 }
 
 // RemoteCapabilities returns the capabilities Register recorded for a format; the zero value for an ID that

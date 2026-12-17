@@ -152,6 +152,7 @@ const PROPER_NAMES: Readonly<Record<string, string>> = {
   'maven-central': 'Maven Central',
   google: 'Google Maven',
   'gradle-plugins': 'Gradle Plugin Portal',
+  alpine: 'Alpine Linux',
 };
 
 /**

@@ -25,6 +25,9 @@ type twin struct {
 	// changed are the directories the hooks marked, in their order; keys the key files the repository serves.
 	changed []string
 	keys    []rows.KeyFile
+	// indexes and entries are the remote's records of stored upstream indexes and their rows, by the index's path.
+	indexes map[string]rows.RemoteIndex
+	entries map[string][]rows.RemoteEntry
 }
 
 var _ Store = (*twin)(nil)

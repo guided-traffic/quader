@@ -924,6 +924,12 @@ const (
 	// CodeAPKPackageExists: apk_package_exists (Conflict), an upload of a name and version the directory holds with other bytes, or in
 	// the trash (R-APK-013, Q-APK-10).
 	CodeAPKPackageExists = "apk_package_exists"
+	// CodeAPKUpstreamSignatureInvalid: apk_upstream_signature_invalid (UpstreamFailed), an upstream's index that no key of
+	// apk.upstreamKeys verifies (R-APK-015, R-APK-016); nothing is stored.
+	CodeAPKUpstreamSignatureInvalid = "apk_upstream_signature_invalid"
+	// CodeAPKIdentityMismatch: apk_identity_mismatch (UpstreamFailed), an upstream's package file whose identity is not the one the
+	// verified index names for it (R-APK-015); nothing is stored.
+	CodeAPKIdentityMismatch = "apk_identity_mismatch"
 )
 
 // Codes of the rpm format (formats/rpm.md).
@@ -1738,6 +1744,8 @@ var registry = []CodeInfo{
 	{CodeAPKNameMismatch, Unprocessable, "apk file name mismatch", "An apk package is uploaded to <path>/<arch>/<name>-<version>.apk, its file name the name and version its .PKGINFO or package info names. Nothing was stored."},
 	{CodeAPKArchMismatch, Unprocessable, "apk architecture mismatch", "An apk package goes into the architecture directory it names, or into any directory when it is noarch. Nothing was stored."},
 	{CodeAPKPackageExists, Conflict, "apk package exists", "The directory holds this name and version with other bytes, or has it in the trash. A package's bytes never change, since a client's index names them: publish it under a new -r<n>, or delete or restore the stored one."},
+	{CodeAPKUpstreamSignatureInvalid, UpstreamFailed, "Upstream index not signed", "The upstream's apk index is not signed by a key of apk.upstreamKeys of the remote repository. Nothing was stored; a copy stored before is served until it expires. Add the upstream's key to apk.upstreamKeys if it changed its key."},
+	{CodeAPKIdentityMismatch, UpstreamFailed, "Upstream package mismatch", "The upstream answered a package file whose identity is not the one the upstream's signed index names for that file name. Nothing was stored."},
 	{CodeRPMNotFound, NotFound, "Not an RPM path", "The path is not one of an RPM repository: a package <path>/<file>.rpm, a root's repodata/<file>, or signing-key.asc at the top. A directory or file name is 1 to 255 letters, digits and ._+~^- that start with a letter, a digit or _."},
 	{CodeRPMMalformed, Unprocessable, "Malformed RPM package", "The file is not an RPM package Quader reads: a lead with the magic of an RPM package, a signature header and a header within their bounds, as rpm writes them. The detail names what failed. Nothing was stored."},
 	{CodeRPMNameInvalid, Unprocessable, "Invalid RPM package name", "The package's header names no valid package name: letters, digits and ._+- that start with a letter or a digit, at most 255 bytes. Nothing was stored."},

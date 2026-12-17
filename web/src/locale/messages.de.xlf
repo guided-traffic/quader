@@ -107532,5 +107532,140 @@
         <target>Hier wird noch nichts gezeigt.</target>
       </segment>
     </unit>
+    <unit id="downloads.why.apk-signature">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:276</note>
+      </notes>
+      <segment>
+        <source>No key of the repository&apos;s upstream keys verifies the upstream&apos;s index, so it was not stored. A Maintainer or Owner can check the upstream keys in the repository&apos;s settings.</source>
+        <target>Der Index des Upstreams lässt sich mit keinem Upstream-Schlüssel des Repositorys prüfen; er wurde nicht gespeichert. Ein Maintainer oder Eigentümer kann die Upstream-Schlüssel in den Einstellungen des Repositorys prüfen.</target>
+      </segment>
+    </unit>
+    <unit id="downloads.why.apk-identity">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:278</note>
+      </notes>
+      <segment>
+        <source>The package does not match the checksum the upstream&apos;s signed index lists for it, so it was not stored.</source>
+        <target>Das Paket passt nicht zu der Prüfsumme, die der signierte Index des Upstreams für es nennt; es wurde nicht gespeichert.</target>
+      </segment>
+    </unit>
+    <unit id="format-setting.apk.mirror.title">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:32</note>
+      </notes>
+      <segment>
+        <source>Mirror</source>
+        <target>Mirror</target>
+      </segment>
+    </unit>
+    <unit id="format-setting.apk.mirror.description">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:33</note>
+      </notes>
+      <segment>
+        <source>What a mirror of the apk tree keeps.</source>
+        <target>Was ein Mirror des apk-Baums aufbewahrt.</target>
+      </segment>
+    </unit>
+    <unit id="format-setting.apk.mirror.directories.title">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:36</note>
+      </notes>
+      <segment>
+        <source>Directories</source>
+        <target>Verzeichnisse</target>
+      </segment>
+    </unit>
+    <unit id="format-setting.apk.mirror.directories.description">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:37</note>
+      </notes>
+      <segment>
+        <source>The directories of the upstream tree whose packages a mirror keeps, one per release, branch and architecture, such as v3.25/main/aarch64. Without them a mirror keeps only the packages its include patterns name exactly.</source>
+        <target>Die Verzeichnisse des Upstream-Baums, deren Pakete ein Mirror aufbewahrt, eines je Release, Zweig und Architektur, z. B. v3.25/main/aarch64. Ohne sie bewahrt ein Mirror nur die Pakete auf, die seine Einschlussmuster genau nennen.</target>
+      </segment>
+    </unit>
+    <unit id="format-setting.apk.upstreamKeys.title">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:40</note>
+      </notes>
+      <segment>
+        <source>Upstream keys</source>
+        <target>Upstream-Schlüssel</target>
+      </segment>
+    </unit>
+    <unit id="format-setting.apk.upstreamKeys.description">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:41</note>
+      </notes>
+      <segment>
+        <source>The public keys the upstream signs its indexes with, pasted as PEM: up to 32 RSA keys of 2048 bits or more or ECDSA P-256 keys. Quader stores an index only when one of them verifies it; a preset fills in the distribution&apos;s keys.</source>
+        <target>Die öffentlichen Schlüssel, mit denen der Upstream seine Indizes signiert, eingefügt als PEM: bis zu 32 RSA-Schlüssel ab 2048 Bit oder ECDSA-P-256-Schlüssel. Quader speichert einen Index nur, wenn einer von ihnen ihn bestätigt; eine Vorgabe trägt die Schlüssel der Distribution ein.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.hint.apk-index">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:152</note>
+      </notes>
+      <segment>
+        <source>Search for words of a package&apos;s name, for example nginx; Quader searches the indexes it has read and those of the directories set to mirror.</source>
+        <target>Suchen Sie nach Wörtern aus dem Namen eines Pakets, z. B. nginx; Quader durchsucht die Indizes, die es gelesen hat, und die der Verzeichnisse, die gespiegelt werden.</target>
+      </segment>
+    </unit>
+    <unit id="conntest.stage.signature">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:23</note>
+      </notes>
+      <segment>
+        <source>Signature</source>
+        <target>Signatur</target>
+      </segment>
+    </unit>
+    <unit id="upstream.test.apk-signature-invalid">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:92</note>
+      </notes>
+      <segment>
+        <source>No key of the upstream keys verifies the index the address answered; the server&apos;s note names the key the index names.</source>
+        <target>Kein Upstream-Schlüssel bestätigt den Index, mit dem die Adresse geantwortet hat; der Hinweis des Servers nennt den Schlüssel, den der Index nennt.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.test.apk-index-unreadable">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:93</note>
+      </notes>
+      <segment>
+        <source>The address answered, but not with an index apk reads.</source>
+        <target>Die Adresse hat geantwortet, aber nicht mit einem Index, den apk liest.</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.signed-by">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:159</note>
+      </notes>
+      <segment>
+        <source>Signed by a key of the upstream keys</source>
+        <target>Signiert mit einem Upstream-Schlüssel</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.key-id">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:160</note>
+      </notes>
+      <segment>
+        <source>Key ID</source>
+        <target>Schlüssel-ID</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.packages">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:161</note>
+      </notes>
+      <segment>
+        <source>Packages listed</source>
+        <target>Aufgeführte Pakete</target>
+      </segment>
+    </unit>
   </file>
 </xliff>

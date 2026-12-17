@@ -185,6 +185,10 @@ func testCatalog() *catalog.Registry {
 		PatternSubject: catalog.SubjectPath,
 	}, Hint: hintOfPages})
 	r.Register(catalog.Entry{Facts: catalog.Facts{
+		ID: "signedfmt", Classes: []catalog.Class{catalog.Remote}, Layout: "signedfmt", ProtocolBasePath: "/api/signedfmt/{project}/{key}/",
+		PatternSubject: catalog.SubjectPath,
+	}, Verify: verifyByKey, VerifyBodyBytes: signedBodyBytes})
+	r.Register(catalog.Entry{Facts: catalog.Facts{
 		ID: "hintregistryfmt", Classes: []catalog.Class{catalog.Remote}, Layout: "hintregistryfmt",
 		ProtocolBasePath: "/api/hintregistryfmt/{project}/{key}/", PatternSubject: catalog.SubjectPath, ProbePath: "v2/", ProbeChallengeReachable: true,
 	}, Hint: hintOfPages})

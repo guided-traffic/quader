@@ -35,6 +35,7 @@ output "npm_members" {
 
 - `admin_notes` (String) Only for holders of `repositories:read-config`.
 - `ansible` (Attributes) The settings of the Ansible Galaxy format, the `ansible` member of a repository document (R-REPO-004, R-ANS-019). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_AnsibleSettingsSchemaEqualsTheOpenAPIMember` fails on any difference between the two. Every setting is for remote repositories; local and virtual repositories have no settings of the format, and a setting that does not apply to the class of the repository answers 422 `not_applicable`. An omitted setting takes its default. (see [below for nested schema](#nestedatt--ansible))
+- `apk` (Attributes) The settings of the apk format, the `apk` member of a repository document (R-REPO-004, formats/alpine.md R-APK-016, R-APK-017). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. Both settings are a remote repository's; a setting that does not apply to the class of the repository answers 422 `not_applicable`. The repository document reads back the read-only `upstreamKeyList` beside the keys. (see [below for nested schema](#nestedatt--apk))
 - `bastions` (List of String) The Bastions that distribute the repository beyond the main installation's network (bastion.md R-BAS-134, Q-REPO-491), by name; empty for none. `visibility` is the main installation's level: a repository leaves the network through a Bastion only while it is named here, whatever its level. Its project's Owner, or a holder of `repositories:write-config`, chooses among the Bastions that allow the project (`GET /api/v1/projects/{projectKey}/bastions`); another name answers `422 validation_failed` with `bastion_not_allowed` at `/bastions/<i>`. A Bastion added records `repository.bastion.added`, one taken off `repository.bastion.removed`, journaled (Q-BAS-521). A move to another project, and an administrator taking the project off the Bastion's list, delete the choices.
 - `class` (String) local, remote or virtual.
 - `deb` (Attributes) The settings of the Debian (APT) format, the `deb` member of a repository document (R-REPO-004, R-DEB-008, R-DEB-024). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_DebSettingsSchemaEqualsTheOpenAPIMember` fails on any difference between the two. A setting that does not apply to the class of the repository answers 422 `not_applicable`: `architectures`, `compression`, `origin` and `label` are for local and virtual repositories, `suites` and `components` for virtual ones, `upstreamKeys` and `mirror` for remote ones. An omitted setting takes its default. A change of `architectures`, `compression`, `origin`, `label`, `suites` or `components` raises the `changeSeq` of every suite of the repository, so the next build reflects it. The repository document reads back the read-only `upstreamKeyList` of a remote's keys beside it. (see [below for nested schema](#nestedatt--deb))
@@ -72,6 +73,23 @@ Read-Only:
 - `auth_url` (String) Remote repositories of a Galaxy-compatible hub behind single sign-on (R-ANS-019). The https URL (http only for a loopback address, which the service checks) of the token endpoint of the hub's identity realm, where the offline token stored in the repository's credential is exchanged for a short-lived access token. The repository needs `authMode` bearer, and the endpoint's host is the upstream's or an `extraHosts` entry with `sendCredentials`. Left out, the upstream is called with the credential as it is (a static token).
 - `client_id` (String) Remote repositories with `authUrl` (R-ANS-019). The client id the exchange presents to the realm.
 - `fetch_documentation` (Boolean) Remote repositories (R-ANS-035, R-ANS-042). Fetch the docs-blob document of a version from the upstream, by the job that follows the version document and by a client's request for the route, and keep the documentation it holds. With `false` the route answers 404 and no rows are written; a client that wants the document goes to the upstream.
+
+
+<a id="nestedatt--apk"></a>
+### Nested Schema for `apk`
+
+Read-Only:
+
+- `mirror` (Attributes) Remote (R-APK-017, Q-APK-41). What a mirror of an apk tree keeps; present in both modes and effective in mode `mirror`. (see [below for nested schema](#nestedatt--apk--mirror))
+- `upstream_keys` (String) Remote, required (Q-APK-8). The public keys the upstream signs its indexes with, as PEM (`PUBLIC KEY` or `RSA PUBLIC KEY`): 1 to 32 RSA keys of 2048 bits or more or ECDSA P-256 keys. The remote stores an index only when one of them verifies it, and a change of them verifies the stored indexes again (R-APK-016). A block that does not parse or holds anything but such a public key answers 422 `invalid_value` with the reason. A create from a preset's URL takes the preset's keys.
+
+<a id="nestedatt--apk--mirror"></a>
+### Nested Schema for `apk.mirror`
+
+Read-Only:
+
+- `directories` (List of String) The architecture directories whose packages a mirror keeps, such as `v3.25/main/x86_64`: their indexes are read on every pass and each package they list is planned. Without them a mirror keeps the packages its include patterns name exactly.
+
 
 
 <a id="nestedatt--deb"></a>

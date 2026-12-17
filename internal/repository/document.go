@@ -87,6 +87,8 @@ type Settings struct {
 	Generic json.RawMessage `json:"generic,omitempty"`
 	// RPM is the settings member of the RPM format (formats/rpm.md R-RPM-002, R-RPM-017, R-RPM-019), under the same rules as NPM.
 	RPM json.RawMessage `json:"rpm,omitempty"`
+	// APK is the settings member of the apk format (formats/alpine.md R-APK-016, R-APK-017), under the same rules as NPM.
+	APK json.RawMessage `json:"apk,omitempty"`
 	// Vulnerabilities is the member owned by vulnerability-scanning.md (R-VULN-002): local and remote repositories of a
 	// format with the vulnerability adapter. It is absent until set, and an absent member means the defaults of
 	// [vuln.DefaultSettings]; a member set with a few fields takes the defaults of the others (Q-VULN-26). Virtual
@@ -104,6 +106,9 @@ type Settings struct {
 	// be written to repository_secrets. They carry the plaintext of a request, so
 	// they stay out of the JSON form (validateRemote, Service.writeSecrets).
 	pending []pendingSecret
+	// probeOnly marks the document of an unsaved upstream test (UpstreamTestUnsaved): a format's rule that only a saved repository
+	// needs (apk's required upstream keys) leaves it to the test's stages to say what is missing.
+	probeOnly bool
 }
 
 // MalwareSettings is the member `malware` of a document (R-MAL-020): onlyChecked serves only checked artifacts from the
@@ -306,6 +311,7 @@ func (s *Settings) normalize() {
 	s.Go = canonicalObject(emptyToNil(s.Go))
 	s.Generic = canonicalObject(emptyToNil(s.Generic))
 	s.RPM = canonicalObject(emptyToNil(s.RPM))
+	s.APK = canonicalObject(emptyToNil(s.APK))
 }
 
 // formatMembers are the members of a document that hold the settings of one format,
@@ -322,6 +328,7 @@ func formatMembers() []formatMember {
 		{"go", func(s *Settings) json.RawMessage { return s.Go }, func(s *Settings, v json.RawMessage) { s.Go = v }},
 		{"generic", func(s *Settings) json.RawMessage { return s.Generic }, func(s *Settings, v json.RawMessage) { s.Generic = v }},
 		{"rpm", func(s *Settings) json.RawMessage { return s.RPM }, func(s *Settings, v json.RawMessage) { s.RPM = v }},
+		{"apk", func(s *Settings) json.RawMessage { return s.APK }, func(s *Settings, v json.RawMessage) { s.APK = v }},
 	}
 }
 

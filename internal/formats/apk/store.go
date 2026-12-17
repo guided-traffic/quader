@@ -8,9 +8,9 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/apk/rows"
 )
 
-// Store is the format's data port (Q-ARCH-193): the table apk_packages, implemented by internal/formatdata/apk and bound by the
-// composition root. The hooks write through it in the item's transaction; the publish and the screens read through it. Where a method
-// takes a transaction, a nil one reads in a transaction of its own.
+// Store is the format's data port (Q-ARCH-193): the table apk_packages and the remote's tables (RemoteStore), implemented by
+// internal/formatdata/apk and bound by the composition root. The hooks write through it in the item's transaction; the publish and the
+// screens read through it. Where a method takes a transaction, a nil one reads in a transaction of its own.
 //
 // The index build (R-APK-009) reads the live rows of a directory from it; the hooks name every directory a write changes (DirsChanged),
 // the unit a build marks.
@@ -40,6 +40,31 @@ type Store interface {
 	// Keys returns the key files of a repository's signing keys a client fetches, the primary first and the next key during a rotation
 	// (R-APK-011); none when the repository has neither.
 	Keys(ctx context.Context, repoID int64) ([]rows.KeyFile, error)
+	RemoteStore
+}
+
+// RemoteStore is the remote's part of the data port (R-APK-015 to R-APK-017): the tables apk_remote_indexes and apk_remote_entries, the
+// record of every upstream index a remote stored and the packages it lists.
+type RemoteStore interface {
+	// RemoteIndex reads the record of a stored upstream index; found is false for an index the remote never recorded.
+	RemoteIndex(ctx context.Context, tx formats.Tx, repoID int64, path string) (ix rows.RemoteIndex, found bool, err error)
+	// PutRemoteIndex records an upstream index and replaces the entries it lists, in tx.
+	PutRemoteIndex(ctx context.Context, tx formats.Tx, repoID int64, ix rows.RemoteIndex, entries []rows.RemoteEntry) error
+	// SetRemoteIndexKeys records that the keys whose SHA-256 is keys verify the stored bytes doc of an index; nothing when the record is
+	// of other bytes.
+	SetRemoteIndexKeys(ctx context.Context, repoID int64, path string, doc, keys [32]byte) error
+	// DropRemoteIndexes drops the records of upstream indexes and their entries, in tx.
+	DropRemoteIndexes(ctx context.Context, tx formats.Tx, repoID int64, paths []string) error
+	// RemoteFileEntries are the entries of a directory's stored indexes that name the package file of a name and version, in tx.
+	RemoteFileEntries(ctx context.Context, tx formats.Tx, repoID int64, dir, name, version string) ([]rows.RemoteEntry, error)
+	// RemoteNames is a page of at most limit package names the stored indexes of the directories list, after the name after.
+	RemoteNames(ctx context.Context, repoID int64, dirs []string, after string, limit int) ([]string, error)
+	// RemoteSearch is a page of at most limit package names, after the name after, that hold every word (case folded), of the stored
+	// indexes of the directories, of every stored index when dirs is empty.
+	RemoteSearch(ctx context.Context, repoID int64, dirs, words []string, after string, limit int) ([]string, error)
+	// RemoteNameEntries are the entries of a package name in the stored indexes of the directories, of every directory when dirs is
+	// empty, by directory and version.
+	RemoteNameEntries(ctx context.Context, repoID int64, name string, dirs []string) ([]rows.RemoteEntry, error)
 }
 
 // portOf asserts the data port a hook or a handler was handed.

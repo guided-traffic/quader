@@ -18,10 +18,13 @@ var (
 // after it run alone among the commits that could break them: the name and version once per directory (Q-APK-10), and the name's first
 // version (another publish may have taken it meanwhile). It creates the version, or joins it when another directory holds the same name
 // and version (Q-APK-26), sets the file's properties, records the file's row and package.published, and marks the directory, whose
-// indexes then list the package (R-APK-009). Anything else is refused: a
-// package enters an apk repository through its upload, the deploy through /files/ included; a file that reached it any other way would
-// be one no index lists.
+// indexes then list the package (R-APK-009). A remote's fill records its package (commitFill, R-APK-015). Anything else is refused: a
+// package enters a local apk repository through its upload, the deploy through /files/ included; a file that reached it any other way
+// would be one no index lists.
 func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
+	if c.Origin == formats.OriginFill && c.Repo.Class == formats.Remote {
+		return f.commitFill(ctx, tx, c)
+	}
 	if p, ok := c.Payload.(*upload); ok {
 		return f.commitPackage(ctx, tx, c, p)
 	}
@@ -144,7 +147,7 @@ func sortedNames[T any](m map[string]T) []string {
 // of the files: an upload writes its file and then takes the name's package row in OnCommit, so a removal that deleted rows first and
 // locked the package in its hook could wait for an upload that waits for it.
 func (f *Format) LockRemoval(ctx context.Context, _ formats.Tx, w formats.PackageWriter, repo formats.RepoRef, paths []string) error {
-	if repo.Class != formats.Local {
+	if repo.Class == formats.Virtual {
 		return nil
 	}
 	names := map[string]bool{}
@@ -161,13 +164,15 @@ func (f *Format) LockRemoval(ctx context.Context, _ formats.Tx, w formats.Packag
 	return nil
 }
 
-// OnItemsRemoved runs in the transaction that removed package files of a local repository (R-APK-014): the delete of a file or a
-// directory through the items API or /files/, a move out of the repository, a cleanup rule, the purge of the trash. A trashed file's row
+// OnItemsRemoved runs in the transaction that removed package files of a local or a remote repository (R-APK-014, R-APK-015): the
+// delete of a file or a directory through the items API or /files/, a move out of the repository, a cleanup rule, the purge of the trash,
+// a remote's cache cleanup. A trashed file's row
 // goes to the trash with it; a file removed for good takes its row along. A version goes with the last of its
 // files: to the trash while one of them is there, for good when none is left, so the name and version may be published again
-// (Q-APK-10). The directories are marked, so their indexes, built from the live rows, drop the file (R-APK-009).
+// (Q-APK-10). A local repository's directories are marked, so their indexes, built from the live rows, drop the file (R-APK-009); a
+// remote's indexes are its upstream's.
 func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
-	if e.Repo.Class != formats.Local {
+	if e.Repo.Class == formats.Virtual {
 		return nil
 	}
 	groups := packagesOf(e.Items)
@@ -194,7 +199,7 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 			return err
 		}
 	}
-	return st.DirsChanged(ctx, tx, e.Repo.ID, dirsOf(groups), nil)
+	return markDirs(ctx, tx, st, e.Repo, dirsOf(groups))
 }
 
 // dropRows moves the rows of removed files to the trash with them, or drops the rows of files removed for good.
@@ -238,9 +243,10 @@ func settleVersions(ctx context.Context, tx formats.Tx, st Store, e formats.Item
 }
 
 // OnItemsRestored runs in the transaction that restored package files from the trash (R-APK-014, storage.md R-STOR-022): a restored
-// file's row is live again and its directory is marked, so the indexes list it (R-APK-009); the item store brings its version back.
+// file's row is live again and a local repository's directory is marked, so the indexes list it (R-APK-009); the item store brings its
+// version back.
 func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
-	if e.Repo.Class != formats.Local {
+	if e.Repo.Class == formats.Virtual {
 		return nil
 	}
 	groups := packagesOf(e.Items)
@@ -265,5 +271,14 @@ func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.I
 			return err
 		}
 	}
-	return st.DirsChanged(ctx, tx, e.Repo.ID, dirsOf(groups), nil)
+	return markDirs(ctx, tx, st, e.Repo, dirsOf(groups))
+}
+
+// markDirs marks the directories whose packages a removal or a restore changed, in a local repository, whose indexes Quader builds
+// (R-APK-009).
+func markDirs(ctx context.Context, tx formats.Tx, st Store, repo formats.RepoRef, dirs []string) error {
+	if repo.Class != formats.Local {
+		return nil
+	}
+	return st.DirsChanged(ctx, tx, repo.ID, dirs, nil)
 }

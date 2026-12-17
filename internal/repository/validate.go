@@ -150,8 +150,10 @@ func validateSections(v *validation, info catalog.Entry, d *Document) {
 	}
 	applyOwnershipDefault(info, d)
 	stripDebReadOnly(info, d)
+	stripAPKReadOnly(info, d)
 	validateFormatSettings(v, info, d)
 	validateDeb(v, info, d)
+	validateAPK(v, info, d)
 	validateAnsible(v, info, d)
 	validateVulnerabilities(v, info, d, na)
 	validateSignatures(v, info, d, na)

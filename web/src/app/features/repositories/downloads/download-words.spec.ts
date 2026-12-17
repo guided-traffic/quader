@@ -72,6 +72,9 @@ describe('The sentence of a download failure', () => {
     expect(says({ class: 'upstream_error', code: 'a_code_of_tomorrow' })).toBe('The upstream answered with an error of its own. A later attempt may succeed.');
     // A Debian release no upstream key verifies has a sentence of its own, not the integrity class's "the file" (Read the index, R-DEB-036).
     expect(says({ class: 'integrity', code: 'deb_upstream_signature_invalid' })).toContain("No key of the repository's upstream keys verifies the upstream's release");
+    // An apk index no upstream key verifies, and a package that does not match its signed index, are not "the digest the upstream announced" (R-APK-015, R-APK-016).
+    expect(says({ class: 'integrity', code: 'apk_upstream_signature_invalid' })).toContain("verifies the upstream's index");
+    expect(says({ class: 'integrity', code: 'apk_identity_mismatch' })).toContain("the upstream's signed index lists");
     for (const c of DOWNLOAD_FAILURE_CLASSES) {
       const s = says({ class: c, code: 'a_code_of_tomorrow' });
       expect(s.length, c).toBeGreaterThan(20);
@@ -85,7 +88,7 @@ describe('The sentence of a download failure', () => {
     const unit = /<unit id="(downloads\.why\.[^"]+)">[\s\S]*?<target>([\s\S]*?)<\/target>/g;
     const ph = (s: string): string => s.replace(/<ph id="\d+" equiv="([^"]+)"[^>]*\/>/g, '{$$$1}');
     const translations = Object.fromEntries([...german.matchAll(unit)].map((m) => [m[1]!, xml(ph(m[2]!))]));
-    expect(Object.keys(translations)).toHaveLength(51);
+    expect(Object.keys(translations)).toHaveLength(53);
     loadTranslations(translations);
     try {
       expect(

@@ -6883,6 +6883,7 @@ func (e RemoteDownloadSyncOutcome) Valid() bool {
 // Defines values for RemoteFormatName.
 const (
 	RemoteFormatNameAnsible     RemoteFormatName = "ansible"
+	RemoteFormatNameApk         RemoteFormatName = "apk"
 	RemoteFormatNameConda       RemoteFormatName = "conda"
 	RemoteFormatNameDeb         RemoteFormatName = "deb"
 	RemoteFormatNameGeneric     RemoteFormatName = "generic"
@@ -6902,6 +6903,8 @@ const (
 func (e RemoteFormatName) Valid() bool {
 	switch e {
 	case RemoteFormatNameAnsible:
+		return true
+	case RemoteFormatNameApk:
 		return true
 	case RemoteFormatNameConda:
 		return true
@@ -9796,6 +9799,24 @@ func (e UpstreamAboutLinksKind) Valid() bool {
 	}
 }
 
+// Defines values for UpstreamApkKeyAlgorithm.
+const (
+	ECDSAP256 UpstreamApkKeyAlgorithm = "ECDSA P-256"
+	RSA       UpstreamApkKeyAlgorithm = "RSA"
+)
+
+// Valid indicates whether the value is a known member of the UpstreamApkKeyAlgorithm enum.
+func (e UpstreamApkKeyAlgorithm) Valid() bool {
+	switch e {
+	case ECDSAP256:
+		return true
+	case RSA:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for UpstreamCatalogueGuide.
 const (
 	UpstreamCatalogueGuideDockerHub    UpstreamCatalogueGuide = "dockerHub"
@@ -9891,6 +9912,7 @@ func (e UpstreamCatalogueSearch) Valid() bool {
 
 // Defines values for UpstreamCatalogueSearchHint.
 const (
+	UpstreamCatalogueSearchHintApkIndex             UpstreamCatalogueSearchHint = "apkIndex"
 	UpstreamCatalogueSearchHintAptIndex             UpstreamCatalogueSearchHint = "aptIndex"
 	UpstreamCatalogueSearchHintCondaIndex           UpstreamCatalogueSearchHint = "condaIndex"
 	UpstreamCatalogueSearchHintDockerHub            UpstreamCatalogueSearchHint = "dockerHub"
@@ -9914,6 +9936,8 @@ const (
 // Valid indicates whether the value is a known member of the UpstreamCatalogueSearchHint enum.
 func (e UpstreamCatalogueSearchHint) Valid() bool {
 	switch e {
+	case UpstreamCatalogueSearchHintApkIndex:
+		return true
 	case UpstreamCatalogueSearchHintAptIndex:
 		return true
 	case UpstreamCatalogueSearchHintCondaIndex:
@@ -14197,6 +14221,30 @@ type AnsibleTombstoneList struct {
 	NextCursor *string `json:"nextCursor"`
 }
 
+// ApkSettings The settings of the apk format, the `apk` member of a repository document (R-REPO-004, formats/alpine.md R-APK-016,
+// R-APK-017). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`;
+// `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. Both settings are a
+// remote repository's; a setting that does not apply to the class of the repository answers 422 `not_applicable`. The
+// repository document reads back the read-only `upstreamKeyList` beside the keys.
+type ApkSettings struct {
+	// Mirror Remote (R-APK-017, Q-APK-41). What a mirror of an apk tree keeps; present in both modes and effective in mode `mirror`.
+	Mirror *struct {
+		// Directories The architecture directories whose packages a mirror keeps, such as `v3.25/main/x86_64`: their indexes are read on
+		// every pass and each package they list is planned. Without them a mirror keeps the packages its include patterns name
+		// exactly.
+		Directories *[]string `json:"directories,omitempty"`
+	} `json:"mirror,omitempty"`
+
+	// UpstreamKeyList Remote, read-only. The keys of `upstreamKeys` in their order, each with its algorithm, its size and its key id.
+	UpstreamKeyList *[]UpstreamApkKey `json:"upstreamKeyList,omitempty"`
+
+	// UpstreamKeys Remote, required (Q-APK-8). The public keys the upstream signs its indexes with, as PEM (`PUBLIC KEY` or `RSA PUBLIC KEY`):
+	// 1 to 32 RSA keys of 2048 bits or more or ECDSA P-256 keys. The remote stores an index only when one of them verifies it,
+	// and a change of them verifies the stored indexes again (R-APK-016). A block that does not parse or holds anything but such a
+	// public key answers 422 `invalid_value` with the reason. A create from a preset's URL takes the preset's keys.
+	UpstreamKeys *string `json:"upstreamKeys,omitempty"`
+}
+
 // AppliedMigrationStep defines model for AppliedMigrationStep.
 type AppliedMigrationStep struct {
 	AppliedAt  time.Time                 `json:"appliedAt"`
@@ -17983,7 +18031,8 @@ type ConnectionTestStage struct {
 	Facts      []ConnectionTestFact    `json:"facts"`
 
 	// Name `address`, `dns`, `tcp`, `tls`, then the protocol's: the language model's `http`, `authentication`, `models`, `tool_call`;
-	// a remote repository's upstream's `http`, `credential`, `format`.
+	// a remote repository's upstream's `http`, `credential`, `format`, and `signature` for a format that verifies its upstream
+	// with keys of its settings (apk, Q-ARCH-1335).
 	Name string `json:"name"`
 
 	// Reason Of a failed or skipped stage. The connection's: `egress_denied`, `proxy_unknown`, `client_unavailable`, `ip_address`,
@@ -17994,11 +18043,12 @@ type ConnectionTestStage struct {
 	// `no_model`, `no_tool_call`, `other_tool`. The upstream's (R-REPO-024, R-REPO-064): `offline`, `upstream_secret_unavailable`,
 	// `upstream_server_error`, `too_many_redirects`, `insecure_redirect`, `foreign_redirect`, `login_required`,
 	// `credential_refused`, `credential_withheld`, `token_service_invalid`, `token_service_not_allowed`, `token_service_insecure`,
-	// `token_service_failed`, `probe_not_found`, `probe_error`. The formats' hints, of the upstream's
-	// stage `format` (ADR-329), whose `detail` is the format's sentence naming the address asked: `ansible_api_root_expected`,
-	// `nuget_service_index_expected`, `nuget_service_index_incomplete`, `npm_registry_expected`, `oci_registry_expected`,
-	// `pypi_simple_index_expected`, `helm_index_expected`, `helm_index_unreadable`, `go_proxy_expected`, `go_proxy_private`,
-	// `maven_repository_expected`, `maven_probe_absent`.
+	// `token_service_failed`, `probe_not_found`, `probe_error`. The upstream's stage `signature` (Q-REPO-659): `response_too_large`,
+	// `probe_error` and the format's `apk_upstream_signature_invalid` or `apk_index_unreadable`. The formats' hints, of the
+	// upstream's stage `format` (ADR-329), whose `detail` is the format's sentence naming the address asked:
+	// `ansible_api_root_expected`, `nuget_service_index_expected`, `nuget_service_index_incomplete`, `npm_registry_expected`,
+	// `oci_registry_expected`, `pypi_simple_index_expected`, `helm_index_expected`, `helm_index_unreadable`, `go_proxy_expected`,
+	// `go_proxy_private`, `maven_repository_expected`, `maven_probe_absent`.
 	Reason *string                  `json:"reason"`
 	State  ConnectionTestStageState `json:"state"`
 }
@@ -25322,6 +25372,13 @@ type Repository struct {
 	// omitted setting takes its default.
 	Ansible *AnsibleSettings `json:"ansible,omitempty"`
 
+	// Apk The settings of the apk format, the `apk` member of a repository document (R-REPO-004, formats/alpine.md R-APK-016,
+	// R-APK-017). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`;
+	// `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. Both settings are a
+	// remote repository's; a setting that does not apply to the class of the repository answers 422 `not_applicable`. The
+	// repository document reads back the read-only `upstreamKeyList` beside the keys.
+	Apk *ApkSettings `json:"apk,omitempty"`
+
 	// Bastions The Bastions that distribute the repository beyond the main installation's network (bastion.md R-BAS-134, Q-REPO-491), by
 	// name; empty for none. `visibility` is the main installation's level: a repository leaves the network through a Bastion only
 	// while it is named here, whatever its level. Its project's Owner, or a holder of `repositories:write-config`, chooses among
@@ -29571,6 +29628,22 @@ type UpstreamAbout struct {
 // UpstreamAboutLinksKind defines model for UpstreamAbout.Links.Kind.
 type UpstreamAboutLinksKind string
 
+// UpstreamApkKey One public key of `apk.upstreamKeys` (formats/alpine.md R-APK-016): its algorithm and size, which a person compares with what
+// the upstream publishes, and its key id, the detail a v3 index's signature names (R-UI-283).
+type UpstreamApkKey struct {
+	// Algorithm The kind of the key.
+	Algorithm UpstreamApkKeyAlgorithm `json:"algorithm"`
+
+	// Bits The size of the key in bits.
+	Bits int `json:"bits"`
+
+	// KeyId The key id, the first 16 bytes of the SHA-512 of the key's public part (R-APK-008), lower-case hexadecimal.
+	KeyId string `json:"keyId"`
+}
+
+// UpstreamApkKeyAlgorithm The kind of the key.
+type UpstreamApkKeyAlgorithm string
+
 // UpstreamArchiveKey One OpenPGP key of `deb.upstreamKeys`: what a person recognises it by, its user ID and its creation time, and its fingerprint,
 // the detail to compare with what the archive publishes (Q-UI-2064).
 type UpstreamArchiveKey struct {
@@ -29626,8 +29699,9 @@ type UpstreamCatalogue struct {
 	// `dockerHubUnavailable` Docker Hub's search while it is off for the cache period (R-CUR-008); `npmRegistry` and
 	// `npmNoSearch` npm's; `nugetSearch` and `nugetNoSearch` NuGet's; `galaxy` and `galaxyNoSearch` Ansible Galaxy's; `aptIndex`
 	// Debian's; `huggingFace` the Hugging Face Hub's (formats/huggingface.md R-HF-015); `helmIndex` a Helm remote's index
-	// (formats/helm.md R-HELM-014); `condaIndex` a Conda remote's indexes (formats/conda.md R-CONDA-016); `noSearch` an
-	// upstream without a search and without a hint of its own. Null where the format names none.
+	// (formats/helm.md R-HELM-014); `condaIndex` a Conda remote's indexes (formats/conda.md R-CONDA-016); `apkIndex` an apk
+	// remote's stored indexes (formats/alpine.md R-APK-017); `noSearch` an upstream without a search and without a hint of its own.
+	// Null where the format names none.
 	SearchHint *UpstreamCatalogueSearchHint `json:"searchHint"`
 
 	// SearchWindow The deepest hit the upstream's search reaches; null when it says nothing.
@@ -29656,8 +29730,9 @@ type UpstreamCatalogueSearch string
 // `dockerHubUnavailable` Docker Hub's search while it is off for the cache period (R-CUR-008); `npmRegistry` and
 // `npmNoSearch` npm's; `nugetSearch` and `nugetNoSearch` NuGet's; `galaxy` and `galaxyNoSearch` Ansible Galaxy's; `aptIndex`
 // Debian's; `huggingFace` the Hugging Face Hub's (formats/huggingface.md R-HF-015); `helmIndex` a Helm remote's index
-// (formats/helm.md R-HELM-014); `condaIndex` a Conda remote's indexes (formats/conda.md R-CONDA-016); `noSearch` an
-// upstream without a search and without a hint of its own. Null where the format names none.
+// (formats/helm.md R-HELM-014); `condaIndex` a Conda remote's indexes (formats/conda.md R-CONDA-016); `apkIndex` an apk
+// remote's stored indexes (formats/alpine.md R-APK-017); `noSearch` an upstream without a search and without a hint of its own.
+// Null where the format names none.
 type UpstreamCatalogueSearchHint string
 
 // UpstreamCatalogueSizes defines model for UpstreamCatalogue.Sizes.
@@ -30449,6 +30524,12 @@ type UpstreamTestRequest struct {
 	// defaults of the format applied. Omitted members of a request take their defaults. The password
 	// is a secret field: it is never returned (R-REPO-033).
 	Remote RemoteSettings `json:"remote"`
+
+	// Settings The format's member of the repository document the section is for, as `RepositorySettings` names it (Q-API-601): apk's
+	// `upstreamKeys`, which the stage `signature` verifies the probe's index with. It is validated like that member at a create,
+	// its errors pointing below `/settings`, and a preset's URL brings the preset's member. A format without a member answers
+	// `422 not_applicable` at `/settings`.
+	Settings *map[string]interface{} `json:"settings,omitempty"`
 }
 
 // UpstreamUnknownLevel Why a level lists nothing: the upstream does not have it (R-CUR-007, Q-CUR-165). `rule` and `forbidden` are set when the

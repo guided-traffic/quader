@@ -1,0 +1,259 @@
+//go:build integration
+
+// Package apkremote tests what only the integration stack shows of the remote class of the apk format (formats/alpine.md R-APK-015 to
+// R-APK-017) against the counting tree of test/apkstub: an index fetched once in its period and its rows written, a package checked
+// against them and stored, a package whose bytes differ from its index refused with nothing stored, an index another key signs refused,
+// a change of apk.upstreamKeys that verifies the stored index again, and the connection test's stage Signature with the right and a
+// wrong key, saved and unsaved. The adapter's refusals, the probe's verdict, the catalogue, the mirror and the delivery rules are the unit
+// tests' and the kit's (internal/formats/apk). The stub runs in the test process on plain HTTP and the installation admits its loopback
+// address as an operator would; packages of about 600 bytes, indexes of under 1 KiB.
+//
+// What these tests do not prove, and who does: that apk installs through a remote, which is the e2e set apk's (package APK-8).
+package apkremote
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/auth/scope"
+	_ "github.com/guided-traffic/quader/internal/formats/all"
+	"github.com/guided-traffic/quader/test/apkstub"
+	"github.com/guided-traffic/quader/test/integration/testenv"
+)
+
+func TestMain(m *testing.M) { os.Exit(testenv.Main(m)) }
+
+const (
+	project   = testenv.DefaultProject
+	reposPath = "/api/v1/projects/" + project + "/repositories"
+)
+
+// env is one installation with one replica, the stub and an administrator's token.
+type env struct {
+	t     *testing.T
+	st    *testenv.Stack
+	stub  *apkstub.Server
+	srv   *httptest.Server
+	r     *testenv.Replica
+	admin string
+}
+
+func newEnv(t *testing.T) *env {
+	t.Helper()
+	stub, err := apkstub.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(stub)
+	t.Cleanup(srv.Close)
+	e := &env{t: t, stub: stub, srv: srv}
+	e.st = testenv.NewStack(t, testenv.StackOptions{Name: "apkremote", Env: []string{
+		`QUADER_PROXY_OUTBOUND_ADDRESS_POLICY_ALLOW_CIDRS=["127.0.0.1/32"]`,
+		"QUADER_PROXY_LOCK_POLL_INTERVAL_MS=50",
+		"QUADER_API_RATE_LIMITS_ENABLED=false",
+		"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off",
+	}})
+	ops := e.st.User("ops")
+	e.st.Bind("admin", ops)
+	e.admin = e.st.Token(ops, scope.Scope{Inherit: true, Admin: true})
+	e.r = e.st.Start(t, testenv.ReplicaOptions{Name: "all-1", Role: "all"})
+	return e
+}
+
+// at is the view of e for a subtest: its helpers report against t.
+func (e *env) at(t *testing.T) *env {
+	c := *e
+	c.t = t
+	c.st = e.st.For(t)
+	return &c
+}
+
+// api sends a request to the management API as the administrator.
+func (e *env) api(method, path string, body any, hdr ...string) testenv.Answer {
+	e.t.Helper()
+	return e.st.Do(e.r, method, path, e.admin, body, hdr...)
+}
+
+// create creates a remote of the stub's tree through the service, so that the keys are checked and listed as at a save.
+func (e *env) create(key string, keys ...string) {
+	e.t.Helper()
+	a := e.api(http.MethodPost, reposPath, map[string]any{
+		"key": key, "class": "remote", "format": "apk",
+		"remote": map[string]any{"url": e.srv.URL + "/"},
+		"apk":    map[string]any{"upstreamKeys": e.pem(keys...)},
+	})
+	if a.Status != http.StatusCreated {
+		e.t.Fatalf("create %s: %d %s", key, a.Status, a.Body)
+	}
+}
+
+// pem is the stub keys' PEM text.
+func (e *env) pem(keys ...string) string {
+	var b strings.Builder
+	for _, k := range keys {
+		b.WriteString(e.stub.KeyPEM(k))
+	}
+	return b.String()
+}
+
+// get is a client's GET of a path below a repository's URL, as the administrator.
+func (e *env) get(repo, p string) testenv.Answer {
+	e.t.Helper()
+	return e.api(http.MethodGet, "/api/apk/"+project+"/"+repo+"/"+p, nil)
+}
+
+// rows counts a table's rows of a repository.
+func (e *env) rows(table, repo string) int64 {
+	e.t.Helper()
+	return e.st.Number(`SELECT count(*) FROM `+table+` t JOIN repositories r ON r.id = t.repo_id JOIN project p ON p.id = r.project_id
+		WHERE p.key = $1 AND r.key = $2`, project, repo)
+}
+
+// gets is the number of the stub's GETs of a path.
+func (e *env) gets(p string) int { return e.stub.Counts().Requests(http.MethodGet, "/"+p) }
+
+// refused checks a 502 with the problem's code.
+func refused(t *testing.T, a testenv.Answer, code string) {
+	t.Helper()
+	var p struct{ Code string }
+	if a.Status != http.StatusBadGateway || json.Unmarshal(a.Body, &p) != nil || p.Code != code {
+		t.Fatalf("got %d %s, want 502 %s", a.Status, a.Body, code)
+	}
+}
+
+func TestR_APK_015_R_APK_016_ARemoteStoresWhatItsKeysAndIndexesVouchFor(t *testing.T) {
+	e := newEnv(t)
+	main := apkstub.MainDir + "/APKINDEX.tar.gz"
+	libfoo, tool := apkstub.Packages[0], apkstub.Packages[2]
+
+	t.Run("R-APK-015 an index is fetched once in its period and its rows are written; a package is checked and stored", func(t *testing.T) {
+		e := e.at(t)
+		e.create("apk-a", "a")
+		for range 2 {
+			if a := e.get("apk-a", main); a.Status != http.StatusOK || string(a.Body) != string(e.stub.File(main)) {
+				t.Fatalf("the index: %d", a.Status)
+			}
+		}
+		if n := e.gets(main); n != 1 {
+			t.Errorf("the stub served the index %d times, want once", n)
+		}
+		if n := e.rows("apk_remote_entries", "apk-a"); n != 2 {
+			t.Errorf("%d rows of the main directory's index, want 2", n)
+		}
+		for range 2 {
+			if a := e.get("apk-a", libfoo.File()); a.Status != http.StatusOK || string(a.Body) != string(e.stub.File(libfoo.File())) {
+				t.Fatalf("the package: %d %.200s", a.Status, a.Body)
+			}
+		}
+		if n := e.gets(libfoo.File()); n != 1 {
+			t.Errorf("the stub served the package %d times, want once", n)
+		}
+		// A package of a directory whose index the remote has not read: the index is fetched first, then the package.
+		if a := e.get("apk-a", tool.File()); a.Status != http.StatusOK {
+			t.Fatalf("a package before its index: %d %.200s", a.Status, a.Body)
+		}
+		if e.gets(apkstub.CommunityDir+"/APKINDEX.tar.gz") != 1 || e.rows("apk_packages", "apk-a") != 2 {
+			t.Errorf("the community index was read %d times; %d packages stored", e.gets(apkstub.CommunityDir+"/APKINDEX.tar.gz"), e.rows("apk_packages", "apk-a"))
+		}
+	})
+
+	t.Run("R-APK-015 a package whose bytes differ from its index is refused and nothing is stored", func(t *testing.T) {
+		e := e.at(t)
+		e.create("apk-forged", "a")
+		if err := e.stub.Forge(true); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = e.stub.Forge(false) })
+		refused(t, e.get("apk-forged", libfoo.File()), "apk_identity_mismatch")
+		if n := e.rows("apk_packages", "apk-forged"); n != 0 {
+			t.Errorf("%d packages stored", n)
+		}
+	})
+
+	t.Run("R-APK-016 an index another key signs is refused and not stored", func(t *testing.T) {
+		e := e.at(t)
+		e.create("apk-b", "b")
+		refused(t, e.get("apk-b", main), "apk_upstream_signature_invalid")
+		if n := e.rows("apk_remote_indexes", "apk-b"); n != 0 {
+			t.Errorf("%d indexes recorded", n)
+		}
+	})
+
+	t.Run("R-APK-016 a change of the keys verifies the stored index again", func(t *testing.T) {
+		e := e.at(t)
+		e.create("apk-change", "a")
+		e.stub.ResetCounts()
+		if a := e.get("apk-change", main); a.Status != http.StatusOK {
+			t.Fatalf("the index: %d", a.Status)
+		}
+		patch := func(keys ...string) {
+			t.Helper()
+			a := e.api(http.MethodPatch, reposPath+"/apk-change", map[string]any{"apk": map[string]any{"upstreamKeys": e.pem(keys...)}},
+				"Content-Type", "application/merge-patch+json", "If-Match", "*")
+			if a.Status != http.StatusOK {
+				t.Fatalf("the change of the keys: %d %s", a.Status, a.Body)
+			}
+		}
+		patch("b")
+		testenv.WaitFor(t, "the stored index refused under the key b", 10*time.Second, func() bool { return e.get("apk-change", main).Status == http.StatusBadGateway })
+		patch("b", "a")
+		testenv.WaitFor(t, "the stored index served under the keys b and a", 10*time.Second, func() bool { return e.get("apk-change", main).Status == http.StatusOK })
+		if n := e.gets(main); n != 1 {
+			t.Errorf("the stub served the main index %d times, want once: a change of the keys verifies the stored bytes again", n)
+		}
+	})
+}
+
+// stage is a stage of a connection test's result.
+type stage struct {
+	Name   string `json:"name"`
+	State  string `json:"state"`
+	Reason string `json:"reason"`
+	Facts  []struct {
+		Name  string `json:"name"`
+		Value string `json:"value"`
+	} `json:"facts"`
+}
+
+// signatureOf reads the stage Signature of a connection test's stream, whose event done carries the whole result (R-UI-288).
+func signatureOf(t *testing.T, a testenv.Answer) stage {
+	t.Helper()
+	_, done, ok := strings.Cut(string(a.Body), "event: done\ndata: ")
+	var res struct{ Stages []stage }
+	if a.Status != http.StatusOK || !ok || json.Unmarshal([]byte(strings.SplitN(done, "\n", 2)[0]), &res) != nil {
+		t.Fatalf("the connection test: %d %s", a.Status, a.Body)
+	}
+	for _, s := range res.Stages {
+		if s.Name == "signature" {
+			return s
+		}
+	}
+	t.Fatalf("no stage signature: %s", a.Body)
+	return stage{}
+}
+
+func TestR_APK_017_TheConnectionTestVerifiesTheIndexWithTheKeys(t *testing.T) {
+	e := newEnv(t)
+	unsaved := func(keys ...string) testenv.Answer {
+		return e.api(http.MethodPost, "/api/v1/projects/"+project+"/upstream-tests",
+			map[string]any{"format": "apk", "remote": map[string]any{"url": e.srv.URL + "/"}, "settings": map[string]any{"upstreamKeys": e.pem(keys...)}})
+	}
+	if s := signatureOf(t, unsaved("b", "a")); s.State != "passed" || len(s.Facts) == 0 || s.Facts[0].Name != "signedBy" || s.Facts[0].Value != "RSA 2048" {
+		t.Errorf("the right key: %+v", s)
+	}
+	if s := signatureOf(t, unsaved("b")); s.State != "failed" || s.Reason != "apk_upstream_signature_invalid" {
+		t.Errorf("a wrong key: %+v", s)
+	}
+	e.create("apk-saved", "a")
+	if s := signatureOf(t, e.api(http.MethodPost, reposPath+"/apk-saved/upstream-test", map[string]any{})); s.State != "passed" {
+		t.Errorf("the saved remote: %+v", s)
+	}
+	if n := e.gets(apkstub.LatestDir + "/APKINDEX.tar.gz"); n != 3 {
+		t.Errorf("the stub served the probe's index %d times, want once per test", n)
+	}
+}

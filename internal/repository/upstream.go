@@ -39,6 +39,19 @@ type UnsavedProbe struct {
 	// saved one.
 	Headers HeaderValues
 	Path    string
+	// FormatSettings is the format's member of the section's document, which a stage of the format's own reads (Q-API-601).
+	FormatSettings json.RawMessage
+}
+
+// settingsPointers points the errors of the format's member of an unsaved test's document at the request's member settings.
+func settingsPointers(fields []errs.FieldError, format string) []errs.FieldError {
+	prefix := "/" + format
+	for i, f := range fields {
+		if f.Pointer == prefix || strings.HasPrefix(f.Pointer, prefix+"/") {
+			fields[i].Pointer = "/settings" + strings.TrimPrefix(f.Pointer, prefix)
+		}
+	}
+	return fields
 }
 
 // MaxProbePathBytes bounds the file an upstream test of a format without package names asks (Q-REPO-546).
@@ -128,6 +141,9 @@ type UnsavedTestRequest struct {
 	Remote json.RawMessage `json:"remote"`
 	// Path is the file the probe asks in place of the format's probe resource (ProbePath).
 	Path string `json:"path,omitempty"`
+	// Settings is the format's member of the repository document the section is for, which a stage of the format's own reads (apk's
+	// upstream keys, Q-API-601). It is validated like that member at a create, its errors pointing below /settings.
+	Settings json.RawMessage `json:"settings,omitempty"`
 }
 
 // UpstreamTestUnsaved implements POST /api/v1/upstream-tests: the section is
@@ -144,12 +160,20 @@ func (s *Service) UpstreamTestUnsaved(ctx context.Context, c Caller, body []byte
 	if err := decodeStrict(body, &req); err != nil {
 		return nil, err
 	}
-	d := Document{Key: "upstream-test", Class: Remote, Format: req.Format, Settings: Settings{Remote: emptyToNil(req.Remote)}}
+	d := Document{Key: "upstream-test", Class: Remote, Format: req.Format, Settings: Settings{Remote: emptyToNil(req.Remote), probeOnly: true}}
+	member, hasMember := formatMemberOf(req.Format)
+	if hasMember {
+		member.write(&d.Settings, emptyToNil(req.Settings))
+	}
 	d.normalize()
 	if err := checkRemoteShape(d.Remote); err != nil {
 		return nil, err
 	}
 	_, v := validate(s.cat, &d, false)
+	v.fields = settingsPointers(v.fields, req.Format)
+	if !hasMember && len(emptyToNil(req.Settings)) > 0 {
+		v.add("/settings", errs.CodeNotApplicable, "the format has no settings member")
+	}
 	remoteWriteRules(v, c, nil, &d)
 	probe := UnsavedProbe{Format: d.Format}
 	if path, bad := ProbePath(s.cat, d.Format, req.Path); bad != nil {
@@ -193,6 +217,10 @@ func (s *Service) UpstreamTestUnsaved(ctx context.Context, c Caller, body []byte
 		return nil, err
 	}
 	probe.Settings = *rs
+	if hasMember {
+		// A preset's URL has the preset's member by now (applyPresetSettings).
+		probe.FormatSettings = member.read(&d.Settings)
+	}
 	return func(ctx context.Context, progress outbound.Progress) outbound.TestResult {
 		return p.TestUnsaved(ctx, probe, progress)
 	}, nil

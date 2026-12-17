@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/guided-traffic/quader/internal/formats/apk/settings.schema.json",
+  "title": "Alpine (apk) repository settings",
+  "description": "The apk member of a repository document. A member lists the classes it applies to in x-quader-classes; a member of another class is refused as not applicable.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "upstreamKeys": {
+      "title": "Upstream keys",
+      "description": "The public keys the upstream signs its indexes with, pasted as PEM: up to 32 RSA keys of 2048 bits or more or ECDSA P-256 keys. Quader stores an index only when one of them verifies it; a preset fills in the distribution's keys.",
+      "type": "string",
+      "x-quader-classes": ["remote"],
+      "maxLength": 262144
+    },
+    "mirror": {
+      "title": "Mirror",
+      "description": "What a mirror of the apk tree keeps.",
+      "type": "object",
+      "additionalProperties": false,
+      "x-quader-classes": ["remote"],
+      "properties": {
+        "directories": {
+          "title": "Directories",
+          "description": "The directories of the upstream tree whose packages a mirror keeps, one per release, branch and architecture, such as v3.25/main/aarch64. Without them a mirror keeps only the packages its include patterns name exactly.",
+          "type": "array",
+          "maxItems": 64,
+          "uniqueItems": true,
+          "default": [],
+          "items": { "type": "string", "maxLength": 455, "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}(/[A-Za-z0-9][A-Za-z0-9._+-]{0,63}){0,6}$" }
+        }
+      }
+    }
+  }
+}

@@ -47,7 +47,9 @@ const (
 )
 
 const (
-	maxProbeBody    = 64 << 10
+	maxProbeBody = 64 << 10
+	// signatureBound bounds the stage Signature: the format's verification of an answer it reads in full.
+	signatureBound  = 10 * time.Second
 	probeSlack      = 5 * time.Second
 	probeFlightRole = "probe"
 )
@@ -132,11 +134,13 @@ func hasCode(err error, code string) bool {
 
 // The upstream test's own stages after the connection's (R-REPO-024, api-and-ui.md R-UI-288): HTTP, the probe's answer; Credential,
 // how the repository's credential was carried and what the upstream or its token service said of it (R-REPO-064); Format, what the
-// format reads in the probe's answer (ADR-329).
+// format reads in the probe's answer (ADR-329); Signature, only for a format that verifies what its remote fetches with keys of its
+// settings, whether those keys verify the probe's answer (Q-ARCH-1335, formats/alpine.md R-APK-017).
 const (
 	StageHTTP       = "http"
 	StageCredential = "credential"
 	StageFormat     = "format"
+	StageSignature  = "signature"
 )
 
 // The reasons of the upstream test, beside outbound's and the formats' hint codes (ADR-329), which fail the stage Format by their
@@ -157,33 +161,36 @@ const (
 	ReasonTokenServiceFailed     = "token_service_failed"
 	ReasonProbeNotFound          = "probe_not_found"
 	ReasonProbeError             = "probe_error"
+	ReasonResponseTooLarge       = "response_too_large"
 )
 
 // TestSaved tests a saved remote repository in stages: the same client, egress rules, proxy, client certificate, credentials and
 // source network a real fetch uses (R-REPO-024), on a fresh connection. It never reads or writes the circuit state. path is the file
 // the probe asks in place of the format's probe resource, "" for none (Q-REPO-546). Each stage goes to progress as it is decided.
 func (c *Clients) TestSaved(ctx context.Context, r repository.Repository, s repository.RemoteSettings, path string, progress outbound.Progress) outbound.TestResult {
+	stages := c.testStages(r.Format)
 	if reason, detail, off := c.offline(s); off {
-		return c.refused(s, reason, detail, progress)
+		return c.refused(s, stages, reason, detail, progress)
 	}
 	cl, err := c.For(ctx, r, s)
 	if err != nil {
-		return c.refusedBuild(s, err, progress)
+		return c.refusedBuild(s, stages, err, progress)
 	}
-	return c.probe(ctx, cl, r.Format, path, progress)
+	return c.probe(ctx, cl, probeOf{format: r.Format, file: path, settings: memberOf(r.Config, r.Format)}, progress)
 }
 
 // TestUnsaved tests a section that is not saved in stages. The inline secret is used for this test and dropped with the client.
 func (c *Clients) TestUnsaved(ctx context.Context, p repository.UnsavedProbe, progress outbound.Progress) outbound.TestResult {
+	stages := c.testStages(p.Format)
 	if reason, detail, off := c.offline(p.Settings); off {
-		return c.refused(p.Settings, reason, detail, progress)
+		return c.refused(p.Settings, stages, reason, detail, progress)
 	}
 	cl, err := c.ephemeral("upstream-test", p.Settings, p.Password, p.Headers)
 	if err != nil {
-		return c.refusedBuild(p.Settings, err, progress)
+		return c.refusedBuild(p.Settings, stages, err, progress)
 	}
 	defer cl.Close()
-	return c.probe(ctx, cl, p.Format, p.Path, progress)
+	return c.probe(ctx, cl, probeOf{format: p.Format, file: p.Path, settings: p.FormatSettings}, progress)
 }
 
 // offline says why no probe is sent for a repository whose upstream traffic is stopped: the mode offline of the repository or the
@@ -202,16 +209,16 @@ func (c *Clients) offline(s repository.RemoteSettings) (reason, detail string, o
 
 // refusedBuild is the test of a client that could not be built: a credential that cannot be unsealed or resolved on this replica, or
 // an address that is no URL. The error's text is not shown: it may hold the URL with its user information.
-func (c *Clients) refusedBuild(s repository.RemoteSettings, err error, progress outbound.Progress) outbound.TestResult {
+func (c *Clients) refusedBuild(s repository.RemoteSettings, stages []string, err error, progress outbound.Progress) outbound.TestResult {
 	if hasCode(err, errs.CodeUpstreamSecretUnavailable) {
-		return c.refused(s, ReasonSecretUnavailable, "the credential of the repository cannot be unsealed or resolved on this replica", progress)
+		return c.refused(s, stages, ReasonSecretUnavailable, "the credential of the repository cannot be unsealed or resolved on this replica", progress)
 	}
-	return c.refused(s, outbound.ReasonRequestFailed, "the upstream URL cannot be used", progress)
+	return c.refused(s, stages, outbound.ReasonRequestFailed, "the upstream URL cannot be used", progress)
 }
 
 // refused is a test whose stage Address fails before any request: nothing is sent.
-func (c *Clients) refused(s repository.RemoteSettings, reason, detail string, progress outbound.Progress) outbound.TestResult {
-	t := outbound.NewConnectionTest(c.o.Factory.Client(outbound.PurposeRemote), testStages(), outbound.WithProgress(progress))
+func (c *Clients) refused(s repository.RemoteSettings, stages []string, reason, detail string, progress outbound.Progress) outbound.TestResult {
+	t := outbound.NewConnectionTest(c.o.Factory.Client(outbound.PurposeRemote), stages, outbound.WithProgress(progress))
 	defer t.Close()
 	if u, err := url.Parse(s.URL); err == nil && u.Host != "" {
 		t.AddressFacts(outbound.Fact{Name: "url", Value: addressOf(u)})
@@ -221,8 +228,31 @@ func (c *Clients) refused(s repository.RemoteSettings, reason, detail string, pr
 	return t.Result()
 }
 
-// testStages are the upstream test's stages after the connection's.
-func testStages() []string { return []string{StageHTTP, StageCredential, StageFormat} }
+// testStages are the upstream test's stages after the connection's for a format: Signature for a format that verifies its upstream's
+// answer with keys of its settings.
+func (c *Clients) testStages(format string) []string {
+	if e, ok := c.cat.Lookup(format); ok && e.Verify != nil {
+		return []string{StageHTTP, StageCredential, StageFormat, StageSignature}
+	}
+	return []string{StageHTTP, StageCredential, StageFormat}
+}
+
+// memberOf is the format's member of a stored repository document, nil without one.
+func memberOf(config []byte, format string) json.RawMessage {
+	var doc map[string]json.RawMessage
+	if json.Unmarshal(config, &doc) != nil {
+		return nil
+	}
+	return doc[format]
+}
+
+// probeOf is what a test asks: the format whose probe it sends, the file asked in place of the format's probe resource ("" for none,
+// Q-REPO-546), and the format's member of the repository's settings, which the stage Signature reads.
+type probeOf struct {
+	format   string
+	file     string
+	settings json.RawMessage
+}
 
 // settingsFacts are what the remote's settings say of its connection, for the stage Address: whether it reaches private addresses
 // (R-GENERIC-033), the source network it binds in (R-REPO-024) and the client certificate it presents (R-REPO-034). The outbound proxy
@@ -279,6 +309,9 @@ type probeCheck struct {
 	file               string
 	challengeReachable bool
 	hint               func(catalog.ProbeAnswer) (catalog.ProbeHint, bool)
+	verify             func(catalog.ProbeAnswer, json.RawMessage) catalog.ProbeVerdict
+	verifyBytes        int64
+	settings           json.RawMessage
 
 	// The probe's answer, read by the stages after HTTP.
 	status     int
@@ -286,6 +319,8 @@ type probeCheck struct {
 	header     http.Header
 	body       []byte
 	cut        bool
+	whole      []byte // the body up to verifyBytes, for the stage Signature
+	wholeCut   bool
 	exchange   *outbound.Exchange
 	challenged bool // the answer's Bearer challenge led to the registry's token service, whose stage judged the credential
 }
@@ -293,16 +328,18 @@ type probeCheck struct {
 // probe runs the stages of a test on a fresh pool of the client's own outbound client, which puts the repository's credential on
 // the hosts the hop policy names (R-REPO-033). file is a file below the URL that the probe asks in place of the format's probe
 // resource (a format without package names, Q-REPO-546), "" for none.
-func (c *Clients) probe(ctx context.Context, cl *Client, format, file string, progress outbound.Progress) outbound.TestResult {
-	t := outbound.NewConnectionTest(cl.base, testStages(), outbound.WithProgress(progress), outbound.WithSecrets(encodedForms(cl.credentialValues())...))
+func (c *Clients) probe(ctx context.Context, cl *Client, q probeOf, progress outbound.Progress) outbound.TestResult {
+	t := outbound.NewConnectionTest(cl.base, c.testStages(q.format), outbound.WithProgress(progress), outbound.WithSecrets(encodedForms(cl.credentialValues())...))
 	defer t.Close()
 	s := cl.settings
 	t.AddressFacts(settingsFacts(s)...)
-	pc := &probeCheck{t: t, cl: cl, target: cl.origin, file: file}
+	file := q.file
+	pc := &probeCheck{t: t, cl: cl, target: cl.origin, file: file, settings: q.settings}
 	var registryRoot bool
-	if e, ok := c.cat.Lookup(format); ok {
+	if e, ok := c.cat.Lookup(q.format); ok {
 		// A preset's URL asks the preset's probe path where the format's is not on that registry (Q-MVN-33).
 		pc.probePath, pc.challengeReachable, registryRoot, pc.hint = e.ProbePathFor(s.URL), e.ProbeChallengeReachable, e.RegistryRoot, e.Hint
+		pc.verify, pc.verifyBytes = e.Verify, e.VerifyBodyBytes
 	}
 	pc.target = probeURL(cl.origin, pc.probePath, registryRoot)
 	if file != "" {
@@ -328,6 +365,9 @@ func (c *Clients) probe(ctx context.Context, cl *Client, format, file string, pr
 	t.Run(ctx, StageHTTP, bound, pc.http)
 	t.Run(ctx, StageCredential, bound, pc.credential)
 	t.Run(ctx, StageFormat, time.Second, pc.format)
+	if pc.verify != nil {
+		t.Run(ctx, StageSignature, signatureBound, pc.signature)
+	}
 	return t.Result()
 }
 
@@ -356,9 +396,14 @@ func (p *probeCheck) http(ctx context.Context, s *outbound.Step) error {
 		return redirectFailure(err)
 	}
 	defer func() { _ = resp.Body.Close() }()
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, maxProbeBody+1))
+	limit := max(int64(maxProbeBody), p.verifyBytes)
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	p.cut = len(body) > maxProbeBody
 	p.body = body[:min(len(body), maxProbeBody)]
+	if p.verify != nil {
+		p.wholeCut = int64(len(body)) > p.verifyBytes
+		p.whole = body[:min(int64(len(body)), p.verifyBytes)]
+	}
 	p.status, p.statusLine, p.header = resp.StatusCode, resp.Status, resp.Header
 	s.Fact("request", "GET "+p.asked)
 	s.Fact("status", resp.Status)
@@ -512,6 +557,28 @@ func (p *probeCheck) format(_ context.Context, s *outbound.Step) error {
 		return outbound.Failed(ReasonProbeNotFound, "GET "+p.asked+" answered "+p.statusLine+": the upstream has nothing at this address")
 	}
 	return outbound.Failed(ReasonProbeError, "GET "+p.asked+" answered "+p.statusLine)
+}
+
+// signature judges the probe's whole answer with the format's member of the repository's settings (Q-ARCH-1335): the format's
+// verdict passes the stage or fails it with the format's code. It follows a passed stage Format, so the answer is no error; an answer
+// larger than the format reads fails, and so does one that is not 2xx, which holds nothing the format signs.
+func (p *probeCheck) signature(_ context.Context, s *outbound.Step) error {
+	s.Answer(p.exchange)
+	switch {
+	case p.status < http.StatusOK || p.status >= http.StatusMultipleChoices:
+		return outbound.Failed(ReasonProbeError, "GET "+p.asked+" answered "+p.statusLine+", which holds nothing to verify")
+	case p.wholeCut:
+		return outbound.Failed(ReasonResponseTooLarge, "GET "+p.asked+" answered more than the "+strconv.FormatInt(p.verifyBytes>>20, 10)+" MiB the test reads to verify it")
+	}
+	a := catalog.ProbeAnswer{Address: p.asked, Status: p.status, ContentType: p.header.Get("Content-Type"), Body: p.whole}
+	v := p.verify(a, p.settings)
+	for _, f := range v.Facts {
+		s.Fact(f.Name, f.Value)
+	}
+	if v.Code != "" {
+		return outbound.Failed(v.Code, v.Message)
+	}
+	return nil
 }
 
 // addressOf is an address as a test names it: scheme, host, port and path, without the query, the user information and the

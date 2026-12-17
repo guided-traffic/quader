@@ -16,6 +16,7 @@ package apk
 import (
 	"context"
 	"reflect"
+	"sync/atomic"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -37,6 +38,8 @@ const MaxDocumentBytes = 64 << 20
 type Format struct {
 	formats.Base
 	routes []formats.Route
+	// port is the data port the composition root bound (Bind): the catalogue and the mirror are handed an upstream and no Host.
+	port atomic.Pointer[portBox]
 }
 
 var _ formats.Format = (*Format)(nil)
@@ -48,10 +51,10 @@ func New() *Format {
 	return f
 }
 
-// Descriptor returns the catalog entry of R-APK-001 for the class local; the classes remote and virtual, their presets, probes and
-// rows come with their adapters (packages APK-4 and APK-5).
+// Descriptor returns the catalog entry of R-APK-001 for the classes local and remote (remoteFacts); the class virtual comes with its
+// adapter (package APK-5).
 func (f *Format) Descriptor() formats.Descriptor {
-	return formats.Descriptor{
+	d := formats.Descriptor{
 		Facts: catalog.Facts{
 			// apk prints the status of a failed request and reads no body: problem details, for curl and a pipeline (Q-APK-14). No
 			// route reads with a body: the upload is a write a Bastion refuses.
@@ -87,6 +90,8 @@ func (f *Format) Descriptor() formats.Descriptor {
 		// A copy places a package into another repository's directory, whose index then lists it: it comes with the indexes (Q-APK-27).
 		NoCopy: "a copy of an apk package comes with the indexes of its directories (formats/alpine.md Q-APK-27)",
 	}
+	remoteFacts(&d)
+	return d
 }
 
 // Routes returns the endpoint map of R-APK-002.

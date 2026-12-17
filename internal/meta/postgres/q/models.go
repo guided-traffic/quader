@@ -290,6 +290,25 @@ type ApkPackage struct {
 	State            string
 }
 
+type ApkRemoteEntry struct {
+	RepoID      int64
+	IndexPath   string
+	Dir         string
+	Name        string
+	Version     string
+	PackageArch string
+	Identity    []byte
+	Size        int64
+}
+
+type ApkRemoteIndex struct {
+	RepoID     int64
+	Path       string
+	Dir        string
+	DocSha256  []byte
+	KeysSha256 []byte
+}
+
 type AppUser struct {
 	PrincipalID           pgtype.UUID
 	Email                 pgtype.Text

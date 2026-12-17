@@ -28,6 +28,18 @@ export function settingTexts(): Readonly<Record<string, SettingTexts>> {
       title: $localize`:@@format-setting.ansible.fetchDocumentation.title:Fetch documentation`,
       description: $localize`:@@format-setting.ansible.fetchDocumentation.description:Fetch the documentation of each version from the upstream and keep it, so that the package page shows its documentation and contents. Turn it off to make no such requests.`,
     },
+    '/apk/mirror': {
+      title: $localize`:@@format-setting.apk.mirror.title:Mirror`,
+      description: $localize`:@@format-setting.apk.mirror.description:What a mirror of the apk tree keeps.`,
+    },
+    '/apk/mirror/directories': {
+      title: $localize`:@@format-setting.apk.mirror.directories.title:Directories`,
+      description: $localize`:@@format-setting.apk.mirror.directories.description:The directories of the upstream tree whose packages a mirror keeps, one per release, branch and architecture, such as v3.25/main/aarch64. Without them a mirror keeps only the packages its include patterns name exactly.`,
+    },
+    '/apk/upstreamKeys': {
+      title: $localize`:@@format-setting.apk.upstreamKeys.title:Upstream keys`,
+      description: $localize`:@@format-setting.apk.upstreamKeys.description:The public keys the upstream signs its indexes with, pasted as PEM: up to 32\u00a0RSA keys of 2048\u00a0bits or more or ECDSA P-256 keys. Quader stores an index only when one of them verifies it; a preset fills in the distribution's keys.`,
+    },
     '/deb/architectures': {
       title: $localize`:@@format-setting.deb.architectures.title:Architectures`,
       description: $localize`:@@format-setting.deb.architectures.description:The architectures apt clients can install from, such as amd64 and arm64; in a local repository an upload of another architecture adds it. Architecture-independent packages appear under each one, so the architecture all is not listed here.`,

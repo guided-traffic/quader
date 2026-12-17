@@ -1152,6 +1152,24 @@ func (e TerraformProviderDocKind) Valid() bool {
 	}
 }
 
+// Defines values for UpstreamApkKeyAlgorithm.
+const (
+	ECDSAP256 UpstreamApkKeyAlgorithm = "ECDSA P-256"
+	RSA       UpstreamApkKeyAlgorithm = "RSA"
+)
+
+// Valid indicates whether the value is a known member of the UpstreamApkKeyAlgorithm enum.
+func (e UpstreamApkKeyAlgorithm) Valid() bool {
+	switch e {
+	case ECDSAP256:
+		return true
+	case RSA:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for VisibilityLevel.
 const (
 	VisibilityLevelInternal VisibilityLevel = "internal"
@@ -1253,6 +1271,30 @@ type AnsibleSettings struct {
 	// follows the version document and by a client's request for the route, and keep the documentation it holds. With `false` the
 	// route answers 404 and no rows are written; a client that wants the document goes to the upstream.
 	FetchDocumentation *bool `json:"fetchDocumentation,omitempty"`
+}
+
+// ApkSettings The settings of the apk format, the `apk` member of a repository document (R-REPO-004, formats/alpine.md R-APK-016,
+// R-APK-017). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`;
+// `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. Both settings are a
+// remote repository's; a setting that does not apply to the class of the repository answers 422 `not_applicable`. The
+// repository document reads back the read-only `upstreamKeyList` beside the keys.
+type ApkSettings struct {
+	// Mirror Remote (R-APK-017, Q-APK-41). What a mirror of an apk tree keeps; present in both modes and effective in mode `mirror`.
+	Mirror *struct {
+		// Directories The architecture directories whose packages a mirror keeps, such as `v3.25/main/x86_64`: their indexes are read on
+		// every pass and each package they list is planned. Without them a mirror keeps the packages its include patterns name
+		// exactly.
+		Directories *[]string `json:"directories,omitempty"`
+	} `json:"mirror,omitempty"`
+
+	// UpstreamKeyList Remote, read-only. The keys of `upstreamKeys` in their order, each with its algorithm, its size and its key id.
+	UpstreamKeyList *[]UpstreamApkKey `json:"upstreamKeyList,omitempty"`
+
+	// UpstreamKeys Remote, required (Q-APK-8). The public keys the upstream signs its indexes with, as PEM (`PUBLIC KEY` or `RSA PUBLIC KEY`):
+	// 1 to 32 RSA keys of 2048 bits or more or ECDSA P-256 keys. The remote stores an index only when one of them verifies it,
+	// and a change of them verifies the stored indexes again (R-APK-016). A block that does not parse or holds anything but such a
+	// public key answers 422 `invalid_value` with the reason. A create from a preset's URL takes the preset's keys.
+	UpstreamKeys *string `json:"upstreamKeys,omitempty"`
 }
 
 // CiChoiceWriter The user a project's provisioning choice acts for (R-CI-041, Q-CI-141): who last wrote it, and whether that user is an active Owner of the project now. The choice administers nothing while `owner` is false. `name` is empty when the user no longer exists. Present on `GET /api/v1/projects/{projectKey}/ci/provisioning` only.
@@ -2927,6 +2969,13 @@ type Repository struct {
 	// omitted setting takes its default.
 	Ansible *AnsibleSettings `json:"ansible,omitempty"`
 
+	// Apk The settings of the apk format, the `apk` member of a repository document (R-REPO-004, formats/alpine.md R-APK-016,
+	// R-APK-017). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`;
+	// `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. Both settings are a
+	// remote repository's; a setting that does not apply to the class of the repository answers 422 `not_applicable`. The
+	// repository document reads back the read-only `upstreamKeyList` beside the keys.
+	Apk *ApkSettings `json:"apk,omitempty"`
+
 	// Bastions The Bastions that distribute the repository beyond the main installation's network (bastion.md R-BAS-134, Q-REPO-491), by
 	// name; empty for none. `visibility` is the main installation's level: a repository leaves the network through a Bastion only
 	// while it is named here, whatever its level. Its project's Owner, or a holder of `repositories:write-config`, chooses among
@@ -3393,6 +3442,22 @@ type TerraformModuleViewKind string
 
 // TerraformProviderDocKind A kind of page of a provider's documentation, the categories of the public registries (R-TF-023).
 type TerraformProviderDocKind string
+
+// UpstreamApkKey One public key of `apk.upstreamKeys` (formats/alpine.md R-APK-016): its algorithm and size, which a person compares with what
+// the upstream publishes, and its key id, the detail a v3 index's signature names (R-UI-283).
+type UpstreamApkKey struct {
+	// Algorithm The kind of the key.
+	Algorithm UpstreamApkKeyAlgorithm `json:"algorithm"`
+
+	// Bits The size of the key in bits.
+	Bits int `json:"bits"`
+
+	// KeyId The key id, the first 16 bytes of the SHA-512 of the key's public part (R-APK-008), lower-case hexadecimal.
+	KeyId string `json:"keyId"`
+}
+
+// UpstreamApkKeyAlgorithm The kind of the key.
+type UpstreamApkKeyAlgorithm string
 
 // UpstreamArchiveKey One OpenPGP key of `deb.upstreamKeys`: what a person recognises it by, its user ID and its creation time, and its fingerprint,
 // the detail to compare with what the archive publishes (Q-UI-2064).

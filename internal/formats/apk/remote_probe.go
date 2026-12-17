@@ -1,0 +1,67 @@
+package apk
+
+import (
+	"encoding/hex"
+	"encoding/json"
+	"strconv"
+	"strings"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
+)
+
+// The connection test's stage Signature of an apk remote (formats/alpine.md R-APK-017, Q-ARCH-1335): the probe's index parses and a
+// key of the form's apk.upstreamKeys verifies it, or the stage fails naming the key the index names.
+
+// probeIndexBytes bounds the index the test reads: Alpine's v3.25/community/x86_64/APKINDEX.tar.gz is 2,513,441 bytes (2026-12-17).
+const probeIndexBytes = 16 << 20
+
+// probeIndexLimits bound what the probe's index decompresses to: the test charges no work memory, so it reads less than a fill.
+var probeIndexLimits = untrusted.Limits{UncompressedBytes: 64 << 20, Ratio: 100}
+
+// probeIndexUnreadable is the stage's code of an answer that is no index apk reads: the probe path's file is something else.
+const probeIndexUnreadable = "apk_index_unreadable"
+
+// Fact names of the stage Signature.
+const (
+	factSignedBy = "signedBy"
+	factKeyID    = "keyId"
+	factPackages = "packages"
+)
+
+var _ formats.ProbeVerifier = remoteAdapter{}
+
+func (remoteAdapter) ProbeBodyBytes() int64 { return probeIndexBytes }
+
+// ProbeVerify verifies the probe's index with the keys of the member (R-APK-017). The probe asks an APKINDEX.tar.gz, or a
+// Packages.adb where a preset's probe path names one (APK-9's OpenWrt).
+func (remoteAdapter) ProbeVerify(a formats.ProbeAnswer, settings json.RawMessage) formats.ProbeVerdict {
+	keys, err := keysOf(settings)
+	if err != nil {
+		return verdictOf(a, err)
+	}
+	v3 := strings.HasSuffix(a.Address, ".adb")
+	pkgs, key, err := verifyIndex(a.Body, v3, keys, probeIndexLimits)
+	if err != nil {
+		return verdictOf(a, err)
+	}
+	return formats.ProbeVerdict{Facts: []formats.ProbeFact{
+		{Name: factSignedBy, Value: key.Algorithm + " " + strconv.Itoa(key.Bits)},
+		{Name: factKeyID, Value: hex.EncodeToString(key.ID[:])},
+		{Name: factPackages, Value: strconv.Itoa(len(pkgs))},
+	}}
+}
+
+// verdictOf is the failed stage of an error of the verification: apk_upstream_signature_invalid with its sentence, or
+// apk_index_unreadable for an answer that does not parse as an index.
+func verdictOf(a formats.ProbeAnswer, err error) formats.ProbeVerdict {
+	e, ok := errs.As(err)
+	if !ok {
+		return formats.ProbeVerdict{Code: probeIndexUnreadable, Message: "GET " + a.Address + " answered no index apk reads"}
+	}
+	if e.Code == errs.CodeAPKUpstreamSignatureInvalid {
+		return formats.ProbeVerdict{Code: e.Code, Message: e.Detail}
+	}
+	return formats.ProbeVerdict{Code: probeIndexUnreadable, Message: "GET " + a.Address + " answered no index apk reads: " + e.Detail}
+}
