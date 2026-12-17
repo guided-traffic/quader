@@ -25,6 +25,10 @@ import {
       [disabled]="locked()"
     />
     <quader-visibility-icon level="internal" />
+    <quader-visibility-icon id="project" level="private" subject="project" />
+    <quader-visibility-icon id="repository" level="private" project="web" />
+    <quader-visibility-icon id="registry" level="private" project="upstream" />
+    <quader-visibility-icon id="named" level="private" subject="upstream" />
   `,
 })
 class Host {
@@ -96,6 +100,22 @@ describe('The visibility level control (R-UI-053, R-UI-055)', () => {
     const icon = root.querySelector('quader-visibility-icon [role="img"]')!;
     expect(icon.getAttribute('aria-label')).toBe('Internal');
     expect(icon.textContent?.trim()).toBe('shield');
+  });
+
+  it('R-UI-054 R-UI-055 the tooltip and the description of the icon say the level and what it means for a project, a repository and a registry', async () => {
+    const { root } = await render();
+    const said = (sel: string): string => {
+      const icon = root.querySelector(`${sel} [role="img"]`)!;
+      // The tooltip describes the icon (Q-UI-2268): its name stays the level's, its description is the bubble's text.
+      return document.getElementById(icon.getAttribute('aria-describedby')!)!.textContent!;
+    };
+    expect(said('quader-visibility-icon:not([id])')).toBe('Internal — everyone signed in can read it; external users cannot.');
+    expect(said('#project')).toBe('Private — only its members and the principals a policy names can find it.');
+    expect(said('#repository')).toBe('Private — only members of the project and the principals a policy names can read it.');
+    // A repository of the project upstream is a well-known registry, which has no members (R-AUTHZ-041).
+    expect(said('#registry')).toBe('Private — only administrators and the principals a global policy names can read it.');
+    expect(said('#named')).toBe(said('#registry'));
+    expect(root.querySelector('#project [role="img"]')!.getAttribute('aria-label')).toBe('Private');
   });
 
   it('R-UI-055 the order of the levels and the reasons above a project', () => {

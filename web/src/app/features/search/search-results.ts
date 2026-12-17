@@ -141,7 +141,7 @@ const whereColumn: TableColumn = { id: 'where', label: $localize`:@@search.col.w
                   </span>
                 </th>
                 <td class="project-cell"><quader-project-link [key]="row.project" /></td>
-                <td class="level"><quader-visibility-icon [level]="row.visibility.artifacts" />{{ levelText(row.visibility.artifacts) }}</td>
+                <td class="level"><quader-visibility-icon [level]="row.visibility.artifacts" [project]="row.project" />{{ levelText(row.visibility.artifacts) }}</td>
                 <td class="class-cell">
                   @let k = shownClassOf(row);
                   <span class="class-name" [quaderTooltip]="classTip(k)" [attr.tabindex]="classTip(k) ? 0 : null"

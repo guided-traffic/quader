@@ -94238,7 +94238,7 @@
     </unit>
     <unit id="visibility.private">
       <notes>
-        <note category="location">src/app/shared/ui/visibility-icon.ts:20</note>
+        <note category="location">src/app/shared/ui/visibility-icon.ts:24</note>
       </notes>
       <segment>
         <source>Private</source>
@@ -94247,7 +94247,7 @@
     </unit>
     <unit id="visibility.internal">
       <notes>
-        <note category="location">src/app/shared/ui/visibility-icon.ts:22</note>
+        <note category="location">src/app/shared/ui/visibility-icon.ts:26</note>
       </notes>
       <segment>
         <source>Internal</source>
@@ -94256,11 +94256,74 @@
     </unit>
     <unit id="visibility.public">
       <notes>
-        <note category="location">src/app/shared/ui/visibility-icon.ts:24</note>
+        <note category="location">src/app/shared/ui/visibility-icon.ts:28</note>
       </notes>
       <segment>
         <source>Public</source>
         <target>Öffentlich</target>
+      </segment>
+    </unit>
+    <unit id="visibility.meaning.project.private">
+      <notes>
+        <note category="location">src/app/shared/ui/visibility-icon.ts:42</note>
+      </notes>
+      <segment>
+        <source>Private — only its members and the principals a policy names can find it.</source>
+        <target>Privat — nur seine Mitglieder und die Prinzipale, die eine Richtlinie nennt, finden es.</target>
+      </segment>
+    </unit>
+    <unit id="visibility.meaning.project.internal">
+      <notes>
+        <note category="location">src/app/shared/ui/visibility-icon.ts:44</note>
+      </notes>
+      <segment>
+        <source>Internal — everyone signed in can find it; external users cannot.</source>
+        <target>Intern — alle Angemeldeten finden es; externe Benutzer nicht.</target>
+      </segment>
+    </unit>
+    <unit id="visibility.meaning.project.public">
+      <notes>
+        <note category="location">src/app/shared/ui/visibility-icon.ts:46</note>
+      </notes>
+      <segment>
+        <source>Public — anyone can find it, also without signing in.</source>
+        <target>Öffentlich — jeder findet es, auch ohne Anmeldung.</target>
+      </segment>
+    </unit>
+    <unit id="visibility.meaning.upstream.private">
+      <notes>
+        <note category="location">src/app/shared/ui/visibility-icon.ts:52</note>
+      </notes>
+      <segment>
+        <source>Private — only administrators and the principals a global policy names can read it.</source>
+        <target>Privat — nur Administratoren und die Prinzipale, die eine globale Richtlinie nennt, lesen es.</target>
+      </segment>
+    </unit>
+    <unit id="visibility.meaning.repository.private">
+      <notes>
+        <note category="location">src/app/shared/ui/visibility-icon.ts:53</note>
+      </notes>
+      <segment>
+        <source>Private — only members of the project and the principals a policy names can read it.</source>
+        <target>Privat — nur Mitglieder des Projekts und die Prinzipale, die eine Richtlinie nennt, lesen es.</target>
+      </segment>
+    </unit>
+    <unit id="visibility.meaning.repository.internal">
+      <notes>
+        <note category="location">src/app/shared/ui/visibility-icon.ts:55</note>
+      </notes>
+      <segment>
+        <source>Internal — everyone signed in can read it; external users cannot.</source>
+        <target>Intern — alle Angemeldeten lesen es; externe Benutzer nicht.</target>
+      </segment>
+    </unit>
+    <unit id="visibility.meaning.repository.public">
+      <notes>
+        <note category="location">src/app/shared/ui/visibility-icon.ts:57</note>
+      </notes>
+      <segment>
+        <source>Public — anyone can read it, also without signing in.</source>
+        <target>Öffentlich — jeder liest es, auch ohne Anmeldung.</target>
       </segment>
     </unit>
     <unit id="visibility.public-unavailable">

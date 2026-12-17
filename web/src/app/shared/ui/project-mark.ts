@@ -48,7 +48,7 @@ export class ProjectMark {
 @Component({
   selector: 'quader-project-level',
   imports: [VisibilityIcon],
-  template: `@if (builtIn()) {<span aria-hidden="true" [attr.title]="ownLevels">–</span><span class="visually-hidden">{{ ownLevels }}</span>} @else {<quader-visibility-icon [level]="level()" />{{ name() }}}`,
+  template: `@if (builtIn()) {<span aria-hidden="true" [attr.title]="ownLevels">–</span><span class="visually-hidden">{{ ownLevels }}</span>} @else {<quader-visibility-icon [level]="level()" subject="project" />{{ name() }}}`,
   host: { class: 'quader-project-level' },
 })
 export class ProjectLevel {

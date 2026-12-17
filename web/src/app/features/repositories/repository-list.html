@@ -190,7 +190,7 @@
         <td class="project-cell"><quader-project-link [key]="row.project" /></td>
       }
       <!-- The level of what it holds, its icon and its word (R-UI-020); a class its icon and its name; each a column (Q-UI-330). -->
-      <td class="level"><quader-visibility-icon [level]="row.visibility.artifacts" />{{ levelText(row.visibility.artifacts) }}</td>
+      <td class="level"><quader-visibility-icon [level]="row.visibility.artifacts" [project]="row.project" />{{ levelText(row.visibility.artifacts) }}</td>
       <!-- A repository of a system-only format shows System, with what it means as the tooltip (Q-UI-1203). -->
       <td class="class-cell">
         @let k = kind(row);

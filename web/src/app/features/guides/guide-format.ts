@@ -67,7 +67,7 @@ import { Loading } from '../../shared/ui/loading';
               </span>
             </th>
             <td class="project-cell"><quader-project-link [key]="r.project" /></td>
-            <td class="level"><quader-visibility-icon [level]="r.visibility.artifacts" />{{ levelText(r.visibility.artifacts) }}</td>
+            <td class="level"><quader-visibility-icon [level]="r.visibility.artifacts" [project]="r.project" />{{ levelText(r.visibility.artifacts) }}</td>
             <td class="class-cell">
               @let k = kind(r);
               <span class="class-name"><span class="material-icons" aria-hidden="true">{{ classIcon(k) }}</span>{{ classText(k) }}</span>

@@ -10,7 +10,7 @@
       @if (ref(); as r) {
         <span class="repo" translate="no">
           @if (visibility(); as level) {
-            <quader-visibility-icon [level]="level" />
+            <quader-visibility-icon [level]="level" [project]="project()" />
           }
           <a [routerLink]="repositoryLink()">{{ r }}</a>
           <quader-distribution-mark [bastions]="repository()?.bastions" />

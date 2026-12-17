@@ -19574,10 +19574,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1103 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1104 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1103 questions</summary>
+<summary>Q-UI: 1104 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19713,7 +19713,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-227](spec/api-and-ui.md#q-ui-227--the-logos-owners-sources-and-licences-travel-with-the-notices-and-the-readme-says-they-imply-no-endorsement) | The logos' owners, sources and licences travel with the notices, and the README says they imply no endorsement | Decided by the development agent | (a) `web/public/formats/NOTICE.txt`, served next to the logos and appended by `build:embed` to the notices, plus a paragraph in the README | — |
 | [Q-UI-228](spec/api-and-ui.md#q-ui-228--a-level-is-chosen-in-a-radio-group-of-three-each-with-its-icon-and-a-sentence) | A level is chosen in a radio group of three, each with its icon and a sentence | Decided by the development agent | (a), one shared component `quader-visibility-level` in `web/src/app/shared/ui/`, used by the general settings, the project, the repository (twice) and the create dialogs; recorded in [ui-style-guide.md](developer/ui-style-guide.md) by the package that builds it. | [ADR-192](#adr-192--visibility-levels-replace-the-anonymous-switch-and-the-principal-authenticated) |
 | [Q-UI-229](spec/api-and-ui.md#q-ui-229--lowering-a-project-asks-first-and-names-the-repositories-it-lowers) | Lowering a project asks first and names the repositories it lowers | Decided by the development agent | (a) A confirmation dialog that lists the repositories above the new level | [ADR-192](#adr-192--visibility-levels-replace-the-anonymous-switch-and-the-principal-authenticated) |
-| [Q-UI-230](spec/api-and-ui.md#q-ui-230--a-level-is-shown-as-an-icon-before-a-name-as-gitlab-shows-it) | A level is shown as an icon before a name, as GitLab shows it | Decided by the development agent | (a), with the artifacts level for a repository. | [ADR-192](#adr-192--visibility-levels-replace-the-anonymous-switch-and-the-principal-authenticated) |
+| [Q-UI-230](spec/api-and-ui.md#q-ui-230--a-level-is-shown-as-an-icon-before-a-name-as-gitlab-shows-it) | A level is shown as an icon before a name, as GitLab shows it | Decided by the development agent | (a), with the artifacts level for a repository; its tooltip says what the level means ([Q-UI-2268](spec/api-and-ui.md#q-ui-2268--a-visibility-icons-tooltip-says-what-its-level-means)). | [ADR-192](#adr-192--visibility-levels-replace-the-anonymous-switch-and-the-principal-authenticated) |
 | [Q-UI-231](spec/api-and-ui.md#q-ui-231--a-repository-sets-artifacts-and-wiki-in-one-block-of-its-access-tab-and-the-wizard-sets-the-artifacts) | A repository sets artifacts and wiki in one block of its Access tab, and the wizard sets the artifacts | Decided by the development agent | (a) A one-column block **Visibility** in the Access tab, two groups and one save; the wizard's basic step holds the artifacts group | [ADR-192](#adr-192--visibility-levels-replace-the-anonymous-switch-and-the-principal-authenticated) |
 | [Q-UI-232](spec/api-and-ui.md#q-ui-232--the-external-flag-is-a-checkbox-in-place-on-the-user-page-and-a-badge-in-the-list) | The external flag is a checkbox in place on the user page, and a badge in the list | Decided by the development agent | (a) A checkbox **External user** with its sentence and its own save on the user page; a badge **External** in the list; a filter | [ADR-192](#adr-192--visibility-levels-replace-the-anonymous-switch-and-the-principal-authenticated) |
 | [Q-UI-233](spec/api-and-ui.md#q-ui-233--the-visibility-of-a-project-is-a-section-of-its-settings-page-closed-by-default-with-its-own-save) | The visibility of a project is a section of its settings page, closed by default, with its own save | Decided by the development agent | (a) A settings section **Visibility** whose one-sentence summary names the level | — |
@@ -20684,6 +20684,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2244](spec/api-and-ui.md#q-ui-2244--a-connection-tests-stages-arrive-as-they-are-decided-in-an-event-stream) | A connection test's stages arrive as they are decided, in an event stream | Decided by the development agent on 2026-12-17 | (a) An event stream (`text/event-stream`, `x-quader-duration: stream`): `start` with the planned stages, a `stage` for each stage as it is decided, `done` with the whole result, a comment every 15 s while a stage runs | — |
 | [Q-UI-2245](spec/api-and-ui.md#q-ui-2245--a-stages-reason-is-a-code-the-ui-words-the-servers-sentence-is-folded) | A stage's reason is a code the UI words; the server's sentence is folded | Decided by the development agent on 2026-12-17 | (a) A stage carries `reason` (a code such as `certificate_unknown_authority`) and `detail` (the error's text); the UI words the code in the reader's language and folds the text under Technical details with the exchange, marked English; a fact is a name and a value, the name worded by the UI, a value that is data shown as code | — |
 | [Q-UI-2267](spec/api-and-ui.md#q-ui-2267--a-switch-shows-its-state-without-a-word-beside-it) | A switch shows its state without a word beside it | Decided by the owner on 2026-12-17 | (a), and no option for the word: pre-alpha keeps no second look. | — |
+| [Q-UI-2268](spec/api-and-ui.md#q-ui-2268--a-visibility-icons-tooltip-says-what-its-level-means) | A visibility icon's tooltip says what its level means | Decided by the owner on 2026-12-17 | (a), and the sentences shortened to who finds or reads: service accounts, CI jobs and the bandwidth of a public registry stay in the level controls. | — |
 
 </details>
 

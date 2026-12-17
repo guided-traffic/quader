@@ -164,7 +164,7 @@ function replaced(items: readonly UpstreamRepository[], next: readonly UpstreamR
               @if (canWrite() && r.state !== 'retired') {
                 <!-- The level's icon and its select as one control, the icon on the select's middle in a row and in a block. -->
                 <span class="level-control">
-                <quader-visibility-icon [level]="r.visibility" />
+                <quader-visibility-icon [level]="r.visibility" subject="upstream" />
                 <select
                   class="select-input level-select"
                   [attr.aria-label]="levelLabel(r)"
@@ -181,7 +181,7 @@ function replaced(items: readonly UpstreamRepository[], next: readonly UpstreamR
                 </select>
                 </span>
               } @else {
-                <quader-visibility-icon [level]="r.visibility" />{{ levelText(r.visibility) }}
+                <quader-visibility-icon [level]="r.visibility" subject="upstream" />{{ levelText(r.visibility) }}
               }
               @if (levelErrors().get(r.key); as message) {
                 <span class="field-error" role="alert" [id]="'level-error-' + r.key">{{ message }}</span>
@@ -264,7 +264,7 @@ function replaced(items: readonly UpstreamRepository[], next: readonly UpstreamR
               }
             </td>
             <td class="level-cell">
-              <quader-visibility-icon [level]="r.visibility" />{{ levelText(r.visibility) }}
+              <quader-visibility-icon [level]="r.visibility" subject="upstream" />{{ levelText(r.visibility) }}
               <quader-distribution-mark [bastions]="r.bastions" />
             </td>
             <td class="actions">

@@ -56,7 +56,7 @@
           <div class="field">
             <span class="field-label" i18n="@@repo.visibility.level">Visibility level</span>
             <p class="level-now">
-              <quader-visibility-icon [level]="r.visibility" /><span>{{ levelText(r.visibility) }}</span>
+              <quader-visibility-icon [level]="r.visibility" subject="upstream" /><span>{{ levelText(r.visibility) }}</span>
               <quader-distribution-mark [bastions]="r.bastions" />
             </p>
             @if (lowered()) {
@@ -211,7 +211,7 @@
           <div class="field">
             <label class="field-label" for="wk-level" i18n="@@repo.visibility.level">Visibility level</label>
             <div class="level-row">
-              <quader-visibility-icon [level]="r.visibility" />
+              <quader-visibility-icon [level]="r.visibility" subject="upstream" />
               @if (canWrite()) {
                 <select
                   id="wk-level"

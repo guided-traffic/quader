@@ -7378,7 +7378,9 @@ Priority: **MVP** · Covers: quader-only
   caller cannot choose is disabled with its reason, a restricted level is marked for an administrator (R-UI-141); both dialogs read
   the levels from `GET /api/v1/visibility-choices` (R-API-076).
 - The project list (`/projects`) and the project's header show the level's icon before the project's name,
-  with the level's name as its accessible label and tooltip ([Q-UI-230](#q-ui-230--a-level-is-shown-as-an-icon-before-a-name-as-gitlab-shows-it)).
+  with the level's name as its accessible label ([Q-UI-230](#q-ui-230--a-level-is-shown-as-an-icon-before-a-name-as-gitlab-shows-it)) and,
+  as its tooltip and description, the name with who finds the project: "Internal — everyone signed in can find it; external users
+  cannot." ([Q-UI-2268](#q-ui-2268--a-visibility-icons-tooltip-says-what-its-level-means)).
 - The start page lists the caller's projects first with the role, then the other projects it may read with no role; a filter
   "Your projects" shows the first group alone (`membership=true`). An anonymous visitor has no role and no projects of its own: its
   list is "Public projects", without the role column.
@@ -7427,7 +7429,8 @@ Priority: **MVP** · Covers: quader-only
   R-REPO-063 (the lower of the installation's default and the project's level); the wiki follows the artifacts at create.
 - A warning `public_populates_remote` of the answer is shown as a warning at the block, with its sentence (R-AUTHZ-008).
 - The repository list, the repository's header and the client setup dialog show the artifacts level's icon before the
-  repository's name (Q-UI-230), and the distribution mark beside it while a Bastion distributes the repository (R-UI-271).
+  repository's name (Q-UI-230), its tooltip the name with who reads the repository ([Q-UI-2268](#q-ui-2268--a-visibility-icons-tooltip-says-what-its-level-means)), and the distribution mark beside it
+  while a Bastion distributes the repository (R-UI-271).
 - **The group Bastions** under the level and the wiki's fold, while a Bastion allows the project: the Bastions that distribute the
   repository, saved with the same **Save changes** (R-UI-271,
   [Q-UI-1645](#q-ui-1645--the-bastions-of-a-repository-are-a-group-of-its-section-visibility-saved-with-the-level)).
@@ -20320,7 +20323,7 @@ Its entry in the decision log: [ADR-192](../decisions.md#adr-192--visibility-lev
 | (b) A column "Visibility" | Explicit | Readable as text | A column in every list for a value of three states |
 | (c) Only on the settings pages | Quiet | No change to lists | An administrator cannot see what is public without opening each object |
 
-**Choice:** (a), with the artifacts level for a repository.
+**Choice:** (a), with the artifacts level for a repository; its tooltip says what the level means ([Q-UI-2268](#q-ui-2268--a-visibility-icons-tooltip-says-what-its-level-means)).
 
 **Rationale:** the owner asked to copy GitLab faithfully; GitLab shows the level as an icon beside the name. The development agent
 records no revisit condition.
@@ -42475,6 +42478,39 @@ the switch's own box. A reader without the right to change still reads the word 
 the tests: two unit tests rewritten, the layout check's fixtures fewer.
 
 **Applied in the spec:** R-UI-187, R-UI-217, Q-UI-830, Q-UI-1235; [ui-style-guide.md](../developer/ui-style-guide.md#forms).
+
+### Q-UI-2268 · A visibility icon's tooltip says what its level means
+
+Status: **Decided by the owner on 2026-12-17**, at a picture of a level's icon whose tooltip read only "Internal": "Wenn wir schon ein
+Icon für "internal" nutzen, könnte im Tooltip wenigstens eine kurze Erklärung zur jeweiligen visibility stehen anstatt nur noch
+"internal"". The wording and what a screen reader gets were decided by the development agent the same day (package UI-1) and stand
+until the owner objects. Built: `levelMeaning` and `<quader-visibility-icon [subject] [project]>` of
+[visibility-icon.ts](../../web/src/app/shared/ui/visibility-icon.ts). Test: `R-UI-054 R-UI-055 the tooltip and the description of the
+icon say …` of [visibility-level.spec.ts](../../web/src/app/shared/ui/visibility-level.spec.ts).
+
+Context: the level controls say each level in a sentence of up to two lines (Q-UI-228); a tooltip is at most 200 px wide. What a level
+admits depends on what it is the level of ([authorization.md](authorization.md) R-AUTHZ-030, R-AUTHZ-033, R-AUTHZ-041): a project's
+level decides who finds the project (`levelAdmits` of `projects_api.go`), its content is each repository's own level; a repository's
+level decides who reads it (`leveledBy` of `internal/authz/decide.go`); internal admits every signed-in subject but an external user
+(`Subject.Internal`); the project `upstream` has no members, so a registry's private level admits administrators and the principals a
+global policy names.
+
+| Of | Private | Internal | Public |
+|---|---|---|---|
+| A project (`subject="project"`) | Private — only its members and the principals a policy names can find it. | Internal — everyone signed in can find it; external users cannot. | Public — anyone can find it, also without signing in. |
+| A repository (the default) | Private — only members of the project and the principals a policy names can read it. | Internal — everyone signed in can read it; external users cannot. | Public — anyone can read it, also without signing in. |
+| A well-known registry (`subject="upstream"`, or `project` is `upstream`) | Private — only administrators and the principals a global policy names can read it. | as a repository | as a repository |
+
+| Option for the screen reader | For | Against |
+|---|---|---|
+| (a) The accessible name stays the level's name; the tooltip, name and sentence, is the icon's description, as every tooltip is (chosen) | A list read row by row says one word per icon; the meaning is there when the icon is asked about | The name is said twice when the description is read |
+| (b) Name and sentence as the accessible name too | One text | Every row of a list reads the sentence; Chromium 156 exposes a description equal to the name as well (measured with `Accessibility.getFullAXTree`), so it would be read twice |
+| (c) `aria-description` with the sentence alone | No repetition | A second description beside the tooltip's |
+
+**Choice:** (a), and the sentences shortened to who finds or reads: service accounts, CI jobs and the bandwidth of a public registry stay
+in the level controls. **Cost:** seven texts in the first page's bundle, one unit test of milliseconds.
+
+**Applied in the spec:** R-UI-054, R-UI-055, Q-UI-230; [ui-style-guide.md](../developer/ui-style-guide.md#forms).
 
 ## What this does not cover
 

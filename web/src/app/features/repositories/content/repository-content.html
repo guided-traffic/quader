@@ -14,7 +14,7 @@
         {{ classText() }}
       </span>
       @if (r.visibility; as levels) {
-        <span class="badge"><quader-visibility-icon [level]="levels.artifacts" />{{ levelText(levels.artifacts) }}</span>
+        <span class="badge"><quader-visibility-icon [level]="levels.artifacts" [project]="project()" />{{ levelText(levels.artifacts) }}</span>
       }
       <quader-distribution-mark [bastions]="r.bastions" [badge]="true" />
       <!-- The host the endpoint binds to the repository (R-TF-013, Q-REPO-533); a Terraform repository without one says so. -->

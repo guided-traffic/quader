@@ -1,7 +1,7 @@
 <quader-page-header i18n-heading="@@repo.settings.heading" heading="Settings">
   <p meta class="subject" translate="no">
     @if (artifactsLevel(); as level) {
-      <quader-visibility-icon [level]="level" />
+      <quader-visibility-icon [level]="level" [project]="project()" />
     }
     <strong>{{ ref() }}</strong>
     <quader-distribution-mark [bastions]="bastions()" />
@@ -241,7 +241,7 @@
         <section class="open-section managed" aria-labelledby="repo-visibility-fixed">
           <h2 id="repo-visibility-fixed" i18n="@@repo.visibility.heading">Visibility</h2>
           <p class="fixed-level">
-            <quader-visibility-icon [level]="systemLevelValue()" /><span>{{ systemLevel() }}</span>
+            <quader-visibility-icon [level]="systemLevelValue()" subject="upstream" /><span>{{ systemLevel() }}</span>
           </p>
           <!-- clamav's level is set with its switch in the admin area (R-UI-190, Q-UI-903). Its Bastions are an administrator's here:
                a Bastion's ClamAV installations update through it only while it is distributed there (R-BAS-134, R-UI-271). -->

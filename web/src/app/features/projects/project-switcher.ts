@@ -37,7 +37,7 @@ const SHOWN = 20;
           <!-- The built-in project has no level of its own: each registry has one (Q-UI-844). -->
           @if (context.current(); as project) {
             @if (!builtIn(project.key)) {
-              <quader-visibility-icon [level]="project.visibility" />
+              <quader-visibility-icon [level]="project.visibility" subject="project" />
             }
           }
           {{ label() }}
