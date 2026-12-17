@@ -2112,12 +2112,12 @@ Priority: **MVP** · Covers: quader-only
   repositories the product declares (`wellknown.Declared`, package `internal/wellknown`), and every one of them:
   - one **preset repository** per upstream preset of every registered format (R-REPO-062): the preset's `id` is its key, the preset's
     format its format, the class `remote`, the preset's `url` and `extraHosts`, and the format settings the preset carries
-    (Q-REPO-379); today twenty-eight: `docker-hub`, `quay`, `ghcr`, `gitlab` (OCI), `npmjs` (npm), `nuget-org` (NuGet), `debian`,
+    (Q-REPO-379); today forty: `docker-hub`, `quay`, `ghcr`, `gitlab` (OCI), `npmjs` (npm), `nuget-org` (NuGet), `debian`,
     `debian-security`, `ubuntu`, `ubuntu-security`, `ubuntu-ports` (Debian), `github` (generic), `galaxy` (Ansible Galaxy), `terraform-registry`,
     `opentofu-registry` (Terraform), `huggingface` (Hugging Face), `ollama`, `huggingface-gguf` (Ollama), `pypi` (PyPI),
     `prometheus-community`, `jetstack`, `argo`, `grafana` (Helm), `golang` (Go), `maven-central`, `google`, `gradle-plugins` (Maven),
-    `alpine` (apk),
-    `crates-io` (Cargo). A new format's presets appear with the release that brings the format (R-REPO-067);
+    `alpine` (apk), `crates-io` (Cargo), `conda-forge`, `bioconda`, `anaconda-main`, `anaconda-r`, `anaconda-msys2` (Conda), `rocky`,
+    `almalinux`, `centos-stream`, `fedora`, `epel`, `opensuse` (RPM). A new format's presets appear with the release that brings the format (R-REPO-067);
   - the **system repositories** the product declares for its own work, today three: `scanner-trivy` (R-REPO-070), a remote of the
     format `oci`, `scanner-grype` (R-REPO-070), a local repository of the format `generic`, and `clamav` (R-REPO-075), a local repository of the format `clamav`, which an administrator may also offer to the
     company's ClamAV installations. A system repository's class is the
@@ -14335,7 +14335,7 @@ a create, a replace, a patch, the switch and the address of R-REPO-073, a batch'
 
 | Option | For | Against |
 |---|---|---|
-| (a) A write that leaves a remote switched on at a URL bound by terms, where before it was not (a create, a switch on, a move onto the host, terms of another version) asks; `termsAccepted=<version>` as a query parameter, as `confirmShadowing`; the reconcile asks nothing (chosen) | One check in the two paths every write takes; a change of the description of a confirmed remote asks nothing; the body stays the document | A remote confirmed under older terms keeps running after new ones (H-4112) |
+| (a) A write that leaves a remote switched on at a URL bound by terms, where before it was not (a create, a switch on, a move onto the host, terms of another version) asks; `termsAccepted=<version>` as a query parameter, as `confirmShadowing`; the reconcile asks nothing (chosen) | One check in the two paths every write takes; a change of the description of a confirmed remote asks nothing; the body stays the document | A remote confirmed under older terms keeps running after new ones |
 | (b) Every write of such a remote asks | No state to compare | A rename of its description asks for the terms again |
 | (c) A member of the repository's document | Kept with the repository | Stored configuration a client sends back on every replace; a confirmation is an act, not a setting |
 
@@ -14588,10 +14588,3 @@ so a client set up afterwards has nothing to trust until a manager creates a nex
 old key fail at the first generation the new key signs. Live once, on an installation that held Debian repositories before the update;
 real for the owner's installation, which is pre-alpha and has no users.
 
-### H-4112 · New terms of a provider do not reach the remotes already confirmed
-
-Component: the confirmation of a preset's terms (R-REPO-062, Q-REPO-652, formats/conda.md Q-CONDA-50). Subject: a remote switched on under
-Anaconda's terms of one version, after Anaconda publishes new ones. Live with CONDA-8. The version is a value of the preset, changed by a
-release of Quader; a remote confirmed before keeps running without asking, and only a write that switches it on, creates one or moves one
-onto the host asks for the new version. What makes it real: Anaconda changing its terms of service; the installation's administrator reads
-them at Anaconda, not in Quader.

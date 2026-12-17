@@ -1,4 +1,4 @@
-- heading "Upstream registries 28" [level=1]
+- heading "Upstream registries 40" [level=1]
 - paragraph: The public registries this installation offers to every project. Each is off until you switch it on.
 - button "Set visibility of all"
 - button "Switch all on"
@@ -26,6 +26,88 @@
     - switch "Switch on Alpine Linux"
     - img "Internal": shield
     - combobox "Visibility of Alpine Linux":
+      - option "Private"
+      - option "Internal" [selected]
+      - option "Public"
+    - text: 0 B
+- heading "Cargo 0 of 1 on" [level=2]
+- list "Cargo 0 of 1 on":
+  - listitem:
+    - link "crates.io":
+      - /url: /ui/admin/upstream/crates-io
+    - text: upstream/crates-io
+    - switch "Switch on crates.io"
+    - img "Internal": shield
+    - combobox "Visibility of crates.io":
+      - option "Private"
+      - option "Internal" [selected]
+      - option "Public"
+    - text: 0 B
+- heading "Conda 0 of 5 on" [level=2]
+- list "Conda 0 of 5 on":
+  - listitem:
+    - link "conda-forge":
+      - /url: /ui/admin/upstream/conda-forge
+    - text: upstream/conda-forge
+    - switch "Switch on conda-forge"
+    - img "Internal": shield
+    - combobox "Visibility of conda-forge":
+      - option "Private"
+      - option "Internal" [selected]
+      - option "Public"
+    - text: 0 B
+  - listitem:
+    - link "bioconda":
+      - /url: /ui/admin/upstream/bioconda
+    - text: upstream/bioconda
+    - switch "Switch on bioconda"
+    - img "Internal": shield
+    - combobox "Visibility of bioconda":
+      - option "Private"
+      - option "Internal" [selected]
+      - option "Public"
+    - text: 0 B
+  - listitem:
+    - link "Anaconda main":
+      - /url: /ui/admin/upstream/anaconda-main
+    - text: upstream/anaconda-main
+    - paragraph:
+      - text: Anaconda's terms of service require a paid plan for an organization of more than 200 employees and forbid a mirror or a proxy of this channel without Anaconda's authorization.
+      - link "Anaconda's terms of service":
+        - /url: https://www.anaconda.com/legal/terms/terms-of-service
+    - switch "Switch on Anaconda main"
+    - img "Internal": shield
+    - combobox "Visibility of Anaconda main":
+      - option "Private"
+      - option "Internal" [selected]
+      - option "Public"
+    - text: 0 B
+  - listitem:
+    - link "Anaconda R":
+      - /url: /ui/admin/upstream/anaconda-r
+    - text: upstream/anaconda-r
+    - paragraph:
+      - text: Anaconda's terms of service require a paid plan for an organization of more than 200 employees and forbid a mirror or a proxy of this channel without Anaconda's authorization.
+      - link "Anaconda's terms of service":
+        - /url: https://www.anaconda.com/legal/terms/terms-of-service
+    - switch "Switch on Anaconda R"
+    - img "Internal": shield
+    - combobox "Visibility of Anaconda R":
+      - option "Private"
+      - option "Internal" [selected]
+      - option "Public"
+    - text: 0 B
+  - listitem:
+    - link "Anaconda MSYS2":
+      - /url: /ui/admin/upstream/anaconda-msys2
+    - text: upstream/anaconda-msys2
+    - paragraph:
+      - text: Anaconda's terms of service require a paid plan for an organization of more than 200 employees and forbid a mirror or a proxy of this channel without Anaconda's authorization.
+      - link "Anaconda's terms of service":
+        - /url: https://www.anaconda.com/legal/terms/terms-of-service
+    - switch "Switch on Anaconda MSYS2"
+    - img "Internal": shield
+    - combobox "Visibility of Anaconda MSYS2":
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
@@ -313,6 +395,74 @@
     - switch "Switch on PyPI"
     - img "Internal": shield
     - combobox "Visibility of PyPI":
+      - option "Private"
+      - option "Internal" [selected]
+      - option "Public"
+    - text: 0 B
+- heading "RPM (YUM/DNF) 0 of 6 on" [level=2]
+- list "RPM (YUM/DNF) 0 of 6 on":
+  - listitem:
+    - link "Rocky Linux":
+      - /url: /ui/admin/upstream/rocky
+    - text: upstream/rocky
+    - switch "Switch on Rocky Linux"
+    - img "Internal": shield
+    - combobox "Visibility of Rocky Linux":
+      - option "Private"
+      - option "Internal" [selected]
+      - option "Public"
+    - text: 0 B
+  - listitem:
+    - link "AlmaLinux":
+      - /url: /ui/admin/upstream/almalinux
+    - text: upstream/almalinux
+    - switch "Switch on AlmaLinux"
+    - img "Internal": shield
+    - combobox "Visibility of AlmaLinux":
+      - option "Private"
+      - option "Internal" [selected]
+      - option "Public"
+    - text: 0 B
+  - listitem:
+    - link "CentOS Stream":
+      - /url: /ui/admin/upstream/centos-stream
+    - text: upstream/centos-stream
+    - switch "Switch on CentOS Stream"
+    - img "Internal": shield
+    - combobox "Visibility of CentOS Stream":
+      - option "Private"
+      - option "Internal" [selected]
+      - option "Public"
+    - text: 0 B
+  - listitem:
+    - link "Fedora":
+      - /url: /ui/admin/upstream/fedora
+    - text: upstream/fedora
+    - switch "Switch on Fedora"
+    - img "Internal": shield
+    - combobox "Visibility of Fedora":
+      - option "Private"
+      - option "Internal" [selected]
+      - option "Public"
+    - text: 0 B
+  - listitem:
+    - link "EPEL":
+      - /url: /ui/admin/upstream/epel
+    - text: upstream/epel
+    - switch "Switch on EPEL"
+    - img "Internal": shield
+    - combobox "Visibility of EPEL":
+      - option "Private"
+      - option "Internal" [selected]
+      - option "Public"
+    - text: 0 B
+  - listitem:
+    - link "openSUSE":
+      - /url: /ui/admin/upstream/opensuse
+    - text: upstream/opensuse
+    - switch "Switch on openSUSE"
+    - img "Internal": shield
+    - combobox "Visibility of openSUSE":
       - option "Private"
       - option "Internal" [selected]
       - option "Public"

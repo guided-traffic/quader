@@ -1622,7 +1622,7 @@ carry their date (Q-CONDA-13 read them on 2026-12-17).
 
 | Option | For | Against |
 |---|---|---|
-| (a) The terms' date, `2025-07-15` (chosen) | The provider's own name of the version; a new date is a new confirmation | Changed by hand when Anaconda publishes new terms (H-4112) |
+| (a) The terms' date, `2025-07-15` (chosen) | The provider's own name of the version; a new date is a new confirmation | Changed by hand when Anaconda publishes new terms |
 | (b) A hash of the terms' page | Changes with every edit | The page changes with its layout; every release would ask again |
 | (c) No version | Simple | New terms never ask again |
 

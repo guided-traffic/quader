@@ -27,6 +27,8 @@ in it, and it has no members, policies or service accounts.
 | Ollama | `ollama`, `huggingface-gguf` (GGUF models of Hugging Face) |
 | Terraform | `terraform-registry`, `opentofu-registry` |
 | Conda | `conda-forge`, `bioconda`, `anaconda-main`, `anaconda-r`, `anaconda-msys2` |
+| Cargo | `crates-io` |
+| RPM | `rocky`, `almalinux`, `centos-stream`, `fedora`, `epel`, `opensuse` |
 | Generic | `github` (GitHub releases) |
 
 Each is addressed like any repository: `docker pull quader.example.com/upstream/docker-hub/library/nginx:1.27`. A release adds a new
@@ -46,8 +48,8 @@ Every registry starts **switched off** and **Internal**: nothing reaches a publi
 
 - The row's switch saves at once. Switching off a registry that virtual repositories list says how many, in how many projects; they keep
   it as a member and skip it while off.
-- Switching on a registry that virtual repositories list beside local repositories first lists every name it would then answer for
-  there beside the local packages; **Switch on** switches it on, and the audit log records each name.
+- Switching on a registry that virtual repositories list beside local ones first lists every name it would answer for beside their
+  packages; **Switch on** confirms, and the audit log records each name.
 - **Switch all on** switches on every registry that is off, each at **Internal**, a Private one too; it never makes one public. It asks
   the same way, once for all of them.
 - `anaconda-*` registries carry Anaconda's terms, confirmed when switched on; **Switch all on** skips them.
@@ -82,12 +84,11 @@ level asks for a recent sign-in. Where the installation restricts **Internal**, 
 
 - **Address**: the upstream URL, further hosts and a Debian archive's keys by user ID and date. Your own address is
   marked **Differs from Quader's**, with **Reset to Quader's address**; a release keeps it.
-- **Account**: authentication, username and a password or token never shown again. Every project's pulls count against that account,
-  and whoever reads the registry pulls with it. **Test connection** tests saved or typed settings
+- **Account**: authentication, username and a password or token never shown again. Every project's pulls count against that account. **Test connection** tests saved or typed settings
   ([stages](remote-repositories.md#test-connection)).
 - An account goes only to the hosts it was entered for. Saving an address on other hosts asks you to enter the account again or remove
   it; a release that moves the registry removes it, and the row says so.
-- The page also names the virtual repositories listing it and its cache's **Size**.
+- The page also names the virtual repositories listing it.
 
 The registry's settings page keeps only **Offline** and the administrator's notes editable; the rest reads "Managed in Admin area ›
 Upstream registries." Download limits apply as to every repository ([Download limits](download-limits.md)).

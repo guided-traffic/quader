@@ -68,62 +68,56 @@
           - text: Size
           - button "About the column Size"
     - rowgroup:
-      - row "Upstream Built-in upstream The public registries this installation offers to every project. Visibility Each registry has its own visibility. Repositories <count> Size 0 B":
+      - row "Upstream Built-in upstream The public registries this installation offers to every project. Each registry has its own visibility. Repositories <count> 0 B":
         - rowheader "Upstream Built-in upstream":
           - link "Upstream":
             - /url: /ui/projects/upstream
           - text: Built-in upstream
         - cell "The public registries this installation offers to every project."
-        - cell "Visibility Each registry has its own visibility."
+        - cell "Each registry has its own visibility."
         - cell "Repositories <count>"
-        - cell "Size 0 B"
-      - row "Platform engineering platform Base images, Debian packages, NuGet libraries and automation for every team. Visibility Public Public Your role Developer Repositories <count> Members 2 Size 27 5.5 TiB":
+        - cell "0 B"
+      - row "Platform engineering platform Base images, Debian packages, NuGet libraries and automation for every team. Public Public Your role Developer Repositories <count> Members 2 27 5.5 TiB":
         - rowheader "Platform engineering platform":
           - link "Platform engineering":
             - /url: /ui/projects/platform
           - text: platform
         - cell "Base images, Debian packages, NuGet libraries and automation for every team."
-        - cell "Visibility Public Public":
-          - text: Visibility
+        - cell "Public Public":
           - img "Public": public
           - text: Public
         - cell "Your role Developer"
         - cell "Repositories <count>"
         - cell "Members 2"
-        - cell "Size 27 5.5 TiB":
-          - text: Size
+        - cell "27 5.5 TiB":
           - meter "5.5 TiB of 20.0 TiB, 27 %"
           - text: 5.5 TiB
-      - row "Web frontend web-frontend The customer portal's packages, container images and static assets. Visibility Internal Internal Your role Owner Repositories <count> Members 2 Size 85 1.9 TiB":
+      - row "Web frontend web-frontend The customer portal's packages, container images and static assets. Internal Internal Your role Owner Repositories <count> Members 2 85 1.9 TiB":
         - rowheader "Web frontend web-frontend":
           - link "Web frontend":
             - /url: /ui/projects/web-frontend
           - text: web-frontend
         - cell "The customer portal's packages, container images and static assets."
-        - cell "Visibility Internal Internal":
-          - text: Visibility
+        - cell "Internal Internal":
           - img "Internal": shield
           - text: Internal
         - cell "Your role Owner"
         - cell "Repositories <count>"
         - cell "Members 2"
-        - cell "Size 85 1.9 TiB":
-          - text: Size
+        - cell "85 1.9 TiB":
           - meter "1.9 TiB of 2.2 TiB, 85 %"
           - text: 1.9 TiB
-      - row "Customer portal release engineering and delivery customer-portal-release-delivery Release pipelines, signing keys and the delivery automation of the customer portal. Visibility Internal Internal Repositories <count> Size 0 0 B":
+      - row "Customer portal release engineering and delivery customer-portal-release-delivery Release pipelines, signing keys and the delivery automation of the customer portal. Internal Internal Repositories <count> 0 0 B":
         - rowheader "Customer portal release engineering and delivery customer-portal-release-delivery":
           - link "Customer portal release engineering and delivery":
             - /url: /ui/projects/customer-portal-release-delivery
           - text: customer-portal-release-delivery
         - cell "Release pipelines, signing keys and the delivery automation of the customer portal."
-        - cell "Visibility Internal Internal":
-          - text: Visibility
+        - cell "Internal Internal":
           - img "Internal": shield
           - text: Internal
         - cell "Repositories <count>"
-        - cell "Size 0 0 B":
-          - text: Size
+        - cell "0 0 B":
           - meter "0 B of 50.0 GiB, 0 %"
           - text: 0 B
   - 'link "Professional support for Quader: guided-traffic.com (opens in a new tab)"':

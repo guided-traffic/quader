@@ -2095,3 +2095,10 @@ or one whose row names it by SHA-1 or SHA-512. The first is stored unchecked unt
 second is checked at the fill but not after a later parse. Live since RPM-6. What makes it real: a client that reads a root's
 `primary` and a package within the first seconds of a new `repomd.xml`, against a forged upstream; the client's own check of the
 package's checksum against `primary` refuses it.
+
+### H-4125 · A path of `rpm.paths` the upstream lacks leaves the shadowing check undetermined
+
+Component: the shadowing lookup (R-RPM-018, Q-RPM-58). Subject: a virtual repository whose `rpm.paths` names a root its remote member's
+upstream does not serve. The root is never parsed, so the lookup answers "not known" for every name and asks for the parse again at each
+lookup; a first publish through the virtual waits for a confirmation it cannot get. Dormant until RPM-8 brings the class virtual. What
+makes it real: a path mistyped or retired upstream; RPM-8 records the refusal per root, so the root counts as serving nothing.
