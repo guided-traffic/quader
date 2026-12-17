@@ -3023,8 +3023,9 @@ Priority: **MVP** · Covers: RMT-004
   address (R-REPO-069). The Debian and Ubuntu presets carry `deb.upstreamKeys`: the archive signing keys of their archive, as the
   distributions' keyring packages ship them at the time of the release
   ([Q-REPO-379](#q-repo-379--the-debian-and-ubuntu-well-known-repositories-carry-their-archive-keys), which supersedes
-  [Q-REPO-326](#q-repo-326--the-debian-and-ubuntu-presets-carry-no-archive-keys)). An addition to the catalog, the contract keeps its
-  version (R-ARCH-025).
+  [Q-REPO-326](#q-repo-326--the-debian-and-ubuntu-presets-carry-no-archive-keys)). The Alpine and OpenWrt presets carry `apk.upstreamKeys`
+  the same way, which a remote of the format requires ([formats/alpine.md](formats/alpine.md) Q-APK-8; not built). An addition to the
+  catalog, the contract keeps its version (R-ARCH-025).
 - `GET /api/v1/formats` serves them as `upstreamPresets`, in the format's order, each with its `settings` where it carries any, which the
   creation form shows as the values of their fields while the preset's URL stands (R-UI-084; Go's `checksumDatabase`,
   [formats/go.md](formats/go.md) R-GO-019); the members `defaultUpstreamUrl`, `defaultExtraHosts` and `defaultCredentialHosts` are gone
@@ -3071,6 +3072,8 @@ Priority: **MVP** · Covers: RMT-004
 | `rpm` | `fedora` | Fedora | `https://dl.fedoraproject.org/pub/fedora/linux/` | none (no keys: Fedora signs no metadata; probe `development/rawhide/Everything/x86_64/os/repodata/repomd.xml`) | |
 | `rpm` | `epel` | EPEL | `https://dl.fedoraproject.org/pub/epel/` | none (no keys; probe `10/Everything/x86_64/repodata/repomd.xml`) | |
 | `rpm` | `opensuse` | openSUSE | `https://download.opensuse.org/` | `downloadcontentcdn.opensuse.org`, no credential (metadata files redirect there; keys; probe `tumbleweed/repo/oss/repodata/repomd.xml`) | |
+| `apk` | `alpine` | Alpine Linux | `https://cdn.alpinelinux.org/` | none (carries Alpine's 18 index keys as `apk.upstreamKeys`, [formats/alpine.md](formats/alpine.md) R-APK-017; not built, package APK-4 of [apk-plan.md](../projektplan/plans/apk-plan.md)) | yes |
+| `apk` | `openwrt` | OpenWrt | `https://downloads.openwrt.org/` | none (carries OpenWrt's keys `openwrt-25.12.pem` and `openwrt-snapshots.pem` as `apk.upstreamKeys`, its probe its own; not built, APK-9) | |
 
 Which registries are presets is [Q-REPO-321](#q-repo-321--which-registries-are-presets). Verified on 2026-11-12 with one request
 each from a workstation, by the planning agent and again before the presets were built: the four OCI registries answer `GET /v2/`

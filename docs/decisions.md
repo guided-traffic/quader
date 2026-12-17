@@ -14738,6 +14738,36 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 </details>
 
+### Q-APK
+
+18 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
+
+<details>
+<summary>Q-APK: 18 questions</summary>
+
+| ID | Question | Status | Choice | ADR |
+|---|---|---|---|---|
+| [Q-APK-1](spec/formats/alpine.md#q-apk-1--one-format-apk-for-alpine-and-openwrt) | One format `apk` for Alpine and OpenWrt | Decided by the development agent on 2026-12-17 | (a) ID `apk`, display name `Alpine (apk)`, titles "New Alpine repository", OpenWrt a client and a preset of it | — |
+| [Q-APK-2](spec/formats/alpine.md#q-apk-2--a-free-path-that-ends-in-an-architecture-directory) | A free path that ends in an architecture directory | Decided by the development agent on 2026-12-17 | (a) `<path>/<arch>/` with zero to six free directories | — |
+| [Q-APK-3](spec/formats/alpine.md#q-apk-3--both-indexes-in-every-architecture-directory-from-one-generation) | Both indexes in every architecture directory, from one generation | Decided by the development agent on 2026-12-17 | (a) `APKINDEX.tar.gz` of the v2 packages and `Packages.adb` of all, with Alpine's `pkgname-spec`, built and published together | — |
+| [Q-APK-4](spec/formats/alpine.md#q-apk-4--an-rsa-4096-key-per-repository-signs-both-indexes) | An RSA 4096 key per repository signs both indexes | Decided by the development agent on 2026-12-17 | (a) RSA 4096, `.SIGN.RSA256.` and SHA-512 in v3, one key per repository | — |
+| [Q-APK-5](spec/formats/alpine.md#q-apk-5--the-key-file-is--rsapub-below--keys) | The key file is `<repository key>-<8 hex digits>.rsa.pub`, below `-/keys/` | Decided by the development agent on 2026-12-17 | (a) `<repository key>-<8 hex of the key id>.rsa.pub` | — |
+| [Q-APK-6](spec/formats/alpine.md#q-apk-6--netrc-for-alpine-the-url-for-openwrt) | `.netrc` for Alpine, the URL for OpenWrt | Decided by the development agent on 2026-12-17 | (a) Alpine: `.netrc` of mode 0600; OpenWrt: the URL in a list file of mode 0600 | — |
+| [Q-APK-7](spec/formats/alpine.md#q-apk-7--a-remote-passes-trees-through) | A remote passes trees through | Decided by the development agent on 2026-12-17 | (a) Indexes byte for byte, verified before they are stored; packages checked against them | — |
+| [Q-APK-8](spec/formats/alpine.md#q-apk-8--apkupstreamkeys-is-required-the-presets-carry-the-distributions-keys) | `apk.upstreamKeys` is required; the presets carry the distributions' keys | Decided by the development agent on 2026-12-17 | (a) Required, filled by the presets | — |
+| [Q-APK-9](spec/formats/alpine.md#q-apk-9--a-virtual-merges-same-named-indexes-per-path-and-signs-them) | A virtual merges same-named indexes per path and signs them | Decided by the development agent on 2026-12-17 | (a) The members' files of the same path merged, first member first, signed with the virtual's key | — |
+| [Q-APK-10](spec/formats/alpine.md#q-apk-10--a-package-once-per-directory-the-same-bytes-again-answer-200) | A package once per directory; the same bytes again answer `200` | Decided by the development agent on 2026-12-17 | (a) Once; the same SHA-256 again is `200`, other bytes `409` | — |
+| [Q-APK-11](spec/formats/alpine.md#q-apk-11--advisories-by-the-branch-in-the-path-the-origin-and-apks-order) | Advisories by the branch in the path, the origin and apk's order | Decided by the development agent on 2026-12-17 | (a) The first directory `v<major>.<minor>` of the path, the origin, key `<branch>/<origin>` | — |
+| [Q-APK-12](spec/formats/alpine.md#q-apk-12--a-v2-packages-signature-is-detected-as-apk-rsa-alpines-keys-ship-as-an-anchor) | A v2 package's signature is detected as `apk-rsa`; Alpine's keys ship as an anchor | Decided by the development agent on 2026-12-17 | (a) Scheme `apk-rsa`, role `publisher`, `public-key` anchors; shipped anchor `alpine-keys` | — |
+| [Q-APK-13](spec/formats/alpine.md#q-apk-13--readers-and-writers-of-quaders-own-from-the-documented-formats) | Readers and writers of Quader's own, from the documented formats | Decided by the development agent on 2026-12-17 | (a) Go packages of the format's own (gzip, tar, ADB, RSA from the standard library), written from the manual pages and held to apk-tools' output by goldens | — |
+| [Q-APK-14](spec/formats/alpine.md#q-apk-14--errors-as-problem-details-apk-prints-only-the-status) | Errors as problem details; apk prints only the status | Decided by the development agent on 2026-12-17 | (a) Problem details (`catalog.ShapeProblem`), as Debian's, for curl and the screens | — |
+| [Q-APK-15](spec/formats/alpine.md#q-apk-15--one-e2e-set-apk-of-five-cases-on-three-client-images) | One e2e set `apk` of five cases on three client images | Decided by the development agent on 2026-12-17 | (a) The set `apk`: Alpine 3.25 twice (v2 and v3 lines), Alpine 3.22, a `401`, OpenWrt 25.12 | — |
+| [Q-APK-16](spec/formats/alpine.md#q-apk-16--openwrt-is-served-in-this-phase) | OpenWrt is served in this phase | Decided by the development agent on 2026-12-17 | (b) Alpine and OpenWrt in the format `apk` | — |
+| [Q-APK-17](spec/formats/alpine.md#q-apk-17--presets-alpine-linux-at-cdnalpinelinuxorg-openwrt-at-downloadsopenwrtorg) | Presets: Alpine Linux at `cdn.alpinelinux.org`, OpenWrt at `downloads.openwrt.org` | Decided by the development agent on 2026-12-17 | (a) `https://cdn.alpinelinux.org/` (default) and `https://downloads.openwrt.org/` | — |
+| [Q-APK-18](spec/formats/alpine.md#q-apk-18--indexes-fresh-for-600-s-an-absence-remembered-300-s) | Indexes fresh for 600 s, an absence remembered 300 s | Decided by the development agent on 2026-12-17 | (a) 600 and 300 | — |
+
+</details>
+
 ### Q-ARCH
 
 360 questions on [spec/architecture.md](spec/architecture.md).

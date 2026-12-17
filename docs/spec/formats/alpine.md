@@ -1,0 +1,1066 @@
+# Alpine and OpenWrt apk repositories
+
+Status: specified on 2026-12-17, not built. Every requirement names the package of
+[apk-plan.md](../../projektplan/plans/apk-plan.md) that builds it (`APK-<n>`). The key custody and the index regeneration of signed
+operating-system repositories are the platform package of the RPM plan, which this format waits for (R-APK-009, R-APK-010). Facts marked
+[V] were read in this repository's code at `9c2924ad3` (2026-12-17).
+
+This page specifies how Quader serves apk repositories: the format `apk` with the classes `local`, `remote` and `virtual`, for Alpine
+Linux and for OpenWrt from 25.12 on, which moved from opkg to apk; the repository layout apk reads (`<path>/<architecture>/`); the two
+indexes apk reads, `APKINDEX.tar.gz` (v2) and `Packages.adb` (v3), which Quader builds for every architecture directory of a local or
+virtual repository and signs with the repository's own RSA key; the key file a client installs in `/etc/apk/keys/`; the upload of a
+`.apk` by `PUT`; how a remote passes Alpine's and OpenWrt's trees through and stores an index only when an upstream key verifies it; how a
+virtual repository merges its members' indexes and signs them with its own key; advisories from OSV's ecosystem `Alpine`; the package
+signature of a v2 `.apk`; the screens, the setup and the tests. Mechanisms shared by all formats are owned by other pages and only refined
+here:
+
+| Topic | Owner |
+|---|---|
+| Repository model, classes, keys, patterns, the virtual resolution, claims and pins, the deploy target, the reindex operation | [repositories-and-proxy.md](../repositories-and-proxy.md) (R-REPO-003, R-REPO-016, R-REPO-019 to R-REPO-023) |
+| Remote request path, flights, periods, the negative cache, presets, probes, mirrors | [repositories-and-proxy.md](../repositories-and-proxy.md) (R-REPO-024 to R-REPO-029, R-REPO-041, R-REPO-050 to R-REPO-052, R-REPO-062, R-REPO-065) |
+| Items, generated items, the publication port, the trash can, quotas | [storage.md](../storage.md) (R-STOR-003, R-STOR-005, R-STOR-007, R-STOR-012, R-STOR-022) |
+| Basic credentials with any user name, the 401 challenge | [identity-and-authentication.md](../identity-and-authentication.md) (R-AUTH-001, R-AUTH-002) |
+| Actions, name and path patterns, the cache fill, virtual repositories, hidden existence | [authorization.md](../authorization.md) (R-AUTHZ-005, R-AUTHZ-006, R-AUTHZ-008, R-AUTHZ-009, R-AUTHZ-016) |
+| Format contract, kit, job-built indexes, the stored-secret key ring, untrusted input | [architecture.md](../architecture.md) (R-ARCH-005, R-ARCH-008, R-ARCH-010, R-ARCH-012, R-ARCH-021, R-ARCH-028) |
+| The signed indexes of Debian, the model of the key and the job | [formats/debian.md](debian.md) (R-DEB-010, R-DEB-015 to R-DEB-018) |
+| Advisories | [vulnerability-scanning.md](../vulnerability-scanning.md) (R-VULN-003, R-VULN-009) |
+| The malware gate, signatures and the signature gate, the Bastion | [malware-scanning.md](../malware-scanning.md) (R-MAL-013, R-MAL-016), [signatures.md](../signatures.md) (R-SIG-002, R-SIG-006, R-SIG-063), [bastion.md](../bastion.md) |
+| The connection test's stages | [api-and-ui.md](../api-and-ui.md) (R-UI-288) |
+
+Covers: [features/formats/alpine.md](../../features/formats/alpine.md) (`PKG-APK-*`); `PKG-APK-010` and `PKG-APK-014` are not offered
+(the Deferred table). The catalogue of opkg ([features/formats/opkg.md](../../features/formats/opkg.md)) is not covered: OpenWrt reads
+apk from 25.12 on, and the owner replaced opkg by Cargo on 2026-12-17.
+
+External references, normative wherever this page does not say otherwise: apk-tools' manual pages
+[apk-repositories(5)](https://gitlab.alpinelinux.org/alpine/apk-tools/-/blob/v3.0.12/doc/apk-repositories.5.scd),
+[apk-keys(5)](https://gitlab.alpinelinux.org/alpine/apk-tools/-/blob/v3.0.12/doc/apk-keys.5.scd),
+[apk-package(5)](https://gitlab.alpinelinux.org/alpine/apk-tools/-/blob/v3.0.12/doc/apk-package.5.scd),
+[apk-v2(5)](https://gitlab.alpinelinux.org/alpine/apk-tools/-/blob/v3.0.12/doc/apk-v2.5.scd) and
+[apk-v3(5)](https://gitlab.alpinelinux.org/alpine/apk-tools/-/blob/v3.0.12/doc/apk-v3.5.scd); the
+[OSV schema](https://ossf.github.io/osv-schema/) and [osv.dev's data sources](https://google.github.io/osv.dev/data/).
+
+## Conventions on this page
+
+| Placeholder | Meaning |
+|---|---|
+| `<repo>` | The repository URL, `https://quader.example.com/api/apk/<p>/<r>` *(example)* |
+| `<p>/<r>` | The project key and the repository key; `alpine-local`, `alpine-remote`, `alpine` are example keys of the three classes |
+| `<path>` | The directories above an architecture directory: `v3.25/main` for Alpine, `releases/25.12.6/packages/x86_64_generic` for OpenWrt *(examples)* |
+| `<arch>` | An architecture directory: `x86_64`, `aarch64`, `aarch64_generic` *(examples)* |
+| `<name>`, `<version>` | A package's name and version as apk writes them: `busybox`, `1.37.0-r30`, `9f-r0` *(examples)* |
+| `<keyfile>` | The file name of a repository's public key (R-APK-011): `alpine-local-1a2b3c4d.rsa.pub` *(example)* |
+
+Tags: [V] read in this repository's code at `9c2924ad3`; [V-doc] read on 2026-12-17 in apk-tools' source at the tags `v2.14.14`
+(2026-12-11), `v3.0.5` and `v3.0.12` (2026-12-10), or on its `master` at `61ca2f6` (2026-12-16), or in OpenWrt's `openwrt-25.12` branch;
+[V-docker] run on 2026-12-17 in the official images `alpine:3.22.8` (apk-tools 2.14.13), `alpine:3.25.1` (apk-tools 3.0.12) and
+`openwrt/rootfs:armsr-armv8-25.12.6` (apk-tools 3.0.5, `apk-mbedtls`) without network, against indexes and keys made in the run, and for
+the credentials against a local HTTP server; [V-live] one request to the upstream named, on 2026-12-17; [I] inferred, proven by the test
+the requirement names.
+
+## Client behaviour this page relies on
+
+| Fact | Tag | Used by |
+|---|---|---|
+| A repository line is `ndx [@tag] <url>` or `[v2\|v3] [@tag] <url> [component...]`; without a type it is `v2`, or `ndx` when the URL ends in `.adb` or `.tar.gz`. A `v2` line reads `<url>/<arch>/APKINDEX.tar.gz`, a `v3` line `<url>/<arch>/Packages.adb`, an `ndx` line the file it names; `<arch>` is the database's architecture (`/etc/apk/arch`) | [V-doc] `apk-repositories(5)` of 3.0.5 and 3.0.12, `repoparser.c` | R-APK-002, R-APK-006 |
+| apk 2.14 fetches a package from `<url>/<A: of its index entry>/<name>-<version>.apk` | [V-doc] `apk_repo_format_real_url` of v2.14.14 `database.c` | R-APK-007 |
+| apk 3.0 fetches a package of a v2 index whose entries name one architecture from `<url>/<arch>/<name>-<version>.apk`, otherwise from `${arch}/${name}-${version}.apk` with the package's own architecture; a v3 index's `pkgname-spec` replaces either, relative to the line's URL (`v2`, `v3`) or to the index file's directory (`ndx`) | [V-doc] v3.0.12 `database.c` 931 to 940, 1544 to 1553, 1626 to 1643; [V-docker] a `Packages.adb` without `pkgname-spec` sent a `noarch` package to `<url>/noarch/` ("No such file or directory"), one with `aarch64/${name}-${version}.apk` installed it | R-APK-007, R-APK-008 |
+| Alpine's own v3.25 `main/x86_64` indexes: `APKINDEX.tar.gz` writes `A:x86_64` for all 6,101 entries; `Packages.adb` keeps `arch: noarch` for 2,765 of 6,118 packages and sets `pkgname-spec: x86_64/${name}-${version}.apk` | [V-live] | R-APK-007, R-APK-008 |
+| A v2 index is one or more signature gzip members, each a tar entry `.SIGN.<type>.<key file name>` without the end-of-archive blocks, followed by the index gzip member (a tar of `DESCRIPTION` and `APKINDEX`); the signature covers the bytes of that index gzip member; the types are `RSA` (SHA-1), `RSA256`, `RSA512` and `DSA`; the key is the file of exactly that name among the trusted keys | [V-doc] v2.14.14 `package.c`, v3.0.12 `extract_v2.c`; [V-live] v3.25's index | R-APK-007, R-APK-010 |
+| An RSA-4096 `.SIGN.RSA256.<name>` signature of an index is accepted by apk 2.14.13 and 3.0.12. Without the key apk 2.14.13 prints `WARNING: opening <url>: UNTRUSTED signature` and exits 0, ignoring the repository; apk 3.0.12 prints `ERROR: Refusing to use untrusted repository indexes: UNTRUSTED signature` and exits 99 | [V-docker] | R-APK-010, H-4024 |
+| Of several signatures (v2 members, v3 `SIG` blocks) the first one by a trusted key decides; the others are skipped | [V-doc] v2.14.14 `package.c` 581, v3.0.12 `extract_v2.c`, `adb.c` 172 to 175 | R-APK-012 |
+| A v3 index is an ADB file of the schema `indx` (description, packages, `pkgname-spec`), compressed (`ADBd`) or not (`ADB.`); its signature block v0 holds the hash algorithm (SHA-512), a key id and the signature over the schema, the block's header and the SHA-512 of the ADB block; the key id is the first 16 bytes of SHA-512 over the public key (PKCS#1 `RSAPublicKey` for RSA, the uncompressed point for EC); the key's file name plays no part | [V-doc] `apk-v3(5)`, v3.0.12 `adb.c`, `crypto_openssl.c`, v3.0.5 `crypto_mbedtls.c`; [V-live] the key ids of Alpine's (RSA 4096) and OpenWrt's (ECDSA P-256) indexes computed from their keys | R-APK-008, R-APK-010 |
+| An RSA-4096 v3 index signature made by `apk mkndx --sign-key` is accepted by apk 3.0.12 and by OpenWrt's `apk-mbedtls` 3.0.5, through a `v3` line and through an `ndx` line | [V-docker] | R-APK-008, R-APK-010 |
+| Keys are read from every file of `/etc/apk/keys` (and `/lib/apk/keys` in 3.0); a PEM `SubjectPublicKeyInfo` file is accepted | [V-doc] v3.0.12 `context.c` 157 to 162; [V-docker] | R-APK-011 |
+| A package fetched from a repository is checked against the identity its index names, not by its own signature; a package added by its file name (`apk add ./x.apk`) is checked against its own signature unless `--allow-untrusted` | [V-doc] v2.14.14 `database.c` 2951, `app_add.c` 176; v3.0.12 `database.c` 729, 3290 | R-APK-003, R-APK-024 |
+| A v2 `.apk` is three or more concatenated gzip members: the signature `.SIGN.<type>.<key>`, the control part (`.PKGINFO` of `key = value` lines and install scripts), the data part; `.PKGINFO`'s `datahash` is the SHA-256 of the compressed data member; the identity is the SHA-1 of the compressed control member, written `C:Q1<base64>`; the signature covers the compressed control member when `datahash` is present | [V-doc] `apk-v2(5)`, v3.0.12 `extract_v2.c`; [V-live] Alpine's `libjpeg-9f-r0.apk`: its identity equals its index's `C:`, its `datahash` the data member's SHA-256 | R-APK-003 |
+| A v3 `.apk` is an ADB file of the schema `pckg` with `DATA` blocks; its identity is the SHA-256 of its ADB block; OpenWrt's packages carry no signature | [V-doc] `apk-v3(5)`; [V-live] OpenWrt's `464xlat-13.apk`: its index hash equals its ADB block's SHA-256 | R-APK-004 |
+| apk 3.0.12 writes a v2 index entry's fields in the order `C P V A S I T U L o m t c k D p i` (apk 2.14.13 `apk index`: the same without `k`) | [V-doc] v3.0.12 `package.c` 840; [V-docker] | R-APK-007 |
+| Alpine's apk (libfetch) sends the first request without credentials; after a `401` it retries once with the URL's user information as Basic, else with `.netrc` (`NETRC`, else `$HOME/.netrc`, the line whose `machine` is the host without its port), else with `HTTP_AUTH` as the raw `Authorization`. Without any it prints `WARNING: updating <url>: HTTP 401: Unauthorized` and exits 1 | [V-doc] `libfetch/http.c` of v2.14.14, v3.0.5, v3.0.12; [V-docker] 2.14.13 and 3.0.12, `.netrc` with `machine <host>` for a URL on port 18765 | R-APK-020, R-APK-021 |
+| OpenWrt's apk 3.0.5 runs `wget -q -T <t> <url> -O -`, which is `uclient-fetch`: it reads no `.netrc` and no `HTTP_AUTH`, sends the URL's user information as Basic after a `401`, and fails with `ERROR: wget: exited with error 8`; apk prints the URL with the password masked (`u:*@`) | [V-doc] v3.0.5 `io_url_wget.c`, the meson option `url_backend`; [V-docker] | R-APK-020, R-APK-021, H-4020 |
+| BusyBox `wget` of Alpine 3.22 and 3.25 sends a `--header "Authorization: Basic $(printf %s '<user>:<token>' \| base64 -w0)"`, and the URL's user information, with the first request | [V-docker] | R-APK-021 |
+| OpenWrt 25.12.6 lists `ndx` lines ending in `packages.adb` in `/etc/apk/repositories.d/distfeeds.list`: `<base>/targets/<target>/<subtarget>/packages/packages.adb`, `<base>/packages/<arch>/<feed>/packages.adb` for `base`, `luci`, `packages`, `routing`, `telephony` and `video`, and the kernel modules' `targets/…/kmods/<version>/packages.adb`; its architecture is `aarch64_generic` on `armsr/armv8`; it trusts `/etc/apk/keys/openwrt-25.12.pem`, an ECDSA P-256 key; apk 3.0.5 also reads `v3` lines | [V-docker]; [V-doc] `include/feeds.mk`, `package/system/openwrt-keyring` of `openwrt-25.12` | R-APK-015, R-APK-021 |
+| OpenWrt's `packages.adb` lists unsigned v3 packages by SHA-256, names no `pkgname-spec`, and has a detached OpenPGP signature `packages.adb.asc` beside it, which apk does not read | [V-live] `releases/25.12.6/packages/<arch>/base/` | R-APK-015 |
+| `https://cdn.alpinelinux.org/` (the lines of the `alpine:3.25.1` image) and `https://dl-cdn.alpinelinux.org/alpine/` (the lines of the images 3.21 to 3.24) serve the same tree (`edge`, `latest-stable`, `v3.0` to `v3.25`); they send `ETag` and `Last-Modified` and no `Cache-Control`; `Packages.adb` exists for `v3.25` and `edge`, not for `v3.22` to `v3.24` | [V-live], [V-docker] | R-APK-015, R-APK-017 |
+| v3.25 `main/x86_64`: `APKINDEX.tar.gz` 538,946 bytes (its `APKINDEX` 2,415,947 bytes), `Packages.adb` 694,974 bytes | [V-live] | R-APK-015 |
+| Alpine 3.22 ships apk-tools 2.14.13, 3.23 and 3.24 apk-tools 3.0.9, 3.25 apk-tools 3.0.12; 3.22 to 3.25 are supported (3.21 ended 2026-11-01) | [V-docker], [V-live] endoflife.date | R-APK-020 |
+| On `master` after 3.0.12 the v2 index is deprecated and loading one prints a warning | [V-doc] `master` `apk-repositories(5)` | Q-APK-3 |
+| OSV's ecosystem `Alpine`: `Alpine/all.zip` of 10,347,128 bytes with 12,067 records `ALPINE-CVE-…`, every entry of the ecosystem `Alpine:v3.2` to `Alpine:v3.25` (none of `edge`), named by the source package (`pkg:apk/alpine/<name>?arch=source`), `ECOSYSTEM` ranges in apk versions; from Alpine's SecDB under CC-BY-SA 4.0; OSV has no ecosystem of OpenWrt | [V-live], osv.dev `docs/data.md` | R-APK-023 |
+| apk-tools is GPL-2.0-only | [V-doc] its `LICENSE` | Q-APK-13 |
+
+## The format
+
+### R-APK-001 · The apk format and its descriptor
+Priority: **P2** · Covers: PKG-APK-001
+
+Not built (package APK-2).
+
+The format `apk` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V], after `maven`). Its package
+is `internal/formats/apk`, its data port `internal/formatdata/apk` (Q-APK-1). Its descriptor:
+
+| Field | Value | Why |
+|---|---|---|
+| `name`, display name | `apk`, `Alpine (apk)` | the protocol's name, as `deb` is APT's; Alpine is the name its users look for, and OpenWrt's users know apk |
+| `classes` | `["local","remote","virtual"]` | PKG-APK-001 |
+| `protocolBasePath` | `/api/apk/{project}/{key}/` | the URL of a repository line (R-APK-002) |
+| `upstreamPresets` | `alpine`, the default; `openwrt` | R-APK-017, Q-APK-17 |
+| `probePath` | `latest-stable/main/x86_64/APKINDEX.tar.gz`; the preset `openwrt` its own | R-APK-017 |
+| `defaultMetadataTtlSeconds`, `defaultNotFoundTtlSeconds` | `600`, `300` | as Debian's indexes (Q-APK-18) |
+| `patternSubject`, `packageNames` | `name`, `true` | patterns, claims and rules act on the package name |
+| `priorityMembers`, `pinsAndClaims`, `ownershipDefault` | `true`, `true`, `enforce` | a local package name keeps remotes away from it (R-APK-019) |
+| `clients` | `apk` (Alpine) and `apk-openwrt` (OpenWrt) | R-APK-021 |
+| `PropertyPrefix` | `apk.` | `apk.name`, `apk.version`, `apk.arch`, `apk.path`, `apk.origin` on every package (R-APK-003, R-APK-022) |
+| `settingsSchema` | the member `apk`: a remote's `upstreamKeys` | R-APK-016 |
+| `MaxDocumentBytes` | 64 MiB | an upstream's `APKINDEX.tar.gz` or `Packages.adb` (R-APK-015) |
+| `VersionFetch` | `FetchAnyFile` | a version is one `.apk` per architecture directory |
+| `DownloadUnit` | `DownloadUnitVersion` | the `.apk` files of one version one caller fetches are one download |
+| `PassThrough` | `true` | a remote's packages are answered from the engine's answer (R-REPO-044) |
+| `Limits` | 1,000 entries, 64 MiB uncompressed, ratio 100:1, a manifest entry of 1 MiB | the control part of a v2 package and a v3 package's ADB block (R-APK-003, R-APK-004) |
+| Bastion facts | error shape `problem`; no route read with a body | Q-APK-14 |
+
+- The format implements `ItemsRestorer`, `RemovalLocker`, `RawDeployer`, `ScreenPublisher`, `VulnerabilityAdapter` with
+  `match.QualifiedAdapter` (R-APK-023), `Exposure`, and the signature adapter of R-SIG-022 (R-APK-024); on its remote adapter
+  `PrepareFill`, `FillInspector` and `Probes` (R-APK-015, R-APK-016).
+- `internal/archtest` keeps the platform free of the format: no package outside `internal/formats/apk`, `internal/formatdata/apk` and the
+  composition root names it ([imports.go](../../../internal/archtest/imports.go) [V]). The shared packages it adds to are the advisory keys
+  (R-APK-023: `keys_apk.go`, `store/apk.go`, `vuln_apk.sql`) and the signature scheme (R-APK-024: `scheme/apkrsa/`), each in files of its
+  own.
+
+Acceptance criteria:
+
+- Unit (`formats/all`): the descriptor registers; the kit runs over the format (`TestR_APK_001_R_APK_026_Conformance`).
+
+### R-APK-002 · The repository URL, the layout and the routes
+Priority: **P2** · Covers: PKG-APK-002
+
+Not built (package APK-2).
+
+A repository holds packages in **architecture directories**: `<path>/<arch>/`, where `<path>` is zero to six directories and `<arch>`
+the last directory (Q-APK-2). Alpine's mirrors use `<branch>/<repository>/<arch>/` (`v3.25/main/x86_64/`); OpenWrt's
+`releases/<version>/packages/<arch>/<feed>/` and `releases/<version>/targets/<target>/<subtarget>/packages/`. A directory name is 1 to 64
+characters of `[A-Za-z0-9._+-]`, starts with a letter or a digit and is not `.` or `..`; `-` as the first path segment is Quader's own
+(`-/keys/`, R-APK-011).
+
+The routes below `/api/apk/{project}/{key}/`, each matched by the route's own `Match` because a path has any number of directories
+([route.go](../../../internal/formats/route.go) [V]):
+
+| Route | Method | Answer |
+|---|---|---|
+| `apk.index.get` | `GET`, `HEAD` | `<path>/<arch>/APKINDEX.tar.gz`, `<path>/<arch>/Packages.adb`; on a remote and a virtual also any other `*.adb` and its `*.adb.asc` (OpenWrt's `packages.adb`, R-APK-015, R-APK-018) |
+| `apk.package.get` | `GET`, `HEAD` | `<path>/<arch>/<name>-<version>.apk` (`application/vnd.apk`, no transformation) |
+| `apk.package.put` | `PUT` | the upload of R-APK-013, on a local repository and through a virtual's deploy target |
+| `apk.keys.list` | `GET` | `-/keys/`: the names of the key files, one per line (`text/plain`) (R-APK-011) |
+| `apk.keys.get` | `GET`, `HEAD` | `-/keys/<keyfile>` (R-APK-011) |
+
+- `<repo>/<path>` is what a `v2` or `v3` line names, and apk appends `/<arch>/…` (Q-APK-2); `<repo>/<path>/<arch>/Packages.adb` is what an
+  `ndx` line names.
+- Every other path answers `404` `apk_not_found`. The protocol has no listing of directories; the screens list them (R-APK-022).
+
+Acceptance criteria:
+
+- Unit (`internal/formats/apk`, milliseconds): the routes match the paths of both layouts above, refuse `..`, an empty segment, a segment
+  of 65 characters and `-` as a directory; `-/keys/` reaches only the key routes.
+
+### R-APK-003 · What is read of a v2 package
+Priority: **P2** · Covers: PKG-APK-005
+
+Not built (package APK-1).
+
+A v2 `.apk` is read through the format's bounded reader (`untrusted`, R-ARCH-028) in one pass, without unpacking its data part:
+
+- **Members.** Gzip members in order: zero to eight signature members (each one tar entry `.SIGN.<type>.<key>` of at most 64 KiB, as apk
+  reads none larger [V-doc]), then the control member, then the data member. A member boundary is where a gzip member ends; a file
+  whose signature members follow its control member, or that has no control member, is refused (`apk_package_invalid`).
+- **The control member** is a tar of at most the descriptor's limits (1,000 entries, 64 MiB uncompressed, 100:1), holding `.PKGINFO` of
+  at most 1 MiB and the install scripts, which are kept and never run.
+- **`.PKGINFO`**: lines `key = value`, `#` comments. Read: `pkgname`, `pkgver`, `pkgdesc`, `url`, `builddate`, `packager`, `size`, `arch`,
+  `origin`, `commit`, `maintainer`, `license`, `depend` (each), `provides` (each), `install_if`, `replaces` (each), `provider_priority`,
+  `triggers`, `datahash`. `pkgname`, `pkgver`, `arch` and `datahash` are required (a package without `datahash` is apk-tools 1's and
+  refused). The name and version follow R-APK-005.
+- **The identity** is the SHA-1 of the control member's compressed bytes; the data member's SHA-256 must equal `datahash`
+  (`apk_package_invalid` otherwise). Both are computed while the bytes stream into the store.
+- **Kept** as the package's metadata (the data port's row, R-APK-013): directory, name, version, architecture, the format `v2`, the
+  identity, `datahash`, the size of the file and `size` (installed), description, URL, license, origin, maintainer, build time, commit,
+  dependencies, provides, install-if, replaces, provider priority, and each signature member's type and key name (R-APK-024).
+- **Properties** of every package: `apk.name`, `apk.version`, `apk.arch` (the directory's), `apk.path` (`<path>`), `apk.origin`
+  (PKG-APK-005).
+
+Acceptance criteria:
+
+- Unit (`internal/formats/apk/apkfile`, about 1 s with the fuzz corpus): Alpine's `libjpeg-9f-r0.apk` (1,268 bytes, committed) reads
+  `C:Q13VUldBUyZjwWS1gQKnAhPvkOhZg=`, its `datahash` checked, its signature member named; a package with a changed data byte, with its
+  signature after the control member, with a 65 KiB signature or a control tar of 1,001 entries is refused; a fuzz target over the reader.
+
+### R-APK-004 · What is read of a v3 package
+Priority: **P2** · Covers: PKG-APK-001
+
+Not built (package APK-1).
+
+A v3 `.apk` (OpenWrt's, and what `apk mkpkg` writes) is an ADB file of the schema `pckg`:
+
+- **The file** starts with `ADB.` (uncompressed) or `ADBd` (deflate) after which the blocks follow; `ADBc` (a compression named in the
+  file) is refused while no client Quader serves writes it (OpenWrt builds apk without zstd [V-doc]). Blocks: one `ADB`, zero to eight
+  `SIG`, then `DATA`; the reader checks each block's header and alignment and reads the `ADB` block whole, at most 64 MiB, and streams
+  the `DATA` blocks to the store.
+- **Read of the ADB block**: the package info (name, version, hashes, description, arch, license, origin, maintainer, url, repo-commit,
+  build-time, installed-size, file-size, provider-priority, depends, provides, replaces, install-if, recommends, layer, tags), never the
+  file list beyond its bounds.
+- **The identity** is the SHA-256 of the ADB block. A signature block of a package is recorded (its key id), not checked: OpenWrt's are
+  unsigned and apk checks the index's identity (R-APK-024).
+- Kept and the properties as R-APK-003, the format `v3`.
+
+Acceptance criteria:
+
+- Unit (`internal/formats/apk/adb`, about 1 s with the fuzz corpus): OpenWrt's `464xlat-13.apk` (4,751 bytes, committed) reads its
+  name, version and the SHA-256 its index names; a block that overruns the file, a second `ADB` block and an ADB block of 64 MiB + 1 are
+  refused; a fuzz target.
+
+### R-APK-005 · Names, versions and architectures
+Priority: **P2** · Covers: PKG-APK-001
+
+Not built (package APK-1).
+
+- **A name** is what `apk-package(5)` allows: 1 to 128 characters of `[A-Za-z0-9._+-]`, not starting with `-` or `.`. Names are compared as
+  written; apk's names are case-sensitive.
+- **A version** is apk's grammar: `<digits>{.<digits>}[<letter>]{_<suffix>[<digits>]}[~<hash>][-r<digits>]`, the suffixes `alpha`,
+  `beta`, `pre`, `rc` (before the release) and `cvs`, `svn`, `git`, `hg`, `p` (after it). A version outside it is refused
+  (`apk_package_invalid`).
+- **The order** of two versions is apk's, written from `apk-package(5)` and `apk-version(8)` (Q-APK-13) and held to apk's own answers by a
+  table test: `apk version -t` of apk-tools 3.0.12 over 200 pairs, run once in the official image and committed as the table.
+- **An architecture** of a package is its `arch`; `noarch` stands in any architecture directory (R-APK-013).
+
+Acceptance criteria:
+
+- Unit (`internal/formats/apk/version`, milliseconds): the 200 pairs; `1.0_rc1 < 1.0 < 1.0_p1 < 1.0a`, `1.0-r0 < 1.0-r1`, `9f-r0 < 9g-r0`.
+
+## Indexes and keys
+
+### R-APK-006 · The two indexes of an architecture directory
+Priority: **P2** · Covers: PKG-APK-003
+
+Not built (package APK-3).
+
+Every architecture directory of a local repository that holds a package has two indexes, built from one snapshot of its rows and published
+together (Q-APK-3):
+
+| File | Lists | Read by |
+|---|---|---|
+| `APKINDEX.tar.gz` | the v2 packages of the directory | a `v2` line and a plain line (the default of Alpine 3.22 to 3.25's own lines [V-docker]); apk 2.14 and 3.0 |
+| `Packages.adb` | every package of the directory, v2 and v3 | a `v3` line and an `ndx` line; apk 3.0, OpenWrt's apk |
+
+- Both are signed with the repository's key (R-APK-010); both list a package by its identity, so apk checks every package it fetches
+  against what the signed index names.
+- A directory whose last package is deleted keeps no index: its two files answer `404`.
+- The indexes are generated items (R-STOR-012): never scanned, never in the trash can, never counted against a quota, rebuilt on a reindex.
+
+Acceptance criteria:
+
+- Integration (`apklocal`, R-APK-009's case): after an upload of one v2 and one v3 package to `v3.25/main/x86_64/`, the v2 index lists the
+  v2 package and `Packages.adb` both, and both verify with the repository's public key in Go's `crypto/rsa`.
+
+### R-APK-007 · The v2 index `APKINDEX.tar.gz`
+Priority: **P2** · Covers: PKG-APK-003
+
+Not built (package APK-3).
+
+- **The index member** is a gzip of a tar of `DESCRIPTION` (the repository's description cut to 160 bytes, or `<p>/<r> <path>`) and
+  `APKINDEX`, with modification times 0 and owner `root`.
+- **An entry** per v2 package, sorted by name and then by apk's version order, the fields in apk 3.0.12's order, each line only when the
+  package has a value: `C:Q1<base64 identity>`, `P:` name, `V:` version, `A:` **the directory's architecture** (also for a `noarch`
+  package, as Alpine writes it, so apk 2.14 and 3.0 fetch it from the directory, R-APK-002), `S:` file size, `I:` installed size, `T:`
+  description, `U:` URL, `L:` license, `o:` origin, `m:` maintainer, `t:` build time, `c:` commit, `k:` provider priority, `D:` dependencies,
+  `p:` provides, `i:` install-if, each list space-separated; an empty line ends each entry.
+- **The signature member** ahead of it: a gzip member of one tar entry `.SIGN.RSA256.<keyfile>` (R-APK-011) holding the RSA PKCS#1 v1.5
+  signature over SHA-256 of the index member's bytes, the tar cut after the entry's data as `abuild-sign` cuts it; during a key rotation
+  one such member per signing key, the active key's first (R-APK-012).
+
+Acceptance criteria:
+
+- Unit (`internal/formats/apk/apkindex`, milliseconds): an index of two packages equals, entry for entry, what `apk index --rewrite-arch`
+  of apk-tools 2.14.13 writes for the same packages (a golden made once in the official image and committed with the command); the
+  signature verifies; a `noarch` package is written with the directory's architecture.
+- e2e (`apk`, R-APK-026 cases 1 and 3): apk 3.0.12 and 2.14.13 accept the index and install from it.
+
+### R-APK-008 · The v3 index `Packages.adb`
+Priority: **P2** · Covers: PKG-APK-003
+
+Not built (package APK-1 writes it, APK-3 builds it).
+
+- **An ADB file** of the schema `indx`, compressed (`ADBd`), with `description` as R-APK-007's, `packages` sorted by name and version, and
+  `pkgname-spec` `<arch>/${name}-${version}.apk`, where `<arch>` is the directory's architecture, as Alpine writes it (Q-APK-3): a `v3`
+  line resolves it against `<repo>/<path>`, which is the directory.
+- **A package's entry** is its package info as R-APK-004 reads it; a v2 package's `hashes` are its 20-byte identity, a v3 package's the 32
+  bytes of its ADB block's SHA-256, as Alpine's index lists them [V-live]. A package keeps its own `arch` (`noarch` stays `noarch`).
+- **The signature block** (v0): SHA-512, the key id of the repository's key (R-APK-010), the RSA PKCS#1 v1.5 signature over SHA-512 of the
+  schema, the block header and the SHA-512 of the ADB block; during a key rotation one block per signing key, the active key's first.
+- The writer serialises values as `apk-v3(5)` describes them, deduplicating nothing: an index apk reads need not be byte-equal to `apk
+  mkndx`'s.
+
+Acceptance criteria:
+
+- Unit (`internal/formats/apk/adb`, milliseconds): a written index read back by Quader's reader gives the same entries; an index of two
+  packages written by `apk mkndx --pkgname-spec` of apk-tools 3.0.12 with a test key (about 1 KiB, committed with the command that made it)
+  reads, and its signature verifies with Go's `crypto/rsa` over the message Quader computes.
+- e2e (`apk`, R-APK-026 cases 2 and 5): apk 3.0.12 through a `v3` line and OpenWrt's apk through a `v3` line accept it and install from it.
+
+### R-APK-009 · Index generation: the job, its delay, the recalculation
+Priority: **P2** · Covers: PKG-APK-004
+
+Not built (package APK-3, on the platform package of the RPM plan).
+
+The indexes are built by the platform's index job of signed operating-system repositories, which the RPM plan specifies after Debian's
+`deb-index` ([debian.md](debian.md) R-DEB-010): coalesced per repository, enqueued in the transaction of every upload, delete and key
+change, built from one snapshot of rows, published through the publication port (R-STOR-012) in one transaction, so a reader sees a
+directory's previous pair of indexes or its new pair, never one of each. What apk adds to it:
+
+- **The unit of a build** is an architecture directory: a change marks its directory, a key change every directory of the repository.
+- **No clock rule.** apk's indexes carry no date and their signatures no time, so a build needs none of Debian's `Date` rules; each
+  published file carries the build's time as its `modified_at`, which never goes backwards for a path (R-STOR-012), for apk's
+  `If-Modified-Since` [V-doc].
+- **A build never reads a package file**: everything it lists comes from the data port's rows.
+- **Delay bound**: from the answer of an upload to the commit of the generation that lists it, the platform's bound (Debian's, p99 at most
+  the delay setting + 5 s while Valkey is available).
+- **Recalculation** (PKG-APK-004): the platform's reindex (R-REPO-016) enqueues a full build of every directory without delay; its answer is
+  `202` and the state is the platform's index state.
+
+Acceptance criteria:
+
+- Integration (`apklocal`, about 3 s): an upload is listed by both indexes within the bound; a delete removes it; a reindex rebuilds a
+  directory whose generated items were removed; two uploads in one second yield one build.
+
+### R-APK-010 · The repository's signing key
+Priority: **P2** · Covers: PKG-APK-006, PKG-APK-008
+
+Not built (package APK-3, on the platform package of the RPM plan).
+
+Every local and virtual repository has its own key, generated when the repository is created; there is no installation-wide key store to
+pick from (Q-APK-4). The key's custody (where the private key lives, sealed with the stored-secret key ring, R-ARCH-021; the states next,
+active, retired; the API; the audit events; backup and restore) is the platform package's, which generalises Debian's
+([debian.md](debian.md) R-DEB-015) and Terraform's per-repository keys. What apk asks of it:
+
+| Topic | apk's need |
+|---|---|
+| Key type | RSA, 4096 bits, generated; PKCS#1 v1.5 signatures. Not OpenPGP: apk reads raw keys [V-doc] |
+| Import | a PEM private key in PKCS#1 (`BEGIN RSA PRIVATE KEY`, what `abuild-keygen` and `openssl genrsa -traditional` write) or PKCS#8 (`BEGIN PRIVATE KEY`, also encrypted, its passphrase used once and not kept); RSA of 2048 to 8192 bits; anything else answers 422 `invalid_value` |
+| Key id | the first 16 bytes of SHA-512 over the PKCS#1 `RSAPublicKey` DER: the v3 signature block's key id (R-APK-008) |
+| Signatures | `.SIGN.RSA256.<keyfile>` over SHA-256 (R-APK-007); the v3 signature block over SHA-512 (R-APK-008) |
+| The file name | `<keyfile>` of R-APK-011 |
+| Rotation | both indexes co-signed by the active and the next key (R-APK-012) |
+
+- **Not offered** (PKG-APK-008): a key kept in an external secret manager (the stored-secret key ring is Quader's one custody of private
+  keys, R-ARCH-021), a key shared by several repositories, and an unsigned repository (PKG-APK-010).
+
+Acceptance criteria:
+
+- Unit (`internal/formats/apk`, about 2 s with the key generation): a generated key signs an index that verifies; an imported PKCS#1 key, an
+  encrypted PKCS#8 key and a 2,048-bit key are taken; a DSA key, an EC key and a 1,024-bit RSA key answer 422; the key id equals the one
+  `apk adbdump` printed for the same key's signature (committed).
+
+### R-APK-011 · The public key file
+Priority: **P2** · Covers: PKG-APK-009
+
+Not built (package APK-3).
+
+- **The name** is `<repository key>-<the first 8 hex digits of the key id>.rsa.pub` (`alpine-local-1a2b3c4d.rsa.pub`), at most 81
+  characters, so the signature entry `.SIGN.RSA256.<keyfile>` stays within a tar name of 100 bytes (Q-APK-5). apk finds a v2 index's key
+  by this name in `/etc/apk/keys/` [V-doc]; the name also tells a reader of that directory which repository the file trusts.
+- `GET <repo>/-/keys/` answers the names of the repository's signing keys, the active one first and the next one during a rotation, one per
+  line; `GET <repo>/-/keys/<keyfile>` answers the public key as PEM `SubjectPublicKeyInfo` (`application/x-pem-file`) with
+  `Content-Disposition: attachment; filename="<keyfile>"` and its SHA-256 as `ETag`.
+- A remote repository serves no keys (`404` `apk_no_keys`): its client trusts the upstream's keys, which Alpine's and OpenWrt's images
+  already hold [V-docker] (R-APK-021).
+- Permission: `read` without package restriction; anonymous where the repository allows anonymous reads.
+
+Acceptance criteria:
+
+- Integration (`apklocal`, in R-APK-009's case): the listed file's key verifies both indexes; a caller without `read` gets the platform's
+  `401` or `404`.
+
+### R-APK-012 · Key rotation: co-signed indexes
+Priority: **P2** · Covers: PKG-APK-006
+
+Not built (package APK-3).
+
+apk has no channel through which a repository could hand clients a new key, so a new key reaches a client only when its file is copied
+into `/etc/apk/keys/` (as for Debian, [debian.md](debian.md) R-DEB-017). The platform's rotation (create the next key, distribute, promote)
+applies, with apk's means:
+
+- While a next key exists, every index carries two signatures: two `.SIGN.RSA256.*` members and two signature blocks, the active key's
+  first. apk takes the first signature whose key it trusts [V-doc], so a client with the old file, one with the new file and one with both
+  accept every index.
+- `-/keys/` lists both files; the setup's key command fetches every listed file (R-APK-021).
+- After the promotion the old key stops signing; a client that never installed the new file fails `apk update` (apk 3.0) or ignores the
+  repository with a warning (apk 2.14, H-4024). Quader cannot tell which clients installed the new file (H-4023).
+
+Acceptance criteria:
+
+- Unit (`internal/formats/apk`, milliseconds): an index co-signed by keys A and B verifies with A alone and with B alone, in the v2 and the
+  v3 form.
+
+## The local class
+
+### R-APK-013 · Publishing a package
+Priority: **P2** · Covers: PKG-APK-012
+
+Not built (package APK-2).
+
+`PUT <repo>/<path>/<arch>/<name>-<version>.apk` with the file as the body (`curl -T`), with the platform's `deploy` on the path:
+
+- The file is read as R-APK-003 or R-APK-004 while it streams into the store; the format is told by its first bytes (gzip or `ADB`).
+- **The file name** must be `<name>-<version>.apk` of the package (`apk_name_mismatch`, 422).
+- **The architecture**: the package's `arch` equals `<arch>`, or is `noarch` (`apk_arch_mismatch`, 422). A `noarch` package is published to
+  each architecture directory a client reads it from, as Alpine's builders place it.
+- **A version once** (Q-APK-10): a second upload of the same name and version to the same directory answers `200` without a change when
+  the file's SHA-256 is the stored one, else `409` `apk_package_exists`. Another directory is another package file.
+- The answer is `201` with the package's metadata; the indexes list it within R-APK-009's bound.
+- Through a virtual repository the upload goes to its deploy target (R-REPO-023).
+
+Acceptance criteria:
+
+- Integration (`apklocal`, about 3 s, packages of 300 to 1,300 bytes built in the test and Alpine's committed `libjpeg-9f-r0.apk`): the
+  answers above; the metadata row and the properties; a package whose `datahash` does not match is refused and nothing is stored.
+
+### R-APK-014 · Deleting a package
+Priority: **P2** · Covers: PKG-APK-012
+
+Not built (package APK-2).
+
+- A package file is deleted by the platform's delete of an item or a version (R-STOR-022): it goes to the trash can, its row leaves the
+  indexes in the next build, and a restore lists it again. A version's delete takes its file from every directory.
+- A deleted package's name and version may be published again with any bytes: apk checks each package against the index that lists it,
+  and a client that cached the old index fails on the new bytes until its next `apk update` (Q-APK-10).
+
+Acceptance criteria:
+
+- Integration (`apklocal`, in R-APK-013's case): delete, the indexes without the package, restore, the indexes with it.
+
+## The remote class
+
+### R-APK-015 · A remote passes Alpine's and OpenWrt's trees through
+Priority: **P2** · Covers: PKG-APK-011
+
+Not built (package APK-4; OpenWrt's paths APK-9).
+
+- `remote.url` is the root of a tree: `https://cdn.alpinelinux.org/`, `https://downloads.openwrt.org/` (R-APK-017). Every path below it is
+  requested at the same path upstream.
+- **Indexes** (`APKINDEX.tar.gz`, `Packages.adb`, OpenWrt's `packages.adb`) are metadata documents with the remote's period, **passed
+  through byte for byte**: Quader never re-signs a remote's file, and its client trusts the upstream's keys. Before one is stored
+  (`PrepareFill`): at most `MaxDocumentBytes`; it parses (R-APK-007's and R-APK-008's readers, 256 MiB uncompressed at most, 100:1); and a
+  signature verifies with `apk.upstreamKeys` (R-APK-016). A refused index answers `502` `apk_upstream_signature_invalid` and the stored copy,
+  if any, keeps being served until it expires.
+- **OpenWrt's detached `packages.adb.asc`** is passed through as a document beside its index; Quader does not check it (apk does not read
+  it [V-docker]).
+- **Packages** are content: stored only when the identity of the bytes equals the one the stored index of the directory names for that
+  file name (`FillInspector`; `502` `apk_identity_mismatch` otherwise, nothing stored); a package no stored index names is fetched, checked
+  against the index fetched first, or refused. A client that asks for a package before its index therefore triggers the index's fill.
+  A v2 package's identity is a SHA-1, as apk's own check is (H-4025).
+- What the remote parses of an index is kept as rows (name, version, identity per directory) for the check, the screens and the advisories;
+  the cache cleanup takes them with the index's last stored copy (R-STOR-045).
+
+Acceptance criteria:
+
+- Integration (`apkremote`, about 6 s, the stub `test/apkstub` serving a tree of two directories, three packages of a few hundred bytes and
+  indexes signed with a test key, every request counted): an index fetched once in the period; a package checked and stored; a package
+  whose bytes differ from the index's identity refused with nothing stored; an index signed by another key refused; OpenWrt's layout of
+  `packages/<arch>/<feed>/packages.adb` passed through (APK-9).
+
+### R-APK-016 · Remote: the upstream keys
+Priority: **P2** · Covers: PKG-APK-011
+
+Not built (package APK-4).
+
+- **`apk.upstreamKeys`** holds the upstream's public keys, PEM (`SubjectPublicKeyInfo` or PKCS#1 `RSA PUBLIC KEY`), 1 to 32 keys and at most
+  256 KiB, **required** for a remote (Q-APK-8): RSA of 2048 bits or more, or ECDSA P-256 or P-384; a block that does not parse or holds a
+  private key answers 422 `invalid_value` with the reason. The presets carry them (R-APK-017), so a remote created from a preset's URL asks
+  for nothing.
+- **An index is stored only when a signature verifies** with a key of the set: a v2 index's `.SIGN.RSA*.<name>` member by trying each RSA
+  key of the set (the name is a hint, a pasted key has none); a v3 index's signature block by its key id. `RSA` (SHA-1) signatures are
+  accepted, as Alpine signs with them [V-live]; `DSA` is not (H-4027).
+- **A change of the keys** expires every stored index of the remote, so the next request fetches and verifies again.
+- The repository document lists the keys read-only, each with its key id, its algorithm and its size; the key id is a detail
+  (R-UI-283).
+
+Acceptance criteria:
+
+- Unit (`internal/formats/apk`, milliseconds): the checks on save, one valid and one invalid sample each.
+- Integration (`apkremote`, in R-APK-015's case): a key change expires the stored indexes.
+
+### R-APK-017 · Remote: presets, the connection test, the probe, the mirror
+Priority: **P2** · Covers: PKG-APK-011
+
+Not built (package APK-4; the preset `openwrt` APK-9).
+
+- **Presets** (R-REPO-062, Q-APK-17), each carrying `apk.upstreamKeys`:
+
+  | `id` | Display name | `url` | Keys | Probe |
+  |---|---|---|---|---|
+  | `alpine` (default) | Alpine Linux | `https://cdn.alpinelinux.org/` | the 18 `*.rsa.pub` of `/usr/share/apk/keys` of `alpine:3.25.1` [V-docker] | the format's |
+  | `openwrt` | OpenWrt | `https://downloads.openwrt.org/` | `openwrt-25.12.pem` and `openwrt-snapshots.pem` of OpenWrt's keyring at `f0670054` [V-live] | `releases/25.12.6/packages/x86_64/base/packages.adb` [I] |
+
+  A key change of either distribution is a release of Quader, as Debian's archive keys are (Q-REPO-379; H-4026); the test pins every key
+  id.
+- **The connection test** (R-UI-288) names its stages: the connection, TLS, the answer of the probe path, then **the index's signature**:
+  the probe index parses and a key of the form's `apk.upstreamKeys` verifies it ("Signed by a key of the upstream keys"), or the stage
+  fails naming the key the index names.
+- **The probe** of a remote (R-REPO-065) is a `HEAD` of a package file.
+- **Mirror** (R-REPO-050 to R-REPO-052): a mirror lists the packages of the indexes below its include patterns; a mirror of a preset's URL
+  without include patterns and without `maxBytes` answers 422 `mirror_unbounded` (Alpine's `v3.25/main/x86_64` alone lists 6,118
+  packages).
+
+Acceptance criteria:
+
+- Unit (`internal/formats/apk`, milliseconds): every preset key parses and its key id is pinned.
+- Integration (`apkremote`): the connection test's stages against the stub, with the right and with a wrong key.
+
+## The virtual class
+
+### R-APK-018 · Virtual: merged and re-signed indexes
+Priority: **P2** · Covers: PKG-APK-007
+
+Not built (package APK-5).
+
+A virtual repository has its own key (R-APK-010) and serves, for a requested index path, the merge of the files its members hold **at the
+same path** (Q-APK-9):
+
+- **Members**: a local member contributes its generated index of the path; a remote member its stored (verified, R-APK-016) index of the
+  path, fetched within its period; a member that has no file at the path contributes nothing. A member the caller may not read
+  contributes nothing (R-AUTHZ-009).
+- **The merge** keeps every entry of the first member (priority order) for a name and version and drops the same name and version of later
+  members; the merged `Packages.adb` takes the first member's `pkgname-spec` and drops, and counts in the log, entries of a member whose
+  `pkgname-spec` differs. OpenWrt's `packages.adb` merges the same way with no `pkgname-spec`.
+- **Signed** with the virtual's key, as R-APK-007 and R-APK-008; member keys are ignored (PKG-APK-007). A path that one member alone
+  holds is that member's file re-signed: the index member (v2) or the ADB block (v3) byte for byte, with the virtual's signature.
+- **When it is built** is the platform's (the RPM plan): the merge of a path is kept as a generated item keyed by the identities of its
+  inputs and rebuilt when one changes, within the members' periods and the platform's bound.
+
+Acceptance criteria:
+
+- Integration (`apkvirtual`, about 4 s, a local and a remote of the stub): both indexes of `v3.25/main/x86_64` list the local's and the
+  remote's packages, verify with the virtual's key and not with a member's; the same name and version in both members is listed once, from
+  the first; a remote path the local lacks is served re-signed.
+
+### R-APK-019 · Virtual: packages, claims and the deploy target
+Priority: **P2** · Covers: PKG-APK-007
+
+Not built (package APK-5).
+
+- **A package** `<path>/<arch>/<file>` is served from the member whose entry the merged index kept, so its identity is the one the client
+  checks. A package no merged entry names answers `404`.
+- **Claims** (R-REPO-023): a local member's package name keeps every remote member's packages of that name out of the merge, so an
+  upstream cannot shadow an internal package by a higher version (the dependency-confusion rule).
+- **Uploads** go to the deploy target (R-REPO-023), as R-APK-013.
+
+Acceptance criteria:
+
+- Integration (`apkvirtual`, in R-APK-018's case): a remote's higher version of a claimed local name is not listed.
+
+## Clients and screens
+
+### R-APK-020 · The clients
+Priority: **P2** · Covers: PKG-APK-001
+
+Not built (package APK-10).
+
+| Client | apk-tools | Indexes | Credentials | Tested |
+|---|---|---|---|---|
+| Alpine 3.25 | 3.0.12 | `APKINDEX.tar.gz` (plain and `v2` lines), `Packages.adb` (`v3` lines) | `.netrc` after a `401` | e2e cases 1, 2, 4 |
+| Alpine 3.23, 3.24 | 3.0.9 | as 3.25 | as 3.25 | not separately: the same code paths as 3.0.12 [I] |
+| Alpine 3.22 | 2.14.13 | `APKINDEX.tar.gz` | `.netrc` after a `401` | e2e case 3 |
+| OpenWrt 25.12 | 3.0.5 (`apk-mbedtls`) | `Packages.adb` (`v3` lines), `packages.adb` (`ndx` lines) | the URL's user information | e2e case 5 (APK-9) |
+
+- The catalogue's Alpine 3.9.6 and apk-tools 2.10.3 (PKG-APK-001) are out of support; Quader serves the releases that are supported.
+- apk prints no body of an error, only the status (`HTTP 401: Unauthorized`) or wget's exit code (Q-APK-14).
+
+### R-APK-021 · Setup snippets and guide
+Priority: **P2** · Covers: PKG-APK-013
+
+Not built (package APK-8; OpenWrt's snippet APK-9).
+
+The setup of a repository (R-API-030) offers two clients (Q-APK-6). Every snippet is run as root, names the repository's real paths (the
+`<path>` directories it holds; `v3.25/main` for an empty one) and its current `<keyfile>`s:
+
+- **Alpine** (`apk`):
+
+  ```sh
+  printf 'machine quader.example.com login <user> password <token>\n' >> /root/.netrc && chmod 600 /root/.netrc
+  for k in $(wget -qO- --header "Authorization: Basic $(printf '%s' '<user>:<token>' | base64 -w0)" <repo>/-/keys/); do
+    wget -q --header "Authorization: Basic $(printf '%s' '<user>:<token>' | base64 -w0)" -O "/etc/apk/keys/$k" "<repo>/-/keys/$k"
+  done
+  echo "<repo>/v$(cut -d. -f1,2 /etc/alpine-release)/main" >> /etc/apk/repositories
+  apk update
+  ```
+
+  The key loop is left out for a remote (R-APK-011). For a remote or a virtual over Alpine's mirror the repository lines are rewritten
+  instead of added: `sed -i 's#https://cdn.alpinelinux.org/#<repo>/#; s#https://dl-cdn.alpinelinux.org/alpine/#<repo>/#' /etc/apk/repositories`.
+  The token stays out of `/etc/apk/repositories`, which every user may read.
+- **OpenWrt** (`apk-openwrt`): OpenWrt's apk reads no `.netrc`, so the token stands in the URL of a file only root reads:
+
+  ```sh
+  wget -O /etc/apk/keys/<keyfile> 'https://<user>:<token>@quader.example.com/api/apk/<p>/<r>/-/keys/<keyfile>'
+  echo 'v3 https://<user>:<token>@quader.example.com/api/apk/<p>/<r>/<path>' > /etc/apk/repositories.d/quader.list
+  chmod 600 /etc/apk/repositories.d/quader.list
+  apk update
+  ```
+
+  For a remote or a virtual over OpenWrt's downloads: `sed -i 's#https://downloads.openwrt.org/#https://<user>:<token>@quader.example.com/api/apk/<p>/<r>/#' /etc/apk/repositories.d/distfeeds.list`
+  and `chmod 600` of that file (H-4020).
+- **Publish**: `curl -u <user>:<token> -T <name>-<version>.apk <repo>/<path>/<arch>/<name>-<version>.apk`.
+- A repository that allows anonymous reads gets the snippets without credentials.
+- **The guide** says why the key is needed, what apk 2.14 does without it (H-4024), how a rotation reaches the clients (R-APK-012), and
+  why a virtual over a local and a remote is the recommended source.
+
+Acceptance criteria:
+
+- Unit (`internal/formats/apk`, milliseconds): the snippets of every class and client, with and without anonymous reads; the snippet IDs in
+  the UI's fixture (R-API-030).
+- e2e (`apk`, every case): the cases run these snippets as the setup renders them.
+
+### R-APK-022 · The screens of an apk repository
+Priority: **P2** · Covers: PKG-APK-005
+
+Not built (package APK-8).
+
+By the owner's "simple by default" (R-UI-067):
+
+- **New Alpine repository** offers local, remote and virtual. The local's plain path is the key and the visibility; its key is generated
+  and stands in the details. The remote's is the key, **Upstream URL** (`https://cdn.alpinelinux.org/` in the field; **Alpine Linux** and
+  **OpenWrt** as one-click choices), **Authentication** at None and **Test connection**; the upstream keys come with the preset and stand
+  behind the advanced settings. The virtual's is the key, **Members** and **Deploy target**.
+- **The repository's tree** lists the architecture directories with their package counts, and the state of their indexes (the platform's
+  index state).
+- **A package version** shows the name, the version, the architecture directories that hold it, **Origin**, **License**, **Depends**,
+  **Provides**, the sizes, the maintainer, the URL and the build time; its identity, `datahash`, commit and SHA-256 stand in the details with
+  a copy action (R-UI-283).
+- **The signing key** in the repository's details: its file name and creation, **Download key**, and the platform's rotation actions; the
+  key id in the details.
+- **Search** (PKG-APK-005) by the properties of R-APK-003.
+- Rendered before landing in both schemes, wide and narrow (hard rule 11): the three creation flows, a local's tree with two architecture
+  directories, a version with ten dependencies, the setup of each client, the key's details.
+
+## Scanning, signatures and the Bastion
+
+### R-APK-023 · Advisories from OSV's `Alpine`
+Priority: **P2** · Covers: quader-only
+
+Not built (package APK-6).
+
+- **The adapter** (`VulnerabilityAdapter`, R-VULN-009): `Ecosystem` is `Alpine`; names are compared as written; versions are normalised and
+  ordered by R-APK-005. Through `match.QualifiedAdapter` an entry's ecosystem and name `Alpine:v3.25`, `proftpd` become the key
+  `v3.25/proftpd`; an entry of the plain `Alpine` is refused and counted in `unevaluable` (Q-APK-11).
+- **A stored package** is matched under the key `<branch>/<origin>` and its version, where `<branch>` is the first directory of its path of
+  the form `v<major>.<minor>` (`v3.25/main/x86_64/` gives `v3.25`) and `<origin>` its origin, else its name. A package whose path names no
+  such branch (`edge`, `latest-stable`, OpenWrt's trees, a local layout of its own) is not matched and says so (`no_release`, R-VULN-039;
+  H-4021, H-4022).
+- **The keys** are a second implementation beside Debian's in `internal/vuln/evaluate` (`AlpineKeys`), wired by the ecosystem's name as
+  Debian's is ([wire_vuln_eval.go](../../../internal/app/wire_vuln_eval.go) [V]).
+- **The source** of the records is named "Alpine SecDB via osv.dev, CC-BY-SA 4.0" with the record's link
+  ([source.go](../../../internal/vuln/advisory/source.go) [V] gains the ecosystem's case).
+- **The default ecosystems** gain `Alpine` (`Alpine/all.zip`, about 10 MB per full sync [V-live]), and
+  `vulnerabilities.matching.public_upstreams` gains `apk: [cdn.alpinelinux.org, dl-cdn.alpinelinux.org]`
+  ([vulnerabilities.go](../../../internal/config/vulnerabilities.go) [V]).
+
+Acceptance criteria:
+
+- Unit (`internal/formats/apk`, `internal/vuln/evaluate`, milliseconds): R-VULN-009's table of events in apk versions; the key of every
+  path shape above; the record `ALPINE-CVE-2026-143862` (committed) matches `proftpd 1.3.9f-r0` in `v3.25/main/x86_64/` and not
+  `1.3.9g-r0`, nor any version in `edge/main/x86_64/`.
+- Integration (`apklocal`, about 1 s): a package published to `v3.25/main/x86_64/` is evaluated against a seeded record.
+
+### R-APK-024 · Signatures: a v2 package's signature, the indexes' keys, the gate
+Priority: **P2** · Covers: quader-only
+
+Not built (package APK-7).
+
+- **Declared** (R-SIG-002): a v2 package's signature member `.SIGN.RSA*.<key>`, scheme `apk-rsa`, role `publisher`, subject the `.apk`. A v3
+  package's signature block is recorded and shown as **Scheme not supported**; OpenWrt's packages carry none.
+- **The integrity check** (R-SIG-006, Q-APK-12): the RSA PKCS#1 v1.5 signature verifies, over the hash its type names (`RSA` SHA-1,
+  `RSA256`, `RSA512`), the control member's compressed bytes with a key of a `public-key` anchor, and the control member's `datahash` equals
+  the data member's SHA-256 (R-APK-003); `DSA` reads **Scheme not supported**. The key name in the member is a hint; every RSA key of the
+  anchors in scope is tried. The committed digest is the hash of the control member (R-SIG-006's keyless rule).
+- **Shipped anchor** `alpine-keys` (`public-key`, R-SIG-017): the 18 keys of the preset `alpine` (R-APK-017), from the same leaf, so
+  Alpine's packages read **Verified · public**.
+- **Quader's own index signatures** are not checked by Quader (as Debian's, Q-SIG-31): the details of a package of a local or virtual
+  repository say "apk checks the signature of this repository's index, which names the package's identity".
+- **The signature gate** (R-SIG-061, R-SIG-063): a `.apk` is `GateArtifact`; the indexes are generated items and pass (a remote's are
+  `GateNone`). A v2 package with a passing signature passes; OpenWrt's packages carry none and are refused under the gate, which the
+  gate's preview shows (R-SIG-072).
+- **Receipt attestations** (R-SIG-044): every `.apk`, never an index.
+
+Acceptance criteria:
+
+- Unit (`internal/signatures/scheme/apkrsa`, milliseconds): `libjpeg-9f-r0.apk` verifies with Alpine's key `6165ee59` and not with
+  another; a changed data byte fails `datahash`.
+- Integration (area `signatures`, about 1 s): an uploaded `libjpeg-9f-r0.apk` reads **Verified · public** under the shipped anchor.
+
+### R-APK-025 · Exposure, cleanup, quotas, malware, the Bastion
+Priority: **P2** · Covers: quader-only
+
+Not built (packages APK-2, APK-6).
+
+- **Exposure** (R-EP-018): packages on an endpoint with rules by name, version and a range of apk's order, as Go's (go.md R-GO-021).
+- **Cleanup and quotas**: the platform's, on `.apk` files; generated indexes are never counted or cleaned.
+- **Malware** (R-MAL-013, R-MAL-016): every `.apk` is scanned; the indexes are generated items and never asked about.
+- **The Bastion**: the error shape `problem`; every read route is a read of the read flow; `PUT` is a write.
+
+Acceptance criteria:
+
+- Unit (`internal/formats/apk`): the exposure rules over apk versions; the kit's Bastion checks.
+
+## Tests
+
+### R-APK-026 · Test suites and their cost
+Priority: **P2** · Covers: quader-only
+
+Not built (packages APK-1 to APK-10).
+
+By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), each behaviour once, at the cheapest tier that shows it:
+
+| Tier | Cases | Data | Seconds [I] |
+|---|---|---|---|
+| Unit and kit | the readers and writers, the version order, the key checks, the snippets, the adapter, the scheme; the kit's checks; fuzz targets in the nightly's fuzz job | two real packages (1,268 and 4,751 bytes), goldens of apk-tools of at most 4 KiB each, keys of 2,048 bits generated once per test binary | about 6 |
+| Integration `apklocal` | R-APK-006, R-APK-009, R-APK-011, R-APK-013, R-APK-014, R-APK-023 | packages of 300 to 1,300 bytes built in the test | about 8 |
+| Integration `apkremote` | R-APK-015 to R-APK-017 | the counting stub `test/apkstub`: two directories, three packages, indexes signed with a test key | about 8 |
+| Integration `apkvirtual` | R-APK-018, R-APK-019 | the same | about 4 |
+| e2e `e2e (apk)` | five cases, one per thing a client does differently (Q-APK-15) | the stub's packages; three client images of 8.5 to 11.4 MB [V-docker] | the step about 60 s; the leg about 9 runner-minutes |
+
+- **The e2e cases**, each through the setup snippets of R-APK-021 against a virtual over a local (one published package) and a remote of
+  the stub: (1) Alpine 3.25, plain lines: `apk add` of the local's and the remote's package from `APKINDEX.tar.gz`, `.netrc` after the
+  `401`; (2) Alpine 3.25, a `v3` line: the same from `Packages.adb`; (3) Alpine 3.22 (apk 2.14.13), plain lines: `apk add`; (4) Alpine
+  3.25 without the `.netrc`: `apk update` fails with `HTTP 401: Unauthorized`; (5) OpenWrt 25.12.6 (APK-9): a `v3` line with the token
+  in the URL, `apk add` of an unsigned v3 package from the local.
+- The client pods run as root in a namespace of their own at the Pod Security level `baseline`, as Debian's (`deploy/dev/apt-clients.yaml`
+  [V]); the images are the official ones pinned by digest with the dev CA appended to `/etc/ssl/certs/ca-certificates.crt` at start [I].
+- The set is `apk`; it runs on a push only when the format's own files change (`format_paths` in `.github/scripts/e2e-legs.sh`: the word
+  `apk` matches no tracked file below `internal/` and `cmd/` today [V]) and in the nightly as `format-apk`.
+
+## Changes to other pages
+
+Made in this change: the presets' rows in R-REPO-062's table ([repositories-and-proxy.md](../repositories-and-proxy.md)); R-SIG-002's row
+([signatures.md](../signatures.md)); the ecosystem `Alpine` in R-VULN-003's sources ([vulnerability-scanning.md](../vulnerability-scanning.md));
+the page's rows in [spec/README.md](../README.md). Made by the packages that build it: R-ARCH-003's tree and R-API-079's row (APK-2);
+R-MAL-016's row, R-REPO-065's probe row, R-REPO-066's preset repositories and R-OPS-049's row (APK-2, APK-4); R-SIG-006's scheme `apk-rsa`,
+R-SIG-017's anchor `alpine-keys`, R-SIG-044's and R-SIG-063's rows (APK-7); R-VULN-009's Alpine paragraph, the default ecosystems and
+`public_upstreams` (APK-6); the platform's key and index requirements, which the RPM plan writes, name apk's needs of R-APK-010 and
+R-APK-018.
+
+## Deferred
+
+| Catalog ID | Priority | Note |
+|---|---|---|
+| PKG-APK-010 | P2 | Not offered: every local and virtual repository signs its indexes (Q-APK-4), so no client needs `--allow-untrusted` for Quader. |
+| PKG-APK-014 | P2 | Not offered: no tool of Quader's own wraps apk. The setup's snippets configure apk (R-APK-021), `curl -T` publishes (R-APK-013). |
+
+## Security notes
+
+- **apk trusts the index, the index names the package.** A client installs only what a signed index names by identity (R-APK-006); a
+  remote stores a package only when its identity equals the verified upstream index's (R-APK-015), so a tampering upstream or path is
+  refused before a byte is stored.
+- **Quader signs only what it verified.** A virtual signs a remote member's entries with its own key; a remote stores an index only when an
+  upstream key verifies it, and `apk.upstreamKeys` is required (Q-APK-8), so Quader's signature never covers an index nobody verified.
+- **Dependency confusion.** A local name claimed keeps remote members' packages of that name out of a virtual's index (R-APK-019).
+- **Credentials stay out of world-readable files** on Alpine (`.netrc`, mode 0600, R-APK-021). On OpenWrt the token stands in a file
+  only root reads (H-4020).
+- **Untrusted input.** Packages and upstream indexes are read with bounds on members, entries, sizes and ratios (R-APK-003, R-APK-004,
+  R-APK-015); install scripts are kept, never run.
+
+## Decisions
+
+Each question below was decided by the development agent from the listed options; the choices stand until the owner objects. Q-APK-16
+is asked of the owner in [apk-plan.md](../../projektplan/plans/apk-plan.md#questions-for-the-owner).
+
+### Q-APK-1 · One format `apk` for Alpine and OpenWrt
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: OpenWrt 25.12 reads apk indexes and packages with apk-tools 3.0.5 [V-docker]; the word `alpine` matches two test files of the
+image scanner below `internal/` and the word `apk` none [V].
+
+| Option | For | Against |
+|---|---|---|
+| (a) ID `apk`, display name `Alpine (apk)`, titles "New Alpine repository", OpenWrt a client and a preset of it (chosen) | One engine for one protocol; the leg's word matches only the format's files | "apk" also names Android's packages; the display name says which |
+| (b) ID `alpine`, OpenWrt inside it | The name users search for | OpenWrt users look for neither; the word matches the image scanner's test data |
+| (c) Two formats `alpine` and `openwrt` | Each named for its users | The same readers, writers, keys and classes twice; a virtual cannot merge across them |
+
+**Choice:** (a). **Applied in the spec:** R-APK-001, R-APK-020, R-APK-026.
+
+### Q-APK-2 · A free path that ends in an architecture directory
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: apk 2.14 fetches from `<url>/<A:>/…` and apk 3.0 from `<url>/<arch>/…` or the index's `pkgname-spec` [V-doc]; Alpine's tree is
+`<branch>/<repository>/<arch>/`, OpenWrt's deeper and different [V-live].
+
+| Option | For | Against |
+|---|---|---|
+| (a) `<path>/<arch>/` with zero to six free directories (chosen) | Both distributions' trees; a team's own layout; the catalogue's three coordinates as the usual case | The branch is a convention, not a field (R-APK-023 reads it from the path) |
+| (b) Exactly `<branch>/<repository>/<arch>/` (PKG-APK-002) | A branch for every package | OpenWrt's trees do not fit; a remote could not pass them through |
+| (c) A flat repository, the architecture from each package | Nothing to lay out | No client reads it: every line appends `<arch>` |
+
+**Choice:** (a). **Applied in the spec:** R-APK-002, R-APK-013.
+
+### Q-APK-3 · Both indexes in every architecture directory, from one generation
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: Alpine 3.22's apk 2.14 reads only `APKINDEX.tar.gz`; Alpine's own lines are plain, so `v2`; OpenWrt's apk reads `Packages.adb`
+alone in practice; apk's `master` deprecates the v2 index [V-doc, V-docker].
+
+| Option | For | Against |
+|---|---|---|
+| (a) `APKINDEX.tar.gz` of the v2 packages and `Packages.adb` of all, with Alpine's `pkgname-spec`, built and published together (chosen) | Every supported client with its default line; ready when Alpine drops v2 | Two writers, two signatures per build (milliseconds) |
+| (b) `APKINDEX.tar.gz` only | One writer | No OpenWrt; a deprecation warning on the next apk |
+| (c) `Packages.adb` only | One writer | Alpine 3.22 and every default Alpine line fail |
+
+**Choice:** (a). **Applied in the spec:** R-APK-006 to R-APK-008.
+
+### Q-APK-4 · An RSA 4096 key per repository signs both indexes
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: v2 index signatures are RSA or DSA only; v3 signatures RSA or ECDSA in the released apk, Ed25519 only on `master` for packages;
+an RSA-4096 `RSA256` and v3 signature are accepted by apk 2.14.13, 3.0.12 and OpenWrt's `apk-mbedtls` 3.0.5 [V-docker].
+
+| Option | For | Against |
+|---|---|---|
+| (a) RSA 4096, `.SIGN.RSA256.` and SHA-512 in v3, one key per repository (chosen) | One key file for every client; Alpine's own size; SHA-1 avoided where the client allows | Larger signatures (512 bytes) |
+| (b) RSA 2048 | Faster generation | Below Alpine's and OpenWrt's choices for a key that may live for years |
+| (c) RSA for v2 and ECDSA P-256 for v3 | Smaller v3 signatures | Two key files to install, two rotations |
+| (d) An installation-wide key store, keys assigned to repositories (PKG-APK-008) | One key for many repositories | A key reaches clients of every repository it signs; every other format's key is per repository |
+
+**Choice:** (a). **Applied in the spec:** R-APK-007, R-APK-008, R-APK-010.
+
+### Q-APK-5 · The key file is `<repository key>-<8 hex digits>.rsa.pub`, below `-/keys/`
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: apk finds a v2 signature's key by its file name; a tar name holds 100 bytes; a repository key holds up to 64 characters
+([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-002 [V]).
+
+| Option | For | Against |
+|---|---|---|
+| (a) `<repository key>-<8 hex of the key id>.rsa.pub` (chosen) | Readable in `/etc/apk/keys/`; unique per key, so a rotation adds a file and replaces none; at most 81 characters | Two projects' repositories of the same key differ only in the digits |
+| (b) `quader-<project>-<repository>.rsa.pub` | Names the project | Up to 141 characters, beyond the tar name; a rotation would replace a file still in use |
+| (c) `<the key id in hex>.rsa.pub` | Short | Says nothing to a reader of the directory |
+
+**Choice:** (a). **Applied in the spec:** R-APK-011, R-APK-012.
+
+### Q-APK-6 · `.netrc` for Alpine, the URL for OpenWrt
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: Alpine's apk reads `.netrc` after a `401`; OpenWrt's runs `uclient-fetch`, which reads only the URL's user information
+[V-doc, V-docker]. `/etc/apk/repositories` is readable by every user.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Alpine: `.netrc` of mode 0600; OpenWrt: the URL in a list file of mode 0600 (chosen) | The token in no world-readable file on either | Two snippets |
+| (b) The URL for both (PKG-APK-013) | One snippet | The token in `/etc/apk/repositories` on Alpine |
+| (c) `HTTP_AUTH` (PKG-APK-014) | No file | Every `apk` call needs the variable; OpenWrt ignores it |
+
+**Choice:** (a). **Applied in the spec:** R-APK-021.
+
+### Q-APK-7 · A remote passes trees through
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Indexes byte for byte, verified before they are stored; packages checked against them (chosen) | The client checks the upstream's signature itself; nothing of Quader's is signed that it did not build | A client of a remote installs the upstream's keys (the images hold them) |
+| (b) A remote re-signs with a key of its own | One key for every class | A second signer of Alpine's tree; a virtual does that already |
+
+**Choice:** (a). **Applied in the spec:** R-APK-011, R-APK-015.
+
+### Q-APK-8 · `apk.upstreamKeys` is required; the presets carry the distributions' keys
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: Debian's `deb.upstreamKeys` is optional (debian.md R-DEB-020); a virtual signs what its members hold with its own key.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Required, filled by the presets (chosen) | A virtual's signature never covers an unverified index | A remote of another upstream asks for its key |
+| (b) Optional, verified when set (Debian's) | No field for an unsigned upstream | A virtual would sign what nobody verified |
+| (c) Never verified | Nothing to configure | The same, for every remote |
+
+**Choice:** (a). **Applied in the spec:** R-APK-016, R-APK-017.
+
+### Q-APK-9 · A virtual merges same-named indexes per path and signs them
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The members' files of the same path merged, first member first, signed with the virtual's key (chosen) | Clients trust one key (PKG-APK-007); OpenWrt's `packages.adb` and Alpine's two indexes each merge as they are | A member that has only one of the two index files appears only in that one |
+| (b) Converted: every member's entries into both of the virtual's files | Every entry in both | A v3 package cannot stand in a v2 index; OpenWrt's directories have no `pkgname-spec` to convert to |
+| (c) The first member's file, re-signed | Simple | No merge: a local and a remote of the same directory hide each other |
+
+**Choice:** (a). **Applied in the spec:** R-APK-018, R-APK-019.
+
+### Q-APK-10 · A package once per directory; the same bytes again answer `200`
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Once; the same SHA-256 again is `200`, other bytes `409` (chosen) | A client's cached index never names a package whose bytes changed; a retried upload succeeds | A rebuilt package needs a new `-r<n>`, which is Alpine's rule anyway |
+| (b) Overwrite | A fix without a new release | A client that read the old index fails with an identity mismatch until its next update |
+
+**Choice:** (a). **Applied in the spec:** R-APK-013, R-APK-014.
+
+### Q-APK-11 · Advisories by the branch in the path, the origin and apk's order
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: OSV's Alpine entries name a release `Alpine:v3.N` and a source package [V-live]; Debian's key is `<codename>/<source>` (R-VULN-009).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The first directory `v<major>.<minor>` of the path, the origin, key `<branch>/<origin>` (chosen) | Alpine's tree and the snippet's lines name the branch; no field to fill | `edge`, `latest-stable` and own layouts are not matched (H-4021) |
+| (b) A repository setting `apk.branch` | Any layout | One more field; a remote of the whole mirror holds every branch |
+| (c) Every branch's records | Something always matches | Findings of other releases' versions: false positives |
+
+**Choice:** (a). **Applied in the spec:** R-APK-023.
+
+### Q-APK-12 · A v2 package's signature is detected as `apk-rsa`; Alpine's keys ship as an anchor
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: apk checks a package's own signature only when the package is added by its file name [V-doc]; Alpine signs every package with
+the keys of its images [V-live]. R-SIG-002 asks every format to declare what its ecosystem knows as a signature.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Scheme `apk-rsa`, role `publisher`, `public-key` anchors; shipped anchor `alpine-keys` (chosen) | Alpine's packages read verified; the signature gate works for Alpine | One more scheme (about a day) |
+| (b) Declared as "the index is signed, the package is not", as Debian | No scheme | False: the package carries a signature; the gate would refuse every Alpine package |
+| (c) Detected without a shipped anchor | Smaller | Every Alpine package reads "signer not trusted" until an administrator pastes 18 keys |
+
+**Choice:** (a). **Applied in the spec:** R-APK-024.
+
+### Q-APK-13 · Readers and writers of Quader's own, from the documented formats
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: apk-tools is GPL-2.0-only [V-doc]; Quader is Apache-2.0 ([LICENSE](../../../LICENSE) [V]). The formats are described in
+`apk-v2(5)`, `apk-v3(5)` and `apk-package(5)`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Go packages of the format's own (gzip, tar, ADB, RSA from the standard library), written from the manual pages and held to apk-tools' output by goldens (chosen) | Bounded readers of Quader's convention; no new module; no GPL code | The writers are Quader's to keep right; the e2e cases prove them |
+| (b) A Go module of another project for the formats [I] | Less code | A dependency for two small formats, its own bounds, a license and a version to keep [not verified] |
+| (c) Port apk-tools' C code | Byte-exact | GPL-2.0 code in an Apache-2.0 product |
+
+**Choice:** (a). **Applied in the spec:** R-APK-003 to R-APK-008.
+
+### Q-APK-14 · Errors as problem details; apk prints only the status
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Problem details (`catalog.ShapeProblem`), as Debian's, for curl and the screens (chosen) | One shape a person reads; apk shows the status either way | — |
+| (b) `text` | A line for a reader of a body | apk reads no body [V-docker] |
+
+**Choice:** (a). **Applied in the spec:** R-APK-001, R-APK-020.
+
+### Q-APK-15 · One e2e set `apk` of five cases on three client images
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: the brief named the set `e2e (alpine)`; every leg is named by its format's ID (`e2e-legs.sh` `FORMATS` [V]).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The set `apk`: Alpine 3.25 twice (v2 and v3 lines), Alpine 3.22, a `401`, OpenWrt 25.12 (chosen) | One case per client behaviour: two apk generations, two index formats, two credential paths | Three images of 8.5 to 11.4 MB to load |
+| (b) Alpine 3.25 only | One image | apk 2.14's reader and OpenWrt's mbedtls and wget paths untested |
+| (c) Every supported Alpine release | Every apk build | Alpine 3.23 and 3.24 share 3.0.9's code paths with 3.0.12 [I] |
+
+**Choice:** (a). **Applied in the spec:** R-APK-020, R-APK-026.
+
+### Q-APK-16 · OpenWrt is served in this phase
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects. Asked
+of the owner in the plan.
+
+Context: the owner replaced opkg because OpenWrt moved to apk. What Alpine needs already covers most of OpenWrt: `Packages.adb`, v3
+packages, deep paths. What OpenWrt adds: an ECDSA P-256 key in the remote's verification, the preset with OpenWrt's keys, the snippet with
+the token in the URL, and one e2e case with an 11.4 MB image: about 1.5 builder-days [I].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Alpine only | 1.5 days less | OpenWrt's users, the reason opkg was dropped, get nothing; the ADB code is built anyway |
+| (b) Alpine and OpenWrt in the format `apk` (chosen) | Both distributions for 1.5 days more | One more image in the leg (about 15 s) |
+| (c) OpenWrt's remote only | Less | A local of a team's own OpenWrt packages is where a repository manager helps most |
+
+**Choice:** (b). **Applied in the spec:** R-APK-015, R-APK-017, R-APK-020, R-APK-021.
+
+### Q-APK-17 · Presets: Alpine Linux at `cdn.alpinelinux.org`, OpenWrt at `downloads.openwrt.org`
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `https://cdn.alpinelinux.org/` (default) and `https://downloads.openwrt.org/` (chosen) | The host Alpine 3.25's own lines use; the same tree as `dl-cdn` [V-live] | — |
+| (b) `https://dl-cdn.alpinelinux.org/alpine/` | The older images' host | Alpine's newest image moved off it |
+| (c) One preset per branch | A branch in the URL | A preset per release, aging every six months |
+
+**Choice:** (a). **Applied in the spec:** R-APK-017.
+
+### Q-APK-18 · Indexes fresh for 600 s, an absence remembered 300 s
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: Alpine's CDN sends no `Cache-Control` [V-live]; Debian's indexes use 600 and 300 ([format.go](../../../internal/formats/deb/format.go) [V]).
+
+| Option | For | Against |
+|---|---|---|
+| (a) 600 and 300 (chosen) | A security fix reaches clients within ten minutes; one request per index and directory per ten minutes | — |
+| (b) 3,600 | Fewer upstream requests | A fix an hour late |
+
+**Choice:** (a). **Applied in the spec:** R-APK-001.
+
+## What this does not cover
+
+### H-4020 · On OpenWrt the token stands in a file
+
+Component: the setup (R-APK-021). Subject: the OpenWrt client's credential. Live with APK-9. OpenWrt's apk sends only a URL's user
+information, so the token stands in `/etc/apk/repositories.d/*.list`; the snippet makes the file readable by root alone, and apk masks the
+password in its output [V-docker]. What makes it real: a backup or a support bundle of the router's `/etc` that carries the file.
+
+### H-4021 · `edge`, `latest-stable` and own layouts are matched against no advisories
+
+Component: the advisories (R-APK-023). Subject: packages below a path without a `v<major>.<minor>` directory. Live with APK-6. OSV has no
+record of `edge`, and `latest-stable` names no release. Such packages say `no_release`. What makes it real: a remote used through
+`latest-stable` lines, or a local laid out without the branch.
+
+### H-4022 · OpenWrt's packages have no advisory source
+
+Component: the advisories (R-APK-023). Subject: every package of OpenWrt. Live with APK-9. OSV has no ecosystem of OpenWrt [V-live]. What
+makes it real: a fleet of routers whose packages nobody checks elsewhere.
+
+### H-4023 · Quader cannot tell which clients still trust only a retired key
+
+Component: key rotation (R-APK-012). Subject: clients that never installed the next key's file. Live with APK-3. The key list shows since
+when a next key exists, nothing more. What makes it real: a promotion while clients still hold only the old file; on Alpine 3.22 they go
+on silently without the repository (H-4024).
+
+### H-4024 · apk 2.14 ignores an untrusted repository with a warning and exit 0
+
+Component: the clients (R-APK-020). Subject: Alpine 3.22 hosts without the repository's key. Live with the format. `apk update` prints
+`UNTRUSTED signature` and succeeds [V-docker], so a script goes on without Quader's packages, and with the distribution's where the names
+overlap. What makes it real: a setup that skipped the key step, or a rotation the host missed.
+
+### H-4025 · A v2 package is held to a SHA-1 identity
+
+Component: the remote's check (R-APK-015) and apk itself. Subject: Alpine's v2 packages, whose identity is the SHA-1 of the control member,
+which names the data's SHA-256. Live with APK-4. A second control member with the same SHA-1 and another `datahash` would pass both apk's
+and Quader's check. What makes it real: a chosen-prefix collision of SHA-1 placed in a package that Alpine's builders sign.
+
+### H-4026 · A distribution's key change waits for a release of Quader
+
+Component: the presets (R-APK-017). Subject: remotes created from a preset. Live with APK-4. A new Alpine or OpenWrt key that signs indexes
+before Quader ships it makes the remote refuse those indexes (`502`) until an administrator adds the key or Quader is updated. What makes it
+real: OpenWrt's next release line, which comes with a key of its own.
+
+### H-4027 · `DSA` signatures are refused
+
+Component: the remote's verification (R-APK-016) and the scheme (R-APK-024). Subject: an upstream index or a package signed with DSA, which
+apk still accepts [V-doc]. Live with APK-4. What makes it real: an old private repository signed with a DSA key.

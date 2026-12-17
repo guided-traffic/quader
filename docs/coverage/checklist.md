@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,239 catalog features on 60 pages: 942 specified, 1,297 open. 1,776 spec requirements:
-997 cover catalog features, 779 cover none (`quader-only`, [listed at the
+**Totals.** 2,239 catalog features on 60 pages: 954 specified, 1,285 open. 1,802 spec requirements:
+1,019 cover catalog features, 783 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -57,7 +57,7 @@ end](#requirements-that-cover-no-catalog-feature)).
 | [Go modules format](#go-modules-format-pkg-go) | `PKG-GO` | 16 | – | 10 | 6 |
 | [Generic format](#generic-format-pkg-generic) | `PKG-GENERIC` | 11 | – | 11 | 0 |
 | [Ansible collection format](#ansible-collection-format-pkg-ansible) | `PKG-ANSIBLE` | 13 | – | 13 | 0 |
-| [Alpine Linux package format](#alpine-linux-package-format-pkg-apk) | `PKG-APK` | 14 | – | 0 | 14 |
+| [Alpine Linux package format](#alpine-linux-package-format-pkg-apk) | `PKG-APK` | 14 | – | 12 | 2 |
 | [Bazel modules package format](#bazel-modules-package-format-pkg-bazel) | `PKG-BAZEL` | 12 | – | 0 | 12 |
 | [Bower package format](#bower-package-format-pkg-bower) | `PKG-BOWER` | 14 | – | 0 | 14 |
 | [Cargo (Rust crates) format](#cargo-rust-crates-format-pkg-cargo) | `PKG-CARGO` | 14 | – | 0 | 14 |
@@ -2194,23 +2194,23 @@ Catalog page: [formats/ansible.md](../features/formats/ansible.md) · specified 
 
 ## Alpine Linux package format (PKG-APK)
 
-Catalog page: [formats/alpine.md](../features/formats/alpine.md) · specified by priority: P2 0 of 14
+Catalog page: [formats/alpine.md](../features/formats/alpine.md) · specified by priority: P2 12 of 14
 
 | ID | Feature | Priority | Status | Covered by |
 |---|---|---|---|---|
-| PKG-APK-001 | Alpine repositories in all three repository classes | P2 | open | – |
-| PKG-APK-002 | Branch, repository and architecture structure | P2 | open | – |
-| PKG-APK-003 | Automatic index calculation for local repositories | P2 | open | – |
-| PKG-APK-004 | Recalculate Alpine index | P2 | open | – |
-| PKG-APK-005 | Package metadata as searchable properties | P2 | open | – |
-| PKG-APK-006 | Index signing with an RSA key pair | P2 | open | – |
-| PKG-APK-007 | Index re-signing in virtual repositories | P2 | open | – |
-| PKG-APK-008 | RSA key pairs in the key store | P2 | open | – |
-| PKG-APK-009 | Public key for clients | P2 | open | – |
+| PKG-APK-001 | Alpine repositories in all three repository classes | P2 | specified | [R-APK-001](../spec/formats/alpine.md), [R-APK-004](../spec/formats/alpine.md), [R-APK-005](../spec/formats/alpine.md), [R-APK-020](../spec/formats/alpine.md) |
+| PKG-APK-002 | Branch, repository and architecture structure | P2 | specified | [R-APK-002](../spec/formats/alpine.md) |
+| PKG-APK-003 | Automatic index calculation for local repositories | P2 | specified | [R-APK-006](../spec/formats/alpine.md), [R-APK-007](../spec/formats/alpine.md), [R-APK-008](../spec/formats/alpine.md) |
+| PKG-APK-004 | Recalculate Alpine index | P2 | specified | [R-APK-009](../spec/formats/alpine.md) |
+| PKG-APK-005 | Package metadata as searchable properties | P2 | specified | [R-APK-003](../spec/formats/alpine.md), [R-APK-022](../spec/formats/alpine.md) |
+| PKG-APK-006 | Index signing with an RSA key pair | P2 | specified | [R-APK-010](../spec/formats/alpine.md), [R-APK-012](../spec/formats/alpine.md) |
+| PKG-APK-007 | Index re-signing in virtual repositories | P2 | specified | [R-APK-018](../spec/formats/alpine.md), [R-APK-019](../spec/formats/alpine.md) |
+| PKG-APK-008 | RSA key pairs in the key store | P2 | specified | [R-APK-010](../spec/formats/alpine.md) |
+| PKG-APK-009 | Public key for clients | P2 | specified | [R-APK-011](../spec/formats/alpine.md) |
 | PKG-APK-010 | Unsigned operation with untrusted mode | P2 | open | – |
-| PKG-APK-011 | Remote Alpine repositories | P2 | open | – |
-| PKG-APK-012 | Deploy Alpine packages | P2 | open | – |
-| PKG-APK-013 | apk client configuration | P2 | open | – |
+| PKG-APK-011 | Remote Alpine repositories | P2 | specified | [R-APK-015](../spec/formats/alpine.md), [R-APK-016](../spec/formats/alpine.md), [R-APK-017](../spec/formats/alpine.md) |
+| PKG-APK-012 | Deploy Alpine packages | P2 | specified | [R-APK-013](../spec/formats/alpine.md), [R-APK-014](../spec/formats/alpine.md) |
+| PKG-APK-013 | apk client configuration | P2 | specified | [R-APK-021](../spec/formats/alpine.md) |
 | PKG-APK-014 | Companion CLI integration for apk | P2 | open | – |
 
 ## Bazel modules package format (PKG-BAZEL)
@@ -2969,7 +2969,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>779 requirements</summary>
+<summary>783 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3338,6 +3338,10 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-EP-018 | Package metadata on an endpoint: filtering, URLs and cache keys | MVP | [endpoints.md](../spec/endpoints.md) |
 | R-EP-019 | Cache-fill policy per endpoint | MVP | [endpoints.md](../spec/endpoints.md) |
 | R-EP-020 | Exposure changes in the revocation journal | MVP | [endpoints.md](../spec/endpoints.md) |
+| R-APK-023 | Advisories from OSV's `Alpine` | P2 | [formats/alpine.md](../spec/formats/alpine.md) |
+| R-APK-024 | Signatures: a v2 package's signature, the indexes' keys, the gate | P2 | [formats/alpine.md](../spec/formats/alpine.md) |
+| R-APK-025 | Exposure, cleanup, quotas, malware, the Bastion | P2 | [formats/alpine.md](../spec/formats/alpine.md) |
+| R-APK-026 | Test suites and their cost | P2 | [formats/alpine.md](../spec/formats/alpine.md) |
 | R-ANS-027 | Import of the content of an existing Galaxy | P1 | [formats/ansible.md](../spec/formats/ansible.md) |
 | R-ANS-028 | Ansible on n replicas, without Valkey and during a drain | P1 | [formats/ansible.md](../spec/formats/ansible.md) |
 | R-ANS-029 | Ansible data in backups and restores | P1 | [formats/ansible.md](../spec/formats/ansible.md) |
