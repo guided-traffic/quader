@@ -1,6 +1,7 @@
 import { Locator, Page, Route, expect } from '@playwright/test';
 import { Problem, Schema, Schemas, amend, answer, problem, read } from './answer';
 import { holdCalls } from './routes';
+import { TestResult, exchange, failedTest, passedTest, testStream } from './upstream-test';
 import { expandHoldsColumns } from './expand-holds';
 import { backupVerifications, dashboardVerification } from './backups';
 import { locale } from './paths';
@@ -3146,27 +3147,16 @@ const createForms: Screen[] = (['oci', 'npm', 'ansible', 'nuget', 'deb'] as cons
   }),
 );
 
-/** An answer of the upstream test, as the server gives it (R-REPO-024, R-REPO-064), for a state of the upstream section. */
-function testAnswer(over: Partial<Schema<'UpstreamTestResult'>>): Schema<'UpstreamTestResult'> {
-  return {
-    verdict: 'accepted',
-    probeUrl: 'https://registry.gitlab.com/v2/',
-    credential: 'basic',
-    reachable: true,
-    httpStatus: 401,
-    authenticated: null,
-    durationMs: 212,
-    tls: { peerSubject: 'CN=registry.example.com', notAfter: '2027-03-01T00:00:00Z' },
-    outboundProxy: null,
-    clientCertificate: null,
-    sourceAddress: null,
-    tokenService: null,
-    body: null,
-    hint: null,
-    error: null,
-    ...over,
-  };
+/** The test of a remote's address that answered and that the format's hint fails at the stage Format (R-REPO-024, ADR-329). */
+function hintTest(asked: string, status: string, contentType: string, code: string, detail: string, probePath = 'none'): TestResult {
+  const passed = passedTest({ asked, status, format: { probePath, contentType } });
+  const code3 = Number(status.slice(0, 3));
+  return failedTest(passed, 'format', code, detail, { exchange: exchange(asked, code3, { 'Content-Type': contentType }, '<!DOCTYPE html>\n<html lang="en">') });
 }
+
+/** The format's hint in the failed stage Format, waited for before the picture. */
+const hintShown = (upstream: Locator): Promise<void> =>
+  expect(upstream.locator('[data-stage="format"] [data-testid="connection-test-reason"]')).toBeVisible();
 
 /**
  * A new Ansible remote whose URL is the Galaxy's site, not its API root: **Test connection** answers `answered` with the format's hint
@@ -3178,23 +3168,16 @@ async function* upstreamHint(page: Page): AsyncGenerator<string> {
   const upstream = page.locator('quader-upstream-settings');
   await expect(upstream).toBeVisible();
   await page.locator('#f-remote-url').fill('https://galaxy.ansible.com/');
-  const body = testAnswer({
-    verdict: 'answered',
-    probeUrl: 'https://galaxy.ansible.com/',
-    credential: 'none',
-    httpStatus: 200,
-    authenticated: true,
-    durationMs: 143,
-    tls: { peerSubject: 'CN=galaxy.ansible.com', notAfter: '2027-02-14T00:00:00Z' },
-    hint: {
-      code: 'ansible_api_root_expected',
-      message:
-        'https://galaxy.ansible.com/ answered, but not with the API root of a Galaxy server (a JSON object with available_versions); the API root of a Galaxy server usually ends in /api/.',
-    },
-  });
-  await page.route('**/upstream-tests', (route) => answer<'UpstreamTestResult'>(route, body));
+  const body = hintTest(
+    'https://galaxy.ansible.com/',
+    '200 OK',
+    'text/html; charset=utf-8',
+    'ansible_api_root_expected',
+    'https://galaxy.ansible.com/ answered, but not with the API root of a Galaxy server (a JSON object with available_versions); the API root of a Galaxy server usually ends in /api/.',
+  );
+  await page.route('**/upstream-tests', (route) => testStream(route, body));
   await upstream.locator('.test > button').click();
-  await expect(upstream.locator('[data-testid="upstream-test-hint"]')).toBeVisible();
+  await hintShown(upstream);
   yield 'test-hint';
   await page.unroute('**/upstream-tests');
 }
@@ -3210,22 +3193,16 @@ async function* pypiRemoteForm(page: Page): AsyncGenerator<string> {
   await expect(page.locator('#f-remote-url')).toHaveValue('https://pypi.org/simple/');
   yield 'presets';
   await page.locator('#f-remote-url').fill('https://pypi.org/');
-  const body = testAnswer({
-    verdict: 'answered',
-    probeUrl: 'https://pypi.org/',
-    credential: 'none',
-    httpStatus: 200,
-    authenticated: true,
-    durationMs: 96,
-    tls: { peerSubject: 'CN=pypi.org', notAfter: '2027-04-02T00:00:00Z' },
-    hint: {
-      code: 'pypi_simple_index_expected',
-      message: 'https://pypi.org/ answered, but not with a simple index; index URLs usually end in /simple/ (try https://pypi.org/simple/).',
-    },
-  });
-  await page.route('**/upstream-tests', (route) => answer<'UpstreamTestResult'>(route, body));
+  const body = hintTest(
+    'https://pypi.org/',
+    '200 OK',
+    'text/html; charset=utf-8',
+    'pypi_simple_index_expected',
+    'https://pypi.org/ answered, but not with a simple index; index URLs usually end in /simple/ (try https://pypi.org/simple/).',
+  );
+  await page.route('**/upstream-tests', (route) => testStream(route, body));
   await upstream.locator('.test > button').click();
-  await expect(upstream.locator('[data-testid="upstream-test-hint"]')).toBeVisible();
+  await hintShown(upstream);
   yield 'test-hint';
   await page.unroute('**/upstream-tests');
 }
@@ -3242,23 +3219,17 @@ async function* helmRemoteForm(page: Page): AsyncGenerator<string> {
   await expect(page.locator('#f-remote-url')).toHaveValue('https://prometheus-community.github.io/helm-charts/');
   yield 'presets';
   await page.locator('#f-remote-url').fill('https://cert-manager.io/docs/');
-  const body = testAnswer({
-    verdict: 'answered',
-    probeUrl: 'https://cert-manager.io/docs/index.yaml',
-    credential: 'none',
-    httpStatus: 404,
-    authenticated: null,
-    durationMs: 88,
-    tls: { peerSubject: 'CN=cert-manager.io', notAfter: '2027-03-01T00:00:00Z' },
-    hint: {
-      code: 'helm_index_expected',
-      message:
-        "https://cert-manager.io/docs/index.yaml is no index.yaml. A chart repository's URL is the folder of its index.yaml, as helm repo add takes it.",
-    },
-  });
-  await page.route('**/upstream-tests', (route) => answer<'UpstreamTestResult'>(route, body));
+  const body = hintTest(
+    'https://cert-manager.io/docs/index.yaml',
+    '404 Not Found',
+    'text/html; charset=utf-8',
+    'helm_index_expected',
+    "https://cert-manager.io/docs/index.yaml is no index.yaml. A chart repository's URL is the folder of its index.yaml, as helm repo add takes it.",
+    'index.yaml',
+  );
+  await page.route('**/upstream-tests', (route) => testStream(route, body));
   await upstream.locator('.test > button').click();
-  await expect(upstream.locator('[data-testid="upstream-test-hint"]')).toBeVisible();
+  await hintShown(upstream);
   yield 'test-hint';
   await page.unroute('**/upstream-tests');
 }
@@ -3312,22 +3283,17 @@ async function* goRemoteForm(page: Page): AsyncGenerator<string> {
   yield 'advanced';
   await page.getByRole('button', { name: ui('repo.create.advanced', locale) }).click();
   await page.locator('#f-remote-url').fill('https://pkg.go.dev/');
-  const body = testAnswer({
-    verdict: 'answered',
-    probeUrl: 'https://pkg.go.dev/golang.org/x/mod/@v/list',
-    credential: 'none',
-    httpStatus: 404,
-    authenticated: null,
-    durationMs: 74,
-    tls: { peerSubject: 'CN=pkg.go.dev', notAfter: '2027-02-14T00:00:00Z' },
-    hint: {
-      code: 'go_proxy_expected',
-      message: "https://pkg.go.dev/ answered with a web page. A module proxy's URL is what GOPROXY takes, such as https://proxy.golang.org/.",
-    },
-  });
-  await page.route('**/upstream-tests', (route) => answer<'UpstreamTestResult'>(route, body));
+  const body = hintTest(
+    'https://pkg.go.dev/golang.org/x/mod/@v/list',
+    '404 Not Found',
+    'text/html; charset=utf-8',
+    'go_proxy_expected',
+    "https://pkg.go.dev/ answered with a web page. A module proxy's URL is what GOPROXY takes, such as https://proxy.golang.org/.",
+    'golang.org/x/mod/@v/list',
+  );
+  await page.route('**/upstream-tests', (route) => testStream(route, body));
   await upstream.locator('.test > button').click();
-  await expect(upstream.locator('[data-testid="upstream-test-hint"]')).toBeVisible();
+  await hintShown(upstream);
   yield 'test-hint';
   await page.unroute('**/upstream-tests');
 }
@@ -3343,16 +3309,21 @@ async function* genericRemoteForm(page: Page): AsyncGenerator<string> {
   const upstream = page.locator('quader-upstream-settings');
   await expect(upstream).toBeVisible();
   yield 'presets';
-  const github = { peerSubject: 'CN=github.com', notAfter: '2027-02-05T00:00:00Z' };
-  const folder = testAnswer({ verdict: 'upstream_error', probeUrl: 'https://github.com/', credential: 'none', httpStatus: 404, authenticated: null, tls: github });
-  await page.route('**/upstream-tests', (route) => answer<'UpstreamTestResult'>(route, folder));
+  const folder = failedTest(
+    passedTest({ asked: 'https://github.com/', status: '404 Not Found', format: { probePath: 'none', contentType: 'text/html; charset=utf-8' } }),
+    'format',
+    'probe_not_found',
+    'GET https://github.com/ answered 404 Not Found: the upstream has nothing at this address',
+    { exchange: exchange('https://github.com/', 404, { 'Content-Type': 'text/html; charset=utf-8', Server: 'github.com' }, 'Not Found') },
+  );
+  await page.route('**/upstream-tests', (route) => testStream(route, folder));
   await upstream.getByRole('button', { name: ui('upstream.test', locale) }).click();
-  await expect(upstream.locator('[data-testid="upstream-try-file"]')).toBeVisible();
+  await expect(upstream.locator('[data-stage="format"] [data-testid="upstream-try-file"]')).toBeVisible();
   yield 'test-folder-refused';
   await page.unroute('**/upstream-tests');
   const file = 'cli/cli/releases/download/v2.63.0/gh_2.63.0_linux_amd64.tar.gz';
-  const accepted = testAnswer({ verdict: 'accepted', probeUrl: `https://github.com/${file}`, credential: 'none', httpStatus: 200, authenticated: true, tls: github });
-  await page.route('**/upstream-tests', (route) => answer<'UpstreamTestResult'>(route, accepted));
+  const accepted = passedTest({ asked: `https://github.com/${file}`, format: { file, contentType: 'application/octet-stream' } });
+  await page.route('**/upstream-tests', (route) => testStream(route, accepted));
   await page.locator('#f-remote-test-path').fill(file);
   const asked = page.waitForRequest('**/upstream-tests');
   await upstream.getByRole('button', { name: ui('upstream.test.try-file', locale) }).click();
@@ -3399,15 +3370,15 @@ async function* genericUpstreamWalk(page: Page): AsyncGenerator<string> {
 }
 
 /** GitLab's token service as the test names it, with the status of its answer to the login. */
-function gitlabTokenService(httpStatus: number): Schema<'UpstreamTestResult'>['tokenService'] {
+function gitlabLogin(status: string): Record<string, string> {
   return {
-    host: 'gitlab.com',
-    allowed: true,
-    receivesCredential: true,
+    tokenService: 'gitlab.com',
     realm: 'https://gitlab.com/jwt/auth',
     service: 'container_registry',
+    tokenServiceAllowed: 'yes',
     extraHost: 'gitlab.com',
-    httpStatus,
+    receivesCredential: 'yes',
+    login: status,
   };
 }
 
@@ -3429,43 +3400,56 @@ function upstreamWalk(preset: string | null, full: boolean): Screen['walk'] {
       await page.locator('#f-remote-username').fill('ci-robot');
       await page.locator('#f-remote-password').fill('a-password-of-the-renders');
       yield 'preset-credentials';
-      const answers: [string, Schema<'UpstreamTestResult'>][] = [
-        ['test-accepted', testAnswer({ verdict: 'accepted', authenticated: true, tokenService: gitlabTokenService(200) })],
-        ['test-refused', testAnswer({ verdict: 'refused', authenticated: false, tokenService: gitlabTokenService(401) })],
+      const asked = 'https://registry.gitlab.com/v2/';
+      const challenge = { status: '401 Unauthorized', credential: 'basic', format: { probePath: 'v2/', contentType: 'application/json' } };
+      const accepted = passedTest({ asked, ...challenge, login: gitlabLogin('200 OK') });
+      const answers: [string, TestResult][] = [
+        ['test-accepted', accepted],
+        [
+          'test-refused',
+          failedTest(
+            passedTest({ asked, ...challenge, login: gitlabLogin('401 Unauthorized') }),
+            'credential',
+            'credential_refused',
+            'the token service on gitlab.com refused the credential: 401 Unauthorized',
+            { exchange: exchange('https://gitlab.com/jwt/auth?service=', 401, { 'Content-Type': 'application/json', 'Www-Authenticate': 'Basic realm="GitLab"' }, '{"errors":[{"code":"UNAUTHORIZED","message":"HTTP Basic: Access denied"}]}') },
+          ),
+        ],
         [
           'test-unreachable',
-          testAnswer({
-            verdict: 'unreachable',
-            reachable: false,
-            httpStatus: null,
-            tls: null,
-            error: { code: 'dns_error', message: 'The name registry.gitlab.com does not resolve.' },
+          failedTest(accepted, 'dns', 'name_not_found', 'lookup registry.gitlab.com: no such host', {
+            facts: [{ name: 'name', value: 'registry.gitlab.com' }],
           }),
         ],
         [
           'test-token-foreign',
-          testAnswer({
-            verdict: 'token_service_denied',
-            tokenService: {
-              host: 'gitlab.example-company.com',
-              allowed: false,
-              receivesCredential: false,
-              realm: 'https://gitlab.example-company.com/jwt/auth',
-              service: 'container_registry',
-              extraHost: null,
-              httpStatus: null,
+          failedTest(
+            passedTest({
+              asked,
+              ...challenge,
+              login: {
+                tokenService: 'gitlab.example-company.com',
+                realm: 'https://gitlab.example-company.com/jwt/auth',
+                service: 'container_registry',
+                tokenServiceAllowed: 'no',
+              },
+            }),
+            'credential',
+            'token_service_not_allowed',
+            "the registry's token service is on gitlab.example-company.com, which is neither the upstream nor one of the repository's further hosts; Quader did not ask it",
+            {
+              exchange: exchange(asked, 401, {
+                'Content-Type': 'application/json',
+                'Www-Authenticate': 'Bearer realm="https://gitlab.example-company.com/jwt/auth",service="container_registry"',
+              }, '{"errors":[{"code":"UNAUTHORIZED","message":"authentication required"}]}'),
             },
-            error: {
-              code: 'foreign_host_denied',
-              message: "The registry's token service is on gitlab.example-company.com, which is neither the upstream nor one of the repository's further hosts; Quader did not ask it.",
-            },
-          }),
+          ),
         ],
       ];
       for (const [state, body] of answers) {
-        await page.route('**/upstream-tests', (route) => answer<'UpstreamTestResult'>(route, body));
+        await page.route('**/upstream-tests', (route) => testStream(route, body));
         await upstream.getByRole('button', { name: ui('upstream.test', locale) }).click();
-        await expect(upstream.locator('[data-testid="upstream-test-result"]')).toBeVisible();
+        await expect(upstream.locator('[data-testid="connection-test-copy"]')).toBeVisible();
         yield state;
         await page.unroute('**/upstream-tests');
       }

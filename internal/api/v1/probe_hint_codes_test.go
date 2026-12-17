@@ -12,8 +12,9 @@ import (
 )
 
 // TestEveryFormatsProbeHintCodeIsInTheAPIEnum: the codes a format's ProbeHinter answers (the constants Hint* of its probe_hint.go) are
-// the enum of UpstreamTestResult.hint.code, which the screens say in their language (ADR-329): a code of a new format that the
-// document does not list fails here, and so does a listed code no format answers. Milliseconds, the sources.
+// the formats' hints that ConnectionTestStage.reason lists, a reason of the upstream test's stage format, which the screens say in
+// their language (ADR-329, R-UI-288): a code of a new format that the document does not list fails here, and so does a listed code no
+// format answers. Milliseconds, the sources.
 func TestEveryFormatsProbeHintCodeIsInTheAPIEnum(t *testing.T) {
 	files, err := filepath.Glob(filepath.Join("..", "..", "formats", "*", "probe_hint.go"))
 	if err != nil || len(files) == 0 {
@@ -47,24 +48,30 @@ func TestEveryFormatsProbeHintCodeIsInTheAPIEnum(t *testing.T) {
 	var doc struct {
 		Components struct {
 			Schemas struct {
-				UpstreamTestResult struct {
+				ConnectionTestStage struct {
 					Properties struct {
-						Hint struct {
-							Properties struct {
-								Code struct {
-									Enum []string `yaml:"enum"`
-								} `yaml:"code"`
-							} `yaml:"properties"`
-						} `yaml:"hint"`
+						Reason struct {
+							Description string `yaml:"description"`
+						} `yaml:"reason"`
 					} `yaml:"properties"`
-				} `yaml:"UpstreamTestResult"`
+				} `yaml:"ConnectionTestStage"`
 			} `yaml:"schemas"`
 		} `yaml:"components"`
 	}
 	decodeEmbedded(t, &doc)
-	enum := slices.Sorted(slices.Values(doc.Components.Schemas.UpstreamTestResult.Properties.Hint.Properties.Code.Enum))
+	_, hints, ok := strings.Cut(doc.Components.Schemas.ConnectionTestStage.Properties.Reason.Description, "the format's sentence naming the address asked:")
+	if !ok {
+		t.Fatal("ConnectionTestStage.reason does not list the formats' hints")
+	}
+	var listed []string
+	for i, part := range strings.Split(hints, "`") {
+		if i%2 == 1 {
+			listed = append(listed, part)
+		}
+	}
+	slices.Sort(listed)
 	slices.Sort(codes)
-	if !slices.Equal(codes, enum) {
-		t.Fatalf("the formats answer the hint codes %v, UpstreamTestResult.hint.code lists %v: the two are one list", codes, enum)
+	if !slices.Equal(codes, listed) {
+		t.Fatalf("the formats answer the hint codes %v, ConnectionTestStage.reason lists %v: the two are one list", codes, listed)
 	}
 }

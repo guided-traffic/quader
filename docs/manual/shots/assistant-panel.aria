@@ -103,7 +103,6 @@
       - option "Username and password"
       - option "Bearer token"
     - button "Test connection"
-    - status
     - button "Upstream details"
   - paragraph: "Filled by the assistant: Upstream URL"
   - heading "Advanced settings" [level=2]:

@@ -132,9 +132,8 @@ type Facts struct {
 	// service index.
 	ProbePath string
 	// ProbeChallengeReachable is true for a format whose upstream authenticates with a token handshake: its probe resource
-	// answers 401 with a Bearer challenge to a client that holds no token, and the upstream test reads that answer as reachable
-	// and takes its verdict on the credential from the challenge's token service, which it names and asks once for a Basic
-	// credential that host receives (R-OCI-021, R-REPO-024, R-REPO-064).
+	// answers 401 with a Bearer challenge to a client that holds no token, and the upstream test's stage Credential follows the
+	// challenge to its token service, which it names and asks once for a Basic credential that host receives (R-OCI-021, R-REPO-024, R-REPO-064).
 	ProbeChallengeReachable bool
 	// DefaultMetadataTTLSeconds and DefaultNotFoundTTLSeconds are the format's
 	// cache periods of a remote repository (R-REPO-024). Nil: the period does not
@@ -486,7 +485,7 @@ type Entry struct {
 // ProbeAnswer is the answer the upstream test received for its probe (R-REPO-024): any status, the registry's Bearer challenge
 // included.
 type ProbeAnswer struct {
-	// Address is the address the probe asked, without its query and user information (the result's probeUrl).
+	// Address is the address the probe asked, without its query and user information (the fact request of the test's stage HTTP).
 	Address     string
 	Status      int
 	ContentType string

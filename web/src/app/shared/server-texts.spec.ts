@@ -6,11 +6,11 @@ import { ciFailureText } from '../features/ci/claim-tester';
 import { mirrorErrorText } from '../features/repositories/mirror-status';
 import { repositoryWarningText } from '../features/repositories/repository-warnings';
 import { previewNoteText } from '../features/repositories/upstream/download-preview-dialog';
-import { upstreamTestErrorText, upstreamTestHintText } from '../features/repositories/upstream-test-words';
 import { jobErrorText } from '../features/system/job-table';
 import { valkeyReasonText } from '../features/system/system-status-model';
 import { tokenName } from './access/token-table';
 import { TechnicalDetails } from './technical-details';
+import { reasonText } from './ui/connection-test-words';
 
 /** Every German target of the translation file, its placeholders as `$localize` writes them (`{$NAME}`). */
 function germanTranslations(): Record<string, string> {
@@ -59,30 +59,6 @@ function sentences(): [string, string][] {
   );
   add('preview note', ['section_uncounted', 'sizes_unannounced', 'more_versions', 'size_once_stored', 'counted_on_expand'], (c) =>
     previewNoteText(c as never),
-  );
-  add(
-    'connection test',
-    [
-      'dns_error',
-      'connection_refused',
-      'connect_timeout',
-      'timeout',
-      'tls_untrusted',
-      'egress_denied',
-      'source_network_unavailable',
-      'upstream_secret_unavailable',
-      'offline',
-      'too_many_redirects',
-      'insecure_redirect',
-      'request_failed',
-      'foreign_host_denied',
-    ],
-    (c) => upstreamTestErrorText(c as never),
-  );
-  add(
-    'connection test hint',
-    ['ansible_api_root_expected', 'nuget_service_index_expected', 'nuget_service_index_incomplete', 'npm_registry_expected', 'oci_registry_expected', 'pypi_simple_index_expected', 'go_proxy_expected', 'go_proxy_private', 'maven_repository_expected', 'maven_probe_absent'],
-    (c) => upstreamTestHintText(c as never),
   );
   add('job error', ['job_failed', 'job_timeout', 'attempts_exhausted', 'cancelled', 'superseded'], (c) => jobErrorText(c as never));
   add(
@@ -160,7 +136,7 @@ function sentences(): [string, string][] {
 describe('A server text in the screen\'s language (R-UI-214)', () => {
   it('R-UI-214 every code the server sends has a sentence of the screen, and a German one in the German build', () => {
     const english = sentences();
-    expect(english.length).toBe(105);
+    expect(english.length).toBe(82);
     for (const [code, sentence] of english) {
       expect(sentence, code).not.toBe('');
       expect(sentence, code).not.toContain('the API sentence');
@@ -175,6 +151,45 @@ describe('A server text in the screen\'s language (R-UI-214)', () => {
     } finally {
       clearTranslations();
     }
+  });
+
+  it('R-UI-214 R-UI-288 every reason of the upstream test and every format\'s hint has a sentence of its own', () => {
+    // The words of a connection test are a table read when the module loads, so their German stands in messages.de.xlf, which
+    // make web-i18n-check holds complete; here each reason is held to a sentence of its own, not the general failure.
+    const general = reasonText('a_reason_without_words');
+    const codes = [
+      'offline',
+      'upstream_secret_unavailable',
+      'source_network_unavailable',
+      'upstream_server_error',
+      'too_many_redirects',
+      'insecure_redirect',
+      'foreign_redirect',
+      'login_required',
+      'credential_refused',
+      'credential_withheld',
+      'token_service_invalid',
+      'token_service_not_allowed',
+      'token_service_insecure',
+      'token_service_failed',
+      'probe_not_found',
+      'probe_error',
+      'ansible_api_root_expected',
+      'nuget_service_index_expected',
+      'nuget_service_index_incomplete',
+      'npm_registry_expected',
+      'oci_registry_expected',
+      'pypi_simple_index_expected',
+      'helm_index_expected',
+      'helm_index_unreadable',
+      'go_proxy_expected',
+      'go_proxy_private',
+      'maven_repository_expected',
+      'maven_probe_absent',
+    ];
+    const said = codes.filter((c) => reasonText(c) === general);
+    expect(said).toEqual([]);
+    expect(new Set(codes.map((c) => reasonText(c))).size).toBe(codes.length);
   });
 
   it('R-UI-268 no screen text says the configuration without Helm', () => {

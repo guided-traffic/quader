@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/outbound"
 )
 
 func intp(n int) *int { return &n }
@@ -18,14 +19,14 @@ func intp(n int) *int { return &n }
 // countingProber counts the probes it is asked for and sends nothing.
 type countingProber struct{ saved, unsaved int }
 
-func (p *countingProber) TestSaved(context.Context, Repository, RemoteSettings, string) UpstreamTestResult {
+func (p *countingProber) TestSaved(context.Context, Repository, RemoteSettings, string, outbound.Progress) outbound.TestResult {
 	p.saved++
-	return UpstreamTestResult{}
+	return outbound.TestResult{}
 }
 
-func (p *countingProber) TestUnsaved(context.Context, UnsavedProbe) UpstreamTestResult {
+func (p *countingProber) TestUnsaved(context.Context, UnsavedProbe, outbound.Progress) outbound.TestResult {
 	p.unsaved++
-	return UpstreamTestResult{}
+	return outbound.TestResult{}
 }
 
 // remoteCatalog is a catalog with a remote-capable format that proposes what the
@@ -202,9 +203,11 @@ func TestRemoteURL(t *testing.T) {
 				t.Errorf("%s: /remote/url = %q (%v)", u, got, err)
 			}
 		}
-		if _, err := s.UpstreamTestUnsaved(t.Context(), Caller{}, []byte(`{"format":"npmlike","remote":{"url":"https://registry.example.com/npm"}}`)); err != nil {
+		run, err := s.UpstreamTestUnsaved(t.Context(), Caller{}, []byte(`{"format":"npmlike","remote":{"url":"https://registry.example.com/npm"}}`))
+		if err != nil {
 			t.Fatal(err)
 		}
+		run(t.Context(), nil)
 		if p.unsaved != 1 {
 			t.Fatalf("the prober was asked %d times, want once, for the url without a query", p.unsaved)
 		}

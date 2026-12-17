@@ -36,7 +36,8 @@ const ICONS: Readonly<Record<ConnectionTestStage['state'], string>> = {
  * number of stages and how the test stands, then one row per stage in the order the connection is made, each with its icon and its
  * state in words for a screen reader, its title, its time and what it learned; a failed or skipped stage says why in words, and a
  * failed one folds the server's sentence and its last request and answer under **Technical details**. While the test runs, the stages
- * decided so far stand above the spinner of the stage that runs (R-UI-217). **Copy report** copies every stage as text.
+ * decided so far stand above the spinner of the stage that runs (R-UI-217). **Copy report** copies every stage as text. What the
+ * place projects into it (an action that answers the failure, such as Allow <host>) stands under the failed stage's reason.
  *
  *   <quader-connection-test [run]="run()" [running]="testing()" />
  */
@@ -73,6 +74,9 @@ const ICONS: Readonly<Record<ConnectionTestStage['state'], string>> = {
               </p>
               @if (reason(s.reason); as r) {
                 <p class="reason" data-testid="connection-test-reason">{{ r }}</p>
+              }
+              @if (s.state === 'failed') {
+                <ng-content />
               }
               @if (s.facts.length > 0) {
                 <dl class="facts">

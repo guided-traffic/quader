@@ -13,6 +13,7 @@ import (
 	v1 "github.com/guided-traffic/quader/internal/api/v1"
 	"github.com/guided-traffic/quader/internal/api/v1/apitest"
 	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/outbound"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/secrets"
 	"github.com/guided-traffic/quader/test/integration/stack"
@@ -22,12 +23,12 @@ import (
 // rules of a create let the section through.
 type answers struct{}
 
-func (answers) TestSaved(context.Context, repository.Repository, repository.RemoteSettings, string) repository.UpstreamTestResult {
-	return repository.UpstreamTestResult{Verdict: "not_sent", Credential: repository.AuthNone}
+func (answers) TestSaved(context.Context, repository.Repository, repository.RemoteSettings, string, outbound.Progress) outbound.TestResult {
+	return outbound.TestResult{}
 }
 
-func (answers) TestUnsaved(context.Context, repository.UnsavedProbe) repository.UpstreamTestResult {
-	return repository.UpstreamTestResult{Verdict: "not_sent", Credential: repository.AuthNone}
+func (answers) TestUnsaved(context.Context, repository.UnsavedProbe, outbound.Progress) outbound.TestResult {
+	return outbound.TestResult{}
 }
 
 // ownerFixture is the fixture with a sealing ring and a prober on the repository service of both replicas.

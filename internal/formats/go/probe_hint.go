@@ -9,8 +9,8 @@ import (
 
 // The connection test's hint (R-GO-013, ADR-329): the test asks <url>golang.org/x/mod/@v/list (probePath) and reads at most 64 KiB of
 // the answer. The common mistake is a web site's address where GOPROXY's is meant; and a proxy of private modules rightly holds no
-// golang.org/x/mod, which its plain-text 404 says, so its failed test names no wrong address. The verdict stays what the status says; the
-// hint is a sentence beside it, which the screen says in its language by the code (upstream-test-words.ts).
+// golang.org/x/mod, which its plain-text 404 says, so its failed test names no wrong address. A hint fails the test's stage Format, and
+// the screen says it in its language by the code (connection-test-words.ts).
 //
 //	a web page with 2xx, 404 or 410 ─▶ HintProxyExpected: the address is a web site, not a module proxy
 //	404 or 410 in text/plain        ─▶ HintPrivateProxy: a module proxy without the public module

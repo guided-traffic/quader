@@ -539,8 +539,8 @@ type RemovedDocument struct {
 
 // ProbeHinter is an optional interface of a [RemoteAdapter]: the format reads the answer the upstream test received for its probe and
 // says what it means for the address, where its clients' documented root is often mistyped (R-REPO-024, ADR-329): a Galaxy's site
-// instead of its API root, a website where a registry's API should answer. The test's verdict stays what the status says; the hint is
-// a sentence beside it. ProbeHint runs for every answer, whatever its status; ok false adds nothing. It reads the answer and nothing
+// instead of its API root, a website where a registry's API should answer. A hint fails the test's stage Format with its code and
+// sentence (R-UI-288). ProbeHint runs for every answer, whatever its status; ok false adds nothing. It reads the answer and nothing
 // else, and its sentence names the address and never repeats the body. Register derives the catalog's Hint from it.
 type ProbeHinter interface {
 	ProbeHint(a ProbeAnswer) (h ProbeHint, ok bool)

@@ -23078,10 +23078,9 @@
         <note category="location">src/app/features/endpoints/endpoint-detail.ts:137</note>
         <note category="location">src/app/features/login/key-failure.ts:160</note>
         <note category="location">src/app/features/permissions/explanation.ts:365</note>
-        <note category="location">src/app/features/repositories/upstream-test-result.ts:170</note>
         <note category="location">src/app/shared/copy-button.ts:36</note>
         <note category="location">src/app/shared/error-notice.ts:425</note>
-        <note category="location">src/app/shared/ui/connection-test.ts:322</note>
+        <note category="location">src/app/shared/ui/connection-test.ts:326</note>
       </notes>
       <segment>
         <source>Copied to the clipboard.</source>
@@ -23093,10 +23092,9 @@
         <note category="location">src/app/features/endpoints/endpoint-detail.ts:139</note>
         <note category="location">src/app/features/login/key-failure.ts:162</note>
         <note category="location">src/app/features/permissions/explanation.ts:367</note>
-        <note category="location">src/app/features/repositories/upstream-test-result.ts:172</note>
         <note category="location">src/app/shared/copy-button.ts:39</note>
         <note category="location">src/app/shared/error-notice.ts:427</note>
-        <note category="location">src/app/shared/ui/connection-test.ts:325</note>
+        <note category="location">src/app/shared/ui/connection-test.ts:329</note>
       </notes>
       <segment>
         <source>The clipboard is not available. Select the text and copy it.</source>
@@ -29751,9 +29749,8 @@
     <unit id="error.copy-report">
       <notes>
         <note category="location">src/app/features/login/key-failure.ts:86,87</note>
-        <note category="location">src/app/features/repositories/upstream-test-result.ts:81,82</note>
         <note category="location">src/app/shared/error-notice.ts:209,210</note>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:108</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:156</note>
       </notes>
       <segment>
         <source>Copy report</source>
@@ -38857,7 +38854,7 @@
     <unit id="upstream.hosts.send">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:23</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:470,472</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:469,471</note>
         <note category="location">src/app/features/upstream/registry-preset-dialog.ts:96,98</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:306,307</note>
       </notes>
@@ -38981,7 +38978,7 @@
         <note category="location">src/app/features/repositories/repository-detail.html:310,311</note>
         <note category="location">src/app/features/repositories/repository-set-create.ts:235</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:98</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:220,222</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:221,223</note>
         <note category="location">src/app/features/upstream/registry-preset-dialog.ts:69,70</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:272,273</note>
       </notes>
@@ -38994,7 +38991,7 @@
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:90</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:99</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:260,261</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:261,262</note>
         <note category="location">src/app/features/upstream/account-again-dialog.ts:37,38</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:386,387</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:417,418</note>
@@ -39008,7 +39005,7 @@
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:92</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:100</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:279,281</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:280,282</note>
         <note category="location">src/app/features/upstream/account-again-dialog.ts:45</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:425</note>
       </notes>
@@ -39021,7 +39018,7 @@
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:94</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:101</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:301,303</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:302,304</note>
         <note category="location">src/app/features/upstream/account-again-dialog.ts:55,56</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:436,437</note>
       </notes>
@@ -39035,7 +39032,7 @@
         <note category="location">src/app/features/repositories/conflict-fields.ts:96</note>
         <note category="location">src/app/features/repositories/repository-detail.html:314,316</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:102</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:445,446</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:444,445</note>
         <note category="location">src/app/features/upstream/registry-preset-dialog.ts:76,77</note>
         <note category="location">src/app/features/upstream/registry-presets.ts:214</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:288,289</note>
@@ -39049,7 +39046,7 @@
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:98</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:104</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:499,501</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:498,500</note>
       </notes>
       <segment>
         <source>Metadata cache period in seconds</source>
@@ -39060,7 +39057,7 @@
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:100</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:107</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:531,533</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:530,532</note>
       </notes>
       <segment>
         <source>Negative cache period in seconds</source>
@@ -39071,7 +39068,7 @@
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:102</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:112</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:559,561</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:558,560</note>
       </notes>
       <segment>
         <source>Largest file in bytes</source>
@@ -39083,7 +39080,7 @@
         <note category="location">src/app/features/repositories/conflict-fields.ts:106</note>
         <note category="location">src/app/features/repositories/repository-detail.html:333,335</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:113</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:847,849</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:846,848</note>
       </notes>
       <segment>
         <source>Offline</source>
@@ -39094,7 +39091,7 @@
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:111</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:115</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:642,644</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:641,643</note>
       </notes>
       <segment>
         <source>Start the download when a version is asked for</source>
@@ -39105,7 +39102,7 @@
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:114</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:117</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:678,680</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:677,679</note>
       </notes>
       <segment>
         <source>Reach private addresses</source>
@@ -39116,7 +39113,7 @@
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:118</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:118</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:699,700</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:698,699</note>
       </notes>
       <segment>
         <source>Outbound proxy</source>
@@ -39127,7 +39124,7 @@
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:120</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:119</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:733,734</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:732,733</note>
       </notes>
       <segment>
         <source>Client certificate</source>
@@ -39137,7 +39134,7 @@
     <unit id="upstream.client-certificate.none">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:120</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:1182</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:1186</note>
       </notes>
       <segment>
         <source>None</source>
@@ -39148,7 +39145,7 @@
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:122</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:120</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:770,771</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:769,770</note>
       </notes>
       <segment>
         <source>Custom headers</source>
@@ -49138,7 +49135,7 @@
       <notes>
         <note category="location">src/app/features/repositories/repository-create.ts:858</note>
         <note category="location">src/app/features/repositories/repository-set-create.ts:236</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:249,251</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:250,252</note>
       </notes>
       <segment>
         <source>Enter the address of the registry, such as https://registry.example.com/.</source>
@@ -49442,7 +49439,7 @@
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.html:242,243</note>
         <note category="location">src/app/features/repositories/repository-visibility.ts:67,68</note>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:239</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:240</note>
       </notes>
       <segment>
         <source>Visibility</source>
@@ -49472,7 +49469,7 @@
         <note category="location">src/app/features/repositories/repository-detail.html:307,308</note>
         <note category="location">src/app/features/repositories/repository-detail.ts:969</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:122</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:162,164</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:163,165</note>
       </notes>
       <segment>
         <source>Upstream</source>
@@ -49482,7 +49479,7 @@
     <unit id="upstream.hosts.none">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.html:319,321</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:480,482</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:479,481</note>
         <note category="location">src/app/features/upstream/registry-preset-dialog.ts:106,109</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:316,318</note>
       </notes>
@@ -49567,8 +49564,8 @@
     <unit id="repo.settings.details">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.html:703</note>
-        <note category="location">src/app/features/upstream/upstream-registry.html:494</note>
-        <note category="location">src/app/features/upstream/upstream-registry.html:513</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:489</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:508</note>
       </notes>
       <segment>
         <source>Details</source>
@@ -49605,7 +49602,7 @@
     <unit id="repo.detail.created">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.html:718,719</note>
-        <note category="location">src/app/features/upstream/upstream-registry.html:546,547</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:541,542</note>
       </notes>
       <segment>
         <source>Created</source>
@@ -49615,7 +49612,7 @@
     <unit id="repo.detail.updated">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.html:722,723</note>
-        <note category="location">src/app/features/upstream/upstream-registry.html:550,551</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:545,546</note>
       </notes>
       <segment>
         <source>Last changed</source>
@@ -49893,7 +49890,7 @@
     <unit id="repo.no-copy.ahead">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.ts:575</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:647,648</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:646,647</note>
       </notes>
       <segment>
         <source>While this repository keeps no copy of downloaded artifacts, nothing is downloaded ahead.</source>
@@ -52216,7 +52213,7 @@
     <unit id="repo.warning.unused-cache-removed">
       <notes>
         <note category="location">src/app/features/repositories/repository-warnings.ts:33</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:621,624</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:620,623</note>
       </notes>
       <segment>
         <source>Cached content no client used for this period is removed. What the upstream no longer has cannot be fetched again.</source>
@@ -54604,7 +54601,7 @@
     <unit id="upstream.unused">
       <notes>
         <note category="location">src/app/features/repositories/upstream-settings.ts:110</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:592,593</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:591,592</note>
       </notes>
       <segment>
         <source>Remove cached content no client used</source>
@@ -54641,7 +54638,7 @@
     </unit>
     <unit id="upstream.intro.files">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:164,166</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:165,167</note>
       </notes>
       <segment>
         <source>The server this repository fetches files from.</source>
@@ -54650,7 +54647,7 @@
     </unit>
     <unit id="upstream.intro.registry">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:166,169</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:167,170</note>
       </notes>
       <segment>
         <source>The registry this repository fetches from.</source>
@@ -54659,7 +54656,7 @@
     </unit>
     <unit id="upstream.presets">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:172,173</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:173,174</note>
       </notes>
       <segment>
         <source>Well-known registries</source>
@@ -54668,7 +54665,7 @@
     </unit>
     <unit id="wellknown.central">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:192</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:193</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ c.displayName }}"/> is offered to every project as <pc id="1" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="2" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="3" equiv="INTERPOLATION_1" disp="{{ c.name }}"/></pc>.</pc> A virtual repository can list it instead of a remote of your own.</source>
@@ -54677,7 +54674,7 @@
     </unit>
     <unit id="wellknown.central.link">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:192,194</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:193,195</note>
       </notes>
       <segment>
         <source>New virtual repository</source>
@@ -54686,7 +54683,7 @@
     </unit>
     <unit id="upstream.own-presets">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:202,203</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:203,204</note>
       </notes>
       <segment>
         <source>Registries of this installation</source>
@@ -54695,7 +54692,7 @@
     </unit>
     <unit id="upstream.url.hint-both">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:237,238</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:238,239</note>
       </notes>
       <segment>
         <source>Choose a well-known registry or one of this installation, or enter the address of another.</source>
@@ -54704,7 +54701,7 @@
     </unit>
     <unit id="upstream.url.hint-presets">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:239,240</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:240,241</note>
       </notes>
       <segment>
         <source>Choose a well-known registry or enter the address of another.</source>
@@ -54713,7 +54710,7 @@
     </unit>
     <unit id="upstream.url.hint-own">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:241,242</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:242,243</note>
       </notes>
       <segment>
         <source>Choose a registry of this installation or enter the address of another.</source>
@@ -54722,7 +54719,7 @@
     </unit>
     <unit id="upstream.url.hint-required">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:244,246</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:245,247</note>
       </notes>
       <segment>
         <source>This format has no well-known upstream: enter the address of the registry.</source>
@@ -54731,7 +54728,7 @@
     </unit>
     <unit id="upstream.password.address-changed">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:319,321</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:320,322</note>
       </notes>
       <segment>
         <source>The address differs from the stored one, so the stored password is not kept for it: type it again to save, or remove it.</source>
@@ -54740,8 +54737,8 @@
     </unit>
     <unit id="upstream.password.stored">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:324,326</note>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:854</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:325,327</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:870</note>
       </notes>
       <segment>
         <source>A password is stored and is not shown. Leave the field empty to keep it; type one to replace it.</source>
@@ -54750,7 +54747,7 @@
     </unit>
     <unit id="upstream.password.reference">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:330,332</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:331,333</note>
       </notes>
       <segment>
         <source>A reference to a secret file or variable is stored. Leave the field empty to keep it; type a password to replace it.</source>
@@ -54759,7 +54756,7 @@
     </unit>
     <unit id="upstream.password.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:338,340</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:339,341</note>
       </notes>
       <segment>
         <source>Sealed when you save, then never shown again. With bearer authentication this is the token.</source>
@@ -54768,7 +54765,7 @@
     </unit>
     <unit id="upstream.password.clear">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:359,361</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:360,362</note>
       </notes>
       <segment>
         <source>Remove the stored password</source>
@@ -54777,7 +54774,7 @@
     </unit>
     <unit id="upstream.test">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:371,372</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:372,373</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:451,452</note>
       </notes>
       <segment>
@@ -54787,35 +54784,25 @@
     </unit>
     <unit id="upstream.test.stored">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:375,378</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:376,379</note>
       </notes>
       <segment>
         <source>The test does not use the stored password; type it to test with it.</source>
         <target>Der Test verwendet das gespeicherte Passwort nicht; geben Sie es ein, um damit zu testen.</target>
       </segment>
     </unit>
-    <unit id="upstream.test.running">
+    <unit id="upstream.test.allow-hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:381,383</note>
-        <note category="location">src/app/features/upstream/upstream-registry.html:473,475</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:387,388</note>
       </notes>
       <segment>
-        <source>Testing the connection.</source>
-        <target>Die Verbindung wird getestet.</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.foreign">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:391,393</note>
-      </notes>
-      <segment>
-        <source> The registry asks for a login at <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ host }}"/></pc>,</pc> which this repository may not reach. Allow it as a further host if it is the registry&apos;s own token service. </source>
-        <target> Die Registry verlangt eine Anmeldung bei <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ host }}"/></pc>,</pc> den dieses Repository nicht erreichen darf. Erlauben Sie ihn als weiteren Host, wenn er der eigene Token-Dienst der Registry ist. </target>
+        <source>Allow the host as a further host if it is the registry&apos;s own token service.</source>
+        <target>Erlauben Sie den Host als weiteren Host, wenn er der eigene Token-Dienst der Registry ist.</target>
       </segment>
     </unit>
     <unit id="upstream.test.allow">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:395</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:389</note>
       </notes>
       <segment>
         <source>Allow</source>
@@ -54824,7 +54811,7 @@
     </unit>
     <unit id="upstream.test.try-file-hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:404,406</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:406,408</note>
       </notes>
       <segment>
         <source>Many file servers refuse the address of a folder. Name a file below it to test that file instead.</source>
@@ -54833,7 +54820,7 @@
     </unit>
     <unit id="upstream.test.file">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:406,407</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:408,409</note>
       </notes>
       <segment>
         <source>File below the address</source>
@@ -54842,7 +54829,7 @@
     </unit>
     <unit id="upstream.test.try-file">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:427,429</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:429,431</note>
       </notes>
       <segment>
         <source>Try a file</source>
@@ -54851,7 +54838,7 @@
     </unit>
     <unit id="upstream.details">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:439,440</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:438,439</note>
       </notes>
       <segment>
         <source>Upstream details</source>
@@ -54860,7 +54847,7 @@
     </unit>
     <unit id="upstream.hosts.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:447,449</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:446,448</note>
       </notes>
       <segment>
         <source> Hosts the upstream&apos;s documents and its token service may lead to. Only a host that receives the credential gets it. </source>
@@ -54869,7 +54856,7 @@
     </unit>
     <unit id="upstream.hosts.pattern">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:451,453</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:450,452</note>
         <note category="location">src/app/features/upstream/registry-preset-dialog.ts:82,84</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:292,294</note>
       </notes>
@@ -54880,7 +54867,7 @@
     </unit>
     <unit id="upstream.hosts.remove">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:473</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:472</note>
         <note category="location">src/app/features/upstream/registry-preset-dialog.ts:99</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:310,311</note>
       </notes>
@@ -54891,7 +54878,7 @@
     </unit>
     <unit id="upstream.hosts.add">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:484,485</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:483,484</note>
         <note category="location">src/app/features/upstream/registry-preset-dialog.ts:109,111</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:320,322</note>
       </notes>
@@ -54902,7 +54889,7 @@
     </unit>
     <unit id="upstream.metadata-ttl.hint-files">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:517,519</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:516,518</note>
       </notes>
       <segment>
         <source> How long a name the upstream redirects to another of its paths is kept before it is asked again. </source>
@@ -54911,7 +54898,7 @@
     </unit>
     <unit id="upstream.metadata-ttl.hint-value">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:521,523</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:520,522</note>
       </notes>
       <segment>
         <source> How long fetched metadata is served without asking the upstream again. </source>
@@ -54920,7 +54907,7 @@
     </unit>
     <unit id="upstream.notfound-ttl.hint-value">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:548,550</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:547,549</note>
       </notes>
       <segment>
         <source> How long a &quot;not found&quot; answer of the upstream is remembered. </source>
@@ -54929,7 +54916,7 @@
     </unit>
     <unit id="upstream.max-artifact.hint-installation">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:578,580</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:577,579</note>
       </notes>
       <segment>
         <source>A larger file of the upstream is refused before it is fetched. Empty: the installation&apos;s limit.</source>
@@ -54938,7 +54925,7 @@
     </unit>
     <unit id="upstream.max-artifact.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:581,583</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:580,582</note>
       </notes>
       <segment>
         <source>A larger file of the upstream is refused before it is fetched.</source>
@@ -54947,7 +54934,7 @@
     </unit>
     <unit id="upstream.unused.never">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:600,601</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:599,600</note>
       </notes>
       <segment>
         <source>Never: keep all cached content</source>
@@ -54956,7 +54943,7 @@
     </unit>
     <unit id="upstream.unused.after">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:601,603</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:600,602</note>
       </notes>
       <segment>
         <source>After a period without use</source>
@@ -54965,7 +54952,7 @@
     </unit>
     <unit id="upstream.unused.days">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:615,617</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:614,616</note>
       </notes>
       <segment>
         <source>days</source>
@@ -54974,7 +54961,7 @@
     </unit>
     <unit id="upstream.download-on-probe.files">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:640,642</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:639,641</note>
       </notes>
       <segment>
         <source>Start the download when a file is asked for without its content</source>
@@ -54983,7 +54970,7 @@
     </unit>
     <unit id="upstream.download-on-probe.hint-files">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:650,653</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:649,652</note>
       </notes>
       <segment>
         <source> A client that asks for a file with HEAD, without downloading it, starts its download in the background while it is within its limits; the download does not count against the client&apos;s limits. </source>
@@ -54992,7 +54979,7 @@
     </unit>
     <unit id="upstream.download-on-probe.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:655,657</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:654,656</note>
       </notes>
       <segment>
         <source> A client that asks for one version without downloading it, such as for an image&apos;s manifest, starts its download in the background while it is within its limits; the download does not count against the client&apos;s limits. </source>
@@ -55001,7 +54988,7 @@
     </unit>
     <unit id="upstream.private-addresses.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:682,684</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:681,683</note>
       </notes>
       <segment>
         <source>Allows the upstream and its further hosts to be in a private network, such as 10.0.0.0/8 or 192.168.0.0/16.</source>
@@ -55010,7 +54997,7 @@
     </unit>
     <unit id="upstream.private-addresses.restricted">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:686,688</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:685,687</note>
       </notes>
       <segment>
         <source>Only an administrator who may change the settings of every repository sets it.</source>
@@ -55019,7 +55006,7 @@
     </unit>
     <unit id="upstream.proxy.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:715,716</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:714,715</note>
       </notes>
       <segment>
         <source>The installation default is the proxy an administrator set for remote repositories, or none.</source>
@@ -55028,7 +55015,7 @@
     </unit>
     <unit id="upstream.proxy.restricted">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:717,718</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:716,717</note>
       </notes>
       <segment>
         <source>Only an administrator who may change the settings of every repository chooses another.</source>
@@ -55037,7 +55024,7 @@
     </unit>
     <unit id="upstream.proxy.manage">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:719,721</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:718,720</note>
       </notes>
       <segment>
         <source>Outbound proxies</source>
@@ -55046,7 +55033,7 @@
     </unit>
     <unit id="upstream.client-certificate.unmatched">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:751,752</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:750,751</note>
       </notes>
       <segment>
         <source>Presented only to <ph id="0" equiv="INTERPOLATION" disp="{{ u.hosts }}"/>, not to the upstream host <ph id="1" equiv="INTERPOLATION_1" disp="{{ u.host }}"/>: choose another certificate or none.</source>
@@ -55055,7 +55042,7 @@
     </unit>
     <unit id="upstream.client-certificate.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:755,756</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:754,755</note>
       </notes>
       <segment>
         <source>Presented to an upstream that asks who connects (mutual TLS).</source>
@@ -55064,7 +55051,7 @@
     </unit>
     <unit id="upstream.client-certificate.restricted">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:757,758</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:756,757</note>
       </notes>
       <segment>
         <source>Only an administrator who may change the settings of every repository chooses one.</source>
@@ -55073,7 +55060,7 @@
     </unit>
     <unit id="upstream.client-certificate.manage">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:759,762</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:758,761</note>
       </notes>
       <segment>
         <source>Client certificates</source>
@@ -55082,7 +55069,7 @@
     </unit>
     <unit id="upstream.headers.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:771,772</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:770,771</note>
       </notes>
       <segment>
         <source>Sent with every request to the upstream and to the hosts that receive the credential.</source>
@@ -55091,7 +55078,7 @@
     </unit>
     <unit id="upstream.headers.name">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:774,776</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:773,775</note>
       </notes>
       <segment>
         <source>Header name</source>
@@ -55100,7 +55087,7 @@
     </unit>
     <unit id="upstream.headers.value">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:787,789</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:786,788</note>
       </notes>
       <segment>
         <source>Header value</source>
@@ -55109,7 +55096,7 @@
     </unit>
     <unit id="upstream.headers.sensitive">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:807,809</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:806,808</note>
       </notes>
       <segment>
         <source>Sensitive</source>
@@ -55118,7 +55105,7 @@
     </unit>
     <unit id="upstream.headers.remove">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:810</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:809</note>
       </notes>
       <segment>
         <source>Remove</source>
@@ -55127,7 +55114,7 @@
     </unit>
     <unit id="upstream.headers.none">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:817,819</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:816,818</note>
       </notes>
       <segment>
         <source>No custom header.</source>
@@ -55136,7 +55123,7 @@
     </unit>
     <unit id="upstream.headers.add">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:821,822</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:820,821</note>
       </notes>
       <segment>
         <source>Add header</source>
@@ -55145,7 +55132,7 @@
     </unit>
     <unit id="upstream.offline.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:850,852</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:849,851</note>
       </notes>
       <segment>
         <source> The upstream is not contacted: clients get what is already stored. </source>
@@ -55154,8 +55141,8 @@
     </unit>
     <unit id="upstream.credential-hosts">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:1074</note>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:357</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:1081</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:358</note>
       </notes>
       <segment>
         <source>The credential is sent to <ph id="0" equiv="hosts" disp="list"/>.</source>
@@ -55164,7 +55151,7 @@
     </unit>
     <unit id="upstream.unused.days-label">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:1131</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:1135</note>
       </notes>
       <segment>
         <source>Days without use</source>
@@ -55173,7 +55160,7 @@
     </unit>
     <unit id="upstream.client-certificate.not-for">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:1183</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:1187</note>
       </notes>
       <segment>
         <source>not for <ph id="0" equiv="host" disp="host"/></source>
@@ -55182,716 +55169,11 @@
     </unit>
     <unit id="upstream.headers.stored">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:1195</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:1199</note>
       </notes>
       <segment>
         <source>Stored; type to replace</source>
         <target>Gespeichert; neu eingeben</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.fact.address">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:25</note>
-      </notes>
-      <segment>
-        <source>Address asked</source>
-        <target>Abgefragte Adresse</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.status">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:26</note>
-      </notes>
-      <segment>
-        <source>HTTP status</source>
-        <target>HTTP-Status</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.fact.no-answer">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:27</note>
-      </notes>
-      <segment>
-        <source>No answer</source>
-        <target>Keine Antwort</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.fact.credential">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:28</note>
-      </notes>
-      <segment>
-        <source>Credential sent</source>
-        <target>Gesendete Zugangsdaten</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.token-service">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:29</note>
-      </notes>
-      <segment>
-        <source>Token service</source>
-        <target>Token-Dienst</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.fact.realm">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:30</note>
-      </notes>
-      <segment>
-        <source>Login address</source>
-        <target>Anmeldeadresse</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.fact.service">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:31</note>
-      </notes>
-      <segment>
-        <source>Service</source>
-        <target>Dienst</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.fact.login">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:32</note>
-      </notes>
-      <segment>
-        <source>Login</source>
-        <target>Anmeldung</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.duration">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:33</note>
-      </notes>
-      <segment>
-        <source>Duration</source>
-        <target>Dauer</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.tls">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:34</note>
-      </notes>
-      <segment>
-        <source>Certificate</source>
-        <target>Zertifikat</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.fact.proxy">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:35</note>
-      </notes>
-      <segment>
-        <source>Outbound proxy</source>
-        <target>Ausgehender Proxy</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.fact.certificate">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:36</note>
-      </notes>
-      <segment>
-        <source>Client certificate</source>
-        <target>Client-Zertifikat</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.fact.source">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:37</note>
-      </notes>
-      <segment>
-        <source>Source address</source>
-        <target>Quelladresse</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.error">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:38</note>
-      </notes>
-      <segment>
-        <source>Reason</source>
-        <target>Grund</target>
-      </segment>
-    </unit>
-    <unit id="failure.code">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:39</note>
-        <note category="location">src/app/shared/failure-report.ts:19</note>
-      </notes>
-      <segment>
-        <source>Code</source>
-        <target>Code</target>
-      </segment>
-    </unit>
-    <unit id="failure.server-message">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:40</note>
-        <note category="location">src/app/shared/failure-report.ts:20</note>
-      </notes>
-      <segment>
-        <source>Server&apos;s message</source>
-        <target>Meldung des Servers</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.fact.server-note">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:41</note>
-      </notes>
-      <segment>
-        <source>Server&apos;s note</source>
-        <target>Hinweis des Servers</target>
-      </segment>
-    </unit>
-    <unit id="failure.time">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:42</note>
-        <note category="location">src/app/shared/failure-report.ts:17</note>
-      </notes>
-      <segment>
-        <source>Time</source>
-        <target>Zeit</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.fact.size">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:43</note>
-      </notes>
-      <segment>
-        <source>Size of the answer</source>
-        <target>Größe der Antwort</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.meaning.challenge">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:57</note>
-      </notes>
-      <segment>
-        <source>the registry asks for a login at its token service, as it does before every login</source>
-        <target>die Registry verlangt eine Anmeldung bei ihrem Token-Dienst, wie vor jeder Anmeldung</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.meaning.login">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:58</note>
-      </notes>
-      <segment>
-        <source>the upstream asks for a login</source>
-        <target>der Upstream verlangt eine Anmeldung</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.meaning.refused">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:59</note>
-      </notes>
-      <segment>
-        <source>the upstream refused the credential</source>
-        <target>der Upstream hat die Zugangsdaten abgelehnt</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.meaning.not-found">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:60</note>
-      </notes>
-      <segment>
-        <source>the upstream has nothing at this address: check the address and the format</source>
-        <target>der Upstream hat unter dieser Adresse nichts: Prüfen Sie die Adresse und das Format</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.meaning.failed">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:61</note>
-      </notes>
-      <segment>
-        <source>the upstream failed</source>
-        <target>der Upstream ist gescheitert</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.meaning.client">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:62</note>
-      </notes>
-      <segment>
-        <source>the upstream refused the request</source>
-        <target>der Upstream hat die Anfrage abgelehnt</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.fact.credential.basic">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:69</note>
-      </notes>
-      <segment>
-        <source>Username and password</source>
-        <target>Benutzername und Passwort</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.fact.credential.bearer">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:71</note>
-      </notes>
-      <segment>
-        <source>Bearer token</source>
-        <target>Bearer-Token</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.fact.credential.none">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:73</note>
-      </notes>
-      <segment>
-        <source>None</source>
-        <target>Keine</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.token-not-allowed">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:79</note>
-      </notes>
-      <segment>
-        <source>not allowed for this repository</source>
-        <target>für dieses Repository nicht erlaubt</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.fact.via-extra">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:81</note>
-      </notes>
-      <segment>
-        <source>allowed by the further host <ph id="0" equiv="pattern" disp="ts.extraHost"/></source>
-        <target>erlaubt durch den weiteren Host <ph id="0" equiv="pattern" disp="ts.extraHost"/></target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.fact.via-origin">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:82</note>
-      </notes>
-      <segment>
-        <source>the upstream&apos;s own host</source>
-        <target>der eigene Host des Upstreams</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.fact.receives">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:84</note>
-      </notes>
-      <segment>
-        <source>receives the credential</source>
-        <target>erhält die Zugangsdaten</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.fact.receives-not">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:85</note>
-      </notes>
-      <segment>
-        <source>receives no credential</source>
-        <target>erhält keine Zugangsdaten</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.fact.login.accepted">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:95</note>
-      </notes>
-      <segment>
-        <source>the account was accepted</source>
-        <target>das Konto wurde akzeptiert</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.fact.login.refused">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:97</note>
-      </notes>
-      <segment>
-        <source>the account was refused</source>
-        <target>das Konto wurde abgelehnt</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.fact.login.no-verdict">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:98</note>
-      </notes>
-      <segment>
-        <source>no verdict on the account</source>
-        <target>kein Urteil über das Konto</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.fact.login.not-allowed">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:102</note>
-      </notes>
-      <segment>
-        <source>Not asked: the repository may not reach the host.</source>
-        <target>Nicht gefragt: Das Repository darf den Host nicht erreichen.</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.fact.login.no-credential">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:103</note>
-      </notes>
-      <segment>
-        <source>Not asked: no credential is set.</source>
-        <target>Nicht gefragt: Es sind keine Zugangsdaten gesetzt.</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.fact.login.withheld">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:104</note>
-      </notes>
-      <segment>
-        <source>Not asked: the host does not receive the credential.</source>
-        <target>Nicht gefragt: Der Host erhält die Zugangsdaten nicht.</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.fact.login.failed">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:105</note>
-      </notes>
-      <segment>
-        <source>Asked, and no answer came.</source>
-        <target>Gefragt, aber es kam keine Antwort.</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.fact.valid-until">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:129</note>
-      </notes>
-      <segment>
-        <source>valid until <ph id="0" equiv="date" disp="until"/></source>
-        <target>gültig bis <ph id="0" equiv="date" disp="until"/></target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.ok-credentials">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:42</note>
-      </notes>
-      <segment>
-        <source>The upstream answered and accepted the credentials.</source>
-        <target>Der Upstream hat geantwortet und die Zugangsdaten akzeptiert.</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.ok">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:44</note>
-      </notes>
-      <segment>
-        <source>The upstream answered.</source>
-        <target>Der Upstream hat geantwortet.</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.login-asked">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:46</note>
-      </notes>
-      <segment>
-        <source>The registry answered and asks for a login at its token service. No credential was tested.</source>
-        <target>Die Registry hat geantwortet und verlangt eine Anmeldung bei ihrem Token-Dienst. Es wurden keine Zugangsdaten geprüft.</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.credential-withheld">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:48</note>
-      </notes>
-      <segment>
-        <source>The registry answered and asks for a login at its token service, which does not receive the credential: the registry is used without it.</source>
-        <target>Die Registry hat geantwortet und verlangt eine Anmeldung bei ihrem Token-Dienst, der die Zugangsdaten nicht erhält: Die Registry wird ohne sie genutzt.</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.denied">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:50</note>
-      </notes>
-      <segment>
-        <source>The upstream answered and refused the credentials.</source>
-        <target>Der Upstream hat geantwortet und die Zugangsdaten abgelehnt.</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.login-required">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:52</note>
-      </notes>
-      <segment>
-        <source>The upstream answered and asks for a login, and no credential is set.</source>
-        <target>Der Upstream hat geantwortet und verlangt eine Anmeldung, aber es sind keine Zugangsdaten gesetzt.</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.token-foreign">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:54</note>
-      </notes>
-      <segment>
-        <source>The upstream answered, and its login is on a host this repository may not reach.</source>
-        <target>Der Upstream hat geantwortet, und seine Anmeldung liegt auf einem Host, den dieses Repository nicht erreichen darf.</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.token-failed">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:56</note>
-      </notes>
-      <segment>
-        <source>The upstream answered, and its token service failed.</source>
-        <target>Der Upstream hat geantwortet, aber sein Token-Dienst ist gescheitert.</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.answered-error">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:58</note>
-      </notes>
-      <segment>
-        <source>The upstream answered with an error.</source>
-        <target>Der Upstream hat mit einem Fehler geantwortet.</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.unreachable">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:60</note>
-      </notes>
-      <segment>
-        <source>The upstream could not be reached.</source>
-        <target>Der Upstream war nicht erreichbar.</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.not-sent">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:62</note>
-      </notes>
-      <segment>
-        <source>No request was sent to the upstream.</source>
-        <target>Es wurde keine Anfrage an den Upstream gesendet.</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.error.dns">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:73</note>
-      </notes>
-      <segment>
-        <source>The upstream&apos;s host name could not be resolved.</source>
-        <target>Der Hostname des Upstreams konnte nicht aufgelöst werden.</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.error.refused">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:75</note>
-      </notes>
-      <segment>
-        <source>The upstream&apos;s host refused the connection.</source>
-        <target>Der Host des Upstreams hat die Verbindung abgelehnt.</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.error.connect-timeout">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:77</note>
-      </notes>
-      <segment>
-        <source>The upstream&apos;s host accepted no connection within the connect timeout.</source>
-        <target>Der Host des Upstreams hat innerhalb der Wartezeit für den Verbindungsaufbau keine Verbindung angenommen.</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.error.timeout">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:79</note>
-      </notes>
-      <segment>
-        <source>The upstream did not answer in time.</source>
-        <target>Der Upstream hat nicht rechtzeitig geantwortet.</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.error.tls">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:81</note>
-      </notes>
-      <segment>
-        <source>The upstream&apos;s certificate is not trusted by this installation.</source>
-        <target>Diese Installation vertraut dem Zertifikat des Upstreams nicht.</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.error.tls-failed">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:83</note>
-      </notes>
-      <segment>
-        <source>The upstream refused the encrypted connection, such as for a missing or unknown client certificate.</source>
-        <target>Der Upstream hat die verschlüsselte Verbindung abgelehnt, etwa wegen eines fehlenden oder unbekannten Client-Zertifikats.</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.error.egress">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:85</note>
-      </notes>
-      <segment>
-        <source>This installation does not allow connections to the upstream&apos;s address.</source>
-        <target>Diese Installation erlaubt keine Verbindungen zur Adresse des Upstreams.</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.error.source-network">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:87</note>
-      </notes>
-      <segment>
-        <source>The replica that ran the test has no address in the repository&apos;s source network.</source>
-        <target>Das Replikat, das den Test ausgeführt hat, hat keine Adresse im Quellnetzwerk des Repositorys.</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.error.secret">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:89</note>
-      </notes>
-      <segment>
-        <source>A secret of the upstream&apos;s settings, such as its password, could not be read on this replica. Enter it again.</source>
-        <target>Ein Geheimnis der Upstream-Einstellungen, etwa das Passwort, konnte auf diesem Replikat nicht gelesen werden. Geben Sie es erneut ein.</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.error.offline">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:91</note>
-      </notes>
-      <segment>
-        <source>The repository, or the whole installation, is set to offline, so no upstream is contacted.</source>
-        <target>Das Repository oder die ganze Installation ist offline geschaltet, daher wird kein Upstream kontaktiert.</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.error.redirects">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:93</note>
-      </notes>
-      <segment>
-        <source>The upstream redirected too many times.</source>
-        <target>Der Upstream hat zu oft weitergeleitet.</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.error.insecure-redirect">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:95</note>
-      </notes>
-      <segment>
-        <source>The upstream redirected from https to plain http, which is not followed.</source>
-        <target>Der Upstream hat von https auf unverschlüsseltes http weitergeleitet; dem wird nicht gefolgt.</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.error.request">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:97</note>
-      </notes>
-      <segment>
-        <source>The request to the upstream failed.</source>
-        <target>Die Anfrage an den Upstream ist fehlgeschlagen.</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.error.foreign-host">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:99</note>
-      </notes>
-      <segment>
-        <source>The upstream sends its login to a host this repository may not reach.</source>
-        <target>Der Upstream schickt seine Anmeldung an einen Host, den dieses Repository nicht erreichen darf.</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.hint.ansible-api-root">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:110</note>
-      </notes>
-      <segment>
-        <source>The address answered, but not with the API root of a Galaxy server, which usually ends in /api/.</source>
-        <target>Die Adresse hat geantwortet, aber nicht mit dem API-Root eines Galaxy-Servers, der meist auf /api/ endet.</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.hint.nuget-service-index">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:112</note>
-      </notes>
-      <segment>
-        <source>The address answered, but not with a NuGet v3 service index, which usually ends in /v3/index.json.</source>
-        <target>Die Adresse hat geantwortet, aber nicht mit einem NuGet-v3-Dienstindex, der meist auf /v3/index.json endet.</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.hint.nuget-incomplete">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:114</note>
-      </notes>
-      <segment>
-        <source>The address answered with a NuGet service index that lacks a resource Quader needs; the server&apos;s note names it.</source>
-        <target>Die Adresse hat mit einem NuGet-Dienstindex geantwortet, dem eine Ressource fehlt, die Quader braucht; der Hinweis des Servers nennt sie.</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.hint.npm-registry">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:116</note>
-      </notes>
-      <segment>
-        <source>The address answered with a web page, not as an npm registry. The registry of npmjs.com is https://registry.npmjs.org/, not its website.</source>
-        <target>Die Adresse hat mit einer Webseite geantwortet, nicht als npm-Registry. Die Registry von npmjs.com ist https://registry.npmjs.org/, nicht ihre Website.</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.hint.oci-registry">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:118</note>
-      </notes>
-      <segment>
-        <source>The address answered with a web page, not as an OCI registry. A registry&apos;s address is the host of its API, such as https://registry-1.docker.io/ for Docker Hub.</source>
-        <target>Die Adresse hat mit einer Webseite geantwortet, nicht als OCI-Registry. Die Adresse einer Registry ist der Host ihrer API, etwa https://registry-1.docker.io/ für Docker Hub.</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.hint.pypi-simple-index">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:120</note>
-      </notes>
-      <segment>
-        <source>The address answered, but not with a simple index. An index&apos;s address usually ends in /simple/, such as https://pypi.org/simple/.</source>
-        <target>Die Adresse hat geantwortet, aber nicht mit einem Simple Index. Die Adresse eines Index endet meist auf /simple/, etwa https://pypi.org/simple/.</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.hint.helm-index-expected">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:122</note>
-      </notes>
-      <segment>
-        <source>The address holds no index.yaml. A chart repository&apos;s URL is the folder of its index.yaml, as helm repo add takes it, such as https://charts.jetstack.io/.</source>
-        <target>Unter der Adresse liegt keine index.yaml. Die URL eines Chart-Repositorys ist der Ordner seiner index.yaml, wie helm repo add sie nimmt, etwa https://charts.jetstack.io/.</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.hint.helm-index-unreadable">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:124</note>
-      </notes>
-      <segment>
-        <source>The address answered, but not with a chart repository&apos;s index.</source>
-        <target>Die Adresse hat geantwortet, aber nicht mit dem Index eines Chart-Repositorys.</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.hint.go-proxy-expected">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:126</note>
-      </notes>
-      <segment>
-        <source>The address answered with a web page, not as a module proxy. A module proxy&apos;s URL is what GOPROXY takes, such as https://proxy.golang.org/.</source>
-        <target>Die Adresse hat mit einer Webseite geantwortet, nicht als Modul-Proxy. Die URL eines Modul-Proxys ist die, die GOPROXY nimmt, etwa https://proxy.golang.org/.</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.hint.go-proxy-private">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:128</note>
-      </notes>
-      <segment>
-        <source>The address is a module proxy that does not hold golang.org/x/mod, which is expected of a proxy of private modules.</source>
-        <target>Die Adresse ist ein Modul-Proxy, der golang.org/x/mod nicht hält; das ist bei einem Proxy privater Module zu erwarten.</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.hint.maven-repository-expected">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:130</note>
-      </notes>
-      <segment>
-        <source>The address answered with a web page, not as a Maven repository. A Maven repository&apos;s URL is the folder its group folders start in, such as https://repo.maven.apache.org/maven2/.</source>
-        <target>Die Adresse antwortete mit einer Webseite, nicht als Maven-Repository. Die URL eines Maven-Repositorys ist der Ordner, in dem seine Gruppenordner beginnen, etwa https://repo.maven.apache.org/maven2/.</target>
-      </segment>
-    </unit>
-    <unit id="upstream.test.hint.maven-probe-absent">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:132</note>
-      </notes>
-      <segment>
-        <source>The address does not hold Maven&apos;s own artifact. Either it is not the folder a Maven repository&apos;s group folders start in, or the repository holds only its own artifacts and none of Maven Central&apos;s.</source>
-        <target>Die Adresse hält Mavens eigenes Artefakt nicht. Entweder ist sie nicht der Ordner, in dem die Gruppenordner eines Maven-Repositorys beginnen, oder das Repository hält nur eigene Artefakte und keines von Maven Central.</target>
       </segment>
     </unit>
     <unit id="requests.title">
@@ -80256,7 +79538,7 @@
     <unit id="wellknown.col.virtual">
       <notes>
         <note category="location">src/app/features/upstream/upstream-registries.ts:372</note>
-        <note category="location">src/app/features/upstream/upstream-registry.html:518,519</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:513,514</note>
       </notes>
       <segment>
         <source>Virtual</source>
@@ -80275,7 +79557,7 @@
     <unit id="wellknown.col.size">
       <notes>
         <note category="location">src/app/features/upstream/upstream-registries.ts:378</note>
-        <note category="location">src/app/features/upstream/upstream-registry.html:522,523</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:517,518</note>
       </notes>
       <segment>
         <source>Size</source>
@@ -80690,7 +79972,7 @@
     </unit>
     <unit id="wellknown.details.hint-local">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.html:495,497</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:490,492</note>
       </notes>
       <segment>
         <source>Its settings page and its dates.</source>
@@ -80699,8 +79981,8 @@
     </unit>
     <unit id="wellknown.details.narrowing">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.html:499,501</note>
-        <note category="location">src/app/features/upstream/upstream-registry.html:524,526</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:494,496</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:519,521</note>
       </notes>
       <segment>
         <source>Settings</source>
@@ -80709,7 +79991,7 @@
     </unit>
     <unit id="wellknown.details.settings-link">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.html:501,503</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:496,498</note>
       </notes>
       <segment>
         <source>The repository&apos;s settings page</source>
@@ -80718,7 +80000,7 @@
     </unit>
     <unit id="wellknown.details.hint">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.html:514,515</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:509,510</note>
       </notes>
       <segment>
         <source>Who lists the registry, the size of its cache, its settings for teams, its limits and its dates.</source>
@@ -80727,7 +80009,7 @@
     </unit>
     <unit id="wellknown.details.narrowing-link">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.html:526,528</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:521,523</note>
       </notes>
       <segment>
         <source>Offline and the administrator&apos;s notes</source>
@@ -80736,7 +80018,7 @@
     </unit>
     <unit id="wellknown.details.limits">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.html:528,530</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:523,525</note>
       </notes>
       <segment>
         <source>Download limits</source>
@@ -80745,7 +80027,7 @@
     </unit>
     <unit id="wellknown.details.limits-link">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.html:530,532</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:525,527</note>
       </notes>
       <segment>
         <source>The repository&apos;s limits, on its settings page</source>
@@ -80754,7 +80036,7 @@
     </unit>
     <unit id="upstream.registry.loading">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.html:539,542</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:534,537</note>
       </notes>
       <segment>
         <source>Loading the registry.</source>
@@ -80763,7 +80045,7 @@
     </unit>
     <unit id="clamav.setup.certificate-further">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:221</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:222</note>
       </notes>
       <segment>
         <source>Further endpoints that admit client certificates: <ph id="0" equiv="addresses" disp="further.join(&apos;, &apos;)"/>.</source>
@@ -80772,7 +80054,7 @@
     </unit>
     <unit id="clamav.setup.without">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:233</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:234</note>
       </notes>
       <segment>
         <source>Without freshclam</source>
@@ -80781,7 +80063,7 @@
     </unit>
     <unit id="clamav.setup.copy-script">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:234</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:235</note>
       </notes>
       <segment>
         <source>Copy the script</source>
@@ -80790,7 +80072,7 @@
     </unit>
     <unit id="clamav.setup.copy-certificate">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:235</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:236</note>
       </notes>
       <segment>
         <source>Copy the setup</source>
@@ -80799,7 +80081,7 @@
     </unit>
     <unit id="clamav.setup.copy">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:236</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:237</note>
       </notes>
       <segment>
         <source>Copy the line</source>
@@ -80808,7 +80090,7 @@
     </unit>
     <unit id="clamav.setup.line-label">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:237</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:238</note>
       </notes>
       <segment>
         <source>Line of freshclam.conf</source>
@@ -80817,7 +80099,7 @@
     </unit>
     <unit id="clamav.setup.authenticate">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:238</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:239</note>
       </notes>
       <segment>
         <source>Authenticate</source>
@@ -80826,7 +80108,7 @@
     </unit>
     <unit id="clamav.updater.repository">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:282</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:283</note>
       </notes>
       <segment>
         <source>No updater runs: this installation takes its definitions from <ph id="0" equiv="repository" disp="repo"/>.</source>
@@ -80835,7 +80117,7 @@
     </unit>
     <unit id="clamav.updater.off">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:286</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:287</note>
       </notes>
       <segment>
         <source>The malware scan is off, so the definitions are not updated.</source>
@@ -80844,7 +80126,7 @@
     </unit>
     <unit id="clamav.updater.none">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:287</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:288</note>
       </notes>
       <segment>
         <source>No updater reports: the definitions are not updated.</source>
@@ -80853,7 +80135,7 @@
     </unit>
     <unit id="wellknown.account.remove.helm">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:326</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:327</note>
       </notes>
       <segment>
         <source>Set in secrets.upstreamAccounts of the Helm configuration: change or remove it there.</source>
@@ -80862,7 +80144,7 @@
     </unit>
     <unit id="wellknown.cache.progress">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:500</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:506</note>
       </notes>
       <segment>
         <source>Deleting the cache</source>
@@ -80871,7 +80153,7 @@
     </unit>
     <unit id="wellknown.cache.title">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:524</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:530</note>
       </notes>
       <segment>
         <source>Delete the cache of <ph id="0" equiv="name" disp="r.displayName"/>?</source>
@@ -80880,7 +80162,7 @@
     </unit>
     <unit id="wellknown.cache.confirm">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:526</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:532</note>
       </notes>
       <segment>
         <source>Delete cache</source>
@@ -80889,7 +80171,7 @@
     </unit>
     <unit id="wellknown.cache.done">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:549</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:555</note>
       </notes>
       <segment>
         <source>The cache is deleted.</source>
@@ -80898,7 +80180,7 @@
     </unit>
     <unit id="wellknown.address.held">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:696</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:702</note>
       </notes>
       <segment>
         <source>The account of this registry comes from the Helm configuration, so an address that sends it to other hosts is changed there too.</source>
@@ -80907,7 +80189,7 @@
     </unit>
     <unit id="wellknown.address.saved">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:710</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:716</note>
       </notes>
       <segment>
         <source>Address saved.</source>
@@ -80916,8 +80198,8 @@
     </unit>
     <unit id="wellknown.address.reset-done">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:726</note>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:745</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:732</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:751</note>
       </notes>
       <segment>
         <source>The address is Quader&apos;s again.</source>
@@ -80926,7 +80208,7 @@
     </unit>
     <unit id="wellknown.reset.title">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:738</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:744</note>
       </notes>
       <segment>
         <source>Reset the address and remove the account?</source>
@@ -80935,7 +80217,7 @@
     </unit>
     <unit id="wellknown.reset.text">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:739</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:745</note>
       </notes>
       <segment>
         <source>The account goes to <ph id="0" equiv="hosts" disp="hosts"/> only, and Quader&apos;s address uses other hosts. The reset removes it; enter it again afterwards if Quader&apos;s address needs one.</source>
@@ -80944,7 +80226,7 @@
     </unit>
     <unit id="wellknown.reset.confirm">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:740</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:746</note>
       </notes>
       <segment>
         <source>Reset and remove the account</source>
@@ -80953,7 +80235,7 @@
     </unit>
     <unit id="wellknown.account.saved">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:797</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:803</note>
       </notes>
       <segment>
         <source>Account saved.</source>
@@ -80962,7 +80244,7 @@
     </unit>
     <unit id="wellknown.account.removed">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:812</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:818</note>
       </notes>
       <segment>
         <source>Account removed.</source>
@@ -80971,7 +80253,7 @@
     </unit>
     <unit id="wellknown.listed.none">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:864</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:880</note>
       </notes>
       <segment>
         <source>No virtual repository lists it.</source>
@@ -80980,7 +80262,7 @@
     </unit>
     <unit id="wellknown.listed.one">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:865</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:881</note>
       </notes>
       <segment>
         <source>1 virtual repository lists it.</source>
@@ -80989,7 +80271,7 @@
     </unit>
     <unit id="wellknown.listed.many-one-project">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:867</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:883</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> virtual repositories in 1 project list it.</source>
@@ -80998,7 +80280,7 @@
     </unit>
     <unit id="wellknown.listed.many">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:868</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:884</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> virtual repositories in <ph id="1" equiv="projects" disp="projects"/> projects list it.</source>
@@ -81007,7 +80289,7 @@
     </unit>
     <unit id="wellknown.listed.other">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:874</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:890</note>
       </notes>
       <segment>
         <source>And 1 more virtual repository.</source>
@@ -81016,7 +80298,7 @@
     </unit>
     <unit id="wellknown.listed.others">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:875</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:891</note>
       </notes>
       <segment>
         <source>And <ph id="0" equiv="count" disp="n"/> more virtual repositories.</source>
@@ -89777,6 +89059,15 @@
         <target>Aufrufe</target>
       </segment>
     </unit>
+    <unit id="failure.time">
+      <notes>
+        <note category="location">src/app/shared/failure-report.ts:17</note>
+      </notes>
+      <segment>
+        <source>Time</source>
+        <target>Zeit</target>
+      </segment>
+    </unit>
     <unit id="failure.request-id">
       <notes>
         <note category="location">src/app/shared/failure-report.ts:18</note>
@@ -89784,6 +89075,24 @@
       <segment>
         <source>Request ID</source>
         <target>Anfrage-ID</target>
+      </segment>
+    </unit>
+    <unit id="failure.code">
+      <notes>
+        <note category="location">src/app/shared/failure-report.ts:19</note>
+      </notes>
+      <segment>
+        <source>Code</source>
+        <target>Code</target>
+      </segment>
+    </unit>
+    <unit id="failure.server-message">
+      <notes>
+        <note category="location">src/app/shared/failure-report.ts:20</note>
+      </notes>
+      <segment>
+        <source>Server&apos;s message</source>
+        <target>Meldung des Servers</target>
       </segment>
     </unit>
     <unit id="failure.retry-after">
@@ -92958,9 +92267,27 @@
         <target>Werkzeugaufruf</target>
       </segment>
     </unit>
+    <unit id="conntest.stage.credential">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:21</note>
+      </notes>
+      <segment>
+        <source>Credential</source>
+        <target>Zugangsdaten</target>
+      </segment>
+    </unit>
+    <unit id="conntest.stage.format">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:22</note>
+      </notes>
+      <segment>
+        <source>Format</source>
+        <target>Format</target>
+      </segment>
+    </unit>
     <unit id="conntest.state.passed">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:24</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:26</note>
       </notes>
       <segment>
         <source>Passed</source>
@@ -92969,7 +92296,7 @@
     </unit>
     <unit id="conntest.state.failed">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:25</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:27</note>
       </notes>
       <segment>
         <source>Failed</source>
@@ -92978,7 +92305,7 @@
     </unit>
     <unit id="conntest.state.skipped">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:26</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:28</note>
       </notes>
       <segment>
         <source>Skipped</source>
@@ -92987,7 +92314,7 @@
     </unit>
     <unit id="conntest.state.not-reached">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:27</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:29</note>
       </notes>
       <segment>
         <source>Not reached</source>
@@ -92996,7 +92323,7 @@
     </unit>
     <unit id="conntest.reason.egress-denied">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:31</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:33</note>
       </notes>
       <segment>
         <source>The address policy of Quader&apos;s outbound connections refuses this address.</source>
@@ -93005,7 +92332,7 @@
     </unit>
     <unit id="conntest.reason.proxy-unknown">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:32</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:34</note>
       </notes>
       <segment>
         <source>The outbound proxy this connection names does not exist.</source>
@@ -93014,7 +92341,7 @@
     </unit>
     <unit id="conntest.reason.client-unavailable">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:33</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:35</note>
       </notes>
       <segment>
         <source>Quader could not send the request: its trust store or the outbound proxy&apos;s credential cannot be used on this replica.</source>
@@ -93023,7 +92350,7 @@
     </unit>
     <unit id="conntest.reason.ip-address">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:34</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:36</note>
       </notes>
       <segment>
         <source>The address is an IP address: there is no name to resolve.</source>
@@ -93032,7 +92359,7 @@
     </unit>
     <unit id="conntest.reason.name-not-found">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:35</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:37</note>
       </notes>
       <segment>
         <source>The name does not exist in DNS.</source>
@@ -93041,7 +92368,7 @@
     </unit>
     <unit id="conntest.reason.resolver-timeout">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:36</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:38</note>
       </notes>
       <segment>
         <source>The DNS resolver did not answer in time.</source>
@@ -93050,7 +92377,7 @@
     </unit>
     <unit id="conntest.reason.resolver-failed">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:37</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:39</note>
       </notes>
       <segment>
         <source>The DNS lookup failed.</source>
@@ -93059,7 +92386,7 @@
     </unit>
     <unit id="conntest.reason.connection-refused">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:38</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:40</note>
       </notes>
       <segment>
         <source>The server refused the connection: nothing listens on this port.</source>
@@ -93068,7 +92395,7 @@
     </unit>
     <unit id="conntest.reason.unreachable">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:39</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:41</note>
       </notes>
       <segment>
         <source>The network has no route to the server.</source>
@@ -93077,7 +92404,7 @@
     </unit>
     <unit id="conntest.reason.connect-failed">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:40</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:42</note>
       </notes>
       <segment>
         <source>The connection could not be opened.</source>
@@ -93086,7 +92413,7 @@
     </unit>
     <unit id="conntest.reason.proxy-refused">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:41</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:43</note>
       </notes>
       <segment>
         <source>The outbound proxy refused to open a tunnel to the server.</source>
@@ -93095,7 +92422,7 @@
     </unit>
     <unit id="conntest.reason.plain-http">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:42</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:44</note>
       </notes>
       <segment>
         <source>Plain http: the connection has no TLS.</source>
@@ -93104,7 +92431,7 @@
     </unit>
     <unit id="conntest.reason.unknown-authority">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:43</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:45</note>
       </notes>
       <segment>
         <source>The server&apos;s certificate is issued by a CA Quader does not trust.</source>
@@ -93113,7 +92440,7 @@
     </unit>
     <unit id="conntest.reason.expired">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:44</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:46</note>
       </notes>
       <segment>
         <source>The server&apos;s certificate has expired.</source>
@@ -93122,7 +92449,7 @@
     </unit>
     <unit id="conntest.reason.name-mismatch">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:45</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:47</note>
       </notes>
       <segment>
         <source>The server&apos;s certificate is not issued for this name.</source>
@@ -93131,7 +92458,7 @@
     </unit>
     <unit id="conntest.reason.certificate-rejected">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:46</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:48</note>
       </notes>
       <segment>
         <source>The server refused the client certificate, or asked for one.</source>
@@ -93140,7 +92467,7 @@
     </unit>
     <unit id="conntest.reason.tls-failed">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:47</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:49</note>
       </notes>
       <segment>
         <source>The TLS handshake failed.</source>
@@ -93149,7 +92476,7 @@
     </unit>
     <unit id="conntest.reason.timeout">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:48</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:50</note>
       </notes>
       <segment>
         <source>No answer in time.</source>
@@ -93158,7 +92485,7 @@
     </unit>
     <unit id="conntest.reason.request-failed">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:49</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:51</note>
       </notes>
       <segment>
         <source>The request failed.</source>
@@ -93167,7 +92494,7 @@
     </unit>
     <unit id="conntest.reason.agent-insecure">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:50</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:52</note>
       </notes>
       <segment>
         <source>Plain http is allowed only to a loopback address: use https.</source>
@@ -93176,7 +92503,7 @@
     </unit>
     <unit id="conntest.reason.server-error">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:51</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:53</note>
       </notes>
       <segment>
         <source>The server answered with an error: the API does not answer at this address.</source>
@@ -93185,7 +92512,7 @@
     </unit>
     <unit id="conntest.reason.not-found">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:52</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:54</note>
       </notes>
       <segment>
         <source>There is no models list at this address: it ends before /models.</source>
@@ -93194,7 +92521,7 @@
     </unit>
     <unit id="conntest.reason.http-status">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:53</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:55</note>
       </notes>
       <segment>
         <source>The endpoint answered with an error.</source>
@@ -93203,7 +92530,7 @@
     </unit>
     <unit id="conntest.reason.key-required">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:54</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:56</note>
       </notes>
       <segment>
         <source>The endpoint wants a key, and none is given.</source>
@@ -93212,7 +92539,7 @@
     </unit>
     <unit id="conntest.reason.key-refused">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:55</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:57</note>
       </notes>
       <segment>
         <source>The endpoint refused the key.</source>
@@ -93221,7 +92548,7 @@
     </unit>
     <unit id="conntest.reason.model-not-listed">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:56</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:58</note>
       </notes>
       <segment>
         <source>The endpoint does not list the chosen model.</source>
@@ -93230,7 +92557,7 @@
     </unit>
     <unit id="conntest.reason.no-model">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:57</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:59</note>
       </notes>
       <segment>
         <source>No model is chosen.</source>
@@ -93239,7 +92566,7 @@
     </unit>
     <unit id="conntest.reason.no-tool-call">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:58</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:60</note>
       </notes>
       <segment>
         <source>The model answered without calling the tool: tool calling may be off for this model or server.</source>
@@ -93248,16 +92575,268 @@
     </unit>
     <unit id="conntest.reason.other-tool">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:59</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:61</note>
       </notes>
       <segment>
         <source>The model called another tool than the one offered.</source>
         <target>Das Modell hat ein anderes Werkzeug aufgerufen als das angebotene.</target>
       </segment>
     </unit>
-    <unit id="conntest.fact.url">
+    <unit id="upstream.test.error.offline">
       <notes>
         <note category="location">src/app/shared/ui/connection-test-words.ts:63</note>
+      </notes>
+      <segment>
+        <source>The repository, or the whole installation, is set to offline, so no upstream is contacted.</source>
+        <target>Das Repository oder die ganze Installation ist offline geschaltet, daher wird kein Upstream kontaktiert.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.test.error.secret">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:64</note>
+      </notes>
+      <segment>
+        <source>A secret of the upstream&apos;s settings, such as its password, could not be read on this replica. Enter it again.</source>
+        <target>Ein Geheimnis der Upstream-Einstellungen, etwa das Passwort, konnte auf diesem Replikat nicht gelesen werden. Geben Sie es erneut ein.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.test.error.source-network">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:65</note>
+      </notes>
+      <segment>
+        <source>The replica that ran the test has no address in the repository&apos;s source network.</source>
+        <target>Das Replikat, das den Test ausgeführt hat, hat keine Adresse im Quellnetzwerk des Repositorys.</target>
+      </segment>
+    </unit>
+    <unit id="conntest.reason.upstream-server-error">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:66</note>
+      </notes>
+      <segment>
+        <source>The upstream answered with a server error.</source>
+        <target>Der Upstream hat mit einem Serverfehler geantwortet.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.test.error.redirects">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:67</note>
+      </notes>
+      <segment>
+        <source>The upstream redirected too many times.</source>
+        <target>Der Upstream hat zu oft weitergeleitet.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.test.error.insecure-redirect">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:68</note>
+      </notes>
+      <segment>
+        <source>The upstream redirected from https to plain http, which is not followed.</source>
+        <target>Der Upstream hat von https auf unverschlüsseltes http weitergeleitet; dem wird nicht gefolgt.</target>
+      </segment>
+    </unit>
+    <unit id="conntest.reason.foreign-redirect">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:69</note>
+      </notes>
+      <segment>
+        <source>The upstream redirected to a host this repository may not reach.</source>
+        <target>Der Upstream hat auf einen Host umgeleitet, den dieses Repository nicht erreichen darf.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.test.login-required">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:70</note>
+      </notes>
+      <segment>
+        <source>The upstream answered and asks for a login, and no credential is set.</source>
+        <target>Der Upstream hat geantwortet und verlangt eine Anmeldung, aber es sind keine Zugangsdaten gesetzt.</target>
+      </segment>
+    </unit>
+    <unit id="conntest.reason.credential-refused">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:71</note>
+      </notes>
+      <segment>
+        <source>The upstream or its token service refused the credential.</source>
+        <target>Der Upstream oder sein Token-Dienst hat die Zugangsdaten abgelehnt.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.test.credential-withheld">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:72</note>
+      </notes>
+      <segment>
+        <source>The registry answered and asks for a login at its token service, which does not receive the credential: the registry is used without it.</source>
+        <target>Die Registry hat geantwortet und verlangt eine Anmeldung bei ihrem Token-Dienst, der die Zugangsdaten nicht erhält: Die Registry wird ohne sie genutzt.</target>
+      </segment>
+    </unit>
+    <unit id="conntest.reason.token-service-invalid">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:73</note>
+      </notes>
+      <segment>
+        <source>The registry names a token service whose address cannot be used.</source>
+        <target>Die Registry nennt einen Token-Dienst, dessen Adresse nicht verwendet werden kann.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.test.token-foreign">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:74</note>
+      </notes>
+      <segment>
+        <source>The upstream answered, and its login is on a host this repository may not reach.</source>
+        <target>Der Upstream hat geantwortet, und seine Anmeldung liegt auf einem Host, den dieses Repository nicht erreichen darf.</target>
+      </segment>
+    </unit>
+    <unit id="conntest.reason.token-service-insecure">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:75</note>
+      </notes>
+      <segment>
+        <source>The registry&apos;s token service is reached over plain http, which is not followed from an https upstream.</source>
+        <target>Der Token-Dienst der Registry wird über unverschlüsseltes http erreicht, dem von einem https-Upstream aus nicht gefolgt wird.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.test.token-failed">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:76</note>
+      </notes>
+      <segment>
+        <source>The upstream answered, and its token service failed.</source>
+        <target>Der Upstream hat geantwortet, aber sein Token-Dienst ist gescheitert.</target>
+      </segment>
+    </unit>
+    <unit id="conntest.reason.probe-not-found">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:77</note>
+      </notes>
+      <segment>
+        <source>The upstream has nothing at the address the test asks: check the address.</source>
+        <target>Der Upstream hat unter der Adresse, die der Test abfragt, nichts: Prüfen Sie die Adresse.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.test.answered-error">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:78</note>
+      </notes>
+      <segment>
+        <source>The upstream answered with an error.</source>
+        <target>Der Upstream hat mit einem Fehler geantwortet.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.test.hint.ansible-api-root">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:79</note>
+      </notes>
+      <segment>
+        <source>The address answered, but not with the API root of a Galaxy server, which usually ends in /api/.</source>
+        <target>Die Adresse hat geantwortet, aber nicht mit dem API-Root eines Galaxy-Servers, der meist auf /api/ endet.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.test.hint.nuget-service-index">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:80</note>
+      </notes>
+      <segment>
+        <source>The address answered, but not with a NuGet v3 service index, which usually ends in /v3/index.json.</source>
+        <target>Die Adresse hat geantwortet, aber nicht mit einem NuGet-v3-Dienstindex, der meist auf /v3/index.json endet.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.test.hint.nuget-incomplete">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:81</note>
+      </notes>
+      <segment>
+        <source>The address answered with a NuGet service index that lacks a resource Quader needs; the server&apos;s note names it.</source>
+        <target>Die Adresse hat mit einem NuGet-Dienstindex geantwortet, dem eine Ressource fehlt, die Quader braucht; der Hinweis des Servers nennt sie.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.test.hint.npm-registry">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:82</note>
+      </notes>
+      <segment>
+        <source>The address answered with a web page, not as an npm registry. The registry of npmjs.com is https://registry.npmjs.org/, not its website.</source>
+        <target>Die Adresse hat mit einer Webseite geantwortet, nicht als npm-Registry. Die Registry von npmjs.com ist https://registry.npmjs.org/, nicht ihre Website.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.test.hint.oci-registry">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:83</note>
+      </notes>
+      <segment>
+        <source>The address answered with a web page, not as an OCI registry. A registry&apos;s address is the host of its API, such as https://registry-1.docker.io/ for Docker Hub.</source>
+        <target>Die Adresse hat mit einer Webseite geantwortet, nicht als OCI-Registry. Die Adresse einer Registry ist der Host ihrer API, etwa https://registry-1.docker.io/ für Docker Hub.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.test.hint.pypi-simple-index">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:84</note>
+      </notes>
+      <segment>
+        <source>The address answered, but not with a simple index. An index&apos;s address usually ends in /simple/, such as https://pypi.org/simple/.</source>
+        <target>Die Adresse hat geantwortet, aber nicht mit einem Simple Index. Die Adresse eines Index endet meist auf /simple/, etwa https://pypi.org/simple/.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.test.hint.helm-index-expected">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:85</note>
+      </notes>
+      <segment>
+        <source>The address holds no index.yaml. A chart repository&apos;s URL is the folder of its index.yaml, as helm repo add takes it, such as https://charts.jetstack.io/.</source>
+        <target>Unter der Adresse liegt keine index.yaml. Die URL eines Chart-Repositorys ist der Ordner seiner index.yaml, wie helm repo add sie nimmt, etwa https://charts.jetstack.io/.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.test.hint.helm-index-unreadable">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:86</note>
+      </notes>
+      <segment>
+        <source>The address answered, but not with a chart repository&apos;s index.</source>
+        <target>Die Adresse hat geantwortet, aber nicht mit dem Index eines Chart-Repositorys.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.test.hint.go-proxy-expected">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:87</note>
+      </notes>
+      <segment>
+        <source>The address answered with a web page, not as a module proxy. A module proxy&apos;s URL is what GOPROXY takes, such as https://proxy.golang.org/.</source>
+        <target>Die Adresse hat mit einer Webseite geantwortet, nicht als Modul-Proxy. Die URL eines Modul-Proxys ist die, die GOPROXY nimmt, etwa https://proxy.golang.org/.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.test.hint.go-proxy-private">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:88</note>
+      </notes>
+      <segment>
+        <source>The address is a module proxy that does not hold golang.org/x/mod, which is expected of a proxy of private modules.</source>
+        <target>Die Adresse ist ein Modul-Proxy, der golang.org/x/mod nicht hält; das ist bei einem Proxy privater Module zu erwarten.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.test.hint.maven-repository-expected">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:89</note>
+      </notes>
+      <segment>
+        <source>The address answered with a web page, not as a Maven repository. A Maven repository&apos;s URL is the folder its group folders start in, such as https://repo.maven.apache.org/maven2/.</source>
+        <target>Die Adresse antwortete mit einer Webseite, nicht als Maven-Repository. Die URL eines Maven-Repositorys ist der Ordner, in dem seine Gruppenordner beginnen, etwa https://repo.maven.apache.org/maven2/.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.test.hint.maven-probe-absent">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:90</note>
+      </notes>
+      <segment>
+        <source>The address does not hold Maven&apos;s own artifact. Either it is not the folder a Maven repository&apos;s group folders start in, or the repository holds only its own artifacts and none of Maven Central&apos;s.</source>
+        <target>Die Adresse hält Mavens eigenes Artefakt nicht. Entweder ist sie nicht der Ordner, in dem die Gruppenordner eines Maven-Repositorys beginnen, oder das Repository hält nur eigene Artefakte und keines von Maven Central.</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.url">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:94</note>
       </notes>
       <segment>
         <source>URL</source>
@@ -93266,7 +92845,7 @@
     </unit>
     <unit id="conntest.fact.scheme">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:64</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:95</note>
       </notes>
       <segment>
         <source>Scheme</source>
@@ -93275,7 +92854,7 @@
     </unit>
     <unit id="conntest.fact.allowed">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:65</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:96</note>
       </notes>
       <segment>
         <source>Allowed by the address policy</source>
@@ -93284,7 +92863,7 @@
     </unit>
     <unit id="conntest.fact.refused">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:66</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:97</note>
       </notes>
       <segment>
         <source>Refused by the address policy</source>
@@ -93293,7 +92872,7 @@
     </unit>
     <unit id="conntest.fact.policy">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:67</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:98</note>
       </notes>
       <segment>
         <source>Address policy</source>
@@ -93302,7 +92881,7 @@
     </unit>
     <unit id="conntest.fact.proxy">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:68</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:99</note>
       </notes>
       <segment>
         <source>Outbound proxy</source>
@@ -93311,7 +92890,7 @@
     </unit>
     <unit id="conntest.fact.proxy-name">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:69</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:100</note>
       </notes>
       <segment>
         <source>Name of the proxy</source>
@@ -93320,7 +92899,7 @@
     </unit>
     <unit id="conntest.fact.name">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:70</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:101</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -93329,7 +92908,7 @@
     </unit>
     <unit id="conntest.fact.addresses">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:71</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:102</note>
       </notes>
       <segment>
         <source>Addresses</source>
@@ -93338,7 +92917,7 @@
     </unit>
     <unit id="conntest.fact.resolved-by-proxy">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:72</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:103</note>
       </notes>
       <segment>
         <source>Resolved by the proxy</source>
@@ -93347,7 +92926,7 @@
     </unit>
     <unit id="conntest.fact.address">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:73</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:104</note>
       </notes>
       <segment>
         <source>Answered at</source>
@@ -93356,7 +92935,7 @@
     </unit>
     <unit id="conntest.fact.failed-first">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:74</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:105</note>
       </notes>
       <segment>
         <source>Failed before</source>
@@ -93365,7 +92944,7 @@
     </unit>
     <unit id="conntest.fact.proxy-connect">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:75</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:106</note>
       </notes>
       <segment>
         <source>The proxy&apos;s answer to CONNECT</source>
@@ -93374,7 +92953,7 @@
     </unit>
     <unit id="conntest.fact.version">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:76</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:107</note>
       </notes>
       <segment>
         <source>Version</source>
@@ -93383,7 +92962,7 @@
     </unit>
     <unit id="conntest.fact.alpn">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:77</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:108</note>
       </notes>
       <segment>
         <source>Application protocol</source>
@@ -93392,7 +92971,7 @@
     </unit>
     <unit id="conntest.fact.names">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:78</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:109</note>
       </notes>
       <segment>
         <source>Names of the certificate</source>
@@ -93401,7 +92980,7 @@
     </unit>
     <unit id="conntest.fact.issuer">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:79</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:110</note>
       </notes>
       <segment>
         <source>Issued by</source>
@@ -93410,7 +92989,7 @@
     </unit>
     <unit id="conntest.fact.not-after">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:80</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:111</note>
       </notes>
       <segment>
         <source>Valid until</source>
@@ -93419,7 +92998,7 @@
     </unit>
     <unit id="conntest.fact.verified-by">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:81</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:112</note>
       </notes>
       <segment>
         <source>Verified by</source>
@@ -93428,7 +93007,7 @@
     </unit>
     <unit id="conntest.fact.trust-store">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:82</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:113</note>
       </notes>
       <segment>
         <source>Trust store</source>
@@ -93437,7 +93016,7 @@
     </unit>
     <unit id="conntest.fact.client-certificate">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:83</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:114</note>
       </notes>
       <segment>
         <source>Client certificate</source>
@@ -93446,7 +93025,7 @@
     </unit>
     <unit id="conntest.fact.request">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:84</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:115</note>
       </notes>
       <segment>
         <source>Request</source>
@@ -93455,7 +93034,7 @@
     </unit>
     <unit id="conntest.fact.status">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:85</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:116</note>
       </notes>
       <segment>
         <source>Status</source>
@@ -93464,7 +93043,7 @@
     </unit>
     <unit id="conntest.fact.protocol">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:86</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:117</note>
       </notes>
       <segment>
         <source>Protocol</source>
@@ -93473,7 +93052,7 @@
     </unit>
     <unit id="conntest.fact.server">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:87</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:118</note>
       </notes>
       <segment>
         <source>Server</source>
@@ -93482,7 +93061,7 @@
     </unit>
     <unit id="conntest.fact.key-required">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:88</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:119</note>
       </notes>
       <segment>
         <source>Wants a key</source>
@@ -93491,7 +93070,7 @@
     </unit>
     <unit id="conntest.fact.without-key">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:89</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:120</note>
       </notes>
       <segment>
         <source>Without the key</source>
@@ -93500,7 +93079,7 @@
     </unit>
     <unit id="conntest.fact.with-key">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:90</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:121</note>
       </notes>
       <segment>
         <source>With the key</source>
@@ -93509,7 +93088,7 @@
     </unit>
     <unit id="conntest.fact.count">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:91</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:122</note>
       </notes>
       <segment>
         <source>Models listed</source>
@@ -93518,7 +93097,7 @@
     </unit>
     <unit id="conntest.fact.models">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:92</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:123</note>
       </notes>
       <segment>
         <source>Models</source>
@@ -93527,7 +93106,7 @@
     </unit>
     <unit id="conntest.fact.model">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:93</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:124</note>
       </notes>
       <segment>
         <source>Chosen model</source>
@@ -93536,7 +93115,7 @@
     </unit>
     <unit id="conntest.fact.listed">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:94</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:125</note>
       </notes>
       <segment>
         <source>Listed by the endpoint</source>
@@ -93545,7 +93124,7 @@
     </unit>
     <unit id="conntest.fact.tool">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:95</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:126</note>
       </notes>
       <segment>
         <source>Tool offered</source>
@@ -93554,16 +93133,151 @@
     </unit>
     <unit id="conntest.fact.called">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:96</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:127</note>
       </notes>
       <segment>
         <source>Tool called</source>
         <target>Aufgerufenes Werkzeug</target>
       </segment>
     </unit>
+    <unit id="conntest.fact.private-addresses">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:128</note>
+      </notes>
+      <segment>
+        <source>May reach private networks</source>
+        <target>Darf private Netze erreichen</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.source-network">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:129</note>
+      </notes>
+      <segment>
+        <source>Source network</source>
+        <target>Quellnetz</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.source-address">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:130</note>
+      </notes>
+      <segment>
+        <source>Source address</source>
+        <target>Quelladresse</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.client-certificate-name">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:131</note>
+      </notes>
+      <segment>
+        <source>Client certificate to present</source>
+        <target>Vorzulegendes Client-Zertifikat</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.credential">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:132</note>
+      </notes>
+      <segment>
+        <source>Credential sent</source>
+        <target>Gesendete Zugangsdaten</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.token-service">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:133</note>
+      </notes>
+      <segment>
+        <source>Token service</source>
+        <target>Token-Dienst</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.realm">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:134</note>
+      </notes>
+      <segment>
+        <source>Login address</source>
+        <target>Anmeldeadresse</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.service">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:135</note>
+      </notes>
+      <segment>
+        <source>Service</source>
+        <target>Dienst</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.token-service-allowed">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:136</note>
+      </notes>
+      <segment>
+        <source>The repository may reach it</source>
+        <target>Das Repository darf ihn erreichen</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.extra-host">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:137</note>
+      </notes>
+      <segment>
+        <source>Further host</source>
+        <target>Weiterer Host</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.receives-credential">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:138</note>
+      </notes>
+      <segment>
+        <source>Receives the credential</source>
+        <target>Erhält die Zugangsdaten</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.login">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:139</note>
+      </notes>
+      <segment>
+        <source>Answer to the login</source>
+        <target>Antwort auf die Anmeldung</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.probe-path">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:140</note>
+      </notes>
+      <segment>
+        <source>Path the format asks</source>
+        <target>Vom Format abgefragter Pfad</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.file">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:141</note>
+      </notes>
+      <segment>
+        <source>File asked</source>
+        <target>Abgefragte Datei</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.content-type">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:142</note>
+      </notes>
+      <segment>
+        <source>Content type</source>
+        <target>Inhaltstyp</target>
+      </segment>
+    </unit>
     <unit id="conntest.value.none">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:100</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:146</note>
       </notes>
       <segment>
         <source>None</source>
@@ -93572,7 +93286,7 @@
     </unit>
     <unit id="conntest.value.system">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:101</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:147</note>
       </notes>
       <segment>
         <source>System roots</source>
@@ -93581,7 +93295,7 @@
     </unit>
     <unit id="conntest.value.yes">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:102</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:148</note>
       </notes>
       <segment>
         <source>Yes</source>
@@ -93590,7 +93304,7 @@
     </unit>
     <unit id="conntest.value.no">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:103</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:149</note>
       </notes>
       <segment>
         <source>No</source>
@@ -93599,16 +93313,34 @@
     </unit>
     <unit id="conntest.value.not-asked">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:104</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:150</note>
       </notes>
       <segment>
         <source>Not asked for by the server</source>
         <target>Vom Server nicht verlangt</target>
       </segment>
     </unit>
+    <unit id="conntest.value.basic">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:151</note>
+      </notes>
+      <segment>
+        <source>User name and password</source>
+        <target>Benutzername und Passwort</target>
+      </segment>
+    </unit>
+    <unit id="conntest.value.bearer">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:152</note>
+      </notes>
+      <segment>
+        <source>Token</source>
+        <target>Token</target>
+      </segment>
+    </unit>
     <unit id="conntest.exchange.request">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:109</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:157</note>
       </notes>
       <segment>
         <source>Request</source>
@@ -93617,7 +93349,7 @@
     </unit>
     <unit id="conntest.reason">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:116</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:164</note>
       </notes>
       <segment>
         <source>Reason</source>
@@ -93626,7 +93358,7 @@
     </unit>
     <unit id="conntest.exchange.body-cut">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:117</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:165</note>
       </notes>
       <segment>
         <source>The answer goes on beyond its first KiB.</source>
@@ -93635,7 +93367,7 @@
     </unit>
     <unit id="conntest.reason.other">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:133</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:181</note>
       </notes>
       <segment>
         <source>The stage failed.</source>
@@ -93644,7 +93376,7 @@
     </unit>
     <unit id="conntest.heading.running">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:167</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:215</note>
       </notes>
       <segment>
         <source>Testing the connection: stage <ph id="0" equiv="at" disp="at"/> of <ph id="1" equiv="total" disp="total"/></source>
@@ -93653,7 +93385,7 @@
     </unit>
     <unit id="conntest.heading.failed">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:172</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:220</note>
       </notes>
       <segment>
         <source>Failed at stage <ph id="0" equiv="at" disp="failed + 1"/> of <ph id="1" equiv="total" disp="total"/>: <ph id="2" equiv="stage" disp="stageTitle(stage.name)"/></source>
@@ -93662,7 +93394,7 @@
     </unit>
     <unit id="conntest.heading.passed">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:173</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:221</note>
       </notes>
       <segment>
         <source>The connection works: <ph id="0" equiv="total" disp="total"/> stages passed</source>
@@ -93671,7 +93403,7 @@
     </unit>
     <unit id="conntest.running">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test.ts:283</note>
+        <note category="location">src/app/shared/ui/connection-test.ts:287</note>
       </notes>
       <segment>
         <source>Testing the connection.</source>
@@ -93680,7 +93412,7 @@
     </unit>
     <unit id="conntest.running-stage">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test.ts:284</note>
+        <note category="location">src/app/shared/ui/connection-test.ts:288</note>
       </notes>
       <segment>
         <source>Testing <ph id="0" equiv="stage" disp="stageTitle(next)"/>.</source>

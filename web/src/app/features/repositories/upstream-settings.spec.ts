@@ -11,8 +11,8 @@ import {
   OCI_FORMAT,
   PACKAGE_FORMAT,
   TERRAFORM_FORMAT,
-  sampleUpstreamTestResult,
 } from '../../api/testing/fakes-catalog';
+import { upstreamTestFailed, upstreamTestPassed } from '../../api/testing/fakes-upstream';
 import {
   button,
   expectAccessible,
@@ -53,6 +53,9 @@ const NUGET: FormatDescriptor = {
 };
 /** A format with no well-known upstream. */
 const PRIVATE_ONLY: FormatDescriptor = { ...NUGET, name: 'nuget', upstreamPresets: [] };
+
+/** The stage of the connection test with its name. */
+const stage = (root: Element, name: string): Element => root.querySelector(`[data-testid="connection-test"] [data-stage="${name}"]`)!;
 
 /** The terms of a description list with their descriptions. */
 const facts = (root: Element): Record<string, string> =>
@@ -293,7 +296,7 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
       expect(r.root.querySelector('#f-remote-password')).toBeNull();
     });
 
-    it('R-UI-021 Test connection posts the unsaved section and shows the result inline, in words', async () => {
+    it('R-UI-021 R-UI-288 Test connection posts the unsaved section and shows its stages inline, in words', async () => {
       const r = await remoteStep([GENERIC_FORMAT, NPM], 'npm');
       const fake = r.get(RepositoriesApi) as FakeRepositoriesApi;
       type(control(r.root, 'f-remote-url'), 'https://npm.internal.example/');
@@ -310,49 +313,52 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
           remote: { url: 'https://npm.internal.example/', extraHosts: [], authMode: 'bearer', password: { value: SECRET } },
         },
       ]);
-      const result = r.root.querySelector('[data-testid="upstream-test-result"]')!;
-      expect(text(result)).toContain('The upstream answered and accepted the credentials.');
-      expect(result.className).toContain('tone-ok');
-      const verdict = facts(r.root.querySelector('.test-result')!);
-      expect(verdict['Address asked']).toBe('https://registry.npmjs.org/-/ping');
-      expect(verdict['HTTP status']).toBe('200 OK');
-      expect(verdict['Credential sent']).toBe('Username and password');
-      expect(verdict['Duration']).toBe('184 ms');
-      expect(verdict['Certificate']).toContain('CN=registry.npmjs.org');
+      const result = r.root.querySelector('[data-testid="connection-test"]')!;
+      expect(text(result.querySelector('[data-testid="connection-test-heading"] strong')!)).toMatch(/^The connection works: 7\s+stages passed$/);
+      expect([...result.querySelectorAll('.stage .title')].map((t) => text(t))).toEqual([
+        'Address',
+        'DNS',
+        'TCP',
+        'TLS',
+        'HTTP',
+        'Credential',
+        'Format',
+      ]);
+      expect(facts(stage(r.root, 'http'))['Request']).toBe('GET https://registry.npmjs.org/-/ping');
+      expect(facts(stage(r.root, 'http'))['Status']).toBe('200 OK');
+      expect(facts(stage(r.root, 'credential'))['Credential sent']).toBe('User name and password');
+      expect(facts(stage(r.root, 'format'))['Path the format asks']).toBe('-/ping');
+      expect(facts(stage(r.root, 'tls'))['Names of the certificate']).toBe('registry.npmjs.org');
       expect(r.root.textContent).not.toContain(SECRET);
       expect(storedText()).not.toContain(SECRET);
       await expectAccessible(r.root);
     });
 
-    it('R-UI-021 R-REPO-024 an upstream that cannot be reached is a warning in words with its reason in words and the server text folded; refused credentials are named', async () => {
+    it('R-UI-021 R-UI-288 R-REPO-024 an upstream that cannot be reached fails its stage with the reason in words and the server text folded; refused credentials fail the stage Credential', async () => {
       const r = await remoteStep([GENERIC_FORMAT, NPM], 'npm');
       const fake = r.get(RepositoriesApi) as FakeRepositoriesApi;
-      fake.upstreamTestResult = sampleUpstreamTestResult({
-        verdict: 'unreachable',
-        reachable: false,
-        httpStatus: null,
-        authenticated: null,
-        tls: null,
-        error: { code: 'dns_error', message: 'npm.internal.example does not resolve' },
+      const passed = upstreamTestPassed('https://registry.npmjs.org/-/ping');
+      fake.upstreamTestResult = upstreamTestFailed(passed, 'dns', 'name_not_found', {
+        detail: 'npm.internal.example does not resolve',
+        facts: [{ name: 'name', value: 'npm.internal.example' }],
       });
       button(r.root, 'Test connection').click();
       await settle(r.fixture);
-      let result = r.root.querySelector('[data-testid="upstream-test-result"]')!;
-      expect(text(result)).toContain('The upstream could not be reached.');
-      expect(result.className).toContain('tone-error');
-      const shown = facts(r.root.querySelector('.test-result')!);
-      expect(shown['Reason']).toContain("The upstream's host name could not be resolved.");
-      expect(shown['HTTP status']).toBe('No answer');
-      expect(shown['Code']).toBe('dns_error');
-      expect(shown["Server's message"]).toBe('npm.internal.example does not resolve');
+      let result = r.root.querySelector('[data-testid="connection-test"]')!;
+      expect(text(result.querySelector('[data-testid="connection-test-heading"] strong')!)).toBe('Failed at stage 2 of 7: DNS');
+      expect(text(stage(r.root, 'dns').querySelector('[data-testid="connection-test-reason"]')!)).toBe('The name does not exist in DNS.');
+      expect(stage(r.root, 'http').className).toContain('state-not_reached');
+      expect(text(stage(r.root, 'dns').querySelector('quader-technical-details')!)).toContain('Technical details');
 
-      fake.upstreamTestResult = sampleUpstreamTestResult({ verdict: 'refused', httpStatus: 401, authenticated: false });
+      fake.upstreamTestResult = upstreamTestFailed(passed, 'credential', 'credential_refused', {
+        facts: [{ name: 'credential', value: 'basic' }],
+        exchange: { method: 'GET', url: 'https://registry.npmjs.org/-/ping', status: 401, header: [], body: '', bodyCut: false },
+      });
       button(r.root, 'Test connection').click();
       await settle(r.fixture);
-      result = r.root.querySelector('[data-testid="upstream-test-result"]')!;
-      expect(text(result)).toContain('refused the credentials');
-      expect(result.className).toContain('tone-error');
-      expect(facts(r.root.querySelector('.test-result')!)['HTTP status']).toBe('401 Unauthorized, the upstream refused the credential');
+      result = r.root.querySelector('[data-testid="connection-test"]')!;
+      expect(text(result.querySelector('[data-testid="connection-test-heading"] strong')!)).toBe('Failed at stage 6 of 7: Credential');
+      expect(text(stage(r.root, 'credential'))).toContain('The upstream or its token service refused the credential.');
       await expectAccessible(r.root);
     });
 
@@ -361,15 +367,16 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
       const fake = r.get(RepositoriesApi) as FakeRepositoriesApi;
       button(r.root, 'Test connection').click();
       await settle(r.fixture);
-      expect(r.root.querySelector('[data-testid="upstream-test-result"]')).not.toBeNull();
+      expect(r.root.querySelector('[data-testid="connection-test"]')).not.toBeNull();
       type(control(r.root, 'f-remote-url'), 'https://other.example/');
       await settle(r.fixture);
-      expect(r.root.querySelector('[data-testid="upstream-test-result"]')).toBeNull();
+      expect(r.root.querySelector('[data-testid="connection-test"]')).toBeNull();
 
       fake.upstreamTestError = new ApiError(403, { code: 'forbidden' }, null);
       button(r.root, 'Test connection').click();
       await settle(r.fixture);
-      expect(r.root.querySelector('.test-result [role="alert"]')?.textContent).toContain('permission');
+      expect(r.root.querySelector('[data-testid="connection-test"]')).toBeNull();
+      expect(r.root.querySelector('quader-error-notice [role="alert"]')?.textContent).toContain('permission');
     });
 
     it('R-UI-021 a format without a well-known upstream starts with an empty URL and says it is required', async () => {
@@ -621,23 +628,19 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
       expect(control(r.root, 'f-remote-password').getAttribute('aria-describedby')).toContain('d-remote-credential-hosts');
     });
 
-    it('R-UI-082 a token service on a host the repository may not reach is named, and Allow adds it and tests again', async () => {
+    it('R-UI-082 R-UI-288 a token service on a host the repository may not reach fails the stage Credential, and Allow adds it and tests again', async () => {
+      const passed = upstreamTestPassed('https://registry.example.com/v2/');
       const r = await section(OCI_FORMAT, {
         setup: (fake) => {
-          fake.upstreamTestResult = sampleUpstreamTestResult({
-            verdict: 'token_service_denied',
-            httpStatus: 401,
-            authenticated: null,
-            tokenService: {
-              host: 'gitlab.example.com',
-              allowed: false,
-              receivesCredential: false,
-              realm: 'https://gitlab.example.com/jwt/auth',
-              service: 'container_registry',
-              extraHost: null,
-              httpStatus: null,
-            },
-            error: { code: 'foreign_host_denied', message: 'The token service is on gitlab.example.com.' },
+          fake.upstreamTestResult = upstreamTestFailed(passed, 'credential', 'token_service_not_allowed', {
+            detail: "the registry's token service is on gitlab.example.com, which is neither the upstream nor one of the repository's further hosts; Quader did not ask it",
+            facts: [
+              { name: 'credential', value: 'basic' },
+              { name: 'tokenService', value: 'gitlab.example.com' },
+              { name: 'realm', value: 'https://gitlab.example.com/jwt/auth' },
+              { name: 'service', value: 'container_registry' },
+              { name: 'tokenServiceAllowed', value: 'no' },
+            ],
           });
         },
       });
@@ -650,35 +653,24 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
       await settle(r.fixture);
       button(r.root, 'Test connection').click();
       await settle(r.fixture);
-      const result = r.root.querySelector('[data-testid="upstream-test-result"]')!;
-      expect(text(result)).toContain('its login is on a host this repository may not reach');
-      expect(text(r.root.querySelector('.allow')!)).toContain('gitlab.example.com');
-      const shown = facts(r.root.querySelector('.test-result')!);
-      expect(shown['Token service']).toBe('gitlab.example.com, not allowed for this repository');
+      const credential = stage(r.root, 'credential');
+      expect(text(credential)).toContain('its login is on a host this repository may not reach');
+      // Allow stands in the failed stage, under its reason.
+      expect(text(credential.querySelector('.allow')!)).toContain('gitlab.example.com');
+      const shown = facts(credential);
+      expect(shown['Token service']).toBe('gitlab.example.com');
       expect(shown['Login address']).toBe('https://gitlab.example.com/jwt/auth');
-      expect(shown['Login']).toBe('Not asked: the repository may not reach the host.');
+      expect(shown['The repository may reach it']).toBe('No');
       await expectAccessible(r.root);
 
-      fake.upstreamTestResult = sampleUpstreamTestResult({
-        httpStatus: 401,
-        authenticated: true,
-        verdict: 'accepted',
-        tokenService: {
-          host: 'gitlab.example.com',
-          allowed: true,
-          receivesCredential: true,
-          realm: 'https://gitlab.example.com/jwt/auth',
-          service: 'container_registry',
-          extraHost: 'gitlab.example.com',
-          httpStatus: 200,
-        },
-      });
+      fake.upstreamTestResult = passed;
       r.root.querySelector<HTMLButtonElement>('[data-testid="upstream-allow-host"]')!.click();
       await settle(r.fixture);
       expect(fake.upstreamTests).toHaveLength(2);
       expect(fake.upstreamTests[1]!.remote['extraHosts']).toEqual([{ pattern: 'gitlab.example.com', sendCredentials: true }]);
       expect(hostRows(r.root)).toEqual([{ pattern: 'gitlab.example.com', send: true }]);
-      expect(text(r.root.querySelector('[data-testid="upstream-test-result"]')!)).toContain('accepted the credentials');
+      expect(text(r.root.querySelector('[data-testid="connection-test-heading"] strong')!)).toContain('The connection works');
+      expect(r.root.querySelector('[data-testid="upstream-allow-host"]')).toBeNull();
       // The create names the list, which differs from what the server stores for that URL.
       expect(created(r, OCI_FORMAT)['extraHosts']).toEqual([{ pattern: 'gitlab.example.com', sendCredentials: true }]);
     });
@@ -1070,7 +1062,7 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
           },
         },
       ]);
-      expect(r.root.querySelector('[data-testid="upstream-test-result"]')).not.toBeNull();
+      expect(r.root.querySelector('[data-testid="connection-test"]')).not.toBeNull();
     });
 
     it('R-UI-021 R-UI-044 a server error at the URL appears at its field and in the summary', async () => {

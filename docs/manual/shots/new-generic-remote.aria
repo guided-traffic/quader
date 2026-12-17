@@ -14,29 +14,77 @@
     - option "Bearer token"
   - button "Test connection"
   - status:
-    - paragraph:
-      - strong: The upstream answered with an error.
-    - paragraph: Many file servers refuse the address of a folder. Name a file below it to test that file instead.
-    - text: File below the address
-    - textbox "File below the address":
-      - /placeholder: v1.2/tool.tar.gz
-    - button "Try a file" [disabled]
-    - term: Address asked
-    - definition:
-      - code: https://github.com/
-    - term: HTTP status
-    - definition:
-      - code: 404 Not Found
-      - text: ", the upstream has nothing at this address: check the address and the format"
-    - term: Credential sent
-    - definition: None
-    - term: Duration
-    - definition: 212 ms
-    - term: Certificate
-    - definition:
-      - code: CN=github.com
-      - text: ", valid until <time>"
-    - term: Time
-    - definition: <time>
-    - button "Copy report"
+    - strong: "Failed at stage 7 of 7: Format"
+  - list:
+    - listitem:
+      - paragraph: "Address : Passed 0 ms"
+      - term: Address
+      - definition:
+        - code: https://github.com/
+      - term: Address policy
+      - definition: None
+      - term: Outbound proxy
+      - definition: None
+    - listitem:
+      - paragraph: "DNS : Passed 11 ms"
+      - term: Name
+      - definition:
+        - code: github.com
+      - term: Addresses
+      - definition:
+        - code: 203.0.113.24, 2001:db8::24
+    - listitem:
+      - paragraph: "TCP : Passed 17 ms"
+      - term: Answered at
+      - definition:
+        - code: 203.0.113.24:443
+    - listitem:
+      - paragraph: "TLS : Passed 26 ms"
+      - term: Version
+      - definition:
+        - code: TLS 1.3
+      - term: Application protocol
+      - definition:
+        - code: h2
+      - term: Names of the certificate
+      - definition:
+        - code: github.com
+      - term: Issued by
+      - definition:
+        - code: R11
+      - term: Valid until
+      - definition:
+        - code: <time>
+      - term: Verified by
+      - definition: System roots
+    - listitem:
+      - paragraph: "HTTP : Passed 64 ms"
+      - term: Request
+      - definition:
+        - code: GET https://github.com/
+      - term: Status
+      - definition:
+        - code: 404 Not Found
+      - term: Protocol
+      - definition:
+        - code: HTTP/2.0
+    - listitem:
+      - paragraph: "Credential : Passed 0 ms"
+      - term: Credential sent
+      - definition: None
+    - listitem:
+      - paragraph: "Format : Failed 0 ms"
+      - paragraph: "The upstream has nothing at the address the test asks: check the address."
+      - paragraph: Many file servers refuse the address of a folder. Name a file below it to test that file instead.
+      - text: File below the address
+      - textbox "File below the address":
+        - /placeholder: v1.2/tool.tar.gz
+      - button "Try a file" [disabled]
+      - term: Path the format asks
+      - definition: None
+      - term: Content type
+      - definition:
+        - code: text/html; charset=utf-8
+      - button "Technical details"
+  - button "Copy report"
   - button "Upstream details"

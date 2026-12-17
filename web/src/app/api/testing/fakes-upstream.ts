@@ -1,6 +1,8 @@
 import { Injectable, Provider } from '@angular/core';
 import { ApiError } from '../problem';
-import { UpstreamPreset, UpstreamTestResult } from '../repositories-api';
+import { UpstreamPreset } from '../repositories-api';
+import { ConnectionTestResult, ConnectionTestRun, ConnectionTestStage } from '../connection-test';
+import { testStage } from './fakes-agent-settings';
 import {
   LoadedRegistryPresets,
   LoadedUpstreamRepository,
@@ -170,24 +172,77 @@ function notFound(key: string): ApiError {
   return new ApiError(404, { code: 'not_found', detail: `No repository ${key} in the project upstream.`, requestId: 'rid-upstream-404' }, 'rid-upstream-404');
 }
 
+/** The test of an upstream that answered at `url` and let the credential in: every stage passed (R-UI-288). */
+export function upstreamTestPassed(url = 'https://registry-1.docker.io/v2/', credential = 'basic'): ConnectionTestResult {
+  const u = new URL(url);
+  return {
+    passed: true,
+    durationMs: 184,
+    stages: [
+      testStage('address', { facts: [{ name: 'url', value: url }, { name: 'policy', value: 'none' }, { name: 'proxy', value: 'none' }] }),
+      testStage('dns', { facts: [{ name: 'name', value: u.hostname }, { name: 'addresses', value: '203.0.113.7' }] }),
+      testStage('tcp', { facts: [{ name: 'address', value: '203.0.113.7:443' }] }),
+      testStage('tls', {
+        durationMs: 41,
+        facts: [
+          { name: 'version', value: 'TLS 1.3' },
+          { name: 'names', value: u.hostname },
+          { name: 'notAfter', value: '2027-05-01' },
+          { name: 'verifiedBy', value: 'system' },
+        ],
+      }),
+      testStage('http', {
+        durationMs: 84,
+        facts: [
+          { name: 'request', value: `GET ${url}` },
+          { name: 'status', value: '200 OK' },
+          { name: 'protocol', value: 'HTTP/2.0' },
+        ],
+      }),
+      testStage('credential', { durationMs: 0, facts: [{ name: 'credential', value: credential }] }),
+      testStage('format', { durationMs: 0, facts: [{ name: 'probePath', value: u.pathname.replace(/^\//, '') || 'none' }] }),
+    ],
+  };
+}
+
 /** A test that reached the upstream and was let in. */
-export const REACHED: UpstreamTestResult = {
-  verdict: 'accepted',
-  probeUrl: 'https://registry-1.docker.io/v2/',
-  credential: 'basic',
-  reachable: true,
-  httpStatus: 200,
-  authenticated: true,
-  durationMs: 84,
-  tls: { peerSubject: 'CN=registry-1.docker.io', notAfter: '2027-05-01T00:00:00Z' },
-  outboundProxy: null,
-  clientCertificate: null,
-  sourceAddress: null,
-  tokenService: null,
-  body: null,
-  hint: null,
-  error: null,
-};
+export const REACHED: ConnectionTestResult = upstreamTestPassed();
+
+/**
+ * The test of `passed` failed at `stage` with `reason`, the stage changed by `over`; the stages after it not reached, as the server
+ * answers a failure.
+ */
+export function upstreamTestFailed(
+  passed: ConnectionTestResult,
+  stage: string,
+  reason: string,
+  over: Partial<ConnectionTestStage> = {},
+): ConnectionTestResult {
+  const at = passed.stages.findIndex((s) => s.name === stage);
+  return {
+    ...passed,
+    passed: false,
+    stages: passed.stages.map((s, i) =>
+      i < at
+        ? s
+        : i === at
+          ? { ...s, state: 'failed', reason, ...over }
+          : { ...s, state: 'not_reached', facts: [], durationMs: 0 },
+    ),
+  };
+}
+
+/** Hands a result's stages to `progress` one by one, as the stream does, and answers the result. */
+export function streamed(result: ConnectionTestResult, progress: (run: ConnectionTestRun) => void): ConnectionTestResult {
+  const planned = result.stages.map((s) => s.name);
+  let run: ConnectionTestRun = { planned, stages: [], result: null };
+  progress(run);
+  for (const stage of result.stages.filter((s) => s.state !== 'not_reached')) {
+    run = { ...run, stages: [...run.stages, stage] };
+    progress(run);
+  }
+  return structuredClone(result);
+}
 
 /**
  * The well-known repositories in memory (R-REPO-073), with the rules the screens rely on: switching sets the state and counts
@@ -211,7 +266,7 @@ export class FakeUpstreamApi extends UpstreamApi {
    * answers `409 shadowing_unconfirmed` with them until the request carries `confirmation` (R-REPO-048, Q-REPO-502).
    */
   shadowing: { shadowed: readonly string[]; unchecked: readonly string[]; confirmation: string } | null = null;
-  testResult: UpstreamTestResult = REACHED;
+  testResult: ConnectionTestResult = REACHED;
   /** The installation's registry presets (R-REPO-076) and their version, the `ETag`. */
   presets: RegistryPreset[] = [];
   presetsVersion = 1;
@@ -389,14 +444,18 @@ export class FakeUpstreamApi extends UpstreamApi {
     });
   }
 
-  override async testSaved(key: string): Promise<UpstreamTestResult> {
+  override async testSaved(key: string, progress: (run: ConnectionTestRun) => void): Promise<ConnectionTestResult> {
     this.calls.push({ op: 'test-saved', key });
-    return structuredClone(this.testResult);
+    return streamed(this.testResult, progress);
   }
 
-  override async testUnsaved(format: string, remote: Readonly<Record<string, unknown>>): Promise<UpstreamTestResult> {
+  override async testUnsaved(
+    format: string,
+    remote: Readonly<Record<string, unknown>>,
+    progress: (run: ConnectionTestRun) => void,
+  ): Promise<ConnectionTestResult> {
     this.calls.push({ op: 'test-unsaved', body: structuredClone({ format, remote }) });
-    return structuredClone(this.testResult);
+    return streamed(this.testResult, progress);
   }
 
   override async registryPresets(): Promise<LoadedRegistryPresets> {

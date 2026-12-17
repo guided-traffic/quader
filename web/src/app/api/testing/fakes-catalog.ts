@@ -15,6 +15,8 @@ import { Child, FilesApi, Item, ItemStats, UploadRequest } from '../files-api';
 import { Job, JobFilters, JobReference, JobsApi, Task } from '../jobs-api';
 import { Page, PageFetcher } from '../pagination';
 import { ApiError } from '../problem';
+import { ConnectionTestResult, ConnectionTestRun } from '../connection-test';
+import { streamed, upstreamTestPassed } from './fakes-upstream';
 import {
   CacheInvalidation,
   DeleteOutcome,
@@ -32,7 +34,6 @@ import {
   RepositorySummary,
   UpstreamPreset,
   UpstreamTestBody,
-  UpstreamTestResult,
   Versioned,
   refOf,
   repoRef,
@@ -984,7 +985,7 @@ export class FakeRepositoriesApi extends RepositoriesApi {
   mirrorRuns: { key: string; full: boolean; idempotencyKey: string }[] = [];
   upstreamTests: UpstreamTestBody[] = [];
   upstreamTestProjects: string[] = [];
-  upstreamTestResult: UpstreamTestResult = sampleUpstreamTestResult();
+  upstreamTestResult: ConnectionTestResult = upstreamTestPassed('https://registry.npmjs.org/-/ping');
   upstreamTestError: ApiError | null = null;
 
   override async mirrorStatus(key: string): Promise<MirrorStatus> {
@@ -1052,11 +1053,16 @@ export class FakeRepositoriesApi extends RepositoriesApi {
     };
   }
 
-  override async testUpstream(project: string, body: UpstreamTestBody): Promise<UpstreamTestResult> {
+  /** Hands `upstreamTestResult`'s stages to `progress` one by one, as the stream does, then answers it. */
+  override async testUpstream(
+    project: string,
+    body: UpstreamTestBody,
+    progress: (run: ConnectionTestRun) => void,
+  ): Promise<ConnectionTestResult> {
     this.upstreamTests.push(body);
     this.upstreamTestProjects.push(project);
     if (this.upstreamTestError) throw this.upstreamTestError;
-    return structuredClone(this.upstreamTestResult);
+    return streamed(this.upstreamTestResult, progress);
   }
 
   /** The calls of `defaults` and what they answer: `defaultsFor` decides when set, else `sampleRepositoryDefaults` over the fake. */
@@ -1197,27 +1203,6 @@ export function sampleMirrorStatus(over: Partial<MirrorStatus> = {}): MirrorStat
     errors: { consecutiveFailures: 0, lastAt: null, lastCode: null, lastMessage: null },
     rateLimit: { waits: 0, waitSeconds: 0, lastAt: null, lastStatus: null, until: null },
     bound: { reached: null, at: null, maxBytes: null, usedBytes: 9200000000 },
-    ...over,
-  };
-}
-
-export function sampleUpstreamTestResult(over: Partial<UpstreamTestResult> = {}): UpstreamTestResult {
-  return {
-    verdict: 'accepted',
-    probeUrl: 'https://registry.npmjs.org/-/ping',
-    credential: 'basic',
-    reachable: true,
-    httpStatus: 200,
-    authenticated: true,
-    durationMs: 184,
-    tls: { peerSubject: 'CN=registry.npmjs.org', notAfter: '2027-03-01T00:00:00Z' },
-    outboundProxy: null,
-    clientCertificate: null,
-    sourceAddress: null,
-    tokenService: null,
-    body: null,
-    hint: null,
-    error: null,
     ...over,
   };
 }

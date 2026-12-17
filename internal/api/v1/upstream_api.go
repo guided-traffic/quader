@@ -15,9 +15,9 @@ import (
 // The upstream-test operations of R-REPO-024. The saved test needs repositories:write-config or, for an
 // Owner of the project, the project; the unsaved test of a project needs the same. The egress rules of the
 // installation apply to a probe whoever sends it: they are checked when the connection is made. The
-// handlers are thin: the repository service validates the section and the prober in internal/proxy/upstream
-// sends the one request; a probe that fails is a result, not an error, so the answer is 200 whatever the
-// upstream does and the body says what happened.
+// handlers are thin: the repository service validates the section, a refusal of it answers as a problem, and the prober in
+// internal/proxy/upstream runs the test's stages, answered as they are decided (api-and-ui.md R-UI-288, streamConnectionTest); a
+// stage that fails is a result, not an error, so the stream is 200 whatever the upstream does and its stages say what happened.
 //
 // Both tests take a unit of the caller's budget of upstream tests first (LimiterUpstreamTests, 60 an hour per principal, R-REPO-024):
 // a test tells its caller whether the upstream accepts a credential, from Quader's address, so the budget bounds how fast anyone can
@@ -75,12 +75,12 @@ func (s *Server) TestRepositoryUpstream(w http.ResponseWriter, r *http.Request, 
 		httpserver.Problem(w, r, err)
 		return
 	}
-	res, err := svc.UpstreamTest(r.Context(), key, strOf(in.Path))
+	run, err := svc.UpstreamTest(r.Context(), key, strOf(in.Path))
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
 	}
-	writeJSON(w, r, http.StatusOK, res)
+	streamConnectionTest(w, r, run)
 }
 
 // TestUpstream implements POST /api/v1/projects/{projectKey}/upstream-tests.
@@ -103,10 +103,10 @@ func (s *Server) TestUpstream(w http.ResponseWriter, r *http.Request, _ string) 
 		httpserver.Problem(w, r, err)
 		return
 	}
-	res, err := svc.UpstreamTestUnsaved(r.Context(), caller, body)
+	run, err := svc.UpstreamTestUnsaved(r.Context(), caller, body)
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
 	}
-	writeJSON(w, r, http.StatusOK, res)
+	streamConnectionTest(w, r, run)
 }

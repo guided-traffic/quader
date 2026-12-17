@@ -1,5 +1,6 @@
 import { ValueList, aroundValue } from '../../shared/value-list';
-import { Component, LOCALE_ID, computed, inject, input, model, resource, signal } from '@angular/core';
+import { Component, DestroyRef, LOCALE_ID, computed, inject, input, model, resource, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { upstreamName } from '../../core/upstream-project';
 import { presetTermsText, upstreamTokenWords } from './upstream/upstream-words';
@@ -9,8 +10,9 @@ import {
   RegistryPresetChoice,
   RepositoriesApi,
   UpstreamPreset,
-  UpstreamTestResult,
 } from '../../api/repositories-api';
+import { ConnectionTestRun, NO_RUN, finishedRun } from '../../api/connection-test';
+import { ConnectionTest } from '../../shared/ui/connection-test';
 import { ErrorNotice } from '../../shared/error-notice';
 import { heldWhileFocused } from '../../shared/held-while-focused';
 import { Disclosure } from '../../shared/ui/disclosure';
@@ -34,8 +36,6 @@ import {
 } from './upstream-model';
 import { SessionStore } from '../../core/session-store';
 import { controlIdOf, numberOrText } from './settings-schema';
-import { UpstreamTestResultView } from './upstream-test-result';
-import { Loading } from '../../shared/ui/loading';
 import { Busy } from '../../shared/ui/busy';
 import { ClientCertificatesApi } from '../../api/client-certificates-api';
 import { certificateChoices, upstreamHost } from './certificate-choice';
@@ -151,12 +151,13 @@ export function upstreamAuthLabel(mode: string): string {
  * well-known registry of the format, the URL starting with the default one, the credentials (the password is write-only: sent
  * when typed, never read back into the field) with the hosts that receive them named under it, **Test connection** right there,
  * and the closed region **Upstream details** with the further hosts, the cache periods as values, the outbound proxy and, on the settings page,
- * Offline. A test that finds the registry's token service on a host the repository may not reach offers to allow that host.
+ * Offline. The test shows its stages as they are decided (R-UI-288); one that finds the registry's token service on a host the
+ * repository may not reach offers to allow that host.
  * What the section writes is `upstreamOf` of upstream-model.ts: on a create only what differs from the defaults (Q-UI-80).
  */
 @Component({
   selector: 'quader-upstream-settings',
-  imports: [Busy, Loading, Disclosure, ErrorNotice, RouterLink, SourceAccess, SourceHosts, UpstreamTestResultView, ValueList],
+  imports: [Busy, ConnectionTest, Disclosure, ErrorNotice, NgTemplateOutlet, RouterLink, SourceAccess, SourceHosts, ValueList],
   template: `
     <section class="upstream" [id]="sectionId" tabindex="-1" aria-labelledby="upstream-heading">
       <h2 id="upstream-heading" i18n="@@upstream.heading">Upstream</h2>
@@ -376,61 +377,59 @@ export function upstreamAuthLabel(mode: string): string {
           >
         }
       </div>
-      <div class="test-result" role="status" aria-live="polite">
-        @if (testing()) {
-          <quader-loading [inline]="true" [status]="false" i18n="@@upstream.test.running">Testing the connection.</quader-loading>
+      @if (failure(); as f) {
+        <quader-error-notice [error]="f" />
+      }
+      @if (testing() || testRun().stages.length > 0) {
+        <quader-connection-test class="test-result" [run]="testRun()" [running]="testing()" [at]="testedAt()">
+          @if (foreignTokenHost(); as host) {
+            <div class="allow">
+              <p i18n="@@upstream.test.allow-hint">Allow the host as a further host if it is the registry's own token service.</p>
+              <button class="btn btn-default" type="button" data-testid="upstream-allow-host" (click)="allow(host)">
+                <ng-container i18n="@@upstream.test.allow">Allow</ng-container>&ngsp;<span translate="no">{{ host }}</span>
+              </button>
+            </div>
+          }
+          @if (tryFile() && testRun().result?.passed === false) {
+            <ng-container [ngTemplateOutlet]="fileTry" />
+          }
+        </quader-connection-test>
+        @if (tryFile() && testRun().result?.passed === true) {
+          <ng-container [ngTemplateOutlet]="fileTry" />
         }
-        @if (failure(); as f) {
-          <quader-error-notice [error]="f" />
-        }
-        @if (outcome(); as o) {
-          <quader-upstream-test-result [result]="o.result" [at]="o.at">
-            @if (foreignTokenHost(); as host) {
-              <div class="allow">
-                <p i18n="@@upstream.test.foreign">
-                  The registry asks for a login at <span class="with-stop"><code translate="no">{{ host }}</code>,</span> which this repository may not reach.
-                  Allow it as a further host if it is the registry's own token service.
-                </p>
-                <button class="btn btn-default" type="button" data-testid="upstream-allow-host" (click)="allow(host)">
-                  <ng-container i18n="@@upstream.test.allow">Allow</ng-container>&ngsp;<span translate="no">{{ host }}</span>
-                </button>
-              </div>
-            }
-            <!-- A file server that refuses its folder (Q-UI-2009): the test asks a file below the URL in its place (Q-REPO-546). Enter
-                 runs the test, never the page's save. -->
-            @if (tryFile()) {
-              <div class="try-file" data-testid="upstream-try-file">
-                @if (folderRefused()) {
-                  <p i18n="@@upstream.test.try-file-hint">Many file servers refuse the address of a folder. Name a file below it to test that file instead.</p>
-                }
-                <label class="field-label" for="f-remote-test-path" i18n="@@upstream.test.file">File below the address</label>
-                <div class="field-action-row">
-                  <input
-                    id="f-remote-test-path"
-                    class="text-input field-w-name"
-                    type="text"
-                    autocomplete="off"
-                    spellcheck="false"
-                    translate="no"
-                    placeholder="v1.2/tool.tar.gz"
-                    [value]="filePath()"
-                    (input)="filePath.set($any($event.target).value)"
-                    (keydown.enter)="$event.preventDefault(); testFile()"
-                  />
-                  <button
-                    class="btn btn-default"
-                    type="button"
-                    [disabled]="testing() || filePath().trim() === ''"
-                    [quaderBusy]="testing()"
-                    (click)="testFile()"
-                    i18n="@@upstream.test.try-file"
-                  >Try a file</button>
-                </div>
-              </div>
-            }
-          </quader-upstream-test-result>
-        }
-      </div>
+      }
+      <!-- A file server that refuses its folder (Q-UI-2009): the test asks a file below the URL in its place (Q-REPO-546). Enter runs
+           the test, never the page's save. Under the failed stage, or under a passed test of a file, so another can be tried. -->
+      <ng-template #fileTry>
+        <div class="try-file" data-testid="upstream-try-file">
+          @if (folderRefused()) {
+            <p i18n="@@upstream.test.try-file-hint">Many file servers refuse the address of a folder. Name a file below it to test that file instead.</p>
+          }
+          <label class="field-label" for="f-remote-test-path" i18n="@@upstream.test.file">File below the address</label>
+          <div class="field-action-row">
+            <input
+              id="f-remote-test-path"
+              class="text-input field-w-name"
+              type="text"
+              autocomplete="off"
+              spellcheck="false"
+              translate="no"
+              placeholder="v1.2/tool.tar.gz"
+              [value]="filePath()"
+              (input)="filePath.set($any($event.target).value)"
+              (keydown.enter)="$event.preventDefault(); testFile()"
+            />
+            <button
+              class="btn btn-default"
+              type="button"
+              [disabled]="testing() || filePath().trim() === ''"
+              [quaderBusy]="testing()"
+              (click)="testFile()"
+              i18n="@@upstream.test.try-file"
+            >Try a file</button>
+          </div>
+        </div>
+      </ng-template>
 
       <quader-disclosure
         class="upstream-details"
@@ -960,6 +959,10 @@ export function upstreamAuthLabel(mode: string): string {
     .try-file p {
       margin: 0;
     }
+    /* Below a passed test of a file, apart from its Copy report. */
+    .test-result + .try-file {
+      margin-block-start: var(--quader-space-3);
+    }
     /* The field stands alone in its row, without a hint under it: the button is level with the field itself. */
     .try-file .field-action-row > .btn {
       margin-block-end: 0;
@@ -1017,8 +1020,12 @@ export class UpstreamSettings {
   protected readonly authModes: readonly UpstreamAuthMode[] = ['none', 'basic', 'bearer'];
 
   protected readonly testing = signal(false);
-  /** The last test's answer and when it came. */
-  private readonly result = signal<{ readonly value: UpstreamTestResult; readonly at: Date } | null>(null);
+  /** The test as it runs (R-UI-288): its stages arrive one by one; the last test's whole result once it ended. */
+  protected readonly testRun = signal<ConnectionTestRun>(NO_RUN);
+  protected readonly testedAt = signal(new Date());
+  private testAbort: AbortController | null = null;
+  // A test still running when the section goes is cancelled: its stream ends with the request.
+  private readonly cancelOnDestroy = inject(DestroyRef).onDestroy(() => this.testAbort?.abort());
   protected readonly failure = signal<ApiError | null>(null);
   /** The user opened or closed Upstream details; a field error inside it opens it whatever this says. */
   protected readonly detailsOpened = signal(false);
@@ -1074,16 +1081,13 @@ export class UpstreamSettings {
     return { hosts, ...aroundValue((list) => $localize`:@@upstream.credential-hosts:The credential is sent to ${list}:hosts:.`) };
   });
 
-  /** The answer of the last test, shown by the shared result (Q-UI-1226): the server's verdict in words and every fact of it. */
-  protected readonly outcome = computed(() => {
-    const r = this.result();
-    return r ? { result: r.value, at: r.at } : null;
-  });
+  /** The stage the last test failed at, null while it runs and after it passed. */
+  private readonly failedStage = computed(() => this.testRun().result?.stages.find((s) => s.state === 'failed') ?? null);
 
   /** The host of a token service the repository may not reach, which the user may allow (R-UI-082, Q-UI-346). */
   protected readonly foreignTokenHost = computed(() => {
-    const r = this.result()?.value;
-    return r?.error?.code === 'foreign_host_denied' && r.tokenService && !r.tokenService.allowed ? r.tokenService.host : null;
+    const s = this.failedStage();
+    return s?.reason === 'token_service_not_allowed' ? (s.facts.find((f) => f.name === 'tokenService')?.value ?? null) : null;
   });
 
   /** A preset is pressed while the URL the repository would use is its URL, compared as the server stores URLs (Q-UI-345). */
@@ -1219,13 +1223,19 @@ export class UpstreamSettings {
   protected readonly filePath = signal('');
   /** The last test named a file. */
   private readonly fileTested = signal(false);
-  /** The folder's test was refused as a file server refuses a folder: `403` or `404` of the upstream (Q-UI-2009). */
+  /**
+   * The folder's test was refused as a file server refuses a folder: `403` or `404` of the upstream, which fails the stage Credential or
+   * Format (Q-UI-2009).
+   */
   protected readonly folderRefused = computed(() => {
-    const r = this.result()?.value;
-    return !this.fileTested() && r?.verdict === 'upstream_error' && (r.httpStatus === 403 || r.httpStatus === 404);
+    const s = this.failedStage();
+    const status = s?.exchange?.status;
+    return !this.fileTested() && (s?.name === 'credential' || s?.name === 'format') && (status === 403 || status === 404);
   });
-  /** **Try a file** under the result: after a folder's refusal, and after a test of a file, so another can be tried. */
-  protected readonly tryFile = computed(() => this.byPath() && (this.folderRefused() || (this.fileTested() && this.result() !== null)));
+  /** **Try a file** with the result: after a folder's refusal, and after a test of a file, so another can be tried. */
+  protected readonly tryFile = computed(
+    () => this.byPath() && (this.folderRefused() || (this.fileTested() && this.testRun().result !== null)),
+  );
 
   /** The token field of a format whose upstream takes a token alone (R-HF-014); null for the choice of Authentication. */
   protected readonly token = computed(() => upstreamTokenWords(this.format().name));
@@ -1289,7 +1299,8 @@ export class UpstreamSettings {
   }
 
   protected set(change: Partial<UpstreamForm>): void {
-    this.result.set(null);
+    this.testAbort?.abort();
+    this.testRun.set(NO_RUN);
     this.failure.set(null);
     this.form.update((f) => ({ ...f, upstream: { ...f.upstream, ...change } }));
   }
@@ -1304,16 +1315,24 @@ export class UpstreamSettings {
   protected async test(path: string | null = null): Promise<void> {
     if (this.testing()) return;
     this.testing.set(true);
-    this.result.set(null);
+    this.testRun.set(NO_RUN);
     this.failure.set(null);
+    this.fileTested.set(path !== null);
+    const abort = new AbortController();
+    this.testAbort = abort;
     try {
-      const value = await this.api.testUpstream(this.project(), upstreamTestBody(this.upstream(), this.format(), this.own(), path));
-      this.fileTested.set(path !== null);
-      this.result.set({ value, at: new Date() });
+      const body = upstreamTestBody(this.upstream(), this.format(), this.own(), path);
+      const result = await this.api.testUpstream(this.project(), body, (run) => this.testRun.set(run), abort.signal);
+      this.testRun.set(finishedRun(result));
+      this.testedAt.set(new Date());
     } catch (e) {
-      this.failure.set(asApiError(e));
+      if (!abort.signal.aborted) {
+        this.testRun.set(NO_RUN);
+        this.failure.set(asApiError(e));
+      }
     } finally {
       this.testing.set(false);
+      this.testAbort = null;
     }
   }
 }

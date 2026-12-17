@@ -80,8 +80,8 @@ func (f *Format) Descriptor() formats.Descriptor {
 			Layout:           Layout,
 			ProtocolBasePath: "/api/ollama/{project}/{key}/",
 			UpstreamPresets:  upstreamPresets(),
-			// The upstream test requests /v2/: registry.ollama.ai answers it 404, which reads as reachable; a key is first used at a model
-			// that needs it (R-REPO-024).
+			// The upstream test requests /v2/: registry.ollama.ai answers it 404, which fails the test's stage Format (H-3928); a key is
+			// first used at a model that needs it (R-REPO-024).
 			ProbePath:                 "v2/",
 			DefaultMetadataTTLSeconds: &metadataTTL,
 			DefaultNotFoundTTLSeconds: &notFoundTTL,

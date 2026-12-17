@@ -9,8 +9,8 @@ import (
 
 // The connection test's hint (R-HELM-014, Q-HELM-18, ADR-329): the test asks <url>index.yaml (the descriptor's ProbePath) and reads at
 // most 64 KiB of the answer. The common mistake is a chart repository's site, a GitHub Pages page, instead of the folder of its index:
-// such a URL answers 404 or a page for a browser. The verdict stays what the status says; the hint is a sentence beside it, which the
-// screen says in its language by the code (upstream-test-words.ts).
+// such a URL answers 404 or a page for a browser. A hint fails the test's stage Format, and the screen says it in its
+// language by the code (connection-test-words.ts).
 //
 //	404, or a web page with 2xx  ─▶ HintIndexExpected: the URL is not the folder of an index.yaml
 //	2xx, neither YAML nor JSON   ─▶ HintIndexUnreadable: the answer is no chart repository's index

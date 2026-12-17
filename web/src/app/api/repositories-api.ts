@@ -1,6 +1,8 @@
+import { HttpClient } from '@angular/common/http';
 import { Injectable, forwardRef, inject } from '@angular/core';
 import { repositoryUrl } from './refs';
 import { ApiClient, QueryParams } from './client';
+import { ConnectionTestResult, ConnectionTestRun, runConnectionTest } from './connection-test';
 import { PageFetcher, collectAll } from './pagination';
 import { Schema } from './types';
 import { withFormatWords } from '../core/format-names';
@@ -17,7 +19,6 @@ export type JobReference = Schema<'JobReference'>;
 export type RepositoryClass = Repository['class'];
 export type MirrorStatus = Schema<'MirrorStatus'>;
 export type MirrorState = MirrorStatus['state'];
-export type UpstreamTestResult = Schema<'UpstreamTestResult'>;
 export type RepositoryResolution = Schema<'RepositoryResolution'>;
 /** The body of a cache invalidation: an absent path is the whole repository, an absent scope `metadata` (R-API-024). */
 export type CacheInvalidation = Partial<Schema<'CacheInvalidateRequest'>>;
@@ -173,8 +174,16 @@ export abstract class RepositoriesApi {
   abstract invalidateCache(ref: string, body: CacheInvalidation): Promise<number>;
   /** `GET …/repositories/{key}/resolution?path=`: how a virtual repository resolves a client path, member by member (R-REPO-019). */
   abstract resolution(ref: string, path: string): Promise<RepositoryResolution>;
-  /** `POST /api/v1/projects/{project}/upstream-tests`: probes an unsaved `remote` section (R-REPO-024, R-REPO-064). */
-  abstract testUpstream(project: string, body: UpstreamTestBody): Promise<UpstreamTestResult>;
+  /**
+   * `POST /api/v1/projects/{project}/upstream-tests`: tests an unsaved `remote` section in stages (R-REPO-024, R-REPO-064, R-UI-288),
+   * each stage handed to `progress` as it is decided; resolves with the result.
+   */
+  abstract testUpstream(
+    project: string,
+    body: UpstreamTestBody,
+    progress: (run: ConnectionTestRun) => void,
+    signal: AbortSignal,
+  ): Promise<ConnectionTestResult>;
   /**
    * `GET /api/v1/projects/{project}/repository-defaults?format=&class=`: the values a creation form shows in its fields and a
    * free key (R-REPO-063).
@@ -190,6 +199,7 @@ export abstract class RepositoriesApi {
 @Injectable()
 export class HttpRepositoriesApi extends RepositoriesApi {
   private readonly client = inject(ApiClient);
+  private readonly http = inject(HttpClient);
 
   /** The formats with the names the UI shows (R-UI-272): `generic` and `clamav` in the reader's language. */
   async formats(): Promise<readonly FormatDescriptor[]> {
@@ -290,13 +300,13 @@ export class HttpRepositoriesApi extends RepositoriesApi {
     return (await this.client.getJson<RepositoryResolution>(`${repositoryUrl(ref)}/resolution`, { params: { path } })).body;
   }
 
-  async testUpstream(project: string, body: UpstreamTestBody): Promise<UpstreamTestResult> {
-    return (
-      await this.client.post<UpstreamTestResult>(
-        `/api/v1/projects/${seg(project)}/upstream-tests`,
-        body,
-      )
-    ).body;
+  testUpstream(
+    project: string,
+    body: UpstreamTestBody,
+    progress: (run: ConnectionTestRun) => void,
+    signal: AbortSignal,
+  ): Promise<ConnectionTestResult> {
+    return runConnectionTest(this.http, `/api/v1/projects/${seg(project)}/upstream-tests`, body, progress, signal);
   }
 
   async defaults(project: string, format: string, cls: RepositoryClass): Promise<RepositoryDefaults> {

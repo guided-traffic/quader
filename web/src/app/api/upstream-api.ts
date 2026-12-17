@@ -1,6 +1,7 @@
+import { HttpClient } from '@angular/common/http';
 import { Injectable, forwardRef, inject } from '@angular/core';
 import { ApiClient } from './client';
-import { UpstreamTestResult } from './repositories-api';
+import { ConnectionTestResult, ConnectionTestRun, runConnectionTest } from './connection-test';
 import { Schema } from './types';
 import { UPSTREAM_PROJECT, wellKnownName } from '../core/upstream-project';
 import { seg } from './query';
@@ -72,10 +73,18 @@ export abstract class UpstreamApi {
   abstract setAccount(key: string, account: UpstreamRepositoryAccount, etag: string): Promise<LoadedUpstreamRepository>;
   /** `DELETE …/{key}/account` with `If-Match`. */
   abstract removeAccount(key: string, etag: string): Promise<LoadedUpstreamRepository>;
-  /** The saved upstream of the repository, through the client and the stored account real fetches use (R-REPO-024). */
-  abstract testSaved(key: string): Promise<UpstreamTestResult>;
-  /** An address and an account that are not saved yet (R-REPO-024); a typed password is used once and stored nowhere. */
-  abstract testUnsaved(format: string, remote: Readonly<Record<string, unknown>>): Promise<UpstreamTestResult>;
+  /**
+   * The saved upstream of the repository in stages, through the client and the stored account real fetches use (R-REPO-024,
+   * R-UI-288): each stage handed to `progress` as it is decided.
+   */
+  abstract testSaved(key: string, progress: (run: ConnectionTestRun) => void, signal: AbortSignal): Promise<ConnectionTestResult>;
+  /** An address and an account that are not saved yet, in stages (R-REPO-024); a typed password is used once and stored nowhere. */
+  abstract testUnsaved(
+    format: string,
+    remote: Readonly<Record<string, unknown>>,
+    progress: (run: ConnectionTestRun) => void,
+    signal: AbortSignal,
+  ): Promise<ConnectionTestResult>;
   /** `GET /api/v1/settings/registry-presets`: the installation's own registries with their `ETag` (R-API-084). */
   abstract registryPresets(): Promise<LoadedRegistryPresets>;
   /** `PUT /api/v1/settings/registry-presets` with `If-Match`: the whole list replaced; the answer is the list as stored. */
@@ -105,6 +114,7 @@ const bulk = (b: UpstreamRepositoryBulkResult): UpstreamRepositoryBulkResult => 
 @Injectable()
 export class HttpUpstreamApi extends UpstreamApi {
   private readonly client = inject(ApiClient);
+  private readonly http = inject(HttpClient);
 
   override async list(): Promise<readonly UpstreamRepository[]> {
     return (await this.client.get(BASE)).body.items.map(worded);
@@ -167,13 +177,19 @@ export class HttpUpstreamApi extends UpstreamApi {
     return loaded(r);
   }
 
-  override async testSaved(key: string): Promise<UpstreamTestResult> {
+  override testSaved(key: string, progress: (run: ConnectionTestRun) => void, signal: AbortSignal): Promise<ConnectionTestResult> {
     const url = `/api/v1/projects/${UPSTREAM_PROJECT}/repositories/${seg(key)}/upstream-test`;
-    return (await this.client.post<UpstreamTestResult>(url)).body;
+    return runConnectionTest(this.http, url, null, progress, signal);
   }
 
-  override async testUnsaved(format: string, remote: Readonly<Record<string, unknown>>): Promise<UpstreamTestResult> {
-    return (await this.client.post<UpstreamTestResult>(`/api/v1/projects/${UPSTREAM_PROJECT}/upstream-tests`, { format, remote })).body;
+  override testUnsaved(
+    format: string,
+    remote: Readonly<Record<string, unknown>>,
+    progress: (run: ConnectionTestRun) => void,
+    signal: AbortSignal,
+  ): Promise<ConnectionTestResult> {
+    const url = `/api/v1/projects/${UPSTREAM_PROJECT}/upstream-tests`;
+    return runConnectionTest(this.http, url, { format, remote }, progress, signal);
   }
 
   override async registryPresets(): Promise<LoadedRegistryPresets> {

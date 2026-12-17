@@ -180,6 +180,45 @@ func (r *remoteReplica) repoID(t *testing.T, e *env, key string) int64 {
 	return e.scalar(`SELECT id FROM repositories WHERE key = $1`, key)
 }
 
+// test runs the upstream test of a saved repository on the replica and answers its stages (R-REPO-024, R-UI-288).
+func (r *remoteReplica) test(t *testing.T, key string) outbound.TestResult {
+	t.Helper()
+	return ran(t)(r.svc.UpstreamTest(context.Background(), qr(key), ""))
+}
+
+// ran runs an upstream test the service accepted.
+func ran(t *testing.T) func(repository.UpstreamTestRun, error) outbound.TestResult {
+	return func(run repository.UpstreamTestRun, err error) outbound.TestResult {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return run(context.Background(), nil)
+	}
+}
+
+// failure names the failed stage of a test and its reason, "" for a test that passed.
+func failure(res outbound.TestResult) string {
+	for _, s := range res.Stages {
+		if s.State == outbound.StageFailed {
+			return s.Name + " " + s.Reason
+		}
+	}
+	return ""
+}
+
+// factOf is the value of a stage's fact, "" without one.
+func factOf(res outbound.TestResult, stage, name string) string {
+	for _, s := range res.Stages {
+		for _, f := range s.Facts {
+			if s.Name == stage && f.Name == name {
+				return f.Value
+			}
+		}
+	}
+	return ""
+}
+
 func fieldCodes(t *testing.T, err error) map[string]string {
 	t.Helper()
 	e, ok := errs.As(err)
@@ -443,9 +482,8 @@ func TestRemoteSecrets(t *testing.T) {
 
 	t.Run("R-REPO-033 basic sends Authorization: Basic and no Bearer header", func(t *testing.T) {
 		r.create(t, "npm-basic", fmt.Sprintf(`{"url":%q,"authMode":"basic","username":"ci","password":{"value":"hunter2"}}`, stub.srv.URL))
-		res, err := r.svc.UpstreamTest(ctx, qr("npm-basic"), "")
-		if err != nil || !res.Reachable {
-			t.Fatalf("result = %+v, %v", res, err)
+		if res := r.test(t, "npm-basic"); !res.Passed || factOf(res, upstream.StageCredential, "credential") != "basic" {
+			t.Fatalf("result = %+v", res)
 		}
 		if got, want := stub.last(t), "Basic "+base64.StdEncoding.EncodeToString([]byte("ci:hunter2")); got != want {
 			t.Fatalf("Authorization = %q, want %q", got, want)
@@ -465,8 +503,8 @@ func TestRemoteSecrets(t *testing.T) {
 		if st.Repository.Version != got.Repository.Version {
 			t.Fatalf("sending back what was read moved the version to %d", st.Repository.Version)
 		}
-		if _, err := r.svc.UpstreamTest(ctx, qr("npm-partner"), ""); err != nil || stub.last(t) != "Bearer "+token {
-			t.Fatalf("the secret did not survive: %q %v", stub.last(t), err)
+		if res := r.test(t, "npm-partner"); !res.Passed || stub.last(t) != "Bearer "+token {
+			t.Fatalf("the secret did not survive: %q %+v", stub.last(t), res)
 		}
 	})
 
@@ -474,8 +512,8 @@ func TestRemoteSecrets(t *testing.T) {
 		if _, err := r.svc.Patch(ctx, caller, qr("npm-partner"), repository.MatchAny(), mergePatch(`{"remote":{"connectTimeoutMs":4000}}`)); err != nil {
 			t.Fatal(err)
 		}
-		if res, err := r.svc.UpstreamTest(ctx, qr("npm-partner"), ""); err != nil || !res.Reachable || stub.last(t) != "Bearer "+token {
-			t.Fatalf("%+v %q %v", res, stub.last(t), err)
+		if res := r.test(t, "npm-partner"); !res.Passed || stub.last(t) != "Bearer "+token {
+			t.Fatalf("%+v %q", res, stub.last(t))
 		}
 	})
 
@@ -491,22 +529,22 @@ func TestRemoteSecrets(t *testing.T) {
 		if got := r.rec.last(); got.Type != repository.EventUpdated || !strings.Contains(string(got.Details), `"remote"`) || strings.Contains(string(got.Details), "rotated-token") {
 			t.Fatalf("event = %s %s", got.Type, got.Details)
 		}
-		if res, err := r.svc.UpstreamTest(ctx, qr("npm-partner"), ""); err != nil || !res.Reachable || stub.last(t) != "Bearer rotated-token" {
-			t.Fatalf("%+v %q %v", res, stub.last(t), err)
+		if res := r.test(t, "npm-partner"); !res.Passed || stub.last(t) != "Bearer rotated-token" {
+			t.Fatalf("%+v %q", res, stub.last(t))
 		}
 	})
 
 	t.Run("R-REPO-033 the new value reaches another replica with the new version", func(t *testing.T) {
 		e := e.at(t)
 		b := e.newRemoteReplica("secrets-b", ring, stub.srv)
-		if res, err := b.svc.UpstreamTest(ctx, qr("npm-partner"), ""); err != nil || !res.Reachable || stub.last(t) != "Bearer rotated-token" {
-			t.Fatalf("%+v %q %v", res, stub.last(t), err)
+		if res := b.test(t, "npm-partner"); !res.Passed || stub.last(t) != "Bearer rotated-token" {
+			t.Fatalf("%+v %q", res, stub.last(t))
 		}
 		if _, err := r.svc.Patch(ctx, caller, qr("npm-partner"), repository.MatchAny(), mergePatch(`{"remote":{"password":{"value":"rotated-again"}}}`)); err != nil {
 			t.Fatal(err)
 		}
-		if res, err := b.svc.UpstreamTest(ctx, qr("npm-partner"), ""); err != nil || !res.Reachable || stub.last(t) != "Bearer rotated-again" {
-			t.Fatalf("%+v %q %v", res, stub.last(t), err)
+		if res := b.test(t, "npm-partner"); !res.Passed || stub.last(t) != "Bearer rotated-again" {
+			t.Fatalf("%+v %q", res, stub.last(t))
 		}
 	})
 
@@ -526,13 +564,12 @@ func TestRemoteSecrets(t *testing.T) {
 		if strings.Contains(ee.Detail, "rotated") || strings.Contains(ee.Detail, "other-token") {
 			t.Fatalf("detail = %q", ee.Detail)
 		}
-		res, err := r.svc.UpstreamTest(ctx, qr("npm-other"), "")
-		if err != nil || res.Reachable || res.Error == nil || res.Error.Code != "upstream_secret_unavailable" {
-			t.Fatalf("test result = %+v, %v", res, err)
+		if res := r.test(t, "npm-other"); failure(res) != "address upstream_secret_unavailable" {
+			t.Fatalf("test result = %+v", res)
 		}
 		// The other repository is unaffected.
-		if res, err := r.svc.UpstreamTest(ctx, qr("npm-partner"), ""); err != nil || !res.Reachable {
-			t.Fatalf("%+v %v", res, err)
+		if res := r.test(t, "npm-partner"); !res.Passed {
+			t.Fatalf("%+v", res)
 		}
 	})
 
@@ -569,8 +606,8 @@ func TestRemoteSecrets(t *testing.T) {
 		if e.scalar(`SELECT count(*) FROM repository_secrets WHERE repo_id = $1 AND sealed IS NULL AND secret_ref = '{"file":"127.0.0.1/partner-token"}'::jsonb`, r.repoID(t, e, "npm-file")) != 1 {
 			t.Fatal("the reference is not stored")
 		}
-		if res, err := r.svc.UpstreamTest(ctx, qr("npm-file"), ""); err != nil || !res.Reachable || stub.last(t) != "Bearer file-token" {
-			t.Fatalf("%+v %q %v", res, stub.last(t), err)
+		if res := r.test(t, "npm-file"); !res.Passed || stub.last(t) != "Bearer file-token" {
+			t.Fatalf("%+v %q", res, stub.last(t))
 		}
 	})
 
@@ -595,16 +632,16 @@ func TestRemoteSecrets(t *testing.T) {
 		if e.scalar(`SELECT count(*) FROM repository_secrets WHERE repo_id = $1`, id) != 0 {
 			t.Fatal("the row stayed")
 		}
-		if res, err := r.svc.UpstreamTest(ctx, qr("npm-basic"), ""); err != nil || !res.Reachable || stub.last(t) != "" {
-			t.Fatalf("%+v %q %v", res, stub.last(t), err)
+		if res := r.test(t, "npm-basic"); !res.Passed || stub.last(t) != "" {
+			t.Fatalf("%+v %q", res, stub.last(t))
 		}
 	})
 
 	t.Run("R-REPO-033 a failed update leaves the old secret", func(t *testing.T) {
 		_, err := r.svc.Patch(ctx, caller, qr("npm-partner"), repository.MatchAny(), mergePatch(`{"remote":{"password":{"value":"never-stored"},"connectTimeoutMs":1}}`))
 		wantCode(t, err, 422, errs.CodeValidation)
-		if res, err := r.svc.UpstreamTest(ctx, qr("npm-partner"), ""); err != nil || !res.Reachable || stub.last(t) != "Bearer rotated-again" {
-			t.Fatalf("%+v %q %v", res, stub.last(t), err)
+		if res := r.test(t, "npm-partner"); !res.Passed || stub.last(t) != "Bearer rotated-again" {
+			t.Fatalf("%+v %q", res, stub.last(t))
 		}
 	})
 
@@ -643,8 +680,8 @@ func TestRemoteSecrets(t *testing.T) {
 		}
 		// Step 4: the old key leaves the ring; a replica with only the new key serves it.
 		onlyNew := e.newRemoteReplica("secrets-c", writeKeyring(t, "2027-04", "2027-04"), stub.srv)
-		if res, err := onlyNew.svc.UpstreamTest(ctx, qr("npm-partner"), ""); err != nil || !res.Reachable || stub.last(t) != "Bearer rotated-again" {
-			t.Fatalf("%+v %q %v", res, stub.last(t), err)
+		if res := onlyNew.test(t, "npm-partner"); !res.Passed || stub.last(t) != "Bearer rotated-again" {
+			t.Fatalf("%+v %q", res, stub.last(t))
 		}
 		// A later rotation, and a batch whose transaction is repeated (a deadlock, a serialization failure) is walked
 		// once: the cursor and the counts of the rolled-back attempt do not survive it.
@@ -762,11 +799,8 @@ func TestUpstreamTestAgainstThePrivateUpstream(t *testing.T) {
 
 	t.Run("R-REPO-024 a reachable upstream is reachable, with its certificate", func(t *testing.T) {
 		r.create(t, "npm-up", fmt.Sprintf(`{"url":%q}`, stub.srv.URL))
-		res, err := r.svc.UpstreamTest(ctx, qr("npm-up"), "")
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !res.Reachable || res.HTTPStatus == nil || *res.HTTPStatus != 200 || res.Error != nil || res.TLS == nil || res.TLS.PeerSubject == "" {
+		res := r.test(t, "npm-up")
+		if !res.Passed || factOf(res, upstream.StageHTTP, "status") != "200 OK" || factOf(res, outbound.StageTLS, "names") == "" {
 			t.Fatalf("result = %+v", res)
 		}
 	})
@@ -775,11 +809,7 @@ func TestUpstreamTestAgainstThePrivateUpstream(t *testing.T) {
 		r.create(t, "npm-nx", `{"url":"https://registry.does-not-exist.invalid/"}`)
 		beforeRows, beforeEpoch := circuit(), upstreamEpoch()
 		for range 10 { // more than availability.failureThreshold
-			res, err := r.svc.UpstreamTest(ctx, qr("npm-nx"), "")
-			if err != nil {
-				t.Fatal(err)
-			}
-			if res.Reachable || res.Error == nil || res.Error.Code != "dns_error" {
+			if res := r.test(t, "npm-nx"); !strings.HasPrefix(failure(res), "dns ") {
 				t.Fatalf("result = %+v", res)
 			}
 		}
@@ -790,11 +820,7 @@ func TestUpstreamTestAgainstThePrivateUpstream(t *testing.T) {
 
 	t.Run("R-REPO-038 R-REPO-024 http://169.254.169.254/ is saved and the test reports egress_denied", func(t *testing.T) {
 		r.create(t, "npm-imds", `{"url":"http://169.254.169.254/latest/"}`)
-		res, err := r.svc.UpstreamTest(ctx, qr("npm-imds"), "")
-		if err != nil {
-			t.Fatal(err)
-		}
-		if res.Reachable || res.Error == nil || res.Error.Code != "egress_denied" {
+		if res := r.test(t, "npm-imds"); failure(res) != "address "+outbound.ReasonEgressDenied {
 			t.Fatalf("result = %+v", res)
 		}
 		if circuit() != 0 {
@@ -805,14 +831,14 @@ func TestUpstreamTestAgainstThePrivateUpstream(t *testing.T) {
 	t.Run("R-REPO-024 the test of an unsaved section validates, probes and stores nothing", func(t *testing.T) {
 		e := e.at(t)
 		before := e.scalar(`SELECT count(*) FROM repositories`)
-		res, err := r.svc.UpstreamTestUnsaved(ctx, caller, []byte(fmt.Sprintf(`{"format":"npmlike","remote":{"url":%q,"authMode":"bearer","password":{"value":"probe-only"}}}`, stub.srv.URL)))
-		if err != nil || !res.Reachable || stub.last(t) != "Bearer probe-only" {
-			t.Fatalf("%+v %q %v", res, stub.last(t), err)
+		res := ran(t)(r.svc.UpstreamTestUnsaved(ctx, caller, []byte(fmt.Sprintf(`{"format":"npmlike","remote":{"url":%q,"authMode":"bearer","password":{"value":"probe-only"}}}`, stub.srv.URL))))
+		if !res.Passed || stub.last(t) != "Bearer probe-only" {
+			t.Fatalf("%+v %q", res, stub.last(t))
 		}
 		if e.scalar(`SELECT count(*) FROM repositories`) != before || e.scalar(`SELECT count(*) FROM repository_secrets WHERE sealed IS NOT NULL AND repo_id NOT IN (SELECT id FROM repositories)`) != 0 {
 			t.Fatal("the unsaved test stored something")
 		}
-		_, err = r.svc.UpstreamTestUnsaved(ctx, caller, []byte(`{"format":"npmlike","remote":{"readTimeoutMs":1}}`))
+		_, err := r.svc.UpstreamTestUnsaved(ctx, caller, []byte(`{"format":"npmlike","remote":{"readTimeoutMs":1}}`))
 		wantCode(t, err, 422, errs.CodeValidation)
 	})
 
@@ -829,9 +855,8 @@ func TestUpstreamTestAgainstThePrivateUpstream(t *testing.T) {
 	t.Run("R-REPO-030 an offline repository is not contacted by the test", func(t *testing.T) {
 		r.create(t, "npm-off", fmt.Sprintf(`{"url":%q,"availability":{"mode":"offline"}}`, stub.srv.URL))
 		before := len(stub.auths())
-		res, err := r.svc.UpstreamTest(ctx, qr("npm-off"), "")
-		if err != nil || res.Reachable || res.Error == nil || res.Error.Code != "offline" || len(stub.auths()) != before {
-			t.Fatalf("%+v %v (%d requests)", res, err, len(stub.auths())-before)
+		if res := r.test(t, "npm-off"); failure(res) != "address "+upstream.ReasonOffline || len(stub.auths()) != before {
+			t.Fatalf("%+v (%d requests)", res, len(stub.auths())-before)
 		}
 	})
 }

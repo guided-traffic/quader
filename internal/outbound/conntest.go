@@ -133,6 +133,7 @@ type ConnectionTest struct {
 	connected    bool
 	over         bool
 	addressFacts []Fact
+	last         *Exchange
 }
 
 // NewConnectionTest starts a test of the client's connection, followed by the protocol's stages named in protocol. A client of the
@@ -189,10 +190,25 @@ func (t *ConnectionTest) Skip(name, reason, detail string) {
 func (t *ConnectionTest) Failed() bool { return t.over }
 
 // Step is what a Run's function tells of its stage.
-type Step struct{ facts []Fact }
+type Step struct {
+	facts   []Fact
+	answer  *Exchange
+	conceal bool
+}
 
 // Fact adds what the stage learned.
 func (s *Step) Fact(name, value string) { s.facts = append(s.facts, Fact{Name: name, Value: value}) }
+
+// Answer gives the stage the exchange an earlier stage received (ConnectionTest.Exchange), for a stage that judges that answer without
+// a request of its own (an upstream's credential and its format, read from the probe's answer): a failure of the stage shows it.
+func (s *Step) Answer(ex *Exchange) { s.answer = ex }
+
+// Conceal keeps the body of the stage's answer out of its exchange: an answer that holds a secret the test cannot name (a token
+// service's token). The head stays, a credential header's value redacted as always.
+func (s *Step) Conceal() { s.conceal = true }
+
+// Exchange is the last request and answer of the stage that ran last, as a failed stage shows it; nil when that stage sent none.
+func (t *ConnectionTest) Exchange() *Exchange { return t.last }
 
 // Run runs the stage name within bound. fn sends its requests through Client with the context it is handed; an error fails the stage
 // (Failed for a reason of the protocol's own, any other is worded from what it is). The first Run whose request reaches the network
@@ -220,11 +236,19 @@ func (t *ConnectionTest) Run(ctx context.Context, name string, bound time.Durati
 		}
 		dur = max(dur-used, 0)
 	}
+	ex := t.exchangeOf(p)
+	if ex != nil && step.conceal {
+		ex.Body, ex.BodyCut = "", false
+	}
+	t.last = ex
 	st := Stage{Name: name, State: StagePassed, Facts: step.facts, Duration: dur}
 	if err != nil {
 		st.State = StageFailed
 		st.Reason, st.Detail = t.reasonOf(err, bound)
-		st.Exchange = t.exchangeOf(p)
+		st.Exchange = ex
+		if ex == nil {
+			st.Exchange = step.answer
+		}
 		t.over = true
 	}
 	t.add(st)
@@ -274,7 +298,25 @@ func (t *ConnectionTest) exchangeOf(p *probe) *Exchange {
 		ex.Header[i] = Fact{Name: h.Name, Value: t.redact(h.Value)}
 	}
 	ex.Body, ex.BodyCut = t.redact(string(p.exchangeBody)), p.exchangeBodyCut
+	if ex.BodyCut {
+		ex.Body = t.cutSecretStart(ex.Body)
+	}
 	return &ex
+}
+
+// cutSecretStart drops the end of a body cut at ExchangeBodyLimit where it is the start of a secret the cut left whole neither in nor
+// out: redact replaces only a secret that stands whole in the text.
+func (t *ConnectionTest) cutSecretStart(body string) string {
+	cut := 0
+	for _, secret := range t.secrets {
+		for k := min(len(secret)-1, len(body)); k > cut; k-- {
+			if strings.HasSuffix(body, secret[:k]) {
+				cut = k
+				break
+			}
+		}
+	}
+	return body[:len(body)-cut]
 }
 
 // The reasons the recorder gives a failed or a skipped stage of the connection; a protocol adds its own with Failed and Skip.
@@ -298,6 +340,7 @@ const (
 	ReasonTimeout             = "timeout"
 	ReasonRequestFailed       = "request_failed"
 	ReasonCertificateRejected = "certificate_rejected"
+	ReasonSourceNetwork       = "source_network_unavailable"
 )
 
 // reasonOf words a failure: the reason a StageError names, else one read from the error, with the error's sentence scrubbed of
@@ -321,6 +364,8 @@ func (t *ConnectionTest) reasonOf(err error, bound time.Duration) (string, strin
 		return ReasonEgressDenied, detail
 	case errors.Is(err, ErrUnknownProxy):
 		return ReasonProxyUnknown, detail
+	case errors.Is(err, ErrSourceNetworkUnavailable):
+		return ReasonSourceNetwork, detail
 	case timeOut(err):
 		return ReasonTimeout, "no answer within " + bound.String()
 	case errors.As(err, &dns):

@@ -553,11 +553,12 @@ func (c *Clients) build(key string, s repository.RemoteSettings, sec, user *secr
 		}
 		return o
 	}
-	hc := c.o.Factory.Client(outbound.PurposeRemote, opts(time.Duration(s.ReadTimeoutMs)*time.Millisecond)...)
-	hc.Transport = &guard{next: hc.Transport, repo: key, cred: cred}
+	base := c.o.Factory.Client(outbound.PurposeRemote, opts(time.Duration(s.ReadTimeoutMs)*time.Millisecond)...)
+	hc := *base
+	hc.Transport = &guard{next: base.Transport, repo: key, cred: cred}
 	// The client of a format's own exchange (the advisory request of an npm audit) waits for a provider that computes its
 	// answer: the caller's context bounds it, not the repository's read timeout, which is about silence in a transfer.
 	ex := c.o.Factory.Client(outbound.PurposeRemote, opts(ExchangeHeaderTimeout)...)
 	ex.Transport = &guard{next: ex.Transport, repo: key, cred: cred}
-	return &Client{key: key, settings: s, origin: origin, http: hc, exchange: ex, cred: cred, policy: policy, src: src}, nil
+	return &Client{key: key, settings: s, origin: origin, http: &hc, base: base, exchange: ex, cred: cred, policy: policy, src: src}, nil
 }

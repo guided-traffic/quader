@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/observability"
+	"github.com/guided-traffic/quader/internal/outbound"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -20,7 +21,8 @@ type tokenService struct {
 	srv    *httptest.Server
 	mu     sync.Mutex
 	got    []*http.Request
-	status int // when not 0, every answer
+	status int    // when not 0, every answer
+	body   string // when not "", the body of every answer
 }
 
 func (s *tokenService) requests() []*http.Request {
@@ -44,12 +46,13 @@ func newHandshakeRig(t *testing.T) *handshakeRig {
 	ts.srv = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ts.mu.Lock()
 		ts.got = append(ts.got, r.Clone(r.Context()))
-		status := ts.status
+		status, body := ts.status, ts.body
 		ts.mu.Unlock()
 		user, pass, ok := r.BasicAuth()
 		switch {
 		case status != 0:
 			w.WriteHeader(status)
+			_, _ = w.Write([]byte(body))
 		case !ok || user != "ci" || pass != "right":
 			w.WriteHeader(http.StatusUnauthorized)
 		default:
@@ -77,7 +80,7 @@ func newHandshakeRig(t *testing.T) *handshakeRig {
 }
 
 // unsaved runs the unsaved test of a remote of the handshake format with the given hosts and credential.
-func (h *handshakeRig) unsaved(t *testing.T, mode, user, password string, hosts ...repository.ExtraHost) repository.UpstreamTestResult {
+func (h *handshakeRig) unsaved(t *testing.T, mode, user, password string, hosts ...repository.ExtraHost) outbound.TestResult {
 	t.Helper()
 	s := settings(h.reg.URL+"/", mode)
 	s.Password = nil
@@ -90,45 +93,41 @@ func (h *handshakeRig) unsaved(t *testing.T, mode, user, password string, hosts 
 		pw := observability.Secret(password)
 		p.Password = &pw
 	}
-	return h.f.clients.TestUnsaved(t.Context(), p)
+	return h.f.clients.TestUnsaved(t.Context(), p, nil)
 }
 
-// TestR_REPO_064_TheUpstreamTestRunsTheRegistrysLogin: a Bearer challenge's token service on a host the repository does not list is
-// foreign_host_denied and is not asked; an allowed one that receives the credential is asked once without a scope, as a client's
-// login does, and its answer is the verdict; without a credential, or on a host that receives none, it is not asked; authMode
-// bearer runs no handshake; and the saved test answers the same with the stored credential.
+// TestR_REPO_064_TheUpstreamTestRunsTheRegistrysLogin: a Bearer challenge's token service on a host the repository does not list
+// fails the stage Credential and is not asked; an allowed one that receives the credential is asked once without a scope, as a
+// client's login does, and its answer decides the stage; without a credential it is not asked and the stage passes, on a host that
+// receives none it is not asked and the stage fails; authMode bearer runs no handshake; a token service's answer of 200 that fails
+// shows no body; and the saved test answers the same with the stored credential (api-and-ui.md R-UI-288).
 func TestR_REPO_064_TheUpstreamTestRunsTheRegistrysLogin(t *testing.T) {
 	h := newHandshakeRig(t)
 	allowed := repository.ExtraHost{Pattern: "example.com", SendCredentials: true}
 
 	t.Run("R-REPO-064 a token service on a foreign host is named and not asked", func(t *testing.T) {
 		res := h.unsaved(t, repository.AuthBasic, "ci", "right")
-		if !res.Reachable || res.Authenticated != nil || res.Error == nil || res.Error.Code != CodeForeignHostDenied ||
-			!strings.Contains(res.Error.Message, "example.com") {
-			t.Fatalf("result = %+v, error %+v", res, res.Error)
-		}
-		if ts := res.TokenService; ts == nil || ts.Host != "example.com" || ts.Allowed || ts.ReceivesCredential || ts.ExtraHost != nil || ts.HTTPStatus != nil ||
-			ts.Realm != "https://"+h.realmH+"/jwt/auth" || ts.Service == nil || *ts.Service != "registry.test" {
-			t.Fatalf("token service = %+v", res.TokenService)
+		c := wantFailure(t, res, "credential", ReasonTokenServiceNotAllowed)
+		if !strings.Contains(c.Detail, "example.com") || factOf(c, "tokenService") != "example.com" || factOf(c, "tokenServiceAllowed") != "no" ||
+			factOf(c, "receivesCredential") != "" || factOf(c, "extraHost") != "" || factOf(c, "login") != "" ||
+			factOf(c, "realm") != "https://"+h.realmH+"/jwt/auth" || factOf(c, "service") != "registry.test" {
+			t.Fatalf("credential = %+v", c)
 		}
 		if n := len(h.ts.requests()); n != 0 {
 			t.Fatalf("the token service got %d requests", n)
 		}
-		if res.Verdict != VerdictTokenServiceDenied {
-			t.Fatalf("verdict %s", res.Verdict)
-		}
 	})
 	t.Run("R-REPO-064 the right password is accepted by one login without a scope", func(t *testing.T) {
 		res := h.unsaved(t, repository.AuthBasic, "ci", "right", allowed)
-		ts := res.TokenService
-		if res.Verdict != VerdictAccepted || res.Authenticated == nil || !*res.Authenticated || res.Error != nil || res.Credential != repository.AuthBasic ||
-			ts == nil || ts.Host != "example.com" || !ts.Allowed || !ts.ReceivesCredential || ts.ExtraHost == nil || *ts.ExtraHost != "example.com" ||
-			ts.HTTPStatus == nil || *ts.HTTPStatus != http.StatusOK {
-			t.Fatalf("result = %+v, error %+v, token service %+v", res, res.Error, res.TokenService)
+		wantPassed(t, res)
+		c := stageOf(t, res, "credential")
+		if factOf(c, "credential") != repository.AuthBasic || factOf(c, "tokenService") != "example.com" || factOf(c, "tokenServiceAllowed") != "yes" ||
+			factOf(c, "extraHost") != "example.com" || factOf(c, "receivesCredential") != "yes" || factOf(c, "login") != "200 OK" {
+			t.Fatalf("credential = %+v", c)
 		}
 		// The address the probe asked, without a query; the answer holds no token and no credential (Q-REPO-489).
-		if res.ProbeURL == nil || *res.ProbeURL != h.reg.URL+"/v2/" {
-			t.Fatalf("probe address %v", res.ProbeURL)
+		if r := factOf(stageOf(t, res, "http"), "request"); r != "GET "+h.reg.URL+"/v2/" {
+			t.Fatalf("probe %q", r)
 		}
 		if b, _ := json.Marshal(res); strings.Contains(string(b), "tkn") || strings.Contains(string(b), "right") {
 			t.Fatalf("the answer carries the token or the password: %s", b)
@@ -144,19 +143,23 @@ func TestR_REPO_064_TheUpstreamTestRunsTheRegistrysLogin(t *testing.T) {
 			t.Fatalf("the login was %s %s, Authorization %q", r.Method, r.URL, r.Header.Get("Authorization"))
 		}
 	})
-	t.Run("R-REPO-064 a wrong password is refused", func(t *testing.T) {
+	t.Run("R-REPO-064 a wrong password is refused, with the token service's answer", func(t *testing.T) {
 		res := h.unsaved(t, repository.AuthBasic, "ci", "wrong", allowed)
-		if res.Verdict != VerdictRefused || res.Authenticated == nil || *res.Authenticated || res.Error != nil ||
-			res.TokenService.HTTPStatus == nil || *res.TokenService.HTTPStatus != http.StatusUnauthorized {
-			t.Fatalf("result = %+v, error %+v", res, res.Error)
+		c := wantFailure(t, res, "credential", ReasonCredentialRefused)
+		if factOf(c, "login") != "401 Unauthorized" || c.Exchange == nil || c.Exchange.Status != http.StatusUnauthorized ||
+			!strings.Contains(c.Exchange.URL, "/jwt/auth") {
+			t.Fatalf("credential = %+v, exchange %+v", c, c.Exchange)
+		}
+		if b, _ := json.Marshal(res); strings.Contains(string(b), "wrong") {
+			t.Fatalf("the answer carries the password: %s", b)
 		}
 	})
 	t.Run("R-REPO-064 a host that receives no credential is not asked", func(t *testing.T) {
 		before := len(h.ts.requests())
 		res := h.unsaved(t, repository.AuthBasic, "ci", "right", repository.ExtraHost{Pattern: "example.com"})
-		if ts := res.TokenService; res.Verdict != VerdictCredentialWithheld || res.Authenticated != nil || res.Error != nil ||
-			ts == nil || !ts.Allowed || ts.ReceivesCredential || ts.HTTPStatus != nil {
-			t.Fatalf("result = %+v, error %+v, token service %+v", res, res.Error, res.TokenService)
+		if c := wantFailure(t, res, "credential", ReasonCredentialWithheld); factOf(c, "tokenServiceAllowed") != "yes" || factOf(c, "receivesCredential") != "no" ||
+			factOf(c, "login") != "" {
+			t.Fatalf("credential = %+v", c)
 		}
 		if len(h.ts.requests()) != before {
 			t.Fatal("the token service was asked")
@@ -165,8 +168,9 @@ func TestR_REPO_064_TheUpstreamTestRunsTheRegistrysLogin(t *testing.T) {
 	t.Run("R-REPO-064 without a credential the token service is not asked", func(t *testing.T) {
 		before := len(h.ts.requests())
 		res := h.unsaved(t, repository.AuthNone, "", "", allowed)
-		if res.Verdict != VerdictLoginAsked || res.Authenticated != nil || res.Error != nil || !res.TokenService.Allowed || res.Credential != repository.AuthNone {
-			t.Fatalf("result = %+v, error %+v", res, res.Error)
+		wantPassed(t, res)
+		if c := stageOf(t, res, "credential"); factOf(c, "credential") != repository.AuthNone || factOf(c, "tokenServiceAllowed") != "yes" || factOf(c, "login") != "" {
+			t.Fatalf("credential = %+v", c)
 		}
 		if len(h.ts.requests()) != before {
 			t.Fatal("the token service was asked")
@@ -175,8 +179,8 @@ func TestR_REPO_064_TheUpstreamTestRunsTheRegistrysLogin(t *testing.T) {
 	t.Run("R-REPO-064 authMode bearer runs no handshake", func(t *testing.T) {
 		before := len(h.ts.requests())
 		res := h.unsaved(t, repository.AuthBearer, "", "static", allowed)
-		if res.Verdict != VerdictRefused || res.Authenticated == nil || *res.Authenticated || res.TokenService != nil {
-			t.Fatalf("result = %+v", res)
+		if c := wantFailure(t, res, "credential", ReasonCredentialRefused); factOf(c, "tokenService") != "" {
+			t.Fatalf("credential = %+v", c)
 		}
 		if len(h.ts.requests()) != before {
 			t.Fatal("the token service was asked")
@@ -188,9 +192,22 @@ func TestR_REPO_064_TheUpstreamTestRunsTheRegistrysLogin(t *testing.T) {
 		h.ts.mu.Unlock()
 		defer func() { h.ts.mu.Lock(); h.ts.status = 0; h.ts.mu.Unlock() }()
 		res := h.unsaved(t, repository.AuthBasic, "ci", "right", allowed)
-		if res.Verdict != VerdictTokenServiceFailed || res.Authenticated != nil || res.Error == nil || res.Error.Code != CodeRequestFailed ||
-			!strings.Contains(res.Error.Message, "example.com") {
-			t.Fatalf("result = %+v, error %+v", res, res.Error)
+		if c := wantFailure(t, res, "credential", ReasonTokenServiceFailed); !strings.Contains(c.Detail, "example.com") {
+			t.Fatalf("credential = %+v", c)
+		}
+	})
+	t.Run("R-REPO-064 R-UI-288 a token service's answer of 200 that fails shows its head and not its body", func(t *testing.T) {
+		h.ts.mu.Lock()
+		h.ts.status, h.ts.body = http.StatusOK, `{"token":"half-a-tkn-value`
+		h.ts.mu.Unlock()
+		defer func() { h.ts.mu.Lock(); h.ts.status, h.ts.body = 0, ""; h.ts.mu.Unlock() }()
+		res := h.unsaved(t, repository.AuthBasic, "ci", "right", allowed)
+		c := wantFailure(t, res, "credential", ReasonTokenServiceFailed)
+		if c.Exchange == nil || c.Exchange.Status != http.StatusOK || c.Exchange.Body != "" {
+			t.Fatalf("exchange %+v", c.Exchange)
+		}
+		if b, _ := json.Marshal(res); strings.Contains(string(b), "half-a-tkn") {
+			t.Fatalf("the answer carries the token: %s", b)
 		}
 	})
 	t.Run("R-REPO-064 the saved test answers the same with the stored credential", func(t *testing.T) {
@@ -199,10 +216,7 @@ func TestR_REPO_064_TheUpstreamTestRunsTheRegistrysLogin(t *testing.T) {
 		h.f.seal(140, "right")
 		s := settings(h.reg.URL+"/", repository.AuthBasic)
 		s.Username, s.ExtraHosts = "ci", []repository.ExtraHost{allowed}
-		res := h.f.clients.TestSaved(t.Context(), r, s, "")
-		if res.Verdict != VerdictAccepted || res.Authenticated == nil || !*res.Authenticated || res.Error != nil {
-			t.Fatalf("result = %+v, error %+v", res, res.Error)
-		}
+		wantPassed(t, h.f.clients.TestSaved(t.Context(), r, s, "", nil))
 	})
 }
 

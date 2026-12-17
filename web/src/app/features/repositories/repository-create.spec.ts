@@ -15,8 +15,8 @@ import {
   PACKAGE_FORMAT,
   PYPI_FORMAT,
   sampleRepositoryDefaults,
-  sampleUpstreamTestResult,
 } from '../../api/testing/fakes-catalog';
+import { upstreamTestFailed, upstreamTestPassed } from '../../api/testing/fakes-upstream';
 import { button, expectAccessible, renderScreen, settle, steppedClock, storedText, text, type } from '../../testing/screen';
 import { DraftStore } from '../../shared/drafts';
 import { RepositoryCreate, newRepositoryTitle } from './repository-create';
@@ -472,12 +472,8 @@ describe('The creation form of a repository', () => {
   it('R-GENERIC-031 a folder the upstream refuses offers Try a file, which tests the named file with path', async () => {
     const r = await openForm('generic', {
       setup: (fake) =>
-        (fake.upstreamTestResult = sampleUpstreamTestResult({
-          verdict: 'upstream_error',
-          probeUrl: 'https://github.com/',
-          credential: 'none',
-          httpStatus: 404,
-          authenticated: null,
+        (fake.upstreamTestResult = upstreamTestFailed(upstreamTestPassed('https://github.com/', 'none'), 'format', 'probe_not_found', {
+          exchange: { method: 'GET', url: 'https://github.com/', status: 404, header: [], body: 'Not Found', bodyCut: false },
         })),
     });
     await chooseClass(r, 'remote');
@@ -485,10 +481,12 @@ describe('The creation form of a repository', () => {
     await settle(r.fixture);
     // The probe connects as the remote will: private addresses refused until a holder of write-config allows them (R-GENERIC-033).
     expect(r.fake.upstreamTests).toEqual([{ format: 'generic', remote: { url: 'https://github.com/', extraHosts: [], privateAddresses: false } }]);
-    const tryFile = $(r, '[data-testid="upstream-try-file"]');
+    // Try a file stands in the failed stage Format (R-UI-288).
+    const tryFile = $(r, '[data-testid="connection-test"] [data-stage="format"] [data-testid="upstream-try-file"]');
     expect(text(tryFile)).toContain('Name a file below it');
     type($(r, '#f-remote-test-path'), '/acme/tool/releases/download/v1.2/tool.tar.gz');
     await settle(r.fixture);
+    r.fake.upstreamTestResult = upstreamTestPassed('https://github.com/acme/tool/releases/download/v1.2/tool.tar.gz', 'none');
     button(r.root, 'Try a file').click();
     await settle(r.fixture);
     expect(r.fake.upstreamTests[1]).toEqual({
@@ -496,6 +494,9 @@ describe('The creation form of a repository', () => {
       remote: { url: 'https://github.com/', extraHosts: [], privateAddresses: false },
       path: 'acme/tool/releases/download/v1.2/tool.tar.gz',
     });
+    // The file's test passed: Try a file stays under it, without the sentence on folders, so another file can be tried.
+    expect(r.root.querySelector('[data-testid="connection-test"] [data-testid="upstream-try-file"]')).toBeNull();
+    expect(text($(r, '[data-testid="upstream-try-file"]'))).not.toContain('Name a file below it');
   });
 
   it('R-GENERIC-031 the member picker of a generic virtual lists the repositories of every format with their format, and starts read-only', async () => {
@@ -543,10 +544,10 @@ describe('The creation form of a repository', () => {
       },
     ]);
     expect(r.fake.upstreamTestProjects).toEqual(['web']);
-    expect(text($(r, '[data-testid="upstream-test-result"]'))).toContain('The upstream answered and accepted the credentials.');
+    expect(text($(r, '[data-testid="connection-test-heading"] strong'))).toContain('The connection works');
     type($(r, '#f-remote-username'), 'other');
     await settle(r.fixture);
-    expect(r.root.querySelector('[data-testid="upstream-test-result"]')).toBeNull();
+    expect(r.root.querySelector('[data-testid="connection-test"]')).toBeNull();
   });
 
   it('R-UI-082 R-REPO-076 an OCI remote offers the registries of this installation after the well-known ones; one sets the URL, its hosts follow it, and the create names them', async () => {

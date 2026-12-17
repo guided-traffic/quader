@@ -25,6 +25,9 @@ type Client struct {
 	settings repository.RemoteSettings
 	origin   *url.URL
 	http     *http.Client
+	// base is http without the guard, the outbound factory's own client: a connection test (probe.go) runs on a fresh pool of it and
+	// checks the credential once before.
+	base     *http.Client
 	exchange *http.Client // the same policy, without the repository's read timeout (ExchangeHTTP)
 	cred     *credential
 	policy   *outbound.CredentialPolicy

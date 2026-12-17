@@ -12,7 +12,6 @@
   - paragraph: "For private and gated models. Everyone who may read this repository reads what this Hugging Face account may: a gated model the account was granted, a private model it can see."
   - paragraph
   - button "Test connection"
-  - status
   - button "Upstream details" [expanded]
   - group "Further hosts":
     - text: Further hosts

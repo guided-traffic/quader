@@ -10,7 +10,8 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { newIdempotencyKey } from '../../api/client';
 import { ApiError } from '../../api/problem';
-import { RepositoriesApi, Repository, UpstreamTestResult, isConsumerView, repoRef } from '../../api/repositories-api';
+import { RepositoriesApi, Repository, isConsumerView, repoRef } from '../../api/repositories-api';
+import { ConnectionTestRun, NO_RUN, finishedRun } from '../../api/connection-test';
 import {
   UpstreamApi,
   UpstreamRepository,
@@ -40,7 +41,7 @@ import { ScannerList, SystemApi } from '../../api/system-api';
 import { ScannerReplicas } from '../../shared/scanner/scanner-replicas';
 import { scannerGroup } from '../../shared/scanner/scanner-model';
 import { ArchiveKeys } from '../../shared/archive-keys';
-import { UpstreamTestResultView } from '../repositories/upstream-test-result';
+import { ConnectionTest } from '../../shared/ui/connection-test';
 import { AccountAgainAnswer, AccountAgainData, AccountAgainDialog } from './account-again-dialog';
 import { ValueList, ValueText, ValueTextView, aroundValue, valueText } from '../../shared/value-list';
 import { AuthMode, HostRow, authOptions, credentialHostsOf, hostOf, sameHosts } from './upstream-account';
@@ -100,6 +101,7 @@ function needsAccount(e: ApiError): boolean {
   imports: [AgentMark, Busy, Loading, 
     ArchiveKeys,
     ClientCommand,
+    ConnectionTest,
     DistributionMark,
     TimePipe,
     Disclosure,
@@ -116,7 +118,6 @@ function needsAccount(e: ApiError): boolean {
     Tooltip,
     Unavailable,
     UpstreamStatus,
-    UpstreamTestResultView,
     ValueList,
     ValueTextView,
     VisibilityIcon,
@@ -357,8 +358,10 @@ export class UpstreamRegistry {
     return { hosts, ...aroundValue((list) => $localize`:@@upstream.credential-hosts:The credential is sent to ${list}:hosts:.`) };
   });
   protected readonly testing = signal(false);
-  /** The last test's answer and when it came, shown by the shared result (Q-UI-1226). */
-  protected readonly testResult = signal<{ readonly value: UpstreamTestResult; readonly at: Date } | null>(null);
+  /** The test as it runs (R-UI-288): its stages arrive one by one; the last test's whole result once it ended. */
+  protected readonly testRun = signal<ConnectionTestRun>(NO_RUN);
+  protected readonly testedAt = signal(new Date());
+  private testAbort: AbortController | null = null;
   protected readonly testError = signal<ApiError | null>(null);
   // ---- Details (R-UI-188 section 4) ----
 
@@ -427,6 +430,8 @@ export class UpstreamRegistry {
     // model reads which button the user presses (R-AGENT-011).
     const forms = inject(AgentForms);
     const destroyed = inject(DestroyRef);
+    // A test still running when the page is left is cancelled: its stream ends with the request.
+    destroyed.onDestroy(() => this.testAbort?.abort());
     const atOnce = (button: string) => (): string =>
       this.canWrite() ? `${button} acts at once, without a question: tell the user to press it.` : lacks('repositories:write-config');
     forms.registerOpener('resetUpstreamRepositoryAddress', atOnce("Reset to Quader's address"), destroyed);
@@ -475,7 +480,8 @@ export class UpstreamRegistry {
     this.authMode.set(r.account.authMode);
     this.username.set(r.account.username ?? '');
     this.password.set('');
-    this.testResult.set(null);
+    this.testAbort?.abort();
+    this.testRun.set(NO_RUN);
   }
 
   /** The state or the level changed: the item is the answer, the ETag of the address and the account moved with it. */
@@ -826,11 +832,15 @@ export class UpstreamRegistry {
     if (!r || this.testing()) return;
     this.testing.set(true);
     this.testError.set(null);
-    this.testResult.set(null);
+    this.testRun.set(NO_RUN);
+    const abort = new AbortController();
+    this.testAbort = abort;
+    const progress = (run: ConnectionTestRun): void => this.testRun.set(run);
     try {
       // A declared account is the saved repository's: its files take part on the server only (R-REPO-077).
+      let result;
       if (this.configured() || (!this.addressDirty() && !this.accountDirty())) {
-        this.testResult.set({ value: await this.api.testSaved(r.key), at: new Date() });
+        result = await this.api.testSaved(r.key, progress, abort.signal);
       } else {
         const mode = this.authMode();
         const remote: Record<string, unknown> = {
@@ -840,12 +850,18 @@ export class UpstreamRegistry {
           ...(mode === 'basic' ? { username: this.username() } : {}),
           ...(mode !== 'none' && this.password() !== '' ? { password: { value: this.password() } } : {}),
         };
-        this.testResult.set({ value: await this.api.testUnsaved(r.format, remote), at: new Date() });
+        result = await this.api.testUnsaved(r.format, remote, progress, abort.signal);
       }
+      this.testRun.set(finishedRun(result));
+      this.testedAt.set(new Date());
     } catch (e) {
-      this.testError.set(asApiError(e));
+      if (!abort.signal.aborted) {
+        this.testRun.set(NO_RUN);
+        this.testError.set(asApiError(e));
+      }
     } finally {
       this.testing.set(false);
+      this.testAbort = null;
     }
   }
 

@@ -931,9 +931,9 @@ func TestSourceNetwork(t *testing.T) {
 		if !errors.Is(err, outbound.ErrSourceNetworkUnavailable) || Classify(err) != CodeSourceNetwork {
 			t.Fatalf("err = %v (%s)", err, Classify(err))
 		}
-		res := f.clients.TestSaved(t.Context(), repo(81, "npm-src", 1), s, "")
-		if res.Reachable || res.Error == nil || res.Error.Code != "source_network_unavailable" {
-			t.Fatalf("result = %+v", res)
+		res := f.clients.TestSaved(t.Context(), repo(81, "npm-src", 1), s, "", nil)
+		if f := failedAt(res); res.Passed || f.Reason != outbound.ReasonSourceNetwork {
+			t.Fatalf("failed at %+v", f)
 		}
 	})
 
@@ -946,9 +946,10 @@ func TestSourceNetwork(t *testing.T) {
 		f := newFixture(t, fixtureOpts{servers: []*httptest.Server{srv}, interfaces: func() ([]netip.Addr, error) {
 			return []netip.Addr{netip.MustParseAddr("10.1.2.3"), netip.MustParseAddr("127.0.0.1")}, nil
 		}})
-		res := f.clients.TestSaved(t.Context(), repo(82, "npm-src2", 1), s, "")
-		if !res.Reachable || res.SourceAddress == nil || *res.SourceAddress != "127.0.0.1" {
-			t.Fatalf("result = %+v", res)
+		res := f.clients.TestSaved(t.Context(), repo(82, "npm-src2", 1), s, "", nil)
+		wantPassed(t, res)
+		if a := stageOf(t, res, "address"); factOf(a, "sourceAddress") != "127.0.0.1" || factOf(a, "sourceNetwork") != "127.0.0.0/8" {
+			t.Fatalf("address %+v", a)
 		}
 	})
 }
@@ -977,26 +978,25 @@ func TestR_REPO_024_ABearerChallengeOfAHandshakeFormatIsReachable(t *testing.T) 
 		return r
 	}
 
-	res := f.clients.TestSaved(t.Context(), handshake(101, "reg", "handshakefmt"), settings(srv.URL+"/", repository.AuthNone), "")
-	if !res.Reachable || res.HTTPStatus == nil || *res.HTTPStatus != http.StatusUnauthorized || res.Authenticated != nil {
-		t.Fatalf("a Bearer challenge: %+v", res)
+	res := f.clients.TestSaved(t.Context(), handshake(101, "reg", "handshakefmt"), settings(srv.URL+"/", repository.AuthNone), "", nil)
+	if h := stageOf(t, res, "http"); h.State != outbound.StagePassed || factOf(h, "status") != "401 Unauthorized" {
+		t.Fatalf("a Bearer challenge: %+v", h)
 	}
 	// The challenge names a token service the repository does not list (R-REPO-064): the test says so and asks it nothing.
-	if res.Error == nil || res.Error.Code != CodeForeignHostDenied || !strings.Contains(res.Error.Message, "auth.example.com") ||
-		res.TokenService == nil || res.TokenService.Host != "auth.example.com" || res.TokenService.Allowed || res.TokenService.Realm != "https://auth.example.com/token" {
-		t.Fatalf("a token service on a foreign host: %+v %+v", res.Error, res.TokenService)
+	c := wantFailure(t, res, "credential", ReasonTokenServiceNotAllowed)
+	if !strings.Contains(c.Detail, "auth.example.com") || factOf(c, "tokenService") != "auth.example.com" || factOf(c, "tokenServiceAllowed") != "no" ||
+		factOf(c, "realm") != "https://auth.example.com/token" {
+		t.Fatalf("a token service on a foreign host: %+v", c)
 	}
 	// With a stored bearer token there is no handshake: the same answer says the registry refused the token.
 	f.seal(104, "tok-static")
-	res = f.clients.TestSaved(t.Context(), handshake(104, "static", "handshakefmt"), settings(srv.URL+"/", repository.AuthBearer), "")
-	if !res.Reachable || res.Authenticated == nil || *res.Authenticated || res.TokenService != nil || res.Error != nil {
-		t.Fatalf("a refused static token: %+v", res)
+	res = f.clients.TestSaved(t.Context(), handshake(104, "static", "handshakefmt"), settings(srv.URL+"/", repository.AuthBearer), "", nil)
+	if c := wantFailure(t, res, "credential", ReasonCredentialRefused); factOf(c, "tokenService") != "" || factOf(c, "credential") != repository.AuthBearer {
+		t.Fatalf("a refused static token: %+v", c)
 	}
 	// A format without the fact reads a Basic or Bearer 401 as a refusal.
-	res = f.clients.TestSaved(t.Context(), handshake(102, "basic", "basicfmt"), settings(srv.URL+"/basic/", repository.AuthNone), "")
-	if !res.Reachable || res.Authenticated == nil || *res.Authenticated || res.Verdict != VerdictLoginRequired {
-		t.Fatalf("a Basic challenge is the refusal of a credential: %+v", res)
-	}
+	res = f.clients.TestSaved(t.Context(), handshake(102, "basic", "basicfmt"), settings(srv.URL+"/basic/", repository.AuthNone), "", nil)
+	wantFailure(t, res, "credential", ReasonLoginRequired)
 	if len(asked) != 3 || asked[0] != "/v2/" || asked[1] != "/v2/" || asked[2] != "/basic/v2/" {
 		t.Errorf("the probe asked %v", asked)
 	}
@@ -1019,9 +1019,9 @@ func TestR_REPO_024_TheProbeOfTheRegistryRootFormatIsAtTheRootOfTheHost(t *testi
 	f := newFixture(t, fixtureOpts{servers: []*httptest.Server{srv}})
 	r := repo(111, "reg", 1)
 	r.Format = "handshakefmt"
-	res := f.clients.TestSaved(t.Context(), r, settings(srv.URL+"/acme/team/", repository.AuthNone), "")
-	if !res.Reachable || res.Authenticated != nil || res.HTTPStatus == nil || *res.HTTPStatus != http.StatusUnauthorized {
-		t.Fatalf("result = %+v", res)
+	res := f.clients.TestSaved(t.Context(), r, settings(srv.URL+"/acme/team/", repository.AuthNone), "", nil)
+	if h := stageOf(t, res, "http"); factOf(h, "request") != "GET "+srv.URL+"/v2/" || factOf(h, "status") != "401 Unauthorized" {
+		t.Fatalf("http %+v", h)
 	}
 	if len(asked) != 1 || asked[0] != "/v2/" {
 		t.Errorf("the probe asked %v, want /v2/ at the root", asked)
@@ -1036,20 +1036,21 @@ func TestUpstreamTest(t *testing.T) {
 	srv, got := stubRegistry(t)
 	f := newFixture(t, fixtureOpts{servers: []*httptest.Server{srv}})
 
-	t.Run("R-REPO-024 the test of a reachable upstream reports the status, the certificate and the duration", func(t *testing.T) {
-		res := f.clients.TestSaved(t.Context(), repo(91, "npm-up", 1), settings(srv.URL+"/", repository.AuthNone), "")
-		if !res.Reachable || res.HTTPStatus == nil || *res.HTTPStatus != 200 || res.Authenticated == nil || !*res.Authenticated || res.Error != nil ||
-			res.Verdict != VerdictAnswered {
-			t.Fatalf("result = %+v", res)
+	t.Run("R-REPO-024 R-UI-288 the test of a reachable upstream shows the status, the certificate and the credential carried", func(t *testing.T) {
+		res := f.clients.TestSaved(t.Context(), repo(91, "npm-up", 1), settings(srv.URL+"/", repository.AuthNone), "", nil)
+		wantPassed(t, res)
+		if tl := stageOf(t, res, "tls"); factOf(tl, "names") == "" || factOf(tl, "notAfter") < time.Now().UTC().Format(time.DateOnly) {
+			t.Fatalf("tls = %+v", tl)
 		}
-		if res.TLS == nil || res.TLS.PeerSubject == "" || res.TLS.NotAfter.Before(time.Now()) || res.SourceAddress != nil || res.OutboundProxy != nil {
-			t.Fatalf("tls = %+v, source = %v", res.TLS, res.SourceAddress)
+		if a := stageOf(t, res, "address"); factOf(a, "sourceAddress") != "" || factOf(a, "proxy") != "none" {
+			t.Fatalf("address = %+v", a)
 		}
 		if r := got.last(t); r.path != "/-/ping" {
 			t.Fatalf("the probe requested %q: the format's probe path is not used", r.path)
 		}
-		if res.ProbeURL == nil || *res.ProbeURL != srv.URL+"/-/ping" || res.Credential != repository.AuthNone {
-			t.Fatalf("probe address %v, credential %s", res.ProbeURL, res.Credential)
+		h, c := stageOf(t, res, "http"), stageOf(t, res, "credential")
+		if factOf(h, "request") != "GET "+srv.URL+"/-/ping" || factOf(h, "status") != "200 OK" || factOf(c, "credential") != repository.AuthNone {
+			t.Fatalf("http %+v, credential %+v", h, c)
 		}
 	})
 
@@ -1057,9 +1058,10 @@ func TestUpstreamTest(t *testing.T) {
 		s := settings(srv.URL+"/", repository.AuthNone)
 		rep := repo(92, "idx-up", 1)
 		rep.Format = "indexfmt"
-		res := f.clients.TestSaved(t.Context(), rep, s, "")
-		if !res.Reachable {
-			t.Fatalf("result = %+v", res)
+		res := f.clients.TestSaved(t.Context(), rep, s, "", nil)
+		wantPassed(t, res)
+		if fm := stageOf(t, res, "format"); factOf(fm, "probePath") != "none" {
+			t.Fatalf("format %+v", fm)
 		}
 		if r := got.last(t); r.path != "/" {
 			t.Fatalf("the probe requested %q", r.path)
@@ -1078,7 +1080,7 @@ func TestUpstreamTest(t *testing.T) {
 		}
 	})
 
-	t.Run("R-REPO-033 the test reports 401 as not authenticated, with the credential the fetches use", func(t *testing.T) {
+	t.Run("R-REPO-033 the test reports 401 as a refused credential, with the credential the fetches use", func(t *testing.T) {
 		locked := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.Header.Get("Authorization") != "Bearer good" {
 				http.Error(w, "no", http.StatusUnauthorized)
@@ -1090,32 +1092,27 @@ func TestUpstreamTest(t *testing.T) {
 		f := newFixture(t, fixtureOpts{servers: []*httptest.Server{locked}})
 		f.seal(93, "bad")
 		s := settings(locked.URL+"/", repository.AuthBearer)
-		res := f.clients.TestSaved(t.Context(), repo(93, "npm-locked", 1), s, "")
-		if !res.Reachable || *res.HTTPStatus != 401 || *res.Authenticated || res.Verdict != VerdictRefused {
-			t.Fatalf("result = %+v", res)
-		}
+		res := f.clients.TestSaved(t.Context(), repo(93, "npm-locked", 1), s, "", nil)
+		wantFailure(t, res, "credential", ReasonCredentialRefused)
 		f.seal(93, "good")
-		res = f.clients.TestSaved(t.Context(), repo(93, "npm-locked", 2), s, "")
-		if !res.Reachable || *res.HTTPStatus != 200 || !*res.Authenticated || res.Verdict != VerdictAccepted {
-			t.Fatalf("result = %+v", res)
+		res = f.clients.TestSaved(t.Context(), repo(93, "npm-locked", 2), s, "", nil)
+		wantPassed(t, res)
+		if c := stageOf(t, res, "credential"); factOf(c, "credential") != repository.AuthBearer {
+			t.Fatalf("credential %+v", c)
 		}
 	})
 
-	t.Run("R-REPO-024 an unknown host reaches nothing and the error is a DNS error", func(t *testing.T) {
-		res := f.clients.TestSaved(t.Context(), repo(94, "npm-nx", 1), settings("https://registry.does-not-exist.invalid/", repository.AuthNone), "")
-		if res.Reachable || res.HTTPStatus != nil || res.Error == nil || res.Error.Code != "dns_error" || res.Verdict != VerdictUnreachable {
-			t.Fatalf("result = %+v", res)
-		}
-		if strings.Contains(res.Error.Message, "https://") {
-			t.Fatalf("the message repeats the URL: %s", res.Error.Message)
+	t.Run("R-REPO-024 an unknown host reaches nothing and fails the stage DNS", func(t *testing.T) {
+		res := f.clients.TestSaved(t.Context(), repo(94, "npm-nx", 1), settings("https://registry.does-not-exist.invalid/", repository.AuthNone), "", nil)
+		if d := failedAt(res); res.Passed || d.Name != "dns" {
+			t.Fatalf("failed at %+v", d)
 		}
 	})
 
 	t.Run("R-REPO-038 http://169.254.169.254/ is egress_denied and nothing connects", func(t *testing.T) {
-		res := f.clients.TestSaved(t.Context(), repo(95, "npm-imds", 1), settings("http://169.254.169.254/latest/", repository.AuthNone), "")
-		if res.Reachable || res.Error == nil || res.Error.Code != "egress_denied" || !strings.Contains(res.Error.Message, "169.254.169.254") ||
-			res.Verdict != VerdictNotSent {
-			t.Fatalf("result = %+v", res)
+		res := f.clients.TestSaved(t.Context(), repo(95, "npm-imds", 1), settings("http://169.254.169.254/latest/", repository.AuthNone), "", nil)
+		if a := wantFailure(t, res, "address", outbound.ReasonEgressDenied); !strings.Contains(a.Detail, "169.254.169.254") {
+			t.Fatalf("address %+v", a)
 		}
 	})
 
@@ -1131,13 +1128,11 @@ func TestUpstreamTest(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		res := c.TestSaved(t.Context(), repo(96, "npm-lo", 1), settings(srv.URL+"/", repository.AuthNone), "")
-		if res.Error == nil || res.Error.Code != "egress_denied" {
-			t.Fatalf("result = %+v", res)
-		}
+		res := c.TestSaved(t.Context(), repo(96, "npm-lo", 1), settings(srv.URL+"/", repository.AuthNone), "", nil)
+		wantFailure(t, res, "address", outbound.ReasonEgressDenied)
 	})
 
-	t.Run("R-REPO-035 an untrusted certificate is tls_untrusted", func(t *testing.T) {
+	t.Run("R-REPO-035 an untrusted certificate fails the stage TLS", func(t *testing.T) {
 		ca, err := npmstub.NewSelfSigned("127.0.0.1")
 		if err != nil {
 			t.Fatal(err)
@@ -1146,36 +1141,30 @@ func TestUpstreamTest(t *testing.T) {
 		stranger.TLS = ca.ServerConfig() // a CA that proxy.outbound.tls does not trust
 		stranger.StartTLS()
 		t.Cleanup(stranger.Close)
-		res := f.clients.TestSaved(t.Context(), repo(97, "npm-tls", 1), settings(stranger.URL+"/", repository.AuthNone), "")
-		if res.Reachable || res.Error == nil || res.Error.Code != "tls_untrusted" {
-			t.Fatalf("result = %+v", res)
-		}
+		res := f.clients.TestSaved(t.Context(), repo(97, "npm-tls", 1), settings(stranger.URL+"/", repository.AuthNone), "", nil)
+		wantFailure(t, res, "tls", outbound.ReasonUnknownAuthority)
 	})
 
 	t.Run("R-REPO-024 a refused connection and a timeout are named", func(t *testing.T) {
 		dead := httptest.NewUnstartedServer(nil)
 		addr := dead.Listener.Addr().String()
 		_ = dead.Listener.Close()
-		res := f.clients.TestSaved(t.Context(), repo(98, "npm-dead", 1), settings("https://"+addr+"/", repository.AuthNone), "")
-		if res.Error == nil || res.Error.Code != "connection_refused" {
-			t.Fatalf("refused: %+v", res)
-		}
+		res := f.clients.TestSaved(t.Context(), repo(98, "npm-dead", 1), settings("https://"+addr+"/", repository.AuthNone), "", nil)
+		wantFailure(t, res, "tcp", outbound.ReasonConnectionRefused)
 		slow := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { time.Sleep(3 * time.Second) }))
 		t.Cleanup(slow.Close)
 		f2 := newFixture(t, fixtureOpts{servers: []*httptest.Server{slow}})
 		s := settings(slow.URL+"/", repository.AuthNone)
 		s.ReadTimeoutMs = 1000
-		res = f2.clients.TestSaved(t.Context(), repo(99, "npm-slow", 1), s, "")
-		if res.Error == nil || res.Error.Code != "timeout" {
-			t.Fatalf("slow: %+v", res)
-		}
+		res = f2.clients.TestSaved(t.Context(), repo(99, "npm-slow", 1), s, "", nil)
+		wantFailure(t, res, "http", outbound.ReasonTimeout)
 	})
 
 	t.Run("R-REPO-029 the test touches no circuit state: it has no store for it", func(t *testing.T) {
 		// The clients hold no circuit and no database handle besides the secret reader;
 		// the engine counts failures from its own fetches, never from a test.
-		res := f.clients.TestSaved(t.Context(), repo(100, "npm-down", 1), settings("https://registry.does-not-exist.invalid/", repository.AuthNone), "")
-		if res.Error == nil {
+		res := f.clients.TestSaved(t.Context(), repo(100, "npm-down", 1), settings("https://registry.does-not-exist.invalid/", repository.AuthNone), "", nil)
+		if res.Passed {
 			t.Fatal("expected a failure to count")
 		}
 	})
@@ -1184,14 +1173,14 @@ func TestUpstreamTest(t *testing.T) {
 		before := len(got.all())
 		s := settings(srv.URL+"/", repository.AuthNone)
 		s.Availability.Mode = repository.AvailabilityOffline
-		res := f.clients.TestSaved(t.Context(), repo(101, "npm-off", 1), s, "")
-		if res.Reachable || res.Error == nil || res.Error.Code != "offline" || res.Verdict != VerdictNotSent || res.Credential != repository.AuthNone || res.ProbeURL != nil {
-			t.Fatalf("offline: %+v", res)
+		res := f.clients.TestSaved(t.Context(), repo(101, "npm-off", 1), s, "", nil)
+		if a := wantFailure(t, res, "address", ReasonOffline); factOf(a, "url") != srv.URL+"/" || stageOf(t, res, "dns").State != outbound.StageNotReached {
+			t.Fatalf("offline: %+v", res.Stages)
 		}
 		g := newFixture(t, fixtureOpts{servers: []*httptest.Server{srv}, proxy: config.Proxy{GlobalOffline: true}})
-		res = g.clients.TestSaved(t.Context(), repo(102, "npm-global", 1), settings(srv.URL+"/", repository.AuthNone), "")
-		if res.Error == nil || res.Error.Code != "offline" || len(got.all()) != before {
-			t.Fatalf("global: %+v (%d requests)", res, len(got.all())-before)
+		res = g.clients.TestSaved(t.Context(), repo(102, "npm-global", 1), settings(srv.URL+"/", repository.AuthNone), "", nil)
+		if wantFailure(t, res, "address", ReasonOffline); len(got.all()) != before {
+			t.Fatalf("global: %d requests", len(got.all())-before)
 		}
 	})
 
@@ -1199,10 +1188,8 @@ func TestUpstreamTest(t *testing.T) {
 		pw := observability.Secret("inline-token")
 		s := settings(srv.URL+"/", repository.AuthBearer)
 		before := f.store.n.Load()
-		res := f.clients.TestUnsaved(t.Context(), repository.UnsavedProbe{Format: "npmlike", Settings: s, Password: &pw})
-		if !res.Reachable {
-			t.Fatalf("result = %+v", res)
-		}
+		res := f.clients.TestUnsaved(t.Context(), repository.UnsavedProbe{Format: "npmlike", Settings: s, Password: &pw}, nil)
+		wantPassed(t, res)
 		if r := got.last(t); r.auth != "Bearer inline-token" {
 			t.Fatalf("Authorization = %q", r.auth)
 		}
@@ -1218,18 +1205,14 @@ func TestUpstreamTest(t *testing.T) {
 		f.writeSecretFile("127.0.0.1/probe-token", "from-file\n")
 		s := settings(srv.URL+"/", repository.AuthBearer)
 		s.Password = &repository.SecretField{Ref: &repository.SecretRef{File: "127.0.0.1/probe-token"}}
-		res := f.clients.TestUnsaved(t.Context(), repository.UnsavedProbe{Format: "npmlike", Settings: s})
-		if !res.Reachable {
-			t.Fatalf("result = %+v", res)
-		}
+		res := f.clients.TestUnsaved(t.Context(), repository.UnsavedProbe{Format: "npmlike", Settings: s}, nil)
+		wantPassed(t, res)
 		if r := got.last(t); r.auth != "Bearer from-file" {
 			t.Fatalf("Authorization = %q", r.auth)
 		}
 		s.Password = &repository.SecretField{Ref: &repository.SecretRef{File: "127.0.0.1/missing"}}
-		res = f.clients.TestUnsaved(t.Context(), repository.UnsavedProbe{Format: "npmlike", Settings: s})
-		if res.Error == nil || res.Error.Code != "upstream_secret_unavailable" {
-			t.Fatalf("result = %+v", res)
-		}
+		res = f.clients.TestUnsaved(t.Context(), repository.UnsavedProbe{Format: "npmlike", Settings: s}, nil)
+		wantFailure(t, res, "address", ReasonSecretUnavailable)
 	})
 }
 

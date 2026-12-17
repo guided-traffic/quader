@@ -7,10 +7,12 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/outbound"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -19,20 +21,39 @@ type nopRunner struct{}
 
 func (nopRunner) InTx(context.Context, func(meta.Tx) error) error { return nil }
 
-// recordingProber answers every probe with a fixed result and keeps what it was asked.
+// recordingProber answers every test with one passed stage and keeps what it was asked.
 type recordingProber struct {
 	got repository.UnsavedProbe
 }
 
-func (p *recordingProber) TestSaved(context.Context, repository.Repository, repository.RemoteSettings, string) repository.UpstreamTestResult {
-	return repository.UpstreamTestResult{}
+func (p *recordingProber) TestSaved(context.Context, repository.Repository, repository.RemoteSettings, string, outbound.Progress) outbound.TestResult {
+	return outbound.TestResult{}
 }
 
-func (p *recordingProber) TestUnsaved(_ context.Context, u repository.UnsavedProbe) repository.UpstreamTestResult {
+func (p *recordingProber) TestUnsaved(_ context.Context, u repository.UnsavedProbe, progress outbound.Progress) outbound.TestResult {
 	p.got = u
-	status := 200
-	yes := true
-	return repository.UpstreamTestResult{Reachable: true, HTTPStatus: &status, Authenticated: &yes, DurationMs: 3}
+	st := outbound.Stage{Name: "http", State: outbound.StagePassed, Facts: []outbound.Fact{{Name: "status", Value: "200 OK"}}, Duration: 3 * time.Millisecond}
+	progress.Planned([]string{"http"})
+	progress.Stage(st)
+	return outbound.TestResult{Passed: true, Stages: []outbound.Stage{st}, Duration: 3 * time.Millisecond}
+}
+
+// doneOf is the result of a connection test's stream: the data of its event done.
+func doneOf(t *testing.T, w *httptest.ResponseRecorder) map[string]any {
+	t.Helper()
+	if ct := w.Header().Get("Content-Type"); ct != "text/event-stream" {
+		t.Fatalf("Content-Type %q: %s", ct, w.Body)
+	}
+	_, after, ok := strings.Cut(w.Body.String(), "event: done\ndata: ")
+	if !ok {
+		t.Fatalf("no event done: %s", w.Body)
+	}
+	line, _, _ := strings.Cut(after, "\n")
+	var res map[string]any
+	if err := json.Unmarshal([]byte(line), &res); err != nil {
+		t.Fatal(err)
+	}
+	return res
 }
 
 func upstreamServer(t *testing.T, prober repository.UpstreamProber) *Server {
@@ -69,19 +90,16 @@ func post(s *Server, h func(http.ResponseWriter, *http.Request), body, contentTy
 }
 
 func TestUpstreamTestOperation(t *testing.T) {
-	t.Run("R-REPO-024 an unsaved test validates the section like a create and probes it", func(t *testing.T) {
+	t.Run("R-REPO-024 R-UI-288 an unsaved test validates the section like a create and streams its stages", func(t *testing.T) {
 		p := &recordingProber{}
 		s := upstreamServer(t, p)
 		w := post(s, func(w http.ResponseWriter, r *http.Request) { s.TestUpstream(w, r, "it") }, `{"format":"npmlike","remote":{"authMode":"bearer","password":{"value":"tok"},"sourceNetwork":"10.99.0.0/24"}}`, "application/json")
 		if w.Code != http.StatusOK {
 			t.Fatalf("%d %s", w.Code, w.Body)
 		}
-		var res map[string]any
-		if err := json.Unmarshal(w.Body.Bytes(), &res); err != nil {
-			t.Fatal(err)
-		}
-		if res["reachable"] != true || res["httpStatus"] != float64(200) || res["error"] != nil {
-			t.Fatalf("result = %v", res)
+		if res := doneOf(t, w); res["passed"] != true || !strings.Contains(w.Body.String(), "event: start\n") ||
+			!strings.Contains(w.Body.String(), "event: stage\n") {
+			t.Fatalf("result = %v: %s", res, w.Body)
 		}
 		if p.got.Format != "npmlike" || p.got.Settings.URL != "https://registry.example.org/" || p.got.Settings.AuthMode != "bearer" ||
 			p.got.Password == nil || p.got.Password.Reveal() != "tok" || p.got.Settings.SourceNetwork.String() != "10.99.0.0/24" {

@@ -217,8 +217,9 @@ func TestR_TF_018_TheTokenOfARemoteReachesTheRegistryAndNoReleaseHost(t *testing
 	if res.Status != http.StatusOK {
 		t.Fatalf("the connection test: %d %s", res.Status, res.Body)
 	}
-	if got := res.JSON(t); got["reachable"] != true || got["httpStatus"] != float64(200) {
-		t.Errorf("the connection test: %v", got)
+	// The test's stream ends in the event done with the whole result (R-UI-288).
+	if _, done, _ := strings.Cut(string(res.Body), "event: done\ndata: "); !strings.Contains(done, `"passed":true`) {
+		t.Errorf("the connection test: %s", res.Body)
 	}
 	if n := e.stub.Counts().Requests(http.MethodGet, "/.well-known/terraform.json"); n != 1 {
 		t.Errorf("the connection test read the discovery document %d times, want once", n)

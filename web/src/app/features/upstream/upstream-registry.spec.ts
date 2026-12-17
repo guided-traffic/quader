@@ -4,7 +4,14 @@ import { SystemApi } from '../../api/system-api';
 import { FakeSystemApi, sampleScanners, withUpdater } from '../../api/testing/fakes';
 import { MalwareApi } from '../../api/malware-api';
 import { FakeMalwareApi, malwareSettings } from '../../api/testing/fakes-malware';
-import { CLAMAV_ENDPOINT, FakeUpstreamApi, configuredAccount, noAccount } from '../../api/testing/fakes-upstream';
+import {
+  CLAMAV_ENDPOINT,
+  FakeUpstreamApi,
+  REACHED,
+  configuredAccount,
+  noAccount,
+  upstreamTestFailed,
+} from '../../api/testing/fakes-upstream';
 import { FakeVisibilityApi } from '../../api/testing/fakes-projects';
 import { button, buttonByText, expectAccessible, renderScreen, settle, text, type, unavailableReason } from '../../testing/screen';
 import { UpstreamRegistry } from './upstream-registry';
@@ -431,41 +438,52 @@ describe('An account the configuration declares on a well-known repository (R-UI
     await expectAccessible(root);
   });
 
-  it("R-UI-082 R-REPO-064 the registry's 401 with an account its token service accepted is a success, and without an account no error", async () => {
-    const tokenService = {
-      host: 'auth.docker.io',
-      allowed: true,
-      receivesCredential: true,
-      realm: 'https://auth.docker.io/token',
-      service: 'registry.docker.io',
-      extraHost: 'auth.docker.io',
-      httpStatus: 200,
+  it("R-UI-082 R-UI-288 R-REPO-064 the account's test shows its stages: the token service that accepted the account passes the stage Credential, a refused one fails it", async () => {
+    const credential = [
+      { name: 'credential', value: 'basic' },
+      { name: 'tokenService', value: 'auth.docker.io' },
+      { name: 'realm', value: 'https://auth.docker.io/token' },
+      { name: 'service', value: 'registry.docker.io' },
+      { name: 'tokenServiceAllowed', value: 'yes' },
+      { name: 'extraHost', value: 'auth.docker.io' },
+      { name: 'receivesCredential', value: 'yes' },
+    ];
+    const accepted = {
+      ...REACHED,
+      stages: REACHED.stages.map((s) => (s.name === 'credential' ? { ...s, facts: [...credential, { name: 'login', value: '200 OK' }] } : s)),
     };
     const { fixture, root, api } = await render('docker-hub', {
       setup: (a) => {
         a.set('docker-hub', { account: configuredAccount('readable'), accountRaisesLimit: false });
-        a.testResult = { ...a.testResult, verdict: 'accepted', httpStatus: 401, authenticated: true, tokenService };
+        a.testResult = accepted;
       },
     });
     buttonByText(section(root), 'Test connection').click();
     await settle(fixture);
-    const verdict = root.querySelector('.test-result .verdict')!;
-    expect(text(verdict)).toContain('The upstream answered and accepted the credentials.');
-    expect(text(verdict)).not.toContain('error');
-    expect(root.querySelector('.test-result .tone-ok')).not.toBeNull();
-    // What the test learned stands below it without a click (Q-UI-1226).
+    const result = root.querySelector('quader-connection-test.test-result')!;
+    expect(text(result.querySelector('[data-testid="connection-test-heading"] strong')!)).toMatch(/^The connection works: 7\s+stages passed$/);
+    // What the test learned stands in its stage without a click (Q-UI-1226).
     const facts = Object.fromEntries(
-      [...root.querySelectorAll('.test-result dt')].map((dt) => [text(dt), text(dt.nextElementSibling!)]),
+      [...result.querySelectorAll('[data-stage="credential"] dt')].map((dt) => [text(dt), text(dt.nextElementSibling!)]),
     );
-    expect(facts['HTTP status']).toBe('401 Unauthorized, the registry asks for a login at its token service, as it does before every login');
-    expect(facts['Token service']).toBe("auth.docker.io, allowed by the further host auth.docker.io, receives the credential");
-    expect(facts['Login']).toBe('200 OK, the account was accepted');
+    expect(facts['Credential sent']).toBe('User name and password');
+    expect(facts['Token service']).toBe('auth.docker.io');
+    expect(facts['Further host']).toBe('auth.docker.io');
+    expect(facts['Receives the credential']).toBe('Yes');
+    expect(facts['Answer to the login']).toBe('200 OK');
 
-    api.testResult = { ...api.testResult, verdict: 'login_asked', credential: 'none', httpStatus: 401, authenticated: null, tokenService: { ...tokenService, httpStatus: null } };
+    api.testResult = upstreamTestFailed(accepted, 'credential', 'credential_refused', {
+      detail: 'the token service on auth.docker.io refused the credential: 401 Unauthorized',
+      facts: [...credential, { name: 'login', value: '401 Unauthorized' }],
+    });
     buttonByText(section(root), 'Test connection').click();
     await settle(fixture);
-    expect(text(root.querySelector('.test-result .verdict')!)).toContain('The registry answered and asks for a login at its token service.');
-    expect(root.querySelector('.test-result .tone-info')).not.toBeNull();
+    expect(text(root.querySelector('[data-testid="connection-test-heading"] strong')!)).toBe('Failed at stage 6 of 7: Credential');
+    expect(text(root.querySelector('[data-stage="credential"] [data-testid="connection-test-reason"]')!)).toBe(
+      'The upstream or its token service refused the credential.',
+    );
+    expect(text(root.querySelector('[data-stage="format"]')!)).toContain('Format');
+    expect(root.querySelector('[data-stage="format"]')!.className).toContain('state-not_reached');
     await expectAccessible(root);
   });
 

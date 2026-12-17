@@ -28,10 +28,11 @@ func TestR_GENERIC_033_TheClientOfARemoteWithoutPrivateAddressesRefusesThem(t *t
 		}
 	})
 
-	t.Run("R-GENERIC-033 the unsaved test says why", func(t *testing.T) {
-		res := f.clients.TestUnsaved(t.Context(), repository.UnsavedProbe{Format: "indexfmt", Settings: s})
-		if res.Error == nil || res.Error.Code != CodeEgressDenied || !strings.Contains(res.Error.Message, "privateAddresses") {
-			t.Fatalf("result = %+v", res)
+	t.Run("R-GENERIC-033 R-UI-288 the unsaved test fails the stage Address and names the flag", func(t *testing.T) {
+		res := f.clients.TestUnsaved(t.Context(), repository.UnsavedProbe{Format: "indexfmt", Settings: s}, nil)
+		if a := wantFailure(t, res, "address", outbound.ReasonEgressDenied); !strings.Contains(a.Detail, "privateAddresses") ||
+			factOf(a, "privateAddresses") != "no" {
+			t.Fatalf("address = %+v", a)
 		}
 	})
 }

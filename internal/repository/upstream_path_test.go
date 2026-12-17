@@ -7,19 +7,20 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
+	"github.com/guided-traffic/quader/internal/outbound"
 )
 
 // pathProber records the file each probe was asked to try and sends nothing.
 type pathProber struct{ paths []string }
 
-func (p *pathProber) TestSaved(_ context.Context, _ Repository, _ RemoteSettings, path string) UpstreamTestResult {
+func (p *pathProber) TestSaved(_ context.Context, _ Repository, _ RemoteSettings, path string, _ outbound.Progress) outbound.TestResult {
 	p.paths = append(p.paths, path)
-	return UpstreamTestResult{}
+	return outbound.TestResult{}
 }
 
-func (p *pathProber) TestUnsaved(_ context.Context, u UnsavedProbe) UpstreamTestResult {
+func (p *pathProber) TestUnsaved(_ context.Context, u UnsavedProbe, _ outbound.Progress) outbound.TestResult {
 	p.paths = append(p.paths, u.Path)
-	return UpstreamTestResult{}
+	return outbound.TestResult{}
 }
 
 // TestR_REPO_024_TheUpstreamTestOfAFormatWithoutPackageNamesTriesAFile holds the test's file to try (R-REPO-024, R-GENERIC-026,
@@ -55,11 +56,13 @@ func TestR_REPO_024_TheUpstreamTestOfAFormatWithoutPackageNamesTriesAFile(t *tes
 	p := &pathProber{}
 	s := &Service{cat: cat}
 	s.remote.Store(&RemoteDeps{Prober: p})
-	if _, err := s.UpstreamTestUnsaved(t.Context(), Caller{},
-		[]byte(`{"format":"filelike","remote":{"url":"https://files.example.com/releases/"},"path":"v1.2/tool.tar.gz"}`)); err != nil {
+	run, err := s.UpstreamTestUnsaved(t.Context(), Caller{},
+		[]byte(`{"format":"filelike","remote":{"url":"https://files.example.com/releases/"},"path":"v1.2/tool.tar.gz"}`))
+	if err != nil {
 		t.Fatal(err)
 	}
-	_, err := s.UpstreamTestUnsaved(t.Context(), Caller{}, []byte(`{"format":"npmlike","remote":{"url":"https://registry.example.com/"},"path":"x.tgz"}`))
+	run(t.Context(), nil)
+	_, err = s.UpstreamTestUnsaved(t.Context(), Caller{}, []byte(`{"format":"npmlike","remote":{"url":"https://registry.example.com/"},"path":"x.tgz"}`))
 	if got := fieldsOf(err)["/path"]; got != errs.CodeNotApplicable {
 		t.Errorf("an npm-like remote's test with path: /path = %q (%v)", got, err)
 	}

@@ -10276,174 +10276,6 @@ func (e UpstreamSiteSearchKind) Valid() bool {
 	}
 }
 
-// Defines values for UpstreamTestResultCredential.
-const (
-	UpstreamTestResultCredentialBasic  UpstreamTestResultCredential = "basic"
-	UpstreamTestResultCredentialBearer UpstreamTestResultCredential = "bearer"
-	UpstreamTestResultCredentialNone   UpstreamTestResultCredential = "none"
-)
-
-// Valid indicates whether the value is a known member of the UpstreamTestResultCredential enum.
-func (e UpstreamTestResultCredential) Valid() bool {
-	switch e {
-	case UpstreamTestResultCredentialBasic:
-		return true
-	case UpstreamTestResultCredentialBearer:
-		return true
-	case UpstreamTestResultCredentialNone:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for UpstreamTestResultErrorCode.
-const (
-	UpstreamTestResultErrorCodeConnectTimeout            UpstreamTestResultErrorCode = "connect_timeout"
-	UpstreamTestResultErrorCodeConnectionRefused         UpstreamTestResultErrorCode = "connection_refused"
-	UpstreamTestResultErrorCodeDnsError                  UpstreamTestResultErrorCode = "dns_error"
-	UpstreamTestResultErrorCodeEgressDenied              UpstreamTestResultErrorCode = "egress_denied"
-	UpstreamTestResultErrorCodeForeignHostDenied         UpstreamTestResultErrorCode = "foreign_host_denied"
-	UpstreamTestResultErrorCodeInsecureRedirect          UpstreamTestResultErrorCode = "insecure_redirect"
-	UpstreamTestResultErrorCodeOffline                   UpstreamTestResultErrorCode = "offline"
-	UpstreamTestResultErrorCodeRequestFailed             UpstreamTestResultErrorCode = "request_failed"
-	UpstreamTestResultErrorCodeSourceNetworkUnavailable  UpstreamTestResultErrorCode = "source_network_unavailable"
-	UpstreamTestResultErrorCodeTimeout                   UpstreamTestResultErrorCode = "timeout"
-	UpstreamTestResultErrorCodeTlsUntrusted              UpstreamTestResultErrorCode = "tls_untrusted"
-	UpstreamTestResultErrorCodeTooManyRedirects          UpstreamTestResultErrorCode = "too_many_redirects"
-	UpstreamTestResultErrorCodeUpstreamSecretUnavailable UpstreamTestResultErrorCode = "upstream_secret_unavailable"
-	UpstreamTestResultErrorCodeUpstreamTlsFailed         UpstreamTestResultErrorCode = "upstream_tls_failed"
-)
-
-// Valid indicates whether the value is a known member of the UpstreamTestResultErrorCode enum.
-func (e UpstreamTestResultErrorCode) Valid() bool {
-	switch e {
-	case UpstreamTestResultErrorCodeConnectTimeout:
-		return true
-	case UpstreamTestResultErrorCodeConnectionRefused:
-		return true
-	case UpstreamTestResultErrorCodeDnsError:
-		return true
-	case UpstreamTestResultErrorCodeEgressDenied:
-		return true
-	case UpstreamTestResultErrorCodeForeignHostDenied:
-		return true
-	case UpstreamTestResultErrorCodeInsecureRedirect:
-		return true
-	case UpstreamTestResultErrorCodeOffline:
-		return true
-	case UpstreamTestResultErrorCodeRequestFailed:
-		return true
-	case UpstreamTestResultErrorCodeSourceNetworkUnavailable:
-		return true
-	case UpstreamTestResultErrorCodeTimeout:
-		return true
-	case UpstreamTestResultErrorCodeTlsUntrusted:
-		return true
-	case UpstreamTestResultErrorCodeTooManyRedirects:
-		return true
-	case UpstreamTestResultErrorCodeUpstreamSecretUnavailable:
-		return true
-	case UpstreamTestResultErrorCodeUpstreamTlsFailed:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for UpstreamTestResultHintCode.
-const (
-	AnsibleApiRootExpected      UpstreamTestResultHintCode = "ansible_api_root_expected"
-	GoProxyExpected             UpstreamTestResultHintCode = "go_proxy_expected"
-	GoProxyPrivate              UpstreamTestResultHintCode = "go_proxy_private"
-	HelmIndexExpected           UpstreamTestResultHintCode = "helm_index_expected"
-	HelmIndexUnreadable         UpstreamTestResultHintCode = "helm_index_unreadable"
-	MavenProbeAbsent            UpstreamTestResultHintCode = "maven_probe_absent"
-	MavenRepositoryExpected     UpstreamTestResultHintCode = "maven_repository_expected"
-	NpmRegistryExpected         UpstreamTestResultHintCode = "npm_registry_expected"
-	NugetServiceIndexExpected   UpstreamTestResultHintCode = "nuget_service_index_expected"
-	NugetServiceIndexIncomplete UpstreamTestResultHintCode = "nuget_service_index_incomplete"
-	OciRegistryExpected         UpstreamTestResultHintCode = "oci_registry_expected"
-	PypiSimpleIndexExpected     UpstreamTestResultHintCode = "pypi_simple_index_expected"
-)
-
-// Valid indicates whether the value is a known member of the UpstreamTestResultHintCode enum.
-func (e UpstreamTestResultHintCode) Valid() bool {
-	switch e {
-	case AnsibleApiRootExpected:
-		return true
-	case GoProxyExpected:
-		return true
-	case GoProxyPrivate:
-		return true
-	case HelmIndexExpected:
-		return true
-	case HelmIndexUnreadable:
-		return true
-	case MavenProbeAbsent:
-		return true
-	case MavenRepositoryExpected:
-		return true
-	case NpmRegistryExpected:
-		return true
-	case NugetServiceIndexExpected:
-		return true
-	case NugetServiceIndexIncomplete:
-		return true
-	case OciRegistryExpected:
-		return true
-	case PypiSimpleIndexExpected:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for UpstreamTestResultVerdict.
-const (
-	UpstreamTestResultVerdictAccepted           UpstreamTestResultVerdict = "accepted"
-	UpstreamTestResultVerdictAnswered           UpstreamTestResultVerdict = "answered"
-	UpstreamTestResultVerdictCredentialWithheld UpstreamTestResultVerdict = "credential_withheld"
-	UpstreamTestResultVerdictLoginAsked         UpstreamTestResultVerdict = "login_asked"
-	UpstreamTestResultVerdictLoginRequired      UpstreamTestResultVerdict = "login_required"
-	UpstreamTestResultVerdictNotSent            UpstreamTestResultVerdict = "not_sent"
-	UpstreamTestResultVerdictRefused            UpstreamTestResultVerdict = "refused"
-	UpstreamTestResultVerdictTokenServiceDenied UpstreamTestResultVerdict = "token_service_denied"
-	UpstreamTestResultVerdictTokenServiceFailed UpstreamTestResultVerdict = "token_service_failed"
-	UpstreamTestResultVerdictUnreachable        UpstreamTestResultVerdict = "unreachable"
-	UpstreamTestResultVerdictUpstreamError      UpstreamTestResultVerdict = "upstream_error"
-)
-
-// Valid indicates whether the value is a known member of the UpstreamTestResultVerdict enum.
-func (e UpstreamTestResultVerdict) Valid() bool {
-	switch e {
-	case UpstreamTestResultVerdictAccepted:
-		return true
-	case UpstreamTestResultVerdictAnswered:
-		return true
-	case UpstreamTestResultVerdictCredentialWithheld:
-		return true
-	case UpstreamTestResultVerdictLoginAsked:
-		return true
-	case UpstreamTestResultVerdictLoginRequired:
-		return true
-	case UpstreamTestResultVerdictNotSent:
-		return true
-	case UpstreamTestResultVerdictRefused:
-		return true
-	case UpstreamTestResultVerdictTokenServiceDenied:
-		return true
-	case UpstreamTestResultVerdictTokenServiceFailed:
-		return true
-	case UpstreamTestResultVerdictUnreachable:
-		return true
-	case UpstreamTestResultVerdictUpstreamError:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for UpstreamUnknownLevelRule.
 const (
 	UpstreamUnknownLevelRuleLessThannil               UpstreamUnknownLevelRule = "<nil>"
@@ -18038,24 +17870,33 @@ type ConnectionTestResult struct {
 }
 
 // ConnectionTestStage One stage of a connection test. `facts` are what it learned, each a name and a value that is data (an address, a version, a
-// name, a number, a date) or one of the words `none`, `system`, `yes`, `no`, `not_asked`. A failed or skipped stage says why in
-// `reason`, a code, and `detail`, the server's English sentence; a failed one carries its last request and answer in
-// `exchange`. No value holds a key, a password, a token, a credential header's value or a query value.
+// name, a number, a date) or one of the words `none`, `system`, `yes`, `no`, `not_asked`, and the upstream's `basic` and `bearer`
+// of its fact `credential`. A failed or skipped stage says why in `reason`, a code, and `detail`, the server's English sentence;
+// a failed one carries its last request and answer in `exchange`. No value holds a key, a password, a token, a credential
+// header's value or a query value.
 type ConnectionTestStage struct {
 	Detail     *string                 `json:"detail"`
 	DurationMs int64                   `json:"durationMs"`
 	Exchange   *ConnectionTestExchange `json:"exchange"`
 	Facts      []ConnectionTestFact    `json:"facts"`
 
-	// Name `address`, `dns`, `tcp`, `tls`, then the protocol's: the language model's `http`, `authentication`, `models`, `tool_call`.
+	// Name `address`, `dns`, `tcp`, `tls`, then the protocol's: the language model's `http`, `authentication`, `models`, `tool_call`;
+	// a remote repository's upstream's `http`, `credential`, `format`.
 	Name string `json:"name"`
 
 	// Reason Of a failed or skipped stage. The connection's: `egress_denied`, `proxy_unknown`, `client_unavailable`, `ip_address`,
 	// `name_not_found`, `resolver_timeout`, `resolver_failed`, `connection_refused`, `unreachable`, `connect_failed`,
 	// `proxy_refused`, `plain_http`, `certificate_unknown_authority`, `certificate_expired`, `certificate_name_mismatch`,
-	// `certificate_rejected`, `tls_failed`, `timeout`, `request_failed`. The language model's: `agent_endpoint_insecure`,
-	// `server_error`, `not_found`, `http_status`, `key_required`, `key_refused`, `model_not_listed`, `no_model`, `no_tool_call`,
-	// `other_tool`.
+	// `certificate_rejected`, `tls_failed`, `timeout`, `request_failed`, `source_network_unavailable`. The language model's:
+	// `agent_endpoint_insecure`, `server_error`, `not_found`, `http_status`, `key_required`, `key_refused`, `model_not_listed`,
+	// `no_model`, `no_tool_call`, `other_tool`. The upstream's (R-REPO-024, R-REPO-064): `offline`, `upstream_secret_unavailable`,
+	// `upstream_server_error`, `too_many_redirects`, `insecure_redirect`, `foreign_redirect`, `login_required`,
+	// `credential_refused`, `credential_withheld`, `token_service_invalid`, `token_service_not_allowed`, `token_service_insecure`,
+	// `token_service_failed`, `probe_not_found`, `probe_error`. The formats' hints, of the upstream's
+	// stage `format` (ADR-329), whose `detail` is the format's sentence naming the address asked: `ansible_api_root_expected`,
+	// `nuget_service_index_expected`, `nuget_service_index_incomplete`, `npm_registry_expected`, `oci_registry_expected`,
+	// `pypi_simple_index_expected`, `helm_index_expected`, `helm_index_unreadable`, `go_proxy_expected`, `go_proxy_private`,
+	// `maven_repository_expected`, `maven_probe_absent`.
 	Reason *string                  `json:"reason"`
 	State  ConnectionTestStageState `json:"state"`
 }
@@ -30377,14 +30218,14 @@ type UpstreamTestOptions struct {
 	// Path A file below the upstream URL that the probe asks in place of the URL (R-REPO-024, Q-REPO-546): the canonical path, its
 	// segments separated by single slashes, without a leading or trailing slash (`422 invalid_path` otherwise). Only a format without
 	// package names takes it, whose URL is a folder that many file servers answer with `403` or `404`; another format answers
-	// `422 not_applicable` at `/path`. The verdict is the same table's, about the file named.
+	// `422 not_applicable` at `/path`. The stages are the same, about the file named.
 	Path *UpstreamTestPath `json:"path,omitempty"`
 }
 
 // UpstreamTestPath A file below the upstream URL that the probe asks in place of the URL (R-REPO-024, Q-REPO-546): the canonical path, its
 // segments separated by single slashes, without a leading or trailing slash (`422 invalid_path` otherwise). Only a format without
 // package names takes it, whose URL is a folder that many file servers answer with `403` or `404`; another format answers
-// `422 not_applicable` at `/path`. The verdict is the same table's, about the file named.
+// `422 not_applicable` at `/path`. The stages are the same, about the file named.
 type UpstreamTestPath = string
 
 // UpstreamTestRequest defines model for UpstreamTestRequest.
@@ -30395,7 +30236,7 @@ type UpstreamTestRequest struct {
 	// Path A file below the upstream URL that the probe asks in place of the URL (R-REPO-024, Q-REPO-546): the canonical path, its
 	// segments separated by single slashes, without a leading or trailing slash (`422 invalid_path` otherwise). Only a format without
 	// package names takes it, whose URL is a folder that many file servers answer with `403` or `404`; another format answers
-	// `422 not_applicable` at `/path`. The verdict is the same table's, about the file named.
+	// `422 not_applicable` at `/path`. The stages are the same, about the file named.
 	Path *UpstreamTestPath `json:"path,omitempty"`
 
 	// Remote The `remote` section of a remote repository (R-REPO-024). Every member is returned, the
@@ -30403,133 +30244,6 @@ type UpstreamTestRequest struct {
 	// is a secret field: it is never returned (R-REPO-033).
 	Remote RemoteSettings `json:"remote"`
 }
-
-// UpstreamTestResult defines model for UpstreamTestResult.
-type UpstreamTestResult struct {
-	// Authenticated `false` for `401` and `403`; `null` when there was no response. For the `401` of a container registry that asks for a token (a Bearer challenge) it is the verdict of the registry's token service on the repository's credential, asked once without a scope as a client's login does: `true` for `200`, `false` for `401` and `403`; `null` when no credential was given, when the token service's host does not receive it, or when that host is not allowed (R-REPO-064).
-	Authenticated *bool `json:"authenticated"`
-
-	// Body The upstream's own answer to the probe when it answered with a status from 400 on and named no token service (Q-REPO-489); `null` otherwise. `text` is the answer as text when its media type is textual and it is UTF-8, at most 4,000 bytes (`cut` when it held more), with every value of the repository's credential replaced by `[redacted]`; empty for a binary answer. `bytes` counts what the probe read, at most 64 KiB.
-	Body *struct {
-		Bytes       int    `json:"bytes"`
-		ContentType string `json:"contentType"`
-		Cut         bool   `json:"cut"`
-		Text        string `json:"text"`
-	} `json:"body"`
-
-	// ClientCertificate The client certificate the probe presented (R-REPO-034): the name of `remote.clientCertificate` and its leaf's subject; `null` when it presented none, also when the upstream asked for no certificate.
-	ClientCertificate *struct {
-		Name    string `json:"name"`
-		Subject string `json:"subject"`
-	} `json:"clientCertificate"`
-
-	// Credential How the probe carried the repository's credential; `none` when it carried none. Never the credential itself.
-	Credential UpstreamTestResultCredential `json:"credential"`
-	DurationMs int64                        `json:"durationMs"`
-	Error      *struct {
-		Code    UpstreamTestResultErrorCode `json:"code"`
-		Message string                      `json:"message"`
-	} `json:"error"`
-
-	// Hint What the repository's format reads in the probe's answer about the address (ADR-329): the address answered, but not with
-	// what the format's clients read there, such as a Galaxy's site instead of its API root. `null` when the format says nothing.
-	// It never changes `verdict`: a page that answers `200` is still `answered`. `message` is the format's English sentence,
-	// which names the address asked and never repeats the answer's body; a screen says `code` in its language.
-	// `ansible_api_root_expected`: no Galaxy API root (a JSON object with `available_versions`) answered; the API root usually
-	// ends in `/api/`. `nuget_service_index_expected`: no NuGet v3 service index answered; it usually ends in `/v3/index.json`.
-	// `nuget_service_index_incomplete`: a service index answered that lacks a resource Quader needs, which `message` names.
-	// `npm_registry_expected`: the registry's ping answered a web page. `oci_registry_expected`: `/v2/` answered a web page.
-	// `pypi_simple_index_expected`: no simple index's project list answered (a site's page, or JSON without `projects`); an index
-	// URL usually ends in `/simple/`.
-	// `helm_index_expected`: `index.yaml` below the address answered `404` or a web page; a chart repository's URL is the folder of
-	// its `index.yaml`. `helm_index_unreadable`: it answered, but neither YAML nor JSON of an index (formats/helm.md R-HELM-014).
-	// `go_proxy_expected`: `golang.org/x/mod/@v/list` below the address answered a web page; a module proxy's URL is what
-	// `GOPROXY` takes. `go_proxy_private`: it answered `404` or `410` in `text/plain`, a module proxy without that public module,
-	// as a proxy of private modules is (formats/go.md R-GO-013).
-	// `maven_repository_expected`: the probe's `maven-metadata.xml` below the address answered a web page with success; a Maven
-	// repository's URL is the folder its group folders start in. `maven_probe_absent`: it answered `404` or `410`: the address is
-	// not that folder, or the repository holds none of Maven Central's artifacts (formats/maven.md R-MVN-015).
-	Hint *struct {
-		Code    UpstreamTestResultHintCode `json:"code"`
-		Message string                     `json:"message"`
-	} `json:"hint"`
-	HttpStatus *int `json:"httpStatus"`
-
-	// OutboundProxy The named outbound proxy the request went through (R-REPO-037); `null` for none and for the environment's proxy, which has no name.
-	OutboundProxy *string `json:"outboundProxy"`
-
-	// ProbeUrl The address the probe asked: scheme, host, port and path, without the query and the user information, which may carry a credential (Q-REPO-489). `null` when no probe was built: the repository or the installation is offline, or the credential cannot be read on this replica.
-	ProbeUrl *string `json:"probeUrl"`
-
-	// Reachable The upstream answered with an HTTP response, whatever its status.
-	Reachable bool `json:"reachable"`
-
-	// SourceAddress The local address the probing replica bound, when the repository has a `sourceNetwork`.
-	SourceAddress *string `json:"sourceAddress"`
-
-	// Tls The leaf certificate of the host that answered; `null` over plain `http`.
-	Tls *struct {
-		NotAfter    time.Time `json:"notAfter"`
-		PeerSubject string    `json:"peerSubject"`
-	} `json:"tls"`
-
-	// TokenService The token service a Bearer challenge of the upstream named (R-REPO-064); `null` without one. `allowed` is whether its
-	// host is the upstream's origin or an entry of `extraHosts`; `receivesCredential` whether the repository's credential
-	// is sent to it (the origin, or an entry with `sendCredentials: true`). A host that is not allowed is the error
-	// `foreign_host_denied`, and the token service was not asked.
-	TokenService *struct {
-		Allowed bool `json:"allowed"`
-
-		// ExtraHost The `extraHosts` pattern that let the test reach the token service; `null` for the upstream's own host and for a host that is not allowed.
-		ExtraHost *string `json:"extraHost"`
-		Host      string  `json:"host"`
-
-		// HttpStatus The status of the token service's answer to the login; `null` when it was not asked. Its body, which holds the token, is never kept.
-		HttpStatus *int `json:"httpStatus"`
-
-		// Realm The challenge's realm, the token service's address, without its query (Q-REPO-489).
-		Realm              string `json:"realm"`
-		ReceivesCredential bool   `json:"receivesCredential"`
-
-		// Service The challenge's `service`; `null` without one.
-		Service *string `json:"service"`
-	} `json:"tokenService"`
-
-	// Verdict What the test concluded from everything it saw (Q-REPO-488). A reader says this and derives no verdict from
-	// `httpStatus`: the `401` of a registry's Bearer challenge is `accepted` when its token service accepted the account.
-	// `accepted`: the upstream answered and the credential sent was accepted, by the upstream or by its token service.
-	// `answered`: the upstream answered with success and no credential took part. `login_asked`: a registry answered with a
-	// Bearer challenge whose token service the repository may reach, and the repository has no credential to judge.
-	// `credential_withheld`: the same, but the token service's host does not receive the repository's credential.
-	// `refused`: the credential sent was refused. `login_required`: the upstream refused a request without a credential.
-	// `token_service_denied`: the token service is on a host the repository may not reach, or on plain http; it was not
-	// asked. `token_service_failed`: the token service failed or gave no verdict. `upstream_error`: the upstream answered
-	// with an error status of its own. `unreachable`: no answer came. `not_sent`: the probe was not sent (offline, the
-	// egress policy, the source network, a credential this replica cannot read).
-	Verdict UpstreamTestResultVerdict `json:"verdict"`
-}
-
-// UpstreamTestResultCredential How the probe carried the repository's credential; `none` when it carried none. Never the credential itself.
-type UpstreamTestResultCredential string
-
-// UpstreamTestResultErrorCode defines model for UpstreamTestResult.Error.Code.
-type UpstreamTestResultErrorCode string
-
-// UpstreamTestResultHintCode defines model for UpstreamTestResult.Hint.Code.
-type UpstreamTestResultHintCode string
-
-// UpstreamTestResultVerdict What the test concluded from everything it saw (Q-REPO-488). A reader says this and derives no verdict from
-// `httpStatus`: the `401` of a registry's Bearer challenge is `accepted` when its token service accepted the account.
-// `accepted`: the upstream answered and the credential sent was accepted, by the upstream or by its token service.
-// `answered`: the upstream answered with success and no credential took part. `login_asked`: a registry answered with a
-// Bearer challenge whose token service the repository may reach, and the repository has no credential to judge.
-// `credential_withheld`: the same, but the token service's host does not receive the repository's credential.
-// `refused`: the credential sent was refused. `login_required`: the upstream refused a request without a credential.
-// `token_service_denied`: the token service is on a host the repository may not reach, or on plain http; it was not
-// asked. `token_service_failed`: the token service failed or gave no verdict. `upstream_error`: the upstream answered
-// with an error status of its own. `unreachable`: no answer came. `not_sent`: the probe was not sent (offline, the
-// egress policy, the source network, a credential this replica cannot read).
-type UpstreamTestResultVerdict string
 
 // UpstreamUnknownLevel Why a level lists nothing: the upstream does not have it (R-CUR-007, Q-CUR-165). `rule` and `forbidden` are set when the
 // level's name breaks the format's naming rule, which is certain, so that nothing asked the upstream for it; `suggestion` is a
@@ -38736,7 +38450,7 @@ type ServerInterface interface {
 	// GetUpstreamCatalogue The upstream catalogue's capabilities of a remote repository
 	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/upstream)
 	GetUpstreamCatalogue(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string)
-	// TestRepositoryUpstream Test the saved upstream of a remote repository
+	// TestRepositoryUpstream Test the saved upstream of a remote repository, stage by stage
 	// (POST /api/v1/projects/{projectKey}/repositories/{repoKey}/upstream-test)
 	TestRepositoryUpstream(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string)
 	// ListUpstreamLevel List a level of the upstream of a remote repository
@@ -38823,7 +38537,7 @@ type ServerInterface interface {
 	// SetProjectStorageQuota Set a project's storage quota
 	// (PUT /api/v1/projects/{projectKey}/storage-quota)
 	SetProjectStorageQuota(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, params SetProjectStorageQuotaParams)
-	// TestUpstream Test an upstream configuration that is not saved
+	// TestUpstream Test an upstream configuration that is not saved, stage by stage
 	// (POST /api/v1/projects/{projectKey}/upstream-tests)
 	TestUpstream(w http.ResponseWriter, r *http.Request, projectKey ProjectKey)
 	// ListProjectUsage Usage in a project

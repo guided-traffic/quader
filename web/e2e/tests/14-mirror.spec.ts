@@ -160,16 +160,16 @@ test('F-54 R-UI-021 R-REPO-024 R-REPO-033 a remote with a non-default upstream, 
     }
   });
 
-  await test.step('a non-default upstream with a password and a period is tested before it is saved, and the result is shown in words', async () => {
+  await test.step('a non-default upstream with a password and a period is tested before it is saved, and its stages are shown in words', async () => {
     await page.getByRole('textbox', { name: 'Upstream URL' }).fill(stubUrl);
     await page.getByRole('combobox', { name: 'Authentication' }).selectOption('basic');
     await page.getByRole('textbox', { name: 'Username' }).fill('journey');
     await page.getByLabel('Password or token').fill(secret);
     await page.getByRole('textbox', { name: 'Metadata cache period in seconds' }).fill('600');
     await page.getByRole('button', { name: 'Test connection' }).click();
-    const result = page.getByTestId('upstream-test-result');
-    await expect(result).toContainText('The upstream answered');
-    await expect(page.locator('.test-result')).toContainText('accepted');
+    // The test's stages (R-UI-288): every one passed, the credential sent named in the stage Credential.
+    await expect(page.getByTestId('connection-test-heading')).toContainText('The connection works');
+    await expect(page.locator('[data-stage="credential"]')).toContainText('User name and password');
     await expectAccessible(page, 'creation form, Upstream group, test result');
   });
 
@@ -205,8 +205,8 @@ test('F-54 R-UI-021 R-REPO-024 R-REPO-033 a remote with a non-default upstream, 
 
     await page.getByRole('checkbox', { name: 'Offline' }).check();
     await page.getByRole('button', { name: 'Test connection' }).click();
-    await expect(page.getByTestId('upstream-test-result')).toContainText('No request was sent to the upstream.');
-    await expect(page.locator('.test-result')).toContainText('offline');
+    await expect(page.getByTestId('connection-test-heading')).toContainText('Failed at stage 1');
+    await expect(page.locator('[data-stage="address"]')).toContainText('is set to offline, so no upstream is contacted');
     await page.getByRole('button', { name: 'Save changes (Upstream)' }).click();
     await expect(page.getByText('Repository saved.')).toBeVisible();
     const saved = await remoteOf();

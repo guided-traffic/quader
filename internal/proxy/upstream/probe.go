@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -24,8 +25,7 @@ import (
 	"github.com/guided-traffic/quader/internal/upstreamurl"
 )
 
-// The codes of UpstreamTestError and of Classify, stable like the other codes of
-// the API (R-ARCH-025).
+// The codes of Classify, stable like the other codes of the API (R-ARCH-025).
 const (
 	CodeDNSError          = "dns_error"
 	CodeConnectionRefused = "connection_refused"
@@ -34,7 +34,6 @@ const (
 	CodeConnectTimeout    = "connect_timeout"
 	CodeTimeout           = "timeout"
 	CodeTLSUntrusted      = "tls_untrusted"
-	CodeOffline           = "offline"
 	CodeTooManyRedirects  = "too_many_redirects"
 	CodeInsecureRedirect  = "insecure_redirect"
 	CodeRequestFailed     = "request_failed"
@@ -48,14 +47,13 @@ const (
 )
 
 const (
-	maxProbeBody     = 64 << 10
-	probeSlack       = 5 * time.Second
-	probeFlightRole  = "probe"
-	errMessageMaxLen = 300
+	maxProbeBody    = 64 << 10
+	probeSlack      = 5 * time.Second
+	probeFlightRole = "probe"
 )
 
 // Classify names the reason a request to an upstream failed, as the stable code
-// the upstream test reports and the engine maps to its answers. It does not
+// the engine maps to its answers. It does not
 // decide what counts toward the circuit (R-REPO-029). A nil error has no code.
 func Classify(err error) string {
 	var (
@@ -132,118 +130,122 @@ func hasCode(err error, code string) bool {
 	return ok && e.Code == code
 }
 
-// probeError turns a failed request into the error of the result. The text is
-// built here and never repeats the URL of the request, whose query may carry a
-// token.
-func probeError(err error, target *url.URL) *repository.UpstreamTestError {
-	code := Classify(err)
-	host := target.Hostname()
-	var msg string
-	switch code {
-	case CodeEgressDenied:
-		var d *outbound.EgressDeniedError
-		if errors.As(err, &d) {
-			msg = "The address " + d.Addr.String() + " of " + host + " is refused by the egress address policy (" + d.Rule + ")."
-		} else {
-			msg = "The address of " + host + " is refused by the egress address policy."
-		}
-	case CodeSourceNetwork:
-		msg = "This replica has no interface address inside the repository's sourceNetwork."
-	case CodeDNSError:
-		msg = "The name " + host + " does not resolve."
-	case CodeConnectionRefused:
-		msg = "The connection to " + host + " was refused."
-	case CodeConnectTimeout:
-		msg = "No connection to " + host + " was established within the connect timeout."
-	case CodeTimeout:
-		msg = "The upstream did not answer in time."
-	case CodeTLSUntrusted:
-		msg = "The certificate of " + host + " is not trusted: it is not signed by a CA of proxy.outbound.tls or does not match the name."
-	case CodeTooManyRedirects:
-		msg = "The upstream redirected more often than proxy.max_redirects allows."
-	case CodeInsecureRedirect:
-		msg = "The upstream redirected from https to http, which Quader refuses."
-	case CodeSecretUnavailable:
-		msg = "The credential of the repository cannot be unsealed or resolved on this replica."
-	case CodeTLSFailed:
-		msg = "The TLS handshake with " + host + " was ended by the upstream (" + innermost(err) + "): it may require a client certificate the repository does not present, or refuse the one it presents."
-	default:
-		msg = "The request failed: " + innermost(err)
-	}
-	return &repository.UpstreamTestError{Code: code, Message: msg}
-}
+// The upstream test's own stages after the connection's (R-REPO-024, api-and-ui.md R-UI-288): HTTP, the probe's answer; Credential,
+// how the repository's credential was carried and what the upstream or its token service said of it (R-REPO-064); Format, what the
+// format reads in the probe's answer (ADR-329).
+const (
+	StageHTTP       = "http"
+	StageCredential = "credential"
+	StageFormat     = "format"
+)
 
-// innermost is the text of the root cause of a wrapped error, which for a
-// transport failure is the system's wording ("connection reset by peer").
-func innermost(err error) string {
-	for {
-		next := errors.Unwrap(err)
-		if next == nil {
-			break
-		}
-		err = next
-	}
-	s := err.Error()
-	if len(s) > errMessageMaxLen {
-		s = s[:errMessageMaxLen]
-	}
-	return s
-}
+// The reasons of the upstream test, beside outbound's and the formats' hint codes (ADR-329), which fail the stage Format by their
+// own code. A reason of the stage Address is a probe that never left this replica.
+const (
+	ReasonOffline                = "offline"
+	ReasonSecretUnavailable      = errs.CodeUpstreamSecretUnavailable
+	ReasonUpstreamServerError    = "upstream_server_error"
+	ReasonTooManyRedirects       = errs.CodeTooManyRedirects
+	ReasonInsecureRedirect       = errs.CodeInsecureRedirect
+	ReasonForeignRedirect        = "foreign_redirect"
+	ReasonLoginRequired          = "login_required"
+	ReasonCredentialRefused      = "credential_refused"  //nolint:gosec // G101: the name of a reason, not a credential
+	ReasonCredentialWithheld     = "credential_withheld" //nolint:gosec // G101: the name of a reason, not a credential
+	ReasonTokenServiceInvalid    = "token_service_invalid"
+	ReasonTokenServiceNotAllowed = "token_service_not_allowed"
+	ReasonTokenServiceInsecure   = "token_service_insecure"
+	ReasonTokenServiceFailed     = "token_service_failed"
+	ReasonProbeNotFound          = "probe_not_found"
+	ReasonProbeError             = "probe_error"
+)
 
-// TestSaved probes a saved remote repository: the same client, egress rules,
-// credentials and source network a real fetch uses (R-REPO-024). It never reads or
-// writes the circuit state. path is the file the probe asks in place of the
-// format's probe resource, "" for none (Q-REPO-546).
-func (c *Clients) TestSaved(ctx context.Context, r repository.Repository, s repository.RemoteSettings, path string) repository.UpstreamTestResult {
-	if res, off := c.offline(s); off {
-		return res
+// TestSaved tests a saved remote repository in stages: the same client, egress rules, proxy, client certificate, credentials and
+// source network a real fetch uses (R-REPO-024), on a fresh connection. It never reads or writes the circuit state. path is the file
+// the probe asks in place of the format's probe resource, "" for none (Q-REPO-546). Each stage goes to progress as it is decided.
+func (c *Clients) TestSaved(ctx context.Context, r repository.Repository, s repository.RemoteSettings, path string, progress outbound.Progress) outbound.TestResult {
+	if reason, detail, off := c.offline(s); off {
+		return c.refused(s, reason, detail, progress)
 	}
 	cl, err := c.For(ctx, r, s)
 	if err != nil {
-		return failed(probeError(err, mustParse(s.URL)))
+		return c.refusedBuild(s, err, progress)
 	}
-	return c.probe(ctx, cl, r.Format, path)
+	return c.probe(ctx, cl, r.Format, path, progress)
 }
 
-// TestUnsaved probes a section that is not saved. The inline secret is used for
-// this probe and dropped with the client.
-func (c *Clients) TestUnsaved(ctx context.Context, p repository.UnsavedProbe) repository.UpstreamTestResult {
-	if res, off := c.offline(p.Settings); off {
-		return res
+// TestUnsaved tests a section that is not saved in stages. The inline secret is used for this test and dropped with the client.
+func (c *Clients) TestUnsaved(ctx context.Context, p repository.UnsavedProbe, progress outbound.Progress) outbound.TestResult {
+	if reason, detail, off := c.offline(p.Settings); off {
+		return c.refused(p.Settings, reason, detail, progress)
 	}
 	cl, err := c.ephemeral("upstream-test", p.Settings, p.Password, p.Headers)
 	if err != nil {
-		return failed(probeError(err, mustParse(p.Settings.URL)))
+		return c.refusedBuild(p.Settings, err, progress)
 	}
 	defer cl.Close()
-	return c.probe(ctx, cl, p.Format, p.Path)
+	return c.probe(ctx, cl, p.Format, p.Path, progress)
 }
 
-// offline answers for a repository whose upstream traffic is stopped: the mode
-// offline of the repository or the global offline mode, by the configuration or the
-// runtime switch (R-REPO-030, R-REPO-031). The probe is upstream traffic, so none is sent.
-func (c *Clients) offline(s repository.RemoteSettings) (repository.UpstreamTestResult, bool) {
+// offline says why no probe is sent for a repository whose upstream traffic is stopped: the mode offline of the repository or the
+// global offline mode, by the configuration or the runtime switch (R-REPO-030, R-REPO-031). The probe is upstream traffic.
+func (c *Clients) offline(s repository.RemoteSettings) (reason, detail string, off bool) {
 	switch {
 	case c.o.Proxy.GlobalOffline:
-		return failed(&repository.UpstreamTestError{Code: CodeOffline, Message: "proxy.global_offline is on: no remote repository contacts its upstream."}), true
+		return ReasonOffline, "proxy.global_offline is on: no remote repository contacts its upstream", true
 	case c.o.Offline != nil && c.o.Offline():
-		return failed(&repository.UpstreamTestError{Code: CodeOffline, Message: "The global offline mode is on: no remote repository contacts its upstream."}), true
+		return ReasonOffline, "the global offline mode is on: no remote repository contacts its upstream", true
 	case s.Availability.Mode == repository.AvailabilityOffline:
-		return failed(&repository.UpstreamTestError{Code: CodeOffline, Message: "The repository is offline: set availability.mode to online to test the upstream."}), true
+		return ReasonOffline, "the repository is offline: set availability.mode to online to test the upstream", true
 	}
-	return repository.UpstreamTestResult{}, false
+	return "", "", false
 }
 
-func failed(e *repository.UpstreamTestError) repository.UpstreamTestResult {
-	return concluded(repository.UpstreamTestResult{Credential: repository.AuthNone, Error: e}, false)
+// refusedBuild is the test of a client that could not be built: a credential that cannot be unsealed or resolved on this replica, or
+// an address that is no URL. The error's text is not shown: it may hold the URL with its user information.
+func (c *Clients) refusedBuild(s repository.RemoteSettings, err error, progress outbound.Progress) outbound.TestResult {
+	if hasCode(err, errs.CodeUpstreamSecretUnavailable) {
+		return c.refused(s, ReasonSecretUnavailable, "the credential of the repository cannot be unsealed or resolved on this replica", progress)
+	}
+	return c.refused(s, outbound.ReasonRequestFailed, "the upstream URL cannot be used", progress)
 }
 
-func mustParse(raw string) *url.URL {
-	u, err := url.Parse(raw)
-	if err != nil || u == nil {
-		return &url.URL{}
+// refused is a test whose stage Address fails before any request: nothing is sent.
+func (c *Clients) refused(s repository.RemoteSettings, reason, detail string, progress outbound.Progress) outbound.TestResult {
+	t := outbound.NewConnectionTest(c.o.Factory.Client(outbound.PurposeRemote), testStages(), outbound.WithProgress(progress))
+	defer t.Close()
+	if u, err := url.Parse(s.URL); err == nil && u.Host != "" {
+		t.AddressFacts(outbound.Fact{Name: "url", Value: addressOf(u)})
 	}
-	return u
+	t.AddressFacts(settingsFacts(s)...)
+	t.RefuseAddress(reason, detail)
+	return t.Result()
+}
+
+// testStages are the upstream test's stages after the connection's.
+func testStages() []string { return []string{StageHTTP, StageCredential, StageFormat} }
+
+// settingsFacts are what the remote's settings say of its connection, for the stage Address: whether it reaches private addresses
+// (R-GENERIC-033), the source network it binds in (R-REPO-024) and the client certificate it presents (R-REPO-034). The outbound proxy
+// it takes (R-REPO-037) and the address policy's verdict are the recorder's.
+func settingsFacts(s repository.RemoteSettings) []outbound.Fact {
+	var out []outbound.Fact
+	if s.PrivateAddresses != nil {
+		out = append(out, outbound.Fact{Name: "privateAddresses", Value: yesNo(*s.PrivateAddresses)})
+	}
+	if s.SourceNetwork != nil {
+		out = append(out, outbound.Fact{Name: "sourceNetwork", Value: s.SourceNetwork.String()})
+	}
+	if s.ClientCertificate != nil {
+		out = append(out, outbound.Fact{Name: "clientCertificateName", Value: *s.ClientCertificate})
+	}
+	return out
+}
+
+func yesNo(b bool) string {
+	if b {
+		return "yes"
+	}
+	return "no"
 }
 
 // probeURL is the probe resource of a format below the upstream URL: its probe
@@ -265,166 +267,258 @@ func probeURL(base *url.URL, probePath string, registryRoot bool) *url.URL {
 	return &u
 }
 
-// probe sends the request and reports what came back. file is a file below the URL that the
-// probe asks in place of the format's probe resource (a format without package names,
-// Q-REPO-546), "" for none.
-func (c *Clients) probe(ctx context.Context, cl *Client, format, file string) repository.UpstreamTestResult {
-	var probePath string
-	var challengeReachable, registryRoot bool
-	var hint func(catalog.ProbeAnswer) (catalog.ProbeHint, bool)
+// probeCheck carries what one stage of an upstream test learns to the next.
+type probeCheck struct {
+	t      *outbound.ConnectionTest
+	cl     *Client
+	target *url.URL
+	asked  string // the target as the test names it (addressOf)
+	sent   bool   // the probe carried the repository's credential
+	// The format's reading of the probe (catalog.Entry).
+	probePath          string
+	file               string
+	challengeReachable bool
+	hint               func(catalog.ProbeAnswer) (catalog.ProbeHint, bool)
+
+	// The probe's answer, read by the stages after HTTP.
+	status     int
+	statusLine string
+	header     http.Header
+	body       []byte
+	cut        bool
+	exchange   *outbound.Exchange
+	challenged bool // the answer's Bearer challenge led to the registry's token service, whose stage judged the credential
+}
+
+// probe runs the stages of a test on a fresh pool of the client's own outbound client, which puts the repository's credential on
+// the hosts the hop policy names (R-REPO-033). file is a file below the URL that the probe asks in place of the format's probe
+// resource (a format without package names, Q-REPO-546), "" for none.
+func (c *Clients) probe(ctx context.Context, cl *Client, format, file string, progress outbound.Progress) outbound.TestResult {
+	t := outbound.NewConnectionTest(cl.base, testStages(), outbound.WithProgress(progress), outbound.WithSecrets(encodedForms(cl.credentialValues())...))
+	defer t.Close()
+	s := cl.settings
+	t.AddressFacts(settingsFacts(s)...)
+	pc := &probeCheck{t: t, cl: cl, target: cl.origin, file: file}
+	var registryRoot bool
 	if e, ok := c.cat.Lookup(format); ok {
 		// A preset's URL asks the preset's probe path where the format's is not on that registry (Q-MVN-33).
-		probePath, challengeReachable, registryRoot, hint = e.ProbePathFor(cl.settings.URL), e.ProbeChallengeReachable, e.RegistryRoot, e.Hint
+		pc.probePath, pc.challengeReachable, registryRoot, pc.hint = e.ProbePathFor(s.URL), e.ProbeChallengeReachable, e.RegistryRoot, e.Hint
 	}
-	target := probeURL(cl.origin, probePath, registryRoot)
+	pc.target = probeURL(cl.origin, pc.probePath, registryRoot)
 	if file != "" {
 		u, err := upstreamurl.Path(cl.origin, file)
 		if err != nil {
-			return failed(&repository.UpstreamTestError{Code: CodeRequestFailed, Message: "The file to try cannot be sent to the upstream."})
+			t.AddressFacts(outbound.Fact{Name: "url", Value: addressOf(cl.origin)})
+			t.RefuseAddress(outbound.ReasonRequestFailed, "the file to try cannot be sent to the upstream")
+			return t.Result()
 		}
-		target = u
+		pc.target = u
 	}
-	s := cl.settings
-	ctx, cancel := context.WithTimeout(ctx, time.Duration(s.ConnectTimeoutMs+s.ReadTimeoutMs)*time.Millisecond+probeSlack)
-	defer cancel()
-
-	var local string
-	ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{GotConn: func(i httptrace.GotConnInfo) {
-		if a, ok := i.Conn.LocalAddr().(*net.TCPAddr); ok && s.SourceNetwork != nil {
-			local = a.IP.String()
-		}
-	}})
-	ctx = outbound.WithCall(ctx, outbound.Call{Repo: cl.key, FlightRole: probeFlightRole})
-	via := &outbound.ProxyNote{}
-	ctx = outbound.WithProxyNote(ctx, via)
-	presented := &outbound.CertificateNote{}
-	ctx = outbound.WithCertificateNote(ctx, presented)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target.String(), nil)
-	if err != nil {
-		return failed(&repository.UpstreamTestError{Code: CodeRequestFailed, Message: "The probe request cannot be built from the upstream URL."})
+	pc.asked = addressOf(pc.target)
+	// The guard of the fetches (client.go) fails a request whose credential cannot be resolved; the test's client has none, so it
+	// asks once here, and sends nothing without the credential.
+	if err := cl.cred.check(cl.key); err != nil {
+		t.AddressFacts(outbound.Fact{Name: "url", Value: pc.asked})
+		t.RefuseAddress(ReasonSecretUnavailable, "the credential of the repository cannot be unsealed or resolved on this replica")
+		return t.Result()
 	}
 	// The hop policy puts the repository's credential on the request to the upstream's origin (R-REPO-033).
-	sent := cl.cred.headers().Get("Authorization") != ""
-	asked := addressOf(target)
-	start := time.Now()
-	resp, err := cl.http.Do(req)
-	res := repository.UpstreamTestResult{ProbeURL: &asked, Credential: repository.AuthNone, DurationMs: time.Since(start).Milliseconds()}
-	if sent {
-		res.Credential = s.AuthMode
+	pc.sent = cl.cred.headers().Get("Authorization") != ""
+	bound := time.Duration(s.ConnectTimeoutMs+s.ReadTimeoutMs)*time.Millisecond + probeSlack
+	t.Run(ctx, StageHTTP, bound, pc.http)
+	t.Run(ctx, StageCredential, bound, pc.credential)
+	t.Run(ctx, StageFormat, time.Second, pc.format)
+	return t.Result()
+}
+
+// http sends the probe: any answer passes but a server's error (5xx). With a source network the address the replica bound is a fact
+// of the stage Address.
+func (p *probeCheck) http(ctx context.Context, s *outbound.Step) error {
+	ctx = outbound.WithCall(ctx, outbound.Call{Repo: p.cl.key, FlightRole: probeFlightRole})
+	var local atomic.Pointer[string]
+	if p.cl.settings.SourceNetwork != nil {
+		ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{GotConn: func(i httptrace.GotConnInfo) {
+			if a, ok := i.Conn.LocalAddr().(*net.TCPAddr); ok {
+				ip := a.IP.String()
+				local.Store(&ip)
+			}
+		}})
 	}
-	if local != "" {
-		res.SourceAddress = &local
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, p.target.String(), nil)
+	if err != nil {
+		return outbound.Failed(outbound.ReasonRequestFailed, "the probe request cannot be built from the upstream URL")
 	}
-	if name := via.Name(); name != "" {
-		res.OutboundProxy = &name
-	}
-	if sub := presented.Subject(); sub != "" && s.ClientCertificate != nil {
-		res.ClientCertificate = &repository.UpstreamClientCertificate{Name: *s.ClientCertificate, Subject: sub}
+	resp, err := p.t.Client().Do(req) //nolint:gosec // G704: the upstream an administrator tests; the client checks every address against the egress policy (R-REPO-038)
+	if a := local.Load(); a != nil {
+		p.t.AddressFacts(outbound.Fact{Name: "sourceAddress", Value: *a})
 	}
 	if err != nil {
-		res.Error = probeError(err, target)
-		return concluded(res, sent)
+		return redirectFailure(err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, maxProbeBody+1))
-	cut := len(body) > maxProbeBody
-	body = body[:min(len(body), maxProbeBody)]
-	res.DurationMs = time.Since(start).Milliseconds()
-	status := resp.StatusCode
-	authed := status != http.StatusUnauthorized && status != http.StatusForbidden
-	res.Reachable, res.HTTPStatus, res.Authenticated = true, &status, &authed
-	if status == http.StatusUnauthorized && challengeReachable && cl.settings.AuthMode != repository.AuthBearer {
-		if realm, service, ok := bearerParams(resp.Header); ok {
-			// A registry's 401 with a Bearer challenge asks for the token handshake: the credential is judged by the token service
-			// the challenge names, so the verdict is its answer (R-REPO-064). A repository with authMode bearer runs no handshake
-			// and sends its stored token as it is: the same answer says the registry refused that token.
-			c.tokenCheck(ctx, cl, &res, realm, service)
-		}
+	p.cut = len(body) > maxProbeBody
+	p.body = body[:min(len(body), maxProbeBody)]
+	p.status, p.statusLine, p.header = resp.StatusCode, resp.Status, resp.Header
+	s.Fact("request", "GET "+p.asked)
+	s.Fact("status", resp.Status)
+	s.Fact("protocol", resp.Proto)
+	if v := resp.Header.Get("Server"); v != "" {
+		s.Fact("server", v)
 	}
-	if status >= http.StatusBadRequest && res.TokenService == nil {
-		// The upstream's own error answer: what it says is what a person reads to find the cause (Q-REPO-489).
-		res.Body = answerBody(resp.Header.Get("Content-Type"), body, len(body), cl.credentialValues())
+	if resp.StatusCode >= http.StatusInternalServerError {
+		return outbound.Failed(ReasonUpstreamServerError, "GET "+p.asked+" answered "+resp.Status)
 	}
-	if hint != nil {
-		// The format reads the answer for what it says of the address (ADR-329); the verdict stays the status's.
-		a := catalog.ProbeAnswer{Address: asked, Status: status, ContentType: resp.Header.Get("Content-Type"), Body: body, Cut: cut}
-		if h, ok := hint(a); ok {
-			res.Hint = &repository.UpstreamTestHint{Code: h.Code, Message: h.Message}
-		}
-	}
-	if resp.TLS != nil && len(resp.TLS.PeerCertificates) > 0 {
-		leaf := resp.TLS.PeerCertificates[0]
-		res.TLS = &repository.UpstreamTLS{PeerSubject: leaf.Subject.String(), NotAfter: leaf.NotAfter.UTC()}
-	}
-	return concluded(res, sent)
+	return nil
 }
 
-// addressOf is an address as a result names it: scheme, host, port and path, without the query, the user information and the
-// fragment, which may carry a credential (a signed address carries one in its query); the stricter form of R-OPS-013 rule 7
-// (observability.ScrubURLPath, Q-OPS-426).
-func addressOf(u *url.URL) string { return observability.ScrubURLPath(u) }
+// redirectFailure names a refused redirect of the probe; any other error is the connection's or the time's, which the recorder words.
+func redirectFailure(err error) error {
+	switch {
+	case errors.Is(err, outbound.ErrTooManyRedirects):
+		return outbound.Failed(ReasonTooManyRedirects, "the upstream redirected more often than proxy.max_redirects allows")
+	case errors.Is(err, outbound.ErrInsecureRedirect):
+		return outbound.Failed(ReasonInsecureRedirect, "the upstream redirected from https to http, which Quader refuses")
+	case errors.Is(err, outbound.ErrForeignRedirect):
+		return outbound.Failed(ReasonForeignRedirect, "the upstream redirected to a host the repository may not reach")
+	}
+	return err
+}
 
-// maxChallengeBytes bounds a WWW-Authenticate value the test reads; a longer one reads as no challenge.
-const maxChallengeBytes = 8 << 10
+// credential says how the probe carried the credential and judges the answer: the 401 of a registry's Bearer challenge is the login
+// at its token service (R-REPO-064); any other 401 or 403 refuses the credential sent, or asks for one.
+func (p *probeCheck) credential(ctx context.Context, s *outbound.Step) error {
+	p.exchange = p.t.Exchange()
+	s.Answer(p.exchange)
+	mode := repository.AuthNone
+	if p.sent {
+		mode = p.cl.settings.AuthMode
+	}
+	s.Fact("credential", mode)
+	if p.status == http.StatusUnauthorized && p.challengeReachable && p.cl.settings.AuthMode != repository.AuthBearer {
+		if realm, service, ok := bearerParams(p.header); ok {
+			// A registry's 401 with a Bearer challenge asks for the token handshake: the credential is judged by the token service the
+			// challenge names. A repository with authMode bearer runs no handshake and sends its stored token as it is: the same answer
+			// says the registry refused that token.
+			p.challenged = true
+			return p.tokenLogin(ctx, s, realm, service)
+		}
+	}
+	if p.status == http.StatusUnauthorized || p.status == http.StatusForbidden {
+		if p.sent {
+			return outbound.Failed(ReasonCredentialRefused, "GET "+p.asked+" answered "+p.statusLine+" to the credential sent")
+		}
+		return outbound.Failed(ReasonLoginRequired, "GET "+p.asked+" answered "+p.statusLine+", and the repository has no credential")
+	}
+	return nil
+}
 
-// tokenCheck is the login of R-REPO-064 for a Bearer challenge: it names the token service in the result, refuses a token service
-// the repository may not reach with foreign_host_denied and asks nothing there, and asks an allowed one once without a scope, as a
-// client's login does, when the repository has a Basic credential and the token service's host receives it. Without that request
-// the verdict on the credential stays nil.
-func (c *Clients) tokenCheck(ctx context.Context, cl *Client, res *repository.UpstreamTestResult, realm, service string) {
-	res.Authenticated = nil
+// tokenLogin is the login of R-REPO-064 for a Bearer challenge: it names the token service, refuses one the repository may not reach
+// and asks nothing there, and asks an allowed one once without a scope, as a client's login does, when the repository has a Basic
+// credential and the token service's host receives it. Without a credential the login is not asked, and the stage passes: the
+// registry works, and whether it lets one in without an account is not tested.
+func (p *probeCheck) tokenLogin(ctx context.Context, s *outbound.Step, realm, service string) error {
 	u, err := url.Parse(realm)
 	if err != nil || u.Hostname() == "" || (u.Scheme != "https" && u.Scheme != "http") {
-		res.Error = &repository.UpstreamTestError{Code: CodeRequestFailed, Message: "The registry names a token service that is no URL."}
-		return
+		return outbound.Failed(ReasonTokenServiceInvalid, "the registry names a token service that is no URL")
 	}
 	host := strings.ToLower(u.Hostname())
-	ts := &repository.UpstreamTokenService{Host: host, Realm: addressOf(u)}
+	s.Fact("tokenService", host)
+	s.Fact("realm", addressOf(u))
 	if service != "" {
-		ts.Service = &service
+		s.Fact("service", service)
 	}
-	res.TokenService = ts
-	if err := cl.Allowed(u); err != nil {
-		code := CodeForeignHostDenied
-		if e, ok := errs.As(err); ok && e.Code == CodeInsecureRedirect {
-			code = CodeInsecureRedirect
+	if err := p.cl.Allowed(u); err != nil {
+		s.Fact("tokenServiceAllowed", "no")
+		if e, ok := errs.As(err); ok && e.Code == errs.CodeInsecureRedirect {
+			return outbound.Failed(ReasonTokenServiceInsecure, "the registry's token service on "+host+" is reached over plain http, which an https upstream never is")
 		}
-		msg := "The registry's token service is on " + host + ", which is neither the upstream nor one of the repository's further hosts; Quader did not ask it."
-		if code == CodeInsecureRedirect {
-			msg = "The registry's token service on " + host + " is reached over plain http, which an https upstream never is."
-		}
-		res.Error = &repository.UpstreamTestError{Code: code, Message: msg}
-		return
+		return outbound.Failed(ReasonTokenServiceNotAllowed, "the registry's token service is on "+host+
+			", which is neither the upstream nor one of the repository's further hosts; Quader did not ask it")
 	}
-	ts.Allowed, ts.ReceivesCredential, ts.ExtraHost = true, cl.CredentialHost(u), cl.extraHostOf(u)
-	if cl.settings.AuthMode != repository.AuthBasic || !ts.ReceivesCredential || cl.cred.headers().Get("Authorization") == "" {
-		return
+	s.Fact("tokenServiceAllowed", "yes")
+	if x := p.cl.extraHostOf(u); x != nil {
+		s.Fact("extraHost", *x)
+	}
+	receives := p.cl.CredentialHost(u)
+	s.Fact("receivesCredential", yesNo(receives))
+	switch {
+	case !p.sent:
+		return nil
+	case !receives:
+		return outbound.Failed(ReasonCredentialWithheld, "the token service on "+host+" does not receive the repository's credential: the registry is used without it")
+	case p.cl.settings.AuthMode != repository.AuthBasic:
+		return nil
 	}
 	q := u.Query()
 	if service != "" {
 		q.Set("service", service)
 	}
 	u.RawQuery, u.Fragment = q.Encode(), ""
-	ctx = outbound.WithCredentialsOnTheFirstHopOnly(outbound.WithCall(ctx, outbound.Call{Repo: cl.key, FlightRole: probeFlightRole}))
+	ctx = outbound.WithCredentialsOnTheFirstHopOnly(outbound.WithCall(ctx, outbound.Call{Repo: p.cl.key, FlightRole: probeFlightRole}))
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
-		res.Error = &repository.UpstreamTestError{Code: CodeRequestFailed, Message: "The request to the token service cannot be built."}
-		return
+		return outbound.Failed(outbound.ReasonRequestFailed, "the request to the token service cannot be built")
 	}
-	resp, err := cl.http.Do(req) //nolint:gosec // G704: the host was checked with Client.Allowed above and every address is checked against the egress policy (R-REPO-038)
+	resp, err := p.t.Client().Do(req) //nolint:gosec // G704: the host was checked with Client.Allowed above and every address is checked against the egress policy (R-REPO-038)
 	if err != nil {
-		res.Error = probeError(err, u)
-		return
+		return err
 	}
 	defer func() { _ = resp.Body.Close() }()
-	ts.HTTPStatus = &resp.StatusCode
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxProbeBody+1))
-	verdict, why := tokenVerdict(resp.StatusCode, body, err)
-	res.Authenticated = verdict
-	if why != "" {
-		res.Error = &repository.UpstreamTestError{Code: CodeRequestFailed, Message: "The token service on " + host + " " + why}
+	if resp.StatusCode == http.StatusOK {
+		// The answer holds the token: a failure shows the answer's head only.
+		s.Conceal()
 	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxProbeBody+1))
+	s.Fact("login", resp.Status)
+	verdict, why := tokenVerdict(resp.StatusCode, body, err)
+	switch {
+	case verdict == nil:
+		return outbound.Failed(ReasonTokenServiceFailed, "the token service on "+host+" "+why)
+	case !*verdict:
+		return outbound.Failed(ReasonCredentialRefused, "the token service on "+host+" refused the credential: "+resp.Status)
+	}
+	return nil
 }
+
+// format names what the probe asked of the format and reads the answer for what it says of the address (ADR-329): a hint of the
+// format fails the stage with its code, and so does an answer that found nothing at the probe's address.
+func (p *probeCheck) format(_ context.Context, s *outbound.Step) error {
+	s.Answer(p.exchange)
+	switch {
+	case p.file != "":
+		s.Fact("file", p.file)
+	case p.probePath != "":
+		s.Fact("probePath", p.probePath)
+	default:
+		s.Fact("probePath", "none")
+	}
+	ct := p.header.Get("Content-Type")
+	if ct != "" {
+		s.Fact("contentType", ct)
+	}
+	if p.hint != nil {
+		a := catalog.ProbeAnswer{Address: p.asked, Status: p.status, ContentType: ct, Body: p.body, Cut: p.cut}
+		if h, ok := p.hint(a); ok {
+			return outbound.Failed(h.Code, h.Message)
+		}
+	}
+	switch {
+	case p.challenged || p.status < http.StatusBadRequest:
+		return nil
+	case p.status == http.StatusNotFound || p.status == http.StatusGone:
+		return outbound.Failed(ReasonProbeNotFound, "GET "+p.asked+" answered "+p.statusLine+": the upstream has nothing at this address")
+	}
+	return outbound.Failed(ReasonProbeError, "GET "+p.asked+" answered "+p.statusLine)
+}
+
+// addressOf is an address as a test names it: scheme, host, port and path, without the query, the user information and the
+// fragment, which may carry a credential (a signed address carries one in its query); the stricter form of R-OPS-013 rule 7
+// (observability.ScrubURLPath, Q-OPS-426).
+func addressOf(u *url.URL) string { return observability.ScrubURLPath(u) }
+
+// maxChallengeBytes bounds a WWW-Authenticate value the test reads; a longer one reads as no challenge.
+const maxChallengeBytes = 8 << 10
 
 // tokenVerdict reads the answer of a token service to a login: 200 with a token accepts the credential, 401 and 403 refuse it,
 // anything else is no verdict and the reason. The token is dropped: the test keeps nothing.

@@ -624,8 +624,8 @@ Repository configuration (create, read, update, list, delete) and the format cat
 | Invalidate the cached metadata or misses of a remote or virtual repository | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/cache/invalidate` | `manage` on the repository |
 | List the cache entries of a remote repository | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/cache/entries` | Signed in |
 | Delete the cache of a disabled remote repository | `DELETE` `/api/v1/projects/{projectKey}/repositories/{repoKey}/cache` | `delete` on the repository |
-| Test the saved upstream of a remote repository | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/upstream-test` | `repositories:write-config`, or Owner of the project |
-| Test an upstream configuration that is not saved | `POST` `/api/v1/projects/{projectKey}/upstream-tests` | `repositories:write-config`, or Owner of the project |
+| Test the saved upstream of a remote repository, stage by stage | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/upstream-test` | `repositories:write-config`, or Owner of the project |
+| Test an upstream configuration that is not saved, stage by stage | `POST` `/api/v1/projects/{projectKey}/upstream-tests` | `repositories:write-config`, or Owner of the project |
 | Read the namespace claims of a repository | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/claims` | `read` on the repository |
 | Replace the manual namespace claims of a repository | `PUT` `/api/v1/projects/{projectKey}/repositories/{repoKey}/claims` | `manage` on the repository; a recent sign-in |
 | Explain how a virtual repository resolves a client path | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/resolution` | `read` on the repository |

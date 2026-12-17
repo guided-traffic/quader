@@ -7,19 +7,28 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/outbound"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
-// TestR_REPO_024_AnUpstreamsErrorAnswerIsShownWithoutTheCredential: the result names the address the probe asked without its query,
-// and carries the upstream's own error answer as text, cut at 4,000 bytes, with every value of the credential replaced, also when
-// the upstream echoes the request's Authorization header; a binary answer gives its type and size only.
+// TestR_REPO_024_AnUpstreamsErrorAnswerIsShownWithoutTheCredential: a failed stage of the upstream test carries the upstream's own
+// answer (api-and-ui.md R-UI-288): the address asked without the values of its query, the status, the answer's head and the first KiB
+// of its body, every value of the credential replaced, also when the upstream echoes the request's Authorization header or a sensitive
+// header, in each encoded form, and a credential that straddles the cut leaves no first part. In-process, at most 6 KB per answer.
 func TestR_REPO_024_AnUpstreamsErrorAnswerIsShownWithoutTheCredential(t *testing.T) {
+	const token = "a+b/c=d e"
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case strings.HasPrefix(r.URL.Path, "/echo/"):
 			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 			w.WriteHeader(http.StatusInternalServerError)
 			_, _ = w.Write([]byte("upstream failed; you sent Authorization: " + r.Header.Get("Authorization") + " and X-Api-Key: " + r.Header.Get("X-Api-Key")))
+		case strings.HasPrefix(r.URL.Path, "/encoded/"):
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte("echo a%2Bb%2Fc%3Dd+e a+b%2Fc=d%20e YStiL2M9ZCBl"))
+		case strings.HasPrefix(r.URL.Path, "/straddle/"):
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(strings.Repeat("x", outbound.ExchangeBodyLimit-4) + token + " tail"))
 		case strings.HasPrefix(r.URL.Path, "/long/"):
 			w.Header().Set("Content-Type", "text/html")
 			w.WriteHeader(http.StatusNotFound)
@@ -34,13 +43,14 @@ func TestR_REPO_024_AnUpstreamsErrorAnswerIsShownWithoutTheCredential(t *testing
 	f := newFixture(t, fixtureOpts{servers: []*httptest.Server{srv}})
 
 	f.seal(181, "s3cr3t-token")
-	res := f.clients.TestSaved(t.Context(), repo(181, "echo", 1), settings(srv.URL+"/echo/?sig=abc", repository.AuthBearer), "")
-	if res.Verdict != VerdictUpstreamError || res.Body == nil || res.Body.ContentType != "text/plain; charset=utf-8" ||
-		!strings.Contains(res.Body.Text, "upstream failed") || !strings.Contains(res.Body.Text, redacted) {
-		t.Fatalf("result %+v, body %+v", res, res.Body)
+	res := f.clients.TestSaved(t.Context(), repo(181, "echo", 1), settings(srv.URL+"/echo/?sig=abc", repository.AuthBearer), "", nil)
+	h := wantFailure(t, res, "http", ReasonUpstreamServerError)
+	if h.Exchange == nil || h.Exchange.Status != http.StatusInternalServerError || !strings.Contains(h.Exchange.Body, "upstream failed") ||
+		!strings.Contains(h.Exchange.Body, outbound.Redacted) {
+		t.Fatalf("http %+v, exchange %+v", h, h.Exchange)
 	}
-	if res.ProbeURL == nil || *res.ProbeURL != srv.URL+"/echo/-/ping" {
-		t.Fatalf("probe address %v: the query is not named", res.ProbeURL)
+	if factOf(h, "request") != "GET "+srv.URL+"/echo/-/ping" {
+		t.Fatalf("probe address %q: the query is not named", factOf(h, "request"))
 	}
 	if b, _ := json.Marshal(res); strings.Contains(string(b), "s3cr3t") || strings.Contains(string(b), "sig=abc") {
 		t.Fatalf("the result carries the credential or the query: %s", b)
@@ -55,41 +65,32 @@ func TestR_REPO_024_AnUpstreamsErrorAnswerIsShownWithoutTheCredential(t *testing
 	f.store.set(184, repository.StoredSecret{Field: field, Sealed: sealed})
 	s := settings(srv.URL+"/echo/", repository.AuthNone)
 	s.Headers = []repository.Header{{Name: "X-Api-Key", Sensitive: true, Secret: &repository.SecretField{Set: true}}}
-	res = f.clients.TestSaved(t.Context(), repo(184, "echo-header", 1), s, "")
-	if res.Body == nil || strings.Contains(res.Body.Text, "k3y-v4lue") || !strings.Contains(res.Body.Text, "X-Api-Key: "+redacted) {
-		t.Fatalf("a sensitive header's value in the answer: %+v", res.Body)
+	res = f.clients.TestSaved(t.Context(), repo(184, "echo-header", 1), s, "", nil)
+	if ex := failedAt(res).Exchange; ex == nil || strings.Contains(ex.Body, "k3y-v4lue") || !strings.Contains(ex.Body, "X-Api-Key: "+outbound.Redacted) {
+		t.Fatalf("a sensitive header's value in the answer: %+v", ex)
 	}
 
-	res = f.clients.TestSaved(t.Context(), repo(182, "long", 1), settings(srv.URL+"/long/", repository.AuthNone), "")
-	if res.Body == nil || !res.Body.Cut || len(res.Body.Text) > maxBodyText || res.Body.Bytes != 6000 || !strings.HasSuffix(res.Body.Text, "é") {
-		t.Fatalf("a long answer: cut %v, %d bytes of text, %d read", res.Body.Cut, len(res.Body.Text), res.Body.Bytes)
-	}
-
-	res = f.clients.TestSaved(t.Context(), repo(183, "bin", 1), settings(srv.URL+"/bin/", repository.AuthNone), "")
-	if res.Body == nil || res.Body.Text != "" || res.Body.Bytes != 4 || res.Body.ContentType != "application/octet-stream" {
-		t.Fatalf("a binary answer: %+v", res.Body)
-	}
-}
-
-func TestAnswerBodyReplacesABasicPassword(t *testing.T) {
-	b := answerBody("application/json", []byte(`{"error":"bad password hunter2 for ci"}`), 40, []string{"Basic Y2k6aHVudGVyMg==", "Y2k6aHVudGVyMg==", "hunter2"})
-	if b.Text != `{"error":"bad password [redacted] for ci"}` {
-		t.Fatalf("text %q", b.Text)
-	}
-}
-
-// TestR_REPO_024_TheExcerptReplacesEncodedCredentialsBeforeTheCut: a credential an upstream echoes query-escaped, path-escaped or in
-// Base64-URL is replaced, and one that straddles the 4,000-byte cut leaves no first part, because the replacement comes first.
-func TestR_REPO_024_TheExcerptReplacesEncodedCredentialsBeforeTheCut(t *testing.T) {
-	cred := []string{"Bearer a+b/c=d e", "a+b/c=d e"}
+	f.seal(185, token)
+	res = f.clients.TestSaved(t.Context(), repo(185, "encoded", 1), settings(srv.URL+"/encoded/", repository.AuthBearer), "", nil)
+	ex := wantFailure(t, res, "format", ReasonProbeNotFound).Exchange
 	for _, echoed := range []string{"a%2Bb%2Fc%3Dd+e", "a+b%2Fc=d%20e", "YStiL2M9ZCBl"} {
-		if b := answerBody("text/plain", []byte("echo "+echoed), 20, cred); strings.Contains(b.Text, echoed) {
-			t.Errorf("the excerpt keeps %q: %q", echoed, b.Text)
+		if ex == nil || strings.Contains(ex.Body, echoed) {
+			t.Fatalf("the exchange keeps %q: %+v", echoed, ex)
 		}
 	}
-	body := strings.Repeat("x", maxBodyText-4) + "a+b/c=d e tail"
-	b := answerBody("text/plain", []byte(body), len(body), cred)
-	if strings.Contains(b.Text, "a+b/") || !b.Cut || len(b.Text) > maxBodyText {
-		t.Fatalf("a straddling credential: cut %v, text ends %q", b.Cut, b.Text[len(b.Text)-20:])
+	f.seal(186, token)
+	res = f.clients.TestSaved(t.Context(), repo(186, "straddle", 1), settings(srv.URL+"/straddle/", repository.AuthBearer), "", nil)
+	if ex := failedAt(res).Exchange; ex == nil || !ex.BodyCut || strings.Contains(ex.Body, "a+b/") || !strings.HasSuffix(ex.Body, "x") {
+		t.Fatalf("a straddling credential: %+v", ex)
+	}
+
+	res = f.clients.TestSaved(t.Context(), repo(182, "long", 1), settings(srv.URL+"/long/", repository.AuthNone), "", nil)
+	if ex := wantFailure(t, res, "format", ReasonProbeNotFound).Exchange; ex == nil || !ex.BodyCut || len(ex.Body) > outbound.ExchangeBodyLimit {
+		t.Fatalf("a long answer: %+v", ex)
+	}
+
+	res = f.clients.TestSaved(t.Context(), repo(183, "bin", 1), settings(srv.URL+"/bin/", repository.AuthNone), "", nil)
+	if ex := wantFailure(t, res, "http", ReasonUpstreamServerError).Exchange; ex == nil || ex.Status != http.StatusBadGateway {
+		t.Fatalf("a binary answer: %+v", ex)
 	}
 }

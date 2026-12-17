@@ -468,17 +468,12 @@
               }
             </div>
           }
-          <div class="test-result" role="status" aria-live="polite">
-            @if (testing()) {
-              <quader-loading [inline]="true" [status]="false" i18n="@@upstream.test.running">Testing the connection.</quader-loading>
-            }
-            @if (testError(); as e) {
-              <quader-error-notice [error]="e" />
-            }
-            @if (testResult(); as t) {
-              <quader-upstream-test-result [result]="t.value" [at]="t.at" />
-            }
-          </div>
+          @if (testError(); as e) {
+            <quader-error-notice class="test-result" [error]="e" />
+          }
+          @if (testing() || testRun().stages.length > 0) {
+            <quader-connection-test class="test-result" [run]="testRun()" [running]="testing()" [at]="testedAt()" />
+          }
         </form>
       }
     }

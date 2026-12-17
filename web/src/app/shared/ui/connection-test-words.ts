@@ -18,6 +18,8 @@ const STAGES: Readonly<Record<string, string>> = {
   authentication: $localize`:@@conntest.stage.authentication:Authentication`,
   models: $localize`:@@conntest.stage.models:Models`,
   tool_call: $localize`:@@conntest.stage.tool-call:Tool call`,
+  credential: $localize`:@@conntest.stage.credential:Credential`,
+  format: $localize`:@@conntest.stage.format:Format`,
 };
 
 const STATES: Readonly<Record<ConnectionTestStage['state'], string>> = {
@@ -57,6 +59,35 @@ const REASONS: Readonly<Record<string, string>> = {
   no_model: $localize`:@@conntest.reason.no-model:No model is chosen.`,
   no_tool_call: $localize`:@@conntest.reason.no-tool-call:The model answered without calling the tool: tool calling may be off for this model or server.`,
   other_tool: $localize`:@@conntest.reason.other-tool:The model called another tool than the one offered.`,
+  // A remote repository's upstream (R-REPO-024, R-REPO-064) and the formats' hints on its address (ADR-329).
+  offline: $localize`:@@upstream.test.error.offline:The repository, or the whole installation, is set to offline, so no upstream is contacted.`,
+  upstream_secret_unavailable: $localize`:@@upstream.test.error.secret:A secret of the upstream's settings, such as its password, could not be read on this replica. Enter it again.`,
+  source_network_unavailable: $localize`:@@upstream.test.error.source-network:The replica that ran the test has no address in the repository's source network.`,
+  upstream_server_error: $localize`:@@conntest.reason.upstream-server-error:The upstream answered with a server error.`,
+  too_many_redirects: $localize`:@@upstream.test.error.redirects:The upstream redirected too many times.`,
+  insecure_redirect: $localize`:@@upstream.test.error.insecure-redirect:The upstream redirected from https to plain http, which is not followed.`,
+  foreign_redirect: $localize`:@@conntest.reason.foreign-redirect:The upstream redirected to a host this repository may not reach.`,
+  login_required: $localize`:@@upstream.test.login-required:The upstream answered and asks for a login, and no credential is set.`,
+  credential_refused: $localize`:@@conntest.reason.credential-refused:The upstream or its token service refused the credential.`,
+  credential_withheld: $localize`:@@upstream.test.credential-withheld:The registry answered and asks for a login at its token service, which does not receive the credential: the registry is used without it.`,
+  token_service_invalid: $localize`:@@conntest.reason.token-service-invalid:The registry names a token service whose address cannot be used.`,
+  token_service_not_allowed: $localize`:@@upstream.test.token-foreign:The upstream answered, and its login is on a host this repository may not reach.`,
+  token_service_insecure: $localize`:@@conntest.reason.token-service-insecure:The registry's token service is reached over plain http, which is not followed from an https upstream.`,
+  token_service_failed: $localize`:@@upstream.test.token-failed:The upstream answered, and its token service failed.`,
+  probe_not_found: $localize`:@@conntest.reason.probe-not-found:The upstream has nothing at the address the test asks: check the address.`,
+  probe_error: $localize`:@@upstream.test.answered-error:The upstream answered with an error.`,
+  ansible_api_root_expected: $localize`:@@upstream.test.hint.ansible-api-root:The address answered, but not with the API root of a Galaxy server, which usually ends in /api/.`,
+  nuget_service_index_expected: $localize`:@@upstream.test.hint.nuget-service-index:The address answered, but not with a NuGet v3 service index, which usually ends in /v3/index.json.`,
+  nuget_service_index_incomplete: $localize`:@@upstream.test.hint.nuget-incomplete:The address answered with a NuGet service index that lacks a resource Quader needs; the server's note names it.`,
+  npm_registry_expected: $localize`:@@upstream.test.hint.npm-registry:The address answered with a web page, not as an npm registry. The registry of npmjs.com is https://registry.npmjs.org/, not its website.`,
+  oci_registry_expected: $localize`:@@upstream.test.hint.oci-registry:The address answered with a web page, not as an OCI registry. A registry's address is the host of its API, such as https://registry-1.docker.io/ for Docker Hub.`,
+  pypi_simple_index_expected: $localize`:@@upstream.test.hint.pypi-simple-index:The address answered, but not with a simple index. An index's address usually ends in /simple/, such as https://pypi.org/simple/.`,
+  helm_index_expected: $localize`:@@upstream.test.hint.helm-index-expected:The address holds no index.yaml. A chart repository's URL is the folder of its index.yaml, as helm repo add takes it, such as https://charts.jetstack.io/.`,
+  helm_index_unreadable: $localize`:@@upstream.test.hint.helm-index-unreadable:The address answered, but not with a chart repository's index.`,
+  go_proxy_expected: $localize`:@@upstream.test.hint.go-proxy-expected:The address answered with a web page, not as a module proxy. A module proxy's URL is what GOPROXY takes, such as https://proxy.golang.org/.`,
+  go_proxy_private: $localize`:@@upstream.test.hint.go-proxy-private:The address is a module proxy that does not hold golang.org/x/mod, which is expected of a proxy of private modules.`,
+  maven_repository_expected: $localize`:@@upstream.test.hint.maven-repository-expected:The address answered with a web page, not as a Maven repository. A Maven repository's URL is the folder its group folders start in, such as https://repo.maven.apache.org/maven2/.`,
+  maven_probe_absent: $localize`:@@upstream.test.hint.maven-probe-absent:The address does not hold Maven's own artifact. Either it is not the folder a Maven repository's group folders start in, or the repository holds only its own artifacts and none of Maven Central's.`,
 };
 
 const FACTS: Readonly<Record<string, string>> = {
@@ -94,6 +125,21 @@ const FACTS: Readonly<Record<string, string>> = {
   listed: $localize`:@@conntest.fact.listed:Listed by the endpoint`,
   tool: $localize`:@@conntest.fact.tool:Tool offered`,
   called: $localize`:@@conntest.fact.called:Tool called`,
+  privateAddresses: $localize`:@@conntest.fact.private-addresses:May reach private networks`,
+  sourceNetwork: $localize`:@@conntest.fact.source-network:Source network`,
+  sourceAddress: $localize`:@@conntest.fact.source-address:Source address`,
+  clientCertificateName: $localize`:@@conntest.fact.client-certificate-name:Client certificate to present`,
+  credential: $localize`:@@conntest.fact.credential:Credential sent`,
+  tokenService: $localize`:@@conntest.fact.token-service:Token service`,
+  realm: $localize`:@@conntest.fact.realm:Login address`,
+  service: $localize`:@@conntest.fact.service:Service`,
+  tokenServiceAllowed: $localize`:@@conntest.fact.token-service-allowed:The repository may reach it`,
+  extraHost: $localize`:@@conntest.fact.extra-host:Further host`,
+  receivesCredential: $localize`:@@conntest.fact.receives-credential:Receives the credential`,
+  login: $localize`:@@conntest.fact.login:Answer to the login`,
+  probePath: $localize`:@@conntest.fact.probe-path:Path the format asks`,
+  file: $localize`:@@conntest.fact.file:File asked`,
+  contentType: $localize`:@@conntest.fact.content-type:Content type`,
 };
 
 const VALUES: Readonly<Record<string, string>> = {
@@ -102,6 +148,8 @@ const VALUES: Readonly<Record<string, string>> = {
   yes: $localize`:@@conntest.value.yes:Yes`,
   no: $localize`:@@conntest.value.no:No`,
   not_asked: $localize`:@@conntest.value.not-asked:Not asked for by the server`,
+  basic: $localize`:@@conntest.value.basic:User name and password`,
+  bearer: $localize`:@@conntest.value.bearer:Token`,
 };
 
 export const CONNECTION_TEST_WORDS = {

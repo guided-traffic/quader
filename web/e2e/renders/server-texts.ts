@@ -1,6 +1,7 @@
 import { Locator, Page, expect } from '@playwright/test';
 import { Schema, Schemas, amend, answer, read } from './answer';
 import { ciIssuer, mainProject } from './seed';
+import { TestResult, exchange, failedTest, passedTest, testStream } from './upstream-test';
 
 /**
  * The failures a server reports, each where a screen says it (R-UI-214, Q-UI-1080): the screen's own sentence from the code, and the
@@ -49,8 +50,8 @@ async function openDetails(page: Page, scope: Locator): Promise<void> {
 
 /**
  * A remote repository's settings (`npmjs`): a save that the server answers with two warnings, said in the screen's words above the
- * form (R-REPO-008); then **Test connection** of its upstream answered with an untrusted certificate, the reason in words and the
- * client's message with its code folded under it (R-REPO-064). The save is answered in the browser with the stored document: nothing
+ * form (R-REPO-008); then **Test connection** of its upstream failed at the stage TLS on an untrusted certificate, the reason in words
+ * and the client's message folded under it (R-REPO-064, R-UI-288). The save is answered in the browser with the stored document: nothing
  * is written.
  */
 export async function* remoteSettingsFailures(page: Page): AsyncGenerator<string> {
@@ -76,119 +77,64 @@ export async function* remoteSettingsFailures(page: Page): AsyncGenerator<string
   yield 'saved-warnings';
   await page.unroute(repo);
   const upstream = page.locator('main quader-upstream-settings');
-  await page.route('**/upstream-tests', (route) =>
-    answer<'UpstreamTestResult'>(route, {
-      verdict: 'unreachable',
-      probeUrl: 'https://registry.npm.example-company.com/-/ping',
-      credential: 'none',
-      reachable: false,
-      httpStatus: null,
-      authenticated: null,
-      durationMs: 412,
-      tls: null,
-      outboundProxy: null,
-      clientCertificate: null,
-      sourceAddress: null,
-      tokenService: null,
-      body: null,
-      hint: null,
-      error: {
-        code: 'tls_untrusted',
-        message: 'tls: failed to verify certificate: x509: certificate signed by unknown authority (registry.npm.example-company.com:443)',
-      },
-    }),
+  const asked = 'https://registry.npm.example-company.com/-/ping';
+  const untrusted = failedTest(
+    passedTest({ asked, format: { probePath: '-/ping' } }),
+    'tls',
+    'certificate_unknown_authority',
+    'tls: failed to verify certificate: x509: certificate signed by unknown authority',
+    { facts: [{ name: 'names', value: 'registry.npm.example-company.com' }, { name: 'issuer', value: 'Example Company Root CA' }, { name: 'notAfter', value: '2027-06-30' }, { name: 'trustStore', value: 'system' }] },
   );
+  await page.route('**/upstream-tests', (route) => testStream(route, untrusted));
   await upstream.locator('.test button').click();
   // The facts of the test stand without a click (Q-UI-1226).
-  await expect(upstream.locator('[data-testid="upstream-test-result"] dl')).toBeVisible();
+  await expect(upstream.locator('[data-stage="tls"] [data-testid="connection-test-reason"]')).toBeVisible();
   yield 'test-failed';
   await page.unroute('**/upstream-tests');
 }
 
 /**
- * A well-known registry of the project `upstream` (Debian): **Test connection** answered with a refused connection, the reason in
- * words beside the verdict and the client's message folded (R-REPO-064, R-UI-192).
+ * A well-known registry of the project `upstream` (Debian): **Test connection** failed at the stage TCP on a refused connection, the
+ * reason in words and the client's message folded (R-REPO-064, R-UI-192, R-UI-288).
  */
 export async function* registryTestFailure(page: Page): AsyncGenerator<string> {
   const test = page.locator('main form .actions button[type="button"]').first();
   await expect(test).toBeVisible();
   // The saved registry is tested at its own address (`…/upstream-test`), a changed one at the project's (`…/upstream-tests`).
   const tests = (url: URL): boolean => /\/upstream-tests?$/.test(url.pathname);
-  await page.route(tests, (route) =>
-    answer<'UpstreamTestResult'>(route, {
-      verdict: 'unreachable',
-      probeUrl: 'https://deb.debian.org/debian/dists/stable/InRelease',
-      credential: 'none',
-      reachable: false,
-      httpStatus: null,
-      authenticated: null,
-      durationMs: 3,
-      tls: null,
-      outboundProxy: null,
-      clientCertificate: null,
-      sourceAddress: null,
-      tokenService: null,
-      body: null,
-      hint: null,
-      error: { code: 'connection_refused', message: 'dial tcp 151.101.2.132:443: connect: connection refused (deb.debian.org)' },
-    }),
+  const refused = failedTest(
+    passedTest({ asked: 'https://deb.debian.org/debian/dists/stable/InRelease' }),
+    'tcp',
+    'connection_refused',
+    'dial tcp 151.101.2.132:443: connect: connection refused',
+    { facts: [{ name: 'failedFirst', value: '151.101.2.132:443' }] },
   );
+  await page.route(tests, (route) => testStream(route, refused));
   await test.click();
-  await expect(page.locator('main .test-result .verdict')).toBeVisible();
+  await expect(page.locator('main [data-stage="tcp"] [data-testid="connection-test-reason"]')).toBeVisible();
   yield 'test-failed';
   await page.unroute(tests);
 }
 
-/** The token service a test names. */
-type TokenService = NonNullable<Schema<'UpstreamTestResult'>['tokenService']>;
-
-/** GitLab's token service as the test names it. */
-const GITLAB_TOKEN: TokenService = {
-  host: 'gitlab.example-company.com',
-  allowed: false,
-  receivesCredential: false,
-  realm: 'https://gitlab.example-company.com/jwt/auth',
-  service: 'container_registry',
-  extraHost: null,
-  httpStatus: null,
-};
-
-/** Docker Hub's token service as the test names it, with the status of its answer to the login. */
-const hubToken = (httpStatus: number | null): TokenService => ({
-  host: 'auth.docker.io',
-  allowed: true,
-  receivesCredential: true,
+/** Docker Hub's token service as the test names it, with its answer to the login (none: not asked). */
+const hubLogin = (login: string | null): Record<string, string> => ({
+  tokenService: 'auth.docker.io',
   realm: 'https://auth.docker.io/token',
   service: 'registry.docker.io',
+  tokenServiceAllowed: 'yes',
   extraHost: 'auth.docker.io',
-  httpStatus,
+  receivesCredential: 'yes',
+  ...(login ? { login } : {}),
 });
 
-/** An answer of the test at Docker Hub, as the server gives it (R-REPO-024, R-REPO-064, Q-REPO-488, Q-REPO-489). */
-function hubAnswer(over: Partial<Schema<'UpstreamTestResult'>>): Schema<'UpstreamTestResult'> {
-  return {
-    verdict: 'login_asked',
-    probeUrl: 'https://registry-1.docker.io/v2/',
-    credential: 'none',
-    reachable: true,
-    httpStatus: 401,
-    authenticated: null,
-    durationMs: 360,
-    tls: { peerSubject: 'CN=*.docker.com', notAfter: '2027-03-01T00:00:00Z' },
-    outboundProxy: null,
-    clientCertificate: null,
-    sourceAddress: null,
-    tokenService: hubToken(null),
-    body: null,
-    hint: null,
-    error: null,
-    ...over,
-  };
-}
+/** The test of Docker Hub's registry, whose probe the registry answers 401 with its challenge (R-REPO-024, R-REPO-064). */
+const HUB = 'https://registry-1.docker.io/v2/';
+const hubTest = (credential: string, login: Record<string, string>): TestResult =>
+  passedTest({ asked: HUB, status: '401 Unauthorized', credential, login, format: { probePath: 'v2/', contentType: 'application/json' } });
 
 /**
- * **Test connection** of an upstream registry (Docker Hub), each answer a person meets, with what the test learned below the verdict
- * (Q-UI-1225, Q-UI-1226): the owner's case first, an account the token service accepted, then the registry without an account, a
+ * **Test connection** of an upstream registry (Docker Hub), each answer a person meets, in stages with what each learned (R-UI-288,
+ * Q-UI-1226): the owner's case first, an account the token service accepted, then the registry without an account, a
  * refused account, the upstream's own error with its answer folded open, a name that does not resolve and a token service on a host
  * the registry may not reach. Answered by the route, so no registry is contacted.
  */
@@ -196,55 +142,55 @@ export async function* registryTests(page: Page): AsyncGenerator<string> {
   const test = page.locator('main form .actions button[type="button"]').first();
   await expect(test).toBeVisible();
   const tests = (url: URL): boolean => /\/upstream-tests?$/.test(url.pathname);
-  const answers: [string, Schema<'UpstreamTestResult'>][] = [
-    ['accepted', hubAnswer({ verdict: 'accepted', credential: 'basic', authenticated: true, tokenService: hubToken(200) })],
-    ['anonymous', hubAnswer({})],
-    ['refused', hubAnswer({ verdict: 'refused', credential: 'basic', authenticated: false, tokenService: hubToken(401) })],
+  const challenge = { 'Content-Type': 'application/json', 'Www-Authenticate': 'Bearer realm="https://auth.docker.io/token",service="registry.docker.io"' };
+  const answers: [string, TestResult][] = [
+    ['accepted', hubTest('basic', hubLogin('200 OK'))],
+    ['anonymous', hubTest('none', hubLogin(null))],
+    [
+      'refused',
+      failedTest(hubTest('basic', hubLogin('401 Unauthorized')), 'credential', 'credential_refused', 'the token service on auth.docker.io refused the credential: 401 Unauthorized', {
+        exchange: exchange('https://auth.docker.io/token?service=', 401, { 'Content-Type': 'application/json' }, '{"details":"incorrect username or password"}'),
+      }),
+    ],
     [
       'upstream-error',
-      hubAnswer({
-        verdict: 'upstream_error',
-        httpStatus: 502,
-        authenticated: true,
-        tokenService: null,
-        body: {
-          contentType: 'text/html',
-          bytes: 157,
-          text: '<html>\r\n<head><title>502 Bad Gateway</title></head>\r\n<body>\r\n<center><h1>502 Bad Gateway</h1></center>\r\n<hr><center>nginx</center>\r\n</body>\r\n</html>\r\n',
-          cut: false,
-        },
+      failedTest(hubTest('basic', {}), 'http', 'upstream_server_error', `GET ${HUB} answered 502 Bad Gateway`, {
+        facts: [{ name: 'request', value: `GET ${HUB}` }, { name: 'status', value: '502 Bad Gateway' }, { name: 'protocol', value: 'HTTP/1.1' }, { name: 'server', value: 'nginx' }],
+        exchange: exchange(
+          HUB,
+          502,
+          { 'Content-Type': 'text/html', Server: 'nginx' },
+          '<html>\r\n<head><title>502 Bad Gateway</title></head>\r\n<body>\r\n<center><h1>502 Bad Gateway</h1></center>\r\n<hr><center>nginx</center>\r\n</body>\r\n</html>\r\n',
+        ),
       }),
     ],
     [
       'dns',
-      hubAnswer({
-        verdict: 'unreachable',
-        reachable: false,
-        httpStatus: null,
-        durationMs: 12,
-        tls: null,
-        tokenService: null,
-        error: { code: 'dns_error', message: 'The name registry-1.docker.io does not resolve.' },
+      failedTest(hubTest('none', {}), 'dns', 'name_not_found', 'lookup registry-1.docker.io: no such host', {
+        facts: [{ name: 'name', value: 'registry-1.docker.io' }],
       }),
     ],
     [
       'token-foreign',
-      hubAnswer({
-        verdict: 'token_service_denied',
-        credential: 'basic',
-        tokenService: GITLAB_TOKEN,
-        error: {
-          code: 'foreign_host_denied',
-          message: "The registry's token service is on gitlab.example-company.com, which is neither the upstream nor one of the repository's further hosts; Quader did not ask it.",
-        },
-      }),
+      failedTest(
+        hubTest('none', {
+          tokenService: 'gitlab.example-company.com',
+          realm: 'https://gitlab.example-company.com/jwt/auth',
+          service: 'container_registry',
+          tokenServiceAllowed: 'no',
+        }),
+        'credential',
+        'token_service_not_allowed',
+        "the registry's token service is on gitlab.example-company.com, which is neither the upstream nor one of the repository's further hosts; Quader did not ask it",
+        { exchange: exchange(HUB, 401, { ...challenge, 'Www-Authenticate': 'Bearer realm="https://gitlab.example-company.com/jwt/auth",service="container_registry"' }, '{"errors":[{"code":"UNAUTHORIZED","message":"authentication required"}]}') },
+      ),
     ],
   ];
   for (const [state, result] of answers) {
-    await page.route(tests, (route) => answer<'UpstreamTestResult'>(route, result));
+    await page.route(tests, (route) => testStream(route, result));
     await test.click();
-    await expect(page.locator('main [data-testid="upstream-test-result"] dl').first()).toBeVisible();
-    if (result.body) await openDetails(page, page.locator('main .test-result'));
+    await expect(page.locator('main [data-testid="connection-test-copy"]')).toBeVisible();
+    if (state === 'upstream-error') await openDetails(page, page.locator('main [data-stage="http"]'));
     yield `test-${state}`;
     await page.unroute(tests);
   }

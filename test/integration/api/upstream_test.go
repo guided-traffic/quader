@@ -33,9 +33,52 @@ import (
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
-// The upstream-test operations over HTTP (R-REPO-024), against a migrated
-// database and a TLS test upstream, with every answer validated against the
-// OpenAPI document.
+// The upstream-test operations over HTTP (R-REPO-024, R-UI-288), against a
+// migrated database and a TLS test upstream, with every answer validated against
+// the OpenAPI document.
+
+// tested is the event done of an upstream test's stream, the whole result.
+func tested(t *testing.T, a answer) map[string]any {
+	t.Helper()
+	if a.Status != 200 {
+		t.Fatalf("%d %s", a.Status, a.Body)
+	}
+	var done map[string]any
+	for _, ev := range strings.Split(string(a.Body), "\n\n") {
+		if data, ok := strings.CutPrefix(ev, "event: done\ndata: "); ok {
+			if err := json.Unmarshal([]byte(data), &done); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if done == nil {
+		t.Fatalf("no event done: %s", a.Body)
+	}
+	return done
+}
+
+// stagesOf is a result's stages by name.
+func stagesOf(done map[string]any) map[string]map[string]any {
+	out := map[string]map[string]any{}
+	list, _ := done["stages"].([]any)
+	for _, s := range list {
+		st, _ := s.(map[string]any)
+		name, _ := st["name"].(string)
+		out[name] = st
+	}
+	return out
+}
+
+// failedOf names a result's failed stage and its reason, "" for a test that passed.
+func failedOf(done map[string]any) string {
+	list, _ := done["stages"].([]any)
+	for _, s := range list {
+		if st, _ := s.(map[string]any); st["state"] == "failed" {
+			return fmt.Sprint(st["name"], " ", st["reason"])
+		}
+	}
+	return ""
+}
 
 type apiNotifier struct{}
 
@@ -148,18 +191,23 @@ func TestUpstreamTestOperations(t *testing.T) {
 	}
 	unsaved := func(remote string) string { return fmt.Sprintf(`{"format":"npmlike","remote":%s}`, remote) }
 
-	t.Run("R-REPO-024 POST /upstream-tests probes an unsaved section and the answer matches the contract", func(t *testing.T) {
+	t.Run("R-REPO-024 R-UI-288 POST /upstream-tests streams the stages of an unsaved section and the answer matches the contract", func(t *testing.T) {
 		e := e.at(t)
 		a := send(t, c, "POST", "/api/v1/projects/it/upstream-tests", unsaved(fmt.Sprintf(`{"url":%q,"authMode":"bearer","password":{"value":"probe-token"}}`, stub.srv.URL)), admin...)
-		if a.Status != 200 {
-			t.Fatalf("%d %s", a.Status, a.Body)
+		done := tested(t, a)
+		var names []string
+		for _, s := range done["stages"].([]any) {
+			names = append(names, s.(map[string]any)["name"].(string))
 		}
-		res := a.JSON(t)
-		if res["reachable"] != true || res["httpStatus"] != float64(200) || res["authenticated"] != true || res["error"] != nil {
-			t.Fatalf("result = %v", res)
+		if done["passed"] != true || strings.Join(names, " ") != "address dns tcp tls http credential format" ||
+			strings.Count(string(a.Body), "event: stage\n") != 7 || !strings.HasPrefix(string(a.Body), "event: start\n") {
+			t.Fatalf("result = %s", a.Body)
 		}
-		if tls, _ := res["tls"].(map[string]any); tls == nil || tls["peerSubject"] == "" {
-			t.Fatalf("tls = %v", res["tls"])
+		if tls := stagesOf(done)["tls"]; tls["state"] != "passed" || !strings.Contains(fmt.Sprint(tls["facts"]), "names") {
+			t.Fatalf("tls = %v", tls)
+		}
+		if f := fmt.Sprint(stagesOf(done)["credential"]["facts"]); !strings.Contains(f, "bearer") {
+			t.Fatalf("credential facts = %s", f)
 		}
 		if got := stub.last(t); got != "Bearer probe-token" {
 			t.Fatalf("Authorization = %q", got)
@@ -174,20 +222,15 @@ func TestUpstreamTestOperations(t *testing.T) {
 
 	t.Run("R-REPO-038 R-REPO-024 an upstream at the metadata address is egress_denied", func(t *testing.T) {
 		a := send(t, c, "POST", "/api/v1/projects/it/upstream-tests", unsaved(`{"url":"http://169.254.169.254/latest/"}`), admin...)
-		res := a.JSON(t)
-		if a.Status != 200 || res["reachable"] != false {
-			t.Fatalf("%d %s", a.Status, a.Body)
-		}
-		if e, _ := res["error"].(map[string]any); e == nil || e["code"] != "egress_denied" {
-			t.Fatalf("error = %v", res["error"])
+		if done := tested(t, a); done["passed"] != false || failedOf(done) != "address egress_denied" {
+			t.Fatalf("%s", a.Body)
 		}
 	})
 
-	t.Run("R-REPO-024 an unknown host is a DNS error, in a 200", func(t *testing.T) {
+	t.Run("R-REPO-024 an unknown host fails the stage DNS, in a 200", func(t *testing.T) {
 		a := send(t, c, "POST", "/api/v1/projects/it/upstream-tests", unsaved(`{"url":"https://registry.does-not-exist.invalid/"}`), admin...)
-		res := a.JSON(t)
-		if e, _ := res["error"].(map[string]any); a.Status != 200 || res["reachable"] != false || e == nil || e["code"] != "dns_error" {
-			t.Fatalf("%d %s", a.Status, a.Body)
+		if !strings.HasPrefix(failedOf(tested(t, a)), "dns ") {
+			t.Fatalf("%s", a.Body)
 		}
 	})
 
@@ -225,8 +268,8 @@ func TestUpstreamTestOperations(t *testing.T) {
 		e := e.at(t)
 		create(fmt.Sprintf(`{"key":"npm-up","class":"remote","format":"npmlike","remote":{"url":%q,"authMode":"basic","username":"ci","password":{"value":"p4ss"}}}`, stub.srv.URL))
 		a := send(t, c, "POST", "/api/v1/projects/it/repositories/npm-up/upstream-test", nil, admin...)
-		if a.Status != 200 || a.JSON(t)["reachable"] != true {
-			t.Fatalf("%d %s", a.Status, a.Body)
+		if tested(t, a)["passed"] != true || strings.Contains(string(a.Body), "p4ss") {
+			t.Fatalf("%s", a.Body)
 		}
 		if got, want := stub.last(t), "Basic "+base64.StdEncoding.EncodeToString([]byte("ci:p4ss")); got != want {
 			t.Fatalf("Authorization = %q, want %q", got, want)
@@ -234,22 +277,22 @@ func TestUpstreamTestOperations(t *testing.T) {
 
 		create(`{"key":"npm-nx","class":"remote","format":"npmlike","remote":{"url":"https://registry.does-not-exist.invalid/"}}`)
 		a = send(t, c, "POST", "/api/v1/projects/it/repositories/npm-nx/upstream-test", nil, admin...)
-		if e, _ := a.JSON(t)["error"].(map[string]any); a.Status != 200 || e == nil || e["code"] != "dns_error" {
-			t.Fatalf("%d %s", a.Status, a.Body)
+		if !strings.HasPrefix(failedOf(tested(t, a)), "dns ") {
+			t.Fatalf("%s", a.Body)
 		}
 		if n := e.scalar(`SELECT count(*) FROM remote_upstream_state`); n != 0 {
 			t.Fatalf("the test wrote %d circuit rows", n)
 		}
 	})
 
-	t.Run("R-REPO-033 a sealed value copied to another repository is upstream_secret_unavailable in the result", func(t *testing.T) {
+	t.Run("R-REPO-033 a sealed value copied to another repository fails the stage Address with upstream_secret_unavailable", func(t *testing.T) {
 		e := e.at(t)
 		create(fmt.Sprintf(`{"key":"npm-copy","class":"remote","format":"npmlike","remote":{"url":%q,"authMode":"bearer","password":{"value":"other"}}}`, stub.srv.URL))
 		e.exec(`UPDATE repository_secrets SET sealed = (SELECT s.sealed FROM repository_secrets s JOIN repositories r ON r.id = s.repo_id WHERE r.key = 'npm-up')
 		         WHERE repo_id = (SELECT id FROM repositories WHERE key = 'npm-copy')`)
 		a := send(t, c, "POST", "/api/v1/projects/it/repositories/npm-copy/upstream-test", nil, admin...)
-		if e, _ := a.JSON(t)["error"].(map[string]any); a.Status != 200 || e == nil || e["code"] != "upstream_secret_unavailable" {
-			t.Fatalf("%d %s", a.Status, a.Body)
+		if failedOf(tested(t, a)) != "address upstream_secret_unavailable" {
+			t.Fatalf("%s", a.Body)
 		}
 	})
 
