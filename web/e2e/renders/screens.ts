@@ -6452,6 +6452,8 @@ export const screens: readonly Screen[] = [
   { id: 'guides-class-maven', path: '/ui/guides/maven/local', kinds: ['plain'], de: true },
   // Cargo's guide of a virtual repository (formats/cargo.md R-CARGO-022): the replacement of crates.io, the token's providers and CI's lines.
   { id: 'guides-class-cargo', path: '/ui/guides/cargo/virtual', kinds: ['plain'], de: true },
+  // Conda's guide of a local repository (formats/conda.md R-CONDA-021): one channel for conda, mamba and pixi, the token in ~/.netrc.
+  { id: 'guides-class-conda', path: '/ui/guides/conda/local', kinds: ['plain'], de: true },
   // The documentation site (R-UI-050, Q-UI-1671), which the backend serves under /docs/ in a tab of its own and which is the same for
   // every reader: its home page, a long page with tables, a section's index and the page of an address it does not have.
   { id: 'docs-home', path: '/docs/', kinds: ['plain'] },
