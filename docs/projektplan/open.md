@@ -952,7 +952,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    same day ([rpm-plan.md](plans/rpm-plan.md), [apk-plan.md](plans/apk-plan.md), [conda-plan.md](plans/conda-plan.md),
    [cargo-plan.md](plans/cargo-plan.md)), about 110 builder-days; RPM-1 and RPM-2 (the shared signing keys and index builds) come
    first, APK-3 waits for them, RPM-7 for CT-2. Builders at about 13:00: RPM-1, RPM-3, APK-1 (with OpenWrt's ECDSA key and package)
-   and CONDA-4. The owner decided Q-APK-16 the same day: "Ja, OpenWrt nehmen wir mit rein" (in the format `apk`). The owner decided Q-CONDA-13 the
+   and CONDA-4; landed in the afternoon RPM-1, RPM-3, APK-1, APK-2, CONDA-4 and CONDA-5, in work RPM-2, CONDA-1 to CONDA-3 and
+   CARGO-2. For the owner after the release that brings RPM-1: each Debian local and virtual repository of his installation signs
+   nothing until a manager creates and promotes a next key ([H-4010](../spec/repositories-and-proxy.md#h-4010--after-the-update-that-brings-r-repo-080-a-debian-repository-has-no-signing-key-until-a-manager-rotates)). The owner decided Q-APK-16 the same day: "Ja, OpenWrt nehmen wir mit rein" (in the format `apk`). The owner decided Q-CONDA-13 the
    same day: Anaconda's `main`, `r` and `msys2` are presets with a note and a link to Anaconda's terms, switched on only after a
    confirmation the API requires and the audit log records ("Anaconda-Dialog genau so wie du es beschrieben hast ! Perfekt"; CONDA-8). Open for the owner, from CT-3: a staged **Test connection** on a saved CI issuer's Keys tab, since an
    issuer declared in the chart's values cannot be tested today; not built without his word. AG-6 runs the manual's search for agents at `quader-docs.guided-traffic.com/mcp` since 2026-12-16; its privacy

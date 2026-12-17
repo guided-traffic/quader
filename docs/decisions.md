@@ -14259,6 +14259,44 @@ tell when it ran).
 **Spec:** [architecture.md](spec/architecture.md) R-ARCH-008; [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-027,
 Q-REPO-625, Q-REPO-626.
 
+### ADR-692 · The format contract declares a format's signing keys
+
+**Status:** Decided by the development agent on 2026-12-17 (package RPM-1), building the shared signing keys of
+[R-REPO-080](spec/repositories-and-proxy.md#r-repo-080--signing-keys-of-a-repository-whose-format-signs-its-index). An addition:
+`ContractVersion` stays 26.
+
+**Context.** Debian kept its repositories' signing keys in a custody of its own (table, routes, events, panel). RPM, Alpine and OpenWrt
+sign their indexes too; one custody serves them all, and it has to know which formats have keys, of which kind, and how a next key is
+used. Debian co-signs every index with the primary and the next key; dnf 4.20 and dnf5 refuse a `repomd.xml.asc` that carries two
+signatures ([Q-RPM-8](spec/formats/rpm.md#q-rpm-8--repomdxmlasc-carries-one-signature-the-primary-keys)), so RPM can only announce its next key ([Q-RPM-9](spec/formats/rpm.md#q-rpm-9--the-rotation-announces-the-next-key-in-the-key-file-and-then-promotes-it)).
+
+**Decision.**
+
+- `Descriptor.SigningKeys *SigningKeys` with `Kind KeyKind` (`KeyKindOpenPGP`) and `Rotation KeyRotation` (`RotationCoSign`,
+  `RotationAnnounce`). `Register` refuses an unknown kind or rotation and a declaration of a format with neither a local nor a virtual
+  class.
+- The custody (`internal/repokeys`) owns the table `repo_signing_keys`, the states, the sealing, the journal and its replay, the
+  management API `…/signing-keys` and the events `repository.signing_key.*`. The composition root binds every declaring format: its kind,
+  its rotation, and two hooks of its data port, `KeysChanged` (a key change raises the index's change sequence and queues a build)
+  and the optional `RepositoryCreated`; the custody's creation hook gives a new local or virtual repository its primary key.
+- `internal/formats/testdata/contract.txt` records the additions.
+
+```mermaid
+flowchart LR
+  D["Descriptor.SigningKeys<br/>kind, rotation"] --> R["composition root"]
+  P["data port<br/>KeysChanged, RepositoryCreated"] --> R
+  R -->|repokeys.Bind| C["custody<br/>repo_signing_keys"]
+  C -->|Signers per rotation| P
+```
+
+**Consequences.** A format that signs an index declares two values and implements one hook; it writes no table, route, event or panel
+for its keys. A kind other than OpenPGP (Alpine's RSA keys, OpenWrt's ECDSA P-256) is a new `KeyKind` value and an implementation of the
+custody's kind interface; the table already holds a `key_name` and allows a kind without `bound_since`.
+
+**Alternatives considered.** An optional interface on the data port that answers the declaration (the catalogue and the UI read
+descriptors, not ports, and the panel must show before a port is composed). A field on `catalog.Facts` (the facts are what every
+replica's catalogue states; the rotation is the custody's business, not a fact of the catalogue).
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -18773,8 +18811,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-5](spec/formats/rpm.md#q-rpm-5--the-metadata-are-always-the-same-three-files-zstd-sha-256-no-switches) | The metadata are always the same: three files, zstd, SHA-256, no switches | Decided by the development agent on 2026-12-17 | (a) `primary`, `filelists` and `other` always, zstd, SHA-256 only, weak dependencies always; no SQLite, zchunk or delta RPMs | — |
 | [Q-RPM-6](spec/formats/rpm.md#q-rpm-6--a-packages-entries-are-rendered-once-at-its-upload-and-concatenated-as-zstd-frames) | A package's entries are rendered once at its upload and concatenated as zstd frames | Decided by the development agent on 2026-12-17 | (a) Each package's three entries are one zstd frame each, stored with its row; a build writes head, frames and end, compressing nothing; no `open-checksum`, no `open-size` | — |
 | [Q-RPM-7](spec/formats/rpm.md#q-rpm-7--metadata-files-carry-their-sha-256-in-their-names-and-outlive-their-generation) | Metadata files carry their SHA-256 in their names and outlive their generation | Decided by the development agent on 2026-12-17 | (a) `<sha256>-<type>.<ext>.zst`, immutable, kept for `rpm.metadata_keep` after they are superseded and for the three newest generations | — |
-| [Q-RPM-8](spec/formats/rpm.md#q-rpm-8--repomdxmlasc-carries-one-signature-the-primary-keys) | `repomd.xml.asc` carries one signature, the primary key's | Decided by the development agent on 2026-12-17 | (a) The primary key alone | — |
-| [Q-RPM-9](spec/formats/rpm.md#q-rpm-9--the-rotation-announces-the-next-key-in-the-key-file-and-then-promotes-it) | The rotation announces the next key in the key file and then promotes it | Decided by the development agent on 2026-12-17 | (a) **Announce**: the next key is served beside the primary in `signing-key.asc` and every `repomd.xml.key`; the promotion switches the signature; the key panel says what clients must fetch | — |
+| [Q-RPM-8](spec/formats/rpm.md#q-rpm-8--repomdxmlasc-carries-one-signature-the-primary-keys) | `repomd.xml.asc` carries one signature, the primary key's | Decided by the development agent on 2026-12-17 | (a) The primary key alone | [ADR-692](#adr-692--the-format-contract-declares-a-formats-signing-keys) |
+| [Q-RPM-9](spec/formats/rpm.md#q-rpm-9--the-rotation-announces-the-next-key-in-the-key-file-and-then-promotes-it) | The rotation announces the next key in the key file and then promotes it | Decided by the development agent on 2026-12-17 | (a) **Announce**: the next key is served beside the primary in `signing-key.asc` and every `repomd.xml.key`; the promotion switches the signature; the key panel says what clients must fetch | [ADR-692](#adr-692--the-format-contract-declares-a-formats-signing-keys) |
 | [Q-RPM-10](spec/formats/rpm.md#q-rpm-10--the-public-key-is-served-beside-the-metadata-and-at-the-repositorys-top) | The public key is served beside the metadata and at the repository's top | Decided by the development agent on 2026-12-17 | (a) Both, the same bytes | — |
 | [Q-RPM-11](spec/formats/rpm.md#q-rpm-11--a-generated-key-is-ed25519-an-imported-key-may-be-rsa) | A generated key is Ed25519; an imported key may be RSA | Decided by the development agent on 2026-12-17 | (a) Ed25519 generated, RSA of at least 3072 bits or Ed25519 imported | — |
 | [Q-RPM-12](spec/formats/rpm.md#q-rpm-12--debians-key-custody-becomes-the-platforms-not-a-copy-per-format) | Debian's key custody becomes the platform's, not a copy per format | Decided by the development agent on 2026-12-17 | (a) One custody for every format that signs an index it builds: one table, one API, one panel, with a key kind and a rotation model per format; Debian moves onto it | — |
