@@ -905,6 +905,12 @@ const (
 	CodeOCIInsufficientScope = "oci_insufficient_scope"
 )
 
+// Codes of the apk format (formats/alpine.md).
+const (
+	// CodeAPKPackageInvalid: apk_package_invalid (Unprocessable), a file that is no v2 or v3 apk package of R-APK-003 and R-APK-004.
+	CodeAPKPackageInvalid = "apk_package_invalid"
+)
+
 // Codes of the Debian (APT) format (R-DEB-005) and of generated items and reindexing, which it is the first format to need
 // (R-STOR-018, R-REPO-016).
 const (
@@ -1656,6 +1662,7 @@ var registry = []CodeInfo{
 	{CodeDebMemberUnverified, Unprocessable, "Debian member unverified", "A remote Debian repository without deb.upstreamKeys cannot be a member of a virtual repository."},
 	{CodeDebMirrorSuitesRequired, Unprocessable, "Mirror suites required", "A remote Debian repository in mode mirror names the suites to mirror in deb.mirror.suites."},
 	{CodeDebNotImplemented, NotImplemented, "Debian operation not implemented", "The operation is part of the Debian repository protocol and is not served by this build of Quader yet."},
+	{CodeAPKPackageInvalid, Unprocessable, "Invalid apk package", "The file is not an apk package Quader reads: a v2 package of gzip members (at most eight signatures, then the control part with a .PKGINFO naming pkgname, pkgver, arch and datahash, then the data part whose SHA-256 is datahash) or a v3 package (an ADB file of the schema pckg). The detail names what failed."},
 	{CodeDebUpstreamSignatureInvalid, UpstreamFailed, "Upstream signature invalid", "The upstream's release document is not signed by a key of deb.upstreamKeys that was valid then and now."},
 	{CodeDebReleaseInvalid, UpstreamFailed, "Invalid upstream release", "The upstream's release document is malformed, too old, dated too far ahead or beyond a bound."},
 	{CodeDebIndexMismatch, UpstreamFailed, "Index does not match the release", "The index file the upstream served does not have the hash and size the stored release names."},

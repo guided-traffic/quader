@@ -1,0 +1,258 @@
+package adb
+
+import (
+	"bytes"
+	"compress/flate"
+	"crypto"
+	"crypto/sha512"
+	"encoding/binary"
+	"encoding/hex"
+	"errors"
+	"io"
+	"slices"
+	"strings"
+
+	"github.com/guided-traffic/quader/internal/formats/apk/apkfile"
+	"github.com/guided-traffic/quader/internal/formats/apk/version"
+)
+
+// IndexDoc is what WriteIndex writes: the description, the packages and the pkgname-spec (R-APK-008).
+type IndexDoc struct {
+	Description string
+	// PkgnameSpec is where apk fetches a package relative to the line's URL: <arch>/${name}-${version}.apk for a directory.
+	PkgnameSpec string
+	Packages    []apkfile.Info
+}
+
+// WriteIndex writes a v3 index, compressed (ADBd): the packages sorted by name and then by apk's version order, each with the fields
+// it has, then one signature block of version 0 over SHA-512 per signer in their order, the active key's first during a rotation
+// (R-APK-012). A signer is an RSA key, which is what Quader signs with (Q-APK-4); an ECDSA P-256 key signs too. Values are written
+// as apk-v3(5) describes them, aligned as apk-tools aligns them, and nothing is deduplicated: an index apk reads need not be
+// byte-equal to apk mkndx's.
+func WriteIndex(w io.Writer, ix IndexDoc, signers []crypto.Signer) error {
+	pkgs := slices.Clone(ix.Packages)
+	slices.SortStableFunc(pkgs, func(a, b apkfile.Info) int {
+		if c := strings.Compare(a.Name, b.Name); c != 0 {
+			return c
+		}
+		return version.Compare(a.Version, b.Version)
+	})
+	e := newEncoder()
+	var root [3]uint32
+	root[ndxDescription-1] = e.blob(ix.Description)
+	items := make([]uint32, 0, len(pkgs))
+	for _, p := range pkgs {
+		v, err := e.info(p)
+		if err != nil {
+			return err
+		}
+		items = append(items, v)
+	}
+	if len(items) > 0 {
+		root[ndxPackages-1] = e.array(items)
+	}
+	root[ndxPkgnameSpec-1] = e.blob(ix.PkgnameSpec)
+	payload := e.finish(e.object(root[:]))
+	if e.err == nil && len(payload)+4 > blockSizeMax {
+		e.err = errors.New("the index is larger than an ADB block can hold")
+	}
+	if e.err != nil {
+		return e.err
+	}
+
+	var body bytes.Buffer
+	body.WriteString("ADB." + SchemaIndex)
+	writeBlock(&body, blockADB, payload)
+	sum := sha512.Sum512(payload)
+	for _, s := range signers {
+		sig, err := sign(s, SchemaIndex, sum[:])
+		if err != nil {
+			return err
+		}
+		writeBlock(&body, blockSIG, sig)
+	}
+	if _, err := io.WriteString(w, "ADBd"); err != nil {
+		return err
+	}
+	zw, err := flate.NewWriter(w, flate.BestCompression)
+	if err != nil {
+		return err
+	}
+	if _, err := zw.Write(body.Bytes()); err != nil {
+		return err
+	}
+	return zw.Close()
+}
+
+func writeBlock(b *bytes.Buffer, typ uint32, payload []byte) {
+	size := len(payload) + 4
+	var h [4]byte
+	binary.LittleEndian.PutUint32(h[:], typ<<30|uint32(size)) //nolint:gosec // G115: WriteIndex keeps a block below blockSizeMax
+	b.Write(h[:])
+	b.Write(payload)
+	b.Write(make([]byte, (8-size%8)%8))
+}
+
+// encoder appends values to an ADB block's payload. Offsets count from the payload, which starts 12 bytes into an uncompressed
+// file (the magic, the schema, the block header); alignment is to the file, as apk-tools aligns: four bytes for objects, arrays and
+// 32-bit values, eight for 64-bit ones.
+type encoder struct {
+	p   []byte
+	err error
+}
+
+const payloadInFile = 12
+
+func newEncoder() *encoder { return &encoder{p: make([]byte, adbHeader, 4096)} }
+
+func (e *encoder) align(n int) {
+	for (len(e.p)+payloadInFile)%n != 0 {
+		e.p = append(e.p, 0)
+	}
+}
+
+func (e *encoder) tag(typ uint32, off int) uint32 {
+	if off > immediateMax {
+		e.err = errors.New("the index is larger than an ADB block can address")
+		return 0
+	}
+	return typ<<28 | uint32(off) //nolint:gosec // G115: off is at most immediateMax, checked above
+}
+
+// blob writes a string; "" is null.
+func (e *encoder) blob(s string) uint32 {
+	switch {
+	case s == "":
+		return 0
+	case len(s) <= 0xff:
+		off := len(e.p)
+		e.p = append(e.p, byte(len(s))) //nolint:gosec // G115: the case bounds len(s) to 0xff
+		e.p = append(e.p, s...)
+		return e.tag(typeBlob8, off)
+	case len(s) <= 0xffff:
+		e.align(2)
+		off := len(e.p)
+		e.p = binary.LittleEndian.AppendUint16(e.p, uint16(len(s))) //nolint:gosec // G115: the case bounds len(s) to 0xffff
+		e.p = append(e.p, s...)
+		return e.tag(typeBlob16, off)
+	}
+	if len(s) > blockSizeMax {
+		e.err = errors.New("a value is larger than an ADB block can hold")
+		return 0
+	}
+	e.align(4)
+	off := len(e.p)
+	e.p = binary.LittleEndian.AppendUint32(e.p, uint32(len(s))) //nolint:gosec // G115: len(s) is at most blockSizeMax, checked above
+	e.p = append(e.p, s...)
+	return e.tag(typeBlob32, off)
+}
+
+// integer writes n: immediate up to 28 bits, else 32 or 64 bits.
+func (e *encoder) integer(n int64) uint32 {
+	switch {
+	case n < 0:
+		e.err = errors.New("a negative integer")
+		return 0
+	case n <= immediateMax:
+		return typeInt<<28 | uint32(n)
+	case n <= 0xffffffff:
+		e.align(4)
+		off := len(e.p)
+		e.p = binary.LittleEndian.AppendUint32(e.p, uint32(n))
+		return e.tag(typeInt32, off)
+	}
+	e.align(8)
+	off := len(e.p)
+	e.p = binary.LittleEndian.AppendUint64(e.p, uint64(n))
+	return e.tag(typeInt64, off)
+}
+
+// object writes the slots of an object, without its trailing nulls.
+func (e *encoder) object(fields []uint32) uint32 {
+	n := len(fields)
+	for n > 0 && fields[n-1] == 0 {
+		n--
+	}
+	return e.slots(typeObject, fields[:n])
+}
+
+func (e *encoder) array(items []uint32) uint32 { return e.slots(typeArray, items) }
+
+func (e *encoder) slots(typ uint32, vals []uint32) uint32 {
+	if len(vals) >= blockSizeMax/4 {
+		e.err = errors.New("a list is larger than an ADB block can hold")
+		return 0
+	}
+	e.align(4)
+	off := len(e.p)
+	e.p = binary.LittleEndian.AppendUint32(e.p, uint32(len(vals)+1)) //nolint:gosec // G115: len(vals) is below blockSizeMax/4, checked above
+	for _, v := range vals {
+		e.p = binary.LittleEndian.AppendUint32(e.p, v)
+	}
+	return e.tag(typ, off)
+}
+
+// finish writes the ADB header (compatibility version 0, version 0, the root) and returns the payload.
+func (e *encoder) finish(root uint32) []byte {
+	binary.LittleEndian.PutUint32(e.p[4:8], root)
+	return e.p
+}
+
+// info writes a package info object with the fields the package has; installed-size and file-size always, as apk-tools writes them.
+func (e *encoder) info(p apkfile.Info) (uint32, error) {
+	var f [piTags]uint32
+	f[piName-1] = e.blob(p.Name)
+	f[piVersion-1] = e.blob(p.Version)
+	f[piHashes-1] = e.blob(string(p.Hash))
+	f[piDescription-1] = e.blob(p.Description)
+	f[piArch-1] = e.blob(p.Arch)
+	f[piLicense-1] = e.blob(p.License)
+	f[piOrigin-1] = e.blob(p.Origin)
+	f[piMaintainer-1] = e.blob(p.Maintainer)
+	f[piURL-1] = e.blob(p.URL)
+	if c, err := hex.DecodeString(p.Commit); err == nil {
+		f[piRepoCommit-1] = e.blob(string(c))
+	}
+	if p.BuildTime != 0 {
+		f[piBuildTime-1] = e.integer(p.BuildTime)
+	}
+	f[piInstalledSize-1] = e.integer(p.InstalledSize)
+	f[piFileSize-1] = e.integer(p.FileSize)
+	if p.ProviderPriority != 0 {
+		f[piProviderPriority-1] = e.integer(p.ProviderPriority)
+	}
+	f[piDepends-1] = e.dependencies(p.Depends)
+	f[piProvides-1] = e.dependencies(p.Provides)
+	f[piReplaces-1] = e.dependencies(p.Replaces)
+	f[piInstallIf-1] = e.dependencies(p.InstallIf)
+	f[piRecommends-1] = e.dependencies(p.Recommends)
+	if p.Layer != 0 {
+		f[piLayer-1] = e.integer(p.Layer)
+	}
+	if len(p.Tags) > 0 {
+		tags := make([]uint32, len(p.Tags))
+		for i, t := range p.Tags {
+			tags[i] = e.blob(t)
+		}
+		f[piTags-1] = e.array(tags)
+	}
+	v := e.object(f[:])
+	return v, e.err
+}
+
+func (e *encoder) dependencies(ds []version.Dependency) uint32 {
+	if len(ds) == 0 {
+		return 0
+	}
+	items := make([]uint32, len(ds))
+	for i, d := range ds {
+		var f [depMatch]uint32
+		f[depName-1] = e.blob(d.Name)
+		f[depVersion-1] = e.blob(d.Version)
+		if m, ok := d.Match(); ok {
+			f[depMatch-1] = e.integer(int64(m))
+		}
+		items[i] = e.object(f[:])
+	}
+	return e.array(items)
+}

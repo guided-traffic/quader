@@ -1,0 +1,264 @@
+package apkfile
+
+import (
+	"archive/tar"
+	"bytes"
+	"compress/flate"
+	"compress/gzip"
+	"errors"
+	"fmt"
+	"io"
+	"path"
+	"strings"
+
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
+)
+
+// Package is what the reading of a v2 package yields (R-APK-003).
+type Package struct {
+	Info
+	// DataHash is .PKGINFO's datahash, checked against the data member.
+	DataHash   []byte
+	Packager   string
+	Triggers   []string
+	Signatures []Signature
+	// Scripts are the names of the control member's other entries (.pre-install, .trigger, …): kept with the file, never run.
+	Scripts []string
+	// Control holds the digests of the compressed control member, the bytes a signature covers.
+	Control Digests
+}
+
+// ratioSlack is what a decompressor may have produced ahead of the compressed bytes it consumed.
+const ratioSlack = 128 << 10
+
+// Read reads a v2 package from r in one pass, within lim (the format's: entries, uncompressed bytes and ratio of the control member,
+// .PKGINFO at most ManifestEntryBytes). Every refusal is 422 apk_package_invalid; a crossed bound is 413. A failure of r itself is
+// returned as it is.
+func Read(r io.Reader, lim untrusted.Limits) (*Package, error) {
+	lim = untrusted.DefaultLimits().Tighten(lim)
+	m := NewMembers(r)
+	pkg := &Package{}
+	var info *pkgInfo
+	for info == nil {
+		body, err := m.Next()
+		switch {
+		case errors.Is(err, io.EOF):
+			return nil, Invalid("there is no control member")
+		case errors.Is(err, ErrNotGzip):
+			return nil, Invalid("a member is not gzip")
+		case err != nil:
+			return nil, err
+		}
+		b := &bounded{r: body, m: m, max: lim.UncompressedBytes, ratio: int64(lim.Ratio)}
+		tr := tar.NewReader(b)
+		h, err := tr.Next()
+		if err != nil {
+			return nil, tarError(err, "a member holds no tar entry")
+		}
+		if strings.HasPrefix(h.Name, signaturePrefix) {
+			if len(pkg.Signatures) == MaxSignatures {
+				return nil, Invalid(fmt.Sprintf("the package has more than %d signatures", MaxSignatures))
+			}
+			sig, err := readSignature(tr, h, b)
+			if err != nil {
+				return nil, err
+			}
+			pkg.Signatures = append(pkg.Signatures, sig)
+			m.Digests()
+			continue
+		}
+		info, err = readControl(tr, h, b, lim, pkg)
+		if err != nil {
+			return nil, err
+		}
+		pkg.Control = m.Digests()
+	}
+	pkg.Info, pkg.DataHash, pkg.Packager, pkg.Triggers = info.Info, info.dataHash, info.packager, info.triggers
+	pkg.Hash = pkg.Control.SHA1
+	sum, err := dataDigest(m)
+	if err != nil {
+		return nil, err
+	}
+	if !bytes.Equal(sum, pkg.DataHash) {
+		return nil, Invalid("the data member's SHA-256 is not .PKGINFO's datahash")
+	}
+	pkg.FileSize = m.Consumed()
+	return pkg, nil
+}
+
+// readSignature reads the one entry of a signature member and the rest of the member, which must hold no other entry.
+func readSignature(tr *tar.Reader, h *tar.Header, b *bounded) (Signature, error) {
+	typ, key, ok := ParseSignatureName(h.Name)
+	if !ok {
+		return Signature{}, Invalid(fmt.Sprintf("%q is not a signature of a known type", shorten(h.Name)))
+	}
+	if h.Typeflag != tar.TypeReg {
+		return Signature{}, Invalid("a signature is not a regular file")
+	}
+	if h.Size > MaxSignatureBytes {
+		return Signature{}, untrusted.TooLarge(fmt.Sprintf("a signature is larger than %d bytes", MaxSignatureBytes))
+	}
+	// The member is one entry: what follows it may be the end-of-archive blocks and nothing more.
+	b.max = b.n + MaxSignatureBytes + 4<<10
+	val, err := io.ReadAll(tr)
+	if err != nil {
+		return Signature{}, tarError(err, "a signature member cannot be read")
+	}
+	if _, err := tr.Next(); !errors.Is(err, io.EOF) {
+		if err != nil {
+			return Signature{}, tarError(err, "a signature member cannot be read")
+		}
+		return Signature{}, Invalid("a signature member holds more than one entry")
+	}
+	if err := drain(b); err != nil {
+		return Signature{}, err
+	}
+	return Signature{Type: typ, KeyName: key, Value: val}, nil
+}
+
+// readControl reads the control member whose first entry is h: .PKGINFO once, and the names of the scripts, within lim.
+func readControl(tr *tar.Reader, h *tar.Header, b *bounded, lim untrusted.Limits, pkg *Package) (*pkgInfo, error) {
+	var info *pkgInfo
+	for entries := 1; ; entries++ {
+		if entries > lim.Entries {
+			return nil, untrusted.TooLarge(fmt.Sprintf("the control member holds more than %d entries", lim.Entries))
+		}
+		name := strings.TrimPrefix(path.Clean(h.Name), "./")
+		switch {
+		case strings.HasPrefix(name, signaturePrefix):
+			return nil, Invalid("a signature follows the control member's start")
+		case name == ".PKGINFO":
+			if info != nil {
+				return nil, Invalid("the control member holds .PKGINFO twice")
+			}
+			var err error
+			if info, err = readPkgInfo(tr, h, lim); err != nil {
+				return nil, err
+			}
+		case strings.HasPrefix(name, ".") && h.Typeflag == tar.TypeReg:
+			pkg.Scripts = append(pkg.Scripts, name)
+		}
+		var err error
+		h, err = tr.Next()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return nil, tarError(err, "the control member cannot be read")
+		}
+	}
+	if info == nil {
+		return nil, Invalid("the control member holds no .PKGINFO")
+	}
+	if err := drain(b); err != nil {
+		return nil, err
+	}
+	return info, nil
+}
+
+func readPkgInfo(tr *tar.Reader, h *tar.Header, lim untrusted.Limits) (*pkgInfo, error) {
+	if h.Typeflag != tar.TypeReg {
+		return nil, Invalid(".PKGINFO is not a regular file")
+	}
+	if h.Size > lim.ManifestEntryBytes {
+		return nil, untrusted.TooLarge(fmt.Sprintf(".PKGINFO is larger than %d bytes", lim.ManifestEntryBytes))
+	}
+	text, err := io.ReadAll(tr)
+	if err != nil {
+		return nil, tarError(err, ".PKGINFO cannot be read")
+	}
+	info, err := parsePkgInfo(text)
+	if err != nil {
+		return nil, Invalid(err.Error())
+	}
+	return info, nil
+}
+
+// dataDigest hashes the rest of the file, the data part, after a look at its first tar header: it must be gzip and must not start
+// with a signature or a second control part.
+func dataDigest(m *Members) ([]byte, error) {
+	end, err := m.AtEnd()
+	if err != nil {
+		return nil, err
+	}
+	if end {
+		return nil, Invalid("there is no data member")
+	}
+	m.Begin(false)
+	zr, err := gzip.NewReader(m)
+	if err != nil {
+		if errors.Is(err, gzip.ErrHeader) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, io.EOF) {
+			return nil, Invalid("the data member is not gzip")
+		}
+		return nil, err
+	}
+	zr.Multistream(false)
+	var first [512]byte
+	n, err := io.ReadFull(zr, first[:])
+	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF) {
+		if Broken(err) {
+			return nil, Invalid("the data member is not valid gzip")
+		}
+		return nil, err
+	}
+	// The first header's name, or the name of the extended header ahead of it (./PaxHeaders/<name>), as abuild writes them.
+	name := path.Base(string(bytes.TrimRight(first[:min(n, 100)], "\x00")))
+	if strings.HasPrefix(name, signaturePrefix) || name == ".PKGINFO" {
+		return nil, Invalid("a signature or a control part follows the control member")
+	}
+	if _, err := io.Copy(io.Discard, m); err != nil {
+		return nil, err
+	}
+	return m.Digests().SHA256, nil
+}
+
+// drain reads the member to its end, where the gzip reader checks its trailer.
+func drain(b *bounded) error {
+	if _, err := io.Copy(io.Discard, b); err != nil {
+		return tarError(err, "a member is not valid gzip")
+	}
+	return nil
+}
+
+// bounded is the decompressed content of one member, cut at max bytes and at ratio times the compressed bytes consumed.
+type bounded struct {
+	r     io.Reader
+	m     *Members
+	n     int64
+	max   int64
+	ratio int64
+}
+
+func (b *bounded) Read(p []byte) (int, error) {
+	if b.n >= b.max {
+		return 0, untrusted.TooLarge(fmt.Sprintf("a member decompresses to more than %d bytes", b.max))
+	}
+	if int64(len(p)) > b.max-b.n {
+		p = p[:b.max-b.n]
+	}
+	n, err := b.r.Read(p)
+	b.n += int64(n)
+	if b.n > b.ratio*b.m.InMember()+ratioSlack {
+		return n, untrusted.TooLarge(fmt.Sprintf("a member compresses by more than %d:1", b.ratio))
+	}
+	return n, err
+}
+
+// tarError keeps a crossed bound and the failure of the source, and turns a broken archive or gzip stream into 422.
+func tarError(err error, detail string) error {
+	if untrusted.IsTooLarge(err) {
+		return err
+	}
+	if Broken(err) {
+		return Invalid(detail)
+	}
+	return err
+}
+
+// Broken reports whether err is a damaged archive or gzip stream, or an end of the input inside one, rather than a failure of the
+// source.
+func Broken(err error) bool {
+	var ce flate.CorruptInputError
+	return errors.Is(err, tar.ErrHeader) || errors.Is(err, tar.ErrFieldTooLong) || errors.Is(err, io.ErrUnexpectedEOF) ||
+		errors.Is(err, io.EOF) || errors.Is(err, gzip.ErrChecksum) || errors.Is(err, gzip.ErrHeader) || errors.As(err, &ce)
+}

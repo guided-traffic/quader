@@ -447,7 +447,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 422 Unprocessable Entity
 
 <details>
-<summary>44 codes</summary>
+<summary>45 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -455,6 +455,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `ansible_invalid_name` | **Invalid collection name.** A namespace or a collection name is 1 to 64 characters of a-z, 0-9 and \_, does not start with \_ and contains a letter. Upper case is refused, never folded. |
 | `ansible_invalid_version` | **Invalid collection version.** A collection version is a semantic version 2.0.0 of at most 128 characters. |
 | `ansible_path_mismatch` | **Path does not match the archive.** The file name of the upload names another collection or version than the archive's MANIFEST.json. |
+| `apk_package_invalid` | **Invalid apk package.** The file is not an apk package Quader reads: a v2 package of gzip members (at most eight signatures, then the control part with a .PKGINFO naming pkgname, pkgver, arch and datahash, then the data part whose SHA-256 is datahash) or a v3 package (an ADB file of the schema pckg). The detail names what failed. |
 | `ci_provider_token_rejected` | **Token rejected by the provider.** The provider did not accept the token: it is unknown, expired or lacks read access to the user's account. |
 | `content_refused` | **Content refused.** The package content has a structure Quader does not read: duplicate names, link entries, a document type declaration, names two readers would resolve differently, or a document that is not well-formed. |
 | `copy_not_supported` | **Copy not supported.** The target repository's format keeps rows of its own beside its files and has no copier yet, so nothing is copied or moved into it; the detail says what the copy would have to write. Publish the package there with the format's client, or copy it into a generic repository. |
