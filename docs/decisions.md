@@ -14747,7 +14747,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
-| [Q-APK-1](spec/formats/alpine.md#q-apk-1--one-format-apk-for-alpine-and-openwrt) | One format `apk` for Alpine and OpenWrt | Decided by the development agent on 2026-12-17 | (a) ID `apk`, display name `Alpine (apk)`, titles "New Alpine repository", OpenWrt a client and a preset of it | — |
+| [Q-APK-1](spec/formats/alpine.md#q-apk-1--one-format-apk-for-alpine-and-openwrt) | One format `apk` for Alpine and OpenWrt | Decided by the development agent on 2026-12-17 | (a) ID `apk`, display name `Alpine (apk)`, titles "New Alpine (apk) repository", OpenWrt a client and a preset of it | — |
 | [Q-APK-2](spec/formats/alpine.md#q-apk-2--a-free-path-that-ends-in-an-architecture-directory) | A free path that ends in an architecture directory | Decided by the development agent on 2026-12-17 | (a) `<path>/<arch>/` with zero to six free directories | — |
 | [Q-APK-3](spec/formats/alpine.md#q-apk-3--both-indexes-in-every-architecture-directory-from-one-generation) | Both indexes in every architecture directory, from one generation | Decided by the development agent on 2026-12-17 | (a) `APKINDEX.tar.gz` of the v2 packages and `Packages.adb` of all, with Alpine's `pkgname-spec`, built and published together | — |
 | [Q-APK-4](spec/formats/alpine.md#q-apk-4--an-rsa-4096-key-per-repository-signs-both-indexes) | An RSA 4096 key per repository signs both indexes | Decided by the development agent on 2026-12-17 | (a) RSA 4096, `.SIGN.RSA256.` and SHA-512 in v3, one key per repository | — |

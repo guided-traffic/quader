@@ -90,6 +90,7 @@ the requirement names.
 | On `master` after 3.0.12 the v2 index is deprecated and loading one prints a warning | [V-doc] `master` `apk-repositories(5)` | Q-APK-3 |
 | OSV's ecosystem `Alpine`: `Alpine/all.zip` of 10,347,128 bytes with 12,067 records `ALPINE-CVE-…`, every entry of the ecosystem `Alpine:v3.2` to `Alpine:v3.25` (none of `edge`), named by the source package (`pkg:apk/alpine/<name>?arch=source`), `ECOSYSTEM` ranges in apk versions; from Alpine's SecDB under CC-BY-SA 4.0; OSV has no ecosystem of OpenWrt | [V-live], osv.dev `docs/data.md` | R-APK-023 |
 | apk-tools is GPL-2.0-only | [V-doc] its `LICENSE` | Q-APK-13 |
+| A package file answered `503` with `Retry-After: 2` is asked for once: apk ignores `Retry-After`, does not retry, and `apk add` exits 1 with `ERROR: <name>-<version>: HTTP 503: Service Unavailable` (3.0.12), `ERROR: <name>-<version>: temporary error (try again later)` (2.14.13) or `ERROR: wget: exited with error 8` and `ERROR: <name>-<version>: unexpected end of file` (OpenWrt's 3.0.5); the body is not printed. The next `apk add` asks again and installs from a `200` | [V-docker] against a local HTTP server that answered the package `503` once and always | R-MAL-016, H-4031 |
 
 ## The format
 
@@ -658,7 +659,7 @@ Not built (package APK-8).
 
 By the owner's "simple by default" (R-UI-067):
 
-- **New Alpine repository** offers local, remote and virtual. The local's plain path is the key and the visibility; its key is generated
+- **New Alpine (apk) repository** offers local, remote and virtual. The local's plain path is the key and the visibility; its key is generated
   and stands in the details. The remote's is the key, **Upstream URL** (`https://cdn.alpinelinux.org/` in the field; **Alpine Linux** and
   **OpenWrt** as one-click choices), **Authentication** at None and **Test connection**; the upstream keys come with the preset and stand
   behind the advanced settings. The virtual's is the key, **Members** and **Deploy target**.
@@ -816,7 +817,7 @@ image scanner below `internal/` and the word `apk` none [V].
 
 | Option | For | Against |
 |---|---|---|
-| (a) ID `apk`, display name `Alpine (apk)`, titles "New Alpine repository", OpenWrt a client and a preset of it (chosen) | One engine for one protocol; the leg's word matches only the format's files | "apk" also names Android's packages; the display name says which |
+| (a) ID `apk`, display name `Alpine (apk)`, titles "New Alpine (apk) repository", OpenWrt a client and a preset of it (chosen) | One engine for one protocol; the leg's word matches only the format's files | "apk" also names Android's packages; the display name says which |
 | (b) ID `alpine`, OpenWrt inside it | The name users search for | OpenWrt users look for neither; the word matches the image scanner's test data |
 | (c) Two formats `alpine` and `openwrt` | Each named for its users | The same readers, writers, keys and classes twice; a virtual cannot merge across them |
 
@@ -1280,3 +1281,12 @@ the entry is gone. What makes it real: a private upstream whose index another to
 Component: the signature check of a v3 index (R-APK-008, R-APK-016, Q-APK-23). Subject: a remote whose upstream signs `Packages.adb` with an
 EC key of another curve or an Ed25519 key. Live with APK-4. Such a key has no key id in Quader, so no signature block matches and the
 remote refuses the index; whether apk accepts such a key was not checked. What makes it real: an upstream that moves to another key kind.
+
+### H-4031 · apk does not wait for a malware check that is still running
+
+Component: the malware gate's answer to apk ([malware-scanning.md](../malware-scanning.md) R-MAL-016). Subject: an `apk add` of a package
+whose check has not ended within the gate's wait (`malware.download_wait`, 25 s by default). Live with APK-2 for the local, with APK-4 for
+a remote's first fetch. apk asks once, ignores `Retry-After` and `apk add` fails with exit 1 and a message that names only the
+status or a transport error (`HTTP 503: Service Unavailable` on 3.0.12, `temporary error (try again later)` on 2.14.13, `wget: exited
+with error 8` on OpenWrt) [V-docker]; the user learns neither the reason nor when to try again, and runs the command again. What makes it
+real: a pipeline that publishes a package and installs it in the next step, or a large package whose check takes longer than the wait.
