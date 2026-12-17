@@ -1502,7 +1502,7 @@ says.
 | (a) `noarch` and the six platforms conda-forge builds for, each subdir's shards through the catalogue's upstream held to hash and name, a subdir without shards by a streaming scan of its classic index; the hint `condaIndex`; the probe a `HEAD` of a package file (chosen) | Seven index reads per lookup; one file a probe names is one download | A package built only for another subdir (`win-arm64`, `linux-armv7l`) is not found by the catalogue |
 | (b) Every subdir conda knows, 19 | Complete | 19 reads per lookup, most of them `404` |
 
-**Choice:** (a). The hint joins `discover.SearchHints` and the API's `searchHint` enum, an addition to the contract (`contract.txt`).
+**Choice:** (a). The hint joins `discover.SearchHints` and the API's `searchHint` enum, an addition to the contract (ADR-694).
 **Applied in the spec:** R-CONDA-001, R-CONDA-016; R-CUR-007's table of codes; R-REPO-065's table of probes.
 
 ### Q-CONDA-46 · A version the upstream dropped stays served by its file, and no index lists it
