@@ -2,8 +2,8 @@
 
 Status: the leaves (package APK-1 of [apk-plan.md](../projektplan/plans/apk-plan.md)) and the format with its class `local` (APK-2) are
 built: the descriptor, the routes, the upload by `PUT` and through `/files/`, the table `apk_packages` and its data port, delete and
-restore; so are the indexes of every architecture directory and the repository's key (APK-3). The remote and the virtual class (APK-4,
-APK-5) are not. The requirements are in
+restore; so are the indexes of every architecture directory and the repository's key (APK-3) and the class `remote` (APK-4). The
+virtual class (APK-5) is not. The requirements are in
 [spec/formats/alpine.md](../spec/formats/alpine.md).
 
 ## The format
@@ -76,6 +76,49 @@ The configuration is `apk.index_delay` and `apk.index_wait_max` ([configuration.
 [repokeys.md](repokeys.md); a key file is named `<repository key>-<8 hex of the key id>.rsa.pub` (Q-REPO-658). Exposure still filters by
 name only (Q-APK-29), so the indexes list every live package.
 
+## The remote
+
+A remote passes an upstream's tree through: it stores an index only when a key of `apk.upstreamKeys` verifies it, keeps the index's
+rows, and stores a package only when its identity is the one a stored index of its directory lists (R-APK-015, R-APK-016).
+
+```mermaid
+sequenceDiagram
+  participant C as apk
+  participant H as handlers_remote.go
+  participant P as platform (proxy)
+  participant U as upstream
+  participant S as apk_remote_indexes,<br/>apk_remote_entries
+  C->>H: GET v3.25/main/x86_64/APKINDEX.tar.gz
+  H->>P: Document (metadata period)
+  P->>U: GET, when the period is over
+  P->>H: PrepareFill: verifyIndex with the keys
+  H->>S: OnFill: the record and the rows
+  H->>C: the upstream's bytes
+  C->>H: GET …/libfoo-1.0-r0.apk
+  H->>P: Artifact
+  P->>U: GET, once
+  P->>H: InspectFill: the identity against the rows
+  H->>C: the package, stored
+```
+
+| File | Responsibility |
+|---|---|
+| [remote.go](../../internal/formats/apk/remote.go) | The descriptor's remote facts, `ProbePath`, `UpstreamRequest`, `AcceptResponse`, `PrepareFill` and `verifyIndex` (v2 by the signature member's key name, v3 by every key; the key that verified), the version canon, `ProbeContent` |
+| [remote_fill.go](../../internal/formats/apk/remote_fill.go) | `InspectFill`: the fetched package read within the format's bounds and held to the rows of its directory (`apk_identity_mismatch`, Q-APK-38); `commitFill` writes the package row as an upload does |
+| [handlers_remote.go](../../internal/formats/apk/handlers_remote.go) | The reads of a remote: an index served as fetched, verified again when the record names other keys (`currentKeys`, Q-APK-37); a package, whose HEAD is a probe (R-REPO-065) |
+| [remote_probe.go](../../internal/formats/apk/remote_probe.go) | `ProbeVerify` of the connection test's stage `signature` (Q-REPO-659): the probe's index read whole, up to 16 MiB, verified with the form's or the saved keys; its facts `signedBy`, `keyId`, `packages` |
+| [catalogue.go](../../internal/formats/apk/catalogue.go) | The upstream catalogue over the stored rows: lookup, search, versions; `VersionProbe` for a delivery rule (R-CUR-011) |
+| [mirror.go](../../internal/formats/apk/mirror.go) | The mirror: the names of `apk.mirror.directories`' indexes or the exact names of the include patterns; a name's plan, the file of every version the stored indexes list, newest first |
+| [settings.go](../../internal/formats/apk/settings.go), [settings.schema.json](../../internal/formats/apk/settings.schema.json) | The member `apk`: `upstreamKeys` and `mirror.directories`; `keysOf` parses the keys once per use |
+| [adb/keys.go](../../internal/formats/apk/adb/keys.go) | `ParsePublicKeys`: a PEM block of RSA (2,048 bits and more) and ECDSA P-256 public keys, each with its key id; a private key, another curve or a key twice is refused with the reason |
+| [presets.go](../../internal/formats/apk/presets.go), [alpinekeys](../../internal/formats/apk/alpinekeys/alpinekeys.go) | The preset `alpine` with the 18 keys of `alpine:3.25.1`'s `/etc/apk/keys`, committed beside [fetch.sh](../../internal/formats/apk/alpinekeys/fetch.sh); the seam of the OpenWrt preset (APK-9) |
+| [validate_apk.go](../../internal/repository/validate_apk.go) | The save: the keys required on a remote, parsed, listed as `upstreamKeyList`; an unsaved connection test may leave them out, the stage says so |
+| [formatdata/apk/remote.go](../../internal/formatdata/apk/remote.go) | The port's remote half over [apk_remote.sql](../../internal/meta/postgres/queries/apk_remote.sql): the index records, their rows, the lookups by name and by directory |
+
+The tables are in [00303_apk_remote.sql](../../internal/meta/postgres/migrations/00303_apk_remote.sql): `apk_remote_indexes` holds per
+fetched index its path, its directory, the SHA-256 of its bytes and of the keys that verified it; `apk_remote_entries` its rows. A purge of
+the remote's caches removes both (`upstream_repository_purge`, the purger `apk-remote` of a restore).
+
 ## The leaves
 
 Four packages below [internal/formats/apk](../../internal/formats/apk), written from apk's manual pages and from observed bytes
@@ -134,10 +177,12 @@ Each fixture is committed beside the script that made it; the scripts pin their 
 | Unit, the leaves | `apkfile`, `adb`, `apkindex`, `version` | about 1, most of it the RSA test keys (2,048 bits, once per test binary) | the fixtures above |
 | Unit and kit, the format | [internal/formats/apk](../../internal/formats/apk): the kit (`TestR_APK_001_R_APK_026_Conformance`) over an in-memory twin of the data port ([mem_test.go](../../internal/formats/apk/mem_test.go)), the routes, the upload's answers, exposure | about 1 | `apktest` packages of about 575 bytes, OpenWrt's `464xlat-13.apk` |
 | Unit, the indexes | `dirindex` (both indexes, co-signing, the empty v2 index), [repokeys](../../internal/repokeys/rsa_test.go) (the kind `rsa`) | about 1.5, most of it 4,096-bit keys | `apktest` packages, `464xlat-13.apk`, `adb/testdata/test-rsa.pub` |
+| Unit, the remote | [internal/formats/apk](../../internal/formats/apk): the kit's remote, delivery and catalogue checks, [remote_test.go](../../internal/formats/apk/remote_test.go) (the signature, the identity, the key change, the stage), [probe_test.go](../../internal/formats/apk/probe_test.go), the keys of `adb` and `alpinekeys`; [validate_apk_test.go](../../internal/repository/validate_apk_test.go) and [upstream_settings_test.go](../../internal/repository/upstream_settings_test.go) | about 1, most of it two RSA keys made once | `apktest` packages, indexes of up to three packages |
+| Integration, the remote | [test/integration/apkremote](../../test/integration/apkremote) against the counting tree of [test/apkstub](../../test/apkstub/stub.go): an index fetched once in its period, a package stored once, a forged package and an index of another key refused, a key change, the stage `signature` saved and unsaved | about 6, of which the stack's start most | packages of about 600 bytes, indexes under 1 KiB |
 | Integration | [test/integration/apklocal](../../test/integration/apklocal): the upload through the authentication and the grants, the row and the properties in PostgreSQL, delete, restore, purge; the indexes after two uploads, a reindex, a next key and the deletes ([index_test.go](../../test/integration/apklocal/index_test.go)) | about 14, of which the stack's start 7 | Alpine's `libjpeg-9f-r0.apk`, `apktest` packages, `464xlat-13.apk` |
 
-The tests name their requirement (`TestR_APK_003_…`). Run the integration area with
-`make integration-run ARGS="./test/integration/apklocal/"`.
+The tests name their requirement (`TestR_APK_003_…`). Run the integration areas with
+`make integration-run ARGS="./test/integration/apklocal/ ./test/integration/apkremote/"`.
 
 Fuzz targets, whose seeds run in every `go test`: `FuzzR_APK_003_Read` (apkfile), `FuzzR_APK_004_ReadPackage` and
 `FuzzR_APK_008_ReadIndex` (adb), `FuzzR_APK_007_Read` (apkindex). Run one locally:

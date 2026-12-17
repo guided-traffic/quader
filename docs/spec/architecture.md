@@ -2168,6 +2168,7 @@ type RemoteCaps struct {
 	Catalogue  Catalogue        // the view of the upstream for a person (remote-curation.md R-CUR-007); nil until the format's catalogue is built
 	VersionProbe VersionProber  // what a download of one version starts from (remote-curation.md R-CUR-011, Q-CUR-80); a Catalogue implements it
 	Hint       ProbeHinter      // what the upstream test's answer says of the address (R-REPO-024, ADR-329); nil adds nothing
+	Verify     ProbeVerifier    // the upstream test's stage Signature, with the format's settings (Q-ARCH-1335); nil: no such stage
 	Index      IndexReader      // Read the index of a level (formats/debian.md R-DEB-036, remote-curation.md Q-CUR-270); nil for a catalogue that asks its upstream itself
 	Rows       DocumentRowsDropper // the rows parsed from the metadata documents remote-cache-cleanup removes (storage.md R-STOR-045); nil for a fill that writes none
 	Versions   VersionLister       // the versions the upstream offers, read from the documents the remote fetches anyway (R-REPO-079); nil for a format whose upstream says none
@@ -2264,6 +2265,16 @@ func RefreshDocument(ctx context.Context, r PageRefresh) error
 // every answer, whatever its status, and never changes the verdict; Register derives catalog.Entry.Hint from it (ADR-329).
 type ProbeHinter interface {
 	ProbeHint(a ProbeAnswer) (h ProbeHint, ok bool)
+}
+
+// ProbeVerifier judges the whole answer of the upstream test's probe with the format's member of the remote's settings, where the
+// remote verifies what it fetches with keys of its settings (formats/alpine.md R-APK-017): the test's stage Signature after Format, on
+// a 2xx answer, reads the body up to ProbeBodyBytes. A verdict (ProbeVerdict = catalog.ProbeVerdict: facts as ProbeFact = catalog.ProbeFact,
+// and a code and an English sentence for a failure; no code passes) fails the stage with its code. Register derives catalog.Entry.Verify
+// and VerifyBodyBytes from it (Q-ARCH-1335).
+type ProbeVerifier interface {
+	ProbeBodyBytes() int64
+	ProbeVerify(a ProbeAnswer, settings json.RawMessage) ProbeVerdict
 }
 
 // Catalogue is a remote adapter's view of its upstream for a person (remote-curation.md R-CUR-007, Q-CUR-109): the browsing calls of
@@ -3445,7 +3456,7 @@ R-ARCH-025 says which changes keep the version (Q-ARCH-280).
 **Optional behaviour.** `Format` holds what every format answers. A behaviour that only some formats have, or that
 the core cannot call yet, is an optional interface of this package, found by `CapabilitiesOf` when the format registers
 and recorded in the registry (`CapabilitiesFor`, `RemoteCapabilities`); the core never asks the format value (the architecture
-test allows that assertion in `CapabilitiesOf` alone). Today there are 61: 34 on the format and 27 on its remote adapter, the
+test allows that assertion in `CapabilitiesOf` alone). Today there are 62: 34 on the format and 28 on its remote adapter, the
 fields of `Capabilities` and of `RemoteCaps` (`Capabilities.Remote`). Register derives a catalog fact from seven of them (the
 `Entry` field named in the row). `TestR_ARCH_008_TheTablesOfOptionalInterfacesNameWhatCapabilitiesOfReads` holds the two
 tables and the three numbers to `CapabilitiesOf`.
@@ -3513,6 +3524,7 @@ tables and the three numbers to `CapabilitiesOf`.
 | `VersionProber` | `VersionProbe` | what a download of one version starts from | R-CUR-011 |
 | `IndexReader` | `Index` | **Read the index** of a level of the upstream the catalogue searches | R-DEB-036, Q-CUR-270 |
 | `ProbeHinter` | `Hint` | what the upstream test's answer says of the address; `Entry.Hint` | R-REPO-024, [ADR-329](../decisions.md#adr-329--the-upstream-test-asks-the-format-what-the-probes-answer-says-of-the-address) |
+| `ProbeVerifier` | `Verify` | the upstream test's stage Signature: the whole answer judged with the format's settings; `Entry.Verify`, `Entry.VerifyBodyBytes` | R-REPO-024, [Q-ARCH-1335](#q-arch-1335--a-format-verifies-the-upstream-tests-answer-with-its-settings-in-a-stage-of-its-own) |
 | `DocumentRowsDropper` | `Rows` | the rows a fill parsed from the metadata documents remote-cache-cleanup removes, dropped in its transaction; with `Descriptor.DocumentRows` | R-STOR-045, [Q-STOR-787](storage.md#q-stor-787--a-formats-hook-drops-the-rows-of-the-documents-the-cache-cleanup-removes), [ADR-551](../decisions.md#adr-551--the-format-contract-gains-the-hook-that-drops-the-rows-of-a-removed-document) |
 | `VersionLister` | `Versions` | the versions a stored document names and the ones a document the upstream deleted took with it, for the mark of a held version the upstream no longer offers | R-REPO-079, [Q-REPO-620](repositories-and-proxy.md#q-repo-620--the-fact-that-the-upstream-no-longer-offers-a-version-is-kept-per-package-and-version), [ADR-684](../decisions.md#adr-684--the-format-contract-gains-the-versions-a-remotes-documents-name) |
 | `ViewRefresher` | `Refresh` | the pages a remote's screens show the upstream's state of a package from, which a screen's read renews in the background past their period | R-REPO-027, [Q-REPO-625](repositories-and-proxy.md#q-repo-625--a-screens-read-renews-a-remotes-stale-page-of-the-package-in-the-background), [Q-REPO-627](repositories-and-proxy.md#q-repo-627--every-remote-format-names-the-pages-its-screens-show-the-upstreams-state-from) |
@@ -17089,6 +17101,26 @@ so they counted as the format's.
 | (b) The renderer in the data port, over copies of the writers | No rule changes | Two writers of one file format |
 
 **Choice:** (a). **Applied in the spec:** R-ARCH-003's list of leaves; [formats/alpine.md](formats/alpine.md) R-APK-006.
+
+### Q-ARCH-1335 · A format verifies the upstream test's answer with its settings in a stage of its own
+
+Status: **Decided by the development agent** on 2026-12-17 (package APK-4) — selected from the options below; it stands until the
+owner objects. Built: `ProbeVerifier` of [remote.go](../../internal/formats/remote.go), `Entry.Verify` and `Entry.VerifyBodyBytes` of
+[catalog.go](../../internal/formats/catalog/catalog.go), derived in [formats.go](../../internal/formats/formats.go); apk's
+[remote_probe.go](../../internal/formats/apk/remote_probe.go). Tests: `TestR_REPO_024_AFormatsSignatureStageVerifiesTheWholeAnswer`
+(`proxy/upstream`), `TestR_APK_017_TheConnectionTestVerifiesTheProbesIndex` (`formats/apk`).
+
+Context: apk's connection test ends in the index's signature ([formats/alpine.md](formats/alpine.md) R-APK-017); the contract's
+`ProbeHinter` reads 64 KiB of the answer and no settings, and nothing else of a format reaches the test.
+
+| Option | For | Against |
+|---|---|---|
+| (a) An optional interface `ProbeVerifier` with its bound and its verdict; the catalog entry carries both, so the test asks the catalog as it asks for the hint (chosen) | An addition: no format changes and `ContractVersion` stays (R-ARCH-025); the test runs the stage only for a format that has it ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-659) | Three more names in the contract's surface |
+| (b) `ProbeHinter` takes the settings and the whole body | One hook | Every hint's signature changes, and every test reads the whole answer |
+| (c) The test asks apk's code directly | No contract change | The test, a domain package, would import a format |
+
+**Choice:** (a). The surface file changes with this decision; the ADR that R-ARCH-025's rule asks for is open (no number was free to this
+package). **Applied in the spec:** R-ARCH-008's contract block and its table of optional interfaces.
 
 ## What this does not cover
 

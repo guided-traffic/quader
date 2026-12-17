@@ -42874,6 +42874,41 @@ upper-case fingerprint in `signedBy` and a unit of 255 characters, less than a d
 
 **Choice:** (a). **Applied in the spec:** R-API-089, R-API-090.
 
+### Q-API-601 · The test of an unsaved upstream takes the format's settings member
+
+Status: **Decided by the development agent on 2026-12-17** (package APK-4) — it stands until the owner objects. Built:
+[openapi.yaml](../../api/openapi.yaml) (`UpstreamTestRequest.settings`), `UpstreamTestUnsaved` of
+[upstream.go](../../internal/repository/upstream.go). Tests: `TestR_APK_017_TheUnsavedTestCarriesTheFormatsMember` (unit, `repository`),
+`TestR_APK_017_TheConnectionTestVerifiesTheIndexWithTheKeys` (integration, `apkremote`).
+
+Context: the stage `signature` of an apk remote verifies the probe's index with `apk.upstreamKeys`
+([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-659); the request of an unsaved test held only `format`, `remote` and
+`path`, and a create's member `apk` is a sibling of `remote`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A member `settings`: the format's member as `RepositorySettings` names it, validated as at a create with its errors below `/settings`; a preset's URL brings the preset's member; a format without a member answers `422 not_applicable` at `/settings` (chosen) | One member for every format; the request stays the same shape whatever the format | A pointer below `/settings` where a create says `/apk` |
+| (b) The member under the format's own name (`apk`), as in a create | The same pointer as a create | A member per format in the request's schema |
+
+**Choice:** (a). A section without keys is no refusal: the test is not a save, and its stage says that no key verifies the index.
+**Applied in the spec:** R-REPO-024; [formats/alpine.md](formats/alpine.md) R-APK-017.
+
+### Q-UI-2325 · The stage Signature and the apk search hint have words of their own
+
+Status: **Decided by the development agent on 2026-12-17** (package APK-4) — it stands until the owner objects. Built:
+[connection-test-words.ts](../../web/src/app/shared/ui/connection-test-words.ts) (the stage `signature`, the reasons
+`apk_upstream_signature_invalid` and `apk_index_unreadable`, the facts `signedBy`, `keyId`, `packages`),
+[upstream-words.ts](../../web/src/app/features/repositories/upstream/upstream-words.ts) (`apkIndex`),
+[download-words.ts](../../web/src/app/features/repositories/downloads/download-words.ts) (`apk_upstream_signature_invalid`,
+`apk_identity_mismatch`), each with its German unit. Tests: `download-words.spec.ts`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Words for each new code in the tables that hold their kind, the key id as a fact of the stage (chosen) | A reader sees the stage, its reason and the failed download in their language; the key id stands only in the stage's facts, a detail (R-UI-283) | Three more facts in the table |
+| (b) The server's codes as they come | No words | A code where every other stage has a sentence (R-UI-288) |
+
+**Choice:** (a). The creation flow's apk fields and their renders are APK-8's. **Applied in the spec:** R-UI-288.
+
 ## What this does not cover
 
 ### H-4090 · The roles of a list shown as cards are measured in Chromium only

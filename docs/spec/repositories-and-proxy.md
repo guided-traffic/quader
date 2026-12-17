@@ -2106,10 +2106,11 @@ Priority: **MVP** · Covers: quader-only
   repositories the product declares (`wellknown.Declared`, package `internal/wellknown`), and every one of them:
   - one **preset repository** per upstream preset of every registered format (R-REPO-062): the preset's `id` is its key, the preset's
     format its format, the class `remote`, the preset's `url` and `extraHosts`, and the format settings the preset carries
-    (Q-REPO-379); today twenty-seven: `docker-hub`, `quay`, `ghcr`, `gitlab` (OCI), `npmjs` (npm), `nuget-org` (NuGet), `debian`,
+    (Q-REPO-379); today twenty-eight: `docker-hub`, `quay`, `ghcr`, `gitlab` (OCI), `npmjs` (npm), `nuget-org` (NuGet), `debian`,
     `debian-security`, `ubuntu`, `ubuntu-security`, `ubuntu-ports` (Debian), `github` (generic), `galaxy` (Ansible Galaxy), `terraform-registry`,
     `opentofu-registry` (Terraform), `huggingface` (Hugging Face), `ollama`, `huggingface-gguf` (Ollama), `pypi` (PyPI),
-    `prometheus-community`, `jetstack`, `argo`, `grafana` (Helm), `golang` (Go), `maven-central`, `google`, `gradle-plugins` (Maven). A new format's presets appear with the release that brings the format (R-REPO-067);
+    `prometheus-community`, `jetstack`, `argo`, `grafana` (Helm), `golang` (Go), `maven-central`, `google`, `gradle-plugins` (Maven),
+    `alpine` (apk). A new format's presets appear with the release that brings the format (R-REPO-067);
   - the **system repositories** the product declares for its own work, today three: `scanner-trivy` (R-REPO-070), a remote of the
     format `oci`, `scanner-grype` (R-REPO-070), a local repository of the format `generic`, and `clamav` (R-REPO-075), a local repository of the format `clamav`, which an administrator may also offer to the
     company's ClamAV installations. A system repository's class is the
@@ -2911,6 +2912,7 @@ egress rules, proxy and credentials that real fetches use (Q-REPO-90).
   | HTTP | `request` (`GET` and the address asked), `status`, `protocol`, `server` | `upstream_server_error` (an answer from 500 on), `too_many_redirects`, `insecure_redirect`, `foreign_redirect`, `timeout`, `request_failed`; any answer below 500 passes |
   | Credential | `credential` (`none`, `basic`, `bearer`: how the probe carried it, never its value); for a Bearer challenge the facts of R-REPO-064 | `credential_refused` (`401` or `403` to the credential sent), `login_required` (`401` or `403` without one), the reasons of R-REPO-064 |
   | Format | `probePath` (`none`: the URL itself) or `file`, `contentType` | the format's `hint` code (below), `probe_not_found` (`404` or `410`), `probe_error` (another status from 400 on); a challenge followed to its token service passes |
+  | Signature, only for a format that verifies its upstream with keys of its settings (apk) | the format's: apk's `signedBy` (the key's algorithm and size), `keyId`, `packages` | the format's code (`apk_upstream_signature_invalid`, `apk_index_unreadable`), `probe_error` (an answer that is not `2xx`), `response_too_large` (more than the format reads) ([Q-REPO-659](#q-repo-659--a-formats-own-stage-of-the-upstream-test-reads-the-whole-answer-with-the-formats-settings)) |
 
   A failed stage carries its last request and answer (`exchange`): the method, the address without the values of its query, the
   status, the head with every credential header `[redacted]`, and the first KiB of the body, in which every value of the repository's
@@ -3010,7 +3012,7 @@ Priority: **MVP** · Covers: RMT-004
   distributions' keyring packages ship them at the time of the release
   ([Q-REPO-379](#q-repo-379--the-debian-and-ubuntu-well-known-repositories-carry-their-archive-keys), which supersedes
   [Q-REPO-326](#q-repo-326--the-debian-and-ubuntu-presets-carry-no-archive-keys)). The Alpine and OpenWrt presets carry `apk.upstreamKeys`
-  the same way, which a remote of the format requires ([formats/alpine.md](formats/alpine.md) Q-APK-8; not built). An addition to the
+  the same way, which a remote of the format requires ([formats/alpine.md](formats/alpine.md) Q-APK-8; Alpine's built, OpenWrt's with APK-9). An addition to the
   catalog, the contract keeps its version (R-ARCH-025).
 - `GET /api/v1/formats` serves them as `upstreamPresets`, in the format's order, each with its `settings` where it carries any, which the
   creation form shows as the values of their fields while the preset's URL stands (R-UI-084; Go's `checksumDatabase`,
@@ -3077,7 +3079,7 @@ Priority: **MVP** · Covers: RMT-004
 | `rpm` | `fedora` | Fedora | `https://dl.fedoraproject.org/pub/fedora/linux/` | none (no keys: Fedora signs no metadata; probe `development/rawhide/Everything/x86_64/os/repodata/repomd.xml`) | |
 | `rpm` | `epel` | EPEL | `https://dl.fedoraproject.org/pub/epel/` | none (no keys; probe `10/Everything/x86_64/repodata/repomd.xml`) | |
 | `rpm` | `opensuse` | openSUSE | `https://download.opensuse.org/` | `downloadcontentcdn.opensuse.org`, no credential (metadata files redirect there; keys; probe `tumbleweed/repo/oss/repodata/repomd.xml`) | |
-| `apk` | `alpine` | Alpine Linux | `https://cdn.alpinelinux.org/` | none (carries Alpine's 18 index keys as `apk.upstreamKeys`, [formats/alpine.md](formats/alpine.md) R-APK-017; not built, package APK-4 of [apk-plan.md](../projektplan/plans/apk-plan.md)) | yes |
+| `apk` | `alpine` | Alpine Linux | `https://cdn.alpinelinux.org/` | none (carries Alpine's 18 index keys as `apk.upstreamKeys`, [formats/alpine.md](formats/alpine.md) R-APK-017) | yes |
 | `apk` | `openwrt` | OpenWrt | `https://downloads.openwrt.org/` | none (carries OpenWrt's keys `openwrt-25.12.pem` and `openwrt-snapshots.pem` as `apk.upstreamKeys`, its probe its own; not built, APK-9) | |
 | `conda` | `conda-forge` | conda-forge | `https://conda.anaconda.org/conda-forge/` | none: the host serves the package files itself ([formats/conda.md](formats/conda.md) R-CONDA-016) | yes |
 | `conda` | `bioconda` | bioconda | `https://conda.anaconda.org/bioconda/` | none | |
@@ -5339,6 +5341,7 @@ the same. Every format with the classes remote and virtual answers its probes th
 | Helm | `HEAD` of a chart archive the remote's index lists | the archive, not its `.prov` ([formats/helm.md](formats/helm.md) R-HELM-014) | `helm install` and `helm pull` read the index and fetch the archive themselves; a `HEAD` of the index is none, as it would start a fill of up to 32 MiB (Q-HELM-18) |
 | Go | `HEAD` of a module zip | the version's `.mod` and zip ([formats/go.md](formats/go.md) R-GO-013) | the go command reads `@v/list`, `@latest` and a version's `.info` and `.mod`, then fetches the zip itself: a list names every version and is no probe |
 | Maven | `HEAD` of a version's file | the version's POM, the main file its packaging names and the `.module` Gradle published ([formats/maven.md](formats/maven.md) R-MVN-015, Q-MVN-34) | Maven and Gradle read `maven-metadata.xml`, which names every version, then fetch the POM and the packaging's files themselves; a document or a checksum file is no probe |
+| apk | `HEAD` of a package file a stored index of its directory lists | the package file ([formats/alpine.md](formats/alpine.md) R-APK-017) | apk reads the indexes of whole directories and fetches the files itself; a `HEAD` of an index is none |
 | Terraform | `HEAD` of a provider zip (*file*) | that platform's zip ([formats/terraform.md](formats/terraform.md) R-TF-016, [Q-TF-43](formats/terraform.md#q-tf-43--the-probe-of-the-mirror-is-a-head-of-a-zip)) | the version document names every platform and is read before every install: no probe |
 | Conda | `HEAD` of a package file (*file*) | the file ([formats/conda.md](formats/conda.md) R-CONDA-016, Q-CONDA-45) | conda, mamba and pixi read the indexes and the shards, then fetch the file themselves |
 
@@ -14256,6 +14259,30 @@ unique over every repository, and a kind's `Generate` and `Import` were handed t
 encrypted with `Proc-Type` headers (OpenSSL's legacy form) is refused with the hint to convert it to PKCS#8.
 
 **Applied in the spec:** R-REPO-080; [formats/alpine.md](formats/alpine.md) R-APK-010, R-APK-011.
+
+### Q-REPO-659 · A format's own stage of the upstream test reads the whole answer with the format's settings
+
+Status: **Decided by the development agent** on 2026-12-17 (package APK-4) — selected from the options below; it stands until the
+owner objects. Built: `signature` of [probe.go](../../internal/proxy/upstream/probe.go); the format's side is
+[architecture.md](architecture.md) Q-ARCH-1335. Tests: `TestR_REPO_024_AFormatsSignatureStageVerifiesTheWholeAnswer` (unit,
+`proxy/upstream`), `TestR_APK_017_TheConnectionTestVerifiesTheIndexWithTheKeys` (integration, `apkremote`).
+
+Context: an apk remote stores nothing its keys do not verify ([formats/alpine.md](formats/alpine.md) R-APK-016), so a test whose stages
+all pass while every fill would be refused misleads. The stage Format reads at most 64 KiB and knows no settings.
+
+```mermaid
+flowchart LR
+  http[HTTP: one GET, body up to<br/>the format's bound] --> cred[Credential] --> fmt[Format: first 64 KiB] --> sig["Signature: the whole body<br/>and the format's member"]
+```
+
+| Option | For | Against |
+|---|---|---|
+| (a) A stage `signature` after Format, only for a format that declares a verifier: the one probe's body is read up to the format's bound, and the format judges it with its member of the saved document or the unsaved section (chosen) | One request; the stage list says which formats verify; every other format's test is unchanged | The test holds up to the format's bound of the answer (16 MiB for apk, H-4035 of alpine.md) |
+| (b) The format's hint judges the signature in the stage Format | No new stage | 64 KiB is too little for an index, and a hint knows no settings |
+| (c) A second request for the stage | The bound of the first stays | Two fetches of an index per test |
+
+**Choice:** (a). The stage runs on a `2xx` answer only; another fails it with `probe_error`, an answer over the bound with
+`response_too_large`. **Applied in the spec:** R-REPO-024's table of stages; [formats/alpine.md](formats/alpine.md) R-APK-017.
 
 ## What this does not cover
 

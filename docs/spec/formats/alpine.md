@@ -503,7 +503,26 @@ Acceptance criteria:
 ### R-APK-015 · A remote passes Alpine's and OpenWrt's trees through
 Priority: **P2** · Covers: PKG-APK-011
 
-Not built (package APK-4; OpenWrt's paths APK-9).
+Built (2026-12-17, package APK-4) but for OpenWrt's paths (APK-9): [remote.go](../../../internal/formats/apk/remote.go) (the request,
+`PrepareFill`, `OnFill`, the package's lookup), [remote_fill.go](../../../internal/formats/apk/remote_fill.go) (the identity check and the
+commit), [handlers_remote.go](../../../internal/formats/apk/handlers_remote.go) (the indexes and packages served), the rows of
+[00303_apk_remote.sql](../../../internal/meta/postgres/migrations/00303_apk_remote.sql) through
+[remote.go](../../../internal/formatdata/apk/remote.go) of the data port.
+
+```mermaid
+flowchart LR
+  c[apk] -->|GET index| r[remote]
+  r -->|fetch, period 600 s| up[(upstream)]
+  up --> v{"parses, and a key of<br/>apk.upstreamKeys verifies it"}
+  v -->|no| e502[502, nothing stored]
+  v -->|yes| ix[stored bytes + rows<br/>apk_remote_indexes, apk_remote_entries]
+  c -->|GET package| r
+  r -->|no row names it| ix
+  r -->|fetch| up
+  up --> id{"identity equals<br/>a row of its directory"}
+  id -->|no| m502[502 apk_identity_mismatch]
+  id -->|yes| st[stored, apk_packages row]
+```
 
 - `remote.url` is the root of a tree: `https://cdn.alpinelinux.org/`, `https://downloads.openwrt.org/` (R-APK-017). Every path below it is
   requested at the same path upstream.
@@ -511,48 +530,68 @@ Not built (package APK-4; OpenWrt's paths APK-9).
   through byte for byte**: Quader never re-signs a remote's file, and its client trusts the upstream's keys. Before one is stored
   (`PrepareFill`): at most `MaxDocumentBytes`; it parses (R-APK-007's and R-APK-008's readers, 256 MiB uncompressed at most, 100:1); and a
   signature verifies with `apk.upstreamKeys` (R-APK-016). A refused index answers `502` `apk_upstream_signature_invalid` and the stored copy,
-  if any, keeps being served until it expires.
+  if any, keeps being served until it expires. An index that does not parse answers `502 upstream_error` with the reader's reason
+  (Q-APK-42).
 - **OpenWrt's detached `packages.adb.asc`** is passed through as a document beside its index; Quader does not check it (apk does not read
   it [V-docker]).
 - **Packages** are content: stored only when the identity of the bytes equals the one the stored index of the directory names for that
-  file name (`FillInspector`; `502` `apk_identity_mismatch` otherwise, nothing stored); a package no stored index names is fetched, checked
-  against the index fetched first, or refused. A client that asks for a package before its index therefore triggers the index's fill.
+  file name (`FillInspector`; `502` `apk_identity_mismatch` otherwise, nothing stored); a package no stored index names makes the remote
+  read the directory's `APKINDEX.tar.gz`, then its `Packages.adb`, and is refused with `404` when neither lists it (Q-APK-38). A client
+  that asks for a package before its index therefore triggers the index's fill. A fetched package gets a row in `apk_packages` and its
+  version, as an upload does, without a claim and without a mark of its directory, whose indexes are the upstream's (Q-APK-36).
   A v2 package's identity is a SHA-1, as apk's own check is (H-4025).
 - What the remote parses of an index is kept as rows (name, version, identity per directory) for the check, the screens and the advisories;
-  the cache cleanup takes them with the index's last stored copy (R-STOR-045).
+  the cache cleanup takes them with the index's last stored copy (R-STOR-045), and a purge of the remote's caches with the rest
+  (`upstream_repository_purge`, the backup's purger `apk-remote`).
+- A remote serves no key files: `-/keys/` answers `404`, as its client trusts the upstream's keys (Q-APK-7).
 
 Acceptance criteria:
 
 - Integration (`apkremote`, about 6 s, the stub `test/apkstub` serving a tree of two directories, three packages of a few hundred bytes and
   indexes signed with a test key, every request counted): an index fetched once in the period; a package checked and stored; a package
   whose bytes differ from the index's identity refused with nothing stored; an index signed by another key refused; OpenWrt's layout of
-  `packages/<arch>/<feed>/packages.adb` passed through (APK-9).
+  `packages/<arch>/<feed>/packages.adb` passed through (APK-9). Built but for OpenWrt's case:
+  `TestR_APK_015_R_APK_016_ARemoteStoresWhatItsKeysAndIndexesVouchFor`; the adapter's refusals in
+  `TestR_APK_015_AFetchedPackageIsTheOneItsIndexLists` and `TestR_APK_016_AnIndexIsStoredOnlyIfAnUpstreamKeyVerifiesIt` (unit), the
+  delivery rules, the pass-through and the rows in the kit's checks 4, 23, 24, 28, 32 and 34.
 
 ### R-APK-016 · Remote: the upstream keys
 Priority: **P2** · Covers: PKG-APK-011
 
-Not built (package APK-4).
+Built (2026-12-17, package APK-4): [settings.schema.json](../../../internal/formats/apk/settings.schema.json),
+[keys.go](../../../internal/formats/apk/adb/keys.go) (`ParsePublicKeys`), [validate_apk.go](../../../internal/repository/validate_apk.go)
+(the checks on save and `apk.upstreamKeyList`), `verifyIndex` of [remote.go](../../../internal/formats/apk/remote.go) and `currentKeys`
+of [handlers_remote.go](../../../internal/formats/apk/handlers_remote.go).
 
 - **`apk.upstreamKeys`** holds the upstream's public keys, PEM (`SubjectPublicKeyInfo` or PKCS#1 `RSA PUBLIC KEY`), 1 to 32 keys and at most
-  256 KiB, **required** for a remote (Q-APK-8): RSA of 2048 bits or more, or ECDSA P-256 or P-384; a block that does not parse or holds a
-  private key answers 422 `invalid_value` with the reason. The presets carry them (R-APK-017), so a remote created from a preset's URL asks
+  256 KiB, **required** for a remote (Q-APK-8): RSA of 2048 bits or more, or ECDSA P-256 (Q-APK-23; P-384 is refused, Q-APK-39); a block
+  that does not parse, holds a private key, holds a key twice or text around the blocks answers 422 `invalid_value` at
+  `/apk/upstreamKeys` with the reason. The presets carry them (R-APK-017), so a remote created from a preset's URL asks
   for nothing.
 - **An index is stored only when a signature verifies** with a key of the set: a v2 index's `.SIGN.RSA*.<name>` member by trying each RSA
   key of the set (the name is a hint, a pasted key has none); a v3 index's signature block by its key id. `RSA` (SHA-1) signatures are
   accepted, as Alpine signs with them [V-live]; `DSA` is not (H-4027).
-- **A change of the keys** expires every stored index of the remote, so the next request fetches and verifies again.
+- **A change of the keys** verifies every stored index again when it is next served (Q-APK-37): the record of a stored index names the
+  SHA-256 of its bytes and of the keys that verified it; an index served under other keys is parsed and verified with the keys now in
+  force, and its record takes them, or the answer is `502 apk_upstream_signature_invalid` until a fetch brings an index they verify
+  (H-4032).
 - The repository document lists the keys read-only, each with its key id, its algorithm and its size; the key id is a detail
   (R-UI-283).
 
 Acceptance criteria:
 
 - Unit (`internal/formats/apk`, milliseconds): the checks on save, one valid and one invalid sample each.
-- Integration (`apkremote`, in R-APK-015's case): a key change expires the stored indexes.
+- Integration (`apkremote`, in R-APK-015's case): a key change verifies the stored indexes again.
+
+Built: `TestR_APK_016_TheUpstreamKeysAreCheckedOnSave` (`adb`), `TestR_APK_016_ARemotesKeysAreRequiredCheckedAndListed` (`repository`),
+`TestR_APK_016_AKeyChangeReverifiesTheStoredIndex` (unit) and the subtest of the change in `apkremote`.
 
 ### R-APK-017 · Remote: presets, the connection test, the probe, the mirror
 Priority: **P2** · Covers: PKG-APK-011
 
-Not built (package APK-4; the preset `openwrt` APK-9).
+Built (2026-12-17, package APK-4) but for the preset `openwrt` (APK-9): [presets.go](../../../internal/formats/apk/presets.go) and the
+leaf [alpinekeys](../../../internal/formats/apk/alpinekeys/alpinekeys.go), [remote_probe.go](../../../internal/formats/apk/remote_probe.go)
+(the stage Signature), [catalogue.go](../../../internal/formats/apk/catalogue.go), [mirror.go](../../../internal/formats/apk/mirror.go).
 
 - **Presets** (R-REPO-062, Q-APK-17), each carrying `apk.upstreamKeys`:
 
@@ -563,18 +602,31 @@ Not built (package APK-4; the preset `openwrt` APK-9).
 
   A key change of either distribution is a release of Quader, as Debian's archive keys are (Q-REPO-379; H-4026); the test pins every key
   id.
-- **The connection test** (R-UI-288) names its stages: the connection, TLS, the answer of the probe path, then **the index's signature**:
-  the probe index parses and a key of the form's `apk.upstreamKeys` verifies it ("Signed by a key of the upstream keys"), or the stage
-  fails naming the key the index names.
+- **The connection test** (R-UI-288) names its stages: the connection, TLS, the answer of the probe path, then **the index's signature**
+  (the stage `signature`, [Q-ARCH-1335](../architecture.md#q-arch-1335--a-format-verifies-the-upstream-tests-answer-with-its-settings-in-a-stage-of-its-own)):
+  the probe index parses and a key of the form's `apk.upstreamKeys` verifies it ("Signed by a key of the upstream keys", with the key's
+  algorithm and size, its key id and the packages the index lists), or the stage fails with `apk_upstream_signature_invalid` naming the key
+  the index names, or with `apk_index_unreadable`. The test of an unsaved section takes the form's member as `settings`
+  ([Q-API-601](../api-and-ui.md#q-api-601--the-test-of-an-unsaved-upstream-takes-the-formats-settings-member)); a section without keys
+  reaches the stage, which says that none verifies the index.
 - **The probe** of a remote (R-REPO-065) is a `HEAD` of a package file.
-- **Mirror** (R-REPO-050 to R-REPO-052): a mirror lists the packages of the indexes below its include patterns; a mirror of a preset's URL
-  without include patterns and without `maxBytes` answers 422 `mirror_unbounded` (Alpine's `v3.25/main/x86_64` alone lists 6,118
-  packages).
+- **Mirror** (R-REPO-050 to R-REPO-052): an apk tree lists neither its directories nor its changes, so a mirror lists the packages of
+  the indexes of the directories `apk.mirror.directories` names (method `listing`), or the exact names of its include patterns (method
+  `names`) (Q-APK-41); a mirror of a preset's URL without include patterns and without `maxBytes` answers 422 `mirror_unbounded`
+  (Alpine's `v3.25/main/x86_64` alone lists 6,118 packages).
+- **The upstream catalogue** (remote-curation.md R-CUR-007): a package is looked up by its exact name and searched by the words of its
+  name over the rows of the indexes the remote has stored and those of `apk.mirror.directories`, hint `apkIndex`; a name has no levels
+  (Q-APK-43).
 
 Acceptance criteria:
 
 - Unit (`internal/formats/apk`, milliseconds): every preset key parses and its key id is pinned.
 - Integration (`apkremote`): the connection test's stages against the stub, with the right and with a wrong key.
+
+Built: `TestR_APK_017_AlpinesKeysArePinned` (`alpinekeys`), `TestR_APK_017_TheConnectionTestVerifiesTheProbesIndex` (unit),
+`TestR_APK_017_TheUnsavedTestCarriesTheFormatsMember` (`repository`), `TestR_REPO_024_AFormatsSignatureStageVerifiesTheWholeAnswer`
+(`proxy/upstream`), `TestR_APK_017_TheConnectionTestVerifiesTheIndexWithTheKeys` (`apkremote`); the catalogue and the plan in the kit's
+checks 22 and 28.
 
 ## The virtual class
 
@@ -804,8 +856,10 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 Made in this change: the presets' rows in R-REPO-062's table ([repositories-and-proxy.md](../repositories-and-proxy.md)); R-SIG-002's row
 ([signatures.md](../signatures.md)); the ecosystem `Alpine` in R-VULN-003's sources ([vulnerability-scanning.md](../vulnerability-scanning.md));
 the page's rows in [spec/README.md](../README.md). Made by APK-2: R-ARCH-003's tree ([architecture.md](../architecture.md)), R-API-079's row ([api-and-ui.md](../api-and-ui.md)), R-MAL-016's
-row ([malware-scanning.md](../malware-scanning.md)), R-AUTHZ-034's row ([authorization.md](../authorization.md)). Made by the packages that
-build it: R-REPO-065's probe row, R-REPO-066's preset repositories and R-OPS-049's row (APK-4); R-SIG-006's scheme `apk-rsa`,
+row ([malware-scanning.md](../malware-scanning.md)), R-AUTHZ-034's row ([authorization.md](../authorization.md)). Made by APK-4: R-REPO-065's probe row,
+R-REPO-066's preset repositories, R-OPS-049's row, R-REPO-024's stage `signature` (Q-REPO-659), the contract's `ProbeVerifier`
+([architecture.md](../architecture.md) Q-ARCH-1335), the test's member `settings` ([api-and-ui.md](../api-and-ui.md) Q-API-601). Made by the
+packages that build it: R-SIG-006's scheme `apk-rsa`,
 R-SIG-017's anchor `alpine-keys`, R-SIG-044's and R-SIG-063's rows (APK-7); R-VULN-009's Alpine paragraph, the default ecosystems and
 `public_upstreams` (APK-6); the platform's key and index requirements, which the RPM plan writes, name apk's needs of R-APK-010 and
 R-APK-018.
@@ -1323,6 +1377,123 @@ downloads only and removes it from every answer Quader computes (R-ARCH-007).
 
 **Choice:** (a). **Applied in the spec:** R-APK-011.
 
+### Q-APK-36 · A fetched package gets its row and its version as an upload's
+
+Status: **Decided by the development agent** on 2026-12-17 (package APK-4) — selected from the options below; it stands until the owner objects.
+
+Context: the view, the version list and the exposure read `apk_packages` and the package's versions (R-APK-022, Q-APK-25); a remote's
+own rows are per index entry.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The fill's commit writes the row and the version, as an upload's, without a claim and without a mark of the directory (chosen) | The screens, the cleanup and the exposure read one table for both classes | A row per stored file beside the entry rows |
+| (b) The screens read the entry rows of a remote | No second row | Every reader of `apk_packages` learns a second source |
+
+**Choice:** (a). **Applied in the spec:** R-APK-015.
+
+### Q-APK-37 · A change of the keys verifies the stored indexes again
+
+Status: **Decided by the development agent** on 2026-12-17 (package APK-4) — selected from the options below; it stands until the owner objects.
+
+Context: R-APK-016 asked that a change of `apk.upstreamKeys` expire every stored index. The shared cache has no hook of a settings change,
+and a key added beside the old ones should not cost a fetch.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The index's record names the SHA-256 of its bytes and of the keys that verified them; an index served under other keys is verified again with the keys in force, and its record takes them (chosen) | No shared code changes; an added key costs a parse and no fetch; a removed key takes effect at the next request | Until the index expires, a stored index the new keys do not verify answers `502` (H-4032) |
+| (b) The update expires the remote's indexes in the cache | A fresh fetch at once | A hook of the repository service into the remote cache for one format |
+
+**Choice:** (a). **Applied in the spec:** R-APK-016.
+
+### Q-APK-38 · A package no row names makes the remote read its directory's indexes
+
+Status: **Decided by the development agent** on 2026-12-17 (package APK-4) — selected from the options below; it stands until the owner objects.
+
+Context: apk reads the index before a package, but a client with a stale index, or a probe, asks for a package the remote has no row of.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `APKINDEX.tar.gz` of the directory is read through the cache, then `Packages.adb`, and the rows are read again; a package neither lists is `404` (chosen) | The identity check always has the verified entry; a directory of v3 packages only is served too | A first package request may cost two index fetches |
+| (b) `404` until a client read the index | No fetch on a package request | A probe and a client with an older index fail |
+
+**Choice:** (a). OpenWrt's `packages.adb` joins the list in APK-9. **Applied in the spec:** R-APK-015.
+
+### Q-APK-39 · The upstream keys take RSA and ECDSA P-256 from the start
+
+Status: **Decided by the development agent** on 2026-12-17 (package APK-4) — selected from the options below; it stands until the owner objects.
+
+Context: R-APK-016 named ECDSA P-256 or P-384; Q-APK-23 verifies RSA and P-256 only; the plan had ECDSA join with OpenWrt (APK-9).
+
+| Option | For | Against |
+|---|---|---|
+| (a) RSA of 2048 bits or more and ECDSA P-256 now; P-384 refused on save (chosen) | The keys a save takes are exactly those the index check verifies; the v3 reader verifies P-256 already | ECDSA is accepted before an upstream that uses it is a preset |
+| (b) RSA only until APK-9 | The plan's order | A key a v3 index check verifies would be refused on save |
+
+**Choice:** (a). **Applied in the spec:** R-APK-016.
+
+### Q-APK-40 · A remote serves no key files
+
+Status: **Decided by the development agent** on 2026-12-17 (package APK-4) — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `-/keys/` of a remote answers `404` (chosen) | A remote's client trusts the upstream's keys, which the distribution's image holds (Q-APK-7) | A setup that copies a key from Quader finds none for a remote |
+| (b) The remote serves `apk.upstreamKeys` as key files | One address for every class | Quader would hand out keys it did not make, under names it invents |
+
+**Choice:** (a). **Applied in the spec:** R-APK-015.
+
+### Q-APK-41 · A mirror reads the directories `apk.mirror.directories` names
+
+Status: **Decided by the development agent** on 2026-12-17 (package APK-4) — selected from the options below; it stands until the owner objects.
+
+Context: an apk tree lists neither its directories nor its changes; include patterns name packages, not directories (R-REPO-050).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A setting of the format, `apk.mirror.directories` (at most 64 paths), whose indexes the method `listing` reads; without it only `names` (chosen) | A mirror of a whole directory is one line; the bound of R-REPO-052 still applies | A setting beside the include patterns, in the advanced settings |
+| (b) Only `names`: the exact names of the include patterns | No setting | A mirror of `main/x86_64` would list 6,118 names by hand |
+| (c) Crawl the tree for directories | No setting | A tree has no listing; Alpine's CDN answers none |
+
+**Choice:** (a). **Applied in the spec:** R-APK-017.
+
+### Q-APK-42 · An index that does not parse answers `upstream_error`
+
+Status: **Decided by the development agent** on 2026-12-17 (package APK-4) — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `502 upstream_error` with the reader's reason, the stored copy served until it expires (chosen) | The upstream sent something broken; the code every format uses for that | No apk code to filter on |
+| (b) A code of apk's own | Filterable | One more code for the same failure class |
+
+**Choice:** (a). **Applied in the spec:** R-APK-015.
+
+### Q-APK-43 · The upstream catalogue reads the stored indexes
+
+Status: **Decided by the development agent** on 2026-12-17 (package APK-4) — selected from the options below; it stands until the owner objects.
+
+Context: the format contract asks every remote with package names for a catalogue (remote-curation.md R-CUR-007); the plan named none.
+An apk upstream has no search and no package documents.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Lookup and search over the rows of the stored indexes and those of `apk.mirror.directories`, hint `apkIndex`, no levels (chosen) | No request the upstream does not answer anyway; the words of a name find a package | Finds only what a client or the mirror made the remote read |
+| (b) Levels of directories, read on demand | Browsable | A tree lists no directories (Q-APK-41) |
+
+**Choice:** (a). **Applied in the spec:** R-APK-017.
+
+### Q-APK-44 · The connection test reads the probe's index within bounds of its own
+
+Status: **Decided by the development agent** on 2026-12-17 (package APK-4) — selected from the options below; it stands until the owner objects.
+
+Context: the test charges no work memory (R-REPO-024); a fill reads up to `MaxDocumentBytes` (64 MiB) and 256 MiB uncompressed.
+
+| Option | For | Against |
+|---|---|---|
+| (a) At most 16 MiB of the answer and 64 MiB uncompressed (chosen) | Alpine's `v3.25/community/x86_64/APKINDEX.tar.gz` is 2,513,441 bytes [V-live]; an administrator's test of a hostile address stays small | An upstream with a larger index fails the stage with `response_too_large` though its fills would pass |
+| (b) The fill's bounds | One bound | 64 MiB held and 256 MiB decompressed per test, outside the memory guard |
+
+**Choice:** (a). **Applied in the spec:** R-APK-017.
+
 ## What this does not cover
 
 ### H-4020 · On OpenWrt the token stands in a file
@@ -1400,3 +1571,29 @@ a remote's first fetch. apk asks once, ignores `Retry-After` and `apk add` fails
 status or a transport error (`HTTP 503: Service Unavailable` on 3.0.12, `temporary error (try again later)` on 2.14.13, `wget: exited
 with error 8` on OpenWrt) [V-docker]; the user learns neither the reason nor when to try again, and runs the command again. What makes it
 real: a pipeline that publishes a package and installs it in the next step, or a large package whose check takes longer than the wait.
+
+### H-4032 · After a change of the keys, a stored index they do not verify answers `502` until it expires
+
+Component: the remote's re-verification (R-APK-016, Q-APK-37). Subject: a remote whose administrator replaced `apk.upstreamKeys` with keys
+the stored index is not signed with, usually because the upstream moved to a new key. Live with APK-4. Until the index's period ends (600 s
+by default) the remote answers `502 apk_upstream_signature_invalid` for it, and its clients fail `apk update`. What makes it real: a key
+rotation of a private upstream followed at once by the change of the keys.
+
+### H-4033 · A key taken out of `apk.upstreamKeys` comes back with a restore
+
+Component: the revocation journal (repositories-and-proxy.md R-REPO-061). Subject: a remote whose administrator removed a compromised key.
+Live with APK-4. Debian's removed keys are a narrowing the journal replays after a restore (R-DEB-020); apk's are not, so a restore from a
+backup taken before the removal trusts the key again. What makes it real: a restore after a key compromise.
+
+### H-4034 · The creation form sends no keys to the test of an unsaved remote
+
+Component: the connection test of an unsaved section (R-APK-017, Q-API-601). Subject: a remote of another address than a preset's. Live
+with APK-4 until the creation flow of APK-8 sends the form's `apk` member as `settings`. The stage `signature` then fails with "the remote
+has no apk.upstreamKeys" though the form holds keys. What makes it real: an administrator who tests before saving and takes the failure for
+a wrong key.
+
+### H-4035 · The connection test reads an upstream's index outside the memory guard
+
+Component: the stage `signature` (R-APK-017, Q-APK-44). Subject: the replica that runs an administrator's test. Live with APK-4. The test
+holds up to 16 MiB of the answer and decompresses up to 64 MiB without a charge to the replica's memory guard. What makes it real: several
+tests at once against an address that answers the largest index the bounds allow.

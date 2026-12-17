@@ -16,6 +16,7 @@ in it, and it has no members, policies or service accounts.
 | npm | `npmjs` |
 | NuGet | `nuget-org` |
 | OCI | `docker-hub`, `quay`, `ghcr` (ghcr.io), `gitlab` |
+| Alpine | `alpine` |
 | Debian | `debian`, `debian-security`, `ubuntu`, `ubuntu-security`, `ubuntu-ports`, each with its archive keys |
 | Ansible Galaxy | `galaxy` |
 | Go | `golang`, its modules checked against sum.golang.org |
