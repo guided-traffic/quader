@@ -16251,6 +16251,40 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 </details>
 
+### Q-CONDA
+
+22 questions on [spec/formats/conda.md](spec/formats/conda.md).
+
+<details>
+<summary>Q-CONDA: 22 questions</summary>
+
+| ID | Question | Status | Choice | ADR |
+|---|---|---|---|---|
+| [Q-CONDA-1](spec/formats/conda.md#q-conda-1--a-format-of-its-own-at-apiconda-one-repository-is-one-channel) | A format of its own at `/api/conda/`; one repository is one channel | Decided by the development agent on 2026-12-17 | (a) The format `conda`; `<repo>` is one channel, its subdirs directly below | — |
+| [Q-CONDA-2](spec/formats/conda.md#q-conda-2--the-sharded-index-for-every-class-always-and-the-classic-index-beside-it) | The sharded index for every class, always, and the classic index beside it | Decided by the development agent on 2026-12-17 | (a) Shards in every class and the classic index beside it, no setting | — |
+| [Q-CONDA-3](spec/formats/conda.md#q-conda-3--no-current_repodatajson-bz2-jlap-channeldatajson-or-noticesjson) | No `current_repodata.json`, `.bz2`, `.jlap`, `channeldata.json` or `notices.json` | Decided by the development agent on 2026-12-17 | (a) `repodata.json` and `.zst` only; the rest `404` | — |
+| [Q-CONDA-4](spec/formats/conda.md#q-conda-4--a-file-is-uploaded-by-put-of-its-path) | A file is uploaded by `PUT` of its path | Decided by the development agent on 2026-12-17 | (a) `PUT <repo>/<subdir>/<file>` and `/files/` | — |
+| [Q-CONDA-5](spec/formats/conda.md#q-conda-5--quader-reads-infoindexjson-run_exportsjson-and-aboutjson-and-checks-the-path-against-them) | Quader reads `info/index.json`, `run_exports.json` and `about.json`, and checks the path against them | Decided by the development agent on 2026-12-17 | (a) The three files of `info/`, the path checked against `index.json` | — |
+| [Q-CONDA-6](spec/formats/conda.md#q-conda-6--a-file-once-the-same-bytes-again-answer-200) | A file once; the same bytes again answer `200` | Decided by the development agent on 2026-12-17 | (a) A path holds one file; the same bytes `200`, other bytes `409` | — |
+| [Q-CONDA-7](spec/formats/conda.md#q-conda-7--a-locals-indexes-are-rendered-from-rows-at-the-request-a-shard-is-written-at-the-commit) | A local's indexes are rendered from rows at the request; a shard is written at the commit | Decided by the development agent on 2026-12-17 | (a) The shard of a name written in the commit's transaction and kept seven days; the shard index and the classic index rendered per request under the revision | — |
+| [Q-CONDA-8](spec/formats/conda.md#q-conda-8--a-remote-passes-its-upstreams-shards-unchanged-and-rewrites-only-the-bases) | A remote passes its upstream's shards unchanged and rewrites only the bases | Decided by the development agent on 2026-12-17 | (a) The upstream's shard index with `base_url` and `shards_base_url` set to `""`, its shards as they came, each checked against its name | — |
+| [Q-CONDA-9](spec/formats/conda.md#q-conda-9--a-remote-fetches-the-classic-index-as-zst-and-serves-both-forms-by-streaming) | A remote fetches the classic index as `.zst` and serves both forms by streaming | Decided by the development agent on 2026-12-17 | (a) Fetch `.zst`, store it, decompress while sending `repodata.json` | — |
+| [Q-CONDA-10](spec/formats/conda.md#q-conda-10--a-remote-holds-a-file-to-its-record-a-file-no-record-names-is-stored-unverified) | A remote holds a file to its record; a file no record names is stored unverified | Decided by the development agent on 2026-12-17 | (a) The record's `sha256` and size from the name's shard (or the classic index); an unlisted file stored and marked | — |
+| [Q-CONDA-11](spec/formats/conda.md#q-conda-11--delivery-rules-filter-the-shard-index-by-name-and-refetch-only-the-names-a-version-rule-names) | Delivery rules filter the shard index by name and refetch only the names a version rule names | Decided by the development agent on 2026-12-17 | (a) Names refused whole dropped from the index, the shards of names with a version-level rule filtered and re-hashed, the classic index built | — |
+| [Q-CONDA-12](spec/formats/conda.md#q-conda-12--an-index-is-fresh-for-1200-s-and-an-absence-is-remembered-600-s) | An index is fresh for 1,200 s and an absence is remembered 600 s | Decided by the development agent on 2026-12-17 | (a) `1200` and `600` | — |
+| [Q-CONDA-13](spec/formats/conda.md#q-conda-13--the-presets-are-conda-forge-and-bioconda-anacondas-channels-are-none) | The presets are conda-forge and bioconda; Anaconda's channels are none | Decided by the development agent on 2026-12-17 | (a) conda-forge (default) and bioconda; Anaconda's channels no preset, their URL accepted with a hint that names the terms | — |
+| [Q-CONDA-14](spec/formats/conda.md#q-conda-14--a-virtual-takes-each-name-whole-from-the-first-member-that-has-it) | A virtual takes each name whole from the first member that has it | Decided by the development agent on 2026-12-17 | (a) The name from the first member that has it in the subdir or in `noarch`, after claims | — |
+| [Q-CONDA-15](spec/formats/conda.md#q-conda-15--the-classic-index-of-a-virtual-and-of-a-filtered-remote-is-built-by-a-job) | The classic index of a virtual and of a filtered remote is built by a job | Decided by the development agent on 2026-12-17 | (a) Built by a coalesced job when asked after a change, the old build served meanwhile | — |
+| [Q-CONDA-16](spec/formats/conda.md#q-conda-16--credentials-in-headers-only-condas-t-is-no-route) | Credentials in headers only; conda's `/t/<token>/` is no route | Decided by the development agent on 2026-12-17 | (a) Basic and Bearer (R-AUTH-001); `.netrc` and pixi's store in the setup; `/t/` no route | — |
+| [Q-CONDA-17](spec/formats/conda.md#q-conda-17--the-setup-points-channel_alias-at-the-project-upstream) | The setup points `channel_alias` at the project `upstream` | Decided by the development agent on 2026-12-17 | (a) The repository's URL in `channels`; `channel_alias` the project `upstream`; mamba's `mirrored_channels` of conda-forge to its preset repository; pixi's `[mirrors]` | — |
+| [Q-CONDA-18](spec/formats/conda.md#q-conda-18--a-repository-key-that-conda-reads-as-a-subdir-is-refused) | A repository key that conda reads as a subdir is refused | Decided by the development agent on 2026-12-17 | (a) The descriptor names keys the format refuses (`RefusedKeys`); a Conda repository's key is none of conda's 19 subdirs | — |
+| [Q-CONDA-19](spec/formats/conda.md#q-conda-19--no-advisories-the-runtime-python) | No advisories; the runtime Python | Decided by the development agent on 2026-12-17 | (a) No vulnerability adapter; the runtime `python` from `depends` | — |
+| [Q-CONDA-20](spec/formats/conda.md#q-conda-20--the-format-declares-no-signature-in-this-phase) | The format declares no signature in this phase | Decided by the development agent on 2026-12-17 | (a) None; an upstream's `attestations_sha256` passes through; no `.sigs` served | — |
+| [Q-CONDA-21](spec/formats/conda.md#q-conda-21--one-e2e-set-of-five-cases-on-one-image-of-conda-mamba-and-pixi) | One e2e set of five cases on one image of conda, mamba and pixi | Decided by the development agent on 2026-12-17 | (a) Miniforge's image with pixi's binary added; conda with shards, conda without, mamba, pixi, the `401` | — |
+| [Q-CONDA-22](spec/formats/conda.md#q-conda-22--the-malware-scanner-opens-a-zips-zstd-members) | The malware scanner opens a zip's zstd members | Decided by the development agent on 2026-12-17 | (a) A zip that holds a member with zstd's magic: each such member's stream is a part, and the zip is handed whole as before | — |
+
+</details>
+
 ### Q-CUR
 
 154 questions on [spec/remote-curation.md](spec/remote-curation.md).

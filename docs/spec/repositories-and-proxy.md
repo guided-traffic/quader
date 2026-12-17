@@ -3074,6 +3074,8 @@ Priority: **MVP** · Covers: RMT-004
 | `rpm` | `opensuse` | openSUSE | `https://download.opensuse.org/` | `downloadcontentcdn.opensuse.org`, no credential (metadata files redirect there; keys; probe `tumbleweed/repo/oss/repodata/repomd.xml`) | |
 | `apk` | `alpine` | Alpine Linux | `https://cdn.alpinelinux.org/` | none (carries Alpine's 18 index keys as `apk.upstreamKeys`, [formats/alpine.md](formats/alpine.md) R-APK-017; not built, package APK-4 of [apk-plan.md](../projektplan/plans/apk-plan.md)) | yes |
 | `apk` | `openwrt` | OpenWrt | `https://downloads.openwrt.org/` | none (carries OpenWrt's keys `openwrt-25.12.pem` and `openwrt-snapshots.pem` as `apk.upstreamKeys`, its probe its own; not built, APK-9) | |
+| `conda` | `conda-forge` | conda-forge | `https://conda.anaconda.org/conda-forge/` | none: the host serves the package files itself ([formats/conda.md](formats/conda.md) R-CONDA-016) | yes |
+| `conda` | `bioconda` | bioconda | `https://conda.anaconda.org/bioconda/` | none | |
 
 Which registries are presets is [Q-REPO-321](#q-repo-321--which-registries-are-presets). Verified on 2026-11-12 with one request
 each from a workstation, by the planning agent and again before the presets were built: the four OCI registries answer `GET /v2/`

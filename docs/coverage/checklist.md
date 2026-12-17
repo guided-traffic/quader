@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,239 catalog features on 60 pages: 954 specified, 1,285 open. 1,802 spec requirements:
-1,019 cover catalog features, 783 cover none (`quader-only`, [listed at the
+**Totals.** 2,239 catalog features on 60 pages: 969 specified, 1,270 open. 1,827 spec requirements:
+1,041 cover catalog features, 786 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -65,7 +65,7 @@ end](#requirements-that-cover-no-catalog-feature)).
 | [CocoaPods package format](#cocoapods-package-format-pkg-pods) | `PKG-PODS` | 15 | – | 0 | 15 |
 | [PHP Composer format](#php-composer-format-pkg-composer) | `PKG-COMPOSER` | 11 | – | 0 | 11 |
 | [Conan (C/C++) format](#conan-cc-format-pkg-conan) | `PKG-CONAN` | 14 | – | 0 | 14 |
-| [Conda package format](#conda-package-format-pkg-conda) | `PKG-CONDA` | 15 | – | 0 | 15 |
+| [Conda package format](#conda-package-format-pkg-conda) | `PKG-CONDA` | 15 | – | 15 | 0 |
 | [CRAN package format](#cran-package-format-pkg-cran) | `PKG-CRAN` | 16 | – | 0 | 16 |
 | [Debian package format](#debian-package-format-pkg-deb) | `PKG-DEB` | 28 | – | 23 | 5 |
 | [Git LFS format](#git-lfs-format-pkg-lfs) | `PKG-LFS` | 9 | – | 0 | 9 |
@@ -2354,25 +2354,25 @@ Catalog page: [formats/conan.md](../features/formats/conan.md) · specified by p
 
 ## Conda package format (PKG-CONDA)
 
-Catalog page: [formats/conda.md](../features/formats/conda.md) · specified by priority: P2 0 of 15
+Catalog page: [formats/conda.md](../features/formats/conda.md) · specified by priority: P2 15 of 15
 
 | ID | Feature | Priority | Status | Covered by |
 |---|---|---|---|---|
-| PKG-CONDA-001 | Conda repositories in all three repository classes | P2 | open | – |
-| PKG-CONDA-002 | Channel URL, platform subdirectories and sub-channels | P2 | open | – |
-| PKG-CONDA-003 | Client authentication | P2 | open | – |
-| PKG-CONDA-004 | Deploy a package to its subdirectory path | P2 | open | – |
-| PKG-CONDA-005 | Automatic index calculation | P2 | open | – |
-| PKG-CONDA-006 | Recalculate conda metadata | P2 | open | – |
-| PKG-CONDA-007 | Index calculation worker pool | P2 | open | – |
-| PKG-CONDA-008 | Channel index documents | P2 | open | – |
-| PKG-CONDA-009 | Sharded channel index (CEP 16) | P2 | open | – |
-| PKG-CONDA-010 | Package information and metadata search | P2 | open | – |
-| PKG-CONDA-011 | Proxying an upstream channel | P2 | open | – |
-| PKG-CONDA-012 | Aggregated channel index | P2 | open | – |
-| PKG-CONDA-013 | conda client configuration | P2 | open | – |
-| PKG-CONDA-014 | Client setup instructions in the UI | P2 | open | – |
-| PKG-CONDA-015 | Channel endpoints | P2 | open | – |
+| PKG-CONDA-001 | Conda repositories in all three repository classes | P2 | specified | [R-CONDA-001](../spec/formats/conda.md) |
+| PKG-CONDA-002 | Channel URL, platform subdirectories and sub-channels | P2 | specified | [R-CONDA-002](../spec/formats/conda.md) |
+| PKG-CONDA-003 | Client authentication | P2 | specified | [R-CONDA-020](../spec/formats/conda.md) |
+| PKG-CONDA-004 | Deploy a package to its subdirectory path | P2 | specified | [R-CONDA-003](../spec/formats/conda.md), [R-CONDA-004](../spec/formats/conda.md), [R-CONDA-008](../spec/formats/conda.md), [R-CONDA-009](../spec/formats/conda.md), [R-CONDA-011](../spec/formats/conda.md), [R-CONDA-019](../spec/formats/conda.md) |
+| PKG-CONDA-005 | Automatic index calculation | P2 | specified | [R-CONDA-010](../spec/formats/conda.md) |
+| PKG-CONDA-006 | Recalculate conda metadata | P2 | specified | [R-CONDA-010](../spec/formats/conda.md), [R-CONDA-018](../spec/formats/conda.md) |
+| PKG-CONDA-007 | Index calculation worker pool | P2 | specified | [R-CONDA-010](../spec/formats/conda.md), [R-CONDA-018](../spec/formats/conda.md) |
+| PKG-CONDA-008 | Channel index documents | P2 | specified | [R-CONDA-007](../spec/formats/conda.md), [R-CONDA-010](../spec/formats/conda.md) |
+| PKG-CONDA-009 | Sharded channel index (CEP 16) | P2 | specified | [R-CONDA-006](../spec/formats/conda.md), [R-CONDA-010](../spec/formats/conda.md) |
+| PKG-CONDA-010 | Package information and metadata search | P2 | specified | [R-CONDA-004](../spec/formats/conda.md), [R-CONDA-005](../spec/formats/conda.md), [R-CONDA-022](../spec/formats/conda.md) |
+| PKG-CONDA-011 | Proxying an upstream channel | P2 | specified | [R-CONDA-012](../spec/formats/conda.md), [R-CONDA-013](../spec/formats/conda.md), [R-CONDA-014](../spec/formats/conda.md), [R-CONDA-015](../spec/formats/conda.md), [R-CONDA-016](../spec/formats/conda.md) |
+| PKG-CONDA-012 | Aggregated channel index | P2 | specified | [R-CONDA-017](../spec/formats/conda.md), [R-CONDA-018](../spec/formats/conda.md), [R-CONDA-019](../spec/formats/conda.md) |
+| PKG-CONDA-013 | conda client configuration | P2 | specified | [R-CONDA-021](../spec/formats/conda.md) |
+| PKG-CONDA-014 | Client setup instructions in the UI | P2 | specified | [R-CONDA-021](../spec/formats/conda.md), [R-CONDA-022](../spec/formats/conda.md) |
+| PKG-CONDA-015 | Channel endpoints | P2 | specified | [R-CONDA-002](../spec/formats/conda.md), [R-CONDA-007](../spec/formats/conda.md), [R-CONDA-013](../spec/formats/conda.md) |
 
 ## CRAN package format (PKG-CRAN)
 
@@ -2969,7 +2969,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>783 requirements</summary>
+<summary>786 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3383,6 +3383,9 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-CLAMAV-007 | The package view | P1 | [formats/clamav.md](../spec/formats/clamav.md) |
 | R-CLAMAV-008 | What the format leaves out | P1 | [formats/clamav.md](../spec/formats/clamav.md) |
 | R-CLAMAV-009 | The tests and what they cost | P1 | [formats/clamav.md](../spec/formats/clamav.md) |
+| R-CONDA-023 | Advisories, the runtime, dependencies, cleanup, quotas and malware | P2 | [formats/conda.md](../spec/formats/conda.md) |
+| R-CONDA-024 | Signatures and the Bastion | P2 | [formats/conda.md](../spec/formats/conda.md) |
+| R-CONDA-025 | Test suites and their cost | P2 | [formats/conda.md](../spec/formats/conda.md) |
 | R-DEB-004 | Permissions per operation | P2 | [formats/debian.md](../spec/formats/debian.md) |
 | R-DEB-005 | Errors and response headers | P2 | [formats/debian.md](../spec/formats/debian.md) |
 | R-DEB-024 | Mirror settings of a Debian remote | P2 | [formats/debian.md](../spec/formats/debian.md) |
