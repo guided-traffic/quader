@@ -31,7 +31,7 @@ flowchart LR
 | [errors.go](../../internal/formats/apk/errors.go) | Problem details with the codes `apk_not_found`, `apk_name_mismatch`, `apk_arch_mismatch`, `apk_package_exists` (Q-APK-14) |
 | [apktest](../../internal/formats/apk/apktest/package.go) | `Build`: a deterministic v2 package of about 575 bytes for the tests of the format and of the integration tier, written as abuild writes one (the directories before their files, each file's SHA-1 in a PAX record), so apk 3.0.12 and 2.14.13 install it (`TestR_APK_026_ABuiltPackageHoldsItsDirectories`) |
 
-The table `apk_packages` ([00296_apk.sql](../../internal/meta/postgres/migrations/00296_apk.sql)) holds one row per stored `.apk`, keyed
+The table `apk_packages` ([00297_apk.sql](../../internal/meta/postgres/migrations/00297_apk.sql)) holds one row per stored `.apk`, keyed
 by its item and removed with it (Q-APK-25); a trashed item's row is kept with `state = 'trashed'` and comes back with the restore. A
 `noarch` package is stored in each architecture directory it is uploaded to, with the directory's architecture in `arch` and its own in
 `package_arch`.
