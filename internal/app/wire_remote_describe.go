@@ -7,6 +7,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/blob"
 	ansibledata "github.com/guided-traffic/quader/internal/formatdata/ansible"
+	condadata "github.com/guided-traffic/quader/internal/formatdata/conda"
 	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
 	gomoddata "github.com/guided-traffic/quader/internal/formatdata/go"
 	helmdata "github.com/guided-traffic/quader/internal/formatdata/helm"
@@ -181,6 +182,15 @@ func pypiBlobs(s *blob.Store) pypidata.BlobReader {
 // chartBlobs is the blob reader of the Helm data port: a stored chart archive the job helm-describe reads its README and values from,
 // verified against the digest (formats/helm.md R-HELM-021, Q-HELM-42).
 func chartBlobs(s *blob.Store) helmdata.BlobOpener {
+	if s == nil {
+		return nil
+	}
+	return npmBlobReader{s}
+}
+
+// condaBlobs is the blob reader of the Conda data port: a remote's stored index the shadowing check reads, verified against the digest
+// (formats/conda.md R-CONDA-016).
+func condaBlobs(s *blob.Store) condadata.BlobReader {
 	if s == nil {
 		return nil
 	}

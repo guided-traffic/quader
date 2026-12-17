@@ -153,6 +153,11 @@ const PROPER_NAMES: Readonly<Record<string, string>> = {
   google: 'Google Maven',
   'gradle-plugins': 'Gradle Plugin Portal',
   alpine: 'Alpine Linux',
+  'conda-forge': 'conda-forge',
+  bioconda: 'bioconda',
+  'anaconda-main': 'Anaconda main',
+  'anaconda-r': 'Anaconda R',
+  'anaconda-msys2': 'Anaconda MSYS2',
 };
 
 /**

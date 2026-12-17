@@ -1274,6 +1274,9 @@ catalog.NamespaceRule: method Prefix(string) (string, bool)
 catalog.PatternSubject: type string
 catalog.PresetHost: field Pattern string
 catalog.PresetHost: field SendCredentials bool
+catalog.PresetTerms: field Note string
+catalog.PresetTerms: field URL string
+catalog.PresetTerms: field Version string
 catalog.ProbeAnswer: field Address string
 catalog.ProbeAnswer: field Body []byte
 catalog.ProbeAnswer: field ContentType string
@@ -1310,6 +1313,7 @@ catalog.UpstreamPreset: field ExtraHosts []PresetHost
 catalog.UpstreamPreset: field ID string
 catalog.UpstreamPreset: field ProbePath string
 catalog.UpstreamPreset: field Settings json.RawMessage
+catalog.UpstreamPreset: field Terms *PresetTerms
 catalog.UpstreamPreset: field URL string
 catalog.VersionCanon: method Canonical(string) (string, bool)
 catalog.VersionOrder: method Compare(string, string) int
@@ -1351,6 +1355,7 @@ catalog.ShapeProblem: value ErrorShape = "problem"
 catalog.ShapeText: value ErrorShape = "text"
 catalog.SubjectName: value PatternSubject = "name"
 catalog.SubjectPath: value PatternSubject = "path"
+catalog.TermsNoteAnaconda: value = "anaconda"
 catalog.Virtual: value Class = "virtual"
 catalog.WellKnownPrefix: value = "/.well-known/"
 advisory.Advisory: field Affected []Affected

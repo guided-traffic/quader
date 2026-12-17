@@ -65,7 +65,7 @@ func (f *Format) handleShard(ctx context.Context, rq *formats.Request, w http.Re
 	if !ok || cp.kind != kindShard {
 		return notFound(rq.Path.Path)
 	}
-	all, err := readAccess(ctx, rq, cp.path())
+	all, _, err := readAccess(ctx, rq, cp.path())
 	if err != nil {
 		return err
 	}

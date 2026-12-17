@@ -107,6 +107,8 @@ func properNames() map[string]string {
 		"huggingface-gguf": "Hugging Face GGUF", "pypi": "PyPI",
 		"prometheus-community": "Prometheus Community", "jetstack": "Jetstack (cert-manager)", "argo": "Argo", "grafana": "Grafana",
 		"maven-central": "Maven Central", "google": "Google Maven", "gradle-plugins": "Gradle Plugin Portal", "alpine": "Alpine Linux",
+		"conda-forge": "conda-forge", "bioconda": "bioconda", "anaconda-main": "Anaconda main", "anaconda-r": "Anaconda R",
+		"anaconda-msys2": "Anaconda MSYS2",
 	}
 }
 

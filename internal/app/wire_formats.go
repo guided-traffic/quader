@@ -533,9 +533,10 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	if err != nil {
 		return nil, nil, fmt.Errorf("formats: apk data port: %w", err)
 	}
-	// An uploaded package file is recorded as package.published in its transaction (formats/conda.md R-CONDA-008).
+	// An uploaded package file is recorded as package.published in its transaction (formats/conda.md R-CONDA-008); the shadowing check
+	// reads a remote's stored indexes (R-CONDA-016).
 	conda, err := condadata.New(condadata.Options{
-		DB: db, Recorder: rec, Source: caller.SourceFrom,
+		DB: db, Recorder: rec, Source: caller.SourceFrom, Blobs: condaBlobs(blobs),
 		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
 	})
 	if err != nil {

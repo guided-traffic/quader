@@ -18,22 +18,23 @@ type nameFilter func(name string) bool
 // shard (R-CONDA-010, R-AUTHZ-016). all is true for a caller who reads every package of the repository, so the indexes need no filter
 // and are kept in the rendition cache (R-ARCH-012). A caller who reads no package of it gets the refusal the read of the path gets (the
 // challenge for the anonymous caller, 404 for another); a caller whose read depends on the package passes, and the filter decides the
-// names. The read check of the path alone would refuse the second kind of caller, whose grant names packages and no document.
-func readAccess(ctx context.Context, rq *formats.Request, path string) (all bool, err error) {
-	scope, err := rq.Host.Resolver().ReadScope(ctx, rq, []qname.Repo{rq.Repo.Name})
+// names. The read check of the path alone would refuse the second kind of caller, whose grant names packages and no document. scope is
+// the caller's read scope, which a remote's filter asks by name (remoteFilter).
+func readAccess(ctx context.Context, rq *formats.Request, path string) (all bool, scope formats.ReadScope, err error) {
+	scope, err = rq.Host.Resolver().ReadScope(ctx, rq, []qname.Repo{rq.Repo.Name})
 	if err != nil {
-		return false, err
+		return false, nil, err
 	}
 	switch scope.Shape(rq.Repo.Name) {
 	case formats.ReadAll:
-		return true, nil
+		return true, scope, nil
 	case formats.ReadRows:
-		return false, nil
+		return false, scope, nil
 	}
 	if err := rq.Host.Authorize(ctx, rq, formats.Target{Path: path, Actions: []formats.Action{formats.ActionRead}}); err != nil {
-		return false, err
+		return false, nil, err
 	}
-	return false, notFound(path)
+	return false, nil, notFound(path)
 }
 
 // callerFilter is the filter of a caller whose read depends on the package (Q-CONDA-37): a name passes when the subdir holds a live file
@@ -61,4 +62,17 @@ func callerFilter(ctx context.Context, rq *formats.Request, st Store, subdir str
 		}
 	}
 	return func(name string) bool { return allowed[name] }, nil
+}
+
+// remoteFilter decides a caller's read of a remote's index or shard (R-CONDA-015, Q-CONDA-47): nil for a caller who reads every package
+// of the repository, the refusal of the path for one who reads none, and for a caller whose read depends on the package the filter that
+// asks the read scope for each name. A remote lists its upstream's files, not the files it holds, so the name decides, as the grant
+// does: a Conda repository refuses a path pattern that restricts (Q-AUTHZ-343), and its grants narrow by name.
+func remoteFilter(ctx context.Context, rq *formats.Request, path string) (nameFilter, error) {
+	all, scope, err := readAccess(ctx, rq, path)
+	if err != nil || all {
+		return nil, err
+	}
+	repo := rq.Repo.Name
+	return func(name string) bool { return scope.MayRead(repo, name, "") }, nil
 }

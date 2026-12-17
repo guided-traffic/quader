@@ -83,6 +83,7 @@ func remoteFacts(d *formats.Descriptor) {
 	// The upstream catalogue: the search over the names of the indexes, the lookup by exact name, no levels (R-CONDA-016); catalogue.go.
 	d.Catalogue = formats.CatalogueDeclaration{Lookup: true, Search: true, NoLevels: noLevels}
 	d.VersionCanon = versionCanon{} // the version as written, ordered by conda's VersionOrder (R-CONDA-003)
+	d.UpstreamPresets = upstreamPresets()
 }
 
 // versionCanon is the format's version canon (remote-curation.md R-CUR-006): a version is compared as written (CEP-26 allows no capital

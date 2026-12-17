@@ -354,6 +354,43 @@ func (q *Queries) CondaRecord(ctx context.Context, arg CondaRecordParams) ([]Con
 	return items, nil
 }
 
+const condaRemoteIndexes = `-- name: CondaRemoteIndexes :many
+SELECT e.path, e.blob_sha256, b.size
+  FROM remote_cache_entries e
+  JOIN blobs b ON b.sha256 = e.blob_sha256
+ WHERE e.repo_id = $1::bigint AND e.variant = '' AND e.kind = 'metadata' AND e.upstream_gone_at IS NULL
+   AND (right(e.path, 28) = '/repodata_shards.msgpack.zst' OR right(e.path, 18) = '/repodata.json.zst' OR right(e.path, 14) = '/repodata.json')
+ ORDER BY e.path
+`
+
+type CondaRemoteIndexesRow struct {
+	Path       string
+	BlobSha256 []byte
+	Size       int64
+}
+
+// The indexes a remote stores, by path: each subdir's shard index and classic index, its blob and its size (R-CONDA-016, the shadowing
+// check). A document the upstream deleted is left out; an absence is no row of this table.
+func (q *Queries) CondaRemoteIndexes(ctx context.Context, repoID int64) ([]CondaRemoteIndexesRow, error) {
+	rows, err := q.db.Query(ctx, condaRemoteIndexes, repoID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CondaRemoteIndexesRow{}
+	for rows.Next() {
+		var i CondaRemoteIndexesRow
+		if err := rows.Scan(&i.Path, &i.BlobSha256, &i.Size); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const condaRemoveRecords = `-- name: CondaRemoveRecords :exec
 DELETE FROM conda_records WHERE repo_id = $1::bigint AND item_id = ANY($2::bigint[])
 `

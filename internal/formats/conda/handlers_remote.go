@@ -1,7 +1,9 @@
 package conda
 
 import (
+	"cmp"
 	"context"
+	"crypto/sha256"
 	"encoding/hex"
 	"io"
 	"net/http"
@@ -9,24 +11,13 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/conda/repodata"
 )
 
 // The answers of a remote repository (R-CONDA-012 to R-CONDA-014): the upstream's documents as the engine keeps them (fresh 1,200 s,
 // revalidated by their ETag, an absence remembered 600 s, a stored copy served while the upstream fails), its shards and package files
 // as items fetched once. The headers are a local's (R-CONDA-006, R-CONDA-007): an index revalidated on every use, a shard and a file
 // immutable.
-
-// remoteRead decides a caller's read of a remote's document or shard: a caller who reads every package of the repository is served; one
-// whose read depends on the package gets 404 until the remote's indexes are filtered for it (R-CONDA-015, H-4104), and one who reads
-// nothing the refusal of the path.
-func remoteRead(ctx context.Context, rq *formats.Request, path string) error {
-	all, err := readAccess(ctx, rq, path)
-	if err != nil || all {
-		return err
-	}
-	return errs.NotFoundBecause("a remote Conda repository serves its indexes and shards to a caller who may read every package of it " +
-		"(formats/conda.md H-4104)")
-}
 
 // absent is the 404 of a document the upstream does not have, with the engine's Cache-Status.
 func absent(path string, doc *formats.RemoteDocument) error {
@@ -47,13 +38,15 @@ func docETag(digest [32]byte, form string) string {
 
 // handleRemoteShardIndex is GET and HEAD of `<subdir>/repodata_shards.msgpack.zst` of a remote (R-CONDA-012): the stored upstream index
 // with its bases rewritten to "" (Q-CONDA-8), kept in the rendition cache under the stored document's digest, so a revalidation costs the
-// engine's lookup alone. An upstream without one is 404, which every client takes as a subdir without shards (R-CONDA-013).
+// engine's lookup alone. An upstream without one is 404, which every client takes as a subdir without shards (R-CONDA-013). A caller whose
+// read depends on the package gets that rendition without the names it may not read, rendered for it and kept for no one (R-CONDA-015).
 func (f *Format) handleRemoteShardIndex(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	cp, ok := parsePath(rq.Path.Path)
 	if !ok {
 		return notFound(rq.Path.Path)
 	}
-	if err := remoteRead(ctx, rq, cp.path()); err != nil {
+	filter, err := remoteFilter(ctx, rq, cp.path())
+	if err != nil {
 		return err
 	}
 	doc, err := rq.Host.Remote().Metadata(ctx, rq, formats.Path{Path: cp.path()}, "")
@@ -70,7 +63,7 @@ func (f *Format) handleRemoteShardIndex(ctx context.Context, rq *formats.Request
 		RenderVersion: RenderVersion,
 	}
 	etag := keyETag(key, nil)
-	if ifNoneMatch(rq.Header.Get("If-None-Match"), etag) {
+	if filter == nil && ifNoneMatch(rq.Header.Get("If-None-Match"), etag) {
 		return notModified(w, etag, doc.FetchedAt)
 	}
 	body, ok := rq.Host.Renditions().Get(key)
@@ -91,7 +84,31 @@ func (f *Format) handleRemoteShardIndex(ctx context.Context, rq *formats.Request
 		}
 		rq.Host.Renditions().Put(key, body)
 	}
+	if filter != nil {
+		if body, err = filterIndex(body, filter); err != nil {
+			return err
+		}
+		sum := sha256.Sum256(body)
+		if etag = keyETag(key, sum[:]); ifNoneMatch(rq.Header.Get("If-None-Match"), etag) {
+			return notModified(w, etag, doc.FetchedAt)
+		}
+	}
 	return writeIndex(w, rq.Method, mediaShardIndex, body, etag, doc.FetchedAt)
+}
+
+// filterIndex is a remote's shard index as a caller whose read depends on the package gets it (R-CONDA-015, Q-CONDA-47): the names the
+// filter lets pass, each with the hash the index the remote serves names, so every shard the caller asks for is that index's.
+func filterIndex(body []byte, filter nameFilter) ([]byte, error) {
+	ix, err := repodata.ReadShardIndex(body, shardLimits())
+	if err != nil {
+		return nil, invalidUpstream("shard index", err)
+	}
+	for name := range ix.Shards {
+		if !filter(name) {
+			delete(ix.Shards, name)
+		}
+	}
+	return repodata.WriteShardIndex(ix)
 }
 
 // handleRemoteRepodata is GET and HEAD of `<subdir>/repodata.json` and `.json.zst` of a remote (R-CONDA-013, Q-CONDA-9): the upstream's
@@ -102,7 +119,8 @@ func (f *Format) handleRemoteRepodata(ctx context.Context, rq *formats.Request, 
 	if !ok {
 		return notFound(rq.Path.Path)
 	}
-	if err := remoteRead(ctx, rq, cp.path()); err != nil {
+	filter, err := remoteFilter(ctx, rq, cp.path())
+	if err != nil {
 		return err
 	}
 	wantZst := cp.kind == kindRepodataZst
@@ -116,18 +134,23 @@ func (f *Format) handleRemoteRepodata(ctx context.Context, rq *formats.Request, 
 	cacheStatus(w, doc)
 	set := formats.Delivery(rq)
 	inflate := storedZst && !wantZst
+	keep := classicKeep(set, filter)
 	form := ""
 	switch {
-	case set != nil && wantZst:
+	case keep != nil && wantZst:
 		form = "-zst" + set.Fingerprint()
-	case set != nil:
+	case keep != nil:
 		form = "-json" + set.Fingerprint()
 	case inflate:
 		form = "-json"
 	}
 	etag := docETag(doc.Digest, form)
-	if ifNoneMatch(rq.Header.Get("If-None-Match"), etag) {
+	// A caller whose read depends on the package gets an index filtered for it, which no validator names (H-4044).
+	if filter == nil && ifNoneMatch(rq.Header.Get("If-None-Match"), etag) {
 		return notModified(w, etag, doc.FetchedAt)
+	}
+	if filter != nil {
+		etag = ""
 	}
 	indexHeaders(w, etag, doc.FetchedAt)
 	media := mediaRepodata
@@ -136,16 +159,16 @@ func (f *Format) handleRemoteRepodata(ctx context.Context, rq *formats.Request, 
 	}
 	h := w.Header()
 	h.Set("Content-Type", media)
-	if !inflate && set == nil {
+	if !inflate && keep == nil {
 		h.Set("Content-Length", strconv.FormatInt(doc.Size, 10))
 	}
 	if rq.Method == http.MethodHead {
 		w.WriteHeader(http.StatusOK)
 		return nil
 	}
-	if set != nil {
+	if keep != nil {
 		w.WriteHeader(http.StatusOK)
-		return writeDeliveredClassic(ctx, w, cp.subdir, doc, storedZst, wantZst, set)
+		return writeFilteredClassic(ctx, w, cp.subdir, doc, storedZst, wantZst, keep)
 	}
 	rc, err := openDoc(ctx, doc, inflate)
 	if err != nil {
@@ -166,10 +189,17 @@ func (f *Format) handleRemoteShard(ctx context.Context, rq *formats.Request, w h
 	if !ok || cp.kind != kindShard {
 		return notFound(rq.Path.Path)
 	}
-	if err := remoteRead(ctx, rq, cp.path()); err != nil {
+	filter, err := remoteFilter(ctx, rq, cp.path())
+	if err != nil {
 		return err
 	}
-	if set := formats.Delivery(rq); set != nil {
+	set := formats.Delivery(rq)
+	if filter != nil {
+		if ok, err := f.shardReadable(ctx, rq, cp, set, filter); err != nil || !ok {
+			return cmp.Or(err, notFound("shard "+cp.path()))
+		}
+	}
+	if set != nil {
 		if handled, err := f.deliveredShard(ctx, rq, w, cp, set); handled || err != nil {
 			return err
 		}

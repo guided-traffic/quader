@@ -6,12 +6,16 @@ import (
 	"bytes"
 	"encoding/hex"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/auth/scope"
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/conda"
 	"github.com/guided-traffic/quader/internal/formats/conda/condatest"
 	"github.com/guided-traffic/quader/internal/formats/conda/repodata"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
@@ -93,7 +97,8 @@ func classicFiles(t *testing.T, a testenv.Answer) []string {
 // Integration, area condaremote: one installation, four remotes over the stub (a channel with shards and its bases on a CDN host, one
 // without shards, one without a .zst, the first again under delivery rules), eleven packages of 600 to 900 bytes (R-CONDA-012 to
 // R-CONDA-015). The stub's counts show each document and shard asked once, a revalidation with the stored ETag, and nothing asked for a
-// refused file; the items show what a refusal leaves unstored.
+// refused file; the items show what a refusal leaves unstored. A caller who may read one name gets that name's indexes and shards only
+// (R-CONDA-015), and the shadowing check reads the stored indexes without asking the upstream (R-CONDA-016).
 func TestR_CONDA_012_ARemoteServesAnUpstreamChannel(t *testing.T) {
 	e := newEnv(t)
 	e.stub.SetChannel("main", condastub.Options{
@@ -108,6 +113,7 @@ func TestR_CONDA_012_ARemoteServesAnUpstreamChannel(t *testing.T) {
 	e.repo("conda-rules", "main", nil)
 	e.st.DeliveryRule("conda-rules", testenv.VersionRule(hello10.Name, hello10.Version, "block"))
 	e.st.DeliveryRule("conda-rules", testenv.PackageRule(tool.Name, "block"))
+	narrow := e.narrowed("conda-remote", hello10.Name)
 	e.start()
 	up := e.stub.Channel("main")
 
@@ -314,6 +320,67 @@ func TestR_CONDA_012_ARemoteServesAnUpstreamChannel(t *testing.T) {
 			t.Errorf("the refused file asked the upstream %d times", n)
 		}
 	})
+
+	t.Run("R-CONDA-015 a caller who may read one name gets that name's indexes and shards and no other", func(t *testing.T) {
+		e := e.at(t)
+		as := func(p string) testenv.Answer {
+			return e.st.Do(e.r, http.MethodGet, "/api/conda/"+project+"/conda-remote/"+p, narrow, nil)
+		}
+		// The caller cannot make the remote fetch what it lists for every name (R-AUTHZ-008, H-4111): the administrator's reads store
+		// the indexes and the shard first, as a client that reads the whole channel does.
+		for _, p := range []string{"noarch/repodata_shards.msgpack.zst", "noarch/repodata.json", up.ShardPath("noarch", hello10.Name)} {
+			if a := e.get("conda-remote", p); a.Status != http.StatusOK {
+				t.Fatalf("the administrator's %s: %d", p, a.Status)
+			}
+		}
+		ix := shardIndex(t, as("noarch/repodata_shards.msgpack.zst"))
+		if names := slices.Sorted(maps.Keys(ix.Shards)); !slices.Equal(names, []string{hello10.Name}) {
+			t.Errorf("the caller's shard index lists %v, want only %s", names, hello10.Name)
+		}
+		if a := as(up.ShardPath("noarch", hello10.Name)); a.Status != http.StatusOK {
+			t.Errorf("the shard of the name the caller reads: %d", a.Status)
+		}
+		if a := as(up.ShardPath("noarch", tamper.Name)); a.Status != http.StatusNotFound {
+			t.Errorf("the shard of a name the caller may not read: %d, want 404", a.Status)
+		}
+		want := []string{condatest.FileName(hello10), condatest.FileName(hello11)}
+		if a := as("noarch/repodata.json"); !slices.Equal(classicFiles(t, a), want) || a.Header.Get("ETag") != "" {
+			t.Errorf("the caller's classic index lists %v with the ETag %q, want %v and none", classicFiles(t, a), a.Header.Get("ETag"), want)
+		}
+		if got := classicFiles(t, e.get("conda-remote", "noarch/repodata.json")); len(got) <= len(want) {
+			t.Errorf("the administrator's classic index lists %v, the whole channel", got)
+		}
+	})
+
+	t.Run("R-CONDA-016 the shadowing check reads the names of the indexes a remote stores and asks the upstream nothing", func(t *testing.T) {
+		e := e.at(t)
+		ns := formats.RemoteCapabilities(conda.ID).Names
+		if ns == nil {
+			t.Fatal("conda declares no NameServer")
+		}
+		e.get("conda-remote", "noarch/repodata_shards.msgpack.zst")
+		e.stub.Reset()
+		ref := formats.RepoRef{ID: e.repoID("conda-remote"), Class: formats.Remote, Format: conda.ID}
+		for name, want := range map[string]bool{hello10.Name: true, tamper.Name: true, "acme-nowhere": false} {
+			served, known, err := ns.ServesName(t.Context(), e.r.App.FormatHost(), formats.NameQuery{Remote: ref, Name: name})
+			if err != nil || !known || served != want {
+				t.Errorf("%s: served %v known %v err %v, want served %v", name, served, known, err, want)
+			}
+		}
+		if n := e.stub.Counts().Total(); n != 0 {
+			t.Errorf("the check asked the upstream %d times", n)
+		}
+	})
+}
+
+// narrowed is the token of a user who may read only the names of a repository that match include (R-AUTHZ-005).
+func (e *tenv) narrowed(repo, include string) string {
+	e.t.Helper()
+	who := e.st.User("narrow")
+	e.st.Policy("narrow", []string{"read"}, []string{repo}, who)
+	e.st.Exec(`INSERT INTO authz_policy_pattern (policy_id, dimension, mode, pattern)
+		SELECT id, 'package', 'include', $1 FROM authz_policy WHERE name = 'narrow'`, include)
+	return e.st.Token(who, scope.Default())
 }
 
 // sum is a name's hash in an index, zeroes when it lists none.

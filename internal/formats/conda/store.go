@@ -2,6 +2,7 @@ package conda
 
 import (
 	"context"
+	"io"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -57,6 +58,10 @@ type Store interface {
 	StoredVersions(ctx context.Context, repoID int64, name string, limit int) ([]string, error)
 	// RecordPublished records package.published of a publish in tx.
 	RecordPublished(ctx context.Context, tx formats.Tx, p rows.Published) error
+	// RemoteIndexes lists the shard indexes and classic indexes a remote stores, by path; OpenDocument reads one of them as it is stored
+	// (R-CONDA-016, the shadowing check).
+	RemoteIndexes(ctx context.Context, repoID int64) ([]rows.StoredDocument, error)
+	OpenDocument(ctx context.Context, d rows.StoredDocument) (io.ReadCloser, error)
 }
 
 // portOf asserts the data port a hook or a handler was handed.

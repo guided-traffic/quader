@@ -65,7 +65,7 @@ func New() *Format {
 }
 
 // Descriptor returns the catalog entry of R-CONDA-001: the class local here, the class remote and its rows from remoteFacts (remote.go).
-// The class virtual joins with its adapter (package CONDA-10), the presets with CONDA-8.
+// The class virtual joins with its adapter (package CONDA-10).
 func (f *Format) Descriptor() formats.Descriptor {
 	d := formats.Descriptor{
 		Facts: catalog.Facts{

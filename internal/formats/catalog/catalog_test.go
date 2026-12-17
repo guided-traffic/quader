@@ -271,7 +271,13 @@ func TestR_REPO_062_RegisterRefusesPresetsThatBreakTheRules(t *testing.T) {
 		"no URL":                           remoteWith("probe-nourl", a, UpstreamPreset{ID: "beta", DisplayName: "Beta"}),
 		"a host pattern twice": remoteWith("probe-hosttwice", preset("alpha", "https://a.example.com/", true,
 			PresetHost{Pattern: "auth.example.com", SendCredentials: true}, PresetHost{Pattern: "auth.example.com"})),
-		"a probe path below the root": withProbe(remoteWith("probe-rootpath", a, UpstreamPreset{ID: "beta", DisplayName: "Beta", URL: "https://b.example.com/", ProbePath: "/x"})),
+		"a probe path below the root":       withProbe(remoteWith("probe-rootpath", a, UpstreamPreset{ID: "beta", DisplayName: "Beta", URL: "https://b.example.com/", ProbePath: "/x"})),
+		"terms not over https":              remoteWith("probe-termshttp", a, withTerms(b, PresetTerms{URL: "http://t.example/", Note: TermsNoteAnaconda, Version: "2025-07-15"})),
+		"terms with a note no screen words": remoteWith("probe-termsnote", a, withTerms(b, PresetTerms{URL: "https://t.example/", Note: "other", Version: "2025-07-15"})),
+		"terms whose version is no date":    remoteWith("probe-termsver", a, withTerms(b, PresetTerms{URL: "https://t.example/", Note: TermsNoteAnaconda, Version: "v2"})),
+		"two presets of one host, one with terms": remoteWith("probe-termshost", a,
+			withTerms(b, PresetTerms{URL: "https://t.example/", Note: TermsNoteAnaconda, Version: "2025-07-15"}),
+			preset("gamma", "https://b.example.com/other/", false)),
 	}
 	for name, e := range bad {
 		t.Run("R-REPO-062 Register panics on "+name, func(t *testing.T) {
@@ -376,4 +382,10 @@ func TestR_REPO_062_APresetsIDIsARepositoryKeyOfTheProjectUpstream(t *testing.T)
 			t.Fatalf("settings = %s", got.UpstreamPresets[0].Settings)
 		}
 	})
+}
+
+// withTerms is p with its provider's terms.
+func withTerms(p UpstreamPreset, t PresetTerms) UpstreamPreset {
+	p.Terms = &t
+	return p
 }

@@ -117,3 +117,13 @@ WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND st
 GROUP BY version
 ORDER BY max(stored_at) DESC, version
 LIMIT sqlc.arg(max_rows)::bigint;
+
+-- name: CondaRemoteIndexes :many
+-- The indexes a remote stores, by path: each subdir's shard index and classic index, its blob and its size (R-CONDA-016, the shadowing
+-- check). A document the upstream deleted is left out; an absence is no row of this table.
+SELECT e.path, e.blob_sha256, b.size
+  FROM remote_cache_entries e
+  JOIN blobs b ON b.sha256 = e.blob_sha256
+ WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.variant = '' AND e.kind = 'metadata' AND e.upstream_gone_at IS NULL
+   AND (right(e.path, 28) = '/repodata_shards.msgpack.zst' OR right(e.path, 18) = '/repodata.json.zst' OR right(e.path, 14) = '/repodata.json')
+ ORDER BY e.path;

@@ -88,7 +88,7 @@ func (f *Format) serveIndex(ctx context.Context, rq *formats.Request, w http.Res
 	if !ok {
 		return notFound(rq.Path.Path)
 	}
-	all, err := readAccess(ctx, rq, cp.path())
+	all, _, err := readAccess(ctx, rq, cp.path())
 	if err != nil {
 		return err
 	}
@@ -252,10 +252,12 @@ func ifNoneMatch(header, etag string) bool {
 	return false
 }
 
-// indexHeaders are the headers of an index's answer, its 304 included.
+// indexHeaders are the headers of an index's answer, its 304 included; an index no validator names (etag "") carries none.
 func indexHeaders(w http.ResponseWriter, etag string, changed time.Time) {
 	h := w.Header()
-	h.Set("ETag", etag)
+	if etag != "" {
+		h.Set("ETag", etag)
+	}
 	h.Set("Cache-Control", indexCacheControl)
 	if !changed.IsZero() {
 		h.Set("Last-Modified", changed.UTC().Format(http.TimeFormat))

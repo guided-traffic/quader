@@ -3,7 +3,9 @@ package conda
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"fmt"
+	"io"
 	"net/http"
 	"slices"
 	"strings"
@@ -25,8 +27,15 @@ type twin struct {
 	shards    []twinShard
 	revs      map[int64]rows.Revision
 	published []rows.Published
+	// docs are the indexes a remote stores, by repository: what the shadowing check reads.
+	docs map[int64][]twinDoc
 	// now is the clock of a revision; the zero func is time.Now.
 	now func() time.Time
+}
+
+type twinDoc struct {
+	rows.StoredDocument
+	body []byte
 }
 
 type twinShard struct {
@@ -274,6 +283,39 @@ func (t *twin) RecordPublished(_ context.Context, _ formats.Tx, p rows.Published
 	defer t.mu.Unlock()
 	t.published = append(t.published, p)
 	return nil
+}
+
+func (t *twin) RemoteIndexes(_ context.Context, repoID int64) ([]rows.StoredDocument, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var out []rows.StoredDocument
+	for _, d := range t.docs[repoID] {
+		out = append(out, d.StoredDocument)
+	}
+	return out, nil
+}
+
+func (t *twin) OpenDocument(_ context.Context, d rows.StoredDocument) (io.ReadCloser, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for _, ds := range t.docs {
+		for _, x := range ds {
+			if x.SHA256 == d.SHA256 {
+				return io.NopCloser(bytes.NewReader(x.body)), nil
+			}
+		}
+	}
+	return nil, fmt.Errorf("twin: no document %s", d.Path)
+}
+
+// storeDocument records an index a remote stores.
+func (t *twin) storeDocument(repoID int64, path string, body []byte) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.docs == nil {
+		t.docs = map[int64][]twinDoc{}
+	}
+	t.docs[repoID] = append(t.docs[repoID], twinDoc{StoredDocument: rows.StoredDocument{Path: path, SHA256: sha256.Sum256(body), Size: int64(len(body))}, body: body})
 }
 
 // proceedResolver lets every first version through the shadowing check.

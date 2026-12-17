@@ -129,23 +129,12 @@ func (f *Format) deliveredShard(ctx context.Context, rq *formats.Request, w http
 	case len(owners) == 1:
 		return false, nil
 	}
-	body, ok := rq.Host.Renditions().Get(filteredShardKey(rq, cp.subdir, cp.hash, set))
+	body, ok, err := f.filteredShard(ctx, rq, cp, set)
+	if err != nil {
+		return true, err
+	}
 	if !ok {
-		doc, err := rq.Host.Remote().Metadata(ctx, rq, formats.Path{Path: cp.subdir + "/" + FileShardIndex}, "")
-		if err != nil {
-			return true, err
-		}
-		stored, err := doc.Bytes(ctx)
-		if err != nil {
-			return true, err
-		}
-		d, err := f.renderDelivered(ctx, rq, cp.subdir, stored, set)
-		if err != nil {
-			return true, err
-		}
-		if body, ok = d.shards[cp.hash]; !ok {
-			return true, notFound("shard " + cp.path() + ": no shard of this repository has this hash")
-		}
+		return true, notFound("shard " + cp.path() + ": no shard of this repository has this hash")
 	}
 	h := w.Header()
 	h.Set("Content-Type", mediaShard)
@@ -158,10 +147,50 @@ func (f *Format) deliveredShard(ctx context.Context, rq *formats.Request, w http
 	return true, err
 }
 
-// writeDeliveredClassic writes the stored classic index doc filtered by the rules while it is sent (R-CONDA-015): the records of the
-// versions the rules deliver, as the upstream wrote them, compressed when zst. Nothing is kept: the stored index is read twice per
-// request (repodata.Merge), which a built index replaces (R-CONDA-018, H-4105).
-func writeDeliveredClassic(ctx context.Context, w io.Writer, subdir string, doc *formats.RemoteDocument, storedZst, zst bool, set *rules.Set) error {
+// filteredShard is the filtered shard of the hash cp names under set: from the rendition cache, else from a new rendering of the stored
+// shard index, which puts it there; ok is false when no filtered shard has the hash.
+func (f *Format) filteredShard(ctx context.Context, rq *formats.Request, cp condaPath, set *rules.Set) ([]byte, bool, error) {
+	if body, ok := rq.Host.Renditions().Get(filteredShardKey(rq, cp.subdir, cp.hash, set)); ok {
+		return body, true, nil
+	}
+	doc, err := rq.Host.Remote().Metadata(ctx, rq, formats.Path{Path: cp.subdir + "/" + FileShardIndex}, "")
+	if err != nil {
+		return nil, false, err
+	}
+	if doc.Status.Negative || doc.Bytes == nil {
+		return nil, false, nil
+	}
+	stored, err := doc.Bytes(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	d, err := f.renderDelivered(ctx, rq, cp.subdir, stored, set)
+	if err != nil {
+		return nil, false, err
+	}
+	body, ok := d.shards[cp.hash]
+	return body, ok, nil
+}
+
+// classicKeep is what a remote's classic index keeps of its records for one request (R-CONDA-015): the versions the rules deliver, of
+// the names the caller's filter lets pass; nil for a remote without rules read by a caller who reads every package, which is served as
+// stored.
+func classicKeep(set *rules.Set, filter nameFilter) func(condapkg.FileName) bool {
+	switch {
+	case set == nil && filter == nil:
+		return nil
+	case filter == nil:
+		return func(fn condapkg.FileName) bool { return set.Decide(fn.Name, fn.Version).Delivered }
+	case set == nil:
+		return func(fn condapkg.FileName) bool { return filter(fn.Name) }
+	}
+	return func(fn condapkg.FileName) bool { return filter(fn.Name) && set.Decide(fn.Name, fn.Version).Delivered }
+}
+
+// writeFilteredClassic writes the stored classic index doc filtered while it is sent (R-CONDA-015): the records keep lets pass, as the
+// upstream wrote them, compressed when zst. Nothing is kept: the stored index is read twice per request (repodata.Merge), which a built
+// index replaces for the rules (R-CONDA-018, H-4105); a caller's filter stays per request (H-4044).
+func writeFilteredClassic(ctx context.Context, w io.Writer, subdir string, doc *formats.RemoteDocument, storedZst, zst bool, keep func(condapkg.FileName) bool) error {
 	out := w
 	var zw io.WriteCloser
 	if zst {
@@ -174,7 +203,7 @@ func writeDeliveredClassic(ctx context.Context, w io.Writer, subdir string, doc 
 	cw := repodata.NewWriter(out, subdir)
 	member := repodata.Member{
 		Open: func(ctx context.Context) (io.ReadCloser, error) { return openDoc(ctx, doc, storedZst) },
-		Keep: func(fn condapkg.FileName) bool { return set.Decide(fn.Name, fn.Version).Delivered },
+		Keep: keep,
 	}
 	if _, err := repodata.Merge(ctx, cw, []repodata.Member{member}, nil, untrusted.DefaultLimits()); err != nil {
 		return err
@@ -186,4 +215,41 @@ func writeDeliveredClassic(ctx context.Context, w io.Writer, subdir string, doc 
 		return zw.Close()
 	}
 	return nil
+}
+
+// shardReadable decides a shard of a remote for a caller whose read depends on the package (R-CONDA-015, Q-CONDA-47): the shard of a name
+// the filter lets pass. The name is the one the stored index gives the hash; a hash it does not name is a filtered shard of the rules,
+// whose records name it. A hash no shard of the repository has passes to the handler, which answers 404 for it.
+func (f *Format) shardReadable(ctx context.Context, rq *formats.Request, cp condaPath, set *rules.Set, filter nameFilter) (bool, error) {
+	ix, found, err := f.storedIndex(ctx, rq, cp.subdir)
+	if err != nil || !found {
+		return true, err
+	}
+	if owners := ix.owners(cp.hash); len(owners) > 0 {
+		for _, n := range owners {
+			if !filter(n) {
+				return false, nil
+			}
+		}
+		return true, nil
+	}
+	if set == nil {
+		return true, nil
+	}
+	body, ok, err := f.filteredShard(ctx, rq, cp, set)
+	if err != nil || !ok {
+		return true, err
+	}
+	s, err := repodata.ReadShard(body, shardLimits())
+	if err != nil {
+		return false, err
+	}
+	for _, sec := range [][]repodata.ShardRecord{s.Packages, s.Conda} {
+		for _, r := range sec {
+			if fn, err := condapkg.ParseFileName(r.File); err != nil || !filter(fn.Name) {
+				return false, err
+			}
+		}
+	}
+	return true, nil
 }

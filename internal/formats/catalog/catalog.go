@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"mime"
 	"net/http"
+	neturl "net/url"
 	"regexp"
 	"slices"
 	"sort"
@@ -286,7 +287,28 @@ type UpstreamPreset struct {
 	// repository holds no artifact of Maven Central, formats/maven.md Q-MVN-33), or does not answer it (registry.ollama.ai's /v2/,
 	// Q-REPO-629; an Ubuntu archive's root, where the format has none, Q-REPO-630). Relative to the URL, as the format's.
 	ProbePath string
+	// Terms are the terms the provider attaches to the use of the registry, nil for none (R-REPO-062, formats/conda.md Q-CONDA-13):
+	// a remote whose URL is on the preset's host is switched on, created or moved there only with the person's confirmation of them.
+	Terms *PresetTerms
 }
+
+// PresetTerms are a provider's terms of a registry (R-REPO-062): where they are, what the note beside the preset says of them, and the
+// version a confirmation names (termsAccepted).
+type PresetTerms struct {
+	// URL is the address of the provider's terms, an https URL.
+	URL string
+	// Note is the kind of note that says what the terms ask, one of the TermsNote constants: the UI words it, the API names it.
+	Note string
+	// Version names the terms a confirmation accepts: the date the provider published them, YYYY-MM-DD. A new version asks again.
+	Version string
+}
+
+// TermsNoteAnaconda is the note of Anaconda's terms of service (formats/conda.md Q-CONDA-13): a paid plan for an organisation of more
+// than 200 employees, and Anaconda's authorization for a mirror or a proxy.
+const TermsNoteAnaconda = "anaconda"
+
+// termsNotes are the kinds of note a preset's terms may name; each is worded by the UI (R-REPO-062).
+var termsNotes = []string{TermsNoteAnaconda}
 
 // ProbePathFor is the resource the upstream test of a remote with the normalized URL asks (R-REPO-024): the probe path of the preset
 // whose URL it is, where that preset names one, else the format's.
@@ -761,6 +783,9 @@ func checkPresets(f Facts) error {
 		case strings.HasPrefix(p.ProbePath, "/"):
 			return fmt.Errorf("%q: the upstream preset %q names a probe path that is not relative to its URL", f.ID, p.ID)
 		}
+		if err := checkTerms(f, p); err != nil {
+			return err
+		}
 		ids[p.ID], urls[p.URL] = true, true
 		if p.Default {
 			defaults++
@@ -780,6 +805,44 @@ func checkPresets(f Facts) error {
 	}
 	return nil
 }
+
+// checkTerms holds a preset's terms to their shape (R-REPO-062) and to the terms of every other preset of its host: a URL typed on that
+// host is bound by one set of terms, or by none (Q-REPO-651).
+func checkTerms(f Facts, p UpstreamPreset) error {
+	if t := p.Terms; t != nil {
+		u, err := neturl.Parse(t.URL)
+		switch {
+		case err != nil || u.Scheme != "https" || u.Host == "":
+			return fmt.Errorf("%q: the terms of the upstream preset %q name no https URL", f.ID, p.ID)
+		case !slices.Contains(termsNotes, t.Note):
+			return fmt.Errorf("%q: the terms of the upstream preset %q name the note %q, which the UI does not word", f.ID, p.ID, t.Note)
+		case !termsVersion.MatchString(t.Version):
+			return fmt.Errorf("%q: the terms of the upstream preset %q name the version %q, which is no date YYYY-MM-DD", f.ID, p.ID, t.Version)
+		}
+	}
+	host := hostOf(p.URL)
+	for _, o := range f.UpstreamPresets {
+		if o.ID == p.ID || hostOf(o.URL) != host {
+			continue
+		}
+		if (o.Terms == nil) != (p.Terms == nil) || o.Terms != nil && *o.Terms != *p.Terms {
+			return fmt.Errorf("%q: the upstream presets %q and %q share a host and differ in their terms", f.ID, p.ID, o.ID)
+		}
+	}
+	return nil
+}
+
+// hostOf is the host of a URL in lower case, without its port; "" for no URL.
+func hostOf(raw string) string {
+	u, err := neturl.Parse(raw)
+	if err != nil {
+		return ""
+	}
+	return strings.ToLower(u.Hostname())
+}
+
+// termsVersion is the shape of a preset's terms version: a date.
+var termsVersion = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}$`)
 
 // Freeze ends registration: a later Register panics. It makes the registry
 // read-only once the formats are registered, before requests run.

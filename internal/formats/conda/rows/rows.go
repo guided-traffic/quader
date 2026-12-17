@@ -79,3 +79,10 @@ type Published struct {
 
 // ShadowPair names a virtual repository and its remote member, both "<project>/<key>".
 type ShadowPair struct{ Virtual, Remote string }
+
+// StoredDocument is an index a remote stores (R-CONDA-016): its path below the repository and its blob, which the shadowing check reads.
+type StoredDocument struct {
+	Path   string
+	SHA256 [32]byte
+	Size   int64
+}

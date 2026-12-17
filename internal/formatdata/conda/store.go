@@ -9,6 +9,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
@@ -41,6 +42,13 @@ type Options struct {
 	// Source describes the request of an event; Actor its principal.
 	Source func(ctx context.Context) audit.Source
 	Actor  func(ctx context.Context) audit.Actor
+	// Blobs reads a remote's stored indexes for the shadowing check (formats/conda.md R-CONDA-016); nil reads none.
+	Blobs BlobReader
+}
+
+// BlobReader opens a stored blob whole, verified against its digest as it is read.
+type BlobReader interface {
+	Open(ctx context.Context, sha256 [32]byte, size int64) (io.ReadCloser, error)
 }
 
 // Store implements the data port of the format.
@@ -400,4 +408,34 @@ func (s *Store) actorOf(ctx context.Context, id string) audit.Actor {
 		return audit.Actor{Kind: "system", Name: "conda"}
 	}
 	return audit.Actor{Kind: "user", ID: id}
+}
+
+// RemoteIndexes implements the remote part of the port (R-CONDA-016): the shard indexes and classic indexes a remote stores, by path.
+func (s *Store) RemoteIndexes(ctx context.Context, repoID int64) ([]rows.StoredDocument, error) {
+	var got []q.CondaRemoteIndexesRow
+	err := s.run(ctx, nil, func(qs *q.Queries) (err error) {
+		got, err = qs.CondaRemoteIndexes(ctx, repoID)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]rows.StoredDocument, 0, len(got))
+	for _, r := range got {
+		if len(r.BlobSha256) != 32 {
+			continue
+		}
+		d := rows.StoredDocument{Path: r.Path, Size: r.Size}
+		copy(d.SHA256[:], r.BlobSha256)
+		out = append(out, d)
+	}
+	return out, nil
+}
+
+// OpenDocument implements the remote part of the port: a stored index as it is stored, verified against its digest as it is read.
+func (s *Store) OpenDocument(ctx context.Context, d rows.StoredDocument) (io.ReadCloser, error) {
+	if s.o.Blobs == nil {
+		return nil, errs.E(errs.Internal, errs.CodeInternal, "conda: the data port reads no stored document without the blob store")
+	}
+	return s.o.Blobs.Open(ctx, d.SHA256, d.Size)
 }
