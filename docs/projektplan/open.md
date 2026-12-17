@@ -1113,8 +1113,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **The nightly of 2026-12-17 (49940575233, dispatched by hand on 94c952fd1, v0.327.1):** all 64 jobs green, 00:21 to 05:07 UTC.
   `Vulnerability scanning performance` met every target of R-VULN-028, V-4 at 4.136 ms against 5 ms (rounds 5.69, 4.14 and 3.08 ms,
   median 1.44 ms; LO-150's fewer round trips), V-5 with V-5b held; `Latency` passed `TestR_DEB_010_DelayBound` (900 uploads on
-  10,000 files, delay p99 1.76 s against 6 s). The first green `vuln-perf` run: issues #58 and #59 can be closed with its link
-  (left to the owner, the morning report of 2026-12-17).
+  10,000 files, delay p99 1.76 s against 6 s). Issues #58 and #59 are closed with its link on the owner's word (2026-12-17); V-4 held in one of
+  the two runs since LO-150 (below).
 - **The nightly of 2026-12-16 (49678236850, dispatched by hand on d64c096df, v0.313.0):** `UI layout checks (every screen, part 1
   of 6)` passed its 204 screens with no layout finding but failed its render walk: the backend asked `registry.npmjs.org` for
   `gitlab-ai-provider` through a remote's upstream search (Q-UI-2149); LO-142 seeds it. `e2e (backup)` failed its point-in-time
@@ -1254,7 +1254,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   dump and always were: nine in ten publishes are a first publish that writes a claimed-name match, the shape V-4 keeps; the code
   called them "not in the dump" and now says what they are
   ([Q-VULN-382](../spec/vulnerability-scanning.md#q-vuln-382--v-4-measures-the-first-publish-of-a-name-the-npm-dump-holds-with-its-claimed-name-match)).
-  Met again after LO-150 in the full nightly of 2026-12-17 (49940575233): 4.136 ms, rounds 5.69, 4.14 and 3.08 ms.
+  Met again after LO-150 in the full nightly of 2026-12-17 (49940575233): 4.136 ms, rounds 5.69, 4.14 and 3.08 ms. Not held: the
+  `vuln-perf` leg dispatched alone on 2026-12-16 at 21:17 UTC (49907032404, on `0ab75502d`, LO-150 in it) missed at 9.617 ms (rounds
+  11.66, 6.79 and 9.62 ms, median 2.39 ms; issue #68), so V-4 is met in one of two runs with LO-150 and stays open; what ran beside
+  that leg was not read. Issues #65 to #68 (V-4 alone) stay open.
 - **Chain 46's gate (2026-12-16):** the new `TestR_DEB_020_ThePatchOfNullRemovesTheKeysUnlessTheRemoteIsAMirrorOrAVirtualMember`
   failed every run (its builder had reported the area green): the first read after the removal answered 502 for about 20 ms, while
   the serving replica still held the keys and the stored release was no longer marked verified (Q-REPO-606's window). The test now
