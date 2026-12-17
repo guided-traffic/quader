@@ -17480,10 +17480,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MAL
 
-134 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
+135 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
 
 <details>
-<summary>Q-MAL: 134 questions</summary>
+<summary>Q-MAL: 135 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17621,6 +17621,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MAL-163](spec/malware-scanning.md#q-mal-163--a-model-check-that-outlasts-its-call-waits-in-a-place-of-its-own) | A model check that outlasts its call waits in a place of its own | Decided by the development agent on 2026-12-15 in building package LO-83 | (a) When ClamAV answers, the call's place and the replica's slot are freed and the check ends in a place of the model checks, as many as the calls' places; a blob above `max_size` takes one too; while they are taken, the check keeps its call's place | [ADR-563](#adr-563--the-model-checks-walk-is-bounded-by-its-opcodes-not-by-a-time), [ADR-622](#adr-622--a-model-check-that-outlasts-its-call-frees-the-replicas-slot) |
 | [Q-MAL-164](spec/malware-scanning.md#q-mal-164--the-sweep-keeps-the-verdict-of-a-blob-the-trash-holds) | The sweep keeps the verdict of a blob the trash holds | Decided by the development agent on 2026-12-15 in building package LO-135 | (a) The sweep keeps the row while an item in the trash holds the blob, the holder a repository that holds it live first, else one whose trash holds it; it removes the row once no item holds the blob | — |
 | [Q-MAL-165](spec/malware-scanning.md#q-mal-165--the-scan-listener-reads-a-blob-the-holders-trash-holds) | The scan listener reads a blob the holder's trash holds | Decided by the development agent on 2026-12-15 in building package LO-135 | (a) The route also reads a blob its repository holds in its trash | — |
+| [Q-MAL-166](spec/malware-scanning.md#q-mal-166--a-zip-blobs-stored-zstd-members-are-read-again-after-the-zip-as-pythons-zipfile-finds-them) | A zip blob's stored zstd members are read again after the zip, as Python's zipfile finds them | Decided by the development agent on 2026-12-17 in building package CONDA-3 | (a) The zip is handed whole as before; on the way the walk notes the local header at every offset its signature stands at and keeps the last 256 KiB; after the digest it reads the directory as `zipfile` does and reads again, by range, each stored unencrypted member that is a zstd stream, and each such member only a local header names | — |
 
 </details>
 

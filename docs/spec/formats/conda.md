@@ -708,7 +708,9 @@ Acceptance criteria:
 ### R-CONDA-023 · Advisories, the runtime, dependencies, cleanup, quotas and malware
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (packages CONDA-3, CONDA-11).
+Status: **Partly built**: the malware part's scanner (CONDA-3): a zip blob's stored zstd members are walked
+([Q-MAL-166](../malware-scanning.md#q-mal-166--a-zip-blobs-stored-zstd-members-are-read-again-after-the-zip-as-pythons-zipfile-finds-them)).
+Not built: the rest (package CONDA-11).
 
 - **Advisories**: none (Q-CONDA-19). OSV has no ecosystem of conda [V-live]; a conda package of a Python distribution is not that
   distribution's PyPI release (other files, other patches, other builds), so Quader matches no PyPI advisory to it. A version's grade is
@@ -725,14 +727,16 @@ Status: **Not built** (packages CONDA-3, CONDA-11).
 - **Cleanup rules** read the order of R-CONDA-003; `VersionLiner` gives major, minor, patch from the first three numeric components. No
   version is protected by the format. Quotas count every stored file and shard row.
 - **Malware**: every package file is scanned and gated as every stored file (R-MAL-013). A `.conda`'s content lies in zstd members of a
-  zip, which ClamAV 1.5.5 does not read ([malware-scanning.md](../malware-scanning.md) R-MAL-007 [V]); the scanner opens a zip that holds a
-  zstd member and hands each such member's stream as a part, besides the zip whole (Q-CONDA-22, CONDA-3). A `.tar.bz2` is read as a bzip2
+  zip, which ClamAV 1.5.5 does not read ([malware-scanning.md](../malware-scanning.md) R-MAL-007 [V]); the scanner hands a zip blob whole,
+  then reads each stored zstd member again and walks it as a part (Q-CONDA-22, Q-MAL-166, CONDA-3, made). A `.tar.bz2` is read as a bzip2
   stream and a tar today [V]. When the gate holds a file back the answer is `403` (R-MAL-016's row, CONDA-6).
 
 Acceptance criteria:
 
 - Unit (`conda`, `formatdata/conda`): the runtime of three `python` specs; the match-spec ranges; the kit's lines (check 11). Unit
-  (`scanner`): a `.conda` of a test file with the EICAR string in its `pkg-*.tar.zst` is found.
+  (`unpack`, made): a `.conda` of under 1 KB with the EICAR string in its `pkg-*.tar.zst` hands that file as a part
+  (`TestR_CONDA_023_TheZstdMembersOfACondaAreWalked`). Unit (`scanner`, made): such a `.conda` is `infected`
+  (`TestR_CONDA_023_TheScannerFindsMalwareInACondasZstdMember`).
 
 ### R-CONDA-024 · Signatures and the Bastion
 Priority: **P2** · Covers: quader-only
@@ -786,7 +790,7 @@ Made in this change: the presets' rows in R-REPO-062's table ([repositories-and-
 ([signatures.md](../signatures.md)); the sentence of [vulnerability-scanning.md](../vulnerability-scanning.md) that names the formats OSV has
 no ecosystem of; the page's rows in [spec/README.md](../README.md). Made by the packages that build the format (the plan's checklist):
 `RemoteDocument.Open` in R-ARCH-008's contract (CONDA-1, made); R-REPO-002's refusal of a format's reserved keys (CONDA-2, made); R-MAL-007's row of a
-zip with zstd members (CONDA-3); R-ARCH-003's tree, R-ARCH-005's route row, R-API-079's row and R-MAL-016's row (CONDA-6); R-REPO-065's
+zip with zstd members (CONDA-3, made); R-ARCH-003's tree, R-ARCH-005's route row, R-API-079's row and R-MAL-016's row (CONDA-6); R-REPO-065's
 `NoProbe` row and R-REPO-066's preset repositories (CONDA-8); R-REPO-016's exception for a virtual Conda repository (CONDA-9); R-VULN-056's
 list of what a version declares and R-SIG-044's row (CONDA-11).
 
@@ -1098,7 +1102,7 @@ Status: **Decided by the development agent** on 2026-12-17 — selected from the
 | (a) A zip that holds a member with zstd's magic: each such member's stream is a part, and the zip is handed whole as before (chosen) | A `.conda`'s content is scanned; every other zip is handed to ClamAV as today | The scanner reads the zip's directory |
 | (b) The format unpacks before the scan | No change of the scanner | A format-specific scan path, which R-MAL-007 avoids |
 
-**Choice:** (a). **Applied in the spec:** R-CONDA-023; R-MAL-007's row (CONDA-3).
+**Choice:** (a). **Applied in the spec:** R-CONDA-023; R-MAL-007's row and [Q-MAL-166](../malware-scanning.md#q-mal-166--a-zip-blobs-stored-zstd-members-are-read-again-after-the-zip-as-pythons-zipfile-finds-them), which settles how the members are found (CONDA-3, made).
 
 ### Q-CONDA-23 · The rule libraries are leaves below the format, not the data port
 
