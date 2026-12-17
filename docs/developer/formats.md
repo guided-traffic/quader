@@ -12,7 +12,7 @@ their own sections below: [Conformance kit](#conformance-kit) and [Untrusted con
 ## What has to be in your head first
 
 - **A format is a Go package that implements `formats.Format` and imports almost nothing.** The archtest allowlist
-  ([imports.go](../../internal/archtest/imports.go)) lets a format import the contract, `formats/catalog`, `formats/untrusted`, `formats/versionkey`, `errs`,
+  ([imports.go](../../internal/archtest/imports.go)) lets a format import the contract, `formats/catalog`, `formats/untrusted`, `formats/versionkey`, `formats/indexbuild`, `errs`,
   `config` and `observability`. Core types reach it as aliases of the contract (`formats.Action`, `formats.Path`, `formats.Tx`) and
   as fields of the request (`rq.Subject`, `rq.Index`, `rq.Repo`), so it never names `authz`, `repository` or `meta`.
 

@@ -87,8 +87,8 @@ deployment target by the dispatcher before the format sees it (Q-DEB-67).
 | [formathost/background_upstream.go](../../internal/formathost/background_upstream.go), [name_servers.go](../../internal/formathost/name_servers.go) | `Host.BackgroundUpstream` (a job run of one remote repository fetches under the pass's egress, credential, share and throttling rules, without a pass; Q-REPO-272, [mirror.md](mirror.md#background-fetches-outside-a-pass)) and the virtual engine's `NameServers` bridge to the format's `NameServer`, which waits up to 10 s for an unread scope's fill (Q-REPO-270) |
 | [repository/create_hooks.go](../../internal/repository/create_hooks.go) | `RegisterCreateHook`: rows of a format's port in the transaction that creates its repository (Q-REPO-273); the custody's hook makes the first key of every format that declares keys ([repokeys.md](repokeys.md)), as the Terraform hook does for a local repository ([terraform.md](terraform.md#the-signing-key), Q-REPO-520) |
 | [repository/validate_deb.go](../../internal/repository/validate_deb.go), [validate_deb_mirror.go](../../internal/repository/validate_deb_mirror.go), [keys_hooks.go](../../internal/repository/keys_hooks.go) | The rules of the `deb` member of a remote: upstream keys, the mirror, the members, the removal of keys |
-| [deb_index.go](../../internal/api/v1/deb_index.go), [reindex.go](../../internal/api/v1/reindex.go), [deb_coordinates.go](../../internal/api/v1/deb_coordinates.go) | The management operations: index state, reindex, coordinates; the signing keys are the shared `…/signing-keys` ([signing_keys.go](../../internal/api/v1/signing_keys.go)) |
-| [app/wire_formats.go](../../internal/app/wire_formats.go), [wire_deb_api.go](../../internal/app/wire_deb_api.go), [wire_deb_index.go](../../internal/app/wire_deb_index.go), [wire_deb_remote.go](../../internal/app/wire_deb_remote.go) | The composition root: the port's hooks, the coordinates service (Q-DEB-48), the index builder and its metrics, the remote jobs' runtime (ADR-187) |
+| [reindex.go](../../internal/api/v1/reindex.go), [deb_coordinates.go](../../internal/api/v1/deb_coordinates.go) | The management operations: reindex, coordinates; the signing keys are the shared `…/signing-keys` ([signing_keys.go](../../internal/api/v1/signing_keys.go)), the index state the shared `…/index` ([index_state.go](../../internal/api/v1/index_state.go), [index-builds.md](index-builds.md)) |
+| [app/wire_formats.go](../../internal/app/wire_formats.go), [wire_deb_api.go](../../internal/app/wire_deb_api.go), [wire_deb_index.go](../../internal/app/wire_deb_index.go), [wire_deb_remote.go](../../internal/app/wire_deb_remote.go) | The composition root: the port's hooks, the coordinates service (Q-DEB-48), Debian's index state service (`debIndex`), the index builder on the shared metrics of [wire_index.go](../../internal/app/wire_index.go), the remote jobs' runtime (ADR-187) |
 | [audit/events_deb.go](../../internal/audit/events_deb.go) | The audit events; the key events are the custody's `repository.signing_key.*` |
 | [cmd/quader/admin_deb.go](../../cmd/quader/admin_deb.go) | `quader admin deb reinstate` |
 
@@ -218,12 +218,12 @@ architecture and `binary-all`; the `all` files under every architecture; the emp
 
 **What is stored.** Per generation, as generated items at `dists/<suite>/…`: `Release`, `InRelease`, `Release.gpg`, every `Packages.gz` (and `.xz` with
 `deb.compression: ["xz"]`) and the by-hash copy of each index file. Each suite is published in its own transaction (Q-DEB-53). `deb_generations.files`
-maps the index files to their SHA-256; retention ([index/retention.go](../../internal/formats/deb/index/retention.go)) decides from it which by-hash
+maps the index files to their SHA-256; retention (`Retain` of the shared leaf [indexbuild](../../internal/formats/indexbuild/retention.go), the by-hash paths of [index/retention.go](../../internal/formats/deb/index/retention.go)) decides from it which by-hash
 paths the commit removes: the current generation, the superseded ones younger than `deb.by_hash_keep` and the three newest superseded ones stay
 (Q-DEB-51), and only a build removes (Q-DEB-33). `modified_at` of every item is the `Date`.
 
-**Metrics and the delay.** `Indexer.Observe` records `quader_deb_index_builds_total{class,outcome}`, `quader_deb_index_build_seconds` and
-`quader_deb_index_delay_seconds` ([wire_deb_index.go](../../internal/app/wire_deb_index.go)). The delay runs from `deb_suites.dirty_since` to the
+**Metrics and the delay.** `Indexer.Observe` records the shared `quader_index_builds_total{format,class,outcome}`, `quader_index_build_seconds` and
+`quader_index_delay_seconds` with `format="deb"` ([wire_index.go](../../internal/app/wire_index.go), [index-builds.md](index-builds.md)). The delay runs from `deb_suites.dirty_since` to the
 commit. The composition root builds the indexer on a replica that claims jobs (`startDebIndexer`) and keeps it in the App; the integration tests reach the one of their replica through `App.DebIndexer()`.
 
 ### Publication, builds and the reindex
@@ -335,11 +335,12 @@ path of their own, so the writers of grants refuse a path pattern that restricts
 **`signing-key.asc`** ([handlers_keys.go](../../internal/formats/deb/handlers_keys.go)) is one armored block of the certificates of the repository's
 primary and next key, or of a remote's `deb.upstreamKeys` (404 `deb_no_upstream_keys` without them), with its SHA-256 as the `ETag`.
 
-**The index state.** `GET …/deb/index` ([api/v1/deb_index.go](../../internal/api/v1/deb_index.go)) reads the state, with `waitFor` through
+**The index state.** The shared `GET …/index` ([api/v1/index_state.go](../../internal/api/v1/index_state.go), [index-builds.md](index-builds.md)) reads it through
+`debIndex` of [wire_deb_api.go](../../internal/app/wire_deb_api.go), each suite a unit with its Debian facts in `deb`, with `waitFor` through
 `buildStore.WaitPublished` (a poll every 250 ms, no transaction, at most `deb.index_wait_max` and at most nine tenths of the time left to the
 handler's bound, which `indexWaitEnd` reads with `httpserver.BoundDeadline`, Q-DEB-167). For a virtual suite `buildStore.Suites` also
 reads the member `Date`s out of `inputs` (`mergedDates`), which the build records by the name the member list writes, and the handler lists
-them in member order (`memberReleases`) for a configuration reader only (H-727). `components` of a suite are the first path segments of its
+them in member order (`deb.memberReleases`) for a configuration reader only (H-727). `components` of a suite are the first path segments of its
 published generation's `files` (`DebSuiteStates` in [deb_build.sql](../../internal/meta/postgres/queries/deb_build.sql)); the pattern leaves out
 `_cached/`, the directory of a virtual suite's cached-only index.
 
@@ -529,7 +530,7 @@ whichever commits second.
 build published when none does; `cachedOnly` of handlers_dists.go serves it to a caller for whom the plan holds a remote member it may not fill.
 
 **Where it hooks in.** `class_virtual.go` registers the class and its `VirtualAdapter` (`Strategy` is `FirstMatch`; `Merge` applies the job's rule to documents, which the conformance kit
-checks); `internal/items/publish_virtual.go` lets a virtual repository hold generated items and nothing else write them; `internal/api/v1/deb_index.go` answers the index state of a
+checks); `internal/items/publish_virtual.go` lets a virtual repository hold generated items and nothing else write them; `internal/api/v1/index_state.go` answers the index state of a
 virtual repository (no `waitFor`, Q-DEB-66). There is no `setup_virtual.go`: the setup templates of `setup_local.go` do not depend on the class, and the publish snippet works through the
 deploy target. The guide is [guide_virtual.go](../../internal/formats/deb/guide_virtual.go) with `what-virtual.md` and `maintain-virtual.md`.
 
@@ -566,10 +567,10 @@ control fields, the relations parsed and the long description of R-DEB-038, the 
 [guide/](../../internal/formats/deb/guide) are the guide sections. The client list names the APT series 2.4, 2.6, 2.7 and 3.0; Ubuntu 24.04 ships 2.8
 ([e2e.md](e2e.md#the-apt-clients)).
 
-The Angular side (T-17 WP11) is described in [web-ui.md](web-ui.md#the-debian-screens): the tabs **Signing keys** and **Index** of a local or virtual repository, the
+The Angular side (T-17 WP11) is described in [web-ui.md](web-ui.md#the-debian-screens): the sections **Signing keys** and **Indexes** of a local or virtual repository, the
 read-only fingerprints of a remote's upstream keys, the list controls of the settings, the client `apt`, the icon and the "Package details" block. It
-talks to the five key operations of the shared panel ([repokeys.md](repokeys.md)), `GET …/deb/index`, `POST …/reindex` and the upload route (`publish`, Upload package) through the generated types
-(`web/src/app/api/deb-api.ts`); the decisions are Q-DEB-100 to Q-DEB-104, Q-UI-200 to Q-UI-202 and Q-DEB-152. When you add a field to `DebIndexState` or the `metadata` of the view, change the panel
+talks to the five key operations of the shared panel ([repokeys.md](repokeys.md)), the shared `GET …/index` and `POST …/reindex` (`index-state-api.ts`, [index-builds.md](index-builds.md)) and the upload route (`publish`, Upload package) through the generated types
+(`web/src/app/api/deb-api.ts`); the decisions are Q-DEB-100 to Q-DEB-104, Q-UI-200 to Q-UI-202 and Q-DEB-152. When you add a field to `DebIndexUnit` or the `metadata` of the view, change the panel
 and its fake in the same step; the ids of the setup snippets (`apt.*`) are checked against the UI by `TestR_API_030_RenderedSnippetIdsMatchTheUIFixture`.
 
 ## Tests
@@ -584,7 +585,7 @@ local part of the port ([twin_test.go](../../internal/formats/deb/twin_test.go))
 ([conformance_test.go](../../internal/formats/deb/conformance_test.go)) and the handler tests
 ([handlers_local_test.go](../../internal/formats/deb/handlers_local_test.go), [copy_test.go](../../internal/formats/deb/copy_test.go), [handlers_dists_test.go](../../internal/formats/deb/handlers_dists_test.go),
 [handlers_keys_test.go](../../internal/formats/deb/handlers_keys_test.go), [remote_test.go](../../internal/formats/deb/remote_test.go),
-[mirror_test.go](../../internal/formats/deb/mirror_test.go)), the data port ([remote_parse_test.go](../../internal/formatdata/deb/remote_parse_test.go)), the API ([deb_index_test.go](../../internal/api/v1/deb_index_test.go)) and the repository rules
+[mirror_test.go](../../internal/formats/deb/mirror_test.go)), the data port ([remote_parse_test.go](../../internal/formatdata/deb/remote_parse_test.go)), the API ([index_state_test.go](../../internal/api/v1/index_state_test.go), [index_state_deb_test.go](../../internal/api/v1/index_state_deb_test.go)) and the repository rules
 ([validate_deb_test.go](../../internal/repository/validate_deb_test.go)).
 
 **Integration** (run each area through the slot wrapper, `go test -tags integration ./test/integration/<area>/`,

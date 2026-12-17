@@ -18441,10 +18441,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-326 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+330 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 326 questions</summary>
+<summary>Q-REPO: 330 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18772,6 +18772,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-640](spec/repositories-and-proxy.md#q-repo-640--the-custodys-errors-422-for-a-refused-import-409-for-a-state-or-a-known-key) | The custody's errors: 422 for a refused import, 409 for a state or a known key | Decided by the development agent on 2026-12-17 (package RPM-1) | (a) 422 `signing_key_unsupported`, 409 `signing_key_state` (a promotion without a next key included), 409 `signing_key_known` | — |
 | [Q-REPO-641](spec/repositories-and-proxy.md#q-repo-641--the-migration-takes-debians-keys-as-retired) | The migration takes Debian's keys as retired | Decided by the development agent on 2026-12-17 (package RPM-1) | (a) Copy every key as `retired`, its private key erased and its certificate kept; drop the old table | — |
 | [Q-REPO-642](spec/repositories-and-proxy.md#q-repo-642--the-replays-withholding-writes-no-audit-event) | The replay's withholding writes no audit event | Decided by the development agent on 2026-12-17 (package RPM-1) | (a) No event; the replay's report names each withheld key (`applied`), and the key's `withheld_at` records the time | — |
+| [Q-REPO-645](spec/repositories-and-proxy.md#q-repo-645--the-index-state-names-each-unit-and-puts-what-only-a-format-has-in-a-member-named-after-it) | The index state names each unit and puts what only a format has in a member named after it | Decided by the development agent on 2026-12-17 (package RPM-2) | (a) `{"units": [{"unit", "changeSeq", "publishedSeq", "generation", "publishedAt", "state", "reason", "signedBy", "<format>": {…}}]}`; a `waitFor` entry is cut at its last `:`, so a unit may hold `/` or be empty; at most 64 entries | — |
+| [Q-REPO-646](spec/repositories-and-proxy.md#q-repo-646--the-shared-index-metrics-keep-the-class-beside-the-format) | The shared index metrics keep the class beside the format | Decided by the development agent on 2026-12-17 (package RPM-2) | (a) `quader_index_builds_total{format,class,outcome}`, `quader_index_build_seconds{format,class}`, `quader_index_delay_seconds{format,class}` | — |
+| [Q-REPO-647](spec/repositories-and-proxy.md#q-repo-647--a-remote-and-a-format-without-an-index-answer-400-not_applicable) | A remote and a format without an index answer 400 not_applicable | Decided by the development agent on 2026-12-17 (package RPM-2) | (a) `400 not_applicable` for a remote and for a format without an index state, as the shared signing keys answer (R-API-089) | — |
+| [Q-REPO-648](spec/repositories-and-proxy.md#q-repo-648--the-catalogs-indexstate-comes-from-the-composition-root-not-from-the-formats-contract) | The catalog's indexState comes from the composition root, not from the format's contract | Decided by the development agent on 2026-12-17 (package RPM-2) | (a) `indexState` in the catalog is true when the composition root registered an index state service for the format | — |
 | [Q-REPO-649](spec/repositories-and-proxy.md#q-repo-649--a-stored-document-is-read-as-a-stream-beside-its-bytes) | A stored document is read as a stream beside its bytes | Decided by the development agent on 2026-12-17 (package CONDA-1) | (a) `Open` beside `Bytes`: the replica's bytes cache when it holds the document, else the object store's read, verified as an artifact's and never put into the cache; a lost object before the first byte is filled again as for `Bytes` | — |
 | [Q-REPO-650](spec/repositories-and-proxy.md#q-repo-650--a-key-a-formats-clients-read-as-part-of-its-protocol-is-refused-at-the-create-as-a-reserved-name) | A key a format's clients read as part of its protocol is refused at the create, as a reserved name | Decided by the development agent on 2026-12-17 (package CONDA-2) | (a) The format's list and reason in the catalog; the create answers 422 `reserved_name` with the reason; Register refuses an entry that is no key, a key twice, keys without a reason and a preset whose id is one | — |
 
@@ -19650,10 +19654,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1108 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1111 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1108 questions</summary>
+<summary>Q-UI: 1111 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20765,6 +20769,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2271](spec/api-and-ui.md#q-ui-2271--upstream-registries-stand-side-by-side-as-cards-where-the-table-would-stack) | Upstream registries stand side by side as cards where the table would stack | Decided by the owner on 2026-12-17 | (a), the table unchanged where its columns fit. | — |
 | [Q-UI-2272](spec/api-and-ui.md#q-ui-2272--a-stacked-row-is-one-hover-unit) | A stacked row is one hover unit | Decided by the development agent on 2026-12-17 after the owner's report of Q-UI-2271 ("so werden wie in dem Screenshot zusehen einzelne Zeilen hervorgehoben") | (a) A stacked row fills the block (`tr`) and clears its cells | — |
 | [Q-UI-2300](spec/api-and-ui.md#q-ui-2300--the-signing-keys-panel-names-the-key-file-below-the-protocol-path) | The signing keys panel names the key file below the protocol path | Decided by the development agent on 2026-12-17 | (a) The panel builds `<protocol path>signing-key.asc` itself: Debian (R-DEB-018) and RPM (R-RPM-006) serve the key file there, and a format that declares keys serves it at that name | — |
+| [Q-UI-2318](spec/api-and-ui.md#q-ui-2318--the-index-panel-names-the-units-in-the-formats-words) | The index panel names the units in the format's words | Decided by the development agent on 2026-12-17 | (a) The first column, the caption and the empty line in the format's words (Debian: "Suite", "Suites of this repository"); a format whose words the panel has not learned says "Index"; the unnamed root at depth 0 is "Top level", translated, while a unit's own name is not | — |
+| [Q-UI-2319](spec/api-and-ui.md#q-ui-2319--a-formats-own-facts-of-a-unit-are-columns-of-that-format-alone) | A format's own facts of a unit are columns of that format alone | Decided by the development agent on 2026-12-17 | (a) The panel adds a format's columns where the format is that format: Debian's **End of life** from `deb.release` | — |
+| [Q-UI-2320](spec/api-and-ui.md#q-ui-2320--the-index-panel-shows-by-the-catalogs-indexstate) | The index panel shows by the catalog's indexState | Decided by the development agent on 2026-12-17 | (a) The section **Indexes** stands for a local or virtual repository whose format has `indexState: true` in the catalog, in the settings and, for a holder of `manage`, in the consumer view, as the keys of R-UI-290 do | — |
 
 </details>
 

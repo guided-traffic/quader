@@ -3329,17 +3329,43 @@ Acceptance criteria:
 ### R-API-090 · The index state of a repository
 Priority: **P2** · Covers: quader-only
 
-Not built (package RPM-2 of [rpm-plan.md](../projektplan/plans/rpm-plan.md)). The state of
-[repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-081 for every format that builds its index; it replaces Debian's
+Built (2026-12-17, package RPM-2), with Debian as the one format that builds its index: [index_state.go](../../internal/api/v1/index_state.go),
+`indexStates` of [wire_deb_api.go](../../internal/app/wire_deb_api.go), the path `/index` of [openapi.yaml](../../api/openapi.yaml). Tests:
+`TestR_API_090_*` of [index_state_test.go](../../internal/api/v1/index_state_test.go) and
+[indexbuild_test.go](../../internal/formats/indexbuild/indexbuild_test.go) (unit); Debian's state cases of the integration areas
+`deblocal`, `debvirtual` and `bastion`, moved to the shared operation. The format catalog (`GET /api/v1/formats`) names each format's
+`indexState`, true where the composition root wired a state for the format
+([Q-REPO-648](repositories-and-proxy.md#q-repo-648--the-catalogs-indexstate-comes-from-the-composition-root-not-from-the-formats-contract)),
+which decides where the panel of R-UI-291 shows. The answer's shape is
+[Q-REPO-645](repositories-and-proxy.md#q-repo-645--the-index-state-names-each-unit-and-puts-what-only-a-format-has-in-a-member-named-after-it).
+The state of [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-081 for every format that builds its index; it replaces Debian's
 `GET …/deb/index` (R-DEB-014), whose behaviour it keeps:
+
+```mermaid
+sequenceDiagram
+  participant CI as CI job
+  participant API as GET …/index
+  participant S as format's state service
+  CI->>API: PUT package → changeSeq n
+  CI->>API: ?waitFor=stable:n
+  API->>S: Wait(unit, n, until min(index_wait_max, 9/10 of the handler's time))
+  S-->>API: publishedSeq ≥ n, or the bound passed
+  API-->>CI: 200 {"units": [...]}
+```
 
 | Operation | Answer | Permission |
 |---|---|---|
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/index` (`getIndexState`) | each unit of the index (a suite, a root) with `changeSeq`, `publishedSeq`, `generation`, `publishedAt`, `state`, a failure's `reason` and the fingerprints that signed it, plus the format's own members of the unit (Debian's components, release and members' releases; RPM's package count) | `read` on the repository |
 | The same with `?waitFor=<unit>:<changeSeq>[,…]` | waits until each named unit's `publishedSeq` reaches its value or the format's `index_wait_max` passed, at most nine tenths of the handler's time (Q-DEB-167); answers the state either way | `read` |
 
-- A format without a built index answers `400 not_applicable`. An upload of such a format answers its `changeSeq`, so a CI job waits for
-  its package with one read.
+- A remote, and a repository of a format without a built index, answer `400 not_applicable`
+  ([Q-REPO-647](repositories-and-proxy.md#q-repo-647--a-remote-and-a-format-without-an-index-answer-400-not_applicable)). An upload of a
+  format with an index answers its `changeSeq`, so a CI job waits for its package with one read.
+- A `waitFor` entry is cut at its last `:`, so a unit may hold `/` (an RPM root `el10/x86_64`) or be empty (the root at depth 0); more than
+  64 entries, a negative or non-numeric number answer `400 validation_failed` at `/waitFor`. A virtual repository has no change number of
+  its own: `waitFor` answers `400 validation_failed`.
+- The format's members of a unit go only where the format's rules let them: Debian's `deb.memberReleases` to a caller who may read the
+  repository's configuration (R-DEB-014).
 
 Acceptance criteria:
 
@@ -14923,7 +14949,7 @@ stands behind its version's button; a file the reader is not shown reads "A file
 **Working on**, a layer there "Part of image portal" (`pathWords` of `blob-name.ts`, the audit log's words), and a released artifact without a name "An artifact"
 ([Q-UI-2174](#q-ui-2174--a-file-and-an-artifact-the-screen-cannot-name-read-a-file-and-an-artifact)). Tests: the check's fixtures
 "a detail place's own list, heading and link are no detail" (the old screen, found) and "a detail place inside a cell is the place";
-`terraform-signing-keys.spec.ts`, `repository-signing-keys.spec.ts`, `deb-index-state.spec.ts`, `ansible-tombstones.spec.ts`,
+`terraform-signing-keys.spec.ts`, `repository-signing-keys.spec.ts`, `repository-index-state.spec.ts`, `ansible-tombstones.spec.ts`,
 `package-version.spec.ts`, `image-facts.spec.ts`, `scanner-replicas.spec.ts`, `malware-settings.spec.ts`, `repository-content.spec.ts`.
 
 Acceptance criteria:
@@ -15424,13 +15450,23 @@ details of every repository whose format declares keys (R-API-089), made from De
 ### R-UI-291 · The index panel
 Priority: **P2** · Covers: quader-only
 
-Not built (package RPM-2 of [rpm-plan.md](../projektplan/plans/rpm-plan.md)). One panel, **Index**, in the details of every
-repository whose format builds its index (R-API-090), made from Debian's (`deb-index-state.ts`), which it replaces:
+Built (2026-12-17, package RPM-2): [repository-index-state.ts](../../web/src/app/features/repositories/repository-index-state.ts) over
+[index-state-api.ts](../../web/src/app/api/index-state-api.ts), shown by
+[repository-detail.ts](../../web/src/app/features/repositories/repository-detail.ts) for a local or virtual repository whose format has
+`indexState` in the catalog. Tests: `repository-index-state.spec.ts` (web unit, 11 cases, about 1.3 s), the Debian cases of
+`repository-detail.spec.ts`. Rendered for Debian (`repository-settings-deb-index`); RPM's words and renders come with RPM's screens
+(package RPM-11). One panel, **Indexes**, in the details of every repository whose format builds its index (R-API-090), made from Debian's
+(`deb-index-state.ts`), which it replaces
+([Q-UI-2318](#q-ui-2318--the-index-panel-names-the-units-in-the-formats-words),
+[Q-UI-2319](#q-ui-2319--a-formats-own-facts-of-a-unit-are-columns-of-that-format-alone),
+[Q-UI-2320](#q-ui-2320--the-index-panel-shows-by-the-catalogs-indexstate)):
 
-- One row per unit (a suite, a root): published or pending, when, the generation, a failure's reason in words (`no_signing_key`: "No key
-  signs this repository: promote or reinstate a key"), and the format's own facts of the unit.
-- It reads the state again by itself while a unit is pending (R-UI-213) and shows the spinner while it loads (R-UI-217); **Rebuild** runs
-  the reindex (R-REPO-016) for a holder of `manage`.
+- One row per unit (a suite, a root): published or pending, when, the generation, the keys that signed it (their fingerprints behind a
+  button, R-UI-283), a failure's reason in words (`no_signing_key`: "The repository has no primary signing key, so nothing can be signed.
+  Reinstate a withheld key, or create a next key and promote it."; a code without a sentence is shown as it is), and the format's own
+  facts of the unit (Debian: the release its codename names, with its end of life).
+- It reads the state again by itself every 3 s while a unit is pending and every 30 s after (R-UI-213), and shows the spinner while it
+  loads (R-UI-217); **Rebuild all indexes** runs the reindex (R-REPO-016) for a holder of `manage`, after a confirmation.
 - Rendered in both schemes, wide and narrow, with a pending and a failed unit.
 
 ## Decisions
@@ -39507,7 +39543,7 @@ the same words" and "column help never row-specific"; it stands until the owner 
 The help of the column says for every row what it holds: "The release of Debian or Ubuntu whose codename the suite's name is, and whether
 it is still supported, by the data of endoflife.date. A dash: the name is no codename of a release." A Helm chart's Kubernetes needs no
 screen of its own: the card, the details and the lists of Q-UI-1710 show it as any runtime ("Runtime Kubernetes >=1.16.0-0 <1.20.0-0: end
-of life since 28.10.2021" beside N/A). Applied: [deb-index-state.ts](../../web/src/app/features/repositories/deb-index-state.ts), the
+of life since 28.10.2021" beside N/A). Applied: [repository-index-state.ts](../../web/src/app/features/repositories/repository-index-state.ts), the
 render seed's suites `bookworm` and `bullseye-security` and its deprecated chart's `kubeVersion`.
 
 ### Q-UI-1860 · A delegate finds its CI mappings under Your work
@@ -42657,6 +42693,51 @@ Status: **Decided by the development agent on 2026-12-17** (package RPM-1) — i
 
 **Choice:** (a). A kind with a key name (Alpine's `rsa`, R-REPO-080) adds its name to the declaration when it is built.
 **Applied in the spec:** R-UI-290.
+
+### Q-UI-2318 · The index panel names the units in the format's words
+
+Status: **Decided by the development agent on 2026-12-17** (package RPM-2) — it stands until the owner objects. Built: `unitWords` and
+`unitName` of [repository-index-state.ts](../../web/src/app/features/repositories/repository-index-state.ts). Test:
+`repository-index-state.spec.ts`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The first column, the caption and the empty line in the format's words (Debian: "Suite", "Suites of this repository"); a format whose words the panel has not learned says "Index"; the unnamed root at depth 0 is "Top level", translated, while a unit's own name is not (chosen) | A Debian user reads suites as before; RPM adds its words ("Root") with its screens without touching the panel's logic | One switch per format in the panel |
+| (b) One word for every format ("Unit") | No switch | A word of the API no user knows |
+| (c) The word from the catalog | The server decides | A translated word in the API, which serves no text for the screen elsewhere |
+
+**Choice:** (a). The column "Release date" became "Published": the time of the published generation, which a format other than Debian
+does not call a release.
+**Applied in the spec:** R-UI-291.
+
+### Q-UI-2319 · A format's own facts of a unit are columns of that format alone
+
+Status: **Decided by the development agent on 2026-12-17** (package RPM-2) — it stands until the owner objects. Built: `columns` and the
+template of [repository-index-state.ts](../../web/src/app/features/repositories/repository-index-state.ts). Test:
+`repository-index-state.spec.ts` (the Debian release column is absent for another format).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The panel adds a format's columns where the format is that format: Debian's **End of life** from `deb.release` (chosen) | The column has a heading and help of its own, as before; another format's table has no empty column | A format with facts of its own adds a branch |
+| (b) One generic **Details** column that lists the member's fields | No branch | Field names of the API as text; no help per fact; the end of life's warning colour lost |
+
+**Choice:** (a). Debian's components stay in the upload dialog, which offers them, and its members' release dates in the member list
+(R-DEB-030), both read from the shared state.
+**Applied in the spec:** R-UI-291.
+
+### Q-UI-2320 · The index panel shows by the catalog's indexState
+
+Status: **Decided by the development agent on 2026-12-17** (package RPM-2) — it stands until the owner objects. Built: `indexFormat` of
+[repository-detail.ts](../../web/src/app/features/repositories/repository-detail.ts). Tests: the Debian cases of
+`repository-detail.spec.ts` (settings and consumer view).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The section **Indexes** stands for a local or virtual repository whose format has `indexState: true` in the catalog, in the settings and, for a holder of `manage`, in the consumer view, as the keys of R-UI-290 do (chosen) | The screen shows the panel exactly where the route answers; a new format gets it from its wiring | — |
+| (b) A list of format names in the screen | No catalog field | A format added to the server is missing from the screen until someone edits the list |
+
+**Choice:** (a).
+**Applied in the spec:** R-UI-291.
 
 ## What this does not cover
 

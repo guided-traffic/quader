@@ -44,7 +44,7 @@ sudo apt-get update && sudo apt-get install hello=2.10-3
 - `distribution` is required, `component` defaults to `main`; each may name up to 16, and the file is listed in every combination.
 - Name, version and architecture come from the package's control file, never from the request; Quader names the pool path itself.
 - `201` stores a new file, `200` finds the same bytes and only adds the suites. Other bytes for the same name, version and architecture answer `409 deb_version_exists`.
-- The index is built by a job a few seconds after the answer. A script waits with `GET …/deb/index?waitFor=<suite>:<changeSeq>`, the number the upload answered ([API](../reference/api.md#deb)).
+- The index is built by a job a few seconds after the answer. A script waits with `GET …/index?waitFor=<suite>:<changeSeq>`, the number the upload answered ([API](../reference/api.md#repositories)).
 - Uploading needs deploy, deleting (`DELETE` of the pool path) delete, both with the package's ownership; the first upload of a name makes you its owner.
 
 **Upload package** in the toolbar of a local repository, or of a virtual one with a deployment target, uploads one `.deb` with the same checks:

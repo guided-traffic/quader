@@ -4,8 +4,9 @@ Perspective: what turns the rows of a local Debian repository into the signed in
 mechanisms are the renderers ([internal/formats/deb/index](../../internal/formats/deb/index)), the build job
 ([build.go](../../internal/formatdata/deb/build.go)), the store behind it ([build_store.go](../../internal/formatdata/deb/build_store.go),
 [deb_build.sql](../../internal/meta/postgres/queries/deb_build.sql)), the publication port ([items/publish.go](../../internal/items/publish.go)),
-the read routes ([handlers_dists.go](../../internal/formats/deb/handlers_dists.go)) and the index state read
-([deb_index.go](../../internal/api/v1/deb_index.go)). The requirements are
+the read routes ([handlers_dists.go](../../internal/formats/deb/handlers_dists.go)) and the index state read, the shared `GET …/index` of
+every format that builds its index ([index_state.go](../../internal/api/v1/index_state.go)), whose time and retention rules are the leaf
+[indexbuild](../../internal/formats/indexbuild). The requirements are
 [R-DEB-010 to R-DEB-012, R-DEB-014 and R-DEB-016](../spec/formats/debian.md#r-deb-010--index-builds-a-job-a-consistent-snapshot-a-delay-bound); the key
 itself is [repository-signing-keys.md](repository-signing-keys.md), the developer view [deb.md](../developer/deb.md).
 

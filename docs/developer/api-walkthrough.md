@@ -141,7 +141,7 @@ curl -s -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/js
 curl -fsS -u "quader:$TOKEN" --upload-file ./hello_2.10-3_amd64.deb \
   'https://quader.example.com/api/deb/demo/deb-local/upload/hello_2.10-3_amd64.deb?distribution=stable&component=main'   # example: 201, "index":[{"distribution":"stable","changeSeq":1,…}]
 curl -s -u "quader:$TOKEN" \
-  'https://quader.example.com/api/v1/projects/demo/repositories/deb-local/deb/index?waitFor=stable:1'                   # example: returns once publishedSeq reaches 1
+  'https://quader.example.com/api/v1/projects/demo/repositories/deb-local/index?waitFor=stable:1'                       # example: returns once publishedSeq reaches 1
 
 # on the Debian or Ubuntu client, with QUADER_TOKEN set
 sudo install -d -m 0755 /etc/apt/keyrings

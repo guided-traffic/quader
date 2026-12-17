@@ -373,7 +373,7 @@ curl -fsS -u "ci-bot:${QUADER_TOKEN}" --upload-file ./hello_2.10-3_amd64.deb \
 
 Acceptance criteria:
 
-- The upload above answers 201 with `changeSeq` n; `GET …/deb/index?waitFor=stable:n` then answers `publishedSeq` ≥ n, and
+- The upload above answers 201 with `changeSeq` n; `GET …/index?waitFor=stable:n` then answers `publishedSeq` ≥ n, and
   `apt-get update && apt-get install hello=2.10-3` through `deb-local` succeeds.
 - The same bytes again with `distribution=testing` answer 200 and list the coordinates `stable/main` and `testing/main`.
 - Other bytes for `hello 2.10-3 amd64` answer 409 `deb_version_exists` for a principal with `deploy` and `overwrite`.
@@ -599,7 +599,7 @@ The indexes of a suite are signed and stored in several compressed variants, so 
 - **Delay bound** (R-ARCH-012 item 2; measured from `deb_suites.dirty_since`, the first change no build published yet, Q-DEB-58): from the answer of an upload to the commit of a generation that lists it, p99 at most
   `deb.index_delay` + 5 s while Valkey is available and `deb.index_delay` + `jobs.poll_interval` + 5 s while it is not, for a
   local repository of 10,000 package files in three suites under ten uploads per second spread over three replicas (reference
-  sizes, proposed). `quader_deb_index_delay_seconds` measures it.
+  sizes, proposed). `quader_index_delay_seconds{format="deb"}` measures it.
 
 Configuration (`quader.yaml`):
 
@@ -725,24 +725,27 @@ Acceptance criteria:
 ### R-DEB-014 · Index state and recalculation
 Priority: **P2** · Covers: PKG-DEB-016
 
+The state is the shared index state of [api-and-ui.md](../api-and-ui.md) R-API-090 (since 2026-12-17, package RPM-2): each suite is a
+unit, and what only a suite has stands in its member `deb`. The screen is the shared panel of R-UI-291.
+
 | Method and path | Purpose | Permission |
 |---|---|---|
-| `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/deb/index` | Each suite's state and the components its published generation lists (a virtual repository answers too, Q-DEB-66; Q-DEB-152) | `read` on the repository |
+| `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/index` (R-API-090) | Each suite's state and, in `deb`, the components its published generation lists (a virtual repository answers too, Q-DEB-66; Q-DEB-152) | `read` on the repository |
 | The same with `?waitFor=<suite>:<changeSeq>[,…]` | Waits until every named suite's `publishedSeq` reaches its value, or `deb.index_wait_max` passed; answers the state either way. A virtual repository has no change number of its own: `waitFor` answers 400 `validation_failed` | `read` |
 | `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/reindex` | A full build ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-016): every suite rebuilt from the rows, suites without files dropped, rows of items that no longer exist removed; for a virtual repository the members read again | as R-REPO-016 |
 
 ```json
 {
-  "suites": [
-    {"distribution": "stable", "changeSeq": 42, "publishedSeq": 42, "generation": 17,
-     "releaseDate": "2026-11-08T10:00:00Z", "state": "current", "signedBy": ["3F2A…9C0D"], "components": ["contrib", "main"]},
-    {"distribution": "testing", "changeSeq": 9, "publishedSeq": 8, "generation": 5,
-     "releaseDate": "2026-11-08T09:58:12Z", "state": "pending", "components": ["main"]}
+  "units": [
+    {"unit": "stable", "changeSeq": 42, "publishedSeq": 42, "generation": 17,
+     "publishedAt": "2026-11-08T10:00:00Z", "state": "current", "signedBy": ["3F2A…9C0D"], "deb": {"components": ["contrib", "main"]}},
+    {"unit": "testing", "changeSeq": 9, "publishedSeq": 8, "generation": 5,
+     "publishedAt": "2026-11-08T09:58:12Z", "state": "pending", "deb": {"components": ["main"]}}
   ]
 }
 ```
 
-- **A virtual repository's members** (H-727). Each suite of a virtual repository carries `memberReleases`: for each remote member, in member
+- **A virtual repository's members** (H-727). Each suite of a virtual repository carries `deb.memberReleases`: for each remote member, in member
   order and named as `virtual.members` names it, the `Date` of the release of the suite that the last successful build merged
   (`deb_suites.inputs`), `[{"member": "debian", "date": "2026-11-19T08:00:00Z"}]`. A member frozen on an old release shows there, since a
   build that cannot ask its upstream merges the stored copy and fails nothing. The member list is configuration (R-REPO-010): the field goes
@@ -750,7 +753,7 @@ Priority: **P2** · Covers: PKG-DEB-016
 - **The release a suite names** ([vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-056,
   [Q-VULN-340](../vulnerability-scanning.md#q-vuln-340--a-charts-kubeversion-is-read-from-its-facts-and-a-debian-suite-is-judged-by-its-codename)).
   A suite whose name before `-` or `/` is the codename of a release of Debian or Ubuntu in the end-of-life data (`bookworm`,
-  `bullseye-security`, `jammy-updates`) carries `release`, the shape of a runtime of R-VULN-039:
+  `bullseye-security`, `jammy-updates`) carries `deb.release`, the shape of a runtime of R-VULN-039:
   `{"product": "debian", "name": "Debian 11", "declared": "bullseye-security", "state": "end_of_life", "since": "2026-08-31"}`, judged on
   the server's day; `supported` while the release is. An own name (`stable`, `internal`), `testing`, `sid` and a suite before the data's
   first import have none. A fact, not a gate: nothing is refused for it. The screen says it in the suite's row (Q-UI-1850).
@@ -767,12 +770,12 @@ Priority: **P2** · Covers: PKG-DEB-016
 
 Acceptance criteria:
 
-- An upload's `changeSeq` n: `GET …/deb/index?waitFor=stable:n` answers within the delay bound of R-DEB-010 with `publishedSeq`
+- An upload's `changeSeq` n: `GET …/index?waitFor=stable:n` answers within the delay bound of R-DEB-010 with `publishedSeq`
   ≥ n; for a suite that no change reaches it answers after `deb.index_wait_max` with the current state.
 - A `waitFor` that no build answers in time, under a handler bound shorter than `deb.index_wait_max`, answers 200 with the state before
-  the bound (`TestR_DEB_014_AWaitForAnswersTheStateBeforeTheHandlerBound`, unit, 0.3 s).
-- After a build of `apt`, its `stable` names `debian` in `memberReleases` with the `Date` of the release `debian` stored, and not
-  `deb-local`; a principal with `read` on `apt` alone gets no `memberReleases`.
+  the bound (`TestR_API_090_AWaitForAnswersTheStateBeforeTheHandlerBound`, unit, 0.3 s).
+- After a build of `apt`, its `stable` names `debian` in `deb.memberReleases` with the `Date` of the release `debian` stored, and not
+  `deb-local`; a principal with `read` on `apt` alone gets no `deb.memberReleases`.
 - With the lines of Debian 11 (ended) and 12 stored, a file in `bookworm`, `bullseye-security` and `internal` gives `bookworm` the release
   Debian 12 `supported`, `bullseye-security` Debian 11 `end_of_life` since its day, and `internal` none
   (`TestR_DEB_014_ASuiteNamesItsReleaseWithItsEndOfLife`, integration `deblocal`, about 2 s).
@@ -1885,9 +1888,9 @@ Priority: **P2** · Covers: quader-only
 
 | Metric | Type | Labels | Meaning |
 |---|---|---|---|
-| `quader_deb_index_builds_total` | counter | `class`, `outcome` (`published`, `unchanged`, `failed`) | Index builds |
-| `quader_deb_index_build_seconds` | histogram | `class` | Duration of a build |
-| `quader_deb_index_delay_seconds` | histogram | `class` | From the first change a build covers to its commit (R-DEB-010) |
+| `quader_index_builds_total` | counter | `format` (`deb`), `class`, `outcome` (`published`, `unchanged`, `failed`) | Index builds, shared by every format that builds its index ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-081) |
+| `quader_index_build_seconds` | histogram | `format`, `class` | Duration of a build that published or failed |
+| `quader_index_delay_seconds` | histogram | `format`, `class` | From the first change a build covers to its commit (R-DEB-010) |
 | `quader_deb_upstream_signature_failures_total` | counter | `repo`, `reason` | R-DEB-020 |
 | `quader_deb_release_rollbacks_total` | counter | `repo` | Older release documents kept out (R-DEB-019) |
 | `quader_deb_unverified_fills_total` | counter | `repo` | Package files stored without an announced digest (R-DEB-022) |
@@ -1895,7 +1898,7 @@ Priority: **P2** · Covers: quader-only
 
 Acceptance criteria:
 
-- After the e2e set `deb`, `quader_deb_index_builds_total{outcome="published"}` grew and the request log contains no
+- After the e2e set `deb`, `quader_index_builds_total{format="deb",outcome="published"}` grew and the request log contains no
   `PRIVATE KEY` and no token.
 
 ### R-DEB-034 · Limits for untrusted content
@@ -3268,7 +3271,7 @@ Context: R-DEB-012 says "the last three whatever their age". It does not say whe
 **Rationale:** the by-hash files are small and a client that is slow loses an `apt-get update`. The development agent would revisit it if
 the retained files grew a cost.
 
-**Applied in the spec:** R-DEB-012. Code: `Retain` in `internal/formats/deb/index/retention.go`. Test: `TestR_DEB_012_Retention`.
+**Applied in the spec:** R-DEB-012. Code: `Retain` in `internal/formats/indexbuild/retention.go` (shared since package RPM-2, R-REPO-081). Test: `TestR_DEB_012_Retention`, `TestR_REPO_081_Retain`.
 
 ### Q-DEB-52 · A build without a usable key marks its suites failed and succeeds; any other failure is retried
 
@@ -3343,7 +3346,7 @@ Context: R-DEB-014 lists the states `pending`, `current` and `failed` and a `wai
 **Rationale:** the upload answer carries the suite and its number, so a client never waits for a suite it did not just write. The
 development agent would revisit it if a client had to wait before it wrote.
 
-**Applied in the spec:** R-DEB-014. Code: `buildStore.Suites`, `WaitPublished`, `GetDebIndexState`.
+**Applied in the spec:** R-DEB-014. Code: `buildStore.Suites`, `WaitPublished`, `GetIndexState` (the shared read of R-API-090 since package RPM-2).
 
 ### Q-DEB-56 · The Release lists the checksums of each Packages before its compression
 
@@ -3542,7 +3545,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Rationale:** a build that fails for a member is the case an operator has to see. The development agent would revisit (c) if the e2e sets needed to wait for a virtual build.
 
-**Applied in the spec:** R-DEB-014. Code: `GetDebIndexState` in [deb_index.go](../../../internal/api/v1/deb_index.go).
+**Applied in the spec:** R-DEB-014. Code: `GetIndexState` in [index_state.go](../../../internal/api/v1/index_state.go) (the shared read of R-API-090 since package RPM-2).
 
 ### Q-DEB-67 · An upload through a virtual repository needs no code of the format
 
@@ -4907,8 +4910,8 @@ run before at 38.7 s, with the build just inside the first wait.
 | (d) Make the e2e row poll without `waitFor` | The leg turns green | Every script that waits with `waitFor` on a build over 30 s still gets 503 |
 
 **Choice:** (a). A tenth of the bound (3 s by default) leaves room for the state's read and the answer. **Applied:** `indexWaitEnd` of
-[deb_index.go](../../../internal/api/v1/deb_index.go), `BoundDeadline` of [bound.go](../../../internal/httpserver/bound.go). Tests:
-`TestR_DEB_014_AWaitForAnswersTheStateBeforeTheHandlerBound`, `TestR_API_017_ABoundedHandlerReadsItsCutFromItsContext` (unit).
+[index_state.go](../../../internal/api/v1/index_state.go), `BoundDeadline` of [bound.go](../../../internal/httpserver/bound.go). Tests:
+`TestR_API_090_AWaitForAnswersTheStateBeforeTheHandlerBound`, `TestR_API_017_ABoundedHandlerReadsItsCutFromItsContext` (unit).
 
 ### Q-DEB-168 · The parse of a remote that passes artifacts through reads an index at its plain path
 

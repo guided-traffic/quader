@@ -763,7 +763,7 @@ By "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-use
   field), **Authentication** at None and **Test connection** (R-RPM-018); the upstream keys come with the preset and stand in the
   details. A virtual's is its key, **Members**, **Deploy target**, and **Paths of remote members** once a remote member is chosen
   (R-RPM-019).
-- **The repository** shows its roots, each with its packages; **Signing keys** (R-UI-290) and **Index** (R-UI-291) in its details.
+- **The repository** shows its roots, each with its packages; **Signing keys** (R-UI-290) and **Indexes** (R-UI-291) in its details.
 - **A package** is named by its name; **a version** by its `<EVR>`, its files listed per architecture with size, build time, the
   source RPM, the requirements and provides, the newest changelog entries and the signature (R-RPM-030). The SHA-256 and a key's
   fingerprint stand in the details with a copy action ([R-UI-283](../api-and-ui.md#r-ui-283--a-hash-is-a-detail)).

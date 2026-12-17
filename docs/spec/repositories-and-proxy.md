@@ -6347,8 +6347,23 @@ Acceptance criteria:
 ### R-REPO-081 · Index builds of a format that builds its index
 Priority: **P2** · Covers: quader-only
 
-Not built (package RPM-2 of [rpm-plan.md](../projektplan/plans/rpm-plan.md)); Debian's builds of R-DEB-010, R-DEB-012 and R-DEB-014 are
-what it generalizes.
+Built in part (2026-12-17, package RPM-2), with Debian as the one format that builds its index: the time rule, the retention rule and
+the outcomes in the leaf [internal/formats/indexbuild](../../internal/formats/indexbuild), the index state of R-API-090 with its screen
+R-UI-291, and the shared metrics ([wire_index.go](../../internal/app/wire_index.go)). The job's frame, the sequences per unit and the
+publication are still Debian's code ([formatdata/deb](../../internal/formatdata/deb)); RPM's index build (package RPM-5) shares them.
+Tests: `TestR_REPO_081_PickDate`, `TestR_REPO_081_Retain` of [indexbuild_test.go](../../internal/formats/indexbuild/indexbuild_test.go)
+(unit, milliseconds); Debian's build cases of the integration areas `deblocal` and `debvirtual`, unchanged, on the leaf. Debian's builds of
+R-DEB-010, R-DEB-012 and R-DEB-014 are what it generalizes.
+
+```mermaid
+flowchart LR
+  change[upload, delete, key change] -->|enqueue index:repo id| job[format's job<br/>deb-index, rpm-index]
+  job -->|PickDate, Retain| leaf[indexbuild leaf]
+  job -->|publish one generation per unit| store[(items, unit rows)]
+  job -->|outcome, delay| metrics[quader_index_*<br/>format, class]
+  store --> state["GET …/index<br/>R-API-090"]
+  state --> panel[Indexes panel<br/>R-UI-291]
+```
 
 - **What stays the format's**: its job kind (`deb-index`, `rpm-index`), the rows it builds from, the units of its index (Debian's
   suites, RPM's roots, Alpine's branch and repository directories), the rendering, and what it signs.
@@ -6363,8 +6378,9 @@ what it generalizes.
   - **The retention rule**: a superseded generation's files stay for the format's keep period and the three newest generations always;
     removals run only inside the job.
   - **The publication** through the item store's port (Q-STOR-182), one transaction per build.
-  - **The index state** of R-API-090 and its screen R-UI-291, and the metric `quader_index_delay_seconds{format}` (which replaces
-    `quader_deb_index_delay_seconds`) with `quader_index_builds_total{format,outcome}`.
+  - **The index state** of R-API-090 and its screen R-UI-291, and the metrics `quader_index_delay_seconds{format,class}`,
+    `quader_index_build_seconds{format,class}` and `quader_index_builds_total{format,class,outcome}`, which replace Debian's
+    `quader_deb_index_*` ([Q-REPO-646](#q-repo-646--the-shared-index-metrics-keep-the-class-beside-the-format)).
 
 Acceptance criteria:
 
@@ -14105,6 +14121,82 @@ Q-CONDA-18); R-REPO-002 knew one key rule for every format.
 
 **Choice:** (a). A repository is never renamed (R-REPO-001: a rename is a create, a copy and a delete) and a move keeps its key, so the
 create is the one place the check runs.
+
+### Q-REPO-645 · The index state names each unit and puts what only a format has in a member named after it
+
+Status: **Decided by the development agent** on 2026-12-17 (package RPM-2) — selected from the options below; it stands until the
+owner objects. Built: [index_state.go](../../internal/api/v1/index_state.go), `ParseWaitFor` of
+[waitfor.go](../../internal/formats/indexbuild/waitfor.go), the schemas `IndexState`, `IndexUnit` and `DebIndexUnit` of
+[openapi.yaml](../../api/openapi.yaml). Tests: `TestR_API_090_ParseWaitFor` (unit), the state cases of the integration areas `deblocal`
+and `debvirtual`.
+
+Context: Debian's answer was `{"suites": [{"distribution", …, "releaseDate", "components", "release", "memberReleases"}]}`. RPM's units are
+roots: paths such as `el10/x86_64`, empty at depth 0, up to 256 in a virtual repository.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `{"units": [{"unit", "changeSeq", "publishedSeq", "generation", "publishedAt", "state", "reason", "signedBy", "<format>": {…}}]}`; a `waitFor` entry is cut at its last `:`, so a unit may hold `/` or be empty; at most 64 entries (chosen) | One shape and one parser for every format; a client reads the shared fields without knowing the format, and a format's facts cannot collide with them | Debian's clients read `deb.components` where they read `components` |
+| (b) The format's fields flat beside the shared ones | One level less | A field one format adds can take a name another needs; the schema grows a union of every format's fields |
+| (c) Each format keeps its own route and the shared code only parses | No change for Debian | Two routes and two panels for one state, which R-REPO-081 exists to avoid |
+
+**Choice:** (a). `publishedAt` replaces `releaseDate`, which names a Debian document. The format bounds its units (64 suites in a
+local Debian repository, R-DEB-009; 256 roots in a virtual RPM repository), so the answer is not paged; the schema caps it at 10000.
+
+**Applied in the spec:** [api-and-ui.md](api-and-ui.md) R-API-090; [formats/debian.md](formats/debian.md) R-DEB-014.
+
+### Q-REPO-646 · The shared index metrics keep the class beside the format
+
+Status: **Decided by the development agent** on 2026-12-17 (package RPM-2) — selected from the options below; it stands until the
+owner objects. Built: [wire_index.go](../../internal/app/wire_index.go). Tests: the delay case of the integration area `deblocal`
+(`TestR_DEB_010_*` of [delay_test.go](../../test/integration/deblocal/delay_test.go)), which reads the series with `format="deb"`.
+
+Context: R-REPO-081 named `quader_index_delay_seconds{format}` and `quader_index_builds_total{format,outcome}`. Debian's metrics carried
+`class` (`local`, `virtual`) on all three, and `quader_deb_index_build_seconds` had no shared name.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `quader_index_builds_total{format,class,outcome}`, `quader_index_build_seconds{format,class}`, `quader_index_delay_seconds{format,class}` (chosen) | A virtual repository's build merges members and is periodic, a local one's runs after a change; their durations and delays differ by design and are read apart. Two values of a bounded label | One label more than R-REPO-081 named |
+| (b) Only the labels R-REPO-081 named | As written | A slow virtual build hides in a local repository's numbers; the build's duration would have no shared metric |
+
+**Choice:** (a). All three are registered once on the replica's registry and labelled with the format by the composition root.
+
+**Applied in the spec:** R-REPO-081; [formats/debian.md](formats/debian.md) R-DEB-010, R-DEB-033.
+
+### Q-REPO-647 · A remote and a format without an index answer 400 not_applicable
+
+Status: **Decided by the development agent** on 2026-12-17 (package RPM-2) — selected from the options below; it stands until the
+owner objects. Built: `indexStateOf` of [index_state.go](../../internal/api/v1/index_state.go). Tests:
+`TestR_API_090_ARemoteOrAFormatWithoutAnIndexIsNotApplicable` (unit).
+
+Context: Debian's route answered a remote with `400 unsupported_class`; a route below `/deb/` was not routed for another format.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `400 not_applicable` for a remote and for a format without an index state, as the shared signing keys answer (R-API-089) (chosen) | One code for "this repository has no such thing", the same on both shared routes | Debian's remote answers another code than before |
+| (b) `400 unsupported_class` for a remote, `404` for a format without an index | Closer to Debian's | A client tells three answers apart for one fact; a `404` reads as a repository that does not exist |
+
+**Choice:** (a). A virtual repository with `waitFor` keeps `400 validation_failed`: it has no change number of its own.
+
+**Applied in the spec:** [api-and-ui.md](api-and-ui.md) R-API-090.
+
+### Q-REPO-648 · The catalog's indexState comes from the composition root, not from the format's contract
+
+Status: **Decided by the development agent** on 2026-12-17 (package RPM-2) — selected from the options below; it stands until the
+owner objects. Built: `ListFormats` of [repositories_api.go](../../internal/api/v1/repositories_api.go), `indexStates` of
+[wire_deb_api.go](../../internal/app/wire_deb_api.go). Tests: the catalog's cases of the API's unit tests; the panel's of
+`repository-detail.spec.ts` (web unit).
+
+Context: the screen needs to know which formats have an index state. The signing keys are declared in the format's descriptor
+(`Descriptor.SigningKeys`, R-REPO-080), which is part of the format contract (`testdata/contract.txt`).
+
+| Option | For | Against |
+|---|---|---|
+| (a) `indexState` in the catalog is true when the composition root registered an index state service for the format (chosen) | The flag is true exactly when the route answers; the format contract does not change | A format that builds an index but whose service is not wired shows no panel, which is what its route answers |
+| (b) A descriptor field `BuildsIndex` | Declared beside the keys | A second source of the same fact that can disagree with the wiring; a contract change for every format |
+
+**Choice:** (a).
+
+**Applied in the spec:** [api-and-ui.md](api-and-ui.md) R-API-090, R-UI-291.
 
 ## What this does not cover
 
