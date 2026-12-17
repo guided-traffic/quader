@@ -79,6 +79,21 @@ describe('Data table', () => {
     expect(await seriousViolations(root)).toEqual([]);
   });
 
+  it('R-UI-174 the table, its row groups, its rows and their cells name their roles, so a stacked list read as cards keeps them', async () => {
+    const { root, host, settle } = await render();
+    expect(root.querySelector('table')?.getAttribute('role')).toBe('table');
+    expect([...root.querySelectorAll(':is(thead, tbody)')].map((g) => g.getAttribute('role'))).toEqual(['rowgroup', 'rowgroup']);
+    expect([...root.querySelectorAll('tr')].map((r) => r.getAttribute('role'))).toEqual(['row', 'row', 'row']);
+    expect([...root.querySelectorAll('thead th')].map((c) => c.getAttribute('role'))).toEqual(['columnheader', 'columnheader']);
+    expect([...root.querySelectorAll('tbody :is(th, td)')].map((c) => c.getAttribute('role'))).toEqual(['rowheader', 'cell', 'rowheader', 'cell']);
+    // A row the screen adds later is named too.
+    host.rows.set(['alpha', 'beta', 'gamma']);
+    await settle();
+    expect(root.querySelector('tbody tr:last-child')?.getAttribute('role')).toBe('row');
+    expect([...root.querySelectorAll('tbody tr:last-child > *')].map((c) => c.getAttribute('role'))).toEqual(['rowheader', 'cell']);
+    expect(await seriousViolations(root)).toEqual([]);
+  });
+
   it('R-UI-020 a sortable header is a button that announces the order with aria-sort and asks the screen to sort', async () => {
     const { root, host, settle } = await render();
     const header = root.querySelector('th[scope="col"]')!;
@@ -526,6 +541,34 @@ describe('Data table', () => {
       expect([...names.querySelectorAll('span')].map((s) => s.textContent?.trim())).toEqual(['Detail']);
       expect(table.style.getPropertyValue('--quader-stack-names')).toBe('88px');
     } finally {
+      rect.mockRestore();
+      client.mockRestore();
+    }
+  });
+
+  it("R-UI-174 a stacked list's column of names is at most two fifths of a card, not of the list the cards stand side by side in", async () => {
+    // Three cards of 250 px in a list of 774 px: the names are 300 px on one line and their longest word 60 px, so the column takes two
+    // fifths of a card, 100 px, where two fifths of the list (309 px) would have left a card's values 150 px.
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const names = this.classList.contains('stack-names');
+      const width = this.tagName === 'TABLE' ? 900 : names ? ((this as HTMLElement).style.inlineSize === 'min-content' ? 60 : 300) : 774;
+      return { width, height: 10, top: 0, left: 0, right: width, bottom: 10, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+    });
+    const client = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => 774);
+    const style = window.getComputedStyle.bind(window);
+    const grid = vi.spyOn(window, 'getComputedStyle').mockImplementation((e: Element, pseudo?: string | null) => {
+      const computed = style(e, pseudo);
+      if (e.tagName !== 'TBODY' || !e.closest('quader-data-table.stacked')) return computed;
+      return new Proxy(computed, { get: (t, k) => (k === 'gridTemplateColumns' ? '250px 250px 250px' : Reflect.get(t, k)) });
+    });
+    try {
+      const { root, settle } = await render();
+      await settle();
+      const table = root.querySelector<HTMLElement>('quader-data-table')!;
+      expect(table.classList.contains('stacked')).toBe(true);
+      expect(table.style.getPropertyValue('--quader-stack-names')).toBe('100px');
+    } finally {
+      grid.mockRestore();
       rect.mockRestore();
       client.mockRestore();
     }

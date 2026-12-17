@@ -10505,31 +10505,52 @@ renders, 2026-11-18).
   the joined form does not fit at its least either do the rows stack, and a block then shows **Security**. The tables of a group switch
   together (R-UI-277), and the decision is a function of the widths alone, so it is the same each time it is measured at one width
   ([Q-UI-1708](#q-ui-1708--a-list-shows-vulnerabilities-and-malware-scan-apart-where-it-has-the-room-and-joined-where-it-has-not-each-line-naming-its-subject)).
-- A stacked row is the name with its actions on the first line, then one line per field: its column's name in a column as wide as
-  the list's longest name, at most two fifths of the list, and its value beside it, so a field stands at the same place in every
-  block ([Q-UI-1050](#q-ui-1050--a-stacked-row-is-a-grid-of-names-and-values-one-field-a-line)). The column is never narrower than
-  the longest word of the names, so a name wraps between its words and never inside one, and a list in a block of a stacked list (a
-  package's versions opened in a repository's list) measures its own names
-  ([Q-UI-1068](#q-ui-1068--a-stacked-rows-column-name-wraps-between-its-words-never-inside-one)). The name wraps also where its value keeps one line (a
-  number with its unit): run over its value, "From the upstream in the last hour" of **By place** (R-UI-242) stood on its figures at 390 px
-  until 2026-11-27. Every name stands on its value's
-  first line; a value of two lines grows downwards ([Q-UI-762](#q-ui-762--the-cells-of-a-stacked-rows-line-stand-on-one-baseline)), a link of
-  two lines too: a list's link is a box of its own, which stood on the baseline of its last line, so "Through" stood beside the second line
-  of a policy's name in **Who may publish** at 390 px until 2026-12-10; a stacked cell's link stands on the line's top
-  ([Q-UI-1900](#q-ui-1900--a-stacked-cells-link-stands-on-the-lines-top-so-its-first-line-is-the-names)). A meter takes a line of its own: its column's name,
-  the bar and its figure on one line, the state under the bar
+- **Stacked rows are cards side by side** (the owner, 2026-12-17: "Option A",
+  [Q-UI-2310](#q-ui-2310--every-list-that-stacks-shows-its-rows-as-cards-side-by-side)): the cards stand in a grid, as many to a line as
+  fit at 20 rem each and the rest shared, one column where the list is narrower
+  ([Q-UI-2311](#q-ui-2311--a-card-is-at-least-20-rem-wide-and-its-column-of-names-at-most-two-fifths-of-it)). The decision when to stack is
+  the one above; only the form of a stacked row is a card. A new list gets it from the data table.
+
+  | Part of a card | Holds |
+  |---|---|
+  | Head | The row's check box where it has one, its name (`th scope="row"`: icon, name, badges, key, description), the actions menu at the head's end |
+  | Lines | One per field: its column's name in a column as wide as the list's longest name, at most two fifths of a card, and its value beside it ([Q-UI-1050](#q-ui-1050--a-stacked-row-is-a-grid-of-names-and-values-one-field-a-line)); an empty field left out |
+  | Foot | **Set up client**, where the row has it |
+
+  A field stands at the same place in every card. The column of names is never narrower than the longest word of the names, so a name
+  wraps between its words and never inside one, and a list inside a stacked list (a package's versions opened under its card) measures
+  its own names ([Q-UI-1068](#q-ui-1068--a-stacked-rows-column-name-wraps-between-its-words-never-inside-one)). The name wraps also where its
+  value keeps one line (a number with its unit): run over its value, "From the upstream in the last hour" of **By place** (R-UI-242) stood on
+  its figures at 390 px until 2026-11-27. Every name stands on its value's first line; a value of two lines grows downwards
+  ([Q-UI-762](#q-ui-762--the-cells-of-a-stacked-rows-line-stand-on-one-baseline)), a link of two lines too: a stacked cell's link stands on
+  the line's top ([Q-UI-1900](#q-ui-1900--a-stacked-cells-link-stands-on-the-lines-top-so-its-first-line-is-the-names)). A meter takes a line
+  of its own: its column's name, the bar and its figure on one line, the state under the bar
   ([Q-UI-763](#q-ui-763--a-meter-in-a-stacked-row-is-a-line-of-its-own-name-bar-and-figure-on-one-line)).
-- A stacked row is one hover unit: the block takes the hover's fill and its cells stay clear; a row of a table keeps the fill of each
-  cell. Each cell's own fill left the gaps between a block's lines bare, so the block stood in stripes (the owner, 2026-12-17,
-  [Q-UI-2272](#q-ui-2272--a-stacked-row-is-one-hover-unit)).
-- A screen may show the stacked rows in a form of its own (`stackedElsewhere`; the upstream registries' cards, R-UI-187): the table keeps
-  its rows only to measure, shows no frame while `stacked`, and is measured with the class off.
+- The cards of one line are as high as the highest, their lines at the top. A card is one unit: hover and the keyboard's focus in it give
+  it the fill and the accent frame, and its cells stay clear; a row of a table keeps the fill of each cell. Each cell's own fill left the
+  gaps between a block's lines bare, so the block stood in stripes ([Q-UI-2272](#q-ui-2272--a-stacked-row-is-one-hover-unit),
+  [Q-UI-2312](#q-ui-2312--the-cards-of-a-line-are-as-high-as-the-highest-and-a-card-is-marked-as-one)).
+- A row of one cell across the table (an opened row's expansion, a group's head, an act's answer) is no card: it takes the grid's whole
+  line after the card it belongs to; a closed expansion takes no place, and an opened one folds in and out
+  ([Q-UI-2313](#q-ui-2313--an-opened-rows-expansion-takes-the-grids-line-after-its-card-a-closed-one-no-place)).
+- The table, its row groups, its rows and their cells carry their roles explicitly, so a list read as cards is still a table to
+  assistive technology, and the keyboard's order is the rows' order
+  ([Q-UI-2314](#q-ui-2314--the-data-table-names-its-roles-explicitly)).
+- A screen may show the stacked rows in a form of its own (`stackedElsewhere`; the upstream registries' cards, grouped by format,
+  R-UI-187): the table keeps its rows only to measure, shows no frame while `stacked`, and is measured with the class off.
 
 Acceptance criteria:
 
 - Fixture test with the app's stylesheet in Chromium, Firefox and WebKit: a hovered stacked row has the fill and its cells none; a hovered
   row of a table has none and each cell the fill (`R-UI-174 a hovered stacked row is filled as one block and its cells are clear; a hovered
-  row of a table fills each cell`, `make ui-layout-test`). A table whose stacked rows stand elsewhere and whose columns fit is the finding
+  row of a table fills each cell`, `make ui-layout-test`). Four cards in a list of 800 px stand two to a line, 394 px each and 12 px
+  apart, a line's cards as high as its highest, and in one column at 358 px; a closed expansion takes no place, an opened one the whole
+  line after its card, the next card under it; no layout finding (`R-UI-174 a stacked list stands as cards side by side where two fit, in
+  one column at 390 px; …`). A hovered card and a card the keyboard's focus is in have the same fill and accent frame, their cells none
+  (`R-UI-174 a card is one unit for the pointer and for the keyboard …`).
+- Unit test: the table, its row groups, its rows and their cells carry their roles, a row the screen adds later too (`R-UI-174 the table,
+  its row groups, its rows and their cells name their roles …`); the column of names is at most two fifths of a card, not of the list
+  (`R-UI-174 a stacked list's column of names is at most two fifths of a card …`, `data-table.spec.ts`). A table whose stacked rows stand elsewhere and whose columns fit is the finding
   `stacked-fits` (`R-UI-174 a table whose stacked rows stand elsewhere, shown so although its columns fit, is found; …`).
 - Unit test: the table stacks where its least width exceeds its region's and not where it fits, measured again when its rows
   change, and a stacked table measures the longest name its rows show for their column of names, never narrower than their longest
@@ -10547,8 +10568,8 @@ Acceptance criteria:
   `repository-oci-cache`, `repository-oci-cache-description` and `repository-npm-vendor-menu`, in German where rendered in German.
 - The render run's report names no `broken` column's name (a name broken inside a word), and no `stacked-fits`, no `stacked-place`,
   no `stacked-offset`, no `label-apart` and no `name-over` finding: a stacked
-  table whose columns would fit is a finding, and so is a field of a stacked list off the place of the list's other fields, two fields
-  on one line of a block, a stacked row's name off its value's line or off its neighbours' line, and a name that runs into its value.
+  table whose columns would fit is a finding, and so is a field of a stacked list off the place the list's other cards give it, measured
+  from its card's start, two fields on one line of a card, a stacked row's name off its value's line or off its neighbours' line, and a name that runs into its value.
   A stacked row's name in a number's cell wraps in its column; with the name set `nowrap`, as it inherited from `td.num` until
   2026-11-27, the fixture names `name-over` (`R-UI-174 a stacked row's name in a number's cell wraps in its column; one that runs
   over its figure is found`, `make ui-layout-test`). A link of two lines in a stacked cell starts on its column's name's line; on its last
@@ -32158,6 +32179,11 @@ development agent revisits (c) if a list that stacks at 1,024 px or wider grows 
 **Applied in the spec:** R-UI-174. Tests: "R-UI-174 a stacked list measures its longest column name" in
 [data-table.spec.ts](../../web/src/app/shared/ui/data-table.spec.ts), the fixtures of `stacked-place` in layout-checks.spec.ts.
 
+*Amended by [Q-UI-2310](#q-ui-2310--every-list-that-stacks-shows-its-rows-as-cards-side-by-side) (the owner, 2026-12-17): a block is a
+card beside others; the column of names is at most two fifths of a card
+([Q-UI-2311](#q-ui-2311--a-card-is-at-least-20-rem-wide-and-its-column-of-names-at-most-two-fifths-of-it)), a check box stands at the
+card's head before the name, and `stacked-place` measures a field's place from its card's start.*
+
 ### Q-UI-1051 · A version's file path is its download
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Revises the
@@ -42739,7 +42765,109 @@ Status: **Decided by the development agent on 2026-12-17** (package RPM-2) — i
 **Choice:** (a).
 **Applied in the spec:** R-UI-291.
 
+*Amended by [Q-UI-2312](#q-ui-2312--the-cards-of-a-line-are-as-high-as-the-highest-and-a-card-is-marked-as-one): a stacked row is a card,
+and the keyboard's focus in it marks it as the pointer does.*
+
+### Q-UI-2310 · Every list that stacks shows its rows as cards side by side
+
+Status: **Decided by the owner on 2026-12-17** (package UI-3). Built: [_list-screens.scss](../../web/src/styles/_list-screens.scss)
+(Stacked rows) and [data-table.ts](../../web/src/app/shared/ui/data-table.ts).
+
+Context: the owner sent three pictures of stacked lists, **Repositories**, **Projects** and the repositories of the project **Upstream**,
+each row a tall block of name and value lines, one under the other, with most of the width empty to its right. Of the upstream
+registries he had written the same day: "bei dieser komprimierten Darstellung wird alles untereinander dargestellt und dann extrem
+wieviel Whitespace erzeugt … Ich wünsche mir hier eher ein Darstellung bei der mehrere Repos nebeneinander passen um mit dem Whitespace
+etwas sinnvolles anfangen zu können." [Q-UI-2271](#q-ui-2271--upstream-registries-stand-side-by-side-as-cards-where-the-table-would-stack)
+solved it for that page alone. Asked whether every list that stacks should become cards side by side, he chose "Option A".
+
+| Option | For | Against |
+|---|---|---|
+| (a) In the shared data table: where it would stack, it lays the rows out as cards in a grid of several columns, on every list (Repositories, Projects, packages, members …); a new list gets it by itself (chosen) | One rule for every list; the measurement, the groups (R-UI-277) and the `narrow` columns stay; nothing per screen | Every stacked list changes at once and is looked at again |
+| (b) Cards per screen, as the upstream registries have them (`stackedElsewhere`) | A form fitted to each list | A second form beside the table on every screen; a new list stacks as blocks until someone builds its cards |
+| (c) Keep the blocks | Nothing changes | The empty width the owner reported |
+
+**Choice:** (a). The upstream registries keep their own cards, which also group by format. A card's head is the row's name with its check
+box before it and its actions menu at its end, then a line per field, then **Set up client** as its foot. **Applied in the spec:**
+R-UI-174; Q-UI-1050 amended.
+
+### Q-UI-2311 · A card is at least 20 rem wide, and its column of names at most two fifths of it
+
+Status: **Decided by the development agent on 2026-12-17** — it stands until the owner objects. Built:
+[_list-screens.scss](../../web/src/styles/_list-screens.scss), `cardWidth` of [data-table.ts](../../web/src/app/shared/ui/data-table.ts).
+
+Context: the cards need a least width that holds a field's name and its value side by side, and the column of names was capped at two
+fifths of the list, which beside three cards is more than a card's room for its values.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `repeat(auto-fill, minmax(min(100%, 20rem), 1fr))`; the column of names at most two fifths of a card, read from the grid's resolved column (chosen) | At 390 px one card a line, at 780 px two, with the side bar two at 1,024 and at 1,270 px and three from about 1,320 px; a card of 320 px keeps at least 150 px for its values | One width for every list |
+| (b) A least width per list, from its own names and values | Each list its best number of columns | A width to measure per list, and the number of cards a line changes with the data |
+| (c) 15 rem, as the upstream registries' cards | More cards a line | The column of names (up to 128 px) and a value of 10 rem do not fit beside each other |
+
+**Choice:** (a). `auto-fill`, not `auto-fit`: a list of one or two rows keeps cards of a card's width instead of one card across the
+line. **Applied in the spec:** R-UI-174.
+
+### Q-UI-2312 · The cards of a line are as high as the highest, and a card is marked as one
+
+Status: **Decided by the development agent on 2026-12-17** — it stands until the owner objects. Built:
+[_list-screens.scss](../../web/src/styles/_list-screens.scss).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The grid stretches the cards of a line to its highest, the lines of each card at its top; hover and a focus seen in it (`:has(:focus-visible)`) give the fill and the accent frame (chosen) | The grid reads as rows of equal boxes; the frame marks the same box in each; the keyboard finds the card it is in as the pointer does | A card of two fields beside one of five has empty room at its bottom |
+| (b) Each card as high as its content, aligned to the top | No empty room inside a card | Ragged bottoms; the next line's cards stand under gaps of different heights |
+
+**Choice:** (a). **Applied in the spec:** R-UI-174; Q-UI-2272 amended.
+
+### Q-UI-2313 · An opened row's expansion takes the grid's line after its card, a closed one no place
+
+Status: **Decided by the development agent on 2026-12-17** — it stands until the owner objects. Built:
+[_list-screens.scss](../../web/src/styles/_list-screens.scss).
+
+Context: a list whose rows open (a repository's packages, the audit log, the trash, the downloads, CI's pipelines) has a row after each row
+that holds its expansion, closed (`.collapse-region` without `open`) or open. In a grid each would take a line of its own after its card,
+so every card would stand alone on its line.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A row of one cell across spans the grid's line; a closed expansion takes no place (`display: none`, its fold kept by `transition-behavior: allow-discrete` and `@starting-style`) (chosen) | The cards stand side by side until one is opened; the opened card ends its line and what it opened stands under it across the list, as wide as it was as a block | The cells after the opened card on its line stay empty while it is open |
+| (b) The lists that open rows keep the blocks (`[stack]="false"`-like opt-out) | No empty cells | A repository's packages, the audit log and eight more lists keep the whitespace the owner reported |
+| (c) The expansion inside the card | Nothing to place | A package's versions or an event's items in a card of 20 rem |
+
+**Choice:** (a). No list opts out. **Applied in the spec:** R-UI-174.
+
+### Q-UI-2314 · The data table names its roles explicitly
+
+Status: **Decided by the development agent on 2026-12-17** — it stands until the owner objects. Built:
+[data-table.ts](../../web/src/app/shared/ui/data-table.ts).
+
+Context: a stacked list lays its table out with `display: block`, `grid` and `flex`. Chromium 156 keeps the table's roles under them
+(measured with `Accessibility.getFullAXTree`: table, rowgroup, row, rowheader, cell, columnheader, the same as a table); an engine that
+derives a table's roles from its display would read the cards as text, and Firefox and WebKit could not be measured here.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `role` on the table, its row groups and the head's cells in the template, and on every projected row and cell in the pass that labels the cells (chosen) | The roles hold whatever the display; one pass that already visits every cell; nothing per screen | Attributes the table form does not need |
+| (b) Nothing, as before | — | Rests on each engine's handling of a table's display |
+
+**Choice:** (a). The keyboard's order is the document's, so the cards are reached in the rows' order. **Applied in the spec:** R-UI-174.
+
 ## What this does not cover
+
+### H-4090 · The roles of a list shown as cards are measured in Chromium only
+
+Stage: R-UI-174, [Q-UI-2314](#q-ui-2314--the-data-table-names-its-roles-explicitly). Chromium's accessibility tree was read for a list as
+cards (table, rows, row headers and cells, as for a table); Firefox's and WebKit's were not, as no tool of the build reads them. The roles
+are explicit, which is what those engines take a table's roles from where its display is not a table's. Live for a reader of a stacked list
+in Firefox or Safari with a screen reader. What would end it: a reading of both engines' trees, by hand with their accessibility
+inspectors or by a tool of the build.
+
+### H-4091 · Every list's cards share one least width
+
+Stage: R-UI-174, [Q-UI-2311](#q-ui-2311--a-card-is-at-least-20-rem-wide-and-its-column-of-names-at-most-two-fifths-of-it). A card is at
+least 20 rem wide in every list, whatever its values. A list of long values breaks them over more lines than a wider card would: a job's
+**Result** stands in three or four lines in the cards of **Jobs** at 1,024 px. Live, a matter of reading, nothing is cut. What would end it:
+a least width a list declares for its cards, where its renders show it is needed.
 
 ### H-2691 · The drawer's repositories are a list of every readable repository
 

@@ -128,6 +128,22 @@ function frameOf(cell: HTMLElement): number {
   return edges.reduce((sum, p) => sum + (parseFloat(style[p]) || 0), 0);
 }
 
+/**
+ * The width of a card of a stacked list (Q-UI-2311): a column of the grid its body lays the cards out in, as the browser resolved it; the
+ * table's room where the body is no grid (its frame hidden, `stackedElsewhere`).
+ */
+function cardWidth(host: HTMLElement, region: HTMLElement): number {
+  const body = host.querySelector(':scope > .table-frame > .table-scroll > table.data > tbody');
+  const track = body ? parseFloat(getComputedStyle(body).gridTemplateColumns) : NaN;
+  return Number.isFinite(track) && track > 0 ? track : region.clientWidth;
+}
+
+/** A projected cell's role, set explicitly with the table's own (Q-UI-2314): a row's header, or a cell. */
+function cellRole(cell: HTMLTableCellElement): 'rowheader' | 'columnheader' | 'cell' {
+  if (cell.tagName !== 'TH') return 'cell';
+  return cell.getAttribute('scope') === 'col' ? 'columnheader' : 'rowheader';
+}
+
 /** The active sort: one column and a direction. */
 export interface TableSort {
   readonly column: string;
@@ -183,14 +199,16 @@ const REMEASURE = 'quader-remeasure';
       <div class="stamp-widths" aria-hidden="true"></div>
       <div class="table-frame">
         <div class="table-scroll">
-          <table class="data">
+          <!-- The roles stand explicitly (Q-UI-2314): a stacked list lays its rows out as cards, and an engine that takes a table's roles
+               from its display would read the cards as text. -->
+          <table class="data" role="table">
             <caption [id]="captionId" class="visually-hidden">
               {{ caption() }}
             </caption>
-            <thead>
-              <tr>
+            <thead role="rowgroup">
+              <tr role="row">
                 @for (c of columns(); track c.id + ':' + (c.pair ?? '')) {
-                  <th scope="col" [attr.data-pair]="c.pair ?? null" [class.num]="c.numeric" [class.end]="c.end" [class.narrow-drop]="c.narrow" [class.wrap-label]="wraps(c)" [attr.aria-sort]="ariaSort(c)" [style.min-inline-size]="c.width" [style.inline-size]="kept(c)">
+                  <th scope="col" role="columnheader" [attr.data-pair]="c.pair ?? null" [class.num]="c.numeric" [class.end]="c.end" [class.narrow-drop]="c.narrow" [class.wrap-label]="wraps(c)" [attr.aria-sort]="ariaSort(c)" [style.min-inline-size]="c.width" [style.inline-size]="kept(c)">
                     <span class="th-inner">
                       @if (c.sortable && wraps(c)) {
                         <!-- A sortable header that may wrap (Q-UI-1666): the label wraps inside its button, its last word and the
@@ -221,7 +239,7 @@ const REMEASURE = 'quader-remeasure';
                 }
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               <ng-content />
             </tbody>
           </table>
@@ -355,8 +373,10 @@ export class DataTable {
         // A column's times are of one part: its first cell that holds a `<time>` decides whether it is a column of stamps.
         const decided = new Set<number>();
         for (const row of Array.from(current?.rows ?? [])) {
+          row.setAttribute('role', 'row');
           Array.from(row.cells).forEach((cell, i) => {
             const c = columns[i];
+            cell.setAttribute('role', cellRole(cell));
             const text = cell.textContent?.trim() ?? '';
             const across = cell.colSpan > 1 || cell.hasAttribute('data-row-span');
             const named = c && !across && cell.tagName === 'TD' && !c.hideLabel && c.stackLabel !== false;
@@ -757,12 +777,12 @@ export class DataTable {
   private place(host: HTMLElement, region: HTMLElement, stacked: boolean, was: boolean): void {
     if (!this.stack()) return;
     // A stacked row is a grid of names and values (Q-UI-1050): the column of names is as wide as the longest name its rows show, the
-    // same in every row, so a field stands at the same place in each, and at most two fifths of the room, so a long name wraps before
-    // the values lose their room; but never narrower than the longest word of the names, so a name wraps between its words and never
-    // inside one (Q-UI-1068: "Veröffentli" / "cht"). The names are measured as a hidden list of the same text, on one line and at its
-    // least width; the row's own name (its `th`) stands on the first line and is none of them. The width is a length, not a share in
+    // same in every row, so a field stands at the same place in each, and at most two fifths of a card (Q-UI-2311), so a long name wraps
+    // before the values lose their room; but never narrower than the longest word of the names, so a name wraps between its words and
+    // never inside one (Q-UI-1068: "Veröffentli" / "cht"). The names are measured as a hidden list of the same text, on one line and at
+    // its least width; the row's own name (its `th`) stands on the first line and is none of them. The width is a length, not a share in
     // the stylesheet: a field is a table of two cells, and a table's cell takes a width with a percentage in a calculation as no width
-    // at all. A list in a block of a stacked list (a package's versions opened in a repository's list) stands as blocks by that list's
+    // at all. A list inside a stacked list (a package's versions opened under its card) stands as cards by that list's
     // rules without being stacked itself, and measures its own names: the outer list's column is for the outer list's names.
     const names = host.querySelector<HTMLElement>(':scope > .stack-names');
     const blocks = stacked || host.parentElement?.closest('.quader-data-table.stacked') != null;
@@ -783,7 +803,7 @@ export class DataTable {
       names.style.inlineSize = 'min-content';
       const word = Math.ceil(names.getBoundingClientRect().width);
       names.removeAttribute('style');
-      host.style.setProperty('--quader-stack-names', `${Math.max(word, Math.min(longest, Math.floor(region.clientWidth * 0.4)))}px`);
+      host.style.setProperty('--quader-stack-names', `${Math.max(word, Math.min(longest, Math.floor(cardWidth(host, region) * 0.4)))}px`);
     }
     if (stacked !== was) {
       for (const inner of Array.from(host.querySelectorAll(':scope > .table-frame .quader-data-table'))) inner.dispatchEvent(new Event(REMEASURE));

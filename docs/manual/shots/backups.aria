@@ -122,8 +122,6 @@
         - cell "Duration 3 min"
         - cell "Details of the verification of pod quader-backup-verify-29912700-k2m4p":
           - button "Details of the verification of pod quader-backup-verify-29912700-k2m4p": Details
-      - row:
-        - cell
       - row "<time> Trigger Scheduled Pod quader-backup-verify-29911260-r8t3w State 3 findings Newest backup <time>-00b2 Findings 3 Duration 2 min Details of the verification of pod quader-backup-verify-29911260-r8t3w":
         - rowheader "<time>":
           - time: <time>
@@ -135,8 +133,6 @@
         - cell "Duration 2 min"
         - cell "Details of the verification of pod quader-backup-verify-29911260-r8t3w":
           - button "Details of the verification of pod quader-backup-verify-29911260-r8t3w": Details
-      - row:
-        - cell
       - row "<time> Trigger Scheduled Pod quader-backup-verify-29909820-b6n1c State Failed Findings 0 Duration 31 s Details of the verification of pod quader-backup-verify-29909820-b6n1c":
         - rowheader "<time>":
           - time: <time>
@@ -147,8 +143,6 @@
         - cell "Duration 31 s"
         - cell "Details of the verification of pod quader-backup-verify-29909820-b6n1c":
           - button "Details of the verification of pod quader-backup-verify-29909820-b6n1c": Details
-      - row:
-        - cell
 - region "Stored backups":
   - heading "Stored backups" [level=2]
   - paragraph:

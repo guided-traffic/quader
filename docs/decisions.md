@@ -19654,10 +19654,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1111 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1116 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1111 questions</summary>
+<summary>Q-UI: 1116 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20769,6 +20769,11 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2271](spec/api-and-ui.md#q-ui-2271--upstream-registries-stand-side-by-side-as-cards-where-the-table-would-stack) | Upstream registries stand side by side as cards where the table would stack | Decided by the owner on 2026-12-17 | (a), the table unchanged where its columns fit. | — |
 | [Q-UI-2272](spec/api-and-ui.md#q-ui-2272--a-stacked-row-is-one-hover-unit) | A stacked row is one hover unit | Decided by the development agent on 2026-12-17 after the owner's report of Q-UI-2271 ("so werden wie in dem Screenshot zusehen einzelne Zeilen hervorgehoben") | (a) A stacked row fills the block (`tr`) and clears its cells | — |
 | [Q-UI-2300](spec/api-and-ui.md#q-ui-2300--the-signing-keys-panel-names-the-key-file-below-the-protocol-path) | The signing keys panel names the key file below the protocol path | Decided by the development agent on 2026-12-17 | (a) The panel builds `<protocol path>signing-key.asc` itself: Debian (R-DEB-018) and RPM (R-RPM-006) serve the key file there, and a format that declares keys serves it at that name | — |
+| [Q-UI-2310](spec/api-and-ui.md#q-ui-2310--every-list-that-stacks-shows-its-rows-as-cards-side-by-side) | Every list that stacks shows its rows as cards side by side | Decided by the owner on 2026-12-17 | (a) In the shared data table: where it would stack, it lays the rows out as cards in a grid of several columns, on every list (Repositories, Projects, packages, members …); a new list gets it by itself | — |
+| [Q-UI-2311](spec/api-and-ui.md#q-ui-2311--a-card-is-at-least-20-rem-wide-and-its-column-of-names-at-most-two-fifths-of-it) | A card is at least 20 rem wide, and its column of names at most two fifths of it | Decided by the development agent on 2026-12-17 | (a) `repeat(auto-fill, minmax(min(100%, 20rem), 1fr))`; the column of names at most two fifths of a card, read from the grid's resolved column | — |
+| [Q-UI-2312](spec/api-and-ui.md#q-ui-2312--the-cards-of-a-line-are-as-high-as-the-highest-and-a-card-is-marked-as-one) | The cards of a line are as high as the highest, and a card is marked as one | Decided by the development agent on 2026-12-17 | (a) The grid stretches the cards of a line to its highest, the lines of each card at its top; hover and a focus seen in it (`:has(:focus-visible)`) give the fill and the accent frame | — |
+| [Q-UI-2313](spec/api-and-ui.md#q-ui-2313--an-opened-rows-expansion-takes-the-grids-line-after-its-card-a-closed-one-no-place) | An opened row's expansion takes the grid's line after its card, a closed one no place | Decided by the development agent on 2026-12-17 | (a) A row of one cell across spans the grid's line; a closed expansion takes no place (`display: none`, its fold kept by `transition-behavior: allow-discrete` and `@starting-style`) | — |
+| [Q-UI-2314](spec/api-and-ui.md#q-ui-2314--the-data-table-names-its-roles-explicitly) | The data table names its roles explicitly | Decided by the development agent on 2026-12-17 | (a) `role` on the table, its row groups and the head's cells in the template, and on every projected row and cell in the pass that labels the cells | — |
 | [Q-UI-2318](spec/api-and-ui.md#q-ui-2318--the-index-panel-names-the-units-in-the-formats-words) | The index panel names the units in the format's words | Decided by the development agent on 2026-12-17 | (a) The first column, the caption and the empty line in the format's words (Debian: "Suite", "Suites of this repository"); a format whose words the panel has not learned says "Index"; the unnamed root at depth 0 is "Top level", translated, while a unit's own name is not | — |
 | [Q-UI-2319](spec/api-and-ui.md#q-ui-2319--a-formats-own-facts-of-a-unit-are-columns-of-that-format-alone) | A format's own facts of a unit are columns of that format alone | Decided by the development agent on 2026-12-17 | (a) The panel adds a format's columns where the format is that format: Debian's **End of life** from `deb.release` | — |
 | [Q-UI-2320](spec/api-and-ui.md#q-ui-2320--the-index-panel-shows-by-the-catalogs-indexstate) | The index panel shows by the catalog's indexState | Decided by the development agent on 2026-12-17 | (a) The section **Indexes** stands for a local or virtual repository whose format has `indexState: true` in the catalog, in the settings and, for a holder of `manage`, in the consumer view, as the keys of R-UI-290 do | — |

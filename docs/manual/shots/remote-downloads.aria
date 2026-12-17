@@ -96,8 +96,6 @@
       - 'cell "Progress Files: 0 of 1 Attempt 1 of 5"'
       - cell "Cancel @acme/design-tokens 5.4.2":
         - button "Cancel @acme/design-tokens 5.4.2"
-    - row:
-      - cell
     - 'row "Details of @customer-portal/release-candidates-for-the-frontend-design-system-components 12.0.0-rc.3+build.20261124.1842 @customer-portal/release-candidates-for-the-frontend-design-system-components 12.0.0-rc.3+build.20261124.1842 Origin Bulk State Running Progress Files: 2 of 3 · 46.0 MiB Attempt 2 of 5 Cancel @customer-portal/release-candidates-for-the-frontend-design-system-components 12.0.0-rc.3+build.20261124.1842"':
       - rowheader "Details of @customer-portal/release-candidates-for-the-frontend-design-system-components 12.0.0-rc.3+build.20261124.1842 @customer-portal/release-candidates-for-the-frontend-design-system-components 12.0.0-rc.3+build.20261124.1842":
         - button "Details of @customer-portal/release-candidates-for-the-frontend-design-system-components 12.0.0-rc.3+build.20261124.1842"
@@ -110,8 +108,6 @@
       - 'cell "Progress Files: 2 of 3 · 46.0 MiB Attempt 2 of 5"'
       - cell "Cancel @customer-portal/release-candidates-for-the-frontend-design-system-components 12.0.0-rc.3+build.20261124.1842":
         - button "Cancel @customer-portal/release-candidates-for-the-frontend-design-system-components 12.0.0-rc.3+build.20261124.1842"
-    - row:
-      - cell
     - row "Details of lodash 4.17.21 lodash 4.17.21 Origin Request State Waiting Progress Attempt 2 of 5 · next <time> Failure Rate limited by the upstream · HTTP 429 · registry.npmjs.org Cancel lodash 4.17.21":
       - rowheader "Details of lodash 4.17.21 lodash 4.17.21":
         - button "Details of lodash 4.17.21"
@@ -124,8 +120,6 @@
       - cell "Failure Rate limited by the upstream · HTTP 429 · registry.npmjs.org"
       - cell "Cancel lodash 4.17.21":
         - button "Cancel lodash 4.17.21"
-    - row:
-      - cell
     - row "Details of react 19.0.0 react 19.0.0 Origin A person State Waiting Cancel react 19.0.0":
       - rowheader "Details of react 19.0.0 react 19.0.0":
         - button "Details of react 19.0.0"
@@ -134,8 +128,6 @@
       - cell "State Waiting"
       - cell "Cancel react 19.0.0":
         - button "Cancel react 19.0.0"
-    - row:
-      - cell
     - row "Details of left-pad 1.3.0 left-pad 1.3.0 Origin Client 14 times State Failed Progress Attempt 1 of 1 Failure Upstream error · HTTP 503 · registry-cache-eu-west-1b.internal.example.com Retry left-pad 1.3.0":
       - rowheader "Details of left-pad 1.3.0 left-pad 1.3.0":
         - button "Details of left-pad 1.3.0"
@@ -146,8 +138,6 @@
       - cell "Failure Upstream error · HTTP 503 · registry-cache-eu-west-1b.internal.example.com"
       - cell "Retry left-pad 1.3.0":
         - button "Retry left-pad 1.3.0"
-    - row:
-      - cell
     - row "Details of @internal/build-tooling-and-release-automation-scripts 2.0.0 @internal/build-tooling-and-release-automation-scripts 2.0.0 Origin Probe State Failed Progress Attempt 5 of 5 Failure TLS · tls_untrusted · registry.example.com:8443 Retry @internal/build-tooling-and-release-automation-scripts 2.0.0":
       - rowheader "Details of @internal/build-tooling-and-release-automation-scripts 2.0.0 @internal/build-tooling-and-release-automation-scripts 2.0.0":
         - button "Details of @internal/build-tooling-and-release-automation-scripts 2.0.0"
@@ -161,8 +151,6 @@
         - text: · registry.example.com:8443
       - cell "Retry @internal/build-tooling-and-release-automation-scripts 2.0.0":
         - button "Retry @internal/build-tooling-and-release-automation-scripts 2.0.0"
-    - row:
-      - cell
     - 'row "Details of typescript 5.9.3 typescript 5.9.3 Origin Bulk State Done Progress Files: 1 of 1 · 22.0 MiB Attempt 1 of 5"':
       - rowheader "Details of typescript 5.9.3 typescript 5.9.3":
         - button "Details of typescript 5.9.3"
@@ -173,8 +161,6 @@
           - /url: /ui/projects/web-frontend/repositories/npmjs/downloads?bulk=<id>
       - cell "State Done"
       - 'cell "Progress Files: 1 of 1 · 22.0 MiB Attempt 1 of 5"'
-    - row:
-      - cell
     - 'row "Details of webpack 5.98.0 webpack 5.98.0 Origin A person State Done Progress Files: 1,000 of 1,000 · 1.0 GiB Attempt 1 of 5 Stopped at a bound"':
       - rowheader "Details of webpack 5.98.0 webpack 5.98.0":
         - button "Details of webpack 5.98.0"
@@ -182,8 +168,6 @@
       - cell "Origin A person"
       - cell "State Done"
       - 'cell "Progress Files: 1,000 of 1,000 · 1.0 GiB Attempt 1 of 5 Stopped at a bound"'
-    - row:
-      - cell
     - row "Details of moment 2.30.1 moment 2.30.1 Origin Allow State Cancelled Retry moment 2.30.1":
       - rowheader "Details of moment 2.30.1 moment 2.30.1":
         - button "Details of moment 2.30.1"
@@ -192,7 +176,5 @@
       - cell "State Cancelled"
       - cell "Retry moment 2.30.1":
         - button "Retry moment 2.30.1"
-    - row:
-      - cell
 - paragraph:
   - button "Load more"

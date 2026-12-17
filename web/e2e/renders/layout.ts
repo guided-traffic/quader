@@ -910,8 +910,8 @@ export function layoutFindings(): LayoutFinding[] {
   }
   // ---- stacked-place: a field of a stacked list at the same place in every block (R-UI-174, Q-UI-1050) -------------------------
   // The fields of a stacked row stand a line each, the names in one column and the values in the next, so a reader finds a field at
-  // the same place in every block of the list: every name of a list starts at one x and every value at another, within LINE_TOLERANCE
-  // px, and no two fields of a block share a line. Side by side, as many to a line as fit, "Format" stood beside "Project" in one
+  // the same place in every card of the list: every name of a list starts at one x from its card's start and every value at another,
+  // within LINE_TOLERANCE px, and no two fields of a card share a line. Side by side, as many to a line as fit, "Format" stood beside "Project" in one
   // block and beside "Class" in the next (T-25's renders, 2026-11-23).
   const places = new Map<Element, { name: number; value: number; label: string }>();
   const stackedRows = Array.from(
@@ -993,9 +993,11 @@ export function layoutFindings(): LayoutFinding[] {
       if (start !== null) {
         const table = cell.closest('.quader-data-table');
         if (table) {
+          // From the card's own start: the cards of a list stand side by side (Q-UI-2310), each its fields at the same place.
+          const card = row.getBoundingClientRect().left;
           const place = {
-            name: name.left,
-            value: start,
+            name: name.left - card,
+            value: start - card,
             label: cell.getAttribute('data-label') ?? '',
           };
           const known = places.get(table);

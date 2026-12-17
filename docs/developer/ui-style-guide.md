@@ -186,29 +186,34 @@ side bar (**Tokens**). The description is one sentence, the header's `descriptio
   row whose items have no page of their own (an upstream package's versions) grows the page with **Load more**.
 - **One alignment.** Every cell starts at the top of its row; a control in a cell (a button, a select, the address field) is
   centred on the first line of text by [the line rule](#a-control-beside-a-text). A list does not set its own vertical alignment.
-- **Where the columns do not fit, the rows stack.** A data table measures its columns at their least widths (a wrapping column's
-  `width`, a column that never breaks at its longest value) against its room and shows each row as a block where they do not fit,
-  and only there ([Q-UI-680](../spec/api-and-ui.md#q-ui-680--a-list-stacks-where-its-columns-at-their-least-widths-do-not-fit-measured-by-the-table-itself)):
-  the name and its actions on the first line, then one line per field: its column's name in a column as wide as the list's
-  longest name (at most two fifths of the list, never narrower than its longest word, so a name wraps between its words and never
-  inside one, [Q-UI-1068](../spec/api-and-ui.md#q-ui-1068--a-stacked-rows-column-name-wraps-between-its-words-never-inside-one)) and
-  its value beside it, so a field stands at the same place in every block
-  (the table sets `data-label` and measures the names, also those of a list in a block of a stacked list; `stackLabel: false` where
-  the value says it, which takes the line alone),
-  a cell without a value ("–") left out
-  ([Q-UI-1050](../spec/api-and-ui.md#q-ui-1050--a-stacked-row-is-a-grid-of-names-and-values-one-field-a-line)); a row that only carries an expansion of
-  the row above (an opened image's tags, an opened malware find) takes the block's whole width, whatever its content. So a column's least width decides
-  where its list stacks: a wrapping column without one is as narrow as its longest word (the start page's description, one word
-  a line). A column whose cells start with a relative time (`<quader-time-ago absolute="title">`) is at least as wide as the
-  widest relative time of the language, which the table measures, so "now" and "59 minutes ago" give one layout
+- **Where the columns do not fit, the rows stand as cards.** A data table measures its columns at their least widths (a wrapping
+  column's `width`, a column that never breaks at its longest value) against its room and stacks its rows where they do not fit, and
+  only there ([Q-UI-680](../spec/api-and-ui.md#q-ui-680--a-list-stacks-where-its-columns-at-their-least-widths-do-not-fit-measured-by-the-table-itself)).
+  Stacked rows are cards side by side, as many to a line as fit at 20 rem each, one column on a phone
+  ([Q-UI-2310](../spec/api-and-ui.md#q-ui-2310--every-list-that-stacks-shows-its-rows-as-cards-side-by-side),
+  [Q-UI-2311](../spec/api-and-ui.md#q-ui-2311--a-card-is-at-least-20-rem-wide-and-its-column-of-names-at-most-two-fifths-of-it)):
+
+  | Part of a card | Holds |
+  |---|---|
+  | Head | The row's check box where it has one, its name (`th scope="row"`: icon, name, badges, key, description), the actions menu at its end |
+  | Lines | One per field: the column's name in a column as wide as the list's longest name (at most two fifths of a card, never narrower than its longest word, [Q-UI-1068](../spec/api-and-ui.md#q-ui-1068--a-stacked-rows-column-name-wraps-between-its-words-never-inside-one)), the value beside it; an empty field ("–") left out ([Q-UI-1050](../spec/api-and-ui.md#q-ui-1050--a-stacked-row-is-a-grid-of-names-and-values-one-field-a-line)) |
+  | Foot | **Set up client**, where the row has it |
+
+  The table sets `data-label` and measures the names, also those of a list in a card of a stacked list; `stackLabel: false` where the
+  value says it, which takes the line alone. The cards of a line are as high as the highest; hover and the keyboard's focus mark a card
+  as one ([Q-UI-2312](../spec/api-and-ui.md#q-ui-2312--the-cards-of-a-line-are-as-high-as-the-highest-and-a-card-is-marked-as-one)). A row of
+  one cell across (an opened row, a group's head) takes the grid's whole line after its card, and a closed one no place
+  ([Q-UI-2313](../spec/api-and-ui.md#q-ui-2313--an-opened-rows-expansion-takes-the-grids-line-after-its-card-a-closed-one-no-place)).
+  So a column's least width decides where its list stacks: a wrapping column without one is as narrow as its longest word. A column
+  whose cells start with a relative time (`<quader-time-ago absolute="title">`) is at least as wide as the widest relative time of the
+  language, so "now" and "59 minutes ago" give one layout
   ([Q-UI-1069](../spec/api-and-ui.md#q-ui-1069--a-column-of-relative-times-holds-the-widest-relative-time-of-its-language)); one whose
-  cells hold a stamp (`| time: 'stamp'`), first or after words, is as wide as the widest stamp of the reader's form, so "Today 23:49" and
-  "14.12.2026 23:49" give one layout ([Q-UI-2145](../spec/api-and-ui.md#q-ui-2145--a-column-of-stamps-holds-the-widest-stamp-of-the-readers-form)).
-  The head of a stacked list is one row of its sort buttons above the blocks; a header that sorts nothing is for assistive
+  cells hold a stamp (`| time: 'stamp'`) is as wide as the widest stamp of the reader's form
+  ([Q-UI-2145](../spec/api-and-ui.md#q-ui-2145--a-column-of-stamps-holds-the-widest-stamp-of-the-readers-form)).
+  The head of a stacked list is one row of its sort buttons above the cards; a header that sorts nothing is for assistive
   technology only ([Q-UI-391](../spec/api-and-ui.md#q-ui-391--a-stacked-list-keeps-its-sort-buttons-in-a-row-above-its-blocks)).
-  `[stack]="false"` keeps the table for a list that cannot be read as blocks. A block is one hover unit: the row takes the fill, never
-  each line alone ([Q-UI-2272](../spec/api-and-ui.md#q-ui-2272--a-stacked-row-is-one-hover-unit)). Where blocks waste the line, a screen
-  may show cards side by side instead, the table deciding (`stackedElsewhere`; Upstream registries,
+  `[stack]="false"` keeps the table for a list that cannot be read as cards (none does). A screen may show the stacked rows in a form of
+  its own, the table deciding (`stackedElsewhere`; Upstream registries, grouped by format,
   [Q-UI-2271](../spec/api-and-ui.md#q-ui-2271--upstream-registries-stand-side-by-side-as-cards-where-the-table-would-stack)).
 - **An empty list** is `<quader-empty-state text>`: "There is no <thing> yet." while no search and no filter is set, "No <thing>
   matches." when one is; the action that fills the list is the header's **New <thing>**, once, never repeated under the sentence

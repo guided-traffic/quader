@@ -516,6 +516,97 @@ test.describe('a hovered row is one unit (R-UI-174)', () => {
   });
 });
 
+test.describe('a stacked list stands as cards side by side (R-UI-174)', () => {
+  // Four repositories of a project with the app's stylesheet, as the data table labels them, each followed by the row that opens under
+  // it (closed, or the first one open); the second has a field more, so its card is the highest of its line.
+  const cards = (width: number, open = false): string =>
+    `<div class="quader-data-table stacked" style="inline-size: ${width}px"><div class="table-frame"><div class="table-scroll"><table class="data"><tbody>
+     ${[1, 2, 3, 4]
+       .map(
+         (i) => `<tr class="card">
+       <th scope="row"><a href="#" id="name-${i}">repository-${i}</a><span class="secondary">The packages of the web frontend</span></th>
+       <td data-label="Format">npm</td>
+       <td data-label="Size">8.6 MiB</td>
+       ${i === 2 ? '<td data-label="Last published">3 days ago</td>' : ''}
+       <td class="actions"><button type="button" class="btn btn-icon" aria-label="Actions"><span class="material-icons" aria-hidden="true">more_vert</span></button></td>
+     </tr>
+     <tr class="expansion"><td colspan="5"><div class="collapse-region${open && i === 1 ? ' open' : ''}"><div>The versions of repository-${i}</div></div></td></tr>`,
+       )
+       .join('')}
+     </tbody></table></div></div></div>`;
+  type Box = { left: number; right: number; top: number; bottom: number; width: number; height: number };
+  const boxes = (page: Page): Promise<{ cards: Box[]; expansions: (Box | null)[] }> =>
+    page.evaluate(() => {
+      const box = (e: Element): Box => {
+        const r = e.getBoundingClientRect();
+        return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
+      };
+      return {
+        cards: [...document.querySelectorAll('tr.card')].map(box),
+        expansions: [...document.querySelectorAll('tr.expansion')].map((e) => (getComputedStyle(e).display === 'none' ? null : box(e))),
+      };
+    });
+
+  test('R-UI-174 a stacked list stands as cards side by side where two fit, in one column at 390 px; a closed expansion takes no place, an open one the line after its card', async ({
+    page,
+  }) => {
+    const wide = await check(page, cards(800), '', true);
+    expect(wide, describe(wide)).toEqual([]);
+    const side = await boxes(page);
+    // Two cards of 394 px to a line, 12 px apart, as high as the highest of their line.
+    expect(side.cards.map((c) => Math.round(c.width))).toEqual([394, 394, 394, 394]);
+    expect(side.cards[1]!.top).toBe(side.cards[0]!.top);
+    expect(side.cards[1]!.left - side.cards[0]!.right).toBe(12);
+    expect(side.cards[0]!.height).toBe(side.cards[1]!.height);
+    expect(side.cards[2]!.top).toBeGreaterThanOrEqual(side.cards[0]!.bottom);
+    expect(side.expansions).toEqual([null, null, null, null]);
+
+    const narrow = await check(page, cards(358), '', true);
+    expect(narrow, describe(narrow)).toEqual([]);
+    const column = await boxes(page);
+    expect(new Set(column.cards.map((c) => c.left))).toEqual(new Set([column.cards[0]!.left]));
+    expect(column.cards.map((c) => Math.round(c.width))).toEqual([358, 358, 358, 358]);
+    column.cards.slice(1).forEach((c, i) => expect(c.top).toBeGreaterThan(column.cards[i]!.bottom));
+
+    const opened = await check(page, cards(800, true), '', true);
+    expect(opened, describe(opened)).toEqual([]);
+    const after = await boxes(page);
+    const first = after.cards[0]!;
+    const expansion = after.expansions[0]!;
+    // The opened card ends its line; what it opened takes the whole line under it, and the next card follows that.
+    expect(Math.round(expansion.width)).toBe(800);
+    expect(expansion.top).toBeGreaterThanOrEqual(first.bottom);
+    expect(after.cards[1]!.left).toBe(first.left);
+    expect(after.cards[1]!.top).toBeGreaterThanOrEqual(expansion.bottom);
+  });
+
+  test('R-UI-174 a card is one unit for the pointer and for the keyboard: its fill and frame, its cells clear', async ({ page, browserName }) => {
+    await check(page, cards(800), '', true);
+    const look = (): Promise<{ fill: string; frame: string; cells: string[]; plain: string }> =>
+      page.evaluate(() => {
+        const [card, other] = document.querySelectorAll('tr.card');
+        const style = getComputedStyle(card!);
+        return {
+          fill: style.backgroundColor,
+          frame: style.borderTopColor,
+          cells: [...card!.children].map((c) => getComputedStyle(c).backgroundColor),
+          plain: getComputedStyle(other!).borderTopColor,
+        };
+      });
+    await page.hover('tr.card td[data-label="Size"]');
+    const hovered = await look();
+    expect(hovered.fill).not.toBe('rgba(0, 0, 0, 0)');
+    expect(hovered.frame).not.toBe(hovered.plain);
+    expect(new Set(hovered.cells)).toEqual(new Set(['rgba(0, 0, 0, 0)']));
+    await page.mouse.move(0, 0);
+    // Into the first card by the keyboard, so the focus is visible: WebKit on macOS moves to a link or a button by Option-Tab.
+    await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
+    expect(await page.evaluate(() => document.activeElement?.closest('tr') === document.querySelector('tr.card'))).toBe(true);
+    const focused = await look();
+    expect(focused).toEqual(hovered);
+  });
+});
+
 test.describe('a button joined to a field (R-UI-175)', () => {
   test('R-UI-175 a joined button that the line rule gave margins of -8 px is 48 px beside a field of 32 and is found', async ({
     page,
