@@ -44,6 +44,12 @@ export interface TableColumn {
   /** When the rows stack (R-UI-174), the cell shows its column's name before its value; false where the value says it. */
   readonly stackLabel?: boolean;
   /**
+   * A fact that says itself (a level or a class with its icon and word, a size): where the rows stack, its value stands on the card's one
+   * line of facts beside the other facts, without its column's name, and the card's actions stand in its top end corner, so the name and
+   * its description take the card's width under them (R-UI-292, the repositories' compact card).
+   */
+  readonly fact?: boolean;
+  /**
    * The column gives its room to the others below 64 rem of the list's width (Q-UI-308, UI-A-30): its header and the list's cells
    * marked `narrow-drop` are hidden there.
    */
@@ -265,6 +271,7 @@ const REMEASURE = 'quader-remeasure';
     '[class.narrow-early]': 'narrowBelow() === "80rem"',
     '[class.stack]': 'stack()',
     '[class.stacked-elsewhere]': 'stackedElsewhere()',
+    '[class.fact-cards]': 'factCards()',
     '[attr.data-table-group]': 'group()',
   },
 })
@@ -316,6 +323,9 @@ export class DataTable {
    * same place in each. Tables of the group whose columns differ share the leading columns they all agree on, two at least.
    */
   readonly group = input<string | null>(null);
+
+  /** Its stacked rows are compact cards (R-UI-292): a column is a `fact`, so its cards have a line of facts and their actions in the corner. */
+  protected readonly factCards = computed(() => this.columns().some((c) => c.fact));
 
   protected readonly captionId = `quader-table-${nextTableId++}`;
   private readonly locale = inject(LOCALE_ID);
@@ -379,9 +389,12 @@ export class DataTable {
             cell.setAttribute('role', cellRole(cell));
             const text = cell.textContent?.trim() ?? '';
             const across = cell.colSpan > 1 || cell.hasAttribute('data-row-span');
-            const named = c && !across && cell.tagName === 'TD' && !c.hideLabel && c.stackLabel !== false;
+            const fact = !!c?.fact && !across && cell.tagName === 'TD';
+            const named = c && !across && cell.tagName === 'TD' && !c.hideLabel && c.stackLabel !== false && !fact;
             if (named) cell.setAttribute('data-label', c.label);
             else cell.removeAttribute('data-label');
+            // A fact of a card's line of facts (R-UI-292): it stands without its column's name.
+            cell.toggleAttribute('data-fact', fact);
             // The form of the pair the cell belongs to (Q-UI-1708): the table hides the cells of the form it does not show.
             if (c?.pair && !across) cell.setAttribute('data-pair', c.pair);
             else cell.removeAttribute('data-pair');

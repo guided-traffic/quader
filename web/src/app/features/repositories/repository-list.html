@@ -113,7 +113,7 @@
 
   <!-- The system repositories of the project upstream (R-UI-192, the owner's Q-UI-891): set apart below the list in one closed
        section, the one disclosure of every screen, with their number after the heading and one sentence that says what they are; the
-       same columns inside, and no Set up client, since they answer no client. -->
+       same columns and the same cards inside, and no Set up client, since they answer no client. -->
   @if (showSystem()) {
     <quader-disclosure
       class="system-repositories"
@@ -182,6 +182,17 @@
             @if (isClamav(row) && closed(row)) {
               <span class="secondary" i18n="@@repo.system.clamav-offer">An administrator can offer it to your ClamAV installations.</span>
             }
+            <!-- A deletion this page started, under the name: the actions stand in a card's corner (R-UI-292). -->
+            @if (deleting().get(refOf(row)); as job) {
+              <span class="deleting">
+                <span i18n="@@repo.deleting">Deleting</span>
+                <quader-job-progress
+                  [jobId]="job.id"
+                  [label]="deleteLabel"
+                  (finished)="jobEnded(refOf(row), $event.state)"
+                />
+              </span>
+            }
           </span>
         </span>
       </th>
@@ -199,8 +210,9 @@
         >
       </td>
       <!-- The gross size of what the repository holds (R-STOR-049; the owner, 2026-12-03): a figure at the column's end (Q-UI-574), the
-           exact bytes its title; with a storage quota the meter of its share before it and the exact figures its title (R-STOR-029). -->
-      <td class="num" [attr.title]="sizeTitle(row.logicalBytes, row.quotaBytes, exactBytes(row.logicalBytes))"><quader-quota-size [used]="row.logicalBytes" [quota]="row.quotaBytes" /></td>
+           exact bytes its title; with a storage quota the meter of its share under it, so the column is as narrow as its figure, and
+           before it on a card's line of facts (R-UI-292), the exact figures its title (R-STOR-029). -->
+      <td class="num" [attr.title]="sizeTitle(row.logicalBytes, row.quotaBytes, exactBytes(row.logicalBytes))"><quader-quota-size [used]="row.logicalBytes" [quota]="row.quotaBytes" meter="under" /></td>
       <!-- A time relative to now, the absolute time its title (Q-UI-431); the administrator's, on the list of every project, while a
            row has one (Q-UI-312, Q-UI-330). -->
       @if (showActivity()) {
@@ -212,14 +224,14 @@
           }
         </td>
       }
-      <td class="actions" [class.with-setup]="setupLink(row) !== null">
+      <td class="actions">
         <!-- The address is no column: it means nothing without its client, so the row offers the repository's page Set up client,
-             where the address stands with the snippets that use it (Q-UI-426, R-UI-126, Q-UI-1042), in the quiet form of a row's
-             action (Q-UI-487). A system repository that answers no client offers none (Q-UI-896). -->
+             where the address stands with the snippets that use it (Q-UI-426, R-UI-126, Q-UI-1042), as an icon button with its
+             tooltip and the key in its name (R-UI-292), in the table and on a card alike. A system repository that answers no client
+             offers none (Q-UI-896). -->
         @if (setupLink(row); as setup) {
-          <a class="btn btn-tertiary row-setup" [routerLink]="setup"
-            ><ng-container i18n="@@repo.content.tab.setup">Set up client</ng-container
-            ><span class="visually-hidden" translate="no">&ngsp;{{ row.key }}</span></a
+          <a class="btn btn-tertiary btn-icon row-setup" [routerLink]="setup" [quaderTooltip]="setupTip" [attr.aria-label]="setupLabel(row)"
+            ><span class="material-icons" aria-hidden="true">terminal</span></a
           >
         }
         <!-- The row's actions are a menu (ui-style-guide.md, Lists; Q-UI-302): four buttons pushed the list sideways. -->
@@ -266,16 +278,6 @@
             }
           </div>
         </ng-template>
-        @if (deleting().get(refOf(row)); as job) {
-          <div class="deleting">
-            <span i18n="@@repo.deleting">Deleting</span>
-            <quader-job-progress
-              [jobId]="job.id"
-              [label]="deleteLabel"
-              (finished)="jobEnded(refOf(row), $event.state)"
-            />
-          </div>
-        }
       </td>
     </tr>
   </ng-template>

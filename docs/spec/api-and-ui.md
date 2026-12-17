@@ -6015,13 +6015,14 @@ Acceptance criteria:
 Priority: **MVP** · Covers: UI-030, REPO-007
 
 - The columns come from the job of the list's kind of user (R-UI-067, [Q-UI-330](#q-ui-330--a-list-takes-its-columns-from-the-job-of-its-kind-of-user-the-important-properties-are-columns-and-the-address-takes-no-more-than-its-share)); under the key stands only its
-  description ([Q-UI-302](#q-ui-302--the-repository-list-names-a-repository-by-key-and-description-in-its-first-column-and-puts-the-rows-actions-in-a-menu)), every other property is a column, and below 48 rem of the list's width the rows stack (Q-UI-306).
+  description ([Q-UI-302](#q-ui-302--the-repository-list-names-a-repository-by-key-and-description-in-its-first-column-and-puts-the-rows-actions-in-a-menu)), every other property is a column, and where the columns do not fit the rows stack as compact cards (R-UI-174, R-UI-292).
   - The project's own list (`/projects/{project}/repositories`, Q-UI-129), the plain user's (find a repository and set up its
     client): **Repository** (the format's icon, the key and the description, R-UI-102), **Visibility** (the level's icon and word, with
     the column's help), **Class** (icon and name), **Size** (the owner, 2026-12-03: "Ebenfalls bei Repos fehlt die Artefakt-Size": the
     gross size of the repository's files, `logicalBytes` of R-REPO-012, in binary units, right-aligned and as wide as its values, the
-    exact bytes as its title, with the column's help; where the repository has a storage quota a small meter stands before the figure,
-    in the warning tone from 80 % and the danger tone at 100 %, and the title reads "9.0 MiB of 10.0 MiB, 90 %", storage.md R-STOR-029), and at the row's end **Set up client**, the quiet form of a row's action ([Q-UI-487](#q-ui-487--set-up-client-is-a-default-button-on-a-page-and-a-quiet-row-action-in-a-table-row)),
+    exact bytes as its title, with the column's help; where the repository has a storage quota a small meter stands under the figure (R-UI-292),
+    in the warning tone from 80 % and the danger tone at 100 %, and the title reads "9.0 MiB of 10.0 MiB, 90 %", storage.md R-STOR-029), and at the row's end **Set up client**, a quiet icon button (`terminal`, its tooltip "Set up client", its name "Set up client for
+    {key}", R-UI-292; [Q-UI-487](#q-ui-487--set-up-client-is-a-default-button-on-a-page-and-a-quiet-row-action-in-a-table-row)),
     which opens the repository's page Set up client (R-UI-120), beside the row's menu. The client address is no column: it stands on the repository's page and in the client setup ([Q-UI-426](#q-ui-426--a-projects-repository-list-has-no-client-address-its-row-offers-set-up-client)).
     The repository takes every pixel the others leave.
   - The list of every project (`/repositories`, the entry **Repositories** under **Your work**, [Q-UI-1040](#q-ui-1040--projects-and-repositories-leave-the-admin-area-the-main-area-holds-what-they-held),
@@ -10520,7 +10521,11 @@ renders, 2026-11-18).
   |---|---|
   | Head | The row's check box where it has one, its name (`th scope="row"`: icon, name, badges, key, description), the actions menu at the head's end |
   | Lines | One per field: its column's name in a column as wide as the list's longest name, at most two fifths of a card, and its value beside it ([Q-UI-1050](#q-ui-1050--a-stacked-row-is-a-grid-of-names-and-values-one-field-a-line)); an empty field left out |
-  | Foot | **Set up client**, where the row has it |
+  | Foot | **Set up client**, where the row has it as a word (a format's repositories under **Guides**, a project's at a Bastion) |
+
+  A list may mark columns whose values say themselves as facts (`fact` of the data table): its cards are compact, the facts on one
+  line without their names, the actions in the card's top end corner (R-UI-292,
+  [Q-UI-2333](#q-ui-2333--the-compact-card-is-a-column-flag-of-the-data-table)); the repository list does.
 
   A field stands at the same place in every card. The column of names is never narrower than the longest word of the names, so a name
   wraps between its words and never inside one, and a list inside a stacked list (a package's versions opened under its card) measures
@@ -14452,6 +14457,9 @@ list and 800 px of the main installation's, and every other column stood at its 
   finishes loading, which moves the lines without changing a width that is its column's), never guessed by its length; a description that fits has no toggle. The toggle is a button with `aria-expanded`, named "Show more of the description of
   <name>"; it opens nothing else of the row (a package's versions), and the row's chevron does not open it
   ([Q-UI-1659](#q-ui-1659--a-cut-description-opens-by-a-word-under-it-in-its-own-cell)).
+- **One line in the repository list.** The repository list's table shows the description in one line, cut with an ellipsis, without
+  **Show more**; a cut description carries its whole text as its title; its cards keep two lines and **Show more** (R-UI-292,
+  [Q-UI-2335](#q-ui-2335--in-the-table-a-repositorys-description-is-one-line-with-its-whole-text-as-the-title)).
 - **The name takes what the others leave.** In a list whose name column `prefer`s the room, every other column stands at its natural
   width (a column without a declared width as wide as its longest value on one line, one with a declared width at that width), and the
   name column takes the rest; where the others and the name column's least width do not fit, the name column keeps its least and the
@@ -15494,6 +15502,76 @@ Built (2026-12-17, package RPM-2): [repository-index-state.ts](../../web/src/app
 - It reads the state again by itself every 3 s while a unit is pending and every 30 s after (R-UI-213), and shows the spinner while it
   loads (R-UI-217); **Rebuild all indexes** runs the reindex (R-REPO-016) for a holder of `manage`, after a confirmation.
 - Rendered in both schemes, wide and narrow, with a pending and a failed unit.
+
+### R-UI-292 · The repository list stays a table longer, and its cards are compact
+Priority: **MVP** · Covers: quader-only
+
+The owner, 2026-12-17, of the repositories as cards: "Repositories gehen so leider nicht. Das Problem mit dem Hover-Background ist weg,
+aber die Darstellung so enthält zu viel white-space und verschenkt dadurch potenzial." and "In deinem letzten Render mit den Karten ist
+mir aufgefallen, dass "Set up client" unten ziemlich alleine steht und wir, wenn wir es kürzen würfen, es ggf. zu einem Icon machen oder
+es in Menü packen, viel Platz in der Höhe jeder Karte sparen könnten." Of the two drafts: "Ich dachte wir bauen C um länger eine Tabelle
+zu bleiben, aber der Size-Balken bitte unter die Size, nicht daneben. Und wir bauen auch B1, für den Fall das für C zu wenig Platz ist und
+wir Karten brauchen." ([Q-UI-2332](#q-ui-2332--the-repository-list-stays-a-table-longer-and-stacks-as-compact-cards)).
+
+Built (2026-12-17, package UI-4): [repository-list.ts](../../web/src/app/features/repositories/repository-list.ts) and its template,
+`fact` of [data-table.ts](../../web/src/app/shared/ui/data-table.ts), the compact card in
+[_list-screens.scss](../../web/src/styles/_list-screens.scss), `meter="under"` of
+[quota-size.ts](../../web/src/app/shared/quota/quota-size.ts), the one line of
+[row-description.ts](../../web/src/app/shared/ui/row-description.ts). Used by a project's repositories, the list of every project and the
+system repositories of `upstream` (R-UI-192), which are the same component.
+
+**The table (draft C).**
+
+| Part | Before | Now |
+|---|---|---|
+| Repository | 14 rem least (13 rem in the list of every project), the description two lines and Show more | 10 rem least; the description the name's one muted line, cut with an ellipsis, its whole text the title ([Q-UI-2335](#q-ui-2335--in-the-table-a-repositorys-description-is-one-line-with-its-whole-text-as-the-title)) |
+| Project (list of every project) | 12 rem least | 10 rem least ([Q-UI-2334](#q-ui-2334--the-repository-and-the-project-hold-10-rem-each)) |
+| Visibility, Class | icon and word | unchanged |
+| Size | the quota's meter before the figure | the meter under the figure, as wide as it |
+| Set up client | the word, a quiet button | the icon `terminal`, a quiet icon button, its tooltip "Set up client", its accessible name "Set up client for {key}"; absent where the row has no setup (a system repository, Q-UI-891) |
+| A deletion's progress | in the actions' cell | under the key ([Q-UI-2336](#q-ui-2336--a-deletions-progress-stands-under-the-key)) |
+
+The ⋮ menu keeps its entries. Measured with the seed data in English (the list's region is the window less 327 px with the side bar
+open, less 55 px without it):
+
+| List | Least width of its columns | A table at | Cards at | Stacks below (derived) |
+|---|---|---|---|---|
+| A project's repositories | 618 px (682 px before) | 1,440, 1,100, 1,024 px with the side bar; 800 px (side bar hidden) | 600, 390 px | about 945 px window with the side bar, 673 px without |
+| Every project's (administrator) | 807 px (about 990 px before) | 1,440, 1,280 px | 1,100 px and below | about 1,134 px window with the side bar |
+
+In German the project's list needs 642 px (**Sichtbarkeit** with its help is the wider header) and stays a table at 1,024 px with the
+side bar, stacking below about 969 px (697 px without it); the list of every project needs 834 px and stacks below about 1,161 px.
+
+**The compact card (draft B1)**, an opt-in of the data table: a column marked `fact` (visibility, class, size) puts its value on the card's
+one line of facts, without its column's name, and the card's actions (Set up client and ⋮) stand in its top end corner
+([Q-UI-2333](#q-ui-2333--the-compact-card-is-a-column-flag-of-the-data-table)).
+
+| Part of the card | Holds |
+|---|---|
+| Head | The format's mark, the key, the actions in the corner on the key's middle |
+| Description | Under the key and the actions, the card's width, two lines and Show more (R-UI-275) |
+| Project (list of every project) | A line of its own, without its name ([Q-UI-2337](#q-ui-2337--on-a-compact-card-the-project-is-a-line-of-its-own-and-last-activity-a-named-field)) |
+| Facts | One line: the level's icon and word with its help, the class's icon and word, the size with the meter beside it |
+| Last activity | A named field, as on every card |
+
+A card of a key and its facts is 86 px high, of a key, one line of description and its facts 94 px, of two lines 110 px (fixture, 32 px
+buttons); a card was 165 px before. Where the list is narrower than 40 rem the buttons are 40 px, for the finger.
+
+Acceptance criteria:
+
+- Unit test: a column marked `fact` flags its cells `data-fact`, labels them with no name, and marks the table `fact-cards`; unmarked, the
+  flags and the class go (`R-UI-292 a column marked fact puts its cells on the card's line of facts without its name, and marks the table
+  for compact cards`, `data-table.spec.ts`).
+- Unit test: Set up client is an icon button named "Set up client for {key}" with its tooltip (`R-UI-169 R-UI-292 a row of the list of every
+  project offers Set up client as an icon button named for its row …`), the repository and the project hold 10 rem, visibility, class and size
+  are facts and the project's cell has no name (`R-UI-145 R-UI-292 …`, `repository-list.spec.ts`); the system repositories have the same
+  cards (`system-repositories.spec.ts`); a cut description carries its whole text as its title (`R-UI-275 R-UI-292 …`,
+  `row-description.spec.ts`).
+- Fixture test with the app's stylesheet in Chromium, Firefox and WebKit: the facts on one line from the key's start, no names; the buttons
+  in the corner on the key's middle, 32 px, 40 px at 358 px; the description under them; cards of 86, 94 and 110 px; no layout finding
+  (`R-UI-292 a compact card holds its facts on one line …`, `make ui-layout-test`).
+- The render run's report names no `stacked` finding for `repositories` from 1,024 px, in English and German (`tables` of
+  [screens.ts](../../web/e2e/renders/screens.ts)).
 
 ## Decisions
 
@@ -24680,6 +24758,10 @@ miss the row's action in a list.
 [repository-list.html](../../web/src/app/features/repositories/repository-list.html) and
 [guide-format.ts](../../web/src/app/features/guides/guide-format.ts), the header in
 [repository-content.html](../../web/src/app/features/repositories/content/repository-content.html).
+
+*Amended on 2026-12-17 (R-UI-292, [Q-UI-2332](#q-ui-2332--the-repository-list-stays-a-table-longer-and-stacks-as-compact-cards)):* in the
+repository list the quiet row action is an icon button, the icon `terminal` with the tooltip "Set up client" and the name "Set up client for
+{key}"; a format's repositories under **Guides** keep the word.
 
 ### Q-UI-488 · The format tiles take the page's width
 
@@ -42856,6 +42938,95 @@ derives a table's roles from its display would read the cards as text, and Firef
 | (b) Nothing, as before | — | Rests on each engine's handling of a table's display |
 
 **Choice:** (a). The keyboard's order is the document's, so the cards are reached in the rows' order. **Applied in the spec:** R-UI-174.
+
+### Q-UI-2332 · The repository list stays a table longer and stacks as compact cards
+
+Status: **Decided by the owner on 2026-12-17** (package UI-4). Built: [repository-list.ts](../../web/src/app/features/repositories/repository-list.ts),
+[_list-screens.scss](../../web/src/styles/_list-screens.scss).
+
+Context: after the cards of [Q-UI-2310](#q-ui-2310--every-list-that-stacks-shows-its-rows-as-cards-side-by-side) the owner wrote of the
+repositories: "Repositories gehen so leider nicht. Das Problem mit dem Hover-Background ist weg, aber die Darstellung so enthält zu viel
+white-space und verschenkt dadurch potenzial." and "In deinem letzten Render mit den Karten ist mir aufgefallen, dass "Set up client"
+unten ziemlich alleine steht und wir, wenn wir es kürzen würfen, es ggf. zu einem Icon machen oder es in Menü packen, viel Platz in der
+Höhe jeder Karte sparen könnten." Shown three drafts, he answered: "Ich dachte wir bauen C um länger eine Tabelle zu bleiben, aber der
+Size-Balken bitte unter die Size, nicht daneben. Und wir bauen auch B1, für den Fall das für C zu wenig Platz ist und wir Karten brauchen."
+
+| Option | For | Against |
+|---|---|---|
+| (A) Cards as they are, Set up client in the ⋮ menu | Nothing new to build | The plain user's main act hidden in a menu; cards of 165 px |
+| (B1) A compact card: the facts on one line, Set up client an icon beside ⋮ in the card's corner | Cards of 86–110 px; the act visible | Still cards at 1,024 px with the side bar |
+| (C) The table stays a table longer: smaller least widths, Set up client an icon, the meter under the size, the description one line | A project's list is a table at 1,100 and 1,024 px with the side bar | Cards still where the room ends |
+| C and B1 together (chosen) | A table as long as it fits, compact cards after | Two changes to look at |
+
+**Choice:** C and B1, the meter under the size. **Applied in the spec:** R-UI-292; R-UI-020 and R-UI-174 amended.
+
+### Q-UI-2333 · The compact card is a column flag of the data table
+
+Status: **Decided by the development agent on 2026-12-17** — it stands until the owner objects. Built: `fact` of
+[data-table.ts](../../web/src/app/shared/ui/data-table.ts), `.fact-cards` in [_list-screens.scss](../../web/src/styles/_list-screens.scss).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A column flag `fact`: its cells `data-fact`, unnamed, on one line; a table with one gets `fact-cards`, its actions in the card's corner (chosen) | Opt-in per list; the measurement, the grid and the cards of [Q-UI-2310](#q-ui-2310--every-list-that-stacks-shows-its-rows-as-cards-side-by-side) stay; another list takes it by marking columns | One more column flag |
+| (b) The repository list's own cards (`stackedElsewhere`) | A form of its own | A second markup to keep with the table; the system repositories need it again |
+| (c) Every card compact | One form | A fact unnamed needs a value that says itself; a number or a date does not |
+
+**Choice:** (a). Only the repository list marks columns today. Lists that would gain from it, unchanged: the projects list, the search's
+**Repositories** tab, a format's repositories under **Guides** and a project's repositories at a Bastion. Below 40 rem of the list the
+card's buttons are 40 px. **Applied in the spec:** R-UI-292, R-UI-174.
+
+### Q-UI-2334 · The repository and the project hold 10 rem each
+
+Status: **Decided by the development agent on 2026-12-17** — it stands until the owner objects. Built:
+[repository-list.ts](../../web/src/app/features/repositories/repository-list.ts).
+
+Context: the brief asked that the list of every project be a table at 1,100 px with the side bar; its columns need 807 px at 10 rem and
+10 rem, and the region there is 773 px.
+
+| Option | For | Against |
+|---|---|---|
+| (a) 10 rem and 10 rem (chosen) | A project's list a table from about 945 px; a key and a project name in two lines at most | The list of every project stacks below about 1,134 px |
+| (b) 9 rem and 8 rem | The list of every project a table at 1,100 px (759 px) | Rendered: descriptions cut after two words, a project's name in four lines; worse to read than its cards |
+| (c) Less padding in the cells | Room without narrowing a column | Every table's rhythm changes for one list |
+
+**Choice:** (a). **Applied in the spec:** R-UI-292.
+
+### Q-UI-2335 · In the table a repository's description is one line, with its whole text as the title
+
+Status: **Decided by the development agent on 2026-12-17** — it stands until the owner objects. Built:
+[row-description.ts](../../web/src/app/shared/ui/row-description.ts), [repository-list.scss](../../web/src/app/features/repositories/repository-list.scss).
+
+| Option | For | Against |
+|---|---|---|
+| (a) One line with an ellipsis, no Show more, the whole text the title (chosen) | Every row of a key and a description is two lines high | The rest only by hover or on the repository's page |
+| (b) One line and Show more | The text opens in place | Show more takes a line of its own, the height the draft saved |
+
+**Choice:** (a). On a card the description keeps two lines and Show more (R-UI-275). **Applied in the spec:** R-UI-292, R-UI-275.
+
+### Q-UI-2336 · A deletion's progress stands under the key
+
+Status: **Decided by the development agent on 2026-12-17** — it stands until the owner objects. Built:
+[repository-list.html](../../web/src/app/features/repositories/repository-list.html).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Under the key, in the name's cell (chosen) | The actions' column stays two icons wide | — |
+| (b) In the actions' cell, as before | Beside the acts | It widened the column of two icons, and on a card the corner |
+
+**Choice:** (a). **Applied in the spec:** R-UI-292.
+
+### Q-UI-2337 · On a compact card the project is a line of its own and Last activity a named field
+
+Status: **Decided by the development agent on 2026-12-17** — it stands until the owner objects. Built:
+[repository-list.ts](../../web/src/app/features/repositories/repository-list.ts).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The project a line of its own without its name; Last activity a named field (chosen) | The facts fit one line at 20 rem; the project's mark names it | — |
+| (b) The project a fact | One line fewer | The line of facts wraps on a card of 20 rem |
+| (c) Last activity a fact | One line fewer | "3 days ago" says no subject without its name |
+
+**Choice:** (a). **Applied in the spec:** R-UI-292.
 
 ### Q-API-600 · The signing keys and the index state carry Alpine's RSA keys and directories
 

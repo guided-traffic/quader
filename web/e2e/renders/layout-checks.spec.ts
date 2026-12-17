@@ -607,6 +607,88 @@ test.describe('a stacked list stands as cards side by side (R-UI-174)', () => {
   });
 });
 
+test.describe('a compact card: the facts on one line, the actions in its corner (R-UI-292)', () => {
+  // Three repositories of a project as the data table labels a list whose visibility, class and size are facts: the format's icon, the
+  // key, a description (the second card none, the third a long one), the three facts, and Set up client and the menu as icon buttons.
+  const description = ['The packages of the web frontend.', '', 'Release candidates of the customer portal before they are promoted; the release pipeline removes candidates older than four weeks.'];
+  const cards = (width: number): string =>
+    `<div class="quader-data-table stacked fact-cards" style="inline-size: ${width}px"><div class="table-frame"><div class="table-scroll"><table class="data"><tbody>
+     ${[0, 1, 2]
+       .map(
+         (i) => `<tr class="card">
+       <th scope="row"><span class="icon-name"><quader-format-mark style="display: block; inline-size: 32px; block-size: 32px"></quader-format-mark><span class="icon-name-text"><a href="#" class="key">repository-${i}</a>${
+         description[i] ? `<quader-row-description class="secondary"><span class="text">${description[i]}</span></quader-row-description>` : ''
+       }</span></span></th>
+       <td class="level" data-fact>Private</td>
+       <td class="class-cell" data-fact><span class="class-name"><span class="material-icons" aria-hidden="true">dns</span>Local</span></td>
+       <td class="num" data-fact>384.5 MiB</td>
+       <td class="actions"><a href="#" class="btn btn-tertiary btn-icon" aria-label="Set up client for repository-${i}"><span class="material-icons" aria-hidden="true">terminal</span></a><button type="button" class="btn btn-tertiary btn-icon" aria-label="Actions for repository-${i}"><span class="material-icons" aria-hidden="true">more_vert</span></button></td>
+     </tr>`,
+       )
+       .join('')}
+     </tbody></table></div></div></div>`;
+  type Box = { left: number; right: number; top: number; bottom: number; height: number };
+  type Card = { card: Box; key: Box; mark: Box; text: Box | null; facts: Box[]; labels: string[]; actions: Box; buttons: Box[] };
+  const measure = (page: Page): Promise<Card[]> =>
+    page.evaluate(() => {
+      const box = (e: Element): Box => {
+        const r = e.getBoundingClientRect();
+        return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, height: r.height };
+      };
+      return [...document.querySelectorAll('tr.card')].map((tr) => {
+        const text = tr.querySelector('quader-row-description');
+        return {
+          card: box(tr),
+          key: box(tr.querySelector('a.key')!),
+          mark: box(tr.querySelector('quader-format-mark')!),
+          text: text ? box(text) : null,
+          facts: [...tr.querySelectorAll('td[data-fact]')].map(box),
+          labels: [...tr.querySelectorAll('td[data-fact]')].map((c) => getComputedStyle(c, '::before').content),
+          actions: box(tr.querySelector('td.actions')!),
+          buttons: [...tr.querySelectorAll('td.actions .btn')].map(box),
+        };
+      });
+    });
+
+  test('R-UI-292 a compact card holds its facts on one line without their names under the name, and its buttons in its top end corner, the description under them across the card', async ({
+    page,
+  }) => {
+    const wide = await check(page, cards(800), '', true);
+    expect(wide, describe(wide)).toEqual([]);
+    const [first, bare, long] = await measure(page);
+    for (const c of [first!, bare!, long!]) {
+      // The facts: one line, side by side, no column's name before them, starting where the key starts.
+      const middles = c.facts.map((f) => (f.top + f.bottom) / 2);
+      expect(Math.max(...middles) - Math.min(...middles)).toBeLessThanOrEqual(1);
+      c.facts.slice(1).forEach((f, i) => expect(f.left).toBeGreaterThan(c.facts[i]!.right));
+      expect(new Set(c.labels)).toEqual(new Set(['none']));
+      expect(Math.abs(c.facts[0]!.left - c.key.left)).toBeLessThanOrEqual(1);
+      // The buttons: 32 px, in the card's corner, 4 px inside its frame, on the middle of the key's line; the key ends before them.
+      expect(c.buttons.map((b) => Math.round(b.height))).toEqual([32, 32]);
+      expect(Math.round(c.card.right - c.actions.right)).toBe(5);
+      expect(Math.round(c.actions.top - c.card.top)).toBe(5);
+      expect(Math.abs((c.buttons[0]!.top + c.buttons[0]!.bottom) / 2 - (c.key.top + c.key.bottom) / 2)).toBeLessThanOrEqual(1);
+      expect(c.key.right).toBeLessThanOrEqual(c.actions.left);
+    }
+    // The description starts under the buttons; a long one reaches under them to the card's end, less its 12 px.
+    for (const c of [first!, long!]) expect(c.text!.top).toBeGreaterThanOrEqual(c.actions.bottom - 1);
+    expect(Math.round(long!.card.right - long!.text!.right)).toBe(13);
+    // One card a line (a list of 645 px, buttons of 32 px), each as high as its own content: a description of one line 94 px (its line
+    // under the buttons, the icon, the line of facts of 24 px, the card's room), a name and its facts alone 86 px, the long description
+    // cut at two lines 110 px: the draft's 72 to 113 px, against 165 px of the card with fields of 2026-12-17.
+    await check(page, cards(645), '', true);
+    expect((await measure(page)).map((c) => Math.round(c.card.height))).toEqual([94, 86, 110]);
+
+    // On a phone's card the buttons are 40 px, still on the key's middle and in the corner.
+    const narrow = await check(page, cards(358), '', true);
+    expect(narrow, describe(narrow)).toEqual([]);
+    const [phone] = await measure(page);
+    expect(phone!.buttons.map((b) => Math.round(b.height))).toEqual([40, 40]);
+    expect(Math.abs((phone!.buttons[0]!.top + phone!.buttons[0]!.bottom) / 2 - (phone!.key.top + phone!.key.bottom) / 2)).toBeLessThanOrEqual(1);
+    expect(phone!.text!.top).toBeGreaterThanOrEqual(phone!.actions.bottom - 1);
+  });
+});
+
 test.describe('a button joined to a field (R-UI-175)', () => {
   test('R-UI-175 a joined button that the line rule gave margins of -8 px is 48 px beside a field of 32 and is found', async ({
     page,

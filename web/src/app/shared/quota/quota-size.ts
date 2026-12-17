@@ -13,6 +13,7 @@ import { quotaRatio, quotaTitle, quotaTone } from './quota-model';
   selector: 'quader-quota-size',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [StorageMeter],
+  host: { '[class.under]': 'meter() === "under"' },
   template: `@if (quota(); as q) {
       <span class="meter-line"
         ><quader-storage-meter [ratio]="ratio()" [tone]="tone()" [label]="title()" /><span class="figure">{{ size() }}</span></span
@@ -34,6 +35,13 @@ import { quotaRatio, quotaTitle, quotaTone } from './quota-model';
       inline-size: 3rem;
       flex: none;
     }
+    /* Under the figure, at its end: the column is as wide as the figure (R-UI-292). A card's line of facts puts it before the figure
+       again (_list-screens.scss). */
+    :host(.under) .meter-line {
+      flex-direction: column-reverse;
+      align-items: flex-end;
+      gap: var(--quader-space-1);
+    }
     .figure {
       font-variant-numeric: tabular-nums;
     }
@@ -44,6 +52,8 @@ export class QuotaSize {
   readonly used = input.required<number>();
   /** The quota in bytes; null or absent where none is set. */
   readonly quota = input<number | null | undefined>(null);
+  /** Where the meter stands: before the figure, or under it (the repositories' table, R-UI-292). */
+  readonly meter = input<'before' | 'under'>('before');
 
   protected readonly size = computed(() => formatSize(this.used()));
   protected readonly ratio = computed(() => quotaRatio(this.used(), this.quota() ?? 0));

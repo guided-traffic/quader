@@ -1158,9 +1158,9 @@ td.class-cell .material-icons {
     }
   }
 
-  // A stacked row whose action is **Set up client** (a project's repository list, the repositories behind a format's tile;
-  // Q-UI-306, Q-UI-426, Q-UI-487): the name and the menu on the first line, **Set up client** on a line of its own at the block's
-  // end, so the name and its description keep the row's width on a phone.
+  // A stacked row whose action is the word **Set up client** (the repositories behind a format's tile, a project's repositories at a
+  // Bastion; Q-UI-306, Q-UI-426, Q-UI-487): the name and the menu on the first line, **Set up client** on a line of its own at the
+  // block's end, so the name and its description keep the row's width on a phone.
   tr:has(> td.actions.with-setup)::after {
     content: '';
     order: 3;
@@ -1187,6 +1187,82 @@ td.class-cell .material-icons {
     > .row-setup {
       margin-inline-start: calc(var(--quader-space-2) - var(--quader-space-3));
     }
+  }
+}
+
+// A compact card (R-UI-292, the owner's draft B1 of 2026-12-17): a list whose columns are `fact`s (data-table.ts) shows the facts of a
+// stacked row on one line under the name, without their columns' names, and its actions in the card's top end corner, centred on the
+// name's first line, so the name's description and the facts take the card's whole width; a name that leads with its format's icon
+// has the description and the facts start where the name starts. A field that is no fact keeps its line with its name under them. The
+// actions are icon buttons of 32 px, 40 px on a card narrower than 40 rem (a phone's one card a line).
+.quader-data-table.stacked.fact-cards table.data {
+  tbody tr {
+    // The size of the actions' buttons, and the room they take of the name's first line (`--quader-card-actions`: one or two buttons).
+    --quader-card-button: var(--quader-control-height);
+    --quader-card-actions: var(--quader-card-button);
+    --quader-card-lead: 0px;
+
+    position: relative;
+    padding-block-start: calc(var(--quader-space-1) + (var(--quader-card-button) - 1rem) / 2);
+    padding-inline-start: calc(var(--quader-space-1) + var(--quader-space-2) + var(--quader-card-lead));
+  }
+
+  tbody tr:has(> td.actions > .btn ~ .btn) {
+    --quader-card-actions: calc(2 * var(--quader-card-button));
+  }
+
+  // The format's icon hangs before the start of the card's lines (the description and the facts start under the key).
+  tbody tr:has(> th[scope='row'] > .icon-name > quader-format-mark) {
+    --quader-card-lead: calc(2rem + var(--quader-space-2));
+  }
+
+  tbody tr > th[scope='row'] {
+    flex: 1 1 100%;
+    margin-inline-start: calc(-1 * (var(--quader-space-2) + var(--quader-card-lead)));
+    padding-inline-end: calc(var(--quader-card-actions) + var(--quader-space-2));
+
+    // The description starts under the buttons and takes the width they leave free there.
+    quader-row-description {
+      margin-block-start: calc((var(--quader-card-button) - 1rem) / 2);
+      margin-inline-end: calc(-1 * var(--quader-card-actions));
+    }
+  }
+
+  tbody tr > td {
+    padding-inline-start: 0;
+  }
+
+  // A fact's icon and word on the middle of the line of facts, whatever the icon's box.
+  tbody tr > td[data-fact] {
+    flex: 0 1 auto;
+    align-self: center;
+  }
+
+  tbody tr > td.actions {
+    --quader-control-height: var(--quader-card-button);
+
+    position: absolute;
+    inset-block-start: var(--quader-space-1);
+    inset-inline-end: var(--quader-space-1);
+    display: flex;
+    padding: 0;
+
+    > .btn {
+      margin-block: 0;
+    }
+  }
+
+  // The meter of a size stands before its figure on the line of facts, as beside a figure in a sentence.
+  td[data-fact] quader-quota-size.under .meter-line {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--quader-space-2);
+  }
+}
+
+@container table (max-width: 40rem) {
+  .quader-data-table.stacked.fact-cards table.data tbody tr {
+    --quader-card-button: 40px;
   }
 }
 

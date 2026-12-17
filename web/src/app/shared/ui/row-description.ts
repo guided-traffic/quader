@@ -3,7 +3,8 @@ import { Component, DestroyRef, ElementRef, afterRenderEffect, computed, inject,
 let nextDescriptionId = 1;
 
 /**
- * The description of a list's row (R-UI-275): at most two lines of at most 64 characters' width, cut with an ellipsis, and where it is
+ * The description of a list's row (R-UI-275): at most two lines of at most 64 characters' width, cut with an ellipsis, its whole text
+ * the title where it is cut, and where it is
  * cut a small **Show more** under it that opens the whole text downward, in the same cell (Q-UI-1658, Q-UI-1659). Opened it grows the row's
  * height and never its width: the measure is the same open and closed, so the column's widths do not follow it (Q-UI-1658).
  *
@@ -13,12 +14,14 @@ let nextDescriptionId = 1;
  * opens.
  *
  * The look of the text is the place's (a list's `.secondary` under a name, a column's text): the caller puts its class on the element.
+ * A list may make it one line without **Show more** (`--quader-description-lines: 1`, `--quader-description-more: none`: the repositories'
+ * table, R-UI-292).
  */
 @Component({
   selector: 'quader-row-description',
   host: { '[class.open]': 'open()' },
   template: `
-    <span #body class="text" [class.clamped]="!open()" [id]="textId" [attr.translate]="asWritten() ? 'no' : null">{{ text() }}</span>
+    <span #body class="text" [class.clamped]="!open()" [id]="textId" [attr.translate]="asWritten() ? 'no' : null" [attr.title]="cut() && !open() ? text() : null">{{ text() }}</span>
     @if (cut() || open()) {
       <button
         type="button"
@@ -45,16 +48,18 @@ let nextDescriptionId = 1;
       max-inline-size: 64ch;
       overflow-wrap: anywhere;
     }
+    /* Two lines, or the lines a list asks for with --quader-description-lines (the repositories' table: one, R-UI-292). */
     .clamped {
       display: -webkit-box;
       overflow: hidden;
       -webkit-box-orient: vertical;
-      -webkit-line-clamp: 2;
-      line-clamp: 2;
+      -webkit-line-clamp: var(--quader-description-lines, 2);
+      line-clamp: var(--quader-description-lines, 2);
     }
-    /* A word, not a control: the text's size, the link's colour, its own line under the text, as tall as that line. */
+    /* A word, not a control: the text's size, the link's colour, its own line under the text, as tall as that line. A list whose
+       description is one line leaves it out (--quader-description-more: none), the whole text the title. */
     .toggle {
-      display: block;
+      display: var(--quader-description-more, block);
       margin: 0;
       padding: 0;
       border: 0;

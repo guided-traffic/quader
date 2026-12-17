@@ -68,12 +68,17 @@ describe('Repository list', () => {
     await expectAccessible(root);
   });
 
-  it('R-UI-145 the columns of the list of every project take their widths from their content: the repository and the project wrap and share the room, the rest is as wide as its values', async () => {
+  it('R-UI-145 R-UI-292 the columns of the list of every project take their widths from their content: the repository and the project wrap and share the room at 10 rem least, the rest is as wide as its values', async () => {
     const { root } = await renderScreen(RepositoryList);
     const heads = [...root.querySelectorAll<HTMLElement>('thead th')];
     // No column is pinned to its least while another takes every pixel (the project broke into three lines beside an empty column).
     expect(heads.map((h) => h.style.inlineSize).every((w) => w === '')).toBe(true);
-    expect(heads.map((h) => h.style.minInlineSize)).toEqual(['13rem', '12rem', ...heads.slice(2).map(() => '')]);
+    expect(heads.map((h) => h.style.minInlineSize)).toEqual(['10rem', '10rem', ...heads.slice(2).map(() => '')]);
+    // On a card visibility, class and size stand on one line of facts without their names, the project on a line of its own (R-UI-292).
+    const row = root.querySelector('tbody tr')!;
+    expect(root.querySelector('quader-data-table')!.classList.contains('fact-cards')).toBe(true);
+    expect([...row.querySelectorAll('td[data-fact]')].map((c) => c.className)).toEqual(['level', 'class-cell', 'num']);
+    expect(row.querySelector('td.project-cell')!.hasAttribute('data-label')).toBe(false);
     const empty = [...root.querySelectorAll('tbody td.narrow-drop quader-no-value')];
     for (const cell of empty) expect(cell.parentElement!.hasAttribute('data-empty')).toBe(true);
   });
@@ -105,11 +110,17 @@ describe('Repository list', () => {
     expect(row.closest('quader-data-table table.data tbody')).toBeTruthy();
   });
 
-  it('R-UI-169 a row of the list of every project offers Set up client, and no copy of the address', async () => {
+  it('R-UI-169 R-UI-292 a row of the list of every project offers Set up client as an icon button named for its row, and no copy of the address', async () => {
     const { root, fixture } = await renderScreen(RepositoryList);
     const row = [...root.querySelectorAll('tbody tr')].find((tr) => text(tr).includes('generic-local'))!;
     const setup = row.querySelector<HTMLAnchorElement>('td.actions a.row-setup')!;
-    expect(text(setup)).toBe('Set up client generic-local');
+    // The terminal icon, no word: its name says what and for which repository, its tooltip what (R-UI-292).
+    expect(setup.classList.contains('btn-icon')).toBe(true);
+    expect(text(setup)).toBe('terminal');
+    expect(setup.querySelector('.material-icons')?.getAttribute('aria-hidden')).toBe('true');
+    expect(setup.getAttribute('aria-label')).toBe('Set up client for generic-local');
+    const tip = root.ownerDocument.getElementById(setup.getAttribute('aria-describedby') ?? '');
+    expect(tip?.textContent?.trim()).toBe('Set up client');
     expect(setup.getAttribute('href')).toBe('/projects/web/repositories/generic-local/setup');
     expect(row.querySelector('quader-copy-button')).toBeNull();
     row.querySelector<HTMLButtonElement>('button[aria-label="Actions for generic-local"]')!.click();

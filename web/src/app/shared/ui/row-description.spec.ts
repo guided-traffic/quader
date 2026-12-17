@@ -56,7 +56,7 @@ async function render() {
 }
 
 describe('Row description', () => {
-  it('R-UI-275 a description cut at two lines offers Show more, named after its row, which opens it downward and closes it again', async () => {
+  it('R-UI-275 R-UI-292 a description cut at two lines offers Show more, named after its row, which opens it downward and closes it again, and its whole text is its title', async () => {
     const restore = layout(() => 64);
     try {
       const { fixture, root, settle } = await render();
@@ -69,6 +69,9 @@ describe('Row description', () => {
       expect(toggle.getAttribute('aria-label')).toBe('Show more of the description of library/ubuntu');
       expect(toggle.getAttribute('aria-expanded')).toBe('false');
       expect(toggle.getAttribute('aria-controls')).toBe(text.id);
+      // Cut, its whole text is its title, as every value cut with an ellipsis (R-UI-173); a list whose description is one line shows
+      // the title alone (R-UI-292).
+      expect(text.getAttribute('title')).toBe(fixture.componentInstance.text());
       // The measure is the text's own, the same open and closed: opening takes the clamp away and nothing else, so the row grows
       // downward and the column keeps its width.
       const measure = text.style.cssText;
@@ -79,6 +82,7 @@ describe('Row description', () => {
       expect(toggle.textContent?.trim()).toBe('Show less');
       expect(toggle.getAttribute('aria-label')).toBe('Show less of the description of library/ubuntu');
       expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      expect(text.hasAttribute('title')).toBe(false);
       expect(root.querySelector('quader-row-description')!.classList.contains('open')).toBe(true);
       // The toggle is the description's alone: the row's own click (its other expander) is not reached.
       expect(fixture.componentInstance.rowClicks).toBe(0);
@@ -98,6 +102,7 @@ describe('Row description', () => {
     try {
       const { fixture, root, settle } = await render();
       expect(root.querySelector('quader-row-description button')).toBeNull();
+      expect(root.querySelector('quader-row-description .text')!.hasAttribute('title')).toBe(false);
       // Measured, not guessed by the length: a longer text is cut only where its laid-out height says so.
       whole = 48;
       fixture.componentInstance.text.set(`${fixture.componentInstance.text()} Fast, secure and simple.`);

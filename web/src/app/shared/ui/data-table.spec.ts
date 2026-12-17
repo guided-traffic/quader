@@ -233,6 +233,53 @@ describe('Data table', () => {
     expect(heads.map((h) => h.style.inlineSize)).toEqual(['', '', '', '']);
   });
 
+  it('R-UI-292 a column marked fact puts its cells on the card\'s line of facts without its name, and marks the table for compact cards', async () => {
+    @Component({
+      imports: [DataTable],
+      template: `
+        <quader-data-table caption="Things" [columns]="columns()">
+          <tr>
+            <th scope="row">one</th>
+            <td>Private</td>
+            <td>12 KiB</td>
+            <td>3 days ago</td>
+            <td class="actions"><button type="button">x</button></td>
+          </tr>
+        </quader-data-table>
+      `,
+    })
+    class Facts {
+      readonly facts = signal(true);
+      readonly columns = computed<readonly TableColumn[]>(() => [
+        { id: 'name', label: 'Name', width: '10rem' },
+        { id: 'visibility', label: 'Visibility', fact: this.facts() },
+        { id: 'size', label: 'Size', numeric: true, fact: this.facts() },
+        { id: 'activity', label: 'Last activity' },
+        { id: 'actions', label: 'Actions', hideLabel: true },
+      ]);
+    }
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({ imports: [Facts] }).compileComponents();
+    const fixture = TestBed.createComponent(Facts);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    const table = root.querySelector<HTMLElement>('quader-data-table')!;
+    const cells = () => [...root.querySelectorAll<HTMLElement>('tbody td')];
+    expect(table.classList.contains('fact-cards')).toBe(true);
+    // A fact names no column; a field that is no fact keeps its name; the actions are neither.
+    expect(cells().map((c) => c.hasAttribute('data-fact'))).toEqual([true, true, false, false]);
+    expect(cells().map((c) => c.getAttribute('data-label'))).toEqual([null, null, 'Last activity', null]);
+    // A list without facts has the cards of fields.
+    fixture.componentInstance.facts.set(false);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(table.classList.contains('fact-cards')).toBe(false);
+    expect(cells().map((c) => c.hasAttribute('data-fact'))).toEqual([false, false, false, false]);
+    expect(cells().map((c) => c.getAttribute('data-label'))).toEqual(['Visibility', 'Size', 'Last activity', null]);
+  });
+
   it('R-UI-174 a header that may wrap breaks between its words, its last word and its help sign one piece; a sortable one wraps inside its button', async () => {
     @Component({
       imports: [DataTable],

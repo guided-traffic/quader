@@ -20419,7 +20419,7 @@
     <unit id="repo.action.delete">
       <notes>
         <note category="location">src/app/features/endpoints/endpoint-detail.html:158,159</note>
-        <note category="location">src/app/features/repositories/repository-list.html:264,265</note>
+        <note category="location">src/app/features/repositories/repository-list.html:276,277</note>
       </notes>
       <segment>
         <source> Delete </source>
@@ -20493,7 +20493,7 @@
       <notes>
         <note category="location">src/app/features/endpoints/endpoint-detail.ts:115</note>
         <note category="location">src/app/features/guides/guide-format.ts:171</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:458</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:463</note>
         <note category="location">src/app/features/search/search-files.ts:338</note>
         <note category="location">src/app/features/settings/storage/damaged-blobs.ts:122</note>
         <note category="location">src/app/features/settings/storage/findings-list.ts:194</note>
@@ -22459,7 +22459,7 @@
         <note category="location">src/app/features/guides/guide-format.ts:80,81</note>
         <note category="location">src/app/features/packages/package-list.html:2,5</note>
         <note category="location">src/app/features/repositories/content/repository-content.html:41,43</note>
-        <note category="location">src/app/features/repositories/repository-list.html:221,222</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:512</note>
         <note category="location">src/app/views/packages/client-command-menu.ts:178,179</note>
         <note category="location">src/app/views/packages/client-command-menu.ts:239,240</note>
         <note category="location">src/app/views/packages/client-command-menu.ts:255,256</note>
@@ -22512,7 +22512,7 @@
     <unit id="repo.col.repository">
       <notes>
         <note category="location">src/app/features/guides/guide-format.ts:161</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:434</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:437</note>
         <note category="location">src/app/features/search/search-results.ts:458</note>
       </notes>
       <segment>
@@ -22524,8 +22524,8 @@
         <note category="location">src/app/features/guides/guide-format.ts:162</note>
         <note category="location">src/app/features/repositories/repository-list.html:42,44</note>
         <note category="location">src/app/features/repositories/repository-list.html:47</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:361</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:437</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:362</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:440</note>
       </notes>
       <segment>
         <source>Project</source>
@@ -22538,8 +22538,8 @@
         <note category="location">src/app/features/repositories/repository-detail.html:720,721</note>
         <note category="location">src/app/features/repositories/repository-list.html:70,71</note>
         <note category="location">src/app/features/repositories/repository-list.html:74</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:365</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:441</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:366</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:444</note>
         <note category="location">src/app/features/search/search-results.ts:463</note>
       </notes>
       <segment>
@@ -22549,7 +22549,7 @@
     <unit id="repo.help.class">
       <notes>
         <note category="location">src/app/features/guides/guide-format.ts:168</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:442</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:445</note>
         <note category="location">src/app/features/search/search-results.ts:464</note>
       </notes>
       <segment>
@@ -26889,7 +26889,7 @@
         <note category="location">src/app/features/packages/ansible-import-log.ts:37,38</note>
         <note category="location">src/app/features/system/backups/backups-page.html:282,283</note>
         <note category="location">src/app/features/system/jobs-page.ts:106,107</note>
-        <note category="location">src/app/shared/ui/data-table.ts:257,258</note>
+        <note category="location">src/app/shared/ui/data-table.ts:263,264</note>
       </notes>
       <segment>
         <source> Load more </source>
@@ -37434,7 +37434,7 @@
     <unit id="repo.content.files-menu">
       <notes>
         <note category="location">src/app/features/repositories/content/repository-content.html:53,55</note>
-        <note category="location">src/app/features/repositories/repository-list.html:248,249</note>
+        <note category="location">src/app/features/repositories/repository-list.html:260,261</note>
       </notes>
       <segment>
         <source>Files</source>
@@ -37444,7 +37444,7 @@
       <notes>
         <note category="location">src/app/features/repositories/content/repository-content.html:56,58</note>
         <note category="location">src/app/features/repositories/repository-detail.html:15,18</note>
-        <note category="location">src/app/features/repositories/repository-list.html:258,261</note>
+        <note category="location">src/app/features/repositories/repository-list.html:270,273</note>
       </notes>
       <segment>
         <source>Vulnerabilities</source>
@@ -37554,7 +37554,7 @@
       <notes>
         <note category="location">src/app/features/repositories/content/repository-content.html:268,269</note>
         <note category="location">src/app/features/repositories/repository-detail.html:833,834</note>
-        <note category="location">src/app/features/repositories/repository-list.html:271,272</note>
+        <note category="location">src/app/features/repositories/repository-list.html:188,189</note>
       </notes>
       <segment>
         <source>Deleting</source>
@@ -43216,7 +43216,7 @@
         <note category="location">src/app/features/repositories/repository-detail.html:722,723</note>
         <note category="location">src/app/features/repositories/repository-list.html:57,58</note>
         <note category="location">src/app/features/repositories/repository-list.html:61</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:363</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:364</note>
       </notes>
       <segment>
         <source>Format</source>
@@ -43430,7 +43430,7 @@
     <unit id="repo.col.activity">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.html:739,740</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:452</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:457</note>
       </notes>
       <segment>
         <source>Last activity</source>
@@ -44008,7 +44008,7 @@
     <unit id="repo.delete.title">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.ts:1779</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:552</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:563</note>
       </notes>
       <segment>
         <source>Delete repository <ph id="0" equiv="key" disp="this.ref()"/>?</source>
@@ -44017,7 +44017,7 @@
     <unit id="repo.delete.text">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.ts:1781</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:554</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:565</note>
       </notes>
       <segment>
         <source>The repository and everything in it are deleted for good. Deletion runs as a background job; the key stays taken until it has finished.</source>
@@ -44026,7 +44026,7 @@
     <unit id="repo.delete.confirm">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.ts:1783</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:556</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:567</note>
         <note category="location">src/app/features/repositories/shadowing-dialog.ts:101,103</note>
       </notes>
       <segment>
@@ -44076,7 +44076,7 @@
     <unit id="repo.delete.failed">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.ts:1890</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:605</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:616</note>
       </notes>
       <segment>
         <source>Deleting repository <ph id="0" equiv="key" disp="this.ref()"/> failed. Its row is kept; try again.</source>
@@ -44085,7 +44085,7 @@
     <unit id="repo.delete.done">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.ts:1895</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:595</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:606</note>
       </notes>
       <segment>
         <source>Repository <ph id="0" equiv="key" disp="this.ref()"/> deleted.</source>
@@ -44094,7 +44094,7 @@
     <unit id="repo.delete.progress">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.ts:1900</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:498</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:503</note>
       </notes>
       <segment>
         <source>Repository deletion</source>
@@ -44752,7 +44752,7 @@
     <unit id="repo.filter.state">
       <notes>
         <note category="location">src/app/features/repositories/repository-list.html:83</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:367</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:368</note>
       </notes>
       <segment>
         <source>State</source>
@@ -44761,7 +44761,7 @@
     <unit id="repo.filter.inactive">
       <notes>
         <note category="location">src/app/features/repositories/repository-list.html:89,91</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:367</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:368</note>
       </notes>
       <segment>
         <source>Disabled only</source>
@@ -44793,7 +44793,7 @@
     </unit>
     <unit id="repo.action.settings">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.html:242,245</note>
+        <note category="location">src/app/features/repositories/repository-list.html:254,257</note>
       </notes>
       <segment>
         <source>Settings</source>
@@ -44801,7 +44801,7 @@
     </unit>
     <unit id="clamav.versions">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.html:253,255</note>
+        <note category="location">src/app/features/repositories/repository-list.html:265,267</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:158,160</note>
       </notes>
       <segment>
@@ -44810,7 +44810,7 @@
     </unit>
     <unit id="repo.list.heading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:243</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:244</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -44818,7 +44818,7 @@
     </unit>
     <unit id="repo.list.ask">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:259</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:260</note>
       </notes>
       <segment>
         <source>Ask <ph id="0" equiv="owners" disp="owners.join(&apos;, &apos;)"/> for access or a new repository.</source>
@@ -44826,7 +44826,7 @@
     </unit>
     <unit id="repo.list.across">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:262</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:263</note>
       </notes>
       <segment>
         <source>The repositories you can see, in every project. A new repository is created in its project.</source>
@@ -44834,7 +44834,7 @@
     </unit>
     <unit id="repo.system.heading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:354</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:355</note>
         <note category="location">src/app/features/upstream/upstream-registries.ts:397</note>
       </notes>
       <segment>
@@ -44843,7 +44843,7 @@
     </unit>
     <unit id="repo.system.hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:355</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:356</note>
       </notes>
       <segment>
         <source>Quader writes these repositories itself, and its scanners read them.</source>
@@ -44851,7 +44851,7 @@
     </unit>
     <unit id="repo.system.empty-filtered">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:356</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:357</note>
       </notes>
       <segment>
         <source>No system repository matches.</source>
@@ -44859,7 +44859,7 @@
     </unit>
     <unit id="repo.list.search">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:371</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:372</note>
       </notes>
       <segment>
         <source>Filter repositories</source>
@@ -44867,7 +44867,7 @@
     </unit>
     <unit id="repo.list.caption">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:403</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:404</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -44875,7 +44875,7 @@
     </unit>
     <unit id="repo.list.empty">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:404</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:405</note>
       </notes>
       <segment>
         <source>There is no repository yet.</source>
@@ -44883,7 +44883,7 @@
     </unit>
     <unit id="repo.list.empty-filtered">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:405</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:406</note>
       </notes>
       <segment>
         <source>No repository matches.</source>
@@ -44891,7 +44891,7 @@
     </unit>
     <unit id="repo.col.size">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:446</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:450</note>
       </notes>
       <segment>
         <source>Size</source>
@@ -44899,7 +44899,7 @@
     </unit>
     <unit id="repo.help.size">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:448</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:453</note>
       </notes>
       <segment>
         <source>The gross size of the files the repository holds: every file in full, also where the store keeps one copy for several. A virtual repository holds only what it generates.</source>
@@ -44907,15 +44907,23 @@
     </unit>
     <unit id="repo.help.activity">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:453</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:458</note>
       </notes>
       <segment>
         <source>The last time a client read from or wrote to the repository. A dash means nothing has been recorded yet.</source>
       </segment>
     </unit>
+    <unit id="repo.list.setup-for">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-list.ts:514</note>
+      </notes>
+      <segment>
+        <source>Set up client for <ph id="0" equiv="key" disp="row.key"/></source>
+      </segment>
+    </unit>
     <unit id="repo.actions-of">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:507</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:518</note>
       </notes>
       <segment>
         <source>Actions for <ph id="0" equiv="key" disp="row.key"/></source>
@@ -44923,7 +44931,7 @@
     </unit>
     <unit id="repo.delete.detach">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:559</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:570</note>
       </notes>
       <segment>
         <source>Also remove it from the virtual repositories that include it</source>
@@ -83720,7 +83728,7 @@
     </unit>
     <unit id="table.loading">
       <notes>
-        <note category="location">src/app/shared/ui/data-table.ts:287</note>
+        <note category="location">src/app/shared/ui/data-table.ts:294</note>
       </notes>
       <segment>
         <source>Loading.</source>
@@ -83728,7 +83736,7 @@
     </unit>
     <unit id="table.empty">
       <notes>
-        <note category="location">src/app/shared/ui/data-table.ts:290</note>
+        <note category="location">src/app/shared/ui/data-table.ts:297</note>
       </notes>
       <segment>
         <source>Nothing to show.</source>
@@ -84176,7 +84184,7 @@
     </unit>
     <unit id="row-description.more">
       <notes>
-        <note category="location">src/app/shared/ui/row-description.ts:92</note>
+        <note category="location">src/app/shared/ui/row-description.ts:97</note>
       </notes>
       <segment>
         <source>Show more</source>
@@ -84184,7 +84192,7 @@
     </unit>
     <unit id="row-description.less">
       <notes>
-        <note category="location">src/app/shared/ui/row-description.ts:93</note>
+        <note category="location">src/app/shared/ui/row-description.ts:98</note>
       </notes>
       <segment>
         <source>Show less</source>
@@ -84192,7 +84200,7 @@
     </unit>
     <unit id="row-description.less-name">
       <notes>
-        <note category="location">src/app/shared/ui/row-description.ts:96</note>
+        <note category="location">src/app/shared/ui/row-description.ts:101</note>
       </notes>
       <segment>
         <source>Show less of the description of <ph id="0" equiv="name" disp="this.of()"/></source>
@@ -84200,7 +84208,7 @@
     </unit>
     <unit id="row-description.more-name">
       <notes>
-        <note category="location">src/app/shared/ui/row-description.ts:97</note>
+        <note category="location">src/app/shared/ui/row-description.ts:102</note>
       </notes>
       <segment>
         <source>Show more of the description of <ph id="0" equiv="name" disp="this.of()"/></source>

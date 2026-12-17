@@ -513,7 +513,8 @@ async function* imageTagsFiltered(page: Page): AsyncGenerator<string> {
  */
 async function* systemRepositories(page: Page): AsyncGenerator<string> {
   const section = page.locator('main quader-disclosure.system-repositories');
-  const toggle = section.locator('button.toggle');
+  // The section's own toggle, not a row's Show more of its description (R-UI-275), which shares the class.
+  const toggle = section.locator('button.toggle[aria-controls^="quader-disclosure-"]');
   await expect(section.locator('.heading-count')).toHaveText('3');
   yield '';
   await toggle.click();
@@ -5189,7 +5190,8 @@ export const screens: readonly Screen[] = [
   { id: 'search-results-files-property', path: '/ui/search?kind=file&property=qa.status%3Dpassed', kinds: ['plain'], de: true },
   { id: 'search-results-files-property-none', path: '/ui/search?kind=file&property=qa.status%3Dfailed', kinds: ['plain'], de: true },
   { id: 'search-field-files', path: '/ui/projects', kinds: ['plain'], walk: fileSuggestions, de: true },
-  { id: 'repositories', path: `${P}/repositories`, kinds: all, de: ['admin'], walk: filtersOpen(repositoryChips), widths: [1100] },
+  // A project's list is a table from 1,024 px, also at 1,100 px with the side bar (R-UI-292, the owner, 2026-12-17), in German too.
+  { id: 'repositories', path: `${P}/repositories`, kinds: all, de: ['admin'], walk: filtersOpen(repositoryChips), widths: [1100], tables: 'quader-data-table' },
   // The column Size of a project's list in both languages, sizes from KiB to TiB (R-UI-020; the owner, 2026-12-03); the walk of the
   // list above names its controls in English.
   { id: 'repositories-sizes', path: `${P}/repositories`, kinds: ['admin'], only: narrowAndWide, de: true },

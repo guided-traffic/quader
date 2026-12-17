@@ -85,8 +85,8 @@ describe('The system repositories of the project upstream (R-UI-192)', () => {
   it('R-UI-192 the list holds no system repository; they stand below it in the closed section System repositories, counted, said in one sentence, without Set up client', async () => {
     const { root, harness } = await open('/projects/upstream/repositories');
     expect(keys(mainTable(root))).toEqual(['debian', 'docker-hub', 'npmjs']);
-    // Every registry keeps Set up client in the list.
-    expect(mainTable(root)!.querySelectorAll('td.actions.with-setup a.row-setup')).toHaveLength(3);
+    // Every registry keeps Set up client in the list, the icon button of every row (R-UI-292).
+    expect(mainTable(root)!.querySelectorAll('td.actions a.row-setup.btn-icon')).toHaveLength(3);
 
     const s = section(root)!;
     expect(s.compareDocumentPosition(mainTable(root)!) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
@@ -99,9 +99,12 @@ describe('The system repositories of the project upstream (R-UI-192)', () => {
     expect(toggle(root).getAttribute('aria-expanded')).toBe('false');
     expect(s.querySelector('.collapse-region')!.classList.contains('open')).toBe(false);
 
-    // The same columns as the list above, and the rows' facts; no Set up client, no Delete.
+    // The same columns as the list above, so the same cards where they stack (R-UI-292), and the rows' facts; no Set up client, no
+    // Delete.
     const heads = (t: Element) => [...t.querySelectorAll('thead th')].map((th) => text(th).replace(/info$/, '').trim());
     expect(heads(sectionTable(root)!)).toEqual(heads(mainTable(root)!));
+    expect(sectionTable(root)!.classList.contains('fact-cards')).toBe(true);
+    expect(mainTable(root)!.classList.contains('fact-cards')).toBe(true);
     expect(keys(sectionTable(root))).toEqual(['clamav', 'scanner-trivy']);
     const rowOf = (key: string) => [...sectionTable(root)!.querySelectorAll('tbody tr')].find((tr) => text(tr.querySelector('th a')!) === key)!;
     expect(text(rowOf('clamav').querySelector('th')!)).toContain('An administrator can offer it to your ClamAV installations.');
@@ -109,7 +112,7 @@ describe('The system repositories of the project upstream (R-UI-192)', () => {
     const trivy =[...sectionTable(root)!.querySelectorAll('tbody tr')].find((tr) => text(tr).includes('scanner-trivy'))!;
     expect(trivy.querySelector('th quader-format-mark [role="img"]')?.getAttribute('aria-label')).toBe('OCI (Docker)');
     expect(text(trivy.querySelector('td.class-cell')!)).toContain('Remote');
-    expect(sectionTable(root)!.querySelector('a.row-setup, td.with-setup')).toBeNull();
+    expect(sectionTable(root)!.querySelector('a.row-setup')).toBeNull();
     expect([...s.querySelectorAll('a')].some((a) => (a.getAttribute('href') ?? '').endsWith('/setup'))).toBe(false);
 
     // The project's own sentence under the title, not the stored one (Q-UI-895).

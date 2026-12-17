@@ -8,6 +8,14 @@
   align-items: center;
   gap: var(--quader-space-2);
   margin-block-start: var(--quader-space-1);
+  font-weight: 400;
+}
+
+// The description is the name's one muted line in the table, cut with an ellipsis, its whole text the title; on a card two lines and
+// Show more (R-UI-292, the owner's drafts C and B1 of 2026-12-17).
+quader-data-table:not(.stacked) quader-row-description {
+  --quader-description-lines: 1;
+  --quader-description-more: none;
 }
 
 // The line that says the list is limited to a project (R-UI-041).

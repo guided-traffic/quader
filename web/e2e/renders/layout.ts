@@ -2805,15 +2805,15 @@ export const allowed: readonly {
     screen: /^all-repositories/,
     what: /td\.actions/,
     detail:
-      /^the action cells of one table are built 2 ways: (menu\+word \(\d+\), menu \(\d+\)|menu \(\d+\), menu\+word \(\d+\))$/,
-    why: 'on the list of every project a system repository of upstream answers no client, so its row keeps the menu alone beside the Set up client and menu of every other row (Q-UI-896, Q-UI-1042)',
+      /^the action cells of one table are built 2 ways: (icon\+menu \(\d+\), menu \(\d+\)|menu \(\d+\), icon\+menu \(\d+\))$/,
+    why: 'on the list of every project a system repository of upstream answers no client, so its row keeps the menu alone beside the Set up client icon and menu of every other row (Q-UI-896, Q-UI-1042, R-UI-292)',
   },
   {
     check: 'row-actions',
     screen: /^repositories-upstream/,
     what: /td\.actions/,
     detail:
-      /^the action cells of one table are built 2 ways: (menu\+word \(1\), menu \(2\)|menu \(2\), menu\+word \(1\))$/,
+      /^the action cells of one table are built 2 ways: (icon\+menu \(1\), menu \(2\)|menu \(2\), icon\+menu \(1\))$/,
     why: 'in the section of the system repositories, upstream/clamav has Set up client while ClamAV definition updates is on, and scanner-grype and scanner-trivy, which answer no client, have the menu alone (Q-UI-908)',
   },
   {

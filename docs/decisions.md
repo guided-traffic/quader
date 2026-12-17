@@ -19818,10 +19818,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1117 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1123 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1117 questions</summary>
+<summary>Q-UI: 1123 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20942,6 +20942,12 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2319](spec/api-and-ui.md#q-ui-2319--a-formats-own-facts-of-a-unit-are-columns-of-that-format-alone) | A format's own facts of a unit are columns of that format alone | Decided by the development agent on 2026-12-17 | (a) The panel adds a format's columns where the format is that format: Debian's **End of life** from `deb.release` | — |
 | [Q-UI-2320](spec/api-and-ui.md#q-ui-2320--the-index-panel-shows-by-the-catalogs-indexstate) | The index panel shows by the catalog's indexState | Decided by the development agent on 2026-12-17 | (a) The section **Indexes** stands for a local or virtual repository whose format has `indexState: true` in the catalog, in the settings and, for a holder of `manage`, in the consumer view, as the keys of R-UI-290 do | — |
 | [Q-UI-2325](spec/api-and-ui.md#q-ui-2325--the-stage-signature-and-the-apk-search-hint-have-words-of-their-own) | The stage Signature and the apk search hint have words of their own | Decided by the development agent on 2026-12-17 | (a) Words for each new code in the tables that hold their kind, the key id as a fact of the stage | — |
+| [Q-UI-2332](spec/api-and-ui.md#q-ui-2332--the-repository-list-stays-a-table-longer-and-stacks-as-compact-cards) | The repository list stays a table longer and stacks as compact cards | Decided by the owner on 2026-12-17 | C and B1, the meter under the size. | — |
+| [Q-UI-2333](spec/api-and-ui.md#q-ui-2333--the-compact-card-is-a-column-flag-of-the-data-table) | The compact card is a column flag of the data table | Decided by the development agent on 2026-12-17 | (a) A column flag `fact`: its cells `data-fact`, unnamed, on one line; a table with one gets `fact-cards`, its actions in the card's corner | — |
+| [Q-UI-2334](spec/api-and-ui.md#q-ui-2334--the-repository-and-the-project-hold-10-rem-each) | The repository and the project hold 10 rem each | Decided by the development agent on 2026-12-17 | (a) 10 rem and 10 rem | — |
+| [Q-UI-2335](spec/api-and-ui.md#q-ui-2335--in-the-table-a-repositorys-description-is-one-line-with-its-whole-text-as-the-title) | In the table a repository's description is one line, with its whole text as the title | Decided by the development agent on 2026-12-17 | (a) One line with an ellipsis, no Show more, the whole text the title | — |
+| [Q-UI-2336](spec/api-and-ui.md#q-ui-2336--a-deletions-progress-stands-under-the-key) | A deletion's progress stands under the key | Decided by the development agent on 2026-12-17 | (a) Under the key, in the name's cell | — |
+| [Q-UI-2337](spec/api-and-ui.md#q-ui-2337--on-a-compact-card-the-project-is-a-line-of-its-own-and-last-activity-a-named-field) | On a compact card the project is a line of its own and Last activity a named field | Decided by the development agent on 2026-12-17 | (a) The project a line of its own without its name; Last activity a named field | — |
 
 </details>
 

@@ -343,8 +343,9 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// 1854 since apk (R-APK-001 to R-APK-026), Conda (R-CONDA-001 to R-CONDA-025) and Cargo (R-CARGO-001 to R-CARGO-027) are
 		// specified beside it, all P2, not built (the owner, 2026-12-17): 1776 + 26 + 25 + 27.
 		// 1855 since RPM through a Bastion has its own requirement (R-BAS-141, P2).
-		if len(m.Reqs) != 1855 || count[prioMVP] != 753 || count[prioP1] != 840 || count[prioP2] != 261 {
-			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1855 (753, 840, 261)",
+		// 1856 since the repository list stays a table longer and its cards are compact (R-UI-292, one MVP requirement).
+		if len(m.Reqs) != 1856 || count[prioMVP] != 754 || count[prioP1] != 840 || count[prioP2] != 261 {
+			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1856 (754, 840, 261)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
 	})

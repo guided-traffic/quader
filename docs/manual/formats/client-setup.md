@@ -28,7 +28,7 @@ flowchart LR
 
 | From | Opens |
 |---|---|
-| **Set up client** on a repository's page, or in its row of a list | That repository's page |
+| **Set up client** on a repository's page, or the terminal icon in its row of the repository list (its tooltip says **Set up client**) | That repository's page |
 | **Set up client** in the **Install** or **Pull** panel of a version | The repository and the client chosen in the panel |
 | **Guides** in the side bar | A tile per format: its repositories, and a guide per class for when you have none yet |
 

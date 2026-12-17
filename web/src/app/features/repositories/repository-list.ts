@@ -78,8 +78,9 @@ export function listAdmits(
  * The repository list (R-UI-020), its columns from the job of its kind of user (Q-UI-330). Inside a project, the plain user's:
  * the repository (the format's icon with the format's name as its tooltip, key and description), visibility, class, the gross size
  * (`logicalBytes`, R-STOR-049; the owner, 2026-12-03) with the meter of its share where the repository has a storage quota
- * (R-STOR-029), and the row's **Set up client** beside its menu: the
- * address is no column (Q-UI-426), it stands where its client is set up. At `/repositories` under Your work, the repositories the
+ * (R-STOR-029), and the row's **Set up client**, an icon button, beside its menu: the
+ * address is no column (Q-UI-426), it stands where its client is set up. The list stays a table as long as these columns fit at their
+ * least, and its cards are compact where they do not: the facts on one line, the buttons in the card's corner (R-UI-292). At `/repositories` under Your work, the repositories the
  * caller can see in every project (Q-UI-1040, Q-UI-1042): the same columns with the project (mark and name) after the repository,
  * the last activity for a holder of `repositories:write-config`, the project as a filter, and no **New repository**: a repository
  * is created in its project. Where its columns do not fit the rows stack (Q-UI-680). The head of the list is the search by key or
@@ -427,24 +428,28 @@ export class RepositoryList {
    * Inside a project the repository is the one column that wraps, and it takes what the others leave (`prefer`, Q-UI-330). On the
    * list of every project the repository and the project share that room in proportion to their content: a pinned project of 11 rem
    * broke **Customer portal release engineering and delivery** into three lines beside a Last activity of 7.5 rem that held
-   * "4 minutes ago" (2026-11-18). The project is its mark and its name (Q-UI-424). The repository's least holds the format's icon of
-   * 32 px before the key (R-UI-020), 12 px more than the visibility icon that stood there.
+   * "4 minutes ago" (2026-11-18). The project is its mark and its name (Q-UI-424). Both least widths are 10 rem, the least of a name
+   * (Q-UI-308), so the list stays a table as long as it can (the owner, 2026-12-17, R-UI-292): with Set up client an icon, the meter
+   * under the size and the description one line, the project's list stacks below about 620 px of its own width. Visibility, class and
+   * size are `fact`s: on a card they stand on one line under the name, and the project on a line of its own above them (R-UI-292).
    */
   private readonly allColumns = computed<readonly TableColumn[]>(() => [
-    { id: 'key', label: $localize`:@@repo.col.repository:Repository`, width: this.inProject() ? '14rem' : '13rem', prefer: this.inProject() },
-    // Its mark and "Customer portal release" on one line: at 11 rem the seed's longest project stood in three lines at 1,280 px
-    // beside descriptions that took the room (2026-11-18).
-    { id: 'project', label: $localize`:@@repo.col.project:Project`, width: '12rem' },
-    repositoryVisibilityColumn(),
+    { id: 'key', label: $localize`:@@repo.col.repository:Repository`, width: '10rem', prefer: this.inProject() },
+    // Its mark and "Customer portal" on one line where the list is at its least; wider, the columns share the room by their content.
+    // On a card it is a line of its own under the name, its mark saying what it is (R-UI-292).
+    { id: 'project', label: $localize`:@@repo.col.project:Project`, width: '10rem', stackLabel: false },
+    { ...repositoryVisibilityColumn(), fact: true },
     {
       id: 'class',
       label: $localize`:@@repo.col.class:Class`,
       help: $localize`:@@repo.help.class:Local repositories hold what you upload, remote repositories fetch and cache from another registry, virtual repositories combine other repositories behind one address.`,
+      fact: true,
     },
     {
       id: 'size',
       label: $localize`:@@repo.col.size:Size`,
       numeric: true,
+      fact: true,
       help: $localize`:@@repo.help.size:The gross size of the files the repository holds: every file in full, also where the store keeps one copy for several. A virtual repository holds only what it generates.`,
     },
     {
@@ -502,6 +507,12 @@ export class RepositoryList {
     return isSystemRepository(row.project, row.key);
   }
   protected readonly systemBadge = systemBadge();
+
+  /** The tooltip of a row's Set up client, an icon button (R-UI-292); its accessible name names the repository. */
+  protected readonly setupTip = $localize`:@@repo.content.tab.setup:Set up client`;
+  protected setupLabel(row: RepositorySummary): string {
+    return $localize`:@@repo.list.setup-for:Set up client for ${row.key}:key:`;
+  }
 
   protected actionsLabel(row: RepositorySummary): string {
     return $localize`:@@repo.actions-of:Actions for ${row.key}:key:`;

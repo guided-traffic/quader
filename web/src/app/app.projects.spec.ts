@@ -192,14 +192,15 @@ describe('The project is the context of the content (R-UI-041)', () => {
     expect(heads).not.toContain('Last activity');
   });
 
-  it('R-UI-102 a row of a project\'s list offers Set up client for its repository, and its key stands beside its format icon', async () => {
+  it('R-UI-102 R-UI-292 a row of a project\'s list offers Set up client for its repository as an icon button, and its key stands beside its format icon', async () => {
     const { root } = await render('/projects/web/repositories', undefined, TWO);
     const row = root.querySelector('main tbody tr')!;
     const name = row.querySelector('th[scope="row"] .icon-name')!;
     expect(name.querySelector(':scope > quader-format-mark')).toBeTruthy();
     expect(name.querySelector(':scope > .icon-name-text > a')?.textContent?.trim()).toBeTruthy();
     const setup = row.querySelector<HTMLAnchorElement>('td.actions a.btn')!;
-    expect(setup.textContent?.replace(/\s+/g, ' ').trim()).toMatch(/^Set up client \S+$/);
+    expect(setup.getAttribute('aria-label')).toMatch(/^Set up client for \S+$/);
+    expect(setup.classList.contains('btn-icon')).toBe(true);
     expect(setup.getAttribute('href')).toMatch(/^\/projects\/web\/repositories\/[^/]+\/setup$/);
     expect(setup.classList.contains('btn-tertiary')).toBe(true);
   });
