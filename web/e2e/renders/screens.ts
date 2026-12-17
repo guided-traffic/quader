@@ -2,9 +2,10 @@ import { Locator, Page, Route, expect } from '@playwright/test';
 import { Problem, Schema, Schemas, amend, answer, problem, read } from './answer';
 import { holdCalls } from './routes';
 import { TestResult, exchange, failedTest, passedTest, testStream } from './upstream-test';
+import { settle } from './settle';
 import { expandHoldsColumns } from './expand-holds';
 import { backupVerifications, dashboardVerification } from './backups';
-import { locale } from './paths';
+import { engine, locale } from './paths';
 import { ui } from '../texts';
 import { earlierImages, earlierImagesAll, earlierImagesBlock, earlierImagesNone } from './earlier-images';
 import { ociKinds, wasmFacts } from './oci-kinds';
@@ -3603,9 +3604,9 @@ async function* upstreamStatusWalk(page: Page): AsyncGenerator<string> {
     await listed.nth(1).focus();
     await expect(page.locator('.cdk-overlay-container quader-tooltip')).toBeVisible();
     yield 'status-hover';
-  } else {
+  } else if (engine === 'chromium') {
     // Where the table would stack the registries are cards (Q-UI-2271): the first card of one that is off and still listed hovered,
-    // the whole card one hover unit.
+    // the whole card one hover unit. Only Chromium can hold a hover through the pictures (hoverHeld).
     await hoverHeld(page, 'main quader-upstream-registries li.registry-card:has([data-testid="card-off-listed"])');
     yield 'card-hover';
   }
@@ -3613,8 +3614,9 @@ async function* upstreamStatusWalk(page: Page): AsyncGenerator<string> {
 }
 
 /**
- * Holds the hover of the first element a selector names through the pictures (Chromium's DevTools protocol): the pictures' settling
- * moves the pointer away, which ends a real hover. For a state whose picture is the hover itself, such as a card's (Q-UI-2271).
+ * Holds the hover of the first element a selector names through the pictures (Chromium's DevTools protocol, so a Chromium run only):
+ * the pictures' settling moves the pointer away, which ends a real hover. For a state whose picture is the hover itself, such as a
+ * card's (Q-UI-2271).
  */
 async function hoverHeld(page: Page, selector: string): Promise<void> {
   await expect(page.locator(selector).first()).toBeVisible();
@@ -3643,6 +3645,9 @@ async function* upstreamSwitchBusy(page: Page): AsyncGenerator<string> {
   yield 'busy';
   await release();
   await expect(page.locator('main :is(td.state-cell, .card-head) quader-switch quader-spinner')).toHaveCount(0);
+  // The switch's end lets the list read itself again at once (live, R-UI-213): the walk ends when that read has been answered, so the
+  // next width's navigation cancels no call, which WebKit reports as an uncaught error ("… due to access control checks").
+  await settle(page);
 }
 
 /**
