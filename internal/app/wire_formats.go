@@ -31,6 +31,7 @@ import (
 	ocidata "github.com/guided-traffic/quader/internal/formatdata/oci"
 	ollamadata "github.com/guided-traffic/quader/internal/formatdata/ollama"
 	pypidata "github.com/guided-traffic/quader/internal/formatdata/pypi"
+	rpmdata "github.com/guided-traffic/quader/internal/formatdata/rpm"
 	terraformdata "github.com/guided-traffic/quader/internal/formatdata/terraform"
 	"github.com/guided-traffic/quader/internal/formathost"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -49,6 +50,7 @@ import (
 	ociformat "github.com/guided-traffic/quader/internal/formats/oci"
 	ollamaformat "github.com/guided-traffic/quader/internal/formats/ollama"
 	pypiformat "github.com/guided-traffic/quader/internal/formats/pypi"
+	rpmformat "github.com/guided-traffic/quader/internal/formats/rpm"
 	terraformformat "github.com/guided-traffic/quader/internal/formats/terraform"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/httpserver/caller"
@@ -316,6 +318,12 @@ var _ apkformat.Store = (*apkdata.Store)(nil)
 // The same for the conda data port.
 var _ condaformat.Store = (*condadata.Store)(nil)
 
+// The same for the RPM data port, and the keys the key files serve.
+var (
+	_ rpmformat.Store    = (*rpmdata.Store)(nil)
+	_ rpmformat.KeyStore = (*rpmdata.Store)(nil)
+)
+
 // caches and changes are the replica's: the OCI port keeps the set of image names with a withheld mark in a registered cache, and its
 // reinstate notifies the change area oci_tombstones (R-OCI-033, Q-OCI-278); a restore passes neither.
 func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nugetdata.Jobs, ring *secrets.KeyRing, debCfg config.Deb, ociCfg config.OCI, sig signaturePorts, log *slog.Logger, caches *cache.Registry, changes *cluster.Changes) (map[formats.ID]any, *repokeys.Custody, error) {
@@ -511,10 +519,20 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	if err != nil {
 		return nil, nil, fmt.Errorf("formats: conda data port: %w", err)
 	}
+	// An uploaded package is recorded as package.published in its transaction; the key files serve the custody's keys
+	// (formats/rpm.md R-RPM-006, R-RPM-009).
+	rpm, err := rpmdata.New(rpmdata.Options{
+		DB: db, Keys: custody, Recorder: rec, Source: caller.SourceFrom,
+		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
+	})
+	if err != nil {
+		return nil, nil, fmt.Errorf("formats: rpm data port: %w", err)
+	}
 	ports := map[formats.ID]any{
 		npmformat.ID: st, nugetformat.ID: nuget, ociformat.ID: oci, debformat.ID: deb, ansibleformat.ID: ansible, clamavformat.ID: clamav,
 		terraformformat.ID: terraform, hfformat.ID: hf, ollamaformat.ID: ollama, pypiformat.ID: pypi, helmformat.ID: helm,
 		gomodformat.ID: gomod, mavenformat.ID: maven, apkformat.ID: apk, condaformat.ID: conda,
+		rpmformat.ID: rpm,
 	}
 	if err := bindRepoKeys(ports); err != nil {
 		return nil, nil, err

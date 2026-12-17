@@ -105,6 +105,10 @@ export function notScannedText(format: string | null | undefined): string {
       // A Conda version is matched against advisories once the format declares it (formats/conda.md R-CONDA-023): until then the
       // sentence below.
       break;
+    case 'rpm':
+      // An RPM version is matched against its distribution's advisories once the format declares them (formats/rpm.md R-RPM-027): until
+      // then the sentence below.
+      break;
     default:
       unnamedFormat(f);
   }

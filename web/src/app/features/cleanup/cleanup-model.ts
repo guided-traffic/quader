@@ -65,6 +65,9 @@ const CAPS: Readonly<Record<FormatName, ConditionCaps>> = {
   // conda installs the highest version a spec allows, an rc or a dev one included, so it has no pre-releases; its release line comes
   // with the view data (formats/conda.md R-CONDA-003, package CONDA-11).
   conda: { versioned: true, lines: false, prereleases: false },
+  // dnf installs the highest version the metadata list, so RPM has no pre-releases (a tilde only sorts a version lower); its release
+  // line comes with the package screens (formats/rpm.md R-RPM-004, package RPM-11).
+  rpm: { versioned: true, lines: false, prereleases: false },
 };
 
 export function capsOf(format: string): ConditionCaps {

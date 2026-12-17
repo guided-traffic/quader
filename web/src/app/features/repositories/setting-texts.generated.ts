@@ -216,5 +216,17 @@ export function settingTexts(): Readonly<Record<string, SettingTexts>> {
       title: $localize`:@@format-setting.oci.untaggedManifestRetentionDays.title:Keep untagged images (days)`,
       description: $localize`:@@format-setting.oci.untaggedManifestRetentionDays.description:Days an image that lost its last tag is kept for pulls by its digest, counted from the later of losing the tag and its last pull by digest; then it is removed. Without a value of its own the repository follows the installation's, 90\u00a0days unless an administrator changed it.`,
     },
+    '/rpm/depth': {
+      title: $localize`:@@format-setting.rpm.depth.title:Folder depth`,
+      description: $localize`:@@format-setting.rpm.depth.description:How many folder levels below the repository have an index of their own, the folder a client's repository address names: with 0 the repository is one index, with 2\u00a0every folder two levels down, such as el10/aarch64, has its own. Packages are uploaded at this depth or below it.`,
+    },
+    '/rpm/paths': {
+      title: $localize`:@@format-setting.rpm.paths.title:Paths of remote members`,
+      description: $localize`:@@format-setting.rpm.paths.description:The folders with an index of their own that the remote members serve here, such as 10/BaseOS/aarch64/os. The indexes of the local members are always served.`,
+    },
+    '/rpm/upstreamKeys': {
+      title: $localize`:@@format-setting.rpm.upstreamKeys.title:Upstream keys`,
+      description: $localize`:@@format-setting.rpm.upstreamKeys.description:The OpenPGP keys that sign the upstream's package indexes, pasted as one armored block. With them Quader stores only indexes one of them verifies.`,
+    },
   };
 }

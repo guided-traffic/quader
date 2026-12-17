@@ -1,10 +1,55 @@
 # The RPM format
 
-The format `rpm` ([formats/rpm.md](../spec/formats/rpm.md)) is not registered yet. Built so far are its rule libraries (RPM-3): four
-leaves under `internal/formats/rpm/` that read an RPM package as rpm reads it, order versions as rpm orders them, write a repository's
-metadata as createrepo_c 1.2.6 writes it and read and merge an upstream's metadata within bounds, so that the format, its data port and its
-jobs read a package one way. They declare themselves leaves in [layers.go](../../internal/archtest/layers.go); of Quader's packages, `repodata` imports
-`rpmfile`, `rpmver` and `formats/untrusted`, the other three none.
+The format `rpm` ([formats/rpm.md](../spec/formats/rpm.md)) is registered with its class `local` (package RPM-4 of
+[rpm-plan.md](../projektplan/plans/rpm-plan.md)): the descriptor of every class, the routes, the upload by `PUT`, the tables
+`rpm_packages` and `rpm_roots` and their data port, delete and restore, and the key files. The metadata of a root (RPM-5), the remote and
+the virtual class (RPM-6 to RPM-8), advisories and exposure (RPM-9), package signatures (RPM-10) and the screens and setup (RPM-11) are
+not built. Below the format lie its rule libraries (RPM-3).
+
+## The format
+
+```mermaid
+flowchart LR
+  put["PUT &lt;path&gt;/&lt;name&gt;-&lt;version&gt;-&lt;release&gt;.&lt;arch&gt;.rpm"] --> publish["upload.go<br/>path, depth, deploy;<br/>read, render, admit"]
+  publish -- "spool, Commit" --> hook["hooks.go OnCommit<br/>under the package's lock"]
+  hook --> row[("rpm_packages<br/>row with its three entries")]
+  hook --> ver[("packages, versions,<br/>item properties")]
+  row -- "triggers" --> roots[("rpm_roots<br/>change_seq")]
+  keys["custody of the signing keys"] -- "KeysChanged" --> roots
+  del["delete, purge, restore<br/>of the platform"] --> rm["OnItemsRemoved,<br/>OnItemsRestored"]
+  rm --> row
+  roots -. "RPM-5" .-> build["repomd.xml and its files"]
+```
+
+| File | Responsibility |
+|---|---|
+| [format.go](../../internal/formats/rpm/format.go) | The descriptor of every class (R-RPM-001): the facts of a remote, `VersionCanon` among them, are declared once its class registers; `Inspect` for the platform's checks; `versionCanon` |
+| [class_local.go](../../internal/formats/rpm/class_local.go), [settings.go](../../internal/formats/rpm/settings.go), [settings.schema.json](../../internal/formats/rpm/settings.schema.json) | The class `local`; the member `rpm` of a repository document (`depth`, `upstreamKeys`, `paths`) |
+| [paths.go](../../internal/formats/rpm/paths.go) | The grammar of a path (Q-RPM-41), the kinds of path, the root at the folder depth, rpm's file name of a package (Q-RPM-42) |
+| [routes.go](../../internal/formats/rpm/routes.go) | The route table of every class, `Match` (`404 rpm_not_found` outside the grammar), `Classify` (the package and `<version>-<release>` a canonical file name names) |
+| [handlers.go](../../internal/formats/rpm/handlers.go) | The reads: a package as stored, the key files from the custody (`signing-key.asc`, `repomd.xml.key`); `repomd.xml` and the metadata files answer `404` until RPM-5; the route's `DELETE` |
+| [upload.go](../../internal/formats/rpm/upload.go) | `PUT`: deploy decided on the file name before the body is read; the header read while it spools, the file name held to it, the three entries rendered and compressed once; a path once and a `<NEVRA>` once per root (`admit`); the answer |
+| [hooks.go](../../internal/formats/rpm/hooks.go) | `OnCommit` writes the version, the properties and the row under the package's lock and records `package.published`; `LockRemoval`, `OnItemsRemoved`, `OnItemsRestored` keep rows and versions in step with the items |
+| [store.go](../../internal/formats/rpm/store.go) | The data port `Store` and `KeyStore`, implemented by [formatdata/rpm](../../internal/formatdata/rpm/store.go) over [rpm.sql](../../internal/meta/postgres/queries/rpm.sql); its row types in [rows](../../internal/formats/rpm/rows/rows.go) |
+| [view.go](../../internal/formats/rpm/view.go), [signatures.go](../../internal/formats/rpm/signatures.go), [setup.go](../../internal/formats/rpm/setup.go), [presets.go](../../internal/formats/rpm/presets.go) | The version screens' order (rpmvercmp, its sort key), no signature adapter before RPM-10, no clients before RPM-11, the six presets the remote declares with RPM-6 |
+| [errors.go](../../internal/formats/rpm/errors.go) | One line `<code>: <message>` of `text/plain`; a `401` with `Basic realm="quader"` (R-RPM-014, R-RPM-024) |
+
+**The tables** ([00299_rpm.sql](../../internal/meta/postgres/migrations/00299_rpm.sql)). `rpm_packages` holds one row per stored package
+with its root, its `<NEVRA>` and its three entries as zstd frames, keyed by its item and removed with it (Q-RPM-43); a trashed item's
+row stays with `state = 'trashed'`. The unique index `rpm_packages_nevra` keeps one live `<NEVRA>` per root. `rpm_roots` holds a root's
+`change_seq` and `built_seq`: three statement triggers on `rpm_packages` raise `change_seq` of every root an insert, an update or a delete
+touched, so no writer can forget it, the item's cascade included; a change of the keys raises every root of the repository
+(`KeysChanged`). A root whose `change_seq` is above its `built_seq` is the work RPM-5's build picks up.
+
+**Versions.** A version is the `<EVR>` (R-RPM-004); `Classify` names the version `<version>-<release>` of the file name, which has no
+epoch, and the row and the version screens carry the `<EVR>` with it.
+
+## The leaves
+
+Four leaves under `internal/formats/rpm/` (RPM-3) read an RPM package as rpm reads it, order versions as rpm orders them, write a
+repository's metadata as createrepo_c 1.2.6 writes it and read and merge an upstream's metadata within bounds, so that the format, its data
+port and its jobs read a package one way. They declare themselves leaves in [layers.go](../../internal/archtest/layers.go); of Quader's
+packages, `repodata` imports `rpmfile`, `rpmver` and `formats/untrusted`, the other three none.
 
 ```mermaid
 flowchart LR
@@ -38,7 +83,7 @@ keys of comps and modules (Q-RPM-39, Q-RPM-40).
 
 **Errors.** `rpmfile.Read` returns an `*Error` (`errors.Is(err, ErrMalformed)`) naming the part (lead, signature, header) and the rule;
 the readers of `repodata` return an `*Error` under `ErrInvalid` naming the file and the rule. A failure of the source passes through. The
-format will map them to its answers (RPM-4).
+format answers `ErrMalformed` with `422 rpm_malformed`.
 
 ## The fixtures
 
@@ -54,3 +99,5 @@ wrote for them (`createrepo/`, decompressed), with each package's `rpm -qp --que
 | Unit | `rpmfile`: the fixtures read as `rpm -qp` reads them, the header range against createrepo_c's, truncation, the bounds refused before the bytes are read (a counting reader), every tag rule, the test writer read back (`TestR_RPM_003_*`); `FuzzR_RPM_003_Read` with the fixtures and test packages as seeds | the two fixtures (9.4 and 11.1 KB), packages of a few hundred bytes | 0.19 |
 | Unit | `rpmver`: rpm's own `tests/rpmvercmp.at` table (91 rows), the EVR order and string, the name grammar (`TestR_RPM_004_*`) | strings | 0.17 |
 | Unit | `repodata`: the entries of both fixtures equal to createrepo_c's byte for byte, the frames read as one document, the dependency and text rules, `repomd.xml` (`TestR_RPM_005_*`); the upstream readers and their 14 hostile cases (`TestR_RPM_016_*`), `FuzzR_RPM_016_ReadPrimary`; the merges (`TestR_RPM_019_*`, `TestR_RPM_020_*`) | the fixtures and goldens (12.6 KB), documents of a few hundred bytes | 0.21 |
+| Unit and kit | `formats/rpm`: the kit over the local class (`TestR_RPM_001_Conformance`), the paths and roots (`TestR_RPM_002_*`), the sort key (`TestR_RPM_004_TheSortKeyOrdersAsRpm`), the upload, its refusals and the file name (`TestR_RPM_009_*`), once (`TestR_RPM_010_*`), delete and restore (`TestR_RPM_013_*`), the key files (`TestR_RPM_006_*`), the errors and the `401` (`TestR_RPM_014_*`); an in-memory twin of the data port (`mem_test.go`) | packages of a few hundred bytes written by `rpmtest` | 0.37 |
+| Integration | `rpmlocal`: the upload through the authentication stage, the row, the properties and the root's mark in PostgreSQL, once per root, the refusal of `/files/`, delete, restore and purge with the item's cascade, the key files from the custody (`TestR_RPM_009_R_RPM_013_*`, `TestR_RPM_007_*`) | about twenty packages of a few hundred bytes | 8.1 |

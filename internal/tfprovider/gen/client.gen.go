@@ -3042,6 +3042,12 @@ type Repository struct {
 	// is a secret field: it is never returned (R-REPO-033).
 	Remote *RemoteSettings `json:"remote,omitempty"`
 
+	// Rpm The settings of the RPM format, the `rpm` member of a repository document (R-REPO-004, formats/rpm.md R-RPM-002, R-RPM-017,
+	// R-RPM-019). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`;
+	// `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. A setting that does
+	// not apply to the class of the repository answers 422 `not_applicable`. An omitted setting takes its default.
+	Rpm *RpmSettings `json:"rpm,omitempty"`
+
 	// Signatures The member `signatures` of a repository document (R-SIG-040, R-SIG-061, R-REPO-004). `fetch`, on a remote repository, lets the
 	// background fetch ask the upstream for the signatures of what the remote stored (R-SIG-026): `false` for an upstream whose rate
 	// limits are tight (Docker Hub without an account). On a local or a virtual repository it answers `422 not_applicable` at
@@ -3316,6 +3322,25 @@ type RepositoryWarningCode string
 
 // RoleName defines model for RoleName.
 type RoleName string
+
+// RpmSettings The settings of the RPM format, the `rpm` member of a repository document (R-REPO-004, formats/rpm.md R-RPM-002, R-RPM-017,
+// R-RPM-019). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`;
+// `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. A setting that does
+// not apply to the class of the repository answers 422 `not_applicable`. An omitted setting takes its default.
+type RpmSettings struct {
+	// Depth Local repositories (R-RPM-002). How many folder levels below the repository are a metadata root, the folder a client's
+	// `baseurl` names: with 0 the repository is one root, with 2 every folder two levels down (`el10/x86_64`) is one. A package
+	// is uploaded at this depth or below it; a path above it answers 422 `rpm_path_depth`.
+	Depth *int `json:"depth,omitempty"`
+
+	// Paths Virtual repositories (R-RPM-019, not built: package RPM-8). The roots of the remote members that the virtual repository
+	// serves; the roots of its local members are always served.
+	Paths *[]string `json:"paths,omitempty"`
+
+	// UpstreamKeys Remote repositories (R-RPM-017, not built: package RPM-7). The OpenPGP keys that sign the upstream's `repomd.xml`, one
+	// armored block; with them the remote stores only metadata one of them verifies.
+	UpstreamKeys *string `json:"upstreamKeys,omitempty"`
+}
 
 // SecretField A secret member of a document (R-REPO-033). A request sends `value`, which is sealed at once, or
 // `secretRef`, or `set: true`, which keeps the stored value; a document that was read can therefore

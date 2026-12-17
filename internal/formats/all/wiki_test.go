@@ -40,7 +40,7 @@ func wikiRows(t *testing.T) map[string]bool {
 // Unit, milliseconds.
 func TestR_AUTHZ_034_EveryFormatSaysWhetherItHasWikiContentAsItsRowOfTheSpecification(t *testing.T) {
 	rows := wikiRows(t)
-	row := map[formats.ID]string{"oci": "OCI", "deb": "Debian", "clamav": "ClamAV", "generic": "Generic"}
+	row := map[formats.ID]string{"oci": "OCI", "deb": "Debian", "clamav": "ClamAV", "generic": "Generic", "rpm": "RPM"}
 	for _, f := range formats.List() {
 		d := f.Descriptor()
 		name, ok := row[d.ID]

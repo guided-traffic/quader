@@ -53246,6 +53246,60 @@
         <target>Tage, die ein Image nach dem Verlust seines letzten Tags für das Ziehen über seinen Digest behalten wird, gezählt ab dem späteren Zeitpunkt von Tag-Verlust und letztem Ziehen über den Digest; danach wird es entfernt. Ohne eigenen Wert folgt das Repository dem der Installation, 90 Tage, sofern ein Administrator ihn nicht geändert hat.</target>
       </segment>
     </unit>
+    <unit id="format-setting.rpm.depth.title">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:220</note>
+      </notes>
+      <segment>
+        <source>Folder depth</source>
+        <target>Ordnertiefe</target>
+      </segment>
+    </unit>
+    <unit id="format-setting.rpm.depth.description">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:221</note>
+      </notes>
+      <segment>
+        <source>How many folder levels below the repository have an index of their own, the folder a client&apos;s repository address names: with 0 the repository is one index, with 2 every folder two levels down, such as el10/aarch64, has its own. Packages are uploaded at this depth or below it.</source>
+        <target>Wie viele Ordnerebenen unterhalb des Repositorys einen eigenen Index haben, den Ordner, den die Repository-Adresse eines Clients nennt: Mit 0 ist das Repository ein Index, mit 2 hat jeder Ordner zwei Ebenen tiefer, etwa el10/aarch64, einen eigenen. Pakete werden in dieser Tiefe oder darunter hochgeladen.</target>
+      </segment>
+    </unit>
+    <unit id="format-setting.rpm.paths.title">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:224</note>
+      </notes>
+      <segment>
+        <source>Paths of remote members</source>
+        <target>Pfade der Remote-Mitglieder</target>
+      </segment>
+    </unit>
+    <unit id="format-setting.rpm.paths.description">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:225</note>
+      </notes>
+      <segment>
+        <source>The folders with an index of their own that the remote members serve here, such as 10/BaseOS/aarch64/os. The indexes of the local members are always served.</source>
+        <target>Die Ordner mit eigenem Index, die die Remote-Mitglieder hier bereitstellen, etwa 10/BaseOS/aarch64/os. Die Indizes der lokalen Mitglieder werden immer bereitgestellt.</target>
+      </segment>
+    </unit>
+    <unit id="format-setting.rpm.upstreamKeys.title">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:228</note>
+      </notes>
+      <segment>
+        <source>Upstream keys</source>
+        <target>Upstream-Schlüssel</target>
+      </segment>
+    </unit>
+    <unit id="format-setting.rpm.upstreamKeys.description">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:229</note>
+      </notes>
+      <segment>
+        <source>The OpenPGP keys that sign the upstream&apos;s package indexes, pasted as one armored block. With them Quader stores only indexes one of them verifies.</source>
+        <target>Die OpenPGP-Schlüssel, mit denen der Upstream seine Paketindizes signiert, eingefügt als ein ASCII-armored Block. Mit ihnen speichert Quader nur Indizes, die einer von ihnen bestätigt.</target>
+      </segment>
+    </unit>
     <unit id="shadowing.delete.title">
       <notes>
         <note category="location">src/app/features/repositories/shadowing-dialog.ts:53,55</note>

@@ -21,6 +21,7 @@ import (
 	_ "github.com/guided-traffic/quader/internal/formatdata/oci"
 	_ "github.com/guided-traffic/quader/internal/formatdata/ollama"
 	_ "github.com/guided-traffic/quader/internal/formatdata/pypi"
+	_ "github.com/guided-traffic/quader/internal/formatdata/rpm"
 	_ "github.com/guided-traffic/quader/internal/jobs"
 	_ "github.com/guided-traffic/quader/internal/repokeys"
 )

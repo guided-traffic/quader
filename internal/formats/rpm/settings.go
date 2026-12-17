@@ -1,0 +1,50 @@
+package rpm
+
+import (
+	_ "embed" // the settings schema
+	"encoding/json"
+)
+
+// settingsSchema is the JSON Schema 2020-12 of the rpm member of a repository document (R-ARCH-008, R-RPM-002, R-RPM-017, R-RPM-019).
+// The repository service validates the member against it when a document is written, and GET /api/v1/formats serves it to the create
+// form.
+//
+//go:embed settings.schema.json
+var settingsSchema []byte
+
+// Settings are the members of the rpm member of a repository document, with the defaults for what the document leaves out.
+type Settings struct {
+	// Depth applies to local repositories: the folder depth of R-RPM-002.
+	Depth int
+	// UpstreamKeys applies to remote repositories: the armoured block, "" for none (R-RPM-017, package RPM-6).
+	UpstreamKeys string
+	// Paths applies to virtual repositories: the roots of the remote members it serves (R-RPM-019, package RPM-8).
+	Paths []string
+}
+
+// SettingsOf reads the rpm member of a stored repository document (the whole document's JSON), with the defaults for what it leaves out.
+// The service refuses a value the schema does not allow, so only a row written around the service can fail to parse; it yields the
+// defaults.
+func SettingsOf(config []byte) Settings {
+	out := Settings{Paths: []string{}}
+	var doc struct {
+		RPM *struct {
+			Depth        *int     `json:"depth"`
+			UpstreamKeys *string  `json:"upstreamKeys"`
+			Paths        []string `json:"paths"`
+		} `json:"rpm"`
+	}
+	if err := json.Unmarshal(config, &doc); err != nil || doc.RPM == nil {
+		return out
+	}
+	if d := doc.RPM.Depth; d != nil && *d >= 0 && *d <= MaxDepth {
+		out.Depth = *d
+	}
+	if k := doc.RPM.UpstreamKeys; k != nil {
+		out.UpstreamKeys = *k
+	}
+	if doc.RPM.Paths != nil {
+		out.Paths = doc.RPM.Paths
+	}
+	return out
+}

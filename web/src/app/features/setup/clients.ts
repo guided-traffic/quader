@@ -91,6 +91,8 @@ export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]
   apk: [],
   // conda, mamba and pixi come with their setup snippets (formats/conda.md R-CONDA-021, package CONDA-11).
   conda: [],
+  // dnf, yum and zypper come with their setup snippets (formats/rpm.md R-RPM-025, package RPM-11).
+  rpm: [],
 };
 
 export function clientsOf(format: string): readonly ClientChoice[] {

@@ -30,6 +30,7 @@ func TestR_API_053_EveryFormatNamesItsClients(t *testing.T) {
 		"maven":       {"maven", "gradle"},     // Gradle reads and publishes through the same URL (formats/maven.md R-MVN-019, R-MVN-020)
 		"apk":         nil,                     // apk on Alpine and OpenWrt come with their snippets (formats/alpine.md R-APK-021, package APK-8)
 		"conda":       nil,                     // conda, mamba and pixi come with their snippets (formats/conda.md R-CONDA-021, package CONDA-11)
+		"rpm":         nil,                     // dnf, yum and zypper come with their snippets (formats/rpm.md R-RPM-025, package RPM-11)
 	}
 	seen := map[formats.ID]bool{}
 	for _, d := range formats.Descriptors() {

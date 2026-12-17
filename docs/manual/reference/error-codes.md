@@ -221,7 +221,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 404 Not Found
 
 <details>
-<summary>18 codes</summary>
+<summary>19 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -242,6 +242,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `ollama_name_unknown` | **Ollama model unknown.** The path names no model of an Ollama repository: the name is outside Ollama's grammar (a namespace of letters, digits, \_ and -, a model of those and ., each at most 80 characters), the path is none of the registry's routes, or the repository does not exist or is not visible to the caller. |
 | `repository_disabled` | **Repository disabled.** The repository is disabled and takes no part in resolution, download or deploy; the management API still works. |
 | `repository_not_found` | **Repository not found.** No repository has the requested key. |
+| `rpm_not_found` | **Not an RPM path.** The path is not one of an RPM repository: a package \<path\>/\<file\>.rpm, a root's repodata/\<file\>, or signing-key.asc at the top. A directory or file name is 1 to 255 letters, digits and .\_+~^- that start with a letter, a digit or \_. |
 | `upload_unknown` | **Upload unknown.** The upload session does not exist, has expired, is finished, or belongs to another principal, repository or name. |
 
 </details>
@@ -262,7 +263,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 409 Conflict
 
 <details>
-<summary>123 codes</summary>
+<summary>125 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -360,6 +361,8 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `repository_not_distributed` | **Repository not distributed.** The Bastion named for the client setup does not distribute the repository, so it would refuse every read of it; the project's Owner chooses the Bastion in the repository's settings first. |
 | `repository_referenced` | **Repository referenced.** Virtual repositories list this repository as a member or deploy target; delete with detach=true or remove the references first. |
 | `role_binding_managed_by_configuration` | **Role binding managed by the Helm configuration.** The binding is declared in config.authz.role\_bindings of the Helm configuration and is applied by quader migrate; remove it there. |
+| `rpm_nevra_exists` | **RPM package exists in the root.** Another path of the same metadata root holds a package of this name, epoch, version, release and architecture; one root lists each once. The detail names the path: delete that package, or publish a new release. |
+| `rpm_package_exists` | **RPM package exists.** The path holds a package with other bytes, or has one in the trash. A package's bytes never change, since the metadata name its digest: publish it under a new release, or delete or restore the stored one. |
 | `rule_disabled` | **Rule disabled.** The cleanup rule is disabled: it can be previewed, edited and deleted, but a run that changes content needs it enabled. |
 | `security_key_not_declared` | **No security key declared.** No security key is declared for the local administrator, so there is no challenge to answer; sign in with the password alone. |
 | `session_exhausted` | **Upload session exhausted.** The upload session sealed as many segments under its data key as one key may; it is aborted. Start the upload again. |
@@ -457,7 +460,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 422 Unprocessable Entity
 
 <details>
-<summary>47 codes</summary>
+<summary>51 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -492,6 +495,10 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `rename_not_supported` | **Rename not supported.** The format cannot copy a version under another name or version: its files name them. Leave package and version out to copy the version as it is. |
 | `reserved_name` | **Reserved name.** The name is reserved: a route of the collection uses it as a literal path segment, or the format's clients read a repository key of that name as a part of the protocol. |
 | `reserved_property` | **Reserved property.** The key is below a namespace Quader or a format writes (quader., npm., and the like): such a property is shown and never written by a client. The members key and namespace name it; choose a key outside the reserved namespaces. |
+| `rpm_file_name` | **RPM file name mismatch.** An RPM package is uploaded under the file name rpm gives it, \<name\>-\<version\>-\<release\>.\<arch\>.rpm of its header, so that the path names the package. The detail names the file name to use. Nothing was stored. |
+| `rpm_malformed` | **Malformed RPM package.** The file is not an RPM package Quader reads: a lead with the magic of an RPM package, a signature header and a header within their bounds, as rpm writes them. The detail names what failed. Nothing was stored. |
+| `rpm_name_invalid` | **Invalid RPM package name.** The package's header names no valid package name: letters, digits and .\_+- that start with a letter or a digit, at most 255 bytes. Nothing was stored. |
+| `rpm_path_depth` | **Package above the folder depth.** The repository indexes a package in the root at its folder depth (rpm.depth): a package goes into a directory at that depth or below it. The detail names the depth. Nothing was stored. |
 | `signature_invalid` | **Signature invalid.** The posted signature is no OpenPGP signature within the bounds, names no issuer fingerprint, or does not match the content it signs. |
 | `signing_key_mismatch` | **Certificate for another key.** The certificate's public key is not the key of the pending certificate request. |
 | `signing_key_unsupported` | **Unsupported signing key.** The key kind's import rules refuse the key: for an OpenPGP key, it is not an unprotected or passphrase-protected EdDSALegacy (Ed25519) or RSA key of at least 3072 bits that can sign, has no expiry, was not created in the future and has no signing subkeys. |

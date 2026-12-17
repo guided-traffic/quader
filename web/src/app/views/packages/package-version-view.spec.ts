@@ -6,7 +6,7 @@ import { readmeTabOf } from './package-version-view';
 /** Every format of the enum: a new one fails the build until it is named here. */
 const FORMATS: Readonly<Record<FormatName, true>> = {
   ansible: true, npm: true, nuget: true, deb: true, oci: true, generic: true, clamav: true, terraform: true, huggingface: true, ollama: true,
-  pypi: true, helm: true, go: true, maven: true, apk: true, conda: true,
+  pypi: true, helm: true, go: true, maven: true, apk: true, conda: true, rpm: true,
 };
 
 const readme: PackageReadme = { contentType: 'text/markdown', html: '<h1>acme</h1>', truncated: false, externalImagesBlocked: 0 };

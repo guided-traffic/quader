@@ -39,6 +39,8 @@ func TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed(t *testing.T) {
 		"apk": nil,
 		// python of a version's depends comes with the view data (formats/conda.md R-CONDA-023, package CONDA-11)
 		"conda": nil,
+		// a package's requirements name packages and capabilities of its distribution, never a runtime's release (formats/rpm.md R-RPM-001)
+		"rpm": nil,
 	}
 	declared := func(id formats.ID) []string {
 		return append(slices.Clone(runtimes.ProductsOf(string(id))), runtimes.FactProductsOf(string(id))...)

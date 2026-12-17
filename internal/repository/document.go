@@ -85,6 +85,8 @@ type Settings struct {
 	Go json.RawMessage `json:"go,omitempty"`
 	// Generic is the settings member of the generic format (formats/generic.md R-GENERIC-012), under the same rules as NPM.
 	Generic json.RawMessage `json:"generic,omitempty"`
+	// RPM is the settings member of the RPM format (formats/rpm.md R-RPM-002, R-RPM-017, R-RPM-019), under the same rules as NPM.
+	RPM json.RawMessage `json:"rpm,omitempty"`
 	// Vulnerabilities is the member owned by vulnerability-scanning.md (R-VULN-002): local and remote repositories of a
 	// format with the vulnerability adapter. It is absent until set, and an absent member means the defaults of
 	// [vuln.DefaultSettings]; a member set with a few fields takes the defaults of the others (Q-VULN-26). Virtual
@@ -303,6 +305,7 @@ func (s *Settings) normalize() {
 	s.Maven = canonicalObject(emptyToNil(s.Maven))
 	s.Go = canonicalObject(emptyToNil(s.Go))
 	s.Generic = canonicalObject(emptyToNil(s.Generic))
+	s.RPM = canonicalObject(emptyToNil(s.RPM))
 }
 
 // formatMembers are the members of a document that hold the settings of one format,
@@ -318,6 +321,7 @@ func formatMembers() []formatMember {
 		{"maven", func(s *Settings) json.RawMessage { return s.Maven }, func(s *Settings, v json.RawMessage) { s.Maven = v }},
 		{"go", func(s *Settings) json.RawMessage { return s.Go }, func(s *Settings, v json.RawMessage) { s.Go = v }},
 		{"generic", func(s *Settings) json.RawMessage { return s.Generic }, func(s *Settings, v json.RawMessage) { s.Generic = v }},
+		{"rpm", func(s *Settings) json.RawMessage { return s.RPM }, func(s *Settings, v json.RawMessage) { s.RPM = v }},
 	}
 }
 

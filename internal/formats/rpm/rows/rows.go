@@ -1,0 +1,53 @@
+// Package rows holds the values that cross the data port of the rpm format (Q-ARCH-193): the row of a package a local repository took
+// with its rendered frames (formats/rpm.md R-RPM-005, R-RPM-009) and the event of a publish. It is a leaf: the standard library only, so
+// that internal/formatdata/rpm and the format share the types without importing each other.
+package rows
+
+// The states of a row: live, or with its file in the trash can (R-RPM-013). A file removed for good takes its row with it.
+const (
+	StateLive    = "live"
+	StateTrashed = "trashed"
+)
+
+// Package is a row of rpm_packages: one package file of a local repository (R-RPM-009). What a root's metadata list of the package come
+// from here and never from the file (R-RPM-005, R-RPM-012): the three entries are rendered once, at the upload, and stored as one zstd
+// frame each.
+type Package struct {
+	ItemID, RepoID int64
+	// VersionID is the package version the file belongs to; the removal hooks count a version's files by it (R-RPM-013).
+	VersionID int64
+	// Path is the file's path in the repository; Root the metadata root it is indexed in, "" for the depth 0 (R-RPM-002).
+	Path, Root string
+	// Name, EVR and Arch are the package's name, its <EVR> as R-RPM-004 writes it and its architecture ("src" for a source package);
+	// NEVRA is name-epoch:version-release.arch with the epoch always written, the key of "a <NEVRA> once per root" (R-RPM-010).
+	Name, EVR, Arch, NEVRA string
+	// Source tells a source package; SourceRPM is a binary package's source package file name.
+	Source    bool
+	SourceRPM string
+	// SHA256 is the file's digest, the pkgid of the metadata (R-RPM-003); Size its size.
+	SHA256 [32]byte
+	Size   int64
+	// Primary, Filelists and Other are the package's entries of the three metadata files, one zstd frame each (Q-RPM-6).
+	Primary, Filelists, Other []byte
+	State                     string
+}
+
+// Published is the event package.published of a publish (R-RPM-009).
+type Published struct {
+	RepoKey string
+	Name    string
+	Version string
+	Path    string
+	SHA256  [32]byte
+	Size    int64
+	Actor   string
+	// Claim is the outcome of the name's auto claim, "" when the publish is not the name's first version.
+	Claim string
+	// ShadowUndetermined says that the shadowing check of the first version could not determine its answer; Shadowed are the pairs of a
+	// virtual repository and its remote member whose package the publish shadows (R-REPO-048).
+	ShadowUndetermined bool
+	Shadowed           []ShadowPair
+}
+
+// ShadowPair names a virtual repository and its remote member, both "<project>/<key>".
+type ShadowPair struct{ Virtual, Remote string }

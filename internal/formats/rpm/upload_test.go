@@ -1,0 +1,254 @@
+package rpm
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"maps"
+	"net/http"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/rpm/rows"
+	"github.com/guided-traffic/quader/internal/formats/rpm/rpmtest"
+)
+
+// newHost is a local repository over the twin; depth is its rpm.depth.
+func newHost(t *testing.T, depth int) *formattest.Host {
+	t.Helper()
+	h := formattest.NewHost(New(), hostOptions())
+	if depth > 0 {
+		h.Repo().Config = []byte(`{"rpm":{"depth":` + string(rune('0'+depth)) + `}}`)
+	}
+	return h
+}
+
+// mustServe sends a request and holds its status and, for a refusal, the code its one line starts with.
+func mustServe(t *testing.T, h *formattest.Host, method, p string, body []byte, status int, code string) *formattest.Response {
+	t.Helper()
+	var r *formattest.Response
+	var err error
+	if method == http.MethodPut {
+		r, err = put(h, p, body)
+	} else {
+		r, err = h.Serve(context.Background(), method, p, nil, false)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Code != status {
+		t.Fatalf("%s %s = %d %s; want %d", method, p, r.Code, r.Body.String(), status)
+	}
+	if code != "" && !strings.HasPrefix(r.Body.String(), code+": ") {
+		t.Fatalf("%s %s answers %q; want the code %s", method, p, r.Body.String(), code)
+	}
+	return r
+}
+
+func onlyRow(t *testing.T, tw *twin) rows.Package {
+	t.Helper()
+	if len(tw.rows) != 1 {
+		t.Fatalf("the twin holds %d rows; want 1", len(tw.rows))
+	}
+	for _, r := range tw.rows {
+		return r
+	}
+	return rows.Package{}
+}
+
+// TestR_RPM_009_AnUploadStoresThePackageWithItsRowAndFrames holds the publish of R-RPM-009 to its answer, its row with the three
+// frames, its properties and the root's change mark, and serves the file back with its media type. Milliseconds; packages of a few
+// hundred bytes.
+func TestR_RPM_009_AnUploadStoresThePackageWithItsRowAndFrames(t *testing.T) {
+	h := newHost(t, 2)
+	body := rpmtest.Build(rpmtest.Spec{Name: "hello", Version: "1.0", Release: "1.el10", Arch: "x86_64", Epoch: 2, HasEpoch: true, SourceRPM: "hello-1.0-1.el10.src.rpm"})
+	p := "el10/x86_64/sub/dir/hello-1.0-1.el10.x86_64.rpm"
+	r := mustServe(t, h, http.MethodPut, p, body, http.StatusCreated, "")
+	var a Answer
+	if err := json.Unmarshal(r.Body.Bytes(), &a); err != nil {
+		t.Fatal(err)
+	}
+	if a.Path != p || a.Root != "el10/x86_64" || a.NEVRA != "hello-2:1.0-1.el10.x86_64" || a.Name != "hello" || a.EVR != "2:1.0-1.el10" ||
+		a.Arch != "x86_64" || len(a.SHA256) != 64 || a.Size != int64(len(body)) {
+		t.Errorf("the answer is %+v", a)
+	}
+	tw := twinOf(h)
+	row := onlyRow(t, tw)
+	if row.Root != "el10/x86_64" || row.State != rows.StateLive || row.SourceRPM != "hello-1.0-1.el10.src.rpm" || row.Source ||
+		len(row.Primary) == 0 || len(row.Filelists) == 0 || len(row.Other) == 0 {
+		t.Errorf("the row is %+v", row)
+	}
+	if tw.changes[rootKey(1, "el10/x86_64")] != 1 || len(tw.published) != 1 {
+		t.Errorf("changes %v, %d events", tw.changes, len(tw.published))
+	}
+	want := map[string]string{"rpm.name": "hello", "rpm.evr": "2:1.0-1.el10", "rpm.arch": "x86_64", "rpm.sourceRpm": "hello-1.0-1.el10.src.rpm"}
+	if got := h.ItemProperties(row.ItemID); !maps.Equal(got, want) {
+		t.Errorf("the properties are %v; want %v", got, want)
+	}
+	g := mustServe(t, h, http.MethodGet, p, nil, http.StatusOK, "")
+	if !bytes.Equal(g.Body.Bytes(), body) || g.Header().Get("Content-Type") != MediaType || !strings.Contains(g.Header().Get("Cache-Control"), "immutable") {
+		t.Errorf("GET %s: %q %q", p, g.Header().Get("Content-Type"), g.Header().Get("Cache-Control"))
+	}
+	// A source package of the same <EVR> is another <NEVRA> and joins the version.
+	src := rpmtest.Build(rpmtest.Spec{Name: "hello", Version: "1.0", Release: "1.el10", Epoch: 2, HasEpoch: true, Source: true})
+	mustServe(t, h, http.MethodPut, "el10/src/hello-1.0-1.el10.src.rpm", src, http.StatusCreated, "")
+	if len(tw.rows) != 2 || len(tw.published) != 2 {
+		t.Errorf("after the source package: %d rows, %d events", len(tw.rows), len(tw.published))
+	}
+}
+
+// TestR_RPM_009_WhatAnUploadRefuses: a file that is no RPM, a name rpm refuses, a file name that is not the package's, a package above
+// the folder depth and a write below repodata/; nothing is stored. Milliseconds.
+func TestR_RPM_009_WhatAnUploadRefuses(t *testing.T) {
+	h := newHost(t, 2)
+	good := pkg("hello", "1.0", "1", "noarch")
+	cases := []struct {
+		name, path string
+		body       []byte
+		status     int
+		code       string
+	}{
+		{"a text file", "el10/x86_64/x-1-1.noarch.rpm", []byte("this is not an RPM package"), http.StatusUnprocessableEntity, "rpm_malformed"},
+		{"a name rpm refuses", "el10/x86_64/x-1-1.noarch.rpm", rpmtest.Build(rpmtest.Spec{Name: "-x"}), http.StatusUnprocessableEntity, "rpm_name_invalid"},
+		{"a version with a hyphen", "el10/x86_64/a-1-2-1.noarch.rpm", rpmtest.Build(rpmtest.Spec{Name: "a", Version: "1-2"}), http.StatusUnprocessableEntity, "rpm_malformed"},
+		{"another file name", "el10/x86_64/world-1.0-1.noarch.rpm", good, http.StatusUnprocessableEntity, "rpm_file_name"},
+		{"a vendor's file name", "el10/x86_64/hello_current_x86_64.rpm", good, http.StatusUnprocessableEntity, "rpm_file_name"},
+		{"above the depth", "el10/hello-1.0-1.noarch.rpm", good, http.StatusUnprocessableEntity, "rpm_path_depth"},
+		{"below repodata/", "el10/x86_64/repodata/hello-1.0-1.noarch.rpm", good, http.StatusConflict, "generated_item"},
+	}
+	for _, c := range cases {
+		mustServe(t, h, http.MethodPut, c.path, c.body, c.status, c.code)
+	}
+	if r := mustServe(t, h, http.MethodPut, "el10/x86_64/world-1.0-1.noarch.rpm", good, http.StatusUnprocessableEntity, ""); !strings.Contains(r.Body.String(), "hello-1.0-1.noarch.rpm") {
+		t.Errorf("the refusal of a file name names no file name: %s", r.Body.String())
+	}
+	if tw := twinOf(h); len(tw.rows) != 0 || len(tw.published) != 0 {
+		t.Errorf("a refused upload wrote: %d rows", len(tw.rows))
+	}
+}
+
+// TestR_RPM_010_APackageOnce: the same bytes again answer 200 and write nothing; other bytes at the path 409; the same <NEVRA> under
+// another path of the root 409 naming that path, under another root 201; a package in the trash keeps its path. Milliseconds.
+func TestR_RPM_010_APackageOnce(t *testing.T) {
+	h := newHost(t, 1)
+	p := "el10/hello-1.0-1.noarch.rpm"
+	body := pkg("hello", "1.0", "1", "noarch")
+	mustServe(t, h, http.MethodPut, p, body, http.StatusCreated, "")
+	mustServe(t, h, http.MethodPut, p, body, http.StatusOK, "")
+	other := rpmtest.Build(rpmtest.Spec{Name: "hello", Version: "1.0", Release: "1", Arch: "noarch", Summary: "other bytes"})
+	mustServe(t, h, http.MethodPut, p, other, http.StatusConflict, "rpm_package_exists")
+	r := mustServe(t, h, http.MethodPut, "el10/sub/hello-1.0-1.noarch.rpm", other, http.StatusConflict, "rpm_nevra_exists")
+	if !strings.Contains(r.Body.String(), p) {
+		t.Errorf("the refusal names no path: %s", r.Body.String())
+	}
+	mustServe(t, h, http.MethodPut, "el9/hello-1.0-1.noarch.rpm", other, http.StatusCreated, "")
+	if tw := twinOf(h); len(tw.rows) != 2 || len(tw.published) != 2 {
+		t.Errorf("%d rows, %d events; want 2 each", len(tw.rows), len(tw.published))
+	}
+	if err := h.Remove(context.Background(), nil, "trash", p); err != nil {
+		t.Fatal(err)
+	}
+	mustServe(t, h, http.MethodPut, p, body, http.StatusConflict, "rpm_package_exists")
+}
+
+// TestR_RPM_013_DeleteTrashesAndARestoreKeepsTheNEVRAOnce: DELETE trashes the package, its row and its version and marks the root
+// changed; the path answers 404; a restore brings the row back, and is refused with 409 rpm_nevra_exists while another path of the root
+// holds the <NEVRA>. A write or delete below repodata/ answers 409. Milliseconds.
+func TestR_RPM_013_DeleteTrashesAndARestoreKeepsTheNEVRAOnce(t *testing.T) {
+	h := newHost(t, 0)
+	p := "a/hello-1.0-1.noarch.rpm"
+	body := pkg("hello", "1.0", "1", "noarch")
+	mustServe(t, h, http.MethodPut, p, body, http.StatusCreated, "")
+	tw := twinOf(h)
+	// The route's delete goes through the package writer, which trashes in production and removes for good in the kit's host.
+	mustServe(t, h, http.MethodDelete, p, nil, http.StatusNoContent, "")
+	if len(tw.rows) != 0 || tw.changes[rootKey(1, "")] != 2 {
+		t.Errorf("after the delete: %d rows, changes %v", len(tw.rows), tw.changes)
+	}
+	mustServe(t, h, http.MethodGet, p, nil, http.StatusNotFound, "")
+	mustServe(t, h, http.MethodDelete, p, nil, http.StatusNotFound, "")
+	mustServe(t, h, http.MethodDelete, "repodata/repomd.xml", nil, http.StatusConflict, "generated_item")
+	mustServe(t, h, http.MethodPut, p, body, http.StatusCreated, "")
+	if err := h.Remove(context.Background(), nil, "trash", p); err != nil {
+		t.Fatal(err)
+	}
+	if row := onlyRow(t, tw); row.State != rows.StateTrashed || tw.changes[rootKey(1, "")] != 4 {
+		t.Errorf("after the trash: state %s, changes %v", row.State, tw.changes)
+	}
+	mustServe(t, h, http.MethodGet, p, nil, http.StatusNotFound, "")
+	if err := h.Restore(context.Background(), nil, p); err != nil {
+		t.Fatal(err)
+	}
+	if row := onlyRow(t, tw); row.State != rows.StateLive || tw.changes[rootKey(1, "")] != 5 {
+		t.Errorf("after the restore: state %s, changes %v", row.State, tw.changes)
+	}
+	// The same <NEVRA> at another path of the root while the first is in the trash.
+	if err := h.Remove(context.Background(), nil, "trash", p); err != nil {
+		t.Fatal(err)
+	}
+	mustServe(t, h, http.MethodPut, "b/hello-1.0-1.noarch.rpm", body, http.StatusCreated, "")
+	err := h.Restore(context.Background(), nil, p)
+	if err == nil || !strings.Contains(err.Error(), "b/hello-1.0-1.noarch.rpm") {
+		t.Errorf("the restore of a <NEVRA> the root holds: %v", err)
+	}
+	// A removal for good takes the row along.
+	if err := h.Remove(context.Background(), nil, "delete", "b/hello-1.0-1.noarch.rpm"); err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range tw.rows {
+		if r.Path == "b/hello-1.0-1.noarch.rpm" {
+			t.Errorf("a removal for good left the row %+v", r)
+		}
+	}
+}
+
+// TestR_RPM_006_TheKeyFilesServeTheCustodysBlock: signing-key.asc and every root's repomd.xml.key answer the same block with its ETag,
+// the media type and the cache rule of R-RPM-006, 304 for the ETag, a HEAD without a body, and 404 when the keys are withheld.
+// Milliseconds.
+func TestR_RPM_006_TheKeyFilesServeTheCustodysBlock(t *testing.T) {
+	h := newHost(t, 0)
+	a := mustServe(t, h, http.MethodGet, SigningKeyFile, nil, http.StatusOK, "")
+	b := mustServe(t, h, http.MethodGet, "el10/x86_64/repodata/"+RepoMDKey, nil, http.StatusOK, "")
+	if a.Body.String() != testKeyBlock || b.Body.String() != testKeyBlock || a.Header().Get("ETag") == "" ||
+		a.Header().Get("ETag") != b.Header().Get("ETag") || a.Header().Get("Content-Type") != KeyContentType ||
+		a.Header().Get("Cache-Control") != "private, max-age=0, must-revalidate" {
+		t.Errorf("the key files differ or lack their headers: %v / %v", a.Header(), b.Header())
+	}
+	r, err := h.Serve(context.Background(), http.MethodGet, SigningKeyFile, nil, false, func(rq *http.Request) {
+		rq.Header.Set("If-None-Match", a.Header().Get("ETag"))
+	})
+	if err != nil || r.Code != http.StatusNotModified {
+		t.Errorf("a GET with the ETag: %v %d", err, r.Code)
+	}
+	if hd := mustServe(t, h, http.MethodHead, SigningKeyFile, nil, http.StatusOK, ""); hd.Body.Len() != 0 || hd.Header().Get("Content-Length") != strconv.Itoa(len(testKeyBlock)) {
+		t.Errorf("HEAD: %d bytes, Content-Length %q", hd.Body.Len(), hd.Header().Get("Content-Length"))
+	}
+	twinOf(h).keys = nil
+	mustServe(t, h, http.MethodGet, SigningKeyFile, nil, http.StatusNotFound, "")
+}
+
+// TestR_RPM_014_ErrorsAreOneLineAndA401OffersBasic: every refusal is one line of text/plain, "<code>: <message>"; a 401 carries the
+// Basic challenge zypper needs, whoever refused; a path outside the layout answers 404 rpm_not_found, and zypper's media.1/media 404.
+// Milliseconds.
+func TestR_RPM_014_ErrorsAreOneLineAndA401OffersBasic(t *testing.T) {
+	o := hostOptions()
+	o.Allow = func(formats.Target) error {
+		return errs.E(errs.Unauthenticated, errs.CodeUnauthenticated, "Sign in.", errs.WithChallenge(`Bearer realm="quader"`))
+	}
+	h := formattest.NewHost(New(), o)
+	r := mustServe(t, h, http.MethodGet, SigningKeyFile, nil, http.StatusUnauthorized, "")
+	if r.Header().Get("WWW-Authenticate") != challenge || !strings.HasPrefix(r.Header().Get("Content-Type"), "text/plain") ||
+		strings.Count(r.Body.String(), "\n") != 0 {
+		t.Errorf("the 401: %v %q", r.Header(), r.Body.String())
+	}
+	for _, p := range []string{"media.1/media", "el10/.x/a.rpm", "el10/x86_64/", "repodata/sub/x.xml"} {
+		_, _, err := New().Match(http.MethodGet, p)
+		if e, ok := errs.As(err); !ok || e.Code != errs.CodeRPMNotFound {
+			t.Errorf("Match(GET %s) = %v; want 404 rpm_not_found", p, err)
+		}
+	}
+}

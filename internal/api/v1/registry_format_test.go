@@ -149,10 +149,11 @@ func TestR_UI_052_TheFormatListSaysWhichFormatsAreScanned(t *testing.T) {
 	// advisory source, its vulnerabilities are its images' (formats/helm.md R-HELM-022); a Go module is matched by its module path
 	// (formats/go.md R-GO-020); a Maven version is matched by its `groupId:artifactId` (formats/maven.md R-MVN-023); an apk version is
 	// not matched until its advisory keys (formats/alpine.md R-APK-023, package APK-6); a Conda version is not matched until its view data
-	// (formats/conda.md R-CONDA-023, package CONDA-11).
+	// (formats/conda.md R-CONDA-023, package CONDA-11); an RPM version is not matched until its advisories (formats/rpm.md R-RPM-027,
+	// package RPM-9).
 	want := map[string]bool{
 		"npm": true, "nuget": true, "oci": true, "deb": true, "generic": false, "ansible": false, "clamav": false, "terraform": false,
-		"huggingface": false, "ollama": false, "pypi": true, "helm": false, "go": true, "maven": true, "apk": false, "conda": false,
+		"huggingface": false, "ollama": false, "pypi": true, "helm": false, "go": true, "maven": true, "apk": false, "conda": false, "rpm": false,
 	}
 	seen := 0
 	for _, f := range body.Formats {

@@ -208,6 +208,8 @@ const LINKED_DEPENDENCIES: Readonly<Record<FormatName, boolean>> = {
   apk: false,
   // The dependencies are read for the screens with the view data (formats/conda.md R-CONDA-023, package CONDA-11).
   conda: false,
+  // The dependencies are not read for the screens yet (formats/rpm.md R-RPM-026, package RPM-11).
+  rpm: false,
 };
 /** The formats whose versions may be Helm charts, which show the same chart blocks (Q-UI-2030). */
 const CHART_FORMATS: ReadonlySet<string> = new Set(['oci', 'helm']);
@@ -708,6 +710,7 @@ export class PackageVersionView {
       case 'ollama':
       case 'apk':
       case 'conda':
+      case 'rpm':
         return [];
       case 'go':
         return goRequires(m);
@@ -772,6 +775,7 @@ export class PackageVersionView {
       case 'go':
       case 'apk':
       case 'conda':
+      case 'rpm':
         return [];
       case 'maven':
         return mavenFacts(d.metadata);

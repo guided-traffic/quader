@@ -53,6 +53,7 @@ function custom(letter: string, pending: boolean): FormatIcon {
  * | `maven` | custom, pending | no permission recorded for the Apache Software Foundation's Maven logo |
  * | `apk` | custom, pending | no permission recorded for Alpine Linux's logo |
  * | `conda` | custom, pending | no permission recorded for the conda project's logo |
+ * | `rpm` | custom, pending | no permission recorded for the RPM project's logo |
  * | `generic` | custom | plain files have no brand |
  */
 const FORMAT_ICONS: Readonly<Record<FormatName, FormatIcon>> = {
@@ -71,6 +72,7 @@ const FORMAT_ICONS: Readonly<Record<FormatName, FormatIcon>> = {
   maven: custom('M', true),
   apk: custom('A', true),
   conda: custom('C', true),
+  rpm: custom('R', true),
   generic: custom('', false),
 };
 

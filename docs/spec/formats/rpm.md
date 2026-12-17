@@ -75,7 +75,12 @@ with librepo 1.21.2 and rpm 6.1.0 with rpm-sequoia (Fedora 45), and zypper 1.14.
 ### R-RPM-001 · The format `rpm`, its classes and the repository address
 Priority: **P2** · Covers: PKG-RPM-001
 
-Not built (package RPM-4).
+Built in part (2026-12-17, package RPM-4): [format.go](../../../internal/formats/rpm/format.go) (the descriptor of every class; the
+facts of a remote, `VersionCanon` among them, are declared once the class registers), the class `local`
+([class_local.go](../../../internal/formats/rpm/class_local.go)), the data port
+[internal/formatdata/rpm](../../../internal/formatdata/rpm/store.go) and its registration in
+[all.go](../../../internal/formats/all/all.go); unit `TestR_RPM_001_Conformance` (the kit over the local class) and the rows of
+`internal/formats/all`. The classes `remote` and `virtual` and the presets come with RPM-6 and RPM-8.
 
 Quader MUST offer the format `rpm` for all three repository classes. One format serves every distribution whose repositories carry
 `repodata/repomd.xml`: the RHEL family (Rocky Linux, AlmaLinux, CentOS Stream), Fedora, EPEL and openSUSE; its clients are `dnf`
@@ -133,23 +138,30 @@ Acceptance criteria:
 
 - Unit (`formats/all`): the descriptor registers with the classes, the presets and `rocky` the default; the kit runs over the format
   (`TestR_RPM_001_Conformance`).
-- `curl -X PUT --data-binary @hello.rpm <base>/files/web/rpm-local/hello.rpm` answers `409` and stores nothing (integration `rpmlocal`).
+- `curl -X PUT --data-binary @world-2.0-1.noarch.rpm <base>/files/web/rpm-local/el10/x86_64/world-2.0-1.noarch.rpm` answers `409` and
+  stores nothing (integration `rpmlocal`, `TestR_RPM_009_R_RPM_013_AnUploadDeleteAndRestore`).
 
 ### R-RPM-002 · Paths, metadata roots and the folder depth
 Priority: **P2** · Covers: PKG-RPM-002
 
-Not built (package RPM-4).
+Built in part (2026-12-17, package RPM-4): the grammar of a path (Q-RPM-41), the roots and the refusal above the depth of
+[paths.go](../../../internal/formats/rpm/paths.go) and [routes.go](../../../internal/formats/rpm/routes.go); unit
+`TestR_RPM_002_PathsAndRoots`. The metadata of a root come with RPM-5; a change of the depth is taken without its check (H-4011).
+
+- **A path** is at most 16 directories and a file, at most 1,024 bytes; each segment 1 to 255 bytes of letters, digits and `._+~^-`,
+  starting with a letter, a digit or `_` (Q-RPM-41). Any other path answers `404` `rpm_not_found` before anything is read.
 
 - **A root** is the directory that holds a `repodata/` folder. The setting `rpm.depth` of a local repository (`0` in the field, a
   number from 0 to 8; an advanced setting) says how many directory levels below the repository name a root: with `0` the repository
   is one root and every package below it is indexed into `<repo>/repodata/`; with `2` every directory of two levels
   (`el10/x86_64/`) is a root of its own and indexes the packages below it, at any depth.
-- **A package above the depth** is refused: a `PUT` of `<repo>/el10/hello.rpm` into a repository of depth 2 answers `422`
+- **A package above the depth** is refused: a `PUT` of `<repo>/el10/hello-1.0-1.noarch.rpm` into a repository of depth 2 answers `422`
   `rpm_path_depth` and names the depth; nothing is stored above a root, so no package is ever left out of the metadata
   silently (Q-RPM-2).
 - **A change of the depth** is taken when every stored package lies at least as deep as the new depth, and refused with `409`
   `rpm_depth_conflict` naming how many do not; a taken change builds every new root and retires the old roots' metadata after the
-  retention of R-RPM-012. Clients then need their `baseurl` changed; the settings page says so before it saves.
+  retention of R-RPM-012. Clients then need their `baseurl` changed; the settings page says so before it saves. Not built: the
+  change is taken without the check (H-4011).
 - Variables of the `baseurl` (`$releasever`, `$basearch`) are the client's: a layout `el<release>/<arch>/` with depth 2 lets one
   `.repo` file serve every host (`baseurl=<repo>/el$releasever/$basearch/`); the guide shows it (R-RPM-025).
 - **Generated paths.** `repodata/` below a root is Quader's: a `PUT` there answers `409` `generated_item`, and so does a `DELETE`
@@ -159,9 +171,11 @@ Not built (package RPM-4).
 
 Acceptance criteria:
 
-- Integration `rpmlocal`: with depth 2, `PUT el10/x86_64/hello.rpm` and `PUT el10/x86_64/sub/dir/world.rpm` are both listed in
-  `el10/x86_64/repodata/`; `PUT el10/hello.rpm` answers `422`; a change to depth 3 answers `409` naming 1 package; a change to depth 1
-  builds `el10/repodata/`, and the old root's `repomd.xml` answers `404` once the retention passed.
+- Unit (`formats/rpm`, `TestR_RPM_002_PathsAndRoots`, `TestR_RPM_009_WhatAnUploadRefuses`): with depth 2,
+  `el10/x86_64/hello-1.0-1.noarch.rpm` and `el10/x86_64/sub/dir/world-1.0-1.noarch.rpm` lie in the root `el10/x86_64`;
+  `PUT el10/hello-1.0-1.noarch.rpm` answers `422` `rpm_path_depth`.
+- Integration `rpmlocal` (RPM-5): both packages are listed in `el10/x86_64/repodata/`; a change to depth 3 answers `409` naming 1
+  package; a change to depth 1 builds `el10/repodata/`, and the old root's `repomd.xml` answers `404` once the retention passed.
 
 ### R-RPM-003 · An RPM file and what Quader reads of it
 Priority: **P2** · Covers: quader-only
@@ -282,7 +296,10 @@ Acceptance criteria:
 ### R-RPM-007 · A signing key per local and virtual repository
 Priority: **P2** · Covers: PKG-RPM-013
 
-Partly built: the platform's custody of R-REPO-080 (2026-12-17, package RPM-1); the format's declaration (RPM-4) is not built.
+Built (2026-12-17): the platform's custody of R-REPO-080 (package RPM-1); the format's declaration and its key files `signing-key.asc` and
+`repomd.xml.key` (package RPM-4, `handleKey` of [handlers.go](../../../internal/formats/rpm/handlers.go)), a change of the keys marking
+every root of the repository (`KeysChanged` of [store.go](../../../internal/formatdata/rpm/store.go)); integration
+`TestR_RPM_007_TheKeyFilesServeTheRepositorysKey`. The signature of `repomd.xml` is RPM-5's.
 
 - A local or a virtual RPM repository gets its signing key when it is created, from the platform's key custody of R-REPO-080: an
   Ed25519 OpenPGP key (algorithm 22, as Debian's) whose user ID names the repository, created an hour before the database's time
@@ -294,8 +311,8 @@ Partly built: the platform's custody of R-REPO-080 (2026-12-17, package RPM-1); 
 
 Acceptance criteria:
 
-- Integration `rpmlocal`: a new local repository has one primary key; `signing-key.asc` serves it; `GET
-  /api/v1/projects/web/repositories/rpm-local/signing-keys` lists it.
+- Integration `rpmlocal`: a local repository with its primary key serves it as `signing-key.asc` and as every root's
+  `repomd.xml.key`; `GET /api/v1/projects/web/repositories/rpm-local/signing-keys` lists it; before it has a key both answer `404`.
 
 ### R-RPM-008 · Rotation: announce the next key, then promote it
 Priority: **P2** · Covers: PKG-RPM-013
@@ -333,31 +350,62 @@ Acceptance criteria:
 ### R-RPM-009 · Publishing a package by `PUT`
 Priority: **P2** · Covers: PKG-RPM-016
 
-Not built (package RPM-4).
+Built (2026-12-17, package RPM-4) for a local repository: `publish` of [upload.go](../../../internal/formats/rpm/upload.go), the commit
+of [hooks.go](../../../internal/formats/rpm/hooks.go), the row of `rpm_packages` with the package's three entries rendered once
+(Q-RPM-6, migration `00299_rpm.sql`); unit `TestR_RPM_009_*`, integration `TestR_RPM_009_R_RPM_013_AnUploadDeleteAndRestore`. The
+metadata that list the package come with RPM-5, the deploy through a virtual repository with RPM-8, the screen's upload with RPM-11.
 
-- A package is published by `PUT <repo>/<path>/<file>.rpm` with the file as the body, by a holder of `deploy` on the path. `curl
-  -T hello-1.0-1.el10.noarch.rpm <repo>/el10/x86_64/` uploads it under its own name: curl appends the file name to a URL that ends in
-  `/` [V-doc] curl's manual. The screen's upload asks for the directory and shows the depth (R-RPM-026).
-- **What is checked**, each a `422` with its code and nothing stored: the file is an RPM (R-RPM-003, `rpm_malformed`), its name is
-  valid (R-RPM-004), the path ends in `.rpm` and lies at the depth or below (R-RPM-002, `rpm_path_depth`), and it is not below
-  `repodata/` (`409` `generated_item`). The file name is free: Quader indexes what the header says, not what the name says (Q-RPM-14).
+```mermaid
+sequenceDiagram
+    participant C as curl -T
+    participant R as RPM route
+    participant S as spool
+    participant DB as PostgreSQL
+    C->>R: PUT el10/x86_64/hello-1.0-1.el10.x86_64.rpm
+    R->>R: path, depth, deploy on hello 1.0-1.el10
+    R->>S: the body, once
+    R->>R: header: name, file name, entries
+    R->>DB: item, version, row of rpm_packages
+    DB->>DB: trigger: change_seq of el10/x86_64 + 1
+    R-->>C: 201 {nevra, root, ...}
+```
+
+- A package is published by `PUT <repo>/<path>/<file>.rpm` with the file as the body, by a holder of `deploy` on the package the file
+  name names. `curl -T hello-1.0-1.el10.noarch.rpm <repo>/el10/x86_64/` uploads it under its own name: curl appends the file name to a
+  URL that ends in `/` [V-doc] curl's manual. The screen's upload asks for the directory and shows the depth (R-RPM-026).
+- **The file name is rpm's** (Q-RPM-42): `<name>-<version>-<release>.<arch>.rpm` of the header, `<arch>` `src` for a source package,
+  the epoch never part of it, as `rpmbuild` names the files it writes. Any other name answers `422` `rpm_file_name` and names the file
+  name the package needs, so the path says which package it holds before its body is read.
+- **What is checked**, each a `422` with its code and nothing stored: the file is an RPM (R-RPM-003, `rpm_malformed`; a version,
+  release or architecture with `-` or `/`, starting with `.` or empty is no RPM either), its name is valid (R-RPM-004,
+  `rpm_name_invalid`), the file name is the header's (`rpm_file_name`), and the path lies at the depth or below (R-RPM-002,
+  `rpm_path_depth`); a path below `repodata/` answers `409` `generated_item`.
 - **Source packages** (`.src.rpm`, arch `src`) are taken and indexed as `createrepo_c` indexes them (Q-RPM-17).
-- **The answer** is `201` with the package's `<NEVRA>` and the root it was indexed in; the metadata follow within the delay of
-  R-RPM-012, and `GET …/index` (R-API-090) answers when a client sees it.
+- **The answer** is `201` with a JSON object of the package: `path`, `root`, `nevra`, `name`, `evr`, `arch`, `sha256`, `size`; `200`
+  with the same object for a repeat (R-RPM-010). The metadata follow within the delay of R-RPM-012, and `GET …/index` (R-API-090)
+  answers when a client sees it.
+- **The item** carries the properties `rpm.name`, `rpm.evr`, `rpm.arch` and `rpm.sourceRpm` (the last empty for a source package).
+- A raw deploy through `/files/` answers `409` (R-RPM-001).
 - A virtual repository takes a `PUT` for its deploy target (R-RPM-022).
 
 Acceptance criteria:
 
-- Integration `rpmlocal`: `curl -T` of a package to a URL ending in `/` answers `201` and stores it under its own name; a text file
-  named `x.rpm` answers `422` `rpm_malformed`; `PUT repodata/x.rpm` answers `409`.
+- Unit (`formats/rpm`): a text file at a package's path answers `422` `rpm_malformed`; a package under another name `422`
+  `rpm_file_name` naming its own; `PUT el10/x86_64/repodata/hello-1.0-1.noarch.rpm` answers `409`.
+- Integration `rpmlocal`: the `PUT` of a package under its own name (the request `curl -T` sends to a URL ending in `/`) answers `201`,
+  writes its row with its entries and its properties, and marks its root; a reader without credentials gets `401`, one without
+  `deploy` `403`.
 
 ### R-RPM-010 · A package once
 Priority: **P2** · Covers: quader-only
 
-Not built (package RPM-4).
+Built (2026-12-17, package RPM-4): `admit` of [upload.go](../../../internal/formats/rpm/upload.go), run again under the package's lock
+in `OnCommit`, and the unique index `rpm_packages_nevra` (one live `<NEVRA>` per root); unit `TestR_RPM_010_APackageOnce`,
+integration `TestR_RPM_009_R_RPM_013_AnUploadDeleteAndRestore`.
 
 - **A path once.** A `PUT` to a path that holds a package answers `200` and changes nothing when the bytes are the same, `409`
-  `rpm_package_exists` when they differ. A deleted package's path takes a new upload once the delete is final (R-RPM-013).
+  `rpm_package_exists` when they differ. A deleted package's path takes a new upload once the delete is final (R-RPM-013); until then
+  it answers `409` `rpm_package_exists` too.
 - **A `<NEVRA>` once per root.** A `PUT` of a package whose `<NEVRA>` another path of the same root holds answers `409`
   `rpm_nevra_exists` and names that path: two files of one `<NEVRA>` in one `primary` would make dnf pick one at random [I].
 - A version's other architectures and a source package of the same `<EVR>` are other `<NEVRA>`s and are taken.
@@ -437,22 +485,35 @@ Acceptance criteria:
 ### R-RPM-013 · Deleting a package
 Priority: **P2** · Covers: quader-only
 
-Not built (package RPM-4).
+Built (2026-12-17, package RPM-4) but for the rebuild, which is RPM-5's: `handleDelete` of
+[handlers.go](../../../internal/formats/rpm/handlers.go) and the storage hooks of [hooks.go](../../../internal/formats/rpm/hooks.go);
+unit `TestR_RPM_013_DeleteTrashesAndARestoreKeepsTheNEVRAOnce`, integration `TestR_RPM_009_R_RPM_013_AnUploadDeleteAndRestore`.
 
 - `DELETE <repo>/<path>` of a package, by a holder of `delete`, moves it to the trash can (R-STOR-015) and rebuilds its root; a raw
-  delete (`/files/`) does the same. The delete is journaled, so a restore of a backup withholds it again (Q-DEB-22's rule).
+  delete (`/files/`) and a delete of the items API do the same. The delete is journaled, so a restore of a backup withholds it again
+  (Q-DEB-22's rule): the format declares no journal of its own, so the platform's removal journal records it and replays it through
+  the same hooks.
+- **What a delete changes** (Q-RPM-43): the row of `rpm_packages` turns `trashed` and its root's `change_seq` rises; the version goes
+  to the trash can with its last live file. A purge deletes the item, and its row goes with it by the item's foreign key; the root is
+  marked again.
 - A restore from the trash can puts it back at its path, refused with `409` `rpm_nevra_exists` while another path of the root holds its
   `<NEVRA>`.
 
 Acceptance criteria:
 
-- Integration `rpmlocal`: after a `DELETE` the next generation's `primary` lacks the package and the path answers `404`; a restore lists
-  it again.
+- Unit (`formats/rpm`): a delete trashes the row and marks the root; a restore whose `<NEVRA>` another path of the root took meanwhile
+  answers `409` `rpm_nevra_exists`.
+- Integration `rpmlocal`: after a `DELETE` the path answers `404`, its row is `trashed` and its root marked; a restore serves it again;
+  a purge removes the row, and the path then takes other bytes.
+- Integration `rpmlocal` (RPM-5): the next generation's `primary` lacks the package; a restore lists it again.
 
 ### R-RPM-014 · What a repository serves
 Priority: **P2** · Covers: quader-only
 
-Not built (packages RPM-4, RPM-6, RPM-8).
+Built in part (2026-12-17, package RPM-4): the routes of the local class in [routes.go](../../../internal/formats/rpm/routes.go), the
+errors of [errors.go](../../../internal/formats/rpm/errors.go); unit `TestR_RPM_014_ErrorsAreOneLineAndA401OffersBasic`, integration
+`rpmlocal`. Until RPM-5 builds a root, its `repomd.xml`, `.asc` and metadata files answer `404`. The routes of a remote and a virtual
+(`members/`, any other path) come with RPM-6 and RPM-8.
 
 | Path below `<repo>` | Classes | Route kind | What |
 |---|---|---|---|
@@ -471,8 +532,11 @@ Not built (packages RPM-4, RPM-6, RPM-8).
 
 Acceptance criteria:
 
-- Integration `rpmlocal`: a reader without credentials of a private repository gets `401` with the challenge; `HEAD repomd.xml` answers
-  its `Content-Length`; `media.1/media` answers `404`.
+- Unit (`formats/rpm`): a refusal is one line `<code>: <message>`; a `401` offers `Basic realm="quader"`; `media.1/media` answers `404`
+  `rpm_not_found`.
+- Integration `rpmlocal`: a reader without credentials of a private repository gets `401` with the challenge; `media.1/media` answers
+  `404`.
+- Integration `rpmlocal` (RPM-5): `HEAD repomd.xml` answers its `Content-Length`.
 
 ## The remote class
 
@@ -681,7 +745,9 @@ Not built (packages RPM-4 to RPM-8; tested by RPM-12).
 ### R-RPM-024 · Client authentication and the `401`
 Priority: **P2** · Covers: PKG-RPM-018
 
-Not built (package RPM-4).
+Built (2026-12-17, package RPM-4) on the server's side: `WriteError` of [errors.go](../../../internal/formats/rpm/errors.go) answers a
+`401` with `WWW-Authenticate: Basic realm="quader"`; unit `TestR_RPM_014_ErrorsAreOneLineAndA401OffersBasic`, integration
+`TestR_RPM_009_R_RPM_013_AnUploadDeleteAndRestore`. What dnf prints is the e2e set's (RPM-12).
 
 - A client authenticates with Basic credentials, any user name and a token as the password (R-AUTH-001); dnf takes them from
   `username=` and `password=` of the repository's section, zypper from a file of `/etc/zypp/credentials.d/`. Neither puts them in a URL
@@ -798,7 +864,10 @@ Acceptance criteria:
 ### R-RPM-028 · Malware, quotas, cleanup and dependencies
 Priority: **P2** · Covers: quader-only
 
-Not built (packages RPM-4, RPM-9).
+Built in part (2026-12-17, package RPM-4): a package is an item of the ingestion, scanned and counted as every format's; a quota's
+refusal is the format's one line of text (`TestR_STOR_029_EveryFormatAnswersAQuotaRefusalInItsOwnShape`); the format declares no
+runtime (`TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`). The rebuild after a cleanup is RPM-5's, the dependencies of a
+version RPM-11's.
 
 - **Malware.** Every package is scanned as an artifact (R-MAL-013); generated metadata and the attached files of R-RPM-011 are not.
 - **Quotas, cleanup** count and remove packages; a cleanup that removes a package rebuilds its root. Metadata count toward no quota.
@@ -845,7 +914,10 @@ Acceptance criteria:
 ### R-RPM-031 · The Bastion
 Priority: **P2** · Covers: quader-only
 
-Not built (package RPM-4).
+Built (2026-12-17, package RPM-4) as the format's facts: error shape `text`, no route read with a body, the route kinds of R-RPM-014
+([format.go](../../../internal/formats/rpm/format.go), the generated row of
+[builtin_formats.json](../../../internal/bastion/settings/builtin_formats.json)); kit check 19 holds them. The signed metadata a Bastion
+passes come with RPM-5.
 
 - A Bastion serves an RPM repository as it serves Debian's (R-BAS-055): the signed `repomd.xml` and its `.asc` pass unchanged, so
   clients verify them with the same key; `repomd.xml`, `.asc` and any file of a remote that is no package are `Metadata`,
@@ -886,7 +958,7 @@ R-API-089 and R-API-090 and their screens R-UI-290 and R-UI-291; the page's rows
 that build RPM: Debian's requirements of keys and index state (R-DEB-014 to R-DEB-018) point at the shared ones and lose their routes
 `…/deb/signing-keys` and `…/deb/index` (RPM-1, RPM-2); R-VULN-003's and R-VULN-009's rows and the default of
 `vulnerabilities.matching.public_upstreams` (RPM-9); R-MAL-016's and R-SIG-044's rows, R-OPS-049's row, R-EP-018's formats (RPM-9,
-RPM-10); bastion.md's section for RPM (RPM-4).
+RPM-10); bastion.md's section for RPM (RPM-5, with the signed metadata it describes; RPM-4 declared the format's facts, R-RPM-031).
 
 ## Deferred
 
@@ -1110,7 +1182,9 @@ read; the job queue, the publication port and the reindex endpoint are already g
 
 ### Q-RPM-14 · A package's file name is free; the header names it
 
-Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+Status: **Superseded by [Q-RPM-42](#q-rpm-42--a-package-is-uploaded-under-rpms-file-name)** on 2026-12-17 while building RPM-4: a free
+file name leaves the path without the package it holds, and the platform decides deploy, delete and ownership on the path's package
+(R-AUTHZ-005). The decision as it stood follows.
 
 | Option | For | Against |
 |---|---|---|
@@ -1468,6 +1542,56 @@ file also holds `langpacks`, without an id.
 
 **Choice:** (a). **Applied in the spec:** R-RPM-020.
 
+### Q-RPM-41 · The grammar of a path
+
+Status: **Decided by the development agent** on 2026-12-17 while building RPM-4 — selected from the options below; it stands until the
+owner objects.
+
+Context: a path names a file a client fetches and a directory a `.repo` file's `baseurl` names; rpm's file names hold `~` and `^`
+(R-RPM-004), the distributions' trees `+` and `_`. A path is matched before anything is read (R-ARCH-028).
+
+| Option | For | Against |
+|---|---|---|
+| (a) At most 16 directories and a file, at most 1,024 bytes; each segment 1 to 255 bytes of letters, digits and `._+~^-`, starting with a letter, a digit or `_`; any other path `404 rpm_not_found` (chosen) | Every file name rpm writes fits; `.` and `..`, a hidden file, a space and a percent sign never reach a handler; one rule for every class | A remote's tree with a file of another form (`.treeinfo`) needs a rule of the remote's own (RPM-6) |
+| (b) Any path the platform's cleaning takes | Nothing refused | A name no client asks for reaches the item store and the metadata |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-002.
+
+### Q-RPM-42 · A package is uploaded under rpm's file name
+
+Status: **Decided by the development agent** on 2026-12-17 while building RPM-4 — selected from the options below; it stands until the
+owner objects. It supersedes [Q-RPM-14](#q-rpm-14--a-packages-file-name-is-free-the-header-names-it).
+
+Context: the platform decides deploy, delete and ownership on the package a path names (`Classify`), and the conformance kit holds every
+target a format names to the package of its path (check 13, R-AUTHZ-005); a delete through `/files/` or the items API knows no more than
+the path. With a free file name the path of `google-chrome-stable_current_x86_64.rpm` names no package, so a grant on `google-*` could not
+decide on it. `rpmbuild` names every file it writes `<name>-<version>-<release>.<arch>.rpm`; Alpine's format holds its file names to the
+package the same way (`apk_name_mismatch`, formats/alpine.md Q-APK-14).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The file name must be `<name>-<version>-<release>.<arch>.rpm` of the header; any other `422 rpm_file_name` naming the right one (chosen) | The path names its package before the body is read: deploy is decided before the upload is spooled, a delete through `/files/` or the items API is decided on the same package, and the platform's removal lock takes the name | A vendor's file (`google-chrome-stable_current_x86_64.rpm`) is renamed before its upload; the refusal names the new name |
+| (b) A free file name; deploy decided after the header is read (Q-RPM-14) | Vendors' files upload as they are | A delete and an ownership check through the platform see no package; the kit refuses the format |
+| (c) A free file name with the package's name kept in an item property the platform reads | Vendors' files upload as they are | A second way of naming a path's package in the platform, for one format |
+
+**Choice:** (a). The epoch is no part of the file name, as in rpm's; `Classify` names the version `<version>-<release>`. **Applied in the
+spec:** R-RPM-009.
+
+### Q-RPM-43 · A row goes with its item; triggers mark its root
+
+Status: **Decided by the development agent** on 2026-12-17 while building RPM-4 — selected from the options below; it stands until the
+owner objects.
+
+Context: the item store deletes the items of a purge before the format's hook runs, and the deletion of a repository deletes its items in
+batches without any hook. RPM-5's build of a root starts when the root's `change_seq` rises (R-REPO-081).
+
+| Option | For | Against |
+|---|---|---|
+| (a) `rpm_packages.item_id` references the item with `ON DELETE CASCADE`; three statement triggers on `rpm_packages` raise `change_seq` of every root an insert, an update or a delete touched (chosen) | No path that removes an item leaves a row, and none forgets to mark a root; the hooks keep only what needs the format (trash, restore, the version) | The marks live in SQL, not in Go |
+| (b) The hooks delete the rows and mark the roots | Everything in the format's code | A repository's deletion and a purge whose items went first leave rows and unmarked roots |
+
+**Choice:** (a), as `apk_packages` keeps its rows with its items (Q-APK-25). **Applied in the spec:** R-RPM-013.
+
 ## What this does not cover
 
 ### H-4000 · A client whose key file is older than the promotion fails until it fetches the key
@@ -1526,6 +1650,13 @@ small.
 Component: R-RPM-017. Subject: a remote whose upstream keeps serving an old signed `repomd.xml`. RPM metadata carry no expiry, unlike
 Debian's `Valid-Until`, so neither the remote nor the client notices a frozen upstream. What makes it real: an upstream host that stops
 syncing; the remote's state shows the `revision`'s age.
+
+### H-4011 · A change of the folder depth is taken without its check
+
+Component: the folder depth (R-RPM-002). Subject: a local repository whose `rpm.depth` an administrator raises while packages lie above
+the new depth. Live since RPM-4: the format has no hook on a change of a repository's settings, so the change is saved without the `409
+rpm_depth_conflict` of R-RPM-002, and such a package lies in no root; once RPM-5 builds roots it is listed in no metadata. What makes it
+real: a raise of the depth on a repository with packages; lowering it, or setting it before the first upload, loses nothing.
 
 ### H-4013 · Weak dependencies in rpm's form before 4.12 are not read
 

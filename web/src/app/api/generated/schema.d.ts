@@ -19521,13 +19521,13 @@ export interface components {
          *     fails on any difference.
          * @enum {string}
          */
-        FormatName: "ansible" | "apk" | "clamav" | "conda" | "deb" | "generic" | "go" | "helm" | "huggingface" | "maven" | "npm" | "nuget" | "oci" | "ollama" | "pypi" | "terraform";
+        FormatName: "ansible" | "apk" | "clamav" | "conda" | "deb" | "generic" | "go" | "helm" | "huggingface" | "maven" | "npm" | "nuget" | "oci" | "ollama" | "pypi" | "rpm" | "terraform";
         /**
          * @description The formats whose classes contain `local`, without a system-only format (`systemOnly`, R-CLAMAV-001), of which no repository
          *     is created. The create form offers these for a local repository.
          * @enum {string}
          */
-        LocalFormatName: "ansible" | "apk" | "conda" | "deb" | "generic" | "go" | "helm" | "huggingface" | "maven" | "npm" | "nuget" | "oci" | "ollama" | "pypi" | "terraform";
+        LocalFormatName: "ansible" | "apk" | "conda" | "deb" | "generic" | "go" | "helm" | "huggingface" | "maven" | "npm" | "nuget" | "oci" | "ollama" | "pypi" | "rpm" | "terraform";
         /**
          * @description The formats whose classes contain `remote`. The create form offers these for a remote repository.
          * @enum {string}
@@ -19730,6 +19730,7 @@ export interface components {
             maven?: components["schemas"]["MavenSettings"];
             go?: components["schemas"]["GoSettings"];
             generic?: components["schemas"]["GenericSettings"];
+            rpm?: components["schemas"]["RpmSettings"];
             vulnerabilities?: components["schemas"]["VulnerabilitySettings"];
             malware?: components["schemas"]["RepositoryMalwareSettings"];
             signatures?: components["schemas"]["RepositorySignatureSettings"];
@@ -27424,6 +27425,33 @@ export interface components {
              * @enum {string}
              */
             moduleLayout: "none" | "maven";
+        };
+        /**
+         * @description The settings of the RPM format, the `rpm` member of a repository document (R-REPO-004, formats/rpm.md R-RPM-002, R-RPM-017,
+         *     R-RPM-019). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`;
+         *     `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. A setting that does
+         *     not apply to the class of the repository answers 422 `not_applicable`. An omitted setting takes its default.
+         */
+        RpmSettings: {
+            /**
+             * @description Local repositories (R-RPM-002). How many folder levels below the repository are a metadata root, the folder a client's
+             *     `baseurl` names: with 0 the repository is one root, with 2 every folder two levels down (`el10/x86_64`) is one. A package
+             *     is uploaded at this depth or below it; a path above it answers 422 `rpm_path_depth`.
+             * @default 0
+             */
+            depth: number;
+            /**
+             * @description Remote repositories (R-RPM-017, not built: package RPM-7). The OpenPGP keys that sign the upstream's `repomd.xml`, one
+             *     armored block; with them the remote stores only metadata one of them verifies.
+             * @default null
+             */
+            upstreamKeys: string | null;
+            /**
+             * @description Virtual repositories (R-RPM-019, not built: package RPM-8). The roots of the remote members that the virtual repository
+             *     serves; the roots of its local members are always served.
+             * @default []
+             */
+            paths: string[];
         };
         /** @description The import task of a publish (R-ANS-009), final when it is created. */
         AnsibleImportTask: {

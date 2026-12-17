@@ -789,6 +789,7 @@ quader/
 │   │   ├── nuget/
 │   │   ├── ollama/              # the Ollama model registry below v2/ (formats/ollama.md); rows/ the data port's row types (leaf layer)
 │   │   ├── pypi/                # the Python package index: upload, files, core metadata (formats/pypi.md); names/ pep440/ dist/ the packaging standards' rules, rows/ the data port's row types (leaf layer)
+│   │   ├── rpm/                 # RPM (YUM/DNF) repositories: the routes, the upload by PUT, the key files (formats/rpm.md); rpmfile/ rpmver/ repodata/ rpmtest/ rpm's file format, order and metadata, rows/ the data port's row types (leaf layer)
 │   │   └── terraform/           # the Terraform module and provider registry (formats/terraform.md); version/ the version grammar and order, moduledoc/ the README at a module's root (leaf layer)
 │   ├── proxy/                   # remote fetch engine
 │   │   ├── upstream/            # per-remote HTTP clients, credentials, hop policy

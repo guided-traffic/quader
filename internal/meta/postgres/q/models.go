@@ -2353,6 +2353,34 @@ type RevocationOutboxShipped struct {
 	ConnectionID string
 }
 
+type RpmPackage struct {
+	ItemID       int64
+	RepoID       int64
+	VersionID    int64
+	Path         string
+	Root         string
+	Name         string
+	Evr          string
+	Arch         string
+	Nevra        string
+	Source       bool
+	SourceRpm    string
+	Sha256       []byte
+	Size         int64
+	PrimaryXml   []byte
+	FilelistsXml []byte
+	OtherXml     []byte
+	StoredAt     pgtype.Timestamptz
+	State        string
+}
+
+type RpmRoot struct {
+	RepoID    int64
+	Root      string
+	ChangeSeq int64
+	BuiltSeq  int64
+}
+
 type RuntimeEolLine struct {
 	Product     string
 	Line        string

@@ -38,6 +38,9 @@ func TestR_API_079_EveryFormatWithPackageScreensCountsTheFetchesOfItsVersionsByI
 		// The package file of any subdir and build: each is the whole version for its subdir and build; the indexes and the shards are
 		// none (formats/conda.md R-CONDA-001, Q-CONDA-33).
 		"conda": formats.FetchAnyFile,
+		// The package file of any root: each is the whole version for its architecture; the metadata and the key files are none
+		// (formats/rpm.md R-RPM-002).
+		"rpm": formats.FetchAnyFile,
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -95,6 +98,8 @@ func TestR_REPO_065_EveryFormatDeclaresItsProbes(t *testing.T) {
 		"apk": nil,
 		// No class remote yet; its probes come with it (formats/conda.md R-CONDA-012, package CONDA-7).
 		"conda": nil,
+		// No class remote yet; its probes come with it (formats/rpm.md R-RPM-018, package RPM-6).
+		"rpm": nil,
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -189,6 +194,8 @@ func TestR_OPS_053_EveryRemoteFormatDeclaresWhatOneDownloadIs(t *testing.T) {
 		"apk": formats.DownloadUnitUndeclared,
 		// No class remote yet; its row of R-OPS-049 comes with it (formats/conda.md R-CONDA-001, package CONDA-7).
 		"conda": formats.DownloadUnitUndeclared,
+		// No class remote yet; its row of R-OPS-049 comes with it (formats/rpm.md R-RPM-015, package RPM-6).
+		"rpm": formats.DownloadUnitUndeclared,
 	}
 	for _, f := range formats.List() {
 		d := f.Descriptor()
@@ -239,6 +246,9 @@ func TestR_STOR_071_EveryFormatDeclaresWhetherItsClientsCheck(t *testing.T) {
 		// conda, mamba and pixi are said to check a file against the sha256 its record names; no client has been run against Quader
 		// to show it yet (formats/conda.md R-CONDA-005, package CONDA-13).
 		"conda": nil,
+		// dnf checks a package against the checksum its signed repomd.xml names, but the metadata is not built yet (formats/rpm.md
+		// R-RPM-005, package RPM-5).
+		"rpm": nil,
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

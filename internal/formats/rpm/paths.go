@@ -1,0 +1,210 @@
+package rpm
+
+import (
+	"net/url"
+	"strings"
+
+	"github.com/guided-traffic/quader/internal/formats/rpm/rpmver"
+	"github.com/guided-traffic/quader/internal/qname"
+)
+
+// The layout of an RPM repository (R-RPM-002, R-RPM-014): packages at any path below the repository, a metadata root per directory at
+// the folder depth with its repodata/ folder, the repository's key at the top, a virtual repository's member paths below members/, and
+// any other file of a remote's tree.
+const (
+	// DirRepodata is the folder of a root's metadata, Quader's own in a local and a virtual repository (R-RPM-002).
+	DirRepodata = "repodata"
+	// dirMembers is the first segment of a virtual repository's member paths (R-RPM-019); a local repository takes no path below it.
+	dirMembers = "members"
+
+	// The files of a root's repodata/ folder with names of their own (R-RPM-005, R-RPM-006).
+	RepoMD    = "repomd.xml"
+	RepoMDSig = "repomd.xml.asc"
+	RepoMDKey = "repomd.xml.key"
+
+	// SigningKeyFile is the repository's public keys at its top (R-RPM-006).
+	SigningKeyFile = "signing-key.asc"
+
+	packageExt = ".rpm"
+
+	// maxSegmentBytes bounds a directory or file name, maxPathBytes a path, maxDirs the directories above a file (Q-RPM-41).
+	maxSegmentBytes = 255
+	maxPathBytes    = 1024
+	maxDirs         = 16
+
+	// MaxDepth is the largest folder depth a local repository takes (R-RPM-002).
+	MaxDepth = 8
+)
+
+// pathKind is what a path of an RPM repository is.
+type pathKind uint8
+
+const (
+	// kindPackage is `<path>/<file>.rpm` outside repodata/ and members/.
+	kindPackage pathKind = iota + 1
+	// kindRepodata is `<root>/repodata/<file>`.
+	kindRepodata
+	// kindKey is signing-key.asc at the top.
+	kindKey
+	// kindMember is `members/<memberKey>/<path>` (R-RPM-019).
+	kindMember
+	// kindOther is any other file: a remote passes it through, a virtual answers it from a member (R-RPM-014).
+	kindOther
+)
+
+// rpmPath is a path of the layout.
+type rpmPath struct {
+	kind pathKind
+	// segs are the path's segments; file is the last one.
+	segs []string
+	file string
+	// root is the directory before repodata/ of a kindRepodata path, "" for the repository's top.
+	root string
+	// member is the member key of a kindMember path and rest the member's own path.
+	member, rest string
+}
+
+// path is the repository path the value names.
+func (p rpmPath) path() string { return strings.Join(p.segs, "/") }
+
+// parsePath reads an unescaped repository path of a file; ok is false for one outside the grammar of Q-RPM-41.
+func parsePath(p string) (rpmPath, bool) {
+	if p == "" || len(p) > maxPathBytes {
+		return rpmPath{}, false
+	}
+	segs := strings.Split(p, "/")
+	if len(segs) > maxDirs+1 {
+		return rpmPath{}, false
+	}
+	for _, s := range segs {
+		if !validSegment(s) {
+			return rpmPath{}, false
+		}
+	}
+	out := rpmPath{segs: segs, file: segs[len(segs)-1]}
+	switch {
+	case p == SigningKeyFile:
+		out.kind = kindKey
+	case segs[0] == dirMembers:
+		if len(segs) < 3 || !qname.ValidKey(segs[1]) {
+			return rpmPath{}, false
+		}
+		out.kind, out.member, out.rest = kindMember, segs[1], strings.Join(segs[2:], "/")
+	case len(segs) >= 2 && segs[len(segs)-2] == DirRepodata && !inRepodata(segs[:len(segs)-2]):
+		out.kind, out.root = kindRepodata, strings.Join(segs[:len(segs)-2], "/")
+	case inRepodata(segs):
+		// A file deeper below a repodata/ folder: no client asks for one, and nothing is stored there.
+		return rpmPath{}, false
+	case strings.HasSuffix(out.file, packageExt) && len(out.file) > len(packageExt):
+		out.kind = kindPackage
+	default:
+		out.kind = kindOther
+	}
+	return out, true
+}
+
+// inRepodata reports whether a segment of segs is repodata.
+func inRepodata(segs []string) bool {
+	for _, s := range segs {
+		if s == DirRepodata {
+			return true
+		}
+	}
+	return false
+}
+
+// validSegment reports whether s is a directory or file name of Q-RPM-41: 1 to 255 bytes of letters, digits and "._+~^-" that start
+// with a letter, a digit or "_", so never "." or "..". It takes every name rpm gives a package file (`<name>-<version>-<release>.<arch>.rpm`
+// with rpm's "~" and "^") and the vendors' names a remote's tree may hold (`google-chrome-stable_current_x86_64.rpm`); a local repository
+// takes a package only under rpm's name (Q-RPM-42).
+func validSegment(s string) bool {
+	if s == "" || len(s) > maxSegmentBytes || !alnum(s[0]) && s[0] != '_' {
+		return false
+	}
+	for i := 1; i < len(s); i++ {
+		switch c := s[i]; {
+		case alnum(c), c == '.', c == '_', c == '+', c == '~', c == '^', c == '-':
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+func alnum(c byte) bool { return c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' }
+
+// rootOf cuts the directory of a package at the folder depth (R-RPM-002): the root is its first depth directories, href the rest of
+// the path below it, as primary's location names it. ok is false for a package above the depth.
+func rootOf(p rpmPath, depth int) (root, href string, ok bool) {
+	dirs := len(p.segs) - 1
+	if dirs < depth {
+		return "", "", false
+	}
+	return strings.Join(p.segs[:depth], "/"), strings.Join(p.segs[depth:], "/"), true
+}
+
+// hashedName reports whether a metadata file's name carries its SHA-256 (`<64 hex>-<type>.<ext>`), the content-addressed names of
+// R-RPM-005, which never change.
+func hashedName(file string) bool {
+	if len(file) < 66 || file[64] != '-' {
+		return false
+	}
+	for i := 0; i < 64; i++ {
+		if c := file[i]; (c < '0' || c > '9') && (c < 'a' || c > 'f') {
+			return false
+		}
+	}
+	return true
+}
+
+// decoded unescapes the segments of an escaped repository path; ok is false for a malformed escape, an empty segment, one that decodes
+// to a slash, and a trailing slash: every path of the layout names a file.
+func decoded(escaped string) (string, bool) {
+	escaped = strings.TrimPrefix(escaped, "/")
+	if escaped == "" || strings.HasSuffix(escaped, "/") {
+		return "", false
+	}
+	parts := strings.Split(escaped, "/")
+	for i, s := range parts {
+		d, err := url.PathUnescape(s)
+		if err != nil || d == "" || strings.Contains(d, "/") {
+			return "", false
+		}
+		parts[i] = d
+	}
+	return strings.Join(parts, "/"), true
+}
+
+// fileName is the name rpm gives a package file, `<name>-<version>-<release>.<arch>.rpm` (Q-RPM-42): the name a package is stored
+// under, so that its path names the package.
+func fileName(name, version, release, arch string) string {
+	return name + "-" + version + "-" + release + "." + arch + packageExt
+}
+
+// fileForm splits a package file's name as fileName writes it: the arch after the last dot, the release and the version after the last
+// two hyphens, since rpm allows no hyphen in either. ok is false for a name of another form, a name rpm refuses included.
+func fileForm(file string) (name, version, release, arch string, ok bool) {
+	base, found := strings.CutSuffix(file, packageExt)
+	if !found {
+		return "", "", "", "", false
+	}
+	dot := strings.LastIndexByte(base, '.')
+	if dot < 0 {
+		return "", "", "", "", false
+	}
+	nvr, arch := base[:dot], base[dot+1:]
+	r := strings.LastIndexByte(nvr, '-')
+	if r < 0 {
+		return "", "", "", "", false
+	}
+	nv, release := nvr[:r], nvr[r+1:]
+	v := strings.LastIndexByte(nv, '-')
+	if v < 0 {
+		return "", "", "", "", false
+	}
+	name, version = nv[:v], nv[v+1:]
+	if !rpmver.ValidName(name) || version == "" || release == "" || arch == "" {
+		return "", "", "", "", false
+	}
+	return name, version, release, arch, true
+}

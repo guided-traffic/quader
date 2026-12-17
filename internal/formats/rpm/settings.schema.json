@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/guided-traffic/quader/internal/formats/rpm/settings.schema.json",
+  "title": "RPM repository settings",
+  "description": "The rpm member of a repository document. A member lists the classes it applies to in x-quader-classes; a member of another class is refused as not applicable.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "depth": {
+      "title": "Folder depth",
+      "description": "How many folder levels below the repository have an index of their own, the folder a client's repository address names: with 0 the repository is one index, with 2 every folder two levels down, such as el10/aarch64, has its own. Packages are uploaded at this depth or below it.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 8,
+      "default": 0,
+      "x-quader-classes": ["local"]
+    },
+    "upstreamKeys": {
+      "title": "Upstream keys",
+      "description": "The OpenPGP keys that sign the upstream's package indexes, pasted as one armored block. With them Quader stores only indexes one of them verifies.",
+      "type": ["string", "null"],
+      "default": null,
+      "maxLength": 65536,
+      "x-quader-classes": ["remote"]
+    },
+    "paths": {
+      "title": "Paths of remote members",
+      "description": "The folders with an index of their own that the remote members serve here, such as 10/BaseOS/aarch64/os. The indexes of the local members are always served.",
+      "type": "array",
+      "maxItems": 256,
+      "uniqueItems": true,
+      "default": [],
+      "x-quader-classes": ["virtual"],
+      "items": { "type": "string", "minLength": 1, "maxLength": 1024, "pattern": "^[A-Za-z0-9_][A-Za-z0-9._+~^-]*(/[A-Za-z0-9_][A-Za-z0-9._+~^-]*)*$" }
+    }
+  }
+}

@@ -52,7 +52,7 @@ func specRows(t *testing.T) map[string][]string {
 // added to Quader without a row, or a declaration that drifts from it, fails here. Unit, milliseconds.
 func TestR_SIG_002_EveryFormatDeclaresItsRowOfTheSpecification(t *testing.T) {
 	rows := specRows(t)
-	row := map[formats.ID]string{"oci": "OCI", "npm": "npm", "nuget": "NuGet", "deb": "Debian", "ansible": "Ansible Galaxy", "generic": "generic", "apk": "Alpine and OpenWrt (apk)"}
+	row := map[formats.ID]string{"oci": "OCI", "npm": "npm", "nuget": "NuGet", "deb": "Debian", "ansible": "Ansible Galaxy", "generic": "generic", "apk": "Alpine and OpenWrt (apk)", "rpm": "RPM"}
 	for _, f := range formats.List() {
 		d := f.Descriptor()
 		name, ok := row[d.ID]

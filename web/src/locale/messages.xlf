@@ -47431,6 +47431,54 @@
         <source>Days an image that lost its last tag is kept for pulls by its digest, counted from the later of losing the tag and its last pull by digest; then it is removed. Without a value of its own the repository follows the installation&apos;s, 90 days unless an administrator changed it.</source>
       </segment>
     </unit>
+    <unit id="format-setting.rpm.depth.title">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:220</note>
+      </notes>
+      <segment>
+        <source>Folder depth</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.rpm.depth.description">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:221</note>
+      </notes>
+      <segment>
+        <source>How many folder levels below the repository have an index of their own, the folder a client&apos;s repository address names: with 0 the repository is one index, with 2 every folder two levels down, such as el10/aarch64, has its own. Packages are uploaded at this depth or below it.</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.rpm.paths.title">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:224</note>
+      </notes>
+      <segment>
+        <source>Paths of remote members</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.rpm.paths.description">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:225</note>
+      </notes>
+      <segment>
+        <source>The folders with an index of their own that the remote members serve here, such as 10/BaseOS/aarch64/os. The indexes of the local members are always served.</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.rpm.upstreamKeys.title">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:228</note>
+      </notes>
+      <segment>
+        <source>Upstream keys</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.rpm.upstreamKeys.description">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:229</note>
+      </notes>
+      <segment>
+        <source>The OpenPGP keys that sign the upstream&apos;s package indexes, pasted as one armored block. With them Quader stores only indexes one of them verifies.</source>
+      </segment>
+    </unit>
     <unit id="shadowing.delete.title">
       <notes>
         <note category="location">src/app/features/repositories/shadowing-dialog.ts:53,55</note>

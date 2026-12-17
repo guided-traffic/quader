@@ -230,6 +230,17 @@ func TestR_LIM_036_R_LIM_009_EveryRouteOfEveryFormatCountsByItsKind(t *testing.T
 			"conda.file.get":     formats.Download,
 			"conda.file.put":     formats.Upload,
 		},
+		// A package file never changes under its name (R-RPM-010); repomd.xml is a document of its root, a metadata file is stored under
+		// its checksum, and the key files are Quader's own (formats/rpm.md R-RPM-002, R-RPM-007).
+		"rpm": {
+			"rpm.package.get":     formats.Download,
+			"rpm.package.put":     formats.Upload,
+			"rpm.package.delete":  formats.Delete,
+			"rpm.repomd.get":      formats.Metadata,
+			"rpm.repomd_key.get":  formats.Computed,
+			"rpm.repodata.get":    formats.Download,
+			"rpm.signing_key.get": formats.Computed,
+		},
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

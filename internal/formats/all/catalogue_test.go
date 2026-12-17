@@ -41,6 +41,7 @@ func TestR_CUR_007_EveryRemoteFormatDeclaresItsCatalogue(t *testing.T) {
 		"maven": {built: true},
 		"apk":   nil, // no class remote yet (formats/alpine.md R-APK-015, package APK-4)
 		"conda": nil, // no class remote yet (formats/conda.md R-CONDA-012, package CONDA-7)
+		"rpm":   nil, // no class remote yet (formats/rpm.md R-RPM-016, package RPM-6)
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

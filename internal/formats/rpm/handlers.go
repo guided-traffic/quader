@@ -1,0 +1,211 @@
+package rpm
+
+import (
+	"context"
+	"encoding/hex"
+	"net/http"
+	"strconv"
+	"strings"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/rpm/rows"
+)
+
+// MediaType is the type of a package file (R-RPM-014); a package is served as it is stored, without a transformation.
+const MediaType = "application/x-rpm"
+
+// KeyContentType is the media type of signing-key.asc and repomd.xml.key (R-RPM-006).
+const KeyContentType = "application/pgp-keys"
+
+// readTarget is the target of a request on a package file: the package and version its name says (Classify), the version with its
+// epoch when the repository holds a row of the path, and the row.
+func (f *Format) readTarget(ctx context.Context, st Store, repoID int64, p string, a formats.Action) (formats.Target, rows.Package, bool, error) {
+	row, found, err := st.Package(ctx, nil, repoID, p)
+	if err != nil {
+		return formats.Target{}, rows.Package{}, false, err
+	}
+	info := f.Classify(formats.Path{Path: p})
+	t := formats.Target{Package: info.Package, Version: info.Version, Path: p, Actions: []formats.Action{a}}
+	if found && row.Name == info.Package {
+		t.Version = row.EVR
+	}
+	return t, row, found, nil
+}
+
+// handlePackage is GET and HEAD of a package file (R-RPM-014): the stored item, as it was uploaded, with the ETag, the ranges and the
+// conditional answers of every download, after the read permission on its name and version is decided. A file in the trash, and a path
+// that holds none, is the one not found of a missing or hidden resource.
+func (f *Format) handlePackage(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	if rq.Repo.Class != formats.Local {
+		return notBuilt()
+	}
+	st, err := hostPort(rq.Host)
+	if err != nil {
+		return err
+	}
+	repo := rq.RepoRef()
+	target, row, found, err := f.readTarget(ctx, st, repo.ID, rq.Path.Path, formats.ActionRead)
+	if err != nil {
+		return err
+	}
+	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
+		return err
+	}
+	if !found || row.State != rows.StateLive {
+		return errs.NotFoundBecause("the repository holds no package file " + rq.Path.Path)
+	}
+	it, found, err := rq.Host.Items().Stat(ctx, repo, rq.Path)
+	if err != nil {
+		return err
+	}
+	if !found || it.Folder {
+		return errs.NotFoundBecause("the repository holds no package file " + rq.Path.Path)
+	}
+	return rq.Host.Items().Serve(ctx, rq, immutableWriter{ResponseWriter: w}, it, formats.ServeStored)
+}
+
+// immutableWriter gives a package file the headers of R-RPM-014: its media type and the cache rule of content that never changes
+// (R-RPM-010), private because the anonymous principal's read cannot be asked at response time.
+type immutableWriter struct{ http.ResponseWriter }
+
+func (w immutableWriter) WriteHeader(code int) {
+	switch code {
+	case http.StatusOK, http.StatusPartialContent, http.StatusNotModified:
+		h := w.Header()
+		h.Set("Content-Type", MediaType)
+		h.Set("Cache-Control", "private, max-age=31536000, immutable")
+	}
+	w.ResponseWriter.WriteHeader(code)
+}
+
+func (w immutableWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
+// handleRepoMD and handleRepodata answer a root's metadata until the index build writes them (R-RPM-005, R-RPM-012, package RPM-5,
+// which replaces both): 404 after the read check, the not found of a hidden item, so a caller learns nothing of a repository it may not
+// read. The rows and frames an upload writes are what the build will list.
+func (f *Format) handleRepoMD(ctx context.Context, rq *formats.Request, _ http.ResponseWriter) error {
+	if err := rq.Host.Authorize(ctx, rq, formats.Target{Path: rq.Path.Path, Actions: []formats.Action{formats.ActionRead}}); err != nil {
+		return err
+	}
+	return errs.NotFoundBecause("the root has no metadata yet: " + rq.Path.Path)
+}
+
+func (f *Format) handleRepodata(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	return f.handleRepoMD(ctx, rq, w)
+}
+
+// handleNotBuilt answers a route of a class whose package is not built yet (remote RPM-6, virtual RPM-8); no class registered today
+// reaches it.
+func (f *Format) handleNotBuilt(context.Context, *formats.Request, http.ResponseWriter) error {
+	return notBuilt()
+}
+
+func notBuilt() error {
+	return errs.E(errs.NotImplemented, errs.CodeNotImplemented, "This RPM route is not served by this build of Quader yet.")
+}
+
+// handleKey is GET and HEAD of the repository's public keys (R-RPM-006): signing-key.asc at the top and repomd.xml.key of every root,
+// the same bytes, one armoured block of the primary and, while one exists, the next key (R-RPM-008), with the SHA-256 of the block as its
+// ETag. A reader of the repository reads it; the target names the file and no package, so a grant limited to packages does not reach
+// it, and a pattern on paths decides on the file's own path. A repository whose keys are withheld has nothing to serve: 404.
+func (f *Format) handleKey(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	if err := rq.Host.Authorize(ctx, rq, formats.Target{Path: rq.Path.Path, Actions: []formats.Action{formats.ActionRead}}); err != nil {
+		return err
+	}
+	if rq.Repo.Class == formats.Remote {
+		// A remote serves its upstream's file and rpm.upstreamKeys (R-RPM-014, package RPM-6).
+		return notBuilt()
+	}
+	ks, ok := rq.Host.FormatData(ID).(KeyStore)
+	if !ok {
+		return errs.E(errs.Internal, errs.CodeInternal, "The RPM data port is not bound.")
+	}
+	block, sum, err := ks.PublicKeys(ctx, rq.RepoRef().ID)
+	if err != nil {
+		return err
+	}
+	if len(block) == 0 {
+		return errs.NotFoundBecause("the repository has no signing key to serve")
+	}
+	etag := `"` + hex.EncodeToString(sum[:]) + `"`
+	h := w.Header()
+	h.Set("ETag", etag)
+	h.Set("Content-Type", KeyContentType)
+	h.Set("Cache-Control", "private, max-age=0, must-revalidate")
+	if ifNoneMatch(rq.Header.Get("If-None-Match"), etag) {
+		w.WriteHeader(http.StatusNotModified)
+		return nil
+	}
+	h.Set("Content-Length", strconv.Itoa(len(block)))
+	w.WriteHeader(http.StatusOK)
+	if rq.Method != http.MethodHead {
+		_, _ = w.Write(block)
+	}
+	return nil
+}
+
+// ifNoneMatch reports whether a client's If-None-Match names the ETag (weak comparison) or is "*".
+func ifNoneMatch(header, etag string) bool {
+	if header == "" {
+		return false
+	}
+	for _, c := range strings.Split(header, ",") {
+		c = strings.TrimSpace(c)
+		if c == "*" || strings.TrimPrefix(c, "W/") == etag {
+			return true
+		}
+	}
+	return false
+}
+
+// handleDelete is DELETE of a package file (R-RPM-013): the permission on its name and version and the ownership are decided first; the
+// file goes to the trash through the package writer, under the package row lock every writer of the name takes, so the storage hook
+// (OnItemsRemoved) moves its row to the trash, marks its root changed and trashes the version with its last file. A path below
+// repodata/ is Quader's: 409 generated_item.
+func (f *Format) handleDelete(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	if rq.Repo.Class != formats.Local {
+		return notBuilt()
+	}
+	p := rq.Path.Path
+	rp, ok := parsePath(p)
+	if !ok {
+		return errs.E(errs.NotFound, errs.CodeRPMNotFound, "The path is not one of this RPM repository.")
+	}
+	if rp.kind == kindRepodata {
+		if err := rq.Host.Authorize(ctx, rq, formats.Target{Path: p, Actions: []formats.Action{formats.ActionDelete}}); err != nil {
+			return err
+		}
+		return generated(p)
+	}
+	st, err := hostPort(rq.Host)
+	if err != nil {
+		return err
+	}
+	repo := rq.RepoRef()
+	target, row, found, err := f.readTarget(ctx, st, repo.ID, p, formats.ActionDelete)
+	if err != nil {
+		return err
+	}
+	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
+		return err
+	}
+	if !found || row.State != rows.StateLive {
+		return errs.NotFoundBecause("the repository holds no package file " + p)
+	}
+	err = rq.Host.Write(ctx, rq, func(_ formats.Tx, pw formats.PackageWriter) error {
+		// The package row lock first, as every writer of the name takes it.
+		if _, _, err := pw.EnsureLocked(ctx, repo, row.Name, row.Name); err != nil {
+			return err
+		}
+		if err := pw.Claim(ctx, target, formats.OwnershipWrite{}); err != nil {
+			return err
+		}
+		return pw.DeleteItems(ctx, repo, p)
+	})
+	if err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}

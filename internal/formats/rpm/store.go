@@ -1,0 +1,63 @@
+package rpm
+
+import (
+	"context"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/rpm/rows"
+)
+
+// Store is the format's data port (Q-ARCH-193): the tables rpm_packages and rpm_roots, implemented by internal/formatdata/rpm and bound
+// by the composition root. The hooks write through it in the item's transaction; the handlers and the screens read through it. Where a
+// method takes a transaction, a nil one reads in a transaction of its own.
+//
+// Every change of what a root lists raises the root's change_seq, the mark the index build (R-RPM-012, package RPM-5) reads: a live row
+// written, trashed, restored or removed for good with its item. The store does it for every writer, the foreign key's cascade from the
+// items included (migration 00299's triggers), so no caller can forget it.
+type Store interface {
+	// Package reads the row of a path in any state, without its frames; found is false for a path that holds no package.
+	Package(ctx context.Context, tx formats.Tx, repoID int64, path string) (p rows.Package, found bool, err error)
+	// NEVRAPath names the path of the live package of a root with a <NEVRA> (R-RPM-010); found is false when the root holds none.
+	NEVRAPath(ctx context.Context, tx formats.Tx, repoID int64, root, nevra string) (path string, found bool, err error)
+	// PutPackage records a stored package file as live in tx, with its frames.
+	PutPackage(ctx context.Context, tx formats.Tx, p rows.Package) error
+	// Trash moves the row of an item whose file went to the trash to the trash in tx; found is false for an item without a row.
+	Trash(ctx context.Context, tx formats.Tx, repoID, itemID int64) (found bool, err error)
+	// Drop drops the rows of items whose files were removed for good in tx. In PostgreSQL the item's foreign key has taken them already;
+	// the call states it for every store.
+	Drop(ctx context.Context, tx formats.Tx, repoID int64, itemIDs []int64) error
+	// Trashed reads the row of an item in the trash, without its frames, in tx; Restore makes it live again.
+	Trashed(ctx context.Context, tx formats.Tx, repoID, itemID int64) (p rows.Package, found bool, err error)
+	Restore(ctx context.Context, tx formats.Tx, repoID, itemID int64) error
+	// VersionFiles counts the rows of a package version (a name and an <EVR>, in every root and architecture), live and in the trash, in
+	// tx: a version goes with its last file (R-RPM-013).
+	VersionFiles(ctx context.Context, tx formats.Tx, versionID int64) (live, trashed int, err error)
+	// StoredVersions lists at most limit versions of a package that hold a live file, the newest publish first.
+	StoredVersions(ctx context.Context, repoID int64, name string, limit int) ([]string, error)
+	// RecordPublished records package.published of a publish in tx.
+	RecordPublished(ctx context.Context, tx formats.Tx, p rows.Published) error
+}
+
+// KeyStore is the part of the data port that reads the repository's public signing keys from the platform's custody (R-REPO-080): the
+// armoured block of the primary and, while one exists, the next key, and its SHA-256 (R-RPM-006). An empty block is a repository whose
+// keys are withheld.
+type KeyStore interface {
+	PublicKeys(ctx context.Context, repoID int64) (block []byte, sum [32]byte, err error)
+}
+
+// portOf asserts the data port a hook or a handler was handed.
+func portOf(data any) (Store, error) {
+	if st, ok := data.(Store); ok && st != nil {
+		return st, nil
+	}
+	return nil, errs.E(errs.Internal, errs.CodeInternal, "rpm: the data port is not bound")
+}
+
+// hostPort is the data port of the host a handler or the view runs on.
+func hostPort(h formats.DataPorts) (Store, error) {
+	if h == nil {
+		return portOf(nil)
+	}
+	return portOf(h.FormatData(ID))
+}

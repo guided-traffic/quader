@@ -926,6 +926,27 @@ const (
 	CodeAPKPackageExists = "apk_package_exists"
 )
 
+// Codes of the rpm format (formats/rpm.md).
+const (
+	// CodeRPMNotFound: rpm_not_found (NotFound), a path that is not one of the layout of R-RPM-002 and R-RPM-014.
+	CodeRPMNotFound = "rpm_not_found"
+	// CodeRPMMalformed: rpm_malformed (Unprocessable), a file that is no RPM package the reader of R-RPM-003 takes.
+	CodeRPMMalformed = "rpm_malformed"
+	// CodeRPMNameInvalid: rpm_name_invalid (Unprocessable), a package whose header names no valid package name (R-RPM-004).
+	CodeRPMNameInvalid = "rpm_name_invalid"
+	// CodeRPMFileName: rpm_file_name (Unprocessable), an upload whose file name is not <name>-<version>-<release>.<arch>.rpm of the
+	// package (R-RPM-009).
+	CodeRPMFileName = "rpm_file_name"
+	// CodeRPMPathDepth: rpm_path_depth (Unprocessable), an upload above the folder depth of the repository (R-RPM-002).
+	CodeRPMPathDepth = "rpm_path_depth"
+	// CodeRPMPackageExists: rpm_package_exists (Conflict), an upload to a path that holds a package with other bytes, or has one in
+	// the trash (R-RPM-010).
+	CodeRPMPackageExists = "rpm_package_exists"
+	// CodeRPMNEVRAExists: rpm_nevra_exists (Conflict), an upload or a restore of a package whose <NEVRA> another path of the same
+	// root holds (R-RPM-010, R-RPM-013).
+	CodeRPMNEVRAExists = "rpm_nevra_exists"
+)
+
 // Codes of the Debian (APT) format (R-DEB-005) and of generated items and reindexing, which it is the first format to need
 // (R-STOR-018, R-REPO-016).
 const (
@@ -1706,6 +1727,13 @@ var registry = []CodeInfo{
 	{CodeAPKNameMismatch, Unprocessable, "apk file name mismatch", "An apk package is uploaded to <path>/<arch>/<name>-<version>.apk, its file name the name and version its .PKGINFO or package info names. Nothing was stored."},
 	{CodeAPKArchMismatch, Unprocessable, "apk architecture mismatch", "An apk package goes into the architecture directory it names, or into any directory when it is noarch. Nothing was stored."},
 	{CodeAPKPackageExists, Conflict, "apk package exists", "The directory holds this name and version with other bytes, or has it in the trash. A package's bytes never change, since a client's index names them: publish it under a new -r<n>, or delete or restore the stored one."},
+	{CodeRPMNotFound, NotFound, "Not an RPM path", "The path is not one of an RPM repository: a package <path>/<file>.rpm, a root's repodata/<file>, or signing-key.asc at the top. A directory or file name is 1 to 255 letters, digits and ._+~^- that start with a letter, a digit or _."},
+	{CodeRPMMalformed, Unprocessable, "Malformed RPM package", "The file is not an RPM package Quader reads: a lead with the magic of an RPM package, a signature header and a header within their bounds, as rpm writes them. The detail names what failed. Nothing was stored."},
+	{CodeRPMNameInvalid, Unprocessable, "Invalid RPM package name", "The package's header names no valid package name: letters, digits and ._+- that start with a letter or a digit, at most 255 bytes. Nothing was stored."},
+	{CodeRPMFileName, Unprocessable, "RPM file name mismatch", "An RPM package is uploaded under the file name rpm gives it, <name>-<version>-<release>.<arch>.rpm of its header, so that the path names the package. The detail names the file name to use. Nothing was stored."},
+	{CodeRPMPathDepth, Unprocessable, "Package above the folder depth", "The repository indexes a package in the root at its folder depth (rpm.depth): a package goes into a directory at that depth or below it. The detail names the depth. Nothing was stored."},
+	{CodeRPMPackageExists, Conflict, "RPM package exists", "The path holds a package with other bytes, or has one in the trash. A package's bytes never change, since the metadata name its digest: publish it under a new release, or delete or restore the stored one."},
+	{CodeRPMNEVRAExists, Conflict, "RPM package exists in the root", "Another path of the same metadata root holds a package of this name, epoch, version, release and architecture; one root lists each once. The detail names the path: delete that package, or publish a new release."},
 	{CodeDebUpstreamSignatureInvalid, UpstreamFailed, "Upstream signature invalid", "The upstream's release document is not signed by a key of deb.upstreamKeys that was valid then and now."},
 	{CodeDebReleaseInvalid, UpstreamFailed, "Invalid upstream release", "The upstream's release document is malformed, too old, dated too far ahead or beyond a bound."},
 	{CodeDebIndexMismatch, UpstreamFailed, "Index does not match the release", "The index file the upstream served does not have the hash and size the stored release names."},

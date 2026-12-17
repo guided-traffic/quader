@@ -1,0 +1,216 @@
+package rpm
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"fmt"
+	"net/http"
+	"slices"
+	"sync"
+
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/rpm/rows"
+	"github.com/guided-traffic/quader/internal/formats/rpm/rpmtest"
+)
+
+// twin is the in-memory twin of the data port: the rows of rpm_packages by item in the order of their uploads, the change_seq of every
+// root, the published events, and the repository's public key block.
+type twin struct {
+	mu        sync.Mutex
+	rows      map[int64]rows.Package
+	order     []int64
+	changes   map[string]int64
+	published []rows.Published
+	keys      []byte
+}
+
+var (
+	_ Store    = (*twin)(nil)
+	_ KeyStore = (*twin)(nil)
+)
+
+func newTwin() *twin {
+	return &twin{rows: map[int64]rows.Package{}, changes: map[string]int64{}, keys: []byte(testKeyBlock)}
+}
+
+// testKeyBlock stands for the armoured block of the custody; the handler serves what the port hands it.
+const testKeyBlock = "-----BEGIN PGP PUBLIC KEY BLOCK-----\n\nxjMEZ\n-----END PGP PUBLIC KEY BLOCK-----\n"
+
+func rootKey(repoID int64, root string) string { return fmt.Sprintf("%d/%s", repoID, root) }
+
+func (t *twin) changed(repoID int64, root string) { t.changes[rootKey(repoID, root)]++ }
+
+func (t *twin) Package(_ context.Context, _ formats.Tx, repoID int64, path string) (rows.Package, bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for _, p := range t.rows {
+		if p.RepoID == repoID && p.Path == path {
+			p.Primary, p.Filelists, p.Other = nil, nil, nil
+			return p, true, nil
+		}
+	}
+	return rows.Package{}, false, nil
+}
+
+func (t *twin) NEVRAPath(_ context.Context, _ formats.Tx, repoID int64, root, nevra string) (string, bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for _, p := range t.rows {
+		if p.RepoID == repoID && p.Root == root && p.NEVRA == nevra && p.State == rows.StateLive {
+			return p.Path, true, nil
+		}
+	}
+	return "", false, nil
+}
+
+func (t *twin) PutPackage(_ context.Context, _ formats.Tx, p rows.Package) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for id, o := range t.rows {
+		if o.RepoID == p.RepoID && id != p.ItemID && (o.Path == p.Path || o.State == rows.StateLive && o.Root == p.Root && o.NEVRA == p.NEVRA) {
+			return fmt.Errorf("twin: %s or %s in %q holds a row", p.Path, p.NEVRA, p.Root)
+		}
+	}
+	if len(p.Primary) == 0 || len(p.Filelists) == 0 || len(p.Other) == 0 || p.VersionID == 0 {
+		return fmt.Errorf("twin: the row of %s has no frames or no version", p.Path)
+	}
+	t.rows[p.ItemID] = p
+	t.order = append(t.order, p.ItemID)
+	t.changed(p.RepoID, p.Root)
+	return nil
+}
+
+func (t *twin) Trash(_ context.Context, _ formats.Tx, repoID, itemID int64) (bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	p, ok := t.rows[itemID]
+	if !ok || p.RepoID != repoID {
+		return false, nil
+	}
+	if p.State == rows.StateLive {
+		t.changed(repoID, p.Root)
+	}
+	p.State = rows.StateTrashed
+	t.rows[itemID] = p
+	return true, nil
+}
+
+// Drop drops the rows as the items' foreign key does in PostgreSQL, a live row's root marked changed as the store's trigger marks it.
+func (t *twin) Drop(_ context.Context, _ formats.Tx, repoID int64, itemIDs []int64) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for _, id := range itemIDs {
+		if p, ok := t.rows[id]; ok && p.RepoID == repoID {
+			if p.State == rows.StateLive {
+				t.changed(repoID, p.Root)
+			}
+			delete(t.rows, id)
+		}
+	}
+	return nil
+}
+
+func (t *twin) Trashed(_ context.Context, _ formats.Tx, repoID, itemID int64) (rows.Package, bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	p, ok := t.rows[itemID]
+	if !ok || p.RepoID != repoID || p.State != rows.StateTrashed {
+		return rows.Package{}, false, nil
+	}
+	p.Primary, p.Filelists, p.Other = nil, nil, nil
+	return p, true, nil
+}
+
+func (t *twin) Restore(_ context.Context, _ formats.Tx, repoID, itemID int64) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	p, ok := t.rows[itemID]
+	if !ok || p.RepoID != repoID {
+		return nil
+	}
+	p.State = rows.StateLive
+	t.rows[itemID] = p
+	t.changed(repoID, p.Root)
+	return nil
+}
+
+func (t *twin) VersionFiles(_ context.Context, _ formats.Tx, versionID int64) (live, trashed int, err error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for _, p := range t.rows {
+		if p.VersionID != versionID {
+			continue
+		}
+		if p.State == rows.StateLive {
+			live++
+		} else {
+			trashed++
+		}
+	}
+	return live, trashed, nil
+}
+
+func (t *twin) StoredVersions(_ context.Context, repoID int64, name string, limit int) ([]string, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var out []string
+	for i := len(t.order) - 1; i >= 0 && len(out) < limit; i-- {
+		p, ok := t.rows[t.order[i]]
+		if ok && p.RepoID == repoID && p.Name == name && p.State == rows.StateLive && !slices.Contains(out, p.EVR) {
+			out = append(out, p.EVR)
+		}
+	}
+	return out, nil
+}
+
+func (t *twin) RecordPublished(_ context.Context, _ formats.Tx, p rows.Published) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.published = append(t.published, p)
+	return nil
+}
+
+func (t *twin) PublicKeys(context.Context, int64) ([]byte, [32]byte, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return bytes.Clone(t.keys), sha256.Sum256(t.keys), nil
+}
+
+// proceedResolver lets every first version through the shadowing check.
+type proceedResolver struct{ formattest.Resolver }
+
+func (proceedResolver) ShadowCheck(context.Context, *formats.Request, string) (formats.ShadowOutcome, error) {
+	return formats.ShadowOutcome{Proceed: true}, nil
+}
+
+// hostOptions is a fresh host over the twin and a resolver that lets every upload through.
+func hostOptions() formattest.HostOptions {
+	return formattest.HostOptions{Data: newTwin(), Resolver: proceedResolver{}}
+}
+
+func twinOf(h *formattest.Host) *twin { return h.FormatData(ID).(*twin) }
+
+// put sends PUT of body to a path of the layout.
+func put(h *formattest.Host, p string, body []byte) (*formattest.Response, error) {
+	return h.Serve(context.Background(), http.MethodPut, p, bytes.NewReader(body), false, func(r *http.Request) {
+		r.ContentLength = int64(len(body))
+	})
+}
+
+// pkg is a test package of a few hundred bytes.
+func pkg(name, version, release, arch string) []byte {
+	return rpmtest.Build(rpmtest.Spec{Name: name, Version: version, Release: release, Arch: arch, Summary: "a test package"})
+}
+
+// uploaded is a seed step: the PUT of a package that must store it.
+func uploaded(p string, body []byte) func(h *formattest.Host) error {
+	return func(h *formattest.Host) error {
+		r, err := put(h, p, body)
+		if err == nil && r.Code != http.StatusCreated {
+			err = fmt.Errorf("upload %s: %d %s", p, r.Code, r.Body.String())
+		}
+		return err
+	}
+}

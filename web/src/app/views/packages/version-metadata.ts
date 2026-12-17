@@ -503,6 +503,8 @@ const CASE_FOLDED: Readonly<Record<FormatName, boolean>> = {
   apk: false,
   // A package's name is compared as written; CEP-26 allows no capital letter (formats/conda.md R-CONDA-003).
   conda: false,
+  // A package's name is compared as written; RPM's names are case-sensitive (formats/rpm.md R-RPM-004).
+  rpm: false,
 };
 
 /**

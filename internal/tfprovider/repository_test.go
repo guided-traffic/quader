@@ -68,6 +68,7 @@ func blockRows() map[string]string {
 		"huggingface": `{"downloadFiles": ["*.json", "onnx/**"]}`,
 		"maven":       `{"versionPolicy": "releases", "snapshotBuildSweep": true, "snapshotBuildRetentionDays": 7}`,
 		"generic":     `{"moduleLayout": "maven"}`,
+		"rpm":         `{"depth": 2, "upstreamKeys": "-----BEGIN PGP PUBLIC KEY BLOCK-----", "paths": ["10/BaseOS/x86_64/os"]}`,
 		"go":          `{"checksumDatabase": "sum.golang.org https://sum.example.com/", "privatePaths": "git.example.com/*"}`,
 		"local":       `{"packageOwnership": "enforce", "ownershipDomain": "shared", "autoClaim": true}`,
 		"remote": `{"url": "https://registry.npmjs.org/", "extraHosts": [{"pattern": "*.npmjs.org", "sendCredentials": true}],

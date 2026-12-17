@@ -22,6 +22,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/oci"
 	"github.com/guided-traffic/quader/internal/formats/ollama"
 	"github.com/guided-traffic/quader/internal/formats/pypi"
+	"github.com/guided-traffic/quader/internal/formats/rpm"
 	"github.com/guided-traffic/quader/internal/formats/terraform"
 )
 
@@ -42,4 +43,5 @@ func init() {
 	formats.Register(maven.New())
 	formats.Register(apk.New())
 	formats.Register(conda.New())
+	formats.Register(rpm.New())
 }

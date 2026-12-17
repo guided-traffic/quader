@@ -18853,10 +18853,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-40 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+43 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 40 questions</summary>
+<summary>Q-RPM: 43 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18873,7 +18873,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-11](spec/formats/rpm.md#q-rpm-11--a-generated-key-is-ed25519-an-imported-key-may-be-rsa) | A generated key is Ed25519; an imported key may be RSA | Decided by the development agent on 2026-12-17 | (a) Ed25519 generated, RSA of at least 3072 bits or Ed25519 imported | — |
 | [Q-RPM-12](spec/formats/rpm.md#q-rpm-12--debians-key-custody-becomes-the-platforms-not-a-copy-per-format) | Debian's key custody becomes the platform's, not a copy per format | Decided by the development agent on 2026-12-17 | (a) One custody for every format that signs an index it builds: one table, one API, one panel, with a key kind and a rotation model per format; Debian moves onto it | — |
 | [Q-RPM-13](spec/formats/rpm.md#q-rpm-13--the-index-builds-shared-parts-move-to-the-platform-each-format-keeps-its-build) | The index builds' shared parts move to the platform; each format keeps its build | Decided by the development agent on 2026-12-17 | (a) The date rule, the retention rule and the index state (API and panel) become the platform's; each format keeps its job, its rows and its rendering | — |
-| [Q-RPM-14](spec/formats/rpm.md#q-rpm-14--a-packages-file-name-is-free-the-header-names-it) | A package's file name is free; the header names it | Decided by the development agent on 2026-12-17 | (a) Any name ending in `.rpm`; the metadata say what the header says | — |
+| [Q-RPM-14](spec/formats/rpm.md#q-rpm-14--a-packages-file-name-is-free-the-header-names-it) | A package's file name is free; the header names it | Superseded by [Q-RPM-42](spec/formats/rpm.md#q-rpm-42--a-package-is-uploaded-under-rpms-file-name) on 2026-12-17 while building RPM-4 | (a) Any name ending in `.rpm`; the metadata say what the header says | — |
 | [Q-RPM-15](spec/formats/rpm.md#q-rpm-15--a-path-once-a--once-per-root) | A path once, a `<NEVRA>` once per root | Decided by the development agent on 2026-12-17 | (a) The same bytes again `200`, other bytes `409`; a second path of one `<NEVRA>` in a root `409` | — |
 | [Q-RPM-16](spec/formats/rpm.md#q-rpm-16--group-module-and-advisory-files-are-uploaded-at-fixed-names-below-the-root) | Group, module and advisory files are uploaded at fixed names below the root | Decided by the development agent on 2026-12-17 | (a) `comps.xml`, `modules.yaml`, `updateinfo.xml` below the root, one each, replaced by a new upload | — |
 | [Q-RPM-17](spec/formats/rpm.md#q-rpm-17--source-packages-are-taken-and-indexed) | Source packages are taken and indexed | Decided by the development agent on 2026-12-17 | (a) Taken, indexed with the arch `src`, as `createrepo_c` does | — |
@@ -18900,6 +18900,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-38](spec/formats/rpm.md#q-rpm-38--upstream-metadata-are-read-element-by-element-and-merged-byte-for-byte) | Upstream metadata are read element by element and merged byte for byte | Decided by the development agent on 2026-12-17 while building RPM-3 | (a) A streaming reader that keeps one child element at a time (at most 64 MiB) and each token (at most 256 KiB, a comment and a CDATA section whole); the root may declare only its namespaces with the prefix `rpm`, no element below it any; a document type declaration only without an internal subset; checksums SHA-1 or SHA-2, no MD5; the merge copies an element's bytes | — |
 | [Q-RPM-39](spec/formats/rpm.md#q-rpm-39--the-identities-by-which-module-documents-are-merged) | The identities by which module documents are merged | Decided by the development agent on 2026-12-17 while building RPM-3 | (a) A default by its module, an obsolete by module, stream, context and time, a translation by module, stream and time, each from the first member; any other document kept unless its bytes repeat | — |
 | [Q-RPM-40](spec/formats/rpm.md#q-rpm-40--a-group-two-members-define-comes-whole-from-the-first) | A group two members define comes whole from the first | Decided by the development agent on 2026-12-17 while building RPM-3 | (a) A group, environment or category whole from the first member that defines it; of any other element the first member's | — |
+| [Q-RPM-41](spec/formats/rpm.md#q-rpm-41--the-grammar-of-a-path) | The grammar of a path | Decided by the development agent on 2026-12-17 while building RPM-4 | (a) At most 16 directories and a file, at most 1,024 bytes; each segment 1 to 255 bytes of letters, digits and `._+~^-`, starting with a letter, a digit or `_`; any other path `404 rpm_not_found` | — |
+| [Q-RPM-42](spec/formats/rpm.md#q-rpm-42--a-package-is-uploaded-under-rpms-file-name) | A package is uploaded under rpm's file name | Decided by the development agent on 2026-12-17 while building RPM-4 | (a) The file name must be `<name>-<version>-<release>.<arch>.rpm` of the header; any other `422 rpm_file_name` naming the right one | — |
+| [Q-RPM-43](spec/formats/rpm.md#q-rpm-43--a-row-goes-with-its-item-triggers-mark-its-root) | A row goes with its item; triggers mark its root | Decided by the development agent on 2026-12-17 while building RPM-4 | (a), as `apk_packages` keeps its rows with its items (Q-APK-25). | — |
 
 </details>
 
