@@ -18378,10 +18378,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-319 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+321 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 319 questions</summary>
+<summary>Q-REPO: 321 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18704,6 +18704,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-626](spec/repositories-and-proxy.md#q-repo-626--a-screens-refresh-asks-the-remotes-populate-check-without-the-session-cookies-refusal) | A screen's refresh asks the remote's populate check without the session cookie's refusal | Decided by the development agent on 2026-12-16 (package LO-63) | (a) The populate check without the session cookie's refusal, as an act of the management API asks it (`MayPopulateAct`, Q-CUR-27) | [ADR-691](#adr-691--the-format-contract-gains-the-pages-a-remotes-screens-renew) |
 | [Q-REPO-627](spec/repositories-and-proxy.md#q-repo-627--every-remote-format-names-the-pages-its-screens-show-the-upstreams-state-from) | Every remote format names the pages its screens show the upstream's state from | Decided by the development agent on 2026-12-16 (package LO-63), applying the owner's "(b) Ansicht lädt nach" of 2026-12-15 to the screens of every remote, not PyPI's alone | (a) `ViewPages(pkg, version)`: the package's pages on every screen of it, and the version's own on that version's screen | [ADR-691](#adr-691--the-format-contract-gains-the-pages-a-remotes-screens-renew) |
 | [Q-REPO-628](spec/repositories-and-proxy.md#q-repo-628--the-upstream-tests-answer-is-its-stages) | The upstream test's answer is its stages | Decided by the development agent on 2026-12-17 | (a) The answer is the connection test's: the stream and `ConnectionTestResult` of R-UI-288, the upstream's own stages HTTP, Credential and Format after the connection's, and `UpstreamTestResult` goes | — |
+| [Q-REPO-629](spec/formats/ollama.md#q-repo-629--the-ollama-presets-test-asks-a-small-models-manifest) | The Ollama presets' test asks a small model's manifest | Decided by the development agent on 2026-12-17 | (a) Each preset names the manifest of a small model's `latest` as its probe path; the format keeps `/v2/` for every other registry | — |
+| [Q-REPO-630](spec/formats/debian.md#q-repo-630--ubuntus-presets-test-asks-the-release-document-of-the-lts-release) | Ubuntu's presets' test asks the release document of the LTS release | Decided by the development agent on 2026-12-17 | (a) Each Ubuntu preset names the release document of the current LTS release as its probe path | — |
 
 </details>
 

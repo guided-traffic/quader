@@ -2928,6 +2928,9 @@ egress rules, proxy and credentials that real fetches use (Q-REPO-90).
   | npm | `npm_registry_expected` | a web page below `500` at `-/ping`: `https://www.npmjs.com/` answers `403` with one |
   | OCI | `oci_registry_expected` | a web page below `500` at `/v2/`: `https://docker.io/` answers `200` with one, `hub.docker.com` `404` |
 
+  The hook does not read an answer whose Bearer challenge the stage Credential followed: the challenge is the registry's API, whatever
+  page it carries (Quay answers `/v2/` with `401`, the challenge and `text/html` [V-live 2026-12-17]).
+
   Debian, the generic format and ClamAV give none: a Debian archive root answers a directory listing like any other directory, and
   `remote.url` may name a flat directory anywhere, so neither the answer nor the address tells a mistyped root; the other two have no
   API root.
@@ -3013,9 +3016,12 @@ Priority: **MVP** · Covers: RMT-004
   omits `extraHosts` leaves them as stored.
 - **Mirror bound.** Every preset's URL is a well-known upstream for R-REPO-052 ([Q-REPO-323](#q-repo-323--every-preset-is-a-well-known-upstream-for-the-mirror-bound)).
 - **A preset's own probe.** A preset may name the resource the upstream test of its URL asks (`UpstreamPreset.ProbePath`, relative to
-  the URL) where the format's probe resource is not on that registry: Google Maven holds none of Maven Central's artifacts
-  ([formats/maven.md](formats/maven.md) Q-MVN-33). Any other URL asks the format's. Registration refuses one of a format without a probe
-  resource and one that starts with `/`.
+  the URL) where that registry does not answer the format's probe resource: Google Maven holds none of Maven Central's artifacts
+  ([formats/maven.md](formats/maven.md) Q-MVN-33), `registry.ollama.ai` and Hugging Face answer `/v2/` with `404` and `401`
+  ([formats/ollama.md](formats/ollama.md#q-repo-629--the-ollama-presets-test-asks-a-small-models-manifest)), and Ubuntu's archives their
+  root with `403` ([formats/debian.md](formats/debian.md#q-repo-630--ubuntus-presets-test-asks-the-release-document-of-the-lts-release)).
+  Any other URL asks the format's. Every preset passes its own test (owner's rule of R-UI-288: a one-click preset that fails it is
+  broken). Registration refuses a probe path that starts with `/`; a format without a probe path of its own may give a preset one.
 
 | Format | `id` | Display name | `url` | `extraHosts` stored with it | Default |
 |---|---|---|---|---|---|
@@ -14114,15 +14120,6 @@ named and its login not asked; the test sends no anonymous login (an
 anonymous login without a scope answers `200` at Docker Hub, `403` at ghcr.io and GitLab and `401` at Quay, R-REPO-064), so a private
 registry that lets no one in without an account and a public one look the same. What makes it real: a repository without an account
 pointed at a registry whose images are private. The first pull answers the registry's refusal (R-OCI-021).
-
-### H-3928 · The Ollama registry's test fails its stage Format
-
-Component: the upstream test of an Ollama remote (R-REPO-024, [formats/ollama.md](formats/ollama.md)), whose probe resource is `v2/`.
-Subject: the stage Format, which fails a `404` of the probe resource with `probe_not_found`
-([Q-REPO-628](#q-repo-628--the-upstream-tests-answer-is-its-stages)). Live: `registry.ollama.ai` answers `/v2/` with `404` (verified
-by the format's package, not again here), so the test of the format's default preset fails at Format while pulls work; before CT-2 the
-same answer was the verdict `upstream_error` (Q-REPO-488). What would end it: a probe resource the registry answers, or a format fact
-that a `404` of its probe resource is the registry's answer.
 
 ### H-2927 · A client waits without a byte for an artifact another client is fetching, or any fetch is committing
 

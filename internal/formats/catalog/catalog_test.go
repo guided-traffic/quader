@@ -253,8 +253,8 @@ func preset(id, url string, def bool, hosts ...PresetHost) UpstreamPreset {
 
 // TestR_REPO_062_RegisterRefusesPresetsThatBreakTheRules: a format's upstream presets are refused at registration on a format
 // without the remote class, without a default or with two, with an id or a URL twice, with an id out of its shape, without a
-// name or a URL, with a host pattern twice in one preset, and with a probe path that is not relative to its URL or of a format without
-// one; the test of a preset's URL asks the preset's probe path (R-REPO-024, formats/maven.md Q-MVN-33).
+// name or a URL, with a host pattern twice in one preset, and with a probe path that is not relative to its URL; the test of a preset's
+// URL asks the preset's probe path, also of a format without one (R-REPO-024, formats/maven.md Q-MVN-33, formats/debian.md Q-REPO-630).
 func TestR_REPO_062_RegisterRefusesPresetsThatBreakTheRules(t *testing.T) {
 	a := preset("alpha", "https://a.example.com/", true, PresetHost{Pattern: "auth.example.com", SendCredentials: true})
 	b := preset("beta", "https://b.example.com/", false)
@@ -271,8 +271,7 @@ func TestR_REPO_062_RegisterRefusesPresetsThatBreakTheRules(t *testing.T) {
 		"no URL":                           remoteWith("probe-nourl", a, UpstreamPreset{ID: "beta", DisplayName: "Beta"}),
 		"a host pattern twice": remoteWith("probe-hosttwice", preset("alpha", "https://a.example.com/", true,
 			PresetHost{Pattern: "auth.example.com", SendCredentials: true}, PresetHost{Pattern: "auth.example.com"})),
-		"a probe path below the root":          withProbe(remoteWith("probe-rootpath", a, UpstreamPreset{ID: "beta", DisplayName: "Beta", URL: "https://b.example.com/", ProbePath: "/x"})),
-		"a probe path of a format without one": remoteWith("probe-nopath", a, UpstreamPreset{ID: "beta", DisplayName: "Beta", URL: "https://b.example.com/", ProbePath: "x"}),
+		"a probe path below the root": withProbe(remoteWith("probe-rootpath", a, UpstreamPreset{ID: "beta", DisplayName: "Beta", URL: "https://b.example.com/", ProbePath: "/x"})),
 	}
 	for name, e := range bad {
 		t.Run("R-REPO-062 Register panics on "+name, func(t *testing.T) {
@@ -305,6 +304,15 @@ func TestR_REPO_062_RegisterRefusesPresetsThatBreakTheRules(t *testing.T) {
 		e := withProbe(remoteWith("probe-path", a, UpstreamPreset{ID: "beta", DisplayName: "Beta", URL: "https://b.example.com/", ProbePath: "b/probe"}))
 		NewRegistry().Register(e)
 		for url, want := range map[string]string{"https://b.example.com/": "b/probe", "https://a.example.com/": "probe", "https://c.example.com/": "probe"} {
+			if got := e.ProbePathFor(url); got != want {
+				t.Errorf("the probe path of %s = %q, want %q", url, got, want)
+			}
+		}
+	})
+	t.Run("R-REPO-024 a preset of a format without a probe path asks its own, any other URL the URL itself", func(t *testing.T) {
+		e := remoteWith("probe-nopath", a, UpstreamPreset{ID: "beta", DisplayName: "Beta", URL: "https://b.example.com/", ProbePath: "b/probe"})
+		NewRegistry().Register(e)
+		for url, want := range map[string]string{"https://b.example.com/": "b/probe", "https://a.example.com/": "", "https://c.example.com/": ""} {
 			if got := e.ProbePathFor(url); got != want {
 				t.Errorf("the probe path of %s = %q, want %q", url, got, want)
 			}

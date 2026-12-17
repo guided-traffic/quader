@@ -174,8 +174,9 @@ address that is no URL fail Address before anything is sent (`refused`, `refused
 addresses, source network and client certificate on Address, and with a `sourceNetwork` the local address of the connection
 (`httptrace.GotConn`) is the fact `sourceAddress` there.
 
-- **HTTP** (`http`) sends one GET of the format's `ProbePath` below the upstream URL (`probeURL`; the URL itself when the path is empty,
-  the host's root for OCI), with `outbound.Call{Repo, FlightRole: "probe"}` for the upstream log, and passes any answer below `500`. A
+- **HTTP** (`http`) sends one GET of the format's `ProbePath` below the upstream URL, or of a preset's own where the URL is that
+  preset's (`ProbePathFor`: Google Maven, Ollama's two, Ubuntu's three; `probeURL`; the URL itself when the path is empty, the host's
+  root for OCI), with `outbound.Call{Repo, FlightRole: "probe"}` for the upstream log, and passes any answer below `500`. A
   refused redirect is `too_many_redirects`, `insecure_redirect` or `foreign_redirect`; any other error is the recorder's.
 - **Credential** (`credential`) names how the hop policy's header went (`credential`: `none`, `basic`, `bearer`, never a value). The
   `401` of a format with `Facts.ProbeChallengeReachable` that carries a Bearer challenge is the login of R-REPO-064 (`tokenLogin`):
@@ -186,8 +187,9 @@ addresses, source network and client certificate on Address, and with a `sourceN
   `credential_refused`, anything else as `token_service_failed`, and keeps no token. Without a credential the login is not asked and the
   stage passes. Any other `401` or `403` is `credential_refused` with a credential and `login_required` without.
 - **Format** (`format`) names the probe path or the file asked (Q-REPO-546) and gives the answer to the format's `catalog.Entry.Hint`,
-  when the format has one (ADR-329): `formats.Register` derives it from the remote adapter's optional `formats.ProbeHinter`, which reads
-  a `catalog.ProbeAnswer` (the address asked, the status, the media type, at most 64 KiB of the body and `Cut` when there was more;
+  when the format has one and the stage Credential followed no Bearer challenge (a challenge is the registry's API, whatever page it
+  carries: Quay's `/v2/` is `text/html`) (ADR-329): `formats.Register` derives it from the remote adapter's optional
+  `formats.ProbeHinter`, which reads a `catalog.ProbeAnswer` (the address asked, the status, the media type, at most 64 KiB of the body and `Cut` when there was more;
   `WebPage` tells a page for a browser) and gives `hint`, a code and a sentence. A hint fails the stage with its code; so does a `404` or
   `410` (`probe_not_found`) and another error status (`probe_error`). The hooks are `probe_hint.go` of Ansible, Go, Helm, Maven, NuGet,
   npm, OCI and PyPI.

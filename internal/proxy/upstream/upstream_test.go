@@ -184,6 +184,17 @@ func testCatalog() *catalog.Registry {
 		ID: "hintfmt", Classes: []catalog.Class{catalog.Remote}, Layout: "hintfmt", ProtocolBasePath: "/api/hintfmt/{project}/{key}/",
 		PatternSubject: catalog.SubjectPath,
 	}, Hint: hintOfPages})
+	r.Register(catalog.Entry{Facts: catalog.Facts{
+		ID: "hintregistryfmt", Classes: []catalog.Class{catalog.Remote}, Layout: "hintregistryfmt",
+		ProtocolBasePath: "/api/hintregistryfmt/{project}/{key}/", PatternSubject: catalog.SubjectPath, ProbePath: "v2/", ProbeChallengeReachable: true,
+	}, Hint: hintOfPages})
+	r.Register(catalog.Entry{Facts: catalog.Facts{
+		ID: "presetfmt", Classes: []catalog.Class{catalog.Remote}, Layout: "presetfmt", ProtocolBasePath: "/api/presetfmt/{project}/{key}/",
+		PatternSubject: catalog.SubjectPath, ProbePath: "v2/",
+		UpstreamPresets: []catalog.UpstreamPreset{
+			{ID: "library", DisplayName: "Library", URL: "https://" + presetHost + "/", Default: true, ProbePath: presetProbePath},
+		},
+	}})
 	return r
 }
 

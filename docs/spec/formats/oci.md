@@ -968,7 +968,8 @@ Priority: **P1** · Covers: PKG-DOCKER-033, PKG-DOCKER-038, PKG-OCI-003
   [Q-REPO-325](../repositories-and-proxy.md#q-repo-325--the-upstream-test-runs-a-registrys-login-for-a-typed-credential)); with
   `authMode: bearer` there is no handshake and the same answer means the stored token was refused (the stage Credential fails with
   `credential_refused`).
-  A web page below `500` at `/v2/` gives the hint `oci_registry_expected` ([ADR-329](../../decisions.md#adr-329--the-upstream-test-asks-the-format-what-the-probes-answer-says-of-the-address)): the host is a website, not a
+  A web page below `500` at `/v2/` without a Bearer challenge gives the hint `oci_registry_expected` (Quay answers `401` with the
+  challenge and a `text/html` body, which is a registry's answer [V-live 2026-12-17]) ([ADR-329](../../decisions.md#adr-329--the-upstream-test-asks-the-format-what-the-probes-answer-says-of-the-address)): the host is a website, not a
   registry's API (`https://docker.io/` answers one with `200`; Docker Hub's API is `https://registry-1.docker.io/`).
 - `authMode: bearer` sends the stored secret as a static bearer token and runs no handshake.
 - A write (blob upload, manifest push) to a remote repository answers 405 `UNSUPPORTED`.

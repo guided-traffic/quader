@@ -59,13 +59,21 @@ func New() *Format {
 // so a model's layer that one Quader takes, another's remote of it fetches.
 const DefaultMaxArtifactBytes int64 = 150 << 30
 
+// The probes of the presets (Q-REPO-629): the manifest of a small model's tag latest, the first request of an Ollama pull. Neither
+// registry answers the format's v2/ [V-live 2026-12-17]: registry.ollama.ai with 404, Hugging Face with 401 and no challenge; both
+// answer these with 200 and the manifest, 707 bytes.
+const (
+	ollamaProbePath      = "v2/library/all-minilm/manifests/latest"
+	huggingFaceProbePath = "v2/bartowski/SmolLM2-135M-Instruct-GGUF/manifests/latest"
+)
+
 // upstreamPresets are the format's two public registries (R-OLL-001, R-REPO-062), registry.ollama.ai the default. Neither has an extra
 // host: a token realm is followed only on the upstream's own host (R-OLL-011), and R2 and the Hub's CDN, to which a blob is redirected,
 // receive no credential (R-REPO-039).
 func upstreamPresets() []catalog.UpstreamPreset {
 	return []catalog.UpstreamPreset{
-		{ID: "ollama", DisplayName: "Ollama", URL: "https://registry.ollama.ai/", Default: true},
-		{ID: "huggingface-gguf", DisplayName: "Hugging Face GGUF", URL: "https://huggingface.co/"},
+		{ID: "ollama", DisplayName: "Ollama", URL: "https://registry.ollama.ai/", Default: true, ProbePath: ollamaProbePath},
+		{ID: "huggingface-gguf", DisplayName: "Hugging Face GGUF", URL: "https://huggingface.co/", ProbePath: huggingFaceProbePath},
 	}
 }
 
@@ -80,8 +88,8 @@ func (f *Format) Descriptor() formats.Descriptor {
 			Layout:           Layout,
 			ProtocolBasePath: "/api/ollama/{project}/{key}/",
 			UpstreamPresets:  upstreamPresets(),
-			// The upstream test requests /v2/: registry.ollama.ai answers it 404, which fails the test's stage Format (H-3928); a key is
-			// first used at a model that needs it (R-REPO-024).
+			// The upstream test of another registry requests /v2/, the base of the protocol; a preset's asks a model's manifest
+			// (Q-REPO-629). A key is first used at a model that needs it (R-REPO-024).
 			ProbePath:                 "v2/",
 			DefaultMetadataTTLSeconds: &metadataTTL,
 			DefaultNotFoundTTLSeconds: &notFoundTTL,

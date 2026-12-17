@@ -37,6 +37,15 @@ const ID formats.ID = "deb"
 // files below dists/, and nothing else.
 const Layout = "deb"
 
+// The probes of Ubuntu's presets (Q-REPO-630): the release document of the current LTS release, the first file apt reads of a suite.
+// Ubuntu's archives answer their root and pool/ with 403 [V-live 2026-12-17], and the security archive dists/ too; Debian's answer
+// their root with a listing, which the format's empty probe path asks. A release leaves these archives at its end of life, and the
+// paths then name a newer LTS release.
+const (
+	ubuntuProbePath         = "dists/noble/Release"
+	ubuntuSecurityProbePath = "dists/noble-security/Release"
+)
+
 // upstreamPresets are the public archives of Debian and Ubuntu a remote proposes (R-DEB-001, R-REPO-062, Q-REPO-321), Debian the
 // default. Ubuntu's arm64 and other ports are on ports.ubuntu.com, not on the archive. Each carries the archive keys its distribution's
 // keyring package ships as deb.upstreamKeys (Q-REPO-379, which supersedes Q-REPO-326): the well-known repositories of the project
@@ -46,9 +55,12 @@ func upstreamPresets() []catalog.UpstreamPreset {
 	return []catalog.UpstreamPreset{
 		{ID: "debian", DisplayName: "Debian", URL: "https://deb.debian.org/debian/", Default: true, Settings: debian},
 		{ID: "debian-security", DisplayName: "Debian security updates", URL: "https://deb.debian.org/debian-security/", Settings: debian},
-		{ID: "ubuntu", DisplayName: "Ubuntu", URL: "https://archive.ubuntu.com/ubuntu/", Settings: ubuntu},
-		{ID: "ubuntu-security", DisplayName: "Ubuntu security updates", URL: "https://security.ubuntu.com/ubuntu/", Settings: ubuntu},
-		{ID: "ubuntu-ports", DisplayName: "Ubuntu ports", URL: "https://ports.ubuntu.com/ubuntu-ports/", Settings: ubuntu},
+		{ID: "ubuntu", DisplayName: "Ubuntu", URL: "https://archive.ubuntu.com/ubuntu/", Settings: ubuntu, ProbePath: ubuntuProbePath},
+		{
+			ID: "ubuntu-security", DisplayName: "Ubuntu security updates", URL: "https://security.ubuntu.com/ubuntu/", Settings: ubuntu,
+			ProbePath: ubuntuSecurityProbePath,
+		},
+		{ID: "ubuntu-ports", DisplayName: "Ubuntu ports", URL: "https://ports.ubuntu.com/ubuntu-ports/", Settings: ubuntu, ProbePath: ubuntuProbePath},
 	}
 }
 

@@ -276,7 +276,8 @@ type UpstreamPreset struct {
 	AccountRaisesLimit bool
 	// ProbePath is the resource the upstream test of a repository whose URL is this preset's asks in place of the format's
 	// [Facts.ProbePath], "" for the format's: a registry of the format that does not hold the format's probe resource (Google's Maven
-	// repository holds no artifact of Maven Central, formats/maven.md Q-MVN-33). Relative to the URL, as the format's.
+	// repository holds no artifact of Maven Central, formats/maven.md Q-MVN-33), or does not answer it (registry.ollama.ai's /v2/,
+	// Q-REPO-629; an Ubuntu archive's root, where the format has none, Q-REPO-630). Relative to the URL, as the format's.
 	ProbePath string
 }
 
@@ -736,8 +737,8 @@ func checkPresets(f Facts) error {
 			return fmt.Errorf("%q has the upstream preset %q twice", f.ID, p.ID)
 		case urls[p.URL]:
 			return fmt.Errorf("%q has two upstream presets with the URL %q", f.ID, p.URL)
-		case strings.HasPrefix(p.ProbePath, "/") || p.ProbePath != "" && f.ProbePath == "":
-			return fmt.Errorf("%q: the upstream preset %q names a probe path that is not relative to its URL, or one for a format without a probe path", f.ID, p.ID)
+		case strings.HasPrefix(p.ProbePath, "/"):
+			return fmt.Errorf("%q: the upstream preset %q names a probe path that is not relative to its URL", f.ID, p.ID)
 		}
 		ids[p.ID], urls[p.URL] = true, true
 		if p.Default {

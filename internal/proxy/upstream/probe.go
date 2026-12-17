@@ -497,7 +497,9 @@ func (p *probeCheck) format(_ context.Context, s *outbound.Step) error {
 	if ct != "" {
 		s.Fact("contentType", ct)
 	}
-	if p.hint != nil {
+	// A Bearer challenge the stage Credential followed to its token service is the registry's API answering, whatever page it
+	// carries: Quay answers /v2/ with 401, the challenge and a text/html body [V-live 2026-12-17]. The hint reads the other answers.
+	if p.hint != nil && !p.challenged {
 		a := catalog.ProbeAnswer{Address: p.asked, Status: p.status, ContentType: ct, Body: p.body, Cut: p.cut}
 		if h, ok := p.hint(a); ok {
 			return outbound.Failed(h.Code, h.Message)

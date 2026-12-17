@@ -92,7 +92,7 @@ pull`, `ollama push`, and every program that asks an Ollama server to pull).
 | Protocol base path | `/api/ollama/{project}/{key}/`: the routes of R-OLL-003 below `v2/`, for tools and tests |
 | The client's address | `<host>`: `/v2/` on a host bound to the repository (`catalog.Facts.BoundRegistry`, [endpoints.md](../endpoints.md) R-EP-022); a model is `<host>/<namespace>/<model>:<tag>` (Q-OLL-2) |
 | Upstream presets ([R-REPO-062](../repositories-and-proxy.md#r-repo-062--upstream-presets-of-a-format)) | Ollama (`ollama`, `https://registry.ollama.ai/`, the default); Hugging Face GGUF (`huggingface-gguf`, `https://huggingface.co/`); no extra hosts: R2 and the Hub's CDN, to which a blob is redirected, receive no credential (R-REPO-039) |
-| Upstream test | probe path `v2/`; `registry.ollama.ai` answers it 404 [V-live], which fails the stage Format with `probe_not_found` ([H-3928](../repositories-and-proxy.md#h-3928--the-ollama-registrys-test-fails-its-stage-format)); a key is first used at a model that needs it |
+| Upstream test | probe path `v2/`, the base of the protocol, for a registry of no preset; each preset asks the manifest of a small model's `latest`, the first request of a pull: `v2/library/all-minilm/manifests/latest` at `registry.ollama.ai`, `v2/bartowski/SmolLM2-135M-Instruct-GGUF/manifests/latest` at Hugging Face ([Q-REPO-629](#q-repo-629--the-ollama-presets-test-asks-a-small-models-manifest)); a key is first used at a model that needs it |
 | Artifact limit of a new remote | `limits.maxArtifactBytes` 161,061,273,600, 150 GiB, the session bound's default (`DefaultMaxArtifactBytes`, Q-OLL-11) |
 | Pattern subject, package names | `name`: `<namespace>/<model>` in lower case (R-OLL-002) |
 | Settings | none |
@@ -1348,6 +1348,35 @@ local repository's, R-OLL-005), so `ollama_manifests` keeps a row whose item the
 order and the latest are its fetch's. **Applied:** `cacheLayouts` of [cachedtags.go](../../../internal/cleanup/cachedtags.go), the
 statements `CleanupCachedTagUnits`, `CleanupCachedManifests` and `CleanupCachedOllamaManifestsDelete` of
 [cleanup.sql](../../../internal/meta/postgres/queries/cleanup.sql); tests in storage.md R-STOR-039.
+
+### Q-REPO-629 · The Ollama presets' test asks a small model's manifest
+
+Status: **Decided by the development agent on 2026-12-17** (package CT-2, H-3928 closed), applying the owner's rule that a connection
+test ends with a real request in the format's protocol and that a one-click preset failing its own test is broken — it stands until the
+owner objects. Built: `ollamaProbePath` and `huggingFaceProbePath` of [format.go](../../../internal/formats/ollama/format.go), asked
+through `UpstreamPreset.ProbePath` ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-062). Tests:
+`TestR_REPO_062_APresetsTestAsksWhatItsRegistryAnswers` (unit, a TLS stub answering `/v2/` with `404` and the preset's path with a
+manifest of 707 bytes shaped as `registry.ollama.ai`'s; milliseconds) and the subtests of `TestR_REPO_062_RegisterRefusesPresetsThatBreakTheRules`
+that ask a preset's probe path.
+
+Context: the format's probe resource is `/v2/`, the base of the registry protocol. Neither preset answers it [V-live 2026-12-17]:
+`registry.ollama.ai` with `404` `text/plain`, which failed the stage Format with `probe_not_found`; Hugging Face with `401` `text/plain`
+and no challenge, which failed the stage Credential with `login_required`. Both answer a manifest of a public model with `200`:
+`registry.ollama.ai/v2/library/all-minilm/manifests/latest` with `application/vnd.docker.distribution.manifest.v2+json`, 707 bytes, a
+config and the layers `vnd.ollama.image.model`, `.license` and `.params`; `huggingface.co/v2/bartowski/SmolLM2-135M-Instruct-GGUF/manifests/latest`
+with `application/json`, 707 bytes.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Each preset names the manifest of a small model's `latest` as its probe path; the format keeps `/v2/` for every other registry (chosen) | The test ends with the request a pull begins with; both presets pass; a self-hosted registry that answers `/v2/` keeps the protocol's base; one field per preset, the platform's (Q-MVN-33) | The model has to stay at the upstream: a removed `all-minilm` or a removed Hugging Face repository fails the test again |
+| (b) The format declares a `404` of its probe resource the registry's answer | No model named | Passes an address that is no registry at all; Hugging Face's `401` still fails |
+| (c) The format's probe resource is a model's manifest for every registry | One path | A self-hosted registry need not hold that model; it would fail where `/v2/` answers |
+
+**Choice:** (a). `all-minilm` is one of the library's smallest models (46 MB); the Hugging Face repository is a public GGUF of the
+smallest SmolLM2. The manifest's body is not read beyond the 64 KiB every probe reads; no blob is fetched. A registry
+reached under any other URL, a private Ollama registry included, asks `/v2/` and fails at Format on a `404`, as before.
+**Applied in the spec:** R-OLL-001 (the row Upstream test above), [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-062
+(a preset's own probe).
 
 ## What this does not cover
 

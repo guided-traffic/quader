@@ -108,7 +108,7 @@ Format registration (R-REPO-003):
 | ID, display name, layout | `deb`, `Debian (APT)`, `deb` |
 | Classes | `local`, `remote`, `virtual` |
 | Protocol base path | `/api/deb/{project}/{key}/` |
-| Upstream presets ([R-REPO-062](../repositories-and-proxy.md#r-repo-062--upstream-presets-of-a-format)) | Debian (`debian`, `https://deb.debian.org/debian/`, the default), Debian security updates (`debian-security`, `https://deb.debian.org/debian-security/`), Ubuntu (`ubuntu`, `https://archive.ubuntu.com/ubuntu/`), Ubuntu security updates (`ubuntu-security`, `https://security.ubuntu.com/ubuntu/`) and Ubuntu ports (`ubuntu-ports`, `https://ports.ubuntu.com/ubuntu-ports/`, where arm64 and the other ports live); no extra hosts and no archive keys (Q-REPO-326); probe path empty (the upstream test reports reachability of the URL) |
+| Upstream presets ([R-REPO-062](../repositories-and-proxy.md#r-repo-062--upstream-presets-of-a-format)) | Debian (`debian`, `https://deb.debian.org/debian/`, the default), Debian security updates (`debian-security`, `https://deb.debian.org/debian-security/`), Ubuntu (`ubuntu`, `https://archive.ubuntu.com/ubuntu/`), Ubuntu security updates (`ubuntu-security`, `https://security.ubuntu.com/ubuntu/`) and Ubuntu ports (`ubuntu-ports`, `https://ports.ubuntu.com/ubuntu-ports/`, where arm64 and the other ports live); no extra hosts and no archive keys (Q-REPO-326); probe path empty (the upstream test asks the URL, which a Debian archive answers with a listing); Ubuntu's three presets ask the release document of the LTS release, `dists/noble/Release` (`dists/noble-security/Release` on the security archive), since Ubuntu's archives answer their root with `403` ([Q-REPO-630](#q-repo-630--ubuntus-presets-test-asks-the-release-document-of-the-lts-release)) |
 | Cache periods of a remote | metadata 600 s, not-found 300 s (Q-DEB-29) |
 | Pattern subject | `name`: the binary package name |
 | Package names | yes; normalization is the identity after the grammar of R-DEB-002 (upper case is refused, never folded) |
@@ -5053,6 +5053,30 @@ and 3.1 to 4.0 s after in three runs, 6.1 s in the fourth at a load of 29 agains
 remove it. **Applied:** `raise`, `seqsOf` of [local_store.go](../../../internal/formatdata/deb/local_store.go), `raiseAtCommit` of
 [changes.go](../../../internal/formatdata/deb/changes.go). Test: `TestR_DEB_010_TheNumbersOfARaisedSuiteAreTheRaisesOwn` (unit, no
 database: with every suite raised nothing is read); the numbers an answer gives are asserted by the area `deblocal`.
+
+### Q-REPO-630 · Ubuntu's presets' test asks the release document of the LTS release
+
+Status: **Decided by the development agent on 2026-12-17** (package CT-2), applying the owner's rule that a one-click preset failing its
+own test is broken — it stands until the owner objects. Built: `ubuntuProbePath` and `ubuntuSecurityProbePath` of
+[format.go](../../../internal/formats/deb/format.go); `checkPresets` of [catalog.go](../../../internal/formats/catalog/catalog.go) no longer
+refuses a preset's probe path for a format without one. Tests: the subtest "a preset of a format without a probe path asks its own, any
+other URL the URL itself" of `TestR_REPO_062_RegisterRefusesPresetsThatBreakTheRules` (unit, microseconds).
+
+Context: the format has no probe path, so the upstream test asks the URL, an archive's root. Debian's archives answer it with a listing;
+Ubuntu's answer `403` [V-live 2026-12-17] (`archive.ubuntu.com/ubuntu/` and `security.ubuntu.com/ubuntu/`; the security archive's
+`dists/` and `pool/` too), which failed the stage Credential with `login_required` for the presets `ubuntu` and `ubuntu-security`. The
+release documents answer `200` on all three Ubuntu archives: `dists/noble/Release` on the archive and the ports, `dists/noble-security/Release`
+on the security archive.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Each Ubuntu preset names the release document of the current LTS release as its probe path (chosen) | The first file `apt` reads of a suite, the format's own protocol; all five presets pass | The path names a release: it is changed when noble leaves these archives at its end of life |
+| (b) The archive keyring `project/ubuntu-archive-keyring.gpg`, which all three archives answer | Names no release | A file of the archive, not of the APT protocol: the test would not end with a request a client makes |
+| (c) A format probe path `dists/` for every archive | One path | The security archive answers it `403`; a mirror without listings too |
+
+**Choice:** (a). Registration now takes a preset's probe path for a format without one; a URL of no preset still asks the URL itself.
+The probe reads at most 64 KiB of the document. **Applied in the spec:** R-DEB-001 (the row Upstream presets above),
+[repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-062 (a preset's own probe).
 
 ## What this does not cover
 
