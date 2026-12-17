@@ -22,10 +22,14 @@ const (
 	memberRunExports = "run_exports"
 )
 
-// filtered are the members of index.json the reference indexer leaves out of a record (conda-index 0.13.0, the filter_fields of
-// index/cache.py): a record lists none of them, as conda-forge's repodata.json does not.
-var filtered = []string{
-	"arch", "binstar", "has_prefix", "machine", "mtime", "operatingsystem", "platform", "requires_features", "target-triplet", "ucs",
+// filtered is whether a member of index.json is one the reference indexer leaves out of a record (conda-index 0.13.0, the
+// filter_fields of index/cache.py): a record lists none of them, as conda-forge's repodata.json does not.
+func filtered(member string) bool {
+	switch member {
+	case "arch", "binstar", "has_prefix", "machine", "mtime", "operatingsystem", "platform", "requires_features", "target-triplet", "ucs":
+		return true
+	}
+	return false
 }
 
 // The kinds of a noarch package (conda's NoarchType).
@@ -62,8 +66,10 @@ func ParseIndex(data []byte, l untrusted.Limits) (Index, error) {
 	for _, m := range []string{memberMD5, memberSHA256, memberSize, memberRunExports} {
 		delete(members, m)
 	}
-	for _, m := range filtered {
-		delete(members, m)
+	for m := range members {
+		if filtered(m) {
+			delete(members, m)
+		}
 	}
 	ix := Index{Members: make(map[string]json.RawMessage, len(members))}
 	for k, v := range members {
