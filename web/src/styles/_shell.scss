@@ -726,8 +726,10 @@ quader-root {
     @include page-link;
   }
 
-  // A list of cards (`listed-links`: the upstream registries' cards, Q-UI-2271) is a list as a table is.
-  .content :is(table, dl, .listed-links) a:not(.btn):not(.tab-link) {
+  // A list of cards (`listed-links`: the upstream registries' cards, Q-UI-2271) is a list as a table is. Its own selector: inside
+  // `:is()` the class raised every table's link above a screen's own rule (the audit log's Details under its outcome stood beside it).
+  .content :is(table, dl) a:not(.btn):not(.tab-link),
+  .content .listed-links a:not(.btn):not(.tab-link) {
     @include listed-link;
   }
 
