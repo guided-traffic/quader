@@ -82,7 +82,7 @@ describe("The assistant's setting of the admin area (R-AGENT-001)", () => {
     expect(root.querySelector<HTMLInputElement>('input[name="apiKey"]')!.value).toBe('');
   });
 
-  it('R-AGENT-001 the test lists the models with the stored key and says when the model is not among them', async () => {
+  it('R-AGENT-001 R-UI-288 the test sends the stored key and shows its stages, the failed one with its reason', async () => {
     const { root, fixture, get } = await renderScreen(AgentSettingsPage, {
       capabilities: ['settings:read', 'settings:write'],
       setup: (get) => (fake(get).settings = stored),
@@ -93,12 +93,28 @@ describe("The assistant's setting of the admin area (R-AGENT-001)", () => {
       op: 'test',
       body: { endpointUrl: 'https://models.example.com/v1', model: 'qwen3-coder', apiKey: { set: true } },
     });
-    expect(text(root.querySelector('[data-testid="agent-test-result"]')!)).toContain('The endpoint answered and lists 2 models.');
+    const result = (): Element => root.querySelector('[data-testid="agent-test-result"]')!;
+    expect(text(result())).toContain('The connection works: 8 stages passed');
+    expect(result().querySelectorAll('li.stage')).toHaveLength(8);
+    const passed = fake(get).testResult;
+    fake(get).testResult = {
+      ...passed,
+      passed: false,
+      stages: passed.stages.map((s, i) =>
+        i < 6
+          ? s
+          : i === 6
+            ? { ...s, state: 'failed', reason: 'model_not_listed', detail: 'the endpoint lists 2 models' }
+            : { ...s, state: 'not_reached', facts: [] },
+      ),
+    };
     input(root, 'input[name="model"]', 'gpt-oss');
     await settle(fixture);
     button(root, 'Test connection').click();
     await settle(fixture);
-    expect(text(root.querySelector('[data-testid="agent-test-result"]')!)).toContain('The model is not among them.');
+    expect(text(result())).toContain('Failed at stage 7 of 8: Models');
+    expect(text(result())).toContain('The endpoint does not list the chosen model.');
+    expect(result().querySelector('[data-stage="tool_call"]')!.classList).toContain('state-not_reached');
   });
 
   it('R-AGENT-001 a reader without settings:write sees the setting read only, and a docs address the configuration declares is fixed', async () => {

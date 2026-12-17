@@ -1055,7 +1055,7 @@ Priority: **MVP** · Covers: quader-only
 
   | `x-quader-duration` | Operations | A drain |
   |---|---|---|
-  | `stream` | event streams (none yet; the webhook delivery log of R-API-041) | ends them at once; the client reconnects elsewhere |
+  | `stream` | event streams (the assistant's turn of R-AGENT-002, the connection tests of R-UI-288; the webhook delivery log of R-API-041) | ends them at once; the client reconnects elsewhere |
   | `transfer` | the exports (audit events, vulnerability findings, usage, a cleanup run's report) and the UI's content routes (a file's download and upload) | cuts them; the client resumes or repeats |
 - Response headers on `/api/v1/`: `Cache-Control: no-store` (personal data and secrets must not be
   cached by browsers or intermediaries), `X-Content-Type-Options: nosniff`,
@@ -15215,8 +15215,27 @@ bei jedem Verbindungstest den ein Admin wählen kann pflicht sein ohne dass ich 
 - The places: the assistant's **Test connection** (R-AGENT-001), a remote repository's and the creation flow's **Test connection**
   and an upstream registry's account (R-UI-082), a CI issuer's test (`POST /api/v1/ci/issuers:test`).
 
-Not built (package CT-1 of [connection-test-plan.md](../projektplan/plans/connection-test-plan.md): the stages, the component and
-the assistant's test; CT-2 the upstream tests; CT-3 the CI issuer's test).
+Built (package CT-1): the stages and their recorder in [conntest.go](../../internal/outbound/conntest.go) and
+[probe.go](../../internal/outbound/probe.go), measured on the outbound factory's client of the test's purpose; the API's
+`ConnectionTestResult`, its stages streamed as they are decided by `streamConnectionTest` of
+[conntest_stream.go](../../internal/api/v1/conntest_stream.go) ([Q-UI-2244](#q-ui-2244--a-connection-tests-stages-arrive-as-they-are-decided-in-an-event-stream));
+the component in [connection-test.ts](../../web/src/app/shared/ui/connection-test.ts) with its words in
+[connection-test-words.ts](../../web/src/app/shared/ui/connection-test-words.ts)
+([Q-UI-2245](#q-ui-2245--a-stages-reason-is-a-code-the-ui-words-the-servers-sentence-is-folded)); the assistant's test
+(R-AGENT-001). Tests: `TestR_UI_288_TheStagesOfAConnection` of `internal/outbound`, `TestR_AGENT_001_R_UI_288_TheEndpointTestShowsItsStages`
+of `internal/agent`, the subtests `R-AGENT-001 R-UI-288 …` of `TestR_AGENT_001_TheModelEndpointIsAnInstanceSetting` (integration area
+`agent`), `connection-test.spec.ts` and `agent-settings.spec.ts`, the render walk `admin-assistant` (`tested`, `test-failed`).
+Not built (packages of [connection-test-plan.md](../projektplan/plans/connection-test-plan.md)): CT-2 the upstream tests, CT-3 the CI
+issuer's test.
+
+```mermaid
+flowchart LR
+  A[Address] --> D[DNS] --> T[TCP] --> S[TLS] --> P[the protocol's stages]
+  A -. refused .-> X[failed, the rest not reached]
+  D -. no name .-> X
+  T -. refused, proxy refused .-> X
+  S -. unknown CA, expired, wrong name .-> X
+```
 
 ### R-UI-220 · The page of a name: a namespace, a scope or a path prefix, in every format that has one
 Priority: **P1** · Covers: quader-only
@@ -32743,6 +32762,7 @@ that shows a result was looked up (2026-11-25) and given the form, or recorded w
 
 | Place | What the server answers | What it showed | What it shows now |
 |---|---|---|---|
+| **Admin area › Settings › Assistant** › **Test connection** (`agent-settings.ts`) | `ConnectionTestResult` of `POST /api/v1/settings/agent/test`, its stages streamed as they are decided (the typed endpoint, model and key, or the stored key) | One sentence of a verdict and the number of models | The stages (R-UI-288, `<quader-connection-test>`) |
 | A remote repository's settings › **Upstream** › **Test connection** (`upstream-settings.ts`) | `UpstreamTestResult` of `POST …/upstream-tests` (the unsaved section, never the stored password) | Its own verdict from the status, a list of five facts, the reason with the server's text folded | The shared result (Q-UI-1226) |
 | **New … repository**, class Remote › **Test connection** (the same component) | The same | The same | The shared result |
 | **Admin area › Upstream registries › <registry>** › **Account** › **Test connection** (`upstream-registry.html`) | `UpstreamTestResult` of `POST …/upstream-test` (saved) or `…/upstream-tests` (typed) | One sentence from its own rule, the reason, the server's text folded | The shared result |
@@ -42299,6 +42319,62 @@ Context: the page treats a version's files as the files of the repositories that
 | (c) The position | Never a duplicate | A row's element and its open menu would not follow the file (the convention of tracking by the key) |
 
 **Choice:** (a). **Applied in the spec:** R-UI-274.
+
+### Q-UI-2244 · A connection test's stages arrive as they are decided, in an event stream
+
+Status: **Decided by the development agent on 2026-12-17** (package CT-1) — it stands until the owner objects. Built: `streamConnectionTest` of
+[conntest_stream.go](../../internal/api/v1/conntest_stream.go) over `SSE` of [sse.go](../../internal/httpserver/sse.go), read by
+`runConnectionTest` of [connection-test.ts](../../web/src/app/api/connection-test.ts) over `postEventStream` of
+[event-stream.ts](../../web/src/app/api/event-stream.ts). Tests: the subtest `R-AGENT-001 R-UI-288 the test of an unsaved endpoint streams
+its stages, …` (integration area `agent`), `agent-settings.spec.ts`.
+
+Context: R-UI-288 shows a test's stages; the assistant's last stage asks a model for a tool call, which takes a minute and more while a
+local model loads. Every operation of the API ends after `api.handler_timeout` (25 s `# default`) unless it declares
+`x-quader-duration` (Q-API-562), and the HAProxy Ingress controller ends a request whose answer is silent for its `timeout server`
+(50 s by its documentation's default; not measured on an installation). The spinner names what loads (R-UI-217).
+
+| Option | For | Against |
+|---|---|---|
+| (a) An event stream (`text/event-stream`, `x-quader-duration: stream`): `start` with the planned stages, a `stage` for each stage as it is decided, `done` with the whole result, a comment every 15 s while a stage runs (chosen) | Each stage stands as soon as it is decided, and the spinner names the stage that runs; no answer is silent for 15 s, below the Ingress's 50 s; the turn's stream already does it (the server's writer, the browser's reader), so both share one of each | A refusal before the first stage stays a problem answer (`400`, `422`, `429`): the client reads two forms; a proxy that buffers shows the stages at once at the end |
+| (b) One JSON answer, each stage bounded | One form of answer | The test must end before 25 s and the Ingress's 50 s: a model that loads for a minute fails as a timeout it is not; one spinner and no stage until the end |
+| (c) Start the test as a job and read its state | No long request | The typed key held on the server between two calls, a state every replica reads, a second operation; the page reads again and again |
+
+**Choice:** (a). The stream ends with `done`, also when a stage failed; a stream cut before it is a failure of the call (the error
+notice, R-UI-216). Leaving the page cancels the request, and the test's context with it.
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant Q as Quader
+  participant E as Endpoint
+  B->>Q: POST …/test
+  Q-->>B: event start (the stages)
+  Q->>E: DNS, TCP, TLS, GET /models
+  Q-->>B: event stage (each, as decided)
+  Q->>E: chat completion with one tool
+  Q-->>B: : keep-alive (every 15 s)
+  Q-->>B: event done (the result)
+```
+
+**Rationale:** the stages are the point of R-UI-288; a stream shows them while the person waits and survives the slowest one. The
+turn's stream sends no keep-alive yet: a model silent for more than the Ingress's timeout before its first word would cut a turn; the
+writer's `KeepAlive` is there for it.
+
+**Applied in the spec:** R-UI-288, R-AGENT-001.
+
+### Q-UI-2245 · A stage's reason is a code the UI words; the server's sentence is folded
+
+Status: **Decided by the development agent on 2026-12-17** (package CT-1) — it stands until the owner objects. Built: the tables of
+[connection-test-words.ts](../../web/src/app/shared/ui/connection-test-words.ts), the reasons of [conntest.go](../../internal/outbound/conntest.go)
+and [endpointcheck.go](../../internal/agent/endpointcheck.go). Test: `connection-test.spec.ts`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A stage carries `reason` (a code such as `certificate_unknown_authority`) and `detail` (the error's text); the UI words the code in the reader's language and folds the text under Technical details with the exchange, marked English; a fact is a name and a value, the name worded by the UI, a value that is data shown as code (chosen) | German like every other text; the server's text, which a support case needs, stays one click away and is copied by **Copy report** (R-UI-214) | A new code needs a word in the UI, else it reads "The stage failed." |
+| (b) The server words the reason in English | No table in the UI | English on a German screen; the API's text becomes the UI's |
+| (c) Only the error's text | Nothing to word | "x509: certificate signed by unknown authority" as the first line a person reads |
+
+**Choice:** (a). **Applied in the spec:** R-UI-288, R-UI-214.
 
 ## What this does not cover
 

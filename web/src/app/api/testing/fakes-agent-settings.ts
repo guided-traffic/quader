@@ -1,7 +1,6 @@
 import { Injectable, Provider } from '@angular/core';
 import {
   AgentEndpointTestRequest,
-  AgentEndpointTestResult,
   AgentAccessEntry,
   AgentSettings,
   AgentSettingsApi,
@@ -12,6 +11,50 @@ import {
   LoadedAgentSettings,
 } from '../agent-settings-api';
 import { ApiError } from '../problem';
+import { ConnectionTestResult, ConnectionTestRun, ConnectionTestStage } from '../connection-test';
+
+/** A stage of a connection test; passed, without facts, unless `over` says otherwise. */
+export function testStage(name: string, over: Partial<ConnectionTestStage> = {}): ConnectionTestStage {
+  return { name, state: 'passed', reason: null, detail: null, facts: [], durationMs: 3, exchange: null, ...over };
+}
+
+/** The endpoint test of a reachable endpoint over https whose model calls the tool: every stage passed. */
+export function agentTestPassed(): ConnectionTestResult {
+  return {
+    passed: true,
+    durationMs: 1840,
+    stages: [
+      testStage('address', {
+        facts: [
+          { name: 'url', value: 'https://models.example.com/v1/models' },
+          { name: 'scheme', value: 'https' },
+        ],
+      }),
+      testStage('dns', {
+        facts: [
+          { name: 'name', value: 'models.example.com' },
+          { name: 'addresses', value: '203.0.113.7' },
+        ],
+      }),
+      testStage('tcp', { facts: [{ name: 'address', value: '203.0.113.7:443' }] }),
+      testStage('tls', {
+        facts: [
+          { name: 'version', value: 'TLS 1.3' },
+          { name: 'verifiedBy', value: 'system' },
+        ],
+      }),
+      testStage('http', { facts: [{ name: 'status', value: '401 Unauthorized' }] }),
+      testStage('authentication', { facts: [{ name: 'keyRequired', value: 'yes' }] }),
+      testStage('models', {
+        facts: [
+          { name: 'count', value: '2' },
+          { name: 'listed', value: 'yes' },
+        ],
+      }),
+      testStage('tool_call', { durationMs: 1620, facts: [{ name: 'called', value: 'current_time' }] }),
+    ],
+  };
+}
 
 /** The assistant's setting of a fresh installation: no endpoint, every signed-in user, no visitor, the limits at their defaults. */
 export function agentSettings(over: Partial<AgentSettings> = {}): AgentSettings {
@@ -59,12 +102,12 @@ export function agentUsageRow(over: Partial<AgentUsageRow> = {}): AgentUsageRow 
 
 /**
  * The assistant's setting in memory: a patch that needs the loaded `ETag` and refuses plain http to another host
- * (`400 agent_endpoint_insecure`), and a test that answers `testResult`. `failure` makes the next call fail.
+ * (`400 agent_endpoint_insecure`), and a test that streams `testResult`'s stages and answers it. `failure` makes the next call fail.
  */
 @Injectable()
 export class FakeAgentSettingsApi extends AgentSettingsApi {
   settings: AgentSettings = agentSettings();
-  testResult: AgentEndpointTestResult = { verdict: 'accepted', httpStatus: 200, models: ['qwen3-coder', 'llama-4'], modelListed: true, durationMs: 120, error: null };
+  testResult: ConnectionTestResult = agentTestPassed();
   failure: ApiError | null = null;
   /** The rows the usage read answers, sorted and paged as the server does. */
   usageRows: AgentUsageRow[] = [];
@@ -151,10 +194,18 @@ export class FakeAgentSettingsApi extends AgentSettingsApi {
     return { from: query.from ?? '2026-12-10', to: query.to ?? '2026-12-16', sums, items: rows, nextCursor: null };
   }
 
-  async test(request: AgentEndpointTestRequest): Promise<AgentEndpointTestResult> {
+  /** Hands `testResult`'s stages to `progress` one by one, as the stream does, then answers it. */
+  async test(request: AgentEndpointTestRequest, progress: (run: ConnectionTestRun) => void): Promise<ConnectionTestResult> {
     this.calls.push({ op: 'test', body: request });
     this.fail();
-    return { ...this.testResult, modelListed: request.model !== undefined && this.testResult.models.includes(request.model) };
+    const planned = this.testResult.stages.map((s) => s.name);
+    let run: ConnectionTestRun = { planned, stages: [], result: null };
+    progress(run);
+    for (const stage of this.testResult.stages.filter((s) => s.state !== 'not_reached')) {
+      run = { ...run, stages: [...run.stages, stage] };
+      progress(run);
+    }
+    return this.testResult;
   }
 }
 

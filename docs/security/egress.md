@@ -285,6 +285,33 @@ Q-ARCH-268). No client path chooses a host. A discovery document is a cache entr
 its fetch, and a probe of the shadowing check resolves it as the system, so a first publish can cause one request to the upstream's discovery
 document and store it.
 
+## The connection tests
+
+A connection test of R-UI-288 ([conntest.go](../../internal/outbound/conntest.go), [probe.go](../../internal/outbound/probe.go)) measures
+its stages on the client of the test's purpose, never on a second path: the address policy, the proxy selector, the trust store and the
+client certificate are the ones its real requests meet. Each test takes a fresh connection pool of that client, so a stage is measured on a
+connection the test opened, not one a request before it left open; the pool is closed when the test ends. The facts name what the client
+saw: each resolved address with the policy's verdict, the proxy taken (its host, never its user information), the address that answered,
+the certificate's names, issuer and end and the trust store that verified it (`system` or the CA file of `proxy.outbound.tls.ca_files`).
+
+A failed stage carries its last exchange: the method, the URL without user information and scrubbed as the request log scrubs it, the
+status, the answer's head and the first KiB of its body. The value of `Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie` and of
+every header whose name holds `token`, `secret`, `key`, `password`, `session` or `auth` (but `WWW-Authenticate` and
+`Proxy-Authenticate`) is `[redacted]`, and every value the test was handed with `WithSecrets` (the assistant's key) is replaced in the
+URL, the head, the body and the error's sentence ([H-3925](#h-3925--a-connection-tests-exchange-hides-a-secret-only-in-the-forms-it-knows)).
+
+```mermaid
+flowchart LR
+  T[ConnectionTest] -- fresh pool --> C[client of the purpose]
+  C --> P{address policy}
+  P -- refused --> F[stage Address failed]
+  P -- allowed --> X[proxy selector] --> D[dialer: DNS, TCP] --> S[TLS: trust store, client certificate]
+  S --> R[request] --> E[exchange: head and 1 KiB, redacted]
+```
+
+The assistant's test (`POST /api/v1/settings/agent/test`, `settings:write`) is the only one built; the upstream and CI issuer tests
+keep their own form until CT-2 and CT-3 ([H-3924](#h-3924--a-connection-test-tells-an-administrator-what-it-sees-of-an-address)).
+
 ## What this does not cover
 
 The gaps of the spec pages whose mechanism this page describes:
@@ -298,6 +325,8 @@ The gaps of the spec pages whose mechanism this page describes:
 - [H-971](#h-971--the-upstream-test-tells-its-caller-whether-a-credential-is-accepted-from-quaders-address): the upstream test tells its caller whether a credential is accepted, from Quader's address.
 - [H-3534](#h-3534--a-password-to-an-http-proxy-crosses-the-network-in-clear): a password to an `http://` proxy crosses the network in clear.
 - [H-3535](#h-3535--a-replica-uses-the-proxies-it-read-until-the-change-reaches-it): a replica uses the proxies it read until the change reaches it.
+- [H-3924](#h-3924--a-connection-test-tells-an-administrator-what-it-sees-of-an-address): a connection test tells an administrator what it sees of an address.
+- [H-3925](#h-3925--a-connection-tests-exchange-hides-a-secret-only-in-the-forms-it-knows): a connection test's exchange hides a secret only in the forms it knows.
 
 ### H-1023 · An address override of a well-known repository moves every project's traffic to a host of the administrator's choice
 
@@ -439,3 +468,29 @@ and its next read of the table.
   it cannot, and logs each failed read.
 - What makes it real: an administrator who removes a proxy because it is compromised; requests in that window still go through it.
   Proxy-side: revoke the account on the proxy itself, which ends it at once.
+
+### H-3924 · A connection test tells an administrator what it sees of an address
+
+Stage: the assistant's endpoint test (`TestEndpoint` of [endpointcheck.go](../../internal/agent/endpointcheck.go), `settings:write`) on
+the stages of [conntest.go](../../internal/outbound/conntest.go). Subject: hosts and ports the pods can reach, read through the client of
+the purpose `agent_model`.
+
+- **Live** for a holder of `settings:write` (of the system roles `admin` only): for a URL the caller types, the result names the
+  resolved addresses and the address policy's verdict on each, whether the port refused or did not answer, the certificate's names,
+  issuer and end, and for a failed stage the answer's head and its first KiB. The same caller could point the assistant at the address
+  and read a turn's error, so the test adds the detail, not the reach; the address policy still refuses its denied ranges, and the
+  test's stage Address fails for plain http to a host that is no loopback before anything is sent.
+- Narrowed: the test is on the per-user budget of the upstream tests (`api.upstream_tests`, 60 an hour); the request log records it.
+  What makes it real: an installation whose cluster restricts no egress of its pods ([H-516](#h-516--the-chart-restricts-no-egress-of-its-pods)).
+  CT-2 brings the upstream tests to the same form; their own gap stays [H-282](#h-282--the-upstream-test-tells-its-caller-what-it-sees-of-an-address).
+
+### H-3925 · A connection test's exchange hides a secret only in the forms it knows
+
+Stage: the exchange of a failed stage (`Exchange` of [conntest.go](../../internal/outbound/conntest.go)). Subject: a credential an
+endpoint echoes back in its answer.
+
+- **Live, unlikely:** the exchange replaces the values the test was handed (`WithSecrets`) as they are, and the values of the headers
+  named in [The connection tests](#the-connection-tests). An endpoint that echoes the key in another form (base64, cut, in a header of
+  another name) shows that form to the test's caller, who typed or stored the key and holds `settings:write`. The request's own headers
+  are never part of the exchange.
+

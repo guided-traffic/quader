@@ -252,6 +252,41 @@ func (r *Reloader) errLocked() error {
 // new as the generation read.
 func (r *Reloader) Generation() uint64 { return r.gen.Load() }
 
+// SystemRoots reports whether the store starts from the system roots.
+func (r *Reloader) SystemRoots() bool { return r.sysRoots != nil }
+
+// CAFiles are the CA bundles of the store, in configuration order.
+func (r *Reloader) CAFiles() []string {
+	var out []string
+	for _, p := range r.pieces {
+		if !p.pair {
+			out = append(out, p.files[0])
+		}
+	}
+	return out
+}
+
+// CAFileOf names the CA bundle whose current content holds c; "" when none does (the system roots, or no root of this store). A
+// connection test names the part of the store that verified a server (api-and-ui.md R-UI-288).
+func (r *Reloader) CAFileOf(c *x509.Certificate) string {
+	if c == nil {
+		return ""
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, p := range r.pieces {
+		if p.pair || !p.good {
+			continue
+		}
+		for _, b := range p.certs {
+			if b.Equal(c) {
+				return p.files[0]
+			}
+		}
+	}
+	return ""
+}
+
 // Pool returns the trusted certificates. It is nil only when neither CA files
 // nor the system roots are configured; a configured bundle that never loaded
 // gives an empty pool, which trusts nothing (a nil RootCAs would mean the system

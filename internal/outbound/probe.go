@@ -1,0 +1,300 @@
+package outbound
+
+import (
+	"context"
+	"crypto/tls"
+	"crypto/x509"
+	"errors"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptrace"
+	"net/netip"
+	"net/url"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+)
+
+// probe is what the client of a connection test saw during one stage (api-and-ui.md R-UI-288): the httptrace events of the
+// connection, the proxy its selector took, the address policy's verdicts, the client certificate a handshake presented and the last
+// request with its answer. The transport, the proxy selector and the round tripper find it in the request's context and report to it;
+// a request without one reports nothing. Its methods are safe for concurrent use: the dialer of a second address family reports
+// beside the first.
+type probe struct {
+	mu sync.Mutex
+
+	target *url.URL // the first request's URL
+
+	proxy     *url.URL // the proxy taken, without user information; nil: direct
+	proxyName string
+	connectOK bool   // the proxy answered 200 to CONNECT
+	connect   string // the proxy's status line to CONNECT
+	verdicts  []verdict
+	policyDur time.Duration // the selector's own resolution of the target behind a proxy
+
+	dnsHost            string
+	dnsStart, dnsDone  time.Time
+	dnsAddrs           []netip.Addr
+	dnsErr             error
+	connStart          time.Time
+	connDone           time.Time
+	dialed             []dialed
+	tlsStart, tlsDone  time.Time
+	tlsState           *tls.ConnectionState
+	tlsErr             error
+	gotConn            bool
+	clientCert         string // the subject of the client certificate a handshake presented
+	clientCertAsked    bool
+	exchange           *Exchange
+	exchangeBody       []byte
+	exchangeBodyCut    bool
+	firstByte, written time.Time
+}
+
+// verdict is the address policy's verdict on one address of the target.
+type verdict struct {
+	addr netip.Addr
+	err  error
+}
+
+// dialed is one connection attempt: the address and how it ended.
+type dialed struct {
+	addr string
+	err  error
+}
+
+type probeKey struct{}
+
+func withProbe(ctx context.Context, p *probe) context.Context {
+	ctx = context.WithValue(ctx, probeKey{}, p)
+	return httptrace.WithClientTrace(ctx, p.trace())
+}
+
+func probeFrom(ctx context.Context) *probe {
+	p, _ := ctx.Value(probeKey{}).(*probe)
+	return p
+}
+
+func (p *probe) trace() *httptrace.ClientTrace {
+	return &httptrace.ClientTrace{
+		DNSStart: func(i httptrace.DNSStartInfo) {
+			p.mu.Lock()
+			p.dnsHost, p.dnsStart = i.Host, time.Now()
+			p.mu.Unlock()
+		},
+		DNSDone: func(i httptrace.DNSDoneInfo) {
+			p.mu.Lock()
+			defer p.mu.Unlock()
+			p.dnsDone, p.dnsErr = time.Now(), i.Err
+			for _, a := range i.Addrs {
+				if ip, ok := netip.AddrFromSlice(a.IP); ok {
+					p.dnsAddrs = append(p.dnsAddrs, ip.Unmap())
+				}
+			}
+		},
+		ConnectStart: func(_, _ string) {
+			p.mu.Lock()
+			if p.connStart.IsZero() {
+				p.connStart = time.Now()
+			}
+			p.mu.Unlock()
+		},
+		ConnectDone: func(_, addr string, err error) {
+			p.mu.Lock()
+			p.dialed = append(p.dialed, dialed{addr: addr, err: err})
+			if err == nil {
+				p.connDone = time.Now()
+			}
+			p.mu.Unlock()
+		},
+		TLSHandshakeStart: func() {
+			p.mu.Lock()
+			p.tlsStart, p.tlsState, p.tlsErr = time.Now(), nil, nil
+			p.mu.Unlock()
+		},
+		TLSHandshakeDone: func(st tls.ConnectionState, err error) {
+			p.mu.Lock()
+			p.tlsDone, p.tlsErr = time.Now(), err
+			if err == nil {
+				p.tlsState = &st
+			}
+			p.mu.Unlock()
+		},
+		GotConn: func(httptrace.GotConnInfo) {
+			p.mu.Lock()
+			p.gotConn = true
+			p.mu.Unlock()
+		},
+		WroteRequest: func(httptrace.WroteRequestInfo) {
+			p.mu.Lock()
+			p.written = time.Now()
+			p.mu.Unlock()
+		},
+		GotFirstResponseByte: func() {
+			p.mu.Lock()
+			p.firstByte = time.Now()
+			p.mu.Unlock()
+		},
+	}
+}
+
+// proxyTaken records the proxy the selector handed the transport, without its user information.
+func (p *probe) proxyTaken(u *url.URL) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if u == nil {
+		p.proxy = nil
+		return
+	}
+	c := *u
+	c.User = nil
+	p.proxy = &c
+}
+
+func (p *probe) proxyNamed(name string) {
+	p.mu.Lock()
+	p.proxyName = name
+	p.mu.Unlock()
+}
+
+func (p *probe) verdict(a netip.Addr, err error) {
+	p.mu.Lock()
+	p.verdicts = append(p.verdicts, verdict{addr: a, err: err})
+	p.mu.Unlock()
+}
+
+func (p *probe) resolvedForPolicy(d time.Duration) {
+	p.mu.Lock()
+	p.policyDur = d
+	p.mu.Unlock()
+}
+
+func (p *probe) connectAnswer(res *http.Response) {
+	p.mu.Lock()
+	p.connectOK, p.connect = res.StatusCode == http.StatusOK, res.Status
+	p.mu.Unlock()
+}
+
+func (p *probe) presented(subject string) {
+	p.mu.Lock()
+	p.clientCert, p.clientCertAsked = subject, true
+	p.mu.Unlock()
+}
+
+// sent records a request of the stage: the first one names the target; each one replaces the exchange the stage reports.
+func (p *probe) sent(req *http.Request, shown string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.target == nil {
+		u := *req.URL
+		u.User = nil
+		p.target = &u
+	}
+	p.exchange = &Exchange{Method: req.Method, URL: shown}
+	p.exchangeBody, p.exchangeBodyCut = nil, false
+}
+
+// answered records the answer's head and wraps its body so that the first ExchangeBodyLimit bytes the caller reads are kept.
+func (p *probe) answered(resp *http.Response) {
+	p.mu.Lock()
+	ex := p.exchange
+	if ex != nil {
+		ex.Status = resp.StatusCode
+		ex.Header = headFacts(resp.Header)
+	}
+	p.mu.Unlock()
+	if ex != nil && resp.Body != nil {
+		resp.Body = &keptBody{ReadCloser: resp.Body, p: p, ex: ex}
+	}
+}
+
+// ExchangeBodyLimit is how much of an answer's body a failed stage carries.
+const ExchangeBodyLimit = 1 << 10
+
+type keptBody struct {
+	io.ReadCloser
+	p  *probe
+	ex *Exchange
+}
+
+func (b *keptBody) Read(buf []byte) (int, error) {
+	n, err := b.ReadCloser.Read(buf)
+	if n > 0 {
+		b.p.mu.Lock()
+		if b.p.exchange == b.ex {
+			room := ExchangeBodyLimit - len(b.p.exchangeBody)
+			if room > 0 {
+				b.p.exchangeBody = append(b.p.exchangeBody, buf[:min(n, room)]...)
+			}
+			if n > room {
+				b.p.exchangeBodyCut = true
+			}
+		}
+		b.p.mu.Unlock()
+	}
+	return n, err
+}
+
+// sensitiveHeader reports a header whose value an exchange never shows: a credential or a session.
+func sensitiveHeader(name string) bool {
+	n := strings.ToLower(name)
+	switch n {
+	case "authorization", "proxy-authorization", "cookie", "set-cookie":
+		return true
+	}
+	for _, part := range []string{"token", "secret", "key", "password", "session", "auth"} {
+		if strings.Contains(n, part) && n != "www-authenticate" && n != "proxy-authenticate" {
+			return true
+		}
+	}
+	return false
+}
+
+// Redacted stands for the value of a sensitive header and for a secret found in an exchange.
+const Redacted = "[redacted]"
+
+func headFacts(h http.Header) []Fact {
+	names := make([]string, 0, len(h))
+	for k := range h {
+		names = append(names, k)
+	}
+	slices.Sort(names)
+	out := make([]Fact, 0, len(names))
+	for _, k := range names {
+		v := strings.Join(h.Values(k), ", ")
+		if sensitiveHeader(k) {
+			v = Redacted
+		}
+		out = append(out, Fact{Name: k, Value: v})
+	}
+	return out
+}
+
+// timeOut reports an error of a time bound: the stage's own, or a dialer's or a handshake's timeout.
+func timeOut(err error) bool {
+	var ne net.Error
+	return errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &ne) && ne.Timeout())
+}
+
+// leafOf is the server's leaf certificate of a failed verification, from the verification error.
+func leafOf(err error) *x509.Certificate {
+	var ce *tls.CertificateVerificationError
+	if errors.As(err, &ce) && len(ce.UnverifiedCertificates) > 0 {
+		return ce.UnverifiedCertificates[0]
+	}
+	var ua x509.UnknownAuthorityError
+	if errors.As(err, &ua) && ua.Cert != nil {
+		return ua.Cert
+	}
+	var ci x509.CertificateInvalidError
+	if errors.As(err, &ci) && ci.Cert != nil {
+		return ci.Cert
+	}
+	var he x509.HostnameError
+	if errors.As(err, &he) && he.Certificate != nil {
+		return he.Certificate
+	}
+	return nil
+}

@@ -19960,16 +19960,26 @@ paths:
     post:
       operationId: testAgentEndpoint
       tags: [agent]
-      summary: Test a model endpoint before it is saved
+      summary: Test a model endpoint before it is saved, stage by stage
       description: |
-        Sends one request that lists the endpoint's models (`GET <endpointUrl>/models`), on the outbound client of the purpose
-        `agent_model` with the address policy on, and answers what came back (R-AGENT-001, Q-AGENT-31). Nothing is saved. `apiKey`
-        `{"set": true}` sends the stored key, which goes only to the host it was given for (`422 secret_value_required` otherwise); a
-        `value` is sent and dropped. `endpointUrl` follows the rule of the setting (`400 agent_endpoint_insecure`). Counts against the
-        caller's budget of upstream tests (`429` with `Retry-After`). Needs `settings:write`.
+        Tests the endpoint the form holds in stages and answers each as it is decided (R-AGENT-001, R-UI-288, Q-UI-2244), on a fresh
+        connection of the outbound client of the purpose `agent_model`: **address** (the setting's rule, `https` or `http` to a loopback
+        address, else failed with the reason `agent_endpoint_insecure`; the address policy's verdict on each address; the outbound
+        proxy), **dns**, **tcp**, **tls**, then **http** (any answer of `GET <endpointUrl>/models` without the key passes, `401` too;
+        a `5xx` fails), **authentication** (whether the endpoint wants a key, and whether the key is taken), **models** (how many, and
+        whether `model` is among them) and **tool_call** (a streamed chat completion of a turn's shape that offers one harmless tool and
+        passes only when the model calls it, bounded at 120 s). Nothing is saved. `apiKey` `{"set": true}` sends the stored key, which
+        goes only to the host it was given for (`422 secret_value_required` otherwise); a `value` is sent and dropped; neither is in the
+        answer. Counts against the caller's budget of upstream tests (`429` with `Retry-After`). Needs `settings:write`.
+
+        The answer is `text/event-stream`: `start` (a `ConnectionTestStart`), one `stage` per stage as it is decided (a
+        `ConnectionTestStage`), then `done` (the whole `ConnectionTestResult`, every stage after a failed one `not_reached`). A comment
+        line is written every 15 s while a stage waits, so a proxy in front of the server does not cut a test that waits for a model to
+        load. A refusal of the request answers before the stream, as a problem document.
       x-quader-permission:
         permission: settings:write
       x-quader-maintenance: allowed
+      x-quader-duration: stream
       requestBody:
         required: true
         content:
@@ -19982,18 +19992,20 @@ paths:
               apiKey: {set: true}
       responses:
         "200":
-          description: What the endpoint answered; a refusal or no answer is a verdict, not an error of this request.
+          description: The test's stages, each as it is decided; a failed stage is a result, not an error of this request.
           content:
-            application/json:
+            text/event-stream:
               schema:
-                $ref: "#/components/schemas/AgentEndpointTestResult"
-              example:
-                verdict: accepted
-                httpStatus: 200
-                models: [example-model, example-model-small]
-                modelListed: true
-                durationMs: 84
-                error: null
+                type: string
+              example: |
+                event: start
+                data: {"stages":["address","dns","tcp","tls","http","authentication","models","tool_call"]}
+
+                event: stage
+                data: {"name":"dns","state":"passed","reason":null,"detail":null,"facts":[{"name":"name","value":"models.example.com"},{"name":"addresses","value":"203.0.113.7"}],"durationMs":4,"exchange":null}
+
+                event: done
+                data: {"passed":true,"durationMs":2140,"stages":[]}
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -46770,36 +46782,103 @@ components:
         model:
           type: string
           maxLength: 256
-          description: The model whose presence in the list `modelListed` reports.
+          description: The model the stages **models** and **tool_call** ask for; without one the tool call is skipped.
         apiKey:
           $ref: "#/components/schemas/SecretField"
-    AgentEndpointTestResult:
+    ConnectionTestStart:
       type: object
-      required: [verdict, httpStatus, models, modelListed, durationMs, error]
+      required: [stages]
+      description: "The first event of a connection test's stream (R-UI-288): the names of every stage it shows, in order."
       properties:
-        verdict:
-          type: string
-          enum: [accepted, refused, upstream_error, unreachable, not_sent]
-          description: |
-            `accepted`: the endpoint listed its models. `refused`: it answered `401` or `403`, the key is wrong or missing.
-            `upstream_error`: another status. `unreachable`: no answer came (`error` says why). `not_sent`: the egress address policy
-            refuses the endpoint's address.
-        httpStatus:
-          type: [integer, "null"]
-        models:
+        stages:
           type: array
-          description: The model names the endpoint listed, at most 200, in its order.
+          maxItems: 32
           items:
             type: string
-        modelListed:
+    ConnectionTestResult:
+      type: object
+      required: [passed, stages, durationMs]
+      description: |
+        A connection test in stages (R-UI-288): every stage in order, the connection's (`address`, `dns`, `tcp`, `tls`) first, then
+        the protocol's. `passed` when no stage failed and none was left unreached.
+      properties:
+        passed:
           type: boolean
-          description: The `model` of the request is among them.
+        stages:
+          type: array
+          items:
+            $ref: "#/components/schemas/ConnectionTestStage"
         durationMs:
           type: integer
           format: int64
-        error:
+    ConnectionTestStage:
+      type: object
+      required: [name, state, reason, detail, facts, durationMs, exchange]
+      description: |
+        One stage of a connection test. `facts` are what it learned, each a name and a value that is data (an address, a version, a
+        name, a number, a date) or one of the words `none`, `system`, `yes`, `no`, `not_asked`. A failed or skipped stage says why in
+        `reason`, a code, and `detail`, the server's English sentence; a failed one carries its last request and answer in
+        `exchange`. No value holds a key, a password, a token, a credential header's value or a query value.
+      properties:
+        name:
+          type: string
+          description: |
+            `address`, `dns`, `tcp`, `tls`, then the protocol's: the language model's `http`, `authentication`, `models`, `tool_call`.
+        state:
+          type: string
+          enum: [passed, failed, skipped, not_reached]
+        reason:
           type: [string, "null"]
-          description: Why no answer came; never the key.
+          description: |
+            Of a failed or skipped stage. The connection's: `egress_denied`, `proxy_unknown`, `client_unavailable`, `ip_address`,
+            `name_not_found`, `resolver_timeout`, `resolver_failed`, `connection_refused`, `unreachable`, `connect_failed`,
+            `proxy_refused`, `plain_http`, `certificate_unknown_authority`, `certificate_expired`, `certificate_name_mismatch`,
+            `certificate_rejected`, `tls_failed`, `timeout`, `request_failed`. The language model's: `agent_endpoint_insecure`,
+            `server_error`, `not_found`, `http_status`, `key_required`, `key_refused`, `model_not_listed`, `no_model`, `no_tool_call`,
+            `other_tool`.
+        detail:
+          type: [string, "null"]
+        facts:
+          type: array
+          items:
+            $ref: "#/components/schemas/ConnectionTestFact"
+        durationMs:
+          type: integer
+          format: int64
+        exchange:
+          oneOf:
+            - $ref: "#/components/schemas/ConnectionTestExchange"
+            - type: "null"
+    ConnectionTestFact:
+      type: object
+      required: [name, value]
+      properties:
+        name:
+          type: string
+        value:
+          type: string
+    ConnectionTestExchange:
+      type: object
+      required: [method, url, status, header, body, bodyCut]
+      description: |
+        A failed stage's last request and its answer: the method, the URL without the values of its query, the status (`null` when no
+        answer came), the answer's head with the value of a credential or session header replaced by `[redacted]`, and the first KiB of
+        its body as text (`bodyCut` when there was more).
+      properties:
+        method:
+          type: string
+        url:
+          type: string
+        status:
+          type: [integer, "null"]
+        header:
+          type: array
+          items:
+            $ref: "#/components/schemas/ConnectionTestFact"
+        body:
+          type: string
+        bodyCut:
+          type: boolean
     AgentStatus:
       type: object
       required: [available, allowed]

@@ -1,0 +1,328 @@
+package outbound
+
+import (
+	"context"
+	"crypto/tls"
+	"encoding/binary"
+	"errors"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/tlsfiles/tlstest"
+)
+
+// getStage is the protocol stage of the recorder's tests: one GET of u through the test's client, its body read whole.
+func getStage(ct *ConnectionTest, u string) func(ctx context.Context, s *Step) error {
+	return func(ctx context.Context, s *Step) error {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+		if err != nil {
+			return err
+		}
+		resp, err := ct.Client().Do(req)
+		if err != nil {
+			return err
+		}
+		defer func() { _ = resp.Body.Close() }()
+		_, _ = io.Copy(io.Discard, resp.Body)
+		s.Fact("status", resp.Status)
+		if resp.StatusCode >= 500 {
+			return Failed("server_error", "the server answered "+resp.Status)
+		}
+		return nil
+	}
+}
+
+// progressSeen keeps what a test's progress was told.
+type progressSeen struct{ planned, stages []string }
+
+func (p *progressSeen) Planned(names []string) { p.planned = names }
+func (p *progressSeen) Stage(s Stage)          { p.stages = append(p.stages, s.Name) }
+
+// runGet runs the stages of one GET of u on client and returns the result.
+func runGet(t *testing.T, client *http.Client, u string, bound time.Duration, opts ...TestOption) TestResult {
+	t.Helper()
+	ct := NewConnectionTest(client, []string{"http"}, opts...)
+	defer ct.Close()
+	ct.Run(context.Background(), "http", bound, getStage(ct, u))
+	return ct.Result()
+}
+
+// stageOf returns the stage of the name.
+func stageOf(t *testing.T, r TestResult, name string) Stage {
+	t.Helper()
+	for _, s := range r.Stages {
+		if s.Name == name {
+			return s
+		}
+	}
+	t.Fatalf("no stage %s in %+v", name, r.Stages)
+	return Stage{}
+}
+
+func factOf(s Stage, name string) string {
+	for _, f := range s.Facts {
+		if f.Name == name {
+			return f.Value
+		}
+	}
+	return ""
+}
+
+// wantStates checks the states of the stages in order.
+func wantStates(t *testing.T, r TestResult, want ...StageState) {
+	t.Helper()
+	if len(r.Stages) != len(want) {
+		t.Fatalf("%d stages, want %d: %+v", len(r.Stages), len(want), r.Stages)
+	}
+	for i, s := range r.Stages {
+		if s.State != want[i] {
+			t.Fatalf("stage %d (%s) is %s, want %s: %+v", i, s.Name, s.State, want[i], r.Stages)
+		}
+	}
+}
+
+// nxResolver is a resolver stub that answers every question as a name that does not exist (NXDOMAIN), over an in-process
+// connection: no DNS server of the machine is asked.
+func nxResolver() *net.Resolver {
+	return &net.Resolver{PreferGo: true, Dial: func(context.Context, string, string) (net.Conn, error) {
+		client, server := net.Pipe()
+		go func() {
+			defer func() { _ = server.Close() }()
+			for {
+				var n uint16
+				if err := binary.Read(server, binary.BigEndian, &n); err != nil {
+					return
+				}
+				q := make([]byte, n)
+				if _, err := io.ReadFull(server, q); err != nil || n < 12 {
+					return
+				}
+				answer := append([]byte(nil), q...)
+				answer[2], answer[3] = 0x81, 0x83 // a response, recursion available, NXDOMAIN
+				_ = binary.Write(server, binary.BigEndian, uint16(len(answer)))
+				if _, err := server.Write(answer); err != nil {
+					return
+				}
+			}
+		}()
+		return client, nil
+	}}
+}
+
+// TestR_UI_288_TheStagesOfAConnection: the recorder decides Address, DNS, TCP and TLS from what the test's own client saw, in
+// process, against loopback servers and a resolver stub: each failure lands on its stage with its reason and facts, and every later
+// stage is not reached. Unit tier, bytes of data, under a second (the server that never answers is bounded at 300 ms).
+func TestR_UI_288_TheStagesOfAConnection(t *testing.T) {
+	ca := tlstest.NewCA(t, "test ca")
+
+	t.Run("a server that answers passes every stage, the certificate verified by the CA file", func(t *testing.T) {
+		srv, _ := tlsServer(t, ca)
+		cfg := allowLoopback()
+		file := ca.WriteCA(t, t.TempDir(), "ca.crt")
+		cfg.TLS.CAFiles = []string{file}
+		seen := &progressSeen{}
+		r := runGet(t, New(cfg).Client(PurposeAgentModel), srv.URL, 5*time.Second, WithProgress(seen))
+		wantStates(t, r, StagePassed, StageSkipped, StagePassed, StagePassed, StagePassed)
+		if !r.Passed || strings.Join(seen.planned, ",") != "address,dns,tcp,tls,http" || strings.Join(seen.stages, ",") != "address,dns,tcp,tls,http" {
+			t.Fatalf("passed %v, progress %+v", r.Passed, seen)
+		}
+		addr, dns, tcp, tlsStage := stageOf(t, r, StageAddress), stageOf(t, r, StageDNS), stageOf(t, r, StageTCP), stageOf(t, r, StageTLS)
+		if factOf(addr, "allowed") != "127.0.0.1" || factOf(addr, "proxy") != "none" || !strings.HasPrefix(factOf(addr, "url"), "https://127.0.0.1:") {
+			t.Fatalf("address: %+v", addr)
+		}
+		if dns.Reason != ReasonIPAddress {
+			t.Fatalf("dns: %+v", dns)
+		}
+		if factOf(tcp, "address") != strings.TrimPrefix(srv.URL, "https://") {
+			t.Fatalf("tcp: %+v", tcp)
+		}
+		if factOf(tlsStage, "verifiedBy") != file || factOf(tlsStage, "issuer") != "test ca" || factOf(tlsStage, "version") == "" {
+			t.Fatalf("tls: %+v", tlsStage)
+		}
+	})
+
+	t.Run("the client certificate a server asks for is named", func(t *testing.T) {
+		srv := httptest.NewUnstartedServer(http.NotFoundHandler())
+		srv.TLS = &tls.Config{
+			Certificates: []tls.Certificate{ca.Issue(t, tlstest.Options{}).TLS},
+			ClientAuth:   tls.RequireAnyClientCert,
+			MinVersion:   tls.VersionTLS12,
+		}
+		srv.StartTLS()
+		t.Cleanup(srv.Close)
+		cfg := allowLoopback()
+		cfg.TLS.CAFiles = []string{ca.WriteCA(t, t.TempDir(), "ca.crt")}
+		r := runGet(t, New(cfg).Client(PurposeRemote, WithClientCertificate(clientCert(t))), srv.URL, 5*time.Second)
+		if s := stageOf(t, r, StageTLS); s.State != StagePassed || factOf(s, "clientCertificate") != "CN=quader-test" {
+			t.Fatalf("tls: %+v", s)
+		}
+	})
+
+	t.Run("a refused port fails TCP with connection_refused", func(t *testing.T) {
+		l, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		addr := l.Addr().String()
+		_ = l.Close()
+		r := runGet(t, New(allowLoopback()).Client(PurposeAgentModel), "http://"+addr+"/", 5*time.Second)
+		wantStates(t, r, StagePassed, StageSkipped, StageFailed, StageNotReached, StageNotReached)
+		if s := stageOf(t, r, StageTCP); s.Reason != ReasonConnectionRefused || !strings.Contains(factOf(s, "failedFirst"), addr) {
+			t.Fatalf("tcp: %+v", s)
+		}
+	})
+
+	t.Run("a name that does not resolve fails DNS with name_not_found", func(t *testing.T) {
+		r := runGet(t, New(allowLoopback(), WithResolver(nxResolver())).Client(PurposeAgentModel), "https://nowhere.invalid./v1", 5*time.Second)
+		wantStates(t, r, StagePassed, StageFailed, StageNotReached, StageNotReached, StageNotReached)
+		if s := stageOf(t, r, StageDNS); s.Reason != ReasonNameNotFound || factOf(s, "name") != "nowhere.invalid." {
+			t.Fatalf("dns: %+v", s)
+		}
+	})
+
+	t.Run("the address policy's refusal fails Address and names the rule", func(t *testing.T) {
+		srv := httptest.NewServer(http.NotFoundHandler())
+		t.Cleanup(srv.Close)
+		r := runGet(t, New(defaultCfg()).Client(PurposeAgentModel), srv.URL, 5*time.Second)
+		wantStates(t, r, StageFailed, StageNotReached, StageNotReached, StageNotReached, StageNotReached)
+		if s := stageOf(t, r, StageAddress); s.Reason != ReasonEgressDenied || !strings.Contains(s.Detail, "127.0.0.0/8") ||
+			!strings.Contains(factOf(s, "refused"), "127.0.0.1") {
+			t.Fatalf("address: %+v", s)
+		}
+	})
+
+	t.Run("a certificate of an unknown CA fails TLS and names the certificate", func(t *testing.T) {
+		srv, _ := tlsServer(t, ca)
+		r := runGet(t, New(allowLoopback()).Client(PurposeAgentModel), srv.URL, 5*time.Second)
+		wantStates(t, r, StagePassed, StageSkipped, StagePassed, StageFailed, StageNotReached)
+		s := stageOf(t, r, StageTLS)
+		if s.Reason != ReasonUnknownAuthority || factOf(s, "issuer") != "test ca" || factOf(s, "trustStore") != "system" {
+			t.Fatalf("tls: %+v", s)
+		}
+	})
+
+	t.Run("an expired certificate fails TLS with certificate_expired", func(t *testing.T) {
+		leaf := ca.Issue(t, tlstest.Options{NotBefore: time.Now().Add(-48 * time.Hour), NotAfter: time.Now().Add(-24 * time.Hour)})
+		srv := httptest.NewUnstartedServer(http.NotFoundHandler())
+		srv.TLS = &tls.Config{Certificates: []tls.Certificate{leaf.TLS}, MinVersion: tls.VersionTLS12}
+		srv.StartTLS()
+		t.Cleanup(srv.Close)
+		cfg := allowLoopback()
+		cfg.TLS.CAFiles = []string{ca.WriteCA(t, t.TempDir(), "ca.crt")}
+		r := runGet(t, New(cfg).Client(PurposeAgentModel), srv.URL, 5*time.Second)
+		s := stageOf(t, r, StageTLS)
+		if s.State != StageFailed || s.Reason != ReasonCertificateExpired || factOf(s, "notAfter") != leaf.Cert.NotAfter.UTC().Format(time.DateOnly) {
+			t.Fatalf("tls: %+v", s)
+		}
+	})
+
+	t.Run("a proxy that refuses CONNECT fails TCP with its answer", func(t *testing.T) {
+		proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusForbidden) }))
+		t.Cleanup(proxy.Close)
+		pu, _ := url.Parse(proxy.URL)
+		pu.User = url.UserPassword("proxy-user", "proxy-pass")
+		r := runGet(t, New(allowLoopback()).Client(PurposeAgentModel, WithProxyURL(pu)), "https://127.0.0.1:1/v1", 5*time.Second,
+			WithSecrets("proxy-pass"))
+		wantStates(t, r, StagePassed, StageSkipped, StageFailed, StageNotReached, StageNotReached)
+		addr, tcp := stageOf(t, r, StageAddress), stageOf(t, r, StageTCP)
+		if factOf(addr, "proxy") != pu.Host || factOf(addr, "allowed") != "127.0.0.1" {
+			t.Fatalf("address: %+v", addr)
+		}
+		if tcp.Reason != ReasonProxyRefused || factOf(tcp, "proxyConnect") != "403 Forbidden" || factOf(tcp, "address") != pu.Host {
+			t.Fatalf("tcp: %+v", tcp)
+		}
+		for _, s := range r.Stages {
+			for _, f := range s.Facts {
+				if strings.Contains(f.Value, "proxy-pass") {
+					t.Fatalf("a fact holds the proxy's password: %+v", s)
+				}
+			}
+		}
+	})
+
+	t.Run("a server that never answers fails the protocol's stage within its bound", func(t *testing.T) {
+		l, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = l.Close() })
+		go func() {
+			for {
+				c, err := l.Accept()
+				if err != nil {
+					return
+				}
+				t.Cleanup(func() { _ = c.Close() })
+			}
+		}()
+		start := time.Now()
+		r := runGet(t, New(allowLoopback()).Client(PurposeAgentModel), "http://"+l.Addr().String()+"/v1/models", 300*time.Millisecond)
+		wantStates(t, r, StagePassed, StageSkipped, StagePassed, StageSkipped, StageFailed)
+		s := stageOf(t, r, "http")
+		if s.Reason != ReasonTimeout || s.Exchange == nil || s.Exchange.Method != http.MethodGet || s.Exchange.Status != 0 {
+			t.Fatalf("http: %+v %+v", s, s.Exchange)
+		}
+		if took := time.Since(start); took > 3*time.Second {
+			t.Fatalf("the bound of 300ms took %s", took)
+		}
+	})
+
+	t.Run("a failed stage carries its last exchange without a secret", func(t *testing.T) {
+		const secret = "s3cr3t-value"
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Set-Cookie", "session=abc")
+			w.Header().Set("X-Upstream", "edge-1")
+			w.WriteHeader(http.StatusBadGateway)
+			_, _ = io.WriteString(w, "no backend for key "+secret+" "+strings.Repeat("x", 2000))
+		}))
+		t.Cleanup(srv.Close)
+		r := runGet(t, New(allowLoopback()).Client(PurposeAgentModel), srv.URL+"/v1/models?key="+secret, 5*time.Second, WithSecrets(secret))
+		s := stageOf(t, r, "http")
+		ex := s.Exchange
+		if s.State != StageFailed || s.Reason != "server_error" || ex == nil || ex.Status != http.StatusBadGateway || !ex.BodyCut ||
+			len(ex.Body) > ExchangeBodyLimit+len(Redacted) {
+			t.Fatalf("http: %+v %+v", s, ex)
+		}
+		if strings.Contains(ex.URL+ex.Body, secret) || !strings.Contains(ex.Body, Redacted) {
+			t.Fatalf("the exchange shows the secret: %+v", ex)
+		}
+		for _, h := range ex.Header {
+			if h.Name == "Set-Cookie" && h.Value != Redacted || h.Name == "X-Upstream" && h.Value != "edge-1" {
+				t.Fatalf("header %s: %s", h.Name, h.Value)
+			}
+		}
+	})
+
+	t.Run("the test runs on a fresh pool: a connection the client holds is not reused", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "ok") }))
+		t.Cleanup(srv.Close)
+		c := New(allowLoopback()).Client(PurposeAgentModel)
+		if err := okGet(t, c, srv.URL); err != nil {
+			t.Fatal(err)
+		}
+		r := runGet(t, c, srv.URL, 5*time.Second)
+		if s := stageOf(t, r, StageTCP); s.State != StagePassed || factOf(s, "address") == "" {
+			t.Fatalf("tcp: %+v", s)
+		}
+	})
+
+	t.Run("a protocol's own refusal of the address fails Address before any request", func(t *testing.T) {
+		ct := NewConnectionTest(New(allowLoopback()).Client(PurposeAgentModel), []string{"http"})
+		ct.AddressFacts(Fact{Name: "scheme", Value: "http"})
+		ct.RefuseAddress("agent_endpoint_insecure", "plain http to another host")
+		if ct.Run(context.Background(), "http", time.Second, func(context.Context, *Step) error { return errors.New("ran") }) {
+			t.Fatal("a stage ran after the refusal")
+		}
+		r := ct.Result()
+		wantStates(t, r, StageFailed, StageNotReached, StageNotReached, StageNotReached, StageNotReached)
+		if r.Passed || r.Stages[0].Reason != "agent_endpoint_insecure" || factOf(r.Stages[0], "scheme") != "http" {
+			t.Fatalf("%+v", r)
+		}
+	})
+}

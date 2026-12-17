@@ -1,0 +1,147 @@
+import { ConnectionTestRun, finishedRun } from '../../api/connection-test';
+import { agentTestPassed, testStage } from '../../api/testing/fakes-agent-settings';
+import { expectAccessible, renderScreen, settle, text } from '../../testing/screen';
+import { ConnectionTest } from './connection-test';
+import { connectionTestReport, factValue } from './connection-test-words';
+
+const AT = new Date('2026-12-17T10:42:07Z');
+
+/** A test that failed at HTTP: a proxy's 502 with its page, the stages after it not reached. */
+function failedAtHttp(): ConnectionTestRun {
+  const passed = agentTestPassed();
+  return finishedRun({
+    ...passed,
+    passed: false,
+    stages: passed.stages.map((s, i) =>
+      i < 4
+        ? s
+        : i === 4
+          ? testStage('http', {
+              state: 'failed',
+              reason: 'server_error',
+              detail:
+                'GET https://models.example.com/v1/models answered 502 Bad Gateway: the API does not answer there',
+              facts: [{ name: 'status', value: '502 Bad Gateway' }],
+              exchange: {
+                method: 'GET',
+                url: 'https://models.example.com/v1/models',
+                status: 502,
+                header: [
+                  { name: 'Content-Type', value: 'text/html' },
+                  { name: 'Set-Cookie', value: '[redacted]' },
+                ],
+                body: '<html><body><h1>502 Bad Gateway</h1></body></html>',
+                bodyCut: false,
+              },
+            })
+          : testStage(s.name, { state: 'not_reached', durationMs: 0 }),
+    ),
+  });
+}
+
+describe('A connection test in stages (R-UI-288)', () => {
+  it('R-UI-288 a passed test names its stages, each with its icon, its state for a screen reader, its time and what it learned', async () => {
+    const r = await renderScreen(ConnectionTest, {
+      inputs: { run: finishedRun(agentTestPassed()), at: AT },
+    });
+    expect(text(r.root.querySelector('[data-testid="connection-test-heading"]')!)).toBe(
+      'check_circleThe connection works: 8 stages passed',
+    );
+    const rows = [...r.root.querySelectorAll('li.stage')];
+    expect(rows.map((row) => row.querySelector('.title')!.textContent)).toEqual([
+      'Address',
+      'DNS',
+      'TCP',
+      'TLS',
+      'HTTP',
+      'Authentication',
+      'Models',
+      'Tool call',
+    ]);
+    expect(rows[0]!.querySelector('.icon')!.textContent).toBe('check_circle');
+    expect(rows[0]!.querySelector('.visually-hidden')!.textContent).toBe(': Passed');
+    expect(text(rows[3]!)).toContain('Verified bySystem roots');
+    expect(text(rows[7]!)).toMatch(/Passed1\.6\ss/);
+    expect(r.root.querySelector('quader-technical-details')).toBeNull();
+    await expectAccessible(r.root);
+  });
+
+  it('R-UI-288 a failed stage says why in words, folds its exchange, and the stages after it are not reached', async () => {
+    const r = await renderScreen(ConnectionTest, { inputs: { run: failedAtHttp(), at: AT } });
+    expect(text(r.root.querySelector('[data-testid="connection-test-heading"]')!)).toBe(
+      'cancelFailed at stage 5 of 8: HTTP',
+    );
+    const http = r.root.querySelector('[data-stage="http"]')!;
+    expect(http.querySelector('.icon')!.textContent).toBe('cancel');
+    expect(text(http.querySelector('.reason')!)).toBe(
+      'The server answered with an error: the API does not answer at this address.',
+    );
+    const folded = http.querySelector('quader-technical-details')!;
+    expect(folded.querySelector('h1')).toBeNull();
+    expect(text(folded.querySelector('[data-testid="connection-test-exchange"]')!)).toContain(
+      '502 Bad Gateway',
+    );
+    expect(text(folded)).toContain('Set-Cookie: [redacted]');
+    const after = [...r.root.querySelectorAll('li.state-not_reached')];
+    expect(after.map((row) => row.getAttribute('data-stage'))).toEqual([
+      'authentication',
+      'models',
+      'tool_call',
+    ]);
+    expect(after[0]!.querySelector('.icon')!.textContent).toBe('radio_button_unchecked');
+    expect(after[0]!.querySelector('.time')).toBeNull();
+    await expectAccessible(r.root);
+  });
+
+  it('R-UI-288 while the test runs, the stages decided so far stand above the spinner of the next one, and nothing is copied yet', async () => {
+    const passed = agentTestPassed();
+    const run: ConnectionTestRun = {
+      planned: passed.stages.map((s) => s.name),
+      stages: passed.stages.slice(0, 3),
+      result: null,
+    };
+    const r = await renderScreen(ConnectionTest, { inputs: { run, running: true } });
+    expect(text(r.root.querySelector('[data-testid="connection-test-heading"]')!)).toBe(
+      'Testing the connection: stage 4 of 8',
+    );
+    expect(r.root.querySelectorAll('li.stage[data-stage]')).toHaveLength(3);
+    expect(text(r.root.querySelector('quader-loading')!)).toBe('Testing TLS.');
+    expect(r.root.querySelector('[data-testid="connection-test-copy"]')).toBeNull();
+  });
+
+  it('R-UI-288 Copy report copies every stage with its facts, its reason, the server sentence and the exchange', async () => {
+    const writeText = vi.fn<(text: string) => Promise<void>>(async () => undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    const run = failedAtHttp();
+    const r = await renderScreen(ConnectionTest, { inputs: { run, at: AT } });
+    r.root.querySelector<HTMLButtonElement>('[data-testid="connection-test-copy"]')!.click();
+    await settle(r.fixture);
+    const report = writeText.mock.calls[0]![0];
+    expect(report).toBe(connectionTestReport(run, AT, 'en-US'));
+    const lines = report.split('\n');
+    expect(lines[0]).toBe('Failed at stage 5 of 8: HTTP');
+    expect(lines[1]).toContain('(2026-12-17T10:42:07.000Z)');
+    expect(report).toContain('2. DNS: Passed (3\u00a0ms)');
+    expect(report).toContain('   Addresses: 203.0.113.7');
+    expect(report).toContain(
+      '   Reason: The server answered with an error: the API does not answer at this address.',
+    );
+    expect(report).toContain(
+      "   Server's message: GET https://models.example.com/v1/models answered 502 Bad Gateway",
+    );
+    expect(report).toContain('   Request: GET https://models.example.com/v1/models');
+    expect(report).toContain('     Set-Cookie: [redacted]');
+    expect(report).toContain('8. Tool call: Not reached');
+  });
+
+  it("R-UI-288 a server's word is said in the reader's language, data stays as it is", () => {
+    expect(factValue('system, /etc/quader/ca.pem')).toEqual({
+      text: 'System roots, /etc/quader/ca.pem',
+      word: true,
+    });
+    expect(factValue('203.0.113.7, 2001:db8::7')).toEqual({
+      text: '203.0.113.7, 2001:db8::7',
+      word: false,
+    });
+  });
+});

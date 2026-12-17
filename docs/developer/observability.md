@@ -349,6 +349,36 @@ transports: the round tripper sends a hop on which the certificate may be presen
 certificate's hosts) through the one whose handshake presents it, every other hop through the one without it, so a pooled connection
 never serves the other decision (Q-REPO-594, `certChoice` of [certificates.go](../../internal/outbound/certificates.go)).
 
+### Connection tests (R-UI-288)
+
+A test an administrator starts shows the stages of its connection, measured on the client of its purpose by
+[conntest.go](../../internal/outbound/conntest.go) and [probe.go](../../internal/outbound/probe.go): the transport, the proxy selector,
+the address check and the round tripper report the httptrace events, the verdicts, the proxy, the client certificate and the last
+exchange to a `probe` in the request's context. A test of a new place does:
+
+```go
+t := outbound.NewConnectionTest(client, []string{"discovery", "keys"}, outbound.WithProgress(progress), outbound.WithSecrets(secret))
+defer t.Close()
+t.Run(ctx, "discovery", 15*time.Second, func(ctx context.Context, s *outbound.Step) error {
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, issuer+"/.well-known/openid-configuration", nil)
+	resp, err := t.Client().Do(req) // the first request decides Address, DNS, TCP and TLS
+	…
+	s.Fact("issuer", doc.Issuer)
+	return nil // outbound.Failed(reason, detail) names a failure of the protocol
+})
+return t.Result()
+```
+
+`NewConnectionTest` takes a fresh pool of the client, so the first request opens a connection the stages can see; `Run` of the first
+stage after the four of the connection writes them, and every stage after a failed one is `not_reached`. `RefuseAddress` fails the
+stage Address before anything is sent (the assistant's https rule), `Skip` skips a stage with its reason. The API answers the result as
+an event stream with `streamConnectionTest` of [conntest_stream.go](../../internal/api/v1/conntest_stream.go) (`x-quader-duration: stream`,
+a keep-alive every 15 s, Q-UI-2244); the UI shows it with `<quader-connection-test>` ([web-ui.md](web-ui.md)). A reason the UI does not
+word yet reads "The stage failed.": add it to `REASONS` of
+[connection-test-words.ts](../../web/src/app/shared/ui/connection-test-words.ts), a fact's name to `FACTS`. Tests: once in
+[conntest_test.go](../../internal/outbound/conntest_test.go) (a refused port, a name that does not resolve, an unknown CA, an expired
+certificate, a proxy that refuses `CONNECT`, a server that never answers, the redaction); a test of a place tests its own stages only.
+
 Build one client per purpose or per remote repository and keep it: a client owns a connection pool.
 `outbound.NewDialer` and the alias `outbound.Dialer` serve drivers (PostgreSQL, Valkey) that need a socket
 dialer, so no other package names the dial calls.

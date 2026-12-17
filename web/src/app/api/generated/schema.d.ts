@@ -7503,12 +7503,21 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Test a model endpoint before it is saved
-         * @description Sends one request that lists the endpoint's models (`GET <endpointUrl>/models`), on the outbound client of the purpose
-         *     `agent_model` with the address policy on, and answers what came back (R-AGENT-001, Q-AGENT-31). Nothing is saved. `apiKey`
-         *     `{"set": true}` sends the stored key, which goes only to the host it was given for (`422 secret_value_required` otherwise); a
-         *     `value` is sent and dropped. `endpointUrl` follows the rule of the setting (`400 agent_endpoint_insecure`). Counts against the
-         *     caller's budget of upstream tests (`429` with `Retry-After`). Needs `settings:write`.
+         * Test a model endpoint before it is saved, stage by stage
+         * @description Tests the endpoint the form holds in stages and answers each as it is decided (R-AGENT-001, R-UI-288, Q-UI-2244), on a fresh
+         *     connection of the outbound client of the purpose `agent_model`: **address** (the setting's rule, `https` or `http` to a loopback
+         *     address, else failed with the reason `agent_endpoint_insecure`; the address policy's verdict on each address; the outbound
+         *     proxy), **dns**, **tcp**, **tls**, then **http** (any answer of `GET <endpointUrl>/models` without the key passes, `401` too;
+         *     a `5xx` fails), **authentication** (whether the endpoint wants a key, and whether the key is taken), **models** (how many, and
+         *     whether `model` is among them) and **tool_call** (a streamed chat completion of a turn's shape that offers one harmless tool and
+         *     passes only when the model calls it, bounded at 120 s). Nothing is saved. `apiKey` `{"set": true}` sends the stored key, which
+         *     goes only to the host it was given for (`422 secret_value_required` otherwise); a `value` is sent and dropped; neither is in the
+         *     answer. Counts against the caller's budget of upstream tests (`429` with `Retry-After`). Needs `settings:write`.
+         *
+         *     The answer is `text/event-stream`: `start` (a `ConnectionTestStart`), one `stage` per stage as it is decided (a
+         *     `ConnectionTestStage`), then `done` (the whole `ConnectionTestResult`, every stage after a failed one `not_reached`). A comment
+         *     line is written every 15 s while a stage waits, so a proxy in front of the server does not cut a test that waits for a model to
+         *     load. A refusal of the request answers before the stream, as a problem document.
          */
         post: operations["testAgentEndpoint"];
         delete?: never;
@@ -22280,27 +22289,66 @@ export interface components {
         /** @description The endpoint to test, as the form holds it before it is saved. */
         AgentEndpointTestRequest: {
             endpointUrl: string;
-            /** @description The model whose presence in the list `modelListed` reports. */
+            /** @description The model the stages **models** and **tool_call** ask for; without one the tool call is skipped. */
             model?: string;
             apiKey?: components["schemas"]["SecretField"];
         };
-        AgentEndpointTestResult: {
-            /**
-             * @description `accepted`: the endpoint listed its models. `refused`: it answered `401` or `403`, the key is wrong or missing.
-             *     `upstream_error`: another status. `unreachable`: no answer came (`error` says why). `not_sent`: the egress address policy
-             *     refuses the endpoint's address.
-             * @enum {string}
-             */
-            verdict: "accepted" | "refused" | "upstream_error" | "unreachable" | "not_sent";
-            httpStatus: number | null;
-            /** @description The model names the endpoint listed, at most 200, in its order. */
-            models: string[];
-            /** @description The `model` of the request is among them. */
-            modelListed: boolean;
+        /** @description The first event of a connection test's stream (R-UI-288): the names of every stage it shows, in order. */
+        ConnectionTestStart: {
+            stages: string[];
+        };
+        /**
+         * @description A connection test in stages (R-UI-288): every stage in order, the connection's (`address`, `dns`, `tcp`, `tls`) first, then
+         *     the protocol's. `passed` when no stage failed and none was left unreached.
+         */
+        ConnectionTestResult: {
+            passed: boolean;
+            stages: components["schemas"]["ConnectionTestStage"][];
             /** Format: int64 */
             durationMs: number;
-            /** @description Why no answer came; never the key. */
-            error: string | null;
+        };
+        /**
+         * @description One stage of a connection test. `facts` are what it learned, each a name and a value that is data (an address, a version, a
+         *     name, a number, a date) or one of the words `none`, `system`, `yes`, `no`, `not_asked`. A failed or skipped stage says why in
+         *     `reason`, a code, and `detail`, the server's English sentence; a failed one carries its last request and answer in
+         *     `exchange`. No value holds a key, a password, a token, a credential header's value or a query value.
+         */
+        ConnectionTestStage: {
+            /** @description `address`, `dns`, `tcp`, `tls`, then the protocol's: the language model's `http`, `authentication`, `models`, `tool_call`. */
+            name: string;
+            /** @enum {string} */
+            state: "passed" | "failed" | "skipped" | "not_reached";
+            /**
+             * @description Of a failed or skipped stage. The connection's: `egress_denied`, `proxy_unknown`, `client_unavailable`, `ip_address`,
+             *     `name_not_found`, `resolver_timeout`, `resolver_failed`, `connection_refused`, `unreachable`, `connect_failed`,
+             *     `proxy_refused`, `plain_http`, `certificate_unknown_authority`, `certificate_expired`, `certificate_name_mismatch`,
+             *     `certificate_rejected`, `tls_failed`, `timeout`, `request_failed`. The language model's: `agent_endpoint_insecure`,
+             *     `server_error`, `not_found`, `http_status`, `key_required`, `key_refused`, `model_not_listed`, `no_model`, `no_tool_call`,
+             *     `other_tool`.
+             */
+            reason: string | null;
+            detail: string | null;
+            facts: components["schemas"]["ConnectionTestFact"][];
+            /** Format: int64 */
+            durationMs: number;
+            exchange: components["schemas"]["ConnectionTestExchange"] | null;
+        };
+        ConnectionTestFact: {
+            name: string;
+            value: string;
+        };
+        /**
+         * @description A failed stage's last request and its answer: the method, the URL without the values of its query, the status (`null` when no
+         *     answer came), the answer's head with the value of a credential or session header replaced by `[redacted]`, and the first KiB of
+         *     its body as text (`bodyCut` when there was more).
+         */
+        ConnectionTestExchange: {
+            method: string;
+            url: string;
+            status: number | null;
+            header: components["schemas"]["ConnectionTestFact"][];
+            body: string;
+            bodyCut: boolean;
         };
         AgentStatus: {
             /** @description An endpoint and a model are set (R-AGENT-001). */
@@ -45924,26 +45972,23 @@ export interface operations {
             };
         };
         responses: {
-            /** @description What the endpoint answered; a refusal or no answer is a verdict, not an error of this request. */
+            /** @description The test's stages, each as it is decided; a failed stage is a result, not an error of this request. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     /**
-                     * @example {
-                     *       "verdict": "accepted",
-                     *       "httpStatus": 200,
-                     *       "models": [
-                     *         "example-model",
-                     *         "example-model-small"
-                     *       ],
-                     *       "modelListed": true,
-                     *       "durationMs": 84,
-                     *       "error": null
-                     *     }
+                     * @example event: start
+                     *     data: {"stages":["address","dns","tcp","tls","http","authentication","models","tool_call"]}
+                     *
+                     *     event: stage
+                     *     data: {"name":"dns","state":"passed","reason":null,"detail":null,"facts":[{"name":"name","value":"models.example.com"},{"name":"addresses","value":"203.0.113.7"}],"durationMs":4,"exchange":null}
+                     *
+                     *     event: done
+                     *     data: {"passed":true,"durationMs":2140,"stages":[]}
                      */
-                    "application/json": components["schemas"]["AgentEndpointTestResult"];
+                    "text/event-stream": string;
                 };
             };
             400: components["responses"]["BadRequest"];

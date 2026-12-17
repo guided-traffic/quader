@@ -21,9 +21,21 @@ The assistant is on once an endpoint and a model are set. Without them it is off
 | **Advanced › Tokens per user and day** | 2,000,000 | 1,000 to 1,000,000,000, what the model reads and writes for one user, as the endpoint reports it |
 | **Advanced › Keep the usage for (days)** | 90 | 1 to 730. A nightly job removes older days |
 
-**Test connection** asks the endpoint for its models with the key in the field, or the stored one, before anything is saved, and says
-whether the model is among them. A changed endpoint on another host asks for the key again: Quader does not send a key given for one
-host to another.
+**Test connection** tests what the form holds, with the key in the field or the stored one, before anything is saved. It shows each
+stage as it is decided: passed, failed with its reason, skipped, or not reached after a failure. A failed stage folds its last request
+and answer under **Technical details**; **Copy report** copies every stage as text for a support case. A changed endpoint on another host
+asks for the key again: Quader does not send a key given for one host to another.
+
+| Stage | Passes when |
+|---|---|
+| **Address** | The address is https, or http to the machine itself, and the outbound address policy allows the host; it names the outbound proxy taken |
+| **DNS** | The name resolves; it names the addresses |
+| **TCP** | A connection opens, directly or through the outbound proxy |
+| **TLS** | The certificate is valid for the name and issued by a CA Quader trusts (the system's, or the installation's CA bundle) |
+| **HTTP** | The endpoint answers the models list at all, `401` included |
+| **Authentication** | The models list answers with the key, or the endpoint needs none |
+| **Models** | The chosen model is among the models the endpoint lists |
+| **Tool call** | The model answers a short request by calling the one harmless tool offered, as every question to the assistant needs. A local model that loads first may take a minute; the test waits up to two minutes. Skipped while no model is chosen |
 
 A day ends at midnight UTC. A user at a limit is refused until then, and the answer says when the next question is possible.
 

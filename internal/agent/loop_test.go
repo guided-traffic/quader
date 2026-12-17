@@ -398,25 +398,6 @@ func TestR_AGENT_001_TheKeyGoesToTheEndpointAsBearerAndNowhereElse(t *testing.T)
 	}
 }
 
-func TestR_AGENT_001_TheEndpointTestListsTheModels(t *testing.T) {
-	h := newHarness(t)
-	res := TestEndpoint(context.Background(), h.runner.o.Client, h.stub.URL(), "stub-model", "")
-	if res.Verdict != VerdictAccepted || !res.ModelListed || len(res.Models) != 2 || res.HTTPStatus != http.StatusOK {
-		t.Fatalf("%+v", res)
-	}
-	res = TestEndpoint(context.Background(), h.runner.o.Client, "http://127.0.0.1:1/v1", "m", "")
-	if res.Verdict != VerdictUnreachable || res.Error == "" {
-		t.Fatalf("%+v", res)
-	}
-	f := outbound.New(config.Outbound{
-		TLS: config.OutboundTLS{UseSystemRoots: true, MinVersion: "1.2"}, AddressPolicy: config.OutboundAddressPolicy{DenyCIDRs: []string{"127.0.0.0/8"}},
-	})
-	res = TestEndpoint(context.Background(), f.Client(outbound.PurposeAgentModel), h.stub.URL(), "m", "")
-	if res.Verdict != VerdictNotSent {
-		t.Fatalf("a loopback address the policy refuses: %+v", res)
-	}
-}
-
 func TestR_AGENT_020_DocsToolsAreOfferedOnlyWithAnAddress(t *testing.T) {
 	h := newHarness(t)
 	h.stub.Script(agentstub.Reply{Text: "no docs"})

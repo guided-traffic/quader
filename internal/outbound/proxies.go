@@ -155,6 +155,9 @@ func WithProxyNote(ctx context.Context, n *ProxyNote) context.Context {
 }
 
 func noteProxy(ctx context.Context, name string) {
+	if p := probeFrom(ctx); p != nil {
+		p.proxyNamed(name)
+	}
 	if n, ok := ctx.Value(proxyNoteKey{}).(*ProxyNote); ok && n != nil {
 		n.set(name)
 	}

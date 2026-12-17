@@ -95,10 +95,13 @@ sequenceDiagram
 Priority: **P1** · Covers: quader-only
 
 Built (package AG-7): the setting in [settings.go](../../internal/agent/settings.go) over the table `agent_settings` (migration
-`00292_agent`), the operations in [agent_api.go](../../internal/api/v1/agent_api.go), the endpoint test in
-[model.go](../../internal/agent/model.go), the page **Admin area › Settings › Assistant** in
+`00292_agent`), the operations in [agent_api.go](../../internal/api/v1/agent_api.go), the page **Admin area › Settings › Assistant** in
 [agent-settings.ts](../../web/src/app/features/settings/agent-settings.ts). Tests: `TestR_AGENT_001_TheModelEndpointIsAnInstanceSetting`
 (integration area `agent`), the unit tests `TestR_AGENT_001_*` of `internal/agent` and the web test `agent-settings.spec.ts`.
+Built (package CT-1): the endpoint test in stages, `TestEndpoint` of [endpointcheck.go](../../internal/agent/endpointcheck.go) on the
+stages of R-UI-288. Tests: `TestR_AGENT_001_R_UI_288_TheEndpointTestShowsItsStages` of `internal/agent`, the subtests `R-AGENT-001
+R-UI-288 …` of `TestR_AGENT_001_TheModelEndpointIsAnInstanceSetting` (integration area `agent`), the `R-AGENT-001 R-UI-288` test of
+`agent-settings.spec.ts`.
 Built (package AG-10): who may use it, the switch and the lists in the table `agent_access` (migration `00293_agent_access`) and the rule `Decide` of
 [access.go](../../internal/agent/access.go), checked by `Runner.Admit` of [loop.go](../../internal/agent/loop.go). Tests: the subtests
 `R-AGENT-001` of `TestR_AGENT_001_R_AGENT_002_R_AGENT_009_WhoUsesTheAssistantAndWhatEachUsed` (integration area `agent`),
@@ -151,9 +154,14 @@ Built (package AG-10): who may use it, the switch and the lists in the table `ag
   the allow list under it while the box is off, the deny list folded under it while it is empty, and the box of the visitors of
   R-AGENT-002; the docs address, the limits, the usage's retention and the visitors' limits, values in their
   fields, are behind **Advanced** ([Q-UI-2223](api-and-ui.md#q-ui-2223--the-assistants-access-the-two-boxes-in-the-plain-form-the-lists-where-they-are-needed)). **Test connection** calls `POST /api/v1/settings/agent/test` (`settings:write`, allowed in maintenance mode,
-  on the budget of the upstream tests), which lists the endpoint's models with the typed or the stored key before the setting is saved
-  and answers a verdict `accepted`, `refused`, `upstream_error`, `unreachable` or `not_sent`
-  ([Q-AGENT-31](#q-agent-31--the-endpoint-test-is-an-operation-of-its-own-on-the-upstream-tests-budget)).
+  on the budget of the upstream tests), which tests the typed endpoint and model with the typed or the stored key before the setting is
+  saved, in the stages of R-UI-288, streamed as each is decided
+  ([Q-AGENT-31](#q-agent-31--the-endpoint-test-is-an-operation-of-its-own-on-the-upstream-tests-budget)): **Address** (https, or http
+  to loopback; another fails the stage, and nothing is sent), **DNS**, **TCP**, **TLS**, **HTTP** (any answer of the API, `401` too),
+  **Authentication** (the models list without the key, then with it), **Models** (how many; the chosen one among them) and **Tool call**
+  (a chat completion in the shape of a turn that offers one harmless tool; passes on a call of it)
+  ([Q-AGENT-66](#q-agent-66--the-assistants-test-fails-where-a-turn-would-fail),
+  [Q-AGENT-67](#q-agent-67--the-tool-call-offers-current_time-and-waits-as-long-as-a-turn)).
 
 Acceptance criteria:
 
@@ -1429,13 +1437,13 @@ R-AGENT-001 asked for a test before the setting is saved and named no operation.
 
 | Option | For | Against |
 |---|---|---|
-| (a) `POST /api/v1/settings/agent/test` with the form's endpoint, model and key (`{"set": true}` for the stored one), `settings:write`, allowed in maintenance mode, on the per-user budget of the upstream tests; a verdict and the listed models (chosen) | Tests what is typed before a save; the key stays on the server; the same shape and limits as a remote's connection test | One operation more |
+| (a) `POST /api/v1/settings/agent/test` with the form's endpoint, model and key (`{"set": true}` for the stored one), `settings:write`, allowed in maintenance mode, on the per-user budget of the upstream tests; its stages (R-UI-288) (chosen) | Tests what is typed before a save; the key stays on the server; the same shape and limits as a remote's connection test | One operation more |
 | (b) Save, then test the stored setting | No operation | A wrong endpoint is live until the test says so |
 
-**Choice:** (a). At most 200 model names are listed; `not_sent` is the egress policy's refusal.
+**Choice:** (a). The answer is the staged result of R-UI-288 (Q-AGENT-66); the address policy's refusal fails the stage Address.
 
 **Rationale:** the owner's rule of 2026-11-12 tests a remote's connection where it is entered, and an endpoint is entered the same
-way. The development agent would revisit this if the test should also send one chat completion.
+way. The owner's rule of 2026-12-17 (R-UI-288) added a chat completion with a tool call as the last stage (Q-AGENT-67).
 
 **Applied in the spec:** R-AGENT-001.
 
@@ -1991,6 +1999,44 @@ visitor's question is about public content and short; keeping it costs more than
 this if visitors asked for a conversation across a reload.
 
 **Applied in the spec:** R-AGENT-008, R-AGENT-013.
+
+### Q-AGENT-66 · The assistant's test fails where a turn would fail
+
+Status: **Decided by the development agent on 2026-12-17** (package CT-1) — it stands until the owner objects. Built: `TestEndpoint` of
+[endpointcheck.go](../../internal/agent/endpointcheck.go). Test: `TestR_AGENT_001_R_UI_288_TheEndpointTestShowsItsStages` of
+`internal/agent` (eight cases against a model stub in process, about 0.5 s).
+
+Context: R-UI-288 names the assistant's stages after TLS (HTTP, Authentication, Models, Tool call) and leaves open which answers fail
+them.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A stage fails where a turn would fail: **Address** for plain http to a host that is no loopback (`agent_endpoint_insecure`, nothing sent; the form's test answers it as a stage, a save still `400`); **HTTP** for no answer or a `5xx` (`401`, `403` and `404` pass: the server is there); **Authentication** for `404` (no models list at that address), another error status (`http_status`), a `401`/`403` without a key (`key_required`) or with it (`key_refused`); **Models** when the endpoint lists models and the chosen one is not among them (`model_not_listed`), the tool call then not reached; **Tool call** skipped while no model is chosen (`no_model`) (chosen) | The first failed stage is the cause a turn would meet; a test of a form without a model still says what the endpoint offers | An endpoint that serves a model it does not list fails a test its turns would pass |
+| (b) A model not listed is a note on a passed stage, and the tool call runs | Covers endpoints that list some models only | The common mistake, a typo in the model's name, ends as a tool call's error of the endpoint instead of a word |
+| (c) Every refusal of the request a `4xx` of the operation, as before | One form for refusals | An insecure address is a cause of a connection like the others, and R-UI-288 shows causes as stages |
+
+**Choice:** (a). An empty models list passes **Models**: an endpoint that lists nothing still serves its model, and the tool call
+says whether it does. **Rationale:** a test answers "will a turn work?", so it fails at the first stage a turn would fail.
+
+**Applied in the spec:** R-AGENT-001, R-UI-288.
+
+### Q-AGENT-67 · The tool call offers current_time and waits as long as a turn
+
+Status: **Decided by the development agent on 2026-12-17** (package CT-1) — it stands until the owner objects. Built: `toolCall` of
+[endpointcheck.go](../../internal/agent/endpointcheck.go). Test: the cases "all stages passed", "no tool call" and "another tool" of
+`TestR_AGENT_001_R_UI_288_TheEndpointTestShowsItsStages`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One streamed chat completion in the shape of a turn (the same client, the key on the endpoint's origin only, `stream_options.include_usage`): a system message, a user message that asks to call the tool, one function `current_time` without parameters; passes on a call of that function, waits as long as a turn (`TurnTimeout`, 120 s) (chosen) | Tests what a turn needs: streaming, tool calling, the same request; a local model that loads for a minute passes; the tool reads nothing and is never run | One completion's tokens per test |
+| (b) A non-streamed completion | Simpler to read | A server that streams no tool calls would pass the test and fail every turn |
+| (c) A tool of the assistant's own set | Closer to a turn | Its schema is large, and the test would hand the model a real tool's description for nothing |
+
+**Choice:** (a). The tool is offered, never executed: Quader answers no tool result, and the test ends with the call.
+**Rationale:** the owner's rule of 2026-12-17 asks for a real request that confirms the model can use tools; a turn is the request
+to confirm.
+
+**Applied in the spec:** R-AGENT-001, R-UI-288.
 
 ## What this does not cover
 

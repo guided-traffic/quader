@@ -14277,10 +14277,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 <!-- coverage-gen:begin decisions -->
 ### Q-AGENT
 
-57 questions on [spec/agent.md](spec/agent.md).
+59 questions on [spec/agent.md](spec/agent.md).
 
 <details>
-<summary>Q-AGENT: 57 questions</summary>
+<summary>Q-AGENT: 59 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14314,7 +14314,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AGENT-28](spec/agent.md#q-agent-28--the-key-goes-to-the-endpoints-origin-only-and-follows-no-redirect) | The key goes to the endpoint's origin only, and follows no redirect | Decided by the development agent on 2026-12-16 | (a) Quader's client adds `Authorization: Bearer` on the endpoint's origin only, after openai-go's checks; no redirect is followed; a stored key stays only on the same host, as Q-REPO-503 | — |
 | [Q-AGENT-29](spec/agent.md#q-agent-29--the-docs-searchs-address-follows-the-endpoints-rule) | The docs search's address follows the endpoint's rule | Decided by the development agent on 2026-12-16 | (a) `docsSearchUrl` and `agent.docs_search_url` are `https`, or `http` to loopback | — |
 | [Q-AGENT-30](spec/agent.md#q-agent-30--a-refused-history-is-400-malformed_request) | A refused history is 400 malformed_request | Decided by the development agent on 2026-12-16 | (a) `400 malformed_request` with the message's pointer | — |
-| [Q-AGENT-31](spec/agent.md#q-agent-31--the-endpoint-test-is-an-operation-of-its-own-on-the-upstream-tests-budget) | The endpoint test is an operation of its own, on the upstream tests' budget | Decided by the development agent on 2026-12-16 | (a) `POST /api/v1/settings/agent/test` with the form's endpoint, model and key (`{"set": true}` for the stored one), `settings:write`, allowed in maintenance mode, on the per-user budget of the upstream tests; a verdict and the listed models | — |
+| [Q-AGENT-31](spec/agent.md#q-agent-31--the-endpoint-test-is-an-operation-of-its-own-on-the-upstream-tests-budget) | The endpoint test is an operation of its own, on the upstream tests' budget | Decided by the development agent on 2026-12-16 | (a) `POST /api/v1/settings/agent/test` with the form's endpoint, model and key (`{"set": true}` for the stored one), `settings:write`, allowed in maintenance mode, on the per-user budget of the upstream tests; its stages (R-UI-288) | — |
 | [Q-AGENT-32](spec/agent.md#q-agent-32--the-setting-is-read-with-settingsread-and-written-with-settingswrite) | The setting is read with settings:read and written with settings:write | Decided by the development agent on 2026-12-16 | (a) `settings:read` and `settings:write`, as every instance setting (storage, outbound proxies, log levels) | — |
 | [Q-AGENT-33](spec/agent.md#q-agent-33--a-users-turns-run-one-at-a-time-on-every-replica) | A user's turns run one at a time on every replica | Decided by the development agent on 2026-12-16 | (a) One turn at a time per user: a row per user in PostgreSQL, claimed in the admission's transaction, ended before the turn's last event, lapsing at the turn's bound and a grace (150 s) by the database's clock; a second turn `409 agent_turn_running` | — |
 | [Q-AGENT-34](spec/agent.md#q-agent-34--one-read-tool-for-every-json-get-and-a-catalog-to-find-it) | One read tool for every JSON GET, and a catalog to find it | Decided by the development agent on 2026-12-16 | (a) One tool `api_read` (an operation's id and its parameters) over every JSON `GET` of `/api/v1`, and `ui_catalog`, which finds views, forms and read operations by words and shows one in full | — |
@@ -14340,6 +14340,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AGENT-61](spec/agent.md#q-agent-61--a-visitors-conversation-is-kept-in-the-pages-memory-only) | A visitor's conversation is kept in the page's memory only | Decided by the development agent on 2026-12-16 | (a) In memory for the page's life; a reload or a closed tab ends it, and the panel says so | — |
 | [Q-AGENT-63](spec/agent.md#q-agent-63--a-bucket-is-dropped-at-the-first-sweep-after-it-refilled) | A bucket is dropped at the first sweep after it refilled | Decided by the development agent on 2026-12-16 | (a) The buckets that have refilled | — |
 | [Q-AGENT-65](spec/agent.md#q-agent-65--where-the-panel-takes-the-whole-width-it-closes-after-an-answer-that-filled-a-form) | Where the panel takes the whole width, it closes after an answer that filled a form | Decided by the development agent on 2026-12-16 | (a) The panel closes once the answer of a question that filled a form has come; the conversation stays, the top bar's button opens it again | — |
+| [Q-AGENT-66](spec/agent.md#q-agent-66--the-assistants-test-fails-where-a-turn-would-fail) | The assistant's test fails where a turn would fail | Decided by the development agent on 2026-12-17 | (a) A stage fails where a turn would fail: **Address** for plain http to a host that is no loopback (`agent_endpoint_insecure`, nothing sent; the form's test answers it as a stage, a save still `400`); **HTTP** for no answer or a `5xx` (`401`, `403` and `404` pass: the server is there); **Authentication** for `404` (no models list at that address), another error status (`http_status`), a `401`/`403` without a key (`key_required`) or with it (`key_refused`); **Models** when the endpoint lists models and the chosen one is not among them (`model_not_listed`), the tool call then not reached; **Tool call** skipped while no model is chosen (`no_model`) | — |
+| [Q-AGENT-67](spec/agent.md#q-agent-67--the-tool-call-offers-current_time-and-waits-as-long-as-a-turn) | The tool call offers current_time and waits as long as a turn | Decided by the development agent on 2026-12-17 | (a) One streamed chat completion in the shape of a turn (the same client, the key on the endpoint's origin only, `stream_options.include_usage`): a system message, a user message that asks to call the tool, one function `current_time` without parameters; passes on a call of that function, waits as long as a turn (`TurnTimeout`, 120 s) | — |
 | [Q-AGENT-72](spec/agent.md#q-agent-72--the-keys-hint-stands-on-the-line-of-send) | The keys' hint stands on the line of Send | Decided by the owner on 2026-12-17 | the hint at the start of the buttons' line, **Stop** and **Send** at its end. | — |
 
 </details>
@@ -19421,10 +19423,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1100 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1102 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1100 questions</summary>
+<summary>Q-UI: 1102 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20528,6 +20530,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2230](spec/api-and-ui.md#q-ui-2230--the-assistants-empty-panel-names-the-service-and-tells-a-visitor-what-needs-a-sign-in) | The assistant's empty panel names the service and tells a visitor what needs a sign-in | Reversed in part by the owner on 2026-12-17 | (a) without the service's sentence. | — |
 | [Q-UI-2242](spec/api-and-ui.md#q-ui-2242--a-unit-test-fails-on-angulars-warnings-of-a-fault-kept-in-one-guard) | A unit test fails on Angular's warnings of a fault, kept in one guard | Decided by the development agent on 2026-12-16 | (a) The setup wraps `console.warn` and `console.error` of every spec file, and listens to jsdom's own reports; a warning of the eight kinds fails the test it came in, one after a file's last test the file; a test that expects the sanitizer to change what it binds says so with `allowSanitizerWarnings()`; on jsdom the setup gives a canvas a 2D context that measures text and tells the font `Material Icons` as a ligature, and a rendered element one empty box, and the accessibility check fails on a rule that errored; a test in German loads all of `messages.de.xlf` with Angular's reader | — |
 | [Q-UI-2243](spec/api-and-ui.md#q-ui-2243--a-versions-file-is-told-apart-by-its-path-and-its-address) | A version's file is told apart by its path and its address | Decided by the development agent on 2026-12-16 | (a) The path and the address (`f.path + ' ' + f.contentUrl`) | — |
+| [Q-UI-2244](spec/api-and-ui.md#q-ui-2244--a-connection-tests-stages-arrive-as-they-are-decided-in-an-event-stream) | A connection test's stages arrive as they are decided, in an event stream | Decided by the development agent on 2026-12-17 | (a) An event stream (`text/event-stream`, `x-quader-duration: stream`): `start` with the planned stages, a `stage` for each stage as it is decided, `done` with the whole result, a comment every 15 s while a stage runs | — |
+| [Q-UI-2245](spec/api-and-ui.md#q-ui-2245--a-stages-reason-is-a-code-the-ui-words-the-servers-sentence-is-folded) | A stage's reason is a code the UI words; the server's sentence is folded | Decided by the development agent on 2026-12-17 | (a) A stage carries `reason` (a code such as `certificate_unknown_authority`) and `detail` (the error's text); the UI words the code in the reader's language and folds the text under Technical details with the exchange, marked English; a fact is a name and a value, the name worded by the UI, a value that is data shown as code | — |
 
 </details>
 

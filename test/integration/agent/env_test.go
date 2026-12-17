@@ -155,7 +155,18 @@ func (e *env) request(p testenv.Person, body any) *http.Request {
 // turn takes a turn in a browser session of p.
 func (e *env) turn(p testenv.Person, body any) turnAnswer {
 	e.t.Helper()
-	a := e.do("POST", "/api/v1/agent/turns", "", body, e.st.BrowserSession(p).Headers()...)
+	return e.stream(e.do("POST", "/api/v1/agent/turns", "", body, e.st.BrowserSession(p).Headers()...))
+}
+
+// endpointTest runs the endpoint test as the administrator (R-AGENT-001, R-UI-288).
+func (e *env) endpointTest(body any) turnAnswer {
+	e.t.Helper()
+	return e.stream(e.do("POST", "/api/v1/settings/agent/test", e.admin, body))
+}
+
+// stream reads the events of an answer of 200; another answer has none.
+func (e *env) stream(a testenv.Answer) turnAnswer {
+	e.t.Helper()
 	out := turnAnswer{Answer: a}
 	if a.Status != 200 {
 		return out

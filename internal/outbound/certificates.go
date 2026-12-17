@@ -3,6 +3,7 @@ package outbound
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"net/http"
 	"sync"
 	"sync/atomic"
@@ -121,6 +122,9 @@ func WithCertificateNote(ctx context.Context, n *CertificateNote) context.Contex
 }
 
 func noteCertificate(ctx context.Context, subject string) {
+	if p := probeFrom(ctx); p != nil {
+		p.presented(subject)
+	}
 	if n, ok := ctx.Value(certNoteKey{}).(*CertificateNote); ok && n != nil {
 		n.mu.Lock()
 		n.subject = subject
@@ -137,4 +141,28 @@ func certificateUnavailable(name string, cause error) error {
 	}
 	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamSecretUnavailable,
 		"The client certificate "+name+" cannot be used on this replica.", opts...)
+}
+
+// presentingFirstFit is the choice crypto/tls makes from tls.Config.Certificates (the first certificate the server's request accepts,
+// else none), as a GetClientCertificate that also notes the certificate it presents (CertificateNote, a connection test).
+func presentingFirstFit(certs []tls.Certificate) func(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
+	return func(info *tls.CertificateRequestInfo) (*tls.Certificate, error) {
+		for i := range certs {
+			if info.SupportsCertificate(&certs[i]) != nil {
+				continue
+			}
+			subject := ""
+			if leaf := certs[i].Leaf; leaf != nil {
+				subject = leaf.Subject.String()
+			} else if len(certs[i].Certificate) > 0 {
+				if leaf, err := x509.ParseCertificate(certs[i].Certificate[0]); err == nil {
+					subject = leaf.Subject.String()
+				}
+			}
+			noteCertificate(info.Context(), subject)
+			return &certs[i], nil
+		}
+		noteCertificate(info.Context(), "") // asked, and none fits: the handshake presents none
+		return new(tls.Certificate), nil
+	}
 }

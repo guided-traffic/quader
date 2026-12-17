@@ -5,6 +5,8 @@ package agent
 import (
 	"strings"
 	"testing"
+
+	"github.com/guided-traffic/quader/test/agentstub"
 )
 
 // TestR_AGENT_001_TheModelEndpointIsAnInstanceSetting: the assistant is off until an endpoint and a model are set; the endpoint is
@@ -34,21 +36,42 @@ func TestR_AGENT_001_TheModelEndpointIsAnInstanceSetting(t *testing.T) {
 			400, "agent_endpoint_insecure")
 	})
 
-	t.Run("R-AGENT-001 the test lists the models of an unsaved endpoint with the key", func(t *testing.T) {
+	t.Run("R-AGENT-001 R-UI-288 the test of an unsaved endpoint streams its stages, and its tool call reaches the model with the key", func(t *testing.T) {
 		e := e.at(t)
-		a := e.do("POST", "/api/v1/settings/agent/test", e.admin, map[string]any{
-			"endpointUrl": e.stub.URL(), "model": "stub-model", "apiKey": map[string]any{"value": key},
-		})
-		e.want(a, 200, "")
-		res := a.JSON(t)
-		if res["verdict"] != "accepted" || res["modelListed"] != true || e.stub.Listings() != 1 {
+		e.stub.Script(agentstub.Reply{Calls: []agentstub.Call{{ID: "c1", Name: "current_time", Arguments: "{}"}}})
+		calls := e.stub.Calls()
+		a := e.endpointTest(map[string]any{"endpointUrl": e.stub.URL(), "model": "stub-model", "apiKey": map[string]any{"value": key}})
+		e.want(a.Answer, 200, "")
+		var names []string
+		for _, ev := range a.all("stage") {
+			names = append(names, decode(t, ev)["name"].(string))
+		}
+		if got := strings.Join(names, " "); got != "address dns tcp tls http authentication models tool_call" ||
+			!strings.Contains(a.last("start"), `"tool_call"`) {
+			t.Fatalf("stages %q: %s", got, a.Body)
+		}
+		if done := decode(t, a.last("done")); done["passed"] != true || e.stub.Calls() != calls+1 {
 			t.Fatalf("%s", a.Body)
 		}
 		if auth := e.stub.Authorizations(); auth[len(auth)-1] != "Bearer "+key {
-			t.Fatalf("the test sent Authorization %q", auth[len(auth)-1])
+			t.Fatalf("the tool call sent Authorization %q", auth[len(auth)-1])
 		}
 		if strings.Contains(string(a.Body), key) {
 			t.Fatal("the answer holds the key")
+		}
+	})
+
+	t.Run("R-AGENT-001 R-UI-288 plain http to another host fails the test's stage Address, and nothing is sent", func(t *testing.T) {
+		e := e.at(t)
+		before := len(e.stub.Authorizations())
+		a := e.endpointTest(map[string]any{"endpointUrl": "http://10.0.0.5:8000/v1", "model": "m", "apiKey": map[string]any{"value": key}})
+		e.want(a.Answer, 200, "")
+		done := decode(t, a.last("done"))
+		stages, _ := done["stages"].([]any)
+		first, _ := stages[0].(map[string]any)
+		if done["passed"] != false || first["name"] != "address" || first["reason"] != "agent_endpoint_insecure" ||
+			len(a.all("stage")) != 1 || len(e.stub.Authorizations()) != before {
+			t.Fatalf("%s", a.Body)
 		}
 	})
 

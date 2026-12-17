@@ -107,6 +107,10 @@ func WithDialOverride(to map[string]string) Option {
 	return func(f *Factory) { f.dialAs = to }
 }
 
+// WithResolver makes the clients resolve names with r: the dialer and the egress check of a target behind a proxy. It is a test seam
+// (a resolver stub that answers a name as unknown); production passes none and resolves with the system's resolver.
+func WithResolver(r *net.Resolver) Option { return func(f *Factory) { f.resolver = r } }
+
 // WithHopMark makes every request of the clients of purpose remote carry the installation's loop mark in Via, after the marks
 // of the client request in its context (hopmark, repositories-and-proxy.md R-REPO-025), and refuses to send one whose client
 // request carries that mark already: it came back from a remote's upstream, and this request would go upstream again. Nil, or a
@@ -117,6 +121,7 @@ func WithHopMark(s *hopmark.Self) Option { return func(f *Factory) { f.hop = s }
 type Factory struct {
 	hop        *hopmark.Self     // WithHopMark
 	dialAs     map[string]string // WithDialOverride
+	resolver   *net.Resolver     // WithResolver; nil is the system's
 	cfg        config.Outbound
 	trust      *tlsfiles.Reloader // system roots plus proxy.outbound.tls.ca_files
 	trustEvery time.Duration
@@ -345,6 +350,16 @@ func (f *Factory) Client(purpose string, opts ...ClientOption) *http.Client {
 		o(&s)
 	}
 	rt := &roundTripper{f: f, purpose: purpose, attrs: s.logAttrs, hop: s.hop, base: f.base(purpose, s)}
+	// What a connection test reads of the client (conntest.go): a fresh copy with the same options, the address check its dialer
+	// applies, its trust store and whether it holds a client certificate.
+	rt.again = func() *http.Client { return f.Client(purpose, opts...) }
+	if s.egress {
+		rt.check = f.policy.checker(s.noPrivate)
+	}
+	rt.trust, rt.withCert = f.trust, len(s.clientCert) > 0 || s.namedCert != ""
+	if s.trust != nil {
+		rt.trust = s.trust
+	}
 	// A client whose certificate is presented to some requests only keeps a second pool for the others (certChoice, Q-REPO-594).
 	policy, scoped := s.hop.(ClientCertPolicy)
 	if s.namedCert != "" || (scoped && len(s.clientCert) > 0) {
@@ -403,7 +418,7 @@ func (f *Factory) transport(purpose string, s clientSettings, roots *x509.CertPo
 		onDeny = c.Inc
 	}
 	check := f.policy.checker(s.noPrivate)
-	dialer := &net.Dialer{Timeout: s.connect, KeepAlive: 30 * time.Second}
+	dialer := &net.Dialer{Timeout: s.connect, KeepAlive: 30 * time.Second, Resolver: f.resolver}
 	if s.egress {
 		dialer.Control = control(check, onDeny)
 	}
@@ -415,7 +430,7 @@ func (f *Factory) transport(purpose string, s clientSettings, roots *x509.CertPo
 	var toProxy func(ctx context.Context, network, addr string) (net.Conn, error)
 	if s.noPrivate && s.egress {
 		seen = &proxyAddrs{}
-		pd := &net.Dialer{Timeout: s.connect, KeepAlive: 30 * time.Second, Control: control(f.policy.checker(false), onDeny)}
+		pd := &net.Dialer{Timeout: s.connect, KeepAlive: 30 * time.Second, Control: control(f.policy.checker(false), onDeny), Resolver: f.resolver}
 		toProxy = s.dialFor(pd)
 	}
 	as := f.dialAs
@@ -444,6 +459,17 @@ func (f *Factory) transport(purpose string, s clientSettings, roots *x509.CertPo
 			MinVersion:   f.minVersion,
 			Certificates: s.clientCert,
 		},
+		// The proxy's answer to CONNECT, for a connection test (conntest.go); the transport decides on it as before.
+		OnProxyConnectResponse: func(ctx context.Context, _ *url.URL, _ *http.Request, res *http.Response) error {
+			if p := probeFrom(ctx); p != nil {
+				p.connectAnswer(res)
+			}
+			return nil
+		},
+	}
+	if len(s.clientCert) > 0 {
+		tr.TLSClientConfig.Certificates = nil
+		tr.TLSClientConfig.GetClientCertificate = presentingFirstFit(s.clientCert)
 	}
 	if s.streamWindow > 0 {
 		tr.HTTP2 = &http.HTTP2Config{MaxReceiveBufferPerStream: s.streamWindow}
@@ -486,21 +512,45 @@ func (s clientSettings) dialFor(d *net.Dialer) func(ctx context.Context, network
 func (f *Factory) checkedProxy(sel func(*http.Request) (*url.URL, error), egress bool, check func(netip.Addr) error, onDeny func()) func(*http.Request) (*url.URL, error) {
 	return func(r *http.Request) (*url.URL, error) {
 		p, err := sel(r)
+		pr := probeFrom(r.Context())
+		if pr != nil && err == nil {
+			pr.proxyTaken(p)
+		}
 		if err != nil || p == nil || !egress {
 			return p, err
 		}
 		host := r.URL.Hostname()
 		if a, perr := netip.ParseAddr(host); perr == nil {
-			return p, f.denyWrap(check(a), onDeny)
+			err := check(a)
+			if pr != nil {
+				pr.verdict(a, err)
+			}
+			return p, f.denyWrap(err, onDeny)
 		}
-		ips, rerr := net.DefaultResolver.LookupNetIP(r.Context(), "ip", host)
+		start := time.Now()
+		resolver := f.resolver
+		if resolver == nil {
+			resolver = net.DefaultResolver
+		}
+		ips, rerr := resolver.LookupNetIP(r.Context(), "ip", host)
+		if pr != nil {
+			pr.resolvedForPolicy(time.Since(start))
+		}
 		if rerr != nil {
 			return nil, fmt.Errorf("resolve %s for the egress check: %w", host, rerr)
 		}
+		var denied error
 		for _, a := range ips {
-			if err := check(a); err != nil {
-				return nil, f.denyWrap(err, onDeny)
+			err := check(a)
+			if pr != nil {
+				pr.verdict(a.Unmap(), err)
 			}
+			if err != nil && denied == nil {
+				denied = err
+			}
+		}
+		if denied != nil {
+			return nil, f.denyWrap(denied, onDeny)
 		}
 		return p, nil
 	}

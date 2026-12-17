@@ -1,5 +1,5 @@
-import { Page, expect } from '@playwright/test';
-import { amend, answer } from './answer';
+import { Page, Route, expect } from '@playwright/test';
+import { Schema, amend, answer } from './answer';
 import { Api, expectStatus, lit, psql } from './seed';
 
 /*
@@ -42,9 +42,9 @@ ON CONFLICT (principal_id, day) DO UPDATE SET turns = EXCLUDED.turns, prompt_tok
 }
 
 /**
- * The form as stored, then Advanced open with the limits, then the test's answer with the endpoint's models, then who may use it with
- * the switch of the signed-in users off and both lists filled (answered in the browser: the seed keeps every user in, as the assistant's
- * panel of the other screens needs) and the visitors' box on; with the docs address the Helm configuration declares
+ * The form as stored, then Advanced open with the limits, then the test's stages (all passed; then TLS failed on a CA the installation
+ * does not trust, its technical details open), then who may use it with the switch of the signed-in users off and both lists filled
+ * (answered in the browser: the seed keeps every user in, as the assistant's panel of the other screens needs) and the visitors' box on; with the docs address the Helm configuration declares
  * (QUADER_AGENT_DOCS_SEARCH_URL on the instance), that field focused with its reason.
  */
 export async function* assistantSettings(page: Page): AsyncGenerator<string> {
@@ -59,20 +59,18 @@ export async function* assistantSettings(page: Page): AsyncGenerator<string> {
     yield 'docs-declared';
     await docs.blur();
   }
+  // The endpoint test (R-UI-288) answered in the browser: a model endpoint the profile could reach would have to be run beside it.
   const test = '**/api/v1/settings/agent/test';
-  await page.route(test, (r) =>
-    answer<'AgentEndpointTestResult'>(r, {
-      verdict: 'accepted',
-      httpStatus: 200,
-      models: ['qwen3-coder-30b', 'llama-4-scout', 'gpt-oss-20b'],
-      modelListed: true,
-      durationMs: 184,
-      error: null,
-    }),
-  );
+  await page.route(test, (r) => testStream(r, passedTest()));
   await page.locator('main [data-testid="agent-test"]').click();
-  await expect(page.locator('main [data-testid="agent-test-result"]')).toBeVisible();
+  await expect(page.locator('main [data-testid="connection-test-copy"]')).toBeVisible();
   yield 'tested';
+  await page.unroute(test);
+  await page.route(test, (r) => testStream(r, failedTest()));
+  await page.locator('main [data-testid="agent-test"]').click();
+  await expect(page.locator('main .conntest.failed')).toBeVisible();
+  await page.locator('main [data-stage="tls"] quader-technical-details button').first().click();
+  yield 'test-failed';
   await page.unroute(test);
 
   const read = '**/api/v1/settings/agent';
@@ -122,4 +120,126 @@ export async function* assistantUsage(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main quader-empty-state')).toBeVisible();
   yield 'empty';
   await page.unroute(usage);
+}
+
+type Stage = Schema<'ConnectionTestStage'>;
+
+const stage = (
+  name: string,
+  durationMs: number,
+  facts: Record<string, string>,
+  over: Partial<Stage> = {},
+): Stage => ({
+  name,
+  state: 'passed',
+  reason: null,
+  detail: null,
+  facts: Object.entries(facts).map(([n, value]) => ({ name: n, value })),
+  durationMs,
+  exchange: null,
+  ...over,
+});
+
+/** The stages up to TLS of the seed's endpoint over https, reached directly. */
+function connection(): Stage[] {
+  return [
+    stage('address', 0, {
+      url: 'https://models.example.com/v1/models',
+      scheme: 'https',
+      allowed: '203.0.113.7, 2001:db8::7',
+      proxy: 'none',
+    }),
+    stage('dns', 12, { name: 'models.example.com', addresses: '203.0.113.7, 2001:db8::7' }),
+    stage('tcp', 18, { address: '203.0.113.7:443' }),
+  ];
+}
+
+/** Every stage passed: the endpoint wants a key and takes the stored one, lists the model, and the model calls the tool. */
+function passedTest(): Schema<'ConnectionTestResult'> {
+  return {
+    passed: true,
+    durationMs: 2391,
+    stages: [
+      ...connection(),
+      stage('tls', 24, {
+        version: 'TLS 1.3',
+        alpn: 'h2',
+        names: 'models.example.com',
+        issuer: 'R11',
+        notAfter: '2027-02-28',
+        verifiedBy: 'system',
+      }),
+      stage('http', 41, {
+        request: 'GET https://models.example.com/v1/models',
+        status: '401 Unauthorized',
+        protocol: 'HTTP/2.0',
+        server: 'nginx',
+      }),
+      stage('authentication', 38, {
+        keyRequired: 'yes',
+        withoutKey: 'HTTP 401',
+        withKey: 'HTTP 200',
+      }),
+      stage('models', 0, {
+        count: '3',
+        models: 'qwen3-coder-30b, llama-4-scout, gpt-oss-20b',
+        model: 'qwen3-coder-30b',
+        listed: 'yes',
+      }),
+      stage('tool_call', 2258, {
+        model: 'qwen3-coder-30b',
+        tool: 'current_time',
+        called: 'current_time',
+      }),
+    ],
+  };
+}
+
+/** The certificate of a CA the installation does not trust: TLS failed with the certificate's facts, the rest not reached. */
+function failedTest(): Schema<'ConnectionTestResult'> {
+  const notReached = (name: string): Stage => stage(name, 0, {}, { state: 'not_reached' });
+  return {
+    passed: false,
+    durationMs: 61,
+    stages: [
+      ...connection(),
+      stage(
+        'tls',
+        9,
+        {
+          names: 'models.example.com',
+          issuer: 'Example Corp Internal CA',
+          notAfter: '2027-06-30',
+          trustStore: 'system',
+        },
+        {
+          state: 'failed',
+          reason: 'certificate_unknown_authority',
+          detail:
+            'tls: failed to verify certificate: x509: certificate signed by unknown authority',
+        },
+      ),
+      notReached('http'),
+      notReached('authentication'),
+      notReached('models'),
+      notReached('tool_call'),
+    ],
+  };
+}
+
+/** The test's stream: its start, each decided stage, then the whole result. */
+function testStream(route: Route, result: Schema<'ConnectionTestResult'>): Promise<void> {
+  const start: Schema<'ConnectionTestStart'> = { stages: result.stages.map((s) => s.name) };
+  const events: [string, unknown][] = [
+    ['start', start],
+    ...result.stages
+      .filter((s) => s.state !== 'not_reached')
+      .map((s): [string, unknown] => ['stage', s]),
+    ['done', result],
+  ];
+  const body = events
+    .map(([name, data]) => `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`)
+    .join('');
+  // answer-untyped: a text/event-stream, whose events' data are the API's ConnectionTestStart, ConnectionTestStage and ConnectionTestResult.
+  return route.fulfill({ status: 200, contentType: 'text/event-stream', body });
 }

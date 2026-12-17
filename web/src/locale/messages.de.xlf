@@ -23101,6 +23101,7 @@
         <note category="location">src/app/features/repositories/upstream-test-result.ts:170</note>
         <note category="location">src/app/shared/copy-button.ts:36</note>
         <note category="location">src/app/shared/error-notice.ts:425</note>
+        <note category="location">src/app/shared/ui/connection-test.ts:297</note>
       </notes>
       <segment>
         <source>Copied to the clipboard.</source>
@@ -23115,6 +23116,7 @@
         <note category="location">src/app/features/repositories/upstream-test-result.ts:172</note>
         <note category="location">src/app/shared/copy-button.ts:39</note>
         <note category="location">src/app/shared/error-notice.ts:427</note>
+        <note category="location">src/app/shared/ui/connection-test.ts:300</note>
       </notes>
       <segment>
         <source>The clipboard is not available. Select the text and copy it.</source>
@@ -29771,6 +29773,7 @@
         <note category="location">src/app/features/login/key-failure.ts:86,87</note>
         <note category="location">src/app/features/repositories/upstream-test-result.ts:81,82</note>
         <note category="location">src/app/shared/error-notice.ts:209,210</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:108</note>
       </notes>
       <segment>
         <source>Copy report</source>
@@ -62467,7 +62470,7 @@
     </unit>
     <unit id="agent.settings.loading">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:86,88</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:88,90</note>
       </notes>
       <segment>
         <source>Loading the assistant&apos;s setting.</source>
@@ -62476,7 +62479,7 @@
     </unit>
     <unit id="agent.settings.off">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:92,93</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:94,95</note>
       </notes>
       <segment>
         <source>The assistant is off: it needs an endpoint and a model.</source>
@@ -62485,7 +62488,7 @@
     </unit>
     <unit id="agent.settings.on">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:94,96</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:96,98</note>
       </notes>
       <segment>
         <source>The assistant is on for every signed-in user.</source>
@@ -62494,7 +62497,7 @@
     </unit>
     <unit id="agent.settings.on-listed">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:96,99</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:98,101</note>
       </notes>
       <segment>
         <source>The assistant is on for the users and groups on its list.</source>
@@ -62503,7 +62506,7 @@
     </unit>
     <unit id="agent.settings.lead">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:100,103</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:102,105</note>
       </notes>
       <segment>
         <source> The assistant answers in the user interface with a model you run or rent. Quader sends it the conversation and what the user may read, and keeps neither. </source>
@@ -62512,7 +62515,7 @@
     </unit>
     <unit id="agent.settings.key.again">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:153,155</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:155,157</note>
       </notes>
       <segment>
         <source>The stored key was given for another host: type it again, or remove it.</source>
@@ -62521,7 +62524,7 @@
     </unit>
     <unit id="agent.settings.key.clear">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:159,161</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:161,163</note>
       </notes>
       <segment>
         <source>Remove the stored key</source>
@@ -62530,7 +62533,7 @@
     </unit>
     <unit id="agent.settings.test">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:175,176</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:177,178</note>
       </notes>
       <segment>
         <source> Test connection </source>
@@ -62539,7 +62542,7 @@
     </unit>
     <unit id="agent.settings.access">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:190,191</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:195,196</note>
       </notes>
       <segment>
         <source>Who may use it</source>
@@ -62548,7 +62551,7 @@
     </unit>
     <unit id="agent.settings.usage-link">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:243,247</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:248,252</note>
       </notes>
       <segment>
         <source>What each user used</source>
@@ -62557,7 +62560,7 @@
     </unit>
     <unit id="agent.settings.advanced">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:247</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:252</note>
       </notes>
       <segment>
         <source>Advanced</source>
@@ -62566,7 +62569,7 @@
     </unit>
     <unit id="agent.settings.anonymous-limits">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:303,305</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:308,310</note>
       </notes>
       <segment>
         <source>Visitors who are not signed in</source>
@@ -62575,7 +62578,7 @@
     </unit>
     <unit id="agent.settings.save">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:352,353</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:357,358</note>
       </notes>
       <segment>
         <source> Save changes </source>
@@ -62584,7 +62587,7 @@
     </unit>
     <unit id="agent.settings.title">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:453</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:451</note>
       </notes>
       <segment>
         <source>Assistant</source>
@@ -62593,7 +62596,7 @@
     </unit>
     <unit id="agent.settings.endpoint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:610</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:613</note>
       </notes>
       <segment>
         <source>Endpoint</source>
@@ -62602,7 +62605,7 @@
     </unit>
     <unit id="agent.settings.endpoint-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:611</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:614</note>
       </notes>
       <segment>
         <source>The base address of an OpenAI-compatible API, such as https://models.example.com/v1.</source>
@@ -62611,7 +62614,7 @@
     </unit>
     <unit id="agent.settings.endpoint-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:612</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:615</note>
       </notes>
       <segment>
         <source>Plain http only to the machine itself. Empty switches the assistant off and removes the key.</source>
@@ -62620,7 +62623,7 @@
     </unit>
     <unit id="agent.settings.model">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:613</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:616</note>
       </notes>
       <segment>
         <source>Model</source>
@@ -62629,7 +62632,7 @@
     </unit>
     <unit id="agent.settings.model-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:614</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:617</note>
       </notes>
       <segment>
         <source>The model&apos;s name as the endpoint lists it.</source>
@@ -62638,7 +62641,7 @@
     </unit>
     <unit id="agent.settings.key">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:615</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:618</note>
       </notes>
       <segment>
         <source>API key</source>
@@ -62647,7 +62650,7 @@
     </unit>
     <unit id="agent.settings.key-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:616</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:619</note>
       </notes>
       <segment>
         <source>Sent to the endpoint alone, as a bearer token. Quader seals it and never shows it again. Empty for an endpoint that asks for none.</source>
@@ -62656,7 +62659,7 @@
     </unit>
     <unit id="agent.settings.docs">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:617</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:620</note>
       </notes>
       <segment>
         <source>Documentation search</source>
@@ -62665,7 +62668,7 @@
     </unit>
     <unit id="agent.settings.docs-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:618</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:621</note>
       </notes>
       <segment>
         <source>The address of the manual&apos;s search service. Empty: the assistant does not search the manual.</source>
@@ -62674,7 +62677,7 @@
     </unit>
     <unit id="agent.settings.docs-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:619</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:622</note>
       </notes>
       <segment>
         <source>With it the assistant looks up how Quader works before it answers.</source>
@@ -62683,7 +62686,7 @@
     </unit>
     <unit id="agent.settings.docs-declared">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:620</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:623</note>
       </notes>
       <segment>
         <source>From the Helm configuration: docsSearch.enabled sets config.agent.docs_search_url.</source>
@@ -62692,7 +62695,7 @@
     </unit>
     <unit id="agent.settings.turns">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:621</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:624</note>
       </notes>
       <segment>
         <source>Questions per user and day</source>
@@ -62701,7 +62704,7 @@
     </unit>
     <unit id="agent.settings.turns-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:622</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:625</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="min" disp="formatCount(TURNS_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(TURNS_MAX)"/>.</source>
@@ -62710,7 +62713,7 @@
     </unit>
     <unit id="agent.settings.tokens">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:623</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:626</note>
       </notes>
       <segment>
         <source>Tokens per user and day</source>
@@ -62719,7 +62722,7 @@
     </unit>
     <unit id="agent.settings.tokens-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:624</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:627</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="min" disp="formatCount(TOKENS_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(TOKENS_MAX)"/>.</source>
@@ -62728,7 +62731,7 @@
     </unit>
     <unit id="agent.settings.tokens-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:625</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:628</note>
       </notes>
       <segment>
         <source>What the model reads and writes for one user in a day, counted as the endpoint reports it. The day ends at midnight UTC.</source>
@@ -62737,7 +62740,7 @@
     </unit>
     <unit id="agent.settings.retention">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:626</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:629</note>
       </notes>
       <segment>
         <source>Keep the usage for (days)</source>
@@ -62746,7 +62749,7 @@
     </unit>
     <unit id="agent.settings.retention-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:627</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:630</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="min" disp="formatCount(RETENTION_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(RETENTION_MAX)"/>.</source>
@@ -62755,7 +62758,7 @@
     </unit>
     <unit id="agent.settings.retention-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:628</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:631</note>
       </notes>
       <segment>
         <source>How long each user&apos;s questions and tokens of a day are kept for the usage page. Older days are deleted at night.</source>
@@ -62764,7 +62767,7 @@
     </unit>
     <unit id="agent.settings.signed-in">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:629</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:632</note>
       </notes>
       <segment>
         <source>Every signed-in user</source>
@@ -62773,7 +62776,7 @@
     </unit>
     <unit id="agent.settings.signed-in-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:630</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:633</note>
       </notes>
       <segment>
         <source>Off, only the users and groups you list may use the assistant.</source>
@@ -62782,7 +62785,7 @@
     </unit>
     <unit id="agent.settings.allow">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:631</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:634</note>
       </notes>
       <segment>
         <source>Only these users and groups</source>
@@ -62791,7 +62794,7 @@
     </unit>
     <unit id="agent.settings.allow-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:632</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:635</note>
       </notes>
       <segment>
         <source>A member of a listed group counts as listed.</source>
@@ -62800,7 +62803,7 @@
     </unit>
     <unit id="agent.settings.deny">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:633</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:636</note>
       </notes>
       <segment>
         <source>Users and groups kept out</source>
@@ -62809,7 +62812,7 @@
     </unit>
     <unit id="agent.settings.deny-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:634</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:637</note>
       </notes>
       <segment>
         <source>Kept out even when they are on the other list.</source>
@@ -62818,7 +62821,7 @@
     </unit>
     <unit id="agent.settings.anonymous">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:635</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:638</note>
       </notes>
       <segment>
         <source>Visitors who are not signed in</source>
@@ -62827,7 +62830,7 @@
     </unit>
     <unit id="agent.settings.anonymous-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:636</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:639</note>
       </notes>
       <segment>
         <source>They get help with what is public, such as finding a public repository and setting up a client. They read nothing else, and share the limits under Advanced.</source>
@@ -62836,7 +62839,7 @@
     </unit>
     <unit id="agent.settings.anonymous-unavailable">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:637</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:640</note>
       </notes>
       <segment>
         <source>From the Helm configuration: endpoints.default.auth.anonymous is off, so no visitor reaches Quader without signing in.</source>
@@ -62845,7 +62848,7 @@
     </unit>
     <unit id="agent.settings.anon-turns">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:638</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:641</note>
       </notes>
       <segment>
         <source>Questions per address and hour</source>
@@ -62854,7 +62857,7 @@
     </unit>
     <unit id="agent.settings.anon-turns-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:639</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:642</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="min" disp="formatCount(ANON_TURNS_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(ANON_TURNS_MAX)"/>.</source>
@@ -62863,7 +62866,7 @@
     </unit>
     <unit id="agent.settings.anon-turns-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:640</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:643</note>
       </notes>
       <segment>
         <source>Counted for each client address; a whole network behind one address shares them.</source>
@@ -62872,7 +62875,7 @@
     </unit>
     <unit id="agent.settings.anon-tokens">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:641</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:644</note>
       </notes>
       <segment>
         <source>Tokens per day, all visitors together</source>
@@ -62881,7 +62884,7 @@
     </unit>
     <unit id="agent.settings.anon-tokens-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:642</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:645</note>
       </notes>
       <segment>
         <source>One budget every visitor who is not signed in shares. Once it is spent, visitors wait for midnight UTC; signed-in users keep their own.</source>
@@ -62890,7 +62893,7 @@
     </unit>
     <unit id="agent.settings.anon-at-once">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:643</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:646</note>
       </notes>
       <segment>
         <source>Visitors answered at once</source>
@@ -62899,7 +62902,7 @@
     </unit>
     <unit id="agent.settings.anon-at-once-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:644</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:647</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="min" disp="formatCount(AT_ONCE_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(AT_ONCE_MAX)"/>.</source>
@@ -62908,7 +62911,7 @@
     </unit>
     <unit id="agent.settings.anon-at-once-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:645</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:648</note>
       </notes>
       <segment>
         <source>How many answers to visitors run at the same time on every server together.</source>
@@ -62917,7 +62920,7 @@
     </unit>
     <unit id="agent.settings.deny-heading">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:659</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:662</note>
       </notes>
       <segment>
         <source>Keep users or groups out</source>
@@ -62926,7 +62929,7 @@
     </unit>
     <unit id="agent.settings.deny-heading-count">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:660</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:663</note>
       </notes>
       <segment>
         <source>Kept out (<ph id="0" equiv="count" disp="formatCount(n)"/>)</source>
@@ -62935,7 +62938,7 @@
     </unit>
     <unit id="agent.settings.key.stored">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:667</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:670</note>
       </notes>
       <segment>
         <source>A key is stored. Type a new one to replace it.</source>
@@ -62944,7 +62947,7 @@
     </unit>
     <unit id="agent.settings.key.stored-read">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:668</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:671</note>
       </notes>
       <segment>
         <source>A key is stored.</source>
@@ -62953,79 +62956,16 @@
     </unit>
     <unit id="agent.settings.key.reference">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:670</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:673</note>
       </notes>
       <segment>
         <source>The key is read from a file of the installation. Type one to store it instead.</source>
         <target>Der Schlüssel wird aus einer Datei der Installation gelesen. Geben Sie einen ein, um ihn stattdessen zu speichern.</target>
       </segment>
     </unit>
-    <unit id="agent.test.accepted-one">
-      <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:747</note>
-      </notes>
-      <segment>
-        <source>The endpoint answered and lists one model.</source>
-        <target>Der Endpunkt antwortete und listet ein Modell.</target>
-      </segment>
-    </unit>
-    <unit id="agent.test.accepted">
-      <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:748</note>
-      </notes>
-      <segment>
-        <source>The endpoint answered and lists <ph id="0" equiv="count" disp="formatCount(n)"/> models.</source>
-        <target>Der Endpunkt antwortete und listet <ph id="0" equiv="count" disp="formatCount(n)"/> Modelle.</target>
-      </segment>
-    </unit>
-    <unit id="agent.test.model-missing">
-      <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:750</note>
-      </notes>
-      <segment>
-        <source>The model is not among them.</source>
-        <target>Das Modell ist nicht darunter.</target>
-      </segment>
-    </unit>
-    <unit id="agent.test.refused">
-      <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:753</note>
-      </notes>
-      <segment>
-        <source>The endpoint refused the key.</source>
-        <target>Der Endpunkt hat den Schlüssel abgelehnt.</target>
-      </segment>
-    </unit>
-    <unit id="agent.test.error">
-      <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:755</note>
-      </notes>
-      <segment>
-        <source>The endpoint answered with an error (HTTP <ph id="0" equiv="status" disp="t.httpStatus ?? &apos;&apos;"/>).</source>
-        <target>Der Endpunkt antwortete mit einem Fehler (HTTP <ph id="0" equiv="status" disp="t.httpStatus ?? &apos;&apos;"/>).</target>
-      </segment>
-    </unit>
-    <unit id="agent.test.unreachable">
-      <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:757</note>
-      </notes>
-      <segment>
-        <source>The endpoint could not be reached.</source>
-        <target>Der Endpunkt war nicht erreichbar.</target>
-      </segment>
-    </unit>
-    <unit id="agent.test.not-sent">
-      <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:759</note>
-      </notes>
-      <segment>
-        <source>No request was sent: the endpoint&apos;s address is not one Quader may reach.</source>
-        <target>Es wurde keine Anfrage gesendet: Quader darf die Adresse des Endpunkts nicht erreichen.</target>
-      </segment>
-    </unit>
     <unit id="agent.settings.saved">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:800</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:784</note>
       </notes>
       <segment>
         <source>The assistant&apos;s setting is saved.</source>
@@ -63034,7 +62974,7 @@
     </unit>
     <unit id="agent.problem.endpoint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:829</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:813</note>
       </notes>
       <segment>
         <source>Enter an https:// address, or http:// to the machine itself, without a query.</source>
@@ -63043,7 +62983,7 @@
     </unit>
     <unit id="agent.problem.docs">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:831</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:815</note>
       </notes>
       <segment>
         <source>Enter an https:// address, or http:// to the machine itself, without a query.</source>
@@ -63052,7 +62992,7 @@
     </unit>
     <unit id="agent.problem.turns">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:833</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:817</note>
       </notes>
       <segment>
         <source>Enter a whole number from <ph id="0" equiv="min" disp="formatCount(TURNS_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(TURNS_MAX)"/>.</source>
@@ -63061,7 +63001,7 @@
     </unit>
     <unit id="agent.problem.tokens">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:835</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:819</note>
       </notes>
       <segment>
         <source>Enter a whole number from <ph id="0" equiv="min" disp="formatCount(TOKENS_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(TOKENS_MAX)"/>.</source>
@@ -63070,7 +63010,7 @@
     </unit>
     <unit id="agent.problem.retention">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:837</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:821</note>
       </notes>
       <segment>
         <source>Enter a whole number of days from <ph id="0" equiv="min" disp="formatCount(RETENTION_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(RETENTION_MAX)"/>.</source>
@@ -63079,7 +63019,7 @@
     </unit>
     <unit id="agent.problem.anon-turns">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:839</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:823</note>
       </notes>
       <segment>
         <source>Enter a whole number from <ph id="0" equiv="min" disp="formatCount(ANON_TURNS_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(ANON_TURNS_MAX)"/>.</source>
@@ -63088,7 +63028,7 @@
     </unit>
     <unit id="agent.problem.at-once">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:841</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:825</note>
       </notes>
       <segment>
         <source>Enter a whole number from <ph id="0" equiv="min" disp="formatCount(AT_ONCE_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(AT_ONCE_MAX)"/>.</source>
@@ -92964,6 +92904,807 @@
       <segment>
         <source>Your language&apos;s own</source>
         <target>Wie Ihre Sprache es schreibt</target>
+      </segment>
+    </unit>
+    <unit id="conntest.stage.address">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:13</note>
+      </notes>
+      <segment>
+        <source>Address</source>
+        <target>Adresse</target>
+      </segment>
+    </unit>
+    <unit id="conntest.stage.dns">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:14</note>
+      </notes>
+      <segment>
+        <source>DNS</source>
+        <target>DNS</target>
+      </segment>
+    </unit>
+    <unit id="conntest.stage.tcp">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:15</note>
+      </notes>
+      <segment>
+        <source>TCP</source>
+        <target>TCP</target>
+      </segment>
+    </unit>
+    <unit id="conntest.stage.tls">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:16</note>
+      </notes>
+      <segment>
+        <source>TLS</source>
+        <target>TLS</target>
+      </segment>
+    </unit>
+    <unit id="conntest.stage.http">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:17</note>
+      </notes>
+      <segment>
+        <source>HTTP</source>
+        <target>HTTP</target>
+      </segment>
+    </unit>
+    <unit id="conntest.stage.authentication">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:18</note>
+      </notes>
+      <segment>
+        <source>Authentication</source>
+        <target>Authentifizierung</target>
+      </segment>
+    </unit>
+    <unit id="conntest.stage.models">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:19</note>
+      </notes>
+      <segment>
+        <source>Models</source>
+        <target>Modelle</target>
+      </segment>
+    </unit>
+    <unit id="conntest.stage.tool-call">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:20</note>
+      </notes>
+      <segment>
+        <source>Tool call</source>
+        <target>Werkzeugaufruf</target>
+      </segment>
+    </unit>
+    <unit id="conntest.state.passed">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:24</note>
+      </notes>
+      <segment>
+        <source>Passed</source>
+        <target>Bestanden</target>
+      </segment>
+    </unit>
+    <unit id="conntest.state.failed">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:25</note>
+      </notes>
+      <segment>
+        <source>Failed</source>
+        <target>Fehlgeschlagen</target>
+      </segment>
+    </unit>
+    <unit id="conntest.state.skipped">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:26</note>
+      </notes>
+      <segment>
+        <source>Skipped</source>
+        <target>Übersprungen</target>
+      </segment>
+    </unit>
+    <unit id="conntest.state.not-reached">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:27</note>
+      </notes>
+      <segment>
+        <source>Not reached</source>
+        <target>Nicht erreicht</target>
+      </segment>
+    </unit>
+    <unit id="conntest.reason.egress-denied">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:31</note>
+      </notes>
+      <segment>
+        <source>The address policy of Quader&apos;s outbound connections refuses this address.</source>
+        <target>Die Adressrichtlinie für ausgehende Verbindungen von Quader lehnt diese Adresse ab.</target>
+      </segment>
+    </unit>
+    <unit id="conntest.reason.proxy-unknown">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:32</note>
+      </notes>
+      <segment>
+        <source>The outbound proxy this connection names does not exist.</source>
+        <target>Den ausgehenden Proxy, den diese Verbindung nennt, gibt es nicht.</target>
+      </segment>
+    </unit>
+    <unit id="conntest.reason.client-unavailable">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:33</note>
+      </notes>
+      <segment>
+        <source>Quader could not send the request: its trust store or the outbound proxy&apos;s credential cannot be used on this replica.</source>
+        <target>Quader konnte die Anfrage nicht senden: Der Vertrauensspeicher oder die Zugangsdaten des ausgehenden Proxys sind auf diesem Replikat nicht nutzbar.</target>
+      </segment>
+    </unit>
+    <unit id="conntest.reason.ip-address">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:34</note>
+      </notes>
+      <segment>
+        <source>The address is an IP address: there is no name to resolve.</source>
+        <target>Die Adresse ist eine IP-Adresse: Es gibt keinen Namen aufzulösen.</target>
+      </segment>
+    </unit>
+    <unit id="conntest.reason.name-not-found">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:35</note>
+      </notes>
+      <segment>
+        <source>The name does not exist in DNS.</source>
+        <target>Den Namen gibt es im DNS nicht.</target>
+      </segment>
+    </unit>
+    <unit id="conntest.reason.resolver-timeout">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:36</note>
+      </notes>
+      <segment>
+        <source>The DNS resolver did not answer in time.</source>
+        <target>Der DNS-Resolver hat nicht rechtzeitig geantwortet.</target>
+      </segment>
+    </unit>
+    <unit id="conntest.reason.resolver-failed">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:37</note>
+      </notes>
+      <segment>
+        <source>The DNS lookup failed.</source>
+        <target>Die DNS-Abfrage ist fehlgeschlagen.</target>
+      </segment>
+    </unit>
+    <unit id="conntest.reason.connection-refused">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:38</note>
+      </notes>
+      <segment>
+        <source>The server refused the connection: nothing listens on this port.</source>
+        <target>Der Server hat die Verbindung abgelehnt: An diesem Port lauscht nichts.</target>
+      </segment>
+    </unit>
+    <unit id="conntest.reason.unreachable">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:39</note>
+      </notes>
+      <segment>
+        <source>The network has no route to the server.</source>
+        <target>Das Netz hat keine Route zum Server.</target>
+      </segment>
+    </unit>
+    <unit id="conntest.reason.connect-failed">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:40</note>
+      </notes>
+      <segment>
+        <source>The connection could not be opened.</source>
+        <target>Die Verbindung konnte nicht geöffnet werden.</target>
+      </segment>
+    </unit>
+    <unit id="conntest.reason.proxy-refused">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:41</note>
+      </notes>
+      <segment>
+        <source>The outbound proxy refused to open a tunnel to the server.</source>
+        <target>Der ausgehende Proxy hat es abgelehnt, einen Tunnel zum Server zu öffnen.</target>
+      </segment>
+    </unit>
+    <unit id="conntest.reason.plain-http">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:42</note>
+      </notes>
+      <segment>
+        <source>Plain http: the connection has no TLS.</source>
+        <target>Unverschlüsseltes http: Die Verbindung hat kein TLS.</target>
+      </segment>
+    </unit>
+    <unit id="conntest.reason.unknown-authority">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:43</note>
+      </notes>
+      <segment>
+        <source>The server&apos;s certificate is issued by a CA Quader does not trust.</source>
+        <target>Das Zertifikat des Servers stammt von einer Zertifizierungs&#xAD;stelle, der Quader nicht vertraut.</target>
+      </segment>
+    </unit>
+    <unit id="conntest.reason.expired">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:44</note>
+      </notes>
+      <segment>
+        <source>The server&apos;s certificate has expired.</source>
+        <target>Das Zertifikat des Servers ist abgelaufen.</target>
+      </segment>
+    </unit>
+    <unit id="conntest.reason.name-mismatch">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:45</note>
+      </notes>
+      <segment>
+        <source>The server&apos;s certificate is not issued for this name.</source>
+        <target>Das Zertifikat des Servers ist nicht für diesen Namen ausgestellt.</target>
+      </segment>
+    </unit>
+    <unit id="conntest.reason.certificate-rejected">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:46</note>
+      </notes>
+      <segment>
+        <source>The server refused the client certificate, or asked for one.</source>
+        <target>Der Server hat das Client-Zertifikat abgelehnt oder eines verlangt.</target>
+      </segment>
+    </unit>
+    <unit id="conntest.reason.tls-failed">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:47</note>
+      </notes>
+      <segment>
+        <source>The TLS handshake failed.</source>
+        <target>Der TLS-Handshake ist fehlgeschlagen.</target>
+      </segment>
+    </unit>
+    <unit id="conntest.reason.timeout">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:48</note>
+      </notes>
+      <segment>
+        <source>No answer in time.</source>
+        <target>Keine Antwort in der vorgesehenen Zeit.</target>
+      </segment>
+    </unit>
+    <unit id="conntest.reason.request-failed">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:49</note>
+      </notes>
+      <segment>
+        <source>The request failed.</source>
+        <target>Die Anfrage ist fehlgeschlagen.</target>
+      </segment>
+    </unit>
+    <unit id="conntest.reason.agent-insecure">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:50</note>
+      </notes>
+      <segment>
+        <source>Plain http is allowed only to a loopback address: use https.</source>
+        <target>Unverschlüsseltes http ist nur zu einer Loopback-Adresse erlaubt: Verwenden Sie https.</target>
+      </segment>
+    </unit>
+    <unit id="conntest.reason.server-error">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:51</note>
+      </notes>
+      <segment>
+        <source>The server answered with an error: the API does not answer at this address.</source>
+        <target>Der Server hat mit einem Fehler geantwortet: Unter dieser Adresse antwortet die API nicht.</target>
+      </segment>
+    </unit>
+    <unit id="conntest.reason.not-found">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:52</note>
+      </notes>
+      <segment>
+        <source>There is no models list at this address: it ends before /models.</source>
+        <target>Unter dieser Adresse gibt es keine Liste der Modelle: Sie endet vor /models.</target>
+      </segment>
+    </unit>
+    <unit id="conntest.reason.http-status">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:53</note>
+      </notes>
+      <segment>
+        <source>The endpoint answered with an error.</source>
+        <target>Der Endpunkt hat mit einem Fehler geantwortet.</target>
+      </segment>
+    </unit>
+    <unit id="conntest.reason.key-required">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:54</note>
+      </notes>
+      <segment>
+        <source>The endpoint wants a key, and none is given.</source>
+        <target>Der Endpunkt verlangt einen Schlüssel, und es ist keiner angegeben.</target>
+      </segment>
+    </unit>
+    <unit id="conntest.reason.key-refused">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:55</note>
+      </notes>
+      <segment>
+        <source>The endpoint refused the key.</source>
+        <target>Der Endpunkt hat den Schlüssel abgelehnt.</target>
+      </segment>
+    </unit>
+    <unit id="conntest.reason.model-not-listed">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:56</note>
+      </notes>
+      <segment>
+        <source>The endpoint does not list the chosen model.</source>
+        <target>Der Endpunkt führt das gewählte Modell nicht.</target>
+      </segment>
+    </unit>
+    <unit id="conntest.reason.no-model">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:57</note>
+      </notes>
+      <segment>
+        <source>No model is chosen.</source>
+        <target>Es ist kein Modell gewählt.</target>
+      </segment>
+    </unit>
+    <unit id="conntest.reason.no-tool-call">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:58</note>
+      </notes>
+      <segment>
+        <source>The model answered without calling the tool: tool calling may be off for this model or server.</source>
+        <target>Das Modell hat geantwortet, ohne das Werkzeug aufzurufen: Werkzeugaufrufe sind für dieses Modell oder auf diesem Server vielleicht abgeschaltet.</target>
+      </segment>
+    </unit>
+    <unit id="conntest.reason.other-tool">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:59</note>
+      </notes>
+      <segment>
+        <source>The model called another tool than the one offered.</source>
+        <target>Das Modell hat ein anderes Werkzeug aufgerufen als das angebotene.</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.url">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:63</note>
+      </notes>
+      <segment>
+        <source>Address</source>
+        <target>Adresse</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.scheme">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:64</note>
+      </notes>
+      <segment>
+        <source>Scheme</source>
+        <target>Schema</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.allowed">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:65</note>
+      </notes>
+      <segment>
+        <source>Allowed by the address policy</source>
+        <target>Von der Adressrichtlinie erlaubt</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.refused">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:66</note>
+      </notes>
+      <segment>
+        <source>Refused by the address policy</source>
+        <target>Von der Adressrichtlinie abgelehnt</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.policy">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:67</note>
+      </notes>
+      <segment>
+        <source>Address policy</source>
+        <target>Adressrichtlinie</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.proxy">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:68</note>
+      </notes>
+      <segment>
+        <source>Outbound proxy</source>
+        <target>Ausgehender Proxy</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.proxy-name">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:69</note>
+      </notes>
+      <segment>
+        <source>Name of the proxy</source>
+        <target>Name des Proxys</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.name">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:70</note>
+      </notes>
+      <segment>
+        <source>Name</source>
+        <target>Name</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.addresses">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:71</note>
+      </notes>
+      <segment>
+        <source>Addresses</source>
+        <target>Adressen</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.resolved-by-proxy">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:72</note>
+      </notes>
+      <segment>
+        <source>Resolved by the proxy</source>
+        <target>Vom Proxy aufgelöst</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.address">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:73</note>
+      </notes>
+      <segment>
+        <source>Answered at</source>
+        <target>Geantwortet unter</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.failed-first">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:74</note>
+      </notes>
+      <segment>
+        <source>Failed before</source>
+        <target>Vorher fehlgeschlagen</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.proxy-connect">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:75</note>
+      </notes>
+      <segment>
+        <source>The proxy&apos;s answer to CONNECT</source>
+        <target>Antwort des Proxys auf CONNECT</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.version">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:76</note>
+      </notes>
+      <segment>
+        <source>Version</source>
+        <target>Version</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.alpn">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:77</note>
+      </notes>
+      <segment>
+        <source>Application protocol</source>
+        <target>Anwendungsprotokoll</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.names">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:78</note>
+      </notes>
+      <segment>
+        <source>Names of the certificate</source>
+        <target>Namen des Zertifikats</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.issuer">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:79</note>
+      </notes>
+      <segment>
+        <source>Issued by</source>
+        <target>Ausgestellt von</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.not-after">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:80</note>
+      </notes>
+      <segment>
+        <source>Valid until</source>
+        <target>Gültig bis</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.verified-by">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:81</note>
+      </notes>
+      <segment>
+        <source>Verified by</source>
+        <target>Geprüft mit</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.trust-store">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:82</note>
+      </notes>
+      <segment>
+        <source>Trust store</source>
+        <target>Vertrauensspeicher</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.client-certificate">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:83</note>
+      </notes>
+      <segment>
+        <source>Client certificate</source>
+        <target>Client-Zertifikat</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.request">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:84</note>
+      </notes>
+      <segment>
+        <source>Request</source>
+        <target>Anfrage</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.status">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:85</note>
+      </notes>
+      <segment>
+        <source>Status</source>
+        <target>Status</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.protocol">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:86</note>
+      </notes>
+      <segment>
+        <source>Protocol</source>
+        <target>Protokoll</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.server">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:87</note>
+      </notes>
+      <segment>
+        <source>Server</source>
+        <target>Server</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.key-required">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:88</note>
+      </notes>
+      <segment>
+        <source>Wants a key</source>
+        <target>Verlangt einen Schlüssel</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.without-key">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:89</note>
+      </notes>
+      <segment>
+        <source>Without the key</source>
+        <target>Ohne den Schlüssel</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.with-key">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:90</note>
+      </notes>
+      <segment>
+        <source>With the key</source>
+        <target>Mit dem Schlüssel</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.count">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:91</note>
+      </notes>
+      <segment>
+        <source>Models listed</source>
+        <target>Geführte Modelle</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.models">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:92</note>
+      </notes>
+      <segment>
+        <source>Models</source>
+        <target>Modelle</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.model">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:93</note>
+      </notes>
+      <segment>
+        <source>Chosen model</source>
+        <target>Gewähltes Modell</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.listed">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:94</note>
+      </notes>
+      <segment>
+        <source>Among them</source>
+        <target>Darunter</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.tool">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:95</note>
+      </notes>
+      <segment>
+        <source>Tool offered</source>
+        <target>Angebotenes Werkzeug</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.called">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:96</note>
+      </notes>
+      <segment>
+        <source>Tool called</source>
+        <target>Aufgerufenes Werkzeug</target>
+      </segment>
+    </unit>
+    <unit id="conntest.value.none">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:100</note>
+      </notes>
+      <segment>
+        <source>None</source>
+        <target>Keiner</target>
+      </segment>
+    </unit>
+    <unit id="conntest.value.system">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:101</note>
+      </notes>
+      <segment>
+        <source>System roots</source>
+        <target>Systemzertifikate</target>
+      </segment>
+    </unit>
+    <unit id="conntest.value.yes">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:102</note>
+      </notes>
+      <segment>
+        <source>Yes</source>
+        <target>Ja</target>
+      </segment>
+    </unit>
+    <unit id="conntest.value.no">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:103</note>
+      </notes>
+      <segment>
+        <source>No</source>
+        <target>Nein</target>
+      </segment>
+    </unit>
+    <unit id="conntest.value.not-asked">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:104</note>
+      </notes>
+      <segment>
+        <source>Not asked for by the server</source>
+        <target>Vom Server nicht verlangt</target>
+      </segment>
+    </unit>
+    <unit id="conntest.exchange.request">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:109</note>
+      </notes>
+      <segment>
+        <source>Request</source>
+        <target>Anfrage</target>
+      </segment>
+    </unit>
+    <unit id="conntest.reason">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:116</note>
+      </notes>
+      <segment>
+        <source>Reason</source>
+        <target>Grund</target>
+      </segment>
+    </unit>
+    <unit id="conntest.exchange.body-cut">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:117</note>
+      </notes>
+      <segment>
+        <source>The answer goes on beyond its first KiB.</source>
+        <target>Die Antwort geht über ihr erstes KiB hinaus.</target>
+      </segment>
+    </unit>
+    <unit id="conntest.reason.other">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:133</note>
+      </notes>
+      <segment>
+        <source>The stage failed.</source>
+        <target>Die Stufe ist fehlgeschlagen.</target>
+      </segment>
+    </unit>
+    <unit id="conntest.heading.running">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:167</note>
+      </notes>
+      <segment>
+        <source>Testing the connection: stage <ph id="0" equiv="at" disp="at"/> of <ph id="1" equiv="total" disp="total"/></source>
+        <target>Die Verbindung wird getestet: Stufe <ph id="0" equiv="at" disp="at"/> von <ph id="1" equiv="total" disp="total"/></target>
+      </segment>
+    </unit>
+    <unit id="conntest.heading.failed">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:172</note>
+      </notes>
+      <segment>
+        <source>Failed at stage <ph id="0" equiv="at" disp="failed + 1"/> of <ph id="1" equiv="total" disp="total"/>: <ph id="2" equiv="stage" disp="stageTitle(stage.name)"/></source>
+        <target>Fehlgeschlagen in Stufe <ph id="0" equiv="at" disp="failed + 1"/> von <ph id="1" equiv="total" disp="total"/>: <ph id="2" equiv="stage" disp="stageTitle(stage.name)"/></target>
+      </segment>
+    </unit>
+    <unit id="conntest.heading.passed">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:173</note>
+      </notes>
+      <segment>
+        <source>The connection works: <ph id="0" equiv="total" disp="total"/> stages passed</source>
+        <target>Die Verbindung funktioniert: <ph id="0" equiv="total" disp="total"/> Stufen bestanden</target>
+      </segment>
+    </unit>
+    <unit id="conntest.running">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test.ts:258</note>
+      </notes>
+      <segment>
+        <source>Testing the connection.</source>
+        <target>Die Verbindung wird getestet.</target>
+      </segment>
+    </unit>
+    <unit id="conntest.running-stage">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test.ts:259</note>
+      </notes>
+      <segment>
+        <source>Testing <ph id="0" equiv="stage" disp="stageTitle(next)"/>.</source>
+        <target><ph id="0" equiv="stage" disp="stageTitle(next)"/> wird getestet.</target>
       </segment>
     </unit>
     <unit id="table.loading">

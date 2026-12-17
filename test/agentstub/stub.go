@@ -50,6 +50,7 @@ type Stub struct {
 	auths   []string
 	models  []string
 	listing int
+	key     string
 }
 
 // New starts a stub on a loopback port and stops it at the test's end.
@@ -62,6 +63,20 @@ func New(t interface{ Cleanup(func()) }) *Stub {
 
 // URL is the endpoint's base URL, as the setting takes it.
 func (s *Stub) URL() string { return s.srv.URL + "/v1" }
+
+// RequireKey makes the stub answer 401 to every request without Authorization: Bearer key; "" takes every request again.
+func (s *Stub) RequireKey(key string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.key = key
+}
+
+// Models sets the names the models list holds.
+func (s *Stub) Models(names ...string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.models = append([]string(nil), names...)
+}
 
 // Script sets the replies of the next calls, in order; a call after the last one answers Repeat, or a plain text.
 func (s *Stub) Script(replies ...Reply) {
@@ -114,7 +129,14 @@ func (s *Stub) Received(needle string) bool {
 func (s *Stub) serve(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	s.auths = append(s.auths, r.Header.Get("Authorization"))
+	key := s.key
 	s.mu.Unlock()
+	if key != "" && r.Header.Get("Authorization") != "Bearer "+key {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = io.WriteString(w, `{"error":{"message":"invalid key","type":"auth"}}`)
+		return
+	}
 	switch {
 	case r.Method == http.MethodGet && r.URL.Path == "/v1/models":
 		s.mu.Lock()
@@ -157,7 +179,10 @@ func (s *Stub) listModels(w http.ResponseWriter) {
 		Object string  `json:"object"`
 		Data   []model `json:"data"`
 	}{Object: "list"}
-	for _, m := range s.models {
+	s.mu.Lock()
+	names := append([]string(nil), s.models...)
+	s.mu.Unlock()
+	for _, m := range names {
 		out.Data = append(out.Data, model{ID: m, Object: "model", Created: 1, OwnedBy: "stub"})
 	}
 	w.Header().Set("Content-Type", "application/json")

@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, resource, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, resource, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { AgentAccessEntry, AgentEndpointTestResult, AgentSettings as AgentSettingsOf, AgentSettingsApi } from '../../api/agent-settings-api';
+import { AgentAccessEntry, AgentSettings as AgentSettingsOf, AgentSettingsApi } from '../../api/agent-settings-api';
+import { ConnectionTestRun, NO_RUN, finishedRun } from '../../api/connection-test';
 import { ApiError } from '../../api/problem';
 import { AgentStatus } from '../../core/agent-status';
 import { Notifier } from '../../core/notifier';
@@ -13,6 +14,7 @@ import { asApiError, failureOf, valueOf } from '../../shared/paged-resource';
 import { HasUnsavedChanges } from '../../shared/unsaved-guard';
 import { Busy } from '../../shared/ui/busy';
 import { Checkbox } from '../../shared/ui/checkbox';
+import { ConnectionTest } from '../../shared/ui/connection-test';
 import { Disclosure } from '../../shared/ui/disclosure';
 import { Loading } from '../../shared/ui/loading';
 import { PageHeader } from '../../shared/ui/page-header';
@@ -77,7 +79,7 @@ function whole(text: string): number | null {
 @Component({
   selector: 'quader-agent-settings',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AgentMark, Busy, Checkbox, Disclosure, ErrorNotice, ErrorSummary, Loading, PageHeader, PrincipalField, RouterLink, TextField],
+  imports: [AgentMark, Busy, Checkbox, ConnectionTest, Disclosure, ErrorNotice, ErrorSummary, Loading, PageHeader, PrincipalField, RouterLink, TextField],
   template: `
     <quader-page-header [heading]="heading" />
     @if (loadFailure(); as f) {
@@ -178,11 +180,14 @@ function whole(text: string): number | null {
             @if (testFailure(); as f) {
               <quader-error-notice [error]="f" />
             }
-            @if (tested(); as t) {
-              <p class="test-result" role="status" data-testid="agent-test-result" [class]="'tone-' + tone(t)">
-                <span class="material-icons inline" aria-hidden="true">{{ tone(t) === 'ok' ? 'check_circle' : tone(t) === 'warn' ? 'warning' : 'error' }}</span>
-                <span>{{ verdictText(t) }}</span>
-              </p>
+            @if (testing() || testRun().stages.length > 0) {
+              <quader-connection-test
+                class="test-result"
+                data-testid="agent-test-result"
+                [run]="testRun()"
+                [running]="testing()"
+                [at]="testedAt()"
+              />
             }
           }
 
@@ -390,24 +395,17 @@ function whole(text: string): number | null {
       gap: var(--quader-space-2);
       margin-block-end: var(--quader-space-3);
     }
-    .warn-line,
-    .test-result {
+    .warn-line {
       display: flex;
       align-items: flex-start;
       gap: var(--quader-space-1);
       margin: 0 0 var(--quader-space-2);
     }
+    .test-result {
+      margin: 0 0 var(--quader-space-4);
+    }
     .test-line {
       margin-block: var(--quader-space-2) var(--quader-space-3);
-    }
-    .tone-ok .material-icons {
-      color: var(--quader-status-ok);
-    }
-    .tone-warn .material-icons {
-      color: var(--quader-status-warn);
-    }
-    .tone-error .material-icons {
-      color: var(--quader-status-bad);
     }
     .agent-advanced {
       margin-block-start: var(--quader-space-4);
@@ -487,12 +485,17 @@ export class AgentSettingsPage implements HasUnsavedChanges {
   protected readonly busy = signal(false);
   protected readonly tried = signal(false);
   protected readonly testing = signal(false);
-  protected readonly tested = signal<AgentEndpointTestResult | null>(null);
+  /** The endpoint test as it runs (R-UI-288): its stages arrive one by one. */
+  protected readonly testRun = signal<ConnectionTestRun>(NO_RUN);
+  protected readonly testedAt = signal(new Date());
+  private testAbort: AbortController | null = null;
   protected readonly testFailure = signal<ApiError | null>(null);
   protected readonly advancedOpen = signal(false);
   protected readonly saveFailure = signal<ApiError | null>(null);
 
   constructor() {
+    // A test still running when the page is left is cancelled: its stream ends with the request.
+    inject(DestroyRef).onDestroy(() => this.testAbort?.abort());
     effect(() => {
       const l = valueOf(this.load);
       if (!l) return;
@@ -733,33 +736,6 @@ export class AgentSettingsPage implements HasUnsavedChanges {
     this.draft.update((d) => ({ ...d, ...change }));
   }
 
-  protected tone(t: AgentEndpointTestResult): 'ok' | 'warn' | 'error' {
-    if (t.verdict !== 'accepted') return 'error';
-    return this.draft().model.trim() === '' || t.modelListed ? 'ok' : 'warn';
-  }
-
-  protected verdictText(t: AgentEndpointTestResult): string {
-    const n = t.models.length;
-    switch (t.verdict) {
-      case 'accepted': {
-        const listed =
-          n === 1
-            ? $localize`:@@agent.test.accepted-one:The endpoint answered and lists one model.`
-            : $localize`:@@agent.test.accepted:The endpoint answered and lists ${formatCount(n)}:count:\u00a0models.`;
-        const missing = this.draft().model.trim() !== '' && !t.modelListed;
-        return missing ? `${listed} ${$localize`:@@agent.test.model-missing:The model is not among them.`}` : listed;
-      }
-      case 'refused':
-        return $localize`:@@agent.test.refused:The endpoint refused the key.`;
-      case 'upstream_error':
-        return $localize`:@@agent.test.error:The endpoint answered with an error (HTTP ${t.httpStatus ?? ''}:status:).`;
-      case 'unreachable':
-        return $localize`:@@agent.test.unreachable:The endpoint could not be reached.`;
-      case 'not_sent':
-        return $localize`:@@agent.test.not-sent:No request was sent: the endpoint's address is not one Quader may reach.`;
-    }
-  }
-
   hasUnsavedChanges(): boolean {
     const b = this.base();
     return this.canWrite() && !this.busy() && b !== null && !sameDraft(b, this.draft());
@@ -769,14 +745,22 @@ export class AgentSettingsPage implements HasUnsavedChanges {
     const b = this.base();
     if (b === null || this.testing()) return;
     this.testing.set(true);
-    this.tested.set(null);
+    this.testRun.set(NO_RUN);
     this.testFailure.set(null);
+    const abort = new AbortController();
+    this.testAbort = abort;
     try {
-      this.tested.set(await this.api.test(testOf(b, this.draft())));
+      const result = await this.api.test(testOf(b, this.draft()), (run) => this.testRun.set(run), abort.signal);
+      this.testRun.set(finishedRun(result));
+      this.testedAt.set(new Date());
     } catch (e) {
-      this.testFailure.set(asApiError(e));
+      if (!abort.signal.aborted) {
+        this.testRun.set(NO_RUN);
+        this.testFailure.set(asApiError(e));
+      }
     } finally {
       this.testing.set(false);
+      this.testAbort = null;
     }
   }
 

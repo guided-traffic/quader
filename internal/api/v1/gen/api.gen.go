@@ -34,33 +34,6 @@ func (e AgentAccessEntryKind) Valid() bool {
 	}
 }
 
-// Defines values for AgentEndpointTestResultVerdict.
-const (
-	AgentEndpointTestResultVerdictAccepted      AgentEndpointTestResultVerdict = "accepted"
-	AgentEndpointTestResultVerdictNotSent       AgentEndpointTestResultVerdict = "not_sent"
-	AgentEndpointTestResultVerdictRefused       AgentEndpointTestResultVerdict = "refused"
-	AgentEndpointTestResultVerdictUnreachable   AgentEndpointTestResultVerdict = "unreachable"
-	AgentEndpointTestResultVerdictUpstreamError AgentEndpointTestResultVerdict = "upstream_error"
-)
-
-// Valid indicates whether the value is a known member of the AgentEndpointTestResultVerdict enum.
-func (e AgentEndpointTestResultVerdict) Valid() bool {
-	switch e {
-	case AgentEndpointTestResultVerdictAccepted:
-		return true
-	case AgentEndpointTestResultVerdictNotSent:
-		return true
-	case AgentEndpointTestResultVerdictRefused:
-		return true
-	case AgentEndpointTestResultVerdictUnreachable:
-		return true
-	case AgentEndpointTestResultVerdictUpstreamError:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for AgentMessageRole.
 const (
 	AgentMessageRoleAssistant AgentMessageRole = "assistant"
@@ -2293,6 +2266,30 @@ func (e ConnectedAccountKind) Valid() bool {
 	case ConnectedAccountKindGitlab:
 		return true
 	case ConnectedAccountKindLessThannil:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectionTestStageState.
+const (
+	ConnectionTestStageStateFailed     ConnectionTestStageState = "failed"
+	ConnectionTestStageStateNotReached ConnectionTestStageState = "not_reached"
+	ConnectionTestStageStatePassed     ConnectionTestStageState = "passed"
+	ConnectionTestStageStateSkipped    ConnectionTestStageState = "skipped"
+)
+
+// Valid indicates whether the value is a known member of the ConnectionTestStageState enum.
+func (e ConnectionTestStageState) Valid() bool {
+	switch e {
+	case ConnectionTestStageStateFailed:
+		return true
+	case ConnectionTestStageStateNotReached:
+		return true
+	case ConnectionTestStageStatePassed:
+		return true
+	case ConnectionTestStageStateSkipped:
 		return true
 	default:
 		return false
@@ -14004,34 +14001,9 @@ type AgentEndpointTestRequest struct {
 	ApiKey      *SecretField `json:"apiKey,omitempty"`
 	EndpointUrl string       `json:"endpointUrl"`
 
-	// Model The model whose presence in the list `modelListed` reports.
+	// Model The model the stages **models** and **tool_call** ask for; without one the tool call is skipped.
 	Model *string `json:"model,omitempty"`
 }
-
-// AgentEndpointTestResult defines model for AgentEndpointTestResult.
-type AgentEndpointTestResult struct {
-	DurationMs int64 `json:"durationMs"`
-
-	// Error Why no answer came; never the key.
-	Error      *string `json:"error"`
-	HttpStatus *int    `json:"httpStatus"`
-
-	// ModelListed The `model` of the request is among them.
-	ModelListed bool `json:"modelListed"`
-
-	// Models The model names the endpoint listed, at most 200, in its order.
-	Models []string `json:"models"`
-
-	// Verdict `accepted`: the endpoint listed its models. `refused`: it answered `401` or `403`, the key is wrong or missing.
-	// `upstream_error`: another status. `unreachable`: no answer came (`error` says why). `not_sent`: the egress address policy
-	// refuses the endpoint's address.
-	Verdict AgentEndpointTestResultVerdict `json:"verdict"`
-}
-
-// AgentEndpointTestResultVerdict `accepted`: the endpoint listed its models. `refused`: it answered `401` or `403`, the key is wrong or missing.
-// `upstream_error`: another status. `unreachable`: no answer came (`error` says why). `not_sent`: the egress address policy
-// refuses the endpoint's address.
-type AgentEndpointTestResultVerdict string
 
 // AgentLimits The budgets of each user per UTC day, the retention of the usage (R-AGENT-009) and the limits of anonymous callers (R-AGENT-002).
 type AgentLimits struct {
@@ -18037,6 +18009,63 @@ type ConnectedAccountPaste struct {
 
 	// Token The token, with read scopes; checked once at the provider, sealed for this sign-in and never shown again.
 	Token *string `json:"token,omitempty"`
+}
+
+// ConnectionTestExchange A failed stage's last request and its answer: the method, the URL without the values of its query, the status (`null` when no
+// answer came), the answer's head with the value of a credential or session header replaced by `[redacted]`, and the first KiB of
+// its body as text (`bodyCut` when there was more).
+type ConnectionTestExchange struct {
+	Body    string               `json:"body"`
+	BodyCut bool                 `json:"bodyCut"`
+	Header  []ConnectionTestFact `json:"header"`
+	Method  string               `json:"method"`
+	Status  *int                 `json:"status"`
+	Url     string               `json:"url"`
+}
+
+// ConnectionTestFact defines model for ConnectionTestFact.
+type ConnectionTestFact struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
+}
+
+// ConnectionTestResult A connection test in stages (R-UI-288): every stage in order, the connection's (`address`, `dns`, `tcp`, `tls`) first, then
+// the protocol's. `passed` when no stage failed and none was left unreached.
+type ConnectionTestResult struct {
+	DurationMs int64                 `json:"durationMs"`
+	Passed     bool                  `json:"passed"`
+	Stages     []ConnectionTestStage `json:"stages"`
+}
+
+// ConnectionTestStage One stage of a connection test. `facts` are what it learned, each a name and a value that is data (an address, a version, a
+// name, a number, a date) or one of the words `none`, `system`, `yes`, `no`, `not_asked`. A failed or skipped stage says why in
+// `reason`, a code, and `detail`, the server's English sentence; a failed one carries its last request and answer in
+// `exchange`. No value holds a key, a password, a token, a credential header's value or a query value.
+type ConnectionTestStage struct {
+	Detail     *string                 `json:"detail"`
+	DurationMs int64                   `json:"durationMs"`
+	Exchange   *ConnectionTestExchange `json:"exchange"`
+	Facts      []ConnectionTestFact    `json:"facts"`
+
+	// Name `address`, `dns`, `tcp`, `tls`, then the protocol's: the language model's `http`, `authentication`, `models`, `tool_call`.
+	Name string `json:"name"`
+
+	// Reason Of a failed or skipped stage. The connection's: `egress_denied`, `proxy_unknown`, `client_unavailable`, `ip_address`,
+	// `name_not_found`, `resolver_timeout`, `resolver_failed`, `connection_refused`, `unreachable`, `connect_failed`,
+	// `proxy_refused`, `plain_http`, `certificate_unknown_authority`, `certificate_expired`, `certificate_name_mismatch`,
+	// `certificate_rejected`, `tls_failed`, `timeout`, `request_failed`. The language model's: `agent_endpoint_insecure`,
+	// `server_error`, `not_found`, `http_status`, `key_required`, `key_refused`, `model_not_listed`, `no_model`, `no_tool_call`,
+	// `other_tool`.
+	Reason *string                  `json:"reason"`
+	State  ConnectionTestStageState `json:"state"`
+}
+
+// ConnectionTestStageState defines model for ConnectionTestStage.State.
+type ConnectionTestStageState string
+
+// ConnectionTestStart The first event of a connection test's stream (R-UI-288): the names of every stage it shows, in order.
+type ConnectionTestStart struct {
+	Stages []string `json:"stages"`
 }
 
 // ContentCopyInput A copy or a move of a path (R-STOR-019).
@@ -38941,7 +38970,7 @@ type ServerInterface interface {
 	// UpdateAgentSettings Change the assistant's model endpoint
 	// (PATCH /api/v1/settings/agent)
 	UpdateAgentSettings(w http.ResponseWriter, r *http.Request, params UpdateAgentSettingsParams)
-	// TestAgentEndpoint Test a model endpoint before it is saved
+	// TestAgentEndpoint Test a model endpoint before it is saved, stage by stage
 	// (POST /api/v1/settings/agent/test)
 	TestAgentEndpoint(w http.ResponseWriter, r *http.Request)
 	// GetAuthSettings Read the runtime authentication settings

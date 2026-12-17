@@ -9,13 +9,10 @@ import (
 	"net/url"
 	"strings"
 	"sync/atomic"
-	"time"
 
-	"github.com/openai/openai-go/v4"
 	"github.com/openai/openai-go/v4/option"
 
 	"github.com/guided-traffic/quader/internal/observability"
-	"github.com/guided-traffic/quader/internal/outbound"
 )
 
 // The model endpoint is reached with Quader's outbound client of the purpose agent_model (R-AGENT-001): the address policy, the trust
@@ -73,70 +70,6 @@ func requestOptions(d endpointDoer, endpoint string) ([]option.RequestOption, er
 	}
 	d.origin = u
 	return []option.RequestOption{option.WithBaseURL(endpoint), option.WithHTTPClient(d), option.WithMaxRetries(0)}, nil
-}
-
-// EndpointTest is the outcome of one request that lists the endpoint's models (R-AGENT-001): what it concluded, the status, the
-// model names (at most 200), whether the model given is among them, and the time. Error says why a request was not answered, never
-// with the key.
-type EndpointTest struct {
-	Verdict     string
-	HTTPStatus  int
-	Models      []string
-	ModelListed bool
-	Duration    time.Duration
-	Error       string
-}
-
-// The verdicts of an endpoint test.
-const (
-	VerdictAccepted      = "accepted"
-	VerdictRefused       = "refused"
-	VerdictUpstreamError = "upstream_error"
-	VerdictUnreachable   = "unreachable"
-	VerdictNotSent       = "not_sent"
-)
-
-const maxListedModels = 200
-
-// TestEndpoint lists the models of an endpoint that may not be saved yet, with base (the agent_model client) and the key.
-func TestEndpoint(ctx context.Context, base *http.Client, endpoint, model string, key observability.Secret) EndpointTest {
-	opts, err := requestOptions(endpointDoer{base: base, key: key}, endpoint)
-	if err != nil {
-		return EndpointTest{Verdict: VerdictNotSent, Error: "the endpoint cannot be called from this replica"}
-	}
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
-	defer cancel()
-	start := time.Now()
-	svc := openai.NewModelService(opts...)
-	page, err := svc.List(ctx)
-	out := EndpointTest{Duration: time.Since(start)}
-	var apiErr *openai.Error
-	switch {
-	case err == nil:
-		out.Verdict, out.HTTPStatus = VerdictAccepted, http.StatusOK
-		for _, m := range page.Data {
-			if m.ID == model {
-				out.ModelListed = true
-			}
-			if len(out.Models) < maxListedModels {
-				out.Models = append(out.Models, m.ID)
-			}
-		}
-	case errors.As(err, &apiErr):
-		out.HTTPStatus = apiErr.StatusCode
-		out.Verdict = VerdictUpstreamError
-		if apiErr.StatusCode == http.StatusUnauthorized || apiErr.StatusCode == http.StatusForbidden {
-			out.Verdict = VerdictRefused
-		}
-	case errors.Is(err, outbound.ErrEgressDenied):
-		out.Verdict, out.Error = VerdictNotSent, "the egress address policy refuses the endpoint's address"
-	default:
-		out.Verdict, out.Error = VerdictUnreachable, reason(err)
-	}
-	if out.Models == nil {
-		out.Models = []string{}
-	}
-	return out
 }
 
 // reason is a request's failure without its URL, which the library's errors repeat.

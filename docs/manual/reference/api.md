@@ -1182,7 +1182,7 @@ The assistant - its model endpoint, whether it is on, and a turn of a conversati
 |---|---|---|
 | Read the assistant's model endpoint | `GET` `/api/v1/settings/agent` | `settings:read` |
 | Change the assistant's model endpoint | `PATCH` `/api/v1/settings/agent` | `settings:write` |
-| Test a model endpoint before it is saved | `POST` `/api/v1/settings/agent/test` | `settings:write` |
+| Test a model endpoint before it is saved, stage by stage | `POST` `/api/v1/settings/agent/test` | `settings:write` |
 | Whether the assistant is on for the caller | `GET` `/api/v1/agent` | Anyone |
 | Take a turn of the assistant | `POST` `/api/v1/agent/turns` | Anyone |
 | Read what each caller used of the assistant | `GET` `/api/v1/agent/usage` | `usage:read` |

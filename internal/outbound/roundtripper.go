@@ -6,11 +6,13 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/netip"
 	"strconv"
 	"sync"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/hopmark"
+	"github.com/guided-traffic/quader/internal/tlsfiles"
 )
 
 // roundTripper wraps the transport of one client with the User-Agent, trace
@@ -25,6 +27,11 @@ type roundTripper struct {
 	// a client without a certificate to withhold (Q-REPO-594).
 	bare http.RoundTripper
 	cert *certChoice
+	// What a connection test reads of the client (conntest.go).
+	again    func() *http.Client
+	check    func(netip.Addr) error // nil: the purpose's dialer applies no address policy
+	trust    *tlsfiles.Reloader
+	withCert bool
 }
 
 // CloseIdleConnections lets http.Client.CloseIdleConnections reach the pools.
@@ -75,11 +82,18 @@ func (rt *roundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
 		out = out.WithContext(sctx)
 		rt.f.tracer.Inject(sctx, out.Header)
 	}
+	pr := probeFrom(ctx)
+	if pr != nil {
+		pr.sent(req, rt.f.scrub.RequestURL(req))
+	}
 	resp, err := base.RoundTrip(out)
 	rec := &record{rt: rt, req: req, start: start, endSpan: endSpan, call: callFrom(ctx)}
 	if err != nil {
 		rec.finish(0, 0, err)
 		return nil, err
+	}
+	if pr != nil {
+		pr.answered(resp)
 	}
 	resp.Body = &trackedBody{ReadCloser: resp.Body, rec: rec, status: resp.StatusCode}
 	return resp, nil

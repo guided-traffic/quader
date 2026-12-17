@@ -14,6 +14,7 @@ import (
 	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/observability"
+	"github.com/guided-traffic/quader/internal/outbound"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -241,7 +242,8 @@ func (s *Server) agentRevision(r *http.Request, st *agent.Store) (int64, error) 
 	return cur.Revision, nil
 }
 
-// TestAgentEndpoint implements POST /api/v1/settings/agent/test.
+// TestAgentEndpoint implements POST /api/v1/settings/agent/test: the refusals of the request answer before the stream, then the test's
+// stages as they are decided (R-AGENT-001, R-UI-288).
 func (s *Server) TestAgentEndpoint(w http.ResponseWriter, r *http.Request) {
 	st, err := s.agentStore()
 	var in gen.AgentEndpointTestRequest
@@ -263,22 +265,18 @@ func (s *Server) TestAgentEndpoint(w http.ResponseWriter, r *http.Request) {
 	if in.Model != nil {
 		model = *in.Model
 	}
-	res := agent.TestEndpoint(r.Context(), s.o.Agent.Client, in.EndpointUrl, model, key)
-	out := gen.AgentEndpointTestResult{
-		Verdict: gen.AgentEndpointTestResultVerdict(res.Verdict), Models: res.Models, ModelListed: res.ModelListed,
-		DurationMs: res.Duration.Milliseconds(),
-	}
-	if res.HTTPStatus != 0 {
-		out.HttpStatus = &res.HTTPStatus
-	}
-	if res.Error != "" {
-		out.Error = &res.Error
-	}
-	writeJSON(w, r, http.StatusOK, out)
+	streamConnectionTest(w, r, func(ctx context.Context, progress outbound.Progress) outbound.TestResult {
+		return agent.TestEndpoint(ctx, s.o.Agent.Client, in.EndpointUrl, model, key, progress)
+	})
 }
 
+// agentTestKey is the key the test sends. An endpoint the setting's rule refuses (plain http to another host) is tested without one:
+// its stage Address fails with agent_endpoint_insecure, and nothing is sent.
 func (s *Server) agentTestKey(ctx context.Context, st *agent.Store, in gen.AgentEndpointTestRequest) (observability.Secret, error) {
 	endpoint, err := agent.CheckEndpoint("/endpointUrl", in.EndpointUrl)
+	if e, ok := errs.As(err); ok && e.Code == errs.CodeAgentEndpointInsecure {
+		return "", nil
+	}
 	if err != nil {
 		return "", err
 	}
@@ -388,7 +386,7 @@ func (s *Server) CreateAgentTurn(w http.ResponseWriter, r *http.Request) {
 		httpserver.Problem(w, r, err)
 		return
 	}
-	sink := &agentSink{SSE: agent.NewSSE(w), r: r}
+	sink := &agentSink{SSE: httpserver.NewSSE(w), r: r}
 	turn := agent.Turn{
 		Principal: who.ID, Anonymous: who.Anonymous, Messages: body.Messages, View: body.View, Reader: agentReader{h: s.router, turn: r},
 	}
@@ -398,7 +396,7 @@ func (s *Server) CreateAgentTurn(w http.ResponseWriter, r *http.Request) {
 // agentSink writes an error event as the problem document the request would have answered, and logs the cause of an internal one
 // as the request's problem would.
 type agentSink struct {
-	*agent.SSE
+	*httpserver.SSE
 	r *http.Request
 }
 
