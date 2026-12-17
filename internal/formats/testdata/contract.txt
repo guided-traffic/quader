@@ -1232,6 +1232,8 @@ catalog.Facts: field PriorityMembers bool
 catalog.Facts: field ProbeChallengeReachable bool
 catalog.Facts: field ProbePath string
 catalog.Facts: field ProtocolBasePath string
+catalog.Facts: field RefusedKeys []string
+catalog.Facts: field RefusedKeysReason string
 catalog.Facts: field RegistryRoot bool
 catalog.Facts: field SettingsSchema []byte
 catalog.Facts: field SourceAccess bool
@@ -1243,6 +1245,7 @@ catalog.Facts: method BoundPrefixes() []string
 catalog.Facts: method DefaultPreset() (UpstreamPreset, bool)
 catalog.Facts: method PresetFor(string) (UpstreamPreset, bool)
 catalog.Facts: method ProbePathFor(string) string
+catalog.Facts: method RefusesKey(string) (string, bool)
 catalog.Facts: method ServedAtFiles() bool
 catalog.Facts: method Supports(Class) bool
 catalog.ID: type string

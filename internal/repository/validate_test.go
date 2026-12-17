@@ -27,8 +27,9 @@ func testCatalog() *catalog.Registry {
 		PatternSubject: SubjectPath, Unlistable: true,
 	}})
 	r.Register(catalog.Entry{Facts: catalog.Facts{
-		ID: "pkgfmt", Classes: []Class{Local, Remote, Virtual}, Layout: "pkgfmt", ProtocolBasePath: "/api/pkgfmt/{project}/{key}/",
-		PatternSubject: SubjectName, PackageNames: true, PriorityMembers: true, PinsAndClaims: true,
+		ID: "pkgfmt", DisplayName: "Pkgfmt", Classes: []Class{Local, Remote, Virtual}, Layout: "pkgfmt",
+		ProtocolBasePath: "/api/pkgfmt/{project}/{key}/", PatternSubject: SubjectName, PackageNames: true, PriorityMembers: true,
+		PinsAndClaims: true, RefusedKeys: []string{"noarch", "linux-64"}, RefusedKeysReason: "its clients read it as a subdir",
 	}, Names: lower{}})
 	return r
 }
@@ -88,6 +89,24 @@ func TestValidateKeys(t *testing.T) {
 }
 
 func quote(s string) string { b, _ := json.Marshal(s); return string(b) }
+
+// R-REPO-002, Q-CONDA-18: a repository is not created with a key its format refuses (catalog.Facts.RefusedKeys), 422 reserved_name
+// with the format's reason; the same key is valid for another format, and a valid key for the format.
+func TestR_REPO_002_AKeyItsFormatRefusesIsNotCreated(t *testing.T) {
+	_, _, err := decodeValidate(t, `{"key":"linux-64","class":"local","format":"pkgfmt"}`, true)
+	e, _ := errs.As(err)
+	if fieldsOf(err)["/key"] != "reserved_name" || e.Status() != 422 || !strings.Contains(e.Fields[0].Detail, "its clients read it as a subdir") {
+		t.Fatalf("a refused key: %v %+v", err, e)
+	}
+	for _, body := range []string{
+		`{"key":"conda-local","class":"local","format":"pkgfmt"}`,
+		`{"key":"linux-64","class":"local","format":"generic"}`,
+	} {
+		if _, _, err := decodeValidate(t, body, true); err != nil {
+			t.Fatalf("%s: %v", body, err)
+		}
+	}
+}
 
 func TestValidateClassAndFormat(t *testing.T) {
 	t.Run("R-REPO-001 a create with class federated is unsupported_class", func(t *testing.T) {

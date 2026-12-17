@@ -150,6 +150,10 @@ Priority: **MVP** · Covers: REPO-004, REPO-005
   are literal sub-paths of `/api/v1/projects/<projectKey>/repositories` (R-REPO-014, R-REPO-015) and MUST be rejected
   as keys in every project with 422 `reserved_name` ([api-and-ui.md](api-and-ui.md) R-API-004, Q-API-7). The
   OpenAPI key schema lists them as `x-quader-reserved-names`.
+- A format refuses the keys its clients read as a part of its protocol (`catalog.Facts.RefusedKeys`, Q-REPO-650): Conda's subdirs
+  `noarch`, `linux-64` and the rest, which conda strips from the end of a channel URL ([formats/conda.md](formats/conda.md) Q-CONDA-18).
+  A repository of the format is not created with one: 422 `reserved_name`, its detail the format's reason. The same key is valid for
+  every other format; a move keeps the key it was created with, and no key is renamed.
 - Outside its project a repository is named by its qualified name `<projectKey>/<repoKey>` (`web/npm-internal`): in
   instance-wide lists, in the selectors of instance contexts ([authorization.md](authorization.md) R-AUTHZ-004), in audit
   events, log fields, metric labels and job targets. Inside its project (virtual members, deploy targets, project
@@ -14081,6 +14085,26 @@ while it is sent ([formats/conda.md](formats/conda.md) R-CONDA-013, Q-CONDA-9). 
 
 **Choice:** (a). A stream that breaks after its first byte is not filled again: what was sent cannot be taken back, and the client
 retries.
+
+### Q-REPO-650 · A key a format's clients read as part of its protocol is refused at the create, as a reserved name
+
+Status: **Decided by the development agent** on 2026-12-17 (package CONDA-2) — selected from the options below; it stands until the owner
+objects. Built: `RefusedKeys`, `RefusedKeysReason` and `RefusesKey` of [catalog.go](../../internal/formats/catalog/catalog.go) and
+[refused.go](../../internal/formats/catalog/refused.go), `checkFormatKey` of [key.go](../../internal/repository/key.go). Tests:
+`TestR_REPO_002_AFormatRefusesTheKeysItsClientsRead` (unit, `internal/formats/catalog`), `TestR_REPO_002_AKeyItsFormatRefusesIsNotCreated`
+(unit, `internal/repository`).
+
+Context: conda reads a repository keyed `noarch` or `linux-64` as a subdir of the project's address ([formats/conda.md](formats/conda.md)
+Q-CONDA-18); R-REPO-002 knew one key rule for every format.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The format's list and reason in the catalog; the create answers 422 `reserved_name` with the reason; Register refuses an entry that is no key, a key twice, keys without a reason and a preset whose id is one (chosen) | The key is refused where it is typed, with the format's words; `reserved_name` already means "this name belongs to the protocol"; a preset can never become a key its format refuses | `reserved_name`'s description widens from routes to a format's protocol |
+| (b) The same with a code of its own | The two reasons tell apart by code | A code more in the API for one format's rule; a client would branch on a difference no user acts on differently |
+| (c) `invalid_key` | No new meaning | The key's grammar is valid: the code would mislead |
+
+**Choice:** (a). A repository is never renamed (R-REPO-001: a rename is a create, a copy and a delete) and a move keeps its key, so the
+create is the one place the check runs.
 
 ## What this does not cover
 

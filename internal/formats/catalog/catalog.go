@@ -239,6 +239,13 @@ type Facts struct {
 	// x-quader-classes. [Entry.ValidateSettings] checks a document against it, and
 	// GET /api/v1/formats serves it to the create form.
 	SettingsSchema []byte
+	// RefusedKeys are the repository keys the format's clients read as a part of its protocol, so that a repository of the format
+	// cannot carry one: Conda's subdirs ("noarch", "linux-64"), which conda strips from the end of a channel URL (formats/conda.md
+	// Q-CONDA-18). A repository of the format is not created with one: 422 reserved_name with RefusedKeysReason (R-REPO-002).
+	// Register refuses an entry that is no repository key or one twice, keys without a reason or a reason without keys, and an
+	// upstream preset whose id is one of them ([checkRefusedKeys]).
+	RefusedKeys       []string
+	RefusedKeysReason string
 	// Bastion are the facts a Bastion reads of the format in the handshake's format table (bastion.md R-BAS-057,
 	// R-BAS-058, ADR-238): the headers a cached answer replays besides the core's, and the status of a rate limit. The zero
 	// value replays no header of the format's own and answers a rate limit 429. Register refuses facts that break the rules
@@ -588,6 +595,7 @@ func (r *Registry) Register(e Entry) {
 	}
 	e.Classes = append([]Class(nil), e.Classes...)
 	e.BoundPaths = slices.Clone(e.BoundPaths)
+	e.RefusedKeys = slices.Clone(e.RefusedKeys)
 	e.UpstreamPresets = clonePresets(e.UpstreamPresets)
 	e.Bastion.ReplayHeaders = slices.Clone(e.Bastion.ReplayHeaders)
 	e.Bastion.ReadWithBody = slices.Clone(e.Bastion.ReadWithBody)
@@ -677,17 +685,10 @@ func check(e Entry) error {
 	case e.SystemOnly && (e.Supports(Remote) || e.Supports(Virtual)):
 		return fmt.Errorf("%q is system only and declares the class remote or virtual: only the product writes its repository (R-CLAMAV-001)", e.ID)
 	}
-	if err := checkRemoteFacts(e.Facts); err != nil {
-		return err
-	}
-	if err := checkPresets(e.Facts); err != nil {
-		return err
-	}
-	if err := checkBastion(e.Facts); err != nil {
-		return err
-	}
-	if err := checkBoundPaths(e.Facts); err != nil {
-		return err
+	for _, checkFacts := range []func(Facts) error{checkRemoteFacts, checkPresets, checkBastion, checkBoundPaths, checkRefusedKeys} {
+		if err := checkFacts(e.Facts); err != nil {
+			return err
+		}
 	}
 	seen := map[Class]bool{}
 	for _, c := range e.Classes {

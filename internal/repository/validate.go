@@ -41,6 +41,9 @@ func validate(cat *catalog.Registry, d *Document, create bool) (catalog.Entry, *
 	if !known {
 		v.add("/format", errs.CodeUnknownFormat, fmt.Sprintf("format %q is not in the format catalog", d.Format))
 	}
+	if fe := checkFormatKey(info.Facts, d.Key); fe != nil && create && known {
+		v.fields = append(v.fields, *fe) // a key the format's clients read as part of its protocol (R-REPO-002)
+	}
 	classOK := d.Class.Valid()
 	if !classOK {
 		v.add("/class", errs.CodeUnsupportedClass, fmt.Sprintf("class %q is not local, remote or virtual", d.Class))

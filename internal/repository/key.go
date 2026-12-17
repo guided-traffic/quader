@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
@@ -26,6 +27,15 @@ func checkKey(key string) *errs.FieldError {
 			Pointer: "/key", Code: codeReservedName,
 			Detail: "this name is a sub-path of /api/v1/repositories and cannot be a key",
 		}
+	}
+	return nil
+}
+
+// checkFormatKey returns the violation of a new repository key that its format refuses, because the format's clients read it as a
+// part of the protocol (catalog.Facts.RefusedKeys, R-REPO-002): reserved_name with the format's reason, or nil.
+func checkFormatKey(f catalog.Facts, key string) *errs.FieldError {
+	if reason, refused := f.RefusesKey(key); refused {
+		return &errs.FieldError{Pointer: "/key", Code: codeReservedName, Detail: "the " + f.DisplayName + " format cannot use this key: " + reason}
 	}
 	return nil
 }

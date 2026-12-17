@@ -113,7 +113,7 @@ leaf `internal/formats/conda/repodata` (Q-CONDA-28). Its descriptor:
 | `VersionFetch` | `FetchLeadFile`, the package file | a version is one build of one subdir; reading an index is no fetch |
 | `DownloadUnit` | `DownloadUnitVersion` | one file is one download |
 | `Probes`, `NoProbe` | none; "no client of the format names a version without fetching it" | no client sent a `HEAD` of a package file [V-run] |
-| `RefusedKeys` | every subdir conda knows (`noarch`, `linux-64`, … 19 names) | Q-CONDA-18, the platform change of CONDA-2 |
+| `RefusedKeys` | every subdir conda knows (`noarch`, `linux-64`, … 19 names) | Q-CONDA-18; the platform's check is built (CONDA-2, R-REPO-002, Q-REPO-650) |
 | Bastion facts | error shape `problem`; no route read with a body but the upload | R-CONDA-024 |
 
 - The format implements, of R-ARCH-008's tables, `ItemsRestorer`, `RemovalLocker`, `RawDeployer`, `ScreenPublisher`, `VersionLiner` and
@@ -785,7 +785,7 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 Made in this change: the presets' rows in R-REPO-062's table ([repositories-and-proxy.md](../repositories-and-proxy.md)); R-SIG-002's row
 ([signatures.md](../signatures.md)); the sentence of [vulnerability-scanning.md](../vulnerability-scanning.md) that names the formats OSV has
 no ecosystem of; the page's rows in [spec/README.md](../README.md). Made by the packages that build the format (the plan's checklist):
-`RemoteDocument.Open` in R-ARCH-008's contract (CONDA-1, made); R-REPO-002's refusal of a format's reserved keys (CONDA-2); R-MAL-007's row of a
+`RemoteDocument.Open` in R-ARCH-008's contract (CONDA-1, made); R-REPO-002's refusal of a format's reserved keys (CONDA-2, made); R-MAL-007's row of a
 zip with zstd members (CONDA-3); R-ARCH-003's tree, R-ARCH-005's route row, R-API-079's row and R-MAL-016's row (CONDA-6); R-REPO-065's
 `NoProbe` row and R-REPO-066's preset repositories (CONDA-8); R-REPO-016's exception for a virtual Conda repository (CONDA-9); R-VULN-056's
 list of what a version declares and R-SIG-044's row (CONDA-11).
@@ -1053,7 +1053,8 @@ Context: conda strips a trailing known subdir from a channel URL [V-doc, V-run];
 | (a) The descriptor names keys the format refuses (`RefusedKeys`); a Conda repository's key is none of conda's 19 subdirs (chosen) | The failure is refused where the key is typed, not found by a client later | A platform change of one field and one check (CONDA-2) |
 | (b) A hint in the setup | No platform change | A repository nobody can reach through conda |
 
-**Choice:** (a). **Applied in the spec:** R-CONDA-001, R-CONDA-022.
+**Choice:** (a). **Applied in the spec:** R-CONDA-001, R-CONDA-022. The platform's part is built (CONDA-2): `catalog.Facts.RefusedKeys`
+and the create's `422 reserved_name` with the reason ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-002, Q-REPO-650).
 
 ### Q-CONDA-19 · No advisories; the runtime Python
 
