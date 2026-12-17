@@ -76,7 +76,8 @@ const ICONS: Readonly<Record<ConnectionTestStage['state'], string>> = {
                 <p class="reason" data-testid="connection-test-reason">{{ r }}</p>
               }
               @if (s.state === 'failed') {
-                <ng-content />
+                <!-- Projected nodes carry the caller's style scope, not this one's: the wrapper spans the body's columns for them. -->
+                <div class="slot"><ng-content /></div>
               }
               @if (s.facts.length > 0) {
                 <dl class="facts">

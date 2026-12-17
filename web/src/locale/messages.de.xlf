@@ -23080,7 +23080,7 @@
         <note category="location">src/app/features/permissions/explanation.ts:365</note>
         <note category="location">src/app/shared/copy-button.ts:36</note>
         <note category="location">src/app/shared/error-notice.ts:425</note>
-        <note category="location">src/app/shared/ui/connection-test.ts:326</note>
+        <note category="location">src/app/shared/ui/connection-test.ts:327</note>
       </notes>
       <segment>
         <source>Copied to the clipboard.</source>
@@ -23094,7 +23094,7 @@
         <note category="location">src/app/features/permissions/explanation.ts:367</note>
         <note category="location">src/app/shared/copy-button.ts:39</note>
         <note category="location">src/app/shared/error-notice.ts:427</note>
-        <note category="location">src/app/shared/ui/connection-test.ts:329</note>
+        <note category="location">src/app/shared/ui/connection-test.ts:330</note>
       </notes>
       <segment>
         <source>The clipboard is not available. Select the text and copy it.</source>
@@ -93403,7 +93403,7 @@
     </unit>
     <unit id="conntest.running">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test.ts:287</note>
+        <note category="location">src/app/shared/ui/connection-test.ts:288</note>
       </notes>
       <segment>
         <source>Testing the connection.</source>
@@ -93412,7 +93412,7 @@
     </unit>
     <unit id="conntest.running-stage">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test.ts:288</note>
+        <note category="location">src/app/shared/ui/connection-test.ts:289</note>
       </notes>
       <segment>
         <source>Testing <ph id="0" equiv="stage" disp="stageTitle(next)"/>.</source>

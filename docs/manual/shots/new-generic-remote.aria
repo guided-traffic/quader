@@ -18,7 +18,7 @@
   - list:
     - listitem:
       - paragraph: "Address : Passed 0 ms"
-      - term: Address
+      - term: URL
       - definition:
         - code: https://github.com/
       - term: Address policy
