@@ -1055,7 +1055,7 @@ Priority: **MVP** · Covers: quader-only
 
   | `x-quader-duration` | Operations | A drain |
   |---|---|---|
-  | `stream` | event streams (the assistant's turn of R-AGENT-002, the connection tests of R-UI-288; the webhook delivery log of R-API-041) | ends them at once; the client reconnects elsewhere |
+  | `stream` | event streams (the assistant's turn of R-AGENT-002, the connection tests of R-UI-288; the webhook delivery log of R-API-041), each writing a keep-alive comment every 15 s while it waits, below a proxy's idle timeout | ends them at once; the client reconnects elsewhere |
   | `transfer` | the exports (audit events, vulnerability findings, usage, a cleanup run's report) and the UI's content routes (a file's download and upload) | cuts them; the client resumes or repeats |
 - Response headers on `/api/v1/`: `Cache-Control: no-store` (personal data and secrets must not be
   cached by browsers or intermediaries), `X-Content-Type-Options: nosniff`,
@@ -42357,8 +42357,7 @@ sequenceDiagram
 ```
 
 **Rationale:** the stages are the point of R-UI-288; a stream shows them while the person waits and survives the slowest one. The
-turn's stream sends no keep-alive yet: a model silent for more than the Ingress's timeout before its first word would cut a turn; the
-writer's `KeepAlive` is there for it.
+turn's stream writes the same keep-alive (`SSE.KeepAliveDuring`), so a model silent before its first word does not cut a turn either.
 
 **Applied in the spec:** R-UI-288, R-AGENT-001.
 

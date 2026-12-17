@@ -176,7 +176,8 @@ Priority: **P1** · Covers: quader-only
 
 Built (package AG-7): `CreateAgentTurn` of [agent_api.go](../../internal/api/v1/agent_api.go), the history's checks in
 [history.go](../../internal/agent/history.go), the events in [events.go](../../internal/agent/events.go). Tests:
-`TestR_AGENT_002_R_AGENT_006_R_AGENT_011_ATurnOfASession` (integration area `agent`), `TestR_AGENT_002_*` of `internal/agent`.
+`TestR_AGENT_002_R_AGENT_006_R_AGENT_011_ATurnOfASession` (integration area `agent`), `TestR_AGENT_002_*` of `internal/agent`. The keep-alive: `SSE.KeepAliveDuring` of [sse.go](../../internal/httpserver/sse.go), test
+`TestR_AGENT_002_R_UI_288_AStreamWritesKeepAlivesWhileItsWorkIsSilent` of `internal/httpserver`.
 Built (package AG-10): the visitors' turn, `agentCaller` and `agentAnonymousOK` of [agent_api.go](../../internal/api/v1/agent_api.go),
 the bucket of [bucket.go](../../internal/agent/bucket.go), the visitors' prompt of [loop.go](../../internal/agent/loop.go). Tests: the
 subtest `R-AGENT-002` of `TestR_AGENT_001_R_AGENT_002_R_AGENT_009_WhoUsesTheAssistantAndWhatEachUsed` (integration area `agent`),
@@ -193,7 +194,9 @@ area `agent`); [agent-trail.spec.ts](../../web/src/app/core/agent-trail.spec.ts)
   (`{"text"}`, a piece of the answer), `tool` (`{"name", "outcome"}`, no arguments), `action` (`{"id", "tool", "arguments"}`, a UI
   action for the browser, R-AGENT-011), `usage` (`{"promptTokens", "completionTokens", "estimated"}`), `error` (a problem body) and
   `done`. `done` is `{"messages": [...]}`, or `{"awaiting": "actions", "messages": [...]}`: the messages the browser appends to its
-  history ([Q-AGENT-27](#q-agent-27--a-turn-is-one-answer-and-done-carries-what-the-history-appends)).
+  history ([Q-AGENT-27](#q-agent-27--a-turn-is-one-answer-and-done-carries-what-the-history-appends)). While the turn runs, the
+  stream writes a comment (`: keep-alive`) every 15 s, which the browser skips: a model that is silent for a minute before its first
+  token, as a local one is while it loads, is not cut by a proxy's idle timeout in front of Quader (HAProxy's 50 s by default).
 - `messages` is the conversation in the chat completion form: roles `user`, `assistant` and `tool` only, at most 500 messages and 32
   tool calls in one. A `system` or `developer` message, and a history whose last message is the assistant's, are refused
   `400 malformed_request` at the message's pointer: the instructions are the server's

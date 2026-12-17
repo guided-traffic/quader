@@ -49,7 +49,7 @@ sequenceDiagram
 | [internal/agent/model.go](../../internal/agent/model.go) | `endpointDoer`: the key as Bearer on the endpoint's origin only, the byte counter |
 | [internal/agent/endpointcheck.go](../../internal/agent/endpointcheck.go) | `TestEndpoint`: the endpoint test in the stages of R-UI-288 (Address with the https rule, DNS, TCP, TLS, then HTTP, Authentication, Models and Tool call) on `outbound.NewConnectionTest` |
 | [internal/agent/docs.go](../../internal/agent/docs.go) | `Docs`, the interface of the manual's search; `MCPDocs`, its go-sdk client, one stateless session per call; `ClientFor`, which sends the configured address alone on the client of `agent.docs_search_ca_file` |
-| [internal/agent/events.go](../../internal/agent/events.go) | `Sink`; the server-sent events writer is `httpserver.SSE` of [sse.go](../../internal/httpserver/sse.go), shared with the connection tests |
+| [internal/agent/events.go](../../internal/agent/events.go) | `Sink`; the server-sent events writer is `httpserver.SSE` of [sse.go](../../internal/httpserver/sse.go), shared with the connection tests; `KeepAliveDuring` writes a keep-alive every 15 s while a turn runs |
 | [internal/agent/metrics.go](../../internal/agent/metrics.go) | `quader_agent_turns_total`, `quader_agent_tokens_total`, `quader_agent_tool_calls_total` |
 | [internal/agent/reseal.go](../../internal/agent/reseal.go) | The key's part of `secrets-reencrypt` |
 | [internal/agent/tools/tools.go](../../internal/agent/tools/tools.go) | The registry: `ForAPI` (the five tools over the generated UI half and the API document), `Arguments` (schema, then the check of a route, a form's values, an operation's parameters), `Request` and `Answer` of a read, `State` of `ui_state` |

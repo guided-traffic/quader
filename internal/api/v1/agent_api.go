@@ -390,7 +390,8 @@ func (s *Server) CreateAgentTurn(w http.ResponseWriter, r *http.Request) {
 	turn := agent.Turn{
 		Principal: who.ID, Anonymous: who.Anonymous, Messages: body.Messages, View: body.View, Reader: agentReader{h: s.router, turn: r},
 	}
-	s.o.Agent.Runner.Run(r.Context(), c, turn, sink)
+	// A model may be silent for a minute before its first token (a local one loads it): the keep-alive keeps a proxy from cutting the turn.
+	sink.KeepAliveDuring(r.Context(), httpserver.KeepAliveEvery, func(ctx context.Context) { s.o.Agent.Runner.Run(ctx, c, turn, sink) })
 }
 
 // agentSink writes an error event as the problem document the request would have answered, and logs the cause of an internal one

@@ -3,22 +3,16 @@ package v1
 import (
 	"context"
 	"net/http"
-	"time"
 
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/outbound"
-	"github.com/guided-traffic/quader/internal/panics"
 )
 
 // A connection test answers its stages as they are decided (api-and-ui.md R-UI-288, Q-UI-2244): a text/event-stream of start, one
-// stage per stage and done, with a comment every keepAliveEvery while a stage waits, so that neither the bound of a synchronous
-// handler (api.handler_timeout, the operation declares x-quader-duration stream) nor a proxy's idle timeout in front of the server
-// cuts a stage that waits a minute and more.
-
-// keepAliveEvery is the time between two comments of a waiting test: well inside HAProxy's server timeout of 50 s, the shortest
-// default of the proxies an installation is put behind.
-const keepAliveEvery = 15 * time.Second
+// stage per stage and done, with a keep-alive every httpserver.KeepAliveEvery while a stage waits, so that neither the bound of a
+// synchronous handler (api.handler_timeout, the operation declares x-quader-duration stream) nor a proxy's idle timeout in front of
+// the server cuts a stage that waits a minute and more.
 
 // testStream writes a connection test's events; it is the test's outbound.Progress.
 type testStream struct {
@@ -29,27 +23,8 @@ type testStream struct {
 // ends with done.
 func streamConnectionTest(w http.ResponseWriter, r *http.Request, test func(ctx context.Context, progress outbound.Progress) outbound.TestResult) {
 	s := &testStream{sse: httpserver.NewSSE(w)}
-	ctx, cancel := context.WithCancel(r.Context())
-	defer cancel()
-	// The keep-alive ends before done is written: nothing writes to the answer after the handler has returned.
-	stopped := make(chan struct{})
-	panics.Go(httpserver.Logger(r.Context()), "a connection test's keep-alive", func() {
-		t := time.NewTicker(keepAliveEvery)
-		defer t.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-t.C:
-				if s.sse.KeepAlive() != nil {
-					return
-				}
-			}
-		}
-	}, func(error) { close(stopped) })
-	res := test(ctx, s)
-	cancel()
-	<-stopped
+	var res outbound.TestResult
+	s.sse.KeepAliveDuring(r.Context(), httpserver.KeepAliveEvery, func(ctx context.Context) { res = test(ctx, s) })
 	_ = s.sse.Event("done", connectionTestRep(res))
 }
 
