@@ -113,7 +113,7 @@ flowchart LR
 | [formatdata/rpm/remote.go](../../internal/formatdata/rpm/remote.go), [remote_parse.go](../../internal/formatdata/rpm/remote_parse.go) | The statements of [rpm_remote.sql](../../internal/meta/postgres/queries/rpm_remote.sql); the job `rpm-remote-parse` (key `parse:<repository id>`, the indexer's `Remote`), `PurgeRemoteCaches` for a restore without the remote caches |
 | [app/wire_rpm_index.go](../../internal/app/wire_rpm_index.go) | The job's runtime: the background upstream, the format's `FetchRoot` and `ReadRootFile`, the item store that removes a refused package |
 
-**The tables** ([00306_rpm_remote.sql](../../internal/meta/postgres/migrations/00306_rpm_remote.sql)). `rpm_remote_roots` holds one row per
+**The tables** ([00304_rpm_remote.sql](../../internal/meta/postgres/migrations/00304_rpm_remote.sql)). `rpm_remote_roots` holds one row per
 root a remote served: `repomd.xml` and its signature with their SHA-256, the SHA-256 of the keys that verified them and the signer, the
 `revision`, the time of the fetch, the `repomd.xml` the rows were parsed of, and the last refusal. `rpm_remote_packages` holds a root's
 packages, keyed by root and path, and goes with its root. The remote writes no `rpm_roots`; `upstream_repository_purge` is 00303's with

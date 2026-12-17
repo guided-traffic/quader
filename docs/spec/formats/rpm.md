@@ -658,7 +658,7 @@ Built in part (RPM-3: the readers `ReadRepoMD`, `ReadPrimary` and `Decompress` o
 and [stream.go](../../../internal/formats/rpm/repodata/stream.go), unit `TestR_RPM_016_*` and `FuzzR_RPM_016_ReadPrimary`). Built
 (2026-12-17, package RPM-6): the snapshot of [remote_snapshot.go](../../../internal/formats/rpm/remote_snapshot.go) (Q-RPM-55), the digests
 of `BeforeArtifact` and `PrepareFill` in [remote.go](../../../internal/formats/rpm/remote.go), the job of
-[remote_parse.go](../../../internal/formatdata/rpm/remote_parse.go) (Q-RPM-57) and its rows (migration `00306_rpm_remote.sql`), the record
+[remote_parse.go](../../../internal/formatdata/rpm/remote_parse.go) (Q-RPM-57) and its rows (migration `00304_rpm_remote.sql`), the record
 of a cached package of [remote_fill.go](../../../internal/formats/rpm/remote_fill.go) (Q-RPM-59) and the catalogue of
 [remote_catalogue.go](../../../internal/formats/rpm/remote_catalogue.go) (Q-RPM-60); unit `TestR_RPM_016_TheSnapshotAndTheDigests`,
 `TestR_RPM_016_ACachedPackageIsAVersion`, integration `rpmremote`.

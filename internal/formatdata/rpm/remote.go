@@ -18,7 +18,7 @@ import (
 	"github.com/guided-traffic/quader/internal/textfold"
 )
 
-// The remote class's tables (migration 00306, formats/rpm.md R-RPM-016, R-RPM-017, Q-RPM-55): the snapshot of each root a remote
+// The remote class's tables (migration 00304, formats/rpm.md R-RPM-016, R-RPM-017, Q-RPM-55): the snapshot of each root a remote
 // served, repomd.xml and its signature with what verified them, and the rows of the packages its primary lists. They are data as the
 // packages' rows are: a restore that left the remote caches out drops them with the caches (PurgeRemoteCaches), so that the first
 // request reads the upstream again.
