@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,239 catalog features on 60 pages: 969 specified, 1,270 open. 1,827 spec requirements:
-1,041 cover catalog features, 786 cover none (`quader-only`, [listed at the
+**Totals.** 2,239 catalog features on 60 pages: 981 specified, 1,258 open. 1,854 spec requirements:
+1,063 cover catalog features, 791 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -60,7 +60,7 @@ end](#requirements-that-cover-no-catalog-feature)).
 | [Alpine Linux package format](#alpine-linux-package-format-pkg-apk) | `PKG-APK` | 14 | – | 12 | 2 |
 | [Bazel modules package format](#bazel-modules-package-format-pkg-bazel) | `PKG-BAZEL` | 12 | – | 0 | 12 |
 | [Bower package format](#bower-package-format-pkg-bower) | `PKG-BOWER` | 14 | – | 0 | 14 |
-| [Cargo (Rust crates) format](#cargo-rust-crates-format-pkg-cargo) | `PKG-CARGO` | 14 | – | 0 | 14 |
+| [Cargo (Rust crates) format](#cargo-rust-crates-format-pkg-cargo) | `PKG-CARGO` | 14 | – | 12 | 2 |
 | [Chef cookbook format](#chef-cookbook-format-pkg-chef) | `PKG-CHEF` | 10 | – | 0 | 10 |
 | [CocoaPods package format](#cocoapods-package-format-pkg-pods) | `PKG-PODS` | 15 | – | 0 | 15 |
 | [PHP Composer format](#php-composer-format-pkg-composer) | `PKG-COMPOSER` | 11 | – | 0 | 11 |
@@ -2255,24 +2255,24 @@ Catalog page: [formats/bower.md](../features/formats/bower.md) · specified by p
 
 ## Cargo (Rust crates) format (PKG-CARGO)
 
-Catalog page: [formats/cargo.md](../features/formats/cargo.md) · specified by priority: P2 0 of 13 · Later 0 of 1
+Catalog page: [formats/cargo.md](../features/formats/cargo.md) · specified by priority: P2 12 of 13 · Later 0 of 1
 
 | ID | Feature | Priority | Status | Covered by |
 |---|---|---|---|---|
-| PKG-CARGO-001 | Cargo repositories: local and remote only | P2 | open | – |
-| PKG-CARGO-002 | Sparse registry index of a repository | P2 | open | – |
-| PKG-CARGO-003 | Sparse index setting and the retired Git index | P2 | open | – |
-| PKG-CARGO-004 | Cargo client configuration | P2 | open | – |
-| PKG-CARGO-005 | Anonymous download and search for older clients | P2 | open | – |
-| PKG-CARGO-006 | Publish through the Cargo web API | P2 | open | – |
+| PKG-CARGO-001 | Cargo repositories: local and remote only | P2 | specified | [R-CARGO-001](../spec/formats/cargo.md), [R-CARGO-019](../spec/formats/cargo.md), [R-CARGO-023](../spec/formats/cargo.md) |
+| PKG-CARGO-002 | Sparse registry index of a repository | P2 | specified | [R-CARGO-002](../spec/formats/cargo.md), [R-CARGO-003](../spec/formats/cargo.md), [R-CARGO-004](../spec/formats/cargo.md), [R-CARGO-005](../spec/formats/cargo.md), [R-CARGO-006](../spec/formats/cargo.md) |
+| PKG-CARGO-003 | Sparse index setting and the retired Git index | P2 | specified | [R-CARGO-002](../spec/formats/cargo.md) |
+| PKG-CARGO-004 | Cargo client configuration | P2 | specified | [R-CARGO-009](../spec/formats/cargo.md), [R-CARGO-021](../spec/formats/cargo.md), [R-CARGO-022](../spec/formats/cargo.md) |
+| PKG-CARGO-005 | Anonymous download and search for older clients | P2 | specified | [R-CARGO-003](../spec/formats/cargo.md), [R-CARGO-009](../spec/formats/cargo.md) |
+| PKG-CARGO-006 | Publish through the Cargo web API | P2 | specified | [R-CARGO-007](../spec/formats/cargo.md), [R-CARGO-010](../spec/formats/cargo.md), [R-CARGO-011](../spec/formats/cargo.md), [R-CARGO-020](../spec/formats/cargo.md) |
 | PKG-CARGO-007 | Deploy a crate file by path | P2 | open | – |
-| PKG-CARGO-008 | Yank and unyank | P2 | open | – |
-| PKG-CARGO-009 | Cargo web API surface | P2 | open | – |
-| PKG-CARGO-010 | Remote repository for crates.io | P2 | open | – |
-| PKG-CARGO-011 | Chained Cargo remote | P2 | open | – |
-| PKG-CARGO-012 | Recalculate the Cargo index | P2 | open | – |
+| PKG-CARGO-008 | Yank and unyank | P2 | specified | [R-CARGO-012](../spec/formats/cargo.md), [R-CARGO-020](../spec/formats/cargo.md) |
+| PKG-CARGO-009 | Cargo web API surface | P2 | specified | [R-CARGO-008](../spec/formats/cargo.md), [R-CARGO-014](../spec/formats/cargo.md) |
+| PKG-CARGO-010 | Remote repository for crates.io | P2 | specified | [R-CARGO-015](../spec/formats/cargo.md), [R-CARGO-016](../spec/formats/cargo.md), [R-CARGO-017](../spec/formats/cargo.md), [R-CARGO-018](../spec/formats/cargo.md) |
+| PKG-CARGO-011 | Chained Cargo remote | P2 | specified | [R-CARGO-015](../spec/formats/cargo.md), [R-CARGO-018](../spec/formats/cargo.md) |
+| PKG-CARGO-012 | Recalculate the Cargo index | P2 | specified | [R-CARGO-006](../spec/formats/cargo.md) |
 | PKG-CARGO-013 | Source replacement across federated members | Later | open | – |
-| PKG-CARGO-014 | Companion client setup and build metadata for Cargo | P2 | open | – |
+| PKG-CARGO-014 | Companion client setup and build metadata for Cargo | P2 | specified | [R-CARGO-021](../spec/formats/cargo.md) |
 
 ## Chef cookbook format (PKG-CHEF)
 
@@ -2969,7 +2969,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>786 requirements</summary>
+<summary>791 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3373,6 +3373,11 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-ANS-057 | Collections are found by namespace, tags and description, ranked, filtered by namespace and signature | P1 | [formats/ansible.md](../spec/formats/ansible.md) |
 | R-ANS-058 | The documentation is searched across collections | P1 | [formats/ansible.md](../spec/formats/ansible.md) |
 | R-ANS-062 | The import warns of a missing changelog, README, requires_ansible and licence | P1 | [formats/ansible.md](../spec/formats/ansible.md) |
+| R-CARGO-013 | Deleting, restoring and copying a version | P2 | [formats/cargo.md](../spec/formats/cargo.md) |
+| R-CARGO-024 | Advisories, the runtime, dependencies, cleanup, quotas and malware | P2 | [formats/cargo.md](../spec/formats/cargo.md) |
+| R-CARGO-025 | Endpoint exposure | P2 | [formats/cargo.md](../spec/formats/cargo.md) |
+| R-CARGO-026 | Signatures and the Bastion | P2 | [formats/cargo.md](../spec/formats/cargo.md) |
+| R-CARGO-027 | Test suites and their cost | P2 | [formats/cargo.md](../spec/formats/cargo.md) |
 | R-CLAMAV-001 | The format `clamav` and its descriptor | P1 | [formats/clamav.md](../spec/formats/clamav.md) |
 | R-CLAMAV-002 | Packages, versions and the layout | P1 | [formats/clamav.md](../spec/formats/clamav.md) |
 | R-CLAMAV-003 | What a version shows | P1 | [formats/clamav.md](../spec/formats/clamav.md) |

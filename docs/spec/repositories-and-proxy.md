@@ -3076,6 +3076,7 @@ Priority: **MVP** · Covers: RMT-004
 | `apk` | `openwrt` | OpenWrt | `https://downloads.openwrt.org/` | none (carries OpenWrt's keys `openwrt-25.12.pem` and `openwrt-snapshots.pem` as `apk.upstreamKeys`, its probe its own; not built, APK-9) | |
 | `conda` | `conda-forge` | conda-forge | `https://conda.anaconda.org/conda-forge/` | none: the host serves the package files itself ([formats/conda.md](formats/conda.md) R-CONDA-016) | yes |
 | `conda` | `bioconda` | bioconda | `https://conda.anaconda.org/bioconda/` | none | |
+| `cargo` | `crates-io` | crates.io | `https://index.crates.io/` | `static.crates.io` and `crates.io`, no credential (the `.crate` files and the search its `config.json` names, [formats/cargo.md](formats/cargo.md) R-CARGO-015, R-CARGO-018) | yes |
 
 Which registries are presets is [Q-REPO-321](#q-repo-321--which-registries-are-presets). Verified on 2026-11-12 with one request
 each from a workstation, by the planning agent and again before the presets were built: the four OCI registries answer `GET /v2/`
