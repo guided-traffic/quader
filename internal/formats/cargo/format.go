@@ -12,9 +12,9 @@
 //	cargo login      ─▶ <repo>/me                                        ─▶ 303 to the token page (R-CARGO-014)
 //
 // The leaves names, semver, index and crate hold the rules of a name, a version, the publish and its line, and the .crate. This package
-// holds the routes, the publish, the storage hook (hooks.go) over the data port (store.go) that internal/formatdata/cargo implements,
-// the documents of a local repository and the caller's filter (filter.go). The classes remote and virtual are packages CARGO-5 and
-// CARGO-8 of cargo-plan.md.
+// holds the routes, the publish, the storage hooks (hooks.go, delete.go) and the copier (copy.go) over the data port (store.go) that
+// internal/formatdata/cargo implements, the documents of a local repository and the caller's filter (filter.go). The classes remote and
+// virtual are packages CARGO-5 and CARGO-8 of cargo-plan.md.
 package cargo
 
 import (
@@ -80,8 +80,6 @@ func (f *Format) Descriptor() formats.Descriptor {
 		// The .crate is the version; a resolution reads many index files and no .crate, and such a read is no fetch (R-CARGO-001).
 		VersionFetch: formats.FetchLeadFile,
 		DataPort:     reflect.TypeFor[Store](),
-		// A copy writes the version's row with the source's line in the target: package CARGO-4 (R-CARGO-013).
-		NoCopy: "a copy of a crate version writes its line and its checksum into the target, which comes with package CARGO-4 (formats/cargo.md R-CARGO-013)",
 	}
 }
 

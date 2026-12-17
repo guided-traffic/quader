@@ -1,7 +1,7 @@
 -- The statements of the Cargo data port (internal/formatdata/cargo; formats/cargo.md R-CARGO-004, R-CARGO-006, R-CARGO-010 to
--- R-CARGO-012, R-CARGO-014): the row of a crate version a publish writes, the checks of a version and of a name's spelling, a crate's
--- lines in the order of their publishes, the yank of a version, the search of a local repository and a crate's stored versions. The
--- canonical name, the canonical version and the line are built by the format.
+-- R-CARGO-014): the row of a crate version a publish or a copy writes, the checks of a version and of a name's spelling, a crate's
+-- lines in the order of their publishes, the yank of a version, its removal and restore, the search of a local repository and a
+-- crate's stored versions. The canonical name, the canonical version and the line are built by the format.
 
 -- name: CargoVersion :many
 -- The row of a crate version, whatever its state: a deleted row is the version's tombstone.
@@ -78,3 +78,36 @@ FROM cargo_versions
 WHERE repo_id = sqlc.arg(repo_id)::bigint AND name_canon = sqlc.arg(name_canon)::text AND state = 'live'
 ORDER BY seq DESC
 LIMIT sqlc.arg(max_rows)::bigint;
+
+-- name: CargoRemoveVersion :execrows
+-- Moves a version's row to the trash or to its tombstone (R-CARGO-013): its line leaves the index file, its checksum and spelling stay.
+-- A row that is a tombstone already stays one.
+UPDATE cargo_versions
+   SET state = sqlc.arg(state)::text, removed_at = COALESCE(removed_at, now())
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND name_canon = sqlc.arg(name_canon)::text
+   AND version_canon = sqlc.arg(version_canon)::text AND state <> 'deleted';
+
+-- name: CargoRestoreVersion :execrows
+-- Brings a version's row back from the trash (R-CARGO-013): its line is listed again at its place in the order of the publishes, and
+-- the restore is its line's last change.
+UPDATE cargo_versions
+   SET state = 'live', removed_at = NULL, changed_at = now()
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND name_canon = sqlc.arg(name_canon)::text
+   AND version_canon = sqlc.arg(version_canon)::text AND state = 'trashed';
+
+-- name: CargoCopyVersion :execrows
+-- Records a version a copy stored in the target repository (R-CARGO-013): the source's live row with its line, its checksum and its
+-- yank, under the target, as a publish of the same line. A tombstone of the version in the target holds the same checksum (the format
+-- checked it under the crate's lock) and becomes live again, last in the order of the publishes. No row is written when the source
+-- holds no live row of the version.
+INSERT INTO cargo_versions (repo_id, name_canon, name, version_canon, version, cksum, line, yanked, yank_reason, facts, readme,
+                            readme_cut)
+SELECT sqlc.arg(to_repo_id)::bigint, s.name_canon, s.name, s.version_canon, s.version, s.cksum, s.line, s.yanked, s.yank_reason,
+       s.facts, s.readme, s.readme_cut
+FROM cargo_versions s
+WHERE s.repo_id = sqlc.arg(from_repo_id)::bigint AND s.name_canon = sqlc.arg(name_canon)::text
+  AND s.version_canon = sqlc.arg(version_canon)::text AND s.state = 'live'
+ON CONFLICT (repo_id, name_canon, version_canon) DO UPDATE
+   SET name = EXCLUDED.name, version = EXCLUDED.version, seq = DEFAULT, cksum = EXCLUDED.cksum, line = EXCLUDED.line,
+       yanked = EXCLUDED.yanked, yank_reason = EXCLUDED.yank_reason, facts = EXCLUDED.facts, readme = EXCLUDED.readme,
+       readme_cut = EXCLUDED.readme_cut, published_at = now(), changed_at = now(), state = 'live', removed_at = NULL;

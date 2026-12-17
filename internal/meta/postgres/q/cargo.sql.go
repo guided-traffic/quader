@@ -12,6 +12,44 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const cargoCopyVersion = `-- name: CargoCopyVersion :execrows
+INSERT INTO cargo_versions (repo_id, name_canon, name, version_canon, version, cksum, line, yanked, yank_reason, facts, readme,
+                            readme_cut)
+SELECT $1::bigint, s.name_canon, s.name, s.version_canon, s.version, s.cksum, s.line, s.yanked, s.yank_reason,
+       s.facts, s.readme, s.readme_cut
+FROM cargo_versions s
+WHERE s.repo_id = $2::bigint AND s.name_canon = $3::text
+  AND s.version_canon = $4::text AND s.state = 'live'
+ON CONFLICT (repo_id, name_canon, version_canon) DO UPDATE
+   SET name = EXCLUDED.name, version = EXCLUDED.version, seq = DEFAULT, cksum = EXCLUDED.cksum, line = EXCLUDED.line,
+       yanked = EXCLUDED.yanked, yank_reason = EXCLUDED.yank_reason, facts = EXCLUDED.facts, readme = EXCLUDED.readme,
+       readme_cut = EXCLUDED.readme_cut, published_at = now(), changed_at = now(), state = 'live', removed_at = NULL
+`
+
+type CargoCopyVersionParams struct {
+	ToRepoID     int64
+	FromRepoID   int64
+	NameCanon    string
+	VersionCanon string
+}
+
+// Records a version a copy stored in the target repository (R-CARGO-013): the source's live row with its line, its checksum and its
+// yank, under the target, as a publish of the same line. A tombstone of the version in the target holds the same checksum (the format
+// checked it under the crate's lock) and becomes live again, last in the order of the publishes. No row is written when the source
+// holds no live row of the version.
+func (q *Queries) CargoCopyVersion(ctx context.Context, arg CargoCopyVersionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, cargoCopyVersion,
+		arg.ToRepoID,
+		arg.FromRepoID,
+		arg.NameCanon,
+		arg.VersionCanon,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const cargoLines = `-- name: CargoLines :many
 SELECT version, line, changed_at
 FROM cargo_versions
@@ -91,6 +129,58 @@ func (q *Queries) CargoPutVersion(ctx context.Context, arg CargoPutVersionParams
 		arg.ReadmeCut,
 	)
 	return err
+}
+
+const cargoRemoveVersion = `-- name: CargoRemoveVersion :execrows
+UPDATE cargo_versions
+   SET state = $1::text, removed_at = COALESCE(removed_at, now())
+ WHERE repo_id = $2::bigint AND name_canon = $3::text
+   AND version_canon = $4::text AND state <> 'deleted'
+`
+
+type CargoRemoveVersionParams struct {
+	State        string
+	RepoID       int64
+	NameCanon    string
+	VersionCanon string
+}
+
+// Moves a version's row to the trash or to its tombstone (R-CARGO-013): its line leaves the index file, its checksum and spelling stay.
+// A row that is a tombstone already stays one.
+func (q *Queries) CargoRemoveVersion(ctx context.Context, arg CargoRemoveVersionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, cargoRemoveVersion,
+		arg.State,
+		arg.RepoID,
+		arg.NameCanon,
+		arg.VersionCanon,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const cargoRestoreVersion = `-- name: CargoRestoreVersion :execrows
+UPDATE cargo_versions
+   SET state = 'live', removed_at = NULL, changed_at = now()
+ WHERE repo_id = $1::bigint AND name_canon = $2::text
+   AND version_canon = $3::text AND state = 'trashed'
+`
+
+type CargoRestoreVersionParams struct {
+	RepoID       int64
+	NameCanon    string
+	VersionCanon string
+}
+
+// Brings a version's row back from the trash (R-CARGO-013): its line is listed again at its place in the order of the publishes, and
+// the restore is its line's last change.
+func (q *Queries) CargoRestoreVersion(ctx context.Context, arg CargoRestoreVersionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, cargoRestoreVersion, arg.RepoID, arg.NameCanon, arg.VersionCanon)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const cargoSearch = `-- name: CargoSearch :many
@@ -283,9 +373,9 @@ type CargoVersionRow struct {
 }
 
 // The statements of the Cargo data port (internal/formatdata/cargo; formats/cargo.md R-CARGO-004, R-CARGO-006, R-CARGO-010 to
-// R-CARGO-012, R-CARGO-014): the row of a crate version a publish writes, the checks of a version and of a name's spelling, a crate's
-// lines in the order of their publishes, the yank of a version, the search of a local repository and a crate's stored versions. The
-// canonical name, the canonical version and the line are built by the format.
+// R-CARGO-014): the row of a crate version a publish or a copy writes, the checks of a version and of a name's spelling, a crate's
+// lines in the order of their publishes, the yank of a version, its removal and restore, the search of a local repository and a
+// crate's stored versions. The canonical name, the canonical version and the line are built by the format.
 // The row of a crate version, whatever its state: a deleted row is the version's tombstone.
 func (q *Queries) CargoVersion(ctx context.Context, arg CargoVersionParams) ([]CargoVersionRow, error) {
 	rows, err := q.db.Query(ctx, cargoVersion, arg.RepoID, arg.NameCanon, arg.VersionCanon)

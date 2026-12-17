@@ -117,6 +117,16 @@ func matchCrateAPI(rest string) func(string) (formats.Params, bool) {
 	}
 }
 
+// crateClientDigest declares that Cargo checks a .crate against the cksum of its index line, so that the route may hand a download to a
+// signed link of the object store (R-CARGO-002, storage.md R-STOR-071, the format's row there).
+var crateClientDigest = formats.ClientDigest{
+	Checks:  true,
+	Against: "the cksum of the version's line in the index file",
+	Evidence: `Cargo compares the SHA-256 of every downloaded .crate with the line's cksum and refuses it ("failed to verify the checksum", ` +
+		"src/cargo/sources/registry/download.rs of Cargo 0.101.0), and follows a redirect to another host without Authorization " +
+		"(formats/cargo.md, the client facts)",
+}
+
 func (f *Format) buildRoutes() []formats.Route {
 	const read, deploy = formats.ActionRead, formats.ActionDeploy
 	local := []formats.Class{formats.Local}
@@ -133,7 +143,7 @@ func (f *Format) buildRoutes() []formats.Route {
 		},
 		{
 			Name: routeCrate, Method: http.MethodGet, Template: "/crates/{name}/{file}", Action: read, Kind: formats.Download,
-			Examples: crates, Match: matchCrateFile, PackageParam: paramName, Handler: f.handleCrate,
+			Examples: crates, Match: matchCrateFile, PackageParam: paramName, ClientDigest: crateClientDigest, Handler: f.handleCrate,
 		},
 		{
 			Name: routePublish, Method: http.MethodPut, Template: "/" + pathPublish, Action: deploy, Kind: formats.Upload,

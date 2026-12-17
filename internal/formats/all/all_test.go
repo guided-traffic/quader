@@ -256,9 +256,8 @@ func TestR_STOR_071_EveryFormatDeclaresWhetherItsClientsCheck(t *testing.T) {
 		// dnf checks a package against the checksum its signed repomd.xml names, but the metadata is not built yet (formats/rpm.md
 		// R-RPM-005, package RPM-5).
 		"rpm": nil,
-		// Cargo checks every .crate against the cksum of its line; the route declares it with the signed link's row (formats/cargo.md
-		// R-CARGO-002, package CARGO-4).
-		"cargo": nil,
+		// A .crate: Cargo checks it against the cksum of its index line (formats/cargo.md R-CARGO-002).
+		"cargo": {"cargo.crate.get"},
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

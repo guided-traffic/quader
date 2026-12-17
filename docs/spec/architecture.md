@@ -773,7 +773,7 @@ quader/
 │   │   ├── catalog/             # the format catalog: facts, name rule, exposure (leaf layer, Q-ARCH-188)
 │   │   ├── untrusted/           # resource limits and bounded readers for untrusted content (R-ARCH-028; leaf layer, Q-VULN-23)
 │   │   ├── chartarchive/        # what the formats oci and helm read of a Helm chart: the files at its archive's root, its image list, its provenance (leaf layer, Q-ARCH-1195, Q-ARCH-1210)
-│   │   ├── cargo/               # Cargo registries: the sparse index, the publish, yank, search (formats/cargo.md); names/ semver/ index/ crate/ Cargo's rules: names, versions and requirements, the publish and its line, the .crate, rows/ the data port's row types (leaf layer)
+│   │   ├── cargo/               # Cargo registries: the sparse index, the publish, yank, search, delete and copy (formats/cargo.md); names/ semver/ index/ crate/ Cargo's rules: names, versions and requirements, the publish and its line, the .crate, rows/ the data port's row types (leaf layer)
 │   │   ├── formattest/          # conformance kit, in-memory Host (Q-ARCH-216)
 │   │   │   ├── crafted/         # generators of the hostile inputs of check 6 (standard library only)
 │   │   │   └── testformat/      # the kit's own test format and its defects

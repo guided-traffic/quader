@@ -5,7 +5,7 @@ Status: specified on 2026-11-22; built behind the API on 2026-11-22, reachable t
 [ADR-242](../decisions.md#adr-242--delivery-by-signed-links-of-the-object-store-one-switch-of-the-installation-where-a-link-costs-nothing),
 [ADR-243](../decisions.md#adr-243--a-route-declares-whether-its-clients-check-a-digest-and-kit-check-20-holds-it)). Built: the format's
 declaration that its clients check a digest (`formats.Route.ClientDigest`, R-STOR-071) with kit check 20, declared by `oci.blob.get`,
-`ansible.artifact.get` and `terraform.provider.zip`; the serve point that reads it ([download_links.go](../../internal/formathost/download_links.go),
+`ansible.artifact.get`, `terraform.provider.zip` and `cargo.crate.get`; the serve point that reads it ([download_links.go](../../internal/formathost/download_links.go),
 `edge.ServeItem`'s `307`), the row of the switch with its store, audit event and snapshot, the host rule, each connection's link check and
 state, and the signing ([internal/downloadlinks](../../internal/downloadlinks/)); the operations of the management API
 ([download_links_api.go](../../internal/api/v1/download_links_api.go): the settings for `settings:read`, their change and the test link for
@@ -100,7 +100,8 @@ layer, `ansible-galaxy` of ansible-core 2.17 and 2.21 the altered collection. Th
 tarball while npm 12, pnpm 12 and Yarn 1 refused it, so npm's tarball route declares nothing and every npm download streams through
 Quader's check
 ([Q-STOR-354](../spec/storage.md#q-stor-354--yarn-4-installs-a-tarball-whose-object-was-altered-so-npms-tarball-route-declares-nothing)).
-CRI-O and the Docker Engine's older pull path were not run. A client that a
+CRI-O and the Docker Engine's older pull path were not run. Cargo's declaration rests on its source alone (`download.rs`, the `cksum` of
+the index line, [formats/cargo.md](../spec/formats/cargo.md) Q-CARGO-42): no Cargo has refused an altered `.crate` yet. A client that a
 user configured to skip its check (an option of the client, an old version) gets unchecked bytes. What makes it real: a principal who can
 write the bucket (H-11), or a store that damages an object, together with a client that does not check.
 

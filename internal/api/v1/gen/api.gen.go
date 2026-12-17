@@ -2301,6 +2301,8 @@ const (
 	CopyCodeAnsibleInvalidVersion     CopyCode = "ansible_invalid_version"
 	CopyCodeAnsibleVersionExists      CopyCode = "ansible_version_exists"
 	CopyCodeAnsibleVersionTombstoned  CopyCode = "ansible_version_tombstoned"
+	CopyCodeCargoNameTaken            CopyCode = "cargo_name_taken"
+	CopyCodeCargoVersionExists        CopyCode = "cargo_version_exists"
 	CopyCodeConflict                  CopyCode = "conflict"
 	CopyCodeCopyNotSupported          CopyCode = "copy_not_supported"
 	CopyCodeDebDistributionRequired   CopyCode = "deb_distribution_required"
@@ -2362,6 +2364,10 @@ func (e CopyCode) Valid() bool {
 	case CopyCodeAnsibleVersionExists:
 		return true
 	case CopyCodeAnsibleVersionTombstoned:
+		return true
+	case CopyCodeCargoNameTaken:
+		return true
+	case CopyCodeCargoVersionExists:
 		return true
 	case CopyCodeConflict:
 		return true

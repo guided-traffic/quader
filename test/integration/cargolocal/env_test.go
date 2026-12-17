@@ -4,8 +4,9 @@
 // through the dispatcher, config.json of a private and a public repository, the three credentials Cargo, curl and a pipeline send
 // (R-CARGO-009), the publish and its refusals (R-CARGO-010), a version published once and the name's spelling (R-CARGO-004,
 // R-CARGO-011), the index file read from PostgreSQL's rows at once after a commit and revalidated with 304 (R-CARGO-006), yank and unyank
-// (R-CARGO-012), and search, owners and /me (R-CARGO-014). The readers, the codecs and the rules that need no database are the unit
-// tests' and the kit's. Publish bodies of 600 to 900 bytes built in the test.
+// (R-CARGO-012), search, owners and /me (R-CARGO-014), and the delete, the restore, the copy and the move of a version (R-CARGO-013). The
+// readers, the codecs and the rules that need no database are the unit tests' and the kit's. Publish bodies of 600 to 900 bytes built
+// in the test.
 package cargolocal
 
 import (
@@ -31,6 +32,7 @@ const (
 	project = testenv.DefaultProject
 	repo    = "cargo-local"
 	public  = "cargo-public"
+	release = "cargo-release"
 	base    = "/api/cargo/" + project + "/" + repo + "/"
 )
 
@@ -43,31 +45,35 @@ const (
 	basic
 )
 
-// env is one installation with a private and a public local Cargo repository and three people: alice may read and deploy, carol may
-// only read, dave may read the crates acme_* alone.
+// env is one installation with a private, a public and a second private local Cargo repository (the target of a copy) and four people:
+// alice may read, deploy and delete, carol may only read, dave may read the crates acme_* alone, ops administers the instance and
+// restores from the trash can.
 type env struct {
 	t  *testing.T
 	st *testenv.Stack
 	r  *testenv.Replica
 
-	tokA, tokC, tokD string
+	tokA, tokC, tokD, admin string
 }
 
 func newEnv(t *testing.T) *env {
 	t.Helper()
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "cargolocal", Env: []string{"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off"}})
 	e := &env{t: t, st: st}
-	alice, carol, dave := st.User("alice"), st.User("carol"), st.User("dave")
+	alice, carol, dave, ops := st.User("alice"), st.User("carol"), st.User("dave"), st.User("ops")
 	st.Repository(repo, "local", "cargo", "")
 	st.Repository(public, "local", "cargo", "")
+	st.Repository(release, "local", "cargo", "")
 	st.Exec("UPDATE project SET visibility = 'public' WHERE key = $1", project)
 	st.Exec("UPDATE repositories SET visibility_artifacts = 'public' WHERE key = $1", public)
-	st.Policy("cargo-writers", []string{"read", "deploy"}, []string{repo, public}, alice)
-	st.Policy("cargo-readers", []string{"read"}, []string{repo, public}, carol)
+	st.Policy("cargo-writers", []string{"read", "deploy", "delete"}, []string{repo, public, release}, alice)
+	st.Policy("cargo-readers", []string{"read"}, []string{repo, public, release}, carol)
 	st.Policy("cargo-acme-readers", []string{"read"}, []string{repo}, dave)
 	st.Exec(`INSERT INTO authz_policy_pattern (policy_id, dimension, mode, pattern)
 		SELECT id, 'package', 'include', 'acme_*' FROM authz_policy WHERE name = 'cargo-acme-readers'`)
+	st.Bind("admin", ops)
 	e.tokA, e.tokC, e.tokD = st.Token(alice, scope.Default()), st.Token(carol, scope.Default()), st.Token(dave, scope.Default())
+	e.admin = st.Token(ops, scope.Scope{Inherit: true, Admin: true})
 	e.r = st.Start(t, testenv.ReplicaOptions{Name: "web-1", Role: "all"})
 	return e
 }

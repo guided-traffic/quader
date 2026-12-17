@@ -196,6 +196,8 @@ export function copyRefusals(): Record<CopyCode, string> {
     ansible_invalid_version: $localize`:@@copy.refusal.ansible-invalid-version:A collection's version must be a semantic version.`,
     ansible_version_exists: $localize`:@@copy.refusal.ansible-version-exists:The target holds this version of the collection with other content.`,
     ansible_version_tombstoned: $localize`:@@copy.refusal.ansible-version-tombstoned:This version was deleted in the target; its number is not taken again until an administrator allows it.`,
+    cargo_name_taken: $localize`:@@copy.refusal.cargo-name-taken:The target holds this crate, or held it, under another spelling of its name.`,
+    cargo_version_exists: $localize`:@@copy.refusal.cargo-version-exists:The target holds this crate version with another file, or held it.`,
     deb_distribution_required: $localize`:@@copy.refusal.deb-distribution:The target needs a distribution to put the package in.`,
     deb_filename_conflict: $localize`:@@copy.refusal.deb-filename:The target holds another version of the package under the same file name.`,
     deb_version_exists: $localize`:@@copy.refusal.deb-version-exists:The target holds this package version with other content.`,

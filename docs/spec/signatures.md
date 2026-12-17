@@ -2170,6 +2170,7 @@ Two kinds of signature, both made with the installation's one identity (R-SIG-04
 | PyPI | none: no installer checks a registry's signature of a distribution; PEP 740's attestations are a publisher's ([formats/pypi.md](formats/pypi.md) H-3251) | every wheel and source distribution, under its project and canonical version; never a wheel's `.metadata` or a file's `.provenance` | the API and a download ([formats/pypi.md](formats/pypi.md) R-PYPI-024) |
 | Helm | none: Helm checks a chart's provenance file against the user's keyring, never a repository's signature | every chart archive, under its chart and canonical version; never a provenance file | the API and a download ([formats/helm.md](formats/helm.md) R-HELM-023) |
 | Go | none: the go command checks `h1:` hashes against `go.sum` and the checksum database, never a repository's signature | every module zip, under its module path and canonical version; never a `.mod`, which Quader writes from the zip; the format declares no signature kind beside it ([formats/go.md](formats/go.md) Q-GO-18) | the API and a download ([formats/go.md](formats/go.md) R-GO-022) |
+| Cargo | none: Cargo checks a `.crate` against the `cksum` of its index line, never a repository's signature | every `.crate`, under its crate's canonical name and its version as published ([formats/cargo.md](formats/cargo.md) Q-CARGO-43) | the API and a download ([formats/cargo.md](formats/cargo.md) R-CARGO-026) |
 
 - **System repositories** of `upstream` (`scanner-trivy`, `clamav`; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-070,
   R-REPO-075) get no attestation: they hold what the product fetches for its own tools, `clamd` checks the publisher's signature of each
@@ -3348,6 +3349,7 @@ An item Quader generated (`items.generated`) is never asked about and passes, as
 | PyPI | a wheel; a source distribution | — | the provenance `<file>.provenance` | a wheel's `.metadata` |
 | Helm | a chart archive (its provenance file's signature passes it) | — | the provenance file `charts/<name>/<archive>.prov` | the index, which is computed and never stored |
 | Go | — | — | — | every item: the format declares no signature kind ([formats/go.md](formats/go.md) Q-GO-18), so the gate passes a module zip and its `.mod` |
+| Cargo | — | — | — | every item: the format declares no signature kind ([formats/cargo.md](formats/cargo.md) Q-CARGO-22), so the gate passes every `.crate` |
 | RPM | a package (an OpenPGP signature of its header in its signature header passes it) | — | — | the metadata of a root (`repodata/…`), which Quader builds and signs with the repository's key, and the group, module and advisory files beside a root ([formats/rpm.md](formats/rpm.md) R-RPM-030) |
 
 - **OCI recognises an attachment by its content, never by a tag's name**

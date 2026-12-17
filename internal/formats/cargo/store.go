@@ -9,8 +9,9 @@ import (
 )
 
 // Store is the format's data port (Q-ARCH-193): the table cargo_versions, implemented by internal/formatdata/cargo and bound by the
-// composition root. The hooks and the yank write through it in the item's or the yank's transaction; the publish, the index files, the
-// search and the package view read through it. Where a method takes a transaction, a nil one reads in a transaction of its own.
+// composition root. The hooks, the copier and the yank write through it in the item's, the copy's or the yank's transaction; the
+// publish, the index files, the search and the package view read through it. Where a method takes a transaction, a nil one reads in a
+// transaction of its own.
 type Store interface {
 	// Version reads the row of a crate version by its canonical name and canonical version, in any state; found is false for a version
 	// the repository never took.
@@ -20,6 +21,14 @@ type Store interface {
 	Spelling(ctx context.Context, tx formats.Tx, repoID int64, canonical string) (name string, found bool, err error)
 	// PutVersion records a stored version as live in tx; a tombstone of the version becomes live with the new row.
 	PutVersion(ctx context.Context, tx formats.Tx, v rows.Version) error
+	// RemoveVersion moves a version's row to the trash (state rows.StateTrashed) or to its tombstone (rows.StateDeleted) in tx
+	// (R-CARGO-013); found is false for a version the repository does not hold or holds as a tombstone already.
+	RemoveVersion(ctx context.Context, tx formats.Tx, repoID int64, canonical, versionCanon, state string) (found bool, err error)
+	// RestoreVersion brings a version's row back from the trash in tx; found is false for a row that is not in the trash.
+	RestoreVersion(ctx context.Context, tx formats.Tx, repoID int64, canonical, versionCanon string) (found bool, err error)
+	// CopyVersion writes the source's live row of a version, its line, checksum and yank included, into the target in tx; a tombstone of
+	// the version in the target becomes live with it (R-CARGO-013). found is false when the source holds no live row of the version.
+	CopyVersion(ctx context.Context, tx formats.Tx, fromRepoID, toRepoID int64, canonical, versionCanon string) (found bool, err error)
 	// Lines reads the live lines of a crate in the order of their publishes (R-CARGO-006).
 	Lines(ctx context.Context, repoID int64, canonical string) ([]rows.Line, error)
 	// SetYank sets a live version's yank in tx, which holds the crate's lock, and records package.metadata_changed with the change yank

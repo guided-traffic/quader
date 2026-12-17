@@ -108,8 +108,8 @@ type YankChange struct {
 	Line                  []byte
 }
 
-// Published is the event package.published of a publish that stored a crate version (R-CARGO-010): the .crate, the auto claim's outcome
-// and the shadowing check's for the crate's first version.
+// Published is the event package.published of a publish or a copy that stored a crate version (R-CARGO-010, R-CARGO-013): the .crate,
+// the auto claim's outcome and the shadowing check's for the crate's first version.
 type Published struct {
 	RepoKey string
 	// Canonical is the crate's canonical name, Name its spelling; Version the version as published.
@@ -125,6 +125,8 @@ type Published struct {
 	// a virtual repository and its remote member whose crate the publish shadows (R-REPO-048).
 	ShadowUndetermined bool
 	Shadowed           []ShadowPair
+	// CopiedFrom is the source repository ("<project>/<key>") of a version a copy stored, "" for a publish.
+	CopiedFrom string
 }
 
 // ShadowPair names a virtual repository and its remote member, both "<project>/<key>".

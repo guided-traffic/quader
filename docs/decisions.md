@@ -16223,10 +16223,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CARGO
 
-39 questions on [spec/formats/cargo.md](spec/formats/cargo.md).
+43 questions on [spec/formats/cargo.md](spec/formats/cargo.md).
 
 <details>
-<summary>Q-CARGO: 39 questions</summary>
+<summary>Q-CARGO: 43 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16269,6 +16269,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CARGO-37](spec/formats/cargo.md#q-cargo-37--the-search-is-the-repositorys-read-its-crates-are-filtered-it-reads-at-most-1000-crates) | The search is the repository's read; its crates are filtered; it reads at most 1,000 crates | Decided by the development agent on 2026-12-17 | (a) Decided by the host's read scope: a reader of the whole repository is answered without a per-crate check; a reader of some crates gets the crates whose versions it may read, counted in `total`; at most the first 1,000 matching crates are read, the exact name first | — |
 | [Q-CARGO-38](spec/formats/cargo.md#q-cargo-38--the-repositorys-own-index-url-is-the-one-of-the-endpoint-the-publish-came-on) | The repository's own index URL is the one of the endpoint the publish came on | Decided by the development agent on 2026-12-17 | (a) The repository's URL on the endpoint of the request, with or without `sparse+` and a last `/` | — |
 | [Q-CARGO-39](spec/formats/cargo.md#q-cargo-39--a-yank-in-the-state-it-asks-for-changes-nothing-cargos-yank-keeps-the-platforms-reason) | A yank in the state it asks for changes nothing; Cargo's yank keeps the platform's reason | Decided by the development agent on 2026-12-17 | (a) The same state again answers `200` and writes no row, event or revision; Cargo's yank of a version the platform yanked keeps its reason; the platform's yank with another reason changes the reason | — |
+| [Q-CARGO-40](spec/formats/cargo.md#q-cargo-40--a-restored-line-keeps-its-place-a-tombstone-published-again-is-listed-last) | A restored line keeps its place; a tombstone published again is listed last | Decided by the development agent on 2026-12-17 | (a) The restore keeps `seq`; a publish or a copy of a tombstone takes a new one | — |
+| [Q-CARGO-41](spec/formats/cargo.md#q-cargo-41--a-copy-is-decided-by-the-publishs-own-check-and-answers-its-codes) | A copy is decided by the publish's own check and answers its codes | Decided by the development agent on 2026-12-17 | (a) The copier calls `admissible` with the source row's spelling and `cksum`; the two codes join `CopyCode` | — |
+| [Q-CARGO-42](spec/formats/cargo.md#q-cargo-42--cargocrateget-declares-that-cargo-checks-a-crate-on-the-evidence-of-its-source) | `cargo.crate.get` declares that Cargo checks a `.crate`, on the evidence of its source | Decided by the development agent on 2026-12-17 | (a) Declare now on the source's evidence; CARGO-10's case runs the client against a link | — |
+| [Q-CARGO-43](spec/formats/cargo.md#q-cargo-43--a-crate-is-attested-under-its-canonical-name-and-its-version-as-published) | A `.crate` is attested under its canonical name and its version as published | Decided by the development agent on 2026-12-17 | (a) The canonical name and the version as published, the package row's | — |
 
 </details>
 

@@ -11,7 +11,8 @@ import (
 )
 
 // conformance is the fixture of the kit over the local class (R-CARGO-001, R-CARGO-002): a publish goes through its route into the
-// in-memory twin of the data port and is read back through the index file and the download; a yank rewrites the line. The checks of the
+// in-memory twin of the data port and is read back through the index file and the download; a yank rewrites the line; a removal and a
+// restore move the version's row (R-CARGO-013); the copy of check 31 copies the View fixture's newest version. The checks of the
 // remote and the virtual class are skipped until their packages join.
 func conformance() formattest.Fixture {
 	core := cargotest.Spec{Name: "Acme_Core", Version: "1.0.0", Description: "The core of Acme."}
@@ -40,7 +41,18 @@ func conformance() formattest.Fixture {
 			return err
 		}
 	}
+	// remove removes files as the item store does, for a reason: "delete", "trash" (R-CARGO-013).
+	remove := func(reason string, paths ...string) func(context.Context, *formattest.Host) error {
+		return func(ctx context.Context, h *formattest.Host) error {
+			rq, err := h.NewRequest(ctx, http.MethodGet, paths[0], nil)
+			if err != nil {
+				return err
+			}
+			return h.Remove(ctx, rq, reason, paths...)
+		}
+	}
 	held := seed(published(core), published(core2), published(tools))
+	coreCrate := "crates/Acme_Core/Acme_Core-1.0.0.crate"
 	versions := []string{"0.1.0", "1.0.0-alpha", "1.0.0-alpha.1", "1.0.0", "1.0.1+build.5", "2.0.0"}
 	return formattest.Fixture{
 		Host: hostOptions,
@@ -87,6 +99,13 @@ func conformance() formattest.Fixture {
 		Changes: []formattest.ChangeCase{
 			{Name: "a first version (OnCommit)", Package: "acme_core", Do: do(published(core))},
 			{Name: "a second version (OnCommit)", Package: "acme_core", Seed: published(core), Do: do(published(core2))},
+			{Name: "the deletion of a version (OnItemsRemoved)", Package: "acme_core", Seed: held, Do: remove("delete", coreCrate)},
+			{Name: "a version to the trash (OnItemsRemoved)", Package: "acme_core", Seed: held, Do: remove("trash", coreCrate)},
+			{
+				Name: "the restore of a version from the trash (OnItemsRestored)", Package: "acme_core",
+				Seed: seed(held, func(h *formattest.Host) error { return remove("trash", coreCrate)(context.Background(), h) }),
+				Do:   func(ctx context.Context, h *formattest.Host) error { return h.Restore(ctx, nil, coreCrate) },
+			},
 			{Name: "a yank", Package: "acme_core", Seed: held, Do: request(http.MethodDelete, pathCrates+"/Acme_Core/1.0.0/yank", http.StatusOK)},
 			{
 				Name: "an unyank", Package: "acme_core",
@@ -99,11 +118,13 @@ func conformance() formattest.Fixture {
 		NoRevision: map[string]string{
 			routeOwnersAdd:    "Quader has no crate owners: the change answers 403 and changes nothing (formats/cargo.md R-CARGO-014)",
 			routeOwnersRemove: "Quader has no crate owners: the change answers 403 and changes nothing (formats/cargo.md R-CARGO-014)",
-			"OnItemsRemoved":  "the delete and the restore of a version come with package CARGO-4 (formats/cargo.md R-CARGO-013)",
 		},
 		Actions: map[string]formattest.RouteAction{
 			routeOwnersAdd:    {Own: formats.ActionRead, Why: "a change of owners changes nothing and answers every reader who decides instead (R-CARGO-014)"},
 			routeOwnersRemove: {Own: formats.ActionRead, Why: "a change of owners changes nothing and answers every reader who decides instead (R-CARGO-014)"},
+		},
+		GateCases: []formattest.GateCase{
+			{Name: "a .crate is attested and judged by no gate", Seed: held, Path: coreCrate, Want: formats.GateNone, Attested: true},
 		},
 		Yank: &formattest.YankFixture{Package: "acme_core", Version: "1.0.0", Absent: "9.9.9", Seed: held},
 		View: &formattest.ViewFixture{

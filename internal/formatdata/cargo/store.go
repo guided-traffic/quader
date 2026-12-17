@@ -1,5 +1,5 @@
-// Package cargo is the data port of the Cargo format (Q-ARCH-193, formats/cargo.md R-CARGO-004, R-CARGO-006, R-CARGO-010 to R-CARGO-012,
-// R-CARGO-014): the statements on cargo_versions (internal/meta/postgres/queries/cargo.sql, migration 00301) behind the Store interface
+// Package cargo is the data port of the Cargo format (Q-ARCH-193, formats/cargo.md R-CARGO-004, R-CARGO-006, R-CARGO-010 to R-CARGO-014):
+// the statements on cargo_versions (internal/meta/postgres/queries/cargo.sql, migration 00301) behind the Store interface
 // that internal/formats/cargo declares, and the events package.published of a publish and package.metadata_changed of a yank. The format
 // runs no SQL; this package holds it, and the composition root binds one value per replica. The values that cross it are those of
 // internal/formats/cargo/rows, a leaf.
@@ -123,6 +123,40 @@ func (s *Store) PutVersion(ctx context.Context, tx meta.Tx, v rows.Version) erro
 	return s.run(ctx, tx, func(qs *q.Queries) error { return qs.CargoPutVersion(ctx, p) })
 }
 
+// RemoveVersion implements the port.
+func (s *Store) RemoveVersion(ctx context.Context, tx meta.Tx, repoID int64, canonical, versionCanon, state string) (bool, error) {
+	qs, err := txQueries(tx)
+	if err != nil {
+		return false, err
+	}
+	n, err := qs.CargoRemoveVersion(ctx, q.CargoRemoveVersionParams{
+		State: state, RepoID: repoID, NameCanon: canonical, VersionCanon: versionCanon,
+	})
+	return n > 0, err
+}
+
+// RestoreVersion implements the port.
+func (s *Store) RestoreVersion(ctx context.Context, tx meta.Tx, repoID int64, canonical, versionCanon string) (bool, error) {
+	qs, err := txQueries(tx)
+	if err != nil {
+		return false, err
+	}
+	n, err := qs.CargoRestoreVersion(ctx, q.CargoRestoreVersionParams{RepoID: repoID, NameCanon: canonical, VersionCanon: versionCanon})
+	return n > 0, err
+}
+
+// CopyVersion implements the port.
+func (s *Store) CopyVersion(ctx context.Context, tx meta.Tx, fromRepoID, toRepoID int64, canonical, versionCanon string) (bool, error) {
+	qs, err := txQueries(tx)
+	if err != nil {
+		return false, err
+	}
+	n, err := qs.CargoCopyVersion(ctx, q.CargoCopyVersionParams{
+		ToRepoID: toRepoID, FromRepoID: fromRepoID, NameCanon: canonical, VersionCanon: versionCanon,
+	})
+	return n > 0, err
+}
+
 // Lines implements the port.
 func (s *Store) Lines(ctx context.Context, repoID int64, canonical string) ([]rows.Line, error) {
 	var out []rows.Line
@@ -206,16 +240,16 @@ func (s *Store) StoredVersions(ctx context.Context, repoID int64, canonical stri
 	return out, err
 }
 
-// RecordPublished writes package.published of a published crate version, with the guards of a first version (audit.PublishGuards: the
-// auto claim's outcome, an undetermined shadowing check), and repository.remote_package_shadowed when the version shadows a remote
-// member's crate on the strength of manage (R-REPO-048), in the transaction of the publish.
+// RecordPublished writes package.published of a published or copied crate version, with the guards of a first version
+// (audit.PublishGuards: the auto claim's outcome, an undetermined shadowing check), and repository.remote_package_shadowed when the
+// version shadows a remote member's crate on the strength of manage (R-REPO-048), in the transaction of the publish or the copy.
 func (s *Store) RecordPublished(ctx context.Context, tx meta.Tx, in rows.Published) error {
 	if s.o.Recorder == nil {
 		return nil
 	}
 	details := audit.Published{
 		Package: in.Canonical, Version: in.Version, Files: []audit.PublishedFile{audit.File(in.Path, in.SHA256, in.Size)}, Format: "cargo",
-		Unit: in.Canonical,
+		Unit: in.Canonical, CopiedFrom: in.CopiedFrom,
 	}
 	details.Guards(in.Claim, in.ShadowUndetermined)
 	raw, err := details.Data()

@@ -35870,6 +35870,8 @@ components:
             - ansible_invalid_version
             - ansible_version_exists
             - ansible_version_tombstoned
+            - cargo_name_taken
+            - cargo_version_exists
             - deb_distribution_required
             - deb_filename_conflict
             - deb_version_exists

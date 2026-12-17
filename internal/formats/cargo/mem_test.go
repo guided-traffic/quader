@@ -68,6 +68,45 @@ func (t *twin) PutVersion(_ context.Context, _ formats.Tx, v rows.Version) error
 	return nil
 }
 
+func (t *twin) RemoveVersion(_ context.Context, _ formats.Tx, repoID int64, canonical, versionCanon, state string) (bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	i := t.find(repoID, canonical, versionCanon)
+	if i < 0 || t.versions[i].State == rows.StateDeleted {
+		return false, nil
+	}
+	t.versions[i].State = state
+	return true, nil
+}
+
+func (t *twin) RestoreVersion(_ context.Context, _ formats.Tx, repoID int64, canonical, versionCanon string) (bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	i := t.find(repoID, canonical, versionCanon)
+	if i < 0 || t.versions[i].State != rows.StateTrashed {
+		return false, nil
+	}
+	t.versions[i].State, t.versions[i].ChangedAt = rows.StateLive, time.Now().UTC().Truncate(time.Microsecond)
+	return true, nil
+}
+
+func (t *twin) CopyVersion(_ context.Context, _ formats.Tx, fromRepoID, toRepoID int64, canonical, versionCanon string) (bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	i := t.find(fromRepoID, canonical, versionCanon)
+	if i < 0 || t.versions[i].State != rows.StateLive {
+		return false, nil
+	}
+	v := t.versions[i]
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	v.RepoID, v.PublishedAt, v.ChangedAt = toRepoID, now, now
+	if j := t.find(toRepoID, canonical, versionCanon); j >= 0 {
+		t.versions = slices.Delete(t.versions, j, j+1)
+	}
+	t.versions = append(t.versions, v)
+	return true, nil
+}
+
 func (t *twin) Lines(_ context.Context, repoID int64, canonical string) ([]rows.Line, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
