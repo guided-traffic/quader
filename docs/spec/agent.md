@@ -126,7 +126,9 @@ and for it` of `TestR_AGENT_001_TheModelEndpointIsAnInstanceSetting` (integratio
 - `endpointUrl` is `https`, or `http` to a loopback address; any other is refused `400 agent_endpoint_insecure`, with a key or without
   ([Q-AGENT-16](#q-agent-16--the-model-endpoint-speaks-https-or-http-to-loopback-with-a-key-or-without)).
 - Without `endpointUrl` and `model` the assistant is off: `GET /api/v1/agent` answers `{"available": false, "allowed": false}`, the UI
-  shows no button, and `POST /api/v1/agent/turns` answers `409 agent_off`.
+  shows no button, to an administrator neither, and `POST /api/v1/agent/turns` answers `409 agent_off`. The owner, 2026-12-17, asked
+  whether an administrator should see the button while it is off, the panel then naming the setting: "Ne, wir bleiben bei C, das passt
+  schon." The setting is found in the admin area's settings, **Assistant**.
 - Who may use it is part of the setting, `access`: `signedIn` (every signed-in user, `true` `# default`), `allow` and `deny` (users
   and groups, written as references `user:<name>` and `group:<name>`, stored by principal ID and answered with their names, at most
   1,000 each; a deleted principal leaves its list), and `anonymous` of R-AGENT-002. With `signedIn` on, every signed-in user except those
