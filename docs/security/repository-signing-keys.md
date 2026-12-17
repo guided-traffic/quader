@@ -96,6 +96,8 @@ and `Packages.adb`, with the primary and the next key;
 `announce` (RPM's, because its clients refuse a second signature, Q-RPM-9) signs with the primary alone. The overlap ends by a promotion (the next key becomes primary, the old key is retired and its
 private key erased) or by retiring the next key. Both write a journaled event, and every key change calls the format's hook, which marks its
 index changed (`change_seq` of every Debian suite, of every Alpine directory) and enqueues a build at once, so the next build re-signs.
+A virtual Alpine repository builds nothing: its key files are part of the key of each merge it keeps, so the next request after a key
+change merges and signs with the keys now in force ([R-APK-018](../spec/formats/alpine.md#r-apk-018--virtual-merged-and-re-signed-indexes)).
 
 All changes of one repository's keys run one after the other: each starts by locking the repository row, and READ COMMITTED gives the
 statement after it a fresh snapshot. Two requests that create a next key at once give one 201 and the rest 409 `signing_key_state`; two

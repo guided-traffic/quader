@@ -100,8 +100,9 @@ Priority: **P2** · Covers: PKG-APK-001
 Built in part (2026-12-17, package APK-2): [format.go](../../../internal/formats/apk/format.go) (the descriptor of the class `local`, `Inspect`),
 [store.go](../../../internal/formats/apk/store.go) and [formatdata/apk](../../../internal/formatdata/apk/store.go) (the data port and its table
 `apk_packages`, Q-APK-25), [hooks.go](../../../internal/formats/apk/hooks.go) (`RemovalLocker`, `ItemsRestorer`), [view.go](../../../internal/formats/apk/view.go),
-[exposure.go](../../../internal/formats/apk/exposure.go). The classes `remote` and `virtual` with `upstreamPresets`, `probePath`, the two TTLs,
-`settingsSchema`, `DownloadUnit` and `PassThrough` come with APK-4 and APK-5, the `clients` with APK-8, the vulnerability adapter with
+[exposure.go](../../../internal/formats/apk/exposure.go). The class `remote` with `upstreamPresets`, `probePath`, the two TTLs,
+`settingsSchema`, `DownloadUnit` and `PassThrough` came with APK-4 ([remote.go](../../../internal/formats/apk/remote.go)), the class
+`virtual` with APK-5 ([virtual.go](../../../internal/formats/apk/virtual.go)); the `clients` come with APK-8, the vulnerability adapter with
 APK-6, the signature adapter with APK-7 (until then the format records no signature of a package). A copy is refused until the indexes
 exist (Q-APK-27).
 
@@ -130,7 +131,8 @@ is `internal/formats/apk`, its data port `internal/formatdata/apk` (Q-APK-1). It
 
 - The format implements `ItemsRestorer`, `RemovalLocker`, `RawDeployer`, `ScreenPublisher`, `VulnerabilityAdapter` with
   `match.QualifiedAdapter` (R-APK-023), `Exposure`, and the signature adapter of R-SIG-022 (R-APK-024); on its remote adapter
-  `PrepareFill`, `FillInspector` and `Probes` (R-APK-015, R-APK-016).
+  `PrepareFill`, `FillInspector`, `Probes` (R-APK-015, R-APK-016) and `NameServer` (R-APK-019); its virtual adapter merges no path in
+  the core, its handlers merge (R-APK-018).
 - `internal/archtest` keeps the platform free of the format: no package outside `internal/formats/apk`, `internal/formatdata/apk` and the
   composition root names it ([imports.go](../../../internal/archtest/imports.go) [V]). The shared packages it adds to are the advisory keys
   (R-APK-023: `keys_apk.go`, `store/apk.go`, `vuln_apk.sql`) and the signature scheme (R-APK-024: `scheme/apkrsa/`), each in files of its
@@ -145,8 +147,9 @@ Priority: **P2** · Covers: PKG-APK-002
 
 Built (2026-12-17, packages APK-2 and APK-3) for the local class: [routes.go](../../../internal/formats/apk/routes.go) (the layout, `Match`,
 `Classify`), [handlers.go](../../../internal/formats/apk/handlers.go), [index.go](../../../internal/formats/apk/index.go) (the indexes) and
-[handlers_keys.go](../../../internal/formats/apk/handlers_keys.go) (`-/keys/`). A remote's and a virtual repository's indexes and keys come with
-APK-4 and APK-5.
+[handlers_keys.go](../../../internal/formats/apk/handlers_keys.go) (`-/keys/`); a remote's indexes with APK-4
+([handlers_remote.go](../../../internal/formats/apk/handlers_remote.go)), a virtual repository's indexes and keys with APK-5
+([virtual.go](../../../internal/formats/apk/virtual.go)).
 
 A repository holds packages in **architecture directories**: `<path>/<arch>/`, where `<path>` is zero to six directories and `<arch>`
 the last directory (Q-APK-2). Alpine's mirrors use `<branch>/<repository>/<arch>/` (`v3.25/main/x86_64/`); OpenWrt's
@@ -378,7 +381,7 @@ Priority: **P2** · Covers: PKG-APK-006, PKG-APK-008
 
 Built (2026-12-17, package APK-3): the key kind `rsa` of the platform's custody ([rsa.go](../../../internal/repokeys/rsa.go),
 [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-080, Q-REPO-658), declared by the format with co-signing
-([format.go](../../../internal/formats/apk/format.go)). A virtual repository gets its key with APK-5, where its class is built.
+([format.go](../../../internal/formats/apk/format.go)). A virtual repository's key signs its merged indexes (R-APK-018, package APK-5).
 
 Every local and virtual repository has its own key, generated when the repository is created; there is no installation-wide key store to
 pick from (Q-APK-4). The key's custody (where the private key lives, sealed with the stored-secret key ring, R-ARCH-021; the states next,
@@ -407,7 +410,7 @@ Acceptance criteria:
 ### R-APK-011 · The public key file
 Priority: **P2** · Covers: PKG-APK-009
 
-Built (2026-12-17, package APK-3) for the local class: [handlers_keys.go](../../../internal/formats/apk/handlers_keys.go), the name by
+Built (2026-12-17, packages APK-3 and APK-5) for the local and the virtual class: [handlers_keys.go](../../../internal/formats/apk/handlers_keys.go), the name by
 `RSAKeyName` ([rsa.go](../../../internal/repokeys/rsa.go)). A remote's `404` `apk_no_keys` comes with its class (APK-4).
 
 - **The name** is `<repository key>-<the first 8 hex digits of the key id>.rsa.pub` (`alpine-local-1a2b3c4d.rsa.pub`), at most 81
@@ -456,7 +459,7 @@ Acceptance criteria:
 ### R-APK-013 · Publishing a package
 Priority: **P2** · Covers: PKG-APK-012
 
-Built (2026-12-17, packages APK-2 and APK-3) but for the deploy through a virtual (APK-5):
+Built (2026-12-17, packages APK-2, APK-3 and APK-5, the deploy through a virtual):
 [upload.go](../../../internal/formats/apk/upload.go) (the read, the checks, the answer, `RawDeploy` for `/files/`),
 [hooks.go](../../../internal/formats/apk/hooks.go) (the row and the version under the package's lock, the mark of the directory). The same version in several
 directories is one version of the package with one file per directory (Q-APK-26).
@@ -471,7 +474,8 @@ directories is one version of the package with one file per directory (Q-APK-26)
   the file's SHA-256 is the stored one, else `409` `apk_package_exists`. Another directory is another package file.
 - The answer is `201` with the package's metadata, its `directory` and the directory's `changeSeq`; the indexes list it within R-APK-009's
   bound, which `GET …/index?waitFor=<directory>:<changeSeq>` waits for (R-API-090).
-- Through a virtual repository the upload goes to its deploy target (R-REPO-023).
+- Through a virtual repository the upload goes to its deploy target (R-REPO-021), and a name's first version is checked against its remote
+  members (R-APK-019).
 
 Acceptance criteria:
 
@@ -633,42 +637,85 @@ checks 22 and 28.
 ### R-APK-018 · Virtual: merged and re-signed indexes
 Priority: **P2** · Covers: PKG-APK-007
 
-Not built (package APK-5).
+Built (2026-12-17, package APK-5): [virtual.go](../../../internal/formats/apk/virtual.go) (the plan, the members' files, the kept merge, the
+answer), [merge.go](../../../internal/formats/apk/merge.go) (the winners, the files written or signed again), `Resign` of
+[apkindex](../../../internal/formats/apk/apkindex/apkindex.go) and [adb](../../../internal/formats/apk/adb/write.go). OpenWrt's
+`packages.adb` through a virtual repository is merged by the same code and tested with OpenWrt's paths (APK-9).
+
+```mermaid
+flowchart LR
+  c[apk] -->|GET dir/APKINDEX.tar.gz| v[virtual]
+  v -->|plan for the caller| m["members in order:<br/>local first"]
+  m --> l["local: its generated files"]
+  m --> r["remote: its stored files,<br/>held to apk.upstreamKeys"]
+  l --> k{"kept merge of these inputs,<br/>claims answering the same?"}
+  r --> k
+  k -->|yes| out[served]
+  k -->|no| mg["merge: name + version once,<br/>first member, both files"]
+  mg --> sg["signed with the virtual's key:<br/>one whole file signed again,<br/>else written anew"]
+  sg --> out
+```
 
 A virtual repository has its own key (R-APK-010) and serves, for a requested index path, the merge of the files its members hold **at the
 same path** (Q-APK-9):
 
-- **Members**: a local member contributes its generated index of the path; a remote member its stored (verified, R-APK-016) index of the
-  path, fetched within its period; a member that has no file at the path contributes nothing. A member the caller may not read
-  contributes nothing (R-AUTHZ-009).
-- **The merge** keeps every entry of the first member (priority order) for a name and version and drops the same name and version of later
-  members; the merged `Packages.adb` takes the first member's `pkgname-spec` and drops, and counts in the log, entries of a member whose
-  `pkgname-spec` differs. OpenWrt's `packages.adb` merges the same way with no `pkgname-spec`.
-- **Signed** with the virtual's key, as R-APK-007 and R-APK-008; member keys are ignored (PKG-APK-007). A path that one member alone
-  holds is that member's file re-signed: the index member (v2) or the ADB block (v3) byte for byte, with the virtual's signature.
-- **When it is built** is the platform's (the RPM plan): the merge of a path is kept as a generated item keyed by the identities of its
-  inputs and rebuilt when one changes, within the members' periods and the platform's bound.
+- **Members** are those R-REPO-019 plans for the caller, local before remote and each in its position; a member the caller may not read is
+  not planned (R-AUTHZ-009). A local member contributes its generated files of the directory, a remote member its stored files: through its
+  engine (fresh within its period, fetched when it is over) for a caller who may fill it, from its cache otherwise, each held to the keys of
+  `apk.upstreamKeys` now in force before it is read (Q-APK-37). A member without a file at the path contributes nothing. A remote member
+  whose upstream fails, whose file does not parse or whose keys no longer verify it is left out: the answer carries
+  `Cache-Status: quader; detail=partial` and is not kept (R-REPO-020); when every member is left out, the first failure answers.
+- **The merge** decides each name and version once for the directory's two files together: the first member that lists it in either file,
+  among the entries it lets in, is the one both files list it from and whose package a client gets (Q-APK-46). A member lets in no entry of
+  a name the claims, pin rules and patterns keep away from it (R-APK-019), no version a remote member's delivery rules hold back
+  (R-CUR-003), and for a caller who may not fill a remote member nothing that member has not stored with the identity the index names
+  (Q-APK-49). The merged `Packages.adb` takes the first holder's `pkgname-spec` and drops, and counts in the log, entries of a member whose
+  `pkgname-spec` differs. A file no member has answers `404`.
+- **Signed** with the virtual's key and, during a rotation, its next key (R-APK-012); member keys are ignored (PKG-APK-007). A file one
+  member alone holds, every entry of which won, is that member's file signed again: the index member (v2) or the ADB block (v3) byte for
+  byte, with the virtual's signatures. Any other merge is written as R-APK-007 and R-APK-008 write a local's, described
+  `<project>/<virtual> <path>` (Q-APK-31). A virtual repository without a primary key answers `503`.
+- **When it is made**: on a request, and kept in the replica's rendition cache under a key of everything it was made of: the members in
+  their order with their settings' versions and fill rights, the SHA-256 of their files, their delivery rules, what a restricted member
+  stored, the virtual's settings and key files (Q-APK-45). A kept merge is served while the claims, pin rules and patterns answer for each
+  of its names as they did, and made again otherwise. Its `ETag` is the SHA-256 of its bytes; its `Last-Modified` the second it was made,
+  at least a second after the previous merge of the same files when the bytes differ (Q-APK-47, H-4119); a client that holds it gets `304`.
+- A virtual repository serves no detached `.adb.asc` (Q-APK-48).
 
 Acceptance criteria:
 
-- Integration (`apkvirtual`, about 4 s, a local and a remote of the stub): both indexes of `v3.25/main/x86_64` list the local's and the
-  remote's packages, verify with the virtual's key and not with a member's; the same name and version in both members is listed once, from
-  the first; a remote path the local lacks is served re-signed.
+- Integration (`apkvirtual`, `TestR_APK_018_R_APK_019_AVirtualRepositoryMergesSignsAndServesItsMembers`, about 6 s of which the stack's
+  start most; a local and a remote of the stub, two imported RSA keys of 2,048 bits): both indexes of `v3.25/main/x86_64` list the local's
+  and the remote's packages, verify with the virtual's key and not with a member's; the same name and version in both members is listed
+  once, with the first member's identity; a remote directory the local lacks is served signed again, its index member byte for byte; a
+  client holding the merge gets `304`.
+- Unit (`internal/formats/apk`, milliseconds): [merge_test.go](../../../internal/formats/apk/merge_test.go): the winner across both files,
+  a claim keeping a member's entries out, a file signed again byte for byte, an entry of another `pkgname-spec` left out, the dating;
+  `TestR_APK_018_AnIndexIsSignedAgainByteForByte` in `apkindex` and `adb`.
 
 ### R-APK-019 · Virtual: packages, claims and the deploy target
 Priority: **P2** · Covers: PKG-APK-007
 
-Not built (package APK-5).
+Built (2026-12-17, package APK-5): `serveVirtualPackage` of [virtual.go](../../../internal/formats/apk/virtual.go), the shadowing check's
+`ServesName` of [remote_names.go](../../../internal/formats/apk/remote_names.go).
 
-- **A package** `<path>/<arch>/<file>` is served from the member whose entry the merged index kept, so its identity is the one the client
-  checks. A package no merged entry names answers `404`.
+- **A package** `<path>/<arch>/<file>` is served from the member whose entry the merge of its directory kept (R-APK-018), so its identity
+  is the one the client checks, and only when the package's own plan admits that member for the caller; the answer names the member in
+  `Quader-Resolved-From`. A package no merged entry names answers `404`. A HEAD of a remote member's package is its probe (R-REPO-065).
 - **Claims** (R-REPO-023): a local member's package name keeps every remote member's packages of that name out of the merge, so an
   upstream cannot shadow an internal package by a higher version (the dependency-confusion rule).
-- **Uploads** go to the deploy target (R-REPO-023), as R-APK-013.
+- **Uploads** go to the deploy target (R-REPO-021), as R-APK-013. A name's first version is checked against the remote members
+  (R-REPO-048): an apk tree has no document per package, so the check reads what a remote member stored of the name, the rows of its stored
+  indexes and its stored packages (Q-APK-50, H-4036).
+- No entry is held back by the caller's grant on one path of a member: the merged indexes list what the members let in, as a local's list
+  every live package (Q-APK-29); a package file the caller may not read answers `404`.
 
 Acceptance criteria:
 
-- Integration (`apkvirtual`, in R-APK-018's case): a remote's higher version of a claimed local name is not listed.
+- Integration (`apkvirtual`, in R-APK-018's case): three uploads through the virtual reach the local member; a remote's higher version of a
+  claimed local name is not listed and its file answers `404`; each package is served from the member whose entry won.
+- Unit (`internal/formats/apk`, milliseconds): `TestR_APK_019_TheShadowingCheckReadsWhatARemoteMemberHolds`,
+  `TestR_REPO_065_WhatAProbeOfApkIsThroughAVirtualRepository`.
 
 ## Clients and screens
 
@@ -838,7 +885,7 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 | Unit and kit | the readers and writers, the version order, the key checks, the snippets, the adapter, the scheme; the kit's checks; fuzz targets in the nightly's fuzz job | two real packages (1,268 and 4,751 bytes), goldens of apk-tools of at most 4 KiB each, keys of 2,048 bits generated once per test binary | about 6 |
 | Integration `apklocal` | R-APK-006, R-APK-009, R-APK-011, R-APK-013, R-APK-014, R-APK-023 | packages of about 575 bytes built in the test and Alpine's 1,268-byte `libjpeg-9f-r0.apk` | about 8 |
 | Integration `apkremote` | R-APK-015 to R-APK-017 | the counting stub `test/apkstub`: two directories, three packages, indexes signed with a test key | about 8 |
-| Integration `apkvirtual` | R-APK-018, R-APK-019 | the same | about 4 |
+| Integration `apkvirtual` | R-APK-018, R-APK-019 | the same stub, three `apktest` packages, two imported keys of 2,048 bits | about 6 [V] |
 | e2e `e2e (apk)` | five cases, one per thing a client does differently (Q-APK-15) | the stub's packages; three client images of 8.5 to 11.4 MB [V-docker] | the step about 60 s; the leg about 9 runner-minutes |
 
 - **The e2e cases**, each through the setup snippets of R-APK-021 against a virtual over a local (one published package) and a remote of
@@ -858,7 +905,8 @@ Made in this change: the presets' rows in R-REPO-062's table ([repositories-and-
 the page's rows in [spec/README.md](../README.md). Made by APK-2: R-ARCH-003's tree ([architecture.md](../architecture.md)), R-API-079's row ([api-and-ui.md](../api-and-ui.md)), R-MAL-016's
 row ([malware-scanning.md](../malware-scanning.md)), R-AUTHZ-034's row ([authorization.md](../authorization.md)). Made by APK-4: R-REPO-065's probe row,
 R-REPO-066's preset repositories, R-OPS-049's row, R-REPO-024's stage `signature` (Q-REPO-659), the contract's `ProbeVerifier`
-([architecture.md](../architecture.md) Q-ARCH-1335), the test's member `settings` ([api-and-ui.md](../api-and-ui.md) Q-API-601). Made by the
+([architecture.md](../architecture.md) Q-ARCH-1335), the test's member `settings` ([api-and-ui.md](../api-and-ui.md) Q-API-601). Made by APK-5:
+apk among the formats R-REPO-048 asks through a `NameServer` ([repositories-and-proxy.md](../repositories-and-proxy.md)). Made by the
 packages that build it: R-SIG-006's scheme `apk-rsa`,
 R-SIG-017's anchor `alpine-keys`, R-SIG-044's and R-SIG-063's rows (APK-7); R-VULN-009's Alpine paragraph, the default ecosystems and
 `public_upstreams` (APK-6); the platform's key and index requirements, which the RPM plan writes, name apk's needs of R-APK-010 and
@@ -878,7 +926,8 @@ R-APK-018.
   refused before a byte is stored.
 - **Quader signs only what it verified.** A virtual signs a remote member's entries with its own key; a remote stores an index only when an
   upstream key verifies it, and `apk.upstreamKeys` is required (Q-APK-8), so Quader's signature never covers an index nobody verified.
-- **Dependency confusion.** A local name claimed keeps remote members' packages of that name out of a virtual's index (R-APK-019).
+- **Dependency confusion.** A local name claimed keeps remote members' packages of that name out of a virtual's index (R-APK-019); a
+  name's first publish is checked against what the remote members stored of it, not against directories they never fetched (H-4036).
 - **Credentials stay out of world-readable files** on Alpine (`.netrc`, mode 0600, R-APK-021). On OpenWrt the token stands in a file
   only root reads (H-4020).
 - **Untrusted input.** Packages and upstream indexes are read with bounds on members, entries, sizes and ratios (R-APK-003, R-APK-004,
@@ -1496,6 +1545,90 @@ Context: the test charges no work memory (R-REPO-024); a fill reads up to `MaxDo
 
 **Choice:** (a). **Applied in the spec:** R-APK-017.
 
+### Q-APK-45 · A virtual merges on a request and keeps the merge in the replica's rendition cache, keyed by its inputs
+
+Status: **Decided by the development agent** on 2026-12-17 (package APK-5) — selected from the options below; it stands until the owner objects.
+
+Context: R-APK-018 named a generated item keyed by its inputs, built by the platform's frame. The shared frame of the index builds
+(`indexjob`) builds a local's directories from its rows; a remote member's index changes when a request after its period fetches it, which
+no job is told of, and what a member contributes depends on the caller (R-AUTHZ-008, R-AUTHZ-009).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Merged on a request, kept in the replica's rendition cache under a key of every input and the claims' answers (chosen) | Follows a remote member's fetch at once; nothing stored to drop when a member changes; RSA PKCS#1 v1.5 signatures are deterministic, so every replica writes the same bytes and ETag | Each replica merges once per change; the first request after a change waits for the merge |
+| (b) A generated item per virtual repository and directory, rebuilt by a job when an input changes | Served like a local's file | A remote's fetch would have to enqueue the builds of every virtual repository over it; a caller who may not fill or read a member needs another merge, which one stored file cannot be |
+| (c) Merged on every request, nothing kept | Simplest | A merge and two RSA signatures per `apk update` |
+
+**Choice:** (a). **Applied in the spec:** R-APK-018.
+
+### Q-APK-46 · One member per name and version across both index files
+
+Status: **Decided by the development agent** on 2026-12-17 (package APK-5) — selected from the options below; it stands until the owner objects.
+
+Context: a package file's path names its name and version, not the index a client read it from.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The directory's `APKINDEX.tar.gz` and `Packages.adb` decided together: the first member that lists the name and version in either (chosen) | A package path has one member, whose identity both files name | A member that lists a package in `Packages.adb` alone hides a later member's v2 entry of it from apk 2.14 |
+| (b) Each file merged on its own | Every file lists what its members list | One path can have two owners with different identities; the package's answer would depend on which file the client read |
+
+**Choice:** (a). **Applied in the spec:** R-APK-018.
+
+### Q-APK-47 · A merged index is dated when it is made, a second after the previous one it replaced
+
+Status: **Decided by the development agent** on 2026-12-17 (package APK-5) — selected from the options below; it stands until the owner objects.
+
+Context: apk asks with `If-Modified-Since` in whole seconds (Q-APK-33); a merge changes when a member's file, a claim, a pin rule, a pattern,
+a delivery rule or a key changes, and only the first of these has a time of its own.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The second the replica made it, at least a second after the previous merge of the same files on the replica when the bytes differ; the same bytes keep their date (chosen) | Every change this replica serves is newer for a client; a merge made again with the same bytes is not | Another replica dates by its own clock (H-4119) |
+| (b) The newest `Last-Modified` of the members' files | One date for every replica | A claim, a rule or a key that changes the merge leaves the date, and apk keeps its old index |
+| (c) No `Last-Modified` | Never a wrong `304` | apk downloads the whole index on every update |
+
+**Choice:** (a). **Applied in the spec:** R-APK-018.
+
+### Q-APK-48 · A virtual repository serves no `.adb.asc`
+
+Status: **Decided by the development agent** on 2026-12-17 (package APK-5) — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `404` (chosen) | A member's detached signature signs the member's file, not the merge; apk does not read it (R-APK-015) | A tool that reads it finds none through a virtual repository |
+| (b) The first member's passed through | One request | A signature of other bytes than those served |
+
+**Choice:** (a). **Applied in the spec:** R-APK-018.
+
+### Q-APK-49 · For a caller who may not fill a remote member, its part lists what it stored
+
+Status: **Decided by the development agent** on 2026-12-17 (package APK-5) — selected from the options below; it stands until the owner objects.
+
+Context: a caller without the right to fill a remote reads it from its cache alone (R-AUTHZ-008).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Only the packages the member stored with the identity its index names (chosen) | The index lists nothing the caller's download of then fails | A read of the member's stored packages of the directory per merge |
+| (b) The member's whole stored index | No read | `apk update` lists packages whose download answers `404`, and `apk add` fails part of the way through |
+
+**Choice:** (a). **Applied in the spec:** R-APK-018.
+
+### Q-APK-50 · The shadowing check of a first publish reads what a remote member stored
+
+Status: **Decided by the development agent** on 2026-12-17 (package APK-5) — selected from the options below; it stands until the owner objects.
+
+Context: the check of R-REPO-048 asks a remote member whether it serves a name, through a package document or, where the format has
+none, its `NameServer`. apk has neither a document per package nor a list of a tree's directories. Without a `NameServer` the platform
+skipped the check and then refused the publish's commit: every first publish to a local member of a virtual repository with a remote
+member answered `503 shadow_check_unavailable` (found by `apkvirtual`).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The rows of the member's stored indexes in any directory and its stored packages; the answer is always known (chosen) | No upstream request and no wait; what the virtual repository would list of the remote is what decides | A directory the remote never fetched is not asked (H-4036) |
+| (b) The upstream's index of the publish's own directory, fetched for the check | Asks where the name would be listed | The remote's tree need not have the directory; a fetch per first publish |
+
+**Choice:** (a). **Applied in the spec:** R-APK-019.
+
 ## What this does not cover
 
 ### H-4020 · On OpenWrt the token stands in a file
@@ -1599,3 +1732,17 @@ a wrong key.
 Component: the stage `signature` (R-APK-017, Q-APK-44). Subject: the replica that runs an administrator's test. Live with APK-4. The test
 holds up to 16 MiB of the answer and decompresses up to 64 MiB without a charge to the replica's memory guard. What makes it real: several
 tests at once against an address that answers the largest index the bounds allow.
+
+### H-4036 · The shadowing check does not ask an upstream directory a remote never fetched
+
+Component: `ServesName` (R-APK-019, Q-APK-50). Subject: the first publish of a name to a local member of a virtual repository with a remote
+member. Live with APK-5. The check reads what the remote stored; a name the upstream lists only in a directory no client fetched through
+the remote is not found, the publish passes, and the virtual repository's clients get the local package where they may have meant the
+upstream's. What makes it real: a local name equal to an upstream name in a directory nobody read through the remote yet.
+
+### H-4119 · Another replica dates a merged index by its own clock
+
+Component: the dating of a merge (R-APK-018, Q-APK-47). Subject: an installation of several replicas behind one address. Live with APK-5.
+Each replica dates the merges it makes; a client whose last answer came from a replica whose merge is dated at or after the date another
+replica gives a changed merge gets `304` from that replica and keeps its old index until the next change. What makes it real: a change
+within the same second on two replicas, or clocks that differ by more than the time between two changes.

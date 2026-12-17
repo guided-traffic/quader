@@ -2,8 +2,8 @@
 
 Status: the leaves (package APK-1 of [apk-plan.md](../projektplan/plans/apk-plan.md)) and the format with its class `local` (APK-2) are
 built: the descriptor, the routes, the upload by `PUT` and through `/files/`, the table `apk_packages` and its data port, delete and
-restore; so are the indexes of every architecture directory and the repository's key (APK-3) and the class `remote` (APK-4). The
-virtual class (APK-5) is not. The requirements are in
+restore; so are the indexes of every architecture directory and the repository's key (APK-3), the class `remote` (APK-4) and the class
+`virtual` (APK-5). The requirements are in
 [spec/formats/alpine.md](../spec/formats/alpine.md).
 
 ## The format
@@ -24,7 +24,7 @@ flowchart LR
 
 | File | Responsibility |
 |---|---|
-| [format.go](../../internal/formats/apk/format.go) | The descriptor of the class `local` (R-APK-001), `Inspect` for the platform's checks, the name rule of patterns |
+| [format.go](../../internal/formats/apk/format.go) | The descriptor of the classes `local`, `remote` and `virtual` (R-APK-001), `Inspect` for the platform's checks, the name rule of patterns |
 | [routes.go](../../internal/formats/apk/routes.go) | The layout `<path>/<arch>/` (Q-APK-2), `Match`, `Classify`, the cut of `<name>-<version>.apk` (R-APK-002) |
 | [handlers.go](../../internal/formats/apk/handlers.go) | The reads: a package file as stored |
 | [index.go](../../internal/formats/apk/index.go) | `handleIndex`: a directory's `APKINDEX.tar.gz` and `Packages.adb`, the generated items of the local class (R-APK-006) |
@@ -103,6 +103,7 @@ sequenceDiagram
 
 | File | Responsibility |
 |---|---|
+| [remote_names.go](../../internal/formats/apk/remote_names.go) | `ServesName`, the shadowing check of a first publish (R-REPO-048): the rows of the remote's stored indexes and its stored packages of the name (Q-APK-50) |
 | [remote.go](../../internal/formats/apk/remote.go) | The descriptor's remote facts, `ProbePath`, `UpstreamRequest`, `AcceptResponse`, `PrepareFill` and `verifyIndex` (v2 by the signature member's key name, v3 by every key; the key that verified), the version canon, `ProbeContent` |
 | [remote_fill.go](../../internal/formats/apk/remote_fill.go) | `InspectFill`: the fetched package read within the format's bounds and held to the rows of its directory (`apk_identity_mismatch`, Q-APK-38); `commitFill` writes the package row as an upload does |
 | [handlers_remote.go](../../internal/formats/apk/handlers_remote.go) | The reads of a remote: an index served as fetched, verified again when the record names other keys (`currentKeys`, Q-APK-37); a package, whose HEAD is a probe (R-REPO-065) |
@@ -118,6 +119,48 @@ sequenceDiagram
 The tables are in [00303_apk_remote.sql](../../internal/meta/postgres/migrations/00303_apk_remote.sql): `apk_remote_indexes` holds per
 fetched index its path, its directory, the SHA-256 of its bytes and of the keys that verified it; `apk_remote_entries` its rows. A purge of
 the remote's caches removes both (`upstream_repository_purge`, the purger `apk-remote` of a restore).
+
+## The virtual repository
+
+A virtual repository merges its members' files of a directory on a request and signs the merge with its own key (R-APK-018); a package
+is served from the member whose entry the merge kept (R-APK-019). The core merges no apk path: `Strategy` answers `FirstMatch` for every
+path and the handlers plan the members themselves, as Helm's do.
+
+```mermaid
+sequenceDiagram
+  participant C as apk
+  participant V as virtual.go
+  participant R as Resolver (core)
+  participant M as members
+  participant K as rendition cache
+  participant G as merge.go
+  C->>V: GET dir/APKINDEX.tar.gz
+  V->>R: Plan of dir/APKINDEX.tar.gz
+  V->>M: per member: Stat (local) or Metadata/Cached (remote), both files
+  V->>K: Get(key of members, sums, settings, rules, keys)
+  alt kept, KeepsAway answers unchanged
+    K->>V: files, winners, date
+  else
+    V->>M: read, parse, currentKeys (remote)
+    V->>G: mergeDirectory(parts, keep, signers)
+    G->>V: files, winners
+    V->>K: Put (not when a member was left out)
+  end
+  V->>C: the file, ETag, Last-Modified
+  C->>V: GET dir/libfoo-1.0-r0.apk
+  V->>V: the same merge: the winner of libfoo 1.0-r0
+  V->>R: Plan of the package: the winner admitted?
+  V->>M: the winner's item, or its remote engine
+```
+
+| File | Responsibility |
+|---|---|
+| [virtual.go](../../internal/formats/apk/virtual.go) | The virtual adapter (no core merge), `handleVirtualIndex`, `serveVirtualPackage`; per request the plan, the members' files, the key of the kept merge and its claim decisions (`unpack`, `valid`), what a member lets in (`keep`), the left-out members (`Cache-Status: quader; detail=partial`), the dating of a merge (`stampBook`, Q-APK-47) |
+| [merge.go](../../internal/formats/apk/merge.go) | `mergeDirectory`: the winner per name and version across both files (Q-APK-46), per file the winners' entries; one whole file signed again byte for byte (`Resign` of [apkindex](../../internal/formats/apk/apkindex/apkindex.go) and [adb](../../internal/formats/apk/adb/write.go)), any other written anew with the virtual's description; `Packages.adb` keeps the first holder's `pkgname-spec` |
+| [formatdata/apk/index.go](../../internal/formatdata/apk/index.go) | `Signers` (the custody's signers of a repository, shared with the indexer) and `DirPackages` (what a restricted remote member stored, Q-APK-49) |
+
+An upload through the virtual repository reaches its deploy target by the dispatcher (the PUT route serves the class `local` only). The
+virtual's key is the custody's, created with the repository like a local's; `-/keys/` serves it.
 
 ## The leaves
 
@@ -179,10 +222,12 @@ Each fixture is committed beside the script that made it; the scripts pin their 
 | Unit, the indexes | `dirindex` (both indexes, co-signing, the empty v2 index), [repokeys](../../internal/repokeys/rsa_test.go) (the kind `rsa`) | about 1.5, most of it 4,096-bit keys | `apktest` packages, `464xlat-13.apk`, `adb/testdata/test-rsa.pub` |
 | Unit, the remote | [internal/formats/apk](../../internal/formats/apk): the kit's remote, delivery and catalogue checks, [remote_test.go](../../internal/formats/apk/remote_test.go) (the signature, the identity, the key change, the stage), [probe_test.go](../../internal/formats/apk/probe_test.go), the keys of `adb` and `alpinekeys`; [validate_apk_test.go](../../internal/repository/validate_apk_test.go) and [upstream_settings_test.go](../../internal/repository/upstream_settings_test.go) | about 1, most of it two RSA keys made once | `apktest` packages, indexes of up to three packages |
 | Integration, the remote | [test/integration/apkremote](../../test/integration/apkremote) against the counting tree of [test/apkstub](../../test/apkstub/stub.go): an index fetched once in its period, a package stored once, a forged package and an index of another key refused, a key change, the stage `signature` saved and unsaved | about 6, of which the stack's start most | packages of about 600 bytes, indexes under 1 KiB |
+| Unit, the virtual | [merge_test.go](../../internal/formats/apk/merge_test.go) (the winners, a claim, the byte-for-byte signing, another `pkgname-spec`, the dating), `ServesName` in [remote_test.go](../../internal/formats/apk/remote_test.go), the probe through a virtual in [probe_test.go](../../internal/formats/apk/probe_test.go), `Resign` in `apkindex` and `adb` | under 1 | indexes of up to two packages, the two RSA keys of the remote's tests |
+| Integration, the virtual | [test/integration/apkvirtual](../../test/integration/apkvirtual): uploads through the virtual, both merged indexes against the stub's remote and a local, the virtual's key, the claimed name, each package from its winner, a directory of the remote alone signed again, `304` | about 6, of which the stack's start most | the stub's tree, three `apktest` packages, two imported keys of 2,048 bits |
 | Integration | [test/integration/apklocal](../../test/integration/apklocal): the upload through the authentication and the grants, the row and the properties in PostgreSQL, delete, restore, purge; the indexes after two uploads, a reindex, a next key and the deletes ([index_test.go](../../test/integration/apklocal/index_test.go)) | about 14, of which the stack's start 7 | Alpine's `libjpeg-9f-r0.apk`, `apktest` packages, `464xlat-13.apk` |
 
 The tests name their requirement (`TestR_APK_003_…`). Run the integration areas with
-`make integration-run ARGS="./test/integration/apklocal/ ./test/integration/apkremote/"`.
+`make integration-run ARGS="./test/integration/apklocal/ ./test/integration/apkremote/ ./test/integration/apkvirtual/"`.
 
 Fuzz targets, whose seeds run in every `go test`: `FuzzR_APK_003_Read` (apkfile), `FuzzR_APK_004_ReadPackage` and
 `FuzzR_APK_008_ReadIndex` (adb), `FuzzR_APK_007_Read` (apkindex). Run one locally:

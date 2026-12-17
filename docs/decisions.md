@@ -14936,10 +14936,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-APK
 
-44 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
+50 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
 
 <details>
-<summary>Q-APK: 44 questions</summary>
+<summary>Q-APK: 50 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14987,6 +14987,12 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-APK-42](spec/formats/alpine.md#q-apk-42--an-index-that-does-not-parse-answers-upstream_error) | An index that does not parse answers `upstream_error` | Decided by the development agent on 2026-12-17 (package APK-4) | (a) `502 upstream_error` with the reader's reason, the stored copy served until it expires | — |
 | [Q-APK-43](spec/formats/alpine.md#q-apk-43--the-upstream-catalogue-reads-the-stored-indexes) | The upstream catalogue reads the stored indexes | Decided by the development agent on 2026-12-17 (package APK-4) | (a) Lookup and search over the rows of the stored indexes and those of `apk.mirror.directories`, hint `apkIndex`, no levels | [ADR-697](#adr-697--the-upstream-search-of-an-apk-remote-has-a-hint-of-its-own) |
 | [Q-APK-44](spec/formats/alpine.md#q-apk-44--the-connection-test-reads-the-probes-index-within-bounds-of-its-own) | The connection test reads the probe's index within bounds of its own | Decided by the development agent on 2026-12-17 (package APK-4) | (a) At most 16 MiB of the answer and 64 MiB uncompressed | — |
+| [Q-APK-45](spec/formats/alpine.md#q-apk-45--a-virtual-merges-on-a-request-and-keeps-the-merge-in-the-replicas-rendition-cache-keyed-by-its-inputs) | A virtual merges on a request and keeps the merge in the replica's rendition cache, keyed by its inputs | Decided by the development agent on 2026-12-17 (package APK-5) | (a) Merged on a request, kept in the replica's rendition cache under a key of every input and the claims' answers | — |
+| [Q-APK-46](spec/formats/alpine.md#q-apk-46--one-member-per-name-and-version-across-both-index-files) | One member per name and version across both index files | Decided by the development agent on 2026-12-17 (package APK-5) | (a) The directory's `APKINDEX.tar.gz` and `Packages.adb` decided together: the first member that lists the name and version in either | — |
+| [Q-APK-47](spec/formats/alpine.md#q-apk-47--a-merged-index-is-dated-when-it-is-made-a-second-after-the-previous-one-it-replaced) | A merged index is dated when it is made, a second after the previous one it replaced | Decided by the development agent on 2026-12-17 (package APK-5) | (a) The second the replica made it, at least a second after the previous merge of the same files on the replica when the bytes differ; the same bytes keep their date | — |
+| [Q-APK-48](spec/formats/alpine.md#q-apk-48--a-virtual-repository-serves-no-adbasc) | A virtual repository serves no `.adb.asc` | Decided by the development agent on 2026-12-17 (package APK-5) | (a) `404` | — |
+| [Q-APK-49](spec/formats/alpine.md#q-apk-49--for-a-caller-who-may-not-fill-a-remote-member-its-part-lists-what-it-stored) | For a caller who may not fill a remote member, its part lists what it stored | Decided by the development agent on 2026-12-17 (package APK-5) | (a) Only the packages the member stored with the identity its index names | — |
+| [Q-APK-50](spec/formats/alpine.md#q-apk-50--the-shadowing-check-of-a-first-publish-reads-what-a-remote-member-stored) | The shadowing check of a first publish reads what a remote member stored | Decided by the development agent on 2026-12-17 (package APK-5) | (a) The rows of the member's stored indexes in any directory and its stored packages; the answer is always known | — |
 
 </details>
 
