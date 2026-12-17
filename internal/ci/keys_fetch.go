@@ -223,10 +223,7 @@ func httpsOnly(req *http.Request, _ []*http.Request) error {
 // fetch runs the discovery and the key request of an issuer and returns the reduced, parsed key set. The
 // errors are *FetchError.
 func (f *fetcher) fetch(ctx context.Context, is Issuer) (*fetched, error) {
-	discURL := derefStr(is.DiscoveryURL)
-	if discURL == "" {
-		discURL = strings.TrimSuffix(is.Issuer, "/") + "/.well-known/openid-configuration"
-	}
+	discURL := discoveryURL(is)
 	body, _, err := f.get(ctx, outbound.PurposeOIDCDiscovery, is, discURL)
 	if err != nil {
 		return nil, err

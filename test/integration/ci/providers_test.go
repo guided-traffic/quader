@@ -8,6 +8,8 @@ package ci
 // fixture of its profile (internal/ci/profile): what differs between systems is data, the exchange is the one path.
 
 import (
+	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -147,17 +149,103 @@ func TestR_CI_034_AGenericIssuerFromARecipe(t *testing.T) {
 func TestR_CI_002_TheConnectionTestOfAnUnsavedIssuer(t *testing.T) {
 	x := newXEnv(t, options{})
 	a := x.web("web-a")
-	body := x.d.body("not-saved")
-	r := x.do(a, "POST", issuersPath+":test", body)
-	wantStatus(t, r, 200, "")
-	if keys, _ := r.JSON(t)["keys"].([]any); len(keys) == 0 {
-		t.Fatalf("no keys: %s", r.Body)
+
+	t.Run("R-CI-002 R-UI-288 the test of an unsaved issuer streams its stages up to its keys, verified by its own CA bundle, and stores nothing", func(t *testing.T) {
+		x := x.at(t)
+		body := x.d.body("not-saved")
+		r := x.do(a, "POST", issuersPath+":test", body)
+		wantStatus(t, r, 200, "")
+		stages, done := testEvents(t, r.Body)
+		if got := stateList(stages); got != "address:passed dns:skipped tcp:passed tls:passed discovery:passed keys:passed" || done["passed"] != true {
+			t.Fatalf("stages %q: %s", got, r.Body)
+		}
+		if v := factIn(stages[3], "verifiedBy"); v != x.d.bundle {
+			t.Fatalf("TLS verified by %q, want the issuer's bundle %q", v, x.d.bundle)
+		}
+		if n := factIn(stages[5], "usableKeys"); n == "" || n == "0" {
+			t.Fatalf("keys: %v", stages[5])
+		}
+		if n := x.number(`SELECT count(*) FROM ci_issuers WHERE name = 'not-saved'`); n != 0 {
+			t.Fatal("the test stored the issuer")
+		}
+	})
+
+	t.Run("R-CI-002 R-UI-288 an issuer URL its discovery document does not name fails Discovery with both values", func(t *testing.T) {
+		x := x.at(t)
+		body := x.d.body("not-saved", map[string]any{
+			"issuer": strings.TrimSuffix(x.d.stub.Issuer(), "/") + "/elsewhere", "discoveryUrl": x.d.stub.DiscoveryURL(),
+		})
+		r := x.do(a, "POST", issuersPath+":test", body)
+		wantStatus(t, r, 200, "")
+		stages, done := testEvents(t, r.Body)
+		if done["passed"] != false || stateList(stages) != "address:passed dns:skipped tcp:passed tls:passed discovery:failed" ||
+			stages[4]["reason"] != "issuer_mismatch" || factIn(stages[4], "issuerEntered") != body["issuer"] ||
+			factIn(stages[4], "issuerStated") != x.d.stub.Issuer() {
+			t.Fatalf("%s", r.Body)
+		}
+	})
+
+	t.Run("R-CI-002 R-UI-288 a rule of a create fails Address, and nothing is sent", func(t *testing.T) {
+		x := x.at(t)
+		body := x.d.body("not-saved")
+		body["issuer"] = "http://gitlab.example.com"
+		r := x.do(a, "POST", issuersPath+":test", body)
+		wantStatus(t, r, 200, "")
+		stages, done := testEvents(t, r.Body)
+		if len(stages) != 1 || stages[0]["reason"] != "validation_failed" || factIn(stages[0], "fields") != "/issuer" || done["passed"] != false {
+			t.Fatalf("%s", r.Body)
+		}
+	})
+}
+
+// testEvents reads a connection test's event stream (R-UI-288): the stage events in order and the result of done.
+func testEvents(t *testing.T, body []byte) ([]map[string]any, map[string]any) {
+	t.Helper()
+	var stages []map[string]any
+	var done map[string]any
+	for _, block := range strings.Split(string(body), "\n\n") {
+		var name, data string
+		for _, line := range strings.Split(block, "\n") {
+			if v, ok := strings.CutPrefix(line, "event: "); ok {
+				name = v
+			} else if v, ok := strings.CutPrefix(line, "data: "); ok {
+				data = v
+			}
+		}
+		var m map[string]any
+		if name == "" || json.Unmarshal([]byte(data), &m) != nil {
+			continue
+		}
+		switch name {
+		case "stage":
+			stages = append(stages, m)
+		case "done":
+			done = m
+		}
 	}
-	if n := x.number(`SELECT count(*) FROM ci_issuers WHERE name = 'not-saved'`); n != 0 {
-		t.Fatal("the test stored the issuer")
+	if done == nil {
+		t.Fatalf("no result: %s", body)
 	}
-	body["issuer"] = strings.TrimSuffix(x.d.stub.Issuer(), "/") + "/elsewhere"
-	if got := x.do(a, "POST", issuersPath+":test", body); got.Status != 422 || (codeOf(got) != "discovery_unreachable" && codeOf(got) != "issuer_mismatch") {
-		t.Fatalf("a wrong URL answered %d %s", got.Status, got.Body)
+	return stages, done
+}
+
+// stateList is the stages as "name:state" in order.
+func stateList(stages []map[string]any) string {
+	parts := make([]string, 0, len(stages))
+	for _, s := range stages {
+		parts = append(parts, fmt.Sprint(s["name"], ":", s["state"]))
 	}
+	return strings.Join(parts, " ")
+}
+
+// factIn is the value of a stage's fact.
+func factIn(stage map[string]any, name string) string {
+	facts, _ := stage["facts"].([]any)
+	for _, f := range facts {
+		if m, _ := f.(map[string]any); m["name"] == name {
+			v, _ := m["value"].(string)
+			return v
+		}
+	}
+	return ""
 }

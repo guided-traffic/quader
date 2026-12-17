@@ -20,6 +20,8 @@ const STAGES: Readonly<Record<string, string>> = {
   tool_call: $localize`:@@conntest.stage.tool-call:Tool call`,
   credential: $localize`:@@conntest.stage.credential:Credential`,
   format: $localize`:@@conntest.stage.format:Format`,
+  discovery: $localize`:@@conntest.stage.discovery:Discovery`,
+  keys: $localize`:@@conntest.stage.keys:Keys`,
 };
 
 const STATES: Readonly<Record<ConnectionTestStage['state'], string>> = {
@@ -64,8 +66,6 @@ const REASONS: Readonly<Record<string, string>> = {
   upstream_secret_unavailable: $localize`:@@upstream.test.error.secret:A secret of the upstream's settings, such as its password, could not be read on this replica. Enter it again.`,
   source_network_unavailable: $localize`:@@upstream.test.error.source-network:The replica that ran the test has no address in the repository's source network.`,
   upstream_server_error: $localize`:@@conntest.reason.upstream-server-error:The upstream answered with a server error.`,
-  too_many_redirects: $localize`:@@upstream.test.error.redirects:The upstream redirected too many times.`,
-  insecure_redirect: $localize`:@@upstream.test.error.insecure-redirect:The upstream redirected from https to plain http, which is not followed.`,
   foreign_redirect: $localize`:@@conntest.reason.foreign-redirect:The upstream redirected to a host this repository may not reach.`,
   login_required: $localize`:@@upstream.test.login-required:The upstream answered and asks for a login, and no credential is set.`,
   credential_refused: $localize`:@@conntest.reason.credential-refused:The upstream or its token service refused the credential.`,
@@ -88,6 +88,19 @@ const REASONS: Readonly<Record<string, string>> = {
   go_proxy_private: $localize`:@@upstream.test.hint.go-proxy-private:The address is a module proxy that does not hold golang.org/x/mod, which is expected of a proxy of private modules.`,
   maven_repository_expected: $localize`:@@upstream.test.hint.maven-repository-expected:The address answered with a web page, not as a Maven repository. A Maven repository's URL is the folder its group folders start in, such as https://repo.maven.apache.org/maven2/.`,
   maven_probe_absent: $localize`:@@upstream.test.hint.maven-probe-absent:The address does not hold Maven's own artifact. Either it is not the folder a Maven repository's group folders start in, or the repository holds only its own artifacts and none of Maven Central's.`,
+  validation_failed: $localize`:@@conntest.reason.validation-failed:A setting breaks a rule: the fields below name it, the server's message says why.`,
+  public_issuer_required: $localize`:@@conntest.reason.public-issuer-required:Anyone can get a token from this issuer: it has to be marked as a public issuer.`,
+  pin_claim_not_immutable: $localize`:@@conntest.reason.pin-claim-not-immutable:A pin claim is not one of the CI system's immutable ID claims.`,
+  browse_provider_invalid: $localize`:@@conntest.reason.browse-provider-invalid:The pipeline picker names no connection of this CI system.`,
+  response_too_large: $localize`:@@conntest.reason.response-too-large:The answer is larger than Quader reads.`,
+  too_many_redirects: $localize`:@@conntest.reason.too-many-redirects:The request was redirected too often.`,
+  insecure_redirect: $localize`:@@conntest.reason.insecure-redirect:The request was redirected to an address that is not https.`,
+  not_a_discovery_document: $localize`:@@conntest.reason.not-a-discovery-document:The answer is not a discovery document.`,
+  issuer_mismatch: $localize`:@@conntest.reason.issuer-mismatch:The discovery document names another issuer than the one entered: the issuer URL has to be exactly the iss of the tokens.`,
+  algorithms_not_offered: $localize`:@@conntest.reason.algorithms-not-offered:The issuer offers none of the signing algorithms allowed.`,
+  no_jwks_uri: $localize`:@@conntest.reason.no-jwks-uri:The discovery document names no https address of the key set.`,
+  not_a_key_set: $localize`:@@conntest.reason.not-a-key-set:The answer is not a key set.`,
+  no_usable_keys: $localize`:@@conntest.reason.no-usable-keys:The key set holds no key Quader can verify a token with.`,
 };
 
 const FACTS: Readonly<Record<string, string>> = {
@@ -140,6 +153,18 @@ const FACTS: Readonly<Record<string, string>> = {
   probePath: $localize`:@@conntest.fact.probe-path:Path the format asks`,
   file: $localize`:@@conntest.fact.file:File asked`,
   contentType: $localize`:@@conntest.fact.content-type:Content type`,
+  fields: $localize`:@@conntest.fact.fields:Fields`,
+  caBundle: $localize`:@@conntest.fact.ca-bundle:CA bundle of the issuer`,
+  issuerStated: $localize`:@@conntest.fact.issuer-stated:Issuer it names`,
+  issuerEntered: $localize`:@@conntest.fact.issuer-entered:Issuer entered`,
+  algorithms: $localize`:@@conntest.fact.algorithms:Signing algorithms offered`,
+  allowedAlgorithms: $localize`:@@conntest.fact.allowed-algorithms:Signing algorithms allowed`,
+  jwksUri: $localize`:@@conntest.fact.jwks-uri:Key set it names`,
+  jwksUriSet: $localize`:@@conntest.fact.jwks-uri-set:Key set URL of the issuer`,
+  keys: $localize`:@@conntest.fact.keys:Keys published`,
+  usableKeys: $localize`:@@conntest.fact.usable-keys:Usable keys`,
+  keyAlgorithms: $localize`:@@conntest.fact.key-algorithms:Their algorithms`,
+  ignoredBecause: $localize`:@@conntest.fact.ignored-because:Others ignored because`,
 };
 
 const VALUES: Readonly<Record<string, string>> = {

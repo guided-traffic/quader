@@ -124,7 +124,7 @@ export async function* assistantUsage(page: Page): AsyncGenerator<string> {
 
 type Stage = Schema<'ConnectionTestStage'>;
 
-const stage = (
+export const stage = (
   name: string,
   durationMs: number,
   facts: Record<string, string>,
@@ -228,7 +228,7 @@ function failedTest(): Schema<'ConnectionTestResult'> {
 }
 
 /** The test's stream: its start, each decided stage, then the whole result. */
-function testStream(route: Route, result: Schema<'ConnectionTestResult'>): Promise<void> {
+export function testStream(route: Route, result: Schema<'ConnectionTestResult'>): Promise<void> {
   const start: Schema<'ConnectionTestStart'> = { stages: result.stages.map((s) => s.name) };
   const events: [string, unknown][] = [
     ['start', start],

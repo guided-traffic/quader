@@ -62,6 +62,8 @@ type Fault struct {
 	// JWKSURI is the "jwks_uri" of the discovery document, for example
 	// "https://169.254.169.254/keys".
 	JWKSURI string `json:"jwks_uri,omitempty"`
+	// NoJWKSURI leaves the "jwks_uri" member out of the discovery document.
+	NoJWKSURI bool `json:"no_jwks_uri,omitempty"`
 	// Algorithms replace id_token_signing_alg_values_supported.
 	Algorithms []string `json:"algorithms,omitempty"`
 	// NoCommonAlgorithm offers only HS256, which no CI issuer allows (algorithms_not_offered).

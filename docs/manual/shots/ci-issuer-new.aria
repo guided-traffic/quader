@@ -17,7 +17,86 @@
 - textbox "Issuer URL": https://token.actions.githubusercontent.com
 - paragraph: The iss of the CI system's ID tokens, https only, compared exactly.
 - button "Test connection"
-- status: The issuer answers and publishes 2 keys.
+- status:
+  - strong: "The connection works: 6 stages passed"
+- list:
+  - listitem:
+    - paragraph: "Address : Passed 0 ms"
+    - term: URL
+    - definition:
+      - code: https://token.actions.githubusercontent.com/.well-known/openid-configuration
+    - term: Allowed by the address policy
+    - definition:
+      - code: 140.82.113.21
+    - term: Outbound proxy
+    - definition: None
+  - listitem:
+    - paragraph: "DNS : Passed 9 ms"
+    - term: Name
+    - definition:
+      - code: token.actions.githubusercontent.com
+    - term: Addresses
+    - definition:
+      - code: 140.82.113.21
+  - listitem:
+    - paragraph: "TCP : Passed 14 ms"
+    - term: Answered at
+    - definition:
+      - code: 140.82.113.21:443
+  - listitem:
+    - paragraph: "TLS : Passed 21 ms"
+    - term: Version
+    - definition:
+      - code: TLS 1.3
+    - term: Application protocol
+    - definition:
+      - code: h2
+    - term: Names of the certificate
+    - definition:
+      - code: "*.actions.githubusercontent.com, actions.githubusercontent.com"
+    - term: Issued by
+    - definition:
+      - code: DigiCert Global G2 TLS RSA SHA256 2020 CA1
+    - term: Valid until
+    - definition:
+      - code: <time>
+    - term: Verified by
+    - definition: System roots
+  - listitem:
+    - paragraph: "Discovery : Passed 37 ms"
+    - term: Request
+    - definition:
+      - code: GET https://token.actions.githubusercontent.com/.well-known/openid-configuration
+    - term: Status
+    - definition:
+      - code: 200 OK
+    - term: Issuer it names
+    - definition:
+      - code: https://token.actions.githubusercontent.com
+    - term: Signing algorithms offered
+    - definition:
+      - code: RS256
+    - term: Key set it names
+    - definition:
+      - code: https://token.actions.githubusercontent.com/.well-known/jwks
+  - listitem:
+    - paragraph: "Keys : Passed 48 ms"
+    - term: Request
+    - definition:
+      - code: GET https://token.actions.githubusercontent.com/.well-known/jwks
+    - term: Status
+    - definition:
+      - code: 200 OK
+    - term: Keys published
+    - definition:
+      - code: "2"
+    - term: Usable keys
+    - definition:
+      - code: "2"
+    - term: Their algorithms
+    - definition:
+      - code: RS256
+- button "Copy report"
 - text: Description
 - textbox "Description"
 - checkbox "Enabled (disabling revokes the tokens issued through this issuer)" [checked]

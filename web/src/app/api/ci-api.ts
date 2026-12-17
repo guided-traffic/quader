@@ -1,5 +1,7 @@
+import { HttpClient } from '@angular/common/http';
 import { Injectable, forwardRef, inject } from '@angular/core';
 import { ApiClient } from './client';
+import { ConnectionTestResult, ConnectionTestRun, runConnectionTest } from './connection-test';
 import { ApiError } from './problem';
 import { PageFetcher } from './pagination';
 import { cleanQuery, seg } from './query';
@@ -99,8 +101,12 @@ export abstract class CiApi {
   abstract deleteIssuer(name: string, cascade: boolean): Promise<void>;
   abstract keys(name: string): Promise<CiKeyStatus>;
   abstract refreshKeys(name: string): Promise<CiKeyStatus>;
-  /** The connection test of an issuer that is not saved (R-CI-002): its discovery document and keys, or the 422 of a create. */
-  abstract testIssuer(input: CiIssuerInput): Promise<CiKeyStatus>;
+  /**
+   * The connection test of an issuer that is not saved, in stages (R-CI-002, R-UI-288): each stage handed to `progress` as it is
+   * decided, the result when it ends; a rule of a create the input breaks fails its stage Address, and a body that cannot be read
+   * rejects before the first stage.
+   */
+  abstract testIssuer(input: CiIssuerInput, progress: (run: ConnectionTestRun) => void, signal: AbortSignal): Promise<ConnectionTestResult>;
   /** The profiles of the CI systems (R-CI-031): the named kinds and the recipes, read once per page load. */
   abstract profiles(): Promise<readonly CiProfile[]>;
   /** What a project Owner sees of the issuers (Q-CI-26). */
@@ -186,6 +192,7 @@ function versioned<T extends { readonly version: number }>(r: {
 @Injectable()
 export class HttpCiApi extends CiApi {
   private readonly client = inject(ApiClient);
+  private readonly http = inject(HttpClient);
 
   override async listIssuers(): Promise<readonly CiIssuer[]> {
     return (await this.client.getJson<{ items: CiIssuer[] }>('/api/v1/ci/issuers')).body.items;
@@ -215,8 +222,8 @@ export class HttpCiApi extends CiApi {
     return (await this.client.post<CiKeyStatus>(`/api/v1/ci/issuers/${seg(name)}/keys/refresh`)).body;
   }
 
-  override async testIssuer(input: CiIssuerInput): Promise<CiKeyStatus> {
-    return (await this.client.post<CiKeyStatus>('/api/v1/ci/issuers:test', input)).body;
+  override testIssuer(input: CiIssuerInput, progress: (run: ConnectionTestRun) => void, signal: AbortSignal): Promise<ConnectionTestResult> {
+    return runConnectionTest(this.http, '/api/v1/ci/issuers:test', input, progress, signal);
   }
 
   private profileList: Promise<readonly CiProfile[]> | null = null;

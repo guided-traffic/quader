@@ -1,7 +1,8 @@
 import { Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { Checkbox } from '../../shared/ui/checkbox';
 import { Disclosure } from '../../shared/ui/disclosure';
-import { CI_NAME_PATTERN, CiApi, CiIssuer, CiIssuerCreate, CiIssuerInput, CiIssuerKind, CiKeyStatus, CiProfile } from '../../api/ci-api';
+import { CI_NAME_PATTERN, CiApi, CiIssuer, CiIssuerCreate, CiIssuerInput, CiIssuerKind, CiProfile } from '../../api/ci-api';
+import { ConnectionTestRun, NO_RUN, finishedRun } from '../../api/connection-test';
 import { ApiError } from '../../api/problem';
 import { CiAccountsApi, CiProvider } from '../../api/ci-accounts-api';
 import { providerHost } from '../../shared/ci-account-words';
@@ -20,6 +21,7 @@ import { splitValues } from './ci-model';
 import { profileOf } from './ci-profiles';
 import { ciHostLabel, ciKindLabel, ciParamLabel, ciRecipeLabel } from './ci-system-names';
 import { Busy } from '../../shared/ui/busy';
+import { ConnectionTest } from '../../shared/ui/connection-test';
 import { Help } from '../../shared/ui/help';
 import { AgentMark } from '../../shared/agent-fill';
 import { FillField, agentFill, flag, lineList, text, unless, whole } from '../../shared/agent-fill-map';
@@ -104,7 +106,7 @@ export function audiencesOf(base: string): readonly string[] {
 
 @Component({
   selector: 'quader-ci-issuer-form',
-  imports: [AgentMark, Busy, Checkbox, ErrorNotice, Disclosure, Help, SelectField, TextField],
+  imports: [AgentMark, Busy, Checkbox, ConnectionTest, ErrorNotice, Disclosure, Help, SelectField, TextField],
   template: `
     @if (configured()) {
       <!-- An issuer of the Helm configuration (Q-CI-16): a lock and two words, what they mean behind the sign, as a declared Bastion's
@@ -239,15 +241,12 @@ export function audiencesOf(base: string): readonly string[] {
         @if (isNew() || !readonly()) {
           <div class="test-row">
             <button class="btn btn-default" type="button" [disabled]="testing()" [quaderBusy]="testing()" (click)="testConnection()" data-testid="ci-test-connection" i18n="@@ci.form.test">Test connection</button>
-            @if (testResult(); as r) {
-              <p class="test-ok" role="status" data-testid="ci-test-ok">
-                <span class="material-icons inline" aria-hidden="true">check_circle</span>
-                <span i18n="@@ci.form.test-ok">The issuer answers and publishes {r.keys.length, plural, =1 {1&nbsp;key} other {{{ r.keys.length }}&nbsp;keys}}.</span>
-              </p>
-            }
           </div>
           @if (testError(); as e) {
             <quader-error-notice [error]="e" />
+          }
+          @if (testing() || testRun().stages.length > 0) {
+            <quader-connection-test class="test-result" data-testid="ci-test-result" [run]="testRun()" [running]="testing()" [at]="testedAt()" />
           }
         }
         <quader-text-field width="name" i18n-label="@@ci.form.description" label="Description" name="description" [(value)]="description" [error]="fieldError('/description')" />
@@ -422,17 +421,6 @@ export function audiencesOf(base: string): readonly string[] {
       align-items: center;
       gap: var(--quader-space-2) var(--quader-space-3);
     }
-    /* The icon stands on the middle of the sentence's first line (R-UI-175) when it wraps at 390 px. */
-    .test-ok {
-      display: flex;
-      gap: var(--quader-space-1);
-      align-items: flex-start;
-      margin: 0;
-    }
-    .test-ok .material-icons {
-      flex: none;
-      color: var(--quader-status-ok);
-    }
   `,
 })
 export class IssuerForm {
@@ -556,7 +544,10 @@ export class IssuerForm {
     { value: '', label: $localize`:@@ci.form.recipe-other:Another system: name its claims yourself` },
   ]);
   protected readonly testing = signal(false);
-  protected readonly testResult = signal<CiKeyStatus | null>(null);
+  /** The connection test as it runs (R-UI-288): its stages arrive one by one. */
+  protected readonly testRun = signal<ConnectionTestRun>(NO_RUN);
+  protected readonly testedAt = signal(new Date());
+  private testAbort: AbortController | null = null;
   protected readonly testError = signal<ApiError | null>(null);
 
   protected readonly busy = signal(false);
@@ -772,7 +763,10 @@ export class IssuerForm {
       });
     });
     // The entries of an open, changed form: kept across a re-authentication and offered as "Copy draft as JSON" (R-UI-042).
-    this.drafts.track(() => (this.dirty() ? { ...this.body(), validate: this.validate() } : null), inject(DestroyRef));
+    const destroy = inject(DestroyRef);
+    this.drafts.track(() => (this.dirty() ? { ...this.body(), validate: this.validate() } : null), destroy);
+    // A test still running when the form goes is cancelled: its stream ends with the request.
+    destroy.onDestroy(() => this.testAbort?.abort());
     effect(() => {
       const i = this.issuer();
       untracked(() => {
@@ -857,7 +851,8 @@ export class IssuerForm {
     const h = this.hosts().find((x) => x.id === this.host());
     if (!h) return;
     this.url.set(h.param ? h.template.replace(`{${h.param}}`, this.hostValue().trim()) : h.template);
-    this.testResult.set(null);
+    this.testAbort?.abort();
+    this.testRun.set(NO_RUN);
     this.testError.set(null);
   }
 
@@ -884,17 +879,38 @@ export class IssuerForm {
     else this.url.set('https://');
   }
 
-  /** Fetches the discovery document and the keys of the issuer as entered, before it is saved (R-CI-002, `issuers:test`). */
+  /**
+   * Tests the issuer as entered, before it is saved, stage by stage (R-CI-002, R-UI-288, `issuers:test`): the connection, its discovery
+   * document and its keys.
+   */
   protected async testConnection(): Promise<void> {
+    if (this.testing()) return;
     this.testing.set(true);
-    this.testResult.set(null);
+    this.testRun.set(NO_RUN);
     this.testError.set(null);
+    const abort = new AbortController();
+    this.testAbort = abort;
     try {
-      this.testResult.set(await this.api.testIssuer({ ...this.body(), name: this.body().name || 'connection-test' }));
+      const result = await this.api.testIssuer(
+        { ...this.body(), name: this.body().name || 'connection-test' },
+        (run) => {
+          if (!abort.signal.aborted) this.testRun.set(run);
+        },
+        abort.signal,
+      );
+      if (abort.signal.aborted) return;
+      this.testRun.set(finishedRun(result));
+      this.testedAt.set(new Date());
     } catch (e) {
-      this.testError.set(asApiError(e));
+      if (!abort.signal.aborted) {
+        this.testRun.set(NO_RUN);
+        this.testError.set(asApiError(e));
+      }
     } finally {
-      this.testing.set(false);
+      if (this.testAbort === abort) {
+        this.testing.set(false);
+        this.testAbort = null;
+      }
     }
   }
 

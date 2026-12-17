@@ -339,7 +339,7 @@ The representation is fixed so that the catalog's open points (CIOIDC-005) have 
 |---|---|---|---|
 | `GET /api/v1/ci/issuers` | List CI issuers with mapping count and key status | 200 | 401, 403 |
 | `POST /api/v1/ci/issuers` | Create; validates discovery and keys unless `"validate": false` | 201 + record | 409 duplicate name or issuer, 422 invalid or unreachable |
-| `POST /api/v1/ci/issuers:test` | The connection test of an unsaved issuer: the rules of a create, then discovery and keys fetched as a create with `validate` fetches them; stores, counts and records nothing | 200 + key status | 422 invalid or unreachable (the codes of a create) |
+| `POST /api/v1/ci/issuers:test` | The connection test of an unsaved issuer in the stages of [R-UI-288](api-and-ui.md#r-ui-288--a-connection-test-shows-its-stages): the rules of a create (a broken one fails Address), the connection, then Discovery and Keys checked as a create with `validate` checks them; stores and records nothing ([Q-CI-145](#q-ci-145--an-unsaved-issuers-test-answers-in-stages-a-broken-rule-of-a-create-fails-its-stage-address), [Q-CI-146](#q-ci-146--discovery-and-keys-check-what-a-creates-fetch-checks-and-a-failed-one-shows-what-it-read)) | 200 + event stream of the stages | 400 unreadable body, 429 beyond the budget of upstream tests |
 | `GET /api/v1/ci/profiles` | The profiles of the named kinds and the recipes (R-CI-031), for any signed-in caller: static product data | 200 | 401 |
 | `GET /api/v1/ci/issuers/{name}` | Read | 200 + `ETag` | 404 |
 | `PUT /api/v1/ci/issuers/{name}` | Replace; `name` and `issuer` are immutable; `If-Match` required | 200 + new `ETag` | 404, 409 `mappings_unpinned`, 412 `precondition_failed`, 422, 428 `precondition_required` |
@@ -6896,6 +6896,61 @@ safely; the issue-time question keeps a mapping without the package from minting
 **Applied in the spec:** R-CI-007 (the second entry), [formats/npm.md](formats/npm.md) R-NPM-022. Code: `bindPackage` in
 [exchange_scope.go](../../internal/ci/exchange_scope.go), `EscapeGlob` in [claims/template.go](../../internal/ci/claims/template.go),
 `DeploysPackage` in [authz/ci_scope.go](../../internal/authz/ci_scope.go).
+
+### Q-CI-145 · An unsaved issuer's test answers in stages; a broken rule of a create fails its stage Address
+
+Status: **Decided by the development agent on 2026-12-17** (CT-3) — selected from the options below; it stands until the owner objects.
+
+Context: the owner's rule that every connection test an administrator starts shows its stages (R-UI-288, 2026-12-17). The issuer test
+answered 200 with the key status or 422 with the code of a create, which named a class and a host and nothing of the stage that failed.
+It also applies the rules of a create, none of which needs a connection.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| **(a) The stages Address, DNS, TCP, TLS, Discovery and Keys as an event stream; a rule of a create the body breaks fails Address with the problem's code (`validation_failed` or the management code of R-CI-002), the fields it names as a fact and their sentences as the server's message; nothing is sent (chosen)** | One answer for every outcome, the shape of every connection test; the form shows the result where the URL is entered | A field's rule shows in the test, not at the field |
+| (b) A broken rule answers 422 before the stream, as the assistant's refusals do | The form could mark the field | The test of a form whose fields are wrong would show no stage at all; a URL that is not https is the address's own rule |
+| (c) Keep the key status and the 422 | No change | Against R-UI-288 |
+
+**Choice:** (a). **Rationale:** a broken rule is the first reason the issuer cannot be reached as entered, and the save still marks
+the field with the same rule. A body that cannot be read (400) and a test beyond the caller's budget (429) still answer before the stream.
+
+**Applied in the spec:** R-CI-002 (the operation's row), [api-and-ui.md](api-and-ui.md) R-UI-288. Code: `Service.Test` and
+`refuseFields` of [issuers_test_connection.go](../../internal/ci/issuers_test_connection.go), `TestCiIssuer` of
+[ci_issuers_api.go](../../internal/api/v1/ci_issuers_api.go).
+
+### Q-CI-146 · Discovery and Keys check what a create's fetch checks, and a failed one shows what it read
+
+Status: **Decided by the development agent on 2026-12-17** (CT-3) — selected from the options below; it stands until the owner objects.
+
+Context: a create with `validate` fetches the discovery document and the key set (R-CI-003) and fails with one class; the stored line
+of a fetch (`last_error`) and its audit event hold no byte of an answer. A connection test's failed stage carries its last request and
+the first KiB of the answer (R-UI-288).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| **(a) Discovery: the document fetched (`discovery_url` or the well-known path), its `issuer` equal to the one entered (else `issuer_mismatch` with both values as facts), an algorithm of `allowed_algorithms` offered, an https `jwks_uri` named (or the issuer's own); Keys: the set fetched through the `jwks` client and read under the key rules, the number of keys, of usable ones and their algorithms, why the others are ignored; none usable fails. Each GET is bounded by `fetch_timeout` and `max_response_bytes` and follows at most three https redirects, as the fetch. A failed stage carries the first KiB of the answer to the caller, who holds `ci:write`; nothing is stored, logged or audited of it, and the test takes a unit of the caller's budget of upstream tests (chosen)** | The checks of the create, each in the stage it belongs to | A defect of the document is named where it is: a missing `jwks_uri` in Discovery, an empty set in Keys | The caller reads the first KiB of an answer of any https address the egress policy admits (H-3924) |
+| (b) Keys holds every check after the document | Two stages fewer reasons | A document that names another issuer would fail a stage that fetched nothing |
+| (c) No body in the exchange, as `last_error` | Nothing of an answer leaves | Against R-UI-288; a discovery document and a key set are public data |
+
+**Choice:** (a). **Rationale:** the stage that fails names the document's defect, and an answer that is not JSON is best seen as it
+came. The budget bounds how fast the test reads addresses.
+
+**Applied in the spec:** R-CI-002, [api-and-ui.md](api-and-ui.md) R-UI-288. Code: `issuerCheck` of
+[issuers_test_connection.go](../../internal/ci/issuers_test_connection.go).
+
+### Q-CI-147 · An issuer's own CA bundle is named by its reference where TLS names the trust store
+
+Status: **Decided by the development agent on 2026-12-17** (CT-3) — selected from the options below; it stands until the owner objects.
+
+Context: the stage TLS names the file of the trust store whose root verified the certificate (R-UI-288). An issuer's `ca_bundle_ref`
+`env:QUADER_CIC_<NAME>` is written to a private file of the process (Q-CI-31), whose path says nothing to the reader.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| **(a) The bundle's file is shown as the reference that is set (`file:/etc/quader/ci/gitlab-ca.pem`, `env:QUADER_CIC_GITLAB`) in the facts `verifiedBy` and `trustStore` (chosen)** | The value the administrator typed in **CA bundle** | One rename of the facts in the CI package | — |
+| (b) The file's path | No code | The temporary path of an `env:` reference |
+
+**Choice:** (a). **Applied in the spec:** R-UI-288. Code: `bundleNamed` of [issuers_test_connection.go](../../internal/ci/issuers_test_connection.go).
 
 ## What this does not cover
 

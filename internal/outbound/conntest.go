@@ -138,12 +138,15 @@ type ConnectionTest struct {
 
 // NewConnectionTest starts a test of the client's connection, followed by the protocol's stages named in protocol. A client of the
 // Factory is copied with the options it was built with into a fresh pool, so that the test makes the connection it shows rather than
-// reuse one a request before it opened; any other client is used as it is. Close the test when it ends.
+// reuse one a request before it opened; any other client is used as it is. A nil client is for a test that refuses its address before
+// any request (RefuseAddress): one whose client cannot be built. Close the test when it ends.
 func NewConnectionTest(client *http.Client, protocol []string, opts ...TestOption) *ConnectionTest {
 	t := &ConnectionTest{client: client, start: time.Now()}
-	if rt, ok := client.Transport.(*roundTripper); ok && rt.again != nil {
-		t.client = rt.again()
-		t.rt, _ = t.client.Transport.(*roundTripper)
+	if client != nil {
+		if rt, ok := client.Transport.(*roundTripper); ok && rt.again != nil {
+			t.client = rt.again()
+			t.rt, _ = t.client.Transport.(*roundTripper)
+		}
 	}
 	t.planned = append([]string{StageAddress, StageDNS, StageTCP, StageTLS}, protocol...)
 	for _, o := range opts {
@@ -162,7 +165,11 @@ func (t *ConnectionTest) Planned() []string { return append([]string(nil), t.pla
 func (t *ConnectionTest) Client() *http.Client { return t.client }
 
 // Close lets the test's connections go.
-func (t *ConnectionTest) Close() { t.client.CloseIdleConnections() }
+func (t *ConnectionTest) Close() {
+	if t.client != nil {
+		t.client.CloseIdleConnections()
+	}
+}
 
 // AddressFacts adds facts of the protocol's own rule of the address to the stage Address (the assistant's scheme rule, for example).
 func (t *ConnectionTest) AddressFacts(facts ...Fact) {

@@ -12118,15 +12118,27 @@ paths:
     post:
       operationId: testCiIssuer
       tags: [ci]
-      summary: Test the connection of an unsaved CI issuer
+      summary: Test the connection of an unsaved CI issuer, stage by stage
       description: |
-        Applies the rules of a create to the body and fetches the discovery document and the key set as a create with
-        `validate: true` does, with the issuer's trust and proxy settings (R-CI-002): the issuer form tests the connection
-        where the URL is entered (R-UI-035). It stores, counts and records nothing; a name that exists
-        is no conflict here. A failure answers `422` with the code of a create (`discovery_unreachable`, `issuer_mismatch`,
-        `no_usable_keys`, `algorithms_not_offered`) or of the validation.
+        Tests the issuer the form holds in stages and answers each as it is decided (R-CI-002, R-UI-288, Q-CI-145), with the
+        issuer's own trust and proxy settings: **address** (the rules of a create first: a rule the body breaks fails the stage
+        with the problem's code, `validation_failed` or the code of R-CI-002 the rule has, the fields it names and their
+        sentences, and nothing is sent; then the address policy's verdict on each address and the outbound proxy), **dns**,
+        **tcp**, **tls** (the trust store that verified the certificate, an issuer's `caBundleRef` named as it is set),
+        **discovery** (`/.well-known/openid-configuration` below the issuer or `discoveryUrl`: its `issuer` equal to the one
+        entered, else `issuer_mismatch` with both; an algorithm of `allowedAlgorithms` offered; an https `jwks_uri`) and
+        **keys** (the key set of `jwks_uri` or `jwksUri`: how many keys, how many the key rules accept and their algorithms; none
+        usable fails `no_usable_keys`). Each request is bounded by `ci.signing_keys.fetch_timeout` and
+        `max_response_bytes`, as a create's fetch; a failed stage carries the first KiB of the answer it read (Q-CI-146). It
+        stores and records nothing, and a name that exists is no conflict here. Counts against the caller's budget of upstream
+        tests (`429` with `Retry-After`). Needs `ci:write`.
+
+        The answer is `text/event-stream`: `start` (a `ConnectionTestStart`), one `stage` per stage as it is decided (a
+        `ConnectionTestStage`), then `done` (the whole `ConnectionTestResult`, every stage after a failed one `not_reached`). A
+        refusal of the request answers before the stream, as a problem document.
       x-quader-permission:
         permission: ci:write
+      x-quader-duration: stream
       requestBody:
         required: true
         content:
@@ -12135,11 +12147,20 @@ paths:
               $ref: "#/components/schemas/CiIssuerInput"
       responses:
         "200":
-          description: The issuer answers; the keys it publishes.
+          description: The test's stages, each as it is decided; a failed stage is a result, not an error of this request.
           content:
-            application/json:
+            text/event-stream:
               schema:
-                $ref: "#/components/schemas/CiKeyStatus"
+                type: string
+              example: |
+                event: start
+                data: {"stages":["address","dns","tcp","tls","discovery","keys"]}
+
+                event: stage
+                data: {"name":"discovery","state":"failed","reason":"issuer_mismatch","detail":"the document names the issuer \"https://gitlab.example.com/\", and \"https://gitlab.example.com\" is entered: the iss of the issuer's tokens is compared exactly","facts":[{"name":"request","value":"GET https://gitlab.example.com/.well-known/openid-configuration"},{"name":"status","value":"200 OK"},{"name":"issuerStated","value":"https://gitlab.example.com/"},{"name":"issuerEntered","value":"https://gitlab.example.com"}],"durationMs":38,"exchange":null}
+
+                event: done
+                data: {"passed":false,"durationMs":96,"stages":[]}
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":

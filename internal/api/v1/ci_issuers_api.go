@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/ci/profile"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/outbound"
 )
 
 // The CI issuer and signing-key operations (R-CI-001 to R-CI-003, R-CI-005, Q-CI-16), work package W1.
@@ -25,6 +26,8 @@ import (
 //     currentEtag; a configuration issuer answers 409 issuer_managed_by_configuration.
 //   - deleteCiIssuer: cascade=true deletes the mappings; If-Match is optional.
 //   - refreshCiIssuerKeys: 200 with the key status; an issuer that cannot be fetched is 502.
+//   - testCiIssuer: the connection test's stages as an event stream (streamConnectionTest); a rule of a create the body breaks
+//     fails its stage Address.
 
 func (s *Server) ciIssuerService() (ci.Issuers, error) {
 	if s.o.CI.Issuers == nil {
@@ -365,22 +368,26 @@ func (s *Server) RefreshCiIssuerKeys(w http.ResponseWriter, r *http.Request, nam
 	writeJSON(w, r, http.StatusOK, keyBody(st))
 }
 
-// TestCiIssuer implements POST /api/v1/ci/issuers:test: the connection of an unsaved issuer (R-CI-002).
+// TestCiIssuer implements POST /api/v1/ci/issuers:test: the connection test of an unsaved issuer, its stages streamed as they are
+// decided (R-CI-002, R-UI-288). A body that cannot be read, and a test beyond the caller's budget of upstream tests (Q-CI-146), answer
+// before the stream.
 func (s *Server) TestCiIssuer(w http.ResponseWriter, r *http.Request) {
 	svc, err := s.ciIssuerService()
 	var body gen.CiIssuerInput
 	if err == nil {
 		err = DecodeJSON(w, r, &body, s.bodyLimit())
 	}
-	var st ci.KeyStatus
 	if err == nil {
-		st, err = svc.Test(r.Context(), inputFields(body).input())
+		err = s.mayTestUpstream(r)
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
 	}
-	writeJSON(w, r, http.StatusOK, keyBody(st))
+	in := inputFields(body).input()
+	streamConnectionTest(w, r, func(ctx context.Context, progress outbound.Progress) outbound.TestResult {
+		return svc.Test(ctx, in, progress)
+	})
 }
 
 // ciProfileBody is a profile as GET /api/v1/ci/profiles shows it (CiProfile): the table's entry and the case of

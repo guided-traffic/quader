@@ -32,6 +32,7 @@ import {
   IssuanceFilters,
   SnippetFormat,
 } from '../ci-api';
+import { ConnectionTestResult, ConnectionTestRun, ConnectionTestStage } from '../connection-test';
 import { Page, PageFetcher } from '../pagination';
 import { ApiError } from '../problem';
 import { Versioned } from '../repositories-api';
@@ -443,6 +444,45 @@ export function sampleProfiles(): CiProfile[] {
   ];
 }
 
+/**
+ * The test of an issuer at `url` over https (R-CI-002, R-UI-288): every stage passed with one RSA key, or, with `failure`, Discovery
+ * failed with that reason and Keys not reached.
+ */
+export function issuerTest(url: string, failure: string | null = null): ConnectionTestResult {
+  const host = new URL(url).hostname;
+  const stage = (name: string, facts: Record<string, string>, over: Partial<ConnectionTestStage> = {}): ConnectionTestStage => ({
+    name,
+    state: 'passed',
+    reason: null,
+    detail: null,
+    facts: Object.entries(facts).map(([n, value]) => ({ name: n, value })),
+    durationMs: 4,
+    exchange: null,
+    ...over,
+  });
+  const discovery = `${url.replace(/\/$/, '')}/.well-known/openid-configuration`;
+  return {
+    passed: failure === null,
+    durationMs: 41,
+    stages: [
+      stage('address', { url: discovery, allowed: '203.0.113.9', proxy: 'none' }),
+      stage('dns', { name: host, addresses: '203.0.113.9' }),
+      stage('tcp', { address: '203.0.113.9:443' }),
+      stage('tls', { version: 'TLS 1.3', names: host, verifiedBy: 'system' }),
+      failure === null
+        ? stage('discovery', { request: `GET ${discovery}`, status: '200 OK', issuerStated: url, jwksUri: `${url}/oauth/discovery/keys` })
+        : stage(
+            'discovery',
+            { request: `GET ${discovery}`, status: '200 OK', issuerStated: `${url}/`, issuerEntered: url },
+            { state: 'failed', reason: failure, detail: 'the document names another issuer' },
+          ),
+      failure === null
+        ? stage('keys', { request: `GET ${url}/oauth/discovery/keys`, status: '200 OK', keys: '1', usableKeys: '1', keyAlgorithms: 'RS256' })
+        : stage('keys', {}, { state: 'not_reached', durationMs: 0 }),
+    ],
+  };
+}
+
 @Injectable()
 export class FakeCiApi extends CiApi {
   /** Every mutating call, for assertions. */
@@ -478,7 +518,7 @@ export class FakeCiApi extends CiApi {
   discoveryFailures: Record<string, string> = {};
   snippets = new Map<string, string>();
   profileList: CiProfile[] = sampleProfiles();
-  /** The issuer URLs `testIssuer` refuses, with their code. */
+  /** The issuer URLs whose test fails its stage Discovery, with the reason. */
   testFailures: Record<string, string> = {};
   /** The service accounts a mapping may name (R-CI-024, Q-CI-101); another name is `unknown_service_account`. */
   serviceAccountNames: readonly string[] = ['deploy-bot', 'web/publisher'];
@@ -522,12 +562,18 @@ export class FakeCiApi extends CiApi {
     return this.profileList;
   }
 
-  override async testIssuer(input: CiIssuerInput): Promise<CiKeyStatus> {
+  /** Hands the stages of `issuerTest` to `progress` one by one, as the stream does, then answers the result. */
+  override async testIssuer(input: CiIssuerInput, progress: (run: ConnectionTestRun) => void): Promise<ConnectionTestResult> {
     this.gate();
     this.calls.push(`testIssuer ${input.issuer}`);
-    const code = this.testFailures[input.issuer];
-    if (code) throw new ApiError(422, { code, errors: [{ pointer: '/issuer', code }] }, 'req-test');
-    return { issuer: input.name, jwksUri: `${input.issuer}/oauth/discovery/keys`, keys: [{ kid: 'k1', kty: 'RSA', alg: 'RS256', ignored: false }], fetchedAt: '2026-11-02T08:00:00Z' };
+    const result = issuerTest(input.issuer, this.testFailures[input.issuer] ?? null);
+    let run: ConnectionTestRun = { planned: result.stages.map((s) => s.name), stages: [], result: null };
+    progress(run);
+    for (const stage of result.stages.filter((s) => s.state !== 'not_reached')) {
+      run = { ...run, stages: [...run.stages, stage] };
+      progress(run);
+    }
+    return result;
   }
 
   override async createIssuer(input: CiIssuerCreate): Promise<Versioned<CiIssuer>> {

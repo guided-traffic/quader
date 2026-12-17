@@ -665,7 +665,7 @@ flowchart LR
 | [internal/ci/claims/roles.go](../../internal/ci/claims/roles.go) | `ClaimRef` (a claim path), `Roles` (`Of` the identity, `ForkPipeline` with `Fork` and `ForkEvents`, `Snapshot`, `Unconfirmed`, `WritePins`), `Identity` |
 | [internal/ci/claims/check.go](../../internal/ci/claims/check.go) | `checkProtection` (R-CI-011 on the profile's protection claim, else R-CI-032), `pinnedBy` (an identity pin counts as a pin), `Unconfirmed` (the note) |
 | [internal/ci/issuers_validate.go](../../internal/ci/issuers_validate.go) | `presetOf`, `buildProfile` (kind, recipe, role claims, tolerated audiences), the profile's defaults in `buildPolicy` |
-| [internal/ci/issuers_test_connection.go](../../internal/ci/issuers_test_connection.go) | `Service.Test`, behind `POST /api/v1/ci/issuers:test` |
+| [internal/ci/issuers_test_connection.go](../../internal/ci/issuers_test_connection.go) | `Service.Test`, behind `POST /api/v1/ci/issuers:test`: the connection test in stages (R-UI-288), the rules of a create, then Discovery and Keys on `outbound.ConnectionTest` |
 | [internal/ci/mappings_snippet_providers.go](../../internal/ci/mappings_snippet_providers.go) | the snippets `github-actions` and `bitbucket-pipelines` |
 | the migration `ci_provider_profiles` in [migrations](../../internal/meta/postgres/migrations) | the kind `bitbucket`, `recipe` and the four role claims (generic only), `tolerated_audiences`; drops `job_token_fallback`, `subject_kinds`, `subject_kind`; the issuance record's normalised columns; `package_owner.ci_repository_id` |
 | [web/src/app/features/ci/ci-profiles.ts](../../web/src/app/features/ci/ci-profiles.ts) | the editor's facts of an issuer's profile: its claims, pin claims, protection claim, case and write pins |

@@ -549,8 +549,32 @@ describe('The CI system of a new issuer (R-UI-035, R-CI-031)', () => {
     expect(root.querySelector<HTMLInputElement>('input[name="issuer"]')!.value).toBe('https://api.bitbucket.org/2.0/workspaces/acme/pipelines-config/identity/oidc');
     typeInto(root, 'Name', 'bitbucket-acme');
     await answerOf(fixture, () => buttonByText(root, 'Test connection').click());
-    expect(text(root.querySelector('[data-testid="ci-test-ok"]')!)).toContain('publishes 1 key');
     expect(ci(get).calls).toEqual(['testIssuer https://api.bitbucket.org/2.0/workspaces/acme/pipelines-config/identity/oidc']);
+    await expectAccessible(root);
+  });
+
+  it('R-CI-002 R-UI-288 Test connection shows the stages up to the keys, and a document of another issuer fails Discovery with both values', async () => {
+    const { root, fixture, get } = await renderScreen(IssuerCreate);
+    const result = (): Element => root.querySelector('[data-testid="ci-test-result"]')!;
+    await answerOf(fixture, () => buttonByText(root, 'Test connection').click());
+    expect(text(result())).toContain('The connection works: 6 stages passed');
+    expect([...result().querySelectorAll('li.stage')].map((li) => li.getAttribute('data-stage'))).toEqual([
+      'address',
+      'dns',
+      'tcp',
+      'tls',
+      'discovery',
+      'keys',
+    ]);
+    expect(text(result().querySelector('[data-stage="keys"]')!)).toContain('Usable keys');
+    ci(get).testFailures['https://gitlab.com'] = 'issuer_mismatch';
+    await answerOf(fixture, () => buttonByText(root, 'Test connection').click());
+    expect(text(result())).toContain('Failed at stage 5 of 6: Discovery');
+    const discovery = text(result().querySelector('[data-stage="discovery"]')!);
+    expect(discovery).toContain('The discovery document names another issuer than the one entered');
+    expect(discovery).toContain('Issuer it names');
+    expect(discovery).toContain('Issuer entered');
+    expect(result().querySelector('[data-stage="keys"]')!.classList).toContain('state-not_reached');
     await expectAccessible(root);
   });
 

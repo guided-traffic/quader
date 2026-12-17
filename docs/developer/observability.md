@@ -363,13 +363,15 @@ t.Run(ctx, "discovery", 15*time.Second, func(ctx context.Context, s *outbound.St
 	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, issuer+"/.well-known/openid-configuration", nil)
 	resp, err := t.Client().Do(req) // the first request decides Address, DNS, TCP and TLS
 	…
-	s.Fact("issuer", doc.Issuer)
+	s.Fact("issuerStated", doc.Issuer)
 	return nil // outbound.Failed(reason, detail) names a failure of the protocol
 })
 return t.Result()
 ```
 
-`NewConnectionTest` takes a fresh pool of the client, so the first request opens a connection the stages can see; `Run` of the first
+The CI issuer's test ([issuers_test_connection.go](../../internal/ci/issuers_test_connection.go)) is this example built: its Keys stage
+sends through a second client of the factory (`jwks`), whose request the same probe records. `NewConnectionTest` takes a fresh pool of
+the client, so the first request opens a connection the stages can see; `Run` of the first
 stage after the four of the connection writes them, and every stage after a failed one is `not_reached`. `RefuseAddress` fails the
 stage Address before anything is sent (the assistant's https rule), `Skip` skips a stage with its reason. The API answers the result as
 an event stream with `streamConnectionTest` of [conntest_stream.go](../../internal/api/v1/conntest_stream.go) (`x-quader-duration: stream`,

@@ -16136,10 +16136,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CI
 
-114 questions on [spec/ci-federation.md](spec/ci-federation.md).
+117 questions on [spec/ci-federation.md](spec/ci-federation.md).
 
 <details>
-<summary>Q-CI: 114 questions</summary>
+<summary>Q-CI: 117 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16257,6 +16257,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CI-142](spec/ci-federation.md#q-ci-142--a-projects-choices-are-first-match-among-themselves-and-step-back-before-the-installations) | A project's choices are first-match among themselves and step back before the installation's | Decided by the development agent on 2026-12-14 | (a), and the installation's choice first. | — |
 | [Q-CI-143](spec/ci-federation.md#q-ci-143--a-projects-choice-administers-its-project-with-the-owners-role-on-the-declared-operations) | A project's choice administers its project with the Owner's role on the declared operations | Decided by the development agent on 2026-12-14 | (a) The role Owner in its project, on the operations declared for provisioning | — |
 | [Q-CI-144](spec/ci-federation.md#q-ci-144--a-package-bound-exchange-stores-one-grant-for-the-package-and-checks-deploy-at-issue) | A package-bound exchange stores one grant for the package and checks deploy at issue | Decided by the development agent on 2026-12-14 | (a). | — |
+| [Q-CI-145](spec/ci-federation.md#q-ci-145--an-unsaved-issuers-test-answers-in-stages-a-broken-rule-of-a-create-fails-its-stage-address) | An unsaved issuer's test answers in stages; a broken rule of a create fails its stage Address | Decided by the development agent on 2026-12-17 | (a). | — |
+| [Q-CI-146](spec/ci-federation.md#q-ci-146--discovery-and-keys-check-what-a-creates-fetch-checks-and-a-failed-one-shows-what-it-read) | Discovery and Keys check what a create's fetch checks, and a failed one shows what it read | Decided by the development agent on 2026-12-17 | (a). | — |
+| [Q-CI-147](spec/ci-federation.md#q-ci-147--an-issuers-own-ca-bundle-is-named-by-its-reference-where-tls-names-the-trust-store) | An issuer's own CA bundle is named by its reference where TLS names the trust store | Decided by the development agent on 2026-12-17 | (a). | — |
 
 </details>
 

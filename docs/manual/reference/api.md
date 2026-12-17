@@ -543,7 +543,7 @@ GitLab CI OIDC federation: trusted CI issuers and their signing keys, identity m
 | List the provider connections | `GET` `/api/v1/ci/providers` | `ci:read` |
 | List CI issuers | `GET` `/api/v1/ci/issuers` | `ci:read` |
 | Create a CI issuer | `POST` `/api/v1/ci/issuers` | `ci:write`; a recent sign-in |
-| Test the connection of an unsaved CI issuer | `POST` `/api/v1/ci/issuers:test` | `ci:write` |
+| Test the connection of an unsaved CI issuer, stage by stage | `POST` `/api/v1/ci/issuers:test` | `ci:write` |
 | List the profiles of the CI systems | `GET` `/api/v1/ci/profiles` | Signed in |
 | List the pipelines of the CI view | `GET` `/api/v1/ci/view/pipelines` | `ci:read` |
 | List the repositories of the CI view | `GET` `/api/v1/ci/view/repositories` | `ci:read` |

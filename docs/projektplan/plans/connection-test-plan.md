@@ -2,7 +2,7 @@
 
 State: planned on 2026-12-17 from the owner's rule of the same day
 ([R-UI-288](../../spec/api-and-ui.md#r-ui-288--a-connection-test-shows-its-stages), CLAUDE.md "A connection test shows its stages");
-three packages, CT-1 first, CT-2 and CT-3 side by side on CT-1. No question for the owner.
+built whole the same day (CT-1, then CT-2 and CT-3 side by side on it); no package open. No question for the owner.
 
 ## Why
 

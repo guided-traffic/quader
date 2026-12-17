@@ -6818,8 +6818,9 @@ Priority: **MVP** · Covers: UI-049, CIOIDC-024
   in the fields (pin and required claims, public issuer, single use, tolerated audiences, a generic issuer's role claims, one path member
   per line), and so do the accepted audiences the server fills in for a request that names none: this server's base URL and `npm:<host>`,
   none for a system whose tokens never name this server (Entra)
-  ([Q-UI-2138](#q-ui-2138--a-new-ci-issuers-accepted-audiences-start-with-the-servers-two-defaults)). **Test connection** beside the URL fetches the discovery document and the keys before the save
-  (`POST /api/v1/ci/issuers:test`) and says how many keys the issuer publishes; the advanced settings stay behind **More settings**.
+  ([Q-UI-2138](#q-ui-2138--a-new-ci-issuers-accepted-audiences-start-with-the-servers-two-defaults)). **Test connection** beside the URL tests the issuer as entered before the save
+  (`POST /api/v1/ci/issuers:test`) and shows its stages up to the discovery document and the keys (R-UI-288); the advanced settings stay
+  behind **More settings**.
   Creation validates discovery and keys.
 - Mappings per issuer in evaluation order, with conditions summary (`namespace_path in [4711]`,
   `ref_protected = true`), grants summary and maximum token lifetime. **Test with claims** stands once, in the toolbar of the mappings
@@ -15280,7 +15281,13 @@ stage's reason. Tests: `TestR_UI_288_TheStagesOfAnUpstreamTest` and the probe te
 (integration area `api`) and the upstream tests of the area `repository`, `upstream-settings.spec.ts`, `repository-create.spec.ts`,
 `upstream-registry.spec.ts`, `server-texts.spec.ts`, the render walks `upstream-oci`, `upstream-registry-tests`, `new-generic-remote`,
 `failure-repository-settings` and `failure-upstream-registry`.
-Not built (a package of [connection-test-plan.md](../projektplan/plans/connection-test-plan.md)): CT-3 the CI issuer's test.
+
+Built (package CT-3): the CI issuer's test with the stages Discovery and Keys, a broken rule of a create failing Address, an issuer's
+own CA bundle named by its reference ([ci-federation.md](ci-federation.md) Q-CI-145 to Q-CI-147,
+[issuers_test_connection.go](../../internal/ci/issuers_test_connection.go)), on the issuer form (`issuer-form.ts`). Tests:
+`TestR_CI_002_R_UI_288_TheIssuerTestShowsItsStages` of `internal/ci`, the subtests `R-CI-002 R-UI-288 …` of
+`TestR_CI_002_TheConnectionTestOfAnUnsavedIssuer` (integration area `ci`), the case "R-CI-002 R-UI-288 …" of `ci-issuer-screens.spec.ts`,
+the render walk `admin-ci-new-systems` (`github`, `github-test-failed`).
 
 ```mermaid
 flowchart LR
@@ -32857,7 +32864,8 @@ that shows a result was looked up (2026-11-25) and given the form, or recorded w
 | **Admin area › Upstream registries › <registry>** › **Account** › **Test connection** (`upstream-registry.html`) | `ConnectionTestResult` of `POST …/upstream-test` (saved) or `…/upstream-tests` (typed), streamed | One sentence from its own rule, the reason, the server's text folded | The stages |
 | **Admin area › Upstream registries › Registries of this installation** (`registry-presets.ts`) | No test: a preset holds no credential and is tested where it is used, in the creation form | — | Unchanged |
 | **Admin area › Settings › Storage** › **Test link** (`storage-settings.html`) | `DownloadLinkTest`: a signed link and the `curl` command; the test is the person's fetch | The link and the command; a refusal in the error notice | Unchanged: its failure is the error notice of R-UI-216 already |
-| **Admin area › CI › <issuer>** › **Keys** › **Refresh keys** (`issuer-keys.ts`) | `CiKeyStatus` with the line `lastError` | The sentence, the line folded | The line's facts without a click (Q-UI-1227) |
+| **Admin area › CI** › an issuer's form, new or edited › **Test connection** (`issuer-form.ts`) | `ConnectionTestResult` of `POST /api/v1/ci/issuers:test`, its stages streamed as they are decided (the form as it stands, unsaved) | A sentence with the number of keys, or the error notice of a 422 | The stages (R-UI-288, `<quader-connection-test>`) |
+| **Admin area › CI › <issuer>** › **Keys** › **Refresh keys** (`issuer-keys.ts`) | `CiKeyStatus` with the line `lastError` | The sentence, the line folded | The line's facts without a click (Q-UI-1227): an action on the saved issuer, not a test |
 | **Admin area › CI** (`issuer-list.ts`) | The same line per issuer | The sentence | Unchanged, a compact row (H-2001) |
 | **CI › Test with claims** › **Evaluate** (`claim-tester.ts`) | `CiEvaluateResult`: every mapping looked at, each condition with expected and actual, the grants, the token | All of it | Unchanged: it shows every fact |
 | An endpoint's exposure rule, the preview (`exposure-rule-editor.ts`) | `ExposureCheck`: the verdict, its reason, the rule, the warnings | All of it, in words | Unchanged |

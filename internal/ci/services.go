@@ -6,6 +6,7 @@ import (
 	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/ci/subject"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/outbound"
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
@@ -95,9 +96,10 @@ type Issuers interface {
 	// a transaction, then the store in the caller's.
 	Prepare(ctx context.Context, in IssuerInput, validate bool) (PreparedIssuer, error)
 	CreateTx(ctx context.Context, tx meta.Tx, actor Actor, p PreparedIssuer) (Issuer, error)
-	// Test applies the rules of a create and fetches discovery and keys of an issuer that is not saved, storing nothing
-	// (R-CI-002, the issuer form's "Test connection").
-	Test(ctx context.Context, in IssuerInput) (KeyStatus, error)
+	// Test runs the connection test of an issuer that is not saved in its stages, handing each to progress as it is decided:
+	// the rules of a create, the connection, discovery and keys, storing nothing (R-CI-002, api-and-ui.md R-UI-288, the issuer
+	// form's "Test connection").
+	Test(ctx context.Context, in IssuerInput, progress outbound.Progress) outbound.TestResult
 	// Replace is a full replacement under If-Match (expected is the version the client read,
 	// errs.AnyRevision for the deliberate blind write). name, issuer and kind are immutable. It writes
 	// exactly one event, chosen by enabled: .disabled, .enabled or .updated (R-CI-020).

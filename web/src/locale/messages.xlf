@@ -13483,9 +13483,9 @@
     </unit>
     <unit id="ci.form.name">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:66</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:129</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:216,217</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:68</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:131</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:218,219</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -13493,9 +13493,9 @@
     </unit>
     <unit id="ci.form.issuer">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:67</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:131</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:228,230</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:69</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:133</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:230,232</note>
       </notes>
       <segment>
         <source>Issuer URL</source>
@@ -13503,9 +13503,9 @@
     </unit>
     <unit id="ci.form.description">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:68</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:132</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:253</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:70</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:134</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:252</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -13513,8 +13513,8 @@
     </unit>
     <unit id="ci.form.enabled">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:69</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:133</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:71</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:135</note>
       </notes>
       <segment>
         <source>Enabled</source>
@@ -13522,9 +13522,9 @@
     </unit>
     <unit id="ci.form.available">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:70</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:134</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:463</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:72</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:136</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:451</note>
       </notes>
       <segment>
         <source>Available to projects</source>
@@ -13532,8 +13532,8 @@
     </unit>
     <unit id="ci.form.audiences">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:71</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:135</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:73</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:137</note>
       </notes>
       <segment>
         <source>Accepted audiences</source>
@@ -13541,8 +13541,8 @@
     </unit>
     <unit id="ci.form.exclusive">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:72</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:136</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:74</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:138</note>
       </notes>
       <segment>
         <source>Only these audiences</source>
@@ -13550,9 +13550,9 @@
     </unit>
     <unit id="ci.form.algorithms">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:73</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:137</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:305,306</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:75</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:139</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:304,305</note>
       </notes>
       <segment>
         <source>Signing algorithms</source>
@@ -13560,9 +13560,9 @@
     </unit>
     <unit id="ci.form.public">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:74</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:138</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:456</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:76</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:140</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:444</note>
       </notes>
       <segment>
         <source>Public issuer</source>
@@ -13570,8 +13570,8 @@
     </unit>
     <unit id="ci.form.pin-claims">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:75</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:139</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:77</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:141</note>
       </notes>
       <segment>
         <source>Pin claims</source>
@@ -13579,8 +13579,8 @@
     </unit>
     <unit id="ci.form.required-claims">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:76</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:140</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:78</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:142</note>
       </notes>
       <segment>
         <source>Required claims</source>
@@ -13588,9 +13588,9 @@
     </unit>
     <unit id="ci.form.skew">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:77</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:141</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:322</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:79</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:143</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:321</note>
       </notes>
       <segment>
         <source>Clock skew (seconds)</source>
@@ -13598,9 +13598,9 @@
     </unit>
     <unit id="ci.form.max-ttl">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:78</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:142</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:323</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:80</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:144</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:322</note>
       </notes>
       <segment>
         <source>Maximum token lifetime (seconds)</source>
@@ -13608,9 +13608,9 @@
     </unit>
     <unit id="ci.form.discovery">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:79</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:143</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:302</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:81</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:145</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:301</note>
       </notes>
       <segment>
         <source>Discovery document</source>
@@ -13618,9 +13618,9 @@
     </unit>
     <unit id="ci.form.jwks">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:80</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:144</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:303</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:82</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:146</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:302</note>
       </notes>
       <segment>
         <source>Key set URL</source>
@@ -13628,9 +13628,9 @@
     </unit>
     <unit id="ci.form.ca">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:81</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:145</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:326</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:83</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:147</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:325</note>
       </notes>
       <segment>
         <source>CA bundle</source>
@@ -13638,8 +13638,8 @@
     </unit>
     <unit id="ci.form.proxy">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:82</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:146</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:84</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:148</note>
       </notes>
       <segment>
         <source>Outbound proxy</source>
@@ -13647,9 +13647,9 @@
     </unit>
     <unit id="ci.form.browse">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:83</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:147</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:330,331</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:85</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:149</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:329,330</note>
       </notes>
       <segment>
         <source>Pipeline picker</source>
@@ -13657,8 +13657,8 @@
     </unit>
     <unit id="ci.form.single-use">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:84</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:324,325</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:86</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:323,324</note>
       </notes>
       <segment>
         <source>Reject a second exchange of the same ID token</source>
@@ -13666,8 +13666,8 @@
     </unit>
     <unit id="ci.form.tolerated">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:85</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:149</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:87</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:151</note>
       </notes>
       <segment>
         <source>Audiences beside this server&apos;s</source>
@@ -13675,9 +13675,9 @@
     </unit>
     <unit id="ci.form.protection-claim">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:86</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:152</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:317</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:88</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:154</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:316</note>
       </notes>
       <segment>
         <source>Claim of a protected branch</source>
@@ -13685,9 +13685,9 @@
     </unit>
     <unit id="ci.form.repository-claim">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:87</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:153</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:318</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:89</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:155</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:317</note>
       </notes>
       <segment>
         <source>Claim of the repository ID</source>
@@ -13695,9 +13695,9 @@
     </unit>
     <unit id="ci.form.ref-claim">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:88</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:154</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:319</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:90</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:156</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:318</note>
       </notes>
       <segment>
         <source>Claim of the branch</source>
@@ -13705,9 +13705,9 @@
     </unit>
     <unit id="ci.form.environment-claim">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:89</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:155</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:320</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:91</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:157</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:319</note>
       </notes>
       <segment>
         <source>Claim of the environment</source>
@@ -13715,7 +13715,7 @@
     </unit>
     <unit id="ci.form.removed">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:120,122</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:122,124</note>
       </notes>
       <segment>
         <source> The issuer is no longer in the Helm configuration. It is disabled and kept, so its mappings and issued tokens stay; you can delete it now. </source>
@@ -13723,8 +13723,8 @@
     </unit>
     <unit id="ci.form.system">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:130</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:166,167</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:132</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:168,169</note>
       </notes>
       <segment>
         <source>CI system</source>
@@ -13732,7 +13732,7 @@
     </unit>
     <unit id="ci.form.recipe">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:179,180</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:181,182</note>
       </notes>
       <segment>
         <source>Which CI system</source>
@@ -13740,7 +13740,7 @@
     </unit>
     <unit id="ci.form.host">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:192,193</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:194,195</note>
       </notes>
       <segment>
         <source>Where it runs</source>
@@ -13748,7 +13748,7 @@
     </unit>
     <unit id="ci.form.name-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:221,223</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:223,225</note>
       </notes>
       <segment>
         <source>Lower-case letters, digits, dot, underscore and hyphen. It cannot be changed later.</source>
@@ -13756,7 +13756,7 @@
     </unit>
     <unit id="ci.form.issuer-hint-any">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:236,238</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:238,240</note>
       </notes>
       <segment>
         <source>The iss of the CI system&apos;s ID tokens, https only, compared exactly.</source>
@@ -13764,31 +13764,15 @@
     </unit>
     <unit id="ci.form.test">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:241,242</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:243,245</note>
       </notes>
       <segment>
         <source>Test connection</source>
       </segment>
     </unit>
-    <unit id="ci.form.test-ok">
-      <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:245,247</note>
-      </notes>
-      <segment>
-        <source>The issuer answers and publishes <ph id="0" equiv="ICU" disp="{r.keys.length, plural, =1 {1&amp;nbsp;key} other {{{ r.keys.length }}&amp;nbsp;keys}}" subFlows="569158238836219083"/>.</source>
-      </segment>
-    </unit>
-    <unit id="6636408834615590182">
-      <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:245</note>
-      </notes>
-      <segment>
-        <source>{VAR_PLURAL, plural, =1 {1 key} other {<ph id="0" equiv="INTERPOLATION"/> keys}}</source>
-      </segment>
-    </unit>
     <unit id="ci.form.enabled-check">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:255,256</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:254,255</note>
       </notes>
       <segment>
         <source>Enabled (disabling revokes the tokens issued through this issuer)</source>
@@ -13796,7 +13780,7 @@
     </unit>
     <unit id="ci.form.available-check">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:259,260</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:258,259</note>
       </notes>
       <segment>
         <source>Available to projects: their Owners may give its pipelines rights</source>
@@ -13804,7 +13788,7 @@
     </unit>
     <unit id="ci.form.audiences-lines">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:265,267</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:264,266</note>
       </notes>
       <segment>
         <source>Accepted audiences</source>
@@ -13812,7 +13796,7 @@
     </unit>
     <unit id="ci.form.public-check-any">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:275,276</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:274,275</note>
       </notes>
       <segment>
         <source>Public issuer: every mapping must pin an ID of a repository or a group</source>
@@ -13820,7 +13804,7 @@
     </unit>
     <unit id="ci.form.pin-lines">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:284,286</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:283,285</note>
       </notes>
       <segment>
         <source>Pin claims</source>
@@ -13828,7 +13812,7 @@
     </unit>
     <unit id="ci.form.pin-hint-any">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:290,292</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:289,291</note>
       </notes>
       <segment>
         <source>One per line. Immutable ID claims only.</source>
@@ -13836,7 +13820,7 @@
     </unit>
     <unit id="ci.form.advanced">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:296,297</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:295,296</note>
       </notes>
       <segment>
         <source>More settings</source>
@@ -13844,7 +13828,7 @@
     </unit>
     <unit id="ci.form.advanced-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:298,300</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:297,299</note>
       </notes>
       <segment>
         <source>Discovery, algorithms, claims, lifetimes and the connection to the issuer.</source>
@@ -13852,7 +13836,7 @@
     </unit>
     <unit id="ci.form.discovery-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:302,303</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:301,302</note>
       </notes>
       <segment>
         <source>Empty: the issuer URL followed by /.well-known/openid-configuration</source>
@@ -13860,7 +13844,7 @@
     </unit>
     <unit id="ci.form.jwks-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:303,304</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:302,303</note>
       </notes>
       <segment>
         <source>Empty: the jwks_uri of the discovery document</source>
@@ -13868,7 +13852,7 @@
     </unit>
     <unit id="ci.form.exclusive-check">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:313,314</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:312,313</note>
       </notes>
       <segment>
         <source>Accept only tokens whose audience is in the list above</source>
@@ -13876,7 +13860,7 @@
     </unit>
     <unit id="ci.form.tolerated-lines">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:314</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:313</note>
       </notes>
       <segment>
         <source>Audiences beside this server&apos;s</source>
@@ -13884,7 +13868,7 @@
     </unit>
     <unit id="ci.form.tolerated-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:314,315</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:313,314</note>
       </notes>
       <segment>
         <source>One pattern per line. A token may name them beside this server&apos;s audience, never alone.</source>
@@ -13892,7 +13876,7 @@
     </unit>
     <unit id="ci.form.required-lines">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:315</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:314</note>
       </notes>
       <segment>
         <source>Required claims</source>
@@ -13900,7 +13884,7 @@
     </unit>
     <unit id="ci.form.required-hint-lines">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:315,316</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:314,315</note>
       </notes>
       <segment>
         <source>One per line.</source>
@@ -13908,7 +13892,7 @@
     </unit>
     <unit id="ci.form.skew-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:322,323</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:321,322</note>
       </notes>
       <segment>
         <source>0 to 300</source>
@@ -13916,7 +13900,7 @@
     </unit>
     <unit id="ci.form.max-ttl-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:323,324</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:322,323</note>
       </notes>
       <segment>
         <source>Empty: only the global maximum applies</source>
@@ -13924,7 +13908,7 @@
     </unit>
     <unit id="ci.form.proxy-check">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:325,326</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:324,325</note>
       </notes>
       <segment>
         <source>Fetch discovery and keys through the outbound proxy</source>
@@ -13932,7 +13916,7 @@
     </unit>
     <unit id="ci.form.ca-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:326,327</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:325,326</note>
       </notes>
       <segment>
         <source>A reference such as file:/path or env:NAME, for an instance behind a private CA</source>
@@ -13940,7 +13924,7 @@
     </unit>
     <unit id="ci.form.validate">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:342,343</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:341,342</note>
       </notes>
       <segment>
         <source>Check the discovery document and the keys before saving</source>
@@ -13948,7 +13932,7 @@
     </unit>
     <unit id="ci.form.create">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:348,349</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:347,348</note>
       </notes>
       <segment>
         <source>Create issuer</source>
@@ -13956,7 +13940,7 @@
     </unit>
     <unit id="ci.form.save-changes">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:350,352</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:349,351</note>
       </notes>
       <segment>
         <source>Save changes</source>
@@ -13964,7 +13948,7 @@
     </unit>
     <unit id="ci.form.source.helm">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:454</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:442</note>
       </notes>
       <segment>
         <source>Helm configuration</source>
@@ -13972,7 +13956,7 @@
     </unit>
     <unit id="ci.form.source.helm-help">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:455</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:443</note>
       </notes>
       <segment>
         <source>Its settings are set in config.ci.issuers of the Helm configuration and changed there. Its mappings are managed here.</source>
@@ -13980,7 +13964,7 @@
     </unit>
     <unit id="ci.form.public-help-own">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:459</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:447</note>
       </notes>
       <segment>
         <source>On for a CI anyone can use, such as gitlab.com or github.com: its jobs read only what is public and what their mappings grant. Off only for your organization&apos;s own CI, such as an internal GitLab: its jobs also read what is internal, and a read-only mapping may match by path alone, so it also grants to a repository that takes over a freed path. Switching it on ends the tokens the issuer gave.</source>
@@ -13988,7 +13972,7 @@
     </unit>
     <unit id="ci.form.path-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:460</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:448</note>
       </notes>
       <segment>
         <source>One member of the claim path per line; one line for a top-level claim. Empty: the CI system has no such claim.</source>
@@ -13996,7 +13980,7 @@
     </unit>
     <unit id="ci.form.profiles-loading">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:461</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:449</note>
       </notes>
       <segment>
         <source>Loading the CI systems…</source>
@@ -14004,7 +13988,7 @@
     </unit>
     <unit id="ci.form.available-help">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:464</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:452</note>
       </notes>
       <segment>
         <source>On, the Owners of every project can choose this issuer for the mappings of their project. Off, no project is offered it: the mappings projects already have on it are kept but give nothing, and the tokens they gave end at once.</source>
@@ -14012,7 +13996,7 @@
     </unit>
     <unit id="ci.yes">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:465</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:453</note>
         <note category="location">src/app/features/ci/project-ci.ts:83</note>
       </notes>
       <segment>
@@ -14021,7 +14005,7 @@
     </unit>
     <unit id="ci.no">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:466</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:454</note>
         <note category="location">src/app/features/ci/project-ci.ts:84</note>
       </notes>
       <segment>
@@ -14030,7 +14014,7 @@
     </unit>
     <unit id="ci.form.browse-help">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:491</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:479</note>
       </notes>
       <segment>
         <source>The provider connection the mapping editor searches with for repositories and branches, so that nobody types their IDs. The default is the connection on the host that runs this CI system.</source>
@@ -14038,7 +14022,7 @@
     </unit>
     <unit id="ci.form.browse-none">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:512</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:500</note>
       </notes>
       <segment>
         <source>None: the condition is typed by hand</source>
@@ -14046,7 +14030,7 @@
     </unit>
     <unit id="ci.form.audiences-hint-no-base">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:543</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:531</note>
       </notes>
       <segment>
         <source>One per line. This server has no base URL, so name the audiences.</source>
@@ -14054,7 +14038,7 @@
     </unit>
     <unit id="ci.form.audiences-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:545</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:533</note>
       </notes>
       <segment>
         <source>One per line. Empty: the base URL of this server and npm:host.</source>
@@ -14062,7 +14046,7 @@
     </unit>
     <unit id="ci.form.audiences-hint-lines">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:547</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:535</note>
       </notes>
       <segment>
         <source>One per line.</source>
@@ -14070,7 +14054,7 @@
     </unit>
     <unit id="ci.form.audiences-required-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:550</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:538</note>
       </notes>
       <segment>
         <source>One per line. For Entra, the client ID of Quader&apos;s app registration; its tokens never name this server&apos;s address.</source>
@@ -14078,7 +14062,7 @@
     </unit>
     <unit id="ci.form.recipe-other">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:556</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:544</note>
       </notes>
       <segment>
         <source>Another system: name its claims yourself</source>
@@ -14086,7 +14070,7 @@
     </unit>
     <unit id="ci.form.name-invalid">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:690</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:681</note>
       </notes>
       <segment>
         <source>Use two to 64 characters: lower-case letters, digits, dot, underscore or hyphen, starting with a letter or digit.</source>
@@ -14094,7 +14078,7 @@
     </unit>
     <unit id="ci.form.url-invalid">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:695</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:686</note>
       </notes>
       <segment>
         <source>The issuer URL must be an https URL.</source>
@@ -14102,7 +14086,7 @@
     </unit>
     <unit id="ci.form.draft-restored">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:936</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:952</note>
       </notes>
       <segment>
         <source>Your entries were restored. Save the issuer again.</source>
@@ -14110,7 +14094,7 @@
     </unit>
     <unit id="ci.form.created">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:1032</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:1048</note>
       </notes>
       <segment>
         <source>CI issuer created.</source>
@@ -14118,7 +14102,7 @@
     </unit>
     <unit id="ci.form.saved">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:1056</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:1072</note>
       </notes>
       <segment>
         <source>CI issuer saved.</source>
@@ -26501,7 +26485,7 @@
       <notes>
         <note category="location">src/app/features/login/key-failure.ts:86,87</note>
         <note category="location">src/app/shared/error-notice.ts:209,210</note>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:156</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:181</note>
       </notes>
       <segment>
         <source>Copy report</source>
@@ -82174,9 +82158,25 @@
         <source>Format</source>
       </segment>
     </unit>
+    <unit id="conntest.stage.discovery">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:23</note>
+      </notes>
+      <segment>
+        <source>Discovery</source>
+      </segment>
+    </unit>
+    <unit id="conntest.stage.keys">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:24</note>
+      </notes>
+      <segment>
+        <source>Keys</source>
+      </segment>
+    </unit>
     <unit id="conntest.state.passed">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:26</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:28</note>
       </notes>
       <segment>
         <source>Passed</source>
@@ -82184,7 +82184,7 @@
     </unit>
     <unit id="conntest.state.failed">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:27</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:29</note>
       </notes>
       <segment>
         <source>Failed</source>
@@ -82192,7 +82192,7 @@
     </unit>
     <unit id="conntest.state.skipped">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:28</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:30</note>
       </notes>
       <segment>
         <source>Skipped</source>
@@ -82200,7 +82200,7 @@
     </unit>
     <unit id="conntest.state.not-reached">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:29</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:31</note>
       </notes>
       <segment>
         <source>Not reached</source>
@@ -82208,7 +82208,7 @@
     </unit>
     <unit id="conntest.reason.egress-denied">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:33</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:35</note>
       </notes>
       <segment>
         <source>The address policy of Quader&apos;s outbound connections refuses this address.</source>
@@ -82216,7 +82216,7 @@
     </unit>
     <unit id="conntest.reason.proxy-unknown">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:34</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:36</note>
       </notes>
       <segment>
         <source>The outbound proxy this connection names does not exist.</source>
@@ -82224,7 +82224,7 @@
     </unit>
     <unit id="conntest.reason.client-unavailable">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:35</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:37</note>
       </notes>
       <segment>
         <source>Quader could not send the request: its trust store or the outbound proxy&apos;s credential cannot be used on this replica.</source>
@@ -82232,7 +82232,7 @@
     </unit>
     <unit id="conntest.reason.ip-address">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:36</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:38</note>
       </notes>
       <segment>
         <source>The address is an IP address: there is no name to resolve.</source>
@@ -82240,7 +82240,7 @@
     </unit>
     <unit id="conntest.reason.name-not-found">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:37</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:39</note>
       </notes>
       <segment>
         <source>The name does not exist in DNS.</source>
@@ -82248,7 +82248,7 @@
     </unit>
     <unit id="conntest.reason.resolver-timeout">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:38</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:40</note>
       </notes>
       <segment>
         <source>The DNS resolver did not answer in time.</source>
@@ -82256,7 +82256,7 @@
     </unit>
     <unit id="conntest.reason.resolver-failed">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:39</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:41</note>
       </notes>
       <segment>
         <source>The DNS lookup failed.</source>
@@ -82264,7 +82264,7 @@
     </unit>
     <unit id="conntest.reason.connection-refused">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:40</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:42</note>
       </notes>
       <segment>
         <source>The server refused the connection: nothing listens on this port.</source>
@@ -82272,7 +82272,7 @@
     </unit>
     <unit id="conntest.reason.unreachable">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:41</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:43</note>
       </notes>
       <segment>
         <source>The network has no route to the server.</source>
@@ -82280,7 +82280,7 @@
     </unit>
     <unit id="conntest.reason.connect-failed">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:42</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:44</note>
       </notes>
       <segment>
         <source>The connection could not be opened.</source>
@@ -82288,7 +82288,7 @@
     </unit>
     <unit id="conntest.reason.proxy-refused">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:43</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:45</note>
       </notes>
       <segment>
         <source>The outbound proxy refused to open a tunnel to the server.</source>
@@ -82296,7 +82296,7 @@
     </unit>
     <unit id="conntest.reason.plain-http">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:44</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:46</note>
       </notes>
       <segment>
         <source>Plain http: the connection has no TLS.</source>
@@ -82304,7 +82304,7 @@
     </unit>
     <unit id="conntest.reason.unknown-authority">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:45</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:47</note>
       </notes>
       <segment>
         <source>The server&apos;s certificate is issued by a CA Quader does not trust.</source>
@@ -82312,7 +82312,7 @@
     </unit>
     <unit id="conntest.reason.expired">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:46</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:48</note>
       </notes>
       <segment>
         <source>The server&apos;s certificate has expired.</source>
@@ -82320,7 +82320,7 @@
     </unit>
     <unit id="conntest.reason.name-mismatch">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:47</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:49</note>
       </notes>
       <segment>
         <source>The server&apos;s certificate is not issued for this name.</source>
@@ -82328,7 +82328,7 @@
     </unit>
     <unit id="conntest.reason.certificate-rejected">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:48</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:50</note>
       </notes>
       <segment>
         <source>The server refused the client certificate, or asked for one.</source>
@@ -82336,7 +82336,7 @@
     </unit>
     <unit id="conntest.reason.tls-failed">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:49</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:51</note>
       </notes>
       <segment>
         <source>The TLS handshake failed.</source>
@@ -82344,7 +82344,7 @@
     </unit>
     <unit id="conntest.reason.timeout">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:50</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:52</note>
       </notes>
       <segment>
         <source>No answer in time.</source>
@@ -82352,7 +82352,7 @@
     </unit>
     <unit id="conntest.reason.request-failed">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:51</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:53</note>
       </notes>
       <segment>
         <source>The request failed.</source>
@@ -82360,7 +82360,7 @@
     </unit>
     <unit id="conntest.reason.agent-insecure">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:52</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:54</note>
       </notes>
       <segment>
         <source>Plain http is allowed only to a loopback address: use https.</source>
@@ -82368,7 +82368,7 @@
     </unit>
     <unit id="conntest.reason.server-error">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:53</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:55</note>
       </notes>
       <segment>
         <source>The server answered with an error: the API does not answer at this address.</source>
@@ -82376,7 +82376,7 @@
     </unit>
     <unit id="conntest.reason.not-found">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:54</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:56</note>
       </notes>
       <segment>
         <source>There is no models list at this address: it ends before /models.</source>
@@ -82384,7 +82384,7 @@
     </unit>
     <unit id="conntest.reason.http-status">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:55</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:57</note>
       </notes>
       <segment>
         <source>The endpoint answered with an error.</source>
@@ -82392,7 +82392,7 @@
     </unit>
     <unit id="conntest.reason.key-required">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:56</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:58</note>
       </notes>
       <segment>
         <source>The endpoint wants a key, and none is given.</source>
@@ -82400,7 +82400,7 @@
     </unit>
     <unit id="conntest.reason.key-refused">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:57</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:59</note>
       </notes>
       <segment>
         <source>The endpoint refused the key.</source>
@@ -82408,7 +82408,7 @@
     </unit>
     <unit id="conntest.reason.model-not-listed">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:58</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:60</note>
       </notes>
       <segment>
         <source>The endpoint does not list the chosen model.</source>
@@ -82416,7 +82416,7 @@
     </unit>
     <unit id="conntest.reason.no-model">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:59</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:61</note>
       </notes>
       <segment>
         <source>No model is chosen.</source>
@@ -82424,7 +82424,7 @@
     </unit>
     <unit id="conntest.reason.no-tool-call">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:60</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:62</note>
       </notes>
       <segment>
         <source>The model answered without calling the tool: tool calling may be off for this model or server.</source>
@@ -82432,7 +82432,7 @@
     </unit>
     <unit id="conntest.reason.other-tool">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:61</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:63</note>
       </notes>
       <segment>
         <source>The model called another tool than the one offered.</source>
@@ -82440,7 +82440,7 @@
     </unit>
     <unit id="upstream.test.error.offline">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:63</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:65</note>
       </notes>
       <segment>
         <source>The repository, or the whole installation, is set to offline, so no upstream is contacted.</source>
@@ -82448,7 +82448,7 @@
     </unit>
     <unit id="upstream.test.error.secret">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:64</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:66</note>
       </notes>
       <segment>
         <source>A secret of the upstream&apos;s settings, such as its password, could not be read on this replica. Enter it again.</source>
@@ -82456,7 +82456,7 @@
     </unit>
     <unit id="upstream.test.error.source-network">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:65</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:67</note>
       </notes>
       <segment>
         <source>The replica that ran the test has no address in the repository&apos;s source network.</source>
@@ -82464,26 +82464,10 @@
     </unit>
     <unit id="conntest.reason.upstream-server-error">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:66</note>
-      </notes>
-      <segment>
-        <source>The upstream answered with a server error.</source>
-      </segment>
-    </unit>
-    <unit id="upstream.test.error.redirects">
-      <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:67</note>
-      </notes>
-      <segment>
-        <source>The upstream redirected too many times.</source>
-      </segment>
-    </unit>
-    <unit id="upstream.test.error.insecure-redirect">
-      <notes>
         <note category="location">src/app/shared/ui/connection-test-words.ts:68</note>
       </notes>
       <segment>
-        <source>The upstream redirected from https to plain http, which is not followed.</source>
+        <source>The upstream answered with a server error.</source>
       </segment>
     </unit>
     <unit id="conntest.reason.foreign-redirect">
@@ -82662,9 +82646,113 @@
         <source>The address does not hold Maven&apos;s own artifact. Either it is not the folder a Maven repository&apos;s group folders start in, or the repository holds only its own artifacts and none of Maven Central&apos;s.</source>
       </segment>
     </unit>
-    <unit id="conntest.fact.url">
+    <unit id="conntest.reason.validation-failed">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:91</note>
+      </notes>
+      <segment>
+        <source>A setting breaks a rule: the fields below name it, the server&apos;s message says why.</source>
+      </segment>
+    </unit>
+    <unit id="conntest.reason.public-issuer-required">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:92</note>
+      </notes>
+      <segment>
+        <source>Anyone can get a token from this issuer: it has to be marked as a public issuer.</source>
+      </segment>
+    </unit>
+    <unit id="conntest.reason.pin-claim-not-immutable">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:93</note>
+      </notes>
+      <segment>
+        <source>A pin claim is not one of the CI system&apos;s immutable ID claims.</source>
+      </segment>
+    </unit>
+    <unit id="conntest.reason.browse-provider-invalid">
       <notes>
         <note category="location">src/app/shared/ui/connection-test-words.ts:94</note>
+      </notes>
+      <segment>
+        <source>The pipeline picker names no connection of this CI system.</source>
+      </segment>
+    </unit>
+    <unit id="conntest.reason.response-too-large">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:95</note>
+      </notes>
+      <segment>
+        <source>The answer is larger than Quader reads.</source>
+      </segment>
+    </unit>
+    <unit id="conntest.reason.too-many-redirects">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:96</note>
+      </notes>
+      <segment>
+        <source>The request was redirected too often.</source>
+      </segment>
+    </unit>
+    <unit id="conntest.reason.insecure-redirect">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:97</note>
+      </notes>
+      <segment>
+        <source>The request was redirected to an address that is not https.</source>
+      </segment>
+    </unit>
+    <unit id="conntest.reason.not-a-discovery-document">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:98</note>
+      </notes>
+      <segment>
+        <source>The answer is not a discovery document.</source>
+      </segment>
+    </unit>
+    <unit id="conntest.reason.issuer-mismatch">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:99</note>
+      </notes>
+      <segment>
+        <source>The discovery document names another issuer than the one entered: the issuer URL has to be exactly the iss of the tokens.</source>
+      </segment>
+    </unit>
+    <unit id="conntest.reason.algorithms-not-offered">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:100</note>
+      </notes>
+      <segment>
+        <source>The issuer offers none of the signing algorithms allowed.</source>
+      </segment>
+    </unit>
+    <unit id="conntest.reason.no-jwks-uri">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:101</note>
+      </notes>
+      <segment>
+        <source>The discovery document names no https address of the key set.</source>
+      </segment>
+    </unit>
+    <unit id="conntest.reason.not-a-key-set">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:102</note>
+      </notes>
+      <segment>
+        <source>The answer is not a key set.</source>
+      </segment>
+    </unit>
+    <unit id="conntest.reason.no-usable-keys">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:103</note>
+      </notes>
+      <segment>
+        <source>The key set holds no key Quader can verify a token with.</source>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.url">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:107</note>
       </notes>
       <segment>
         <source>URL</source>
@@ -82672,7 +82760,7 @@
     </unit>
     <unit id="conntest.fact.scheme">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:95</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:108</note>
       </notes>
       <segment>
         <source>Scheme</source>
@@ -82680,7 +82768,7 @@
     </unit>
     <unit id="conntest.fact.allowed">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:96</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:109</note>
       </notes>
       <segment>
         <source>Allowed by the address policy</source>
@@ -82688,7 +82776,7 @@
     </unit>
     <unit id="conntest.fact.refused">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:97</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:110</note>
       </notes>
       <segment>
         <source>Refused by the address policy</source>
@@ -82696,7 +82784,7 @@
     </unit>
     <unit id="conntest.fact.policy">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:98</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:111</note>
       </notes>
       <segment>
         <source>Address policy</source>
@@ -82704,7 +82792,7 @@
     </unit>
     <unit id="conntest.fact.proxy">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:99</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:112</note>
       </notes>
       <segment>
         <source>Outbound proxy</source>
@@ -82712,7 +82800,7 @@
     </unit>
     <unit id="conntest.fact.proxy-name">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:100</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:113</note>
       </notes>
       <segment>
         <source>Name of the proxy</source>
@@ -82720,7 +82808,7 @@
     </unit>
     <unit id="conntest.fact.name">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:101</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:114</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -82728,7 +82816,7 @@
     </unit>
     <unit id="conntest.fact.addresses">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:102</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:115</note>
       </notes>
       <segment>
         <source>Addresses</source>
@@ -82736,7 +82824,7 @@
     </unit>
     <unit id="conntest.fact.resolved-by-proxy">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:103</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:116</note>
       </notes>
       <segment>
         <source>Resolved by the proxy</source>
@@ -82744,7 +82832,7 @@
     </unit>
     <unit id="conntest.fact.address">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:104</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:117</note>
       </notes>
       <segment>
         <source>Answered at</source>
@@ -82752,7 +82840,7 @@
     </unit>
     <unit id="conntest.fact.failed-first">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:105</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:118</note>
       </notes>
       <segment>
         <source>Failed before</source>
@@ -82760,7 +82848,7 @@
     </unit>
     <unit id="conntest.fact.proxy-connect">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:106</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:119</note>
       </notes>
       <segment>
         <source>The proxy&apos;s answer to CONNECT</source>
@@ -82768,7 +82856,7 @@
     </unit>
     <unit id="conntest.fact.version">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:107</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:120</note>
       </notes>
       <segment>
         <source>Version</source>
@@ -82776,7 +82864,7 @@
     </unit>
     <unit id="conntest.fact.alpn">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:108</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:121</note>
       </notes>
       <segment>
         <source>Application protocol</source>
@@ -82784,7 +82872,7 @@
     </unit>
     <unit id="conntest.fact.names">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:109</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:122</note>
       </notes>
       <segment>
         <source>Names of the certificate</source>
@@ -82792,7 +82880,7 @@
     </unit>
     <unit id="conntest.fact.issuer">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:110</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:123</note>
       </notes>
       <segment>
         <source>Issued by</source>
@@ -82800,7 +82888,7 @@
     </unit>
     <unit id="conntest.fact.not-after">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:111</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:124</note>
       </notes>
       <segment>
         <source>Valid until</source>
@@ -82808,7 +82896,7 @@
     </unit>
     <unit id="conntest.fact.verified-by">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:112</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:125</note>
       </notes>
       <segment>
         <source>Verified by</source>
@@ -82816,7 +82904,7 @@
     </unit>
     <unit id="conntest.fact.trust-store">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:113</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:126</note>
       </notes>
       <segment>
         <source>Trust store</source>
@@ -82824,7 +82912,7 @@
     </unit>
     <unit id="conntest.fact.client-certificate">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:114</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:127</note>
       </notes>
       <segment>
         <source>Client certificate</source>
@@ -82832,7 +82920,7 @@
     </unit>
     <unit id="conntest.fact.request">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:115</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:128</note>
       </notes>
       <segment>
         <source>Request</source>
@@ -82840,7 +82928,7 @@
     </unit>
     <unit id="conntest.fact.status">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:116</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:129</note>
       </notes>
       <segment>
         <source>Status</source>
@@ -82848,7 +82936,7 @@
     </unit>
     <unit id="conntest.fact.protocol">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:117</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:130</note>
       </notes>
       <segment>
         <source>Protocol</source>
@@ -82856,7 +82944,7 @@
     </unit>
     <unit id="conntest.fact.server">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:118</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:131</note>
       </notes>
       <segment>
         <source>Server</source>
@@ -82864,7 +82952,7 @@
     </unit>
     <unit id="conntest.fact.key-required">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:119</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:132</note>
       </notes>
       <segment>
         <source>Wants a key</source>
@@ -82872,7 +82960,7 @@
     </unit>
     <unit id="conntest.fact.without-key">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:120</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:133</note>
       </notes>
       <segment>
         <source>Without the key</source>
@@ -82880,7 +82968,7 @@
     </unit>
     <unit id="conntest.fact.with-key">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:121</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:134</note>
       </notes>
       <segment>
         <source>With the key</source>
@@ -82888,7 +82976,7 @@
     </unit>
     <unit id="conntest.fact.count">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:122</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:135</note>
       </notes>
       <segment>
         <source>Models listed</source>
@@ -82896,7 +82984,7 @@
     </unit>
     <unit id="conntest.fact.models">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:123</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:136</note>
       </notes>
       <segment>
         <source>Models</source>
@@ -82904,7 +82992,7 @@
     </unit>
     <unit id="conntest.fact.model">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:124</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:137</note>
       </notes>
       <segment>
         <source>Chosen model</source>
@@ -82912,7 +83000,7 @@
     </unit>
     <unit id="conntest.fact.listed">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:125</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:138</note>
       </notes>
       <segment>
         <source>Listed by the endpoint</source>
@@ -82920,7 +83008,7 @@
     </unit>
     <unit id="conntest.fact.tool">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:126</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:139</note>
       </notes>
       <segment>
         <source>Tool offered</source>
@@ -82928,7 +83016,7 @@
     </unit>
     <unit id="conntest.fact.called">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:127</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:140</note>
       </notes>
       <segment>
         <source>Tool called</source>
@@ -82936,7 +83024,7 @@
     </unit>
     <unit id="conntest.fact.private-addresses">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:128</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:141</note>
       </notes>
       <segment>
         <source>May reach private networks</source>
@@ -82944,7 +83032,7 @@
     </unit>
     <unit id="conntest.fact.source-network">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:129</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:142</note>
       </notes>
       <segment>
         <source>Source network</source>
@@ -82952,7 +83040,7 @@
     </unit>
     <unit id="conntest.fact.source-address">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:130</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:143</note>
       </notes>
       <segment>
         <source>Source address</source>
@@ -82960,7 +83048,7 @@
     </unit>
     <unit id="conntest.fact.client-certificate-name">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:131</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:144</note>
       </notes>
       <segment>
         <source>Client certificate to present</source>
@@ -82968,7 +83056,7 @@
     </unit>
     <unit id="conntest.fact.credential">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:132</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:145</note>
       </notes>
       <segment>
         <source>Credential sent</source>
@@ -82976,7 +83064,7 @@
     </unit>
     <unit id="conntest.fact.token-service">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:133</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:146</note>
       </notes>
       <segment>
         <source>Token service</source>
@@ -82984,7 +83072,7 @@
     </unit>
     <unit id="conntest.fact.realm">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:134</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:147</note>
       </notes>
       <segment>
         <source>Login address</source>
@@ -82992,7 +83080,7 @@
     </unit>
     <unit id="conntest.fact.service">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:135</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:148</note>
       </notes>
       <segment>
         <source>Service</source>
@@ -83000,7 +83088,7 @@
     </unit>
     <unit id="conntest.fact.token-service-allowed">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:136</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:149</note>
       </notes>
       <segment>
         <source>The repository may reach it</source>
@@ -83008,7 +83096,7 @@
     </unit>
     <unit id="conntest.fact.extra-host">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:137</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:150</note>
       </notes>
       <segment>
         <source>Further host</source>
@@ -83016,7 +83104,7 @@
     </unit>
     <unit id="conntest.fact.receives-credential">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:138</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:151</note>
       </notes>
       <segment>
         <source>Receives the credential</source>
@@ -83024,7 +83112,7 @@
     </unit>
     <unit id="conntest.fact.login">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:139</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:152</note>
       </notes>
       <segment>
         <source>Answer to the login</source>
@@ -83032,7 +83120,7 @@
     </unit>
     <unit id="conntest.fact.probe-path">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:140</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:153</note>
       </notes>
       <segment>
         <source>Path the format asks</source>
@@ -83040,7 +83128,7 @@
     </unit>
     <unit id="conntest.fact.file">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:141</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:154</note>
       </notes>
       <segment>
         <source>File asked</source>
@@ -83048,15 +83136,111 @@
     </unit>
     <unit id="conntest.fact.content-type">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:142</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:155</note>
       </notes>
       <segment>
         <source>Content type</source>
       </segment>
     </unit>
+    <unit id="conntest.fact.fields">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:156</note>
+      </notes>
+      <segment>
+        <source>Fields</source>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.ca-bundle">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:157</note>
+      </notes>
+      <segment>
+        <source>CA bundle of the issuer</source>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.issuer-stated">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:158</note>
+      </notes>
+      <segment>
+        <source>Issuer it names</source>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.issuer-entered">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:159</note>
+      </notes>
+      <segment>
+        <source>Issuer entered</source>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.algorithms">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:160</note>
+      </notes>
+      <segment>
+        <source>Signing algorithms offered</source>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.allowed-algorithms">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:161</note>
+      </notes>
+      <segment>
+        <source>Signing algorithms allowed</source>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.jwks-uri">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:162</note>
+      </notes>
+      <segment>
+        <source>Key set it names</source>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.jwks-uri-set">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:163</note>
+      </notes>
+      <segment>
+        <source>Key set URL of the issuer</source>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.keys">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:164</note>
+      </notes>
+      <segment>
+        <source>Keys published</source>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.usable-keys">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:165</note>
+      </notes>
+      <segment>
+        <source>Usable keys</source>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.key-algorithms">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:166</note>
+      </notes>
+      <segment>
+        <source>Their algorithms</source>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.ignored-because">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:167</note>
+      </notes>
+      <segment>
+        <source>Others ignored because</source>
+      </segment>
+    </unit>
     <unit id="conntest.value.none">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:146</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:171</note>
       </notes>
       <segment>
         <source>None</source>
@@ -83064,7 +83248,7 @@
     </unit>
     <unit id="conntest.value.system">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:147</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:172</note>
       </notes>
       <segment>
         <source>System roots</source>
@@ -83072,7 +83256,7 @@
     </unit>
     <unit id="conntest.value.yes">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:148</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:173</note>
       </notes>
       <segment>
         <source>Yes</source>
@@ -83080,7 +83264,7 @@
     </unit>
     <unit id="conntest.value.no">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:149</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:174</note>
       </notes>
       <segment>
         <source>No</source>
@@ -83088,7 +83272,7 @@
     </unit>
     <unit id="conntest.value.not-asked">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:150</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:175</note>
       </notes>
       <segment>
         <source>Not asked for by the server</source>
@@ -83096,7 +83280,7 @@
     </unit>
     <unit id="conntest.value.basic">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:151</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:176</note>
       </notes>
       <segment>
         <source>User name and password</source>
@@ -83104,7 +83288,7 @@
     </unit>
     <unit id="conntest.value.bearer">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:152</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:177</note>
       </notes>
       <segment>
         <source>Token</source>
@@ -83112,7 +83296,7 @@
     </unit>
     <unit id="conntest.exchange.request">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:157</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:182</note>
       </notes>
       <segment>
         <source>Request</source>
@@ -83120,7 +83304,7 @@
     </unit>
     <unit id="conntest.reason">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:164</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:189</note>
       </notes>
       <segment>
         <source>Reason</source>
@@ -83128,7 +83312,7 @@
     </unit>
     <unit id="conntest.exchange.body-cut">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:165</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:190</note>
       </notes>
       <segment>
         <source>The answer goes on beyond its first KiB.</source>
@@ -83136,7 +83320,7 @@
     </unit>
     <unit id="conntest.reason.other">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:181</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:206</note>
       </notes>
       <segment>
         <source>The stage failed.</source>
@@ -83144,7 +83328,7 @@
     </unit>
     <unit id="conntest.heading.running">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:215</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:240</note>
       </notes>
       <segment>
         <source>Testing the connection: stage <ph id="0" equiv="at" disp="at"/> of <ph id="1" equiv="total" disp="total"/></source>
@@ -83152,7 +83336,7 @@
     </unit>
     <unit id="conntest.heading.failed">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:220</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:245</note>
       </notes>
       <segment>
         <source>Failed at stage <ph id="0" equiv="at" disp="failed + 1"/> of <ph id="1" equiv="total" disp="total"/>: <ph id="2" equiv="stage" disp="stageTitle(stage.name)"/></source>
@@ -83160,7 +83344,7 @@
     </unit>
     <unit id="conntest.heading.passed">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:221</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:246</note>
       </notes>
       <segment>
         <source>The connection works: <ph id="0" equiv="total" disp="total"/> stages passed</source>

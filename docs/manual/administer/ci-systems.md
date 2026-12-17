@@ -70,8 +70,8 @@ Every field with its default: [`ci.issuers`](../reference/configuration.md#ci).
 
 - `quader migrate` applies the list at every upgrade; such issuers are read-only elsewhere (**Helm configuration**). A removed entry is
   disabled, its tokens revoked, its mappings kept. `name`, `issuer` and `kind` never change.
-- **New issuer** starts with the CI system and **Where it runs**, which fill the issuer URL. **Test connection** fetches the
-  discovery document and the keys before the save. The `worker` replicas keep the keys current.
+- **New issuer** starts with the CI system and **Where it runs**, which fill the issuer URL. **Test connection** shows each stage
+  up to the keys before the save. The `worker` replicas keep the keys current.
 - The CI system fills the pinned claims, the required claims, single use (GitHub Actions and Buildkite: a fresh ID token per
   exchange) and **Accepted audiences** (Quader's base URL and `npm:<host>`; none for Entra). A recipe does so for another CI system;
   every value stays editable.

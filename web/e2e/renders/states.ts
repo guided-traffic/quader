@@ -2,6 +2,7 @@ import { Locator, Page, Route, expect } from '@playwright/test';
 import { amend, answer, read, problem, Schema } from './answer';
 import { bitbucketIssuer, bitbucketMapping, cachedSources, ciIssuer, delegatedPolicy, exposureRule, instancePolicy, kinds, mainProject, otherProject, projectMapping, projectPolicy, systemMapping } from './seed';
 import { locale } from './paths';
+import { stage, testStream } from './assistant';
 import { ui } from '../texts';
 
 /**
@@ -648,27 +649,27 @@ export async function* issuerPublicHelp(page: Page): AsyncGenerator<string> {
 
 /**
  * A new issuer of each kind of CI system (R-UI-035, R-CI-031): GitHub Actions with its hosts and a connection test the browser
- * answers with two keys; Bitbucket Pipelines with its workspace filled into the issuer URL; Other CI system with its recipe and the
- * advanced settings opened, where the claims of its roles stand. Nothing is saved.
+ * answers in its stages up to two keys (R-UI-288); then the issuer URL typed with a slash at its end, whose discovery document names the
+ * issuer without it: Discovery failed with both values, its technical details open; Bitbucket Pipelines with its workspace filled into
+ * the issuer URL; Other CI system with its recipe and the advanced settings opened, where the claims of its roles stand. Nothing is
+ * saved.
  */
 export async function* issuerSystems(page: Page): AsyncGenerator<string> {
   const form = page.locator('main quader-ci-issuer-form');
   const test = '**/api/v1/ci/issuers:test';
   await form.locator('[data-testid="ci-kind-github"]').click();
   await expect(form.locator('[role="group"][aria-labelledby="ci-form-host-label"]')).toBeVisible();
-  await page.route(test, (route) =>
-    answer<'CiKeyStatus'>(route, {
-      issuer: 'https://token.actions.githubusercontent.com',
-      jwksUri: 'https://token.actions.githubusercontent.com/.well-known/jwks',
-      keys: [
-        { kid: 'cc413527-173f-5a05-976e-9c52b1d7b431', kty: 'RSA', alg: 'RS256', ignored: false },
-        { kid: '38826b17-6a30-5f9b-b169-8beb8202f723', kty: 'RSA', alg: 'RS256', ignored: false },
-      ],
-    }),
-  );
+  await page.route(test, (route) => testStream(route, githubTest(null)));
   await form.locator('[data-testid="ci-test-connection"]').click();
-  await expect(form.locator('[data-testid="ci-test-ok"]')).toBeVisible();
+  await expect(form.locator('[data-testid="connection-test-copy"]')).toBeVisible();
   yield 'github';
+  await page.unroute(test);
+  await page.route(test, (route) => testStream(route, githubTest('https://token.actions.githubusercontent.com/')));
+  await form.locator('input[name="issuer"]').fill('https://token.actions.githubusercontent.com/');
+  await form.locator('[data-testid="ci-test-connection"]').click();
+  await expect(form.locator('.conntest.failed')).toBeVisible();
+  await form.locator('[data-stage="discovery"] quader-technical-details button').first().click();
+  yield 'github-test-failed';
   await page.unroute(test);
   await form.locator('[data-testid="ci-kind-bitbucket"]').click();
   await form.locator('input[name="hostValue"]').fill('acme');
@@ -676,6 +677,75 @@ export async function* issuerSystems(page: Page): AsyncGenerator<string> {
   await form.locator('[data-testid="ci-kind-generic"]').click();
   await openEverySection(page, page.locator('main'));
   yield 'generic';
+}
+
+/**
+ * GitHub's issuer tested (R-CI-002, R-UI-288): every stage passed with GitHub's two RS256 keys; or, with an issuer URL `entered` other
+ * than the one the document names, Discovery failed with both values and the answer it read, and Keys not reached.
+ */
+function githubTest(entered: string | null): Schema<'ConnectionTestResult'> {
+  const issuer = 'https://token.actions.githubusercontent.com';
+  const discovery = `${entered ?? issuer}${entered === null ? '/' : ''}.well-known/openid-configuration`;
+  const document = `{"issuer":"${issuer}","jwks_uri":"${issuer}/.well-known/jwks","subject_types_supported":["public","pairwise"],"response_types_supported":["id_token"],"claims_supported":["sub","aud","exp","iat","iss","jti","nbf","ref","sha","repository","repository_id","repository_owner","repository_owner_id","enterprise","enterprise_id","run_id","run_number","run_attempt","actor","actor_id","workflow","workflow_ref","workflow_sha","head_ref","base_ref","event_name","ref_type","ref_protected","environment","environment_node_id","job_workflow_ref","job_workflow_sha","repository_visibility","runner_environment","issuer_scope"],"id_token_signing_alg_values_supported":["RS256"],"scopes_supported":["openid"]}`;
+  const connection = [
+    stage('address', 0, { url: discovery, allowed: '140.82.113.21', proxy: 'none' }),
+    stage('dns', 9, { name: 'token.actions.githubusercontent.com', addresses: '140.82.113.21' }),
+    stage('tcp', 14, { address: '140.82.113.21:443' }),
+    stage('tls', 21, {
+      version: 'TLS 1.3',
+      alpn: 'h2',
+      names: '*.actions.githubusercontent.com, actions.githubusercontent.com',
+      issuer: 'DigiCert Global G2 TLS RSA SHA256 2020 CA1',
+      notAfter: '2027-03-12',
+      verifiedBy: 'system',
+    }),
+  ];
+  const read = { request: `GET ${discovery}`, status: '200 OK', issuerStated: issuer };
+  if (entered !== null)
+    return {
+      passed: false,
+      durationMs: 83,
+      stages: [
+        ...connection,
+        stage(
+          'discovery',
+          37,
+          { ...read, issuerEntered: entered },
+          {
+            state: 'failed',
+            reason: 'issuer_mismatch',
+            detail: `the document names the issuer "${issuer}", and "${entered}" is entered: the iss of the issuer's tokens is compared exactly`,
+            exchange: {
+              method: 'GET',
+              url: discovery,
+              status: 200,
+              header: [
+                { name: 'Cache-Control', value: 'public, max-age=3600' },
+                { name: 'Content-Type', value: 'application/json; charset=utf-8' },
+              ],
+              body: document.slice(0, 1024),
+              bodyCut: document.length > 1024,
+            },
+          },
+        ),
+        stage('keys', 0, {}, { state: 'not_reached' }),
+      ],
+    };
+  return {
+    passed: true,
+    durationMs: 131,
+    stages: [
+      ...connection,
+      stage('discovery', 37, { ...read, algorithms: 'RS256', jwksUri: `${issuer}/.well-known/jwks` }),
+      stage('keys', 48, {
+        request: `GET ${issuer}/.well-known/jwks`,
+        status: '200 OK',
+        keys: '2',
+        usableKeys: '2',
+        keyAlgorithms: 'RS256',
+      }),
+    ],
+  };
 }
 
 /** The addresses of the seed's editors that have a page of their own (seed.ts, `seedPoliciesAndMappings`). */

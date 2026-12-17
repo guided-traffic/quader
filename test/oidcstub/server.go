@@ -463,7 +463,7 @@ func (s *Server) discovery(f Fault, base string) map[string]any {
 	// The members and the fixed lists of GitLab 19.0.1's document (testdata/issuer.json); the
 	// endpoints are below the base, as GitLab's are. quader reads issuer, jwks_uri and the
 	// algorithms; the rest is there so that the document has GitLab's shape.
-	return map[string]any{
+	doc := map[string]any{
 		"issuer":                                issuer,
 		"authorization_endpoint":                base + "/oauth/authorize",
 		"token_endpoint":                        base + "/oauth/token",
@@ -482,6 +482,10 @@ func (s *Server) discovery(f Fault, base string) map[string]any {
 		"claims_supported":                      gitLabClaimsSupported,
 		"code_challenge_methods_supported":      []string{"plain", "S256"},
 	}
+	if f.NoJWKSURI {
+		delete(doc, "jwks_uri")
+	}
+	return doc
 }
 
 // gitLabScopes and gitLabClaimsSupported are GitLab 19.0.1's lists. claims_supported describes the

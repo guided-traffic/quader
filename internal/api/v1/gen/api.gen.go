@@ -37583,7 +37583,7 @@ type ServerInterface interface {
 	// RefreshCiIssuerKeys Fetch the discovery document and keys of a CI issuer now
 	// (POST /api/v1/ci/issuers/{name}/keys/refresh)
 	RefreshCiIssuerKeys(w http.ResponseWriter, r *http.Request, name string)
-	// TestCiIssuer Test the connection of an unsaved CI issuer
+	// TestCiIssuer Test the connection of an unsaved CI issuer, stage by stage
 	// (POST /api/v1/ci/issuers:test)
 	TestCiIssuer(w http.ResponseWriter, r *http.Request)
 	// ListCiProfiles List the profiles of the CI systems

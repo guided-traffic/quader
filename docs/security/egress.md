@@ -294,7 +294,8 @@ its stages on the client of the test's purpose, never on a second path: the addr
 client certificate are the ones its real requests meet. Each test takes a fresh connection pool of that client, so a stage is measured on a
 connection the test opened, not one a request before it left open; the pool is closed when the test ends. The facts name what the client
 saw: each resolved address with the policy's verdict, the proxy taken (its host, never its user information), the address that answered,
-the certificate's names, issuer and end and the trust store that verified it (`system` or the CA file of `proxy.outbound.tls.ca_files`).
+the certificate's names, issuer and end and the trust store that verified it (`system`, the CA file of `proxy.outbound.tls.ca_files`, or a
+CI issuer's own `caBundleRef`, named as it is set).
 
 A failed stage carries its last exchange: the method, the URL without user information and scrubbed as the request log scrubs it, the
 status, the answer's head and the first KiB of its body. The value of `Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie` and of
@@ -315,8 +316,11 @@ flowchart LR
   S --> R[request] --> E[exchange: head and 1 KiB, redacted]
 ```
 
-Built: the assistant's test (`POST /api/v1/settings/agent/test`, `settings:write`) and the upstream tests of [The upstream test](#the-upstream-test);
-the CI issuer's test keeps its own form until CT-3 ([H-3924](#h-3924--a-connection-test-tells-an-administrator-what-it-sees-of-an-address)).
+Built: the assistant's test (`POST /api/v1/settings/agent/test`, `settings:write`), the upstream tests of [The upstream test](#the-upstream-test)
+and the CI issuer's test (`POST /api/v1/ci/issuers:test`, `ci:write`, [issuers_test_connection.go](../../internal/ci/issuers_test_connection.go)).
+The issuer's test is the one place where bytes of an issuer's answer leave the server: a key fetch's `last_error` and its audit event hold
+none (R-CI-003), the test's failed stage shows the first KiB to its caller and stores nothing of it
+([Q-CI-146](../spec/ci-federation.md#q-ci-146--discovery-and-keys-check-what-a-creates-fetch-checks-and-a-failed-one-shows-what-it-read)).
 
 ## What this does not cover
 
@@ -480,16 +484,20 @@ and its next read of the table.
 
 ### H-3924 · A connection test tells an administrator what it sees of an address
 
-Stage: the assistant's endpoint test (`TestEndpoint` of [endpointcheck.go](../../internal/agent/endpointcheck.go), `settings:write`) on
-the stages of [conntest.go](../../internal/outbound/conntest.go). Subject: hosts and ports the pods can reach, read through the client of
-the purpose `agent_model`.
+Stage: the assistant's endpoint test (`TestEndpoint` of [endpointcheck.go](../../internal/agent/endpointcheck.go), `settings:write`) and
+the CI issuer's test (`Service.Test` of [issuers_test_connection.go](../../internal/ci/issuers_test_connection.go), `ci:write`) on the
+stages of [conntest.go](../../internal/outbound/conntest.go). Subject: hosts and ports the pods can reach, read through the client of the
+purpose `agent_model`, and over https only through `oidc_discovery` and `jwks`.
 
 - **Live** for a holder of `settings:write` (of the system roles `admin` only): for a URL the caller types, the result names the
   resolved addresses and the address policy's verdict on each, whether the port refused or did not answer, the certificate's names,
   issuer and end, and for a failed stage the answer's head and its first KiB. The same caller could point the assistant at the address
   and read a turn's error, so the test adds the detail, not the reach; the address policy still refuses its denied ranges, and the
   test's stage Address fails for plain http to a host that is no loopback before anything is sent.
-- Narrowed: the test is on the per-user budget of the upstream tests (`api.upstream_tests`, 60 an hour); the request log records it.
+- **Live** for a holder of `ci:write` (the system roles `admin` and `security-admin`) in the same way, for an https URL: the issuer URL, its
+  `discoveryUrl` and the `jwks_uri` a document names. A create with `validate` fetched the same addresses before and named only a class
+  and a host; the test adds the first KiB of a failed stage's answer (Q-CI-146).
+- Narrowed: both tests are on the per-user budget of the upstream tests (`api.upstream_tests`, 60 an hour); the request log records them.
   What makes it real: an installation whose cluster restricts no egress of its pods ([H-516](#h-516--the-chart-restricts-no-egress-of-its-pods)).
   The upstream tests have the same form since CT-2; their own gap is [H-282](#h-282--the-upstream-test-tells-its-caller-what-it-sees-of-an-address).
 
