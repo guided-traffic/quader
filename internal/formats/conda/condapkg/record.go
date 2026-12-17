@@ -22,6 +22,12 @@ const (
 	memberRunExports = "run_exports"
 )
 
+// filtered are the members of index.json the reference indexer leaves out of a record (conda-index 0.13.0, the filter_fields of
+// index/cache.py): a record lists none of them, as conda-forge's repodata.json does not.
+var filtered = []string{
+	"arch", "binstar", "has_prefix", "machine", "mtime", "operatingsystem", "platform", "requires_features", "target-triplet", "ucs",
+}
+
 // The kinds of a noarch package (conda's NoarchType).
 const (
 	NoarchPython  = "python"
@@ -39,19 +45,24 @@ type Index struct {
 	Depends    []string
 	Constrains []string
 	License    string
-	// Members is every member of index.json, compacted, but md5, sha256, size and run_exports: Quader writes those.
+	// Members is every member of index.json, compacted, but md5, sha256, size and run_exports, which Quader writes, and the members
+	// conda's indexer leaves out (arch, platform and eight more).
 	Members map[string]json.RawMessage
 }
 
 // ParseIndex reads info/index.json within l's JSON bounds: name, version, build, build_number (an integer from 0) and subdir are
 // required and valid by R-CONDA-003; depends and constrains, when present, are lists of strings; license a string; noarch "python",
-// "generic", a boolean or null. Every other member is kept as the file holds it. A refusal is 400 conda_invalid_package.
+// "generic", a boolean or null. Every other member is kept as the file holds it, but those conda's indexer leaves out. A refusal is
+// 400 conda_invalid_package.
 func ParseIndex(data []byte, l untrusted.Limits) (Index, error) {
 	var members map[string]json.RawMessage
 	if err := untrusted.UnmarshalJSON(data, l, &members); err != nil || members == nil {
 		return Index{}, invalid("info/index.json is not a JSON object")
 	}
 	for _, m := range []string{memberMD5, memberSHA256, memberSize, memberRunExports} {
+		delete(members, m)
+	}
+	for _, m := range filtered {
 		delete(members, m)
 	}
 	ix := Index{Members: make(map[string]json.RawMessage, len(members))}

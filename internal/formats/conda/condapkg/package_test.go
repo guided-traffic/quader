@@ -26,7 +26,7 @@ func TestR_CONDA_004_ThePackagesCondaWritesAreRead(t *testing.T) {
 				ix.Noarch != condapkg.NoarchPython || ix.License != "MIT" || len(ix.Depends) != 1 || ix.Depends[0] != "python >=3.9" {
 				t.Fatalf("index %+v", ix)
 			}
-			if string(ix.Members["timestamp"]) != "1765929600000" || string(ix.Members["platform"]) != "null" {
+			if _, ok := ix.Members["platform"]; ok || string(ix.Members["timestamp"]) != "1765929600000" {
 				t.Errorf("members %v", ix.Members)
 			}
 			if string(p.RunExports) != `{"weak":["acme-hello >=1.0.0"]}` {
@@ -160,6 +160,24 @@ func TestR_CONDA_004_ATarBz2(t *testing.T) {
 	wantRefused(t, err, "bzip2-compressed tar")
 }
 
+// R-CONDA-004: hard links as conda-package-handling 2.6.0 writes them (testdata/make-fixtures.sh, H-4053). A content file that is a
+// hard link of a file of info/ is read in both forms: the .tar.bz2 holds it as the first entry after info/, where the walk stops, the
+// .conda in its pkg member, which is never opened. Two files of info/ that are one hold a hard link in info/ in both forms, and the file
+// is refused. Milliseconds; files of 435 to 1,004 bytes.
+func TestR_CONDA_004_HardLinksTheToolWrites(t *testing.T) {
+	for _, file := range []string{"acme-links-1.0.0-infolink_0.conda", "acme-links-1.0.0-infolink_0.tar.bz2"} {
+		if p, err := read(t, fixture(t, file), file, "noarch"); err != nil || p.Index.Build != "infolink_0" {
+			t.Errorf("%s: %+v, %v", file, p.Index, err)
+		}
+	}
+	for _, file := range []string{"acme-links-1.0.0-ininfo_0.conda", "acme-links-1.0.0-ininfo_0.tar.bz2"} {
+		t.Run(file, func(t *testing.T) {
+			_, err := read(t, fixture(t, file), file, "noarch")
+			wantRefused(t, err, `"info/recipe/meta.yaml" is a hard link`)
+		})
+	}
+}
+
 // FuzzR_CONDA_004_ReadConda: whatever the bytes, the reader of a .conda returns a package or an error and never panics, and a package
 // it returns names the file it was read as.
 func FuzzR_CONDA_004_ReadConda(f *testing.F) {
@@ -172,7 +190,7 @@ func FuzzR_CONDA_004_ReadConda(f *testing.F) {
 // FuzzR_CONDA_004_ReadTarBz2: whatever the bytes, the reader of a .tar.bz2 returns a package or an error and never panics, and a
 // package it returns names the file it was read as.
 func FuzzR_CONDA_004_ReadTarBz2(f *testing.F) {
-	for _, n := range []string{"acme-hello-1.0.0-py_0.tar.bz2", "crafted-info-last.tar.bz2", "crafted-twice.tar.bz2"} {
+	for _, n := range []string{"acme-hello-1.0.0-py_0.tar.bz2", "crafted-info-last.tar.bz2", "crafted-twice.tar.bz2", "acme-links-1.0.0-infolink_0.tar.bz2"} {
 		f.Add([]byte(fixture(f, n)))
 	}
 	f.Add([]byte("BZh9"))

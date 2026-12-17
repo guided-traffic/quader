@@ -77,6 +77,10 @@ requirement names.
 | `repo.anaconda.com/pkgs/main`: noarch `repodata.json.zst` 985,092 bytes, `max-age=1800`, no shard index (`404`), `terms.json` `200` | [V-live] | Q-CONDA-13 |
 | OSV knows no ecosystem of conda (`ecosystems.txt`; `conda/all.zip` answers `404`) | [V-live] | R-CONDA-023 |
 | A `.conda` is a zip of stored members `metadata.json`, `info-<stem>.tar.zst` and `pkg-<stem>.tar.zst`; a `.tar.bz2` one bzip2 tar; `info/index.json` is the record's source | [V-doc] CEP-35 | R-CONDA-004 |
+| conda-forge's `copernicusmarine-extra-2.5.3-pyhd8ed1ab_0.conda` (12,315 bytes) and `django-fsm-log-6.0.0-pyhd8ed1ab_0.tar.bz2` (16,914 bytes) of `noarch`, read by Quader's reader: the records' `name`, `version`, `build`, `build_number`, `depends`, `license`, `noarch`, `subdir`, `timestamp`, `md5`, `sha256` and `size` equal conda-forge's `repodata.json` | [V-live] 2026-12-17 | R-CONDA-004, R-CONDA-005 |
+| conda-index 0.13.0 leaves `arch`, `binstar`, `has_prefix`, `machine`, `mtime`, `operatingsystem`, `platform`, `requires_features`, `target-triplet` and `ucs` of `index.json` out of a record and writes `md5`, `sha256` and `size` itself; conda-forge's noarch `repodata.json` names `arch` and `platform` in 2,936 of its 406,250 records | [V-doc] conda-index `index/cache.py` (`filter_fields`); [V-live] 2026-12-17 | R-CONDA-005 |
+| conda-forge's record of `django-fsm-log-6.0.0-pyhd8ed1ab_0.tar.bz2` names `license_family`, which the file's `index.json` does not hold and conda-index does not write: the channel adds it to its index [I] | [V-live] 2026-12-17 | R-CONDA-005 |
+| Python's `tarfile` (3.14.10, under conda-package-handling 2.6.0) writes the second path of one file as a hard link entry after the first. conda-package-handling writes `info/` first, so in a `.tar.bz2` a content file that is one with a file of `info/` is the link, after `info/`; a `.conda`'s two tars hold no link between them; two files of `info/` that are one are a link inside `info/` in both forms. conda-package-handling extracts every such file | [V-run] | R-CONDA-004, H-4053 |
 
 ## The format
 
@@ -198,7 +202,7 @@ Quader reads a package file it stores (an upload, a remote's fill, a copy) with 
 | File | What is read | Bounds |
 |---|---|---|
 | `.conda` (Q-CONDA-25) | a zip of exactly `metadata.json`, `info-<stem>.tar.zst` and `pkg-<stem>.tar.zst`, each stored (CEP-35), `<stem>` the file name without `.conda`; `metadata.json` names `conda_pkg_format_version` `2`; the info member, a Zstandard tar, walked to its end, every entry below `info/`. `pkg-<stem>.tar.zst` is never opened | `metadata.json` 64 KiB; the info member 64 MiB compressed and 64 MiB decompressed, its window within 64 MiB; the ratio of a file read 100:1 |
-| `.tar.bz2` (Q-CONDA-26) | one bzip2 tar, read until its run of `info/` entries has ended: conda-package-handling writes `info/` first [V-run], so the walk stops at the first entry outside `info/` after one inside; when `info/` lies last, the whole stream (H-4050). An entry after the run is not seen (H-4051) | what the walk decompresses: R-ARCH-028's `StreamBytes` (2 GiB), within its 30 s deadline; the ratio of a file read 100:1 |
+| `.tar.bz2` (Q-CONDA-26) | one bzip2 tar, read until its run of `info/` entries has ended: conda-package-handling writes `info/` first [V-run], so the walk stops before the first entry outside `info/` after one inside, whose header is not held to the tar reader's rules; when `info/` lies last, the whole stream (H-4050). That entry and every one after it are not seen (H-4051) | what the walk decompresses: R-ARCH-028's `StreamBytes` (2 GiB), within its 30 s deadline; the ratio of a file read 100:1 |
 
 - **What it reads** of `info/`: `index.json` (required), `run_exports.json`, `about.json`, each a regular file of at most 1 MiB and a JSON
   object within R-ARCH-028's bounds. Every entry the walk passes is held to the tar reader's rules: a name used twice (`./info/index.json`
@@ -215,8 +219,9 @@ Acceptance criteria:
 - Unit (`conda/condapkg`): a `.conda` and a `.tar.bz2` that conda-package-handling 2.6.0 wrote ([make-fixtures.sh](../../../internal/formats/conda/condapkg/testdata/make-fixtures.sh)),
   each read; `.conda` files built in the test: an info member deflated, a fourth member, a missing one, format version 1, an info file
   above its bound or past the ratio, `index.json` twice or missing, an entry outside `info/` or the package, a link out of it, an info
-  member past 64 MiB; `.tar.bz2` files Python's `tarfile` wrote: `info/` last, `index.json` twice and missing, a walk past its bound; an
-  index that names another file, another subdir, or `noarch` in `linux-64`. Fuzz targets for both readers.
+  member past 64 MiB; `.tar.bz2` files Python's `tarfile` wrote: `info/` last, `index.json` twice and missing, a walk past its bound; the
+  hard links conda-package-handling writes: a content file that is one with a file of `info/` read in both forms, two files of `info/`
+  that are one refused in both; an index that names another file, another subdir, or `noarch` in `linux-64`. Fuzz targets for both readers.
 
 ### R-CONDA-005 · The record of a file
 Priority: **P2** · Covers: PKG-CONDA-010
@@ -226,7 +231,8 @@ Status: **Partly built** (CONDA-4: the model, [record.go](../../../internal/form
 
 The record of a file is what the indexes list for it (CEP-36): the members of `index.json` as the file holds them (`name`, `version`,
 `build`, `build_number`, `depends`, `constrains`, `license`, `license_family`, `noarch`, `subdir`, `timestamp`, `track_features`,
-`features`, `python_site_packages_path` and every other member), and Quader's own `md5`, `sha256` and `size` of the bytes it stored. A
+`features`, `python_site_packages_path` and every other member) but the ten that conda's indexer leaves out (`arch`, `platform`,
+`has_prefix`, `mtime` and six more, conda-index 0.13.0 [V-doc]), and Quader's own `md5`, `sha256` and `size` of the bytes it stored. A
 member `index.json` names for these three, or for `run_exports`, is replaced (Q-CONDA-27).
 
 | Form | `run_exports` (CEP-21) | `md5`, `sha256` | Used by |
@@ -1108,7 +1114,7 @@ Context: a `.tar.bz2` is one bzip2 stream; bzip2 decompresses at tens of MB/s [I
 
 | Option | For | Against |
 |---|---|---|
-| (a) Until the first entry outside `info/` after one inside it, to the end when `info/` lies last (chosen) | A file of gigabytes is read in milliseconds, as conda reads one; the malware scanner reads the rest | An entry after the run is not seen (H-4051) |
+| (a) Up to the first entry outside `info/` after one inside it, which is not read, to the end when `info/` lies last (chosen) | A file of gigabytes is read in milliseconds, as conda reads one; the malware scanner reads the rest | An entry after the run is not seen (H-4051) |
 | (b) Always to the end | Every entry held to the tar reader's rules | Every large `.tar.bz2` decompressed whole at its store, and one past 2 GiB or 30 s refused |
 
 **Choice:** (a). **Applied in the spec:** R-CONDA-004.
@@ -1119,10 +1125,12 @@ Status: **Decided by the development agent** on 2026-12-17 — selected from the
 
 | Option | For | Against |
 |---|---|---|
-| (a) Every member of `index.json`, compacted, keys sorted; `md5`, `sha256`, `size` and `run_exports` Quader's own; the members Quader uses checked by their kind (chosen) | Members a client reads that Quader does not know (`python_site_packages_path`, a later CEP's) reach it; the same record gives the same bytes on every replica | A member of the wrong kind that Quader does not check reaches the client as the file holds it |
+| (a) Every member of `index.json` but the ten conda-index leaves out, compacted, keys sorted; `md5`, `sha256`, `size` and `run_exports` Quader's own; the members Quader uses checked by their kind (chosen) | Members a client reads that Quader does not know (`python_site_packages_path`, a later CEP's) reach it; the same record gives the same bytes on every replica | A member of the wrong kind that Quader does not check reaches the client as the file holds it |
 | (b) CEP-36's members alone, each checked | A schema Quader controls | A member a client needs is lost until Quader learns it |
 
-**Choice:** (a). **Applied in the spec:** R-CONDA-005.
+**Choice:** (a). A record of a real conda-forge file of each form equals conda-forge's in every member both name [V-live]; the members
+conda-index 0.13.0 leaves out (`arch`, `platform` and eight more) are left out too, so a record is the one the reference indexer writes.
+**Applied in the spec:** R-CONDA-005.
 
 ## What this does not cover
 
@@ -1193,21 +1201,27 @@ real: such a tool; conda-package-handling 2.6.0 writes `info/` first [V-run].
 ### H-4051 · An entry of a `.tar.bz2` after its `info/` run is not seen
 
 Component: the reader of a `.tar.bz2` (R-CONDA-004, Q-CONDA-26). Subject: a file with a second `info/index.json`, or any entry the tar
-reader would refuse, after its first entry outside `info/`. Dormant until CONDA-6 calls the reader. Quader's record is the first
+reader would refuse, from its first entry outside `info/` on. Dormant until CONDA-6 calls the reader. Quader's record is the first
 `index.json`; an extraction that writes the later one over it gives the client another `index.json` than the record Quader lists. What
 makes it real: an uploader who crafts such a file (whose name and claim are already his) or an upstream that serves one; the `.conda` has no
 such gap, its info member is walked to its end.
 
 ### H-4052 · A file whose version only conda's order reads is refused
 
-Component: the names of R-CONDA-003 (Q-CONDA-24). Subject: a version with a capital letter or `*`, which `VersionOrder` folds or reads
-and CEP-26 forbids. Dormant until CONDA-6 and CONDA-7 call the reader. The upload is refused `400`, a remote's fill of such a file from an
-older channel `502`; how many files of conda-forge's or bioconda's indexes have such a version is not counted. What makes it real: a
-client that installs such a file through a remote.
+Component: the names of R-CONDA-003 (Q-CONDA-24). Subject: a version with a capital letter, `-` or `*`, which `VersionOrder` folds or
+reads and CEP-26 forbids. Dormant until CONDA-6 and CONDA-7 call the reader. The upload is refused `400`, a remote's fill of such a file
+from an older channel `502`. Measured once, on 2026-12-17, against
+`https://conda.anaconda.org/conda-forge/noarch/repodata.json.zst` (30,539,303 bytes): of its 40,002 distinct versions in 406,250 records,
+Quader's parser refuses none, and conda 26.9.4's `VersionOrder` refuses none; no version holds a capital letter, `-` or `*`, the longest
+has 55 characters, and Quader's file name parser refuses none of the 406,250 file names [V-live]. conda-forge's platform subdirs and
+bioconda are not measured. What makes it real: a channel whose versions are older than CEP-26, installed through a remote.
 
-### H-4053 · A hard link the reader passes refuses the file
+### H-4053 · A hard link inside `info/` refuses the file
 
-Component: the readers of R-CONDA-004. Subject: a `.tar.bz2` with `info/` after content that holds a hard link or a link out of the
-package, or a `.conda` whose info member holds one. Dormant until CONDA-6 calls the reader. Python's `tarfile`, which
-conda-package-handling writes with, writes a file of several hard links as a hard link entry [I], and the tar reader of R-ARCH-028 refuses
-every hard link; a `.tar.bz2` with `info/` first never passes its content. What makes it real: a tool that writes `info/` last, or links into `info/`.
+Component: the readers of R-CONDA-004. Subject: a file whose `info/` holds two paths of one file, or a `.tar.bz2` with `info/` after
+content that holds a hard link or a link out of the package. Dormant until CONDA-6 calls the reader. Python's `tarfile`, which
+conda-package-handling 2.6.0 writes with, writes the second path of one file as a hard link entry after the first [V-run], and the tar reader
+of R-ARCH-028 refuses every hard link it hands out. A content file that is one with a file of `info/` is the link, after `info/`: the walk
+of a `.tar.bz2` stops before it and a `.conda` never opens its content, so such a file is read [V-run]. Two files of `info/` that are one
+are a link inside `info/` in both forms, and the file is refused `400` although conda-package-handling extracts it [V-run]. What makes it real: a build
+tool that links files of `info/` to each other, or one that writes `info/` last.

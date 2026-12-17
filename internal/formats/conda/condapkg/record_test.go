@@ -16,8 +16,8 @@ func digestsOf(b []byte) condapkg.Digests {
 	return condapkg.Digests{MD5: md5.Sum(b), SHA256: sha256.Sum256(b), Size: int64(len(b))} //nolint:gosec // see the import
 }
 
-// R-CONDA-005: the record is index.json's members as the file holds them, with Quader's own md5, sha256 and size replacing what
-// index.json names; run_exports joins the stored and the shard's record and never the classic one; the bytes are the same whatever
+// R-CONDA-005: the record is index.json's members as the file holds them, without arch and platform, which conda's indexer leaves out,
+// and with Quader's own md5, sha256 and size replacing what index.json names; run_exports joins the stored and the shard's record and never the classic one; the bytes are the same whatever
 // the order of index.json's members; the stored record reads back. Microseconds; the fixture of 1,071 bytes.
 func TestR_CONDA_005_TheRecordOfAFile(t *testing.T) {
 	file := fixture(t, helloConda)
@@ -40,6 +40,11 @@ func TestR_CONDA_005_TheRecordOfAFile(t *testing.T) {
 	}
 	if _, ok := classic["run_exports"]; ok || classic["timestamp"] != float64(1765929600000) || classic["noarch"] != "python" {
 		t.Errorf("classic %v", classic)
+	}
+	for _, m := range []string{"arch", "platform"} { // null in the fixture's index.json
+		if _, ok := classic[m]; ok {
+			t.Errorf("classic %v names %s", classic, m)
+		}
 	}
 	if !bytes.Contains(r.JSON(), []byte(`"run_exports":{"weak":["acme-hello >=1.0.0"]}`)) {
 		t.Errorf("stored %s", r.JSON())

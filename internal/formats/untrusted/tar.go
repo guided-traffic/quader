@@ -69,6 +69,12 @@ func GlobalHeaders() TarOption { return func(t *TarReader) { t.globals = true } 
 // freshclam keeps (a ClamAV .cld, formats/clamav.md R-CLAMAV-003) is one.
 func Uncompressed() TarOption { return func(t *TarReader) { t.plain = true } }
 
+// StopBefore ends the walk at the first header whose name, as the archive spells it, stop answers true for: Next returns io.EOF
+// instead of that entry, applies none of the entry rules to it and reads nothing after it, so the bytes after the archive's end are not
+// checked either. It is the rule of a format that reads only a leading run of entries and must not be refused for an entry past the run
+// that it never hands out (a conda .tar.bz2 read up to the end of its info/ entries, formats/conda.md Q-CONDA-26).
+func StopBefore(stop func(name string) bool) TarOption { return func(t *TarReader) { t.stop = stop } }
+
 // SourceSize names the length of the source, as its store recorded it: a source that ends before that many bytes broke off, and the
 // reader answers that failure instead of a refusal of the archive. Without it only an error other than io.EOF counts as one.
 func SourceSize(n int64) TarOption { return func(t *TarReader) { t.src.size = n } }
@@ -114,6 +120,7 @@ type TarReader struct {
 	globals  bool
 	plain    bool
 	codec    *tarCodec
+	stop     func(name string) bool
 	entries  int
 	regular  int
 	names    map[string]struct{}
@@ -157,6 +164,10 @@ func (t *TarReader) Next() (Entry, error) {
 			return Entry{}, TooLarge(fmt.Sprintf("the archive holds more than %d entries", t.l.Entries))
 		}
 		hdr, err = t.tr.Next()
+	}
+	if err == nil && t.stop != nil && t.stop(hdr.Name) {
+		t.done = true
+		return Entry{}, io.EOF
 	}
 	if errors.Is(err, io.EOF) {
 		if err := t.finish(); err != nil {

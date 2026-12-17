@@ -208,7 +208,7 @@ func walkInfo(ctx context.Context, r io.Reader, l untrusted.Limits) (infoFiles, 
 		if e.Dir && name == "" { // the root ./ of a tar written from inside the package
 			continue
 		}
-		if name != strings.TrimSuffix(infoDir, "/") && !strings.HasPrefix(name, infoDir) {
+		if !inInfo(name) {
 			return infoFiles{}, invalid("the info member holds %s, which lies outside info/", quote(e.Name))
 		}
 		if err := readWanted(tr, e, name, lim, &fs); err != nil {
@@ -218,8 +218,9 @@ func walkInfo(ctx context.Context, r io.Reader, l untrusted.Limits) (infoFiles, 
 }
 
 // readTarBz2 reads a .tar.bz2 until the run of info/ entries has ended (Q-CONDA-26): conda-package-handling writes info/ first, so the
-// walk stops at the first entry outside info/ after one inside it, and decompresses the whole file only when info/ lies at its end
-// (H-4050). Every entry the walk passes is held to the tar reader's rules; an entry after the run is not seen (H-4051).
+// walk stops before the first entry outside info/ after one inside it, and decompresses the whole file only when info/ lies at its end
+// (H-4050). Every entry the walk passes is held to the tar reader's rules; the entry it stops before and every one after it are not seen
+// (H-4051), so a hard link of the content to a file of info/, which Python's tarfile writes after info/, never refuses the file (H-4053).
 func readTarBz2(ctx context.Context, src Source, l untrusted.Limits) (infoFiles, error) {
 	rc, err := src.Open()
 	if err != nil {
@@ -227,10 +228,11 @@ func readTarBz2(ctx context.Context, src Source, l untrusted.Limits) (infoFiles,
 	}
 	defer rc.Close()
 	lim := l.Tighten(untrusted.Limits{ManifestEntryBytes: MaxInfoFileBytes})
-	tr := untrusted.NewTarGz(ctx, rc, lim, untrusted.Bzip2Compressed(), untrusted.ContainedSymlinks(),
-		untrusted.SourceSize(src.Size()))
-	var fs infoFiles
 	inRun := false
+	runEnds := func(name string) bool { return inRun && !inInfo(strings.TrimPrefix(name, "./")) }
+	tr := untrusted.NewTarGz(ctx, rc, lim, untrusted.Bzip2Compressed(), untrusted.ContainedSymlinks(),
+		untrusted.SourceSize(src.Size()), untrusted.StopBefore(runEnds))
+	var fs infoFiles
 	for {
 		e, err := tr.Next()
 		if errors.Is(err, io.EOF) {
@@ -243,15 +245,16 @@ func readTarBz2(ctx context.Context, src Source, l untrusted.Limits) (infoFiles,
 		if err != nil {
 			return infoFiles{}, err
 		}
-		info := strings.HasPrefix(name, infoDir) || name == strings.TrimSuffix(infoDir, "/")
-		if !info && inRun {
-			return fs, nil
-		}
-		inRun = info
+		inRun = inInfo(name)
 		if err := readWanted(tr, e, name, lim, &fs); err != nil {
 			return infoFiles{}, err
 		}
 	}
+}
+
+// inInfo is whether an entry's name, without its leading "./", is info/ or lies below it.
+func inInfo(name string) bool {
+	return name == strings.TrimSuffix(infoDir, "/") || strings.HasPrefix(name, infoDir)
 }
 
 // readWanted reads the current entry when it is an info file Quader reads; such a file is a regular file.
