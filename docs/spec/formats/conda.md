@@ -1,8 +1,8 @@
 # Conda channels
 
-Status: specified on 2026-12-17; nothing of it is built. Every requirement names the package of
-[conda-plan.md](../../projektplan/plans/conda-plan.md) that builds it (`CONDA-<n>`); three of them are small changes of the platform,
-which the plan's table names. Facts marked [V] were read in the code at `9c2924ad3` (2026-12-17).
+Status: specified on 2026-12-17; R-CONDA-003 is built, R-CONDA-004 and R-CONDA-005 in part (CONDA-4), the rest not. Every
+requirement names the package of [conda-plan.md](../../projektplan/plans/conda-plan.md) that builds it (`CONDA-<n>`); three of them are
+small changes of the platform, which the plan's table names. Facts marked [V] were read in the code at `9c2924ad3` (2026-12-17).
 
 This page specifies how Quader serves conda packages: the format `conda` with the classes `local`, `remote` and `virtual`; a repository
 as one conda channel with its subdirs (`noarch`, `linux-64`, `osx-arm64`, …); the sharded index of CEP-16 as Quader's first index and the
@@ -86,7 +86,8 @@ Priority: **P2** · Covers: PKG-CONDA-001
 Status: **Not built** (packages CONDA-6, CONDA-7, CONDA-10).
 
 The format `conda` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V]). Its package is
-`internal/formats/conda`, its data port `internal/formatdata/conda` (Q-CONDA-1). Its descriptor:
+`internal/formats/conda`, its data port `internal/formatdata/conda` (Q-CONDA-1), and its rule libraries the leaves
+`internal/formats/conda/version` and `internal/formats/conda/condapkg`, which both import (Q-CONDA-23). Its descriptor:
 
 | Field | Value | Why |
 |---|---|---|
@@ -157,7 +158,9 @@ Acceptance criteria:
 ### R-CONDA-003 · Names, versions, builds, subdirs and file names
 Priority: **P2** · Covers: PKG-CONDA-004
 
-Status: **Not built** (package CONDA-4).
+Status: **Built** (CONDA-4): [names.go](../../../internal/formats/conda/condapkg/names.go),
+[filename.go](../../../internal/formats/conda/condapkg/filename.go), [version.go](../../../internal/formats/conda/version/version.go);
+unit `TestR_CONDA_003_*`.
 
 - **Names, versions and builds** follow CEP-26: a name matches `^(([a-z0-9])|([a-z0-9_](?!_)))[._-]?([a-z0-9]+(\.|-|_|$))*$` and has at
   most 64 characters; a version has only digits, lowercase letters, `.`, `_`, `+` and `!`, at most 64; a build matches
@@ -169,59 +172,83 @@ Status: **Not built** (package CONDA-4).
 - **The order of versions** is conda's `VersionOrder` ([V-doc] `conda/models/version.py`): an epoch before `!`, a local part after `+`,
   components split at `.` and `_`, numbers compared as numbers, `dev` before every pre-release, `post` after the release. A version of a
   build is the version; two files of one version with other builds (`py312_0`, `py313_0`) are files of one version, ordered by
-  `build_number`. A version that conda's order cannot read is refused at the upload (R-CONDA-008).
+  `build_number`. A version that conda's order cannot read is refused at the upload (R-CONDA-008), and so is one with a character
+  CEP-26 does not allow, although `VersionOrder` would read it (a capital letter, `-`, `*`; Q-CONDA-24, H-4052).
+- **The stored sort key** of a version (R-API-029) encodes this order: each list of components, and each component, is an endless
+  sequence padded with zeros, written as its values other than zero with the count of zeros before each, so that a byte comparison of two
+  keys is conda's comparison of the two versions.
 
 Acceptance criteria:
 
-- Unit (`formatdata/conda`): the regexes' edges from CEP-26's examples; the order against a table read from conda's
-  `tests/models/test_version.py` [I]; the name of a file name with `-` in the name (`r-base-4.5.2-h0_0.conda` is `r-base`).
+- Unit (`conda/condapkg`, `conda/version`): the regexes' edges from CEP-26's examples; the order, and the key's order, against the
+  tables of conda 26.11.0's `tests/models/test_version.py`; the name of a file name with `-` in the name (`r-base-4.5.2-h0_0.conda` is
+  `r-base`). Checked once against conda 26.9.4's own `VersionOrder` [V-run]: 1,500 generated strings, the same 981 read as versions and
+  the same order on every pair.
 
 ### R-CONDA-004 · A package file and what is read of it
 Priority: **P2** · Covers: PKG-CONDA-004, PKG-CONDA-010
 
-Status: **Not built** (package CONDA-4).
+Status: **Partly built** (CONDA-4: the readers, their bounds and checks and the refusal `400 conda_invalid_package`,
+[package.go](../../../internal/formats/conda/condapkg/package.go), [record.go](../../../internal/formats/conda/condapkg/record.go), unit
+`TestR_CONDA_004_*`; not built: the publish that calls them (CONDA-6) and a remote fill's `502` (CONDA-7)).
 
 Quader reads a package file it stores (an upload, a remote's fill, a copy) with the bounded readers of R-ARCH-028
-(`internal/formats/untrusted` [V]):
+(`internal/formats/untrusted` [V]), each within the deadline of its limits:
 
-- **`.conda`**: a zip whose members are stored without compression (CEP-35); Quader reads `metadata.json` (`conda_pkg_format_version`
-  `2`) and the member `info-<stem>.tar.zst`, whose stem is the file name without `.conda`, decompresses it (zstd) and reads its tar. It
-  never reads `pkg-<stem>.tar.zst`.
-- **`.tar.bz2`**: one bzip2 stream of a tar; Quader reads entries until it has those below, as far as the end of the stream if it must
-  (H-4050).
-- **What it reads** of `info/`: `index.json` (required), `run_exports.json`, `about.json`, each at most 1 MiB; JSON within R-ARCH-028's
-  bounds. The decompressed bytes Quader reads are at most 64 MiB for a `.conda`'s info member and `malware`'s `max_uncompressed_size` for a
-  `.tar.bz2` [I]. A file Quader cannot read is refused `400` at the upload and `502` at a remote's fill.
+| File | What is read | Bounds |
+|---|---|---|
+| `.conda` (Q-CONDA-25) | a zip of exactly `metadata.json`, `info-<stem>.tar.zst` and `pkg-<stem>.tar.zst`, each stored (CEP-35), `<stem>` the file name without `.conda`; `metadata.json` names `conda_pkg_format_version` `2`; the info member, a Zstandard tar, walked to its end, every entry below `info/`. `pkg-<stem>.tar.zst` is never opened | `metadata.json` 64 KiB; the info member 64 MiB compressed and 64 MiB decompressed, its window within 64 MiB; the ratio of a file read 100:1 |
+| `.tar.bz2` (Q-CONDA-26) | one bzip2 tar, read until its run of `info/` entries has ended: conda-package-handling writes `info/` first [V-run], so the walk stops at the first entry outside `info/` after one inside; when `info/` lies last, the whole stream (H-4050). An entry after the run is not seen (H-4051) | what the walk decompresses: R-ARCH-028's `StreamBytes` (2 GiB), within its 30 s deadline; the ratio of a file read 100:1 |
+
+- **What it reads** of `info/`: `index.json` (required), `run_exports.json`, `about.json`, each a regular file of at most 1 MiB and a JSON
+  object within R-ARCH-028's bounds. Every entry the walk passes is held to the tar reader's rules: a name used twice (`./info/index.json`
+  beside `info/index.json` included), a name outside the package, a hard link and a link out of the package are refused (H-4053).
 - **What it checks**: `index.json` names `name`, `version`, `build`, `build_number` (an integer from 0) and `subdir`, each valid by
-  R-CONDA-003; the file name is `<name>-<version>-<build>` and the extension of the file; `subdir` is the subdir of the path; a file whose
-  `noarch` is set (`python`, `generic`) lies in `noarch`.
+  R-CONDA-003; `depends` and `constrains` are lists of strings and `license` a string where present; `noarch` is read as conda's
+  `NoarchType` (`python`, `generic`, `true` as `generic`, `false` or null as none). The file name is `<name>-<version>-<build>` and the
+  extension of the file; `subdir` is the subdir of the path; a file whose `noarch` is set lies in `noarch`.
+- **A file Quader cannot read** is `400 conda_invalid_package` with the reason at the upload and `502` at a remote's fill; a cancelled
+  read and a failure of the store pass through as they are.
 
 Acceptance criteria:
 
-- Unit (`formatdata/conda`): a `.conda` and a `.tar.bz2` of a few hundred bytes built in the test, each read; a zip whose info member is
-  deflated, a member above its bound, a tar with `index.json` twice, a missing `index.json`, a subdir that differs from the path, a
-  bzip2 stream that expands past its bound.
+- Unit (`conda/condapkg`): a `.conda` and a `.tar.bz2` that conda-package-handling 2.6.0 wrote ([make-fixtures.sh](../../../internal/formats/conda/condapkg/testdata/make-fixtures.sh)),
+  each read; `.conda` files built in the test: an info member deflated, a fourth member, a missing one, format version 1, an info file
+  above its bound or past the ratio, `index.json` twice or missing, an entry outside `info/` or the package, a link out of it, an info
+  member past 64 MiB; `.tar.bz2` files Python's `tarfile` wrote: `info/` last, `index.json` twice and missing, a walk past its bound; an
+  index that names another file, another subdir, or `noarch` in `linux-64`. Fuzz targets for both readers.
 
 ### R-CONDA-005 · The record of a file
 Priority: **P2** · Covers: PKG-CONDA-010
 
-Status: **Not built** (packages CONDA-4, CONDA-6).
+Status: **Partly built** (CONDA-4: the model, [record.go](../../../internal/formats/conda/condapkg/record.go), unit
+`TestR_CONDA_005_*`; not built: the row of `conda_records` written at the commit and the properties set on the file (CONDA-6)).
 
 The record of a file is what the indexes list for it (CEP-36): the members of `index.json` as the file holds them (`name`, `version`,
 `build`, `build_number`, `depends`, `constrains`, `license`, `license_family`, `noarch`, `subdir`, `timestamp`, `track_features`,
 `features`, `python_site_packages_path` and every other member), and Quader's own `md5`, `sha256` and `size` of the bytes it stored. A
-member `index.json` names for these three is replaced. `run_exports` (CEP-21) joins the record of a shard, never of `repodata.json`.
+member `index.json` names for these three, or for `run_exports`, is replaced (Q-CONDA-27).
 
+| Form | `run_exports` (CEP-21) | `md5`, `sha256` | Used by |
+|---|---|---|---|
+| Classic | never | hex strings | `repodata.json` (R-CONDA-007) |
+| Stored | from `info/run_exports.json` | hex strings | the row of `conda_records` |
+| Shard | from `info/run_exports.json` | bytes | a shard (R-CONDA-006) |
+
+- Every form has its members sorted by key and is written compact, so the same record gives the same bytes on every replica.
 - The record is kept as the file's row in the format's store (`conda_records`: repository, subdir, file name, name, version, build, build
-  number, the record's JSON at most 64 KiB), written in the transaction that commits the file (R-CONDA-008).
+  number, the record's JSON at most 64 KiB, a larger record refused at the upload), written in the transaction that commits the file
+  (R-CONDA-008).
 - The file's properties are `conda.name`, `conda.version`, `conda.build`, `conda.buildNumber`, `conda.subdir`, `conda.noarch` and
-  `conda.license`; `about.json`'s `summary`, `description`, `home`, `license` and `dev_url` are the view's facts (R-CONDA-022).
+  `conda.license`, the last two where `index.json` names them; `about.json`'s `summary`, `description`, `home`, `license` and `dev_url` are
+  the view's facts (R-CONDA-022).
 - A record's dependencies are its `depends` (R-CONDA-023).
 
 Acceptance criteria:
 
-- Unit (`formatdata/conda`): a record from an `index.json` with `md5` set by the file, replaced; `run_exports` in the shard's record and
-  not in the classic one.
+- Unit (`conda/condapkg`): a record from an `index.json` with `md5` set by the file, replaced; `run_exports` in the stored and the shard's
+  record and not in the classic one; the same bytes from members in another order; the stored record read back; a record above 64 KiB
+  refused.
 
 ### R-CONDA-006 · The sharded index
 Priority: **P2** · Covers: PKG-CONDA-009
@@ -739,6 +766,9 @@ list of what a version declares and R-SIG-044's row (CONDA-11).
 - **Shards never change.** A shard is named by its hash and Quader never serves other bytes under that name: conda caches a shard by the
   name for good without checking it [V-doc], so a wrong shard would stay in every client's cache.
 - **A file never changes** once published (R-CONDA-009): every lock file that pinned its `sha256` stays true.
+- **A package file is read within bounds** (R-CONDA-004): a `.conda`'s info member within 64 MiB and its Zstandard window within the
+  same, a `.tar.bz2` only until its `info/` ends and never past 2 GiB, every file read at most 1 MiB and 100:1; the content of a package
+  is never unpacked by the format.
 - **Credentials stay out of URLs**: the setup writes `.netrc` and pixi's credential store; conda's `/t/<token>/` path is no route, so a
   token never lands in an access log or a shell history through it (Q-CONDA-16).
 - **Upstream bases are not followed blindly**: an upstream index that names files on another host gets them fetched only from a host the
@@ -1028,6 +1058,72 @@ Status: **Decided by the development agent** on 2026-12-17 — selected from the
 
 **Choice:** (a). **Applied in the spec:** R-CONDA-023; R-MAL-007's row (CONDA-3).
 
+### Q-CONDA-23 · The rule libraries are leaves below the format, not the data port
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: the plan placed the names, the version order, the readers and the record in `internal/formatdata/conda`. R-ARCH-008's allowlist
+lets a format import its own tree and the leaves it names, never a data port ([imports.go](../../../internal/archtest/imports.go) [V]),
+and a data port, a domain package, may not import an edge package ([layers.go](../../../internal/archtest/layers.go) [V]); the publish
+and the fill read a file in the format, the indexes read records in the data port.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Leaves `internal/formats/conda/version` and `internal/formats/conda/condapkg` (chosen) | Both the format and its data port import them, as Debian's `debfile` and PyPI's `pep440` | Two rows in the layer table |
+| (b) `internal/formatdata/conda`, as the plan said | One package for the format's data | The format could not read a file it is sent without going through its data port |
+| (c) `internal/formats/conda` itself | No new package | The data port could not read a stored record |
+
+**Choice:** (a). **Applied in the spec:** R-CONDA-001, R-CONDA-003 to R-CONDA-005.
+
+### Q-CONDA-24 · A version holds CEP-26's characters and is ordered by conda's `VersionOrder`
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: `VersionOrder` lowercases a version, reads `-` as `_` when there is no `_`, and takes `*`; CEP-26 allows only digits, lowercase
+letters, `.`, `_`, `+` and `!` [V-doc].
+
+| Option | For | Against |
+|---|---|---|
+| (a) CEP-26's characters, then `VersionOrder`'s rules for the rest (chosen) | One spelling per version, so a version is compared as written; a `-` would break the file name's split anyway | A file with a version only `VersionOrder` reads is refused (H-4052) |
+| (b) Everything `VersionOrder` reads | Every file conda reads | `1.0RC1` and `1.0rc1` one version under two spellings; a file name whose version holds `-` names another package |
+
+**Choice:** (a). **Applied in the spec:** R-CONDA-003.
+
+### Q-CONDA-25 · A `.conda` is exactly its three stored members, its info member walked to its end
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The three members CEP-35 names, each stored, nothing else; every entry of the info member below `info/`, the walk to its end (chosen) | What two readers read of the file is the same: no member another tool might read, no second `index.json` anywhere in the info member | A `.conda` with a member a later CEP adds is refused until the reader knows it |
+| (b) Extra members ignored, a deflated member taken | Files of tools that bend CEP-35 are read | A member Quader never looked at served under Quader's record |
+
+**Choice:** (a). **Applied in the spec:** R-CONDA-004.
+
+### Q-CONDA-26 · A `.tar.bz2` is read until its `info/` run ends
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: a `.tar.bz2` is one bzip2 stream; bzip2 decompresses at tens of MB/s [I], and conda-package-handling writes `info/` first [V-run].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Until the first entry outside `info/` after one inside it, to the end when `info/` lies last (chosen) | A file of gigabytes is read in milliseconds, as conda reads one; the malware scanner reads the rest | An entry after the run is not seen (H-4051) |
+| (b) Always to the end | Every entry held to the tar reader's rules | Every large `.tar.bz2` decompressed whole at its store, and one past 2 GiB or 30 s refused |
+
+**Choice:** (a). **Applied in the spec:** R-CONDA-004.
+
+### Q-CONDA-27 · The record keeps `index.json`'s members as the file holds them, sorted and compact
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Every member of `index.json`, compacted, keys sorted; `md5`, `sha256`, `size` and `run_exports` Quader's own; the members Quader uses checked by their kind (chosen) | Members a client reads that Quader does not know (`python_site_packages_path`, a later CEP's) reach it; the same record gives the same bytes on every replica | A member of the wrong kind that Quader does not check reaches the client as the file holds it |
+| (b) CEP-36's members alone, each checked | A schema Quader controls | A member a client needs is lost until Quader learns it |
+
+**Choice:** (a). **Applied in the spec:** R-CONDA-005.
+
 ## What this does not cover
 
 ### H-4040 · A project with the key `t` cannot carry a channel conda reads
@@ -1090,6 +1186,28 @@ As Helm's (H-3303). What makes it real: a local channel of that size; the shard 
 
 ### H-4050 · A `.tar.bz2` whose `info/` lies at its end is read to the end at its store
 
-Component: R-CONDA-004. Subject: a large `.tar.bz2` written by a tool that puts `info/` last. Live once CONDA-4 lands. The read costs the
-decompression of the whole file once, within the malware bounds. What makes it real: such a tool; conda-build and conda-package-handling
-write `info/` first [I].
+Component: R-CONDA-004. Subject: a large `.tar.bz2` written by a tool that puts `info/` last. Dormant until CONDA-6 calls the reader. The
+read costs the decompression of the whole file once, within R-ARCH-028's 2 GiB and 30 s; a file past either is refused. What makes it
+real: such a tool; conda-package-handling 2.6.0 writes `info/` first [V-run].
+
+### H-4051 · An entry of a `.tar.bz2` after its `info/` run is not seen
+
+Component: the reader of a `.tar.bz2` (R-CONDA-004, Q-CONDA-26). Subject: a file with a second `info/index.json`, or any entry the tar
+reader would refuse, after its first entry outside `info/`. Dormant until CONDA-6 calls the reader. Quader's record is the first
+`index.json`; an extraction that writes the later one over it gives the client another `index.json` than the record Quader lists. What
+makes it real: an uploader who crafts such a file (whose name and claim are already his) or an upstream that serves one; the `.conda` has no
+such gap, its info member is walked to its end.
+
+### H-4052 · A file whose version only conda's order reads is refused
+
+Component: the names of R-CONDA-003 (Q-CONDA-24). Subject: a version with a capital letter or `*`, which `VersionOrder` folds or reads
+and CEP-26 forbids. Dormant until CONDA-6 and CONDA-7 call the reader. The upload is refused `400`, a remote's fill of such a file from an
+older channel `502`; how many files of conda-forge's or bioconda's indexes have such a version is not counted. What makes it real: a
+client that installs such a file through a remote.
+
+### H-4053 · A hard link the reader passes refuses the file
+
+Component: the readers of R-CONDA-004. Subject: a `.tar.bz2` with `info/` after content that holds a hard link or a link out of the
+package, or a `.conda` whose info member holds one. Dormant until CONDA-6 calls the reader. Python's `tarfile`, which
+conda-package-handling writes with, writes a file of several hard links as a hard link entry [I], and the tar reader of R-ARCH-028 refuses
+every hard link; a `.tar.bz2` with `info/` first never passes its content. What makes it real: a tool that writes `info/` last, or links into `info/`.

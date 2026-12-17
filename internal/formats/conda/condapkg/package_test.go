@@ -1,0 +1,195 @@
+package condapkg_test
+
+import (
+	"archive/tar"
+	"context"
+	"strings"
+	"testing"
+
+	"github.com/guided-traffic/quader/internal/formats/conda/condapkg"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
+)
+
+const helloConda = "acme-hello-1.0.0-py_0.conda"
+
+// R-CONDA-004: the files conda-package-handling 2.6.0 wrote (testdata/make-fixtures.sh), a .conda and a .tar.bz2 of one tree, read
+// alike: index.json, run_exports.json and about.json. Milliseconds; 1,071 and 561 bytes.
+func TestR_CONDA_004_ThePackagesCondaWritesAreRead(t *testing.T) {
+	for _, file := range []string{helloConda, "acme-hello-1.0.0-py_0.tar.bz2"} {
+		t.Run(file, func(t *testing.T) {
+			p, err := read(t, fixture(t, file), file, "noarch")
+			if err != nil {
+				t.Fatal(err)
+			}
+			ix := p.Index
+			if ix.Name != "acme-hello" || ix.Version != "1.0.0" || ix.Build != "py_0" || ix.BuildNumber != 0 || ix.Subdir != "noarch" ||
+				ix.Noarch != condapkg.NoarchPython || ix.License != "MIT" || len(ix.Depends) != 1 || ix.Depends[0] != "python >=3.9" {
+				t.Fatalf("index %+v", ix)
+			}
+			if string(ix.Members["timestamp"]) != "1765929600000" || string(ix.Members["platform"]) != "null" {
+				t.Errorf("members %v", ix.Members)
+			}
+			if string(p.RunExports) != `{"weak":["acme-hello >=1.0.0"]}` {
+				t.Errorf("run_exports %s", p.RunExports)
+			}
+			if !strings.Contains(string(p.About), `"summary": "Says hello."`) {
+				t.Errorf("about %s", p.About)
+			}
+		})
+	}
+}
+
+// R-CONDA-004: a .conda is refused for its envelope (CEP-35) and for its info member: a member deflated, one too many or missing, a
+// format version other than 2, an info file above its bound or compressed past the ratio, index.json twice or missing, an entry outside info/, a link that leaves
+// the package, and an info member that decompresses past 64 MiB. Each 400 conda_invalid_package; the last about 0.1 s, the rest
+// microseconds; files under 2 KB.
+func TestR_CONDA_004_AConda(t *testing.T) {
+	const stem = "acme-hello-1.0.0-py_0"
+	info := infoOf(indexHello)
+	infoMember := "info-" + stem + ".tar.zst"
+	cases := []struct {
+		name string
+		src  func() source
+		what string
+	}{
+		{"its info member is deflated", func() source {
+			return zipOf(t, []member{
+				{name: "metadata.json", body: []byte(`{"conda_pkg_format_version": 2}`)},
+				{name: "pkg-" + stem + ".tar.zst", body: tarZst(t, nil)},
+				{name: infoMember, body: tarZst(t, info), deflate: true},
+			})
+		}, "is compressed"},
+		{"a fourth member", func() source { return condaOf(t, stem, info, member{name: "extra.json", body: []byte("{}")}) }, "more than 3 entries"},
+		{"a member of another stem", func() source {
+			return zipOf(t, []member{
+				{name: "metadata.json", body: []byte(`{"conda_pkg_format_version": 2}`)},
+				{name: "pkg-other-1-0.tar.zst", body: tarZst(t, nil)},
+				{name: infoMember, body: tarZst(t, info)},
+			})
+		}, `"pkg-other-1-0.tar.zst" is not one of a .conda`},
+		{"no pkg member", func() source {
+			return zipOf(t, []member{{name: "metadata.json", body: []byte(`{"conda_pkg_format_version": 2}`)}, {name: infoMember, body: tarZst(t, info)}})
+		}, "is missing"},
+		{"format version 1", func() source {
+			return zipOf(t, []member{
+				{name: "metadata.json", body: []byte(`{"conda_pkg_format_version": 1}`)},
+				{name: "pkg-" + stem + ".tar.zst", body: tarZst(t, nil)},
+				{name: infoMember, body: tarZst(t, info)},
+			})
+		}, "format version"},
+		{"no zip", func() source { return source("not a zip at all, but long enough to be looked at") }, "not a zip archive"},
+		{"index.json above 1 MiB", func() source {
+			return condaOf(t, stem, []entry{{name: "info/index.json", body: "{", zeros: condapkg.MaxInfoFileBytes}})
+		}, "larger than 1048576 bytes"},
+		{"index.json compressed past 100:1", func() source {
+			return condaOf(t, stem, []entry{{name: "info/index.json", body: "{", zeros: 900 << 10}})
+		}, "compresses by more than 100:1"},
+		{"index.json twice", func() source {
+			return condaOf(t, stem, append(info, entry{name: "./info/index.json", body: indexHello}))
+		}, "used by two entries"},
+		{"no index.json", func() source { return condaOf(t, stem, info[1:]) }, "info/index.json is not a JSON object"},
+		{"an entry outside info/", func() source {
+			return condaOf(t, stem, append(info, entry{name: "share/acme/hello.txt", body: "hello\n"}))
+		}, "outside info/"},
+		{"an entry that climbs out", func() source {
+			return condaOf(t, stem, append(info, entry{name: "info/../../etc/x", body: "x"}))
+		}, "lies outside the archive"},
+		{"a link that leaves the package", func() source {
+			return condaOf(t, stem, append(info, entry{name: "info/x", body: "/etc/passwd", typ: tar.TypeSymlink}))
+		}, "absolute path"},
+		{"index.json a link", func() source {
+			return condaOf(t, stem, append(info[1:], entry{name: "info/index.json", body: "about.json", typ: tar.TypeSymlink}))
+		}, "is not a regular file"},
+		{"an info member past 64 MiB", func() source {
+			return condaOf(t, stem, append(info, entry{name: "info/zeros", zeros: condapkg.MaxInfoBytes + 1}))
+		}, "unpacks to more than 67108864 bytes"},
+	}
+	if _, err := read(t, condaOf(t, stem, info), helloConda, "noarch"); err != nil {
+		t.Fatalf("the built package: %v", err)
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			_, err := read(t, c.src(), helloConda, "noarch")
+			wantRefused(t, err, c.what)
+		})
+	}
+}
+
+// R-CONDA-004: what index.json names is held to the path: the file name, the subdir, and a noarch package in noarch. Microseconds;
+// files under 1 KB.
+func TestR_CONDA_004_TheIndexAgreesWithThePath(t *testing.T) {
+	const stem = "acme-hello-1.0.0-py_0"
+	linux := strings.Replace(strings.Replace(indexHello, `"noarch":"python",`, "", 1), `"subdir":"noarch"`, `"subdir":"linux-64"`, 1)
+	for _, c := range []struct {
+		name, index, subdir, what string
+	}{
+		{"another subdir than the path", linux, "osx-arm64", `names the subdir "linux-64", the path "osx-arm64"`},
+		{"a noarch package in linux-64", strings.Replace(indexHello, `"subdir":"noarch"`, `"subdir":"linux-64"`, 1), "linux-64", "a noarch package lies in noarch"},
+		{"another version", strings.Replace(indexHello, `"1.0.0"`, `"1.0.1"`, 1), "noarch", "the file name"},
+		{"another name", strings.Replace(indexHello, `"acme-hello"`, `"acme-other"`, 1), "noarch", "the file name"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			_, err := read(t, condaOf(t, stem, infoOf(c.index)), helloConda, c.subdir)
+			wantRefused(t, err, c.what)
+		})
+	}
+	p, err := read(t, condaOf(t, stem, infoOf(linux)), helloConda, "linux-64")
+	if err != nil || p.Index.Subdir != "linux-64" || p.Index.Noarch != "" {
+		t.Fatalf("%+v, %v", p.Index, err)
+	}
+}
+
+// R-CONDA-004: a .tar.bz2 is read until its info/ entries end (Q-CONDA-26), to its end when info/ lies last (H-4050); index.json twice
+// or missing is refused, and a walk that decompresses past its bound stops. The files were written by Python's tarfile and bz2
+// (testdata/make-fixtures.sh). Milliseconds; files of 155 to 350 bytes, the last 4 MiB of zeros decompressed at most 1 MiB.
+func TestR_CONDA_004_ATarBz2(t *testing.T) {
+	const file = "acme-hello-1.0.0-py_0.tar.bz2"
+	p, err := read(t, fixture(t, "crafted-info-last.tar.bz2"), file, "noarch")
+	if err != nil || p.Index.Name != "acme-hello" || p.RunExports != nil || p.About != nil {
+		t.Fatalf("info/ last: %+v, %v", p, err)
+	}
+	_, err = read(t, fixture(t, "crafted-twice.tar.bz2"), file, "noarch")
+	wantRefused(t, err, "used by two entries")
+	_, err = read(t, fixture(t, "crafted-no-index.tar.bz2"), file, "noarch")
+	wantRefused(t, err, "info/index.json is not a JSON object")
+	lim := untrusted.DefaultLimits()
+	lim.StreamBytes = 1 << 20
+	_, err = condapkg.Read(context.Background(), fixture(t, "crafted-zeros-first.tar.bz2"), fileName(t, file), "noarch", lim)
+	wantRefused(t, err, "unpacks to more than 1048576 bytes")
+	_, err = read(t, fixture(t, helloConda), file, "noarch")
+	wantRefused(t, err, "bzip2-compressed tar")
+}
+
+// FuzzR_CONDA_004_ReadConda: whatever the bytes, the reader of a .conda returns a package or an error and never panics, and a package
+// it returns names the file it was read as.
+func FuzzR_CONDA_004_ReadConda(f *testing.F) {
+	f.Add([]byte(fixture(f, helloConda)))
+	f.Add([]byte(condaOf(f, "acme-hello-1.0.0-py_0", infoOf(indexHello))))
+	f.Add([]byte("PK\x05\x06"))
+	fuzzRead(f, helloConda)
+}
+
+// FuzzR_CONDA_004_ReadTarBz2: whatever the bytes, the reader of a .tar.bz2 returns a package or an error and never panics, and a
+// package it returns names the file it was read as.
+func FuzzR_CONDA_004_ReadTarBz2(f *testing.F) {
+	for _, n := range []string{"acme-hello-1.0.0-py_0.tar.bz2", "crafted-info-last.tar.bz2", "crafted-twice.tar.bz2"} {
+		f.Add([]byte(fixture(f, n)))
+	}
+	f.Add([]byte("BZh9"))
+	fuzzRead(f, "acme-hello-1.0.0-py_0.tar.bz2")
+}
+
+func fuzzRead(f *testing.F, file string) {
+	fn := fileName(f, file)
+	lim := untrusted.DefaultLimits()
+	lim.Entries, lim.StreamBytes = 200, 8<<20
+	f.Fuzz(func(t *testing.T, data []byte) {
+		p, err := condapkg.Read(context.Background(), source(data), fn, "noarch", lim)
+		if err != nil {
+			return
+		}
+		if p.Index.Name != fn.Name || p.Index.Version != fn.Version || p.Index.Build != fn.Build || p.Index.Subdir != "noarch" {
+			t.Fatalf("accepted %+v as %s", p.Index, file)
+		}
+	})
+}

@@ -16302,10 +16302,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CONDA
 
-22 questions on [spec/formats/conda.md](spec/formats/conda.md).
+27 questions on [spec/formats/conda.md](spec/formats/conda.md).
 
 <details>
-<summary>Q-CONDA: 22 questions</summary>
+<summary>Q-CONDA: 27 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16331,6 +16331,11 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONDA-20](spec/formats/conda.md#q-conda-20--the-format-declares-no-signature-in-this-phase) | The format declares no signature in this phase | Decided by the development agent on 2026-12-17 | (a) None; an upstream's `attestations_sha256` passes through; no `.sigs` served | — |
 | [Q-CONDA-21](spec/formats/conda.md#q-conda-21--one-e2e-set-of-five-cases-on-one-image-of-conda-mamba-and-pixi) | One e2e set of five cases on one image of conda, mamba and pixi | Decided by the development agent on 2026-12-17 | (a) Miniforge's image with pixi's binary added; conda with shards, conda without, mamba, pixi, the `401` | — |
 | [Q-CONDA-22](spec/formats/conda.md#q-conda-22--the-malware-scanner-opens-a-zips-zstd-members) | The malware scanner opens a zip's zstd members | Decided by the development agent on 2026-12-17 | (a) A zip that holds a member with zstd's magic: each such member's stream is a part, and the zip is handed whole as before | — |
+| [Q-CONDA-23](spec/formats/conda.md#q-conda-23--the-rule-libraries-are-leaves-below-the-format-not-the-data-port) | The rule libraries are leaves below the format, not the data port | Decided by the development agent on 2026-12-17 | (a) Leaves `internal/formats/conda/version` and `internal/formats/conda/condapkg` | — |
+| [Q-CONDA-24](spec/formats/conda.md#q-conda-24--a-version-holds-cep-26s-characters-and-is-ordered-by-condas-versionorder) | A version holds CEP-26's characters and is ordered by conda's `VersionOrder` | Decided by the development agent on 2026-12-17 | (a) CEP-26's characters, then `VersionOrder`'s rules for the rest | — |
+| [Q-CONDA-25](spec/formats/conda.md#q-conda-25--a-conda-is-exactly-its-three-stored-members-its-info-member-walked-to-its-end) | A `.conda` is exactly its three stored members, its info member walked to its end | Decided by the development agent on 2026-12-17 | (a) The three members CEP-35 names, each stored, nothing else; every entry of the info member below `info/`, the walk to its end | — |
+| [Q-CONDA-26](spec/formats/conda.md#q-conda-26--a-tarbz2-is-read-until-its-info-run-ends) | A `.tar.bz2` is read until its `info/` run ends | Decided by the development agent on 2026-12-17 | (a) Until the first entry outside `info/` after one inside it, to the end when `info/` lies last | — |
+| [Q-CONDA-27](spec/formats/conda.md#q-conda-27--the-record-keeps-indexjsons-members-as-the-file-holds-them-sorted-and-compact) | The record keeps `index.json`'s members as the file holds them, sorted and compact | Decided by the development agent on 2026-12-17 | (a) Every member of `index.json`, compacted, keys sorted; `md5`, `sha256`, `size` and `run_exports` Quader's own; the members Quader uses checked by their kind | — |
 
 </details>
 

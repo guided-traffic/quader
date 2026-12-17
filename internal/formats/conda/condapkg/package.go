@@ -1,0 +1,285 @@
+package condapkg
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"strings"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
+)
+
+// The bounds of a read (R-CONDA-004, Q-CONDA-25).
+const (
+	// MaxInfoFileBytes bounds each of info/index.json, info/run_exports.json and info/about.json.
+	MaxInfoFileBytes = 1 << 20
+	// MaxInfoBytes bounds a .conda's info member, compressed, and what its walk decompresses.
+	MaxInfoBytes = 64 << 20
+	// maxMetadataBytes bounds a .conda's metadata.json.
+	maxMetadataBytes = 64 << 10
+	// formatVersion is the conda_pkg_format_version of a .conda (CEP-35).
+	formatVersion = 2
+)
+
+// The info files Quader reads.
+const (
+	indexJSON      = "info/index.json"
+	runExportsJSON = "info/run_exports.json"
+	aboutJSON      = "info/about.json"
+	infoDir        = "info/"
+)
+
+// Source is a stored package file as the reader takes it; formats.Spooled is one.
+type Source interface {
+	Size() int64
+	Open() (io.ReadCloser, error)
+	ReaderAt() (io.ReaderAt, error)
+}
+
+// Package is what Quader reads of a package file: its name and its info files. The rest of the file stays in the file.
+type Package struct {
+	File  FileName
+	Index Index
+	// RunExports is info/run_exports.json, compacted (CEP-21), nil when the file has none.
+	RunExports json.RawMessage
+	// About is info/about.json as the file holds it, nil when the file has none: the view's facts (R-CONDA-022).
+	About json.RawMessage
+}
+
+// Read reads the package file f names from src within l (R-ARCH-028) and checks it against its path's subdir (R-CONDA-004): a .conda's
+// metadata.json and its info member, a .tar.bz2's info/ entries, and index.json against the file name and the subdir. l's Deadline
+// bounds the whole read and its StreamBytes what the walk of a .tar.bz2 decompresses; a .conda's info member has its own bound,
+// MaxInfoBytes. A file it does not read is 400 conda_invalid_package with the reason; a cancelled context and a failure of the source
+// pass through.
+func Read(ctx context.Context, src Source, f FileName, subdir string, l untrusted.Limits) (Package, error) {
+	ctx, cancel := l.Context(ctx)
+	defer cancel()
+	var files infoFiles
+	var err error
+	if f.Type == TarBz2 {
+		files, err = readTarBz2(ctx, src, l)
+	} else {
+		files, err = readConda(ctx, src, f, l)
+	}
+	if err != nil {
+		return Package{}, refusal(ctx, err)
+	}
+	p := Package{File: f, RunExports: files.runExports, About: files.about}
+	if p.Index, err = ParseIndex(files.index, l); err != nil {
+		return Package{}, err
+	}
+	if err := p.Index.Check(f, subdir); err != nil {
+		return Package{}, err
+	}
+	return p, nil
+}
+
+// refusal turns a bound or a structure the readers refuse into 400 conda_invalid_package; the context's end and the source's failure
+// pass through.
+func refusal(ctx context.Context, err error) error {
+	if cerr := ctx.Err(); cerr != nil {
+		return cerr
+	}
+	var e *errs.Error
+	if errors.As(err, &e) && e.Code == errs.CodeCondaInvalidPackage {
+		return err
+	}
+	if untrusted.IsTooLarge(err) || untrusted.IsRefused(err) {
+		var detail string
+		if errors.As(err, &e) {
+			detail = e.Detail
+		}
+		return errs.E(errs.Invalid, errs.CodeCondaInvalidPackage,
+			"The file is not a conda package Quader reads: "+strings.TrimSuffix(detail, ".")+".", errs.WithCause(err))
+	}
+	return err
+}
+
+// infoFiles are the info files a reader found.
+type infoFiles struct {
+	index, runExports, about []byte
+}
+
+// keep takes the content of an info file the reader found, checked as a JSON object within l.
+func (fs *infoFiles) keep(name string, data []byte, l untrusted.Limits) error {
+	var obj map[string]json.RawMessage
+	if err := untrusted.UnmarshalJSON(data, l, &obj); err != nil || obj == nil {
+		return invalid("%s is not a JSON object", name)
+	}
+	switch name {
+	case indexJSON:
+		fs.index = data
+	case runExportsJSON:
+		fs.runExports = compact(data)
+	case aboutJSON:
+		fs.about = data
+	}
+	return nil
+}
+
+// wanted reports whether an entry is one of the info files Quader reads.
+func wanted(name string) bool {
+	return name == indexJSON || name == runExportsJSON || name == aboutJSON
+}
+
+// readConda reads a .conda (CEP-35): a zip of exactly the members metadata.json, info-<stem>.tar.zst and pkg-<stem>.tar.zst, each
+// stored; metadata.json names the format version 2; the info member is a Zstandard-compressed tar of info/ alone, walked to its end.
+// The pkg member is never opened.
+func readConda(ctx context.Context, src Source, f FileName, l untrusted.Limits) (infoFiles, error) {
+	ra, err := src.ReaderAt()
+	if err != nil {
+		return infoFiles{}, err
+	}
+	z, err := untrusted.NewZipDeclared(ctx, ra, src.Size(), untrusted.Limits{
+		Entries: 3, UncompressedBytes: maxMetadataBytes, Ratio: untrusted.DefaultLimits().Ratio, ManifestEntryBytes: maxMetadataBytes,
+		// Only what is not larger than an info member counts towards the declared total; the pkg member is never read.
+		StreamBytes: 3 * MaxInfoBytes, DeclaredEntryCap: MaxInfoBytes,
+	})
+	if err != nil {
+		return infoFiles{}, err
+	}
+	members := map[string]*untrusted.ZipEntry{"metadata.json": nil, "info-" + f.Stem() + ".tar.zst": nil, "pkg-" + f.Stem() + ".tar.zst": nil}
+	entries := z.Entries()
+	for i := range entries {
+		e := &entries[i]
+		if _, ok := members[e.Name]; !ok || e.Dir {
+			return infoFiles{}, invalid("the member %s is not one of a .conda named %s", quote(e.Name), f.String())
+		}
+		if e.Size != e.CompressedSize {
+			return infoFiles{}, invalid("the member %s is compressed; a .conda's members are stored", quote(e.Name))
+		}
+		members[e.Name] = e
+	}
+	for name, e := range members {
+		if e == nil {
+			return infoFiles{}, invalid("the member %s is missing", quote(name))
+		}
+	}
+	if err := checkMetadata(z, *members["metadata.json"]); err != nil {
+		return infoFiles{}, err
+	}
+	rc, err := z.OpenEntry(*members["info-"+f.Stem()+".tar.zst"], MaxInfoBytes)
+	if err != nil {
+		return infoFiles{}, err
+	}
+	defer rc.Close()
+	return walkInfo(ctx, rc, l)
+}
+
+// checkMetadata reads metadata.json: a JSON object whose conda_pkg_format_version is 2.
+func checkMetadata(z *untrusted.ZipReader, e untrusted.ZipEntry) error {
+	data, err := z.ReadEntry(e, maxMetadataBytes)
+	if err != nil {
+		return err
+	}
+	var m struct {
+		Version json.Number `json:"conda_pkg_format_version"`
+	}
+	if err := untrusted.UnmarshalJSON(data, untrusted.Limits{}, &m); err != nil {
+		return invalid("metadata.json is not a JSON object")
+	}
+	if m.Version.String() != fmt.Sprint(formatVersion) {
+		return invalid("metadata.json names the format version %s, not %d", quote(m.Version.String()), formatVersion)
+	}
+	return nil
+}
+
+// walkInfo walks a .conda's info member to its end: every entry lies below info/, the info files Quader reads are regular files read
+// whole, and the tar reader's rules hold for every entry (a name used twice, a link that leaves the archive, a hard link).
+func walkInfo(ctx context.Context, r io.Reader, l untrusted.Limits) (infoFiles, error) {
+	lim := l.Tighten(untrusted.Limits{StreamBytes: MaxInfoBytes, ManifestEntryBytes: MaxInfoFileBytes})
+	tr := untrusted.NewTarGz(ctx, r, lim, untrusted.ZstdCompressed(), untrusted.ContainedSymlinks())
+	var fs infoFiles
+	for {
+		e, err := tr.Next()
+		if errors.Is(err, io.EOF) {
+			return fs, nil
+		}
+		if err != nil {
+			return infoFiles{}, err
+		}
+		name, err := entryName(e.Name)
+		if err != nil {
+			return infoFiles{}, err
+		}
+		if e.Dir && name == "" { // the root ./ of a tar written from inside the package
+			continue
+		}
+		if name != strings.TrimSuffix(infoDir, "/") && !strings.HasPrefix(name, infoDir) {
+			return infoFiles{}, invalid("the info member holds %s, which lies outside info/", quote(e.Name))
+		}
+		if err := readWanted(tr, e, name, lim, &fs); err != nil {
+			return infoFiles{}, err
+		}
+	}
+}
+
+// readTarBz2 reads a .tar.bz2 until the run of info/ entries has ended (Q-CONDA-26): conda-package-handling writes info/ first, so the
+// walk stops at the first entry outside info/ after one inside it, and decompresses the whole file only when info/ lies at its end
+// (H-4050). Every entry the walk passes is held to the tar reader's rules; an entry after the run is not seen (H-4051).
+func readTarBz2(ctx context.Context, src Source, l untrusted.Limits) (infoFiles, error) {
+	rc, err := src.Open()
+	if err != nil {
+		return infoFiles{}, err
+	}
+	defer rc.Close()
+	lim := l.Tighten(untrusted.Limits{ManifestEntryBytes: MaxInfoFileBytes})
+	tr := untrusted.NewTarGz(ctx, rc, lim, untrusted.Bzip2Compressed(), untrusted.ContainedSymlinks(),
+		untrusted.SourceSize(src.Size()))
+	var fs infoFiles
+	inRun := false
+	for {
+		e, err := tr.Next()
+		if errors.Is(err, io.EOF) {
+			return fs, nil
+		}
+		if err != nil {
+			return infoFiles{}, err
+		}
+		name, err := entryName(e.Name)
+		if err != nil {
+			return infoFiles{}, err
+		}
+		info := strings.HasPrefix(name, infoDir) || name == strings.TrimSuffix(infoDir, "/")
+		if !info && inRun {
+			return fs, nil
+		}
+		inRun = info
+		if err := readWanted(tr, e, name, lim, &fs); err != nil {
+			return infoFiles{}, err
+		}
+	}
+}
+
+// readWanted reads the current entry when it is an info file Quader reads; such a file is a regular file.
+func readWanted(tr *untrusted.TarReader, e untrusted.Entry, name string, l untrusted.Limits, fs *infoFiles) error {
+	if !wanted(name) {
+		return nil
+	}
+	if e.Dir || e.Link {
+		return invalid("%s is not a regular file", name)
+	}
+	data, err := tr.ReadEntry(MaxInfoFileBytes)
+	if err != nil {
+		return err
+	}
+	return fs.keep(name, data, l)
+}
+
+// entryName is an entry's name without a leading "./", refused when it leaves the archive: an absolute name, a ".." segment or a
+// backslash, which conda-package-handling's extraction refuses too.
+func entryName(n string) (string, error) {
+	n = strings.TrimPrefix(n, "./")
+	if strings.HasPrefix(n, "/") || strings.ContainsRune(n, '\\') {
+		return "", invalid("the entry %s lies outside the archive", quote(n))
+	}
+	for _, s := range strings.Split(strings.TrimSuffix(n, "/"), "/") {
+		if s == ".." {
+			return "", invalid("the entry %s lies outside the archive", quote(n))
+		}
+	}
+	return n, nil
+}
