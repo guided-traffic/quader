@@ -16,7 +16,7 @@ import {
   PYPI_FORMAT,
   sampleRepositoryDefaults,
 } from '../../api/testing/fakes-catalog';
-import { upstreamTestFailed, upstreamTestPassed } from '../../api/testing/fakes-upstream';
+import { upstreamTestFailed, upstreamTestPassed } from '../../api/testing/fakes-upstream-test';
 import { button, expectAccessible, renderScreen, settle, steppedClock, storedText, text, type } from '../../testing/screen';
 import { DraftStore } from '../../shared/drafts';
 import { RepositoryCreate, newRepositoryTitle } from './repository-create';

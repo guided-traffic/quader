@@ -16,7 +16,7 @@ import { Job, JobFilters, JobReference, JobsApi, Task } from '../jobs-api';
 import { Page, PageFetcher } from '../pagination';
 import { ApiError } from '../problem';
 import { ConnectionTestResult, ConnectionTestRun } from '../connection-test';
-import { streamed, upstreamTestPassed } from './fakes-upstream';
+import { streamed, upstreamTestPassed } from './fakes-upstream-test';
 import {
   CacheInvalidation,
   DeleteOutcome,

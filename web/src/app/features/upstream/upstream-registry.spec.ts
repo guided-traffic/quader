@@ -4,14 +4,8 @@ import { SystemApi } from '../../api/system-api';
 import { FakeSystemApi, sampleScanners, withUpdater } from '../../api/testing/fakes';
 import { MalwareApi } from '../../api/malware-api';
 import { FakeMalwareApi, malwareSettings } from '../../api/testing/fakes-malware';
-import {
-  CLAMAV_ENDPOINT,
-  FakeUpstreamApi,
-  REACHED,
-  configuredAccount,
-  noAccount,
-  upstreamTestFailed,
-} from '../../api/testing/fakes-upstream';
+import { CLAMAV_ENDPOINT, FakeUpstreamApi, configuredAccount, noAccount } from '../../api/testing/fakes-upstream';
+import { REACHED, upstreamTestFailed } from '../../api/testing/fakes-upstream-test';
 import { FakeVisibilityApi } from '../../api/testing/fakes-projects';
 import { button, buttonByText, expectAccessible, renderScreen, settle, text, type, unavailableReason } from '../../testing/screen';
 import { UpstreamRegistry } from './upstream-registry';

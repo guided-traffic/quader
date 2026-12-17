@@ -12,7 +12,7 @@ import {
   PACKAGE_FORMAT,
   TERRAFORM_FORMAT,
 } from '../../api/testing/fakes-catalog';
-import { upstreamTestFailed, upstreamTestPassed } from '../../api/testing/fakes-upstream';
+import { upstreamTestFailed, upstreamTestPassed } from '../../api/testing/fakes-upstream-test';
 import {
   button,
   expectAccessible,
