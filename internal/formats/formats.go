@@ -72,8 +72,10 @@ import (
 // Version 26 is the cleanup's protections of a page (storage.md Q-STOR-829, ADR-681): [CleanupProtector.CleanupProtected] takes the
 // packages of a page of a run and answers by package, so npm, Debian and Hugging Face read them in one statement instead of one per
 // package.
+// Version 27 is the route's authorization scheme (identity-and-authentication.md R-AUTH-001, ADR-693): [Route.AuthScheme] replaces
+// the flag TokenScheme and names the form a route reads besides Bearer and Basic, the Galaxy clients' Token or Cargo's bare token.
 // A format declares the literal it was written against in [Descriptor.ContractVersion], and Register panics on a mismatch.
-const ContractVersion = 26
+const ContractVersion = 27
 
 // The types of other packages under the names a format spells them: one type
 // each, no mirrors (Q-ARCH-188, Q-ARCH-189). A format imports this package and
@@ -1078,6 +1080,8 @@ func checkRoutes(f Format, d Descriptor) error {
 			return fmt.Errorf("%q: route %q has no action", d.ID, r.Name)
 		case len(r.Examples) == 0:
 			return fmt.Errorf("%q: route %q has no example", d.ID, r.Name)
+		case !r.AuthScheme.Valid():
+			return fmt.Errorf("%q: route %q declares the unknown authorization scheme %q", d.ID, r.Name, r.AuthScheme)
 		}
 		if err := checkClientDigest(d.ID, r); err != nil {
 			return err
@@ -1168,7 +1172,7 @@ func checkFilesRoute(d Descriptor, r *Route) error {
 		return fmt.Errorf("%q: route %q has the method %s; a format whose protocol is /files/ is handed only a file's GET and HEAD (Q-ARCH-1172)", d.ID, r.Name, r.Method)
 	case len(r.Classes) == 0 || slices.Contains(r.Classes, Local):
 		return fmt.Errorf("%q: route %q serves the class local; a format whose protocol is /files/ is handed only the reads of its remote and virtual repositories (Q-ARCH-1172)", d.ID, r.Name)
-	case r.APIKey || r.TokenScheme || r.HubTokenSpelling || r.DownloadGrant || r.UploadGrant || r.XetToken || r.Identity:
+	case r.APIKey || r.AuthScheme != AuthSchemeNone || r.HubTokenSpelling || r.DownloadGrant || r.UploadGrant || r.XetToken || r.Identity:
 		return fmt.Errorf("%q: route %q declares a credential, a grant or an identity, which the authentication stage reads only below /api/<id>/, a prefix a format whose protocol is /files/ has none of (Q-ARCH-1172)", d.ID, r.Name)
 	}
 	return nil

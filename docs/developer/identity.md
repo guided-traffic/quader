@@ -144,6 +144,11 @@ request ─► chain stage 6 ─► app.authenticate ─► auth.Stage.Authentic
   `fromHubSpelling` ([stage.go](../../internal/auth/stage.go)) only when `token.FromHubSpelling` accepts it and `EndpointRules.HubTokenSpellingRoute`,
   wired to `Dispatcher.HubTokenSpellingRoute`, says the route declares `Route.HubTokenSpelling` (every route of the Hugging Face format). The
   route is asked only for a value with the prefix `hf_qdr`; everywhere else the value fails `token.Check`. The method stays `bearer` or `basic`.
+- A route's authorization scheme (R-AUTH-001, ADR-693): `EndpointRules.SchemeRoute`, wired by `schemeRoute` of
+  [wire_identity.go](../../internal/app/wire_identity.go) to `Dispatcher.AuthSchemeRoute`, names the form the matched route declares in
+  `Route.AuthScheme`. `credentialHeader` asks it at most once (`schemeAnswer`), only for the scheme `Token` (Galaxy, method `galaxy_token`) or a
+  value without a space (Cargo's bare token, method `cargo_token`); the bare value goes through `token.Check` in `byToken` before any lookup.
+  Everywhere else both forms are `unsupported_scheme` without a lookup (Q-AUTH-693).
 - Not built: the GitLab job-token extension point (M4).
 - Last use (R-AUTH-031, Q-AUTH-178): the stage calls `Service.NoteUse` through its explicit `auth.Options.Uses` (Q-AUTH-183) once the whole
   authentication succeeded, after the endpoint binding and the owner's groups, cache hit or not; `Check` notes nothing

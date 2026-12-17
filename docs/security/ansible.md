@@ -14,13 +14,13 @@ and virtual classes have their own pages when they are built.
 
 | Client configuration | On the wire | What the stage does |
 |---|---|---|
-| `token=` in `ansible.cfg`, `ANSIBLE_GALAXY_SERVER_<NAME>_TOKEN`, `--token` | `Authorization: Token <token>` | reads it as a Quader token on a route that declares `TokenScheme`, with the checks of a Bearer token; the method is `galaxy_token` |
+| `token=` in `ansible.cfg`, `ANSIBLE_GALAXY_SERVER_<NAME>_TOKEN`, `--token` | `Authorization: Token <token>` | reads it as a Quader token on a route that declares the scheme (`Route.AuthScheme`), with the checks of a Bearer token; the method is `galaxy_token` |
 | `username=` and `password=`, `~/.netrc` | `Authorization: Basic` | the password is the token, the user name is ignored; needs `auth.clients.basic.enabled` |
 | a Bearer token from another tool | `Authorization: Bearer` | as everywhere |
 
 **The scheme `Token` is a credential on the Galaxy routes only.** The stage runs before the dispatcher, so it asks the dispatcher whether the
-request reaches a route that declares the scheme (`Dispatcher.TokenSchemeRoute`, the same match the dispatcher serves) and asks it at most once and only
-for a header with that scheme. On any other route, the management API included, the header is "not a Quader token" and is rejected without a
+request reaches a route that declares the scheme (`Dispatcher.AuthSchemeRoute`, the same match the dispatcher serves) and asks it at most once and only
+for a header with that scheme or none (Cargo's form). On any other route, the management API included, the header is "not a Quader token" and is rejected without a
 lookup, so the scheme cannot be used to slip a token past a route that never agreed to read it. A malformed token, an unknown, revoked or expired
 one, one of a type the endpoint does not accept and one bound to another endpoint are 401, as for Bearer; none falls through to anonymous or to the
 session cookie, which is never validated next to an `Authorization` header.

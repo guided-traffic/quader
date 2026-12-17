@@ -161,8 +161,8 @@ func (s *Stage) Authenticate(r *http.Request, ep EndpointRules) (Result, error) 
 	if raw, ok := s.apiKey(r, &route); ok {
 		return s.byToken(r, p, ep, raw, MethodAPIKey, "")
 	}
-	galaxy := routeAnswer{ask: ep.TokenSchemeRoute, r: r}
-	if secret, method, user, present := credentialHeader(r, &galaxy); present {
+	scheme := schemeAnswer{ask: ep.SchemeRoute, r: r}
+	if secret, method, user, present := credentialHeader(r, &scheme); present {
 		secret = fromHubSpelling(r, ep, secret)
 		// A rule that opens something reads the escaped path too: /v2%2Fx is no registry route.
 		if method == MethodBearer && registrytoken.Is(secret) && isRegistryPath(p) && isRegistryPath(raw) {
@@ -407,25 +407,48 @@ func endedSessionAnswer(r *http.Request, p string) []errs.Option {
 	return []errs.Option{errs.WithCookies(session.ClearingCookies()...), errs.WithHeader("Cache-Control", "no-store")}
 }
 
+// schemeAnswer asks [EndpointRules.SchemeRoute] at most once per request, and only for a header whose form a declared scheme reads:
+// the scheme Token or no scheme at all. A request with Bearer, Basic or no header, which is nearly every request, costs no route match.
+type schemeAnswer struct {
+	ask   func(*http.Request) Scheme
+	r     *http.Request
+	asked bool
+	got   Scheme
+}
+
+func (q *schemeAnswer) is(s Scheme) bool {
+	if !q.asked {
+		q.asked = true
+		if q.ask != nil {
+			q.got = q.ask(q.r)
+		}
+	}
+	return q.got == s
+}
+
 // credentialHeader extracts the token of an Authorization header. present is
 // true when the header carries any value, so that a header the stage cannot read
 // is a rejection and not a fall-through to anonymous. user is the Basic username.
-// The scheme "Token" of the Galaxy clients is a quader token on a route that declares
-// it (galaxy asks [EndpointRules.TokenSchemeRoute], at most once and only when the
-// header has that scheme); on every other route it is "not a quader token" (R-ANS-006,
-// Q-ANS-4).
-func credentialHeader(r *http.Request, galaxy *routeAnswer) (raw string, method Method, user string, present bool) {
+// The scheme "Token" of the Galaxy clients, and a value without a scheme as Cargo
+// sends it, are a quader token on a route that declares that form (route asks
+// [EndpointRules.SchemeRoute], at most once and only for a header of either form);
+// on every other route they are "not a quader token" (R-AUTH-001, Q-ANS-4, Q-CARGO-5).
+// A value without a scheme is the token as it stands, so its syntax step comes
+// before any lookup as for every token (Q-AUTH-693).
+func credentialHeader(r *http.Request, route *schemeAnswer) (raw string, method Method, user string, present bool) {
 	h := strings.TrimSpace(r.Header.Get("Authorization"))
 	if h == "" {
 		return "", MethodNone, "", false
 	}
-	scheme, rest, _ := strings.Cut(h, " ")
+	scheme, rest, spaced := strings.Cut(h, " ")
 	rest = strings.TrimSpace(rest)
 	switch {
 	case strings.EqualFold(scheme, "Bearer"):
 		return rest, MethodBearer, "", true
-	case strings.EqualFold(scheme, "Token") && galaxy.is():
+	case strings.EqualFold(scheme, "Token") && route.is(SchemeToken):
 		return rest, MethodGalaxyToken, "", true
+	case !spaced && !strings.EqualFold(scheme, "Basic") && route.is(SchemeBare):
+		return h, MethodCargoToken, "", true
 	case strings.EqualFold(scheme, "Basic"):
 		dec, err := base64.StdEncoding.DecodeString(rest)
 		if err != nil {
@@ -888,7 +911,7 @@ const methodUnreadable Method = "unreadable"
 // Bearer or Basic with any user name; a header the stage cannot read is a credential that will be rejected. Without the
 // header it is none.
 func PresentedFrom(r *http.Request) Presented {
-	raw, method, user, present := credentialHeader(r, &routeAnswer{})
+	raw, method, user, present := credentialHeader(r, &schemeAnswer{})
 	if !present {
 		return Presented{}
 	}
@@ -941,7 +964,7 @@ func (c Presented) SecretSHA256() [32]byte {
 // request to the token cache of R-AUTH-023 (formats/huggingface.md R-HF-029), as SecretSHA256 is a registry token's. false when the
 // header carries no Quader token. It decides nothing: a Xet token whose binding disagrees with the token it names is refused at its use.
 func PresentedTokenSHA256(r *http.Request) ([32]byte, bool) {
-	raw, method, _, present := credentialHeader(r, &routeAnswer{})
+	raw, method, _, present := credentialHeader(r, &schemeAnswer{})
 	if !present || (method != MethodBearer && method != MethodBasic) {
 		return [32]byte{}, false
 	}

@@ -83,8 +83,8 @@ type Dispatcher struct {
 	// keyed holds the IDs of the formats with a route that declares the API-key
 	// header ([Dispatcher.APIKeyRoute]).
 	keyed map[string]bool
-	// tokened holds the IDs of the formats with a route that declares the Token scheme ([Dispatcher.TokenSchemeRoute]).
-	tokened map[string]bool
+	// schemed holds the IDs of the formats with a route that declares an authorization scheme ([Dispatcher.AuthSchemeRoute]).
+	schemed map[string]bool
 	// hubbed holds the IDs of the formats with a route that declares the Hub spelling of a token ([Dispatcher.HubTokenSpellingRoute]).
 	hubbed map[string]bool
 	// bound maps each bound path a format declares to that format ([Dispatcher.BoundPaths], bound.go).
@@ -126,7 +126,7 @@ func New(o Options) (*Dispatcher, error) {
 		o.Formats = formats.List
 	}
 	d := &Dispatcher{
-		o: o, formats: map[string]formats.Format{}, keyed: map[string]bool{}, tokened: map[string]bool{}, hubbed: map[string]bool{},
+		o: o, formats: map[string]formats.Format{}, keyed: map[string]bool{}, schemed: map[string]bool{}, hubbed: map[string]bool{},
 		bound: map[string]formats.Format{}, granted: map[string]bool{}, xetted: map[string]bool{}, uploadGranted: map[string]bool{},
 		registries: map[string]formats.Format{}, files: map[string]formats.Format{}, matrixed: map[string]bool{},
 	}
@@ -153,7 +153,7 @@ func New(o Options) (*Dispatcher, error) {
 		id := string(f.Descriptor().ID)
 		d.formats[id] = challenged{f}
 		d.keyed[id] = slices.ContainsFunc(routes, func(r formats.Route) bool { return r.APIKey })
-		d.tokened[id] = slices.ContainsFunc(routes, func(r formats.Route) bool { return r.TokenScheme })
+		d.schemed[id] = slices.ContainsFunc(routes, func(r formats.Route) bool { return r.AuthScheme != formats.AuthSchemeNone })
 		d.hubbed[id] = slices.ContainsFunc(routes, func(r formats.Route) bool { return r.HubTokenSpelling })
 		d.granted[id] = slices.ContainsFunc(routes, func(r formats.Route) bool { return r.DownloadGrant })
 		d.xetted[id] = slices.ContainsFunc(routes, func(r formats.Route) bool { return r.XetToken })
@@ -178,13 +178,15 @@ func (d *Dispatcher) APIKeyRoute(r *http.Request) bool {
 	return route != nil && route.APIKey
 }
 
-// TokenSchemeRoute reports whether the request reaches a route that declares [formats.Route.TokenScheme] (Q-ANS-4, ADR-191): the
-// route of a format whose clients send a configured token as "Authorization: Token <token>". The authentication stage asks it to know
-// where that scheme is a credential (R-ANS-006), with the same match as [Dispatcher.APIKeyRoute], so the stage and the dispatcher agree
-// on the route. A format without such a route costs a map lookup.
-func (d *Dispatcher) TokenSchemeRoute(r *http.Request) bool {
-	route := d.matchedRoute(r, d.tokened)
-	return route != nil && route.TokenScheme
+// AuthSchemeRoute is the authorization scheme the route the request reaches declares ([formats.Route.AuthScheme], ADR-693), none for
+// a request that reaches no such route: the Galaxy clients' "Token <token>" (R-ANS-006) or Cargo's token without a scheme (R-CARGO-009).
+// The authentication stage asks it to know where that form is a credential (R-AUTH-001), with the same match as
+// [Dispatcher.APIKeyRoute], so the stage and the dispatcher agree on the route. A format without such a route costs a map lookup.
+func (d *Dispatcher) AuthSchemeRoute(r *http.Request) formats.AuthScheme {
+	if route := d.matchedRoute(r, d.schemed); route != nil {
+		return route.AuthScheme
+	}
+	return formats.AuthSchemeNone
 }
 
 // HubTokenSpellingRoute reports whether the request reaches a route that declares [formats.Route.HubTokenSpelling] (ADR-368): a route of

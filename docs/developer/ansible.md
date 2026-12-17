@@ -26,8 +26,9 @@ and no route answers it today. [What is built and what is not](#what-is-built-an
   serve it. The table grows with the classes registered by `class_*.go` files (a route none of whose classes is registered is left out), and
   a route that several classes serve is one route whose handler decides by class: `Match` does not know the class (Q-DEB-45). A handler is
   registered by class and route name ([handlers.go](../../internal/formats/ansible/handlers.go)); one that no file registered answers 501.
-- **Every route declares `TokenScheme`.** `ansible-galaxy` sends a configured token as `Authorization: Token <token>`; the stage reads that
-  scheme only on a route that declares it, from the dispatcher's own match, and nowhere else (ADR-191, Q-ANS-4).
+- **Every route declares the scheme `Token`** (`AuthScheme: formats.AuthSchemeToken`). `ansible-galaxy` sends a configured token as
+  `Authorization: Token <token>`; the stage reads that scheme only on a route that declares it, from the dispatcher's own match, and nowhere
+  else (ADR-693, Q-ANS-4).
 - **A version is stored and served as written; it is compared by semantic-version precedence with build metadata ignored.** The data port
   orders a list by `sort_key`, a byte string whose memcmp order is the precedence ([version](../../internal/formats/ansible/version/version.go)).
 - **The documents are rendered from one neutral form** ([galaxydoc](../../internal/formats/ansible/galaxydoc/galaxydoc.go)): a database row, a
@@ -66,7 +67,7 @@ internal/formatdata/ansible/   # the data port: port.go, tables.go, jobs.go, loc
 internal/app/wire_ansible.go   # the blob reads, the reindex handler, the management store
 test/integration/ansiblelocal/ # the local class over HTTP on the stack
 internal/auth/                 # stage.go, auth.go: the scheme Token (galaxy_token_test.go)
-internal/api/dispatch/         # TokenSchemeRoute beside APIKeyRoute
+internal/api/dispatch/         # AuthSchemeRoute beside APIKeyRoute
 internal/api/v1/ansible_*.go   # the management operations (tasks, tombstones, signatures, the documentation)
 internal/config/ansible.go     # the ansible: section
 ```
@@ -146,11 +147,12 @@ are in [codes.go](../../internal/errs/codes.go) (`CodeAnsible…`), the table th
 
 ## The scheme Token
 
-`formats.Route.TokenScheme` marks a route that takes `Authorization: Token <quader token>`; `auth.EndpointRules.TokenSchemeRoute` reports
-whether the request reaches one, answered by `Dispatcher.TokenSchemeRoute` (the same match as `APIKeyRoute`, [dispatcher.go](../../internal/api/dispatch/dispatcher.go));
+`formats.Route.AuthScheme` set to `formats.AuthSchemeToken` marks a route that takes `Authorization: Token <quader token>`;
+`auth.EndpointRules.SchemeRoute` names the scheme of the route a request reaches, answered by `Dispatcher.AuthSchemeRoute` (the same match as
+`APIKeyRoute`, [dispatcher.go](../../internal/api/dispatch/dispatcher.go));
 `credentialHeader` in [stage.go](../../internal/auth/stage.go) returns the secret with `MethodGalaxyToken` (`galaxy_token`, the label of
 the request log, of `quader_auth_attempts_total` and of the audit event) only then. The stage asks the route at most once and only for a
-header with that scheme. Everywhere else the header is "not a Quader token" and is rejected without a lookup. The tests are in
+header with that scheme or none (Cargo's bare token, Q-AUTH-693). Everywhere else the header is "not a Quader token" and is rejected without a lookup. The tests are in
 [galaxy_token_test.go](../../internal/auth/galaxy_token_test.go).
 
 ## The schema and the data port
@@ -209,7 +211,7 @@ The remote adapter implements `FillCommitter` (the commit of a cached archive) a
 |---|---|---|
 | Unit | the leaf packages | semver precedence against a reference and fuzz; the archive reader against crafted archives and fuzz (`collectiontest` builds them); the documents against golden files (`go test ./internal/formats/ansible/galaxydoc -update` rewrites them) |
 | Format | `internal/formats/ansible` | the descriptor, the route table, the matchers, `Classify`, the error shapes, the settings, the real handlers and hooks over the twin (`publish_test.go`, `copy_test.go`), the serve check, the conformance kit with a publish seed |
-| Stage | `internal/auth`, `internal/api/dispatch` | the scheme with and without the declaration, the metric label, the cookie; the dispatcher's answer to the stage ([tokenscheme_test.go](../../internal/api/dispatch/tokenscheme_test.go)) |
+| Stage | `internal/auth`, `internal/api/dispatch` | the scheme with and without the declaration, the metric label, the cookie; the dispatcher's answer to the stage ([authscheme_test.go](../../internal/api/dispatch/authscheme_test.go)) |
 | Integration | [test/integration/ansiblelocal](../../test/integration/ansiblelocal) | what only PostgreSQL and the stack show: the task list and the failed-task event, tombstones and their replay, credentials, `TestR_AUTHZ_007_AnsibleActionMap`, ownership, the reindex and the sweep, a copy with its signature and documentation (`copy_test.go`), the package screens, two replicas without Valkey |
 
 ## How to add a Galaxy field to the documents

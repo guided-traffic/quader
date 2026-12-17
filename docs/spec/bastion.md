@@ -1342,8 +1342,12 @@ without sessions:
   (R-BAS-003). On `/api/huggingface/…` a token in the Hub's spelling `hf_qdr<type><rest>` is the token it spells, with that token's
   answers, and the header is forwarded unchanged; everywhere else that spelling fails the syntax step
   ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-022, ADR-368; unit
-  `TestR_BAS_019_ATokenInTheHubsSpellingIsReadOnTheRoutesThatDeclareIt`). The credential key of every answer is the SHA-256 of
-  the token string; the Bastion keeps no token in memory beyond the request, on disk or in Valkey.
+  `TestR_BAS_019_ATokenInTheHubsSpellingIsReadOnTheRoutesThatDeclareIt`). On `/api/<format>/…` the Galaxy clients' `Token <token>`
+  is read and the main installation decides it ([Q-BAS-203](#q-bas-203--the-galaxy-clients-scheme-token-is-a-credential-of-the-protocol-family-keyed-apart));
+  on `/api/cargo/…` alone a token without a scheme, as Cargo sends it, is read, and everywhere else it is refused without a request
+  ([formats/cargo.md](formats/cargo.md) R-CARGO-009, [Q-BAS-589](#q-bas-589--a-token-without-a-scheme-is-read-on-cargos-paths-alone-keyed-apart)).
+  Both forms are forwarded unchanged and keyed apart from the same token under another scheme. The credential key of every answer is
+  the SHA-256 of the token string; the Bastion keeps no token in memory beyond the request, on disk or in Valkey.
 - **Before any request to the main installation:** a token that fails R-AUTH-022's syntax and checksum answers `401
   invalid_token` with the challenge of R-AUTH-002 for the path family and counts as a failed authentication (R-BAS-036). The
   types `pat`, `sat` and `cit` are accepted; below `/v2/` also the registry token `rgt` by its own syntax, which has no checksum
@@ -18876,6 +18880,26 @@ local profile's Bastion: the 17,756,393 bytes of `pytorch_model.bin` were fetche
 nothing of it, and a Bastion keeps nothing either. **Applied in the spec:** R-BAS-021, [repositories-and-proxy.md](repositories-and-proxy.md)
 R-REPO-041, [formats/huggingface.md](formats/huggingface.md) R-HF-006. Code: `streamedETag` of [artifact.go](../../internal/proxy/artifact.go);
 unit `TestR_REPO_041_TheStreamedFirstAnswerCarriesTheContentAddressItsVerificationBinds`.
+
+### Q-BAS-589 · A token without a scheme is read on Cargo's paths alone, keyed apart
+
+Status: **Decided by the development agent** on 2026-12-17 (CARGO-1) — selected from the options below; it stands until the owner
+objects. Built: `authorization`, `parseCredential` and `bareTokenFormat` of [credential.go](../../internal/bastion/engine/credential.go).
+
+Context: Cargo sends `Authorization: <token>` without a scheme, which the main installation reads on every route of the format `cargo`
+only ([formats/cargo.md](formats/cargo.md) R-CARGO-009, [identity-and-authentication.md](identity-and-authentication.md) Q-AUTH-693).
+The Bastion refused every value without a scheme as unreadable.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The Bastion names the format `cargo` and reads such a value on `/api/cargo/…` alone, checks it as any token, keys its answers by the SHA-256 of `Bare <token>` and forwards the header unchanged; a unit test holds the name to the routes that declare `formats.AuthSchemeBare` (chosen) | Where the main installation would refuse the value without a lookup, the Bastion refuses it without a request, as for the Hub's spelling (ADR-368) | A second format with the bare token needs the Bastion's constant changed; the test names it |
+| (b) Read it on every `/api/<format>/…` and let the main installation decide, as for `Token` (Q-BAS-203) | No format's name at the Bastion | Every junk value without a scheme on another format's path costs the main installation a request before its `401` is kept |
+| (c) The formats that declare it in the handshake's format table | A fact per format | A new member of the interface, which raises its version, for one format |
+
+**Choice:** (a). The answers of a bare token are not shared with the same token's under `Bearer` or `Token`, so a main installation's
+answer to one form is never another form's. A bare token on any other path, below `/files/` and below `/v2/` is `401 invalid_token`
+without a request and counts as a failed authentication (R-BAS-036). **Applied in the spec:** R-BAS-019. Test:
+`TestR_BAS_019_ABareTokenIsReadOnCargosPathsOnly` ([baretoken_test.go](../../internal/bastion/engine/baretoken_test.go), unit).
 
 ## What this does not cover
 

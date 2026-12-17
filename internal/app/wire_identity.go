@@ -19,6 +19,7 @@ import (
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/jobs"
@@ -307,7 +308,7 @@ func (a *App) credentialRules(rt *endpointRuntime) auth.EndpointRules {
 	// A route of a family this process does not serve is not always open: it is decided like an unknown path (Q-ARCH-302).
 	rules.Served = func(r *http.Request) bool { return rt.ep.ServesRequest(r.URL.Path) }
 	rules.APIKeyRoute = a.apiKeyRoute()
-	rules.TokenSchemeRoute = a.tokenSchemeRoute()
+	rules.SchemeRoute = a.schemeRoute()
 	rules.HubTokenSpellingRoute = a.hubTokenSpellingRoute()
 	rules.DownloadGrantRoute = a.downloadGrantRoute()
 	rules.XetTokenRoute = a.xetTokenRoute()
@@ -414,14 +415,23 @@ func (a *App) apiKeyRoute() func(*http.Request) bool {
 	return disp.APIKeyRoute
 }
 
-// tokenSchemeRoute tells the stage which requests reach a format route that declares the scheme "Token" (R-ANS-006, Q-ANS-4): the
-// dispatcher's own match, as for the API-key header.
-func (a *App) tokenSchemeRoute() func(*http.Request) bool {
+// schemeRoute tells the stage which authorization scheme the format route a request reaches declares (R-AUTH-001, ADR-693): the
+// dispatcher's own match, as for the API-key header. The stage links no format code, so the scheme is mapped here; a value it does not
+// name is none, which fails closed.
+func (a *App) schemeRoute() func(*http.Request) auth.Scheme {
 	disp := part[formatHostArea](a.parts).disp
 	if disp == nil {
 		return nil
 	}
-	return disp.TokenSchemeRoute
+	return func(r *http.Request) auth.Scheme {
+		switch disp.AuthSchemeRoute(r) {
+		case formats.AuthSchemeToken:
+			return auth.SchemeToken
+		case formats.AuthSchemeBare:
+			return auth.SchemeBare
+		}
+		return auth.SchemeNone
+	}
 }
 
 // hubTokenSpellingRoute tells the stage which requests reach a format route that reads a token in the Hugging Face Hub's spelling

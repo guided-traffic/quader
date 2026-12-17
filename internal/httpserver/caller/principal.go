@@ -66,6 +66,9 @@ const (
 	// MethodGalaxyToken is "Authorization: Token <token>", the scheme of the Ansible Galaxy clients, read only on a route that
 	// declares it (R-ANS-006, Q-ANS-4). The request log, the metrics and the audit name it galaxy_token.
 	MethodGalaxyToken AuthMethod = "galaxy_token"
+	// MethodCargoToken is "Authorization: <token>" without a scheme, the stored token Cargo sends verbatim, read only on a route
+	// that declares it (formats/cargo.md R-CARGO-009, Q-CARGO-5). The request log, the metrics and the audit name it cargo_token.
+	MethodCargoToken AuthMethod = "cargo_token"
 	// MethodBearer is "Authorization: Bearer <token>".
 	MethodBearer AuthMethod = "bearer"
 	// MethodBasic is "Authorization: Basic base64(<any>:<token>)".

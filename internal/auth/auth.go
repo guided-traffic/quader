@@ -16,8 +16,8 @@ import (
 // values match caller.AuthMethod. The stage evaluates only the first source
 // present, in this order: [MethodAPIKey] (on the routes of
 // [EndpointRules.APIKeyRoute] only), then the Authorization header
-// ([MethodBearer], [MethodBasic], or [MethodGalaxyToken] on the routes of
-// [EndpointRules.TokenSchemeRoute] only), then a download grant in the query
+// ([MethodBearer], [MethodBasic], or [MethodGalaxyToken] and [MethodCargoToken] on the routes
+// [EndpointRules.SchemeRoute] names only), then a download grant in the query
 // ([MethodGrant]), then [MethodSession], then none.
 type Method string
 
@@ -30,9 +30,13 @@ const (
 	// token with, read only on a route that declares it (R-ANS-006, Q-ANS-4). It is the label of the request log and of
 	// quader_auth_attempts_total as well as the audit method.
 	MethodGalaxyToken Method = "galaxy_token"
-	MethodBearer      Method = "bearer"
-	MethodBasic       Method = "basic"
-	MethodSession     Method = "session"
+	// MethodCargoToken is a quader token in "Authorization: <token>" without a scheme, the stored token Cargo sends verbatim, read
+	// only on a route that declares it (formats/cargo.md R-CARGO-009, Q-CARGO-5). It is the label of the request log and of
+	// quader_auth_attempts_total as well as the audit method.
+	MethodCargoToken Method = "cargo_token"
+	MethodBearer     Method = "bearer"
+	MethodBasic      Method = "basic"
+	MethodSession    Method = "session"
 	// MethodClientCertificate is a client certificate: of a link between Quader's pods, the one credential of the scan listener's
 	// database routes, which admit the malware scanner by its name (malware-scanning.md R-MAL-006, Q-MAL-27); and of a request on an
 	// endpoint with auth.client_certificates, the certificate subject (R-EP-010 item 5, formats/clamav.md R-CLAMAV-010).
@@ -48,6 +52,20 @@ const (
 	// registry's token service presents it ([PresentedFrom]) and nothing else reads it, so on every other route a value of its form has
 	// no scheme the stage reads and is rejected (R-AUTH-049).
 	MethodOllamaKey Method = "ollama_key"
+)
+
+// Scheme is a form of the Authorization header besides Bearer and Basic that a route reads as a Quader token
+// ([EndpointRules.SchemeRoute]): the composition root maps formats.AuthScheme to it, since the stage links no format code.
+type Scheme uint8
+
+// The schemes a route declares.
+const (
+	// SchemeNone is a route that reads Bearer and Basic only, and every request outside the package protocols.
+	SchemeNone Scheme = iota
+	// SchemeToken is "Authorization: Token <token>" of the Galaxy clients (R-ANS-006).
+	SchemeToken
+	// SchemeBare is "Authorization: <token>" without a scheme, as Cargo sends it (R-CARGO-009).
+	SchemeBare
 )
 
 // HeaderAPIKey is the NuGet API-key header (R-AUTH-001 item 1, R-AUTH-033). The
@@ -160,12 +178,14 @@ type EndpointRules struct {
 	// on it (Q-AUTH-186). The stage asks it only when a credential depends on the
 	// answer. Nil: no route is.
 	APIKeyRoute func(*http.Request) bool
-	// TokenSchemeRoute reports whether the request matches a package-protocol route that declares the scheme "Token"
-	// (formats.Route.TokenScheme: every route of the Ansible Galaxy format, R-ANS-006). Only there is "Authorization: Token
-	// <quader token>" a credential, with the checks of a Bearer token and the method [MethodGalaxyToken]; on every other route
-	// that header is not a quader token and is rejected without a lookup. The composition root hands the dispatcher's own match,
-	// as for APIKeyRoute, and the stage asks it only for a request whose header has that scheme. Nil: no route is.
-	TokenSchemeRoute func(*http.Request) bool
+	// SchemeRoute is the authorization scheme the package-protocol route the request matches declares (formats.Route.AuthScheme,
+	// ADR-693): [SchemeToken] on every route of the Ansible Galaxy format (R-ANS-006), [SchemeBare] on every route of the Cargo
+	// format (R-CARGO-009), [SchemeNone] elsewhere. Only on such a route is "Authorization: Token <quader token>", or the token
+	// without a scheme, a credential, with the checks of a Bearer token and the method [MethodGalaxyToken] or [MethodCargoToken];
+	// on every other route that header is not a quader token and is rejected without a lookup. The composition root hands the
+	// dispatcher's own match, as for APIKeyRoute, and the stage asks it only for a request whose header has the scheme Token or
+	// none. Nil: no route is.
+	SchemeRoute func(*http.Request) Scheme
 	// HubTokenSpellingRoute reports whether the request matches a package-protocol route that declares the Hub spelling of a token
 	// (formats.Route.HubTokenSpelling: every route of the Hugging Face format, R-HF-009, ADR-368). Only there is a Bearer token or a
 	// Basic password hf_qdr<type><rest> the Quader token qdr_<type>_<rest> (R-AUTH-022); on every other route it is no Quader token

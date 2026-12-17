@@ -105,12 +105,17 @@ The stage MUST select the credential in this order and MUST evaluate only the fi
    (R-AUTH-023, R-EP-010). On a route that declares `Route.XetToken` (the Hugging Face CAS routes,
    [formats/huggingface.md](formats/huggingface.md) R-HF-029) such a `Bearer` value is accepted only as a
    registry token of the kind Xet, verified the same way; below `/v2/` a Xet token is refused. Everywhere
-   else, and as a Basic password, `qdr_rgt_` is no Quader token and is rejected without a lookup. On a route that declares the scheme (`Route.TokenScheme`, every route of
-   the Ansible Galaxy format, [architecture.md](architecture.md) R-ARCH-008,
-   [formats/ansible.md](formats/ansible.md) R-ANS-006, Q-ANS-4) `Token <token>` is a Quader token too, with
-   the checks of a `Bearer` token and the method `galaxy_token`; the stage learns the route from the
-   dispatcher's own match, as for the API key, and everywhere else the scheme `Token` is no Quader token and
-   is rejected without a lookup. On a route that declares the Hub spelling (`Route.HubTokenSpelling`, every
+   else, and as a Basic password, `qdr_rgt_` is no Quader token and is rejected without a lookup. A route may declare one more form (`Route.AuthScheme`, [architecture.md](architecture.md) R-ARCH-008,
+   [ADR-693](../decisions.md#adr-693--a-route-names-the-authorization-scheme-it-reads-and-the-format-contract-rises-to-27)), read
+   there with the checks of a `Bearer` token and learned from the dispatcher's own match, as for the API key; everywhere else that
+   form is no Quader token and is rejected without a lookup:
+
+   | Form | Declared by | Method |
+   |---|---|---|
+   | `Token <token>` | every route of Ansible Galaxy ([formats/ansible.md](formats/ansible.md) R-ANS-006, Q-ANS-4) | `galaxy_token` |
+   | `<token>` without a scheme, the whole value | every route of Cargo ([formats/cargo.md](formats/cargo.md) R-CARGO-009, Q-CARGO-5) | `cargo_token` |
+
+   A value without a scheme passes the syntax step before any lookup, as every token does ([Q-AUTH-693](#q-auth-693--a-value-without-a-scheme-is-the-token-only-where-the-route-declares-it-and-its-syntax-comes-first)). On a route that declares the Hub spelling (`Route.HubTokenSpelling`, every
    route of the Hugging Face format, [formats/huggingface.md](formats/huggingface.md) R-HF-009) a `Bearer`
    token or Basic password `hf_qdr<type><rest>` is the Quader token it spells (R-AUTH-022, ADR-368), learned
    from the dispatcher's own match; everywhere else it is no Quader token and is rejected without a lookup.
@@ -3301,6 +3306,7 @@ endpoint routes themselves belong to the format pages.
 | NuGet push, delete, relist | `dotnet nuget push … --api-key <token>` or `nuget setapikey <user>:<token>` | `X-NuGet-ApiKey` ([publish resource](https://learn.microsoft.com/en-us/nuget/api/package-publish-resource)) | yes; rules below |
 | ansible-galaxy | `token=` in `ansible.cfg`, `ANSIBLE_GALAXY_SERVER_<NAME>_TOKEN` or `--token` ([formats/ansible.md](formats/ansible.md) R-ANS-006) | `Authorization: Token <token>`, on the routes that declare the scheme only; method `galaxy_token` | yes |
 | ansible-galaxy | `username=` and `password=`, or `~/.netrc` for a role archive | Basic | yes; the username is ignored |
+| Cargo | `cargo login --registry <name>` (the token on standard input) or `CARGO_REGISTRIES_<NAME>_TOKEN`, with `credential-provider = "cargo:token"` ([formats/cargo.md](formats/cargo.md) R-CARGO-009, R-CARGO-022) | `Authorization: <token>` without a scheme, on the routes that declare it only; method `cargo_token`. A stored `Bearer <token>` is sent as Bearer | yes |
 | Generic (curl, CI scripts, other formats) | — | Bearer or Basic | yes |
 | Browser UI | — | `__Host-qdr_session` cookie | `/api/v1` all methods; `/files` `GET` and `HEAD`, and `PUT` and `DELETE` with CSRF (R-AUTH-012); package-protocol endpoints `GET` and `HEAD` only |
 
@@ -8152,6 +8158,38 @@ flowchart LR
 **Choice:** (a). The warning decides nothing: the token still goes only to a poll the binding admits. The refused polls stay on the page.
 Since 2026-12-16 the page names a pair of families in a note, by the owner's answer to H-2760 ([api-and-ui.md](api-and-ui.md) Q-UI-2188).
 **Applied in the spec:** R-AUTH-034, [api-and-ui.md](api-and-ui.md) R-UI-004.
+
+### Q-AUTH-693 · A value without a scheme is the token only where the route declares it, and its syntax comes first
+
+Status: **Decided by the development agent** on 2026-12-17 (CARGO-1) — selected from the options below; it stands until the owner
+objects. Built: `credentialHeader` and `schemeAnswer` of [stage.go](../../internal/auth/stage.go).
+
+Context: Cargo sends its stored token verbatim, `Authorization: <token>` ([formats/cargo.md](formats/cargo.md) Q-CARGO-5). Until now
+a header without a scheme was no Quader token anywhere (`unsupported_scheme`), and the stage asked the dispatcher's match only for the
+scheme `Token`.
+
+```mermaid
+flowchart LR
+  H["Authorization value"] --> S{"its scheme"}
+  S -- "Bearer, Basic" --> T["token checks"]
+  S -- "Token, or none (no space)" --> R{"route declares<br/>that form?"}
+  S -- "another" --> U
+  R -- "yes: galaxy_token, cargo_token" --> T
+  R -- "no" --> U["401 unsupported_scheme,<br/>no lookup"]
+  T --> C{"syntax and checksum"} -- "fail" --> M["401 malformed,<br/>no lookup, counted"]
+  C -- "pass" --> L["lookup, type, binding, scope"]
+```
+
+| Option | For | Against |
+|---|---|---|
+| (a) A value with no space is the bare form; the stage asks the route once, for that form or `Token` only; on a declaring route it is the token as presented, through the syntax step, then the lookup; elsewhere `unsupported_scheme` (chosen) | A damaged token on a Cargo route is `malformed` and counted by the throttle (R-AUTH-038), as a damaged `Bearer` token is; Bearer, Basic and no header cost no route match | Every header without a space asks the dispatcher's match once |
+| (b) The syntax step first, the route asked only for a well-formed value | No route match for junk | A damaged token on a Cargo route is `unsupported_scheme` and never counted, unlike the same token as `Bearer` |
+| (c) A well-formed value without a scheme is a token on every route | No route match at all | Widens R-AUTH-001 for every endpoint, the management API included, for one client family |
+
+**Choice:** (a). A token sent bare to any other route is `401 invalid_token` with the route's challenge, counted in
+`quader_auth_attempts_total` as `unsupported_scheme`, never looked up and never counted by the throttle, as the scheme `Token` there.
+**Applied in the spec:** R-AUTH-001, R-AUTH-033. Tests: `TestR_CARGO_009_ABareTokenIsAQuaderTokenOnlyOnARouteThatDeclaresIt`,
+`TestR_CARGO_009_TheRouteIsAskedOnlyForAHeaderWithoutAScheme` ([cargo_token_test.go](../../internal/auth/cargo_token_test.go)).
 
 ## What this does not cover
 

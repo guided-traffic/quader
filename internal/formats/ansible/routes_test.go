@@ -46,7 +46,7 @@ func TestR_ANS_003_TheRouteTable(t *testing.T) {
 		if r.Name != w.name || r.Method != w.method || r.Kind != w.kind || !reflect.DeepEqual(r.Classes, w.classes) {
 			t.Errorf("route %d = %s %s %v %v, want %+v", i, r.Name, r.Method, r.Kind, r.Classes, w)
 		}
-		if !r.TokenScheme {
+		if r.AuthScheme != formats.AuthSchemeToken {
 			t.Errorf("route %s does not declare the Token scheme", r.Name)
 		}
 		if r.APIKey {

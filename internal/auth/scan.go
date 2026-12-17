@@ -57,7 +57,7 @@ func scanRouteOf(p, raw string) scanRoute {
 // a refused one still counts in quader_auth_attempts_total.
 func (s *Stage) byScanToken(r *http.Request, ep EndpointRules) (Result, error) {
 	route := scanRouteOf(r.URL.Path, r.URL.EscapedPath())
-	secret, method, _, present := credentialHeader(r, &routeAnswer{})
+	secret, method, _, present := credentialHeader(r, &schemeAnswer{})
 	if route == scanRouteDatabase {
 		return s.byMalwareScannerCertificate(r, ep, method, present)
 	}

@@ -67,6 +67,26 @@ func (k RouteKind) String() string {
 // Valid reports whether k is one of the kinds above.
 func (k RouteKind) Valid() bool { return k >= Download && k <= Volatile }
 
+// AuthScheme is a form of the Authorization header that a route reads as a Quader token besides Bearer and Basic
+// ([Route.AuthScheme], ADR-693): a form only one client family sends, so it is a credential only on that family's routes.
+type AuthScheme string
+
+const (
+	// AuthSchemeNone is a route that reads Bearer and Basic only.
+	AuthSchemeNone AuthScheme = ""
+	// AuthSchemeToken is "Authorization: Token <quader token>", the scheme the Galaxy clients send a configured token with
+	// (formats/ansible.md R-ANS-006, Q-ANS-4); the method is galaxy_token.
+	AuthSchemeToken AuthScheme = "token"
+	// AuthSchemeBare is "Authorization: <quader token>" without a scheme, the stored token Cargo sends verbatim
+	// (formats/cargo.md R-CARGO-009, Q-CARGO-5); the method is cargo_token.
+	AuthSchemeBare AuthScheme = "bare"
+)
+
+// Valid reports whether s is one of the schemes above.
+func (s AuthScheme) Valid() bool {
+	return s == AuthSchemeNone || s == AuthSchemeToken || s == AuthSchemeBare
+}
+
 // ServesContent reports whether the response of a route of this kind carries
 // package content or package metadata of a stored package, with the content
 // headers of R-ARCH-007 including Content-Disposition. [RouteKind.WrapsContent]
@@ -130,10 +150,11 @@ type Route struct {
 	// it learns the route from the dispatcher's match. The field does not name the
 	// header; auth.clients.nuget_api_key_header switches its examination off.
 	APIKey bool
-	// TokenScheme marks a route that accepts "Authorization: Token <quader token>", the scheme the Galaxy clients send a configured
-	// token with (Ansible Galaxy, R-ANS-006). The authentication stage reads that scheme only on such a route, from the
-	// dispatcher's own match like APIKey, and treats the header as "not a quader token" everywhere else (Q-ANS-4, ADR-191).
-	TokenScheme bool
+	// AuthScheme names the one form of the Authorization header besides Bearer and Basic that the route reads as a Quader token:
+	// [AuthSchemeToken] for the Galaxy clients, [AuthSchemeBare] for Cargo; empty for none (identity-and-authentication.md R-AUTH-001,
+	// ADR-693). The authentication stage reads that form only on such a route, from the dispatcher's own match like APIKey, and
+	// treats it as "not a quader token" everywhere else.
+	AuthScheme AuthScheme
 	// HubTokenSpelling marks a route that reads a Quader token in the Hugging Face Hub's spelling, hf_qdr<type><rest>, as the token
 	// it spells (identity-and-authentication.md R-AUTH-022, ADR-368): the one form llama.cpp sends (formats/huggingface.md R-HF-009).
 	// The authentication stage maps it back only on such a route, from the dispatcher's own match like APIKey; everywhere else it is no

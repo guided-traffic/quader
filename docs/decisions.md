@@ -14297,6 +14297,41 @@ custody's kind interface; the table already holds a `key_name` and allows a kind
 descriptors, not ports, and the panel must show before a port is composed). A field on `catalog.Facts` (the facts are what every
 replica's catalogue states; the rotation is the custody's business, not a fact of the catalogue).
 
+### ADR-693 · A route names the authorization scheme it reads, and the format contract rises to 27
+
+**Status:** Decided by the development agent on 2026-12-17 (package CARGO-1), building
+[Q-CARGO-5](spec/formats/cargo.md#q-cargo-5--a-bare-token-is-a-quader-token-on-cargos-routes). A removal: `ContractVersion` rises to 27.
+
+**Context.** Cargo sends its stored token verbatim, `Authorization: <token>` without a scheme. The authentication stage read `Bearer`,
+`Basic` and, on the routes that declared `Route.TokenScheme` (Ansible Galaxy, ADR-191), `Token <token>`; a header without a scheme was no
+Quader token anywhere. Q-ANS-4 foresaw that a second form would make the route's flag name the scheme.
+
+**Decision.**
+
+- `Route.TokenScheme bool` becomes `Route.AuthScheme AuthScheme` with `AuthSchemeNone`, `AuthSchemeToken` (Galaxy's routes) and
+  `AuthSchemeBare` (Cargo's); Register refuses another value
+  ([Q-ARCH-1336](spec/architecture.md#q-arch-1336--a-route-names-the-authorization-scheme-it-reads-in-one-field)).
+- `Dispatcher.AuthSchemeRoute` answers the scheme of the route a request reaches; `auth.EndpointRules.SchemeRoute` replaces
+  `TokenSchemeRoute`, and the composition root maps the value to `auth.Scheme`. The stage asks it at most once, for a header with the
+  scheme `Token` or without a scheme; a value without a scheme on a route that declares it is the token, through the syntax step before
+  any lookup, with the method `cargo_token`; everywhere else it is `unsupported_scheme` without a lookup
+  ([Q-AUTH-693](spec/identity-and-authentication.md#q-auth-693--a-value-without-a-scheme-is-the-token-only-where-the-route-declares-it-and-its-syntax-comes-first)).
+- The Bastion reads a value without a scheme on `/api/cargo/…` alone and keys its answers apart
+  ([Q-BAS-589](spec/bastion.md#q-bas-589--a-token-without-a-scheme-is-read-on-cargos-paths-alone-keyed-apart)); the Bastion interface
+  does not change.
+- `internal/formats/testdata/contract.txt` records the change.
+
+**Consequences.** Ansible's routes declare `AuthSchemeToken`; no other format changes. The format `cargo` declares `AuthSchemeBare` on
+its routes when it lands (CARGO-3); until then no route reads a bare token. `caller.MethodCargoToken` mints a download grant as the
+other token methods do.
+
+**Alternatives considered.** A second boolean beside `TokenScheme`, which keeps the contract at 26 but lets a route declare two forms.
+Reading a well-formed bare token on every route, which widens R-AUTH-001 for every endpoint for one client family.
+
+**Spec:** [architecture.md](spec/architecture.md) R-ARCH-008, R-ARCH-025;
+[identity-and-authentication.md](spec/identity-and-authentication.md) R-AUTH-001, R-AUTH-033; [bastion.md](spec/bastion.md) R-BAS-019;
+[formats/cargo.md](spec/formats/cargo.md) R-CARGO-009.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -14396,7 +14431,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ANS-1](spec/formats/ansible.md#q-ans-1--one-format-ansible-at-apiansible-on-the-page-formatsansiblemd-with-the-prefix-r-ans) | One format `ansible` at `/api/ansible/`, on the page `formats/ansible.md` with the prefix `R-ANS` | Decided by the development agent | (a) Format ID `ansible`, display name "Ansible Galaxy" | — |
 | [Q-ANS-2](spec/formats/ansible.md#q-ans-2--what-this-work-builds-and-what-stays) | What this work builds and what stays | Decided by the development agent | (a) The client surface of the catalog's P1 entries; no `DELETE`, namespaces, search, signing, exposure, Bastion | — |
 | [Q-ANS-3](spec/formats/ansible.md#q-ans-3--the-protocol-routes-are-below-the-repository-url-itself-the-root-answers-the-discovery-document) | The protocol routes are below the repository URL itself; the root answers the discovery document | Decided by the development agent | (a) The repository URL is the API root: `<repo URL>` answers `available_versions`, `v3/…` and `v1/…` are below it | — |
-| [Q-ANS-4](spec/formats/ansible.md#q-ans-4--the-authorization-scheme-token-is-accepted-on-the-routes-that-declare-it) | The authorization scheme `Token` is accepted on the routes that declare it | Decided by the development agent | (a) A route flag `Route.TokenScheme`, the stage reads `Authorization: Token <t>` as the token there | [ADR-191](#adr-191--the-format-contract-gains-the-route-flag-for-the-galaxy-token-scheme-and-the-hub-token-exchange-is-an-optional-interface-of-the-remote-adapter) |
+| [Q-ANS-4](spec/formats/ansible.md#q-ans-4--the-authorization-scheme-token-is-accepted-on-the-routes-that-declare-it) | The authorization scheme `Token` is accepted on the routes that declare it | Decided by the development agent | (a) A route flag `Route.TokenScheme`, the stage reads `Authorization: Token <t>` as the token there | [ADR-191](#adr-191--the-format-contract-gains-the-route-flag-for-the-galaxy-token-scheme-and-the-hub-token-exchange-is-an-optional-interface-of-the-remote-adapter), [ADR-693](#adr-693--a-route-names-the-authorization-scheme-it-reads-and-the-format-contract-rises-to-27) |
 | [Q-ANS-5](spec/formats/ansible.md#q-ans-5--collection-names-are-lower-case-versions-are-semantic-versions-the-archive-has-one-canonical-path) | Collection names are lower case, versions are semantic versions, the archive has one canonical path | Decided by the development agent | (a) `[a-z0-9_]+` parts, no leading `_`, at least one letter, at most 64 characters; fold upper case in requests, refuse it on publish; semver 2.0.0; path `collections/<ns>/<name>/<ns>-<name>-<version>.tar.gz` | — |
 | [Q-ANS-6](spec/formats/ansible.md#q-ans-6--roles-are-served-by-translation-from-a-remote-only-collections-are-the-stored-artifact) | Roles are served by translation from a remote only; collections are the stored artifact | Decided by the development agent | (a) Roles only through remote and virtual repositories, by translation of the `v1` role API and pull-through of the archive; no role publish, no Git roles | [ADR-191](#adr-191--the-format-contract-gains-the-route-flag-for-the-galaxy-token-scheme-and-the-hub-token-exchange-is-an-optional-interface-of-the-remote-adapter) |
 | [Q-ANS-7](spec/formats/ansible.md#q-ans-7--role-archives-are-pulled-from-the-hosts-of-the-roles-versions-and-cached-without-a-digest) | Role archives are pulled from the hosts of the role's versions and cached without a digest | Decided by the development agent | (a) The archive URL a versions document names is recorded in the URL map of that document's own role; hosts must be in `remote.extraHosts` (default the GitHub hosts); first fetch is stored | — |
@@ -14819,10 +14854,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-360 questions on [spec/architecture.md](spec/architecture.md).
+361 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 360 questions</summary>
+<summary>Q-ARCH: 361 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15186,15 +15221,16 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1321](spec/architecture.md#q-arch-1321--a-test-of-a-cluster-limiter-runs-on-valkey-and-the-harness-fails-one-that-proved-the-fallback) | A test of a cluster limiter runs on Valkey, and the harness fails one that proved the fallback | Decided by the development agent on 2026-12-16 | (a) The harness checks: a replica of a stack without Valkey reads its metrics when it stops and fails its test if it refused a request on its share, unless `StackOptions.LimiterFallback` says the test is about the fallback; a test on Valkey whose refusal a share makes too asserts the mode with `Stack.ExpectClusterLimiter` (`ExpectClusterLimits` for the download limits) | — |
 | [Q-ARCH-1327](spec/architecture.md#q-arch-1327--a-subtest-takes-its-own-view-of-every-helper-that-keeps-a-test-and-a-check-names-a-call-on-the-parents) | A subtest takes its own view of every helper that keeps a test, and a check names a call on the parent's | Decided by the development agent on 2026-12-16 | (a) Every helper type that keeps a test has a view per test, and a subtest takes it first (`st := st.For(t)`, `e := e.at(t)`); a source check names a call of a parent-bound helper inside a subtest | — |
 | [Q-ARCH-1329](spec/architecture.md#q-arch-1329--the-flush-of-the-tokens-last-uses-skips-a-row-another-transaction-holds) | The flush of the tokens' last uses skips a row another transaction holds | Decided by the development agent on 2026-12-16 | (a) `FOR NO KEY UPDATE SKIP LOCKED` in the flush's statement | — |
+| [Q-ARCH-1336](spec/architecture.md#q-arch-1336--a-route-names-the-authorization-scheme-it-reads-in-one-field) | A route names the authorization scheme it reads in one field | Decided by the development agent on 2026-12-17 (CARGO-1) | (a) `AuthScheme AuthScheme`, a string type with the values none, `token` and `bare`; Register refuses another; the dispatcher answers the stage the scheme of the route it matched | [ADR-693](#adr-693--a-route-names-the-authorization-scheme-it-reads-and-the-format-contract-rises-to-27) |
 
 </details>
 
 ### Q-AUTH
 
-147 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
+148 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
 
 <details>
-<summary>Q-AUTH: 147 questions</summary>
+<summary>Q-AUTH: 148 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15345,6 +15381,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTH-690](spec/identity-and-authentication.md#q-auth-690--a-terraform-logins-redirect-is-the-loopback-of-the-announced-ports-and-its-approval-page-opens-on-serverbase_url) | A Terraform login's redirect is the loopback of the announced ports, and its approval page opens on server.base_url | Decided by the development agent on 2026-12-14 | (a) `http`, the host `localhost`, `127.0.0.1` or `[::1]`, a port from 10000 to 10010, the path `/login`, nothing else; the approval page opens on `server.base_url`, or the request's base URL where none is set | — |
 | [Q-AUTH-691](spec/identity-and-authentication.md#q-auth-691--the-settings-status-carries-the-bastion-tokens-lifetime) | The settings' status carries the Bastion token's lifetime | Decided by the development agent on 2026-12-14 | (a) `status.bastionTokens` (`defaultTTLSeconds`, `maxTTLSeconds`) of `GET /api/v1/settings/auth` | — |
 | [Q-AUTH-692](spec/identity-and-authentication.md#q-auth-692--the-approval-pages-warning-compares-the-network-the-poll-is-bound-to) | The approval page's warning compares the network the poll is bound to | Decided by the development agent on 2026-12-14 (SW-6b) | (a) Judge it as the poll binding judges a poll; mode `off` by its prefixes; an IPv4 and an IPv6 address say nothing | — |
+| [Q-AUTH-693](spec/identity-and-authentication.md#q-auth-693--a-value-without-a-scheme-is-the-token-only-where-the-route-declares-it-and-its-syntax-comes-first) | A value without a scheme is the token only where the route declares it, and its syntax comes first | Decided by the development agent on 2026-12-17 (CARGO-1) | (a) A value with no space is the bare form; the stage asks the route once, for that form or `Token` only; on a declaring route it is the token as presented, through the syntax step, then the lookup; elsewhere `unsupported_scheme` | [ADR-693](#adr-693--a-route-names-the-authorization-scheme-it-reads-and-the-format-contract-rises-to-27) |
 
 </details>
 
@@ -15642,10 +15679,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-491 questions on [spec/bastion.md](spec/bastion.md).
+492 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 491 questions</summary>
+<summary>Q-BAS: 492 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16140,6 +16177,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-586](spec/bastion.md#q-bas-586--a-terraform-versions-documentation-is-a-unit-of-its-own) | A Terraform version's documentation is a unit of its own | Decided by the development agent on 2026-12-15, building package LO-51 | (a) A unit per Terraform version's documentation, `tfdocs/<package>/<version>`, by its own fingerprint | — |
 | [Q-BAS-587](spec/bastion.md#q-bas-587--a-synthetic-cursor-names-the-newest-event-it-returned-behind-it) | A synthetic cursor names the newest event it returned behind it | Decided by the development agent on 2026-12-16, building package LO-97 | (a) With a synthetic request cursor and no event after it, the answer's cursor names the newest event returned behind it, unless that event is older than the last restore | — |
 | [Q-BAS-588](spec/bastion.md#q-bas-588--the-first-answer-of-a-miss-carries-the-content-address-its-verification-binds) | The first answer of a miss carries the content address its verification binds | Decided by the development agent on 2026-12-16, building package LO-61 | (a) The engine sets `ETag: "<sha256 hex>"` on the streamed answer when the upstream announced the SHA-256 and the remote's policy binds it | — |
+| [Q-BAS-589](spec/bastion.md#q-bas-589--a-token-without-a-scheme-is-read-on-cargos-paths-alone-keyed-apart) | A token without a scheme is read on Cargo's paths alone, keyed apart | Decided by the development agent on 2026-12-17 (CARGO-1) | (a) The Bastion names the format `cargo` and reads such a value on `/api/cargo/…` alone, checks it as any token, keys its answers by the SHA-256 of `Bare <token>` and forwards the header unchanged; a unit test holds the name to the routes that declare `formats.AuthSchemeBare` | [ADR-368](#adr-368--a-quader-token-has-a-second-spelling-the-hugging-face-hubs-read-only-on-the-routes-that-declare-it), [ADR-693](#adr-693--a-route-names-the-authorization-scheme-it-reads-and-the-format-contract-rises-to-27) |
 
 </details>
 
@@ -16156,7 +16194,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CARGO-2](spec/formats/cargo.md#q-cargo-2--the-sparse-index-only) | The sparse index only | Decided by the development agent on 2026-12-17 | (a) The sparse index only, no setting | — |
 | [Q-CARGO-3](spec/formats/cargo.md#q-cargo-3--the-repository-url-is-the-index-configjson-names-the-storage-path-and-the-repository) | The repository URL is the index; `config.json` names the storage path and the repository | Decided by the development agent on 2026-12-17 | (a) `sparse+<repo>/` is the index; `dl` is `<repo>/crates/{crate}/{crate}-{version}.crate`, `api` is `<repo>` | — |
 | [Q-CARGO-4](spec/formats/cargo.md#q-cargo-4--auth-required-follows-the-visibility) | `auth-required` follows the visibility | Decided by the development agent on 2026-12-17 | (a) `true` unless the visibility is `public` | — |
-| [Q-CARGO-5](spec/formats/cargo.md#q-cargo-5--a-bare-token-is-a-quader-token-on-cargos-routes) | A bare token is a Quader token on Cargo's routes | Decided by the development agent on 2026-12-17 | (a) The route declares its scheme: Galaxy's `Token` and Cargo's bare token are values of one field of `formats.Route`; the stage and the Bastion read a bare well-formed token on a route that declares it, method `cargo_token` | — |
+| [Q-CARGO-5](spec/formats/cargo.md#q-cargo-5--a-bare-token-is-a-quader-token-on-cargos-routes) | A bare token is a Quader token on Cargo's routes | Decided by the development agent on 2026-12-17 | (a) The route declares its scheme: Galaxy's `Token` and Cargo's bare token are values of one field of `formats.Route`; the stage and the Bastion read a bare well-formed token on a route that declares it, method `cargo_token` | [ADR-693](#adr-693--a-route-names-the-authorization-scheme-it-reads-and-the-format-contract-rises-to-27) |
 | [Q-CARGO-6](spec/formats/cargo.md#q-cargo-6--cratesios-name-rules-one-crate-per-canonical-name) | crates.io's name rules; one crate per canonical name | Decided by the development agent on 2026-12-17 | (a) crates.io's rules; the identity the lower-case name with `-` as `_`; a second spelling refused in a local | — |
 | [Q-CARGO-7](spec/formats/cargo.md#q-cargo-7--versions-and-requirements-in-a-leaf-of-the-format) | Versions and requirements in a leaf of the format | Decided by the development agent on 2026-12-17 | (a) `internal/formats/cargo/semver`: SemVer 2.0 versions and Cargo's requirement grammar, tested against the Book's tables | — |
 | [Q-CARGO-8](spec/formats/cargo.md#q-cargo-8--a-version-is-published-through-the-web-api-its-line-is-cargos-json) | A version is published through the Web API; its line is Cargo's JSON | Decided by the development agent on 2026-12-17 | (a) The line from the JSON; the manifest checked for name, version, `links` and `rust-version`; no deploy by path and no upload on the screen | — |

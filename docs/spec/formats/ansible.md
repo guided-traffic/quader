@@ -299,7 +299,7 @@ The Galaxy clients send a Quader token in these forms; the stage accepts all fou
 
 | How the client is configured | What goes on the wire | What Quader does |
 |---|---|---|
-| `token=` in `ansible.cfg`, `ANSIBLE_GALAXY_SERVER_<NAME>_TOKEN`, `--token` | `Authorization: Token <token>` | The scheme `Token` is read as the token on a route whose declaration says so (`Route.TokenScheme`); the checks are those of `Bearer` (syntax, lookup, type, binding, scope), the method label is `galaxy_token` |
+| `token=` in `ansible.cfg`, `ANSIBLE_GALAXY_SERVER_<NAME>_TOKEN`, `--token` | `Authorization: Token <token>` | The scheme `Token` is read as the token on a route whose declaration says so (`Route.AuthScheme`, ADR-693); the checks are those of `Bearer` (syntax, lookup, type, binding, scope), the method label is `galaxy_token` |
 | `username=` and `password=` | `Authorization: Basic base64(user:password)` | The password is the token; the user name is ignored; needs `auth.basic` (R-AUTH-033) |
 | `~/.netrc` (role archive download; also every API call that carries no header) | preemptive `Authorization: Basic` for the host | As Basic; one `machine` line serves every repository on the host |
 | `auth_url` with `token=` | Bearer token obtained from `auth_url` by the client | Not a way to reach Quader (its tokens are not obtained from an SSO); a `Bearer <quader token>` from `curl` or another tool is accepted |

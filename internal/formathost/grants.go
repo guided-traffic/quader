@@ -93,7 +93,7 @@ func grantFor(p caller.Principal, route formats.Route) (string, *time.Time, bool
 		return c.TokenID, c.Registry.NarrowedExpiresAt, ok
 	}
 	switch c.Method {
-	case caller.MethodBearer, caller.MethodBasic, caller.MethodAPIKey, caller.MethodGalaxyToken:
+	case caller.MethodBearer, caller.MethodBasic, caller.MethodAPIKey, caller.MethodGalaxyToken, caller.MethodCargoToken:
 		return c.TokenID, c.ExpiresAt, directToken(c.TokenType)
 	}
 	return "", nil, false

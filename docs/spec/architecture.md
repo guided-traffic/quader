@@ -1102,7 +1102,8 @@ Middleware, outermost first:
    reaches the handler unauthenticated
    ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-001). Whether a
    package request reaches a route that declares the API-key header (`Route.APIKey`, R-ARCH-008)
-   or the scheme `Token` of the Galaxy clients (`Route.TokenScheme`, R-ARCH-008, R-ANS-006), and whether it reads a token in the
+   or a form of `Authorization` besides `Bearer` and `Basic` (`Route.AuthScheme`: the Galaxy clients' `Token`, Cargo's bare token;
+   R-ARCH-008, R-ANS-006, R-CARGO-009), and whether it reads a token in the
    Hugging Face Hub's spelling (`Route.HubTokenSpelling`, R-AUTH-022, ADR-368), the stage learns from the format dispatcher's own match, before the dispatcher runs
    ([identity-and-authentication.md](identity-and-authentication.md) Q-AUTH-186, Q-ANS-4).
 7. The endpoint's rate-limit class, on every route of a further endpoint
@@ -1736,7 +1737,7 @@ type Route struct {
 	Handler  HandlerFunc
 	PackageParam string // the placeholder of Params that holds the package name the route acts on ("name" for OCI), "" for none; the core reads the package through it
 	APIKey   bool     // the route accepts a credential in the format's API-key header besides Authorization (NuGet X-NuGet-ApiKey, R-NUGET-012); examined only there, first (Q-ARCH-266)
-	TokenScheme bool  // the route accepts "Authorization: Token <quader token>", the scheme the Galaxy clients send (R-ANS-006); examined only there, from the dispatcher's own match (Q-ANS-4, ADR-191)
+	AuthScheme AuthScheme // the one form of Authorization besides Bearer and Basic the route reads as a Quader token: AuthSchemeToken (the Galaxy clients, R-ANS-006) or AuthSchemeBare (Cargo, R-CARGO-009); read only there, from the dispatcher's own match; Register refuses another value (Q-ARCH-1336, ADR-693)
 	HubTokenSpelling bool // the route reads a Quader token in the Hugging Face Hub's spelling, hf_qdr<type><rest> (R-AUTH-022, R-HF-009); mapped back only there, from the dispatcher's own match (ADR-368)
 	DownloadGrant bool // a client fetches the route's URLs without its credential, so the format puts the request's download grant on them (Host.DownloadGrants, endpoints.md R-EP-021, ADR-340); the stage accepts a grant only there, from the dispatcher's own match; Register requires a GET of the kind Download or Computed outside the registry root
 	RegistryTokenGrant bool // with DownloadGrant: a registry token's request gets a grant for its own path, naming the credential the token narrows (endpoints.md R-EP-023, ADR-383); Register requires a route below "v2/" of a format that declares BoundRegistry
@@ -1760,6 +1761,19 @@ type ClientDigest struct {
 	Against  string // where the clients' expected digest comes from, e.g. "the digest in the path"
 	Evidence string // the source read or the test that shows it
 }
+
+// AuthScheme is a form of Authorization a route reads as a Quader token besides Bearer and Basic (identity-and-authentication.md
+// R-AUTH-001, ADR-693): a form only one client family sends, so it is a credential only on that family's routes.
+type AuthScheme string
+
+const (
+	AuthSchemeNone  AuthScheme = ""      // Bearer and Basic only
+	AuthSchemeToken AuthScheme = "token" // "Token <quader token>", the Galaxy clients (formats/ansible.md R-ANS-006); method galaxy_token
+	AuthSchemeBare  AuthScheme = "bare"  // "<quader token>" without a scheme, as Cargo sends it (formats/cargo.md R-CARGO-009); method cargo_token
+)
+
+// Valid reports whether s is one of the schemes above.
+func (s AuthScheme) Valid() bool
 
 // ServesClass reports whether the route serves repositories of a class (Classes empty: every class).
 func (r *Route) ServesClass(c Class) bool
@@ -6723,7 +6737,7 @@ describe the policy from the first stable release on.
 | Token formats | `qdr_*_` prefixes (INV-8) | A prefix never changes meaning. New token types get new prefixes. A second spelling of the same token (the Hub's `hf_qdr<type><rest>`, ADR-368) is no new type and is read only where a route declares it. |
 | Metrics, log and audit fields | Names and labels | Stable within a major. A renamed metric is emitted under both names for at least 2 minors ([operations-and-observability.md](operations-and-observability.md)). |
 | Bastion interface | `bastion.InterfaceVersion`, an integer of its own, carried in `Quader-Bastion-Interface` ([bastion.md](bastion.md) R-BAS-009) | Main installation and Bastion talk only at the same version; every change of the interface raises it, guarded by its surface file; a release that raises it says so in its notes |
-| Format contract | `formats.ContractVersion`, frozen since the end of M3 ([ADR-141](../decisions.md#adr-141--the-format-contract-is-frozen-at-version-1)), at 26 since a cleanup run reads the formats' protections of a page at once ([ADR-681](../decisions.md#adr-681--a-cleanup-run-reads-the-formats-protections-of-a-page-at-once-and-the-format-contract-rises-to-26), [storage.md](storage.md) Q-STOR-829), at 24 since a format names the document that names an artifact ([ADR-447](../decisions.md#adr-447--the-document-that-names-an-artifact-is-the-formats-to-name), [repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-570), at 19 since a remote keeps serving what its upstream deleted ([ADR-324](../decisions.md#adr-324--every-remote-keeps-serving-what-the-upstream-deleted-and-the-format-contract-rises-to-19), [repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-494), at 18 since the blobs of a withheld image are withheld with it ([ADR-150](../decisions.md#adr-150--the-format-contract-gains-the-optional-vulnerability-adapter), [formats/oci.md](formats/oci.md) Q-OCI-278), at 17 since an audit's internal names depend on the repository it reaches ([ADR-150](../decisions.md#adr-150--the-format-contract-gains-the-optional-vulnerability-adapter), [vulnerability-scanning.md](vulnerability-scanning.md) Q-VULN-301), at 16 since path patterns name packages and folders ([ADR-174](../decisions.md#adr-174--the-format-contract-names-the-file-of-a-version-decides-many-paths-at-once-and-gives-formats-the-versions-a-caller-may-read), [authorization.md](authorization.md) Q-AUTHZ-255), at 10 since the receipt attestations ([ADR-230](../decisions.md#adr-230--quader-signs-with-one-identity-per-installation-npms-registry-signatures-and-a-receipt-attestation-of-every-artifact-signed-in-the-worker), [signatures.md](signatures.md) R-SIG-044), at 9 since the gate per repository ([ADR-231](../decisions.md#adr-231--a-repository-can-serve-only-artifacts-with-a-verified-signature-a-gate-at-download-for-every-format-judged-from-stored-verdicts-and-failing-closed), [signatures.md](signatures.md) R-SIG-063), at 8 since the signatures ([ADR-228](../decisions.md#adr-228--the-format-contract-declares-every-formats-signatures-and-a-signature-is-never-a-version), [signatures.md](signatures.md) R-SIG-022), at 7 since the probes ([ADR-207](../decisions.md#adr-207--a-probe-starts-the-download-of-its-version-in-the-background-the-format-contract-is-at-version-7), [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-065), at 6 since the download limits ([ADR-206](../decisions.md#adr-206--download-limits-budgets-per-caller-and-repository-technical-tokens-on-three-levels-audit-and-enforce), [usage-and-limits.md](usage-and-limits.md) R-LIM-036), at 5 since the fetch of a version ([ADR-205](../decisions.md#adr-205--the-format-contract-declares-what-a-fetch-of-a-version-is-and-a-size-may-be-partial-or-not-known-the-contract-is-at-version-5)), at 4 since the upstream presets ([ADR-198](../decisions.md#adr-198--the-format-catalog-names-a-formats-upstream-presets-and-the-contract-is-at-version-4)), at 3 since the upload sessions ([ADR-178](../decisions.md#adr-178--the-upload-sessions-finalize-takes-an-offset-and-reports-the-received-count-and-the-contract-is-at-version-3)), after 2 of the project model ([ADR-156](../decisions.md#adr-156--projects-own-their-repositories-members-hold-roles-names-are-scoped-to-the-project)) | Internal and compile-time checked; no external promise. Every change is an ADR; the rule for changing it is below |
+| Format contract | `formats.ContractVersion`, frozen since the end of M3 ([ADR-141](../decisions.md#adr-141--the-format-contract-is-frozen-at-version-1)), at 27 since a route names the authorization scheme it reads ([ADR-693](../decisions.md#adr-693--a-route-names-the-authorization-scheme-it-reads-and-the-format-contract-rises-to-27), [Q-ARCH-1336](#q-arch-1336--a-route-names-the-authorization-scheme-it-reads-in-one-field)), at 26 since a cleanup run reads the formats' protections of a page at once ([ADR-681](../decisions.md#adr-681--a-cleanup-run-reads-the-formats-protections-of-a-page-at-once-and-the-format-contract-rises-to-26), [storage.md](storage.md) Q-STOR-829), at 24 since a format names the document that names an artifact ([ADR-447](../decisions.md#adr-447--the-document-that-names-an-artifact-is-the-formats-to-name), [repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-570), at 19 since a remote keeps serving what its upstream deleted ([ADR-324](../decisions.md#adr-324--every-remote-keeps-serving-what-the-upstream-deleted-and-the-format-contract-rises-to-19), [repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-494), at 18 since the blobs of a withheld image are withheld with it ([ADR-150](../decisions.md#adr-150--the-format-contract-gains-the-optional-vulnerability-adapter), [formats/oci.md](formats/oci.md) Q-OCI-278), at 17 since an audit's internal names depend on the repository it reaches ([ADR-150](../decisions.md#adr-150--the-format-contract-gains-the-optional-vulnerability-adapter), [vulnerability-scanning.md](vulnerability-scanning.md) Q-VULN-301), at 16 since path patterns name packages and folders ([ADR-174](../decisions.md#adr-174--the-format-contract-names-the-file-of-a-version-decides-many-paths-at-once-and-gives-formats-the-versions-a-caller-may-read), [authorization.md](authorization.md) Q-AUTHZ-255), at 10 since the receipt attestations ([ADR-230](../decisions.md#adr-230--quader-signs-with-one-identity-per-installation-npms-registry-signatures-and-a-receipt-attestation-of-every-artifact-signed-in-the-worker), [signatures.md](signatures.md) R-SIG-044), at 9 since the gate per repository ([ADR-231](../decisions.md#adr-231--a-repository-can-serve-only-artifacts-with-a-verified-signature-a-gate-at-download-for-every-format-judged-from-stored-verdicts-and-failing-closed), [signatures.md](signatures.md) R-SIG-063), at 8 since the signatures ([ADR-228](../decisions.md#adr-228--the-format-contract-declares-every-formats-signatures-and-a-signature-is-never-a-version), [signatures.md](signatures.md) R-SIG-022), at 7 since the probes ([ADR-207](../decisions.md#adr-207--a-probe-starts-the-download-of-its-version-in-the-background-the-format-contract-is-at-version-7), [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-065), at 6 since the download limits ([ADR-206](../decisions.md#adr-206--download-limits-budgets-per-caller-and-repository-technical-tokens-on-three-levels-audit-and-enforce), [usage-and-limits.md](usage-and-limits.md) R-LIM-036), at 5 since the fetch of a version ([ADR-205](../decisions.md#adr-205--the-format-contract-declares-what-a-fetch-of-a-version-is-and-a-size-may-be-partial-or-not-known-the-contract-is-at-version-5)), at 4 since the upstream presets ([ADR-198](../decisions.md#adr-198--the-format-catalog-names-a-formats-upstream-presets-and-the-contract-is-at-version-4)), at 3 since the upload sessions ([ADR-178](../decisions.md#adr-178--the-upload-sessions-finalize-takes-an-offset-and-reports-the-received-count-and-the-contract-is-at-version-3)), after 2 of the project model ([ADR-156](../decisions.md#adr-156--projects-own-their-repositories-members-hold-roles-names-are-scoped-to-the-project)) | Internal and compile-time checked; no external promise. Every change is an ADR; the rule for changing it is below |
 
 **Major version 0.** Quader releases stay on major version 0 until the owner decides otherwise
 ([ADR-124](../decisions.md#adr-124--releases-stay-on-major-version-0)); Semantic Release sets each version from the
@@ -17029,6 +17043,26 @@ fixed there). The harness's PATs expire after 30 days since, beyond the notice p
 **Applied:** `IdentityTouchTokensLastUsed` in [identity.sql](../../internal/meta/postgres/queries/identity.sql),
 [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-031. Test: `TestR_AUTH_031_AFlushNeverWaitsForARowAnotherTransactionHolds`
 (integration, area `identity`, 0.2 s, two tokens; 5.3 s and the error of CI without the change).
+
+### Q-ARCH-1336 · A route names the authorization scheme it reads in one field
+
+Status: **Decided by the development agent** on 2026-12-17 (CARGO-1) — selected from the options below; it stands until the owner
+objects. Built: `Route.AuthScheme` of [route.go](../../internal/formats/route.go), `checkRoutes` of
+[formats.go](../../internal/formats/formats.go), `Dispatcher.AuthSchemeRoute` of [dispatcher.go](../../internal/api/dispatch/dispatcher.go).
+
+Context: Galaxy's routes declared `TokenScheme bool`; Cargo's need a second form, the token without a scheme
+([formats/cargo.md](formats/cargo.md) Q-CARGO-5, which chose that the flag names the scheme, as Q-ANS-4 foresaw).
+
+| Option | For | Against |
+|---|---|---|
+| (a) `AuthScheme AuthScheme`, a string type with the values none, `token` and `bare`; Register refuses another; the dispatcher answers the stage the scheme of the route it matched (chosen) | One fact in one field; a route cannot declare two forms; a third form is a value, not a field | Removes `TokenScheme`, so the contract rises to 27 (R-ARCH-025) and Ansible's routes change with it |
+| (b) A second boolean `BareToken` beside `TokenScheme` | An addition: the contract stays 26 | Two booleans for one fact, both settable at once; Q-CARGO-5 decided against it |
+| (c) The header's own scheme word as the value (`"Token"`, `""` for bare) | Reads like the header | The empty string would mean both "none" and "bare" |
+
+**Choice:** (a). The stage links no format code, so the composition root maps the value to `auth.Scheme` (`schemeRoute` of
+[wire_identity.go](../../internal/app/wire_identity.go)); a value it does not name is none, which fails closed. **Applied in the spec:**
+R-ARCH-008, R-ARCH-025, [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-001. Tests:
+`TestR_AUTH_001_TheDispatcherNamesTheSchemeOfTheRouteARequestReaches` (unit, `api/dispatch`), `TestR_ARCH_010_RegisterChecksTheRoutes`.
 
 ## What this does not cover
 

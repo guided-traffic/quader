@@ -313,17 +313,22 @@ Acceptance criteria:
 ### R-CARGO-009 · Credentials and `auth-required`
 Priority: **P2** · Covers: PKG-CARGO-004, PKG-CARGO-005
 
-Status: **Not built** (packages CARGO-1, CARGO-3).
+Status: **Partly built** (CARGO-1: the scheme `formats.AuthSchemeBare` of `Route.AuthScheme`, the stage's reading of it in
+`credentialHeader` of [stage.go](../../../internal/auth/stage.go) and the Bastion's in `parseCredential` of
+[credential.go](../../../internal/bastion/engine/credential.go), unit `TestR_CARGO_009_*` and
+`TestR_BAS_019_ABareTokenIsReadOnCargosPathsOnly`; not built: the routes that declare it, `auth-required` and the integration and e2e
+criteria (CARGO-3)).
 
 - **A bare token** (Q-CARGO-5): on every Cargo route, `Authorization: <token>` without a scheme is a Quader token, with the checks of a
   `Bearer` token (syntax, checksum, lookup, type, binding, scope) and the method `cargo_token`. The route declares the scheme
-  (`formats.Route`, CARGO-1); the stage learns it from the dispatcher's own match, as for Galaxy's `Token` (R-AUTH-001, Q-ANS-4), and
-  everywhere else a header without a scheme is no Quader token and is rejected without a lookup.
+  (`Route.AuthScheme`, [ADR-693](../../decisions.md#adr-693--a-route-names-the-authorization-scheme-it-reads-and-the-format-contract-rises-to-27));
+  the stage learns it from the dispatcher's own match, as for Galaxy's `Token` (R-AUTH-001, Q-ANS-4), and everywhere else a header
+  without a scheme is no Quader token and is rejected without a lookup (Q-AUTH-693).
 - **`Bearer` and `Basic`** with any user name and the token as the password are accepted as on every route (R-AUTH-001).
 - **Reads** send the token only when `config.json` says `auth-required` (R-CARGO-003); publish, yank and owners always send it. A
   missing or refused token answers `401` with R-CARGO-008's challenges; a token without the right answers `403`.
 - **The Bastion** reads a bare token on `/api/cargo/…` only, checks it as any, keys its answers apart from the same token's under another
-  scheme and forwards the header unchanged (R-BAS-019, as for Galaxy's `Token`).
+  scheme and forwards the header unchanged (R-BAS-019, Q-BAS-589).
 
 Acceptance criteria:
 

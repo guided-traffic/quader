@@ -1,4 +1,4 @@
-contract version 26
+contract version 27
 formats.AWSKey: field ID string
 formats.AWSKey: field Secret string
 formats.AWSKey: field Token string
@@ -24,6 +24,8 @@ formats.AttestationSubject: field Scanned [][32]byte
 formats.AttestationSubject: field Version string
 formats.AttestationVerdict: field Detail string
 formats.AttestationVerdict: field Reason string
+formats.AuthScheme: method Valid() bool
+formats.AuthScheme: type string
 formats.Authenticator: method ReadToken(context.Context, RemoteContext, int, []byte) (string, time.Duration, error)
 formats.Authenticator: method TokenRequest(context.Context, RemoteContext, *http.Request, Path, int, http.Header) (*http.Request, string, bool, error)
 formats.AutoClaimResult: alias repository.AutoClaimResult
@@ -684,6 +686,7 @@ formats.Revision: field RevSeq RevSeq
 formats.Route: field APIKey bool
 formats.Route: field Action authz.Action
 formats.Route: field AnswersAnonymous bool
+formats.Route: field AuthScheme AuthScheme
 formats.Route: field Classes []Class
 formats.Route: field ClientDigest ClientDigest
 formats.Route: field DownloadGrant bool
@@ -699,7 +702,6 @@ formats.Route: field Name string
 formats.Route: field PackageParam string
 formats.Route: field RegistryTokenGrant bool
 formats.Route: field Template string
-formats.Route: field TokenScheme bool
 formats.Route: field UploadGrant bool
 formats.Route: field Wiki bool
 formats.Route: field XetToken bool
@@ -1025,9 +1027,12 @@ formats.ActionManage: value = authz.Manage
 formats.ActionOverwrite: value = authz.Overwrite
 formats.ActionRead: value = authz.Read
 formats.Admin: value = (repeated, place 5 of its group)
+formats.AuthSchemeBare: value AuthScheme = "bare"
+formats.AuthSchemeNone: value AuthScheme = ""
+formats.AuthSchemeToken: value AuthScheme = "token"
 formats.Computed: value = (repeated, place 2 of its group)
 formats.Content: value PathKind = iota + 1 (place 0 of its group)
-formats.ContractVersion: value = 26
+formats.ContractVersion: value = 27
 formats.Current: value Currency = iota + 1 (place 0 of its group)
 formats.Delete: value = (repeated, place 4 of its group)
 formats.DeprecatePackage: value DeprecationSubject = "package"

@@ -457,6 +457,13 @@ func TestR_ARCH_010_RegisterChecksTheRoutes(t *testing.T) {
 		r.Classes = []Class{Remote}
 		mustPanic(t, withBase("probe-cls", r), "does not support")
 	})
+	t.Run("an authorization scheme the stage does not read", func(t *testing.T) {
+		r := route("a.get", http.MethodGet, "/a", "a")
+		r.AuthScheme = "Bearer"
+		mustPanic(t, withBase("probe-scheme", r), "unknown authorization scheme")
+		r.AuthScheme = AuthSchemeBare
+		Register(withBase("probe-bare", r))
+	})
 }
 
 // TestR_STOR_071_RegisterRefusesADeclarationItCannotHold: a route declares that its clients check a digest only as a GET of the kind

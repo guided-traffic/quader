@@ -41,8 +41,9 @@ var artifactClientDigest = formats.ClientDigest{
 // registry of class_*.go files, format.go). A handler is looked up by class and route name (handlers.go); an unregistered one answers
 // 501.
 //
-// Every route declares TokenScheme: the Galaxy clients send a configured token as "Authorization: Token <token>", and the
-// authentication stage reads that scheme only where the dispatcher's own match says the route takes it (Q-ANS-4, R-ANS-006, ADR-191).
+// Every route declares the scheme Token (formats.AuthSchemeToken): the Galaxy clients send a configured token as "Authorization: Token
+// <token>", and the authentication stage reads that scheme only where the dispatcher's own match says the route takes it (Q-ANS-4,
+// R-ANS-006, ADR-693).
 //
 // The publish is served by the local and the virtual class; a remote repository answers 405 (the dispatcher's, with the class named,
 // which WriteError turns into the sentence of R-ANS-008). The role routes are served by remote and virtual repositories (R-ANS-014).
@@ -57,7 +58,7 @@ func (f *Format) buildRoutes() []formats.Route {
 	) formats.Route {
 		return formats.Route{
 			Name: name, Method: method, Template: tmpl, Examples: examples, Action: action, Kind: kind, Classes: classes,
-			Match: match, Handler: f.op(name), TokenScheme: true,
+			Match: match, Handler: f.op(name), AuthScheme: formats.AuthSchemeToken,
 		}
 	}
 	all := []formats.Route{

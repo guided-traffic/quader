@@ -24,7 +24,7 @@ type credential struct {
 	key       string
 	// hint is the public prefix of the token (prefix and four characters), for logs.
 	hint string
-	// method is "bearer" or "basic", for the request log.
+	// method is "bearer", "basic", "token" or "cargo_token", for the request log.
 	method string
 	// registry is a registry token below the registry root (R-BAS-052): checked by its form only, checked by the main
 	// installation on every use, its read shape at most partial. An anonymous registry token is no credential: it is
@@ -56,6 +56,11 @@ func (c credential) keeps() bool { return !c.signed && !c.grant && !c.xet }
 // TestR_BAS_019_ATokenInTheHubsSpellingIsReadOnTheRoutesThatDeclareIt.
 const hubSpellingFormat = "huggingface"
 
+// bareTokenFormat is the format whose routes read a token without a scheme, as Cargo sends it (formats.Route.AuthScheme, ADR-693); the
+// Bastion links no format's code (R-BAS-001), so it is named here and held to the routes' declarations by
+// TestR_BAS_019_ABareTokenIsReadOnCargosPathsOnly.
+const bareTokenFormat = "cargo"
+
 // hintLength is the length of the public prefix of a token in logs: the prefix and four characters.
 const hintLength = 12
 
@@ -66,8 +71,9 @@ func credentialKey(token string) string {
 }
 
 // authorization reads the Authorization header the way the main installation does (internal/auth stage.go):
-// Bearer, Basic with the token as the password, or the scheme Token of the Galaxy clients (method "token", which
-// parseCredential admits on the protocol family only). present is true when the header carries any value, so a
+// Bearer, Basic with the token as the password, the scheme Token of the Galaxy clients (method "token", which
+// parseCredential admits on the protocol family only), or a value without a scheme (method "bare", which
+// parseCredential admits on Cargo's paths only). present is true when the header carries any value, so a
 // header that cannot be read is a refused credential and never a fall-through to anonymous. Cookies and
 // X-NuGet-ApiKey are never read (R-BAS-019).
 func authorization(h http.Header) (token, method string, present bool) {
@@ -75,13 +81,15 @@ func authorization(h http.Header) (token, method string, present bool) {
 	if v == "" {
 		return "", "", false
 	}
-	scheme, rest, _ := strings.Cut(v, " ")
+	scheme, rest, spaced := strings.Cut(v, " ")
 	rest = strings.TrimSpace(rest)
 	switch {
 	case strings.EqualFold(scheme, "Bearer"):
 		return rest, "bearer", true
 	case strings.EqualFold(scheme, "Token"):
 		return rest, "token", true
+	case !spaced && !strings.EqualFold(scheme, "Basic"):
+		return v, "bare", true
 	case strings.EqualFold(scheme, "Basic"):
 		dec, err := base64.StdEncoding.DecodeString(rest)
 		if err != nil {
@@ -108,11 +116,24 @@ func authorization(h http.Header) (token, method string, present bool) {
 // another scheme, so a refusal of the scheme on one route is never the token's answer on another (Q-BAS-203). On
 // /api/huggingface/… a Bearer token or Basic password in the Hub's spelling, hf_qdr<type><rest>, is the token it spells
 // (R-AUTH-022, ADR-368), as every route of that format reads it at the main installation; its answers are the token's, and
-// the header is forwarded unchanged. On every other path that spelling fails the syntax step.
+// the header is forwarded unchanged. On every other path that spelling fails the syntax step. A value without a scheme,
+// which Cargo sends, is read on /api/cargo/… only, as every route of that format reads it at the main installation
+// (R-CARGO-009, ADR-693): checked like any token, keyed apart from the same token under another scheme and forwarded
+// unchanged; on every other path it is refused without a request, as the main installation refuses it without a lookup.
 func parseCredential(h http.Header, fam family, format string) (c credential, ok bool) {
 	token, method, present := authorization(h)
 	if !present {
 		return credential{anonymous: true, key: anonymousKey}, true
+	}
+	if method == "bare" {
+		if fam != familyAPI || format != bareTokenFormat {
+			return credential{method: method}, false
+		}
+		c, ok := parseToken(token, "cargo_token")
+		if ok {
+			c.key = credentialKey("Bare " + token)
+		}
+		return c, ok
 	}
 	if fam == familyAPI && format == hubSpellingFormat && method != "token" && strings.HasPrefix(token, mainclient.HubSpellingPrefix) {
 		if raw, ok := mainclient.FromHubSpelling(token); ok {

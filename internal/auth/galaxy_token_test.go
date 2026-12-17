@@ -13,9 +13,9 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 )
 
-// The scheme "Token" of the Ansible Galaxy clients (R-ANS-006, Q-ANS-4, ADR-191). The stage reads "Authorization: Token <token>" only
-// where EndpointRules.TokenSchemeRoute says the request reaches a route that declares it; the tests stand the dispatcher's answer in
-// with a path list.
+// The scheme "Token" of the Ansible Galaxy clients (R-ANS-006, Q-ANS-4, ADR-693). The stage reads "Authorization: Token <token>" only
+// where EndpointRules.SchemeRoute says the request reaches a route that declares it; the tests stand the dispatcher's answer in with a
+// path list.
 
 const (
 	galaxyRead    = "/api/ansible/web/ansible-local/v3/collections/acme/tools/"
@@ -28,11 +28,14 @@ var tokenSchemePaths = map[string]bool{"GET " + galaxyRead: true, "POST " + gala
 // galaxyRules are the default endpoint's rules with the Token-scheme routes above, counting how often the stage asked.
 func galaxyRules(asked *atomic.Int64) EndpointRules {
 	ep := defaultRules()
-	ep.TokenSchemeRoute = func(r *http.Request) bool {
+	ep.SchemeRoute = func(r *http.Request) Scheme {
 		if asked != nil {
 			asked.Add(1)
 		}
-		return tokenSchemePaths[r.Method+" "+r.URL.Path]
+		if tokenSchemePaths[r.Method+" "+r.URL.Path] {
+			return SchemeToken
+		}
+		return SchemeNone
 	}
 	return ep
 }
