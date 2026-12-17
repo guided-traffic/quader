@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/conda/rows"
 )
 
 // The answers of a package file and a shard (R-CONDA-002, R-CONDA-006): neither changes once written, a file for good (Q-CONDA-6) and a
@@ -25,8 +26,15 @@ func (f *Format) handleFile(ctx context.Context, rq *formats.Request, w http.Res
 	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
 		return err
 	}
-	if rq.RepoRef().Class == formats.Remote {
+	switch rq.RepoRef().Class {
+	case formats.Remote:
 		return f.handleRemoteFile(ctx, rq, w)
+	case formats.Virtual:
+		cp, ok := parsePath(rq.Path.Path)
+		if !ok || cp.kind != kindFile {
+			return notFound(rq.Path.Path)
+		}
+		return f.handleVirtualFile(ctx, rq, w, cp)
 	}
 	it, found, err := rq.Host.Items().Stat(ctx, rq.RepoRef(), rq.Path)
 	if err != nil {
@@ -58,8 +66,11 @@ func (w fileWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 // wrote, current or replaced within seven days (Q-CONDA-36). A caller whose read depends on the package gets it when the name passes its
 // filter (Q-CONDA-37), else 404, as for a hash the repository does not hold.
 func (f *Format) handleShard(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
-	if rq.RepoRef().Class == formats.Remote {
+	switch rq.RepoRef().Class {
+	case formats.Remote:
 		return f.handleRemoteShard(ctx, rq, w)
+	case formats.Virtual:
+		return f.handleVirtualShard(ctx, rq, w)
 	}
 	cp, ok := parsePath(rq.Path.Path)
 	if !ok || cp.kind != kindShard {
@@ -89,6 +100,11 @@ func (f *Format) handleShard(ctx context.Context, rq *formats.Request, w http.Re
 			return notFound("shard " + cp.path())
 		}
 	}
+	return serveShard(w, rq, s)
+}
+
+// serveShard answers a shard a local repository wrote (R-CONDA-006): immutable, its hash the ETag.
+func serveShard(w http.ResponseWriter, rq *formats.Request, s rows.Shard) error {
 	etag := `"` + hex.EncodeToString(s.SHA256[:]) + `"`
 	h := w.Header()
 	h.Set("ETag", etag)
@@ -103,7 +119,7 @@ func (f *Format) handleShard(ctx context.Context, rq *formats.Request, w http.Re
 	if rq.Method == http.MethodHead {
 		return nil
 	}
-	_, err = w.Write(s.Body)
+	_, err := w.Write(s.Body)
 	return err
 }
 

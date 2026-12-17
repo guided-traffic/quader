@@ -19,7 +19,7 @@ import (
 // conformance is the fixture of the kit over the local class (R-CONDA-001, R-CONDA-002): an upload goes through the PUT route into the
 // in-memory twin of the data port and is read back through the GET route; the indexes are rendered from the twin's rows; a delete, the
 // trash and its restore move the records and the shards (R-CONDA-011). The class remote's fixtures are remote_conformance_test.go's; the
-// virtual class's check is skipped until its package joins.
+// core merges nothing of the class virtual, whose handlers choose each name's member (virtual.go).
 func conformance() formattest.Fixture {
 	hello := condatest.Spec{Name: "acme-hello", Version: "1.0.0", Build: "py_0", Noarch: "python"}
 	hello2 := condatest.Spec{Name: "acme-hello", Version: "1.1.0", Build: "py_0", Noarch: "python"}
@@ -126,7 +126,7 @@ func conformance() formattest.Fixture {
 			},
 		},
 		Skip: map[formattest.Check]string{
-			formattest.CheckMerge: "no virtual class yet: it joins with R-CONDA-017 (package CONDA-10)",
+			formattest.CheckMerge: "the core merges no path: the handlers choose each name's member and serve its shards and files from it (R-CONDA-017, Q-CONDA-14)",
 			formattest.CheckWiki:  "no wiki content: a package's about.json is shown as the version's facts (R-CONDA-022)",
 			formattest.CheckSetup: "no clients yet: the setup snippets and the guide of conda, mamba and pixi are R-CONDA-021's (package CONDA-11)",
 		},

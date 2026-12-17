@@ -10879,6 +10879,7 @@ func (e VersionArrival) Valid() bool {
 // Defines values for VirtualFormatName.
 const (
 	VirtualFormatNameAnsible     VirtualFormatName = "ansible"
+	VirtualFormatNameConda       VirtualFormatName = "conda"
 	VirtualFormatNameDeb         VirtualFormatName = "deb"
 	VirtualFormatNameGeneric     VirtualFormatName = "generic"
 	VirtualFormatNameGo          VirtualFormatName = "go"
@@ -10897,6 +10898,8 @@ const (
 func (e VirtualFormatName) Valid() bool {
 	switch e {
 	case VirtualFormatNameAnsible:
+		return true
+	case VirtualFormatNameConda:
 		return true
 	case VirtualFormatNameDeb:
 		return true

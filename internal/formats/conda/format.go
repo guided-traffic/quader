@@ -10,11 +10,12 @@
 //	                    GET <repo>/<subdir>/<file>                      ─▶ the stored item
 //	items API, /files/ ─▶ DELETE of a file or a subdir                 ─▶ its record to the trash, its name's shard rewritten (R-CONDA-011)
 //	remote             ─▶ the upstream's indexes stored, its shards and files fetched once and checked (R-CONDA-012 to R-CONDA-014)
+//	virtual            ─▶ each name of a subdir from one member, its shards and files from that member (R-CONDA-017)
 //
 // The leaves version, condapkg and repodata order a version, read a package file and write the indexes. This package holds the routes,
 // the publish, the storage hooks (hooks.go, delete.go) over the data port (store.go) that internal/formatdata/conda implements, the
-// indexes of a local repository (index.go), the caller's filter (filter.go) and the remote class (remote.go, remote_fill.go,
-// handlers_remote.go). The virtual class is package CONDA-10 of conda-plan.md.
+// indexes of a local repository (index.go), the caller's filter (filter.go), the remote class (remote.go, remote_fill.go,
+// handlers_remote.go) and the virtual class (virtual.go, handlers_virtual.go).
 package conda
 
 import (
@@ -53,19 +54,21 @@ type Format struct {
 	indexes *indexCache
 	// pending is what the gate of a remote read for the fetches it let through (remote.go).
 	pending *pendingFetches
+	// choices are the choices of the virtual repositories this replica served last (virtual.go).
+	choices *choiceCache
 }
 
 var _ formats.Format = (*Format)(nil)
 
 // New creates the format.
 func New() *Format {
-	f := &Format{indexes: &indexCache{}, pending: &pendingFetches{}}
+	f := &Format{indexes: &indexCache{}, pending: &pendingFetches{}, choices: &choiceCache{}}
 	f.routes = f.buildRoutes()
 	return f
 }
 
-// Descriptor returns the catalog entry of R-CONDA-001: the class local here, the class remote and its rows from remoteFacts (remote.go).
-// The class virtual joins with its adapter (package CONDA-10).
+// Descriptor returns the catalog entry of R-CONDA-001: the class local here, the class remote and its rows from remoteFacts (remote.go),
+// the class virtual from virtualFacts (virtual.go).
 func (f *Format) Descriptor() formats.Descriptor {
 	d := formats.Descriptor{
 		Facts: catalog.Facts{
@@ -99,6 +102,7 @@ func (f *Format) Descriptor() formats.Descriptor {
 		NoCopy: "a copy of a conda file needs its record and its name's shard in the target channel, which are not written by a copy yet (formats/conda.md Q-CONDA-38)",
 	}
 	remoteFacts(&d)
+	virtualFacts(&d)
 	return d
 }
 

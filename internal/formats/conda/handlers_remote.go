@@ -36,10 +36,10 @@ func docETag(digest [32]byte, form string) string {
 	return `"` + hex.EncodeToString(digest[:16]) + form + `"`
 }
 
-// handleRemoteShardIndex is GET and HEAD of `<subdir>/repodata_shards.msgpack.zst` of a remote (R-CONDA-012): the stored upstream index
-// with its bases rewritten to "" (Q-CONDA-8), kept in the rendition cache under the stored document's digest, so a revalidation costs the
-// engine's lookup alone. An upstream without one is 404, which every client takes as a subdir without shards (R-CONDA-013). A caller whose
-// read depends on the package gets that rendition without the names it may not read, rendered for it and kept for no one (R-CONDA-015).
+// handleRemoteShardIndex is GET and HEAD of `<subdir>/repodata_shards.msgpack.zst` of a remote (R-CONDA-012): the index it serves
+// (servedIndex), so a revalidation costs the engine's lookup alone. An upstream without one is 404, which every client takes as a subdir
+// without shards (R-CONDA-013). A caller whose read depends on the package gets that rendition without the names it may not read,
+// rendered for it and kept for no one (R-CONDA-015).
 func (f *Format) handleRemoteShardIndex(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	cp, ok := parsePath(rq.Path.Path)
 	if !ok {
@@ -49,51 +49,86 @@ func (f *Format) handleRemoteShardIndex(ctx context.Context, rq *formats.Request
 	if err != nil {
 		return err
 	}
-	doc, err := rq.Host.Remote().Metadata(ctx, rq, formats.Path{Path: cp.path()}, "")
+	ifNone := ""
+	if filter == nil {
+		ifNone = rq.Header.Get("If-None-Match")
+	}
+	s, err := f.servedIndex(ctx, rq, cp.subdir, ifNone)
 	if err != nil {
 		return err
 	}
-	if doc.Status.Negative || doc.Bytes == nil {
-		return absent(cp.path(), doc)
+	if s.doc.Status.Negative || s.doc.Bytes == nil {
+		return absent(cp.path(), s.doc)
 	}
-	cacheStatus(w, doc)
-	set := formats.Delivery(rq)
-	key := formats.RenditionKey{
-		Repo: rq.RepoRef(), Variant: cp.path() + "@" + hex.EncodeToString(doc.Digest[:]) + "#" + set.Fingerprint(), Encoding: "identity",
-		RenderVersion: RenderVersion,
+	cacheStatus(w, s.doc)
+	etag := keyETag(s.key, nil)
+	if s.body == nil {
+		return notModified(w, etag, s.doc.FetchedAt)
 	}
-	etag := keyETag(key, nil)
-	if filter == nil && ifNoneMatch(rq.Header.Get("If-None-Match"), etag) {
-		return notModified(w, etag, doc.FetchedAt)
-	}
-	body, ok := rq.Host.Renditions().Get(key)
-	if !ok {
-		stored, err := doc.Bytes(ctx)
-		if err != nil {
-			return err
-		}
-		if set == nil {
-			body, err = rewriteIndex(stored)
-		} else {
-			var d deliveredIndex
-			d, err = f.renderDelivered(ctx, rq, cp.subdir, stored, set)
-			body = d.body
-		}
-		if err != nil {
-			return err
-		}
-		rq.Host.Renditions().Put(key, body)
-	}
+	body := s.body
 	if filter != nil {
 		if body, err = filterIndex(body, filter); err != nil {
 			return err
 		}
 		sum := sha256.Sum256(body)
-		if etag = keyETag(key, sum[:]); ifNoneMatch(rq.Header.Get("If-None-Match"), etag) {
-			return notModified(w, etag, doc.FetchedAt)
+		if etag = keyETag(s.key, sum[:]); ifNoneMatch(rq.Header.Get("If-None-Match"), etag) {
+			return notModified(w, etag, s.doc.FetchedAt)
 		}
 	}
-	return writeIndex(w, rq.Method, mediaShardIndex, body, etag, doc.FetchedAt)
+	return writeIndex(w, rq.Method, mediaShardIndex, body, etag, s.doc.FetchedAt)
+}
+
+// served is a remote's shard index of a subdir as servedIndex reads it.
+type served struct {
+	// doc is the stored upstream document: negative, or without Bytes, for an upstream without a shard index of the subdir.
+	doc *formats.RemoteDocument
+	// key is the rendition's key; body its bytes, nil for a negative document and for a revalidation the key's ETag answers.
+	key  formats.RenditionKey
+	body []byte
+}
+
+// servedIndex is a remote's shard index of a subdir as it serves it to a caller who reads every package (R-CONDA-012, R-CONDA-015): the
+// stored upstream index with its bases rewritten to "" (Q-CONDA-8) and, under delivery rules, the delivered names (renderDelivered),
+// kept in the rendition cache under the stored document's digest and the rules' fingerprint. An If-None-Match that names the key's ETag
+// (ifNoneMatch, "" for none) leaves the body nil: the caller answers 304 without it.
+func (f *Format) servedIndex(ctx context.Context, rq *formats.Request, subdir, ifNone string) (served, error) {
+	p := subdir + "/" + FileShardIndex
+	doc, err := rq.Host.Remote().Metadata(ctx, rq, formats.Path{Path: p}, "")
+	if err != nil {
+		return served{}, err
+	}
+	out := served{doc: doc}
+	if doc.Status.Negative || doc.Bytes == nil {
+		return out, nil
+	}
+	set := formats.Delivery(rq)
+	out.key = formats.RenditionKey{
+		Repo: rq.RepoRef(), Variant: p + "@" + hex.EncodeToString(doc.Digest[:]) + "#" + set.Fingerprint(), Encoding: "identity",
+		RenderVersion: RenderVersion,
+	}
+	if ifNone != "" && ifNoneMatch(ifNone, keyETag(out.key, nil)) {
+		return out, nil
+	}
+	if body, ok := rq.Host.Renditions().Get(out.key); ok {
+		out.body = body
+		return out, nil
+	}
+	stored, err := doc.Bytes(ctx)
+	if err != nil {
+		return served{}, err
+	}
+	if set == nil {
+		out.body, err = rewriteIndex(stored)
+	} else {
+		var d deliveredIndex
+		d, err = f.renderDelivered(ctx, rq, subdir, stored, set)
+		out.body = d.body
+	}
+	if err != nil {
+		return served{}, err
+	}
+	rq.Host.Renditions().Put(out.key, out.body)
+	return out, nil
 }
 
 // filterIndex is a remote's shard index as a caller whose read depends on the package gets it (R-CONDA-015, Q-CONDA-47): the names the
