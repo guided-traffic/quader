@@ -74,6 +74,8 @@ var (
 		"remote_delivery_requests", "remote_delivery_rules", "remote_download_syncs", "repo_signing_keys", "repository_bastion", "repository_secrets", "service_account",
 		// The roots of a local or virtual RPM repository, which no retired well-known upstream (a remote) has (formats/rpm.md R-RPM-012).
 		"rpm_roots",
+		// The directories of a local apk repository whose indexes wait for a build, which a remote has none of (formats/alpine.md R-APK-009).
+		"apk_index_dirs",
 		"signature_releases", "tf_signing_keys", "upstream_account_credential",
 		"virtual_deploy_targets", "virtual_members", "virtual_pin_rules",
 	}
