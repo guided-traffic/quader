@@ -1,0 +1,241 @@
+// Package apk is the data port of the apk format (Q-ARCH-193, formats/alpine.md R-APK-013, R-APK-014): the statements on apk_packages
+// (internal/meta/postgres/queries/apk.sql, migration 00296) behind the Store interface that internal/formats/apk declares, and the event
+// package.published of an upload. The format runs no SQL; this package holds it, and the composition root binds one value per replica.
+// The values that cross it are those of internal/formats/apk/rows, a leaf.
+package apk
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+
+	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/backup/tables"
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/apk/rows"
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+)
+
+// The table is data (R-BAK-004): a restore brings back the package files' rows with their items.
+//
+// A table registered twice panics at start-up, so the registration lives here and nowhere else. This package is linked by the
+// composition root and by cmd/quader/registry.go, which `quader migrate` needs to check the migrated schema against the registry.
+func init() {
+	tables.Register("apk_packages", tables.Data, tables.Options{})
+}
+
+// Options configure [New].
+type Options struct {
+	// DB reads outside a transaction.
+	DB meta.Runner
+	// Recorder records package.published in the transaction of an upload; nil records none.
+	Recorder audit.Recorder
+	// Source describes the request of an event; Actor its principal.
+	Source func(ctx context.Context) audit.Source
+	Actor  func(ctx context.Context) audit.Actor
+}
+
+// Store implements the data port of the format.
+type Store struct{ o Options }
+
+// New creates the store.
+func New(o Options) (*Store, error) {
+	if o.DB == nil {
+		return nil, errs.E(errs.Internal, errs.CodeInternal, "apk: the data port needs a database")
+	}
+	return &Store{o: o}, nil
+}
+
+var errForeignTx = errors.New("apk: the transaction is not one of internal/meta/postgres")
+
+func txQueries(tx meta.Tx) (*q.Queries, error) {
+	ptx, ok := postgres.Unwrap(tx)
+	if !ok {
+		return nil, errForeignTx
+	}
+	return q.New(ptx), nil
+}
+
+// run runs fn in tx when there is one and in a short transaction of its own otherwise.
+func (s *Store) run(ctx context.Context, tx meta.Tx, fn func(qs *q.Queries) error) error {
+	in := func(tx meta.Tx) error {
+		qs, err := txQueries(tx)
+		if err != nil {
+			return err
+		}
+		return fn(qs)
+	}
+	if tx != nil {
+		return in(tx)
+	}
+	return s.o.DB.InTx(ctx, in)
+}
+
+// Package implements the port.
+func (s *Store) Package(ctx context.Context, tx meta.Tx, repoID int64, path string) (rows.Package, bool, error) {
+	var out rows.Package
+	var found bool
+	err := s.run(ctx, tx, func(qs *q.Queries) error {
+		out, found = rows.Package{}, false
+		rs, err := qs.ApkPackage(ctx, q.ApkPackageParams{RepoID: repoID, Path: path})
+		if err != nil || len(rs) == 0 {
+			return err
+		}
+		r := rs[0]
+		out = rows.Package{
+			ItemID: r.ItemID, RepoID: r.RepoID, Path: r.Path, Dir: r.Dir, Arch: r.Arch, Name: r.Name, Version: r.Version,
+			PackageArch: r.PackageArch, Format: r.Format, Identity: r.Identity, DataHash: r.Datahash, Size: r.Size,
+			InstalledSize: r.InstalledSize, Description: r.Description, URL: r.Url, License: r.License, Origin: r.Origin,
+			Maintainer: r.Maintainer, Commit: r.Commit, BuildTime: r.BuildTime, ProviderPriority: r.ProviderPriority,
+			Depends: r.Depends, Provides: r.Provides, InstallIf: r.InstallIf, Replaces: r.Replaces, State: r.State,
+		}
+		copy(out.SHA256[:], r.Sha256)
+		if err := json.Unmarshal(r.Signatures, &out.Signatures); err != nil {
+			return err
+		}
+		found = true
+		return nil
+	})
+	return out, found, err
+}
+
+// PutPackage implements the port.
+func (s *Store) PutPackage(ctx context.Context, tx meta.Tx, p rows.Package) error {
+	sigs := p.Signatures
+	if sigs == nil {
+		sigs = []rows.Signature{}
+	}
+	raw, err := json.Marshal(sigs)
+	if err != nil {
+		return err
+	}
+	arg := q.ApkPutPackageParams{
+		ItemID: p.ItemID, RepoID: p.RepoID, Path: p.Path, Dir: p.Dir, Arch: p.Arch, Name: p.Name, Version: p.Version,
+		PackageArch: p.PackageArch, Format: p.Format, Identity: p.Identity, Datahash: p.DataHash, Sha256: p.SHA256[:], Size: p.Size,
+		InstalledSize: p.InstalledSize, Description: p.Description, Url: p.URL, License: p.License, Origin: p.Origin,
+		Maintainer: p.Maintainer, Commit: p.Commit, BuildTime: p.BuildTime, ProviderPriority: p.ProviderPriority,
+		Depends: texts(p.Depends), Provides: texts(p.Provides), InstallIf: texts(p.InstallIf), Replaces: texts(p.Replaces), Signatures: raw,
+	}
+	return s.run(ctx, tx, func(qs *q.Queries) error { return qs.ApkPutPackage(ctx, arg) })
+}
+
+// texts is a relation list as the column takes it: never NULL.
+func texts(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+	return s
+}
+
+func (s *Store) setState(ctx context.Context, tx meta.Tx, repoID, itemID int64, state string) (bool, error) {
+	var paths []string
+	err := s.run(ctx, tx, func(qs *q.Queries) (err error) {
+		paths, err = qs.ApkSetState(ctx, q.ApkSetStateParams{State: state, RepoID: repoID, ItemID: itemID})
+		return err
+	})
+	return len(paths) > 0, err
+}
+
+// TrashPackage implements the port.
+func (s *Store) TrashPackage(ctx context.Context, tx meta.Tx, repoID, itemID int64) (bool, error) {
+	return s.setState(ctx, tx, repoID, itemID, rows.StateTrashed)
+}
+
+// RestorePackage implements the port.
+func (s *Store) RestorePackage(ctx context.Context, tx meta.Tx, repoID, itemID int64) (bool, error) {
+	return s.setState(ctx, tx, repoID, itemID, rows.StateLive)
+}
+
+// RemovePackages implements the port.
+func (s *Store) RemovePackages(ctx context.Context, tx meta.Tx, repoID int64, itemIDs []int64) error {
+	if len(itemIDs) == 0 {
+		return nil
+	}
+	return s.run(ctx, tx, func(qs *q.Queries) error {
+		return qs.ApkRemovePackages(ctx, q.ApkRemovePackagesParams{RepoID: repoID, ItemIds: itemIDs})
+	})
+}
+
+// Files implements the port.
+func (s *Store) Files(ctx context.Context, tx meta.Tx, repoID int64, name, version string) (live, trashed int, err error) {
+	err = s.run(ctx, tx, func(qs *q.Queries) error {
+		r, err := qs.ApkFiles(ctx, q.ApkFilesParams{RepoID: repoID, Name: name, Version: version})
+		live, trashed = int(r.Live), int(r.Trashed)
+		return err
+	})
+	return live, trashed, err
+}
+
+// StoredVersions implements the port.
+func (s *Store) StoredVersions(ctx context.Context, repoID int64, name string, limit int) ([]string, error) {
+	var out []string
+	err := s.run(ctx, nil, func(qs *q.Queries) (err error) {
+		out, err = qs.ApkStoredVersions(ctx, q.ApkStoredVersionsParams{RepoID: repoID, Name: name, MaxRows: int64(max(limit, 0))})
+		return err
+	})
+	return out, err
+}
+
+// RecordPublished writes package.published of an uploaded package file, with the guards of a first version (audit.PublishGuards: the
+// auto claim's outcome, an undetermined shadowing check), and repository.remote_package_shadowed when the version shadows a remote
+// member's package on the strength of manage (R-REPO-048), in the transaction of the upload.
+func (s *Store) RecordPublished(ctx context.Context, tx meta.Tx, in rows.Published) error {
+	if s.o.Recorder == nil {
+		return nil
+	}
+	details := audit.Published{
+		Package: in.Name, Version: in.Version, Files: []audit.PublishedFile{audit.File(in.Path, in.SHA256, in.Size)},
+		// The package is the unit its files' events name, so that the audit log shows a version's files of several directories as one
+		// row (R-OPS-056).
+		Format: "apk", Unit: in.Name,
+	}
+	details.Guards(in.Claim, in.ShadowUndetermined)
+	raw, err := details.Data()
+	if err != nil {
+		return err
+	}
+	if err := s.o.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventPackagePublished, in.RepoKey, in.Name, in.Actor, raw)); err != nil {
+		return err
+	}
+	if len(in.Shadowed) == 0 {
+		return nil
+	}
+	exposure := make([]map[string]string, len(in.Shadowed))
+	for i, p := range in.Shadowed {
+		exposure[i] = map[string]string{"virtual": p.Virtual, "remote": p.Remote}
+	}
+	raw, err = json.Marshal(map[string]any{"package": in.Name, "exposure": exposure})
+	if err != nil {
+		return err
+	}
+	return s.o.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventRepositoryRemotePackageShadowed, in.RepoKey, in.Name, in.Actor, raw))
+}
+
+func (s *Store) event(ctx context.Context, typ, repoKey, name, actorID string, details []byte) audit.Event {
+	ev := audit.Event{
+		Type: typ, Outcome: audit.Success,
+		Subject:    audit.Subject{Kind: "package", Name: repoKey + "/" + name},
+		Repository: repoKey, Path: name, Details: details,
+	}
+	if s.o.Source != nil {
+		ev.Source = s.o.Source(ctx)
+	}
+	ev.Actor = s.actorOf(ctx, actorID)
+	return ev
+}
+
+// actorOf describes the actor of an event by the principal's id: the actor of the request when it is that principal, else a user with
+// that id.
+func (s *Store) actorOf(ctx context.Context, id string) audit.Actor {
+	if s.o.Actor != nil {
+		if a := s.o.Actor(ctx); a.Kind != "" && a.ID == id {
+			return a
+		}
+	}
+	if id == "" {
+		return audit.Actor{Kind: "system", Name: "apk"}
+	}
+	return audit.Actor{Kind: "user", ID: id}
+}

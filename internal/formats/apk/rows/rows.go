@@ -1,0 +1,77 @@
+// Package rows holds the values that cross the data port of the apk format (Q-ARCH-193): the row of a package file a local repository
+// took (formats/alpine.md R-APK-013) and the event of a publish. It is a leaf: the standard library only, so that internal/formatdata/apk
+// and the format share the types without importing each other.
+package rows
+
+// The generations of a package file (R-APK-003, R-APK-004).
+const (
+	FormatV2 = "v2"
+	FormatV3 = "v3"
+)
+
+// The states of a row: live, or with its file in the trash can (R-APK-014). A file removed for good takes its row with it.
+const (
+	StateLive    = "live"
+	StateTrashed = "trashed"
+)
+
+// Package is a row of apk_packages: one package file of an architecture directory (R-APK-002, R-APK-003, R-APK-004). What an index
+// lists of the package comes from here and never from the file (R-APK-009).
+type Package struct {
+	ItemID, RepoID int64
+	// Path is the file's path in the repository, `<path>/<arch>/<name>-<version>.apk`; Dir its directory `<path>/<arch>`, the unit of
+	// an index build (R-APK-009), and Arch the directory's architecture, the last segment of Dir.
+	Path, Dir, Arch string
+	Name, Version   string
+	// PackageArch is the package's own architecture: Arch or noarch (R-APK-013).
+	PackageArch string
+	// Format is FormatV2 or FormatV3.
+	Format string
+	// Identity is what an index names the package by: the 20-byte SHA-1 of a v2 package's control member, the 32-byte SHA-256 of a v3
+	// package's ADB block. DataHash is a v2 package's datahash, nil for a v3 one.
+	Identity, DataHash []byte
+	// SHA256 is the file's digest, by which a second upload of the name and version to the directory is told apart (Q-APK-10).
+	SHA256 [32]byte
+	// Size is the file's size, InstalledSize what the package declares it installs.
+	Size, InstalledSize int64
+	Description         string
+	URL                 string
+	License             string
+	Origin              string
+	Maintainer          string
+	Commit              string
+	BuildTime           int64
+	ProviderPriority    int64
+	// The relations in apk's text form, `[!]<name>[<op><version>]`, as an index writes them.
+	Depends, Provides, InstallIf, Replaces []string
+	// Signatures are the package's own signatures as the file carries them (R-APK-024): a v2 package's members, a v3 package's blocks.
+	Signatures []Signature
+	State      string
+}
+
+// Signature is one signature a package file carries: a v2 member's type (RSA, RSA256, RSA512, DSA) and the key file name it names, or
+// a v3 block's type "ADB" and the key id in hexadecimal.
+type Signature struct {
+	Type string `json:"type"`
+	Key  string `json:"key"`
+}
+
+// Published is the event package.published of a publish (R-APK-013).
+type Published struct {
+	RepoKey string
+	Name    string
+	Version string
+	Path    string
+	SHA256  [32]byte
+	Size    int64
+	Actor   string
+	// Claim is the outcome of the name's auto claim, "" when the publish is not the name's first version.
+	Claim string
+	// ShadowUndetermined says that the shadowing check of the first version could not determine its answer; Shadowed are the pairs of a
+	// virtual repository and its remote member whose package the publish shadows (R-REPO-048).
+	ShadowUndetermined bool
+	Shadowed           []ShadowPair
+}
+
+// ShadowPair names a virtual repository and its remote member, both "<project>/<key>".
+type ShadowPair struct{ Virtual, Remote string }

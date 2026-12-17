@@ -1,0 +1,332 @@
+package apk
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/hex"
+	"encoding/json"
+	"io"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/apk/adb"
+	"github.com/guided-traffic/quader/internal/formats/apk/apkfile"
+	"github.com/guided-traffic/quader/internal/formats/apk/rows"
+	"github.com/guided-traffic/quader/internal/formats/apk/version"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
+)
+
+// incoming is a package file read and checked: what an upload declares (R-APK-003, R-APK-004).
+type incoming struct {
+	info     apkfile.Info
+	format   string
+	dataHash []byte
+	sigs     []rows.Signature
+}
+
+// readPackage reads a package file from r within lim, telling the generation by its first bytes (R-APK-013): a gzip member is a v2
+// package, `ADB` a v3 one. Every refusal is 422 apk_package_invalid, a crossed bound 413.
+func readPackage(r io.Reader, lim untrusted.Limits) (*incoming, error) {
+	br := bufio.NewReader(r)
+	head, _ := br.Peek(3)
+	switch {
+	case bytes.HasPrefix(head, []byte{0x1f, 0x8b}):
+		p, err := apkfile.Read(br, lim)
+		if err != nil {
+			return nil, err
+		}
+		in := &incoming{info: p.Info, format: rows.FormatV2, dataHash: p.DataHash}
+		for _, s := range p.Signatures {
+			in.sigs = append(in.sigs, rows.Signature{Type: s.Type, Key: s.KeyName})
+		}
+		return in, nil
+	case bytes.Equal(head, []byte("ADB")):
+		p, err := adb.ReadPackage(br, lim)
+		if err != nil {
+			return nil, err
+		}
+		in := &incoming{info: p.Info, format: rows.FormatV3}
+		for _, s := range p.Signatures {
+			in.sigs = append(in.sigs, rows.Signature{Type: "ADB", Key: hex.EncodeToString(s.KeyID[:])})
+		}
+		return in, nil
+	}
+	return nil, apkfile.Invalid("the file is neither a v2 package (gzip members) nor a v3 package (an ADB file)")
+}
+
+// check holds what the package declares to the path it was uploaded to (R-APK-013): the file name is `<name>-<version>.apk` of the
+// package, and its architecture is the directory's or noarch.
+func (in *incoming) check(ap apkPath) error {
+	if FileName(in.info.Name, in.info.Version) != ap.file {
+		return nameMismatch(ap.file, in.info.Name, in.info.Version)
+	}
+	if in.info.Arch != ap.arch && in.info.Arch != noarch {
+		return archMismatch(in.info.Arch, ap.arch)
+	}
+	return nil
+}
+
+// noarch is the architecture of a package that runs on every one (R-APK-005).
+const noarch = "noarch"
+
+// row is the data port's row of the package stored at ap.
+func (in *incoming) row(c formats.CommitEvent, ap apkPath) rows.Package {
+	i := in.info
+	r := rows.Package{
+		ItemID: c.Item.ID, RepoID: c.Repo.ID, Path: ap.path(), Dir: ap.dir, Arch: ap.arch, Name: i.Name, Version: i.Version,
+		PackageArch: i.Arch, Format: in.format, Identity: i.Hash, DataHash: in.dataHash, Size: c.Size, InstalledSize: i.InstalledSize,
+		Description: i.Description, URL: i.URL, License: i.License, Origin: i.Origin, Maintainer: i.Maintainer, Commit: i.Commit,
+		BuildTime: i.BuildTime, ProviderPriority: i.ProviderPriority, Depends: texts(i.Depends), Provides: texts(i.Provides),
+		InstallIf: texts(i.InstallIf), Replaces: texts(i.Replaces), Signatures: in.sigs, State: rows.StateLive,
+	}
+	copy(r.SHA256[:], c.Digests.SHA256)
+	return r
+}
+
+func texts(ds []version.Dependency) []string {
+	out := make([]string, len(ds))
+	for i, d := range ds {
+		out[i] = d.String()
+	}
+	return out
+}
+
+// properties are the read-only properties of a package file (R-APK-003): its name, version and origin, and the directory it stands in,
+// as `apk.path` (the directories above the architecture directory) and `apk.arch` (the directory's architecture, also for a noarch
+// package).
+func properties(ap apkPath, i apkfile.Info) map[string]string {
+	p := map[string]string{"apk.name": i.Name, "apk.version": i.Version, "apk.arch": ap.arch}
+	if parent, _, ok := strings.Cut(ap.dir, "/"+ap.arch); ok && strings.HasSuffix(ap.dir, "/"+ap.arch) {
+		p["apk.path"] = parent
+	}
+	if i.Origin != "" {
+		p["apk.origin"] = i.Origin
+	}
+	return p
+}
+
+// upload travels from the publish through the item store to OnCommit as the payload of the commit.
+type upload struct {
+	in            *incoming
+	ap            apkPath
+	repoKey       string
+	shadowing     shadowing
+	shadowSkipped bool
+}
+
+// outcome is what a publish did: stored the package, or found the same bytes stored (Q-APK-10).
+type outcome struct {
+	ap     apkPath
+	in     *incoming
+	sha256 []byte
+	repeat bool
+}
+
+// handlePut is PUT <repo>/<path>/<arch>/<name>-<version>.apk with the file as the body (R-APK-013): 201 with the package, 200 for the
+// same bytes again.
+func (f *Format) handlePut(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	o, err := f.publish(ctx, rq, formats.Digests{})
+	if err != nil {
+		return err
+	}
+	status := http.StatusCreated
+	if o.repeat {
+		status = http.StatusOK
+	}
+	return writeAnswer(w, status, o)
+}
+
+var _ formats.RawDeployer = (*Format)(nil)
+
+// RawDeploy implements [formats.RawDeployer]: PUT /files/<project>/<apk repository>/<path>/<arch>/<name>-<version>.apk is the format's
+// publish (R-APK-013), with every check of the route's. Any other path answers 400 invalid_path.
+func (f *Format) RawDeploy(ctx context.Context, rq *formats.Request, declared formats.Digests) (formats.Deployed, error) {
+	o, err := f.publish(ctx, rq, declared)
+	if err != nil {
+		return formats.Deployed{}, err
+	}
+	return formats.Deployed{Path: o.ap.path(), Created: !o.repeat}, nil
+}
+
+var _ formats.ScreenPublisher = (*Format)(nil)
+
+// ScreenPublish names where an upload on the screen sends a package (R-APK-013): relative to the repository's /files/ address, because
+// the format is a [formats.RawDeployer]; the screen appends `<path>/<arch>/<name>-<version>.apk`, and the deploy runs every check of
+// the publish. apk has no symbol package.
+func (f *Format) ScreenPublish() (pkg, symbols string) { return "", "" }
+
+// publish checks and stores a package file (R-APK-013): the path and deploy on it before the body is read; then the package, its name
+// against the file name and its architecture against the directory; the name and version once per directory (Q-APK-10); the shadowing
+// check of a name's first version; and the commit. What makes the commit safe runs again in OnCommit.
+func (f *Format) publish(ctx context.Context, rq *formats.Request, declared formats.Digests) (outcome, error) {
+	ap, ok := parsePath(rq.Path.Path)
+	if rq.Path.Folder || !ok || ap.kind != kindPackage {
+		return outcome{}, errs.E(errs.Invalid, errs.CodeInvalidPath,
+			"An apk repository takes a package at <path>/<arch>/<name>-<version>.apk, with zero to six directories above the architecture directory.")
+	}
+	st, err := hostPort(rq.Host)
+	if err != nil {
+		return outcome{}, err
+	}
+	target := formats.Target{Package: ap.name, Version: ap.version, Path: ap.path(), Actions: []formats.Action{formats.ActionDeploy}}
+	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
+		return outcome{}, err
+	}
+	sp, err := rq.Host.Ingest().Spool(ctx, rq, rq.Body, formats.IngestOptions{Expect: declared, MediaType: MediaType, Length: rq.ContentLength})
+	if err != nil {
+		return outcome{}, ioError(err)
+	}
+	in, err := f.read(ctx, sp)
+	if err != nil {
+		return outcome{}, err
+	}
+	if err := in.check(ap); err != nil {
+		return outcome{}, err
+	}
+	// The file name splits at one dash only (splitFile), so a package that passed check is the one the path named and deploy on it was
+	// decided above.
+	o := outcome{ap: ap, in: in, sha256: sp.Digests().SHA256}
+	repo := rq.RepoRef()
+	if o.repeat, err = admit(ctx, st, nil, repo.ID, ap, in, o.sha256); err != nil || o.repeat {
+		return o, err
+	}
+	live, _, err := rq.Host.Packages().Versions(ctx, repo, in.info.Name)
+	if err != nil {
+		return outcome{}, err
+	}
+	if err := rq.Host.CheckOwnership(ctx, rq, target, formats.OwnershipWrite{Publish: true, FirstVersion: len(live) == 0}); err != nil {
+		return outcome{}, err
+	}
+	shadow, skipped, err := shadowCheck(ctx, rq, in.info.Name, len(live))
+	if err != nil {
+		return outcome{}, err
+	}
+	up := &upload{in: in, ap: ap, repoKey: rq.Repo.Name.String(), shadowing: shadow, shadowSkipped: skipped}
+	c := formats.Commit{
+		Path: formats.Path{Path: ap.path()}, MediaType: MediaType, CreateOnly: true, Payload: up,
+		Inspection: &formats.Inspection{Package: in.info.Name, Version: in.info.Version, Properties: properties(ap, in.info)},
+	}
+	done, err := rq.Host.Ingest().Commit(ctx, rq, sp, c)
+	if err != nil {
+		// A package another publish stored meanwhile is the rule of Q-APK-10, not the refusal the item store gives a path that holds
+		// other content; the same bytes are a repeat.
+		repeat, terr := admit(ctx, st, nil, repo.ID, ap, in, o.sha256)
+		switch {
+		case terr != nil:
+			return outcome{}, terr
+		case repeat:
+			o.repeat = true
+			return o, nil
+		}
+		return outcome{}, err
+	}
+	o.repeat = done.Identical
+	return o, nil
+}
+
+// read reads the spooled package within the format's bounds.
+func (f *Format) read(ctx context.Context, sp formats.Spooled) (*incoming, error) {
+	lim := untrusted.DefaultLimits().Tighten(f.Descriptor().Limits)
+	ctx, cancel := lim.Context(ctx)
+	defer cancel()
+	rc, err := sp.Open()
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rc.Close() }()
+	return readPackage(readerCtx{ctx: ctx, r: rc}, lim)
+}
+
+// readerCtx ends a read when the context of the bounds ends.
+type readerCtx struct {
+	ctx context.Context
+	r   io.Reader
+}
+
+func (r readerCtx) Read(b []byte) (int, error) {
+	if err := r.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return r.r.Read(b)
+}
+
+// admit applies Q-APK-10 to a package for a directory: a path the repository holds no row of passes; the same bytes live again are a
+// repeat; other bytes, and a file in the trash, are 409 apk_package_exists.
+func admit(ctx context.Context, st Store, tx formats.Tx, repoID int64, ap apkPath, in *incoming, sum []byte) (repeat bool, err error) {
+	row, found, err := st.Package(ctx, tx, repoID, ap.path())
+	switch {
+	case err != nil || !found:
+		return false, err
+	case row.State == rows.StateTrashed:
+		return false, packageTrashed(ap.dir, in.info.Name, in.info.Version)
+	case bytes.Equal(row.SHA256[:], sum):
+		return true, nil
+	}
+	return false, packageExists(ap.dir, in.info.Name, in.info.Version)
+}
+
+// shadowing is what the shadowing check found of a name's first version, for the audit event of the commit.
+type shadowing struct {
+	undetermined bool
+	shadowed     []rows.ShadowPair
+}
+
+// shadowCheck is the shadowing check of a name's first version (R-REPO-048). It runs with no transaction open. skipped says that the
+// repository held a live version, so nothing was asked: the commit must not find the publish to be the first one then.
+func shadowCheck(ctx context.Context, rq *formats.Request, name string, live int) (found shadowing, skipped bool, err error) {
+	if live > 0 {
+		return shadowing{}, true, nil
+	}
+	out, err := rq.Host.Resolver().ShadowCheck(ctx, rq, name)
+	if err != nil {
+		return shadowing{}, false, err
+	}
+	if !out.Proceed {
+		if out.Refusal != nil {
+			return shadowing{}, false, out.Refusal
+		}
+		return shadowing{}, false, errs.E(errs.Unavailable, errs.CodeShadowCheckUnavailable,
+			"Whether a remote repository serves the package name could not be determined; try again.", errs.WithRetryAfter(out.RetryAfter))
+	}
+	s := shadowing{undetermined: out.Undetermined}
+	for _, x := range out.Shadowed {
+		s.shadowed = append(s.shadowed, rows.ShadowPair{Virtual: x.Virtual, Remote: x.Remote})
+	}
+	return s, false, nil
+}
+
+// retryLater is the 503 of a publish whose name lost its last version while it ran: the shadowing check was not asked.
+func retryLater(name string) error {
+	return errs.E(errs.Unavailable, errs.CodeShadowCheckUnavailable,
+		name+" lost its last version while this upload ran; try again.", errs.WithRetryAfter(time.Second))
+}
+
+// Answer is the body of a publish (R-APK-013): the stored package as the indexes will list it.
+type Answer struct {
+	Path     string `json:"path"`
+	Name     string `json:"name"`
+	Version  string `json:"version"`
+	Arch     string `json:"arch"`
+	Format   string `json:"format"`
+	Checksum string `json:"checksum"`
+	SHA256   string `json:"sha256"`
+	Size     int64  `json:"size"`
+}
+
+func writeAnswer(w http.ResponseWriter, status int, o outcome) error {
+	body, err := json.Marshal(Answer{
+		Path: o.ap.path(), Name: o.in.info.Name, Version: o.in.info.Version, Arch: o.in.info.Arch, Format: o.in.format,
+		Checksum: o.in.info.Checksum(), SHA256: hex.EncodeToString(o.sha256), Size: o.in.info.FileSize,
+	})
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_, err = w.Write(body)
+	return err
+}

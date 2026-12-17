@@ -214,10 +214,11 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 404 Not Found
 
 <details>
-<summary>17 codes</summary>
+<summary>18 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
+| `apk_not_found` | **Not an apk path.** The path is not one of an apk repository: \<path\>/\<arch\>/\<name\>-\<version\>.apk with zero to six directories above the architecture directory, an index of an architecture directory (APKINDEX.tar.gz, Packages.adb), or -/keys/. |
 | `catalogue_not_found` | **Not found upstream.** The upstream of this remote repository does not have a package of this name. Check the name's spelling as the format writes it. |
 | `content_not_found` | **Content not found.** No content the caller may read has the SHA-256 a deploy by checksum named; the client uploads the file with its body. |
 | `deb_no_upstream_keys` | **No upstream keys.** The remote Debian repository has no deb.upstreamKeys, so it has no public keys to serve. |
@@ -254,7 +255,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 409 Conflict
 
 <details>
-<summary>121 codes</summary>
+<summary>122 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -270,6 +271,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `anchor_managed` | **Trust anchor managed.** The anchor is shipped with Quader or declared in the Helm configuration: its material cannot be changed or removed through the API. A shipped anchor can only be switched off and on; an anchor of the Helm configuration changes there. |
 | `ansible_version_exists` | **Collection version exists.** The version is stored in the repository with other bytes. A version is immutable: publish the changed collection under a new version. |
 | `ansible_version_tombstoned` | **Collection version deleted.** The version was deleted and its number is not accepted again until an administrator clears its tombstone. |
+| `apk_package_exists` | **apk package exists.** The directory holds this name and version with other bytes, or has it in the trash. A package's bytes never change, since a client's index names them: publish it under a new -r\<n\>, or delete or restore the stored one. |
 | `auto_join_admin_conflict` | **Auto-join conflicts with an administration role.** A group with an administration role binding cannot be an auto-join group. |
 | `auto_join_member_conflict` | **Auto-join conflicts with a project membership.** A group that is a member of a project cannot be an auto-join group. |
 | `bastion_base_url_unknown` | **Bastion base URL unknown.** No base URL the Bastion's deployments reported within the last 24 hours is an entry of server.additional\_base\_urls, or the address asked for is not one of them; add the Bastion's base URL there, and the snippets are rendered on it. |
@@ -447,7 +449,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 422 Unprocessable Entity
 
 <details>
-<summary>45 codes</summary>
+<summary>47 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -455,6 +457,8 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `ansible_invalid_name` | **Invalid collection name.** A namespace or a collection name is 1 to 64 characters of a-z, 0-9 and \_, does not start with \_ and contains a letter. Upper case is refused, never folded. |
 | `ansible_invalid_version` | **Invalid collection version.** A collection version is a semantic version 2.0.0 of at most 128 characters. |
 | `ansible_path_mismatch` | **Path does not match the archive.** The file name of the upload names another collection or version than the archive's MANIFEST.json. |
+| `apk_arch_mismatch` | **apk architecture mismatch.** An apk package goes into the architecture directory it names, or into any directory when it is noarch. Nothing was stored. |
+| `apk_name_mismatch` | **apk file name mismatch.** An apk package is uploaded to \<path\>/\<arch\>/\<name\>-\<version\>.apk, its file name the name and version its .PKGINFO or package info names. Nothing was stored. |
 | `apk_package_invalid` | **Invalid apk package.** The file is not an apk package Quader reads: a v2 package of gzip members (at most eight signatures, then the control part with a .PKGINFO naming pkgname, pkgver, arch and datahash, then the data part whose SHA-256 is datahash) or a v3 package (an ADB file of the schema pckg). The detail names what failed. |
 | `ci_provider_token_rejected` | **Token rejected by the provider.** The provider did not accept the token: it is unknown, expired or lacks read access to the user's account. |
 | `content_refused` | **Content refused.** The package content has a structure Quader does not read: duplicate names, link entries, a document type declaration, names two readers would resolve differently, or a document that is not well-formed. |

@@ -8,6 +8,7 @@ ansibleremote 46
 ansiblevirtual 14
 api 120
 apikey 8
+apklocal 9 # not from that run, which predates the package: 9.3 s of one local run, until weights.sh next reads CI
 audit 45
 authz 57
 backup 352

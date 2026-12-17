@@ -472,6 +472,7 @@ This requirement is the one place that says what is wiki; a format page marks it
 | Helm | A chart's README, read from its archive ([formats/helm.md](formats/helm.md) R-HELM-005) | The README operation and `hasReadme` of R-API-029; `index.yaml` carries the description, which is no wiki content |
 | OCI | A Helm chart's README, read from its content layer ([formats/oci.md](formats/oci.md) R-OCI-042); a registry serves no other documentation | The README operation and `hasReadme` of R-API-029 |
 | Maven | none: a POM's description and licences are facts of the version | — |
+| Alpine (apk) | none: a package's description is a fact of the version ([formats/alpine.md](formats/alpine.md) R-APK-003) | — |
 | Debian | none ([formats/debian.md](formats/debian.md): there is no README) | — |
 | Ollama | none: a model has no README Quader reads; its licence and template are layers of the artifact | — |
 | ClamAV | none: a definition file has no documentation | — |

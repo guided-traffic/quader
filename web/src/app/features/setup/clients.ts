@@ -87,6 +87,8 @@ export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]
     { id: 'maven', label: 'Maven (mvn)', tab: 'Maven' },
     { id: 'gradle', label: 'Gradle', tab: 'Gradle' },
   ],
+  // apk on Alpine and on OpenWrt come with their setup snippets (formats/alpine.md R-APK-021, package APK-8).
+  apk: [],
 };
 
 export function clientsOf(format: string): readonly ClientChoice[] {

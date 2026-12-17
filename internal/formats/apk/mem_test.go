@@ -1,0 +1,157 @@
+package apk
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"net/http"
+	"slices"
+	"sync"
+
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/apk/apktest"
+	"github.com/guided-traffic/quader/internal/formats/apk/rows"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
+)
+
+// twin is the in-memory twin of the data port: the rows of apk_packages by item in the order of their uploads, and the published
+// events.
+type twin struct {
+	mu        sync.Mutex
+	rows      map[int64]rows.Package
+	order     []int64
+	published []rows.Published
+}
+
+var _ Store = (*twin)(nil)
+
+func newTwin() *twin { return &twin{rows: map[int64]rows.Package{}} }
+
+func (t *twin) Package(_ context.Context, _ formats.Tx, repoID int64, path string) (rows.Package, bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for _, p := range t.rows {
+		if p.RepoID == repoID && p.Path == path {
+			return p, true, nil
+		}
+	}
+	return rows.Package{}, false, nil
+}
+
+func (t *twin) PutPackage(_ context.Context, _ formats.Tx, p rows.Package) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for id, o := range t.rows {
+		if o.RepoID == p.RepoID && o.Path == p.Path && id != p.ItemID {
+			return fmt.Errorf("twin: %s holds a row", p.Path)
+		}
+	}
+	t.rows[p.ItemID] = p
+	t.order = append(t.order, p.ItemID)
+	return nil
+}
+
+func (t *twin) setState(repoID, itemID int64, state string) (bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	p, ok := t.rows[itemID]
+	if !ok || p.RepoID != repoID {
+		return false, nil
+	}
+	p.State = state
+	t.rows[itemID] = p
+	return true, nil
+}
+
+func (t *twin) TrashPackage(_ context.Context, _ formats.Tx, repoID, itemID int64) (bool, error) {
+	return t.setState(repoID, itemID, rows.StateTrashed)
+}
+
+func (t *twin) RestorePackage(_ context.Context, _ formats.Tx, repoID, itemID int64) (bool, error) {
+	return t.setState(repoID, itemID, rows.StateLive)
+}
+
+func (t *twin) RemovePackages(_ context.Context, _ formats.Tx, repoID int64, itemIDs []int64) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for _, id := range itemIDs {
+		if p, ok := t.rows[id]; ok && p.RepoID == repoID {
+			delete(t.rows, id)
+		}
+	}
+	return nil
+}
+
+func (t *twin) Files(_ context.Context, _ formats.Tx, repoID int64, name, version string) (live, trashed int, err error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for _, p := range t.rows {
+		if p.RepoID != repoID || p.Name != name || p.Version != version {
+			continue
+		}
+		if p.State == rows.StateLive {
+			live++
+		} else {
+			trashed++
+		}
+	}
+	return live, trashed, nil
+}
+
+func (t *twin) StoredVersions(_ context.Context, repoID int64, name string, limit int) ([]string, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var out []string
+	for i := len(t.order) - 1; i >= 0 && len(out) < limit; i-- {
+		p, ok := t.rows[t.order[i]]
+		if ok && p.RepoID == repoID && p.Name == name && p.State == rows.StateLive && !slices.Contains(out, p.Version) {
+			out = append(out, p.Version)
+		}
+	}
+	return out, nil
+}
+
+func (t *twin) RecordPublished(_ context.Context, _ formats.Tx, p rows.Published) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.published = append(t.published, p)
+	return nil
+}
+
+// proceedResolver lets every first version through the shadowing check.
+type proceedResolver struct{ formattest.Resolver }
+
+func (proceedResolver) ShadowCheck(context.Context, *formats.Request, string) (formats.ShadowOutcome, error) {
+	return formats.ShadowOutcome{Proceed: true}, nil
+}
+
+// hostOptions is a fresh host over the twin and a resolver that lets every upload through.
+func hostOptions() formattest.HostOptions {
+	return formattest.HostOptions{Data: newTwin(), Resolver: proceedResolver{}}
+}
+
+func twinOf(h *formattest.Host) *twin { return h.FormatData(ID).(*twin) }
+
+// put sends PUT of body to a path of the layout.
+func put(h *formattest.Host, p string, body []byte) (*formattest.Response, error) {
+	return h.Serve(context.Background(), http.MethodPut, p, bytes.NewReader(body), false, func(r *http.Request) {
+		r.ContentLength = int64(len(body))
+	})
+}
+
+// get sends GET of a path of the layout.
+func get(h *formattest.Host, p string) (*formattest.Response, error) {
+	return h.Serve(context.Background(), http.MethodGet, p, nil, false)
+}
+
+// uploaded is a seed step: the PUT of a package that must store it.
+func uploaded(dir, name, v, arch string) func(h *formattest.Host) error {
+	return func(h *formattest.Host) error {
+		p := dir + "/" + FileName(name, v)
+		r, err := put(h, p, apktest.Package(name, v, arch))
+		if err == nil && r.Code != http.StatusCreated {
+			err = fmt.Errorf("upload %s: %d %s", p, r.Code, r.Body.String())
+		}
+		return err
+	}
+}

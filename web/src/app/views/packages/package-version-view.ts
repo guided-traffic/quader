@@ -204,6 +204,8 @@ const LINKED_DEPENDENCIES: Readonly<Record<FormatName, boolean>> = {
   go: true,
   // A dependency names groupId:artifactId, which a Maven repository holds by that name (formats/maven.md R-MVN-023).
   maven: true,
+  // The dependencies are not read for the screens yet (formats/alpine.md R-APK-022, package APK-8).
+  apk: false,
 };
 /** The formats whose versions may be Helm charts, which show the same chart blocks (Q-UI-2030). */
 const CHART_FORMATS: ReadonlySet<string> = new Set(['oci', 'helm']);
@@ -702,6 +704,7 @@ export class PackageVersionView {
       case 'terraform':
       case 'huggingface':
       case 'ollama':
+      case 'apk':
         return [];
       case 'go':
         return goRequires(m);
@@ -764,6 +767,7 @@ export class PackageVersionView {
       case 'ollama':
       case 'helm':
       case 'go':
+      case 'apk':
         return [];
       case 'maven':
         return mavenFacts(d.metadata);

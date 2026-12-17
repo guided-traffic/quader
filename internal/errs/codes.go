@@ -913,6 +913,17 @@ const (
 const (
 	// CodeAPKPackageInvalid: apk_package_invalid (Unprocessable), a file that is no v2 or v3 apk package of R-APK-003 and R-APK-004.
 	CodeAPKPackageInvalid = "apk_package_invalid"
+	// CodeAPKNotFound: apk_not_found (NotFound), a path that is not one of the layout of R-APK-002.
+	CodeAPKNotFound = "apk_not_found"
+	// CodeAPKNameMismatch: apk_name_mismatch (Unprocessable), an upload whose file name is not <name>-<version>.apk of the package
+	// (R-APK-013).
+	CodeAPKNameMismatch = "apk_name_mismatch"
+	// CodeAPKArchMismatch: apk_arch_mismatch (Unprocessable), an upload whose package names another architecture than its directory and
+	// not noarch (R-APK-013).
+	CodeAPKArchMismatch = "apk_arch_mismatch"
+	// CodeAPKPackageExists: apk_package_exists (Conflict), an upload of a name and version the directory holds with other bytes, or in
+	// the trash (R-APK-013, Q-APK-10).
+	CodeAPKPackageExists = "apk_package_exists"
 )
 
 // Codes of the Debian (APT) format (R-DEB-005) and of generated items and reindexing, which it is the first format to need
@@ -1665,6 +1676,10 @@ var registry = []CodeInfo{
 	{CodeDebMirrorSuitesRequired, Unprocessable, "Mirror suites required", "A remote Debian repository in mode mirror names the suites to mirror in deb.mirror.suites."},
 	{CodeDebNotImplemented, NotImplemented, "Debian operation not implemented", "The operation is part of the Debian repository protocol and is not served by this build of Quader yet."},
 	{CodeAPKPackageInvalid, Unprocessable, "Invalid apk package", "The file is not an apk package Quader reads: a v2 package of gzip members (at most eight signatures, then the control part with a .PKGINFO naming pkgname, pkgver, arch and datahash, then the data part whose SHA-256 is datahash) or a v3 package (an ADB file of the schema pckg). The detail names what failed."},
+	{CodeAPKNotFound, NotFound, "Not an apk path", "The path is not one of an apk repository: <path>/<arch>/<name>-<version>.apk with zero to six directories above the architecture directory, an index of an architecture directory (APKINDEX.tar.gz, Packages.adb), or -/keys/."},
+	{CodeAPKNameMismatch, Unprocessable, "apk file name mismatch", "An apk package is uploaded to <path>/<arch>/<name>-<version>.apk, its file name the name and version its .PKGINFO or package info names. Nothing was stored."},
+	{CodeAPKArchMismatch, Unprocessable, "apk architecture mismatch", "An apk package goes into the architecture directory it names, or into any directory when it is noarch. Nothing was stored."},
+	{CodeAPKPackageExists, Conflict, "apk package exists", "The directory holds this name and version with other bytes, or has it in the trash. A package's bytes never change, since a client's index names them: publish it under a new -r<n>, or delete or restore the stored one."},
 	{CodeDebUpstreamSignatureInvalid, UpstreamFailed, "Upstream signature invalid", "The upstream's release document is not signed by a key of deb.upstreamKeys that was valid then and now."},
 	{CodeDebReleaseInvalid, UpstreamFailed, "Invalid upstream release", "The upstream's release document is malformed, too old, dated too far ahead or beyond a bound."},
 	{CodeDebIndexMismatch, UpstreamFailed, "Index does not match the release", "The index file the upstream served does not have the hash and size the stored release names."},

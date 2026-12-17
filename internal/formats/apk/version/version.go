@@ -34,7 +34,7 @@ const firstPost = 4
 
 type token struct {
 	class  class
-	rank   int    // the suffix's place in suffixes
+	rank   uint8  // the suffix's place in suffixes
 	num    uint64 // a number's, a suffix's or the revision's value
 	hasNum bool   // a suffix carries a number
 	text   string // the digits of a number, the letter, the hash
@@ -123,7 +123,8 @@ func (p *parser) parse() ([]token, bool) {
 }
 
 func (p *parser) suffix() (token, bool) {
-	for rank, name := range suffixes {
+	for rank := uint8(0); int(rank) < len(suffixes); rank++ {
+		name := suffixes[rank]
 		if !strings.HasPrefix(p.s[p.i:], name) {
 			continue
 		}

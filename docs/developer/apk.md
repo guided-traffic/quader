@@ -1,8 +1,46 @@
 # The apk format
 
-Status: the leaves are built (package APK-1 of [apk-plan.md](../projektplan/plans/apk-plan.md)): the readers and writers of apk's
-packages and indexes, the version order, their fuzz targets. The format itself (descriptor, routes, data port) is not; it comes with APK-2.
-The requirements are in [spec/formats/alpine.md](../spec/formats/alpine.md).
+Status: the leaves (package APK-1 of [apk-plan.md](../projektplan/plans/apk-plan.md)) and the format with its class `local` (APK-2) are
+built: the descriptor, the routes, the upload by `PUT` and through `/files/`, the table `apk_packages` and its data port, delete and
+restore. The indexes and the repository's key (APK-3), the remote and the virtual class (APK-4, APK-5) are not. The requirements are in
+[spec/formats/alpine.md](../spec/formats/alpine.md).
+
+## The format
+
+```mermaid
+flowchart LR
+  put["PUT &lt;path&gt;/&lt;arch&gt;/&lt;name&gt;-&lt;version&gt;.apk<br/>or /files/"] --> publish["upload.go<br/>read, check, admit"]
+  publish -- "spool, Commit" --> hook["hooks.go OnCommit<br/>under the package's lock"]
+  hook --> row[("apk_packages")]
+  hook --> ver[("packages, versions,<br/>item properties")]
+  del["delete, purge, restore<br/>of the platform"] --> rm["OnItemsRemoved,<br/>OnItemsRestored"]
+  rm --> row
+  rm --> ver
+  row -. "APK-3" .-> idx["APKINDEX.tar.gz,<br/>Packages.adb"]
+```
+
+| File | Responsibility |
+|---|---|
+| [format.go](../../internal/formats/apk/format.go) | The descriptor of the class `local` (R-APK-001), `Inspect` for the platform's checks, the name rule of patterns |
+| [routes.go](../../internal/formats/apk/routes.go) | The layout `<path>/<arch>/` (Q-APK-2), `Match`, `Classify`, the cut of `<name>-<version>.apk` (R-APK-002) |
+| [handlers.go](../../internal/formats/apk/handlers.go) | The reads: a package file as stored; the index and the key routes answer `404` until APK-3 |
+| [upload.go](../../internal/formats/apk/upload.go) | `PUT` and `RawDeploy`: the package read while it spools (v2 by gzip, v3 by `ADB`), the file name and the architecture held to the package, a version once per directory (Q-APK-10), the answer |
+| [hooks.go](../../internal/formats/apk/hooks.go) | `OnCommit` writes the row, the version (one across directories, Q-APK-26) and the properties under the package's lock; `LockRemoval`, `OnItemsRemoved`, `OnItemsRestored` keep the rows and versions in step with the items |
+| [store.go](../../internal/formats/apk/store.go) | The data port `Store`, implemented by [formatdata/apk](../../internal/formatdata/apk/store.go) over [apk.sql](../../internal/meta/postgres/queries/apk.sql); its row types in [rows](../../internal/formats/apk/rows/rows.go) |
+| [exposure.go](../../internal/formats/apk/exposure.go), [view.go](../../internal/formats/apk/view.go), [signatures.go](../../internal/formats/apk/signatures.go) | Exposure by name (Q-APK-29), the version screens' order (no prereleases, Q-APK-28), no signature adapter before APK-7 |
+| [errors.go](../../internal/formats/apk/errors.go) | Problem details with the codes `apk_not_found`, `apk_name_mismatch`, `apk_arch_mismatch`, `apk_package_exists` (Q-APK-14) |
+| [apktest](../../internal/formats/apk/apktest/package.go) | `Build`: a deterministic v2 package of about 350 bytes for the tests of the format and of the integration tier |
+
+The table `apk_packages` ([00296_apk.sql](../../internal/meta/postgres/migrations/00296_apk.sql)) holds one row per stored `.apk`, keyed
+by its item and removed with it (Q-APK-25); a trashed item's row is kept with `state = 'trashed'` and comes back with the restore. A
+`noarch` package is stored in each architecture directory it is uploaded to, with the directory's architecture in `arch` and its own in
+`package_arch`.
+
+**What APK-3 attaches to.** The index builder reads the live rows of one directory (the index `apk_packages_dir` on
+`(repo_id, dir) WHERE state = 'live'`); every upload, removal and restore raises the package's revision in the same transaction (the generic rows' writes, `BumpRevision` in
+hooks.go), which is where the index job is to be enqueued.
+The two stubs `handleIndex` and `handleKeys` in handlers.go are replaced by the generated items and the key files; exposure turns on
+`Versions` in exposure.go when the index filters by them, and the kit's check 35 then needs its documents.
 
 ## The leaves
 
@@ -57,8 +95,14 @@ Each fixture is committed beside the script that made it; the scripts pin their 
 
 ## Tests
 
-All unit tier, about 1 s for the four packages together, most of it the generation of the RSA test keys (2,048 bits, once per test
-binary). The tests name their requirement (`TestR_APK_003_…`).
+| Tier | Where | Seconds | Data |
+|---|---|---|---|
+| Unit, the leaves | `apkfile`, `adb`, `apkindex`, `version` | about 1, most of it the RSA test keys (2,048 bits, once per test binary) | the fixtures above |
+| Unit and kit, the format | [internal/formats/apk](../../internal/formats/apk): the kit (`TestR_APK_001_R_APK_026_Conformance`) over an in-memory twin of the data port ([mem_test.go](../../internal/formats/apk/mem_test.go)), the routes, the upload's answers, exposure | about 1 | `apktest` packages of about 350 bytes, OpenWrt's `464xlat-13.apk` |
+| Integration | [test/integration/apklocal](../../test/integration/apklocal): the upload through the authentication and the grants, the row and the properties in PostgreSQL, delete, restore, purge | about 8, of which the stack's start 7 | Alpine's `libjpeg-9f-r0.apk`, `apktest` packages |
+
+The tests name their requirement (`TestR_APK_003_…`). Run the integration area with
+`make integration-run ARGS="./test/integration/apklocal/"`.
 
 Fuzz targets, whose seeds run in every `go test`: `FuzzR_APK_003_Read` (apkfile), `FuzzR_APK_004_ReadPackage` and
 `FuzzR_APK_008_ReadIndex` (adb), `FuzzR_APK_007_Read` (apkindex). Run one locally:

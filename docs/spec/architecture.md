@@ -773,6 +773,7 @@ quader/
 │   │   ├── formattest/          # conformance kit, in-memory Host (Q-ARCH-216)
 │   │   │   ├── crafted/         # generators of the hostile inputs of check 6 (standard library only)
 │   │   │   └── testformat/      # the kit's own test format and its defects
+│   │   ├── apk/                 # Alpine's and OpenWrt's apk repositories: the routes, the upload by PUT (formats/alpine.md); apkfile/ adb/ apkindex/ version/ apk's file formats and order, rows/ the data port's row types (leaf layer)
 │   │   ├── generic/
 │   │   ├── go/                  # Go modules below the module proxy protocol (formats/go.md); modpath/ version/ gomodfile/ modzip/ x/mod's rules, rows/ the data port's row types (leaf layer)
 │   │   ├── helm/                # Helm chart repositories: ChartMuseum's upload API, the archives (formats/helm.md); names/ version/ chart/ index/ Helm's rules, rows/ the data port's row types (leaf layer)

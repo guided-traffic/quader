@@ -42491,13 +42491,13 @@ components:
         A package format of this build (R-ARCH-010): the names of `GET /api/v1/formats`. The four enums of
         this block are written by hand and held against the format registry: `TestR_ARCH_010_PerClassFormatEnums`
         fails on any difference.
-      enum: [ansible, clamav, deb, generic, go, helm, huggingface, maven, npm, nuget, oci, ollama, pypi, terraform]
+      enum: [ansible, apk, clamav, deb, generic, go, helm, huggingface, maven, npm, nuget, oci, ollama, pypi, terraform]
     LocalFormatName:
       type: string
       description: |
         The formats whose classes contain `local`, without a system-only format (`systemOnly`, R-CLAMAV-001), of which no repository
         is created. The create form offers these for a local repository.
-      enum: [ansible, deb, generic, go, helm, huggingface, maven, npm, nuget, oci, ollama, pypi, terraform]
+      enum: [ansible, apk, deb, generic, go, helm, huggingface, maven, npm, nuget, oci, ollama, pypi, terraform]
     RemoteFormatName:
       type: string
       description: The formats whose classes contain `remote`. The create form offers these for a remote repository.

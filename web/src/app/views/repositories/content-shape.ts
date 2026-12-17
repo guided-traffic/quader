@@ -97,6 +97,10 @@ export function notScannedText(format: string | null | undefined): string {
       // A Maven version is matched against OSV's ecosystem Maven once the format declares it (formats/maven.md R-MVN-023): until then
       // the sentence below.
       break;
+    case 'apk':
+      // An apk version is matched against Alpine's advisories once the format declares it (formats/alpine.md R-APK-023): until then
+      // the sentence below.
+      break;
     default:
       unnamedFormat(f);
   }

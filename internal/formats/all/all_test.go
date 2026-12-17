@@ -32,6 +32,9 @@ func TestR_API_079_EveryFormatWithPackageScreensCountsTheFetchesOfItsVersionsByI
 		"go": formats.FetchLeadFile,
 		// The POM, which every resolve reads; the JARs, the checksum files and the documents are none (formats/maven.md Q-MVN-24).
 		"maven": formats.FetchLeadFile,
+		// The package file of any architecture directory: each is the whole version for its architecture; the indexes are none
+		// (formats/alpine.md R-APK-001).
+		"apk": formats.FetchAnyFile,
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -85,6 +88,8 @@ func TestR_REPO_065_EveryFormatDeclaresItsProbes(t *testing.T) {
 		"go": {"HEAD go.zip.get"},
 		// A HEAD of a version's file names its version; a document is no probe (formats/maven.md R-MVN-015).
 		"maven": {"HEAD maven.file.get"},
+		// No class remote yet; its probes come with it (formats/alpine.md R-APK-015, package APK-4).
+		"apk": nil,
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -175,6 +180,8 @@ func TestR_OPS_053_EveryRemoteFormatDeclaresWhatOneDownloadIs(t *testing.T) {
 		"helm":        formats.DownloadUnitVersion, // a chart archive and its .prov one caller fetches (R-HELM-001)
 		"go":          formats.DownloadUnitVersion, // a version's .mod and zip one caller fetches (formats/go.md R-GO-001)
 		"maven":       formats.DownloadUnitVersion, // a version's POM, JAR and sources one caller fetches (formats/maven.md Q-MVN-24)
+		// No class remote yet; its row of R-OPS-049 comes with it (formats/alpine.md R-APK-001, package APK-4).
+		"apk": formats.DownloadUnitUndeclared,
 	}
 	for _, f := range formats.List() {
 		d := f.Descriptor()
@@ -219,6 +226,9 @@ func TestR_STOR_071_EveryFormatDeclaresWhetherItsClientsCheck(t *testing.T) {
 		// Maven checks a download against its .sha1, by default with a warning only; which routes may hand a download to a signed link
 		// is decided with the class remote (formats/maven.md R-MVN-012, package MVN-4).
 		"maven": nil,
+		// apk checks a package against the identity its signed index names, but the indexes are not built yet (formats/alpine.md
+		// R-APK-006, package APK-3).
+		"apk": nil,
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

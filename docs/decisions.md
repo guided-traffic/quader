@@ -14740,10 +14740,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-APK
 
-24 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
+29 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
 
 <details>
-<summary>Q-APK: 24 questions</summary>
+<summary>Q-APK: 29 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14771,6 +14771,11 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-APK-22](spec/formats/alpine.md#q-apk-22--a-refused-index-answers-content_refused-a-refused-package-apk_package_invalid) | A refused index answers `content_refused`, a refused package `apk_package_invalid` | Decided by the development agent on 2026-12-17 | (a) The format's code `apk_package_invalid` for a package, the platform's `content_refused` for an index | — |
 | [Q-APK-23](spec/formats/alpine.md#q-apk-23--rsa-and-ecdsa-p-256-keys-only) | RSA and ECDSA P-256 keys only | Decided by the development agent on 2026-12-17 | (a) RSA and ECDSA P-256; another key has no key id and verifies nothing | — |
 | [Q-APK-24](spec/formats/alpine.md#q-apk-24--unknown-letters-of-a-v2-index-entry-are-ignored-a-letter-twice-is-refused) | Unknown letters of a v2 index entry are ignored, a letter twice is refused | Decided by the development agent on 2026-12-17 | (a) Unknown letters ignored, a letter twice refused | — |
+| [Q-APK-25](spec/formats/alpine.md#q-apk-25--a-packages-row-reaches-its-repository-through-its-item) | A package's row reaches its repository through its item | Decided by the development agent on 2026-12-17 | (a) The row's key is the item, `ON DELETE CASCADE`; `repo_id` a plain column for the per-directory reads | — |
+| [Q-APK-26](spec/formats/alpine.md#q-apk-26--one-version-across-directories-one-file-per-directory) | One version across directories, one file per directory | Decided by the development agent on 2026-12-17 | (a) The first file of a name and version makes the version, every later directory's file joins it; the directory and the architecture are properties of the file | — |
+| [Q-APK-27](spec/formats/alpine.md#q-apk-27--no-copy-of-a-package-until-the-indexes-exist) | No copy of a package until the indexes exist | Decided by the development agent on 2026-12-17 | (a) The format refuses a copy with its reason until APK-3 | — |
+| [Q-APK-28](spec/formats/alpine.md#q-apk-28--no-apk-version-is-a-prerelease) | No apk version is a prerelease | Decided by the development agent on 2026-12-17 | (a) `Prerelease` is false for every version | — |
+| [Q-APK-29](spec/formats/alpine.md#q-apk-29--exposure-by-name-until-the-indexes-filter-versions) | Exposure by name until the indexes filter versions | Decided by the development agent on 2026-12-17 | (a) Rules by name only until APK-3, which offers versions and ranges when the index filters them | — |
 
 </details>
 

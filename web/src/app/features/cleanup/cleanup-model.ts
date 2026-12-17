@@ -59,6 +59,9 @@ const CAPS: Readonly<Record<FormatName, ConditionCaps>> = {
   // Maven's order has pre-releases, every snapshot version among them, and a release line (formats/maven.md R-MVN-004); a generic
   // repository whose module layout is maven takes these (capsOfRepository).
   maven: { versioned: true, lines: true, prereleases: true },
+  // apk installs the highest version an index lists, so it has no pre-releases; its release line comes with the package screens'
+  // details (formats/alpine.md Q-APK-28, package APK-8).
+  apk: { versioned: true, lines: false, prereleases: false },
 };
 
 export function capsOf(format: string): ConditionCaps {

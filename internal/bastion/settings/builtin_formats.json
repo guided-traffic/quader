@@ -11,6 +11,17 @@
     "matrixParameters": false
   },
   {
+    "id": "apk",
+    "registryRoot": false,
+    "replayHeaders": [],
+    "rateLimitedStatus": 429,
+    "retryAfterMaxSeconds": 0,
+    "boundPrefixes": [],
+    "errorShape": "problem",
+    "readWithBody": [],
+    "matrixParameters": false
+  },
+  {
     "id": "clamav",
     "registryRoot": false,
     "replayHeaders": [],

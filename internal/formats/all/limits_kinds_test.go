@@ -212,6 +212,15 @@ func TestR_LIM_036_R_LIM_009_EveryRouteOfEveryFormatCountsByItsKind(t *testing.T
 			"maven.metadata.get": formats.Metadata,
 			"maven.put":          formats.Upload,
 		},
+		// A package file never changes under its name (Q-APK-10); an index is a document of its directory, the key list and a key are
+		// Quader's own (formats/alpine.md R-APK-002).
+		"apk": {
+			"apk.index.get":   formats.Metadata,
+			"apk.package.get": formats.Download,
+			"apk.package.put": formats.Upload,
+			"apk.keys.list":   formats.Computed,
+			"apk.keys.get":    formats.Computed,
+		},
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

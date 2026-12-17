@@ -245,6 +245,38 @@ type ApiToken struct {
 	PublicKey         pgtype.Text
 }
 
+type ApkPackage struct {
+	ItemID           int64
+	RepoID           int64
+	Path             string
+	Dir              string
+	Arch             string
+	Name             string
+	Version          string
+	PackageArch      string
+	Format           string
+	Identity         []byte
+	Datahash         []byte
+	Sha256           []byte
+	Size             int64
+	InstalledSize    int64
+	Description      string
+	Url              string
+	License          string
+	Origin           string
+	Maintainer       string
+	Commit           string
+	BuildTime        int64
+	ProviderPriority int64
+	Depends          []string
+	Provides         []string
+	InstallIf        []string
+	Replaces         []string
+	Signatures       json.RawMessage
+	StoredAt         pgtype.Timestamptz
+	State            string
+}
+
 type AppUser struct {
 	PrincipalID           pgtype.UUID
 	Email                 pgtype.Text

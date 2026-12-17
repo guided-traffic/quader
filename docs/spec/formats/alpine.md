@@ -1,6 +1,6 @@
 # Alpine and OpenWrt apk repositories
 
-Status: specified on 2026-12-17; the readers and writers are built (APK-1), the format is not. Every requirement names the package of
+Status: specified on 2026-12-17; the readers and writers are built (APK-1), the format and its class local without indexes (APK-2). Every requirement names the package of
 [apk-plan.md](../../projektplan/plans/apk-plan.md) that builds it (`APK-<n>`). The key custody and the index regeneration of signed
 operating-system repositories are [R-REPO-080](../repositories-and-proxy.md#r-repo-080--signing-keys-of-a-repository-whose-format-signs-its-index) and [R-REPO-081](../repositories-and-proxy.md#r-repo-081--index-builds-of-a-format-that-builds-its-index) (packages RPM-1 and RPM-2), which this format waits for (R-APK-009, R-APK-010). Facts marked
 [V] were read in this repository's code at `9c2924ad3` (2026-12-17).
@@ -96,7 +96,13 @@ the requirement names.
 ### R-APK-001 · The apk format and its descriptor
 Priority: **P2** · Covers: PKG-APK-001
 
-Not built (package APK-2).
+Built in part (2026-12-17, package APK-2): [format.go](../../../internal/formats/apk/format.go) (the descriptor of the class `local`, `Inspect`),
+[store.go](../../../internal/formats/apk/store.go) and [formatdata/apk](../../../internal/formatdata/apk/store.go) (the data port and its table
+`apk_packages`, Q-APK-25), [hooks.go](../../../internal/formats/apk/hooks.go) (`RemovalLocker`, `ItemsRestorer`), [view.go](../../../internal/formats/apk/view.go),
+[exposure.go](../../../internal/formats/apk/exposure.go). The classes `remote` and `virtual` with `upstreamPresets`, `probePath`, the two TTLs,
+`settingsSchema`, `DownloadUnit` and `PassThrough` come with APK-4 and APK-5, the `clients` with APK-8, the vulnerability adapter with
+APK-6, the signature adapter with APK-7 (until then the format records no signature of a package). A copy is refused until the indexes
+exist (Q-APK-27).
 
 The format `apk` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V], after `maven`). Its package
 is `internal/formats/apk`, its data port `internal/formatdata/apk` (Q-APK-1). Its descriptor:
@@ -136,7 +142,9 @@ Acceptance criteria:
 ### R-APK-002 · The repository URL, the layout and the routes
 Priority: **P2** · Covers: PKG-APK-002
 
-Not built (package APK-2).
+Built in part (2026-12-17, package APK-2): [routes.go](../../../internal/formats/apk/routes.go) (the layout, `Match`, `Classify`),
+[handlers.go](../../../internal/formats/apk/handlers.go). Until APK-3 builds the indexes and the keys, `apk.index.get`, `apk.keys.list` and
+`apk.keys.get` answer `404` as a path without a stored file does.
 
 A repository holds packages in **architecture directories**: `<path>/<arch>/`, where `<path>` is zero to six directories and `<arch>`
 the last directory (Q-APK-2). Alpine's mirrors use `<branch>/<repository>/<arch>/` (`v3.25/main/x86_64/`); OpenWrt's
@@ -239,6 +247,8 @@ Built (2026-12-17, package APK-1): [version.go](../../../internal/formats/apk/ve
   (`apk_package_invalid`).
 - **The order** of two versions is apk's, written from `apk-package(5)` and `apk-version(8)` (Q-APK-13) and held to apk's own answers by a
   table test: `apk version -t` of apk-tools 3.0.12 over 200 pairs, run once in the official image and committed as the table.
+- **No version is a prerelease** on the screens or for the cleanup: apk installs the highest version an index lists, a suffix before the
+  release included (Q-APK-28). The sort key the version screens order by is the order's ([sortkey.go](../../../internal/formats/apk/version/sortkey.go), APK-2).
 - **An architecture** of a package is its `arch`; `noarch` stands in any architecture directory (R-APK-013).
 
 Acceptance criteria:
@@ -420,7 +430,10 @@ Acceptance criteria:
 ### R-APK-013 · Publishing a package
 Priority: **P2** · Covers: PKG-APK-012
 
-Not built (package APK-2).
+Built (2026-12-17, package APK-2) but for the indexes, which list nothing before APK-3, and the deploy through a virtual (APK-5):
+[upload.go](../../../internal/formats/apk/upload.go) (the read, the checks, the answer, `RawDeploy` for `/files/`),
+[hooks.go](../../../internal/formats/apk/hooks.go) (the row and the version under the package's lock). The same version in several
+directories is one version of the package with one file per directory (Q-APK-26).
 
 `PUT <repo>/<path>/<arch>/<name>-<version>.apk` with the file as the body (`curl -T`), with the platform's `deploy` on the path:
 
@@ -435,13 +448,17 @@ Not built (package APK-2).
 
 Acceptance criteria:
 
-- Integration (`apklocal`, about 3 s, packages of 300 to 1,300 bytes built in the test and Alpine's committed `libjpeg-9f-r0.apk`): the
-  answers above; the metadata row and the properties; a package whose `datahash` does not match is refused and nothing is stored.
+- Integration (`apklocal`, `TestR_APK_013_R_APK_014_AnUploadDeleteAndRestore`, about 8 s of which the stack's start is 7, packages of about
+  350 bytes built in the test and Alpine's committed `libjpeg-9f-r0.apk`): the answers above; the metadata row and the properties; a package
+  whose `datahash` does not match is refused and nothing is stored.
+- Unit (`internal/formats/apk`, milliseconds): the refusals, the same bytes again, another directory, a v3 package, the deploy through
+  `/files/`.
 
 ### R-APK-014 · Deleting a package
 Priority: **P2** · Covers: PKG-APK-012
 
-Not built (package APK-2).
+Built in part (2026-12-17, package APK-2): [hooks.go](../../../internal/formats/apk/hooks.go) (`OnItemsRemoved` trashes or drops the
+row and the version without a live file, `OnItemsRestored` brings the row back). The indexes that drop and list it again come with APK-3.
 
 - A package file is deleted by the platform's delete of an item or a version (R-STOR-022): it goes to the trash can, its row leaves the
   indexes in the next build, and a restore lists it again. A version's delete takes its file from every directory.
@@ -450,7 +467,8 @@ Not built (package APK-2).
 
 Acceptance criteria:
 
-- Integration (`apklocal`, in R-APK-013's case): delete, the indexes without the package, restore, the indexes with it.
+- Integration (`apklocal`, in R-APK-013's case): delete, the row and the version trashed, restore, both live again, purge, the name and
+  version published with other bytes; the indexes without and with the package come with APK-3.
 
 ## The remote class
 
@@ -713,7 +731,9 @@ Acceptance criteria:
 ### R-APK-025 · Exposure, cleanup, quotas, malware, the Bastion
 Priority: **P2** · Covers: quader-only
 
-Not built (packages APK-2, APK-6).
+Built in part (2026-12-17, package APK-2): [exposure.go](../../../internal/formats/apk/exposure.go) offers rules by name only until the
+indexes filter versions (Q-APK-29); the ranges of apk's order are checked already. Cleanup, quotas, the malware gate and the Bastion's
+facts are the platform's and hold for the format through its descriptor (R-MAL-016's row). Advisories come with APK-6.
 
 - **Exposure** (R-EP-018): packages on an endpoint with rules by name, version and a range of apk's order, as Go's (go.md R-GO-021).
 - **Cleanup and quotas**: the platform's, on `.apk` files; generated indexes are never counted or cleaned.
@@ -722,7 +742,7 @@ Not built (packages APK-2, APK-6).
 
 Acceptance criteria:
 
-- Unit (`internal/formats/apk`): the exposure rules over apk versions; the kit's Bastion checks.
+- Unit (`internal/formats/apk`, `TestR_APK_025_TheRangeOfARuleIsApksOrder`): the exposure rules over apk versions; the kit's Bastion checks.
 
 ## Tests
 
@@ -755,8 +775,9 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 
 Made in this change: the presets' rows in R-REPO-062's table ([repositories-and-proxy.md](../repositories-and-proxy.md)); R-SIG-002's row
 ([signatures.md](../signatures.md)); the ecosystem `Alpine` in R-VULN-003's sources ([vulnerability-scanning.md](../vulnerability-scanning.md));
-the page's rows in [spec/README.md](../README.md). Made by the packages that build it: R-ARCH-003's tree and R-API-079's row (APK-2);
-R-MAL-016's row, R-REPO-065's probe row, R-REPO-066's preset repositories and R-OPS-049's row (APK-2, APK-4); R-SIG-006's scheme `apk-rsa`,
+the page's rows in [spec/README.md](../README.md). Made by APK-2: R-ARCH-003's tree ([architecture.md](../architecture.md)), R-API-079's row ([api-and-ui.md](../api-and-ui.md)), R-MAL-016's
+row ([malware-scanning.md](../malware-scanning.md)), R-AUTHZ-034's row ([authorization.md](../authorization.md)). Made by the packages that
+build it: R-REPO-065's probe row, R-REPO-066's preset repositories and R-OPS-049's row (APK-4); R-SIG-006's scheme `apk-rsa`,
 R-SIG-017's anchor `alpine-keys`, R-SIG-044's and R-SIG-063's rows (APK-7); R-VULN-009's Alpine paragraph, the default ecosystems and
 `public_upstreams` (APK-6); the platform's key and index requirements, which the RPM plan writes, name apk's needs of R-APK-010 and
 R-APK-018.
@@ -1120,6 +1141,76 @@ Context: Alpine's v3.25 index uses only the 17 letters of R-APK-007 [V-live]; an
 | (c) Unknown letters kept | Nothing lost | Nothing reads them |
 
 **Choice:** (a). **Applied in the spec:** R-APK-007.
+
+### Q-APK-25 · A package's row reaches its repository through its item
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: the table `apk_packages` holds one row per stored `.apk` (R-APK-013); a row lives exactly as long as its item, which the trash can,
+the purge and a repository's deletion remove ([storage.md](../storage.md) R-STOR-022).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The row's key is the item, `ON DELETE CASCADE`; `repo_id` a plain column for the per-directory reads (chosen) | The item's removal takes the row in the same statement; no purge step of the format's own; a repository's deletion needs no statement of the format | The repository is not a foreign key of the row |
+| (b) A foreign key to the repository besides the item | The repository named twice by the schema | A second cascade path, and a purge statement the format must keep in step |
+
+**Choice:** (a). **Applied in the spec:** R-APK-013, R-APK-014.
+
+### Q-APK-26 · One version across directories, one file per directory
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: Alpine places a `noarch` package in each architecture directory, and a branch's package may also stand in another branch
+(R-APK-013); the platform's version screens list a package's versions with their files.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The first file of a name and version makes the version, every later directory's file joins it; the directory and the architecture are properties of the file (chosen) | One row of the version list per version, as Debian's architectures; a fetch of any file is a fetch of the version (R-API-079) | The version's metadata is the first file's |
+| (b) A version per directory | Each directory's file on its own | The same version listed once per architecture and branch |
+
+**Choice:** (a). **Applied in the spec:** R-APK-013, R-API-079's row.
+
+### Q-APK-27 · No copy of a package until the indexes exist
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: the platform's copy between repositories needs a format's copier; an apk package's copy has to come with the indexes of the target
+directory, which APK-3 builds.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The format refuses a copy with its reason until APK-3 (chosen) | No package that no index of the target lists | No copy for the time between the packages |
+| (b) A copy of the item and the row now | Available at once | A copied package no client finds until APK-3, and a copier written twice |
+
+**Choice:** (a). **Applied in the spec:** R-APK-001.
+
+### Q-APK-28 · No apk version is a prerelease
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: apk's order has suffixes `_alpha`, `_beta`, `_pre` and `_rc` below the release (R-APK-005), but apk installs whichever version the
+index lists highest; it has no notion of a prerelease that a client skips.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `Prerelease` is false for every version (chosen) | The screens and the cleanup treat versions as apk does | A `_rc` is not marked |
+| (b) The four suffixes mark a prerelease | Marked on the screens | A setting that changes nothing a client installs |
+
+**Choice:** (a). **Applied in the spec:** R-APK-005.
+
+### Q-APK-29 · Exposure by name until the indexes filter versions
+
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+
+Context: an exposure rule by version or range filters a format's listings; apk's only listing is its index (R-APK-006), which APK-3
+builds. The format contract's kit holds a format that offers versions to filter a listing by them.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Rules by name only until APK-3, which offers versions and ranges when the index filters them (chosen) | A rule never claims more than the endpoint does | Version rules wait for APK-3 |
+| (b) Versions and ranges now | The full set at once | A rule by version that filters nothing a client reads |
+
+**Choice:** (a). The ranges of apk's order are built and tested already (`exposure.go`). **Applied in the spec:** R-APK-025.
 
 ## What this does not cover
 

@@ -51,6 +51,7 @@ function custom(letter: string, pending: boolean): FormatIcon {
  * | `pypi` | custom, pending | no permission recorded for the Python Software Foundation's logos |
  * | `go` | custom, pending | no permission recorded for the Go project's logo |
  * | `maven` | custom, pending | no permission recorded for the Apache Software Foundation's Maven logo |
+ * | `apk` | custom, pending | no permission recorded for Alpine Linux's logo |
  * | `generic` | custom | plain files have no brand |
  */
 const FORMAT_ICONS: Readonly<Record<FormatName, FormatIcon>> = {
@@ -67,6 +68,7 @@ const FORMAT_ICONS: Readonly<Record<FormatName, FormatIcon>> = {
   pypi: custom('P', true),
   go: custom('G', true),
   maven: custom('M', true),
+  apk: custom('A', true),
   generic: custom('', false),
 };
 

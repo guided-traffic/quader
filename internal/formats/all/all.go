@@ -8,6 +8,7 @@ package all
 import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/ansible"
+	"github.com/guided-traffic/quader/internal/formats/apk"
 	"github.com/guided-traffic/quader/internal/formats/clamav"
 	"github.com/guided-traffic/quader/internal/formats/deb"
 	"github.com/guided-traffic/quader/internal/formats/generic"
@@ -38,4 +39,5 @@ func init() {
 	formats.Register(helm.New())
 	formats.Register(gomod.New())
 	formats.Register(maven.New())
+	formats.Register(apk.New())
 }

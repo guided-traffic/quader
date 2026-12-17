@@ -499,6 +499,8 @@ const CASE_FOLDED: Readonly<Record<FormatName, boolean>> = {
   // A module path is the identity as written, case and all (formats/go.md R-GO-003).
   go: false,
   maven: false,
+  // A package's name is compared as written; apk's names are case-sensitive (formats/alpine.md R-APK-005).
+  apk: false,
 };
 
 /**

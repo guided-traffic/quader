@@ -35,6 +35,8 @@ func TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed(t *testing.T) {
 		// the go line of go.mod is the oldest Go that builds the module, and every newer Go builds it (formats/go.md Q-GO-19)
 		"go":    nil,
 		"maven": {runtimeeol.ProductJava}, // the Java line the class files of the version's main JAR need (formats/maven.md R-MVN-023)
+		// a package names no release of its distribution; the branch is a directory of its path (formats/alpine.md R-APK-023)
+		"apk": nil,
 	}
 	declared := func(id formats.ID) []string {
 		return append(slices.Clone(runtimes.ProductsOf(string(id))), runtimes.FactProductsOf(string(id))...)
