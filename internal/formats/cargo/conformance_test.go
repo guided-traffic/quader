@@ -3,6 +3,7 @@ package cargo
 import (
 	"context"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats"
@@ -128,11 +129,43 @@ func conformance() formattest.Fixture {
 		GateCases: []formattest.GateCase{
 			{Name: "a .crate is attested and judged by no gate", Seed: held, Path: coreCrate, Want: formats.GateNone, Attested: true},
 		},
+		Exposure: &formattest.ExposureFixture{
+			// A requirement of R-CARGO-005 by the bounds of its comparators: the rule's prereleases decides a pre-release (Q-CARGO-59).
+			Ranges: []formattest.ExposureRange{
+				{Range: ">=1.2, <2", In: []string{"1.2.0", "1.9.9", "1.5.0-rc.1", "1.2.0+build.1"}, Out: []string{"2.0.0", "1.1.9", "1.2.0-rc.1", "2.0.0-rc.1"}},
+				{Range: "^0.2", In: []string{"0.2.0", "0.2.9"}, Out: []string{"0.3.0", "0.1.9"}},
+				{Range: "=1.0.0", In: []string{"1.0.0"}, Out: []string{"1.0.1", "v1.0.0"}},
+			},
+			Refused: []string{"", "~>1.2", ">=v1.2", ">=1.2 <2", "1.2.3.4", ">=1.2, " + strings.Repeat("<9.9.9, ", 32) + "<9"},
+			// Check 35 (R-CARGO-025): the crate's index file and the search, with the newest release hidden.
+			Documents: []string{"ac/me/acme_core", pathCrates + "?q=acme_core"},
+			Hidden:    "2.0.0",
+		},
 		Yank: &formattest.YankFixture{Package: "acme_core", Version: "1.0.0", Absent: "9.9.9", Seed: held},
 		View: &formattest.ViewFixture{
 			Versions: versions, Package: "acme_core", Prereleases: []string{"1.0.0-alpha", "1.0.0-alpha.1"},
-			NoVersionLine:  "the version line of the cleanup rules comes with the view data (formats/cargo.md R-CARGO-024, package CARGO-7)",
-			NoDependencies: "a crate's dependencies are read for the screens with the view data (formats/cargo.md R-CARGO-024, package CARGO-7)",
+			// One line, the three numbers of the version; a pre-release in its release's, build metadata ignored (Q-CARGO-58).
+			Lines: map[string]formattest.Line{
+				"0.1.0": {Major: "0", Minor: "1", Patch: "0"}, "1.0.0-alpha": {Major: "1", Minor: "0", Patch: "0"},
+				"1.0.0-alpha.1": {Major: "1", Minor: "0", Patch: "0"}, "1.0.0": {Major: "1", Minor: "0", Patch: "0"},
+				"1.0.1+build.5": {Major: "1", Minor: "0", Patch: "1"}, "2.0.0": {Major: "2", Minor: "0", Patch: "0"},
+			},
+			// A requirement as Cargo's resolver reads it (R-CARGO-005, R-CARGO-024): a caret by default, the left-most non-zero part, a
+			// pre-release only where a comparator of its numbers names one.
+			Ranges: []formattest.RangeCase{
+				{Range: "^0.2", Version: "0.2.3", Want: formats.RangeHolds},
+				{Range: "0.2", Version: "0.3.0", Want: formats.RangeOutside},
+				{Range: "~1.2", Version: "1.2.9", Want: formats.RangeHolds},
+				{Range: "~1.2", Version: "1.3.0", Want: formats.RangeOutside},
+				{Range: ">=1, <1.5", Version: "1.4.9", Want: formats.RangeHolds},
+				{Range: ">=1, <1.5", Version: "1.5.0", Want: formats.RangeOutside},
+				{Range: ">=1, <1.5", Version: "1.2.0-rc.1", Want: formats.RangeOutside},
+				{Range: ">=1.2.0-rc.1", Version: "1.2.0-rc.2", Want: formats.RangeHolds},
+				{Range: "1.0.1", Version: "1.0.1+build.5", Want: formats.RangeHolds},
+				{Range: "", Version: "1.0.0", Want: formats.RangeUnknown},
+				{Range: "~>1.2", Version: "1.2.0", Want: formats.RangeUnknown},
+				{Range: "^1", Version: "v1.0.0", Want: formats.RangeUnknown},
+			},
 			Seed: func(h *formattest.Host) error {
 				for _, v := range versions {
 					if err := published(cargotest.Spec{Name: "Acme_Core", Version: v})(h); err != nil {

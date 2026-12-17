@@ -23,6 +23,27 @@ type twin struct {
 	versions  []rows.Version
 	published []rows.Published
 	indexes   map[indexKey][]byte
+	// ids are the rows of package versions by their ids: PutVersionFacts names the id, and the PutVersion or CopyVersion that follows it
+	// in the same commit (pending) the row.
+	ids     map[int64]rowKey
+	pending int64
+}
+
+// rowKey names a version row.
+type rowKey struct {
+	repo                    int64
+	canonical, versionCanon string
+}
+
+// bind gives the pending package version id the row; the caller holds the lock.
+func (t *twin) bind(k rowKey) {
+	if t.pending == 0 {
+		return
+	}
+	if t.ids == nil {
+		t.ids = map[int64]rowKey{}
+	}
+	t.ids[t.pending], t.pending = k, 0
 }
 
 // indexKey is a remote's stored index file.
@@ -73,6 +94,7 @@ func (t *twin) PutVersion(_ context.Context, _ formats.Tx, v rows.Version) error
 		t.versions = slices.Delete(t.versions, i, i+1)
 	}
 	t.versions = append(t.versions, v)
+	t.bind(rowKey{v.RepoID, v.Canonical, v.VersionCanon})
 	return nil
 }
 
@@ -112,6 +134,7 @@ func (t *twin) CopyVersion(_ context.Context, _ formats.Tx, fromRepoID, toRepoID
 		t.versions = slices.Delete(t.versions, j, j+1)
 	}
 	t.versions = append(t.versions, v)
+	t.bind(rowKey{toRepoID, canonical, versionCanon})
 	return true, nil
 }
 
@@ -173,16 +196,43 @@ func (t *twin) SetYank(_ context.Context, _ formats.Tx, c rows.YankChange) (bool
 	return true, nil
 }
 
-func (t *twin) Yanks(_ context.Context, repoID int64, canonicals []string) ([]rows.Yank, error) {
+func (t *twin) ViewVersions(_ context.Context, ids []int64, line, readme bool) ([]rows.ViewVersion, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	var out []rows.Yank
-	for _, v := range t.versions {
-		if v.RepoID == repoID && v.State == rows.StateLive && v.Yanked && slices.Contains(canonicals, v.Canonical) {
-			out = append(out, rows.Yank{Canonical: v.Canonical, VersionCanon: v.VersionCanon, Reason: v.YankReason})
+	var out []rows.ViewVersion
+	for _, id := range ids {
+		k, ok := t.ids[id]
+		i := t.find(k.repo, k.canonical, k.versionCanon)
+		if !ok || i < 0 || t.versions[i].State != rows.StateLive {
+			continue
 		}
+		v := t.versions[i]
+		r := rows.ViewVersion{
+			ID: id, Facts: v.Facts, Yanked: v.Yanked, YankReason: v.YankReason, HasReadme: len(v.Readme.Text) > 0,
+			Readme: rows.Readme{Cut: v.Readme.Cut},
+		}
+		if line {
+			r.Line = v.Line
+		}
+		if readme {
+			r.Readme.Text = v.Readme.Text
+		}
+		out = append(out, r)
 	}
 	return out, nil
+}
+
+// ViewFind finds nothing: the twin keeps no package version's attributes; the search is the integration tier's.
+func (t *twin) ViewFind(context.Context, []string, string, string, int) ([]int64, error) {
+	return nil, nil
+}
+
+// PutVersionFacts names the package version whose row the next PutVersion or CopyVersion writes.
+func (t *twin) PutVersionFacts(_ context.Context, _ formats.Tx, versionID int64, _ []byte) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.pending = versionID
+	return nil
 }
 
 func (t *twin) Search(_ context.Context, repoID int64, query string, limit int) ([]rows.Crate, error) {

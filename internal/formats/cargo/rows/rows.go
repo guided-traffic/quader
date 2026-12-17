@@ -49,7 +49,7 @@ type Readme struct {
 }
 
 // Facts is what a version keeps of its publish for the screens (formats/cargo.md R-CARGO-007): the JSON of cargo_versions.facts and
-// of the version's attributes. A member the publish did not send is absent.
+// of the version's attributes. A member the publish did not send is absent; ReadmeFile is the README's path in the package.
 type Facts struct {
 	Name          string   `json:"name"`
 	Version       string   `json:"version"`
@@ -64,6 +64,7 @@ type Facts struct {
 	Repository    string   `json:"repository,omitempty"`
 	RustVersion   string   `json:"rustVersion,omitempty"`
 	Links         string   `json:"links,omitempty"`
+	ReadmeFile    string   `json:"readmeFile,omitempty"`
 }
 
 // Line is a live version's line as an index file lists it, in the order of the publishes.
@@ -97,10 +98,17 @@ type CrateVersion struct {
 	Description string
 }
 
-// Yank is a version's yank as the screens read it: the version by its canonical crate name and canonical version, and the reason.
-type Yank struct {
-	Canonical, VersionCanon string
-	Reason                  string
+// ViewVersion is what the screens show of a live crate version (formats/cargo.md R-CARGO-024): the facts its publish sent (Facts), its
+// yank and the reason, its line where asked, and its README: the text where asked, whether one is kept and whether it was cut.
+type ViewVersion struct {
+	// ID is the package version's.
+	ID         int64
+	Facts      []byte
+	Yanked     bool
+	YankReason string
+	Line       []byte
+	Readme     Readme
+	HasReadme  bool
 }
 
 // YankChange is one change of a version's yank (R-CARGO-012): the version, its line with the new yanked, and the reason; Yanked false

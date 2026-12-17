@@ -2,14 +2,27 @@ package cargo
 
 import (
 	"context"
+	"encoding/json"
+	"maps"
+	"slices"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/cargo/index"
+	"github.com/guided-traffic/quader/internal/formats/cargo/rows"
 	"github.com/guided-traffic/quader/internal/formats/cargo/semver"
 )
 
-// The package screens of the format (R-CARGO-023): a version row is keyed by its version as published and ordered by SemVer precedence
-// (R-CARGO-005); a yanked version carries its mark (R-CARGO-012). The crate's facts, its dependencies and features and the README are
-// package CARGO-7's.
+// The package screens of the format (R-CARGO-023, R-CARGO-024): a version row is keyed by its version as published and ordered by SemVer
+// precedence (R-CARGO-005), and described by its row: the facts its publish sent (rows.Facts; a remote's are what its line tells), its
+// index line and its README.
+//
+//	summary  the description and the keywords; the yank with its reason (R-CARGO-012)
+//	details  + the license; kind "cargo-crate"; crate (name as spelled, version, rustVersion, links, licenseFile, authors, categories,
+//	         homepage, documentation, repository); dependencies (each as the line names it: name, package of a renamed one, req, kind,
+//	         optional, defaultFeatures, features, target, registry), normal, build and dev alike; features (each name and what it
+//	         enables, by name); checksum (the line's cksum, a detail by R-UI-283); yankedUpstream (a remote's yank, which its upstream
+//	         made); readmeCut; whether there is a README
+//	readme   + the README's text and its file's name
 
 // View is the format's part of the package screens.
 func (f *Format) View() formats.ViewAdapter { return viewAdapter{} }
@@ -48,13 +61,26 @@ func (viewAdapter) Withheld(context.Context, formats.DataPorts, []string) ([]for
 	return nil, nil
 }
 
-// Find has nothing to search beyond the name until the view data of package CARGO-7.
-func (viewAdapter) Find(context.Context, formats.DataPorts, formats.ViewFind, int) ([]formats.VersionID, error) {
-	return nil, nil
+// Find returns the versions whose publish's description contains the text or whose keywords hold the keyword (R-CARGO-023, R-API-062).
+func (viewAdapter) Find(ctx context.Context, ports formats.DataPorts, f formats.ViewFind, limit int) ([]formats.VersionID, error) {
+	if (f.Text == "") == (f.Keyword == "") || len(f.Repos) == 0 {
+		return nil, nil
+	}
+	st, err := hostPort(ports)
+	if err != nil {
+		return nil, err
+	}
+	ids, err := st.ViewFind(ctx, f.Repos, f.Text, f.Keyword, limit+1)
+	out := make([]formats.VersionID, len(ids))
+	for i, id := range ids {
+		out[i] = formats.VersionID(id)
+	}
+	return out, err
 }
 
-// Describe marks the yanked versions (R-CARGO-012, R-API-085); the rest of the screens' data is package CARGO-7's.
-func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []formats.ViewVersion, _ formats.ViewFields, _ func(string) bool) (map[formats.VersionID]formats.ViewData, error) {
+// Describe reads what the screens show of versions (the table at the top of this file) in one statement: the line with the details and
+// the README's text for the version's page. A version without a live row describes nothing; facts that do not parse describe the rest.
+func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []formats.ViewVersion, want formats.ViewFields, _ func(string) bool) (map[formats.VersionID]formats.ViewData, error) {
 	out := make(map[formats.VersionID]formats.ViewData, len(vs))
 	if len(vs) == 0 {
 		return out, nil
@@ -63,29 +89,146 @@ func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []f
 	if err != nil {
 		return nil, err
 	}
-	type key struct {
-		repo                    int64
-		canonical, versionCanon string
+	ids := make([]int64, len(vs))
+	class := make(map[formats.VersionID]formats.Class, len(vs))
+	for i, v := range vs {
+		ids[i], class[v.ID] = int64(v.ID), v.Repo.Class
 	}
-	crates := map[int64][]string{}
-	for _, v := range vs {
-		out[v.ID] = formats.ViewData{}
-		crates[v.Repo.ID] = append(crates[v.Repo.ID], v.Package)
+	details := want.Has(formats.ViewDetails)
+	rs, err := st.ViewVersions(ctx, ids, details, details && want.Has(formats.ViewReadme))
+	if err != nil {
+		return nil, err
 	}
-	yanked := map[key]string{}
-	for repo, names := range crates {
-		ys, err := st.Yanks(ctx, repo, names)
-		if err != nil {
-			return nil, err
-		}
-		for _, y := range ys {
-			yanked[key{repo, y.Canonical, y.VersionCanon}] = y.Reason
-		}
-	}
-	for _, v := range vs {
-		if reason, ok := yanked[key{v.Repo.ID, v.Package, semver.Canon(v.Version)}]; ok {
-			out[v.ID] = formats.ViewData{Yanked: &formats.Yank{Reason: reason}}
-		}
+	for _, r := range rs {
+		id := formats.VersionID(r.ID)
+		out[id] = describe(r, class[id], want)
 	}
 	return out, nil
+}
+
+// The members of a version's metadata (R-CARGO-024).
+const (
+	memberKind           = "kind"
+	memberCrate          = "crate"
+	memberDependencies   = "dependencies"
+	memberFeatures       = "features"
+	memberChecksum       = "checksum"
+	memberYankedUpstream = "yankedUpstream"
+	memberReadmeCut      = "readmeCut"
+	kindCrate            = "cargo-crate"
+)
+
+// crateView is the member crate: the crate as its publish named it.
+type crateView struct {
+	Name          string   `json:"name"`
+	Version       string   `json:"version"`
+	RustVersion   string   `json:"rustVersion,omitempty"`
+	Links         string   `json:"links,omitempty"`
+	LicenseFile   string   `json:"licenseFile,omitempty"`
+	Authors       []string `json:"authors,omitempty"`
+	Categories    []string `json:"categories,omitempty"`
+	Homepage      string   `json:"homepage,omitempty"`
+	Documentation string   `json:"documentation,omitempty"`
+	Repository    string   `json:"repository,omitempty"`
+}
+
+// dependencyView is one dependency of the member dependencies, as the line names it.
+type dependencyView struct {
+	Name            string   `json:"name"`
+	Package         string   `json:"package,omitempty"`
+	Req             string   `json:"req"`
+	Kind            string   `json:"kind"`
+	Optional        bool     `json:"optional"`
+	DefaultFeatures bool     `json:"defaultFeatures"`
+	Features        []string `json:"features"`
+	Target          string   `json:"target,omitempty"`
+	Registry        string   `json:"registry,omitempty"`
+}
+
+// featureView is one feature of the member features: its name and the features and dependencies it enables.
+type featureView struct {
+	Name    string   `json:"name"`
+	Enables []string `json:"enables"`
+}
+
+// describe is what the screens show of one version from its row.
+func describe(r rows.ViewVersion, class formats.Class, want formats.ViewFields) formats.ViewData {
+	var fx rows.Facts
+	_ = json.Unmarshal(r.Facts, &fx) // facts that do not parse describe nothing of the publish
+	d := formats.ViewData{Description: fx.Description, Keywords: fx.Keywords}
+	if r.Yanked {
+		d.Yanked = &formats.Yank{Reason: r.YankReason}
+	}
+	if !want.Has(formats.ViewDetails) {
+		return d
+	}
+	if fx.License != "" {
+		d.Licenses = []string{fx.License}
+	}
+	md := map[string]any{
+		memberKind: kindCrate,
+		memberCrate: crateView{
+			Name: fx.Name, Version: fx.Version, RustVersion: fx.RustVersion, Links: fx.Links, LicenseFile: fx.LicenseFile,
+			Authors: fx.Authors, Categories: fx.Categories, Homepage: fx.Homepage, Documentation: fx.Documentation, Repository: fx.Repository,
+		},
+	}
+	if l, err := index.ParseLine(r.Line); err == nil {
+		md[memberDependencies], md[memberFeatures] = dependenciesOf(l), featuresOf(l)
+		if l.Cksum != "" {
+			md[memberChecksum] = l.Cksum
+		}
+	}
+	if r.Yanked && class == formats.Remote {
+		md[memberYankedUpstream] = true
+	}
+	if r.Readme.Cut {
+		md[memberReadmeCut] = true
+	}
+	d.Metadata, d.HasReadme = md, r.HasReadme
+	if want.Has(formats.ViewReadme) && r.HasReadme {
+		d.Readme, d.ReadmeFile = string(r.Readme.Text), fx.ReadmeFile
+	}
+	return d
+}
+
+// dependenciesOf is the member dependencies: every dependency of the line in its order, a missing kind read as normal.
+func dependenciesOf(l index.Line) []dependencyView {
+	out := make([]dependencyView, 0, len(l.Deps))
+	for _, dep := range l.Deps {
+		v := dependencyView{
+			Name: dep.Name, Package: dep.Package, Req: dep.Req, Kind: dep.Kind, Optional: dep.Optional, DefaultFeatures: dep.DefaultFeatures,
+			Features: dep.Features, Registry: dep.Registry,
+		}
+		if v.Kind == "" {
+			v.Kind = "normal"
+		}
+		if v.Features == nil {
+			v.Features = []string{}
+		}
+		if dep.Target != nil {
+			v.Target = *dep.Target
+		}
+		out = append(out, v)
+	}
+	return out
+}
+
+// featuresOf is the member features: the line's features and those of its features2, which an upstream such as crates.io keeps apart
+// for the extended syntax (R-CARGO-006), by name.
+func featuresOf(l index.Line) []featureView {
+	all := make(map[string][]string, len(l.Features)+len(l.Features2))
+	for _, m := range []map[string][]string{l.Features, l.Features2} {
+		for name, enables := range m {
+			all[name] = append(all[name], enables...)
+		}
+	}
+	out := make([]featureView, 0, len(all))
+	for _, name := range slices.Sorted(maps.Keys(all)) {
+		enables := all[name]
+		if enables == nil {
+			enables = []string{}
+		}
+		out = append(out, featureView{Name: name, Enables: enables})
+	}
+	return out
 }

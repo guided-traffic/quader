@@ -198,6 +198,18 @@ func (r Req) Matches(v Version) bool {
 	return false
 }
 
+// Admits reports whether v lies within the bounds of every comparator of r, a pre-release included wherever its place in the order
+// falls inside them: Cargo's rule for a pre-release (Matches) is left out. An exposure rule's range is read so, as its prereleases
+// decides whether a pre-release is exposed (formats/cargo.md R-CARGO-025).
+func (r Req) Admits(v Version) bool {
+	for _, c := range r.Comparators {
+		if !c.matches(v) {
+			return false
+		}
+	}
+	return true
+}
+
 func (c Comparator) matches(v Version) bool {
 	switch c.Op {
 	case OpExact, OpWildcard:

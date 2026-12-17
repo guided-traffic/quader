@@ -1,5 +1,5 @@
-// Package cargo is the data port of the Cargo format (Q-ARCH-193, formats/cargo.md R-CARGO-004, R-CARGO-006, R-CARGO-010 to R-CARGO-016):
-// the statements on cargo_versions and a remote's stored index files (internal/meta/postgres/queries/cargo.sql, migration 00301) behind
+// Package cargo is the data port of the Cargo format (Q-ARCH-193, formats/cargo.md R-CARGO-004, R-CARGO-006, R-CARGO-010 to R-CARGO-016,
+// R-CARGO-024): the statements on cargo_versions and a remote's stored index files (internal/meta/postgres/queries/cargo.sql, migration 00301) behind
 // the Store interface that internal/formats/cargo declares, and the events package.published of a publish and package.metadata_changed of a yank. The format
 // runs no SQL; this package holds it, and the composition root binds one value per replica. The values that cross it are those of
 // internal/formats/cargo/rows, a leaf.
@@ -198,20 +198,6 @@ func (s *Store) SetYank(ctx context.Context, tx meta.Tx, c rows.YankChange) (boo
 		return false, err
 	}
 	return true, s.o.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventPackageMetadataChanged, c.RepoKey, c.Canonical, c.Actor, raw))
-}
-
-// Yanks implements the port.
-func (s *Store) Yanks(ctx context.Context, repoID int64, canonicals []string) ([]rows.Yank, error) {
-	var out []rows.Yank
-	err := s.run(ctx, nil, func(qs *q.Queries) error {
-		rs, err := qs.CargoYanks(ctx, q.CargoYanksParams{RepoID: repoID, NameCanons: canonicals})
-		out = make([]rows.Yank, len(rs))
-		for i, r := range rs {
-			out[i] = rows.Yank{Canonical: r.NameCanon, VersionCanon: r.VersionCanon, Reason: r.YankReason}
-		}
-		return err
-	})
-	return out, err
 }
 
 // Search implements the port.

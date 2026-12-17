@@ -3,6 +3,7 @@
 Status: specified on 2026-12-17 for block D's Cargo row; the format with its class `local` is built (CARGO-1 to CARGO-4): R-CARGO-002 to
 R-CARGO-014 and R-CARGO-026 for a local repository, R-CARGO-001 in part; the class `remote` (CARGO-5, CARGO-6): R-CARGO-015 to
 R-CARGO-018; the class `virtual` (CARGO-8): R-CARGO-019, R-CARGO-020 and the virtual's search of R-CARGO-014; the view data, the
+advisories, the dependencies, the cleanup's lines and the exposure (CARGO-7): R-CARGO-024, R-CARGO-025 and R-CARGO-023's data; the
 screens and the e2e set are not. Every requirement names the package of
 [cargo-plan.md](../../projektplan/plans/cargo-plan.md) that builds it (`CARGO-<n>`); one package changes the platform (CARGO-1, a bare
 token on Cargo's routes), and the plan's table says why. Facts marked [V] were read in the code at `9c2924ad3` (2026-12-17).
@@ -84,7 +85,7 @@ the requirement names.
 | index.crates.io: `config.json` is `{"dl": "https://static.crates.io/crates", "api": "https://crates.io"}` without `auth-required`; index files `text/plain`, `cache-control: public,max-age=600`, `ETag` and `Last-Modified`, `304`; an unknown crate `404`; lines leave out `v` and `links` when they hold the default and carry `pubtime` and `rust_version`; `3/l/log` 65 lines, `aw/s-/aws-sdk-ec2` 1,530,742 bytes | [V-live] | R-CARGO-015, R-CARGO-016 |
 | static.crates.io: `/crates/log/0.4.35/download` `200 application/gzip`, `cache-control: public,max-age=31536000,immutable`, 54,093 bytes | [V-live] | R-CARGO-015 |
 | crates.io's search `api/v1/crates?q=log&per_page=1` answers `crates[]` and `meta.total` | [V-live] | R-CARGO-014 |
-| OSV's ecosystem `crates.io`: `crates.io/all.zip` of 4,132,107 bytes; a record of `time` 0.1.43 is RUSTSEC-2020-0071 with a `SEMVER` range and the purl `pkg:cargo/time` | [V-live] | R-CARGO-024 |
+| OSV's ecosystem `crates.io`: `crates.io/all.zip` of 4,136,242 bytes (`Last-Modified` 2026-12-17 13:33:48 GMT, measured once at CARGO-7); a record of `time` 0.1.43 is RUSTSEC-2020-0071 with a `SEMVER` range and the purl `pkg:cargo/time` | [V-live] | R-CARGO-024 |
 
 ## The format
 
@@ -101,7 +102,11 @@ CARGO-6: `MirrorLister`, `ProbeHinter`, the catalogue's search, `DocumentSpeller
 ([catalogue.go](../../../internal/formats/cargo/catalogue.go), [mirror.go](../../../internal/formats/cargo/mirror.go),
 [probe_hint.go](../../../internal/formats/cargo/probe_hint.go)); CARGO-8: the class `virtual` and its adapter
 ([virtual.go](../../../internal/formats/cargo/virtual.go)), `cargo` among `VirtualFormatName` of the API, the kit's check 5 over a local
-and two remote members; not built: `clients` (CARGO-9), `Ecosystem` and `FillInspector` (CARGO-7)).
+and two remote members; CARGO-7: `Ecosystem` and the format's `VulnerabilityAdapter`, `VersionLiner`, `DependencyRanges`, `Exposure` and
+the view data ([vulnerability.go](../../../internal/formats/cargo/vulnerability.go),
+[cleanup.go](../../../internal/formats/cargo/cleanup.go), [dependencies.go](../../../internal/formats/cargo/dependencies.go),
+[exposure.go](../../../internal/formats/cargo/exposure.go), [view.go](../../../internal/formats/cargo/view.go)); not built: `clients`
+(CARGO-9)).
 
 The format `cargo` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V]). Its package is
 `internal/formats/cargo`, its data port `internal/formatdata/cargo` (Q-CARGO-1). Its descriptor:
@@ -130,7 +135,8 @@ The format `cargo` is registered in `internal/formats/all` ([all.go](../../../in
 
 - The format implements, of R-ARCH-008's tables, `ItemsRestorer`, `RemovalLocker`, `ItemsCopier`, `Yanker`, `VersionLiner`,
   `DependencyRanges`, `VulnerabilityAdapter` and `Exposure`; on its remote adapter `Discoverer` (the upstream's `config.json`),
-  `FillInspector`, `Catalogue`, `VersionProber`, `MirrorLister` and `ProbeHinter`. It implements no `RawDeployer` and no `ScreenPublisher`
+  `Catalogue`, `VersionProber`, `MirrorLister` and `ProbeHinter`. Its remote adapter has no `FillInspector`: a remote's crate is
+  described by its line (Q-CARGO-61). It implements no `RawDeployer` and no `ScreenPublisher`
   (Q-CARGO-8) and no `Deprecator`: Cargo knows no deprecation, and a mark Cargo never reads would reach no client. It needs no `NameServer` and no
   `DocumentNamedArtifacts`: an index file is a crate's package document, and the upstream's `dl` template derives every `.crate`'s
   address (R-CARGO-015).
@@ -834,7 +840,10 @@ Acceptance criteria:
 ### R-CARGO-023 · The screens of a Cargo repository
 Priority: **P2** · Covers: PKG-CARGO-001
 
-Status: **Not built** (package CARGO-9).
+Status: **Partly built** (CARGO-7: the data the screens read, `Describe` and `Find` of [view.go](../../../internal/formats/cargo/view.go):
+the members `kind` (`cargo-crate`), `crate`, `dependencies`, `features`, `checksum`, `yankedUpstream` and `readmeCut` of a version's
+metadata, the README with its file's name, the search by description and keyword; unit `TestR_CARGO_023_…`, integration `cargolocal`;
+not built: the screens and their renders, package CARGO-9). A remote's crate is described by its line (Q-CARGO-61).
 
 By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-user-the-plain-user-the-power-user-and-the-administrator)):
 
@@ -861,7 +870,11 @@ Acceptance criteria:
 ### R-CARGO-024 · Advisories, the runtime, dependencies, cleanup, quotas and malware
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package CARGO-7).
+Status: **Built** (CARGO-7: [vulnerability.go](../../../internal/formats/cargo/vulnerability.go),
+[dependencies.go](../../../internal/formats/cargo/dependencies.go), [cleanup.go](../../../internal/formats/cargo/cleanup.go), the extractor
+of [facts.go](../../../internal/formatdata/cargo/facts.go) and its source of the task describe, `crates.io` in `vulnerabilityEcosystems()`
+and the default of `public_upstreams`; unit `TestR_CARGO_024_…` in both packages, the kit's lines and ranges, integration `cargolocal` on
+a dependent).
 
 - **Advisories** (R-VULN-009, Q-CARGO-24): `VulnerabilityAdapter` with the OSV ecosystem `crates.io` [V-live]; an advisory's package is
   matched by its canonical name (R-CARGO-004), its ranges by R-CARGO-005's order. `crates.io` joins the ecosystems of
@@ -872,35 +885,39 @@ Status: **Not built** (package CARGO-7).
   The format's row of `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`
   ([runtimes_test.go](../../../internal/formats/all/runtimes_test.go) [V]) is `"cargo": nil` with that reason.
 - **Dependencies** (R-API-086): the line's `deps` of the kinds normal and build, by `package` (else `name`) with their requirement;
-  `DependencyRanges` answers `RangeHolds` for a candidate the requirement admits and `RangeOutside` for one it does not (R-CARGO-005). A
-  dev dependency is shown and never matched. A dependency of another registry is matched only when that registry is crates.io's index.
-- **Cleanup rules** read the order of R-CARGO-005; `VersionLiner` gives major, minor, patch and the line `<major>.<minor>`, and for a
-  major of 0 the line `0.<minor>`, Cargo's compatibility unit. No version is protected by the format. Quotas count a `.crate` as every
+  `DependencyRanges` answers `RangeHolds` for a candidate the requirement admits and `RangeOutside` for one it does not (R-CARGO-005), and
+  `RangeUnknown` for a requirement or a version Cargo does not read. A dev dependency is shown and never matched. A dependency of another
+  registry is matched only when that registry is crates.io's index (its git or its sparse URL); a renamed one by its package.
+- **Cleanup rules** read the order of R-CARGO-005; `VersionLiner` gives major, minor and patch of the version, build metadata ignored and
+  a pre-release in its release's numbers, in one line, a major of 0 included (Q-CARGO-58). No version is protected by the format. Quotas count a `.crate` as every
   stored file.
 - **Malware**: every `.crate` is scanned and gated as every stored file (R-MAL-013); ClamAV reads gzip and tar. When the gate holds a file
   back the answer is `403` with R-CARGO-008's body, and a pending check `503` with `Retry-After` (R-MAL-016's row).
 
 Acceptance criteria:
 
-- Unit (`cargo`): the advisory's names and ranges, the kit's ranges and lines (`0.2.3` in the line `0.2`), `DependencyRanges` over `^0.2`,
-  `~1.2` and `>=1, <1.5`. Unit (`formatdata/cargo`): the extractor reads the requirements of a line with a renamed and a target dependency.
+- Unit (`cargo`): the advisory's names and ranges, the kit's ranges and lines (`0.2.3` is major 0, minor 2, patch 3 of the one line),
+  `DependencyRanges` over `^0.2`, `~1.2` and `>=1, <1.5`. Unit (`formatdata/cargo`): the extractor reads the requirements of a line with a renamed and a target dependency.
 
 ### R-CARGO-025 · Endpoint exposure
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package CARGO-7).
+Status: **Built** (CARGO-7: [exposure.go](../../../internal/formats/cargo/exposure.go), the view of
+[filter.go](../../../internal/formats/cargo/filter.go) and the search of [search.go](../../../internal/formats/cargo/search.go); unit
+`TestR_CARGO_025_…`, the kit's checks 29 and 35, integration `cargolocal`).
 
 The format implements `Exposure()` (R-EP-018), so its repositories can be served on an endpoint with `exposure: rules` (Q-CARGO-25):
 
 | Dimension (R-EP-012) | For Cargo |
 |---|---|
 | `packages` | globs over the canonical name |
-| `versions` | globs over the version without build metadata, and `range`: a version requirement of R-CARGO-005, at most 256 bytes (`>=1.2, <2`) |
-| `prereleases` | a SemVer pre-release |
+| `versions` | globs over the version as published, build metadata included (Q-CARGO-60, H-4134), and `range`: a version requirement of R-CARGO-005, at most 256 bytes (`>=1.2, <2`), read by its comparators' bounds (Q-CARGO-59) |
+| `prereleases` | a SemVer pre-release; the rule's `prereleases` decides one the range's bounds hold (Q-CARGO-59) |
 | `distTags` | none: Cargo has no tags |
 
 - Filtered: index files (a hidden version's line left out, a crate with none left `404`), `.crate` files of hidden versions `404`, the
-  search.
+  search; a remote's search on such an endpoint answers from its rows, since its upstream's `max_version` is a version the endpoint's rules
+  never judged (R-CARGO-014).
 
 Acceptance criteria:
 
@@ -939,7 +956,7 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 | Tier | Cases | Data | Seconds [I] |
 |---|---|---|---|
 | Unit and kit | names, versions, requirements, the `.crate` reader, the frame, the line, the bare token, the hint, the snippets, the range, the extractor; the kit's checks | strings and `.crate` files of a few hundred bytes built in the test | about 5 |
-| Integration `cargolocal` | R-CARGO-002 to R-CARGO-014, R-CARGO-025 | publish bodies of 300 to 900 bytes built in the test | about 6 |
+| Integration `cargolocal` | R-CARGO-002 to R-CARGO-014, R-CARGO-023's data, R-CARGO-024's dependent, R-CARGO-025 | publish bodies of 300 to 900 bytes built in the test | about 6 to 8 (measured 7.6 s for the area with CARGO-7's three cases) [V-run] |
 | Integration `cargoremote` | R-CARGO-014 to R-CARGO-018 | the counting stub `test/cargostub` with crates of two files and about 300 bytes, its `dl` on a second host | about 9, of which about 5 the stack (measured 8.6 s for the area); CARGO-6's four cases 1.4 [V-run] |
 | Integration `cargovirtual` | R-CARGO-014, R-CARGO-019, R-CARGO-020 | the same; three publishes and four further crates on the stub | 5 to 11 for the area (measured 5.1 s and 11.1 s), most of it the stack; the eight cases 1.5 [V-run] |
 | e2e `e2e (cargo)` | two cases, one per thing Cargo does differently (R-CARGO-021) | the image `rust:1.100.1-slim-trixie`; two crates of one line; the stub as upstream | the step about 60 s; the leg about 8 runner-minutes |
@@ -965,7 +982,8 @@ R-ARCH-003's tree, R-ARCH-005's route row and R-API-079's row (CARGO-3); R-MAL-0
 row, the two codes of `CopyCode` (CARGO-4); R-REPO-065's probe row, R-REPO-066's preset repository, R-REPO-048's other spellings and
 R-REPO-079's stored deletion (Q-REPO-660, Q-REPO-661), R-OPS-049's row, the search hint `cargoSearch` of Q-CUR-166's table, the
 contract's `DocumentSpeller` and `StoredDeletion` (Q-ARCH-1338, ADR-701), the probe's three reason codes in the API (CARGO-6); the
-ecosystems of R-VULN-003, the default of `vulnerabilities.matching.public_upstreams` of R-VULN-010 and the formats R-EP-018 names (CARGO-7).
+ecosystems of R-VULN-003, the default of `vulnerabilities.matching.public_upstreams` of R-VULN-010, the formats R-EP-018 names,
+R-API-087's row and R-STOR-038's row (CARGO-7).
 
 ## Deferred
 
@@ -1791,6 +1809,63 @@ Status: **Decided by the development agent** on 2026-12-17 (CARGO-8) — selecte
 
 **Choice:** (a). **Applied in the spec:** R-CARGO-014.
 
+### Q-CARGO-58 · The cleanup reads one release line, a major of 0 included
+
+Status: **Decided by the development agent** on 2026-12-17 (CARGO-7) — selected from the options below; it stands until the owner objects.
+
+Context: the spec named the line `0.<minor>` for a major of 0, Cargo's unit of compatible versions. The two conditions compare a version
+only with the versions of its own line (`formats.VersionLiner`): in a line `0.2` every version has major 0 and minor 2.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One line, major, minor and patch as written, as npm's (chosen) | "older patch of an older minor" keeps the newest `0.1.x` once `0.2` is out, Cargo's compatible versions; "not in the current major" selects every `0.x` once `1.0.0` is out | Under a newest `0.x` "not in the current major" selects nothing |
+| (b) The line `0.<minor>` for a major of 0, `""` for the rest | The compatibility unit as Cargo resolves it | Inside `0.2` the major is the current one and the minor too: neither condition ever selects a `0.x` version, and `0.x` is never compared with `1.x` |
+
+**Choice:** (a). **Applied in the spec:** R-CARGO-024; R-STOR-038's row.
+
+### Q-CARGO-59 · An exposure range is read by its comparators' bounds; the rule decides pre-releases
+
+Status: **Decided by the development agent** on 2026-12-17 (CARGO-7) — selected from the options below; it stands until the owner objects.
+
+Context: Cargo's resolution passes over a pre-release unless a comparator names one of the same `major.minor.patch` (R-CARGO-005). An
+exposure rule has its own `prereleases` (R-EP-012).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The range admits a version within every comparator's bounds, a pre-release included; the rule's `prereleases` decides whether a pre-release shows (chosen) | One switch for pre-releases on every format, as npm's range (formats/npm.md); `>=1.2, <2` with `prereleases: true` shows `1.5.0-rc.1` | A rule writer who reads the range as Cargo would expects no pre-release without `prereleases` set |
+| (b) Cargo's own matching | The range means what it means in `Cargo.toml` | `prereleases: true` would show no pre-release under a range that names none |
+
+**Choice:** (a). **Applied in the spec:** R-CARGO-025.
+
+### Q-CARGO-60 · The versions dimension matches the version as published
+
+Status: **Decided by the development agent** on 2026-12-17 (CARGO-7) — selected from the options below; it stands until the owner objects.
+
+Context: the decision point judges a `.crate` by the version its path names, as published; a `-sys` crate often carries build metadata
+(`0.1.0+zstd.1.5.6`). The rule validator refuses a literal that is not in the canonical form, build metadata dropped (R-EP-012).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The index file's view asks about the version as published, as the decision point of the `.crate` does (chosen) | The line a client reads and the `.crate` it fetches are decided alike, so a listed version always downloads and a hidden one never | A literal cannot name a version with build metadata: such a version is named by a glob (`0.1.0+*`) or a range (H-4134) |
+| (b) The view asks about the version without build metadata | Literals work for every version | The `.crate`'s decision reads the path's version: a literal `0.1.0` would list the line and refuse its `.crate` |
+
+**Choice:** (a). **Applied in the spec:** R-CARGO-025.
+
+### Q-CARGO-61 · A remote's crate is described by its line
+
+Status: **Decided by the development agent** on 2026-12-17 (CARGO-7) — selected from the options below; it stands until the owner objects.
+
+Context: a publish sends the description, the license, the keywords and the README (R-CARGO-007); a remote reads an upstream's line,
+which carries none of them, and the `.crate`, whose `Cargo.toml` and README hold them.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The line alone: dependencies, features, the checksum, the Rust version and the upstream's yank (chosen) | Nothing more of an upstream's file is read than its frame and its `Cargo.toml`'s identity (R-CARGO-007, H-4066) | A remote's crate shows no description, license or README, and the search by description does not find it (H-4135) |
+| (b) A `FillInspector` that reads the `.crate`'s `Cargo.toml` and README before it is stored | The remote's crate reads like a published one | Every fill reads the archive a second time, and the manifest reader reads fields of an upstream's file it refuses to read today |
+| (c) crates.io's web API per version | The registry's own metadata | A request per version, an upstream other than the index, crates.io alone |
+
+**Choice:** (a). **Applied in the spec:** R-CARGO-001, R-CARGO-023.
+
 ## What this does not cover
 
 ### H-4060 · A dependency written without `registry =` is a crates.io dependency outside Quader
@@ -1894,3 +1969,16 @@ a build that resolves many such crates; the merged-metadata cache answers the ne
 Component: the virtual's search (R-CARGO-014, Q-CARGO-57). Subject: a crate several members name. Live since CARGO-8. `meta.total` is the
 sum of the members' totals, so a crate of three members is counted three times and a name a claim keeps away is counted too; `cargo search` reports
 that number as the crates beyond its page [I]. What makes it real: a query that matches crates of several members.
+
+### H-4134 · A version with build metadata is named by a glob or a range, never a literal
+
+Component: the exposure rules (R-CARGO-025, Q-CARGO-60). Subject: a crate version with build metadata (`0.1.0+zstd.1.5.6`) on an endpoint
+with rules. Live since CARGO-7. The versions dimension matches the version as published, and the validator refuses a literal with build
+metadata as not canonical, so `versions.include: ["0.1.0+zstd.1.5.6"]` is refused and `["0.1.0"]` matches nothing of that version. A glob
+(`0.1.0+*`) or a range (`=0.1.0`) names it. What makes it real: a rule writer who lists exact versions of a `-sys` crate.
+
+### H-4135 · A remote's crate shows no description, license or README
+
+Component: the view of a remote repository (R-CARGO-023, Q-CARGO-61). Subject: every crate a remote stores. Live since CARGO-7. The line
+carries none of them, so the version's page shows the dependencies, the features and the checksum without a description, a license or a
+README, and the package search finds such a crate by its name alone. What makes it real: a plain user who browses a crates.io remote.

@@ -25,7 +25,7 @@ import (
 //	index file fill (OnFill)  ─▶ every live row whose line the file now lists otherwise ─▶ its line and its yanked, the revision
 
 // commitFill records a .crate a remote stored: the crate's package row (its spelling the line's), the version as published with the
-// .crate as its lead file and the facts the line tells, the .crate's properties, and the version's row with the line and its yanked. The
+// .crate as its lead file, the facts the line tells and the rows of its dependencies (R-API-086), the .crate's properties, and the version's row with the line and its yanked. The
 // line is the one the stored index file lists, which BeforeArtifact read the .crate's cksum from; a file that no longer lists it (the
 // upstream dropped the version between the two) refuses the fill with 502, and the next request reads the file again. A remote claims
 // nothing: a remote's crate is no publish.
@@ -63,22 +63,25 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	if err != nil {
 		return err
 	}
-	linked := false
+	var id formats.VersionID
 	for _, r := range live {
 		if semver.Canon(r.Version) == l.versionCanon {
 			if err := c.Packages.LinkItem(ctx, c.Item, r.ID, r.LeadItem == 0); err != nil {
 				return err
 			}
-			linked = true
+			id = r.ID
 			break
 		}
 	}
-	if !linked {
-		if _, err := c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{
+	if id == 0 {
+		if id, err = c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{
 			Version: l.vers, DisplayVersion: l.vers, LeadItem: &c.Item, Attributes: facts, CreatedBy: c.Actor,
 		}); err != nil {
 			return err
 		}
+	}
+	if err := st.PutVersionFacts(ctx, tx, int64(id), l.raw); err != nil {
+		return err
 	}
 	props := properties(crate.Manifest{Name: l.name, Version: l.vers, RustVersion: parsed.RustVersion, Links: parsed.Links})
 	if err := c.Packages.SetProperties(ctx, c.Item, props); err != nil {

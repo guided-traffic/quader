@@ -20,8 +20,8 @@ var _ formats.ItemsCopier = (*Format)(nil)
 //   - under the crate's lock: the spelling the target holds (R-CARGO-004) and the version once by its cksum (R-CARGO-011), the same
 //     cksum being the same copy again and a tombstone taking back its own .crate only;
 //   - the crate's ownership and, for its first version, the auto claim, as the caller of the copy (storage.md Q-STOR-762);
-//   - the version with the .crate as its lead, the source's row with its line, cksum and yank, and package.published with the source
-//     repository.
+//   - the version with the .crate as its lead and the rows of its dependencies (R-API-086), the source's row with its line, cksum and
+//     yank, and package.published with the source repository.
 //
 // The bytes and the line do not change, so every Cargo.lock that pinned the version holds in the target too. A move leaves the source
 // the version's tombstone (OnItemsRemoved, reason move).
@@ -88,9 +88,13 @@ func storeCopied(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEve
 		}
 		claim = res.String()
 	}
-	if _, err := e.Packages.InsertVersion(ctx, pkg, formats.NewVersion{
+	id, err := e.Packages.InsertVersion(ctx, pkg, formats.NewVersion{
 		Version: src.Version, DisplayVersion: src.Version, LeadItem: &lead.Target, Attributes: e.SourceVersion.Attributes, CreatedBy: e.Actor,
-	}); err != nil {
+	})
+	if err != nil {
+		return err
+	}
+	if err := st.PutVersionFacts(ctx, tx, int64(id), src.Line); err != nil {
 		return err
 	}
 	found, err := st.CopyVersion(ctx, tx, e.Source.ID, e.Target.ID, canonical, src.VersionCanon)

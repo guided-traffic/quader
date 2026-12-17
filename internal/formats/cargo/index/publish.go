@@ -12,7 +12,7 @@ import (
 )
 
 // Publish is the JSON of a publish, the fields of the Cargo Book's Web API ("Publish") and of Cargo's NewCrate (crates/crates-io/lib.rs
-// of Cargo 0.101.0). A field the format does not keep (badges, readme_file) is not read.
+// of Cargo 0.101.0). A field the format does not keep (badges) is not read.
 type Publish struct {
 	Name          string              `json:"name"`
 	Vers          string              `json:"vers"`
@@ -23,6 +23,7 @@ type Publish struct {
 	Documentation *string             `json:"documentation"`
 	Homepage      *string             `json:"homepage"`
 	Readme        *string             `json:"readme"`
+	ReadmeFile    *string             `json:"readme_file"`
 	Keywords      []string            `json:"keywords"`
 	Categories    []string            `json:"categories"`
 	License       *string             `json:"license"`

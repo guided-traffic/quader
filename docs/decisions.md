@@ -16396,10 +16396,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CARGO
 
-57 questions on [spec/formats/cargo.md](spec/formats/cargo.md).
+61 questions on [spec/formats/cargo.md](spec/formats/cargo.md).
 
 <details>
-<summary>Q-CARGO: 57 questions</summary>
+<summary>Q-CARGO: 61 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16460,6 +16460,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CARGO-55](spec/formats/cargo.md#q-cargo-55--a-remote-members-stored-versions-are-its-version-rows-ranked-as-cached) | A remote member's stored versions are its version rows, ranked as cached | Decided by the development agent on 2026-12-17 (CARGO-8) | (a) The remote member's version rows of the crate, read with its held lines in one query; a stored version ranks in the cached tier | — |
 | [Q-CARGO-56](spec/formats/cargo.md#q-cargo-56--a-write-through-a-virtual-repository-is-served-by-the-virtuals-route-which-names-the-deploy-target) | A write through a virtual repository is served by the virtual's route, which names the deploy target | Decided by the development agent on 2026-12-17 (CARGO-8) | (a) The publish, the yank and the unyank serve the class `virtual`; the handler asks for the deploy target and acts on it, knowing the virtual's URL | — |
 | [Q-CARGO-57](spec/formats/cargo.md#q-cargo-57--the-virtuals-search-asks-each-member-in-order-a-failing-upstream-answers-from-the-members-rows) | The virtual's search asks each member in order; a failing upstream answers from the member's rows | Decided by the development agent on 2026-12-17 (CARGO-8) | (a) Each member the caller may read, local members first and each tier by position, as its own search answers; a name once, by the first member, unless a claim, a pin rule or a pattern keeps it from that member; `total` the sum; a remote member whose upstream fails answers from its rows | — |
+| [Q-CARGO-58](spec/formats/cargo.md#q-cargo-58--the-cleanup-reads-one-release-line-a-major-of-0-included) | The cleanup reads one release line, a major of 0 included | Decided by the development agent on 2026-12-17 (CARGO-7) | (a) One line, major, minor and patch as written, as npm's | — |
+| [Q-CARGO-59](spec/formats/cargo.md#q-cargo-59--an-exposure-range-is-read-by-its-comparators-bounds-the-rule-decides-pre-releases) | An exposure range is read by its comparators' bounds; the rule decides pre-releases | Decided by the development agent on 2026-12-17 (CARGO-7) | (a) The range admits a version within every comparator's bounds, a pre-release included; the rule's `prereleases` decides whether a pre-release shows | — |
+| [Q-CARGO-60](spec/formats/cargo.md#q-cargo-60--the-versions-dimension-matches-the-version-as-published) | The versions dimension matches the version as published | Decided by the development agent on 2026-12-17 (CARGO-7) | (a) The index file's view asks about the version as published, as the decision point of the `.crate` does | — |
+| [Q-CARGO-61](spec/formats/cargo.md#q-cargo-61--a-remotes-crate-is-described-by-its-line) | A remote's crate is described by its line | Decided by the development agent on 2026-12-17 (CARGO-7) | (a) The line alone: dependencies, features, the checksum, the Rust version and the upstream's yank | — |
 
 </details>
 

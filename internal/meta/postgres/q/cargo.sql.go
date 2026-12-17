@@ -441,9 +441,9 @@ type CargoVersionRow struct {
 
 // The statements of the Cargo data port (internal/formatdata/cargo; formats/cargo.md R-CARGO-004, R-CARGO-006, R-CARGO-010 to
 // R-CARGO-014): the row of a crate version a publish or a copy writes, the checks of a version and of a name's spelling, a crate's
-// lines in the order of their publishes, the yank of a version, its removal and restore, the search of a local repository and a
-// crate's stored versions; of a remote, the upstream's index file it stores and the upstream's later lines of the versions it holds.
-// The canonical name, the canonical version and the line are built by the format.
+// lines in the order of their publishes, the yank of a version, its removal and restore, the search of a local repository, a crate's
+// stored versions and what the screens show of a version (R-CARGO-024); of a remote, the upstream's index file it stores and the
+// upstream's later lines of the versions it holds. The canonical name, the canonical version and the line are built by the format.
 // The row of a crate version, whatever its state: a deleted row is the version's tombstone.
 func (q *Queries) CargoVersion(ctx context.Context, arg CargoVersionParams) ([]CargoVersionRow, error) {
 	rows, err := q.db.Query(ctx, cargoVersion, arg.RepoID, arg.NameCanon, arg.VersionCanon)
@@ -475,34 +475,141 @@ func (q *Queries) CargoVersion(ctx context.Context, arg CargoVersionParams) ([]C
 	return items, nil
 }
 
-const cargoYanks = `-- name: CargoYanks :many
-SELECT name_canon, version_canon, yank_reason
-FROM cargo_versions
-WHERE repo_id = $1::bigint AND name_canon = ANY ($2::text[]) AND state = 'live' AND yanked
+const cargoVersionLines = `-- name: CargoVersionLines :many
+SELECT pv.id, c.line
+  FROM package_versions pv
+  JOIN packages p ON p.id = pv.package_id
+  JOIN cargo_versions c ON c.repo_id = p.repo_id AND c.name_canon = p.name AND c.version_canon = split_part(pv.version, '+', 1)
+ WHERE pv.id = ANY($1::bigint[]) AND c.state = 'live'
 `
 
-type CargoYanksParams struct {
-	RepoID     int64
-	NameCanons []string
+type CargoVersionLinesRow struct {
+	ID   int64
+	Line []byte
 }
 
-type CargoYanksRow struct {
-	NameCanon    string
-	VersionCanon string
-	YankReason   string
-}
-
-// The yanked live versions of the crates named, of one repository: what the screens mark, by canonical name and canonical version.
-func (q *Queries) CargoYanks(ctx context.Context, arg CargoYanksParams) ([]CargoYanksRow, error) {
-	rows, err := q.db.Query(ctx, cargoYanks, arg.RepoID, arg.NameCanons)
+// The index lines of the given package versions, for the task describe's reading of their dependencies (R-API-086): the live row of
+// the version's repository, crate and version without its build metadata. A version without a live row is absent.
+func (q *Queries) CargoVersionLines(ctx context.Context, ids []int64) ([]CargoVersionLinesRow, error) {
+	rows, err := q.db.Query(ctx, cargoVersionLines, ids)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []CargoYanksRow{}
+	items := []CargoVersionLinesRow{}
 	for rows.Next() {
-		var i CargoYanksRow
-		if err := rows.Scan(&i.NameCanon, &i.VersionCanon, &i.YankReason); err != nil {
+		var i CargoVersionLinesRow
+		if err := rows.Scan(&i.ID, &i.Line); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const cargoViewFind = `-- name: CargoViewFind :many
+SELECT pv.id
+  FROM package_versions pv
+  JOIN packages p ON p.id = pv.package_id
+  JOIN repositories r ON r.id = p.repo_id
+  JOIN project rp ON rp.id = r.project_id
+ WHERE pv.trashed_at IS NULL AND r.format = 'cargo'
+   AND (rp.key || '/' || r.key) = ANY($1::text[])
+   AND (($2::text <> '' AND COALESCE(pv.attributes ->> 'description', '') ~ $2::text)
+     OR ($3::text <> '' AND jsonb_typeof(pv.attributes -> 'keywords') = 'array'
+         AND (pv.attributes -> 'keywords') @> to_jsonb($3::text)))
+ ORDER BY pv.id
+ LIMIT $4::int
+`
+
+type CargoViewFindParams struct {
+	Repos   []string
+	Text    string
+	Keyword string
+	MaxRows int32
+}
+
+// Versions of the given Cargo repositories (qualified names, <project>/<key>) whose description contains the text in any case (text is
+// textfold.Pattern of it, Q-HA-511) or whose keywords hold the keyword; one of text and keyword is set (formats/cargo.md R-CARGO-024). At
+// most max_rows rows; the caller asks for one more than it accepts and intersects the ids with what the subject may read.
+func (q *Queries) CargoViewFind(ctx context.Context, arg CargoViewFindParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, cargoViewFind,
+		arg.Repos,
+		arg.Text,
+		arg.Keyword,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const cargoViewVersions = `-- name: CargoViewVersions :many
+SELECT pv.id, v.facts::text AS facts, v.yanked, v.yank_reason,
+       (CASE WHEN $1::boolean THEN v.line ELSE ''::bytea END)::bytea AS line,
+       (CASE WHEN $2::boolean THEN v.readme ELSE ''::bytea END)::bytea AS readme,
+       octet_length(v.readme) > 0 AS has_readme, v.readme_cut
+  FROM package_versions pv
+  JOIN packages p ON p.id = pv.package_id
+  JOIN cargo_versions v ON v.repo_id = p.repo_id AND v.name_canon = p.name AND v.version_canon = split_part(pv.version, '+', 1)
+ WHERE pv.id = ANY($3::bigint[]) AND v.state = 'live'
+`
+
+type CargoViewVersionsParams struct {
+	WithLine   bool
+	WithReadme bool
+	Ids        []int64
+}
+
+type CargoViewVersionsRow struct {
+	ID         int64
+	Facts      string
+	Yanked     bool
+	YankReason string
+	Line       []byte
+	Readme     []byte
+	HasReadme  bool
+	ReadmeCut  bool
+}
+
+// What the screens show of package versions by their ids (formats/cargo.md R-CARGO-024), from the live row of the version's repository,
+// crate and version without its build metadata: the facts the publish sent, the yank and its reason, whether a README is kept and whether
+// it was cut; the line only with with_line and the README's text only with with_readme, which a list of versions never reads.
+func (q *Queries) CargoViewVersions(ctx context.Context, arg CargoViewVersionsParams) ([]CargoViewVersionsRow, error) {
+	rows, err := q.db.Query(ctx, cargoViewVersions, arg.WithLine, arg.WithReadme, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CargoViewVersionsRow{}
+	for rows.Next() {
+		var i CargoViewVersionsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Facts,
+			&i.Yanked,
+			&i.YankReason,
+			&i.Line,
+			&i.Readme,
+			&i.HasReadme,
+			&i.ReadmeCut,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

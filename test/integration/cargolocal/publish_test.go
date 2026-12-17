@@ -7,14 +7,17 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/formats/cargo/cargotest"
 	"github.com/guided-traffic/quader/internal/formats/cargo/index"
 	"github.com/guided-traffic/quader/internal/packages/view"
+	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 // lines reads an index file: one JSON line per version.
@@ -51,8 +54,9 @@ type search struct {
 // twice; a publish listed by the next index file at once with its checksum, a renamed dependency and the repository's own index dropped;
 // the publish's refusals with nothing stored; the same .crate again 200 with a warning, another 409, another spelling of the name 409;
 // the index revalidated with 304 and a new ETag after a change; yank and unyank with the .crate still served; search, filtered for a
-// caller who reads acme_* alone; owners 403 for every method; /me 303 (R-CARGO-002 to R-CARGO-012, R-CARGO-014). One installation,
-// about fifty requests with publish bodies of 600 to 900 bytes.
+// caller who reads acme_* alone; owners 403 for every method; /me 303 (R-CARGO-002 to R-CARGO-012, R-CARGO-014); an endpoint whose rule
+// admits >=1.1 of acme_core (R-CARGO-025); the version's view and the search by description (R-CARGO-023), and a crate's dependent
+// (R-CARGO-024). One installation, about sixty requests with publish bodies of 600 to 900 bytes.
 func TestR_CARGO_002_To_R_CARGO_012_R_CARGO_014_ARegistryOfOneRepository(t *testing.T) {
 	e := newEnv(t)
 	core := cargotest.Spec{Name: "acme_core", Version: "1.0.0", Description: "The core of acme."}
@@ -257,6 +261,61 @@ func TestR_CARGO_002_To_R_CARGO_012_R_CARGO_014_ARegistryOfOneRepository(t *test
 		a = e.send(http.MethodGet, base+"me", "", bare, nil)
 		if a.Status != http.StatusSeeOther || !strings.HasSuffix(a.Header.Get("Location"), "/user-settings/tokens") {
 			t.Fatalf("/me: %d %v", a.Status, a.Header)
+		}
+	})
+
+	t.Run("R_CARGO_025_AnEndpointServesOnlyTheVersionsItsRuleAdmits", func(t *testing.T) {
+		e := e.at(t)
+		acme := e.st.ServiceAccount("customer-acme")
+		e.st.Policy("cargo-customer", []string{"read"}, []string{repo}, acme)
+		tok := e.st.Token(acme, scope.Scope{Inherit: true, Endpoints: []string{"customers"}})
+		rule := fmt.Sprintf(`{"name":"core-1-1","repository":%q,"packages":{"include":["acme_core"],"exclude":[]},`+
+			`"versions":{"include":[],"exclude":[],"range":">=1.1"},"prereleases":false}`, project+"/"+repo)
+		a := e.st.Do(e.r, http.MethodPost, "/api/v1/endpoints/customers/exposure-rules", e.admin, rule)
+		if a.Status != http.StatusCreated {
+			t.Fatalf("create the rule: %d %s", a.Status, a.Body)
+		}
+		epoch := a.Header.Get("Quader-Authz-Epoch")
+		customers := func(p string) testenv.Answer {
+			t.Helper()
+			return e.customers(tok, base+p, "Quader-Authz-Min-Epoch", epoch)
+		}
+		a = customers("ac/me/acme_core")
+		status(t, a, http.StatusOK, "")
+		if ls := lines(t, a.Body); len(ls) != 1 || ls[0].Vers != "1.1.0" {
+			t.Fatalf("the index file on customers: %s, want 1.1.0 alone", a.Body)
+		}
+		status(t, customers("crates/acme_core/acme_core-1.0.0.crate"), http.StatusNotFound, "")
+		status(t, customers("crates/acme_core/acme_core-1.1.0.crate"), http.StatusOK, "")
+		status(t, customers("ze/ta/zeta-log"), http.StatusNotFound, "")
+		var s search
+		if a := customers("api/v1/crates?q=e"); json.Unmarshal(a.Body, &s) != nil || s.Meta.Total != 1 || s.Crates[0].MaxVersion != "1.1.0" {
+			t.Fatalf("the search on customers: %d %s", a.Status, a.Body)
+		}
+		if ls := lines(t, e.get(e.tokC, "ac/me/acme_core").Body); len(ls) != 2 {
+			t.Fatalf("the default endpoint lists %d versions, want both", len(ls))
+		}
+	})
+
+	t.Run("R_CARGO_023_TheViewReadsTheCrateItsDependenciesAndItsDescription", func(t *testing.T) {
+		e := e.at(t)
+		v := e.st.Do(e.r, http.MethodGet, "/api/v1/packages/"+view.ID("cargo", "acme_core")+"/versions/1.0.0", e.tokC, nil)
+		if v.Status != http.StatusOK || !strings.Contains(string(v.Body), `"name":"log","package":"zeta-log","req":"^0.1","kind":"normal"`) ||
+			!strings.Contains(string(v.Body), `"kind":"dev"`) || !strings.Contains(string(v.Body), `"checksum":"`) {
+			t.Fatalf("version 1.0.0: %d %s", v.Status, v.Body)
+		}
+		l := e.st.Do(e.r, http.MethodGet, "/api/v1/packages?format=cargo&q=core+of+acme", e.tokC, nil)
+		if !strings.Contains(string(l.Body), `"name":"acme_core"`) {
+			t.Errorf("the search by description: %d %s", l.Status, l.Body)
+		}
+	})
+
+	t.Run("R_CARGO_024_ACrateThatRequiresAVersionIsItsDependent", func(t *testing.T) {
+		e := e.at(t)
+		d := e.st.Do(e.r, http.MethodGet, "/api/v1/packages/"+view.ID("cargo", "zeta_log")+"/versions/0.1.0/dependents", e.tokC, nil)
+		if d.Status != http.StatusOK || !strings.Contains(string(d.Body), `"name":"acme_core"`) ||
+			!strings.Contains(string(d.Body), `"version":"1.0.0"`) || !strings.Contains(string(d.Body), `"holds":"yes"`) {
+			t.Fatalf("the dependents of zeta_log 0.1.0: %d %s", d.Status, d.Body)
 		}
 	})
 }

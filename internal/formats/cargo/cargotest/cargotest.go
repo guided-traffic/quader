@@ -21,8 +21,11 @@ type Spec struct {
 	Name, Version string
 	// Links and RustVersion are set in Cargo.toml and in the publish's JSON alike, "" for none.
 	Links, RustVersion string
-	// Description and Readme are the publish's texts, "" for none.
+	// Description and Readme are the publish's texts, "" for none; a README is named README.md.
 	Description, Readme string
+	// Keywords are the publish's keywords, Features its features.
+	Keywords []string
+	Features map[string][]string
 	// Deps are the publish's dependencies.
 	Deps []Dep
 	// Data is the content of src/lib.rs; "" stands for a line naming the crate.
@@ -38,6 +41,9 @@ type Dep struct {
 	Registry string
 	// Rename is the dependency's key in Cargo.toml when it differs from Name.
 	Rename string
+	// Target is the platform the dependency is for, "" for every platform; Optional makes it a feature's.
+	Target   string
+	Optional bool
 	// Artifact sends Cargo's unstable artifact dependency.
 	Artifact []string
 }
@@ -130,6 +136,15 @@ func JSON(s Spec) []byte {
 		Description: opt(s.Description), Readme: opt(s.Readme), Keywords: []string{}, Categories: []string{}, License: &license,
 		Badges: map[string]any{}, Links: opt(s.Links), RustVersion: opt(s.RustVersion),
 	}
+	if s.Readme != "" {
+		n.ReadmeFile = opt("README.md")
+	}
+	if s.Keywords != nil {
+		n.Keywords = s.Keywords
+	}
+	if s.Features != nil {
+		n.Features = s.Features
+	}
 	for _, d := range s.Deps {
 		kind := d.Kind
 		if kind == "" {
@@ -137,7 +152,7 @@ func JSON(s Spec) []byte {
 		}
 		nd := newDep{
 			DefaultFeatures: true, Name: d.Name, Features: []string{}, VersionReq: d.Req, Kind: kind, Registry: opt(d.Registry),
-			Artifact: d.Artifact,
+			Artifact: d.Artifact, Target: opt(d.Target), Optional: d.Optional,
 		}
 		if d.Rename != "" {
 			nd.ExplicitNameInToml = opt(d.Rename)

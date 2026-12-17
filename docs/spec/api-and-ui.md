@@ -3133,6 +3133,7 @@ werden, dass dafür beim Ausliefern nicht jedes mal viel Rechenzeit gebraucht wi
 | Debian | graded from Debian's advisories by its source package and release ([Q-DEB-149](formats/debian.md#q-deb-149--a-suite-stands-for-the-release-its-codename-names-and-a-package-is-matched-by-its-source-in-that-release)); a version in no release's suite **N/A · Not checked** | yes | always **No signature** (the index is signed, not the package) |
 | Go | graded from advisories by its module path ([formats/go.md](formats/go.md) R-GO-020); a module declares no runtime | yes | yes |
 | Maven | graded from advisories by `groupId:artifactId`, the end of life of the Java its main JAR's classes need ([formats/maven.md](formats/maven.md) R-MVN-023) | yes | yes |
+| Cargo | graded from advisories by the crate's canonical name ([formats/cargo.md](formats/cargo.md) R-CARGO-024); a crate declares no runtime (Q-CARGO-23) | yes | yes |
 | Ansible Galaxy, ClamAV, generic files | **N/A · Not scanned** | yes | yes |
 
 - **Who reads it.** The operation declares `x-quader-credentials: ignored`: the authentication stage reads no token, cookie or certificate

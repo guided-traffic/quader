@@ -41,8 +41,15 @@ type Store interface {
 	// SetYank sets a live version's yank in tx, which holds the crate's lock, and records package.metadata_changed with the change yank
 	// or unyank (R-CARGO-012). changed is false when the version held the yank and the reason already, and then nothing is recorded.
 	SetYank(ctx context.Context, tx formats.Tx, c rows.YankChange) (changed bool, err error)
-	// Yanks reads the yanks of the live versions of the crates named in a repository.
-	Yanks(ctx context.Context, repoID int64, canonicals []string) ([]rows.Yank, error)
+	// ViewVersions reads what the screens show of package versions by their ids (R-CARGO-024): their live rows' facts, yank, whether a
+	// README is kept, the line only with line and the README's text only with readme. A version without a live row is absent.
+	ViewVersions(ctx context.Context, ids []int64, line, readme bool) ([]rows.ViewVersion, error)
+	// ViewFind returns at most limit versions of the repositories (qualified names) whose description contains text in any case or
+	// whose keywords hold keyword; exactly one of the two is set.
+	ViewFind(ctx context.Context, repos []string, text, keyword string, limit int) ([]int64, error)
+	// PutVersionFacts writes, in tx, the rows of who depends on what (package_dependencies) of a package version from its index line
+	// (R-API-086, R-CARGO-024).
+	PutVersionFacts(ctx context.Context, tx formats.Tx, versionID int64, line []byte) error
 	// Search reads at most limit crates of a repository whose canonical name contains query, the exact name first and then by name,
 	// each with its live versions (R-CARGO-014).
 	Search(ctx context.Context, repoID int64, query string, limit int) ([]rows.Crate, error)

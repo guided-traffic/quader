@@ -139,8 +139,12 @@ const maxUpstreamSearchBytes = 4 << 20
 // config.json names, kept per replica for the metadata period. The answer names the upstream's crates with their max_version and
 // description (H-4064), less the crates the delivery rules refuse as a whole and, for a caller whose grant names crates, the crates whose
 // index file the caller may not read; total is the upstream's, or for such a caller the count kept. nil, and the rows answer, when the
-// remote may not ask its upstream for the caller (offline, or a caller who may not fill it) or the upstream names no api.
+// remote may not ask its upstream for the caller (offline, or a caller who may not fill it) or the upstream names no api. On an endpoint
+// with exposure rules the rows answer too (R-CARGO-025): the upstream's max_version is a version the endpoint's view cannot judge.
 func remoteSearch(ctx context.Context, rq *formats.Request, all bool, q string, perPage int) (*searchAnswer, error) {
+	if rq.Endpoint.Rules {
+		return nil, nil
+	}
 	res, err := rq.Host.Remote().Query(ctx, rq, formats.Query{
 		Path: formats.Path{Path: pathCrates}, Params: url.Values{"q": {q}, "per_page": {strconv.Itoa(perPage)}}, TTL: metadataTTL(rq),
 	})

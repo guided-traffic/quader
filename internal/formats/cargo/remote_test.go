@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/cargo/cargotest"
 	"github.com/guided-traffic/quader/internal/formats/cargo/names"
+	"github.com/guided-traffic/quader/internal/formats/cargo/rows"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 )
 
@@ -184,11 +185,11 @@ func TestR_CARGO_016_HeldLinesStayInTheIndexFile(t *testing.T) {
 	}
 	yanked := func() bool {
 		t.Helper()
-		ys, err := tw.Yanks(ctx, h.Ref().ID, []string{names.Canonical(kitCrate)})
+		v, found, err := tw.Version(ctx, nil, h.Ref().ID, names.Canonical(kitCrate), kitRefused)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return len(ys) == 1 && ys[0].VersionCanon == kitRefused
+		return found && v.State == rows.StateLive && v.Yanked
 	}
 	now := time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC)
 	fill(true, now, time.Time{})

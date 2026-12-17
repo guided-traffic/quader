@@ -19,8 +19,8 @@ type upload struct {
 
 // OnCommit runs in the transaction that wrote an item (R-CARGO-010, R-CARGO-011). The .crate of a publish takes the crate's package row
 // lock, so that the checks after it run alone among the commits that could break them: the name's spelling and the version once (another
-// publish may have taken either meanwhile). It creates the version (claiming the crate for its first one), sets the .crate's properties
-// and records the version's row with its line and package.published. A remote's fill records what it stored (commitFill). Anything else
+// publish may have taken either meanwhile). It creates the version (claiming the crate for its first one) with the rows of its
+// dependencies (R-API-086), sets the .crate's properties and records the version's row with its line and package.published. A remote's fill records what it stored (commitFill). Anything else
 // is refused: a crate enters a local Cargo repository through its publish; a file that reached it any other way would be one no index
 // file lists.
 func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
@@ -75,9 +75,13 @@ func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEv
 		}
 		claim = res.String()
 	}
-	if _, err := c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{
+	id, err := c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{
 		Version: in.pub.Vers, DisplayVersion: in.pub.Vers, LeadItem: &c.Item, Attributes: in.facts, CreatedBy: c.Actor,
-	}); err != nil {
+	})
+	if err != nil {
+		return err
+	}
+	if err := st.PutVersionFacts(ctx, tx, int64(id), in.line); err != nil {
 		return err
 	}
 	if err := c.Packages.SetProperties(ctx, c.Item, properties(in.manifest)); err != nil {

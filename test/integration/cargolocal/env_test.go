@@ -4,7 +4,8 @@
 // through the dispatcher, config.json of a private and a public repository, the three credentials Cargo, curl and a pipeline send
 // (R-CARGO-009), the publish and its refusals (R-CARGO-010), a version published once and the name's spelling (R-CARGO-004,
 // R-CARGO-011), the index file read from PostgreSQL's rows at once after a commit and revalidated with 304 (R-CARGO-006), yank and unyank
-// (R-CARGO-012), search, owners and /me (R-CARGO-014), and the delete, the restore, the copy and the move of a version (R-CARGO-013). The
+// (R-CARGO-012), search, owners and /me (R-CARGO-014), the delete, the restore, the copy and the move of a version (R-CARGO-013), an
+// endpoint with exposure rules (R-CARGO-025), the view's reads of PostgreSQL and the dependents (R-CARGO-023, R-CARGO-024). The
 // readers, the codecs and the rules that need no database are the unit tests' and the kit's. Publish bodies of 600 to 900 bytes built
 // in the test.
 package cargolocal
@@ -34,6 +35,11 @@ const (
 	public  = "cargo-public"
 	release = "cargo-release"
 	base    = "/api/cargo/" + project + "/" + repo + "/"
+
+	// customers is an endpoint with exposure rules (R-CARGO-025, R-EP-018), with a listener and a host of its own, which accepts the
+	// tokens bound to it (R-EP-010).
+	customersHost     = "cargo.acme.test"
+	customersEndpoint = `{"customers":{"listen":"127.0.0.1:0","base_url":"https://` + customersHost + `","surface":["packages"]}}`
 )
 
 // cred is how a request carries a token: as Cargo sends it (the token alone), as Bearer, or as Basic with any user name.
@@ -47,7 +53,7 @@ const (
 
 // env is one installation with a private, a public and a second private local Cargo repository (the target of a copy) and four people:
 // alice may read, deploy and delete, carol may only read, dave may read the crates acme_* alone, ops administers the instance and
-// restores from the trash can.
+// restores from the trash can. The replica serves the endpoint customers beside the default one.
 type env struct {
 	t  *testing.T
 	st *testenv.Stack
@@ -74,7 +80,7 @@ func newEnv(t *testing.T) *env {
 	st.Bind("admin", ops)
 	e.tokA, e.tokC, e.tokD = st.Token(alice, scope.Default()), st.Token(carol, scope.Default()), st.Token(dave, scope.Default())
 	e.admin = st.Token(ops, scope.Scope{Inherit: true, Admin: true})
-	e.r = st.Start(t, testenv.ReplicaOptions{Name: "web-1", Role: "all"})
+	e.r = st.Start(t, testenv.ReplicaOptions{Name: "web-1", Role: "all", Endpoints: customersEndpoint})
 	return e
 }
 
@@ -152,4 +158,25 @@ func (e *env) at(t *testing.T) *env {
 	c.t = t
 	c.st = e.st.For(t)
 	return &c
+}
+
+// customers sends a GET to the endpoint customers with the token as the password of a Basic header and the headers of hdr in pairs.
+func (e *env) customers(token, p string, hdr ...string) testenv.Answer {
+	e.t.Helper()
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, "http://"+e.r.Addr("customers")+p, nil)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	req.Host = customersHost
+	req.SetBasicAuth("quader", token)
+	for i := 0; i+1 < len(hdr); i += 2 {
+		req.Header.Set(hdr[i], hdr[i+1])
+	}
+	res, err := (&http.Client{Timeout: 10 * time.Second}).Do(req)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	defer res.Body.Close()
+	b, _ := io.ReadAll(res.Body)
+	return testenv.Answer{Status: res.StatusCode, Header: res.Header, Body: b}
 }

@@ -188,9 +188,21 @@ func (f *Format) read(ctx context.Context, in *incoming, sp formats.Spooled, own
 		Name: pub.Name, Version: pub.Vers, Description: deref(pub.Description), License: deref(pub.License),
 		LicenseFile: deref(pub.LicenseFile), Keywords: pub.Keywords, Categories: pub.Categories, Authors: pub.Authors,
 		Homepage: deref(pub.Homepage), Documentation: deref(pub.Documentation), Repository: deref(pub.Repository),
-		RustVersion: deref(pub.RustVersion), Links: deref(pub.Links),
+		RustVersion: deref(pub.RustVersion), Links: deref(pub.Links), ReadmeFile: readmeFileOf(pub.ReadmeFile, in.readme),
 	})
 	return err
+}
+
+// maxReadmeFile bounds the README's path a version keeps: a longer one is not kept.
+const maxReadmeFile = 256
+
+// readmeFileOf is the README's path a version keeps beside its text (R-CARGO-007): "" for a version without a README and for a path
+// longer than maxReadmeFile.
+func readmeFileOf(name *string, readme rows.Readme) string {
+	if len(readme.Text) == 0 || name == nil || len(*name) > maxReadmeFile {
+		return ""
+	}
+	return *name
 }
 
 // readmeOf is the README a version keeps: the publish's text, cut at 64 KiB on a character's boundary and marked.

@@ -2,8 +2,9 @@
 
 Status: the leaves (package CARGO-2 of [cargo-plan.md](../projektplan/plans/cargo-plan.md)), the bare token of Cargo's routes (CARGO-1),
 the format with its class `local` (CARGO-3), its delete, restore, copy, move and receipt attestation (CARGO-4) and the class `remote`
-with its preset, probe and lookup (CARGO-5), its hint, search, mirror and shadowing check (CARGO-6) and the class `virtual` (CARGO-8)
-are built. The view data and the advisories (CARGO-7), the screens and the setup (CARGO-9) and the e2e set (CARGO-10) are not. The requirements are in
+with its preset, probe and lookup (CARGO-5), its hint, search, mirror and shadowing check (CARGO-6), the view data, the advisories, the
+dependencies, the cleanup's lines and the exposure (CARGO-7) and the class `virtual` (CARGO-8) are built. The screens and the setup
+(CARGO-9) and the e2e set (CARGO-10) are not. The requirements are in
 [spec/formats/cargo.md](../spec/formats/cargo.md).
 
 ## The local class
@@ -45,7 +46,11 @@ flowchart LR
 | [filter.go](../../internal/formats/cargo/filter.go) | `readAccess` by the host's read scope; `readable`, the one filter of every list: the endpoint's and the delivery rules' view and the caller's read of each version's `.crate` |
 | [errors.go](../../internal/formats/cargo/errors.go) | Cargo's error list in the shape `galaxy`, the two challenges of a `401` (R-CARGO-008); `cargo_name_taken`, `cargo_version_exists` |
 | [store.go](../../internal/formats/cargo/store.go) | The data port `Store`, implemented by [formatdata/cargo](../../internal/formatdata/cargo/store.go) over [cargo.sql](../../internal/meta/postgres/queries/cargo.sql); its row types in [rows](../../internal/formats/cargo/rows/rows.go) |
-| [view.go](../../internal/formats/cargo/view.go), [signatures.go](../../internal/formats/cargo/signatures.go), [bastion.go](../../internal/formats/cargo/bastion.go) | The version screens' order (SemVer) and the yank mark, no signature and the receipt attestation of every `.crate` (R-CARGO-026), the Bastion's facts |
+| [view.go](../../internal/formats/cargo/view.go) | The version screens' order (SemVer); `Describe` by package version id: the summary (description, keywords, the yank), the details (the license and the metadata members `kind`, `crate`, `dependencies`, `features`, `checksum`, `yankedUpstream`, `readmeCut`) and the README; `Find` by description and keyword (R-CARGO-023) |
+| [dependencies.go](../../internal/formats/cargo/dependencies.go), [cleanup.go](../../internal/formats/cargo/cleanup.go), [vulnerability.go](../../internal/formats/cargo/vulnerability.go) | `DependencyRanges` by Cargo's requirements, `VersionLiner` (one line, Q-CARGO-58), the advisory adapter of OSV's `crates.io` by the canonical name (R-CARGO-024) |
+| [exposure.go](../../internal/formats/cargo/exposure.go) | `Exposure()`: crate names, versions and a range in Cargo's requirement grammar of at most 256 bytes, read by its comparators' bounds (R-CARGO-025, Q-CARGO-59) |
+| [signatures.go](../../internal/formats/cargo/signatures.go), [bastion.go](../../internal/formats/cargo/bastion.go) | No signature and the receipt attestation of every `.crate` (R-CARGO-026), the Bastion's facts |
+| [formatdata/cargo/facts.go](../../internal/formatdata/cargo/facts.go) | The dependencies of a line (normal and build, by the package's canonical name, crates.io's index or the line's own registry) written as `package_dependencies` with the package version, and read again for the task describe (`DependencySource`); the view's reads |
 | [cargotest](../../internal/formats/cargo/cargotest/cargotest.go) | A deterministic `.crate` and its publish body of 600 to 900 bytes for the tests of the format and of the integration tier |
 
 The migration [00301_cargo.sql](../../internal/meta/postgres/migrations/00301_cargo.sql) holds one table (Q-CARGO-34):
@@ -153,8 +158,10 @@ and the `.crate` the engine's walk serves come from one member (Q-CARGO-55):
 The publish, the yank and the unyank serve the classes `local` and `virtual` (routes.go): the handler acts on the target and still knows
 the virtual's URL, so a dependency that names the virtual's index loses its `registry` as one of the target's does.
 
-**What CARGO-7 to CARGO-10 attach to.** The view data, `VersionLiner` and `DependencyRanges` extend view.go and filter.go (CARGO-7);
-`FillInspector` reads a remote's `.crate` (CARGO-7).
+A publish, a fill and a copy write the version's dependencies in the commit that inserts its package version (`PutVersionFacts`); the
+view reads a version's row by its package version id. A remote's crate is described by its line alone: no `FillInspector` reads its
+`.crate` (Q-CARGO-61, H-4135). On an endpoint with exposure rules the index file, the `.crate` and the search are filtered by the version
+as published (Q-CARGO-60); a remote's search there answers from its rows.
 
 ## The leaves
 
@@ -169,8 +176,10 @@ the virtual's URL, so a dependency that names the virtual's index loses its `reg
 
 | Tier | Where | Seconds | Data |
 |---|---|---|---|
-| Unit and kit, the format | [internal/formats/cargo](../../internal/formats/cargo): the kit (`TestR_CARGO_001_Conformance`, its remote fixture in [remote_conformance_test.go](../../internal/formats/cargo/remote_conformance_test.go)) over an in-memory twin of the data port ([mem_test.go](../../internal/formats/cargo/mem_test.go)); the `dl` expansion, an unreadable line left out alone, the held lines and a stored file's deletion ([remote_test.go](../../internal/formats/cargo/remote_test.go)); the probe, also through a virtual ([probe_test.go](../../internal/formats/cargo/probe_test.go)); the hint ([probe_hint_test.go](../../internal/formats/cargo/probe_hint_test.go)); the further spelling ([catalogue_test.go](../../internal/formats/cargo/catalogue_test.go)); the merge and the spelling of the virtual ([virtual_test.go](../../internal/formats/cargo/virtual_test.go)); the kit's catalogue cases and its check 5 | about 1.4 | `cargotest` crates of a few hundred bytes |
-| Integration | [test/integration/cargolocal](../../test/integration/cargolocal): the routes, `config.json` of a private and a public repository, the bare token, Bearer and Basic, the publish and its refusals, a version once, the spelling, `304`, yank and unyank, search with a caller who reads `acme_*` alone, owners and `/me`; the delete, the restore, the tombstone, the copy and the move ([delete_test.go](../../test/integration/cargolocal/delete_test.go)) | about 9 for the area, of which about 5 the first stack | publish bodies of 600 to 900 bytes |
+| Unit and kit, the format | [internal/formats/cargo](../../internal/formats/cargo): the kit (`TestR_CARGO_001_Conformance`, its remote fixture in [remote_conformance_test.go](../../internal/formats/cargo/remote_conformance_test.go)) over an in-memory twin of the data port ([mem_test.go](../../internal/formats/cargo/mem_test.go)); the `dl` expansion, an unreadable line left out alone, the held lines and a stored file's deletion ([remote_test.go](../../internal/formats/cargo/remote_test.go)); the probe, also through a virtual ([probe_test.go](../../internal/formats/cargo/probe_test.go)); the hint ([probe_hint_test.go](../../internal/formats/cargo/probe_hint_test.go)); the further spelling ([catalogue_test.go](../../internal/formats/cargo/catalogue_test.go)); the merge and the spelling of the virtual ([virtual_test.go](../../internal/formats/cargo/virtual_test.go)); the kit's catalogue cases and its check 5; the kit's lines, ranges and exposure (checks 11, 29, 35); the advisory adapter ([advisory_test.go](../../internal/formats/cargo/advisory_test.go)), the range's edges and a remote's search on an endpoint with rules ([exposure_test.go](../../internal/formats/cargo/exposure_test.go)); the view's members ([view_test.go](../../internal/formats/cargo/view_test.go)) | about 1.5 | `cargotest` crates of a few hundred bytes |
+| Unit, the data port | [internal/formatdata/cargo](../../internal/formatdata/cargo): the extractor over a line with a renamed, a target's, a build, a dev and another registry's dependency ([facts_test.go](../../internal/formatdata/cargo/facts_test.go)) | under 0.01 | one line of about 1 KB |
+| Integration | [test/integration/cargolocal](../../test/integration/cargolocal): the routes, `config.json` of a private and a public repository, the bare token, Bearer and Basic, the publish and its refusals, a version once, the spelling, `304`, yank and unyank, search with a caller who reads `acme_*` alone, owners and `/me`, an endpoint whose rule admits `>=1.1`, the version's view and the search by
+description, a crate's dependent; the delete, the restore, the tombstone, the copy and the move ([delete_test.go](../../test/integration/cargolocal/delete_test.go)) | about 8 to 11 for the area (7.6 s measured at CARGO-7), of which about 5 the first stack | publish bodies of 600 to 900 bytes |
 | Integration | [test/integration/cargoremote](../../test/integration/cargoremote) over the counting stub [test/cargostub](../../test/cargostub/stub.go) (index, files and search on three hosts, a registry with `auth-required`): an index file and `config.json` asked once, a `.crate` once from the `dl` host, a mismatch, a held-back version and a missing line, a `404` remembered, a `500`, a held line, a yank upstream, the search, the token, `ignore` refused, the purge; an unreadable line, the deletion of a crate with `_`, a mirror pass, the shadowing check over `acme-core` ([catalogue_test.go](../../test/integration/cargoremote/catalogue_test.go)) | about 9 for the area, of which about 5 the stack | crates of about 300 bytes |
 | Integration | [test/integration/cargovirtual](../../test/integration/cargovirtual): two locals and a remote of the stub; a crate of the three from the first member that has each version and its `.crate`, a caller who may not fill the remote, the first member's spelling, a publish, a yank and an unyank through the virtual into its target, `405` without one, the shadowing check over `core-kit`, the search | 5 to 11 for the area, of which the eight cases 1.5 | crates of about 300 bytes |
 
