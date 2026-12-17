@@ -153,9 +153,11 @@ Built (2026-12-17, packages APK-2 and APK-3) for the local class: [routes.go](..
 
 A repository holds packages in **architecture directories**: `<path>/<arch>/`, where `<path>` is zero to six directories and `<arch>`
 the last directory (Q-APK-2). Alpine's mirrors use `<branch>/<repository>/<arch>/` (`v3.25/main/x86_64/`); OpenWrt's
-`releases/<version>/packages/<arch>/<feed>/` and `releases/<version>/targets/<target>/<subtarget>/packages/`. A directory name is 1 to 64
-characters of `[A-Za-z0-9._+-]`, starts with a letter or a digit and is not `.` or `..`; `-` as the first path segment is Quader's own
-(`-/keys/`, R-APK-011).
+`releases/<version>/packages/<arch>/<feed>/`, `releases/<version>/targets/<target>/<subtarget>/packages/` and
+`releases/<version>/targets/<target>/<subtarget>/kmods/<kernel>/`, seven directories [V-live]. A directory name is 1 to 64 characters of
+`[A-Za-z0-9._+-]`, starts with a letter or a digit and is not `.` or `..`; `-` as the first path segment is Quader's own (`-/keys/`,
+R-APK-011). A file name may also hold `~`, which a version with a commit hash carries (R-APK-005): 153 of the 743 packages of OpenWrt
+25.12.6's `x86_64/base`, such as `adb-5.0.2~6fe92d1a-r5.apk` [V-live].
 
 The routes below `/api/apk/{project}/{key}/`, each matched by the route's own `Match` because a path has any number of directories
 ([route.go](../../../internal/formats/route.go) [V]):
@@ -507,7 +509,7 @@ Acceptance criteria:
 ### R-APK-015 · A remote passes Alpine's and OpenWrt's trees through
 Priority: **P2** · Covers: PKG-APK-011
 
-Built (2026-12-17, package APK-4) but for OpenWrt's paths (APK-9): [remote.go](../../../internal/formats/apk/remote.go) (the request,
+Built (2026-12-17, packages APK-4 and APK-9): [remote.go](../../../internal/formats/apk/remote.go) (the request,
 `PrepareFill`, `OnFill`, the package's lookup), [remote_fill.go](../../../internal/formats/apk/remote_fill.go) (the identity check and the
 commit), [handlers_remote.go](../../../internal/formats/apk/handlers_remote.go) (the indexes and packages served), the rows of
 [00303_apk_remote.sql](../../../internal/meta/postgres/migrations/00303_apk_remote.sql) through
@@ -540,10 +542,11 @@ flowchart LR
   it [V-docker]).
 - **Packages** are content: stored only when the identity of the bytes equals the one the stored index of the directory names for that
   file name (`FillInspector`; `502` `apk_identity_mismatch` otherwise, nothing stored); a package no stored index names makes the remote
-  read the directory's `APKINDEX.tar.gz`, then its `Packages.adb`, and is refused with `404` when neither lists it (Q-APK-38). A client
-  that asks for a package before its index therefore triggers the index's fill. A fetched package gets a row in `apk_packages` and its
-  version, as an upload does, without a claim and without a mark of its directory, whose indexes are the upstream's (Q-APK-36).
-  A v2 package's identity is a SHA-1, as apk's own check is (H-4025).
+  read the directory's `APKINDEX.tar.gz`, then its `Packages.adb`, then OpenWrt's `packages.adb` (Q-APK-52), and is refused with `404`
+  when none lists it (Q-APK-38). A client that asks for a package before its index therefore triggers the index's fill. The package's
+  architecture is not held to its directory, whose name the upstream chooses (OpenWrt's `base`, Q-APK-51). A fetched package gets a row
+  in `apk_packages` and its version, as an upload does, without a claim and without a mark of its directory, whose indexes are the
+  upstream's (Q-APK-36). A v2 package's identity is a SHA-1, as apk's own check is (H-4025).
 - What the remote parses of an index is kept as rows (name, version, identity per directory) for the check, the screens and the advisories;
   the cache cleanup takes them with the index's last stored copy (R-STOR-045), and a purge of the remote's caches with the rest
   (`upstream_repository_purge`, the backup's purger `apk-remote`).
@@ -554,10 +557,13 @@ Acceptance criteria:
 - Integration (`apkremote`, about 6 s, the stub `test/apkstub` serving a tree of two directories, three packages of a few hundred bytes and
   indexes signed with a test key, every request counted): an index fetched once in the period; a package checked and stored; a package
   whose bytes differ from the index's identity refused with nothing stored; an index signed by another key refused; OpenWrt's layout of
-  `packages/<arch>/<feed>/packages.adb` passed through (APK-9). Built but for OpenWrt's case:
-  `TestR_APK_015_R_APK_016_ARemoteStoresWhatItsKeysAndIndexesVouchFor`; the adapter's refusals in
-  `TestR_APK_015_AFetchedPackageIsTheOneItsIndexLists` and `TestR_APK_016_AnIndexIsStoredOnlyIfAnUpstreamKeyVerifiesIt` (unit), the
-  delivery rules, the pass-through and the rows in the kit's checks 4, 23, 24, 28, 32 and 34.
+  `packages/<arch>/<feed>/packages.adb` passed through. Built:
+  `TestR_APK_015_R_APK_016_ARemoteStoresWhatItsKeysAndIndexesVouchFor` with its OpenWrt case
+  ([openwrt_test.go](../../../test/integration/apkremote/openwrt_test.go): a feed signed with an ECDSA P-256 key, OpenWrt's v3 package and
+  a version with `~` asked before their index, the `.asc` byte for byte, about 1 s); the adapter's refusals in
+  `TestR_APK_015_AFetchedPackageIsTheOneItsIndexLists` and `TestR_APK_016_AnIndexIsStoredOnlyIfAnUpstreamKeyVerifiesIt`, OpenWrt's feed
+  in `TestR_APK_015_AnOpenWrtFeedPassesThroughARemote` (unit), the delivery rules, the pass-through and the rows in the kit's checks 4,
+  23, 24, 28, 32 and 34.
 
 ### R-APK-016 · Remote: the upstream keys
 Priority: **P2** · Covers: PKG-APK-011
@@ -593,8 +599,8 @@ Built: `TestR_APK_016_TheUpstreamKeysAreCheckedOnSave` (`adb`), `TestR_APK_016_A
 ### R-APK-017 · Remote: presets, the connection test, the probe, the mirror
 Priority: **P2** · Covers: PKG-APK-011
 
-Built (2026-12-17, package APK-4) but for the preset `openwrt` (APK-9): [presets.go](../../../internal/formats/apk/presets.go) and the
-leaf [alpinekeys](../../../internal/formats/apk/alpinekeys/alpinekeys.go), [remote_probe.go](../../../internal/formats/apk/remote_probe.go)
+Built (2026-12-17, packages APK-4 and APK-9): [presets.go](../../../internal/formats/apk/presets.go) and the
+leaves [alpinekeys](../../../internal/formats/apk/alpinekeys/alpinekeys.go) and [openwrtkeys](../../../internal/formats/apk/openwrtkeys/openwrtkeys.go), [remote_probe.go](../../../internal/formats/apk/remote_probe.go)
 (the stage Signature), [catalogue.go](../../../internal/formats/apk/catalogue.go), [mirror.go](../../../internal/formats/apk/mirror.go).
 
 - **Presets** (R-REPO-062, Q-APK-17), each carrying `apk.upstreamKeys`:
@@ -602,10 +608,10 @@ leaf [alpinekeys](../../../internal/formats/apk/alpinekeys/alpinekeys.go), [remo
   | `id` | Display name | `url` | Keys | Probe |
   |---|---|---|---|---|
   | `alpine` (default) | Alpine Linux | `https://cdn.alpinelinux.org/` | the 18 `*.rsa.pub` of `/usr/share/apk/keys` of `alpine:3.25.1` [V-docker] | the format's |
-  | `openwrt` | OpenWrt | `https://downloads.openwrt.org/` | `openwrt-25.12.pem` and `openwrt-snapshots.pem` of OpenWrt's keyring at `f0670054` [V-live] | `releases/25.12.6/packages/x86_64/base/packages.adb` [I] |
+  | `openwrt` | OpenWrt | `https://downloads.openwrt.org/` | the ECDSA P-256 keys `openwrt-25.12.pem` (key id `026c4bef…`) and `openwrt-snapshots.pem` (`51137f08…`) of `apk/` in OpenWrt's keyring at `f0670054`, the commit 25.12's `openwrt-keyring` pins [V-live] | `releases/25.12.6/packages/x86_64/base/packages.adb` (Q-APK-53) [V-live] |
 
   A key change of either distribution is a release of Quader, as Debian's archive keys are (Q-REPO-379; H-4026); the test pins every key
-  id.
+  id. Where each key came from and where it was checked is in [apk.md](../../developer/apk.md#the-preset-keys).
 - **The connection test** (R-UI-288) names its stages: the connection, TLS, the answer of the probe path, then **the index's signature**
   (the stage `signature`, [Q-ARCH-1335](../architecture.md#q-arch-1335--a-format-verifies-the-upstream-tests-answer-with-its-settings-in-a-stage-of-its-own)):
   the probe index parses and a key of the form's `apk.upstreamKeys` verifies it ("Signed by a key of the upstream keys", with the key's
@@ -627,7 +633,8 @@ Acceptance criteria:
 - Unit (`internal/formats/apk`, milliseconds): every preset key parses and its key id is pinned.
 - Integration (`apkremote`): the connection test's stages against the stub, with the right and with a wrong key.
 
-Built: `TestR_APK_017_AlpinesKeysArePinned` (`alpinekeys`), `TestR_APK_017_TheConnectionTestVerifiesTheProbesIndex` (unit),
+Built: `TestR_APK_017_AlpinesKeysArePinned` (`alpinekeys`), `TestR_APK_017_OpenWrtsKeysArePinned` (`openwrtkeys`),
+`TestR_APK_017_TheConnectionTestVerifiesTheProbesIndex` and `TestR_APK_017_TheOpenWrtPresetVerifiesItsProbe` (unit),
 `TestR_APK_017_TheUnsavedTestCarriesTheFormatsMember` (`repository`), `TestR_REPO_024_AFormatsSignatureStageVerifiesTheWholeAnswer`
 (`proxy/upstream`), `TestR_APK_017_TheConnectionTestVerifiesTheIndexWithTheKeys` (`apkremote`); the catalogue and the plan in the kit's
 checks 22 and 28.
@@ -640,7 +647,8 @@ Priority: **P2** · Covers: PKG-APK-007
 Built (2026-12-17, package APK-5): [virtual.go](../../../internal/formats/apk/virtual.go) (the plan, the members' files, the kept merge, the
 answer), [merge.go](../../../internal/formats/apk/merge.go) (the winners, the files written or signed again), `Resign` of
 [apkindex](../../../internal/formats/apk/apkindex/apkindex.go) and [adb](../../../internal/formats/apk/adb/write.go). OpenWrt's
-`packages.adb` through a virtual repository is merged by the same code and tested with OpenWrt's paths (APK-9).
+`packages.adb` through a virtual repository is merged by the same code, as a family of its own (`TestR_APK_018_AnOpenWrtFeedIsMergedAlone`,
+APK-9); a local member adds nothing to it (H-4139).
 
 ```mermaid
 flowchart LR
@@ -906,7 +914,8 @@ the page's rows in [spec/README.md](../README.md). Made by APK-2: R-ARCH-003's t
 row ([malware-scanning.md](../malware-scanning.md)), R-AUTHZ-034's row ([authorization.md](../authorization.md)). Made by APK-4: R-REPO-065's probe row,
 R-REPO-066's preset repositories, R-OPS-049's row, R-REPO-024's stage `signature` (Q-REPO-659), the contract's `ProbeVerifier`
 ([architecture.md](../architecture.md) Q-ARCH-1335), the test's member `settings` ([api-and-ui.md](../api-and-ui.md) Q-API-601). Made by APK-5:
-apk among the formats R-REPO-048 asks through a `NameServer` ([repositories-and-proxy.md](../repositories-and-proxy.md)). Made by the
+apk among the formats R-REPO-048 asks through a `NameServer` ([repositories-and-proxy.md](../repositories-and-proxy.md)). Made by APK-9:
+the preset `openwrt` in R-REPO-062's table and R-REPO-066's preset repositories. Made by the
 packages that build it: R-SIG-006's scheme `apk-rsa`,
 R-SIG-017's anchor `alpine-keys`, R-SIG-044's and R-SIG-063's rows (APK-7); R-VULN-009's Alpine paragraph, the default ecosystems and
 `public_upstreams` (APK-6); the platform's key and index requirements, which the RPM plan writes, name apk's needs of R-APK-010 and
@@ -1465,7 +1474,7 @@ Context: apk reads the index before a package, but a client with a stale index, 
 | (a) `APKINDEX.tar.gz` of the directory is read through the cache, then `Packages.adb`, and the rows are read again; a package neither lists is `404` (chosen) | The identity check always has the verified entry; a directory of v3 packages only is served too | A first package request may cost two index fetches |
 | (b) `404` until a client read the index | No fetch on a package request | A probe and a client with an older index fail |
 
-**Choice:** (a). OpenWrt's `packages.adb` joins the list in APK-9. **Applied in the spec:** R-APK-015.
+**Choice:** (a). OpenWrt's `packages.adb` is read third (Q-APK-52). **Applied in the spec:** R-APK-015.
 
 ### Q-APK-39 · The upstream keys take RSA and ECDSA P-256 from the start
 
@@ -1629,6 +1638,51 @@ member answered `503 shadow_check_unavailable` (found by `apkvirtual`).
 
 **Choice:** (a). **Applied in the spec:** R-APK-019.
 
+### Q-APK-51 · A remote holds a fetched package to its file name and its index, not to its directory's name
+
+Status: **Decided by the development agent** on 2026-12-17 (package APK-9) — selected from the options below; it stands until the owner objects.
+
+Context: a remote held a fetched package's architecture to its directory's last name, as an upload is (R-APK-013). OpenWrt's directories
+end in a feed (`base`), `packages` or a kernel's `kmods/<version>` [V-live], so every OpenWrt package was refused with
+`apk_identity_mismatch`; `apk_packages` holds a row's architecture to the package's or `noarch`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The file name and the identity a row of the directory's indexes names; the row and `apk.arch` name the directory's name when the package is built for it or for `noarch`, else the package's own architecture (chosen) | The identity is what apk checks; Alpine's rows stay as they were; no migration | A `noarch` package of an OpenWrt feed is recorded under the feed's name (H-4138) |
+| (b) The package's own architecture always | One rule | Alpine's `noarch` package of two architecture directories gets the same `apk.arch` and `apk.path` twice |
+| (c) Lift the table's check for a remote's rows | The directory's name always | A migration; a row whose architecture is no architecture |
+
+**Choice:** (a). **Applied in the spec:** R-APK-015.
+
+### Q-APK-52 · A package no row names is looked up in `packages.adb` third
+
+Status: **Decided by the development agent** on 2026-12-17 (package APK-9) — selected from the options below; it stands until the owner objects.
+
+Context: OpenWrt's feeds have one index, `packages.adb`; `APKINDEX.tar.gz` and `Packages.adb` answer `404` there [V-live]. A client reads
+the index before its packages, so the lookup of Q-APK-38 runs for a package asked first or for one newer than the stored index.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `APKINDEX.tar.gz`, `Packages.adb`, then `packages.adb` (chosen) | An Alpine package its index lists is found as before; OpenWrt's cost two `404`s, remembered 300 s | Two requests more for OpenWrt's first lookup of a directory; one `404` more for an Alpine package no index lists and for each directory a mirror reads |
+| (b) `packages.adb` first | OpenWrt's lookup is one request | A `404` more for every Alpine lookup, the default preset's |
+| (c) The order by the remote's URL | One request for both | A rule bound to two hosts; a mirror of OpenWrt elsewhere takes the long way anyway |
+
+**Choice:** (a). **Applied in the spec:** R-APK-015.
+
+### Q-APK-53 · The preset `openwrt` probes a release's index
+
+Status: **Decided by the development agent** on 2026-12-17 (package APK-9) — selected from the options below; it stands until the owner objects.
+
+Context: the format's probe `latest-stable/main/x86_64/APKINDEX.tar.gz` is Alpine's; OpenWrt answers it `404`. A preset may name its own
+probe (R-REPO-062).
+
+| Option | For | Against |
+|---|---|---|
+| (a) `releases/25.12.6/packages/x86_64/base/packages.adb`: 110,925 bytes, signed by `openwrt-25.12.pem` [V-live] (chosen) | A file that never changes and a key the preset carries | Ages when OpenWrt moves old releases elsewhere; then a release of Quader changes the path |
+| (b) `snapshots/packages/x86_64/base/packages.adb` | Always there | Changes every day; signed by the snapshots' key alone |
+
+**Choice:** (a). **Applied in the spec:** R-APK-017.
+
 ## What this does not cover
 
 ### H-4020 · On OpenWrt the token stands in a file
@@ -1668,9 +1722,10 @@ and Quader's check. What makes it real: a chosen-prefix collision of SHA-1 place
 
 ### H-4026 · A distribution's key change waits for a release of Quader
 
-Component: the presets (R-APK-017). Subject: remotes created from a preset. Live with APK-4. A new Alpine or OpenWrt key that signs indexes
-before Quader ships it makes the remote refuse those indexes (`502`) until an administrator adds the key or Quader is updated. What makes it
-real: OpenWrt's next release line, which comes with a key of its own.
+Component: the presets (R-APK-017). Subject: remotes created from a preset. Live with APK-4 for Alpine, with APK-9 for OpenWrt, whose
+preset trusts the keys of 25.12 and of the snapshots. A new Alpine or OpenWrt key that signs indexes before Quader ships it makes the remote
+refuse those indexes (`502`) until an administrator adds the key or Quader is updated. What makes it real: OpenWrt's next release line,
+which comes with a key of its own.
 
 ### H-4027 · `DSA` signatures are refused
 
@@ -1739,6 +1794,21 @@ Component: `ServesName` (R-APK-019, Q-APK-50). Subject: the first publish of a n
 member. Live with APK-5. The check reads what the remote stored; a name the upstream lists only in a directory no client fetched through
 the remote is not found, the publish passes, and the virtual repository's clients get the local package where they may have meant the
 upstream's. What makes it real: a local name equal to an upstream name in a directory nobody read through the remote yet.
+
+### H-4138 · A `noarch` package of an OpenWrt feed is recorded under the feed's name
+
+Component: the remote's record of a fetched package (R-APK-015, Q-APK-51). Subject: the `apk.arch` property and the row of a `noarch`
+package fetched from a directory that names no architecture (17 of 743 in 25.12.6's `x86_64/base` [V-live]). Live with APK-9. The
+screens show the feed (`base`) as its architecture, where its neighbours show `x86_64`. What makes it real: a person who filters or reads a
+remote's files by architecture.
+
+### H-4139 · A virtual repository's OpenWrt feed lists no local member's packages
+
+Component: the merge of a virtual repository (R-APK-018) and the upload (R-APK-013). Subject: a virtual repository over an OpenWrt remote
+and a local. Live with APK-9. A local takes a package only into a directory named after its architecture and builds `Packages.adb`
+there, while OpenWrt's feed reads `packages.adb` in a directory named after the feed; a virtual merges same-named files only, so the feed
+it serves lists the remote's packages alone. A team's own packages need a line of their own on the router (R-APK-021). What makes it
+real: a team that expects its packages in OpenWrt's feed through one line.
 
 ### H-4119 · Another replica dates a merged index by its own clock
 

@@ -325,9 +325,10 @@ func (remoteAdapter) Rewrite(_ context.Context, _ formats.RemoteContext, _ forma
 }
 
 // directoryIndexes are the indexes of a directory a package file is looked up in, in the order they are read (Q-APK-38): the v2 index
-// first, which every Alpine branch serves, then the v3 index. OpenWrt's packages.adb joins with its preset (package APK-9).
+// first, which every Alpine branch serves, then the v3 index, then OpenWrt's packages.adb, the one index of its feeds (Q-APK-52). An
+// index the upstream does not have costs one request, whose absence the engine remembers 300 s.
 func directoryIndexes(dir string) []string {
-	return []string{dir + "/" + IndexV2, dir + "/" + IndexV3}
+	return []string{dir + "/" + IndexV2, dir + "/" + IndexV3, dir + "/" + IndexOpenWrt}
 }
 
 // BeforeArtifact is the road every package file of a remote takes (R-APK-015, Q-APK-38): a file the remote holds is served as it is

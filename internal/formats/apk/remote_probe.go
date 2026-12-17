@@ -34,8 +34,8 @@ var _ formats.ProbeVerifier = remoteAdapter{}
 
 func (remoteAdapter) ProbeBodyBytes() int64 { return probeIndexBytes }
 
-// ProbeVerify verifies the probe's index with the keys of the member (R-APK-017). The probe asks an APKINDEX.tar.gz, or a
-// Packages.adb where a preset's probe path names one (APK-9's OpenWrt).
+// ProbeVerify verifies the probe's index with the keys of the member (R-APK-017). The probe asks an APKINDEX.tar.gz, or the v3 index
+// a preset's probe path names (OpenWrt's packages.adb, signed with an ECDSA P-256 key).
 func (remoteAdapter) ProbeVerify(a formats.ProbeAnswer, settings json.RawMessage) formats.ProbeVerdict {
 	keys, err := keysOf(settings)
 	if err != nil {

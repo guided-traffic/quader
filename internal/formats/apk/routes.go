@@ -35,6 +35,8 @@ const (
 	// IndexV2 and IndexV3 are the two indexes of an architecture directory (R-APK-006).
 	IndexV2 = "APKINDEX.tar.gz"
 	IndexV3 = "Packages.adb"
+	// IndexOpenWrt is the one index of an OpenWrt feed, a v3 index a remote passes through (R-APK-015).
+	IndexOpenWrt = "packages.adb"
 
 	// reserved is the first segment of Quader's own paths (R-APK-002): -/keys/.
 	reserved = "-"
@@ -127,13 +129,14 @@ func validDir(s string) bool {
 	return len(s) <= maxDirBytes && apkfile.ValidArch(s)
 }
 
-// validFile reports whether s can be a file name of the layout: 1 to 255 characters of [A-Za-z0-9._+-] starting with a letter or a digit.
+// validFile reports whether s can be a file name of the layout: 1 to 255 characters of [A-Za-z0-9._+~-] starting with a letter or a
+// digit. `~` is a version's commit hash (`5.0.2~6fe92d1a-r5`, R-APK-005), which OpenWrt's file names carry.
 func validFile(s string) bool {
 	if s == "" || len(s) > maxFileBytes || !alnum(s[0]) {
 		return false
 	}
 	for i := range len(s) {
-		if c := s[i]; !alnum(c) && c != '.' && c != '_' && c != '+' && c != '-' {
+		if c := s[i]; !alnum(c) && c != '.' && c != '_' && c != '+' && c != '~' && c != '-' {
 			return false
 		}
 	}

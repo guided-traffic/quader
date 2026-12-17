@@ -14998,10 +14998,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-APK
 
-50 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
+53 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
 
 <details>
-<summary>Q-APK: 50 questions</summary>
+<summary>Q-APK: 53 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15055,6 +15055,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-APK-48](spec/formats/alpine.md#q-apk-48--a-virtual-repository-serves-no-adbasc) | A virtual repository serves no `.adb.asc` | Decided by the development agent on 2026-12-17 (package APK-5) | (a) `404` | — |
 | [Q-APK-49](spec/formats/alpine.md#q-apk-49--for-a-caller-who-may-not-fill-a-remote-member-its-part-lists-what-it-stored) | For a caller who may not fill a remote member, its part lists what it stored | Decided by the development agent on 2026-12-17 (package APK-5) | (a) Only the packages the member stored with the identity its index names | — |
 | [Q-APK-50](spec/formats/alpine.md#q-apk-50--the-shadowing-check-of-a-first-publish-reads-what-a-remote-member-stored) | The shadowing check of a first publish reads what a remote member stored | Decided by the development agent on 2026-12-17 (package APK-5) | (a) The rows of the member's stored indexes in any directory and its stored packages; the answer is always known | — |
+| [Q-APK-51](spec/formats/alpine.md#q-apk-51--a-remote-holds-a-fetched-package-to-its-file-name-and-its-index-not-to-its-directorys-name) | A remote holds a fetched package to its file name and its index, not to its directory's name | Decided by the development agent on 2026-12-17 (package APK-9) | (a) The file name and the identity a row of the directory's indexes names; the row and `apk.arch` name the directory's name when the package is built for it or for `noarch`, else the package's own architecture | — |
+| [Q-APK-52](spec/formats/alpine.md#q-apk-52--a-package-no-row-names-is-looked-up-in-packagesadb-third) | A package no row names is looked up in `packages.adb` third | Decided by the development agent on 2026-12-17 (package APK-9) | (a) `APKINDEX.tar.gz`, `Packages.adb`, then `packages.adb` | — |
+| [Q-APK-53](spec/formats/alpine.md#q-apk-53--the-preset-openwrt-probes-a-releases-index) | The preset `openwrt` probes a release's index | Decided by the development agent on 2026-12-17 (package APK-9) | (a) `releases/25.12.6/packages/x86_64/base/packages.adb`: 110,925 bytes, signed by `openwrt-25.12.pem` [V-live] | — |
 
 </details>
 

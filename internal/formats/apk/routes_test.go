@@ -20,6 +20,8 @@ func TestR_APK_002_TheRoutesMatchBothLayouts(t *testing.T) {
 		{http.MethodGet, "v3.25/main/x86_64/libjpeg-9f-r0.apk", routePackageGet, "libjpeg"},
 		{http.MethodHead, "v3.25/main/x86_64/libjpeg-9f-r0.apk", routePackageGet, "libjpeg"},
 		{http.MethodGet, "releases/25.12.6/packages/aarch64_generic/base/464xlat-13.apk", routePackageGet, "464xlat"},
+		{http.MethodGet, "releases/25.12.6/packages/x86_64/base/adb-5.0.2~6fe92d1a-r5.apk", routePackageGet, "adb"},
+		{http.MethodGet, "releases/25.12.6/targets/x86/64/kmods/6.12.112-1-b4125196ecec75391093e1e2edeba490/packages.adb", routeIndexGet, ""},
 		{http.MethodGet, "x86_64/py3-foo-2-1.0_rc1-r3.apk", routePackageGet, "py3-foo-2"},
 		{http.MethodPut, "edge/testing/riscv64/hello-1.0-r0.apk", routePackagePut, "hello"},
 		{http.MethodGet, "a/b/c/d/e/f/x86_64/hello-1.0-r0.apk", routePackageGet, "hello"},
@@ -63,6 +65,7 @@ func TestR_APK_005_AFileNameSplitsOnce(t *testing.T) {
 	for file, want := range map[string][2]string{
 		"libjpeg-9f-r0.apk": {"libjpeg", "9f-r0"}, "py3-foo-2-1.0_rc1-r3.apk": {"py3-foo-2", "1.0_rc1-r3"}, "464xlat-13.apk": {"464xlat", "13"},
 		"a-1-1.apk": {"a-1", "1"}, "a-1-r0-2.apk": {"a-1-r0", "2"}, "g++-14.2.0-r6.apk": {"g++", "14.2.0-r6"},
+		"adb-5.0.2~6fe92d1a-r5.apk": {"adb", "5.0.2~6fe92d1a-r5"}, "base-files-1718~981c978eff.apk": {"base-files", "1718~981c978eff"},
 	} {
 		name, v, ok := splitFile(file)
 		if !ok || name != want[0] || v != want[1] {

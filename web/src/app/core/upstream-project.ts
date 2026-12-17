@@ -165,6 +165,7 @@ const PROPER_NAMES: Readonly<Record<string, string>> = {
   fedora: 'Fedora',
   epel: 'EPEL',
   opensuse: 'openSUSE',
+  openwrt: 'OpenWrt',
 };
 
 /**

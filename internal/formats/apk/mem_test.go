@@ -62,6 +62,9 @@ func (t *twin) Package(_ context.Context, _ formats.Tx, repoID int64, path strin
 func (t *twin) PutPackage(_ context.Context, _ formats.Tx, p rows.Package) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	if p.PackageArch != p.Arch && p.PackageArch != noarch {
+		return fmt.Errorf("twin: %s is built for %s, its row names %s", p.Path, p.PackageArch, p.Arch) // apk_packages' CHECK
+	}
 	for id, o := range t.rows {
 		if o.RepoID == p.RepoID && o.Path == p.Path && id != p.ItemID {
 			return fmt.Errorf("twin: %s holds a row", p.Path)

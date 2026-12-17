@@ -2,18 +2,24 @@
 // two architecture directories of Alpine's layout with three packages of a few hundred bytes, each directory's APKINDEX.tar.gz and
 // Packages.adb signed with the stub's key a, and latest-stable/main as a copy of v3.25/main, which the format's probe path asks. Every
 // request is counted. A test turns the stub to sign with its key b, or to serve a package whose bytes differ from what its index lists.
-// The keys are made when the stub is, so no key is kept in the repository.
+// OpenWrt adds a feed of OpenWrt's layout: its one index packages.adb, signed with the stub's ECDSA P-256 key e, the detached
+// packages.adb.asc beside it, the v3 package the test hands in and a package whose version carries a commit hash. The keys are made
+// when the stub is, so no key is kept in the repository.
 //
 //	/v3.25/main/x86_64/APKINDEX.tar.gz, Packages.adb       libfoo 1.0-r0, libbar 1.0-r0
 //	/v3.25/main/x86_64/libfoo-1.0-r0.apk, libbar-1.0-r0.apk
 //	/v3.25/community/x86_64/APKINDEX.tar.gz, Packages.adb  tool 2.0-r0
 //	/v3.25/community/x86_64/tool-2.0-r0.apk
 //	/latest-stable/main/x86_64/…                          the same as /v3.25/main/x86_64/
+//	/releases/25.12.6/packages/x86_64/base/packages.adb, packages.adb.asc   (OpenWrt) the v3 package, adb 5.0.2~6fe92d1a-r5
+//	/releases/25.12.6/packages/x86_64/base/<v3 package>.apk, adb-5.0.2~6fe92d1a-r5.apk
 package apkstub
 
 import (
 	"bytes"
 	"crypto"
+	"crypto/ecdsa"
+	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/x509"
@@ -36,6 +42,11 @@ const (
 	MainDir      = "v3.25/main/x86_64"
 	CommunityDir = "v3.25/community/x86_64"
 	LatestDir    = "latest-stable/main/x86_64"
+	// OpenWrtDir is an OpenWrt feed: its last directory names the feed, not an architecture.
+	OpenWrtDir = "releases/25.12.6/packages/x86_64/base"
+	// OpenWrtIndex is the feed's one index, OpenWrtSignature its detached OpenPGP signature, which apk does not read.
+	OpenWrtIndex     = OpenWrtDir + "/packages.adb"
+	OpenWrtSignature = OpenWrtIndex + ".asc"
 
 	KindIndex   = "index"
 	KindPackage = "package"
@@ -57,18 +68,23 @@ var Packages = []Package{
 	{CommunityDir, "tool", "2.0-r0"},
 }
 
+// OpenWrtHashed is the feed's package whose version carries a commit hash, as OpenWrt's versions do (`~<hash>`).
+var OpenWrtHashed = Package{OpenWrtDir, "adb", "5.0.2~6fe92d1a-r5"}
+
 // Server is the stub. Its zero value is not usable: New makes one.
 type Server struct {
 	keys    map[string]*rsa.PrivateKey
+	ecKey   *ecdsa.PrivateKey // the key e, which signs OpenWrt's feed
 	counter stubkit.Counter
 
-	mu     sync.Mutex
-	signer string // the key the indexes are signed with
-	forged bool   // the packages' bytes differ from what the indexes list
-	files  map[string][]byte
+	mu      sync.Mutex
+	signer  string // the key the indexes are signed with
+	forged  bool   // the packages' bytes differ from what the indexes list
+	openwrt []byte // the feed's v3 package, nil before OpenWrt
+	files   map[string][]byte
 }
 
-// New makes the stub with its keys a and b; it signs with a.
+// New makes the stub with its keys a and b, which it signs Alpine's tree with (a first), and its ECDSA key e.
 func New() (*Server, error) {
 	s := &Server{keys: map[string]*rsa.PrivateKey{}, signer: "a"}
 	for _, n := range []string{"a", "b"} {
@@ -78,23 +94,42 @@ func New() (*Server, error) {
 		}
 		s.keys[n] = k
 	}
+	ec, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		return nil, err
+	}
+	s.ecKey = ec
 	if err := s.build(); err != nil {
 		return nil, err
 	}
 	return s, nil
 }
 
-// KeyPEM is the public key of a stub key in PEM, as apk.upstreamKeys holds it.
+// KeyPEM is the public key of a stub key (a, b or e) in PEM, as apk.upstreamKeys holds it.
 func (s *Server) KeyPEM(name string) string {
-	k := s.keys[name]
-	if k == nil {
+	var pub crypto.PublicKey
+	switch k := s.keys[name]; {
+	case k != nil:
+		pub = &k.PublicKey
+	case name == "e":
+		pub = &s.ecKey.PublicKey
+	default:
 		return ""
 	}
-	der, err := x509.MarshalPKIXPublicKey(&k.PublicKey)
+	der, err := x509.MarshalPKIXPublicKey(pub)
 	if err != nil {
 		return ""
 	}
 	return string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der}))
+}
+
+// OpenWrt serves the feed of OpenWrtDir from now on, with the v3 package v3 (OpenWrt's own 464xlat-13.apk in the tests) and
+// OpenWrtHashed in its index.
+func (s *Server) OpenWrt(v3 []byte) error {
+	s.mu.Lock()
+	s.openwrt = v3
+	s.mu.Unlock()
+	return s.build()
 }
 
 // SignWith signs the indexes with the stub key name from now on.
@@ -158,7 +193,36 @@ func (s *Server) build() error {
 			files[LatestDir+"/"+rest] = b
 		}
 	}
+	if s.openwrt != nil {
+		if err := s.buildOpenWrt(files); err != nil {
+			return err
+		}
+	}
 	s.files = files
+	return nil
+}
+
+// buildOpenWrt writes the feed: its two packages, their packages.adb signed by the key e, and the detached signature beside it.
+func (s *Server) buildOpenWrt(files map[string][]byte) error {
+	p, err := adb.ReadPackage(bytes.NewReader(s.openwrt), untrusted.DefaultLimits())
+	if err != nil {
+		return fmt.Errorf("apkstub: the OpenWrt package does not read: %w", err)
+	}
+	v3 := p.Info
+	v3.FileSize = int64(len(s.openwrt))
+	hashed := apktest.Package(OpenWrtHashed.Name, OpenWrtHashed.Version, "x86_64")
+	v2, err := infoOf(hashed)
+	if err != nil {
+		return err
+	}
+	var ix bytes.Buffer
+	if err := adb.WriteIndex(&ix, adb.IndexDoc{Description: "apkstub OpenWrt base", Packages: []apkfile.Info{v3, v2}}, []crypto.Signer{s.ecKey}); err != nil {
+		return err
+	}
+	files[OpenWrtIndex] = ix.Bytes()
+	files[OpenWrtSignature] = []byte("-----BEGIN PGP SIGNATURE-----\n\napkstub\n-----END PGP SIGNATURE-----\n")
+	files[OpenWrtDir+"/"+v3.Name+"-"+v3.Version+".apk"] = s.openwrt
+	files[OpenWrtHashed.File()] = hashed
 	return nil
 }
 
@@ -180,7 +244,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case strings.HasSuffix(path, ".apk"):
 		kind = KindPackage
-	case strings.HasSuffix(path, "/APKINDEX.tar.gz"), strings.HasSuffix(path, "/Packages.adb"):
+	case strings.HasSuffix(path, "/APKINDEX.tar.gz"), strings.HasSuffix(path, "/Packages.adb"), strings.HasSuffix(path, "/packages.adb"):
 		kind = KindIndex
 	}
 	w, done := s.counter.Record(w, r, kind)

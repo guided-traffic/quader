@@ -31,7 +31,7 @@ func (remoteAdapter) StreamsFill(formats.Path) bool { return true }
 // InspectFill reads the spooled package within the format's bounds (R-APK-003, R-APK-004) and refuses with 502 apk_identity_mismatch,
 // so that nothing is stored, a file that is no package Quader reads, one that is not the package its file name names, and one whose
 // identity no row of its directory's stored indexes names for that name and version: the identity is what apk itself checks (a v2
-// package's SHA-1, H-4025).
+// package's SHA-1, H-4025). Its architecture is not held to the directory, whose name an upstream chooses (Q-APK-51).
 func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
 	ap, ok := parsePath(p.Path)
 	if !ok || ap.kind != kindPackage {
@@ -52,7 +52,7 @@ func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext
 		}
 		return nil, identityMismatch(p.Path, "is no apk package Quader reads", err)
 	}
-	if err := in.check(ap); err != nil {
+	if err := in.checkName(ap); err != nil {
 		return nil, identityMismatch(p.Path, "is not the package its file name names", err)
 	}
 	st, err := portOf(rc.Data)
@@ -68,7 +68,7 @@ func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext
 	}
 	for _, e := range es {
 		if bytes.Equal(e.Identity, in.info.Hash) {
-			return &formats.Inspection{Package: in.info.Name, Version: in.info.Version, Properties: properties(ap, in.info), Payload: in}, nil
+			return &formats.Inspection{Package: in.info.Name, Version: in.info.Version, Properties: properties(fetchedAt(ap, in.info), in.info), Payload: in}, nil
 		}
 	}
 	return nil, identityMismatch(p.Path, "has the identity "+in.info.Checksum()+", which no index of its directory names for it", nil)
@@ -111,10 +111,11 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	if err := f.joinVersion(ctx, c, pkg, live, v); err != nil {
 		return err
 	}
-	if err := c.Packages.SetProperties(ctx, c.Item, properties(ap, in.info)); err != nil {
+	at := fetchedAt(ap, in.info)
+	if err := c.Packages.SetProperties(ctx, c.Item, properties(at, in.info)); err != nil {
 		return err
 	}
-	return st.PutPackage(ctx, tx, in.row(c, ap))
+	return st.PutPackage(ctx, tx, in.row(c, at))
 }
 
 // inspection is the package InspectFill read for the commit.

@@ -61,13 +61,32 @@ func readPackage(r io.Reader, lim untrusted.Limits) (*incoming, error) {
 // check holds what the package declares to the path it was uploaded to (R-APK-013): the file name is `<name>-<version>.apk` of the
 // package, and its architecture is the directory's or noarch.
 func (in *incoming) check(ap apkPath) error {
-	if FileName(in.info.Name, in.info.Version) != ap.file {
-		return nameMismatch(ap.file, in.info.Name, in.info.Version)
+	if err := in.checkName(ap); err != nil {
+		return err
 	}
 	if in.info.Arch != ap.arch && in.info.Arch != noarch {
 		return archMismatch(in.info.Arch, ap.arch)
 	}
 	return nil
+}
+
+// checkName holds the file name to the package: `<name>-<version>.apk` of it. A remote checks no more of the path, as an upstream's
+// directory need not be named after an architecture (OpenWrt's feeds, Q-APK-51).
+func (in *incoming) checkName(ap apkPath) error {
+	if FileName(in.info.Name, in.info.Version) != ap.file {
+		return nameMismatch(ap.file, in.info.Name, in.info.Version)
+	}
+	return nil
+}
+
+// fetchedAt is the path a remote records a fetched package under (Q-APK-51): ap, whose last directory is the architecture of the row and
+// of `apk.arch` when the package is built for it or for noarch (Alpine's tree), otherwise the package's own architecture (an OpenWrt
+// feed such as `base`, a target's `packages`, a kernel's `kmods/<version>`), which apk_packages holds a row's architecture to.
+func fetchedAt(ap apkPath, i apkfile.Info) apkPath {
+	if i.Arch != ap.arch && i.Arch != noarch {
+		ap.arch = i.Arch
+	}
+	return ap
 }
 
 // noarch is the architecture of a package that runs on every one (R-APK-005).

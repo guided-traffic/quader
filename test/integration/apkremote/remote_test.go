@@ -3,12 +3,12 @@
 // Package apkremote tests what only the integration stack shows of the remote class of the apk format (formats/alpine.md R-APK-015 to
 // R-APK-017) against the counting tree of test/apkstub: an index fetched once in its period and its rows written, a package checked
 // against them and stored, a package whose bytes differ from its index refused with nothing stored, an index another key signs refused,
-// a change of apk.upstreamKeys that verifies the stored index again, and the connection test's stage Signature with the right and a
-// wrong key, saved and unsaved. The adapter's refusals, the probe's verdict, the catalogue, the mirror and the delivery rules are the unit
+// a change of apk.upstreamKeys that verifies the stored index again, an OpenWrt feed signed with an ECDSA P-256 key (openwrt_test.go), and
+// the connection test's stage Signature with the right and a wrong key, saved and unsaved. The adapter's refusals, the probe's verdict, the catalogue, the mirror and the delivery rules are the unit
 // tests' and the kit's (internal/formats/apk). The stub runs in the test process on plain HTTP and the installation admits its loopback
 // address as an operator would; packages of about 600 bytes, indexes of under 1 KiB.
 //
-// What these tests do not prove, and who does: that apk installs through a remote, which is the e2e set apk's (package APK-8).
+// What these tests do not prove, and who does: that apk installs through a remote, which is the e2e set apk's (package APK-10).
 package apkremote
 
 import (
@@ -182,6 +182,11 @@ func TestR_APK_015_R_APK_016_ARemoteStoresWhatItsKeysAndIndexesVouchFor(t *testi
 		if n := e.rows("apk_remote_indexes", "apk-b"); n != 0 {
 			t.Errorf("%d indexes recorded", n)
 		}
+	})
+
+	t.Run("R-APK-015 an OpenWrt feed signed with an ECDSA P-256 key is passed through", func(t *testing.T) {
+		e := e.at(t)
+		openwrtFeed(t, e)
 	})
 
 	t.Run("R-APK-016 a change of the keys verifies the stored index again", func(t *testing.T) {

@@ -257,6 +257,7 @@ func layerTable() []layerRule {
 		{"internal/formats/apk/apkindex", layerLeaf},
 		{"internal/formats/apk/dirindex", layerLeaf},
 		{"internal/formats/apk/alpinekeys", layerLeaf},
+		{"internal/formats/apk/openwrtkeys", layerLeaf},
 		// The rules of the Maven 2 layout import only internal/formats/versionkey, the standard library and each other: Maven
 		// Resolver's version order, its ranges and their sort key (version) and the layout's paths (layout). Leaves that name no
 		// format, so that the formats maven and generic read a path and a version one way (formats/maven.md R-MVN-003, R-MVN-004;

@@ -2,13 +2,16 @@ package apkstub
 
 import (
 	"bytes"
+	"crypto"
 	"crypto/rsa"
 	"crypto/x509"
 	"encoding/pem"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/formats/apk/adb"
 	"github.com/guided-traffic/quader/internal/formats/apk/apkindex"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
@@ -49,5 +52,39 @@ func TestTheStubSignsItsIndexesAndCountsItsRequests(t *testing.T) {
 	}
 	if n := s.Counts().OfKind(KindIndex, http.MethodGet); n != 1 || resp.StatusCode != http.StatusOK {
 		t.Fatalf("%d index requests, status %d", n, resp.StatusCode)
+	}
+}
+
+// TestTheStubsOpenWrtFeedIsSignedWithItsECDSAKey: the feed's packages.adb lists the v3 package handed in and the hashed one, and verifies
+// with the key e and not with a.
+func TestTheStubsOpenWrtFeedIsSignedWithItsECDSAKey(t *testing.T) {
+	s, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	v3, err := os.ReadFile("../../internal/formats/apk/adb/testdata/464xlat-13.apk")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.OpenWrt(v3); err != nil {
+		t.Fatal(err)
+	}
+	ix, err := adb.ReadIndex(bytes.NewReader(s.File(OpenWrtIndex)), untrusted.DefaultLimits())
+	if err != nil || len(ix.Packages) != 2 || s.File(OpenWrtSignature) == nil || !bytes.Equal(s.File(OpenWrtDir+"/464xlat-13.apk"), v3) {
+		t.Fatalf("the feed: %v", err)
+	}
+	keyOf := func(name string) crypto.PublicKey {
+		b, _ := pem.Decode([]byte(s.KeyPEM(name)))
+		k, err := x509.ParsePKIXPublicKey(b.Bytes)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return k
+	}
+	if _, err := ix.Verify([]crypto.PublicKey{keyOf("a")}); err == nil {
+		t.Fatal("the feed verifies with the key a")
+	}
+	if _, err := ix.Verify([]crypto.PublicKey{keyOf("e")}); err != nil {
+		t.Fatalf("the feed does not verify with the key e: %v", err)
 	}
 }

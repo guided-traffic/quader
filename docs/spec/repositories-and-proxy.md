@@ -2115,11 +2115,11 @@ Priority: **MVP** · Covers: quader-only
   repositories the product declares (`wellknown.Declared`, package `internal/wellknown`), and every one of them:
   - one **preset repository** per upstream preset of every registered format (R-REPO-062): the preset's `id` is its key, the preset's
     format its format, the class `remote`, the preset's `url` and `extraHosts`, and the format settings the preset carries
-    (Q-REPO-379); today forty: `docker-hub`, `quay`, `ghcr`, `gitlab` (OCI), `npmjs` (npm), `nuget-org` (NuGet), `debian`,
+    (Q-REPO-379); today forty-one: `docker-hub`, `quay`, `ghcr`, `gitlab` (OCI), `npmjs` (npm), `nuget-org` (NuGet), `debian`,
     `debian-security`, `ubuntu`, `ubuntu-security`, `ubuntu-ports` (Debian), `github` (generic), `galaxy` (Ansible Galaxy), `terraform-registry`,
     `opentofu-registry` (Terraform), `huggingface` (Hugging Face), `ollama`, `huggingface-gguf` (Ollama), `pypi` (PyPI),
     `prometheus-community`, `jetstack`, `argo`, `grafana` (Helm), `golang` (Go), `maven-central`, `google`, `gradle-plugins` (Maven),
-    `alpine` (apk), `crates-io` (Cargo), `conda-forge`, `bioconda`, `anaconda-main`, `anaconda-r`, `anaconda-msys2` (Conda), `rocky`,
+    `alpine`, `openwrt` (apk), `crates-io` (Cargo), `conda-forge`, `bioconda`, `anaconda-main`, `anaconda-r`, `anaconda-msys2` (Conda), `rocky`,
     `almalinux`, `centos-stream`, `fedora`, `epel`, `opensuse` (RPM). A new format's presets appear with the release that brings the format (R-REPO-067);
   - the **system repositories** the product declares for its own work, today three: `scanner-trivy` (R-REPO-070), a remote of the
     format `oci`, `scanner-grype` (R-REPO-070), a local repository of the format `generic`, and `clamav` (R-REPO-075), a local repository of the format `clamav`, which an administrator may also offer to the
@@ -3024,7 +3024,7 @@ Priority: **MVP** · Covers: RMT-004
   distributions' keyring packages ship them at the time of the release
   ([Q-REPO-379](#q-repo-379--the-debian-and-ubuntu-well-known-repositories-carry-their-archive-keys), which supersedes
   [Q-REPO-326](#q-repo-326--the-debian-and-ubuntu-presets-carry-no-archive-keys)). The Alpine and OpenWrt presets carry `apk.upstreamKeys`
-  the same way, which a remote of the format requires ([formats/alpine.md](formats/alpine.md) Q-APK-8; Alpine's built, OpenWrt's with APK-9). An addition to the
+  the same way, which a remote of the format requires ([formats/alpine.md](formats/alpine.md) Q-APK-8). An addition to the
   catalog, the contract keeps its version (R-ARCH-025).
 - `GET /api/v1/formats` serves them as `upstreamPresets`, in the format's order, each with its `settings` where it carries any, which the
   creation form shows as the values of their fields while the preset's URL stands (R-UI-084; Go's `checksumDatabase`,
@@ -3101,7 +3101,7 @@ Priority: **MVP** · Covers: RMT-004
 | `rpm` | `epel` | EPEL | `https://dl.fedoraproject.org/pub/epel/` | none (no keys; probe `10/Everything/x86_64/repodata/repomd.xml`) | |
 | `rpm` | `opensuse` | openSUSE | `https://downloadcontentcdn.opensuse.org/` | none (the content host serves every file itself, [formats/rpm.md](formats/rpm.md) Q-RPM-62; no keys: a version 3 signature, H-4126; probe `tumbleweed/repo/oss/repodata/repomd.xml`) | |
 | `apk` | `alpine` | Alpine Linux | `https://cdn.alpinelinux.org/` | none (carries Alpine's 18 index keys as `apk.upstreamKeys`, [formats/alpine.md](formats/alpine.md) R-APK-017) | yes |
-| `apk` | `openwrt` | OpenWrt | `https://downloads.openwrt.org/` | none (carries OpenWrt's keys `openwrt-25.12.pem` and `openwrt-snapshots.pem` as `apk.upstreamKeys`, its probe its own; not built, APK-9) | |
+| `apk` | `openwrt` | OpenWrt | `https://downloads.openwrt.org/` | none (carries OpenWrt's ECDSA keys `openwrt-25.12.pem` and `openwrt-snapshots.pem` as `apk.upstreamKeys`; probe `releases/25.12.6/packages/x86_64/base/packages.adb`, [formats/alpine.md](formats/alpine.md) R-APK-017) | |
 | `conda` | `conda-forge` | conda-forge | `https://conda.anaconda.org/conda-forge/` | none: the host serves the package files itself ([formats/conda.md](formats/conda.md) R-CONDA-016) | yes |
 | `conda` | `bioconda` | bioconda | `https://conda.anaconda.org/bioconda/` | none | |
 | `conda` | `anaconda-main` | Anaconda main | `https://repo.anaconda.com/pkgs/main/` | none (carries Anaconda's terms, `Terms`; Q-CONDA-13) | |
@@ -3117,6 +3117,8 @@ service index and Galaxy's `/api/` answer 200; `dists/trixie/InRelease`, `debian
 answer 200. The RPM presets' probes answered 200 on 2026-12-17, one request each; a `repomd.xml.asc` beside them for Rocky Linux,
 AlmaLinux, CentOS Stream and openSUSE, none for Fedora and EPEL, and the presets' keys verified those of Rocky Linux and AlmaLinux 8, 9
 and 10 and of CentOS Stream 9 and 10 ([formats/rpm.md](formats/rpm.md) R-RPM-017).
+OpenWrt's probe answered 200 on 2026-12-17 with an index of 110,925 bytes, which the preset's key `openwrt-25.12.pem` verifies
+([formats/alpine.md](formats/alpine.md) R-APK-017).
 
 By hand on 2026-11-12, through a Quader remote of each new preset created from its URL alone, on the UI development profile of a
 workstation with internet access: a pull of an image by the registry protocol (the challenge, an anonymous token, the index, a

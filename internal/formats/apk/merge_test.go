@@ -196,3 +196,45 @@ func TestR_APK_018_AChangedMergeIsDatedAfterThePrevious(t *testing.T) {
 		t.Errorf("a file that appeared is dated %v, not after %v", other, changed)
 	}
 }
+
+// TestR_APK_018_AnOpenWrtFeedIsMergedAlone: OpenWrt's packages.adb is a family of its own (Q-APK-46): two members' feeds signed with
+// an ECDSA P-256 key are merged into one packages.adb at OpenWrt's path, and one member's feed alone is signed again byte for byte; the
+// virtual repository's key verifies both, the upstream's ECDSA key neither.
+func TestR_APK_018_AnOpenWrtFeedIsMergedAlone(t *testing.T) {
+	pkgs := openwrtPkgs(t)
+	family := indexFamily(IndexOpenWrt)
+	if !slices.Equal(family, []string{IndexOpenWrt}) {
+		t.Fatalf("the family of packages.adb is %v", family)
+	}
+	feed := func(p ...remotePkg) []*indexFile {
+		f, err := readIndexFile(openwrtIndex(t, p), true, indexLimits)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return []*indexFile{f}
+	}
+	upstream, err := keysOf(ecdsaMember(openwrtKey()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, c := range map[string]struct {
+		parts       []mergePart
+		names       int
+		description string
+	}{
+		"two members":      {[]mergePart{{files: feed(pkgs[0])}, {files: feed(pkgs[1])}}, 2, "acme/apk-virtual " + openwrtFeed},
+		"one member alone": {[]mergePart{{files: []*indexFile{nil}}, {files: feed(pkgs...)}}, 2, "OpenWrt base"},
+	} {
+		mg, err := mergeDirectory("acme/apk-virtual "+openwrtFeed, openwrtFeed, family, c.parts, virtualSigner())
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		f, names := mergedEntries(t, mg.files[0], true)
+		if len(names) != c.names || f.v3.Description != c.description {
+			t.Errorf("%s: packages.adb lists %q described %q, want %d described %q", name, names, f.v3.Description, c.names, c.description)
+		}
+		if _, err := f.verify(upstream); err == nil {
+			t.Errorf("%s: the upstream's ECDSA key verifies the merged feed", name)
+		}
+	}
+}

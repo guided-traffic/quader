@@ -2,8 +2,8 @@
 
 Status: the leaves (package APK-1 of [apk-plan.md](../projektplan/plans/apk-plan.md)) and the format with its class `local` (APK-2) are
 built: the descriptor, the routes, the upload by `PUT` and through `/files/`, the table `apk_packages` and its data port, delete and
-restore; so are the indexes of every architecture directory and the repository's key (APK-3), the class `remote` (APK-4) and the class
-`virtual` (APK-5). The requirements are in
+restore; so are the indexes of every architecture directory and the repository's key (APK-3), the class `remote` (APK-4) with OpenWrt's
+tree and preset (APK-9) and the class `virtual` (APK-5). The requirements are in
 [spec/formats/alpine.md](../spec/formats/alpine.md).
 
 ## The format
@@ -105,20 +105,44 @@ sequenceDiagram
 |---|---|
 | [remote_names.go](../../internal/formats/apk/remote_names.go) | `ServesName`, the shadowing check of a first publish (R-REPO-048): the rows of the remote's stored indexes and its stored packages of the name (Q-APK-50) |
 | [remote.go](../../internal/formats/apk/remote.go) | The descriptor's remote facts, `ProbePath`, `UpstreamRequest`, `AcceptResponse`, `PrepareFill` and `verifyIndex` (v2 by the signature member's key name, v3 by every key; the key that verified), the version canon, `ProbeContent` |
-| [remote_fill.go](../../internal/formats/apk/remote_fill.go) | `InspectFill`: the fetched package read within the format's bounds and held to the rows of its directory (`apk_identity_mismatch`, Q-APK-38); `commitFill` writes the package row as an upload does |
+| [remote_fill.go](../../internal/formats/apk/remote_fill.go) | `InspectFill`: the fetched package read within the format's bounds and held to its file name and the rows of its directory, not to the directory's name (`apk_identity_mismatch`, Q-APK-38, Q-APK-51); `commitFill` writes the package row as an upload does, under the package's architecture where the directory names another (`fetchedAt`) |
 | [handlers_remote.go](../../internal/formats/apk/handlers_remote.go) | The reads of a remote: an index served as fetched, verified again when the record names other keys (`currentKeys`, Q-APK-37); a package, whose HEAD is a probe (R-REPO-065) |
 | [remote_probe.go](../../internal/formats/apk/remote_probe.go) | `ProbeVerify` of the connection test's stage `signature` (Q-REPO-659): the probe's index read whole, up to 16 MiB, verified with the form's or the saved keys; its facts `signedBy`, `keyId`, `packages` |
 | [catalogue.go](../../internal/formats/apk/catalogue.go) | The upstream catalogue over the stored rows: lookup, search, versions; `VersionProbe` for a delivery rule (R-CUR-011) |
 | [mirror.go](../../internal/formats/apk/mirror.go) | The mirror: the names of `apk.mirror.directories`' indexes or the exact names of the include patterns; a name's plan, the file of every version the stored indexes list, newest first |
 | [settings.go](../../internal/formats/apk/settings.go), [settings.schema.json](../../internal/formats/apk/settings.schema.json) | The member `apk`: `upstreamKeys` and `mirror.directories`; `keysOf` parses the keys once per use |
 | [adb/keys.go](../../internal/formats/apk/adb/keys.go) | `ParsePublicKeys`: a PEM block of RSA (2,048 bits and more) and ECDSA P-256 public keys, each with its key id; a private key, another curve or a key twice is refused with the reason |
-| [presets.go](../../internal/formats/apk/presets.go), [alpinekeys](../../internal/formats/apk/alpinekeys/alpinekeys.go) | The preset `alpine` with the 18 keys of `alpine:3.25.1`'s `/etc/apk/keys`, committed beside [fetch.sh](../../internal/formats/apk/alpinekeys/fetch.sh); the seam of the OpenWrt preset (APK-9) |
+| [presets.go](../../internal/formats/apk/presets.go), [alpinekeys](../../internal/formats/apk/alpinekeys/alpinekeys.go), [openwrtkeys](../../internal/formats/apk/openwrtkeys/openwrtkeys.go) | The presets `alpine` and `openwrt` (its own probe, Q-APK-53), each with its distribution's keys committed beside a `fetch.sh` ([the preset keys](#the-preset-keys)) |
 | [validate_apk.go](../../internal/repository/validate_apk.go) | The save: the keys required on a remote, parsed, listed as `upstreamKeyList`; an unsaved connection test may leave them out, the stage says so |
 | [formatdata/apk/remote.go](../../internal/formatdata/apk/remote.go) | The port's remote half over [apk_remote.sql](../../internal/meta/postgres/queries/apk_remote.sql): the index records, their rows, the lookups by name and by directory |
 
 The tables are in [00303_apk_remote.sql](../../internal/meta/postgres/migrations/00303_apk_remote.sql): `apk_remote_indexes` holds per
 fetched index its path, its directory, the SHA-256 of its bytes and of the keys that verified it; `apk_remote_entries` its rows. A purge of
 the remote's caches removes both (`upstream_repository_purge`, the purger `apk-remote` of a restore).
+
+OpenWrt's tree differs from Alpine's in four ways the remote takes as they come: a feed's one index is `packages.adb`, signed with an
+ECDSA P-256 key, with a detached `packages.adb.asc` beside it that is passed through unchecked; the last directory names a feed, `packages`
+or a kernel (`…/kmods/6.12.112-1-b4125196…/`, seven directories); and a version may carry a commit hash, so a file name may hold `~`.
+
+### The preset keys
+
+Alpine's 18 keys are copied from `/usr/share/apk/keys` of `alpine:3.25.1` by digest ([fetch.sh](../../internal/formats/apk/alpinekeys/fetch.sh)).
+OpenWrt's two keys are copied by [fetch.sh](../../internal/formats/apk/openwrtkeys/fetch.sh) from OpenWrt's keyring and checked at a second
+place; a test pins every key id.
+
+| Key | Taken from | Checked at |
+|---|---|---|
+| `openwrt-25.12.pem`, ECDSA P-256, key id `026c4bef63b5dcffaf46115a5f610f76` | `apk/` of `https://git.openwrt.org/keyring.git` at `f0670054fd3a`, the commit `PKG_SOURCE_VERSION` of `package/system/openwrt-keyring/Makefile` on OpenWrt's branch `openwrt-25.12` pins ([fetch.sh](../../internal/formats/apk/openwrtkeys/fetch.sh)) | byte for byte the `/etc/apk/keys/openwrt-25.12.pem` of `openwrt/rootfs:x86-64-25.12.6` (APK-1's [fixture](../../internal/formats/apk/adb/testdata/openwrt-25.12.pem)); the signature of release 25.12.6's indexes, below |
+| `openwrt-snapshots.pem`, ECDSA P-256, key id `51137f08ad577844d5fcfffda85dfb2f` | the same commit and directory | the signature of the snapshots' index, below |
+
+OpenWrt's key page (`openwrt.org/docs/guide-user/security/signatures`) answered a bot challenge, not the page, so it is no second place.
+Measured once on 2026-12-17 (not a test): three live indexes read with the embedded keys by the remote's own `verifyIndex`:
+
+| Index below `https://downloads.openwrt.org/` | Bytes | Packages | Verified by | File names with `~` |
+|---|---:|---:|---|---:|
+| `releases/25.12.6/packages/x86_64/base/packages.adb` (the preset's probe) | 110,925 | 743 | `openwrt-25.12.pem` | 153 |
+| `releases/25.12.6/targets/x86/64/packages/packages.adb` | 14,982 | 95 | `openwrt-25.12.pem` | 11 |
+| `snapshots/packages/x86_64/base/packages.adb` | 118,054 | 757 | `openwrt-snapshots.pem` | 155 |
 
 ## The virtual repository
 
@@ -221,7 +245,8 @@ Each fixture is committed beside the script that made it; the scripts pin their 
 | Unit and kit, the format | [internal/formats/apk](../../internal/formats/apk): the kit (`TestR_APK_001_R_APK_026_Conformance`) over an in-memory twin of the data port ([mem_test.go](../../internal/formats/apk/mem_test.go)), the routes, the upload's answers, exposure | about 1 | `apktest` packages of about 575 bytes, OpenWrt's `464xlat-13.apk` |
 | Unit, the indexes | `dirindex` (both indexes, co-signing, the empty v2 index), [repokeys](../../internal/repokeys/rsa_test.go) (the kind `rsa`) | about 1.5, most of it 4,096-bit keys | `apktest` packages, `464xlat-13.apk`, `adb/testdata/test-rsa.pub` |
 | Unit, the remote | [internal/formats/apk](../../internal/formats/apk): the kit's remote, delivery and catalogue checks, [remote_test.go](../../internal/formats/apk/remote_test.go) (the signature, the identity, the key change, the stage), [probe_test.go](../../internal/formats/apk/probe_test.go), the keys of `adb` and `alpinekeys`; [validate_apk_test.go](../../internal/repository/validate_apk_test.go) and [upstream_settings_test.go](../../internal/repository/upstream_settings_test.go) | about 1, most of it two RSA keys made once | `apktest` packages, indexes of up to three packages |
-| Integration, the remote | [test/integration/apkremote](../../test/integration/apkremote) against the counting tree of [test/apkstub](../../test/apkstub/stub.go): an index fetched once in its period, a package stored once, a forged package and an index of another key refused, a key change, the stage `signature` saved and unsaved | about 6, of which the stack's start most | packages of about 600 bytes, indexes under 1 KiB |
+| Unit, OpenWrt | [remote_openwrt_test.go](../../internal/formats/apk/remote_openwrt_test.go) (a feed signed with an ECDSA key, its packages in a feed's directory, the preset's probe), the merge of a feed in [merge_test.go](../../internal/formats/apk/merge_test.go), the keys of `openwrtkeys` | milliseconds | `464xlat-13.apk`, one `apktest` package, an ECDSA key made once |
+| Integration, the remote | [test/integration/apkremote](../../test/integration/apkremote) against the counting tree of [test/apkstub](../../test/apkstub/stub.go): an index fetched once in its period, a package stored once, a forged package and an index of another key refused, a key change, the stage `signature` saved and unsaved; OpenWrt's feed ([openwrt_test.go](../../test/integration/apkremote/openwrt_test.go)): its packages asked before `packages.adb`, the `.asc`, the rows' architecture | about 6, of which the stack's start most; OpenWrt's case about 1 | packages of about 600 bytes, `464xlat-13.apk`, indexes under 1 KiB |
 | Unit, the virtual | [merge_test.go](../../internal/formats/apk/merge_test.go) (the winners, a claim, the byte-for-byte signing, another `pkgname-spec`, the dating), `ServesName` in [remote_test.go](../../internal/formats/apk/remote_test.go), the probe through a virtual in [probe_test.go](../../internal/formats/apk/probe_test.go), `Resign` in `apkindex` and `adb` | under 1 | indexes of up to two packages, the two RSA keys of the remote's tests |
 | Integration, the virtual | [test/integration/apkvirtual](../../test/integration/apkvirtual): uploads through the virtual, both merged indexes against the stub's remote and a local, the virtual's key, the claimed name, each package from its winner, a directory of the remote alone signed again, `304` | about 6, of which the stack's start most | the stub's tree, three `apktest` packages, two imported keys of 2,048 bits |
 | Integration | [test/integration/apklocal](../../test/integration/apklocal): the upload through the authentication and the grants, the row and the properties in PostgreSQL, delete, restore, purge; the indexes after two uploads, a reindex, a next key and the deletes ([index_test.go](../../test/integration/apklocal/index_test.go)) | about 14, of which the stack's start 7 | Alpine's `libjpeg-9f-r0.apk`, `apktest` packages, `464xlat-13.apk` |
