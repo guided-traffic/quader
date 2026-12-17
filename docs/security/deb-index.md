@@ -7,7 +7,7 @@ mechanisms are the renderers ([internal/formats/deb/index](../../internal/format
 the read routes ([handlers_dists.go](../../internal/formats/deb/handlers_dists.go)) and the index state read
 ([deb_index.go](../../internal/api/v1/deb_index.go)). The requirements are
 [R-DEB-010 to R-DEB-012, R-DEB-014 and R-DEB-016](../spec/formats/debian.md#r-deb-010--index-builds-a-job-a-consistent-snapshot-a-delay-bound); the key
-itself is [deb-signing.md](deb-signing.md), the developer view [deb.md](../developer/deb.md).
+itself is [repository-signing-keys.md](repository-signing-keys.md), the developer view [deb.md](../developer/deb.md).
 
 An APT client trusts the signature, so whatever the build signs is trusted. The build signs what the rows say; this page is about what gets into
 the rows, who can change them, and what a reader can fetch.
@@ -73,4 +73,4 @@ withheld answers 404 on its pool path in the meantime.
 - [H-721](../spec/formats/debian.md#h-721--the-index-of-a-deleted-package-stays-fetchable-by-hash-for-the-keep-time): the index of a deleted package stays fetchable by hash for the keep time.
 - [H-722](../spec/formats/debian.md#h-722--a-repository-whose-builds-fail-keeps-serving-its-last-generation): a repository whose builds fail keeps serving its last generation.
 
-The gaps of the signing keys and of their restore (H-620, H-621, H-622, H-627, H-629, H-735) are on [deb-signing.md](deb-signing.md#what-this-does-not-cover).
+The gaps of the signing keys and of their restore (H-620, H-621, H-622, H-627, H-629, H-735) are on [repository-signing-keys.md](repository-signing-keys.md#what-this-does-not-cover).

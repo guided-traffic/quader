@@ -490,16 +490,16 @@ The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-fed
 | `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/mirror/run` | `runRepositoryMirror` | authenticated; `repositories:write-config`, an Owner of the project, or `manage` on the repository, decided in the handler · idempotent; optional body `{"full": false}` (`MirrorRunRequest`); `202` with the `mirror-pass` job; `409 mirror_pass_running` naming it while one is queued or running, `409 mirror_off`, `409 mirror_paused`, `400 not_applicable` |
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/reindex` | `getRepositoryReindex` | action `manage` on `path.projectKey`/`path.repoKey` · the newest job of the format's reindex kind for the repository or `null`; `triggeredBy` and `replica` only for a holder of `settings:read` or the job's starter; `400` and `405 not_applicable` as the `POST` (Q-NUGET-183) |
 | `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/reindex` | `reindexRepository` | action `manage` on `path.projectKey`/`path.repoKey` · idempotent; `202` with the job; `409 reindex_running`; `400 not_applicable` for a remote repository and a virtual one other than Debian's, `405 not_applicable` for a format without a reindex (Q-REPO-603, Q-API-575) |
+| `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys` | `listSigningKeys` | action `read` on `path.projectKey`/`path.repoKey` |
+| `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys` | `createNextSigningKey` | action `manage` on `path.projectKey`/`path.repoKey` |
+| `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys/promote` | `promoteSigningKey` | action `manage` on `path.projectKey`/`path.repoKey` |
+| `DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys/{fingerprint}` | `retireSigningKey` | action `manage` on `path.projectKey`/`path.repoKey` |
+| `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys/{fingerprint}/reinstate` | `reinstateSigningKey` | action `manage` on `path.projectKey`/`path.repoKey` |
 
 **deb**
 
 | Method and path | Operation | Permission |
 |---|---|---|
-| `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/deb/signing-keys` | `listDebSigningKeys` | action `read` on `path.projectKey`/`path.repoKey` |
-| `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/deb/signing-keys` | `createDebSigningKey` | action `manage` on `path.projectKey`/`path.repoKey` |
-| `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/deb/signing-keys/promote` | `promoteDebSigningKey` | action `manage` on `path.projectKey`/`path.repoKey` |
-| `DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/deb/signing-keys/{fingerprint}` | `retireDebSigningKey` | action `manage` on `path.projectKey`/`path.repoKey` |
-| `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/deb/signing-keys/{fingerprint}/reinstate` | `reinstateDebSigningKey` | action `manage` on `path.projectKey`/`path.repoKey` |
 | `PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/deb/coordinates` | `putDebCoordinates` | authenticated; `deploy` for an added coordinate and `delete` for a removed one, with ownership, decided in the handler |
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/deb/index` | `getDebIndexState` | action `read` on `path.projectKey`/`path.repoKey`; `waitFor` |
 

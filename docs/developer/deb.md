@@ -9,7 +9,7 @@ client, the remote class, the mirror, the virtual class, a restore, the screens,
 [ADR-170](../decisions.md#adr-170--apt-indexes-are-built-by-a-job-and-published-through-the-item-stores-publication-port-as-generated-items-also-in-virtual-repositories),
 [ADR-171](../decisions.md#adr-171--every-debian-local-and-virtual-repository-has-its-own-eddsalegacy-signing-key-generated-by-quader-and-sealed-with-the-stored-secret-key-ring-rotation-by-a-co-signing-next-key-the-journal-withholds-keys-and-never-erases-them)
 and [ADR-172](../decisions.md#adr-172--the-format-contract-gains-the-remote-name-index-and-the-serve-facts-kinds-deb_local-and-deb_remote).
-The security views are [deb-signing.md](../security/deb-signing.md), [deb-index.md](../security/deb-index.md),
+The security views are [repository-signing-keys.md](../security/repository-signing-keys.md), [deb-index.md](../security/deb-index.md),
 [deb-remote.md](../security/deb-remote.md), [deb-mirror.md](../security/deb-mirror.md) and [deb-contents.md](../security/deb-contents.md); the manual page is
 [apt-packages.md](../manual/formats/apt-packages.md).
 
@@ -20,8 +20,8 @@ The security views are [deb-signing.md](../security/deb-signing.md), [deb-index.
 - **The indexes of a local and of a virtual repository are generated items, built by a job.** `deb-index` renders, compresses and signs the
   indexes of a suite from one snapshot of the rows (a virtual repository: of its members' stored documents) and publishes them through `items.Publisher` as package-less generated items, so every replica serves the same
   signed bytes (ADR-170). A build never reads a package file, and only the build writes or removes an index item.
-- **A key belongs to one repository** (ADR-171). The private key is the sealed column `deb_signing_keys.private_key`, opened only by the build
-  for one signing call; `secrets-reencrypt` walks it ([reseal.go](../../internal/formatdata/deb/reseal.go)).
+- **A key belongs to one repository** (ADR-171). The private key is the sealed column `repo_signing_keys.private_key` of the platform's
+  custody ([repokeys.md](repokeys.md)), opened only by the build for one signing call; `secrets-reencrypt` walks it ([reseal.go](../../internal/repokeys/reseal.go)).
 - **A virtual repository merges at build time, never at request time.** Its index is one stored generation for every caller, signed with its own
   key; reading it needs `read` on every member, and each paragraph's `Filename` names the member it came from (`members/<memberKey>/…`). The index of an architecture merges each member's index of that architecture and then its `binary-all`, so an upstream that keeps its `all` packages in `binary-all` only is carried whole ([Q-DEB-110](../spec/formats/debian.md#q-deb-110--the-merged-index-of-an-architecture-lists-the-architecture-all-packages-of-the-members)).
 - **A remote signs nothing.** It passes its archive's release files through byte for byte (the adapter's `Rewrite` is the identity) and, with
@@ -80,19 +80,19 @@ deployment target by the dispatcher before the format sees it (Q-DEB-67).
 | [store.go](../../internal/formats/deb/store.go), `store_*.go` | The data port: `Store` embeds one group per package (`LocalStore`, `KeyStore`, `BuildStore`, `RemoteStore`, `MirrorStore`, `VirtualStore`, `ViewStore`, `JournalStore`) |
 | [rows](../../internal/formats/deb/rows/rows.go) | The values that cross the port (a leaf) |
 | [version](../../internal/formats/deb/version/version.go), [control](../../internal/formats/deb/control/control.go), [debfile](../../internal/formats/deb/debfile/debfile.go), [index](../../internal/formats/deb/index), [release](../../internal/formats/deb/release/release.go) | The leaf libraries: dpkg order, deb822, the package archive, the renderers of a local repository's indexes, the reader of an upstream's Release |
-| [../formatdata/deb](../../internal/formatdata/deb/port.go) | The implementation of the port: `port.go` composes one group per file (`local_store.go`, `keys_store.go`, `build_store.go`, `remote_store.go`, `mirror_store.go`, `virtual_store.go`, `view_store.go`, `journal_store.go`), all built. `tables_deb.go` registers the tables, the revision columns and the sealed column, `jobs.go` the kinds and the task, `build.go`, `virtual_build.go`, `remote_parse.go`, `housekeeping.go`, `refresh.go`, `refresh_remote.go`, `refresh_virtual.go` the handlers, `describe.go` the job `deb-remote-describe` (R-DEB-037), `reseal.go` the key-ring walk |
+| [../formatdata/deb](../../internal/formatdata/deb/port.go) | The implementation of the port: `port.go` composes one group per file (`local_store.go`, `keys_store.go`, `build_store.go`, `remote_store.go`, `mirror_store.go`, `virtual_store.go`, `view_store.go`, `journal_store.go`), all built. `tables_deb.go` registers the tables and the revision columns, `jobs.go` the kinds and the task, `build.go`, `virtual_build.go`, `remote_parse.go`, `housekeeping.go`, `refresh.go`, `refresh_remote.go`, `refresh_virtual.go` the handlers, `describe.go` the job `deb-remote-describe` (R-DEB-037), `reseal.go` the key-ring walk |
 | [untrusted/{ar,xz,zstd}.go](../../internal/formats/untrusted/ar.go) | `NewAr` (the bounded `ar` reader: at most the member count of the limits, a member is opened by a section reader, never extracted), `NewXZReader`/`NewXZReaderMax` and `NewZstdReader`/`NewZstdReaderMax` (bounded, failing instead of cutting; Q-ARCH-382) |
 | [servefacts](../../internal/servefacts/servefacts.go), `files.sql` | The kinds `deb_local` and `deb_remote` and the columns the item lookup returns for them (Q-ARCH-381) |
 | [items/publish.go](../../internal/items/publish.go) | `Publisher`, `GeneratedFile`, `ErrSuperseded`, `Store.Publish` ([the publication port](items.md#the-publication-port)) |
 | [formathost/background_upstream.go](../../internal/formathost/background_upstream.go), [name_servers.go](../../internal/formathost/name_servers.go) | `Host.BackgroundUpstream` (a job run of one remote repository fetches under the pass's egress, credential, share and throttling rules, without a pass; Q-REPO-272, [mirror.md](mirror.md#background-fetches-outside-a-pass)) and the virtual engine's `NameServers` bridge to the format's `NameServer`, which waits up to 10 s for an unread scope's fill (Q-REPO-270) |
-| [repository/create_hooks.go](../../internal/repository/create_hooks.go) | `RegisterCreateHook`: rows of a format's port in the transaction that creates its repository (Q-REPO-273); the Debian hook makes the first key, as the Terraform hook does for a local repository ([terraform.md](terraform.md#the-signing-key), Q-REPO-520) |
+| [repository/create_hooks.go](../../internal/repository/create_hooks.go) | `RegisterCreateHook`: rows of a format's port in the transaction that creates its repository (Q-REPO-273); the custody's hook makes the first key of every format that declares keys ([repokeys.md](repokeys.md)), as the Terraform hook does for a local repository ([terraform.md](terraform.md#the-signing-key), Q-REPO-520) |
 | [repository/validate_deb.go](../../internal/repository/validate_deb.go), [validate_deb_mirror.go](../../internal/repository/validate_deb_mirror.go), [keys_hooks.go](../../internal/repository/keys_hooks.go) | The rules of the `deb` member of a remote: upstream keys, the mirror, the members, the removal of keys |
-| [api/v1/deb_keys.go](../../internal/api/v1/deb_keys.go), [deb_index.go](../../internal/api/v1/deb_index.go), [reindex.go](../../internal/api/v1/reindex.go), [deb_coordinates.go](../../internal/api/v1/deb_coordinates.go) | The management operations: signing keys, index state, reindex, coordinates |
-| [app/wire_formats.go](../../internal/app/wire_formats.go), [wire_deb_api.go](../../internal/app/wire_deb_api.go), [wire_deb_index.go](../../internal/app/wire_deb_index.go), [wire_deb_remote.go](../../internal/app/wire_deb_remote.go) | The composition root: the create hook, the coordinates service (Q-DEB-48), the index builder and its metrics, the remote jobs' runtime (ADR-187) |
-| [audit/events_deb.go](../../internal/audit/events_deb.go) | The audit events; four are journaled |
+| [deb_index.go](../../internal/api/v1/deb_index.go), [reindex.go](../../internal/api/v1/reindex.go), [deb_coordinates.go](../../internal/api/v1/deb_coordinates.go) | The management operations: index state, reindex, coordinates; the signing keys are the shared `…/signing-keys` ([signing_keys.go](../../internal/api/v1/signing_keys.go)) |
+| [app/wire_formats.go](../../internal/app/wire_formats.go), [wire_deb_api.go](../../internal/app/wire_deb_api.go), [wire_deb_index.go](../../internal/app/wire_deb_index.go), [wire_deb_remote.go](../../internal/app/wire_deb_remote.go) | The composition root: the port's hooks, the coordinates service (Q-DEB-48), the index builder and its metrics, the remote jobs' runtime (ADR-187) |
+| [audit/events_deb.go](../../internal/audit/events_deb.go) | The audit events; the key events are the custody's `repository.signing_key.*` |
 | [cmd/quader/admin_deb.go](../../cmd/quader/admin_deb.go) | `quader admin deb reinstate` |
 
-## Tables, migrations and the sealed column
+## Tables and migrations
 
 Migrations [00060_deb](../../internal/meta/postgres/migrations/00060_deb.sql), [00061_deb_signing_keys](../../internal/meta/postgres/migrations/00061_deb_signing_keys.sql),
 [00062_deb_remote](../../internal/meta/postgres/migrations/00062_deb_remote.sql), [00063_deb_binaries_detached](../../internal/meta/postgres/migrations/00063_deb_binaries_detached.sql),
@@ -107,14 +107,13 @@ are expand steps; every table is export class `data` ([tables_deb.go](../../inte
 | `deb_generations` | the published and the retained generations of a suite, with the SHA-256 of every index file and the fingerprints that signed it |
 | `deb_tombstones` | a package file the journal replay withheld |
 | `deb_contents` | what the reader of a package file's data archive kept (R-DEB-039): the changelog's newest 64 KiB, the copyright and its licences, the target of a linked documentation directory, the file list as a JSON array, or the reason of a refusal; `reader` is the reader's version (`deb.ContentsReader`); the row goes with the file's row of `deb_binaries` by its foreign key |
-| `deb_signing_keys` | a repository's keys; `private_key` is sealed and `NULL` once retired |
 | `deb_remote_releases`, `deb_remote_files`, `deb_remote_indexes`, `deb_remote_entries` | a remote's cache rows: the stored release of a directory with `verified_by` and `floor_date`, the files it lists, the parsed indexes and their entries |
 | `deb_remote_coordinates` | the suites and components a parsed index listed a cached package file in, with the digest it was stored with (R-DEB-025, Q-DEB-13); goes with the file's item by its foreign key, so it references no repository |
 | `deb_remote_signature_events` | when `deb.upstream_signature_invalid` was last written for a remote's directory: the cluster's claim of the hour (Q-DEB-146); transient |
 
 The purge that a restore without remote caches needs is `PurgeRemoteCaches` ([restore_purge.go](../../internal/formatdata/deb/restore_purge.go), R-BAK-008,
-H-630). `test/integration/postgres/deb_test.go` pins the constraints, the registrations and the item lookup's facts; `deb_reseal_test.go` pins the
-key-ring walk.
+H-630). `test/integration/postgres/deb_test.go` pins the constraints, the registrations and the item lookup's facts. The keys' table is the
+custody's `repo_signing_keys` ([repokeys.md](repokeys.md)); `00061_deb_signing_keys` made the table it replaced.
 
 ## Configuration
 
@@ -253,29 +252,18 @@ and the fingerprint that verified it. A local or virtual repository covers nothi
 ## Signing keys
 
 Every local and virtual Debian repository has a primary signing key from the transaction that creates it, can add a co-signing next key, promote it, and has its
-keys withheld (not erased) by the replay of a restore. The requirements are R-DEB-015 to R-DEB-018 and R-DEB-032.
+keys withheld (not erased) by the replay of a restore. The keys are the platform's custody, described in [repokeys.md](repokeys.md); Debian declares
+`{kind: openpgp, rotation: co-sign}` in its `Descriptor`. The requirements are R-REPO-080, R-API-089 and, for what APT needs, R-DEB-015 to R-DEB-018 and R-DEB-032.
 
 | File | Responsibility |
 |---|---|
-| [formatdata/deb/keys_store.go](../../internal/formatdata/deb/keys_store.go) | the key group of the data port (`debformat.KeyStore`): `CreateFirstKey`, `PublicCertificates`, `Keys`, `SigningKeys`, `CreateNext`, `Promote`, `RetireNext`, `ConfirmWithheld`, `ReinstateKey`, `WithholdKey`, `PromoteByJournal` |
-| [formatdata/deb/keys.go](../../internal/formatdata/deb/keys.go) | what the store and the replay share: the rows in the port's words, the repository lookup and its lock (`lockRepo`), the database clock (`dbNow`), sealing (`insertKey`), the audit events and journal entries (`record`), `keysChanged` |
-| [formatdata/deb/keys_journal.go](../../internal/formatdata/deb/keys_journal.go) | the replay handlers of `deb.signing_key.promoted` and `deb.signing_key.retired` (registered with `journal.Register` in `init`) and the functions the port's `PromoteByJournal` and `WithholdKey` call |
-| [formatdata/deb/reseal.go](../../internal/formatdata/deb/reseal.go) | the re-encryption walk of the sealed column |
-| [queries/deb_keys.sql](../../internal/meta/postgres/queries/deb_keys.sql) | the statements: times as RFC 3339 text, the private part only in `DebSealedKeys`, the repository lock `DebRepoRefLocked` |
-| [api/v1/deb_keys.go](../../internal/api/v1/deb_keys.go) | the five management operations; `v1.DebKeyStore` is the interface of the port they use (`Options.DebKeys`, wired by `App.debKeyStore`) |
+| [formats/deb/store_keys.go](../../internal/formats/deb/store_keys.go) | the key group of the data port (`debformat.KeyStore`): `PublicCertificates` for `signing-key.asc`, `SigningKeys` for the build |
+| [formatdata/deb/keys_store.go](../../internal/formatdata/deb/keys_store.go) | that group over the custody (`Options.Keys`), and the port's `KeysChanged` (raise `change_seq` of every suite, build at once) and `RepositoryCreated` (a virtual repository's first build) that `bindRepoKeys` binds |
 | [formats/deb/handlers_keys.go](../../internal/formats/deb/handlers_keys.go) | `signing-key.asc`: the primary and next certificate of a local or virtual repository, the certificates of `deb.upstreamKeys` of a remote |
-| [app/wire_formats.go](../../internal/app/wire_formats.go) | `bindDebCreateHook`: `repository.RegisterCreateHook("deb", …)`, once per process, following the store composed last; the store gets the key ring (`debdata.Options.Ring`) |
 
-**Flows.** *Create a repository:* the repository service runs the hook in its transaction; the hook calls `CreateFirstKey`, which reads the
-database's time, generates the key with `openpgp.Generate(uid, now-1h)`, opens it again with `ParseSecret` (the self-test, and the source of the
-fingerprint and the times), seals the secret under the new row's id, inserts the row as `primary` and records `deb.signing_key.created`. A remote
-repository gets no key. *A change by the API:* the handler resolves the repository from the replica's snapshot (400 `not_applicable` for a remote
-repository or another format), the store opens one transaction, locks the repository row (`lockRepo`, Q-DEB-75), reads the keys with `FOR UPDATE`,
-changes them, raises `change_seq` of every suite, calls `Options.KeysChanged` (an immediate build) and records the event with the journal entry.
-*Sign a build:* `SigningKeys` returns the primary first and the next key after it, with the secret opened; none when there is no primary. A
-promotion without a primary (after a replay) retires nobody and its event names no old fingerprint (Q-DEB-74). *Replay:* see
-[security/deb-signing.md](../security/deb-signing.md#the-withheld-state-and-the-replay-of-a-restore). A change of the sealed column must change
-`reseal.go` too.
+**Flows.** *Sign a build:* `SigningKeys` returns the custody's `Signers`, the primary first and the next key after it, with the secret opened;
+none when there is no primary. A promotion without a primary (after a replay) retires nobody and its event names no old fingerprint (Q-DEB-74).
+*Replay:* see [security/repository-signing-keys.md](../security/repository-signing-keys.md#the-withheld-state-and-the-replay-of-a-restore).
 
 ### internal/openpgp
 
@@ -562,8 +550,8 @@ dispatcher's and the decision point's unit tests; APT reads a virtual repository
   `quader admin deb reinstate <project>/<repository> <path>` ([cmd/quader/admin_deb.go](../../cmd/quader/admin_deb.go),
   [reinstate.go](../../internal/formatdata/deb/reinstate.go)) removes a mark while the file is stored with the digest the mark names and writes
   `deb.reinstate`.
-- **Signing keys** ([keys_journal.go](../../internal/formatdata/deb/keys_journal.go)): `deb.signing_key.promoted` and `deb.signing_key.retired` withhold
-  keys and never erase them; the table of cases is in [security/deb-signing.md](../security/deb-signing.md#the-withheld-state-and-the-replay-of-a-restore).
+- **Signing keys** ([repokeys/journal.go](../../internal/repokeys/journal.go)): `repository.signing_key.promoted` and `.retired` withhold
+  keys and never erase them; the table of cases is in [security/repository-signing-keys.md](../security/repository-signing-keys.md#the-withheld-state-and-the-replay-of-a-restore).
 - **Upstream keys**: the `debUpstreamKeysRemoved` part of `repository.narrowed` is step 8 of [journal_replay.go](../../internal/repository/journal_replay.go).
 - **The fix-up** ([backup/fixup/deb.go](../../internal/backup/fixup/deb.go)) enqueues a full build of every local and virtual repository and, for a restore
   without remote caches, purges the remote rows (`PurgeRemoteCaches`).
@@ -580,8 +568,8 @@ control fields, the relations parsed and the long description of R-DEB-038, the 
 
 The Angular side (T-17 WP11) is described in [web-ui.md](web-ui.md#the-debian-screens): the tabs **Signing keys** and **Index** of a local or virtual repository, the
 read-only fingerprints of a remote's upstream keys, the list controls of the settings, the client `apt`, the icon and the "Package details" block. It
-talks to the five key operations, `GET …/deb/index`, `POST …/reindex` and the upload route (`publish`, Upload package) through the generated types
-(`web/src/app/api/deb-api.ts`); the decisions are Q-DEB-100 to Q-DEB-104, Q-UI-200 to Q-UI-202 and Q-DEB-152. When you add a field to `DebSigningKey`, `DebIndexState` or the `metadata` of the view, change the panel
+talks to the five key operations of the shared panel ([repokeys.md](repokeys.md)), `GET …/deb/index`, `POST …/reindex` and the upload route (`publish`, Upload package) through the generated types
+(`web/src/app/api/deb-api.ts`); the decisions are Q-DEB-100 to Q-DEB-104, Q-UI-200 to Q-UI-202 and Q-DEB-152. When you add a field to `DebIndexState` or the `metadata` of the view, change the panel
 and its fake in the same step; the ids of the setup snippets (`apt.*`) are checked against the UI by `TestR_API_030_RenderedSnippetIdsMatchTheUIFixture`.
 
 ## Tests
@@ -596,9 +584,7 @@ local part of the port ([twin_test.go](../../internal/formats/deb/twin_test.go))
 ([conformance_test.go](../../internal/formats/deb/conformance_test.go)) and the handler tests
 ([handlers_local_test.go](../../internal/formats/deb/handlers_local_test.go), [copy_test.go](../../internal/formats/deb/copy_test.go), [handlers_dists_test.go](../../internal/formats/deb/handlers_dists_test.go),
 [handlers_keys_test.go](../../internal/formats/deb/handlers_keys_test.go), [remote_test.go](../../internal/formats/deb/remote_test.go),
-[mirror_test.go](../../internal/formats/deb/mirror_test.go)), the data port ([keys_journal_test.go](../../internal/formatdata/deb/keys_journal_test.go),
-[remote_parse_test.go](../../internal/formatdata/deb/remote_parse_test.go)), the API ([deb_keys_test.go](../../internal/api/v1/deb_keys_test.go),
-[deb_index_test.go](../../internal/api/v1/deb_index_test.go)) and the repository rules
+[mirror_test.go](../../internal/formats/deb/mirror_test.go)), the data port ([remote_parse_test.go](../../internal/formatdata/deb/remote_parse_test.go)), the API ([deb_index_test.go](../../internal/api/v1/deb_index_test.go)) and the repository rules
 ([validate_deb_test.go](../../internal/repository/validate_deb_test.go)).
 
 **Integration** (run each area through the slot wrapper, `go test -tags integration ./test/integration/<area>/`,
@@ -607,7 +593,7 @@ local part of the port ([twin_test.go](../../internal/formats/deb/twin_test.go))
 | Area | What it proves |
 |---|---|
 | [deblocal](../../test/integration/deblocal) | `local_test.go` and `replay_test.go` (upload, coordinates, deletion, replay), `index_test.go` (a published generation, retention, reindex, `waitFor`, fault injection, co-signing), `replicas_test.go` (three replicas: fifty parallel uploads, by-hash on every replica, a deleted by-hash item written again, identical full builds), `times_test.go` (twenty key changes in five seconds, a freshly bound imported key), `delay_test.go` (`TestR_DEB_010_DelayBound` with Valkey; without Valkey and the p99 only under `QUADER_PERF_GATE=1` in `make test-performance`), `actionmap_test.go` (`TestR_AUTHZ_007_DebActionMap`), `contents_test.go` (R-DEB-038 and R-DEB-039: the relations, the contents read after the upload, the wiki rule, a refused archive, the task for files stored before), `copy_test.go` (a copied version listed and signed in the target with the target's key, a move journaled). The crafted packages of R-DEB-034 are cases of the kit's check 6 ([crafted_test.go](../../internal/formats/deb/crafted_test.go)); APT runs in the e2e set `deb` only. The replicas run with the role `all`, because the builder is a job and the role `web` claims none; the stack seeds repositories by SQL, so a test creates and promotes a key where the creation hook would have. The stack runs without Valkey unless a test asks (`envOpts.valkey`) |
-| [debkeys](../../test/integration/debkeys) | production composition root, repositories created through the API: the first key and its sealing, which repositories have keys, the import rules, the rotation with the signing path of the build, the permissions, concurrent changes, the sealed column's row binding, `signing-key.asc`, the replay in every case of the security page's table, and the reindex (`reindex_test.go`) |
+| [repokeys](../../test/integration/repokeys) | production composition root, repositories created through the API: the first key and its sealing, which repositories have keys, the import rules, the rotation with the signing path of the build, the permissions, concurrent changes, the sealed column's row binding, `signing-key.asc`, the replay in every case of the security page's table, and the reindex (`reindex_test.go`) |
 | [debremote](../../test/integration/debremote) | production composition root in the role `all` against [test/debstub](../../test/debstub) on loopback: the release and its verification cases, the pair, the absent suite, `signing-key.asc`, indexes as one snapshot, by-hash, the flat directory and the flat root, pool digests and the `require` policy, the parse rows and their follow-up by pdiff, the paragraph bound, the shadowing check, the key removal with its journal entry, the replay and the purge; the cases that wait for a period take a minute or two |
 | [debvirtual](../../test/integration/debvirtual) | the virtual class: the merge and its signature, the claim, the gate and the member paths, the shadowing check through a real virtual repository, the member rules; the bound of R-DEB-026 in the nightly only ([above](#the-virtual-class)) |
 | [mirror](../../test/integration/mirror/deb_test.go) | a pass with the defaults and the stub stopped, the version bound over two suites, a quiet second pass and a new generation, the byte bound with a pull-through install, an unknown key, sources; the pass runs on one of two worker processes with a third serving the clients |

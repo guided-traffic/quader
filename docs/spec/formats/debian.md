@@ -257,7 +257,7 @@ it, repositories with `packageOwnership: off`):
   403 and `DELETE <repo URL>/pool/…` answers 403.
 - A principal with `read` on `deb-local` narrowed to `packages.include: ["acme-*"]` gets 404 for `dists/stable/InRelease` and 200
   for `pool/a/acme-tool/acme-tool_1.0_amd64.deb`.
-- With `read` but not `manage`, `POST …/deb/signing-keys` answers 403 and `GET …/deb/signing-keys` 200.
+- With `read` but not `manage`, `POST …/signing-keys` answers 403 and `GET …/signing-keys` 200 (R-API-089).
 
 ### R-DEB-005 · Errors and response headers
 Priority: **P2** · Covers: quader-only
@@ -271,10 +271,10 @@ APT shows the status line of a failed request and does not read bodies; other to
 | 403 | `deb_members_unreadable` | a virtual's index read by a caller who cannot read every member (R-DEB-027) |
 | 404 | `deb_not_in_release`, `deb_no_upstream_keys` | a remote index path the stored release does not list (R-DEB-021); `signing-key.asc` of a remote without keys (R-DEB-018) |
 | 405 | `no_deploy_target` | an upload through a virtual repository without a deploy target, to a caller with `read` on it (R-DEB-028, [Q-REPO-549](../repositories-and-proxy.md#q-repo-549--every-formats-write-to-a-virtual-repository-without-a-deploy-target-answers-405)) |
-| 409 | `deb_version_exists`, `deb_filename_conflict`, `deb_withheld`, `generated_item`, `deb_no_next_key`, `deb_key_in_use`, `deb_key_state`, `reindex_running` | R-DEB-006, R-DEB-013, R-DEB-014, R-DEB-015, R-DEB-017, R-DEB-032 |
+| 409 | `deb_version_exists`, `deb_filename_conflict`, `deb_withheld`, `generated_item`, `reindex_running` | R-DEB-006, R-DEB-013, R-DEB-014, R-DEB-015, R-DEB-017, R-DEB-032 |
 | 413 | `payload_too_large` | a bound of R-DEB-034 (the code of the bounded readers, `untrusted.TooLarge`, Q-DEB-44) |
 | 507 | `quota_exceeded` | an upload to a repository or project at its storage quota, refused before the body ([storage.md](../storage.md) R-STOR-029) |
-| 422 | `deb_invalid_archive`, `deb_invalid_control`, `deb_unsupported_compression`, `deb_key_unsupported`, `deb_upstream_keys_required`, `deb_member_unverified`, `deb_mirror_suites_required` | R-DEB-007, R-DEB-015, R-DEB-020, R-DEB-024 |
+| 422 | `deb_invalid_archive`, `deb_invalid_control`, `deb_unsupported_compression`, `deb_upstream_keys_required`, `deb_member_unverified`, `deb_mirror_suites_required` | R-DEB-007, R-DEB-015, R-DEB-020, R-DEB-024 |
 | 501 | `deb_not_implemented` | a route whose work package is not built yet (the skeleton of WP0) |
 | 502 | `deb_upstream_signature_invalid`, `deb_release_invalid`, `deb_index_mismatch`, `upstream_integrity_mismatch`, `upstream_digest_missing` | R-DEB-019 to R-DEB-022 |
 | 503 | `shadow_check_unavailable` | a first upload whose shadowing check is undetermined (R-DEB-023, R-REPO-048) |
@@ -783,8 +783,13 @@ Acceptance criteria:
 ### R-DEB-015 · Signing keys: one per repository, where the private key lives
 Priority: **P2** · Covers: PKG-DEB-018, PKG-DEB-019
 
+The keys are the platform's custody of [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-080 (the table
+`repo_signing_keys`, `internal/repokeys`), with its operations of [api-and-ui.md](../api-and-ui.md) R-API-089 and its panel R-UI-290;
+Debian declares `{kind: openpgp, rotation: co-sign}`. This page keeps the rules of the kind `openpgp`, which Debian set, and what
+Debian's clients need.
+
 - **A key per repository from its creation.** Every local and every virtual Debian repository has a primary signing key from
-  the transaction that creates it (a creation hook the format's data port registers, Q-REPO-273). There is no unsigned Debian
+  the transaction that creates it (the custody's creation hook for every format that declares keys, R-REPO-080, Q-REPO-273). There is no unsigned Debian
   repository, no instance-wide default key and no key store shared by name: a key belongs to one repository.
 - **The key type** (Q-DEB-10). Quader generates an OpenPGP version 4 key whose primary key uses public-key algorithm 22
   (EdDSALegacy) over the curve Ed25519, with the user ID `quader <projectKey>/<repoKey>`, no expiry, signing capability and no
@@ -801,9 +806,9 @@ Priority: **P2** · Covers: PKG-DEB-018, PKG-DEB-019
   self-signature: for a generated key the key's creation time, for an imported key whatever its certificate holds (an operator who
   strips an expiry before the import makes GnuPG write a fresh self-signature).
 - **Where the private key lives.** In PostgreSQL, sealed with the stored-secret key ring of
-  [architecture.md](../architecture.md) R-ARCH-021 (AES-256-GCM, bound to its row and column), in `deb_signing_keys.private_key`,
+  [architecture.md](../architecture.md) R-ARCH-021 (AES-256-GCM, bound to its row and column), in `repo_signing_keys.private_key`,
   registered in the sealed-column registry, so `quader admin secrets status`, the start-up canary and `secrets-reencrypt` cover it
-  (the walk is `ResealSigningKeys`, built with the migration, so registering the column never stops a key-ring rotation).
+  (the walk is `repokeys.Reseal`).
   It is opened only by the index build (R-DEB-010) and by the self-certification at generation or import, in memory, for the
   signing call. It is never written anywhere else: not to a log, to Valkey, to a replica's disk, to an API answer or to the
   configuration export (R-OPS-032 exports no key at all). No API signs data a caller chooses: Quader is no signing oracle.
@@ -817,63 +822,31 @@ Priority: **P2** · Covers: PKG-DEB-018, PKG-DEB-019
   its earliest valid binding self-signature (`bound_since`, Q-DEB-40) **no later than the PostgreSQL time** of the request (a
   self-signature dated ahead would stall every build that signs with the key until that time; refusing it caps the build's wait
   at about 61 s), and has no subkeys that would sign instead. Anything else, algorithm 27 and version 6 keys included, answers 422
-  `deb_key_unsupported`. A fingerprint that `deb_signing_keys` holds in **any** state, of this or another repository, answers
-  409 `deb_key_in_use`, so a retired or withheld key cannot come back by import (Q-DEB-31). An imported key becomes the next
+  `signing_key_unsupported`. A fingerprint that `repo_signing_keys` holds in **any** state, of this or another repository and
+  format, answers 409 `signing_key_known`, so a retired or withheld key cannot come back by import (Q-DEB-31). An imported key becomes the next
   key (R-DEB-017); a repository's first key is always generated.
 - **What opening a protected key may cost.** The key names its own derivation, which runs before the passphrase is judged (RFC 9580
   lets Argon2 ask for 2 TiB). Before anything opens it, a protection with Argon2 above 256 MiB of memory, 8 passes or 16 lanes
-  answers 422 `deb_key_unsupported` with the figures; OpenPGP.js, the Go library and RFC 9580's second recommendation write 64 MiB,
+  answers 422 `signing_key_unsupported` with the figures; OpenPGP.js, the Go library and RFC 9580's second recommendation write 64 MiB,
   3 passes and 4 lanes, and GnuPG protects a version 4 key without Argon2. The key is read and opened before the transaction that
   stores it, and one derivation runs at a time per process.
 - **States.** `primary` (signs, served in `signing-key.asc`), `next` (co-signs, served), `withheld` (set only by the journal
   replay: neither signs nor is served, the sealed private key is kept; an administrator confirms the retirement or reinstates
   it, R-DEB-032), `retired` (neither signs nor is served, the private key erased).
 
-```sql
-CREATE TABLE deb_signing_keys (
-  id           uuid PRIMARY KEY,
-  repo_id      bigint NOT NULL REFERENCES repositories (id) ON DELETE CASCADE,
-  fingerprint  text NOT NULL CHECK (fingerprint ~ '^[0-9A-F]{40}$'),
-  algorithm    smallint NOT NULL CHECK (algorithm IN (1, 22)),                -- OpenPGP public-key algorithm: RSA or EdDSALegacy
-  bits         integer NOT NULL,
-  key_created  timestamptz NOT NULL,                                          -- the key's own creation time (Q-DEB-30)
-  bound_since  timestamptz NOT NULL,                                          -- earliest valid binding self-signature (Q-DEB-40)
-  state        text NOT NULL CHECK (state IN ('primary', 'next', 'withheld', 'retired')),
-  origin       text NOT NULL CHECK (origin IN ('generated', 'imported')),
-  public_key   text NOT NULL CHECK (octet_length(public_key) <= 65536),       -- ASCII-armored certificate
-  private_key  text,                                                          -- sealed (R-ARCH-021); NULL once retired
-  created_at   timestamptz NOT NULL DEFAULT now(),
-  created_by   uuid,
-  promoted_at  timestamptz,
-  withheld_at  timestamptz,
-  retired_at   timestamptz,
-  retired_by   uuid,
-  CHECK ((state = 'retired') = (private_key IS NULL))
-);
-CREATE UNIQUE INDEX deb_signing_keys_primary ON deb_signing_keys (repo_id) WHERE state = 'primary';
-CREATE UNIQUE INDEX deb_signing_keys_next    ON deb_signing_keys (repo_id) WHERE state = 'next';
-CREATE UNIQUE INDEX deb_signing_keys_fpr     ON deb_signing_keys (fingerprint);                -- every state, every repository
-```
-
-| Method and path (below `/api/v1/projects/{projectKey}/repositories/{repoKey}/deb`) | Purpose | Permission |
-|---|---|---|
-| `GET /signing-keys` | Keys with fingerprint, algorithm, bits, key creation time, state, origin, times and public certificate | `read` |
-| `POST /signing-keys` with `{"generate": true}` or `{"privateKey": "<armored>", "passphrase": "…"}` | Creates the next key (R-DEB-017); 409 when one exists | `manage` |
-| `POST /signing-keys/promote` | Makes the next key primary and retires the old one (R-DEB-017) | `manage` |
-| `DELETE /signing-keys/{fingerprint}` | Retires the next key, or confirms the retirement of a withheld key (its private key is erased); the primary answers 409 `deb_key_state` | `manage` |
-| `POST /signing-keys/{fingerprint}/reinstate` | Returns a withheld key: to `primary` when the repository has none, else to `next` when it has none, else 409 `deb_key_state` | `manage` |
+The table, its constraints and the operations are R-REPO-080's and R-API-089's.
 
 Acceptance criteria:
 
-- After `deb-local` is created, `GET …/deb/signing-keys` lists one `primary` key with `algorithm` 22 whose `origin` is
+- After `deb-local` is created, `GET …/signing-keys` lists one `primary` key with `algorithm` 22 whose `origin` is
   `generated`, and the sealed column's value starts with `v1:<active key id>:`; a unit test parses the generated certificate and
   asserts public-key algorithm 22, packet version 4, no expiry, a key creation time one hour before the creating transaction's
   time, and a binding self-signature whose creation time equals the key's (so `bound_since` equals `key_created`).
-- A unit test fails when `deb_signing_keys.private_key` is missing from the sealed-column registry; no answer of the key
+- A unit test fails when `repo_signing_keys.private_key` is missing from the sealed-column registry; no answer of the key
   operations, and no line of the request log, contains `PRIVATE KEY BLOCK`.
 - Importing an RSA key of 2048 bits, an Ed25519 key of algorithm 27, a key with an expiry, or a key created an hour after the
-  request's time answers 422 `deb_key_unsupported`; an RSA key of 4096 bits answers 201 with `state: next`; importing the same key
-  into a second repository, or again after it was retired, answers 409 `deb_key_in_use`.
+  request's time answers 422 `signing_key_unsupported`; an RSA key of 4096 bits answers 201 with `state: next`; importing the same
+  key into a second repository, or again after it was retired, answers 409 `signing_key_known`.
 
 ### R-DEB-016 · Signatures of `InRelease` and `Release.gpg`
 Priority: **P2** · Covers: PKG-DEB-017
@@ -917,25 +890,25 @@ client's keyring file is replaced. Rotation therefore has an overlap in which bo
 release with one trusted signature among several, and refuses one with only unknown signers, is verified on APT 3.0 with `sqv`
 and APT 2.4 with `gpgv` ([Client and library behaviour](#client-and-library-behaviour-this-page-relies-on)).
 
-1. **Create the next key** (`POST …/deb/signing-keys`, generated or imported). From the build it enqueues at once, every suite is
+1. **Create the next key** (`POST …/signing-keys`, generated or imported). From the build it enqueues at once, every suite is
    signed by the primary and the next key, and `signing-key.asc` serves both certificates. A client that holds only the old key
    keeps verifying the old signature; a client whose keyring file is replaced trusts both. A generated next key's creation time
    is an hour back (R-DEB-015), so a client that holds only the new key verifies its signatures from the first build on.
 2. **Distribute.** The operator replaces the clients' keyring files (the configure snippet's key command again, R-DEB-029) while
    both keys sign. The key list shows since when the next key exists; Quader cannot know which clients replaced their file
    ([H-621](#h-621--quader-cannot-tell-which-clients-still-trust-only-a-retired-key)).
-3. **Promote** (`POST …/deb/signing-keys/promote`): the next key becomes primary; the old primary is retired: it stops signing,
-   leaves `signing-key.asc` and its private key is erased. The promotion writes the audit event `deb.signing_key.promoted` with
+3. **Promote** (`POST …/signing-keys/promote`): the next key becomes primary; the old primary is retired: it stops signing,
+   leaves `signing-key.asc` and its private key is erased. The promotion writes the audit event `repository.signing_key.promoted` with
    a journal entry naming the old and the new fingerprint (R-DEB-032). A client that never replaced its file fails
    `apt-get update` with an unverified signature from then on: it never accepts an index signed by a key it does not trust,
    which is the failure APT is built to show.
 
 - Retiring the next key before a promotion (`DELETE …/signing-keys/{fingerprint}`) ends the overlap the same way and writes
-  `deb.signing_key.retired` with a journal entry.
+  `repository.signing_key.retired` with a journal entry.
 - Every key change raises `change_seq` of every suite of the repository in its transaction and enqueues a build without delay,
   so the re-signed files are published within the delay bound of R-DEB-010.
-- At most one next key: a second create answers 409 `deb_key_state`; a promotion without a next key answers 409 `deb_no_next_key`; the
-  primary cannot be retired directly (409 `deb_key_state`). The changes of one repository's keys run one after the other (Q-DEB-75).
+- At most one next key: a second create answers 409 `signing_key_state`, as a promotion without a next key does; the primary cannot be
+  retired directly (409 `signing_key_state`). The changes of one repository's keys run one after the other (Q-DEB-75).
 - A repository without a primary key (a replay withheld it, R-DEB-032) can still get one: create a next key and promote it. The promotion
   retires nobody and its event names no old fingerprint (Q-DEB-74).
 
@@ -953,7 +926,7 @@ Acceptance criteria:
   just before the import (as GnuPG writes one when an expiry is removed): the "new key only" client verifies every signature the
   builds publish, because none predates that self-signature (Q-DEB-40).
 - Integration: after the promotion `InRelease` carries one signature, by the new key; the retired row's `private_key` is `NULL`;
-  the journal holds the `deb.signing_key.promoted` entry with both fingerprints.
+  the journal holds the `repository.signing_key.promoted` entry with both fingerprints.
 
 ### R-DEB-018 · The public key for clients
 Priority: **P2** · Covers: PKG-DEB-020
@@ -965,7 +938,7 @@ Priority: **P2** · Covers: PKG-DEB-020
   SHA-256 is its `ETag`.
 - The configure snippet installs the block as `/etc/apt/keyrings/quader-<projectKey>-<repoKey>.asc` and names it in `Signed-By`
   (R-DEB-029). No setup of Quader asks for `trusted=yes`.
-- The key list (R-DEB-015) shows the same certificates, each named by its creation with its fingerprint behind its button, so that
+- The key list ([api-and-ui.md](../api-and-ui.md) R-UI-290) shows the same certificates and names this URL, each named by its creation with its fingerprint behind its button, so that
   an operator can compare a fingerprint through a second channel before trusting the key.
 
 Acceptance criteria:
@@ -1857,16 +1830,16 @@ Priority: **P2** · Covers: quader-only
 - **A retired key does not sign again, and the replay erases nothing** (Q-DEB-31, Q-DEB-22). The replay runs with the owner
   credential, but its entries come from the journal in the object store, which a holder of the runtime S3 credential could write
   (R-HA-054); like every replay it therefore only restricts and never deletes content, here: never a private key.
-  - `deb.signing_key.promoted` (repository, old fingerprint, new fingerprint, actor): when the restored repository holds the new
+  - `repository.signing_key.promoted` (repository, old fingerprint, new fingerprint, actor): when the restored repository holds the new
     key (as `next`, which is the common case of a key created before the snapshot and promoted after it), the replay makes it
     `primary` and sets the old one `withheld` (`applied`); the clients that trust the new key keep working. When it does not hold
     the new key (created after the snapshot), the replay sets the old primary `withheld`, so the repository has no primary: its
     builds fail with `no_signing_key` until an administrator acts, and the generation published before the restore stays served
     ([H-622](#h-622--a-signing-key-created-after-the-newest-backup-is-lost-by-a-restore)).
-  - `deb.signing_key.retired` (repository, fingerprint, actor): the key is set `withheld` (`applied`); a key withheld or retired
+  - `repository.signing_key.retired` (repository, fingerprint, actor): the key is set `withheld` (`applied`); a key withheld or retired
     already is `already in effect`; a key the restored repository does not hold is `subject unknown`.
   - A withheld key neither signs nor is served in `signing-key.asc`, and keeps its sealed private key. An administrator confirms the
-    retirement (`DELETE …/signing-keys/{fingerprint}`, which erases the private key and writes `deb.signing_key.retired`) or
+    retirement (`DELETE …/signing-keys/{fingerprint}`, which erases the private key and writes `repository.signing_key.retired`) or
     reinstates the key (`POST …/signing-keys/{fingerprint}/reinstate`, R-DEB-015), so a forged entry costs availability until an
     administrator acts, never a key ([H-629](#h-629--a-forged-journal-entry-can-withhold-a-repositorys-signing-key-until-an-administrator-acts)).
     Each change raises `change_seq` of every suite of the repository, so the next build re-signs with what is left. The replay
@@ -1905,10 +1878,7 @@ Priority: **P2** · Covers: quader-only
 | `deb.package.restored` | a package file brought back from the trash can; its replay lifts the deletion's mark for the same digest (Q-STOR-777) | yes |
 | `deb.coordinates.changed` | coordinates replaced (R-DEB-009) | — |
 | `deb.coordinates.removed` | coordinates removed from a file, beside `deb.coordinates.changed` (R-DEB-009) | yes |
-| `deb.signing_key.created` | R-DEB-015 | — |
-| `deb.signing_key.promoted` | a next key promoted; names the new and, when there was a primary, the old fingerprint (R-DEB-017, Q-DEB-74) | yes |
-| `deb.signing_key.retired` | a next key removed, or the retirement of a withheld key confirmed | yes |
-| `deb.signing_key.reinstated` | a withheld key reinstated (R-DEB-015) | — |
+| `repository.signing_key.created`, `.promoted`, `.retired`, `.reinstated` | the custody's events of every format with keys, with `format: deb` ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-080); `.promoted` and `.retired` are journaled | yes |
 | `deb.reinstate` | a withheld file reinstated | — |
 | `repository.narrowed` with `debUpstreamKeysRemoved` | fingerprints removed from `deb.upstreamKeys` (R-DEB-020, R-REPO-061) | yes |
 | `deb.upstream_signature_invalid` (security) | a remote's release failed verification; at most once per repository, directory and hour for the cluster | — |
@@ -2153,7 +2123,7 @@ IDs of other pages below are reserved for those edits and recorded there by the 
 | [storage.md](../storage.md) | R-STOR-003: a virtual repository of a format with a job-built index holds the generated items of its indexes; the publication port that writes a generation's generated items (blobs first, one transaction with the caller's own writes, removals, `modified_at` given by the caller); R-STOR-018, R-STOR-019, R-STOR-007: generated items are never written, deleted, copied or moved by a client (409 `generated_item`); R-STOR-028: the summary lists a virtual repository that holds generated items; R-STOR-029: generated items count toward usage and are exempt from quota admission | Q-STOR-180, Q-STOR-181, Q-STOR-182 |
 | [authorization.md](../authorization.md) | R-AUTHZ-007: the per-format notes list the Debian table of R-DEB-004 and `TestR_AUTHZ_007_DebActionMap`; R-AUTHZ-009: the gate of a Debian virtual repository's index reads (rule 4 for a format whose merged index cannot depend on the caller) | Q-DEB-19, Q-DEB-20 |
 | [backup-and-restore.md](../backup-and-restore.md) | R-BAK-004: the format's tables; R-BAK-008: the remote's parsed rows go with the cache; R-BAK-022: the full build after a restore; R-BAK-024: the Debian entries (deletions, removed coordinates, key promotions and retirements) and that the key replay withholds and never erases | Q-DEB-22, Q-DEB-31, Q-DEB-34 |
-| [ha-and-helm.md](../ha-and-helm.md) | R-HA-054: the journal flags of `deb.package.deleted`, `deb.coordinates.removed`, `deb.signing_key.promoted` and `deb.signing_key.retired`; R-HA-052: the Debian rows of `mirror-long` (no set `deb-long`, Q-DEB-59) | Q-DEB-22, Q-DEB-31, Q-DEB-34 |
+| [ha-and-helm.md](../ha-and-helm.md) | R-HA-054: the journal flags of `deb.package.deleted`, `deb.coordinates.removed`, `repository.signing_key.promoted` and `repository.signing_key.retired`; R-HA-052: the Debian rows of `mirror-long` (no set `deb-long`, Q-DEB-59) | Q-DEB-22, Q-DEB-31, Q-DEB-34 |
 | [api-and-ui.md](../api-and-ui.md) | The management operations of R-DEB-009, R-DEB-014 and R-DEB-015 (with confirm and reinstate of a withheld key); the `apt` setup templates and guide; the signing key panel and the index state on the repository screen | Q-DEB-12 |
 | [operations-and-observability.md](../operations-and-observability.md) | The audit events and metrics of R-DEB-033; the job kinds `deb-index`, `deb-remote-parse` and the task `deb-index-refresh` | — |
 | [endpoints.md](../endpoints.md) | R-EP-018: the format has no exposure adapter, so an endpoint with exposure rules does not serve it; a caller who may not fill a remote member reads the cached-only index, so every file a merged index shows it can be downloaded | Q-DEB-26, Q-DEB-148 |
@@ -3718,7 +3688,7 @@ signing keys (T-17 WP2).
 **Rationale:** integration test `TestR_DEB_015_ConcurrentChangesLeaveOneNextKey` found (b) answering 500 under six concurrent creates. The
 development agent would revisit (c) if the transaction runner moves to a stricter isolation level.
 
-**Applied in the spec:** R-DEB-017; [docs/security/deb-signing.md](../../security/deb-signing.md).
+**Applied in the spec:** R-DEB-017; [docs/security/repository-signing-keys.md](../../security/repository-signing-keys.md).
 
 ### Q-DEB-76 · The first key is made by a hook the composition root binds once; signing-key.asc is decided on the file with no package
 
@@ -3991,7 +3961,7 @@ The promotion, the removal of the next key and the confirmation of a retirement 
 what a client that never replaced its key file then sees; generating a next key and reinstating a withheld key ask nothing, because
 neither erases anything. The list is read again after every call, also after a refusal: the server's state is what the page shows. An
 imported secret key and its passphrase live in two form fields, are sent once and are cleared from the form after the answer, whatever
-it was ([H-765](../../security/deb-signing.md#h-765--an-imported-secret-key-passes-through-the-operators-browser)).
+it was ([H-765](../../security/repository-signing-keys.md#h-765--an-imported-secret-key-passes-through-the-operators-browser)).
 
 **Rationale:** the screen follows the mechanism: a document setting is saved, a key operation is an act with consequences for the
 clients. The development agent revisits this when an operator needs the panels without the permission to edit the document, or when a
@@ -5103,7 +5073,8 @@ The private signing keys of local and virtual Debian repositories are sealed wit
 (R-DEB-015, built in T-17). Whoever holds a key file of the ring and a copy of the database or of a backup can open every signing
 key and sign indexes that every client of those repositories accepts, without Quader recording anything. Clients still download
 from Quader over TLS, so a forged index helps only an attacker who can also serve it (a party on the client's path or a compromised
-mirror of Quader's content). Live once the format is built; real for an operator or attacker with read access to the key ring
+mirror of Quader's content). The custody is the platform's (R-REPO-080), so the same holds for the keys of every format that
+declares them. Live; real for an operator or attacker with read access to the key ring
 Secret and the database, which already opens every sealed upstream credential ([H-579](oci.md#h-579--a-holder-of-the-stored-secret-key-ring-can-mint-registry-tokens) is the same trust for registry tokens).
 
 ### H-621 · Quader cannot tell which clients still trust only a retired key
@@ -5173,9 +5144,9 @@ desktop and Ubuntu clients that use a mirror offline.
 ### H-629 · A forged journal entry can withhold a repository's signing key until an administrator acts
 
 The revocation journal lives in the object store, which the runtime S3 credential can write (R-HA-054). A forged
-`deb.signing_key.retired` or `deb.signing_key.promoted` entry makes the replay after a restore withhold the named key (R-DEB-032).
-Nothing is erased, and an administrator reinstates the key, but until then the repository publishes no new generation. Live once
-the format is built; real for a holder of the runtime S3 credential combined with a restore.
+`repository.signing_key.retired` or `repository.signing_key.promoted` entry makes the replay after a restore withhold the named key (R-DEB-032).
+Nothing is erased, and an administrator reinstates the key, but until then the repository publishes no new generation. The
+replay is the shared custody's (R-REPO-080), so the same holds for every format with keys. Live; real for a holder of the runtime S3 credential combined with a restore.
 
 ### H-630 · A restore without remote caches forgets the newest upstream release a remote had seen
 

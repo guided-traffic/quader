@@ -18397,10 +18397,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-321 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+324 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 321 questions</summary>
+<summary>Q-REPO: 324 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18725,6 +18725,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-628](spec/repositories-and-proxy.md#q-repo-628--the-upstream-tests-answer-is-its-stages) | The upstream test's answer is its stages | Decided by the development agent on 2026-12-17 | (a) The answer is the connection test's: the stream and `ConnectionTestResult` of R-UI-288, the upstream's own stages HTTP, Credential and Format after the connection's, and `UpstreamTestResult` goes | — |
 | [Q-REPO-629](spec/formats/ollama.md#q-repo-629--the-ollama-presets-test-asks-a-small-models-manifest) | The Ollama presets' test asks a small model's manifest | Decided by the development agent on 2026-12-17 | (a) Each preset names the manifest of a small model's `latest` as its probe path; the format keeps `/v2/` for every other registry | — |
 | [Q-REPO-630](spec/formats/debian.md#q-repo-630--ubuntus-presets-test-asks-the-release-document-of-the-lts-release) | Ubuntu's presets' test asks the release document of the LTS release | Decided by the development agent on 2026-12-17 | (a) Each Ubuntu preset names the release document of the current LTS release as its probe path | — |
+| [Q-REPO-640](spec/repositories-and-proxy.md#q-repo-640--the-custodys-errors-422-for-a-refused-import-409-for-a-state-or-a-known-key) | The custody's errors: 422 for a refused import, 409 for a state or a known key | Decided by the development agent on 2026-12-17 (package RPM-1) | (a) 422 `signing_key_unsupported`, 409 `signing_key_state` (a promotion without a next key included), 409 `signing_key_known` | — |
+| [Q-REPO-641](spec/repositories-and-proxy.md#q-repo-641--the-migration-takes-debians-keys-as-retired) | The migration takes Debian's keys as retired | Decided by the development agent on 2026-12-17 (package RPM-1) | (a) Copy every key as `retired`, its private key erased and its certificate kept; drop the old table | — |
+| [Q-REPO-642](spec/repositories-and-proxy.md#q-repo-642--the-replays-withholding-writes-no-audit-event) | The replay's withholding writes no audit event | Decided by the development agent on 2026-12-17 (package RPM-1) | (a) No event; the replay's report names each withheld key (`applied`), and the key's `withheld_at` records the time | — |
 
 </details>
 
@@ -19601,10 +19604,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1107 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1108 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1107 questions</summary>
+<summary>Q-UI: 1108 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20715,6 +20718,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2268](spec/api-and-ui.md#q-ui-2268--a-visibility-icons-tooltip-says-what-its-level-means) | A visibility icon's tooltip says what its level means | Decided by the owner on 2026-12-17 | (a), and the sentences shortened to who finds or reads: service accounts, CI jobs and the bandwidth of a public registry stay in the level controls. | — |
 | [Q-UI-2271](spec/api-and-ui.md#q-ui-2271--upstream-registries-stand-side-by-side-as-cards-where-the-table-would-stack) | Upstream registries stand side by side as cards where the table would stack | Decided by the owner on 2026-12-17 | (a), the table unchanged where its columns fit. | — |
 | [Q-UI-2272](spec/api-and-ui.md#q-ui-2272--a-stacked-row-is-one-hover-unit) | A stacked row is one hover unit | Decided by the development agent on 2026-12-17 after the owner's report of Q-UI-2271 ("so werden wie in dem Screenshot zusehen einzelne Zeilen hervorgehoben") | (a) A stacked row fills the block (`tr`) and clears its cells | — |
+| [Q-UI-2300](spec/api-and-ui.md#q-ui-2300--the-signing-keys-panel-names-the-key-file-below-the-protocol-path) | The signing keys panel names the key file below the protocol path | Decided by the development agent on 2026-12-17 | (a) The panel builds `<protocol path>signing-key.asc` itself: Debian (R-DEB-018) and RPM (R-RPM-006) serve the key file there, and a format that declares keys serves it at that name | — |
 
 </details>
 

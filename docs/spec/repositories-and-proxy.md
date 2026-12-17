@@ -510,7 +510,8 @@ Priority: **MVP** · Covers: REPO-053, RMT-002, API-052
   written in one transaction.
 - A format's data port may add rows in that transaction: the repository service runs the creation hook the composition root
   registered for the format, after the repository row and before the audit event, and its error rolls the creation back (a Debian
-  local or virtual repository gets its first signing key this way, [formats/debian.md](formats/debian.md) R-DEB-015,
+  local or virtual repository gets its first signing key this way, through the custody of every format that declares keys
+  (R-REPO-080, [formats/debian.md](formats/debian.md) R-DEB-015),
   [Q-REPO-273](#q-repo-273--a-formats-data-port-adds-rows-in-the-transaction-that-creates-its-repository), and so does a Terraform
   local repository, [formats/terraform.md](formats/terraform.md) R-TF-008,
   [Q-REPO-520](#q-repo-520--a-local-terraform-repository-gets-its-signing-key-from-the-creation-hook-and-only-a-local-one)).
@@ -1148,7 +1149,7 @@ Built: [reindex.go](../../internal/api/v1/reindex.go) (`reindexerOf` decides the
 Debian's; `asksNothing` refuses a body), the formats' data ports named in the table. Tests:
 `TestR_REPO_016_OnlyARepositoryWithAnIndexOfItsOwnIsReindexed` ([reindex_test.go](../../internal/api/v1/reindex_test.go), every answer
 validated against the document), `TestR_REPO_016_AReindexRefusesABodyThatAsksForAnything` (the same file), the formats' reindexes in
-their integration areas (`npm`, `nuget`, `ansiblelocal`, `terraformlocal`, `debkeys`, `debvirtual`).
+their integration areas (`npm`, `nuget`, `ansiblelocal`, `terraformlocal`, `repokeys`, `debvirtual`).
 
 Acceptance criteria:
 
@@ -6275,14 +6276,35 @@ R-DEB-010 to R-DEB-018, [formats/rpm.md](formats/rpm.md) R-RPM-006 to R-RPM-012)
 ### R-REPO-080 · Signing keys of a repository whose format signs its index
 Priority: **P2** · Covers: quader-only
 
-Not built (package RPM-1 of [rpm-plan.md](../projektplan/plans/rpm-plan.md)); Debian's keys of R-DEB-015 to R-DEB-018 are what it
-generalizes.
+Built (2026-12-17, package RPM-1) with the kind `openpgp` and Debian as the one declaring format; RPM declares its keys with its own
+packages, and the integration acceptance's RPM half comes with them. Built: [internal/repokeys](../../internal/repokeys), the migration
+[00296_repo_signing_keys.sql](../../internal/meta/postgres/migrations/00296_repo_signing_keys.sql), the wiring
+[wire_repokeys.go](../../internal/app/wire_repokeys.go). Tests: the unit tests `TestR_REPO_080_*` and `TestR_RPM_008_*` of
+[custody_test.go](../../internal/repokeys/custody_test.go) over a fake kind (both models, 0.4 s); the integration area
+[repokeys](../../test/integration/repokeys) with Debian's moved cases; `TestRepoSigningKeysMigration` and
+`TestRepoSigningKeysAreResealed` of the area `postgres`. Debian's keys of R-DEB-015 to R-DEB-018 are what it generalizes.
+
+```mermaid
+stateDiagram-v2
+  [*] --> primary: create hook (local, virtual)
+  [*] --> next: create the next key (generate, import)
+  next --> primary: promote
+  primary --> retired: promote (the old primary)
+  next --> retired: retire
+  primary --> withheld: replay after a restore
+  next --> withheld: replay after a restore
+  withheld --> retired: retire (confirm)
+  withheld --> primary: reinstate
+  withheld --> next: reinstate
+  retired --> [*]: private part erased
+```
 
 - **A format declares** that its local and virtual repositories sign their index: `Descriptor.SigningKeys` with the key **kind** and the
   **rotation model** (Q-RPM-12 of [formats/rpm.md](formats/rpm.md)). Debian declares `{kind: openpgp, rotation: co-sign}`, RPM `{kind:
   openpgp, rotation: announce}`. A repository of such a format gets its primary key in the transaction that creates it (one create hook
   of the platform for every declaring format, where Debian registered its own, Q-REPO-273), and a remote has none.
-- **One custody** (`internal/repokeys`, the table `repo_signing_keys`, which replaces `deb_signing_keys`): each key with its repository,
+- **One custody** (`internal/repokeys`, the table `repo_signing_keys`, which replaces `deb_signing_keys` and takes its keys as
+  retired, [Q-REPO-641](#q-repo-641--the-migration-takes-debians-keys-as-retired)): each key with its repository,
   kind, fingerprint, algorithm, size, creation time, `bound_since`, state (`primary`, `next`, `withheld`, `retired`), origin (`generated`,
   `imported`), public part and sealed private part (the stored-secret key ring, NULL once retired), and who created, promoted, withheld
   and retired it when. At most one `primary` and one `next` per repository. The journal entries, the replay that withholds and never
@@ -6299,10 +6321,13 @@ generalizes.
   retire the next key or a withheld one, reinstate a withheld one. A key is withheld only by the journal's replay after a restore.
 - **What a key change does** is the format's: the custody calls the format's hook, which raises its index's change sequence and
   enqueues a build without delay (R-REPO-081).
-- **Audit events** `repository.signing_key.created`, `.promoted`, `.retired`, `.withheld`, `.reinstated` (security events, journaled),
-  each with the format, the kind and the fingerprint; they replace Debian's `deb.signing_key.*`.
-- **Errors**: `signing_key_unsupported` (an import the kind refuses), `signing_key_state` (an operation the key's state does not
-  allow), `not_applicable` (a remote, or a format that declares no keys).
+- **Audit events** `repository.signing_key.created`, `.promoted`, `.retired`, `.reinstated` (security events; `.promoted` and `.retired`
+  journaled), each with the format, the kind and the fingerprint; they replace Debian's `deb.signing_key.*`. The replay's withholding
+  writes no event ([Q-REPO-642](#q-repo-642--the-replays-withholding-writes-no-audit-event)).
+- **Errors** ([Q-REPO-640](#q-repo-640--the-custodys-errors-422-for-a-refused-import-409-for-a-state-or-a-known-key)): 422
+  `signing_key_unsupported` (an import the kind refuses), 409 `signing_key_state` (an operation the key's state does not allow, a
+  promotion without a next key included), 409 `signing_key_known` (an import of a fingerprint the table holds in any state, of any
+  repository), 400 `not_applicable` (a remote, or a format that declares no keys).
 
 Acceptance criteria:
 
@@ -6310,7 +6335,8 @@ Acceptance criteria:
   reinstating;
   the replay withholds and never erases; a sealed key opens only with its row's binding.
 - Integration (the area `repokeys`, which takes Debian's `debkeys` cases): a Debian and an RPM repository each get a primary key at
-  creation; a promotion re-signs each format's index at once; a remote answers `not_applicable`.
+  creation; a promotion re-signs each format's index at once; a remote answers `not_applicable`. The RPM half runs once RPM declares
+  its keys.
 
 ### R-REPO-081 · Index builds of a format that builds its index
 Priority: **P2** · Covers: quader-only
@@ -13977,6 +14003,64 @@ cannot be asked) fails Address: nothing left the replica.
 
 **Applied in the spec:** R-REPO-024, R-REPO-064, [api-and-ui.md](api-and-ui.md) R-UI-082, R-UI-288.
 
+### Q-REPO-640 · The custody's errors: 422 for a refused import, 409 for a state or a known key
+
+Status: **Decided by the development agent** on 2026-12-17 (package RPM-1) — selected from the options below; it stands until the
+owner objects. Built: [errs/codes.go](../../internal/errs/codes.go) (`CodeSigningKeyUnsupported`, `CodeSigningKeyState`,
+`CodeSigningKeyKnown`), [custody.go](../../internal/repokeys/custody.go). Tests: `TestR_REPO_080_RetireTakesTheNextKeyAndANewKeyMustBeUnknown`
+(unit), `TestR_API_089_ImportRules` (integration, `repokeys`).
+
+Context: Debian had five codes for its keys (`deb_key_unsupported` 422, `deb_key_in_use` 409, `deb_key_state` 409, `deb_no_next_key`
+409, and the remote's `not_applicable`). R-REPO-080 names two shared ones, and R-API-089's table answered a refused import with 400.
+
+| Option | For | Against |
+|---|---|---|
+| (a) 422 `signing_key_unsupported`, 409 `signing_key_state` (a promotion without a next key included), 409 `signing_key_known` (chosen) | A refused import is a well-formed request the server cannot process, as Debian's 422 was; a known fingerprint is a conflict with a row, not a state of this repository's keys, and a client tells them apart by the code | One code more than R-REPO-080 named |
+| (b) 400 for a refused import, as R-API-089's table had it | The table as written | 400 is for a request that does not parse; the key parses and is refused by its kind's rules |
+| (c) A known fingerprint answers `signing_key_state` | Two codes | The panel's text for "this key was used before" differs from "not now" |
+
+**Choice:** (a).
+
+**Applied in the spec:** R-REPO-080; [api-and-ui.md](api-and-ui.md) R-API-089; [formats/debian.md](formats/debian.md) R-DEB-005,
+R-DEB-015, R-DEB-017.
+
+### Q-REPO-641 · The migration takes Debian's keys as retired
+
+Status: **Decided by the development agent** on 2026-12-17 (package RPM-1) — selected from the options below; it stands until the
+owner objects. Built: [00296_repo_signing_keys.sql](../../internal/meta/postgres/migrations/00296_repo_signing_keys.sql). Tests:
+`TestRepoSigningKeysMigration` (integration, `postgres`).
+
+Context: a sealed value is bound to its table, column and row (R-ARCH-021), so a private key sealed under `deb_signing_keys` does not open
+under `repo_signing_keys`. Quader is pre-alpha and keeps no data path ([architecture.md](architecture.md) Q-ARCH-340).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Copy every key as `retired`, its private key erased and its certificate kept; drop the old table (chosen) | The record of which key signed stays; nothing sealed under a table that no longer exists is kept; no code path re-seals across tables | A Debian repository has no primary key after the migration: its builds fail with `no_signing_key` and its last generation stays served until a next key is created and promoted (R-DEB-017) |
+| (b) Re-seal each key from the old binding to the new one in the migration | Keys keep working | The migration would need the key ring; SQL migrations have none, and a Go step for one release is a data migration path the stage rules exclude |
+| (c) Drop the old keys | Simplest | Loses the certificates of what signed the published generations |
+
+**Choice:** (a). An installation with Debian repositories creates and promotes a next key per repository once after the update.
+
+**Applied in the spec:** R-REPO-080.
+
+### Q-REPO-642 · The replay's withholding writes no audit event
+
+Status: **Decided by the development agent** on 2026-12-17 (package RPM-1) — selected from the options below; it stands until the
+owner objects. Built: [journal.go](../../internal/repokeys/journal.go). Tests: `TestR_REPO_080_TheReplayWithholdsAndNeverErases` (unit),
+`TestR_DEB_032_ReplayOfARetirement` (integration, `repokeys`).
+
+Context: R-REPO-080 listed a `repository.signing_key.withheld` event. The replay runs from `quader admin post-restore`, after a restore
+whose audit log is the snapshot's, and every other journal handler records its outcome in the replay's own report, not as an audit event.
+
+| Option | For | Against |
+|---|---|---|
+| (a) No event; the replay's report names each withheld key (`applied`), and the key's `withheld_at` records the time (chosen) | As every other journal handler; the administrator's confirmation or reinstatement writes `.retired` or `.reinstated` with an actor | The audit log alone does not show why a key stopped signing |
+| (b) A `.withheld` event with the system as actor | The audit log shows it | An event with no principal, written during a restore, the only one of its kind among the journal's handlers |
+
+**Choice:** (a).
+
+**Applied in the spec:** R-REPO-080.
+
 ## What this does not cover
 
 ### H-4 · Malicious content from a legitimate upstream
@@ -14156,3 +14240,12 @@ Component: the remote request path (R-REPO-025). Subject: a client that resumes 
 every format. The whole artifact is fetched first, then the range is served: the client receives no byte for the whole transfer and the
 commit. What makes it real: a resume of a large file after a fill failed or was cut; `huggingface_hub` and llama.cpp resume with
 `Range: bytes=<n>-` ([formats/huggingface.md](formats/huggingface.md)). R-REPO-078 leaves it as it is: a ranged request takes over a background fetch (rule 1) and then waits for its own whole transfer and commit; the tail released at verification (rule 2) serves a whole body only.
+
+### H-4010 · After the update that brings R-REPO-080 a Debian repository has no signing key until a manager rotates
+
+The migration takes every Debian key into `repo_signing_keys` as retired, its private key erased
+([Q-REPO-641](#q-repo-641--the-migration-takes-debians-keys-as-retired)). From then on each Debian local and virtual repository's build
+fails with `no_signing_key`, its last generation stays served with the signatures it carries, and `signing-key.asc` serves no certificate,
+so a client set up afterwards has nothing to trust until a manager creates a next key and promotes it (R-DEB-017); clients that kept the
+old key fail at the first generation the new key signs. Live once, on an installation that held Debian repositories before the update;
+real for the owner's installation, which is pre-alpha and has no users.

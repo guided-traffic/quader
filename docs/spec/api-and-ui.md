@@ -3300,15 +3300,19 @@ Built (2026-12-01, package L1): [file_links_api.go](../../internal/api/v1/file_l
 ### R-API-089 · The signing keys of a repository
 Priority: **P2** · Covers: quader-only
 
-Not built (package RPM-1 of [rpm-plan.md](../projektplan/plans/rpm-plan.md)). The keys of [repositories-and-proxy.md](repositories-and-proxy.md)
-R-REPO-080, for every format that declares them, below `/api/v1/projects/{projectKey}/repositories/{repoKey}`; they replace Debian's
+Built (2026-12-17, package RPM-1), with Debian as the one declaring format: [signing_keys.go](../../internal/api/v1/signing_keys.go),
+the paths `/signing-keys` of [openapi.yaml](../../api/openapi.yaml). Tests: `TestR_API_089_*` of
+[signing_keys_test.go](../../internal/api/v1/signing_keys_test.go) (unit) and of the integration area
+[repokeys](../../test/integration/repokeys). The format catalog (`GET /api/v1/formats`) names each format's `signingKeys` (its kind and
+rotation model, or `null`), which decides where the panel of R-UI-290 shows. The keys of
+[repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-080, for every format that declares them, below `/api/v1/projects/{projectKey}/repositories/{repoKey}`; they replace Debian's
 `…/deb/signing-keys` operations (R-DEB-015 to R-DEB-018), whose behaviour they keep:
 
 | Operation | Answer | Permission |
 |---|---|---|
 | `GET …/signing-keys` (`listSigningKeys`) | every key of the repository, newest first: kind, fingerprint, algorithm, size, state, origin, creation time, who and when for each change; the format's rotation model | `read` on the repository |
-| `POST …/signing-keys` (`createNextSigningKey`) | `201`, the next key: generated, or imported from the body's private key under the kind's rules (`400 signing_key_unsupported`); `409 signing_key_state` while one exists | `manage` |
-| `POST …/signing-keys/promote` (`promoteSigningKey`) | `200`, the keys after the promotion; the format's index is rebuilt at once | `manage` |
+| `POST …/signing-keys` (`createNextSigningKey`) | `201`, the next key: generated, or imported from the body's private key under the kind's rules (`422 signing_key_unsupported`; a fingerprint the table holds in any state `409 signing_key_known`); `409 signing_key_state` while one exists | `manage` |
+| `POST …/signing-keys/promote` (`promoteSigningKey`) | `200`, the keys after the promotion; the format's index is rebuilt at once; without a next key `409 signing_key_state` | `manage` |
 | `DELETE …/signing-keys/{fingerprint}` (`retireSigningKey`) | `204`: the next key retired before a promotion, or the retirement of a key the journal replay withheld confirmed; the private key is erased; the primary answers `409 signing_key_state` | `manage` |
 | `POST …/signing-keys/{fingerprint}/reinstate` (`reinstateSigningKey`) | `200`: a withheld key back to `primary` when the repository has none, else to `next` when it has none, else `409 signing_key_state` | `manage` |
 
@@ -3319,7 +3323,7 @@ R-REPO-080, for every format that declares them, below `/api/v1/projects/{projec
 Acceptance criteria:
 
 - The operations through the HTTP stack, validated against the document, with a Debian and an RPM repository (integration area
-  `repokeys`); `read` without `manage` gets `403` on `POST` and `200` on `GET`.
+  `repokeys`); `read` without `manage` gets `403` on `POST` and `200` on `GET`. The RPM repository joins once RPM declares its keys.
 
 ### R-API-090 · The index state of a repository
 Priority: **P2** · Covers: quader-only
@@ -8578,7 +8582,7 @@ The settings page follows the style guide's settings pages: one column of at mos
   A caller the server refuses them to sees the stored members only.
 - A caller who may not change the repository sees the fields read-only and no save. A caller without `repositories:read-config` sees
   the reduced view of R-REPO-010, and under its facts the panels of the settings whose acts the API lets that caller do (*added on
-  2026-12-03*; H-766 of [deb-signing.md](../security/deb-signing.md) closed). `manage` is asked by a permission check of the page; an act
+  2026-12-03*; H-766 of [repository-signing-keys.md](../security/repository-signing-keys.md) closed). `manage` is asked by a permission check of the page; an act
   that needs it is offered to whoever may save the settings or holds `manage`, in either view.
 
   | Panel in the settings | The API's right | Consumer view |
@@ -12088,7 +12092,7 @@ candidates), [groups.spec.ts](../../web/src/app/features/groups/groups.spec.ts) 
 [package-version.spec.ts](../../web/src/app/features/packages/package-version.spec.ts) (the scanning report),
 [session-store.spec.ts](../../web/src/app/core/session-store.spec.ts) (the session's failure kept while it is read again),
 [server-address.spec.ts](../../web/src/app/core/server-address.spec.ts) (the address's failure thrown, never "none configured"),
-[deb-signing-keys.spec.ts](../../web/src/app/features/repositories/deb-signing-keys.spec.ts) ("Trying again." in place after Retry). [repository-content.spec.ts](../../web/src/app/features/repositories/content/repository-content.spec.ts):
+[repository-signing-keys.spec.ts](../../web/src/app/features/repositories/repository-signing-keys.spec.ts) ("Trying again." in place after Retry). [repository-content.spec.ts](../../web/src/app/features/repositories/content/repository-content.spec.ts):
 the repository's page comes back by itself with the formats that failed beside it. The notice's eight states in a browser
 ([error-notice.states.spec.ts](../../web/src/app/shared/error-notice.states.spec.ts), `make ui-states`) and the render walk
 `repository-failures` in English and German ([failures.ts](../../web/e2e/renders/failures.ts),
@@ -14918,7 +14922,7 @@ stands behind its version's button; a file the reader is not shown reads "A file
 **Working on**, a layer there "Part of image portal" (`pathWords` of `blob-name.ts`, the audit log's words), and a released artifact without a name "An artifact"
 ([Q-UI-2174](#q-ui-2174--a-file-and-an-artifact-the-screen-cannot-name-read-a-file-and-an-artifact)). Tests: the check's fixtures
 "a detail place's own list, heading and link are no detail" (the old screen, found) and "a detail place inside a cell is the place";
-`terraform-signing-keys.spec.ts`, `deb-signing-keys.spec.ts`, `deb-index-state.spec.ts`, `ansible-tombstones.spec.ts`,
+`terraform-signing-keys.spec.ts`, `repository-signing-keys.spec.ts`, `deb-index-state.spec.ts`, `ansible-tombstones.spec.ts`,
 `package-version.spec.ts`, `image-facts.spec.ts`, `scanner-replicas.spec.ts`, `malware-settings.spec.ts`, `repository-content.spec.ts`.
 
 Acceptance criteria:
@@ -15399,8 +15403,11 @@ Acceptance criteria:
 ### R-UI-290 · The signing keys panel
 Priority: **P2** · Covers: quader-only
 
-Not built (package RPM-1 of [rpm-plan.md](../projektplan/plans/rpm-plan.md)). One panel, **Signing keys**, in the details of every
-repository whose format declares keys (R-API-089), made from Debian's (`deb-signing-keys.ts`), which it replaces:
+Built (2026-12-17, package RPM-1): [repository-signing-keys.ts](../../web/src/app/features/repositories/repository-signing-keys.ts),
+shown by [repository-detail.ts](../../web/src/app/features/repositories/repository-detail.ts) for a local or virtual repository whose format
+has `signingKeys` in the catalog. Tests: `repository-signing-keys.spec.ts` (web unit, a co-sign and an announce list, the key file's
+address). Rendered for Debian only; RPM's renders and its command come with RPM's panel of packages. One panel, **Signing keys**, in the
+details of every repository whose format declares keys (R-API-089), made from Debian's (`deb-signing-keys.ts`), which it replaces:
 
 - The keys, the primary first, each named by its state and creation date; the fingerprint is a detail with a copy action (R-UI-283).
 - **Rotate**: create the next key (generate, or import in the advanced part), then promote it. The panel says what the format's
@@ -15409,7 +15416,8 @@ repository whose format declares keys (R-API-089), made from Debian's (`deb-sign
   been announced. The promotion asks for confirmation.
 - A key the journal replay withheld after a restore shows why, with **Reinstate** and **Retire** in its menu and their consequence in
   words.
-- The public block's URL and a copy of it, as the setup names it.
+- The public block's URL and a copy of it, as the setup names it: `signing-key.asc` below the repository's protocol path, which every
+  declaring format serves ([Q-UI-2300](#q-ui-2300--the-signing-keys-panel-names-the-key-file-below-the-protocol-path)).
 - Rendered in both schemes, wide and narrow, for a Debian and an RPM repository, each with a key announced for rotation.
 
 ### R-UI-291 · The index panel
@@ -19882,7 +19890,7 @@ Status: Decided by the development agent — selected from the options below; it
 
 **Choice:** (a). The panel keeps no draft of the form (the unsaved-changes guard and the drafts store do not see it). Reinstating a withheld key and generating a next key do not ask: neither erases anything and both are visible in the list at once.
 **Rationale:** R-DEB-015 says a private key is never written anywhere else than its sealed column; the browser is the one place Quader does not control, so the page holds it for the length of one call. The development agent revisits this when imports are common enough to warrant a file upload instead of a paste.
-**Applied:** `web/src/app/features/repositories/deb-signing-keys.ts` and its spec ("an imported key is sent once with its passphrase and leaves the form").
+**Applied:** `web/src/app/features/repositories/repository-signing-keys.ts` (then `deb-signing-keys.ts`) and its spec ("an imported key is sent once with its passphrase and leaves the form").
 
 ### Q-API-235 · A scope is rendered and accepted only where the client has a scoped variant
 
@@ -23604,7 +23612,7 @@ create of the service in the caller's transaction.
 ([RFC 7644](https://www.rfc-editor.org/rfc/rfc7644)), which sends no key. Not built yet: `rotateCurrentToken`, `issueScimToken`,
 `connectOwnCiAccount`, `createFileLink`, `createUploadToken`, `createCiDelegation`, `createBastion`, `createMalwareRelease`,
 `createSignatureAnchor`, `createProjectSignatureAnchor`, `createSignatureBlock`, `createSignatureRelease`, `createSigningKey`,
-`importSigningIdentity`, `createDebSigningKey`, `createTerraformSigningKey`, `addAnsibleVersionSignature`. **Rationale:** the key is built where a retry happens.
+`importSigningIdentity`, `createNextSigningKey`, `createTerraformSigningKey`, `addAnsibleVersionSignature`. **Rationale:** the key is built where a retry happens.
 
 **Applied in the spec:** R-API-014.
 ### Q-API-525 · A verification's findings carry the blobs they name; a build's version its build time
@@ -25270,7 +25278,7 @@ folds is one concept (Q-UI-215), so it has one look. The development agent recor
 [repository-create.html](../../web/src/app/features/repositories/repository-create.html),
 [repository-fields.ts](../../web/src/app/features/repositories/repository-fields.ts),
 [exposure-rule-editor.html](../../web/src/app/features/endpoints/exposure-rule-editor.html),
-[deb-signing-keys.ts](../../web/src/app/features/repositories/deb-signing-keys.ts),
+[repository-signing-keys.ts](../../web/src/app/features/repositories/repository-signing-keys.ts),
 [ansible-import-tasks.ts](../../web/src/app/features/repositories/ansible-import-tasks.ts),
 [upstream-settings.ts](../../web/src/app/features/repositories/upstream-settings.ts), [check-rules.mjs](../../web/scripts/check-rules.mjs).
 
@@ -26261,7 +26269,7 @@ so an action that only opens it repeats the name. The development agent revisits
 mistake.
 
 **Applied in the spec:** R-UI-163. Code: [mapping-list.ts](../../web/src/app/features/ci/mapping-list.ts),
-[deb-signing-keys.ts](../../web/src/app/features/repositories/deb-signing-keys.ts),
+[repository-signing-keys.ts](../../web/src/app/features/repositories/repository-signing-keys.ts),
 [package-list.html](../../web/src/app/features/packages/package-list.html),
 [project-members.ts](../../web/src/app/features/projects/project-members.ts),
 [endpoint-detail.html](../../web/src/app/features/endpoints/endpoint-detail.html),
@@ -32991,7 +32999,7 @@ would run a name longer than the line out of the page.
 | (c) Non-breaking hyphens (U+2011) in the value | Text changed | No markup | A copied host is not the host; a search does not find it |
 
 **Choice:** (a). A value that carries its own places to break, a Debian key's fingerprint grouped by fours, stays inline text, so it
-breaks between its groups and its copy button follows its last line (`deb-signing-keys.ts`; the render check `off-line` found the button
+breaks between its groups and its copy button follows its last line (`repository-signing-keys.ts`, then `deb-signing-keys.ts`; the render check `off-line` found the button
 beside the box's two lines at 390 px; since LO-142 the fingerprint stands whole behind the key's button,
 [Q-UI-2173](#q-ui-2173--a-detail-places-own-list-heading-and-link-name-things-a-hash-there-is-a-finding)). A lint rule is not added: whether an interpolation of a template or a `$localize` placeholder is a value (a host, a
 key) or a word (a display name) cannot be told exactly from the source. The sentences converted: the credential's hosts of a remote's
@@ -40629,8 +40637,8 @@ project's name is a path's break: the key itself keeps its words whole. **Applie
 Status: **Decided by the development agent** on 2026-12-13 (FU-2) — selected from the options below; it stands until the owner objects.
 Built: [document-block.ts](../../web/src/app/shared/document-block.ts), [public-keys.ts](../../web/src/app/features/repositories/public-keys.ts)
 in the panels of [terraform-signing-keys.ts](../../web/src/app/features/repositories/terraform-signing-keys.ts) and
-[deb-signing-keys.ts](../../web/src/app/features/repositories/deb-signing-keys.ts),
-[package-readme.scss](../../web/src/app/views/packages/package-readme.scss); web units of `deb-signing-keys.spec.ts` and
+[repository-signing-keys.ts](../../web/src/app/features/repositories/repository-signing-keys.ts),
+[package-readme.scss](../../web/src/app/views/packages/package-readme.scss); web units of `repository-signing-keys.spec.ts` and
 `terraform-signing-keys.spec.ts`; the renders `new-terraform-local`, `repository-settings-deb-remote`, `repository-terraform-keys`,
 `repository-settings-deb-keys` and `package-version-terraform-readme`.
 
@@ -42633,6 +42641,21 @@ gaps between them, so the block showed stripes of fill with bare gaps.
 | (b) Fill the cells and close the gaps with margins | No rule on the row | The gaps are the block's spacing; every cell's margins would change its layout |
 
 **Choice:** (a). **Applied in the spec:** R-UI-174.
+
+### Q-UI-2300 · The signing keys panel names the key file below the protocol path
+
+Status: **Decided by the development agent on 2026-12-17** (package RPM-1) — it stands until the owner objects. Built: `keyFileUrl` of
+[repository-signing-keys.ts](../../web/src/app/features/repositories/repository-signing-keys.ts), from `protocolPath` of
+[server-address.ts](../../web/src/app/core/server-address.ts). Test: `repository-signing-keys.spec.ts`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The panel builds `<protocol path>signing-key.asc` itself: Debian (R-DEB-018) and RPM (R-RPM-006) serve the key file there, and a format that declares keys serves it at that name (chosen) | No field more in the API; the address the setup snippet names | A format whose clients fetch the key under another name needs the name in its declaration |
+| (b) The list answer carries the key file's URL | The server decides | The API would know the installation's external address, which the UI already has (`ServerAddress`) |
+| (c) No address in the panel | Nothing to build | The fingerprint check through a second channel (R-DEB-018) needs the file the clients trust |
+
+**Choice:** (a). A kind with a key name (Alpine's `rsa`, R-REPO-080) adds its name to the declaration when it is built.
+**Applied in the spec:** R-UI-290.
 
 ## What this does not cover
 

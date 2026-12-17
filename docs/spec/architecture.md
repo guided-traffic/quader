@@ -1671,7 +1671,21 @@ type Descriptor struct {
 	// Q-STOR-792, ADR-569). Kit check 9 replays the platform's journal of a format that states none, and holds the journal of one that
 	// states it to journal a move's removal as a deletion's (Q-STOR-807).
 	RemovalJournal string
+	// SigningKeys declares that the local and virtual repositories sign an index they build with keys of the platform's custody
+	// (internal/repokeys, repositories-and-proxy.md R-REPO-080, ADR-692); nil for a format that signs no index. Register refuses an
+	// unknown kind or rotation and a declaration without a local or virtual class.
+	SigningKeys *SigningKeys
 }
+
+// SigningKeys is what a format declares of its repositories' signing keys (R-REPO-080, ADR-692).
+type SigningKeys struct {
+	Kind     KeyKind     // how the keys are generated, imported, named and served: KeyKindOpenPGP ("openpgp")
+	Rotation KeyRotation // RotationCoSign ("co-sign": the index is signed by the primary and the next key, Debian) or RotationAnnounce
+	//                      ("announce": the next key is served beside the primary and signs nothing, RPM)
+}
+
+type KeyKind string     // a kind of the custody; one today, KeyKindOpenPGP
+type KeyRotation string // RotationCoSign, RotationAnnounce
 
 // DownloadUnit is what a format declares one download from an upstream to be (R-OPS-049, R-OPS-053, ADR-295). A queue row's run, a
 // mirror pass's version and the database task's run are one download whatever the format; the declaration says what a client's are.
@@ -6207,7 +6221,8 @@ files too (`file_link.sealed_secret`), so that their creator is shown them again
 (`break_glass_fingerprint_key.sealed_key`, [identity-and-authentication.md](identity-and-authentication.md) Q-AUTH-610) and of the
 declared accounts' fingerprints (`upstream_account_fingerprint_key.sealed_key`, [repositories-and-proxy.md](repositories-and-proxy.md)
 Q-REPO-495), which a rotation of the ring reseals without changing a fingerprint. It seals the private halves of the keys a format
-holds for a repository: a Debian and a Terraform repository's signing key (`deb_signing_keys.private_key`, `tf_signing_keys.private_key`)
+holds for a repository: the signing key of every format that signs its index (`repo_signing_keys.private_key`,
+[repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-080), a Terraform repository's (`tf_signing_keys.private_key`)
 and an Ollama remote's own key (`ollama_remote_keys.private_key`, [formats/ollama.md](formats/ollama.md) R-OLL-011). It seals the password
 of a named outbound proxy (`outbound_proxies.password`, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-037) and the key of
 the assistant's model endpoint (`agent_settings.api_key`, [agent.md](agent.md) R-AGENT-001).

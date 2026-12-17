@@ -107,7 +107,7 @@ P-256 or P-384, or RSA of 2048, 3072 or 4096 bits, the types sigstore's verifier
 makes npm's registry signature of every version of a local npm repository (R-SIG-050; with another type none,
 [H-2886](#h-2886--with-a-key-other-than-p-256-local-npm-packages-carry-no-registry-signature)) and a receipt attestation of every artifact a user's
 repository receives (R-SIG-051 to R-SIG-054). Debian's index signatures keep their own per-repository keys
-([deb-signing.md](deb-signing.md)).
+([repository-signing-keys.md](repository-signing-keys.md)).
 
 **What is built** (all four packages, [developer/signatures.md](../developer/signatures.md#stage-2-quader-signs)): the identity with
 its states, its two ways in, its checks, the announce and the switch under the lock, removal and retirement, the trusted root and the chain,
@@ -544,7 +544,7 @@ used; dormant with the key request and with the Helm values, where the key never
 passphrase once and clears both fields after any answer, and no draft keeps them, but the pasted key lives in the page's memory until it is
 collected, in the clipboard until it is replaced, and in reach of every browser extension that may read the page; a password manager may
 offer the passphrase to be saved (the field is `autocomplete="off"`, which not every manager honours). The Debian import has the same
-([H-765](deb-signing.md#h-765--an-imported-secret-key-passes-through-the-operators-browser)). What makes it real: an administrator's browser
+([H-765](repository-signing-keys.md#h-765--an-imported-secret-key-passes-through-the-operators-browser)). What makes it real: an administrator's browser
 or machine that is not trusted with the installation's signing key; `POST /api/v1/signing/identity/import` from `curl` with the key read
 from a file keeps it out of a browser.
 

@@ -1680,7 +1680,7 @@ suite after `make test-integration` in shard `c`
 
 The Debian format's suites use the harness too: [deblocal](../../test/integration/deblocal) (upload, coordinates, deletion and replay, the index
 builder on the real publication port, three replicas, the time rules, the management API's rows of the action map of R-AUTHZ-007, the crafted inputs over HTTP, real `apt-get`
-clients in docker, and the delay bound that `make test-performance` enforces), [debkeys](../../test/integration/debkeys) (the signing keys and the
+clients in docker, and the delay bound that `make test-performance` enforces), [repokeys](../../test/integration/repokeys) (the signing keys of every format that declares them, with Debian's cases, and the
 reindex), [debremote](../../test/integration/debremote) (the remote class against the counting stub archive [test/debstub](../../test/debstub) in the test
 process) and [itempublish](../../test/integration/itempublish) (the publication port), and the Debian files of
 [mirror](../../test/integration/mirror) (`deb_test.go`), [querybudget](../../test/integration/querybudget) (`deb_test.go`) and

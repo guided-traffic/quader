@@ -557,7 +557,7 @@ share one database and one Valkey.
   values reference, seeds the canary of every key ID that has none, and refuses a ring that cannot open an existing canary.
   The job body of `secrets-reencrypt` ([wire_api.go](../../internal/app/wire_api.go), `registerSecretsReencrypt`) calls
   the walks of the registered sealed columns (`repository.ResealSecrets` for `repository_secrets.sealed`,
-  `debdata.ResealSigningKeys` for `deb_signing_keys.private_key`, `ollamadata.ResealRemoteKeys` for `ollama_remote_keys.private_key`,
+  `repokeys.Reseal` for `repo_signing_keys.private_key`, `ollamadata.ResealRemoteKeys` for `ollama_remote_keys.private_key`,
   `signingkey.Reseal` for `signing_identities.sealed_key`, `keys.Reseal` for
   `storage_keys.sealed_key` and `upload_sessions.sealed_data_key`) and
   records `columns` (the number of registered columns), `resealed`, `current` and `failed` as its result; it fails permanently

@@ -11,7 +11,7 @@ remote adapter ([remote.go](../../internal/formats/deb/remote.go), [remote_gate.
 ([validate_deb.go](../../internal/repository/validate_deb.go)) and the OpenPGP library under the verification
 ([internal/openpgp](../../internal/openpgp)). The requirements are
 [R-DEB-018 to R-DEB-023](../spec/formats/debian.md#r-deb-019--remote-repository-upstream-and-release-documents); the developer view is
-[deb.md](../developer/deb.md#the-remote-class). The keys Quader signs with are [deb-signing.md](deb-signing.md); the egress, credential and
+[deb.md](../developer/deb.md#the-remote-class). The keys Quader signs with are [repository-signing-keys.md](repository-signing-keys.md); the egress, credential and
 redirect rules every remote repository follows are [remote-repositories.md](remote-repositories.md) and [egress.md](egress.md).
 
 A remote repository passes its upstream's archive through. It signs nothing (Q-DEB-13): the release documents reach the client byte for

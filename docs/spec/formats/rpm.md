@@ -282,7 +282,7 @@ Acceptance criteria:
 ### R-RPM-007 · A signing key per local and virtual repository
 Priority: **P2** · Covers: PKG-RPM-013
 
-Not built (package RPM-1 the platform, RPM-4 the format's declaration).
+Partly built: the platform's custody of R-REPO-080 (2026-12-17, package RPM-1); the format's declaration (RPM-4) is not built.
 
 - A local or a virtual RPM repository gets its signing key when it is created, from the platform's key custody of R-REPO-080: an
   Ed25519 OpenPGP key (algorithm 22, as Debian's) whose user ID names the repository, created an hour before the database's time
@@ -300,7 +300,9 @@ Acceptance criteria:
 ### R-RPM-008 · Rotation: announce the next key, then promote it
 Priority: **P2** · Covers: PKG-RPM-013
 
-Not built (package RPM-1 the platform's rotation model, RPM-5 the format's use).
+Partly built: the platform's rotation model `announce` (2026-12-17, package RPM-1; unit test
+`TestR_RPM_008_AnnounceServesTheNextKeyAndSignsWithThePrimaryAlone` of [custody_test.go](../../../internal/repokeys/custody_test.go)); the
+format's use (RPM-5) is not built.
 
 dnf 4.20 and dnf5 refuse a `.asc` with two signatures [V-run], so an RPM repository cannot co-sign with its next key as Debian's
 does (Q-RPM-9). Its rotation model is **announce**:
@@ -1077,8 +1079,8 @@ Context: every client verified Ed25519 (algorithm 22) and RSA 3072 signatures of
 
 Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
 
-Context: Debian keeps its keys in `deb_signing_keys` with sealing, rotation, withholding, a journal and a re-seal walk
-([store_keys.go](../../../internal/formats/deb/store_keys.go), [keys.go](../../../internal/formatdata/deb/keys.go) [V]); its only
+Context: Debian kept its keys in `deb_signing_keys` with sealing, rotation, withholding, a journal and a re-seal walk
+(`formatdata/deb/keys.go` before R-REPO-080 [V]); its only
 Debian-specific parts are the repository lookup, the format check, the error code and the index's sequence it raises. RPM needs the same;
 Alpine needs it with RSA keys in its own public form; Terraform signs each version, not an index, and keeps its own table.
 
