@@ -64,7 +64,7 @@
       @if (hasPackageSwitch() && level(); as l) {
         <div class="package-switch" data-testid="upstream-package-switch">
           <span class="switch-line">
-            <quader-switch [checked]="l.delivered" [showWord]="false" [label]="packageSwitchLabel()" [busy]="actions.isBusy(name())" (checkedChange)="switchPackage($event)" />
+            <quader-switch [checked]="l.delivered" [label]="packageSwitchLabel()" [busy]="actions.isBusy(name())" (checkedChange)="switchPackage($event)" />
             @if (!inRow()) {
               @let lb = badge(l, !!p.request);
               <span [class]="lb.look" data-testid="upstream-package-badge"><span class="material-icons" aria-hidden="true">{{ lb.icon }}</span>{{ lb.text }}</span>
@@ -184,7 +184,7 @@
             @let vb = badge(v.delivery, !!v.request);
             <span class="state-line">
               @if (actions.manager()) {
-                <quader-switch [checked]="v.delivery.delivered" [showWord]="false" [label]="switchLabel(v)" [busy]="busyVersion(v)" (checkedChange)="switchVersion(v, $event)" />
+                <quader-switch [checked]="v.delivery.delivered" [label]="switchLabel(v)" [busy]="busyVersion(v)" (checkedChange)="switchVersion(v, $event)" />
               }
               <span [class]="vb.look"><span class="material-icons" aria-hidden="true">{{ vb.icon }}</span>{{ vb.text }}</span>
               @if (mayRequest(v)) {

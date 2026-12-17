@@ -2928,58 +2928,41 @@ test.describe('the legal bar keeps the imprint and the privacy notice on one lin
 // ---- The owner's column of switches (2026-12-03, Upstream registries, the column On) -----------------------------------------------
 
 test.describe('the switches of one column stand on one line (switch-apart)', () => {
+  /** The spinner of a line: a square of 16 px. */
+  const spinner = `<span class="spin" style="display:inline-block;inline-size:16px;block-size:16px;background:#888"></span>`;
   /**
-   * A column aligned to its end with a switch and its word in each row, as `quader-switch` builds it: the track of 40 by 24 px, then
-   * `after(word, row)`, the markup after it: a word of its own width, a word in a box as wide as the wider word, or the spinner of a
-   * switch that saves.
+   * A column aligned to its end with a switch in each row, as `quader-switch` builds it: the track of 40 by 24 px in its box, then
+   * `after(word, row)` after the track inside the box: nothing, as the switch is since Q-UI-2267, a word of its own width as the owner
+   * saw it on 2026-12-03, or a spinner after the track. The row `knob` saves with its spinner inside the track, the knob's place.
    */
-  const column = (words: readonly string[], after: (w: string, i: number) => string): string =>
+  const column = (words: readonly string[], after: (w: string, i: number) => string, knob = -1): string =>
     `<table class="data"><tbody>${words
       .map(
         (w, i) =>
           `<tr><th scope="row">Registry</th><td style="text-align:end;white-space:nowrap"><span style="display:inline-flex;gap:8px;vertical-align:top">` +
-          `<button type="button" role="switch" aria-checked="false" aria-label="Switch on" style="inline-size:40px;block-size:24px;padding:0;border:0"></button>` +
-          `${after(w, i)}</span></td></tr>`,
+          `<button type="button" role="switch" aria-checked="false" aria-label="Switch on" style="position:relative;inline-size:40px;block-size:24px;padding:0;border:0">` +
+          `${i === knob ? spinner.replace('display:inline-block', 'position:absolute;inset:4px;display:block') : ''}</button>${after(w, i)}</span></td></tr>`,
       )
       .join('')}</tbody></table>`;
-  const other = (w: string): string => (w === 'An' ? 'Aus' : 'An');
-  /** The spinner of a line: a square of 16 px. */
-  const spinner = `<span class="spin" style="display:inline-block;inline-size:16px;block-size:16px;background:#888"></span>`;
-  /** The shared switch's word: the shown word, the other one invisible, and while saving the spinner, in one grid cell at its start. */
-  const box = (w: string, busy = false): string =>
-    `<span class="word${busy ? ' busy' : ''}" data-other="${other(w)}"><span class="shown">${w}</span>${busy ? spinner : ''}</span>`;
-  const boxCss = (start: boolean): string =>
-    `.word { display: inline-grid; ${start ? 'justify-items: start; text-align: start;' : ''} } .word > *, .word::after { grid-area: 1 / 1; }
-     .word::after { content: attr(data-other); visibility: hidden; } .word.busy > .shown { visibility: hidden; } .word > .spin { align-self: center; }`;
-  const findings = async (page: Page, words: readonly string[], after: (w: string, i: number) => string, css = ''): Promise<LayoutFinding[]> =>
-    only(await check(page, column(words, after), css, false, 'de'), 'switch-apart');
+  const findings = async (page: Page, words: readonly string[], after: (w: string, i: number) => string, knob = -1): Promise<LayoutFinding[]> =>
+    only(await check(page, column(words, after, knob), '', false, 'de'), 'switch-apart');
 
-  test("R-UI-187 the owner's column is found: each switch before a word of its own width, then words at their box's end", async ({ page }) => {
+  test("R-UI-187 the owner's column is found: each switch before a word of its own width", async ({ page }) => {
     const own = await findings(page, ['An', 'Aus', 'An'], (w) => `<span>${w}</span>`);
-    expect(own.map((f) => f.detail), describe(own)).toEqual([expect.stringContaining('the switches start')]);
-    // One width each, but the cell's alignment set each word at its box's end: the tracks agree, the words do not.
-    const end = await findings(page, ['An', 'Aus', 'An'], (w) => box(w), boxCss(false));
-    expect(end.map((f) => f.detail), describe(end)).toEqual([expect.stringMatching(/the words after them start \d+ px apart/)]);
-    expect(end[0]!.detail).not.toContain('the switches start');
+    expect(own.map((f) => f.detail), describe(own)).toEqual([expect.stringMatching(/the switches start \d+ px apart, the switches' boxes differ/)]);
   });
 
-  test('R-UI-187 R-UI-217 one width and the words at their start pass, a switch that saves included; the spinner before the box is found', async ({
+  test('R-UI-187 R-UI-217 switches without a word pass, one saving with the spinner in its knob included; a spinner after the track is found', async ({
     page,
   }) => {
-    const together = await findings(page, ['An', 'Aus', 'An'], (w) => box(w), boxCss(true));
-    expect(together, describe(together)).toEqual([]);
-    // The second row saves: its spinner stands in the word's box, which keeps its width.
-    const saving = await findings(page, ['An', 'Aus', 'An'], (w, i) => box(w, i === 1), boxCss(true));
+    const bare = await findings(page, ['An', 'Aus', 'An'], () => '');
+    expect(bare, describe(bare)).toEqual([]);
+    const saving = await findings(page, ['An', 'Aus', 'An'], () => '', 1);
     expect(saving, describe(saving)).toEqual([]);
-    // The spinner before the box and the word gone, as the switch built it before (2026-12-03): the row is narrower and its track moves.
-    const before = await findings(
-      page,
-      ['An', 'Aus', 'An'],
-      (w, i) => (i === 1 ? `${spinner}<span class="word" data-other="${other(w)}" style="display:none"></span>` : box(w)),
-      boxCss(true),
-    );
-    expect(before.map((f) => f.detail), describe(before)).toEqual([
-      expect.stringMatching(/the switches start \d+ px apart.*switches with their words differ in width by \d+ px/),
+    // The spinner after the track, in the flow: the saving row's box is wider and its track moves in the column aligned to its end.
+    const after = await findings(page, ['An', 'Aus', 'An'], (_, i) => (i === 1 ? spinner : ''));
+    expect(after.map((f) => f.detail), describe(after)).toEqual([
+      expect.stringMatching(/the switches start \d+ px apart, the switches' boxes differ in width by \d+ px/),
     ]);
   });
 });

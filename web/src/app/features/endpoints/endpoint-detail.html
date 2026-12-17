@@ -122,13 +122,6 @@
                     [attr.aria-label]="toggleLabel(rule.name)"
                     (change)="toggle(rule, $any($event.target))"
                   />
-                  <span>
-                    @if (rule.enabled) {
-                      <ng-container i18n="@@ep.state.enabled">enabled</ng-container>
-                    } @else {
-                      <ng-container i18n="@@ep.state.disabled">disabled</ng-container>
-                    }
-                  </span>
                 </label>
               </td>
               <td class="actions">

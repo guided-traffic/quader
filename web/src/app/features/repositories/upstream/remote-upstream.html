@@ -311,7 +311,7 @@
                 @let lb = badge(level, !!h.request);
                 <span class="state-line">
                   @if (!isOpen(h)) {
-                    <quader-switch [checked]="level.delivered" [showWord]="false" [label]="switchLabel(h)" [busy]="actions.isBusy(h.name)" (checkedChange)="switchPackage(h, $event)" />
+                    <quader-switch [checked]="level.delivered" [label]="switchLabel(h)" [busy]="actions.isBusy(h.name)" (checkedChange)="switchPackage(h, $event)" />
                   }
                   <span [class]="lb.look"><span class="material-icons" aria-hidden="true">{{ lb.icon }}</span>{{ lb.text }}</span>
                 </span>

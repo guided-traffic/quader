@@ -19574,10 +19574,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1102 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1103 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1102 questions</summary>
+<summary>Q-UI: 1103 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20683,6 +20683,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2243](spec/api-and-ui.md#q-ui-2243--a-versions-file-is-told-apart-by-its-path-and-its-address) | A version's file is told apart by its path and its address | Decided by the development agent on 2026-12-16 | (a) The path and the address (`f.path + ' ' + f.contentUrl`) | — |
 | [Q-UI-2244](spec/api-and-ui.md#q-ui-2244--a-connection-tests-stages-arrive-as-they-are-decided-in-an-event-stream) | A connection test's stages arrive as they are decided, in an event stream | Decided by the development agent on 2026-12-17 | (a) An event stream (`text/event-stream`, `x-quader-duration: stream`): `start` with the planned stages, a `stage` for each stage as it is decided, `done` with the whole result, a comment every 15 s while a stage runs | — |
 | [Q-UI-2245](spec/api-and-ui.md#q-ui-2245--a-stages-reason-is-a-code-the-ui-words-the-servers-sentence-is-folded) | A stage's reason is a code the UI words; the server's sentence is folded | Decided by the development agent on 2026-12-17 | (a) A stage carries `reason` (a code such as `certificate_unknown_authority`) and `detail` (the error's text); the UI words the code in the reader's language and folds the text under Technical details with the exchange, marked English; a fact is a name and a value, the name worded by the UI, a value that is data shown as code | — |
+| [Q-UI-2267](spec/api-and-ui.md#q-ui-2267--a-switch-shows-its-state-without-a-word-beside-it) | A switch shows its state without a word beside it | Decided by the owner on 2026-12-17 | (a), and no option for the word: pre-alpha keeps no second look. | — |
 
 </details>
 

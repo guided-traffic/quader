@@ -111,7 +111,7 @@ export class EndpointDetail {
     { id: 'patterns', label: $localize`:@@ep.rule.col.patterns:Packages and paths`, width: '8rem' },
     { id: 'versions', label: $localize`:@@ep.rule.col.versions:Versions`, width: '6rem', narrow: true },
     { id: 'prereleases', label: $localize`:@@ep.rule.col.prereleases:Pre-releases`, width: '6rem', narrow: true },
-    { id: 'enabled', label: $localize`:@@ep.rule.col.enabled:Enabled`, width: '6.5rem', stackLabel: false },
+    { id: 'enabled', label: $localize`:@@ep.rule.col.enabled:Enabled`, width: '6.5rem' },
     { id: 'actions', label: $localize`:@@repo.col.actions:Actions`, hideLabel: true, width: '4.5rem' },
   ];
   protected readonly notServed = $localize`:@@ep.address.not-served:This endpoint does not serve this address.`;

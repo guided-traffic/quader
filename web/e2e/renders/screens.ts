@@ -3619,8 +3619,8 @@ async function* upstreamStatusWalk(page: Page): AsyncGenerator<string> {
 }
 
 /**
- * A registry's switch while its answer is open (R-UI-217, the owner of 2026-12-03): the spinner stands in the word's box after the
- * delay of every load, and nothing in its row or its column moves (the layout check switch-apart). The request is held as a load the
+ * A registry's switch while its answer is open (R-UI-217, Q-UI-2267): the spinner stands in the switch's knob after the delay of every
+ * load, and nothing in its row or its column moves (the layout check switch-apart). The request is held as a load the
  * pictures do not wait for (`holdCalls`), then answered with the registry as it was, so the server changes nothing. The switch is found
  * by its place: the first one that is off.
  */
@@ -3630,10 +3630,10 @@ async function* upstreamSwitchBusy(page: Page): AsyncGenerator<string> {
   );
   const off = page.locator('main td.state-cell [role="switch"][aria-checked="false"]').first();
   await off.click();
-  await expect(page.locator('main td.state-cell quader-switch .word.busy quader-spinner')).toBeVisible();
+  await expect(page.locator('main td.state-cell quader-switch .knob quader-spinner')).toBeVisible();
   yield 'busy';
   await release();
-  await expect(page.locator('main td.state-cell quader-switch .word.busy')).toHaveCount(0);
+  await expect(page.locator('main td.state-cell quader-switch quader-spinner')).toHaveCount(0);
 }
 
 /**

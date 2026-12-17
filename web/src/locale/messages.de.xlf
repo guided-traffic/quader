@@ -9558,7 +9558,6 @@
         <note category="location">src/app/features/upstream/upstream-words.ts:222</note>
         <note category="location">src/app/shared/conflict-dialog.ts:109</note>
         <note category="location">src/app/shared/signatures/anchor-table.ts:170</note>
-        <note category="location">src/app/shared/ui/switch.ts:26</note>
       </notes>
       <segment>
         <source>On</source>
@@ -9576,7 +9575,6 @@
         <note category="location">src/app/features/upstream/upstream-words.ts:222</note>
         <note category="location">src/app/shared/conflict-dialog.ts:109</note>
         <note category="location">src/app/shared/signatures/anchor-table.ts:171</note>
-        <note category="location">src/app/shared/ui/switch.ts:27</note>
       </notes>
       <segment>
         <source>Off</source>
@@ -22924,27 +22922,9 @@
         <target>Nein</target>
       </segment>
     </unit>
-    <unit id="ep.state.enabled">
-      <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.html:127,128</note>
-      </notes>
-      <segment>
-        <source>enabled</source>
-        <target>aktiv</target>
-      </segment>
-    </unit>
-    <unit id="ep.state.disabled">
-      <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.html:129,130</note>
-      </notes>
-      <segment>
-        <source>disabled</source>
-        <target>inaktiv</target>
-      </segment>
-    </unit>
     <unit id="repo.action.edit">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.html:155,156</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.html:148,149</note>
       </notes>
       <segment>
         <source>Edit</source>
@@ -22953,7 +22933,7 @@
     </unit>
     <unit id="repo.action.copy-address">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.html:159,161</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.html:152,154</note>
       </notes>
       <segment>
         <source>Copy client address</source>
@@ -22962,7 +22942,7 @@
     </unit>
     <unit id="repo.action.delete">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.html:165,166</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.html:158,159</note>
         <note category="location">src/app/features/repositories/repository-list.html:264,265</note>
       </notes>
       <segment>
@@ -22972,7 +22952,7 @@
     </unit>
     <unit id="ep.rules.loading">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.html:176,178</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.html:169,171</note>
       </notes>
       <segment>
         <source>Loading the rules.</source>

@@ -17,33 +17,32 @@ class Host {
 }
 
 describe('The switch', () => {
-  it('R-UI-187 is a button with the role switch, its name and aria-checked, and the word On or Off after it hidden from assistive technology', async () => {
+  it('R-UI-187 is a button with the role switch, its name and aria-checked, and no word beside it', async () => {
     const { fixture, root } = await renderScreen(Host);
     const sw = root.querySelector<HTMLButtonElement>('button[role="switch"]')!;
     expect(sw.getAttribute('aria-label')).toBe('Switch on Docker Hub');
     expect(sw.getAttribute('aria-checked')).toBe('false');
-    expect(text(root.querySelector('.word')!)).toBe('Off');
-    expect(root.querySelector('.word')!.getAttribute('aria-hidden')).toBe('true');
+    // The track says the state (Q-UI-2267): the host holds the button alone, and nothing in it reads On or Off.
+    expect(root.querySelector('quader-switch')!.children).toHaveLength(1);
+    expect(text(root.querySelector('quader-switch')!)).not.toMatch(/\b(On|Off)\b/);
     fixture.componentInstance.on.set(true);
     await settle(fixture);
     expect(sw.getAttribute('aria-checked')).toBe('true');
-    expect(text(root.querySelector('.word')!)).toBe('On');
+    expect(root.querySelector('quader-switch')!.children).toHaveLength(1);
     await expectAccessible(root);
   });
 
-  it('R-UI-187 R-UI-217 the word keeps the room of both words, and while saving the spinner stands in that box, the word kept hidden', async () => {
+  it('R-UI-187 R-UI-217 while saving, the spinner stands in the knob, inside the track, and nothing follows the track', async () => {
     const { fixture, root } = await renderScreen(Host);
-    const word = root.querySelector('.word')!;
-    // The other word lays out the box's width, out of the text (the layout check switch-apart measures the column).
-    expect(word.getAttribute('data-other')).toBe('On');
-    expect(text(word)).toBe('Off');
     fixture.componentInstance.busy.set(true);
     await settle(fixture);
-    // The spinner inside the word's box, not before it; the shown word stays in place, hidden by the style, so the box keeps its width.
-    expect(word.querySelector(':scope > quader-spinner.switch-busy')).toBeTruthy();
-    expect(root.querySelector('quader-switch > quader-spinner')).toBeNull();
-    expect(word.querySelector(':scope > .shown')).toBeTruthy();
-    expect(word.classList).toContain('busy');
+    const sw = root.querySelector<HTMLButtonElement>('button[role="switch"]')!;
+    expect(sw.getAttribute('aria-busy')).toBe('true');
+    expect(sw.querySelector('.knob > quader-spinner.switch-busy')).toBeTruthy();
+    expect(root.querySelector('quader-switch')!.children).toHaveLength(1);
+    fixture.componentInstance.busy.set(false);
+    await settle(fixture);
+    expect(sw.querySelector('quader-spinner')).toBeNull();
   });
 
   it('R-UI-187 a click asks for the other state and leaves the state to the screen; busy and disabled ask nothing', async () => {

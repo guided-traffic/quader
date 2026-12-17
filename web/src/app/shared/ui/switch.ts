@@ -1,31 +1,27 @@
-import { Component, computed, input, output } from '@angular/core';
+import { Component, input, output } from '@angular/core';
 import { Spinner } from './spinner';
 import { Unavailable } from './unavailable';
 
 /**
  * A switch (Q-UI-830, the style guide's Forms): something that is on or off and changes at once, without a save, such as a
  * well-known repository of **Upstream registries**. A native `<button role="switch">` with `aria-checked`, so Space and Enter
- * toggle it and a screen reader says its name and "on" or "off"; the name is `label` ("Switch on Docker Hub"), the visible word
- * after it (**On**, **Off**) repeats the state and is hidden from assistive technology. A checkbox stays the control of a
- * choice that a form saves.
+ * toggle it and a screen reader says its name and "on" or "off"; the name is `label` ("Switch on Docker Hub"). No word beside it:
+ * the track shows the state, and a word **On** or **Off** only repeated it (the owner, 2026-12-17, Q-UI-2267). A checkbox stays the
+ * control of a choice that a form saves.
  *
  * The control does not change itself: a click asks for the other state (`checkedChange`) and the screen sets `checked` from the
- * server's answer. `busy` holds it while that answer is open (`aria-busy`, no second click) and shows the spinner in place of the word
- * after the delay of every load (R-UI-217); `disabled` where it cannot change. `unavailable` is the reason a switch the Helm
- * configuration fixes cannot change (R-UI-270, Q-UI-1636): the switch stays in its place, greyed out, and says the reason as its
- * tooltip on hover, focus and tap (`quaderUnavailable` on its button); an empty reason leaves it as it is.
+ * server's answer. `busy` holds it while that answer is open (`aria-busy`, no second click) and, after the delay of every load
+ * (R-UI-217), shows the spinner in the knob: the knob turns into a square that holds it, where it stands, so the switch takes no
+ * room beyond its track and nothing beside it moves or is covered (Q-UI-2267). `disabled` where it cannot change. `unavailable` is
+ * the reason a switch the Helm configuration fixes cannot change (R-UI-270, Q-UI-1636): the switch stays in its place, greyed out,
+ * and says the reason as its tooltip on hover, focus and tap (`quaderUnavailable` on its button); an empty reason leaves it as it is.
  * The look follows the reference's toggle: a track of 40 by 24 px, the accent's fill when on and the control's border colour
  * when off (never green, which is a positive status), a knob of 16 px with a check or a cross in the track's colour, the focus
- * ring of every control. It stands on the middle of its text's line (R-UI-175). The word takes the room of the wider of **On** and
- * **Off** in the build's language, so a switch with its word is one width whatever its state, and the switches of a column stand
- * on one line, a column aligned to its end included (the owner, 2026-12-03: "Die Toogels unterschiedlich eingerückt, je nachdem wie
- * breit das Wort "An" oder "Aus" ist?"; the layout check `switch-apart`).
+ * ring of every control. It stands on the middle of its text's line (R-UI-175), as wide as its track whatever its state, so the
+ * switches of a column stand on one line (the layout check `switch-apart`).
  *
  *   <quader-switch [checked]="on" [label]="'Switch on Docker Hub'" (checkedChange)="toggle($event)" />
  */
-const onWord = (): string => $localize`:@@switch.on:On`;
-const offWord = (): string => $localize`:@@switch.off:Off`;
-
 @Component({
   selector: 'quader-switch',
   template: `
@@ -41,23 +37,13 @@ const offWord = (): string => $localize`:@@switch.off:Off`;
       [quaderUnavailable]="unavailable()"
       (click)="toggle()"
     >
-      <span class="knob" aria-hidden="true"><span class="material-icons">{{ checked() ? 'check' : 'close' }}</span></span>
-    </button>
-    @if (showWord()) {
-      <!-- As wide as the wider of the two words, the other one laid invisibly in the same place (::after): the track of every switch
-           with its word stands on one line in a column, whichever word it shows, and the word starts at the same gap after it (the
-           owner, 2026-12-03). While the answer is open the spinner takes the word's place inside the same box, so nothing in the row
-           moves when saving starts or ends (R-UI-217, Q-UI-1235). -->
-      <span class="word" aria-hidden="true" [class.busy]="busy()" [attr.data-other]="otherWord()"
-        ><span class="shown">{{ word() }}</span>
+      <span class="knob" aria-hidden="true"
+        ><span class="material-icons">{{ checked() ? 'check' : 'close' }}</span>
         @if (busy()) {
-          <quader-spinner class="switch-busy" />
+          <quader-spinner size="button" class="switch-busy" />
         }
       </span>
-    } @else if (busy()) {
-      <!-- No word: the spinner after the track, out of the flow. -->
-      <quader-spinner class="switch-busy alone" />
-    }
+    </button>
   `,
   imports: [Spinner, Unavailable],
   host: { class: 'quader-switch' },
@@ -65,10 +51,7 @@ const offWord = (): string => $localize`:@@switch.off:Off`;
     :host {
       position: relative;
       display: inline-flex;
-      align-items: flex-start;
-      gap: var(--quader-space-2);
       vertical-align: top;
-      white-space: nowrap;
     }
     .switch {
       --quader-line: inherit;
@@ -134,42 +117,29 @@ const offWord = (): string => $localize`:@@switch.off:Off`;
     .knob .material-icons {
       font-size: 0.75rem;
     }
-    /* The spinner and the word swap after the delay of every load (Q-UI-1230); an answer within it changes nothing. */
+    /* While the answer is open, after the delay of every load (Q-UI-1230): the knob becomes a square of the spinner's size, its icon
+       hidden, and the spinner stands in it on the knob's colour, the page's own, so its stones read as everywhere else. An answer within
+       the delay changes nothing. */
+    .switch[aria-busy='true'] .knob {
+      animation: switch-knob-busy 0s linear 300ms both;
+    }
+    .switch[aria-busy='true'] .knob .material-icons {
+      animation: switch-icon-out 0s linear 300ms both;
+    }
     .switch-busy {
+      position: absolute;
+      inset: 0;
       animation: quader-busy-in 0s linear 300ms both;
     }
-    .switch-busy.alone {
-      position: absolute;
-      inset-inline-start: calc(100% + var(--quader-space-2));
+    @keyframes switch-knob-busy {
+      to {
+        border-radius: var(--quader-radius-s);
+      }
     }
-    /* Hidden, not removed: the shown word keeps its room, so the box keeps the wider word's width while the spinner stands in it. */
-    .word.busy > .shown {
-      animation: switch-word-out 0s linear 300ms both;
-    }
-    @keyframes switch-word-out {
+    @keyframes switch-icon-out {
       to {
         visibility: hidden;
       }
-    }
-    /* The word's place is the wider word's: the shown word, the other one, invisible and out of the text, and the spinner while busy
-       in one cell; each at the cell's start whatever the column's alignment (a cell aligned to its end set the word at the box's end,
-       and the gap after the track differed by row). */
-    .word {
-      display: inline-grid;
-      justify-items: start;
-      text-align: start;
-    }
-    .word > .shown,
-    .word > .switch-busy,
-    .word::after {
-      grid-area: 1 / 1;
-    }
-    .word > .switch-busy {
-      align-self: center;
-    }
-    .word::after {
-      content: attr(data-other);
-      visibility: hidden;
     }
   `,
 })
@@ -184,14 +154,8 @@ export class Switch {
   readonly unavailable = input('');
   /** The id of a note that describes the switch. */
   readonly describedBy = input<string | null>(null);
-  /** The word **On** or **Off** after the switch; false where the place says the state otherwise. */
-  readonly showWord = input(true);
   /** The state the person asked for; the screen sets `checked` once the server agreed. */
   readonly checkedChange = output<boolean>();
-
-  protected readonly word = computed(() => (this.checked() ? onWord() : offWord()));
-  /** The word the switch does not show, which keeps its place as wide as the wider of the two. */
-  protected readonly otherWord = computed(() => (this.checked() ? offWord() : onWord()));
 
   protected toggle(): void {
     if (this.disabled() || this.busy() || this.unavailable() !== '') return;

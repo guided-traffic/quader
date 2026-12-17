@@ -121,7 +121,7 @@ describe('The spinner', () => {
     // An act that no busy button started spins none.
     host.busy.set(true);
     await settle();
-    expect(root.querySelectorAll('button quader-spinner')).toHaveLength(0);
+    expect(root.querySelectorAll('button.btn quader-spinner')).toHaveLength(0);
   });
 
   it('R-UI-217 a busy button without a flag spins while the write its press started is open, and a second press starts nothing', async () => {
@@ -160,13 +160,12 @@ describe('The spinner', () => {
     http.verify();
   });
 
-  it('R-UI-217 a switch whose answer is open shows the spinner in place of its word', async () => {
+  it('R-UI-217 a switch whose answer is open shows the spinner in its knob', async () => {
     const { root, host, settle } = await render();
     expect(root.querySelector('quader-switch quader-spinner')).toBeNull();
     host.busy.set(true);
     await settle();
     expect(root.querySelector('quader-switch button')?.getAttribute('aria-busy')).toBe('true');
-    expect(root.querySelector('quader-switch quader-spinner')).toBeTruthy();
-    expect(root.querySelector('quader-switch .word')?.classList).toContain('busy');
+    expect(root.querySelector('quader-switch .knob > quader-spinner')).toBeTruthy();
   });
 });

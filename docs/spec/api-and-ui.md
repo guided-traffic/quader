@@ -10978,11 +10978,11 @@ action that switches all on and one that sets the visibility of all
   one line and as wide as its values (the owner, 2026-12-03: "Dann lieber die Spalten alle außer Registry rechts ausgerichtet und
   Registry bekommt den Rest-Platz."). Columns:
   1. **Registry**: the display name (the link to R-UI-188) and, muted under it, `upstream/<key>` as a name.
-  2. **On**: a switch (`role="switch"`, `aria-checked`, the shared `<quader-switch>`, its accessible name "Switch on Docker Hub") with
-     the word **On** or **Off** after it and nothing else: the switch says the state, and no badge beside it changes the column's
-     width (the owner, 2026-12-03: "das das Repo ausgeschaltet ist, sieht man ja auch davor beim Toggel"). The switch with its word is
-     one width whatever its word, so every track of the column stands on one line at its end (the owner, 2026-12-03: "Die Toogels
-     unterschiedlich eingerückt, je nachdem wie breit das Wort "An" oder "Aus" ist?"). A retired row has no switch and the words
+  2. **On**: a switch (`role="switch"`, `aria-checked`, the shared `<quader-switch>`, its accessible name "Switch on Docker Hub") and
+     nothing else: the switch says the state, and no badge or word beside it changes the column's width (the owner, 2026-12-03: "das
+     das Repo ausgeschaltet ist, sieht man ja auch davor beim Toggel";
+     [Q-UI-2267](#q-ui-2267--a-switch-shows-its-state-without-a-word-beside-it)), so every track of the column stands on one line at
+     its end. A retired row has no switch and the words
      **No longer offered** in its place. Read-only callers see the word only. A switch on (and **Switch all on**) that
      the server refuses with `shadowing_unconfirmed` opens the dialog of the repository screens with every name, in the words of a
      switch on: "Switch on npm public registry beside local packages?", "After switching on, npm public registry answers for these
@@ -11031,7 +11031,7 @@ action that switches all on and one that sets the visibility of all
   ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-075) stands below it the same way, with the display name "ClamAV
   definitions" and "In use by the malware scan" ([Q-UI-883](#q-ui-883--a-system-repository-names-the-work-it-serves-and-a-local-one-has-no-address-and-no-account)),
   and it is the one row of the table with a switch: **ClamAV definition updates**, the shared `<quader-switch>` with its accessible name
-  "ClamAV definition updates" and **On** or **Off** after it, and, while on, the level as text; read-only callers see the word only
+  "ClamAV definition updates", and, while on, the level as text; read-only callers see the word only
   ([Q-UI-903](#q-ui-903--clamav-definition-updates-is-a-switch-in-the-row-and-a-section-of-the-registrys-page)). Switching it on opens a
   dialog: "Offer the ClamAV definitions to your ClamAV installations? They update from https://quader.example.com/api/clamav/upstream/clamav.
   Public: anyone who reaches this address can download them, without a credential." with **Switch on** (the request asks for a recent
@@ -12097,7 +12097,7 @@ sign in at UI development users." (the provider's display name; "You are being r
   person's act (a search, a filter, a level, a page, **Load more** where its rows arrive); a field whose choices load (the spinner inside
   the select or the field, its one option or its placeholder saying what loads); a search's suggestions ("Searching…"); an act that waits
   for the server (its button, [Q-UI-1235](#q-ui-1235--a-busy-button-spins-where-the-person-pressed-by-its-flag-or-by-the-writes-its-press-started));
-  a switch whose answer is open (in place of its word); the first paint before the app starts and until its first screen stands
+  a switch whose answer is open (in its knob); the first paint before the app starts and until its first screen stands
   ([Q-UI-1236](#q-ui-1236--the-first-paint-holds-the-spinner-until-the-first-screen-stands)); the sign-in's redirect to the provider; the
   sign-out.
 - **The exception: a popover whose size must not jump shows skeleton bars** (the owner, 2026-12-02, at an image's **Pull** panel: "Beim
@@ -12136,7 +12136,7 @@ Acceptance criteria (Vitest, milliseconds each): [spinner.spec.ts](../../web/src
 both languages; the spinner is decoration, the sentence the one status, the delay and reduced motion the stylesheet's; a busy button with
 a flag keeps its label and spins only where it was pressed; one without a flag spins while the write its press started is open, refuses a
 second press, and spins for no read of a live view and no write that something else started; a switch whose answer is open shows the
-spinner in place of its word. [data-table.spec.ts](../../web/src/app/shared/ui/data-table.spec.ts): a list that loads a new question
+spinner in its knob. [data-table.spec.ts](../../web/src/app/shared/ui/data-table.spec.ts): a list that loads a new question
 shows its load and never its empty sentence, and **Load more** spins where its rows arrive.
 [login.spec.ts](../../web/src/app/features/login/login.spec.ts): the redirect is the whole screen, the page's spinner and the provider's
 name; the render walk `login-loads` ([login-loads.ts](../../web/e2e/renders/login-loads.ts)) pictures it and the options' load.
@@ -27857,7 +27857,8 @@ all ([CLAUDE.md](../../CLAUDE.md), simple by default, details on demand).
 | (c) A table without groups, the format a column | Sortable | One table construction | Docker Hub and Debian side by side; the format repeats in every row |
 
 **Choice:** (a). The switch is the shared `<quader-switch>` (`role="switch"`, the 24 px target of R-UI-044, the accent colour when on,
-never green, which is for positive status only), written once in `web/src/app/shared/ui/`.
+never green, which is for positive status only), written once in `web/src/app/shared/ui/`; no word beside it
+([Q-UI-2267](#q-ui-2267--a-switch-shows-its-state-without-a-word-beside-it)).
 
 **Rationale:** the plain path of this page is "switch on what we use"; the level beside it is the one decision the owner wants made
 with it. The development agent would revisit the switch if the style guide's checkbox is enough for the owner.
@@ -33267,8 +33268,8 @@ busy button keeps its label and gets the spinner in front, disabled while it wor
 | (c) The spinner in the page's status line, not in the button | — | — | Not where the person looks |
 
 **Choice:** (a). A button with a sentence of its own act (**Test connection** with "Testing the connection.") spins in both places: where
-the person pressed and where the answer comes. A switch whose answer is open shows the spinner in place of its word **On** or **Off**
-(after the track where it shows no word), so it reads as busy as a button does. **Applied in the spec:** R-UI-217. Code:
+the person pressed and where the answer comes. A switch whose answer is open shows the spinner in its knob
+([Q-UI-2267](#q-ui-2267--a-switch-shows-its-state-without-a-word-beside-it)), so it reads as busy as a button does. **Applied in the spec:** R-UI-217. Code:
 [busy.ts](../../web/src/app/shared/ui/busy.ts), [switch.ts](../../web/src/app/shared/ui/switch.ts),
 [app.config.ts](../../web/src/app/app.config.ts).
 
@@ -42446,6 +42447,34 @@ and [endpointcheck.go](../../internal/agent/endpointcheck.go). Test: `connection
 | (c) Only the error's text | Nothing to word | "x509: certificate signed by unknown authority" as the first line a person reads |
 
 **Choice:** (a). **Applied in the spec:** R-UI-288, R-UI-214.
+
+### Q-UI-2267 · A switch shows its state without a word beside it
+
+Status: **Decided by the owner on 2026-12-17**, at a picture of **Upstream registries**: "In dieser Darstellung steht neben dem Toggle
+(welches schon eindeutig als on oder off zu identifizieren ist redundant ein "on" oder "off"". Where the spinner of a switch that saves
+stands was decided by the development agent the same day (package UI-1) and stands until the owner objects. Built:
+[switch.ts](../../web/src/app/shared/ui/switch.ts); the exposure rules of an endpoint lose their word **enabled** or **disabled** beside
+their check box ([endpoint-detail.html](../../web/src/app/features/endpoints/endpoint-detail.html)). Tests: the `R-UI-187` tests of
+[switch.spec.ts](../../web/src/app/shared/ui/switch.spec.ts), `R-UI-217 a switch whose answer is open shows the spinner in its knob` of
+[spinner.spec.ts](../../web/src/app/shared/ui/spinner.spec.ts), the layout check `switch-apart`
+([layout-checks.spec.ts](../../web/e2e/renders/layout-checks.spec.ts)); render `upstream-registries` (the state `busy`).
+
+Context: the track shows the state (the accent's fill and a check against the border colour and a cross) and `aria-checked` gives it to
+assistive technology; the word **On** or **Off** after it repeated it on every switch, and the spinner of a switch that saves took the
+word's place. Without the word the spinner needs a place of its own that moves nothing and covers nothing: a note follows some switches on
+their line (a Bastion's **Last built**, a registry's status, a package's badge).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The spinner in the knob: after the delay of every load the knob turns into a square of 16 px that holds it, where the knob stands (chosen) | The switch is as wide as its track in every state; nothing beside it moves or is covered; the knob's colour is the page's, so the stones read as everywhere; the knob's side still says the state | A square knob for the time of a save |
+| (b) The spinner after the track, out of the flow | No change of the knob | It covers the note that follows the switch on its line |
+| (c) A place of 16 px kept after every track | Never covers | An empty gap after every switch; in a column aligned to its end the track stands off the column's edge |
+
+**Choice:** (a), and no option for the word: pre-alpha keeps no second look. **Rationale:** the owner's; the knob is the one place inside
+the switch's own box. A reader without the right to change still reads the word in the switch's place (Q-UI-960). **Cost:** none for
+the tests: two unit tests rewritten, the layout check's fixtures fewer.
+
+**Applied in the spec:** R-UI-187, R-UI-217, Q-UI-830, Q-UI-1235; [ui-style-guide.md](../developer/ui-style-guide.md#forms).
 
 ## What this does not cover
 

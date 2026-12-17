@@ -349,10 +349,10 @@ The button has `aria-expanded` and `aria-controls`. A closed region is `visibili
   | Part | How |
   |---|---|
   | Element | A native `<button role="switch">` with `aria-checked`: Space and Enter toggle it, a screen reader says its name and "on" or "off" |
-  | Name | `label`, what it switches: "Switch on Docker Hub"; the visible word after it, **On** or **Off**, repeats the state and is `aria-hidden` (`showWord` false where the place says the state otherwise) |
-  | Width | One for every state: the word takes the room of the wider of **On** and **Off** in the build's language (the other word laid invisibly in its place) and starts at the box's start, so the tracks and the words of a column stand on one line, a column aligned to its end included; while saving, the spinner stands at the start of the same box and the word is hidden, not removed, so nothing moves (the owner, 2026-12-03; the layout check `switch-apart`) |
+  | Name | `label`, what it switches: "Switch on Docker Hub"; no word **On** or **Off** beside it, the track shows the state ([Q-UI-2267](../spec/api-and-ui.md#q-ui-2267--a-switch-shows-its-state-without-a-word-beside-it)) |
+  | Width | The track's, in every state, so the switches of a column stand on one line (the layout check `switch-apart`) |
   | Track | 40 by 24 px (the target of R-UI-044), round; `--quader-accent-fill` when on, `--quader-control-border` when off, their hover tokens under the pointer; never green, which is a positive status |
-  | Knob | 16 px, `--quader-on-accent`, 4 px from the track's edge, with `check` or `close` of the icon font at 12 px in the track's colour; it slides over the motion duration (none under reduced motion) |
+  | Knob | 16 px, `--quader-on-accent`, 4 px from the track's edge, with `check` or `close` of the icon font at 12 px in the track's colour; it slides over the motion duration (none under reduced motion). While `busy`, after the delay of every load, it turns square and holds the spinner in place of its icon |
   | Focus | The focus ring of every control, 2 px off the track |
   | Line | Centred on its text's line by the line rule (`--quader-line`), so it makes a row's line no taller (R-UI-175) |
   | State | The screen sets `checked` from the server's answer; a click only asks (`checkedChange`). `busy` holds it (`aria-busy`) while the answer is open; `disabled` where it cannot change. A reader without the right to change sees no switch: in a table's cell under its column **State** the word alone; elsewhere the sentence of the settings pages, "**&lt;the switch's name&gt;** is on." ([Q-UI-960](../spec/api-and-ui.md#q-ui-960--who-may-only-read-a-cards-switch-reads-it-as-the-settings-pages-say-a-switch-to-an-auditor)) |
@@ -404,7 +404,7 @@ in [web-ui.md](web-ui.md#loads-and-the-spinner-r-ui-217).
 | A list | the data table's `loadingText` ("Loading the members."): shown in the table's place whenever it loads and holds no row; **Load more** spins where the rows arrive |
 | A select or a field whose choices load | the field held, its one option or placeholder saying what loads, the spinner inside its box |
 | A button whose act waits for the server | `[quaderBusy]="flag()"` beside `[disabled]="flag()"`, or the bare `quaderBusy` for an act without a flag: the label stays, the spinner stands before it or in place of its icon |
-| A switch whose answer is open | `[busy]`: the spinner in place of **On** or **Off** |
+| A switch whose answer is open | `[busy]`: the spinner in its knob |
 
 - **The sentence says what loads.** "Loading." only where nothing more is known; a list's sentence names the list ("Loading the
   tokens."), a search names the text ("Searching the upstream for “common”.").
