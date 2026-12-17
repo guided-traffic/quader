@@ -591,7 +591,11 @@ type RemoteDocument struct {
 	MediaType string
 	// Bytes reads the document, bounded by MaxDocumentBytes and
 	// proxy.max_metadata_bytes.
-	Bytes                             func(ctx context.Context) ([]byte, error)
+	Bytes func(ctx context.Context) ([]byte, error)
+	// Open reads the same document as a stream, bounded only by proxy.max_metadata_bytes, which its fill held it to: a document a
+	// format serves or reads on the fly without holding it, such as a remote Conda channel's classic index (formats/conda.md
+	// R-CONDA-013). A lost object is the 503 content_unavailable of Bytes, before the first byte.
+	Open                              func(ctx context.Context) (io.ReadCloser, error)
 	FetchedAt, ValidatedAt, ExpiresAt time.Time
 	// GoneAt is when the upstream deleted the document (it answered 404 or 410 for it); zero when it did not. The stored copy is
 	// served all the same (R-REPO-029, Q-REPO-494).

@@ -3408,8 +3408,9 @@ sequenceDiagram
   populate check, an upstream failure) is answered `503 content_unavailable` with `Retry-After`, never the `404` of an uncached
   item and never `500`; a document the upstream answers 404 or 410 is marked gone as on any refresh (R-REPO-029), and its
   lost object stays the 503. A document
-  whose object turns out to be lost when its bytes are read is filled again once and served when the upstream's copy has the
-  digest the request read, else answered `503` with `Retry-After: 1`. Through a virtual repository a remote member's lost
+  whose object turns out to be lost when its bytes are read, or when it is opened as a stream (Q-REPO-649), is filled again once and
+  served when the upstream's copy has the digest the request read, else answered `503` with `Retry-After: 1`; a stream that breaks
+  after its first byte is not filled again. Through a virtual repository a remote member's lost
   cached copy is a miss of the cache tier and a transient failure of the member (R-REPO-019 step 7): the member's fetch tier
   fills it again for a caller who may populate it, and a caller who may not gets the `503`, never the `404` (Q-REPO-205); a
   local member's loss is that member's answer. A merged document keeps listing a version whose cached artifact is lost
@@ -3423,7 +3424,8 @@ sequenceDiagram
   read from `remote_cache_entries`; the key is the content address, so this cache can never make
   one replica answer differently from another (INV-18, R-REPO-049). It is never shared through
   Valkey ([architecture.md](architecture.md) R-ARCH-030). Its size is `proxy.metadata_cache_bytes`
-  (128 MiB by default); a document above an eighth of it is not kept.
+  (128 MiB by default); a document above an eighth of it is not kept. A document a format reads as a stream comes from this cache
+  when it holds it and is never put into it (Q-REPO-649).
 - A `Volatile` request of a format (a package search) is passed through to the upstream and not stored: the engine keeps the
   upstream's answer, as received, in the registered per-replica cache `proxy_query_results` for the period the format asks, at most
   one hour, within `proxy.query_cache_bytes` (8 MiB by default; `0` turns the cache off). The request takes a fetch slot, meets the
@@ -9585,8 +9587,8 @@ loss is the `503`, and the read has marked it for the next request.
 development agent would revisit (b) with a revision that does not reuse the digest if the `503` of a changed document is seen to
 fail installs.
 
-**Applied in the spec:** R-REPO-025 ("Lost content"). Code: `internal/proxy/metadata.go` (`storedDocument`, `bytesOf`),
-`internal/proxy/lost.go` (`refillBytes`).
+**Applied in the spec:** R-REPO-025 ("Lost content"). Code: `internal/proxy/metadata.go` (`storedDocument`, `bytesOf`, `openOf`),
+`internal/proxy/lost.go` (`refill`).
 
 ### Q-REPO-204 · Through a virtual repository a remote member's lost cached copy is a miss of the cache tier; a local member's loss is the answer
 
@@ -14060,6 +14062,25 @@ whose audit log is the snapshot's, and every other journal handler records its o
 **Choice:** (a).
 
 **Applied in the spec:** R-REPO-080.
+
+### Q-REPO-649 · A stored document is read as a stream beside its bytes
+
+Status: **Decided by the development agent** on 2026-12-17 (package CONDA-1) — selected from the options below; it stands until the owner
+objects. Built: `RemoteDocument.Open` ([remote.go](../../internal/formats/remote.go)), `openOf` and `storedDocument` of
+[metadata.go](../../internal/proxy/metadata.go), `refill` of [lost.go](../../internal/proxy/lost.go). Test:
+`TestR_CONDA_013_AStoredDocumentIsReadAsAStream` (unit, `internal/proxy`).
+
+Context: a remote Conda channel stores conda-forge's `repodata.json.zst` (62 MB) and serves `repodata.json` (484 MB) by decompressing it
+while it is sent ([formats/conda.md](formats/conda.md) R-CONDA-013, Q-CONDA-9). A document was read only whole, by `Bytes`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `Open` beside `Bytes`: the replica's bytes cache when it holds the document, else the object store's read, verified as an artifact's and never put into the cache; a lost object before the first byte is filled again as for `Bytes` (chosen) | A document of any size costs a buffer; a small document still costs no object-store round trip; the loss of an object answers as it does today | One field more in the format contract |
+| (b) `Bytes` with a larger bound for the format | No change of the contract | 484 MB in memory per request, beside the cache's budget of 128 MiB |
+| (c) `Open` always from the object store | Simpler | A small document the cache holds is fetched from the store again |
+
+**Choice:** (a). A stream that breaks after its first byte is not filled again: what was sent cannot be taken back, and the client
+retries.
 
 ## What this does not cover
 

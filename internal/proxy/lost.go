@@ -236,25 +236,26 @@ func (e *Engine) refillArtifact(ctx context.Context, rq Request, w http.Response
 	return e.serveItem(ctx, rq, w, cs, again, false)
 }
 
-// refillBytes reads a stored document's bytes after its object turned out to be missing or damaged (Q-REPO-203): the read
-// marked the blob, so the request path of R-REPO-025 counts the entry as a cache miss and fills it again, once. The bytes are
-// served when the upstream's copy has the digest the request read (the document and its validators stay one document); a
-// copy with another digest is stored, and the request is answered 503 with a Retry-After of a second, after which the next
-// request reads the new document. A request that cannot fill it gets the 503 of [lostContent].
-func (e *Engine) refillBytes(ctx context.Context, rq Request, restoredAt time.Time, want [32]byte) ([]byte, error) {
+// refill fills a stored document again after its object turned out to be missing or damaged when it was read or opened
+// (Q-REPO-203): the read marked the blob, so the request path of R-REPO-025 counts the entry as a cache miss and fills it again,
+// once. The filled document is served when the upstream's copy has the digest the request read (the document and its validators
+// stay one document); a copy with another digest is stored, and the request is answered 503 with a Retry-After of a second, after
+// which the next request reads the new document. A request that cannot fill it gets the 503 of [lostContent]. The caller reads the
+// document under the context refill returns, whose mark keeps that read from filling it again.
+func (e *Engine) refill(ctx context.Context, rq Request, restoredAt time.Time, want [32]byte) (context.Context, *Document, error) {
 	ctx = context.WithValue(ctx, refillKey{}, want)
 	doc, err := e.metadata(ctx, rq, restoredAt)
 	switch {
 	case err != nil:
-		return nil, err
-	case doc == nil || doc.Status.Negative || doc.Bytes == nil || !doc.GoneAt.IsZero():
-		return nil, lostContent("the upstream no longer has it", nil)
+		return ctx, nil, err
+	case doc == nil || doc.Status.Negative || doc.Bytes == nil || doc.Open == nil || !doc.GoneAt.IsZero():
+		return ctx, nil, lostContent("the upstream no longer has it", nil)
 	case doc.Digest != want:
-		return nil, errs.E(errs.Unavailable, errs.CodeContentUnavailable,
+		return ctx, nil, errs.E(errs.Unavailable, errs.CodeContentUnavailable,
 			"The stored object of the document was missing; the upstream's copy, which is stored now, differs from it; retry.",
 			errs.WithRetryAfter(changedRetry))
 	}
-	return doc.Bytes(ctx)
+	return ctx, doc, nil
 }
 
 // refilling reports whether ctx is that of a refill of the document of digest d.

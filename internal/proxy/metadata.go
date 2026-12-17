@@ -1,6 +1,7 @@
 package proxy
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -363,21 +364,41 @@ func (e *Engine) document(en entry, cs CacheStatus) *Document {
 	}
 	digest, size := en.Digest, en.Size
 	d.Bytes = func(ctx context.Context) ([]byte, error) { return e.bytesOf(ctx, digest, size) }
+	d.Open = func(ctx context.Context) (io.ReadCloser, error) { return e.openOf(ctx, digest, size) }
 	return d
 }
 
 // storedDocument is the Document of the entry a request found stored, before any flight: an object that turns out to be
-// missing or damaged when the bytes are read is filled again under the request path, once, for the request as it came
-// ([Engine.refillBytes], Q-REPO-203). The cache view and only-if-cached never contact the upstream and answer the 503.
+// missing or damaged when the bytes are read or opened is filled again under the request path, once, for the request as it came
+// ([Engine.refill], Q-REPO-203). The cache view and only-if-cached never contact the upstream and answer the 503. A stream
+// that breaks after its first byte is not filled again: what was sent cannot be taken back.
 func (e *Engine) storedDocument(rq Request, restoredAt time.Time, en entry, cs CacheStatus) *Document {
 	d := e.document(en, cs)
-	read := d.Bytes
+	read, open := d.Bytes, d.Open
+	again := func(ctx context.Context, err error) bool {
+		return err != nil && items.ContentLost(err) && rq.Mode == Normal && !refilling(ctx, en.Digest)
+	}
 	d.Bytes = func(ctx context.Context) ([]byte, error) {
 		b, err := read(ctx)
-		if err == nil || !items.ContentLost(err) || rq.Mode != Normal || refilling(ctx, en.Digest) {
+		if !again(ctx, err) {
 			return b, err
 		}
-		return e.refillBytes(ctx, rq, restoredAt, en.Digest)
+		ctx, doc, err := e.refill(ctx, rq, restoredAt, en.Digest)
+		if err != nil {
+			return nil, err
+		}
+		return doc.Bytes(ctx)
+	}
+	d.Open = func(ctx context.Context) (io.ReadCloser, error) {
+		rc, err := open(ctx)
+		if !again(ctx, err) {
+			return rc, err
+		}
+		ctx, doc, err := e.refill(ctx, rq, restoredAt, en.Digest)
+		if err != nil {
+			return nil, err
+		}
+		return doc.Open(ctx)
 	}
 	return d
 }
@@ -403,6 +424,35 @@ func (e *Engine) bytesOf(ctx context.Context, d [32]byte, size int64) ([]byte, e
 	e.keepBytes(d, b)
 	return b, nil
 }
+
+// openOf opens a stored document as a stream (formats/conda.md R-CONDA-013): from the replica's cache by digest when it holds the
+// bytes, else from the object store, whose read is verified as an artifact's (R-STOR-013) and is never put into the cache. A missing
+// object is 503 content_unavailable, as for [Engine.bytesOf]; a read that fails after the first byte fails with the same errors.
+func (e *Engine) openOf(ctx context.Context, d [32]byte, size int64) (io.ReadCloser, error) {
+	if e.mdBytes != nil {
+		if b, ok := e.mdBytes.Get(d); ok {
+			return io.NopCloser(bytes.NewReader(b)), nil
+		}
+	}
+	rc, err := e.o.Blobs.Open(ctx, blob.Digest(d), size, blob.OpenOptions{})
+	if err != nil {
+		return nil, storedObjectError(err)
+	}
+	return &storedStream{rc: rc}, nil
+}
+
+// storedStream maps the errors of a stored document's read as [Engine.bytesOf] does.
+type storedStream struct{ rc io.ReadCloser }
+
+func (s *storedStream) Read(p []byte) (int, error) {
+	n, err := s.rc.Read(p)
+	if err != nil && !errors.Is(err, io.EOF) {
+		err = storedObjectError(err)
+	}
+	return n, err
+}
+
+func (s *storedStream) Close() error { return s.rc.Close() }
 
 // keepBytes puts a document into the bytes cache; one above an eighth of the budget
 // is not kept.
@@ -547,6 +597,7 @@ func (f *fetcher) unstoredDocument(sp *items.Spooled, resp *http.Response) fligh
 	f.e.log.Warn("the object store is unavailable: a refreshed document is served and not stored", "repo", f.rq.Remote.Repo.Name)
 	d := &Document{Digest: sp.SHA256, Size: sp.Size, Status: cs}
 	d.Bytes = func(context.Context) ([]byte, error) { return b, nil }
+	d.Open = func(context.Context) (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(b)), nil }
 	return flightResult{doc: d, status: resp.StatusCode}
 }
 

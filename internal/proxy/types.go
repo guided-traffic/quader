@@ -259,7 +259,10 @@ type Document struct {
 	MediaType string
 	// Bytes reads the document, from the replica's cache by digest or the object
 	// store.
-	Bytes                             func(ctx context.Context) ([]byte, error)
+	Bytes func(ctx context.Context) ([]byte, error)
+	// Open reads the same document as a stream, never whole in memory: a document too large to hold (formats/conda.md
+	// R-CONDA-013). Its errors are those of Bytes.
+	Open                              func(ctx context.Context) (io.ReadCloser, error)
 	FetchedAt, ValidatedAt, ExpiresAt time.Time
 	// GoneAt is when the document was marked gone; zero when it is not.
 	GoneAt time.Time

@@ -3335,7 +3335,8 @@ type CoveringDocument struct {
 Supporting types of the blocks, named here so that the contract has no type the spec does not know
 (`TestR_ARCH_008_EveryExportedTypeOfTheContractIsNamedInTheSpec`): `PackageID` is the id of a package row;
 `URLMapping` (path and upstream URL) and `RemoteDocument` (a stored or fetched upstream document with its digest, size, media type, times and
-`CacheStatus`) are what a remote adapter reads and hands over; `Currency` says how current a document is after
+`CacheStatus`, read whole by `Bytes` or as a stream by `Open`, [formats/conda.md](formats/conda.md) R-CONDA-013) are what a remote adapter
+reads and hands over; `Currency` says how current a document is after
 `EnsureCurrent` (Q-NPM-13); `RemovedItem` is an item a removal took away, with its version and the SHA-256 of its content (Q-NUGET-39); `ItemsEvent` is what the removal hook and the restore hook learn; `ShadowPair` names a
 virtual repository and the remote member that serves a package (R-REPO-048); `RemoteBase` gives a `RemoteAdapter` the
 defaults of `ExpectsType`, `BeforeArtifact` and `UpstreamQuery` to embed; `RemoteContext` carries the repository, the upstream URL, the
@@ -7164,7 +7165,8 @@ Priority: **MVP** · Covers: quader-only
   place of a manifest, ZIP central-directory and local-header names that disagree) are rejected by
   the format's `Inspect`; the format pages define the rule per archive type.
 - A document held in memory is capped by the smaller of the format's `MaxDocumentBytes` and the
-  proxy's metadata size limit ([repositories-and-proxy.md](repositories-and-proxy.md)).
+  proxy's metadata size limit ([repositories-and-proxy.md](repositories-and-proxy.md)). A stored remote document a format reads as a
+  stream (`RemoteDocument.Open`) is never held whole and is bounded by the metadata size limit its fill held it to.
 - JSON, XML and MessagePack decoders run with depth limits. XML document type declarations are rejected, and no
   entity is expanded.
 - A panic in a format handler, a storage hook, `Rewrite`, `Merge` or a job handler is recovered. The

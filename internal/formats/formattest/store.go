@@ -1299,6 +1299,7 @@ func (m *MemRemote) doc(p formats.Path) (*formats.RemoteDocument, error) {
 	return &formats.RemoteDocument{
 		Digest: dig, Size: int64(len(b)),
 		Bytes: func(context.Context) ([]byte, error) { m.read(b); return append([]byte(nil), b...), nil },
+		Open:  func(context.Context) (io.ReadCloser, error) { m.read(b); return io.NopCloser(bytes.NewReader(b)), nil },
 	}, nil
 }
 

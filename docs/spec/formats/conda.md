@@ -442,12 +442,13 @@ Acceptance criteria:
 ### R-CONDA-013 · Remote: the classic index, periods and absence
 Priority: **P2** · Covers: PKG-CONDA-011, PKG-CONDA-015
 
-Status: **Not built** (packages CONDA-1, CONDA-7).
+Status: **Partly built**: the platform's part (CONDA-1): `RemoteDocument.Open` reads a stored document as a stream
+([remote.go](../../../internal/formats/remote.go), `openOf` of [metadata.go](../../../internal/proxy/metadata.go)). Not built: the
+format's part (package CONDA-7).
 
 - **The classic index** is fetched as the upstream's `repodata.json.zst` (conda-forge's linux-64: 62 MB instead of 484 MB [V-live]) and
   stored once (Q-CONDA-9). `.zst` is served as stored; `repodata.json` by decompressing the stored document while it is sent, never whole
-  in memory: this is what CONDA-1's `RemoteDocument.Open` adds to the platform (a document is read only as bytes today,
-  [remote.go](../../../internal/formats/remote.go) [V]). An upstream without `.zst` is fetched as `repodata.json` and stored as it came;
+  in memory, through `RemoteDocument.Open` ([remote.go](../../../internal/formats/remote.go) [V]). An upstream without `.zst` is fetched as `repodata.json` and stored as it came;
   its `.zst` then answers `404`, which every client takes [V-run]. A remote with a delivery rule, or whose upstream index names a
   `base_url` in its `info` (CEP-15; the remote reads the top-level `info` member of the document while it stores it), serves the built
   classic index of R-CONDA-018 instead.
@@ -465,7 +466,9 @@ Acceptance criteria:
 - Integration (`condaremote`): `repodata.json` is the decompressed `.zst` the stub served, with the upstream asked once for both; an
   upstream without `.zst` answers the plain document and `404` for `.zst`; a stale index revalidated with `If-None-Match`; a platform
   subdir's `404` remembered.
-- Unit (`proxy`): `RemoteDocument.Open` streams a stored document of 3 MB without reading it whole [I].
+- Unit (`proxy`): a stored document of 3 MB streams to its digest without being held whole, a read that breaks after its first byte
+  fails with the stored object's error, a lost object is `503 content_unavailable` before the first byte
+  (`TestR_CONDA_013_AStoredDocumentIsReadAsAStream`).
 
 ### R-CONDA-014 · Remote: what Quader checks of a file
 Priority: **P2** · Covers: PKG-CONDA-011
@@ -782,7 +785,7 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 Made in this change: the presets' rows in R-REPO-062's table ([repositories-and-proxy.md](../repositories-and-proxy.md)); R-SIG-002's row
 ([signatures.md](../signatures.md)); the sentence of [vulnerability-scanning.md](../vulnerability-scanning.md) that names the formats OSV has
 no ecosystem of; the page's rows in [spec/README.md](../README.md). Made by the packages that build the format (the plan's checklist):
-`RemoteDocument.Open` in R-ARCH-008's contract (CONDA-1); R-REPO-002's refusal of a format's reserved keys (CONDA-2); R-MAL-007's row of a
+`RemoteDocument.Open` in R-ARCH-008's contract (CONDA-1, made); R-REPO-002's refusal of a format's reserved keys (CONDA-2); R-MAL-007's row of a
 zip with zstd members (CONDA-3); R-ARCH-003's tree, R-ARCH-005's route row, R-API-079's row and R-MAL-016's row (CONDA-6); R-REPO-065's
 `NoProbe` row and R-REPO-066's preset repositories (CONDA-8); R-REPO-016's exception for a virtual Conda repository (CONDA-9); R-VULN-056's
 list of what a version declares and R-SIG-044's row (CONDA-11).

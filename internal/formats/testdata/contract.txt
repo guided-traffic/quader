@@ -605,6 +605,7 @@ formats.RemoteDocument: field ExpiresAt time.Time
 formats.RemoteDocument: field FetchedAt time.Time
 formats.RemoteDocument: field GoneAt time.Time
 formats.RemoteDocument: field MediaType string
+formats.RemoteDocument: field Open func(context.Context) (io.ReadCloser, error)
 formats.RemoteDocument: field Size int64
 formats.RemoteDocument: field Stale bool
 formats.RemoteDocument: field Status CacheStatus

@@ -18440,10 +18440,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-324 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+325 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 324 questions</summary>
+<summary>Q-REPO: 325 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18771,6 +18771,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-640](spec/repositories-and-proxy.md#q-repo-640--the-custodys-errors-422-for-a-refused-import-409-for-a-state-or-a-known-key) | The custody's errors: 422 for a refused import, 409 for a state or a known key | Decided by the development agent on 2026-12-17 (package RPM-1) | (a) 422 `signing_key_unsupported`, 409 `signing_key_state` (a promotion without a next key included), 409 `signing_key_known` | — |
 | [Q-REPO-641](spec/repositories-and-proxy.md#q-repo-641--the-migration-takes-debians-keys-as-retired) | The migration takes Debian's keys as retired | Decided by the development agent on 2026-12-17 (package RPM-1) | (a) Copy every key as `retired`, its private key erased and its certificate kept; drop the old table | — |
 | [Q-REPO-642](spec/repositories-and-proxy.md#q-repo-642--the-replays-withholding-writes-no-audit-event) | The replay's withholding writes no audit event | Decided by the development agent on 2026-12-17 (package RPM-1) | (a) No event; the replay's report names each withheld key (`applied`), and the key's `withheld_at` records the time | — |
+| [Q-REPO-649](spec/repositories-and-proxy.md#q-repo-649--a-stored-document-is-read-as-a-stream-beside-its-bytes) | A stored document is read as a stream beside its bytes | Decided by the development agent on 2026-12-17 (package CONDA-1) | (a) `Open` beside `Bytes`: the replica's bytes cache when it holds the document, else the object store's read, verified as an artifact's and never put into the cache; a lost object before the first byte is filled again as for `Bytes` | — |
 
 </details>
 

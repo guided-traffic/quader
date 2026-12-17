@@ -444,7 +444,7 @@ flowchart TD
 | [shared.go](../../internal/proxy/shared.go) | `linkShared`: the link of content the repository holds under another path, before a fetch sends anything; `linkOrRefuse`: the same link for a miss while the remote is offline or its circuit is open (`SharedContent`, Q-OCI-280) |
 | [flight.go](../../internal/proxy/flight.go) | the in-process flight, `lead` (Acquire, Wait, re-check, bypass), `recheck` |
 | [uses.go](../../internal/proxy/uses.go) | the use of a metadata entry (R-REPO-046): `useDue` (a client's request of an entry whose recorded use is an hour old), the buffer `uses` (one statement `ProxyMetadataUsed` per flush and repository, every minute, `Engine.Flush` at shutdown), `UseLag`, which `remote-cache-cleanup` adds to the period (Q-REPO-600) |
-| [lost.go](../../internal/proxy/lost.go) | a cached item whose object is missing or damaged: the refill of an artifact (`refillArtifact`) and of a document's bytes (`refillBytes`), the `503 content_unavailable` of a request that cannot fill it (`lostContent`, `lostOr`), the log line (Q-REPO-202, Q-REPO-203) |
+| [lost.go](../../internal/proxy/lost.go) | a cached item whose object is missing or damaged: the refill of an artifact (`refillArtifact`) and of a document read whole or as a stream (`refill`), the `503 content_unavailable` of a request that cannot fill it (`lostContent`, `lostOr`), the log line (Q-REPO-202, Q-REPO-203) |
 | [fetch.go](../../internal/proxy/fetch.go), [classify.go](../../internal/proxy/classify.go) | one fetch: slots, circuit, request, the retry, classification of the outcome (R-REPO-029 table). `fetcher.exchanged` returns the repository's share when the upstream exchange ends (the body spooled in `artifact` and `metadata`, the start of `notModified` and `notFound`); `defer hold.release()` in `run` returns the rest after the commit. A fetch under a background slot calls `exchanged` on the slot's hold only for the item the slot was taken for. `fetcher.slotWait` is the `slot_wait_ms` of the upstream record (Q-REPO-235, Q-REPO-236) |
 | [authenticator.go](../../internal/proxy/authenticator.go), [revalidate.go](../../internal/proxy/revalidate.go) | the token handshake of a format (`Authenticator`, `Engine.token`, `Engine.authenticate`, the registered cache `proxy_upstream_tokens`, the shared request per token) and the revalidation by the format's own request (`Revalidator`, `fetcher.revalidate`): see "The token handshake and the revalidation request" below |
 | [exchange.go](../../internal/proxy/exchange.go) | `Exchange`: one request of a format outside the cache, through the repository's client, without slot or circuit (Q-NPM-62) |
@@ -588,8 +588,9 @@ A cached item whose object is gone from the store, or failed verification, is a 
   damaged document (a `304` would renew an entry without bytes).
 - **The first read.** A hit is served before anything knows: `edge.ServeItem` returns the error of the open unwritten, `Artifact` sees
   `items.ContentLost`, reads the item again and fills it when it is marked (served once more when it reads ok: another request filled it).
-  A document's bytes are read by the format after `Metadata` returned: `storedDocument` wraps `Bytes`, and a lost object fills the document again
-  once for the request as it came (`refillBytes`), served only when the upstream's copy has the digest the request read (Q-REPO-203). The fill's
+  A document is read by the format after `Metadata` returned: `storedDocument` wraps `Bytes` and `Open`, and a lost object fills the document
+  again once for the request as it came (`refill`), served only when the upstream's copy has the digest the request read (Q-REPO-203); a stream
+  that breaks after its first byte is not filled again. The fill's
   own documents (`document`) do not refill; their loss is the `503` and the mark makes the next request fill.
 - **The fill.** An ordinary one, through `collapse` (one flight per cluster). The commit of the same content writes the object again (the commit
   protocol's repair, R-STOR-005). An artifact keeps its recorded digest: `artifactEntry` refuses another one (`proxy.upstream_digest_changed`) and the
