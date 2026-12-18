@@ -50509,7 +50509,7 @@ components:
       description: The role of a signature (R-SIG-001); only `publisher` and `provenance` count for the badge (R-SIG-009).
     SignatureScheme:
       type: string
-      enum: [sigstore-bundle, cosign-legacy, notation-jws, notation-cose, nuget-cms, openpgp, npm-registry, public-key, pep740, unknown]
+      enum: [sigstore-bundle, cosign-legacy, notation-jws, notation-cose, nuget-cms, openpgp, npm-registry, public-key, pep740, apk-rsa, unknown]
     SignatureTrustState:
       type: string
       enum: [public, internal, untrusted, blocked]
@@ -51463,7 +51463,7 @@ components:
         keys:
           type: array
           minItems: 1
-          maxItems: 16
+          maxItems: 32
           items:
             $ref: "#/components/schemas/SignatureAnchorPublicKeyEntry"
     SignatureAnchorSigstore:

@@ -11,6 +11,7 @@ import (
 	"path"
 	"strings"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
@@ -40,20 +41,12 @@ func Read(r io.Reader, lim untrusted.Limits) (*Package, error) {
 	pkg := &Package{}
 	var info *pkgInfo
 	for info == nil {
-		body, err := m.Next()
+		tr, h, b, err := nextMember(m, lim)
 		switch {
 		case errors.Is(err, io.EOF):
 			return nil, Invalid("there is no control member")
-		case errors.Is(err, ErrNotGzip):
-			return nil, Invalid("a member is not gzip")
 		case err != nil:
 			return nil, err
-		}
-		b := &bounded{r: body, m: m, max: lim.UncompressedBytes, ratio: int64(lim.Ratio)}
-		tr := tar.NewReader(b)
-		h, err := tr.Next()
-		if err != nil {
-			return nil, tarError(err, "a member holds no tar entry")
 		}
 		if strings.HasPrefix(h.Name, signaturePrefix) {
 			if len(pkg.Signatures) == MaxSignatures {
@@ -64,7 +57,6 @@ func Read(r io.Reader, lim untrusted.Limits) (*Package, error) {
 				return nil, err
 			}
 			pkg.Signatures = append(pkg.Signatures, sig)
-			m.Digests()
 			continue
 		}
 		info, err = readControl(tr, h, b, lim, pkg)
@@ -80,13 +72,92 @@ func Read(r io.Reader, lim untrusted.Limits) (*Package, error) {
 		return nil, err
 	}
 	if !bytes.Equal(sum, pkg.DataHash) {
-		return nil, Invalid("the data member's SHA-256 is not .PKGINFO's datahash")
+		return nil, errs.E(errs.Unprocessable, errs.CodeAPKPackageInvalid, "The file is not a valid apk package: "+ErrDataHash.Error()+".",
+			errs.WithCause(ErrDataHash))
 	}
 	pkg.FileSize = m.Consumed()
 	return pkg, nil
 }
 
-// readSignature reads the one entry of a signature member and the rest of the member, which must hold no other entry.
+// ErrDataHash is the cause of the refusal of a package whose data member is not the one .PKGINFO's datahash names: the signature check
+// reads it as digest_mismatch (formats/alpine.md R-APK-024).
+var ErrDataHash = errors.New("the data member's SHA-256 is not .PKGINFO's datahash")
+
+// ReadSignatures reads the signature members a v2 package or index starts with and stops at the first member that is none, of which it
+// reads only the first tar header: what a detector names without reading the package (formats/alpine.md R-APK-024). A file of
+// signatures alone ends the list. Every refusal is 422 apk_package_invalid; a failure of r is returned as it is.
+func ReadSignatures(r io.Reader) ([]Signature, error) {
+	lim := untrusted.DefaultLimits()
+	m := NewMembers(r)
+	var out []Signature
+	for {
+		tr, h, b, err := nextMember(m, lim)
+		switch {
+		case errors.Is(err, io.EOF):
+			return out, nil
+		case err != nil:
+			return nil, err
+		}
+		if !strings.HasPrefix(h.Name, signaturePrefix) {
+			return out, nil
+		}
+		if len(out) == MaxSignatures {
+			return nil, Invalid(fmt.Sprintf("the file has more than %d signatures", MaxSignatures))
+		}
+		sig, err := readSignature(tr, h, b)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, sig)
+	}
+}
+
+// ParseSignatureMember reads one signature member as ReadSignatures found it in a file, its bytes from Offset to Offset+Size: the
+// signature object the scheme apk-rsa reads (formats/alpine.md R-APK-024). Anything but exactly one signature member is refused.
+func ParseSignatureMember(b []byte) (Signature, error) {
+	m := NewMembers(bytes.NewReader(b))
+	tr, h, bd, err := nextMember(m, untrusted.DefaultLimits())
+	switch {
+	case errors.Is(err, io.EOF):
+		return Signature{}, Invalid("the signature member is empty")
+	case err != nil:
+		return Signature{}, err
+	case !strings.HasPrefix(h.Name, signaturePrefix):
+		return Signature{}, Invalid("the member is not a signature")
+	}
+	sig, err := readSignature(tr, h, bd)
+	if err != nil {
+		return Signature{}, err
+	}
+	if end, err := m.AtEnd(); err != nil || !end {
+		return Signature{}, Invalid("bytes follow the signature member")
+	}
+	return sig, nil
+}
+
+// nextMember begins the next member of m and reads its first tar header, its content cut at lim's uncompressed bytes and ratio; io.EOF when
+// m has ended.
+func nextMember(m *Members, lim untrusted.Limits) (*tar.Reader, *tar.Header, *bounded, error) {
+	body, err := m.Next()
+	switch {
+	case errors.Is(err, io.EOF):
+		return nil, nil, nil, io.EOF
+	case errors.Is(err, ErrNotGzip):
+		return nil, nil, nil, Invalid("a member is not gzip")
+	case err != nil:
+		return nil, nil, nil, err
+	}
+	b := &bounded{r: body, m: m, max: lim.UncompressedBytes, ratio: int64(lim.Ratio)}
+	tr := tar.NewReader(b)
+	h, err := tr.Next()
+	if err != nil {
+		return nil, nil, nil, tarError(err, "a member holds no tar entry")
+	}
+	return tr, h, b, nil
+}
+
+// readSignature reads the one entry of a signature member and the rest of the member, which must hold no other entry, and places the
+// member in the file (Offset, Size); the member's digests are dropped.
 func readSignature(tr *tar.Reader, h *tar.Header, b *bounded) (Signature, error) {
 	typ, key, ok := ParseSignatureName(h.Name)
 	if !ok {
@@ -113,7 +184,8 @@ func readSignature(tr *tar.Reader, h *tar.Header, b *bounded) (Signature, error)
 	if err := drain(b); err != nil {
 		return Signature{}, err
 	}
-	return Signature{Type: typ, KeyName: key, Value: val}, nil
+	b.m.Digests()
+	return Signature{Type: typ, KeyName: key, Value: val, Offset: b.m.start, Size: b.m.n - b.m.start}, nil
 }
 
 // readControl reads the control member whose first entry is h: .PKGINFO once, and the names of the scripts, within lim.

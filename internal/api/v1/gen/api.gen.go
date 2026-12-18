@@ -8493,6 +8493,7 @@ func (e SignatureRole) Valid() bool {
 
 // Defines values for SignatureScheme.
 const (
+	SignatureSchemeApkRsa         SignatureScheme = "apk-rsa"
 	SignatureSchemeCosignLegacy   SignatureScheme = "cosign-legacy"
 	SignatureSchemeNotationCose   SignatureScheme = "notation-cose"
 	SignatureSchemeNotationJws    SignatureScheme = "notation-jws"
@@ -8508,6 +8509,8 @@ const (
 // Valid indicates whether the value is a known member of the SignatureScheme enum.
 func (e SignatureScheme) Valid() bool {
 	switch e {
+	case SignatureSchemeApkRsa:
+		return true
 	case SignatureSchemeCosignLegacy:
 		return true
 	case SignatureSchemeNotationCose:

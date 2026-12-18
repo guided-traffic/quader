@@ -88,6 +88,8 @@ func conformance() formattest.Fixture {
 			{Name: "a key", Path: "-/keys/" + testKeyName, Seed: held},
 			{Name: "a key the repository does not have", Path: "-/keys/quader-0123abcd.rsa.pub", Seed: held, Status: http.StatusNotFound},
 		},
+		Signatures: signatureCases(),
+		GateCases:  gateCases(held, dir),
 		NoContent: map[string]string{
 			routeIndexGet: "the indexes are generated items the job apk-index publishes (R-APK-009), which the kit does not run; the integration test apklocal serves them",
 		},

@@ -52,6 +52,7 @@ const (
 	SchemeNPMRegistry    = "npm-registry"
 	SchemePublicKey      = "public-key"
 	SchemePEP740         = "pep740"
+	SchemeAPKRSA         = "apk-rsa"
 	SchemeUnknown        = "unknown"
 )
 

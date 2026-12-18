@@ -315,6 +315,16 @@ describe('The details of the signatures (R-SIG-035)', () => {
     expect(text(root.querySelector('[data-testid="signature-covering"]')!)).toContain('Verified · public');
   });
 
+  it("R-APK-024 an apk package names its signature and, in a local or virtual repository, that apk checks the repository's index", async () => {
+    const signed = sigstoreEntry({ scheme: 'apk-rsa', signer: 'alpine-devel@lists.alpinelinux.org-6165ee59.rsa.pub' });
+    const sentence = "apk checks the signature of this repository's index, which holds each package's checksum.";
+    let root = await report(repositoryReport({ repository: 'os/alpine-local', state: 'verified_public', signatures: [signed] }), 'apk');
+    expect(text(root.querySelector('[data-testid="signature-apk"]')!)).toBe(sentence);
+    expect(text(root)).toContain('apk package signature');
+    root = await report(repositoryReport({ repository: 'os/alpine-remote', class: 'remote', state: 'untrusted', signatures: [signed] }), 'apk');
+    expect(root.querySelector('[data-testid="signature-apk"]')).toBeNull();
+  });
+
   it("R-TF-016 a Terraform remote's provider lists the upstream's signed SHA256SUMS that names it", async () => {
     const sums = 'terraform-provider-inventory_0.3.0_SHA256SUMS';
     const root = await report(

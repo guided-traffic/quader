@@ -262,6 +262,7 @@ const (
 	SignatureSchemeNPMRegistry    = "npm-registry"
 	SignatureSchemePublicKey      = "public-key"
 	SignatureSchemePEP740         = "pep740"
+	SignatureSchemeAPKRSA         = "apk-rsa"
 	SignatureSchemeUnknown        = "unknown"
 )
 
@@ -295,6 +296,9 @@ const (
 	// SignatureLocatorRPMHeader is the header of an RPM package, the bytes its signature header's OpenPGP signatures sign (signatures.md
 	// Q-SIG-510): the check reads it from the package and holds the rest of the file to the payload digests the header names.
 	SignatureLocatorRPMHeader = "rpm-header"
+	// SignatureLocatorAPKControl is the control member of a v2 apk package, the compressed bytes its signature members sign (signatures.md
+	// Q-SIG-512): the check reads them from the package and holds the data member to the SHA-256 the control member's datahash names.
+	SignatureLocatorAPKControl = "apk-control"
 )
 
 // MaxSignatureRaw is the most bytes of a signature object kept as bytes in the store (R-SIG-003, Q-SIG-22).
@@ -317,7 +321,7 @@ func SignatureSchemeValid(scheme string) bool {
 	switch scheme {
 	case SignatureSchemeSigstoreBundle, SignatureSchemeCosignLegacy, SignatureSchemeNotationJWS, SignatureSchemeNotationCOSE,
 		SignatureSchemeNuGetCMS, SignatureSchemeOpenPGP, SignatureSchemeNPMRegistry, SignatureSchemePublicKey, SignatureSchemePEP740,
-		SignatureSchemeUnknown:
+		SignatureSchemeAPKRSA, SignatureSchemeUnknown:
 		return true
 	}
 	return false

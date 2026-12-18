@@ -130,7 +130,7 @@ The words of this page:
 | Signature object | The bytes of one signature as its format carries it: a Sigstore bundle, a Notation envelope, the layer and annotations of an older cosign signature, a CMS `SignedData`, an OpenPGP signature packet, an npm registry signature `{keyid, sig}` |
 | Subject | What a signature covers, by its digest: a blob (an OCI manifest, an npm tarball, a NuGet package, an Ansible collection archive, a generic file, a Debian release document), or, for npm's registry signature, the string `<name>@<version>:<integrity>` together with the tarball it names |
 | Role | `publisher` (the publisher or its build: a signature that proves the origin of the content), `provenance` (a signed attestation of how the content was built), `registry` (a registry's own signature: npm's registry signature and publish attestation, nuget.org's repository countersignature, a Debian archive's signed index, a Galaxy signing service), `attestation` (any other attached statement: an SBOM, a scan result, an unsigned build attestation) |
-| Scheme | `sigstore-bundle`, `cosign-legacy`, `notation-jws`, `notation-cose`, `nuget-cms`, `openpgp`, `npm-registry`, `public-key` (a raw signature with a key and no certificate), `pep740` (a PEP 740 attestation object, R-SIG-080), or `unknown` |
+| Scheme | `sigstore-bundle`, `cosign-legacy`, `notation-jws`, `notation-cose`, `nuget-cms`, `openpgp`, `npm-registry`, `public-key` (a raw signature with a key and no certificate), `pep740` (a PEP 740 attestation object, R-SIG-080), `apk-rsa` (a v2 apk package's RSA signature member), or `unknown` |
 | Attachment | Where a signature reaches a subject in one repository: the item or the place in a document that carries it (R-SIG-004) |
 | Trust anchor | What the installation trusts a signer by: a CA certificate, an OpenPGP key, a public key or a Sigstore identity (R-SIG-015) |
 | Scope | The set of anchors that judges a signature: the installation's (shipped, from the Helm values, the administrator's), or a project's (the installation's plus the project's own while the switch allows them, R-SIG-019) |
@@ -161,7 +161,7 @@ that. The formats declare (R-SIG-022; sources read 2026-11-21, marked where a fa
 | Go | none: the go command checks a module's `h1:` hashes against `go.sum` and the checksum database `sum.golang.org`, a transparency log whose tree heads its operator signs, not a module's author; Quader checks a remote's modules against the same log ([formats/go.md](formats/go.md) R-GO-012), which is no signature | — | none | — | [formats/go.md](formats/go.md) R-GO-022 |
 | Maven | a file's detached OpenPGP signature `<file>.asc`, uploaded beside it, kind "signature file"; a permanent removal of the file takes its `.asc` with it | the file the `.asc` names | `publisher` | `<file URL>.asc` beside the file, which `gpg --verify` and Maven's signature-checking plugins read | [formats/maven.md](formats/maven.md) R-MVN-022 |
 | RPM | the OpenPGP signatures in a package's signature header (`RSAHEADER`, `DSAHEADER`, rpm 6's `OPENPGP`), made by `rpmsign --addsign`, of the package's header, which names the payload's digests ([Q-SIG-510](#q-sig-510--an-rpm-packages-header-signature-is-checked-over-its-header-with-the-payload-held-to-the-headers-digests)); a remote's upstream `repomd.xml.asc`, checked by the remote against its upstream keys, is no artifact's signature; the `repomd.xml.asc` of a local or virtual repository is Quader's own and is not checked | the package, through its header | `publisher` | inside the package; rpm checks it with the keys of its database when `gpgcheck=1` | [formats/rpm.md](formats/rpm.md) R-RPM-030 |
-| Alpine and OpenWrt (apk) | a v2 package's RSA signature `.SIGN.RSA.<key>`, `.SIGN.RSA256.<key>` or `.SIGN.RSA512.<key>` over the package's control part, whose `datahash` names the SHA-256 of its data (scheme `apk-rsa`); a v3 package's signature block, read as **Scheme not supported**; OpenWrt's packages carry none. The indexes `APKINDEX.tar.gz` and `Packages.adb` are signed with the repository's own RSA key (local, virtual) or the upstream's (remote) and name every package's identity; apk checks them, Quader detects them as no package's signature (not built: package APK-7 of [apk-plan.md](../projektplan/plans/apk-plan.md); a package's signatures are recorded, not detected, until then) | the `.apk` | `publisher` | inside the `.apk`; apk checks it only for a package added by its file name, a package from a repository by the identity its signed index names | [formats/alpine.md](formats/alpine.md) R-APK-024 (not built, package APK-7 of [apk-plan.md](../projektplan/plans/apk-plan.md)) |
+| Alpine and OpenWrt (apk) | a v2 package's RSA signature `.SIGN.RSA.<key>`, `.SIGN.RSA256.<key>` or `.SIGN.RSA512.<key>` over the package's control part, whose `datahash` names the SHA-256 of its data (scheme `apk-rsa`); a v3 package's signature block, read as **Scheme not supported**; OpenWrt's packages carry none. The indexes `APKINDEX.tar.gz` and `Packages.adb` are signed with the repository's own RSA key (local, virtual) or the upstream's (remote) and name every package's identity; apk checks them, Quader detects them as no package's signature ([Q-SIG-512](#q-sig-512--an-apk-packages-signature-is-checked-over-its-control-member-with-the-data-held-to-its-datahash)) | the `.apk` | `publisher` | inside the `.apk`; apk checks it only for a package added by its file name, a package from a repository by the identity its signed index names | [formats/alpine.md](formats/alpine.md) R-APK-024 |
 | Conda | none: CEP-27 and CEP-50 describe Sigstore attestations a channel serves beside a file (`<file>.sigs`), named in the file's record by `attestations_sha256`, which rattler can check and conda and mamba do not; no channel in use publishes them (conda-forge's records name none, read 2026-12-17); the `signatures` member of a classic `repodata.json` is Anaconda's own and CEP-36 says to ignore it. A remote passes an upstream record's `attestations_sha256` unchanged and serves no `.sigs` ([formats/conda.md](formats/conda.md) H-4047) | — | none | — | [formats/conda.md](formats/conda.md) R-CONDA-024 |
 | Cargo | none: neither crates.io nor Cargo knows a signature of a crate; Cargo checks a `.crate` against the SHA-256 `cksum` of its index line, and Quader checks a remote's `.crate` files against the same line ([formats/cargo.md](formats/cargo.md) R-CARGO-017), which is no signature | — | none | — | [formats/cargo.md](formats/cargo.md) R-CARGO-026 |
 
@@ -241,9 +241,9 @@ CREATE INDEX signatures_invalid ON signatures (checked_at) WHERE state = 'invali
   |---|---|---|
   | `pending` | detected, not checked yet, or its subject is not stored yet (`reason` `subject_missing`) | no icon; "Not checked yet" |
   | `valid` | the signature matches its subject; the trust step decides the rest | by the trust step |
-  | `no_key` | the signature carries no key (OpenPGP, `npm-registry`, `public-key`, and a Sigstore bundle or an older cosign signature made with a key and no certificate) and no anchor or announced key with the signer's ID is known; the signature cannot be matched with the content yet | "Signed · signer not trusted" |
+  | `no_key` | the signature carries no key (OpenPGP, `npm-registry`, `public-key`, `apk-rsa`, and a Sigstore bundle or an older cosign signature made with a key and no certificate) and no anchor or announced key with the signer's ID is known; the signature cannot be matched with the content yet | "Signed · signer not trusted" |
   | `invalid` | the signature does not match its subject, or a part the scheme requires is broken (a digest mismatch, a payload that names another digest, a certificate chain that does not sign the signature, a log entry that does not verify) | "Invalid signature" |
-  | `unsupported` | a scheme, an algorithm or a version Quader does not read, or a weak algorithm (`weak_algorithm`: SHA-1, RSA below 2048 bits) | no icon; "Scheme not supported" |
+  | `unsupported` | a scheme, an algorithm or a version Quader does not read, or a weak algorithm (`weak_algorithm`: SHA-1, RSA below 2048 bits; an apk package's `RSA` signature over SHA-1 is read, [Q-SIG-512](#q-sig-512--an-apk-packages-signature-is-checked-over-its-control-member-with-the-data-held-to-its-datahash)) | no icon; "Scheme not supported" |
   | `malformed` | the object does not parse within the bounds of R-SIG-013 | no icon; "Signature could not be read" |
   | `failed` | the check could not run `max_attempts` times (the object store, a subject that went) | no icon; "Not checked yet" |
 
@@ -368,15 +368,16 @@ The integrity check runs in the worker with libraries in process (R-SIG-014), on
 | `openpgp` | the signature verifies with a known key (R-SIG-008) over the content followed by the packet's trailer | the content once (a Debian release document, an Ansible `MANIFEST.json` with the chain to every file of the archive, a generic file) |
 | `npm-registry` | the ECDSA signature verifies with a known key over `<name>@<version>:<integrity>` (`crypto.createVerify('SHA256')` in npm's pacote, read 2026-11-21) | none |
 | `public-key` | the signature verifies with a known key over the subject's digest | none |
+| `apk-rsa` | the RSA PKCS #1 v1.5 signature of the member `.SIGN.<type>.<key>` verifies with a known RSA key over the hash its type names (`RSA` SHA-1, `RSA256` SHA-256, `RSA512` SHA-512; `DSA` is `unsupported`, `scheme_unknown`) of the package's compressed control member, and the data member's SHA-256 equals the control member's `datahash` (else `invalid`, `digest_mismatch`); the key name of the member is a hint, every known RSA key is tried ([Q-SIG-512](#q-sig-512--an-apk-packages-signature-is-checked-over-its-control-member-with-the-data-held-to-its-datahash)) | the package once |
 | `pep740` | as `sigstore-bundle` for the converted bundle; the statement is an in-toto v1 statement of the predicate `https://docs.pypi.org/attestations/publish/v1` or SLSA provenance v1 with one subject, whose SHA-256 is the subject's and whose name is the `subject_name`, compared as the format parses its file names; the certificate carries what a publisher statement requires (R-SIG-080) | none |
 
-- **Known keys of a keyless scheme** (`openpgp`, `npm-registry`, `public-key`): the keys of the anchors of any scope, and, for the
+- **Known keys of a keyless scheme** (`openpgp`, `npm-registry`, `public-key`, `apk-rsa`): the keys of the anchors of any scope, and, for the
   integrity check alone, a key the upstream itself announces (npm's `-/npm/v1/keys` of a remote, a Galaxy signing service's key, Debian's
   `deb.upstreamKeys`, R-SIG-030, the keys a Terraform remote's stored download answer names, Q-SIG-499). A key that only the upstream announces makes the signature `valid` and leaves it untrusted
   ([Q-SIG-24](#q-sig-24--a-signature-without-a-key-or-with-a-blocked-signer-reads-signed--signer-not-trusted)).
 - **The committed digest is kept** ([Q-SIG-23](#q-sig-23--a-keyless-scheme-keeps-the-digest-its-signature-commits-to)). For a keyless
   scheme the read computes the digest the signature commits to (for OpenPGP the hash of the content and the packet's trailer, for npm the
-  hash of the message) and stores it in `signed_digest`; an anchor added later checks the signature against it without reading the
+  hash of the message, for `apk-rsa` the hash of the control member) and stores it in `signed_digest`; an anchor added later checks the signature against it without reading the
   content again. A `no_key` signature becomes `valid` or `invalid` by the trust job (R-SIG-012).
 - **Closed reasons:** `digest_mismatch`, `subject_mismatch` (a payload, a target descriptor or an attestation's subject names other
   content), `signature_mismatch`, `chain_broken`, `log_entry_invalid`, `timestamp_invalid`, `attribute_missing`, `weak_algorithm`,
@@ -418,7 +419,7 @@ since is information in the details.
   |---|---|
   | `sigstore-bundle`, `cosign-legacy`, `pep740` | a log entry's integrated time with a verified inclusion promise or proof against a log key of the scope's trust root; an RFC 3161 timestamp by an authority of that trust root |
   | `notation-jws`, `notation-cose`, `nuget-cms` | an RFC 3161 timestamp whose authority's chain ends in a CA anchor with the use `timestamping` (R-SIG-015) |
-  | `openpgp`, `npm-registry`, `public-key` | none: Quader's receipt |
+  | `openpgp`, `npm-registry`, `public-key`, `apk-rsa` | none: Quader's receipt |
 
   A proof that does not verify, or whose authority no anchor of the scope knows, is no proof
   ([Q-SIG-41](#q-sig-41--a-time-proof-counts-only-from-a-log-or-an-authority-the-scope-trusts)): the time falls back to the receipt and
@@ -835,7 +836,7 @@ CREATE TABLE signature_anchors (
 |---|---|---|
 | **CA certificate** (`ca`) | 1 to 16 PEM certificates; a detail `use`: `codeSigning` (default) or `timestamping`; an optional subject restriction: attributes of the leaf's subject that must match exactly (`O`, `OU`, `CN`, `C`) and patterns of its alternative names | each parses, is a CA certificate or a pinned end-entity certificate (a certificate that is the signer itself), uses RSA of 2048 bits or more, ECDSA P-256 to P-521 or Ed25519, and is not expired at save; a `timestamping` anchor's leaf or CA allows `timeStamping`; at most 64 KiB |
 | **OpenPGP key** (`openpgp`) | 1 to 32 armored public certificates | each parses, holds no secret key material, has a signing key or subkey, uses RSA of 2048 bits or more, ECDSA, EdDSA or X25519/Ed25519, and is neither revoked nor expired at save (the rules of `deb.upstreamKeys`, [formats/debian.md](formats/debian.md) R-DEB-020); at most 256 KiB |
-| **Public key** (`public-key`) | 1 to 16 PEM public keys, each with an optional `keyid` (npm's `SHA256:<base64>`) and `expires` | each parses as ECDSA P-256 to P-521, RSA of 2048 bits or more, or Ed25519 |
+| **Public key** (`public-key`) | 1 to 32 PEM public keys ([Q-SIG-513](#q-sig-513--a-public-key-anchor-holds-up-to-32-keys)), each with an optional `keyid` (npm's `SHA256:<base64>`) and `expires` | each parses as ECDSA P-256 to P-521, RSA of 2048 bits or more, or Ed25519 |
 | **Sigstore identity** (`sigstore`) | the OIDC issuer (exact, `https://…`), the identity as an exact value or a pattern (RE2, anchored, at most 512 characters), and the trust root: `public` (the shipped public root, R-SIG-017) or a `trusted_root.json` of the private Sigstore ([Q-SIG-27](#q-sig-27--a-sigstore-identity-carries-its-trust-root)) | the issuer is an HTTPS URL; the pattern compiles; an own trust root parses as Sigstore's trusted root (sigstore-go `root.NewTrustedRootFromJSON`), holds at least one certificate authority and one log or timestamp authority, whose every log's ID is the one its key makes (the SHA-256 of the key's SubjectPublicKeyInfo, RFC 6962; for an Ed25519 log of signed notes the C2SP note key ID over its host), and is at most 1 MiB |
 
 - **What every anchor shows:** its title, its kind, its scope, the fingerprints of its material, the expiry of its certificates and keys,
@@ -909,12 +910,13 @@ together with their preset; no general list of public code-signing CAs; every sh
 | `debian-archive`, `ubuntu-archive` | `openpgp` | the archive keyrings Quader embeds today for the well-known Debian and Ubuntu repositories (`internal/formats/deb/archivekeys`, [repositories-and-proxy.md](repositories-and-proxy.md#q-repo-379--the-debian-and-ubuntu-well-known-repositories-carry-their-archive-keys) Q-REPO-379) | the release |
 | `nuget-org` | `ca` (pinned certificates) | nuget.org's repository signing certificates as its `RepositorySignatures` resource lists them (three on 2026-11-21, 2018 to 2027) | the release |
 | `nuget-org-timestamping` | `ca`, use `timestamping` | the roots of the timestamp authorities whose tokens nuget.org's repository countersignatures carry, so that a countersignature made with a certificate that expired since is judged at its stamped time ([Q-SIG-29](#q-sig-29--nugetorgs-preset-ships-the-timestamping-roots-its-countersignatures-need)): VeriSign Universal Root CA, DigiCert Assured ID Root CA and DigiCert Trusted Root G4, read on 2026-11-21 from twelve packages | the release |
+| `alpine-keys` | `public-key` | the 18 keys Alpine Linux signs its indexes and packages with, the preset `alpine`'s `apk.upstreamKeys` from the same leaf (`internal/formats/apk/alpinekeys`, [formats/alpine.md](formats/alpine.md) R-APK-017, R-APK-024) | the release |
 
 - Each is a shipped anchor of the preset that names it ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-062), present whether
   or not the well-known repository is switched on; `sigstore-public` belongs to no preset.
 - **Packaging.** The release embeds each in the binary (`internal/signatures/shipped`): Sigstore's trusted root and the npm keys as the TUF
   targets of the release's build, read by `make shipped-anchors` from the TUF repository through sigstore-go's embedded TUF root, and
-  committed; the Debian, Ubuntu and nuget.org material as files.
+  committed; the Debian, Ubuntu, nuget.org and Alpine material as files.
 - **Kept current online.** The task `signature-trust-root` (queue `signatures`, `exclusive`, default `17 4 * * *`) fetches the TUF
   metadata from `signatures.trust_root.url` (default `https://tuf-repo-cdn.sigstore.dev`) through the outbound client and its egress rules,
   verifies the chain from the TUF root sigstore-go embeds with go-tuf's updater (the code sigstore-go's client wraps, driven directly so
@@ -2172,6 +2174,7 @@ Two kinds of signature, both made with the installation's one identity (R-SIG-04
 | Go | none: the go command checks `h1:` hashes against `go.sum` and the checksum database, never a repository's signature | every module zip, under its module path and canonical version; never a `.mod`, which Quader writes from the zip; the format declares no signature kind beside it ([formats/go.md](formats/go.md) Q-GO-18) | the API and a download ([formats/go.md](formats/go.md) R-GO-022) |
 | Cargo | none: Cargo checks a `.crate` against the `cksum` of its index line, never a repository's signature | every `.crate`, under its crate's canonical name and its version as published ([formats/cargo.md](formats/cargo.md) Q-CARGO-43) | the API and a download ([formats/cargo.md](formats/cargo.md) R-CARGO-026) |
 | RPM | the `repomd.xml` of each root of a local and a virtual repository, signed with the repository's OpenPGP key ([formats/rpm.md](formats/rpm.md) R-RPM-006); dnf and zypper check it with `repo_gpgcheck=1` | every package (`.rpm`), under its name and `<EVR>`; never a root's metadata, a key file or another file beside the packages | the API and a download ([formats/rpm.md](formats/rpm.md) R-RPM-030) |
+| Alpine and OpenWrt (apk) | the indexes `APKINDEX.tar.gz` and `Packages.adb` of each directory of a local and a virtual repository, signed with the repository's RSA key ([formats/alpine.md](formats/alpine.md) R-APK-007, R-APK-008, R-APK-010); apk checks them at every `apk update` | every package (`.apk`), under the name and version of its file name; never an index or a key file | the API and a download ([formats/alpine.md](formats/alpine.md) R-APK-024) |
 | Conda | none: no channel in use publishes signatures, and conda and mamba check none ([formats/conda.md](formats/conda.md) Q-CONDA-20) | every package file (`.conda` and `.tar.bz2`), under the name and version of its file name; never a shard or an index | the API and a download ([formats/conda.md](formats/conda.md) R-CONDA-024) |
 
 - **System repositories** of `upstream` (`scanner-trivy`, `clamav`; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-070,
@@ -3353,6 +3356,7 @@ An item Quader generated (`items.generated`) is never asked about and passes, as
 | Go | — | — | — | every item: the format declares no signature kind ([formats/go.md](formats/go.md) Q-GO-18), so the gate passes a module zip and its `.mod` |
 | Cargo | — | — | — | every item: the format declares no signature kind ([formats/cargo.md](formats/cargo.md) Q-CARGO-22), so the gate passes every `.crate` |
 | RPM | a package (an OpenPGP signature of its header in its signature header passes it) | — | — | the metadata of a root (`repodata/…`), which Quader builds and signs with the repository's key, and the group, module and advisory files beside a root ([formats/rpm.md](formats/rpm.md) R-RPM-030) |
+| Alpine and OpenWrt (apk) | a package (its own `apk-rsa` signature passes it; OpenWrt's packages carry none and are refused, which the preview of R-SIG-072 shows) | — | — | the indexes, generated in a local and a virtual repository and the upstream's in a remote, and the key files ([formats/alpine.md](formats/alpine.md) R-APK-024) |
 
 - **OCI recognises an attachment by its content, never by a tag's name**
   ([Q-SIG-82](#q-sig-82--oci-the-gate-is-on-manifests-an-index-covers-its-children-and-an-attachment-is-known-by-its-content)): a tag
@@ -8409,6 +8413,41 @@ verifies. The gate passes a package by its signature (R-SIG-063).
 
 **Choice:** (a). **Rationale:** the gate passes an artifact by its signature, so the signature's verdict must hold for the whole file.
 **Applied in the spec:** R-SIG-002's RPM row; [formats/rpm.md](formats/rpm.md) R-RPM-030; [artifact-signatures.md](../security/artifact-signatures.md).
+
+### Q-SIG-512 · An apk package's signature is checked over its control member, with the data held to its datahash
+
+Status: **Decided by the development agent on 2026-12-18** in building package APK-7; it stands until the owner objects. Built:
+[apkrsa.go](../../internal/signatures/scheme/apkrsa/apkrsa.go), the detector of [formats/apk/signatures.go](../../internal/formats/apk/signatures.go).
+
+Context: `abuild-sign` signs the compressed control member of a v2 package, not the file; the control member's `.PKGINFO` names the data
+member by its SHA-256 (`datahash`), which apk compares at the install ([formats/alpine.md](formats/alpine.md) R-APK-003). Alpine's builders
+sign every package as `.SIGN.RSA.`, over SHA-1 [V: both real packages of `apkfile/testdata`], which R-SIG-005 refuses elsewhere as a weak
+algorithm.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A scheme `apk-rsa`: the object is the signature member's bytes as the package holds them, the subject the package, the content locator `apk-control`; the check reads the package with `apkfile`, answers `invalid`, `digest_mismatch`, for a data member other than `datahash` names, and verifies the hash the member's type names, SHA-1 included (chosen) | Alpine's packages read verified, as apk's own check reads them; the verdict holds for the whole file, as Q-SIG-510's for RPM; the type and key name stay in the kept original | One more scheme, a locator only apk uses; a SHA-1 signature is trusted ([H-4164](../security/artifact-signatures.md#h-4164--an-apk-packages-signature-over-sha-1-reads-verified)) |
+| (b) As (a), with `RSA` (SHA-1) `unsupported`, `weak_algorithm` | No SHA-1 verdict | Every Alpine package reads "Scheme not supported" and a gate refuses all of them |
+| (c) The `public-key` scheme over the control member's digest, the type in the media type | No new scheme | The object would not be the member as it came; `public-key` signs the subject's own SHA-256 |
+
+**Choice:** (a). **Rationale:** the gate passes an artifact by its signature, so the verdict must hold for the whole file; a check that
+refuses what Alpine signs would make the signature useless for the format it exists for. **Applied in the spec:** R-SIG-001, R-SIG-002,
+R-SIG-005, R-SIG-006; [formats/alpine.md](formats/alpine.md) R-APK-024; [artifact-signatures.md](../security/artifact-signatures.md).
+
+### Q-SIG-513 · A public-key anchor holds up to 32 keys
+
+Status: **Decided by the development agent on 2026-12-18** in building package APK-7; it stands until the owner objects. Built:
+`maxPublicKeys` of [material.go](../../internal/signatures/anchors/material.go), the API's and the chart's schemas.
+
+Context: Alpine signs with 18 keys, one set per architecture, all in `/usr/share/apk/keys` [V: `internal/formats/apk/alpinekeys`]; a
+`public-key` anchor held 16. The shipped anchor `alpine-keys` is one anchor of one preset, as `debian-archive` is.
+
+| Option | For | Against |
+|---|---|---|
+| (a) 1 to 32 keys, as an OpenPGP anchor holds 32 certificates (chosen) | One anchor per preset; an administrator can paste Alpine's set too | A larger bound for every public-key anchor |
+| (b) Two shipped anchors for Alpine | The bound stays | Two switches for one upstream; a split no one understands |
+
+**Choice:** (a). **Applied in the spec:** R-SIG-015, R-SIG-017.
 
 ## What this does not cover
 

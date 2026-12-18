@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/panics"
 	"github.com/guided-traffic/quader/internal/signatures"
 	"github.com/guided-traffic/quader/internal/signatures/scheme"
+	"github.com/guided-traffic/quader/internal/signatures/scheme/apkrsa"
 	"github.com/guided-traffic/quader/internal/signatures/scheme/notation"
 	"github.com/guided-traffic/quader/internal/signatures/scheme/nugetcms"
 	"github.com/guided-traffic/quader/internal/signatures/scheme/openpgp"
@@ -36,6 +37,8 @@ func verifierOf(name string) (verifier, bool) {
 		return openpgp.Check, true
 	case signatures.SchemeNPMRegistry, signatures.SchemePublicKey:
 		return rawkey.Check, true
+	case signatures.SchemeAPKRSA:
+		return apkrsa.Check, true
 	}
 	return nil, false
 }

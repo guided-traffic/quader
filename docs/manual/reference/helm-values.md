@@ -772,7 +772,7 @@ signatures:
       title: npm mirror signing keys
       kind: public-key
       publicKey:
-        keys:                         # 1 to 16
+        keys:                         # 1 to 32
           - pem: |                    # or pemFrom.configMapKeyRef
               -----BEGIN PUBLIC KEY-----
               ...

@@ -14,7 +14,7 @@ const (
 	maxCACertificates   = 16
 	maxOpenPGPBytes     = 256 << 10
 	maxOpenPGPCerts     = 32
-	maxPublicKeys       = 16
+	maxPublicKeys       = 32
 	maxPublicKeyPEM     = 16 << 10
 	maxTrustedRootBytes = 1 << 20
 	maxPatternLength    = 512

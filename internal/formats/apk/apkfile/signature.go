@@ -29,6 +29,9 @@ type Signature struct {
 	Type    string
 	KeyName string // the file name of the key in /etc/apk/keys; a hint, not a proof
 	Value   []byte
+	// Offset and Size place the member in the file it was read from: its compressed bytes, which a detector keeps as the signature
+	// object (formats/alpine.md R-APK-024).
+	Offset, Size int64
 }
 
 // ParseSignatureName splits an entry name .SIGN.<type>.<key file name>; ok is false for any other name or type.

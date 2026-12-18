@@ -240,9 +240,12 @@ func HashKey(h crypto.Hash) string {
 	return ""
 }
 
-// HashOf is the hash a name of HashKey stands for, 0 for none.
+// HashOf is the hash a name of HashKey stands for, 0 for none. SHA-1 stands only in the evidence of apk-rsa, whose type RSA signs with it
+// (signatures.md Q-SIG-512): every other scheme refuses it before it writes evidence.
 func HashOf(name string) crypto.Hash {
 	switch name {
+	case "sha1":
+		return crypto.SHA1
 	case "sha256":
 		return crypto.SHA256
 	case "sha384":

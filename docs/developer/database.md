@@ -954,6 +954,11 @@ statement is one row as before. Every insert's `ON CONFLICT` and every join on t
 or that it makes due, `SignatureDueRows` reads it with the row, and `SignatureDefer` writes only while it is still that count, so a
 check's deferral never lands over a commit that followed its read.
 
+## The scheme apk-rsa (00308)
+
+[00308_signature_scheme_apk_rsa](../../internal/meta/postgres/migrations/00308_signature_scheme_apk_rsa.sql) is an expand step of
+R-SIG-006: the scheme `apk-rsa` (a v2 apk package's RSA signature, [formats/alpine.md](../spec/formats/alpine.md) R-APK-024) in
+`signature_objects`' `CHECK`.
 
 ## Named outbound proxies (00262)
 

@@ -17,7 +17,7 @@ import (
 // regenerate is the hint of every failure of the snapshot: the embedded data is made by the generator, not by hand.
 const regenerate = "; run `make shipped-anchors` and commit internal/signatures/shipped/data"
 
-// TestR_SIG_017_EveryShippedDocumentParses holds the shipped anchors (R-SIG-017, Q-SIG-4, Q-SIG-29): the six keys in their order, each of
+// TestR_SIG_017_EveryShippedDocumentParses holds the shipped anchors (R-SIG-017, Q-SIG-4, Q-SIG-29): the seven keys in their order, each of
 // its kind and preset, and each anchor's material parses as stored material (anchors.Parse: nuget.org's certificates of 2018 and 2021
 // have expired and still judge the countersignatures made while they were valid).
 func TestR_SIG_017_EveryShippedDocumentParses(t *testing.T) {
@@ -31,6 +31,7 @@ func TestR_SIG_017_EveryShippedDocumentParses(t *testing.T) {
 		{KeyUbuntuArchive, anchors.KindOpenPGP, "ubuntu", 3},
 		{KeyNuGetOrg, anchors.KindCA, "nuget-org", 3},
 		{KeyNuGetOrgTimestamping, anchors.KindCA, "nuget-org", 3},
+		{KeyAlpine, anchors.KindPublicKey, "alpine", 18},
 	}
 	got := Anchors()
 	if len(got) != len(want) {

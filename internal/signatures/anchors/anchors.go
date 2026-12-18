@@ -82,7 +82,7 @@ type OpenPGPMaterial struct {
 
 // PublicKeyMaterial is a public-key anchor's material.
 type PublicKeyMaterial struct {
-	// Keys are 1 to 16 public keys.
+	// Keys are 1 to 32 public keys: the 18 of the shipped anchor alpine-keys fit (signatures.md Q-SIG-513).
 	Keys []PublicKeyEntry `json:"keys"`
 }
 

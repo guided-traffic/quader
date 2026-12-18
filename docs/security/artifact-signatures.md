@@ -40,7 +40,8 @@ open whole artifacts with third-party tools in pods without secrets ([image-scan
 What runs before the worker, in the process that commits (the `packages` or `api` role, or the worker for a mirror pass): the format's
 detector, which reads only what it needs of the committed bytes, bounded (a manifest or a document up to the format's document limit, a
 NuGet package's central directory and its signature entry of at most 256 KiB, an RPM package's lead and signature header of at most
-64 KiB, an OpenPGP signature's packet headers), parses JSON
+64 KiB, an apk package's signature members of at most 64 KiB each or a v3 package's ADB and signature blocks, an OpenPGP signature's
+packet headers), parses JSON
 through `internal/formats/untrusted` and ASN.1 with the standard library's memory-safe decoder, checks nothing cryptographic, and never
 fails a commit: a detector's error is logged and the content is stored without candidates (Q-SIG-47). The paths a candidate names are
 resolved in the event's repository only, so a signature in one repository can never name content of another.
@@ -50,8 +51,10 @@ of at most 256 KiB, chains of eight certificates, JSON scanned for depth and cou
 levels, a check's answer bounded to 5 s, a panic recovered per check, [all.go](../../internal/signatures/scheme/all/all.go)); the libraries are
 memory-safe Go (R-SIG-014), reached only from `internal/signatures` (`TestR_SIG_014_OnlyTheSignaturesTreeImportsTheVerificationLibraries` in
 [internal/archtest](../../internal/archtest/signatures_test.go)); and the content a keyless scheme or NuGet reads is streamed from the blob
-store and hashed, never written to disk or parsed beyond what the scheme needs (of an RPM package its header, with the format's bounded
-reader, [Q-SIG-510](../spec/signatures.md#q-sig-510--an-rpm-packages-header-signature-is-checked-over-its-header-with-the-payload-held-to-the-headers-digests)).
+store and hashed, never written to disk or parsed beyond what the scheme needs (of an RPM package its header, of an apk package its
+control member, each with the format's bounded reader,
+[Q-SIG-510](../spec/signatures.md#q-sig-510--an-rpm-packages-header-signature-is-checked-over-its-header-with-the-payload-held-to-the-headers-digests),
+[Q-SIG-512](../spec/signatures.md#q-sig-512--an-apk-packages-signature-is-checked-over-its-control-member-with-the-data-held-to-its-datahash)).
 
 The trust step reads no content at all: it judges the evidence the check stored in `signatures.evidence` (the chain as carried, the
 timestamps that matched, a Sigstore bundle with the digest it was checked against, a keyless scheme's signature; [Q-SIG-109](../spec/signatures.md#q-sig-109--the-trust-step-judges-the-evidence-the-check-stored)),
@@ -90,8 +93,9 @@ upload whose credential is not a GitHub or GitLab CI job's token has no publishe
   added later checks against it. The digest is as trustworthy as the worker that computed it and the database row that holds it.
 - **The original is kept** in `signature_objects` (bounded) or as the item that carries it, so a re-judgement needs no upstream.
 - **A signature of a part covers the whole only through a digest the check compares.** An Ansible collection's `MANIFEST.json`, a chart's
-  provenance and an RPM package's header each name the rest by its digest; the check compares it before any key, so a signed part in front
-  of other content is `invalid`, `digest_mismatch`, and never passes a gate (Q-SIG-473, Q-SIG-510).
+  provenance, an RPM package's header and an apk package's control member each name the rest by its digest; the check compares it before
+  any key, so a signed part in front of other content is `invalid`, `digest_mismatch`, and never passes a gate (Q-SIG-473, Q-SIG-510,
+  Q-SIG-512).
 - **A read that breaks off is retried, not judged.** A failure of the object store inside a NuGet package or an Ansible collection, or a
   stream that ends before the blob's recorded size, is a check that could not run (R-SIG-006, its attempts); only a damaged archive is
   `malformed`. So is an object a format names before it stores it, a signature manifest a referrers tag lists: the object's commit makes
@@ -648,3 +652,21 @@ cleanup rule or a script that selects packages by the property. Live: the finger
 without a key, so a package whose signature names a vendor's key and does not verify carries the vendor's fingerprint as well. The
 signature's verdict and the gate are the check of who signed. What makes it real: a selection by `rpm.signatureKey` that is taken as proof
 of the signer.
+
+### H-4164 · An apk package's signature over SHA-1 reads verified
+
+Component: the check of `apk-rsa` ([apkrsa.go](../../internal/signatures/scheme/apkrsa/apkrsa.go),
+[Q-SIG-512](../spec/signatures.md#q-sig-512--an-apk-packages-signature-is-checked-over-its-control-member-with-the-data-held-to-its-datahash)).
+Subject: v2 apk packages signed `.SIGN.RSA.`, every package Alpine's builders sign, and the gates that pass them. Live: the check verifies
+the RSA signature over the SHA-1 of the control member, which names the data by its SHA-256; a second control member of the same SHA-1 and
+another `datahash` verifies with Alpine's signature, in Quader as in apk itself
+([formats/alpine.md](../spec/formats/alpine.md#h-4025--a-v2-package-is-held-to-a-sha-1-identity) H-4025). What makes it real: a
+chosen-prefix collision of SHA-1 placed in a control member that Alpine's builders sign.
+
+### H-4165 · The keys of an apk remote's upstream do not verify its packages' signatures
+
+Component: the known keys of the check of `apk-rsa` (R-SIG-006), which are the anchors' alone. Subject: a remote of an apk upstream whose
+keys are not those of `alpine-keys` (a vendor's or a derived distribution's tree), with `apk.upstreamKeys` set. Live: the remote verifies
+the upstream's indexes with those keys (formats/alpine.md R-APK-016), but its packages' signatures read **Signed · signer not trusted**, and a
+gate refuses them, until an administrator adds the keys as a `public-key` anchor; unlike `deb.upstreamKeys`, the setting is no key of the
+integrity check. What makes it real: such a remote behind a gate, where the refusal reads as a fault of the upstream.

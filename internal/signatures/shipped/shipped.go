@@ -1,6 +1,6 @@
 // Package shipped is the trust anchors Quader ships (signatures.md R-SIG-017, Q-SIG-4, Q-SIG-29): the public Sigstore root, the registry
 // signing keys of registry.npmjs.org, the archive keyrings of Debian and Ubuntu, nuget.org's repository signing certificates and the roots
-// of the timestamp authorities its countersignatures carry. The release embeds each; the public Sigstore root and npm's keys are TUF
+// of the timestamp authorities its countersignatures carry, and the keys Alpine Linux signs its packages with. The release embeds each; the public Sigstore root and npm's keys are TUF
 // targets of the public Sigstore TUF repository, read by `make shipped-anchors` and kept current online by the task
 // signature-trust-root through [Refresh].
 package shipped
@@ -21,6 +21,7 @@ const (
 	KeyUbuntuArchive        = "ubuntu-archive"
 	KeyNuGetOrg             = "nuget-org"
 	KeyNuGetOrgTimestamping = "nuget-org-timestamping"
+	KeyAlpine               = "alpine-keys"
 )
 
 // The TUF targets the release embeds and the task refreshes.

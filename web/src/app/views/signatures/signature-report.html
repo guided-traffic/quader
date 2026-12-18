@@ -63,6 +63,9 @@
   @if (deb() && r.state !== 'none') {
     <p data-testid="signature-deb">{{ debSentence }}</p>
   }
+  @if (apkIndex()) {
+    <p data-testid="signature-apk">{{ apkSentence }}</p>
+  }
   @if (r.covering.length > 0) {
     @if (format() === 'terraform') {
       <p class="sig-heading" role="heading" [attr.aria-level]="entryLevel()" i18n="@@sig.covering.terraform">Checksum files signed by the upstream that name this provider</p>

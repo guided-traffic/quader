@@ -29,7 +29,7 @@ type Package struct {
 // inflates to at most StreamBytes in all), the DATA blocks streamed and dropped. Every refusal is 422 apk_package_invalid; a crossed
 // bound is 413; a failure of r is returned as it is.
 func ReadPackage(r io.Reader, lim untrusted.Limits) (*Package, error) {
-	f, err := readFile(r, SchemaPackage, true, lim)
+	f, err := readFile(r, SchemaPackage, readData, lim)
 	if err != nil {
 		return nil, refuse(err, apkfile.Invalid)
 	}
@@ -50,6 +50,16 @@ func ReadPackage(r io.Reader, lim untrusted.Limits) (*Package, error) {
 		return nil, apkfile.Invalid(err.Error())
 	}
 	return p, nil
+}
+
+// ReadPackageSignatures reads a v3 package's signature blocks and stops at its first DATA block, within the default bounds: what a
+// detector names without reading the data (formats/alpine.md R-APK-024). Every refusal is 422 apk_package_invalid; a crossed bound is 413.
+func ReadPackageSignatures(r io.Reader) ([]Signature, error) {
+	f, err := readFile(r, SchemaPackage, headOnly, untrusted.Limits{})
+	if err != nil {
+		return nil, refuse(err, apkfile.Invalid)
+	}
+	return f.signatures, nil
 }
 
 func (p *Package) decode(d *doc, root []uint32) error {
@@ -86,7 +96,7 @@ type Index struct {
 // package must have a valid name, version and architecture (R-APK-005). A refusal is 422 content_refused (apkfile.InvalidIndex), a
 // crossed bound 413. Verification is Verify's.
 func ReadIndex(r io.Reader, lim untrusted.Limits) (*Index, error) {
-	f, err := readFile(r, SchemaIndex, false, lim)
+	f, err := readFile(r, SchemaIndex, noData, lim)
 	if err != nil {
 		return nil, refuse(err, apkfile.InvalidIndex)
 	}

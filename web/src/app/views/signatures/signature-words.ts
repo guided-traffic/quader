@@ -167,6 +167,11 @@ export function debianIndexSentence(): string {
   return $localize`:@@sig.deb.index:apt checks the signature of this repository's index, not of the package.`;
 }
 
+/** apk checks the signature of a local or virtual repository's index, which holds each package's checksum (R-APK-024). */
+export function apkIndexSentence(): string {
+  return $localize`:@@sig.apk.index:apk checks the signature of this repository's index, which holds each package's checksum.`;
+}
+
 /** The scheme in plain words; Sigstore says whether it was keyless (R-SIG-035: "Publisher signature · Sigstore, keyless"). */
 export function schemeWords(e: Pick<SignatureEntry, 'scheme' | 'identity' | 'oidcIssuer' | 'schemeName'>): string {
   switch (e.scheme) {
@@ -187,6 +192,8 @@ export function schemeWords(e: Pick<SignatureEntry, 'scheme' | 'identity' | 'oid
       return $localize`:@@sig.scheme.public-key:a public key`;
     case 'pep740':
       return 'PEP 740';
+    case 'apk-rsa':
+      return $localize`:@@sig.scheme.apk:apk package signature`;
     default:
       return e.schemeName ?? $localize`:@@sig.scheme.unknown:an unknown scheme`;
   }

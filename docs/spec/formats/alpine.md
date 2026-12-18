@@ -1,8 +1,8 @@
 # Alpine and OpenWrt apk repositories
 
 Status: specified on 2026-12-17; built are the readers and writers (APK-1), the format with its three classes, its indexes, keys, remote
-and virtual repositories (APK-2 to APK-5, APK-9), its setup and screens (APK-8) and the e2e set (APK-10); the advisories (APK-6) and the
-package signatures (APK-7) are not. Every requirement names the package of
+and virtual repositories (APK-2 to APK-5, APK-9), its setup and screens (APK-8), the advisories (APK-6), the package signatures (APK-7)
+and the e2e set (APK-10). Every requirement names the package of
 [apk-plan.md](../../projektplan/plans/apk-plan.md) that builds it (`APK-<n>`). The key custody and the index regeneration of signed
 operating-system repositories are [R-REPO-080](../repositories-and-proxy.md#r-repo-080--signing-keys-of-a-repository-whose-format-signs-its-index) and [R-REPO-081](../repositories-and-proxy.md#r-repo-081--index-builds-of-a-format-that-builds-its-index) (packages RPM-1 and RPM-2), which this format uses (R-APK-009, R-APK-010). Facts marked
 [V] were read in this repository's code at `9c2924ad3` (2026-12-17).
@@ -106,7 +106,8 @@ Built in part (2026-12-17, package APK-2): [format.go](../../../internal/formats
 `settingsSchema`, `DownloadUnit` and `PassThrough` came with APK-4 ([remote.go](../../../internal/formats/apk/remote.go)), the class
 `virtual` with APK-5 ([virtual.go](../../../internal/formats/apk/virtual.go)), the `clients` `apk` and `apk-openwrt` with APK-8
 ([setup.go](../../../internal/formats/apk/setup.go)), the vulnerability adapter with APK-6
-([vuln.go](../../../internal/formats/apk/vuln.go), R-APK-023); the signature adapter comes with APK-7 (until then the format records no signature of a package). A copy is refused until the indexes
+([vuln.go](../../../internal/formats/apk/vuln.go), R-APK-023), the signature adapter with APK-7
+([signatures.go](../../../internal/formats/apk/signatures.go), R-APK-024). A copy is refused until the indexes
 exist (Q-APK-27).
 
 The format `apk` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V], after `maven`). Its package
@@ -895,7 +896,14 @@ Acceptance criteria:
 ### R-APK-024 · Signatures: a v2 package's signature, the indexes' keys, the gate
 Priority: **P2** · Covers: quader-only
 
-Not built (package APK-7).
+Built (2026-12-18, package APK-7): [signatures.go](../../../internal/formats/apk/signatures.go) (the declaration, `Detect`, `Gate`,
+`AttestationSubjects`), the scheme [apkrsa](../../../internal/signatures/scheme/apkrsa/apkrsa.go)
+([Q-SIG-512](../signatures.md#q-sig-512--an-apk-packages-signature-is-checked-over-its-control-member-with-the-data-held-to-its-datahash)),
+the anchor `alpine-keys` of [release.go](../../../internal/signatures/shipped/release.go)
+([Q-SIG-513](../signatures.md#q-sig-513--a-public-key-anchor-holds-up-to-32-keys)), the sentence of
+[signature-report.html](../../../web/src/app/views/signatures/signature-report.html). Gaps:
+[H-4164](../../security/artifact-signatures.md#h-4164--an-apk-packages-signature-over-sha-1-reads-verified),
+[H-4165](../../security/artifact-signatures.md#h-4165--the-keys-of-an-apk-remotes-upstream-do-not-verify-its-packages-signatures).
 
 - **Declared** (R-SIG-002): a v2 package's signature member `.SIGN.RSA*.<key>`, scheme `apk-rsa`, role `publisher`, subject the `.apk`. A v3
   package's signature block is recorded and shown as **Scheme not supported**; OpenWrt's packages carry none.
@@ -939,7 +947,7 @@ Acceptance criteria:
 ### R-APK-026 · Test suites and their cost
 Priority: **P2** · Covers: quader-only
 
-Built in part (2026-12-18, packages APK-1 to APK-6 and APK-8 to APK-10): every tier but the scheme's, which comes with APK-7; the developer page's [Tests](../../developer/apk.md#tests) and [the apk tests](../../developer/e2e.md#the-apk-tests) name
+Built (2026-12-18, packages APK-1 to APK-10): every tier; the developer page's [Tests](../../developer/apk.md#tests) and [the apk tests](../../developer/e2e.md#the-apk-tests) name
 each test and its time.
 
 By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), each behaviour once, at the cheapest tier that shows it:
@@ -950,6 +958,7 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 | Integration `apklocal` | R-APK-006, R-APK-009, R-APK-011, R-APK-013, R-APK-014, R-APK-023 | packages of about 575 bytes built in the test and Alpine's 1,268-byte `libjpeg-9f-r0.apk` | about 8 |
 | Integration `apkremote` | R-APK-015 to R-APK-017 | the counting stub `test/apkstub`: two directories, three packages, indexes signed with a test key | about 8 |
 | Integration `apkvirtual` | R-APK-018, R-APK-019 | the same stub, three `apktest` packages, two imported keys of 2,048 bits | about 6 [V] |
+| Integration `signatures` | R-APK-024 | Alpine's 1,268-byte `libjpeg-9f-r0.apk` | about 1 |
 | e2e `e2e (apk)` | five cases, one per thing a client does differently (Q-APK-15) | the stub's packages and three of 300 to 600 bytes; three client images of 13.4 to 16.3 MB with the forwarder [V] | the go test 23 s, the step 72 s on a running cluster [V]; the leg about 9 runner-minutes |
 
 - **The e2e cases**, each through the setup snippets of R-APK-021 against a virtual over a local (one published package) and a remote of
@@ -976,9 +985,9 @@ R-REPO-066's preset repositories, R-OPS-049's row, R-REPO-024's stage `signature
 apk among the formats R-REPO-048 asks through a `NameServer` ([repositories-and-proxy.md](../repositories-and-proxy.md)). Made by APK-9:
 the preset `openwrt` in R-REPO-062's table and R-REPO-066's preset repositories. Made by APK-6: R-VULN-003's sources and attribution,
 R-VULN-009's apk paragraph, R-VULN-039's `no_release` and R-VULN-021's reason of it ([vulnerability-scanning.md](../vulnerability-scanning.md)),
-R-API-087's row ([api-and-ui.md](../api-and-ui.md)). Made by the
-packages that build it: R-SIG-006's scheme `apk-rsa`,
-R-SIG-017's anchor `alpine-keys`, R-SIG-044's and R-SIG-063's rows (APK-7); the platform's key and index requirements, which the RPM plan writes, name apk's needs of R-APK-010 and
+R-API-087's row ([api-and-ui.md](../api-and-ui.md)). Made by APK-7: R-SIG-006's scheme `apk-rsa`, R-SIG-017's anchor `alpine-keys`,
+R-SIG-044's and R-SIG-063's rows, R-SIG-015's bound of 32 keys ([signatures.md](../signatures.md)). Made by the packages that build it:
+the platform's key and index requirements, which the RPM plan writes, name apk's needs of R-APK-010 and
 R-APK-018.
 
 ## Deferred

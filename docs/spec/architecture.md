@@ -3315,6 +3315,7 @@ const (
 	SignatureSchemeNPMRegistry    = "npm-registry"
 	SignatureSchemePublicKey      = "public-key"
 	SignatureSchemePEP740         = "pep740"
+	SignatureSchemeAPKRSA         = "apk-rsa"
 	SignatureSchemeUnknown        = "unknown"
 )
 
@@ -3336,6 +3337,7 @@ const (
 	SignatureLocatorEntryPrefix      = "entry:"      // an entry of an archive: "entry:MANIFEST.json"
 	SignatureLocatorProvenancePrefix = "provenance:" // a Helm provenance held to its chart archive: "provenance:sha256:<hex>"
 	SignatureLocatorRPMHeader        = "rpm-header"  // an RPM package's header, its payload held to the header's digests
+	SignatureLocatorAPKControl       = "apk-control" // a v2 apk package's control member, its data held to the control member's datahash
 )
 
 const MaxSignatureRaw = 256 << 10

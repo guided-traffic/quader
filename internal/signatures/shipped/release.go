@@ -7,6 +7,7 @@ import (
 	"path"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/formats/apk/alpinekeys"
 	"github.com/guided-traffic/quader/internal/formats/deb/archivekeys"
 	"github.com/guided-traffic/quader/internal/signatures/anchors"
 )
@@ -65,6 +66,7 @@ const (
 	presetDebian   = "debian"
 	presetUbuntu   = "ubuntu"
 	presetNuGetOrg = "nuget-org"
+	presetAlpine   = "alpine"
 )
 
 func anchorsOf() []Anchor {
@@ -99,5 +101,19 @@ func anchorsOf() []Anchor {
 				Certificates: string(readData(dataNuGetStamped)), Use: anchors.UseTimestamping,
 			}},
 		},
+		{
+			Key: KeyAlpine, Title: "Alpine Linux package keys", Kind: anchors.KindPublicKey, Preset: presetAlpine,
+			Material: anchors.Material{PublicKey: alpineKeys()},
+		},
 	}
+}
+
+// alpineKeys is the material of alpine-keys: the 18 keys of the leaf alpinekeys, which the preset alpine gives its remotes as
+// apk.upstreamKeys (formats/alpine.md R-APK-017, R-APK-024).
+func alpineKeys() *anchors.PublicKeyMaterial {
+	m := &anchors.PublicKeyMaterial{}
+	for _, k := range alpinekeys.Keys() {
+		m.Keys = append(m.Keys, anchors.PublicKeyEntry{PEM: string(k.PEM)})
+	}
+	return m
 }

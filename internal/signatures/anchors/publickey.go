@@ -13,7 +13,7 @@ import (
 // keyIDPrefix opens npm's keyid: "SHA256:" and the base64 of a SHA-256 (R-SIG-015).
 const keyIDPrefix = "SHA256:"
 
-// checkPublicKeys checks a public-key anchor's material (R-SIG-015): 1 to 16 keys, each one PEM PKIX public key of an allowed algorithm,
+// checkPublicKeys checks a public-key anchor's material (R-SIG-015): 1 to 32 keys, each one PEM PKIX public key of an allowed algorithm,
 // with an optional keyid of npm's form. An expired key stays: it judges the signatures made while it was valid (npm keeps its expired
 // keys in keys.json for that).
 func checkPublicKeys(m *PublicKeyMaterial) (*Parsed, error) {

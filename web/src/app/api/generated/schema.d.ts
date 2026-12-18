@@ -24871,7 +24871,7 @@ export interface components {
          */
         SignatureRole: "publisher" | "provenance" | "registry" | "attestation";
         /** @enum {string} */
-        SignatureScheme: "sigstore-bundle" | "cosign-legacy" | "notation-jws" | "notation-cose" | "nuget-cms" | "openpgp" | "npm-registry" | "public-key" | "pep740" | "unknown";
+        SignatureScheme: "sigstore-bundle" | "cosign-legacy" | "notation-jws" | "notation-cose" | "nuget-cms" | "openpgp" | "npm-registry" | "public-key" | "pep740" | "apk-rsa" | "unknown";
         /**
          * @description The trust of a valid signature in the reader's scope (R-SIG-008); `blocked` reads **Signed · signer not trusted** with the block's date and reason (Q-SIG-24).
          * @enum {string}

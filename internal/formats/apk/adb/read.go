@@ -29,6 +29,8 @@ type Signature struct {
 	HashAlg uint8
 	KeyID   [16]byte
 	Value   []byte
+	// Block is the block's whole payload, its header included: the signature object a detector names (formats/alpine.md R-APK-024).
+	Block []byte
 }
 
 // file is what the block reader yields.
@@ -62,10 +64,22 @@ func (c *counter) ReadByte() (byte, error) {
 	return b, err
 }
 
-// readFile reads the blocks of an ADB file of the given schema. data tells whether DATA blocks may follow; their content is read and
-// dropped. lim bounds the ADB block (UncompressedBytes), its compression ratio and the bytes a compressed file inflates to in all
+// dataBlocks is what readFile does with DATA blocks.
+type dataBlocks uint8
+
+const (
+	// noData refuses a DATA block (an index).
+	noData dataBlocks = iota
+	// readData reads each DATA block and drops its content (a package).
+	readData
+	// headOnly stops at the first DATA block: the ADB block and the signature blocks of a package, the rest unread.
+	headOnly
+)
+
+// readFile reads the blocks of an ADB file of the given schema. data tells whether DATA blocks may follow and whether they are read
+// (their content dropped) or end the read. lim bounds the ADB block (UncompressedBytes), its compression ratio and the bytes a compressed file inflates to in all
 // (StreamBytes).
-func readFile(r io.Reader, schema string, data bool, lim untrusted.Limits) (*file, error) {
+func readFile(r io.Reader, schema string, data dataBlocks, lim untrusted.Limits) (*file, error) {
 	lim = untrusted.DefaultLimits().Tighten(lim)
 	raw := &counter{br: bufio.NewReaderSize(r, 32<<10)}
 	var magic [4]byte
@@ -95,7 +109,11 @@ func readFile(r io.Reader, schema string, data bool, lim untrusted.Limits) (*fil
 		return nil, malformed(fmt.Sprintf("the schema is %q, not %q", s[:], schema))
 	}
 	f := &file{schema: schema}
-	if err := f.blocks(src, data, lim, inflated); err != nil {
+	err := f.blocks(src, data, lim, inflated)
+	switch {
+	case errors.Is(err, errHead):
+		return f, nil
+	case err != nil:
 		return nil, err
 	}
 	if inflated.r != nil {
@@ -111,7 +129,10 @@ func readFile(r io.Reader, schema string, data bool, lim untrusted.Limits) (*fil
 	return f, nil
 }
 
-func (f *file) blocks(src io.Reader, data bool, lim untrusted.Limits, inflated *inflation) error {
+// errHead ends the read of a file in headOnly at its first DATA block.
+var errHead = errors.New("adb: the head of the file is read")
+
+func (f *file) blocks(src io.Reader, data dataBlocks, lim untrusted.Limits, inflated *inflation) error {
 	for n := 0; ; n++ {
 		var h [4]byte
 		if _, err := io.ReadFull(src, h[:]); err != nil {
@@ -126,8 +147,11 @@ func (f *file) blocks(src io.Reader, data bool, lim untrusted.Limits, inflated *
 			return malformed("a block is shorter than its header")
 		}
 		payload := size - 4
-		if err := f.check(n, typ, payload, data, lim); err != nil {
+		if err := f.check(n, typ, payload, data != noData, lim); err != nil {
 			return err
+		}
+		if typ == blockDATA && data == headOnly {
+			return errHead
 		}
 		switch typ {
 		case blockADB:
@@ -218,7 +242,7 @@ func parseSignature(b []byte) (Signature, error) {
 	if len(b) < 2 || b[0] == 0 && len(b) < 18 {
 		return Signature{}, malformed("a signature block is shorter than its header")
 	}
-	s := Signature{Version: b[0], HashAlg: b[1], Value: b[2:]}
+	s := Signature{Version: b[0], HashAlg: b[1], Value: b[2:], Block: b}
 	if s.Version == 0 {
 		copy(s.KeyID[:], b[2:18])
 		s.Value = b[18:]

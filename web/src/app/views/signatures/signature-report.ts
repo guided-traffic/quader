@@ -17,6 +17,7 @@ import { publishedFrom, unknownPublisherState } from './publisher-words';
 import { SignatureBadge } from './signature-badge';
 import {
   anchorScopeWords,
+  apkIndexSentence,
   attestationType,
   certificateWords,
   debianIndexSentence,
@@ -50,6 +51,8 @@ export interface SignatureReportView {
   readonly receiptPending: boolean;
   readonly covering: readonly SignatureCovering[];
   readonly origin: SignatureOrigin | null;
+  /** The class of the repository the report is of; absent for a stored file's. */
+  readonly class?: 'local' | 'remote' | 'virtual';
 }
 
 /**
@@ -62,7 +65,8 @@ export interface SignatureReportView {
  * What this installation signed itself (R-SIG-056) carries no badge and never reads as a signer no anchor knows: npm's registry
  * signature as "Origin confirmed by registry · this installation" with its key ID, and under **Attestations** the receipt with its issue
  * time, the malware state it names, where it is served and why, and **Download attestation**, the rest of its statement one fold further.
- * A Debian package says that apt checks the index and lists the releases that cover it; a Terraform remote's provider lists the
+ * A Debian package says that apt checks the index and lists the releases that cover it, a package of a local or virtual apk repository
+ * that apk checks the repository's signed index; a Terraform remote's provider lists the
  * upstream's signed SHA256SUMS that names its zips. Every text a signature carries is text,
  * never markup. `level` is the level of the report's headings: 2 in a tab of the version page, 3 inside a section of the file page.
  * The origin's facts and every signature's and receipt's facts put their values at one x (`.fact-groups`, each signature a subgrid of
@@ -117,6 +121,8 @@ export class SignatureReport {
   /** The signatures cover more than one file: each names its file. */
   protected readonly severalFiles = computed(() => new Set(this.report().signatures.map((e) => e.path ?? '')).size > 1);
   protected readonly deb = computed(() => this.format() === 'deb');
+  /** A package of a local or virtual apk repository: apk checks the repository's own signed index (R-APK-024). */
+  protected readonly apkIndex = computed(() => this.format() === 'apk' && (this.report().class === 'local' || this.report().class === 'virtual'));
   /** Quader's receipts stand apart from the attestations of others under Attestations (R-SIG-056); the others keep their table. */
   protected readonly receipts = computed(() => this.report().attestations.filter(isReceipt));
   protected readonly otherAttestations = computed(() => this.report().attestations.filter((e) => !isReceipt(e)));
@@ -181,6 +187,7 @@ export class SignatureReport {
   protected readonly scopeWords = anchorScopeWords;
   protected readonly originText = originWords;
   protected readonly debSentence = debianIndexSentence();
+  protected readonly apkSentence = apkIndexSentence();
   protected readonly size = formatSize;
 
   protected certificate(e: SignatureEntry): string {

@@ -19358,10 +19358,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-261 questions on [spec/signatures.md](spec/signatures.md).
+263 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 261 questions</summary>
+<summary>Q-SIG: 263 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19626,6 +19626,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-508](spec/signatures.md#q-sig-508--an-attestation-names-the-bytes-its-item-holds-an-overwrite-makes-it-again) | An attestation names the bytes its item holds; an overwrite makes it again | Decided by the development agent on 2026-12-15 in building package LO-134 | (a) The job makes it again when its subject is not the item's blob, and the route serves only an attestation of the item's blob | — |
 | [Q-SIG-509](spec/signatures.md#q-sig-509--a-virtual-repositorys-preview-reads-no-member-for-a-caller-its-gate-refuses) | A virtual repository's preview reads no member for a caller its gate refuses | Decided by the development agent on 2026-12-16 in building package LO-148 | (a) The gate is asked once per view: without the read of the virtual repository, as `readableOf` decides it, no member counts | — |
 | [Q-SIG-510](spec/signatures.md#q-sig-510--an-rpm-packages-header-signature-is-checked-over-its-header-with-the-payload-held-to-the-headers-digests) | An RPM package's header signature is checked over its header, with the payload held to the header's digests | Decided by the development agent on 2026-12-17 in building package RPM-10 | (a) The format names the package as the subject and the content locator `rpm-header`; the OpenPGP check reads the header with `rpmfile`, hashes the rest of the file with every digest the header names, answers `invalid`, `digest_mismatch`, when one differs and `unsupported`, `version_unsupported`, when the header names none, then hashes the header | — |
+| [Q-SIG-512](spec/signatures.md#q-sig-512--an-apk-packages-signature-is-checked-over-its-control-member-with-the-data-held-to-its-datahash) | An apk package's signature is checked over its control member, with the data held to its datahash | Decided by the development agent on 2026-12-18 in building package APK-7 | (a) A scheme `apk-rsa`: the object is the signature member's bytes as the package holds them, the subject the package, the content locator `apk-control`; the check reads the package with `apkfile`, answers `invalid`, `digest_mismatch`, for a data member other than `datahash` names, and verifies the hash the member's type names, SHA-1 included | — |
+| [Q-SIG-513](spec/signatures.md#q-sig-513--a-public-key-anchor-holds-up-to-32-keys) | A public-key anchor holds up to 32 keys | Decided by the development agent on 2026-12-18 in building package APK-7 | (a) 1 to 32 keys, as an OpenPGP anchor holds 32 certificates | — |
 
 </details>
 
