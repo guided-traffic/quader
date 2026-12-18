@@ -218,14 +218,15 @@ func TestR_VULN_007_SeverityIsDecidedOncePerCanonicalIdentifier(t *testing.T) {
 
 // R-VULN-008 acceptance: after the test source adds CVE-2026-0001 to its catalog, the next run of vuln-sync-kev sets the
 // known-exploited flag of GHSA-aaaa-bbbb-cccc (alias CVE-2026-0001) and its date, and queues the advisory for the evaluation,
-// which carries the flag to the findings; taking the entry out of the catalog clears it.
+// which carries the flag to the findings; taking the entry out of the catalog clears it. A record shaped as a distribution's,
+// with its CVE in upstream[], is flagged by it; one that names a listed CVE in related[] only is not (Q-VULN-391): two records of
+// about 100 bytes, one more run of each task.
 func TestR_VULN_008_TheCatalogFlagsTheAdvisoriesThatNameAListedIdentifier(t *testing.T) {
 	e := newEnv(t, options{})
 	e.mustSucceed(taskOSV, nil)
 	e.st.Exec("DELETE FROM vuln_pending_evaluation")
-	flag := func(id string) string {
-		return e.text("SELECT known_exploited::text || ' ' || COALESCE(kev_date_added::text, '') FROM vuln_advisory WHERE ecosystem = 'npm' AND id = $1", id)
-	}
+	const flagOf = "SELECT known_exploited::text || ' ' || COALESCE(kev_date_added::text, '') FROM vuln_advisory WHERE ecosystem = 'npm' AND id = $1"
+	flag := func(id string) string { return e.text(flagOf, id) }
 	if got := flag(osvstub.IDAlias); got != "false " {
 		t.Fatalf("flag before the catalog lists it: %q", got)
 	}
@@ -271,6 +272,32 @@ func TestR_VULN_008_TheCatalogFlagsTheAdvisoriesThatNameAListedIdentifier(t *tes
 	if got := flag(osvstub.IDAlias); got != "false " {
 		t.Errorf("flag after the catalog dropped the entry: %q", got)
 	}
+
+	t.Run("upstream joins and related does not", func(t *testing.T) {
+		e := e.at(t)
+		flag := func(id string) string { return e.text(flagOf, id) }
+		for _, a := range []osvstub.Advisory{
+			{ID: "RLSA-2026:7101", Upstream: []string{"CVE-2026-7101"}, Summary: "Important: a security update"},
+			{ID: "RLSA-2026:7102", Related: []string{"CVE-2026-7102"}, Summary: "Moderate: a security update"},
+		} {
+			if _, err := e.stub.UpsertAdvisory("npm", a); err != nil {
+				t.Fatal(err)
+			}
+		}
+		e.mustSucceed(taskOSV, nil)
+		for _, cve := range []string{"CVE-2026-7101", "CVE-2026-7102"} {
+			if err := e.stub.AddKEV(osvstub.KEVEntry{CVEID: cve, DateAdded: "2026-12-01"}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		e.mustSucceed(taskKEV, nil)
+		if got := flag("RLSA-2026:7101"); got != "true 2026-12-01" {
+			t.Errorf("the record with its CVE in upstream: %q", got)
+		}
+		if got := flag("RLSA-2026:7102"); got != "false " {
+			t.Errorf("the record with its CVE in related only: %q", got)
+		}
+	})
 }
 
 // R-VULN-008: an advisory that arrives after the catalog was read carries the flag from its first write, and a catalog that

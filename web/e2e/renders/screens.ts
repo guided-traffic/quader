@@ -132,7 +132,7 @@ import { yankActs, yankRefused, yankedNpm, yankedVersions } from './yanks';
 import { fileMove, folderCopy, imageCopy, pypiStaleCopy, versionCopy } from './copies';
 import { adminTrash, deletionFiles, imageTrash, repositoryTrash } from './trash';
 import { pypiProject, pypiRepos } from './pypi';
-import { rpmKeysAndIndex, rpmPackage, rpmRemoteForm, rpmRepos, rpmSetupFolder, rpmUpload, rpmVirtualForm } from './rpm';
+import { rpmFinding, rpmKeysAndIndex, rpmPackage, rpmRemoteForm, rpmRepos, rpmSetupFolder, rpmUpload, rpmVirtualForm } from './rpm';
 import { helmChart, helmRepos, helmSigned } from './helm';
 import { goDeprecated, goModule, goRepos, moduleZip } from './go';
 import { mavenArtifact, mavenRepos } from './maven';
@@ -7110,6 +7110,8 @@ export const screens: readonly Screen[] = [
   // The pages of their own that no screen showed: a finding and its advisory, a finding under Security audit, a CI issuer, its claim
   // tester and mappings, a project's claim tester and mapping, a policy of a project and of the installation (seedPoliciesAndMappings).
   { id: 'finding', path: `${P}/vulnerabilities`, kinds: ['power'], walk: findingAndAdvisory },
+  // A finding of an RPM remote whose advisory names its CVEs upstream (Q-VULN-391): the row CVEs, answered in the browser.
+  { id: 'finding-rpm', path: `${P}/vulnerabilities`, kinds: ['power'], walk: rpmFinding, de: true },
   { id: 'security-finding', path: '/ui/security', kinds: ['auditor'], walk: securityFinding, only: narrowAndWide },
   // A dismissal that ends (R-VULN-031): the dialog's *Dismissed for* on an accepted risk and with a day; the dismissed findings whose status
   // reads *Dismissed until*, and such a finding's page.

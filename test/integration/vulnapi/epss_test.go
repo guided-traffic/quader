@@ -42,7 +42,8 @@ func (e *env) epssList(r *testenv.Replica, query string) epssPage {
 // findings at or above a score, sort=-epss puts a malicious finding without a CVE first, then the highest score, and a finding without
 // a CVE last, sort=epss the reverse (Q-VULN-375), and the export carries the columns; a replica with the source off shows no score and
 // answers 400 to the filter and the sort (Q-VULN-373). The scores are written as the sync stores them (its import is
-// test/integration/vulnsync's). Four findings and three scores, about 3 s with the stack.
+// test/integration/vulnsync's). Four findings and three scores, about 3 s with the stack. A distribution's advisory, whose CVE stands
+// in its upstream CVEs only, carries that CVE's score, is found by the CVE and shows it in its detail (Q-VULN-391): one finding more.
 func TestR_VULN_030_AFindingCarriesTheExploitProbabilityOfItsCVEs(t *testing.T) {
 	e := newEnv(t, "QUADER_VULNERABILITIES_SOURCES_EPSS_MODE=online")
 	off := e.st.Start(t, testenv.ReplicaOptions{Name: "epss-off", Env: []string{"QUADER_API_RATE_LIMITS_ENABLED=false"}})
@@ -109,4 +110,28 @@ func TestR_VULN_030_AFindingCarriesTheExploitProbabilityOfItsCVEs(t *testing.T) 
 			t.Errorf("%s with the source off: %d %s", query, a.Status, a.Body)
 		}
 	}
+
+	t.Run("an advisory's upstream CVEs", func(t *testing.T) {
+		e := e.at(t)
+		e.addAdvisory("npm", "RLSA-2026:0001", "Important: a security update", "high")
+		e.st.Exec(`UPDATE vuln_advisory SET upstream = ARRAY['CVE-2026-0003'] WHERE ecosystem = 'npm' AND id = 'RLSA-2026:0001'`)
+		id := e.addFinding(finding{Repo: "npm-local", Package: "upstream-cve", Advisory: "RLSA-2026:0001"})
+		got := map[string]*float64{}
+		for _, it := range e.epssList(e.r, q("advisory", "CVE-2026-0003")).Items {
+			got[it.Package] = it.EPSS
+		}
+		if len(got) != 2 || got["own-cve"] == nil || got["upstream-cve"] == nil || *got["upstream-cve"] != 0.0118 {
+			t.Errorf("advisory=CVE-2026-0003: the finding of its own record and the one that names it upstream, with its score: %v", got)
+		}
+		a := e.get(e.r, "/api/v1/vulnerabilities/findings/"+id, e.tokAlice)
+		var d struct {
+			Advisory struct {
+				Aliases  []string `json:"aliases"`
+				Upstream []string `json:"upstream"`
+			} `json:"advisory"`
+		}
+		if a.Status != 200 || json.Unmarshal(a.Body, &d) != nil || !slices.Equal(d.Advisory.Upstream, []string{"CVE-2026-0003"}) || len(d.Advisory.Aliases) != 0 {
+			t.Errorf("the detail: %d %s", a.Status, a.Body)
+		}
+	})
 }

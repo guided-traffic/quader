@@ -377,3 +377,51 @@ func TestR_VULN_008_DecodeKEV(t *testing.T) {
 		t.Errorf("an empty catalog: %v %v", es, err)
 	}
 }
+
+// R-VULN-008, R-VULN-030 (Q-VULN-391): the distributions' advisories name their CVEs in upstream[], not in aliases[]. The decoder keeps
+// the CVE identifiers of upstream[] as the names the known-exploited flag and the EPSS score are read for; a CVE that is also an alias
+// is kept once, as an alias; related[] is never read, so a record that names a CVE only there carries none. The records are trimmed
+// real ones of 2026-12-18 (RLSA-2019:1152, RLSA-2024:10218, ALBA-2019:3621, DLA-0001-1).
+func TestR_VULN_008_TheUpstreamCVEsOfARecordAreKeptAndItsRelatedOnesAreNot(t *testing.T) {
+	decodeIn := func(t *testing.T, body string) *osv.Record {
+		t.Helper()
+		r, err := osv.Decode([]byte(body), "Rocky Linux", numericAdapter{})
+		if err != nil {
+			t.Fatalf("Decode: %v", err)
+		}
+		return r
+	}
+	for _, c := range []struct{ name, body, want string }{
+		{
+			"a Rocky Linux record with its CVE in upstream", `{"schema_version":"1.7.3","id":"RLSA-2019:1152","modified":"2026-02-04T14:15:12.340873Z",` +
+				`"upstream":["CVE-2019-10906"],"summary":"Important: python-jinja2 security update","affected":[{"package":{"name":"python-jinja2",` +
+				`"ecosystem":"Rocky Linux:8"},"ranges":[{"type":"ECOSYSTEM","events":[{"introduced":"0"},{"fixed":"0:2.10.1-2.el8_0"}]}]}]}`,
+			"[CVE-2019-10906]",
+		},
+		{"a Rocky Linux record with its CVE in related only", `{"id":"RLSA-2024:10218","modified":"2026-02-05T14:49:34.380507Z",` +
+			`"related":["CVE-2024-45321"],"summary":"Moderate: perl-App-cpanminus security update"}`, "[]"},
+		{"an AlmaLinux record with the same CVE in both", `{"id":"ALBA-2019:3621","modified":"2026-10-29T11:00:30.982851502Z",` +
+			`"related":["CVE-2019-18224"],"upstream":["CVE-2019-18224"]}`, "[CVE-2019-18224]"},
+		{"a Debian record whose upstream names Debian's own record of the CVE", `{"id":"DLA-0001-1","modified":"2026-10-01T00:00:00Z",` +
+			`"upstream":["CVE-2014-3466","DEBIAN-CVE-2014-3466","CVE-2014-3466"]}`, "[CVE-2014-3466]"},
+		{"an upstream CVE that is also an alias", `{"id":"GHSA-aaaa-aaaa-0002","modified":"2026-10-01T00:00:00Z",` +
+			`"aliases":["CVE-2026-0002"],"upstream":["CVE-2026-0002","CVE-2026-0003"]}`, "[CVE-2026-0003]"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			r := decodeIn(t, c.body)
+			if got := fmt.Sprint(r.Upstream); got != c.want {
+				t.Fatalf("upstream %s, want %s", got, c.want)
+			}
+			if strings.Contains(c.body, `"related"`) && len(r.Advisory.Aliases) != 0 {
+				t.Fatalf("related read as aliases: %v", r.Advisory.Aliases)
+			}
+		})
+	}
+	t.Run("a record above the bound is rejected", func(t *testing.T) {
+		ids := make([]string, osv.MaxUpstream+1)
+		for i := range ids {
+			ids[i] = fmt.Sprintf(`"CVE-2026-%05d"`, i)
+		}
+		rejected(t, `{`+base+`,"upstream":[`+strings.Join(ids, ",")+`]}`)
+	})
+}

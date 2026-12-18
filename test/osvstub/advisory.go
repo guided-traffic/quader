@@ -21,6 +21,8 @@ type Advisory struct {
 	Published        string         `json:"published,omitempty"`
 	Withdrawn        string         `json:"withdrawn,omitempty"`
 	Aliases          []string       `json:"aliases,omitempty"`
+	Upstream         []string       `json:"upstream,omitempty"`
+	Related          []string       `json:"related,omitempty"`
 	Summary          string         `json:"summary,omitempty"`
 	Details          string         `json:"details,omitempty"`
 	Severity         []Severity     `json:"severity,omitempty"`

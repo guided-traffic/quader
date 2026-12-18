@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { APIRequestContext, Page, expect } from '@playwright/test';
-import { answer, read, Schema } from './answer';
+import { amend, answer, read, Schema } from './answer';
 import { locale } from './paths';
-import { expectStatus, patient } from './seed';
+import { expectStatus, otherProject, patient } from './seed';
 import { ui } from '../texts';
 
 /*
@@ -534,4 +534,61 @@ export async function* rpmKeysAndIndex(page: Page): AsyncGenerator<string> {
   await still(page);
   yield 'index';
   await page.unrouteAll({ behavior: 'ignoreErrors' });
+}
+
+/**
+ * A finding of the remote of Rocky Linux (R-VULN-022, Q-VULN-391), answered in the browser: the profile imports no advisory of Rocky
+ * Linux, so the first finding of the report is shown as one of RLSA-2026:96067 as osv.dev published it on 2026-11-10. Its CVEs stand in
+ * `upstream`, none as an alias, and one of them is on the CISA list: the page lists them under CVEs and marks the finding exploited.
+ */
+export async function* rpmFinding(page: Page): AsyncGenerator<string> {
+  const id = 'RLSA-2026:96067';
+  const summary = 'Moderate: ruby security update';
+  const fixed = '0:3.0.7-170.el9_8';
+  const events: Record<string, string>[] = [{ introduced: '0' }, { fixed }];
+  await page.route('**/api/v1/vulnerabilities/findings/*', (route) =>
+    route.request().method() !== 'GET'
+      ? route.fallback()
+      : amend<'VulnerabilityFindingDetail'>(route, (d) => ({
+          ...d,
+          finding: {
+            ...d.finding,
+            project: otherProject,
+            repository: `${otherProject}/${rpmRepos.remote}`,
+            format: 'rpm',
+            ecosystem: 'Rocky Linux',
+            package: 'ruby',
+            version: '0:3.0.7-169.el9',
+            advisory: id,
+            aliases: [],
+            summary,
+            knownExploited: true,
+            knownExploitedAddedAt: '2026-10-29',
+            fixAvailable: true,
+            fixedVersions: [fixed],
+          },
+          advisory: {
+            ...d.advisory,
+            ecosystem: 'Rocky Linux',
+            id,
+            aliases: [],
+            upstream: ['CVE-2026-110264', 'CVE-2026-89078', 'CVE-2026-93577', 'CVE-2026-97229'],
+            summary,
+            knownExploited: true,
+            knownExploitedAddedAt: '2026-10-29',
+            cwe: [],
+            affected: [{ name: '9/ruby', ranges: [{ type: 'ECOSYSTEM', events }], versions: [], fixed: [fixed] }],
+            fixedVersions: [fixed],
+            references: [
+              { type: 'ADVISORY', url: `https://errata.rockylinux.org/${id}` },
+              { type: 'REPORT', url: 'https://bugzilla.redhat.com/show_bug.cgi?id=2539836' },
+            ],
+            source: { name: 'Rocky Linux errata via osv.dev', license: 'CC-BY 4.0', url: `https://errata.rockylinux.org/${id}` },
+          },
+        })),
+  );
+  await page.locator('main quader-vulnerability-report tbody a[href*="/findings/"]').first().click();
+  await expect(page.locator('main quader-advisory dl.facts')).toContainText('CVE-2026-97229');
+  yield '';
+  await page.unroute('**/api/v1/vulnerabilities/findings/*');
 }

@@ -183,7 +183,9 @@ func TestR_VULN_028_TheStoredLookupDoesNotDependOnTheStatistics(t *testing.T) {
 // catalog's flags to the canonical records in chunks of 2,000, and the statement read the whole ecosystem twice per chunk, as a bitmap
 // scan for the records and as the build side of the update's hash join, on a table that has not been analyzed: 231,012 rows twice for
 // each of 116 chunks, 43 s of an import whose statements take 7 s in total with the lookups of this test. A chunk reads the group of
-// each of its records and nothing else, and updates only the records whose flag differs.
+// each of its records and nothing else, and updates only the records whose flag differs. The catalog's candidates are found the same
+// way, by the identifiers' lookups and the flagged records' partial index (Q-VULN-392): a filter over the ecosystem took 3.6 s for
+// Debian's records. A record that names a listed CVE upstream is a candidate and is flagged (Q-VULN-391).
 func TestR_VULN_028_TheKnownExploitedRoundDoesNotDependOnTheStatistics(t *testing.T) {
 	eachImport(t, 50000, func(t *testing.T, tx pgx.Tx, state importState, mode string) {
 		ctx := t.Context()
@@ -197,6 +199,14 @@ func TestR_VULN_028_TheKnownExploitedRoundDoesNotDependOnTheStatistics(t *testin
 		if _, err := tx.Exec(ctx, `UPDATE vuln_advisory SET canonical_id = $1, aliases = '{CVE-2026-2}' WHERE ecosystem = 'npm' AND id = $2`, advisoryID(40020), advisoryID(10)); err != nil {
 			t.Fatal(err)
 		}
+		if _, err := tx.Exec(ctx, `UPDATE vuln_advisory SET upstream = '{CVE-2026-1,CVE-2026-3}' WHERE ecosystem = 'npm' AND id = $1`, advisoryID(40030)); err != nil {
+			t.Fatal(err)
+		}
+		want := []string{advisoryID(40010), advisoryID(40020), advisoryID(40030)}
+		cands, err := store.Sync{}.KEVCandidates(ctx, tx, "npm", []string{"CVE-2026-1", "CVE-2026-2", "CVE-2026-4"})
+		if slices.Sort(cands); err != nil || !slices.Equal(cands, want) {
+			t.Fatalf("candidates %v (%v), want %v", cands, err, want)
+		}
 		ids := make([]string, 0, 2000)
 		for i := range 2000 {
 			ids = append(ids, advisoryID(40000+i))
@@ -208,11 +218,15 @@ func TestR_VULN_028_TheKnownExploitedRoundDoesNotDependOnTheStatistics(t *testin
 			t.Fatal(err)
 		}
 		slices.Sort(changed)
-		if want := []string{advisoryID(40010), advisoryID(40020)}; !slices.Equal(changed, want) {
+		if !slices.Equal(changed, want) {
 			t.Fatalf("changed %v, want %v", changed, want)
 		}
 		if again, err := (store.Sync{}).ApplyKEV(ctx, tx, "npm", ids); err != nil || len(again) != 0 {
 			t.Errorf("the second round changed %v (%v)", again, err)
+		}
+		flaggedCands, err := store.Sync{}.KEVCandidates(ctx, tx, "npm", nil)
+		if slices.Sort(flaggedCands); err != nil || !slices.Equal(flaggedCands, want) {
+			t.Errorf("the flagged records as candidates %v (%v), want %v", flaggedCands, err, want)
 		}
 		fetched, seq := advisoryReads(t, tx)
 		var flagged int
@@ -220,10 +234,10 @@ func TestR_VULN_028_TheKnownExploitedRoundDoesNotDependOnTheStatistics(t *testin
 		if err := tx.QueryRow(ctx, `SELECT count(*) FILTER (WHERE known_exploited), min(kev_date_added)::text FROM vuln_advisory WHERE ecosystem = 'npm'`).Scan(&flagged, &added); err != nil {
 			t.Fatal(err)
 		}
-		if flagged != 2 || added != "2026-01-02" {
+		if flagged != 3 || added != "2026-01-02" {
 			t.Errorf("%d flagged, earliest date %s", flagged, added)
 		}
-		t.Logf("a chunk of %d records against 50,000 records, %s, %s, twice: %v the first time, %d tuples fetched through indexes, %d read sequentially", len(ids), state.name, mode, d.Round(time.Millisecond), fetched, seq)
+		t.Logf("the candidates twice and a chunk of %d records against 50,000 records, %s, %s, twice: %v the first time, %d tuples fetched through indexes, %d read sequentially", len(ids), state.name, mode, d.Round(time.Millisecond), fetched, seq)
 		if limit := int64(4 * 2 * len(ids)); fetched > limit || seq != 0 {
 			t.Errorf("the rounds fetched %d tuples through indexes (limit %d) and read %d sequentially: the table is not looked up record by record", fetched, limit, seq)
 		}
