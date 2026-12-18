@@ -412,10 +412,11 @@ export const tab = 'main quader-remote-upstream';
 /**
  * The tab as it opens (the server's answers: an npm remote asks its upstream nothing until a search or a lookup), then answered as an
  * npm remote: a search with every state of a hit and the requests set apart (a reader sees its own), a package opened to its versions,
- * the rule list and the preview of a bulk for those who decide, a lookup by name, the upstream assumed offline, the budget used up, a
- * document too large, a search without a hit, a reader in mode `onlyAllowed` with hits withheld and a lookup of a package not allowed,
- * and a search, a level and a lookup the guard kept from the upstream. The controls by their place, never their words: the German
- * pass walks the tab too (UI_RENDERS_LOCALE=de).
+ * the rule list and the preview of a bulk for those who decide, a lookup by name, a package every version of which is delivered, a
+ * package's range and a search without a hit. What the upstream, the reader's mode or the guard refuses is the next screen's walk
+ * ({@link upstreamRefusedWalk}): one walk of both took 56 pictures in the light scheme, the most of any screen, and ran into the five
+ * minutes of a test on a loaded runner (Q-UI-2380). The controls by their place, never their words: the German pass walks the tab too
+ * (UI_RENDERS_LOCALE=de).
  */
 export async function* upstreamTabWalk(p: Page): AsyncGenerator<string> {
   await expect(p.locator(`${tab} [data-testid="upstream-state"], ${tab} form.search`).first()).toBeVisible();
@@ -478,8 +479,17 @@ export async function* upstreamTabWalk(p: Page): AsyncGenerator<string> {
   await open(p, '?q=zzqx');
   await expect(p.locator(`${tab} quader-data-table`)).toBeVisible();
   yield 'no-hit';
+  await leaveRoutes(p);
+}
+
+/**
+ * The tab of the npm remote when it shows less than was asked: the budget used up, a document too large, the upstream assumed offline,
+ * a reader in mode `onlyAllowed` with hits withheld and a lookup of a package not allowed, and a search, a level and a lookup the guard
+ * kept from the upstream.
+ */
+export async function* upstreamRefusedWalk(p: Page): AsyncGenerator<string> {
   await answerNpm(p, { search: (r) => refuse(r, 429, 'catalogue_budget_exhausted', 'The upstream catalogue budget of web-frontend/npmjs is used up.', 40) });
-  await requery(p, '?q=gitlab');
+  await open(p, '?q=gitlab');
   await expect(p.locator(`${tab} [data-testid="upstream-list-state"]`)).toBeVisible();
   yield 'budget';
   await answerNpm(p, { pkg: (r) => refuse(r, 502, 'catalogue_answer_too_large', 'The document is larger than 64 MiB.') });

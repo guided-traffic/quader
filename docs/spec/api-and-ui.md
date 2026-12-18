@@ -43989,6 +43989,35 @@ flowchart LR
 it; **Test the connection** runs the test whose stage Signature offers the upstream's key (Q-RPM-95), **Enter the keys yourself** opens
 the format's section at the field. **Applied in the spec:** [formats/rpm.md](formats/rpm.md) R-RPM-018, R-RPM-025, H-4179.
 
+### Q-UI-2380 · The npm remote's tab Upstream renders as two screens, so that neither runs into the five minutes of a test
+
+Status: **Decided by the development agent** on 2026-12-18 (package UI-HANG) — selected from the options below; it stands until the owner
+objects. Built: `upstreamTabWalk` and `upstreamRefusedWalk` of [upstream.ts](../../web/e2e/renders/upstream.ts), the screens
+`repository-npm-remote-upstream` and `repository-npm-remote-upstream-refused` of [screens.ts](../../web/e2e/renders/screens.ts).
+
+Context: `repository-npm-remote-upstream` ran into the five minutes of a render test in three legs of `main`'s CI (run 50236515250, parts 4
+and 5, as power and as admin; run 50255785821, part 4, as power), followed by Playwright's `page.unrouteAll: Target page, context or
+browser has been closed`. It did not hang: the egress check of
+[Q-UI-2149](#q-ui-2149--no-render-reaches-the-internet-and-a-pass-whose-quader-asked-a-host-outside-the-machine-fails) found no call of
+those legs that left the machine, and the pages stood at 390 px, the last of three widths, in states late in the walk (`preview-range`,
+`not-allowed`). It is the largest screen of the renders: 56 pictures in the light scheme and 111 with the dark ones as power or admin,
+where the next has 39 (run 50242244140). In twelve runs of `main` it took 1.8 to 3.7 min as plain and power and 2.4 to 5.0 min as admin,
+5.0 passing at the edge; the parts that failed took 25.8 to 29.6 min, their reruns 12.4 to 13.7 min, so the runners were about twice as
+slow. On the development machine it takes 58 to 60 s, 31 s of it the walk's acts over 57 states.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Two screens of the one tab: the search, the package, the rules, the preview, the lookup, the delivered package, the range and the search without a hit; then what the upstream, a reader's mode or the guard refuses (chosen) | About half of the work in each; no picture lost, every state as every kind as before; a test that stops names a shorter walk | A first load per width and kind more |
+| (b) A longer timeout for the screen | One line | The bound is what finds a walk that hangs; the screen keeps growing with every state, and twice as slow a runner meets the next bound |
+| (c) Fewer kinds of user for some states | Less work | Pictures lost: what the tab shows depends on the kind's rights (the rules, the preview) |
+| (d) Every query taken in place (`requery`) instead of a load | Cheaper per state | The 30 loads cost about 6 s of the 60; the screen stays the largest |
+
+**Choice:** (a). Rendered on the development machine on 2026-12-18 (three workers, the two screens and the README screen): 63 and 48
+pictures as power and as admin, 111 as before; 34, 40 and 43 s as plain, power and admin for the first, 45, 36 and 38 s for the second,
+where the one screen took 58 to 60 s alone. What the split costs is a first load per width for each kind and a load in place of `requery`
+for the first state, about 2 s a width on this machine (derived from the steps' times); on a runner as slow as in the runs that failed,
+each screen would take about half of the five minutes (derived, not measured on a runner). **Applied in the spec:** none (development tooling).
+
 ## What this does not cover
 
 ### H-4090 · The roles of a list shown as cards are measured in Chromium only

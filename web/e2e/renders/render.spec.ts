@@ -120,7 +120,10 @@ for (const screen of (locale === 'de' ? screens.filter((s) => s.de) : screens).f
           }
           if (screen.walk) {
             // A flow: one picture of each state it names; an empty name is the screen as it opens.
+            // The time of the walk's acts to each state (UI_RENDERS_DEBUG), apart from the pictures' and the checks'.
+            let walked = Date.now();
             for await (const state of screen.walk(page)) {
+              debug(`walk to ${JSON.stringify(state)} at ${width} px: ${Date.now() - walked} ms`);
               // A state the screen takes at some widths only, or in dark at some widths only (`states` of the screen).
               const take = screen.states?.[state];
               if (take?.widths && !take.widths.includes(width)) continue;
@@ -130,6 +133,7 @@ for (const screen of (locale === 'de' ? screens.filter((s) => s.de) : screens).f
               failures.notices.push(...(await staleDocsShots(page, screen.id, kind, state, width, compared)));
               shots.push(...(await shootSchemes(page, kind, screen, state || null, width, !take?.dark || take.dark.includes(width))));
               failures.notices.push(...(await errorNotices(page, screen, width, state || null)));
+              walked = Date.now();
             }
             continue;
           }

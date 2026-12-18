@@ -273,6 +273,7 @@ import {
   upstreamLookupWalk,
   upstreamMavenGuideWalk,
   upstreamOwnWalk,
+  upstreamRefusedWalk,
   upstreamTabWalk,
   upstreamTerraformGuideWalk,
   upstreamUnknownLevelWalk,
@@ -5413,13 +5414,24 @@ export const screens: readonly Screen[] = [
   // in mode onlyAllowed with every state (upstream.ts); an OCI remote of ghcr.io that offers only the lookup by name; a Debian remote's
   // suites and its index search; a Docker Hub namespace Docker Hub does not have (Q-CUR-165); and the OCI remote whose upstream is this
   // installation, with the server's own answers. A package's versions keep the form of a table from 1,024 px on (Q-CUR-157).
-  // With the menu of an open request, for who decides (states.ts); a version has its switch and no menu (R-CUR-024).
+  // With the menu of an open request, for who decides (states.ts); a version has its switch and no menu (R-CUR-024). What the npm
+  // remote's upstream, a reader's mode or the guard refuses is a screen of its own: one walk of both ran into the five minutes of a test
+  // on a loaded runner (Q-UI-2380).
   {
     id: 'repository-npm-remote-upstream',
     path: `${P}/repositories/npmjs/upstream`,
     kinds: all,
     walk: withStates(upstreamTabWalk, { search: upstreamRequestMenu }),
     states: overlays('request-menu'),
+    expected: upstreamExpected,
+    de: true,
+    tables: upstreamVersions,
+  },
+  {
+    id: 'repository-npm-remote-upstream-refused',
+    path: `${P}/repositories/npmjs/upstream`,
+    kinds: all,
+    walk: upstreamRefusedWalk,
     expected: upstreamExpected,
     de: true,
     tables: upstreamVersions,

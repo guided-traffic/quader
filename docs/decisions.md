@@ -20458,10 +20458,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1158 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1159 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1158 questions</summary>
+<summary>Q-UI: 1159 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21623,6 +21623,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2377](spec/api-and-ui.md#q-ui-2377--a-cards-name-keeps-10-rem-of-its-heads-line-and-actions-that-leave-it-less-take-a-line-under-it) | A card's name keeps 10 rem of its head's line, and actions that leave it less take a line under it | Decided by the development agent on 2026-12-18 (package FIX-3) | (a) The name keeps at least 10 rem of the head's line, half of a card at its least width (Q-UI-2311), or the whole line where that is narrower (`min-inline-size: min(100%, 10rem)`); the actions stand beside it where they leave it that and wrap to a line of their own under it, at the head's end, where they do not | — |
 | [Q-UI-2378](spec/api-and-ui.md#q-ui-2378--a-stage-that-names-a-missing-setting-leads-to-its-field) | A stage that names a missing setting leads to its field | Decided by the development agent on 2026-12-18 | (a) The UI maps the reason to the setting's pointer; under the failed stage a button opens the advanced settings at the field and focuses it; a stage's `offer` adds its facts and **Use this key** | [ADR-723](#adr-723--the-format-contract-gains-the-key-file-beside-the-signature-and-a-value-the-test-offers) |
 | [Q-UI-2379](spec/api-and-ui.md#q-ui-2379--a-remote-whose-stored-upstream-signature-no-key-checks-says-so-under-upstream) | A remote whose stored upstream signature no key checks says so under Upstream | Decided by the development agent on 2026-12-18 | (a) A read of what the remote stored, `GET …/upstream-signatures`, judged by the stage's rule; the page shows a notice under Upstream with the test and the field, and reads it again while it is seen | — |
+| [Q-UI-2380](spec/api-and-ui.md#q-ui-2380--the-npm-remotes-tab-upstream-renders-as-two-screens-so-that-neither-runs-into-the-five-minutes-of-a-test) | The npm remote's tab Upstream renders as two screens, so that neither runs into the five minutes of a test | Decided by the development agent on 2026-12-18 (package UI-HANG) | (a) Two screens of the one tab: the search, the package, the rules, the preview, the lookup, the delivered package, the range and the search without a hit; then what the upstream, a reader's mode or the guard refuses | — |
 
 </details>
 
