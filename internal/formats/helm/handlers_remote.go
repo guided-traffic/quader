@@ -15,12 +15,18 @@ import (
 // rendered from the rows as a local one is (R-HELM-006): relative URLs, a rendition per revision of the rows, without `serverInfo`. It
 // lists the versions the upstream lists and those the remote stored that it no longer lists (R-REPO-029), less the versions the
 // repository's delivery rules hold back (R-CUR-003) and the archives the caller may not read. An upstream without an index is 404. The
-// cache view (`<key>~cache`, R-REPO-032) lists the versions the remote stored and no other.
+// cache view (`<key>~cache`, R-REPO-032) lists the versions the remote stored and no other. A caller whose read depends on the chart
+// brings the upstream's index up to date when it may fill the remote anywhere (formats.Request.WithRepositoryFill, Q-HELM-43): its grants
+// name charts and no index.
 //
-//	Metadata(index.yaml) ─▶ revision ─▶ key (rules, endpoint) ─▶ If-None-Match? 304 ─▶ rendition? ─▶ else render: rows ─▶ rules ─▶ PathsAllowed
+//	read scope ─▶ Metadata(index.yaml) ─▶ revision ─▶ key (rules, endpoint) ─▶ If-None-Match? 304 ─▶ rendition? ─▶ else render: rows ─▶ rules ─▶ PathsAllowed
 func (f *Format) handleRemoteIndex(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
-	if err := rq.Host.Authorize(ctx, rq, formats.Target{Path: fileIndex, Actions: []formats.Action{formats.ActionRead}}); err != nil {
+	all, err := indexReader(ctx, rq)
+	if err != nil {
 		return err
+	}
+	if !all {
+		rq = rq.WithRepositoryFill()
 	}
 	st, err := hostPort(rq.Host)
 	if err != nil {
@@ -62,7 +68,7 @@ func (f *Format) handleRemoteIndex(ctx context.Context, rq *formats.Request, w h
 			return row(r)
 		})
 	}
-	return serveIndex(ctx, rq, w, st, key, source, "")
+	return serveIndex(ctx, rq, w, st, key, source, "", all)
 }
 
 // handleRemoteFile answers GET and HEAD of a remote's chart archive or provenance file (R-HELM-013), whose read the caller passed: the

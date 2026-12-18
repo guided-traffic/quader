@@ -208,7 +208,9 @@ Priority: **P1** · Covers: PKG-ANSIBLE-002
   (`RoleDistributionServer`, verified); a role install against a local repository alone fails with the client's own message that the
   v1 API is not available, and the guide says why (R-ANS-014, R-ANS-025).
 - The document needs `read` on the repository like every other route, so a repository whose artifacts are not `public` answers 401 here and
-  the client reports the authentication failure at its first request, not a missing API.
+  the client reports the authentication failure at its first request, not a missing API. A caller whose grants name collections or roles
+  alone reads a remote's and a virtual's too: it names no package, so such a caller's read is decided on the repository
+  ([Q-ANS-168](#q-ans-168--a-caller-whose-grants-name-roles-or-collections-reads-a-remotes-api-root-role-lookup-and-role-search)).
 - A client that falls back to `<repo URL>api/` (when the first request fails for another reason) meets 404 on that path; the fallback
   therefore does not hide a first-request failure.
 - The paths are relative to the root and carry the trailing slash the client builds (`v3/collections/<ns>/<name>/`). A request
@@ -873,7 +875,9 @@ serves the three role operations of the client, in the `v1` shape:
   the archive, the include and exclude patterns of the repository, the delivery rules, the grants and the shadowing check treat a role
   like any package. The lookup document and a role search have no package; each role of their answer is kept only where the delivery rules
   and the caller's read of its package admit it, and the count names the roles kept; the content document of a role is metadata of its
-  package. The screens show the package by its display name `<owner>.<name>` and say which name the rules see (R-ANS-056).
+  package. The API root, the lookup and the search are classified `NameFiltered`: a caller whose grants name roles or collections alone
+  reads them, its read decided on the repository and their upstream documents fetched with the populate check anywhere, and its page
+  counts only the roles it lists, with no link past it (Q-ANS-168). The screens show the package by its display name `<owner>.<name>` and say which name the rules see (R-ANS-056).
 - **What a remote keeps of a role** (R-ANS-056). The fill of a lookup records the facts of its roles (owner, name, description, tags,
   repository, download count, commit), the fill of a role archive records the package `role/<id>` and the version, as a cached
   collection's are (Q-ANS-76), and the README is the stored content document `roles/<id>/content.json` of `v1/roles/<id>/content/`,
@@ -2285,7 +2289,8 @@ Galaxy of 2026-11-25, recorded in `internal/formats/ansible/testdata/roles/`):
   any other parameter is dropped and a value outside its bound is 400 in the `v1` shape without an upstream request. The answer keeps a hit
   whose package `role/<id>` the repository's patterns admit, its rules deliver and the caller may read; a hit's `url` and `related` are the
   repository's, a hit names no `download_url`, `github_user` or `github_repo` (R-ANS-020), `count` is the upstream's less the hits left out of the page (none for a page left empty, on which `ansible-galaxy` would fail), and the page links are the
-  repository's search with the words that passed. A repository that may not ask its upstream answers 503. A virtual repository answers by
+  repository's search with the words that passed. For a caller whose read depends on the role the page is its own: `count` the hits it
+  lists, `num_pages` the page asked, no `next` link (Q-ANS-168). A repository that may not ask its upstream answers 503. A virtual repository answers by
   its first remote member that answers (a member without the `v1` API is passed over), with the member's id in every hit (Q-ANS-19).
 - **Roles cached before.** A role whose archive was cached before the remote kept facts has no package: it appears when its archive is
   filled again, and a role whose package came without facts gets its name and README at its next lookup
@@ -2297,7 +2302,11 @@ Acceptance criteria:
 
 - Unit (milliseconds): the facts of the recorded lookup, the README of the recorded content, the bounds of a search's words, the
   rendering of the recorded search answer, the facts of a role's version, the queueing of a README once per commit, the role in the
-  catalogue, a virtual repository's search through its first answering member, a role's install snippets.
+  catalogue, a virtual repository's search through its first answering member, a role's install snippets; a caller whose grant names one
+  role reads the API root, and a search and a lookup that list and count that role alone (`TestR_ANS_056_ACallerWhoReadsSomeRolesSearchesAndLooksUpThose`).
+- Integration (`ansibleremote`, `TestR_ANS_056_RoleSearchPassesThroughWithinItsBoundsAndKeepsWhatTheRepositoryDelivers`): a caller whose
+  grant names `role/16` reads the API root, a search page of two of the stub's three roles with `geerlingguy.pip` alone, `count` 1, one
+  page and no `next`, a lookup of it and none of another, and the versions of role 16 and not of role 17.
 - Integration `ansibleremote` (about 3 s, bytes of the stub): a role installed through a remote is listed as `geerlingguy.pip` with its
   description, its page shows its tags, repository, the upstream's download count and the name the rules see, its README is fetched once
   and served without script; a role cached without facts is named by its next lookup; `role search` passes through once per search and
@@ -4852,6 +4861,36 @@ the query `AnsibleDocsGetVersion` of [ansible_docs.sql](../../../internal/meta/p
 `TestR_ANS_044_AnArchiveWithoutDocumentationRecordsAnEmptySetThatReadsAsNone` (unit, milliseconds, one archive of a few hundred bytes), the
 third version of `TestR_ANS_012_TheRestoreOfATrashedArchiveBringsItsVersionBack` (`ansiblelocal`, one more archive of a few hundred bytes):
 its empty row of the current generator, a documentation step that reads no archive, and `docs-blob/` 404.
+
+### Q-ANS-168 · A caller whose grants name roles or collections reads a remote's API root, role lookup and role search
+
+Status: **Decided by the development agent on 2026-12-18** (package NAME-INDEX, [permissions.md](../../security/permissions.md) H-4174
+narrowed) — selected from the options below; it stands until the owner objects. **Built.** R-ANS-003, R-ANS-020, R-ANS-056.
+
+Context: a remote's handlers authorized the read of `api-root.json`, `roles/lookup.json` and `roles/search`, paths in no package, which a
+grant by name never matches (R-AUTHZ-005, Q-AUTHZ-160). `ansible-galaxy` reads the API root before anything, so a caller with a package
+include on a remote installed no collection and no role; through a virtual the members took no part in the root, the lookup and the
+search. The lookup and the search already kept only the roles the caller may read, but `count` was the upstream's less this page's
+left-outs, and `num_pages` and `next` were the upstream's: totals of hits the caller may not read.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) `Classify` marks the three paths `NameFiltered`; a caller whose read depends on the package is decided on the repository, its fetches ask the populate check anywhere; its page counts the roles it lists, `num_pages` is the page asked and `next` is none (chosen)** | The mechanism of Conda, Cargo and Helm (Q-AUTHZ-456); the root names nothing and the lookup and search are filtered already; no count of a hidden role reaches the caller | Such a caller's client sees one page per request and follows no link past it; a fill of the three documents is asked anywhere |
+| (b) Mark the search alone, as the gap first named | Smallest change | The client reads the root first: the search stays unusable, and so does every install through a remote |
+| (c) Keep the upstream's `count` and links | Paging as the upstream pages | Tells the caller how many roles it may not read the upstream holds |
+
+**Choice:** (a). A caller who reads the whole remote is decided at the path as before and its page counts as R-ANS-056 says; a role's
+versions and archive stay decided on `role/<id>`, a collection's documents on its name. `ansible-galaxy` takes the first result of a
+lookup (`lookup_role_by_name`, above); that `role search` reads only `count` and `results` of the one page it asks for (`page_size` 1000)
+was not read in the client's source here.
+**Applied:** `Classify` of [paths.go](../../../internal/formats/ansible/paths.go), `namesRead` of
+[handlers_remote.go](../../../internal/formats/ansible/handlers_remote.go), `ownPage` of
+[role_search.go](../../../internal/formats/ansible/role_search.go), `renderRoleLookup` of
+[remote_docs.go](../../../internal/formats/ansible/remote_docs.go), `remoteMembers` of
+[virtual_gate.go](../../../internal/formats/ansible/virtual_gate.go). Tests:
+`TestR_ANS_056_ACallerWhoReadsSomeRolesSearchesAndLooksUpThose`, `TestR_ANS_056_ARoleSearchIsAnsweredByTheFirstRemoteMemberThatAnswersWithTheMembersIdInIt`,
+`TestR_ANS_002_ClassifyAndCanonicalPaths` (unit, milliseconds, documents of a few hundred bytes), the kit's check 3,
+`TestR_REPO_019_TheResolutionExplanationDescribesAPathAsTheRequestPlansIt`; integration `ansibleremote` (one more user, eight requests).
 
 ## What this does not cover
 

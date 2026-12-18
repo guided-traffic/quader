@@ -3482,11 +3482,17 @@ and [Q-CONDA-75](spec/formats/conda.md#q-conda-75--the-resolution-explanation-of
 `formats.PathInfo` gains `NameFiltered`. A path a format's `Classify` so marks is a document of many names served filtered by name; a
 virtual repository's plan of it and the resolution explanation decide each member's read and fill of it on the member's repository level
 (`virtual.Descriptor.NameFiltered`, `memberCoordinate`). Conda marks its indexes and shards, Cargo its search. An addition, so
-`ContractVersion` stays; `internal/formats/testdata/contract.txt` changes in the same change.
+`ContractVersion` stays; `internal/formats/testdata/contract.txt` changes in the same change. *Since 2026-12-18 (package NAME-INDEX)*
+Helm marks `index.yaml` ([Q-HELM-43](spec/formats/helm.md#q-helm-43--a-caller-whose-grants-name-charts-reads-the-index-of-those-charts))
+and Ansible a remote's API root, role lookup and role search
+([Q-ANS-168](spec/formats/ansible.md#q-ans-168--a-caller-whose-grants-name-roles-or-collections-reads-a-remotes-api-root-role-lookup-and-role-search));
+the mechanism is unchanged. The signed indexes of Debian, RPM and apk do not mark
+([Q-AUTHZ-457](spec/authorization.md#q-authz-457--a-signed-index-of-a-whole-repository-stays-refused-to-a-caller-whose-read-depends-on-the-package)).
 
 **Spec:** [spec/architecture.md](spec/architecture.md) R-ARCH-008; [spec/formats/debian.md](spec/formats/debian.md) R-DEB-021;
 [spec/formats/oci.md](spec/formats/oci.md) Q-OCI-280; [spec/formats/conda.md](spec/formats/conda.md) R-CONDA-015, R-CONDA-017,
-Q-CONDA-68, Q-CONDA-74, Q-CONDA-75; [spec/authorization.md](spec/authorization.md) R-AUTHZ-009, Q-AUTHZ-456.
+Q-CONDA-68, Q-CONDA-74, Q-CONDA-75; [spec/formats/helm.md](spec/formats/helm.md) Q-HELM-43; [spec/formats/ansible.md](spec/formats/ansible.md)
+Q-ANS-168; [spec/authorization.md](spec/authorization.md) R-AUTHZ-009, Q-AUTHZ-456, Q-AUTHZ-457.
 
 ### ADR-320 · A mirror plan names the versions it leaves out
 
@@ -14858,10 +14864,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ANS
 
-128 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
+129 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-ANS: 128 questions</summary>
+<summary>Q-ANS: 129 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14993,6 +14999,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ANS-165](spec/formats/ansible.md#q-ans-165--a-role-answer-names-no-github-repository) | A role answer names no GitHub repository | Decided by the development agent on 2026-12-15 | (a). | — |
 | [Q-ANS-166](spec/formats/ansible.md#q-ans-166--a-restore-and-a-copy-reindex-their-first-versions-in-the-request-after-the-commit) | A restore and a copy reindex their first versions in the request, after the commit | Decided by the development agent on 2026-12-15 | (a). | [ADR-496](#adr-496--a-copy-writes-what-the-targets-publish-writes-at-once-from-the-sources-rows-and-leaves-the-rest-to-the-targets-jobs) |
 | [Q-ANS-167](spec/formats/ansible.md#q-ans-167--an-archive-without-documentation-records-an-empty-set-that-reads-as-none) | An archive without documentation records an empty set that reads as none | Decided by the development agent on 2026-12-15 | (a). | — |
+| [Q-ANS-168](spec/formats/ansible.md#q-ans-168--a-caller-whose-grants-name-roles-or-collections-reads-a-remotes-api-root-role-lookup-and-role-search) | A caller whose grants name roles or collections reads a remote's API root, role lookup and role search | Decided by the development agent on 2026-12-18 | (a). | [ADR-319](#adr-319--the-format-contract-gains-the-paths-named-by-their-digest-the-package-of-a-pass-through-query-and-the-extra-hosts-of-an-upstream) |
 
 </details>
 
@@ -15874,10 +15881,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTHZ
 
-187 questions on [spec/authorization.md](spec/authorization.md).
+188 questions on [spec/authorization.md](spec/authorization.md).
 
 <details>
-<summary>Q-AUTHZ: 187 questions</summary>
+<summary>Q-AUTHZ: 188 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16068,6 +16075,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTHZ-454](spec/authorization.md#q-authz-454--the-assistants-usage-per-user-is-read-with-usageread) | The assistant's usage per user is read with usage:read | Decided by the development agent on 2026-12-16 | (a) `usage:read` | — |
 | [Q-AUTHZ-455](spec/authorization.md#q-authz-455--a-repository-level-coordinate-matches-a-resource-set-whatever-its-patterns) | A repository-level coordinate matches a resource set whatever its patterns | Decided by the development agent on 2026-12-18 | (a) The sentence follows the code: a repository-level coordinate matches every resource set; a coordinate that is not repository-level and carries no package name matches none with a package pattern (Q-AUTHZ-160) | — |
 | [Q-AUTHZ-456](spec/authorization.md#q-authz-456--a-virtuals-member-is-decided-anywhere-in-it-for-a-document-the-format-filters-by-name) | A virtual's member is decided anywhere in it for a document the format filters by name | Decided by the development agent on 2026-12-18 | (a) The format's `Classify` marks the path (`formats.PathInfo.NameFiltered`); the plan's and the explanation's descriptor carry it (`virtual.Descriptor.NameFiltered`), and `memberCoordinate` drops the path where the coordinate names no package; the format filters by name | [ADR-319](#adr-319--the-format-contract-gains-the-paths-named-by-their-digest-the-package-of-a-pass-through-query-and-the-extra-hosts-of-an-upstream) |
+| [Q-AUTHZ-457](spec/authorization.md#q-authz-457--a-signed-index-of-a-whole-repository-stays-refused-to-a-caller-whose-read-depends-on-the-package) | A signed index of a whole repository stays refused to a caller whose read depends on the package | Decided by the development agent on 2026-12-18 | (a). | [ADR-319](#adr-319--the-format-contract-gains-the-paths-named-by-their-digest-the-package-of-a-pass-through-query-and-the-extra-hosts-of-an-upstream) |
 
 </details>
 
@@ -17814,10 +17822,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HELM
 
-40 questions on [spec/formats/helm.md](spec/formats/helm.md).
+42 questions on [spec/formats/helm.md](spec/formats/helm.md).
 
 <details>
-<summary>Q-HELM: 40 questions</summary>
+<summary>Q-HELM: 42 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17861,6 +17869,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HELM-40](spec/formats/helm.md#q-helm-40--a-versions-readme-and-values-are-read-through-the-cache-the-oci-format-fills) | A version's README and values are read through the cache the OCI format fills | Superseded on 2026-12-15 by [Q-HELM-42](spec/formats/helm.md#q-helm-42--a-versions-readme-and-values-are-read-once-and-kept-with-its-row) | (a). | [ADR-574](#adr-574--a-charts-files-are-kept-in-one-replica-cache-by-the-archives-digest-which-the-oci-and-the-helm-data-ports-share) |
 | [Q-HELM-41](spec/formats/helm.md#q-helm-41--a-copy-out-of-a-remote-fetches-the-provenance-file-first-and-refuses-the-version-when-it-cannot-learn-whether-one-exists) | A copy out of a remote fetches the provenance file first, and refuses the version when it cannot learn whether one exists | Decided by the owner on 2026-12-15 ("(b) .prov vorher holen") as to where the `.prov` comes from | (a). | [ADR-496](#adr-496--a-copy-writes-what-the-targets-publish-writes-at-once-from-the-sources-rows-and-leaves-the-rest-to-the-targets-jobs), [ADR-628](#adr-628--a-copy-out-of-a-remote-fetches-what-its-format-names-through-the-remote-before-the-transaction) |
 | [Q-HELM-42](spec/formats/helm.md#q-helm-42--a-versions-readme-and-values-are-read-once-and-kept-with-its-row) | A version's README and values are read once and kept with its row | Decided by the development agent on 2026-12-15 | (a). | [ADR-670](#adr-670--a-charts-readme-and-values-are-kept-with-its-row-not-in-a-replica-cache) |
+| [Q-HELM-43](spec/formats/helm.md#q-helm-43--a-caller-whose-grants-name-charts-reads-the-index-of-those-charts) | A caller whose grants name charts reads the index of those charts | Decided by the development agent on 2026-12-18 | (a). | [ADR-319](#adr-319--the-format-contract-gains-the-paths-named-by-their-digest-the-package-of-a-pass-through-query-and-the-extra-hosts-of-an-upstream) |
+| [Q-HELM-44](spec/formats/helm.md#q-helm-44--a-narrow-readers-index-is-dated-and-validated-by-what-it-lists) | A narrow reader's index is dated and validated by what it lists | Decided by the development agent on 2026-12-18 | (a). | — |
 
 </details>
 

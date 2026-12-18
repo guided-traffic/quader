@@ -79,7 +79,7 @@ version or file: `hidden/-/hidden-2.0.0.tgz` is refused.
 |---|---|
 | npm, NuGet | Package names (`@web/*`, `acme.core*`): a path pattern admits a file but not the package's metadata, and the editor warns |
 | OCI | Image names (`team/*`, or `team/**` with nested names), which cover every tag and layer |
-| Debian, ClamAV | Package names, for the files only; APT needs `read` without patterns. Paths: only `**`, packages have none |
+| Debian, RPM, Alpine, ClamAV | Package names, for files only; APT, `dnf`, `apk` need `read` without patterns. Paths: only `**` |
 
 ## Actions
 

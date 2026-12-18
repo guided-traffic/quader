@@ -45,7 +45,7 @@ internal/formats/ansible/
 ├── format.go             # Descriptor, class registry (registerClass), New
 ├── routes.go, match.go   # the route table and the matchers of the ten protocol shapes
 ├── handlers.go           # registerHandler(class, route, build); the 501 of a route without one
-├── paths.go              # Classify, canonical paths, PackageDocumentPath, CanonicalPath
+├── paths.go              # Classify (the documents filtered by name), canonical paths, PackageDocumentPath, CanonicalPath
 ├── names.go              # the package-name rule (Normalize)
 ├── errors.go             # WriteError: errors[] below v3/ and at the root, {"default"} below v1/
 ├── inspect.go            # Inspect: the archive reader and the path/identity check

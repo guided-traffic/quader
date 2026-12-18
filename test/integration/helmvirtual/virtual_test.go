@@ -33,6 +33,8 @@ func digest12(b []byte) string {
 //     claims, lists the local's 0.1.0 alone and not the stub's 99.0.0.
 //   - tiny 1.0.0 is the local member's archive, tiny 2.0.0 the remote's, fetched once from the CDN host the index names.
 //   - carol, who may not fill the remote, sees of it only what it stored: 2.0.0 and not 3.0.0, and gets 2.0.0 from its cache.
+//   - nina, whose grants on the members name tiny alone, reads an index of tiny with carol's versions, nothing of acme-app or fresh-app
+//     and an ETag of her own; carol's index after hers is the same as before (Q-HELM-43).
 //
 // Integration, archives of about 300 bytes, about four seconds with the stack's start.
 func TestR_HELM_017_AVirtualRepositoryMergesItsMembersAndTakesUploads(t *testing.T) {
@@ -154,6 +156,24 @@ func TestR_HELM_017_AVirtualRepositoryMergesItsMembersAndTakesUploads(t *testing
 		}
 		if n := e.requests(helmstub.KindArchive, ".tgz") - before; n != 0 {
 			t.Errorf("carol's requests reached the stub %d times, want none", n)
+		}
+	})
+
+	t.Run("a caller whose grants name tiny reads an index of tiny alone", func(t *testing.T) {
+		e := e.at(t)
+		full := e.send(http.MethodGet, all, "index.yaml", e.carol, "", nil)
+		a := e.send(http.MethodGet, all, "index.yaml", e.nina, "", nil)
+		got := readIndex(t, a)
+		want := []string{"2.0.0@" + digest12(upstream["tiny 2.0.0"]), "1.5.0@" + digest12(uploaded), "1.0.0@" + digest12(localTiny)}
+		if len(got.versions) != 1 || !slices.Equal(got.versions["tiny"], want) || bytes.Contains(a.Body, []byte("acme-app")) ||
+			bytes.Contains(a.Body, []byte("fresh-app")) {
+			t.Errorf("nina's index lists %v, want tiny alone with %v:\n%s", got.versions, want, a.Body)
+		}
+		if a.Header.Get("ETag") == full.Header.Get("ETag") {
+			t.Errorf("nina's index carries carol's ETag %q", a.Header.Get("ETag"))
+		}
+		if again := e.send(http.MethodGet, all, "index.yaml", e.carol, "", nil); !bytes.Equal(again.Body, full.Body) {
+			t.Errorf("carol's index after nina's differs:\n%s", again.Body)
 		}
 	})
 }

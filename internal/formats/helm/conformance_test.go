@@ -66,7 +66,7 @@ func conformance() formattest.Fixture {
 			{Path: ArchivePath("nginx", "v1.2"), Want: formats.PathInfo{Kind: formats.Content, Package: "nginx", Version: "1.2.0"}},
 			{Path: ArchivePath("nginx", "1.0.0") + ".prov", Want: formats.PathInfo{Kind: formats.Content, Package: "nginx", Version: "1.0.0"}},
 			{Path: ArchivePath("my-chart", "0.1.0+build.7"), Want: formats.PathInfo{Kind: formats.Content, Package: "my-chart", Version: "0.1.0+build.7"}},
-			{Path: "index.yaml", Want: formats.PathInfo{Kind: formats.PathComputed}},
+			{Path: "index.yaml", Want: formats.PathInfo{Kind: formats.PathComputed, NameFiltered: true}},
 			{Path: "charts/nginx/notes.txt", Want: formats.PathInfo{Kind: formats.PathMetadata, Package: "nginx"}},
 			{Path: "charts", Want: formats.PathInfo{Kind: formats.PathMetadata}},
 		},

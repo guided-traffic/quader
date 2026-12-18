@@ -75,6 +75,32 @@ func readTarget(pkg, ver, path string) formats.Target {
 	return formats.Target{Package: pkg, Version: ver, Path: path, Actions: []formats.Action{formats.ActionRead}}
 }
 
+// namesRead decides a caller's read of a remote's document that names no role and no collection, or lists roles it filters by name:
+// the API root, the role lookup and the role search (their PathInfo.NameFiltered, Q-ANS-168). A caller who reads the whole remote is
+// decided at the document's path, as before. A caller whose read depends on the package passes too: its grants name roles and
+// collections and no such path, so its read is decided on the repository, where any grant of it holds (R-AUTHZ-005); the request it
+// goes on with fetches the document deciding the populate check anywhere in the repository (formats.Request.WithRepositoryFill), and
+// narrow says that the answer is to list its names alone and count no other. A caller who reads nothing gets the refusal of the path.
+func namesRead(ctx context.Context, rq *formats.Request, path string) (_ *formats.Request, narrow bool, _ error) {
+	scope, err := rq.Host.Resolver().ReadScope(ctx, rq, []qname.Repo{rq.Repo.Name})
+	if err != nil {
+		return nil, false, err
+	}
+	if scope.Shape(rq.Repo.Name) == formats.ReadRows {
+		if err := rq.Host.Authorize(ctx, rq, formats.Target{Actions: []formats.Action{formats.ActionRead}}); err != nil {
+			return nil, false, err
+		}
+		return rq.WithRepositoryFill(), true, nil
+	}
+	if err := rq.Host.Authorize(ctx, rq, readTarget("", "", path)); err != nil {
+		return nil, false, err
+	}
+	if scope.Shape(rq.Repo.Name) != formats.ReadAll {
+		return nil, false, missing()
+	}
+	return rq, false, nil
+}
+
 // storedDocument reads a document of the remote through the engine: fresh, refreshed or stale. The negative entry of a path the
 // upstream does not have is the 404 of a missing resource.
 func storedDocument(ctx context.Context, rq *formats.Request, path, variant string) (*formats.RemoteDocument, error) {
@@ -178,7 +204,8 @@ func upstreamHasV1(ctx context.Context, rq *formats.Request) (has bool, doc *for
 
 // remoteRoot answers the discovery document of the repository URL (R-ANS-003): v1 is listed when the upstream lists it.
 func (f *Format) remoteRoot(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
-	if err := rq.Host.Authorize(ctx, rq, readTarget("", "", RootDocument)); err != nil {
+	rq, _, err := namesRead(ctx, rq, RootDocument)
+	if err != nil {
 		return err
 	}
 	v1, doc, err := upstreamHasV1(ctx, rq)
@@ -464,7 +491,8 @@ func (f *Format) remoteRoleFind(ctx context.Context, rq *formats.Request, w http
 	if !roleWordOK(owner) || !roleWordOK(name) {
 		return errs.E(errs.Invalid, errs.CodeAnsibleInvalidRequest, "The lookup needs owner__username and name, each 1 to 64 characters of letters, digits, '.', '_' and '-'.")
 	}
-	if err := rq.Host.Authorize(ctx, rq, readTarget("", "", RoleLookupDocument)); err != nil {
+	rq, narrow, err := namesRead(ctx, rq, RoleLookupDocument)
+	if err != nil {
 		return err
 	}
 	if err := requireV1(ctx, rq); err != nil {
@@ -483,7 +511,7 @@ func (f *Format) remoteRoleFind(ctx context.Context, rq *formats.Request, w http
 	if err != nil {
 		return err
 	}
-	body, err := renderRoleLookup(raw, rq.Host.Links(rq).Registry(servingName(rq)), owner, name, keep)
+	body, err := renderRoleLookup(raw, rq.Host.Links(rq).Registry(servingName(rq)), owner, name, keep, narrow)
 	if err != nil {
 		return err
 	}

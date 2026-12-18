@@ -175,15 +175,21 @@ type plannedRemote struct {
 
 // remoteMembers plans a request for the path (R-REPO-019 steps 1 to 5: the repository's patterns, the pin rules and claims, the
 // members the caller may read) and returns the remote members of the plan, in resolution order. A repository whose patterns refuse the
-// path has none.
+// path has none. For a path the format filters by name (the API root, the role lookup and search, Q-ANS-168) the plan decides each
+// member anywhere in it, and the member's request fetches so too (formats.Request.WithRepositoryFill); a path in a role or a collection
+// a member's handler then reads stays decided on it.
 func (f *Format) remoteMembers(ctx context.Context, rq *formats.Request, path string) ([]plannedRemote, error) {
 	p := formats.Path{Path: path}
-	plan, err := rq.Host.Resolver().Plan(ctx, rq, p, f.Classify(p))
+	info := f.Classify(p)
+	plan, err := rq.Host.Resolver().Plan(ctx, rq, p, info)
 	if err != nil {
 		return nil, err
 	}
 	if plan == nil || !plan.Admitted {
 		return nil, nil
+	}
+	if info.NameFiltered {
+		rq = rq.WithRepositoryFill()
 	}
 	var out []plannedRemote
 	for _, m := range plan.Members {

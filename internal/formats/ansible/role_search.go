@@ -106,7 +106,8 @@ func (f *Format) remoteRoleSearch(ctx context.Context, rq *formats.Request, w ht
 	if err != nil {
 		return err
 	}
-	if err := rq.Host.Authorize(ctx, rq, readTarget("", "", roleSearchPath)); err != nil {
+	rq, narrow, err := namesRead(ctx, rq, roleSearchPath)
+	if err != nil {
 		return err
 	}
 	if err := requireV1(ctx, rq); err != nil {
@@ -124,7 +125,7 @@ func (f *Format) remoteRoleSearch(ctx context.Context, rq *formats.Request, w ht
 	if err != nil {
 		return err
 	}
-	body, err := renderRoleSearch(res.Body, rq.Host.Links(rq).Registry(servingName(rq)), params, keep)
+	body, err := renderRoleSearch(res.Body, rq.Host.Links(rq).Registry(servingName(rq)), params, keep, narrow)
 	if err != nil {
 		return err
 	}
@@ -162,8 +163,8 @@ func (f *Format) roleSearchKeep(ctx context.Context, rq *formats.Request) (func(
 // renderRoleSearch renders the upstream's answer for the repository whose URL is repo: the roles keep decides on, each with its own
 // addresses on the repository's routes and without a download_url or a GitHub repository, the count less the roles left out of this
 // page, and the links of the page on the repository's search with the parameters that passed (R-ANS-056). Every other member passes
-// unchanged.
-func renderRoleSearch(doc []byte, repo string, params url.Values, keep func(pkg string) bool) ([]byte, error) {
+// unchanged. For a narrow caller, whose read depends on the role, the page counts only what it lists (ownPage).
+func renderRoleSearch(doc []byte, repo string, params url.Values, keep func(pkg string) bool, narrow bool) ([]byte, error) {
 	var page map[string]json.RawMessage
 	if len(doc) > MaxDocumentBytes || json.Unmarshal(doc, &page) != nil || page == nil {
 		return nil, invalidDocument("a role search", "it is not a JSON object")
@@ -200,6 +201,9 @@ func renderRoleSearch(doc []byte, repo string, params url.Values, keep func(pkg 
 		kept = append(kept, r)
 	}
 	keptCount(page, len(results), len(kept))
+	if narrow {
+		ownPage(page, len(kept))
+	}
 	extra := url.Values{}
 	for k, v := range params {
 		if k != "page" && k != "page_size" {
@@ -225,6 +229,23 @@ func keptCount(page map[string]json.RawMessage, results, kept int) {
 		count = 0
 	}
 	page["count"] = json.RawMessage(strconv.Itoa(count))
+}
+
+// ownPage makes a page of roles count only the roles it lists, for a caller whose read depends on the role (Q-ANS-168): the count is
+// theirs, the page is the last one, and no link leads to another page, so that neither tells how many roles the caller may not read the
+// upstream holds. A page asked for by its number is answered so as well.
+func ownPage(page map[string]json.RawMessage, kept int) {
+	page["count"] = json.RawMessage(strconv.Itoa(kept))
+	if cur, ok := page["cur_page"]; ok {
+		if _, ok := page["num_pages"]; ok {
+			page["num_pages"] = cur
+		}
+	}
+	for _, k := range []string{"next", "next_link"} {
+		if _, ok := page[k]; ok {
+			page[k] = json.RawMessage("null")
+		}
+	}
 }
 
 // roleSearchDefaultSize is the page size a link names when the client asked for none (the public Galaxy's default).

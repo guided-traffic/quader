@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/test/ansiblestub"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
@@ -154,14 +155,21 @@ func TestR_ANS_056_ARoleCachedBeforeItsFactsIsNamedAtItsNextLookup(t *testing.T)
 // TestR_ANS_056_RoleSearchPassesThroughWithinItsBoundsAndKeepsWhatTheRepositoryDelivers: `ansible-galaxy role search` is answered from
 // the upstream's search with the hits' addresses on the repository, once per search and replica within its period; a query outside its
 // bounds asks the upstream nothing; a role the repository's rules block is no hit, and its install is refused with the rules' reason.
-// `role info` is the lookup, which names the description. Data: the stub's three roles.
+// `role info` is the lookup, which names the description. A caller whose grant names role/16 alone reads the API root, finds the role by
+// search and lookup with a count of its own and no link past the page, reads its versions and not another role's (Q-ANS-168). Data: the
+// stub's three roles.
 func TestR_ANS_056_RoleSearchPassesThroughWithinItsBoundsAndKeepsWhatTheRepositoryDelivers(t *testing.T) {
 	e := newEnv(t, options{})
 	const blocking = "ans-blockrole"
 	e.repo(blocking, "verify-if-available", ansiblestub.DefaultGitHubHost, ansiblestub.DefaultCodeloadHost)
 	e.st.DeliveryRule(blocking, testenv.PackageRule("role/16", "block"))
-	r := e.start(1)[0]
 	repo := e.fresh()
+	who := e.st.User("narrow")
+	e.st.Policy("ansible-role-16", []string{"read"}, []string{repo}, who)
+	e.st.Exec(`INSERT INTO authz_policy_pattern (policy_id, dimension, mode, pattern)
+		SELECT id, 'package', 'include', 'role/16' FROM authz_policy WHERE name = 'ansible-role-16'`)
+	narrow := e.st.Token(who, scope.Default())
+	r := e.start(1)[0]
 
 	names := func(a testenv.Answer) []string {
 		var out []string
@@ -193,6 +201,32 @@ func TestR_ANS_056_RoleSearchPassesThroughWithinItsBoundsAndKeepsWhatTheReposito
 	info := e.get(r, repo, "v1/roles/?owner__username=geerlingguy&name=pip")
 	if d := obj(list(info.JSON(t)["results"])[0])["description"]; info.Status != http.StatusOK || d != "Pip (Python package manager) for Linux." {
 		t.Errorf("role info: %d %v", info.Status, d)
+	}
+
+	// The caller of role/16 alone: the search page of two of the three roles lists role 16 and counts it alone.
+	as := func(path string) testenv.Answer { return e.st.Do(r, http.MethodGet, base(repo)+path, narrow, nil) }
+	if a := as(""); a.Status != http.StatusOK || !strings.Contains(string(a.Body), `"v1"`) {
+		t.Fatalf("the API root for the caller of role/16: %d %s", a.Status, a.Body)
+	}
+	if full := e.get(r, repo, "v1/search/roles/?page_size=2"); full.JSON(t)["count"] != float64(3) {
+		t.Fatalf("the whole search page: %d %s", full.Status, full.Body)
+	}
+	page := as("v1/search/roles/?page_size=2")
+	if page.Status != http.StatusOK || !slices.Equal(names(page), []string{"geerlingguy.pip"}) {
+		t.Fatalf("the search of the caller of role/16: %d %s", page.Status, page.Body)
+	}
+	if d := page.JSON(t); d["count"] != float64(1) || d["num_pages"] != float64(1) || d["next"] != nil || d["next_link"] != nil {
+		t.Errorf("the search of the caller of role/16 counts %v on %v pages, next %v: want 1, 1 and none", d["count"], d["num_pages"], d["next"])
+	}
+	for q, want := range map[string]int{"owner__username=geerlingguy&name=pip": 1, "owner__username=acme&name=rolex": 0} {
+		if a := as("v1/roles/?" + q); a.Status != http.StatusOK || len(list(a.JSON(t)["results"])) != want || a.JSON(t)["count"] != float64(want) {
+			t.Errorf("the lookup %s of the caller of role/16: %d %s, want %d role", q, a.Status, a.Body, want)
+		}
+	}
+	for p, want := range map[string]int{"v1/roles/16/versions/?page_size=50": http.StatusOK, "v1/roles/17/versions/?page_size=50": http.StatusNotFound} {
+		if a := as(p); a.Status != want {
+			t.Errorf("%s for the caller of role/16: %d, want %d", p, a.Status, want)
+		}
 	}
 
 	a := e.get(r, blocking, "v1/search/roles/?autocomplete=geerlingguy")

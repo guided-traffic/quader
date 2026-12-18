@@ -3,6 +3,7 @@
 package deblocal
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"testing"
@@ -99,13 +100,15 @@ func TestR_AUTHZ_007_DebActionMap(t *testing.T) {
 	keys := "/api/v1/projects/" + project + "/repositories/" + repo + "/signing-keys"
 	state := "/api/v1/projects/" + project + "/repositories/" + repo + "/index"
 
+	// A signed index is refused whole to a caller whose read depends on the package, and its signature with it (authorization.md
+	// Q-AUTHZ-457): the 404 names nothing of what the index would list.
 	t.Run("R-AUTHZ-007 a read narrowed to packages.include reads the files it names and no index", func(t *testing.T) {
 		e := e.at(t)
-		if r := e.get("dists/stable/InRelease", a.acmeReader); r.Status != 404 {
-			t.Errorf("InRelease: %d, want 404", r.Status)
-		}
-		if r := e.get("dists/stable/main/binary-amd64/Packages.gz", a.acmeReader); r.Status != 404 {
-			t.Errorf("Packages.gz: %d, want 404", r.Status)
+		for _, p := range []string{"dists/stable/InRelease", "dists/stable/Release", "dists/stable/Release.gpg", "dists/stable/main/binary-amd64/Packages.gz"} {
+			r := e.get(p, a.acmeReader)
+			if r.Status != 404 || bytes.Contains(r.Body, []byte("acme-tool")) || bytes.Contains(r.Body, []byte("other-tool")) {
+				t.Errorf("%s: %d %s, want 404 naming no package", p, r.Status, r.Body)
+			}
 		}
 		if r := e.get(acme.pool, a.acmeReader); r.Status != 200 {
 			t.Errorf("%s: %d, want 200", acme.pool, r.Status)

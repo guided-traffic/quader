@@ -230,9 +230,9 @@ func provOf(p string) (archive, bool) {
 }
 
 // Classify says how a canonical path behaves (R-HELM-002): an archive and its provenance file are content of their chart and version,
-// which never changes (R-HELM-010); the index is computed from the rows (R-HELM-006). Any other path below `charts/<name>/`, and that
-// folder itself, lies inside the chart, so that a path pattern of grants that names some of a chart's files is told from one that names
-// the chart (R-AUTHZ-005).
+// which never changes (R-HELM-010); the index is computed from the rows and lists each caller the charts it reads (R-HELM-006,
+// Q-HELM-43). Any other path below `charts/<name>/`, and that folder itself, lies inside the chart, so that a path pattern of grants
+// that names some of a chart's files is told from one that names the chart (R-AUTHZ-005).
 func (f *Format) Classify(p formats.Path) formats.PathInfo {
 	if a, ok := archiveOf(p.Path); ok {
 		return formats.PathInfo{Kind: formats.Content, Package: a.name, Version: canonical(a.version)}
@@ -241,7 +241,7 @@ func (f *Format) Classify(p formats.Path) formats.PathInfo {
 		return formats.PathInfo{Kind: formats.Content, Package: a.name, Version: canonical(a.version)}
 	}
 	if p.Path == fileIndex && !p.Folder {
-		return formats.PathInfo{Kind: formats.PathComputed}
+		return formats.PathInfo{Kind: formats.PathComputed, NameFiltered: true}
 	}
 	if rest, ok := strings.CutPrefix(p.Path, dirCharts+"/"); ok {
 		name, _, below := strings.Cut(rest, "/")

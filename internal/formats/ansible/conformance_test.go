@@ -46,7 +46,9 @@ func conformance(t testing.TB) formattest.Fixture {
 			{Path: "collections/acme/tools/collection.json", Want: formats.PathInfo{Kind: formats.PathMetadata, Package: "acme.tools"}},
 			{Path: "collections/acme/tools/versions.json", Want: formats.PathInfo{Kind: formats.PathMetadata, Package: "acme.tools"}},
 			{Path: "collections/acme/tools/1.0.0.json", Want: formats.PathInfo{Kind: formats.PathMetadata, Package: "acme.tools", Version: "1.0.0"}},
-			{Path: "api-root.json", Want: formats.PathInfo{Kind: formats.PathMetadata}},
+			{Path: "api-root.json", Want: formats.PathInfo{Kind: formats.PathMetadata, NameFiltered: true}},
+			{Path: "roles/lookup.json", Want: formats.PathInfo{Kind: formats.PathMetadata, NameFiltered: true}},
+			{Path: "roles/search", Want: formats.PathInfo{Kind: formats.PathMetadata, NameFiltered: true}},
 		},
 		Canonical: canonicalOfExample,
 		Protocol: func(canonical string) string {

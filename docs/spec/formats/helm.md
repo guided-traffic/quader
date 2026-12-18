@@ -263,7 +263,8 @@ Status: **Built** (HELM-1: the model and the streaming writer, `Writer`, `Write`
 `helm_index_revisions.revision`, raised by every commit, removal and restore ([hooks.go](../../../internal/formats/helm/hooks.go)); HELM-3:
 the rendering from the rows of one statement, the rendition and the ETag of its key, `304`, the filter by `PathsAllowed` in batches of
 whole charts, the headers ([handlers_local.go](../../../internal/formats/helm/handlers_local.go)); unit `TestR_HELM_006_*`, integration
-`TestR_HELM_006_R_HELM_007_TheIndexOfALocalRepository`).
+`TestR_HELM_006_R_HELM_007_TheIndexOfALocalRepository`; NAME-INDEX: a caller whose grants name charts reads the index of those, `indexReader`
+of [handlers_local.go](../../../internal/formats/helm/handlers_local.go), unit `TestR_HELM_006_ACallerWhoReadsSomeChartsGetsTheIndexOfThose`).
 
 - **Computed, never stored** (Q-HELM-5): `index.yaml` is rendered from the live version rows of the repository at the request, as
   R-ARCH-012 asks of package metadata. After a publish or a delete has returned, the next request on any replica sees it. There is no
@@ -277,16 +278,21 @@ whole charts, the headers ([handlers_local.go](../../../internal/formats/helm/ha
   row in turn (H-3307). A rendering above an eighth of
   `cache.rendition_bytes` is not kept and is rendered again (H-3303).
 - **What it holds**: `apiVersion: v1`; `entries` with one list per chart, its versions in the order of R-HELM-004, each entry as R-HELM-007;
-  `generated`, the time of the revision; `serverInfo.contextPath`, the repository's path on the host the request came to (Q-HELM-8). An
+  `generated`, the time of the revision, for a caller whose read depends on the chart the upload time of the newest entry it lists
+  (Q-HELM-44); `serverInfo.contextPath`, the repository's path on the host the request came to (Q-HELM-8). An
   empty repository answers `entries: {}`, which `helm repo add` takes.
 - **Written by a streaming writer** (Q-HELM-7): block YAML of a fixed shape, field names plain, every string value and every chart name
   as a JSON string literal (a YAML double-quoted scalar) with every character YAML does not print escaped, charts sorted by name; an
   annotation key longer than YAML's implicit key (1,024 characters) is an explicit key. No document tree is built: a large index costs its
   bytes, not 16 times them.
 - **Filtered by the caller**: an entry whose archive path the caller may not read (R-AUTHZ-005, hidden existence R-AUTHZ-016) is left out.
+  A caller whose grants name charts reads the index of those: `index.yaml` names no chart and is classified `NameFiltered`, so such a
+  caller's read is decided on the repository, where any of its grants holds, and once without a package, so that the index belongs to no
+  chart (R-BAS-081); a caller who reads no chart gets the refusal of the index's path (Q-HELM-43).
 - **Headers**: `Content-Type: application/yaml` (RFC 9512), `Cache-Control: private, max-age=0, must-revalidate`, a strong `ETag` of the
-  rendition's key (with the body's digest for a caller whose read depends on the chart, Q-HELM-30) and `Last-Modified` the revision's
-  time; a matching `If-None-Match` answers `304` (clients other than Helm send it [I]).
+  rendition's key and `Last-Modified` the revision's time; for a caller whose read depends on the chart the key without the revision with
+  the body's digest, and the newest listed entry's time (Q-HELM-30, Q-HELM-44); a matching `If-None-Match` answers `304` (clients other
+  than Helm send it [I]).
 
 ```yaml
 apiVersion: v1
@@ -315,7 +321,9 @@ Acceptance criteria:
   written allocates nothing. 30,000 synthetic versions were measured once, not tested: 30 ms for 11.8 MB (0.47 s under the race detector),
   and Helm 4.3.1's `repo.LoadIndexFile` read all of them [V-live].
 - Integration (`helmlocal`): an upload, then `index.yaml` on another replica of the test stack lists it; a delete, then it does not; a
-  caller whose grant excludes `charts/secret/` sees no `secret`; `304` for a matching `If-None-Match`; an empty repository's index.
+  caller whose grant excludes `charts/secret/` sees no `secret`; `304` for a matching `If-None-Match`; an empty repository's index; a
+  caller whose grant names `nginx` alone reads an index of `nginx` with an `ETag` of its own on both replicas, which a new version of
+  `secret` does not move.
 
 ### R-HELM-007 · An entry: digest, created, deprecated, dependencies, kubeVersion
 Priority: **P1** · Covers: PKG-HELM-005, PKG-HELM-008
@@ -547,7 +555,9 @@ sequenceDiagram
   without a digest leaves its archive unverified (H-3300).
 - **Quader's index of the remote** is rendered from the rows as R-HELM-006 renders a local one (relative URLs, the streaming writer, a
   rendition per revision of the rows), without `serverInfo`. A version the upstream no longer lists stays in it while its archive is
-  stored (R-REPO-029). A stored archive is served as stored, and its entry states the stored archive's digest.
+  stored (R-REPO-029). A stored archive is served as stored, and its entry states the stored archive's digest. A caller whose grants name
+  charts reads it as a local index (Q-HELM-43) and brings the upstream's index up to date when it may fill the remote anywhere
+  (`formats.Request.WithRepositoryFill`, H-4180); a caller who reads every chart is decided at the index's path.
 - **Periods**: the index is fresh for `cache.metadataTtlSeconds` (`600`, Q-HELM-16) and revalidated with its `ETag` after it; an archive
   or `.prov` the index does not name is remembered `1800` s. An archive and a `.prov` never change.
 - **A provenance file** is fetched when a client asks for it (`--verify`) and stored beside its archive; Quader fetches none in the
@@ -682,7 +692,8 @@ Priority: **P1** · Covers: PKG-HELM-014
 Status: **Built** (HELM-6: the class and `Merge` of [virtual.go](../../../internal/formats/helm/virtual.go), the index, the rendition and
 the files of [handlers_virtual.go](../../../internal/formats/helm/handlers_virtual.go); unit
 `TestR_HELM_017_TheVirtualIndexTakesEachVersionFromTheFirstMember`, `TestR_REPO_065_WhatAProbeOfHelmIsThroughAVirtualRepository`, the kit's
-check 5; integration `TestR_HELM_017_AVirtualRepositoryMergesItsMembersAndTakesUploads`).
+check 5; integration `TestR_HELM_017_AVirtualRepositoryMergesItsMembersAndTakesUploads`; NAME-INDEX: a caller whose grants name charts,
+unit `TestR_HELM_017_AReaderOfSomeChartsGetsTheVirtualIndexOfThose`).
 
 ```mermaid
 flowchart LR
@@ -703,10 +714,13 @@ flowchart LR
 - A member that cannot answer (an upstream failing, the circuit open) is left out with what it stored and the merge goes on (R-REPO-020,
   Q-REPO-494); such an index carries `Cache-Status: quader; detail=partial` and is never kept.
 - A caller who may not fill a remote member's cache sees only that member's stored versions (R-AUTHZ-008); an entry whose path the caller
-  may not read in its member is left out (R-AUTHZ-009).
+  may not read in its member is left out (R-AUTHZ-009). The plan decides each member's read and fill of the index anywhere in the member
+  (`NameFiltered`, Q-HELM-43), and a member's index is fetched so, so a caller whose grants name charts takes each member it reads some
+  charts of and is shown those; an archive stays decided on its chart.
 - **Kept** as a local index is (Q-HELM-30): for a caller who reads every member whole, under the members, their revisions, settings and
   delivery rules, with the claims the rendering decided, which a hit checks again (Q-HELM-35); a `304` costs a query per member. Any other
-  caller renders on every request (H-3321).
+  caller renders on every request (H-3321); a caller who does not read every member whole is dated and validated by what it is shown, its
+  key without the members' revisions (Q-HELM-44).
 - Every URL is the virtual's own and relative (Q-HELM-6); an archive and its `.prov` are served from the first member that lists the
   version, the one whose entry the index took, with `Quader-Resolved-From`.
 - `serverInfo.contextPath` names the virtual repository's path (R-HELM-018).
@@ -715,7 +729,8 @@ Acceptance criteria:
 
 - Integration (`helmvirtual`, a local and a remote on the stub): `tiny` in both merges to the local's versions first and the remote's
   others; a chart `acme-app` published to the local hides the stub's `acme-app 99.0.0`; a caller who may not fill the remote sees its
-  stored versions only.
+  stored versions only; a caller whose grants on the members name `tiny` alone reads an index of `tiny` with an `ETag` of its own, and the
+  whole reader's index after it is unchanged.
 
 ### R-HELM-018 · Virtual: uploads go to the deploy target
 Priority: **P1** · Covers: PKG-HELM-014
@@ -1352,7 +1367,9 @@ R-HELM-006 keyed the rendering by the caller's compiled read. The read scope say
 | (b) A fingerprint of the compiled read in the key | A narrower caller is cached too | The read scope has no fingerprint; one built here could disagree with the decision point |
 | (c) The body's digest for every caller | One path | Every `304` renders the whole index |
 
-**Choice:** (a). **Applied in the spec:** R-HELM-006.
+**Choice:** (a). **Applied in the spec:** R-HELM-006. *Amended on 2026-12-18 by
+[Q-HELM-44](#q-helm-44--a-narrow-readers-index-is-dated-and-validated-by-what-it-lists):* the key of any other caller leaves the
+repository's revision out, so that its validator moves with what it sees and nothing else.
 
 ### Q-HELM-31 · A version's data has the shape of an OCI chart's, with its chart as a member of its own
 
@@ -1562,6 +1579,53 @@ version keeps its row, so its restore keeps the text. **Applied:** `readChart` o
 is what the page shows, and the task reads a row left unread), `TestR_HELM_013_ARemoteServesAnUpstreamIndex` (integration, area
 `helmremote`: three fills, three rows read by the job).
 
+### Q-HELM-43 · A caller whose grants name charts reads the index of those charts
+
+Status: **Decided by the development agent on 2026-12-18** (package NAME-INDEX, [permissions.md](../../security/permissions.md) H-4174
+narrowed) — selected from the options below; it stands until the owner objects. **Built.** R-HELM-006, R-HELM-013, R-HELM-017.
+
+Context: the index's handlers authorized the read of `index.yaml`, a path in no chart, which a grant by name never matches (R-AUTHZ-005,
+Q-AUTHZ-160): a caller with a package include got `404` for the index and so could install nothing, though it could download the archives
+its grant names; through a virtual repository no member took part. The rendering already filters every entry by the caller's read of its
+archive (R-HELM-007, R-AUTHZ-016).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) `Classify` marks `index.yaml` `NameFiltered`; the read scope's shape decides the handler: every chart, the kept rendition; some, a rendering of those, the read decided on the repository; none, the refusal of the path. A remote's and a virtual member's index is fetched with the populate check anywhere (chosen)** | The mechanism of Conda and Cargo's search (Q-AUTHZ-456), no new contract; the filter that already ran for a path pattern now serves a package include too; an archive stays decided on its chart | Such a caller renders on every request (H-3321); a fill of a remote's index is asked anywhere (H-4180) |
+| (b) Keep refusing | Nothing to build | A package include is useless for Helm, the client's first request is the index |
+| (c) A rule in the decision point that lets a path in no package through for a grant by name | No format change | Every format's documents in no package would pass, those served unfiltered too (Debian's signed indexes) |
+
+**Choice:** (a). The read of a caller whose grants name charts is decided once on the repository without a package, so that the index
+belongs to no chart at a Bastion (R-BAS-081) and is shared only between readers of the whole repository; the kit's check 21 holds it.
+**Applied:** `Classify` of [routes.go](../../../internal/formats/helm/routes.go), `indexReader` and `serveIndex` of
+[handlers_local.go](../../../internal/formats/helm/handlers_local.go), `handleRemoteIndex` of
+[handlers_remote.go](../../../internal/formats/helm/handlers_remote.go), `virtualMembers` of
+[handlers_virtual.go](../../../internal/formats/helm/handlers_virtual.go). Tests: `TestR_HELM_006_ACallerWhoReadsSomeChartsGetsTheIndexOfThose`,
+`TestR_HELM_013_AReaderOfSomeChartsReadsTheRemotesIndexOfThose`, `TestR_HELM_017_AReaderOfSomeChartsGetsTheVirtualIndexOfThose` (unit,
+milliseconds, archives and rows of a few hundred bytes), the kit's checks 3 and 21, `TestR_REPO_019_TheResolutionExplanationDescribesAPathAsTheRequestPlansIt`;
+integration `helmlocal` and `helmvirtual` (one more user and a few requests each).
+
+### Q-HELM-44 · A narrow reader's index is dated and validated by what it lists
+
+Status: **Decided by the development agent on 2026-12-18** (package NAME-INDEX) — selected from the options below; it stands until the
+owner objects. **Built.** R-HELM-006, R-HELM-017; amends Q-HELM-30.
+
+Context: an index carries `generated`, `Last-Modified` and an `ETag`. Rendered for a caller whose read depends on the chart, each of them
+came from the repository's revision, which every upload and removal of any chart raises: the time and the validator of such a caller's
+index moved with a chart it may not read, and the time named when the last such change was.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) `generated` and `Last-Modified` the upload time of the newest entry listed; the `ETag` the rendition's key without the revisions, with the body's digest (chosen)** | Nothing of the answer moves with a chart the caller may not read; the validator stays the same on every replica; a `304` still says "unchanged" exactly | The time can go back when the newest listed version is removed; an empty index is dated at the zero time, as an empty repository's |
+| (b) The revision's time and key, as before | No change | Tells such a caller when a hidden chart changed, and moves its validator for nothing |
+| (c) No `generated` for such a caller | Nothing to date | Helm's index has the field; a client that reads it would see an index unlike every other |
+
+**Choice:** (a). A reader of the whole repository keeps the revision's time and the key's `ETag` (Q-HELM-30). **Applied:** `renderIndex`
+and `writeBatch` of [handlers_local.go](../../../internal/formats/helm/handlers_local.go), `Writer.Generated` of
+[index/index.go](../../../internal/formats/helm/index/index.go), `key` and `render` of
+[handlers_virtual.go](../../../internal/formats/helm/handlers_virtual.go). Tests: the cases of Q-HELM-43's unit tests that a new or a
+removed version of a hidden chart moves neither the `ETag` nor `Last-Modified` nor `generated`.
+
 ## What this does not cover
 
 ### H-3300 · A remote's archive whose index entry has no digest is stored unverified
@@ -1619,8 +1683,9 @@ What makes it real: many pipelines publishing to one repository at the same seco
 
 ### H-3321 · A reader whose grant depends on the chart renders the whole index on every request
 
-Component: the local and the virtual index (R-HELM-006, R-HELM-017, Q-HELM-30). Subject: a caller with path or package patterns, and of
-a virtual repository a caller who does not read every member whole. Live since HELM-3, for a virtual since HELM-6. Such a caller's index
+Component: the local, the remote and the virtual index (R-HELM-006, R-HELM-013, R-HELM-017, Q-HELM-30). Subject: a caller with path or
+package patterns, a caller whose grants name charts alone (Q-HELM-43), and of a virtual repository a caller who does not read every member
+whole. Live since HELM-3, for a virtual since HELM-6, for a caller of some charts since NAME-INDEX. Such a caller's index
 is not kept in the rendition cache, so each request, a `304` included, reads every live row of every member and decides each archive's
 path. What makes it real: CI jobs with narrow grants polling a repository of many versions.
 
@@ -1630,3 +1695,12 @@ Component: the screen's **Upload chart** (R-HELM-011, Q-HELM-36). Subject: an ar
 since HELM-8. The archive and the `.prov` are two requests: the archive is stored first, and a `.prov` the server refuses (R-HELM-023)
 is shown in the dialog while the version stays published without it. What makes it real: a `.prov` signed for another archive. Uploading
 the right `.prov` from the screen or through `/files/` adds it to the stored version.
+
+### H-4180 · A caller with `read` of some charts and `deploy` of others fills a frozen Helm remote's index
+
+Component: the populate check of a remote's index (R-HELM-013, Q-HELM-43), directly and as a member of a virtual (R-HELM-017). Subject: a
+caller who may read some charts of a remote whose `cacheFillAction` is `deploy`, and deploy only other charts. Live since NAME-INDEX. The
+check of the index, a path in no chart, is asked anywhere in the repository for such a caller, so it makes the remote fetch the upstream's
+index though no one chart has both; what it is served stays the charts it reads, and an archive is decided on its chart. What makes it
+real: a frozen mirror with `deploy` granted by name to other charts than `read`. The same gap of Conda is
+[conda.md](conda.md#h-4166--a-caller-with-read-of-some-names-and-deploy-of-others-fills-a-frozen-conda-remotes-indexes) H-4166.

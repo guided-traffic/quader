@@ -2658,8 +2658,9 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Choice:** (a).
 
-**Rationale:** the index is the whole suite; reading it is reading every package's metadata. The development agent would revisit
-it with per-caller signed views, if ever.
+**Rationale:** the index is the whole suite; reading it is reading every package's metadata. Per-caller signed views were measured and
+rejected on 2026-12-18 ([authorization.md](../authorization.md#q-authz-457--a-signed-index-of-a-whole-repository-stays-refused-to-a-caller-whose-read-depends-on-the-package)
+Q-AUTHZ-457).
 
 **Applied in the spec:** R-DEB-003, R-DEB-004, R-DEB-018.
 

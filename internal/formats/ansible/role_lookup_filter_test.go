@@ -4,11 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/qname"
 	rc "github.com/guided-traffic/quader/internal/remotecuration"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 )
@@ -84,5 +87,114 @@ func TestR_ANS_020_TheRoleLookupKeepsWhatTheRoleSearchKeeps(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// fillNoting is a remote engine that records, for each document it is asked for and each query, whether the request decides the
+// populate check anywhere in the repository (formats.Request.WithRepositoryFill).
+type fillNoting struct {
+	*formattest.MemRemote
+	anywhere map[string][]bool
+}
+
+func (f *fillNoting) Metadata(ctx context.Context, rq *formats.Request, p formats.Path, variant string) (*formats.RemoteDocument, error) {
+	f.anywhere[p.Path] = append(f.anywhere[p.Path], rq.RepositoryFill())
+	return f.MemRemote.Metadata(ctx, rq, p, variant)
+}
+
+func (f *fillNoting) Query(ctx context.Context, rq *formats.Request, q formats.Query) (*formats.QueryResult, error) {
+	f.anywhere[q.Path.Path] = append(f.anywhere[q.Path.Path], rq.RepositoryFill())
+	return f.MemRemote.Query(ctx, rq, q)
+}
+
+// shapeOf answers the read scope's shape from shape and the rest of the scope from the kit's.
+type shapeOf struct {
+	noShadow
+	shape formats.ReadShape
+}
+
+func (r shapeOf) ReadScope(ctx context.Context, rq *formats.Request, repos []qname.Repo) (formats.ReadScope, error) {
+	s, err := r.noShadow.ReadScope(ctx, rq, repos)
+	return shapeScope{ReadScope: s, shape: r.shape}, err
+}
+
+type shapeScope struct {
+	formats.ReadScope
+	shape formats.ReadShape
+}
+
+func (s shapeScope) Shape(qname.Repo) formats.ReadShape { return s.shape }
+
+// TestR_ANS_056_ACallerWhoReadsSomeRolesSearchesAndLooksUpThose: a caller whose grant names role/27 alone reads the API root of a remote
+// repository, and its role search and role lookup list role 27 with a count of 1 and no link to another page, though the upstream
+// counts 40 hits on 4 pages; each fetch of the root, the lookup and the search asks the populate check anywhere in the repository
+// (Q-ANS-168). A caller who reads nothing of the repository gets 404 for each. Unit, documents of a few hundred bytes, milliseconds.
+func TestR_ANS_056_ACallerWhoReadsSomeRolesSearchesAndLooksUpThose(t *testing.T) {
+	const hits = `{"count":40,"cur_page":1,"num_pages":4,"next":"/api/v1/search/roles/?page=2","next_link":"/api/v1/search/roles/?page=2",` +
+		`"previous":null,"previous_link":null,"results":[` +
+		`{"id":16,"url":"/api/v1/roles/16/","name":"tools","username":"acme"},` +
+		`{"id":27,"url":"/api/v1/roles/27/","name":"tools","username":"acme"}]}`
+	serve := func(shape formats.ReadShape, up *fillNoting, path, query string) *formattest.Response {
+		t.Helper()
+		o := hostOptions()
+		o.Class, o.Remote, o.Resolver = formats.Remote, up, shapeOf{shape: shape}
+		o.Allow = func(tg formats.Target) error {
+			if tg.Package != RolePackage("27") && (tg.Package != "" || tg.Path != "") {
+				return errs.E(errs.NotFound, errs.CodeNotFound, "The caller may not read the package.")
+			}
+			return nil
+		}
+		resp, err := formattest.NewHost(New(), o).Serve(context.Background(), http.MethodGet, path, nil, false,
+			func(r *http.Request) { r.URL.RawQuery = query })
+		if err != nil {
+			t.Fatal(err)
+		}
+		return resp
+	}
+	upstream := func() *fillNoting {
+		return &fillNoting{anywhere: map[string][]bool{}, MemRemote: &formattest.MemRemote{
+			Docs: map[string][]byte{RootDocument: []byte(`{"available_versions":{"v3":"v3/","v1":"v1/"}}`), RoleLookupDocument: []byte(hits)},
+			Queries: func(context.Context, *formats.Request, formats.Query) (*formats.QueryResult, error) {
+				return &formats.QueryResult{ContentType: "application/json", Body: []byte(hits)}, nil
+			},
+		}}
+	}
+	up := upstream()
+	if r := serve(formats.ReadRows, up, "", ""); r.Code != http.StatusOK || !strings.Contains(r.Body.String(), `"v1"`) {
+		t.Fatalf("the API root: %d %s", r.Code, r.Body)
+	}
+	for _, q := range []struct{ path, query string }{
+		{"v1/search/roles/", "autocomplete=tools"},
+		{"v1/roles/", "owner__username=acme&name=tools"},
+	} {
+		r := serve(formats.ReadRows, up, q.path, q.query)
+		var page struct {
+			Count    int             `json:"count"`
+			NumPages int             `json:"num_pages"`
+			Next     json.RawMessage `json:"next"`
+			NextLink json.RawMessage `json:"next_link"`
+			Results  []struct {
+				ID int `json:"id"`
+			} `json:"results"`
+		}
+		if r.Code != http.StatusOK || json.Unmarshal(r.Body.Bytes(), &page) != nil {
+			t.Fatalf("%s: %d %s", q.path, r.Code, r.Body)
+		}
+		if len(page.Results) != 1 || page.Results[0].ID != 27 || page.Count != 1 || page.NumPages != 1 ||
+			string(page.Next) != "null" || string(page.NextLink) != "null" {
+			t.Errorf("%s answers %s, want role 27 alone, count 1, one page and no next link", q.path, r.Body)
+		}
+	}
+	for _, p := range []string{RootDocument, RoleLookupDocument, roleSearchPath} {
+		if got := up.anywhere[p]; len(got) == 0 || slices.Contains(got, false) {
+			t.Errorf("the fetches of %s decided the populate check anywhere: %v, want every one", p, got)
+		}
+	}
+
+	// A caller who reads nothing of the repository.
+	for _, q := range []struct{ path, query string }{{"", ""}, {"v1/search/roles/", "autocomplete=tools"}, {"v1/roles/", "owner__username=acme&name=tools"}} {
+		if r := serve(formats.ReadNone, upstream(), q.path, q.query); r.Code != http.StatusNotFound {
+			t.Errorf("%q for a caller who reads nothing: %d, want 404", q.path, r.Code)
+		}
 	}
 }

@@ -1198,11 +1198,13 @@ the remote request path (R-REPO-025, step 9) is this setting.
   populates: `MayPopulate` refuses every system subject, so a remote answers it from what it holds and a layer it lacks is
   `populate_not_permitted` (R-AUTHZ-015).
 - **A document of many names is filled on the repository.** A format may ask the check of a path it places in no package on the
-  repository level (`formats.Request.WithRepositoryFill`): a Conda subdir's index and its shards, asked by a caller whose read depends on
-  the name, whose grants match no such path; a virtual repository's plan of a path the format classifies `NameFiltered` decides its
+  repository level (`formats.Request.WithRepositoryFill`): a Conda subdir's index and its shards, a Helm remote's index, an Ansible
+  remote's API root, role lookup and role search, asked by a caller whose read depends on the name, whose grants match no such path; a virtual repository's plan of a path the format classifies `NameFiltered` decides its
   remote members' fill so too (R-AUTHZ-009 rule 2). Every refusal above still applies; the fill is recorded at the path, and what the caller is
   served stays the names it reads ([formats/conda.md](formats/conda.md)
-  [Q-CONDA-68](formats/conda.md#q-conda-68--a-caller-whose-read-depends-on-the-name-fills-a-remotes-indexes-and-shards-when-it-may-fill-the-remote-anywhere)).
+  [Q-CONDA-68](formats/conda.md#q-conda-68--a-caller-whose-read-depends-on-the-name-fills-a-remotes-indexes-and-shards-when-it-may-fill-the-remote-anywhere),
+  [formats/helm.md](formats/helm.md#q-helm-43--a-caller-whose-grants-name-charts-reads-the-index-of-those-charts) Q-HELM-43,
+  [formats/ansible.md](formats/ansible.md#q-ans-168--a-caller-whose-grants-name-roles-or-collections-reads-a-remotes-api-root-role-lookup-and-role-search) Q-ANS-168).
 - Remote repositories never accept uploads, whatever the grants
   ([repositories-and-proxy.md](repositories-and-proxy.md)).
 - **No populating through the session cookie.** A request authenticated by the session cookie
@@ -1289,7 +1291,8 @@ Priority: **MVP** · Covers: IAM-024, PKG-NPM-042, PKG-NPM-045, PKG-NUGET-027
    A token scope that admits `read` on the virtual repository admits these member reads for the
    request that went through it (R-AUTHZ-013, Q-AUTHZ-163). A member of the project `upstream` is decided the same way, on its
    own level and the grants that name it (R-AUTHZ-041). A document of many names that the format filters by name for the caller
-   (a Conda subdir's index, a Cargo search; its `Classify` says `formats.PathInfo.NameFiltered`) has each member's read and fill of a
+   (a Conda subdir's index, a Cargo search, a Helm index, an Ansible remote's API root, role lookup and role search; its `Classify` says
+   `formats.PathInfo.NameFiltered`) has each member's read and fill of a
    path in no package decided anywhere in the member (R-AUTHZ-005), in the request's plan and in the resolution explanation alike: a
    grant by name matches no such path, and the format shows of each member the names the caller reads there, as the member does
    directly ([Q-AUTHZ-456](#q-authz-456--a-virtuals-member-is-decided-anywhere-in-it-for-a-document-the-format-filters-by-name)).
@@ -8870,19 +8873,47 @@ directly (measured 2026-12-18, integration `condavirtual` and `cargovirtual`).
 
 | Option | For | Against |
 |---|---|---|
-| (a) The format's `Classify` marks the path (`formats.PathInfo.NameFiltered`); the plan's and the explanation's descriptor carry it (`virtual.Descriptor.NameFiltered`), and `memberCoordinate` drops the path where the coordinate names no package; the format filters by name (chosen) | One mark the request's plan and the resolution explanation both read from the format ([formats/conda.md](formats/conda.md) Q-CONDA-75); a format that serves a whole-repository index unfiltered (Debian, RPM, apk, Helm) does not mark and keeps the decision on its path | A contract addition; a remote member's fill is asked anywhere (formats/conda.md H-4166) |
+| (a) The format's `Classify` marks the path (`formats.PathInfo.NameFiltered`); the plan's and the explanation's descriptor carry it (`virtual.Descriptor.NameFiltered`), and `memberCoordinate` drops the path where the coordinate names no package; the format filters by name (chosen) | One mark the request's plan and the resolution explanation both read from the format ([formats/conda.md](formats/conda.md) Q-CONDA-75); a format that serves a whole-repository index unfiltered (Debian, RPM, apk) does not mark and keeps the decision on its path ([Q-AUTHZ-457](#q-authz-457--a-signed-index-of-a-whole-repository-stays-refused-to-a-caller-whose-read-depends-on-the-package)) | A contract addition; a remote member's fill is asked anywhere (formats/conda.md H-4166) |
 | (b) Every plan of a path in no package at the repository level | No mark | A format that serves its index unfiltered would hand a name-scoped caller every name of a member |
 | (c) Each format plans with an empty path, as npm's and NuGet's searches do | No change of the engine | The route's patterns and claims are asked of an empty path; a Conda remote member's fetch needs the mark anyway |
 
 **Choice:** (a). A caller who reads every package of a member is decided as before; one who reads nothing of a member is refused at the
 repository level too, so the member takes no part and its upstream is not asked. Built for Conda (formats/conda.md
 [Q-CONDA-74](formats/conda.md#q-conda-74--a-virtual-decides-its-members-for-a-caller-whose-read-depends-on-the-name-anywhere-in-each-member))
-and Cargo's search (formats/cargo.md R-CARGO-014), an extension of [ADR-319](../decisions.md#adr-319--the-format-contract-gains-the-paths-named-by-their-digest-the-package-of-a-pass-through-query-and-the-extra-hosts-of-an-upstream). **Applied in the spec:** R-AUTHZ-009 rule 2, R-AUTHZ-008's document of many names.
+and Cargo's search (formats/cargo.md R-CARGO-014); *since 2026-12-18 (package NAME-INDEX)* for Helm's index
+([formats/helm.md](formats/helm.md#q-helm-43--a-caller-whose-grants-name-charts-reads-the-index-of-those-charts) Q-HELM-43) and an Ansible
+remote's API root, role lookup and role search
+([formats/ansible.md](formats/ansible.md#q-ans-168--a-caller-whose-grants-name-roles-or-collections-reads-a-remotes-api-root-role-lookup-and-role-search) Q-ANS-168),
+an extension of [ADR-319](../decisions.md#adr-319--the-format-contract-gains-the-paths-named-by-their-digest-the-package-of-a-pass-through-query-and-the-extra-hosts-of-an-upstream). **Applied in the spec:** R-AUTHZ-009 rule 2, R-AUTHZ-008's document of many names.
 Tests: `TestR_AUTHZ_009_AMemberIsDecidedAnywhereInItForADocumentTheFormatFiltersByName` of
 [name_filtered_test.go](../../internal/virtual/name_filtered_test.go) (the plan and the explanation),
 `TestR_AUTHZ_009_BridgePlansADocumentFilteredByNameAnywhereInEachMember` of
 [formathost/virtual_test.go](../../internal/formathost/virtual_test.go), `TestR_REPO_019_TheResolutionExplanationDescribesAPathAsTheRequestPlansIt`
 of [resolution_descriptor_test.go](../../internal/api/v1/resolution_descriptor_test.go) (unit); integration `condavirtual`, `cargovirtual`.
+
+### Q-AUTHZ-457 · A signed index of a whole repository stays refused to a caller whose read depends on the package
+
+Status: **Decided by the development agent on 2026-12-18** (package NAME-INDEX, [permissions.md](../security/permissions.md)
+H-4174 narrowed) — selected from the options below; it stands until the owner objects. Q-AUTHZ-456 let a format serve a document of many
+names to a caller whose grants name packages where the format filters it by name. Debian's `dists/` (`InRelease`, `Release`,
+`Release.gpg`, the `Packages` indexes), RPM's `repodata/` and apk's `APKINDEX.tar.gz` and `Packages.adb` are signed by the repository's
+key, and the client checks the signature before it reads an entry: a filtered copy is a new document to sign. Their handlers authorize
+the path, which names no package, so such a caller is answered `404` (formats/debian.md Q-DEB-20, formats/rpm.md R-RPM-031,
+formats/alpine.md R-APK-006).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Keep refusing: the path's decision, `404`, which names nothing (chosen)** | Fails closed: no name, version, size or checksum the caller may not read; no key signs a partial view | A package include is no way to an APT, RPM or apk source |
+| (b) Serve the signed index unfiltered to anyone who reads some package | The client works | Hands every name, version and checksum of the repository to a caller who may read some: widens the read |
+| (c) Build and sign a view per caller | Exact | Measured on one machine (Apple M1 Ultra, synthetic packages, five runs, the rendering alone, no database read and no per-row decision): Debian 6 to 11 ms per view of 100 packages, 41 to 50 ms of 1,000, 248 to 319 ms of 10,000 (gzip alone and with xz), the Ed25519 signatures below 0.5 ms; apk 7 ms, 9 ms and 32 ms, of which about 6.4 ms are the RSA-4096 signature. Per request and caller, kept for no one: no key of a per-caller cache exists (formats/helm.md Q-HELM-30 option (b)). The files a client fetches after the index by its checksum (Debian's `by-hash`, RPM's `repomd.xml` references) would need each caller's generation kept. Each view is a statement the repository's key signs that a suite holds only those packages: one replayed to another client, through a shared proxy or a mirror, is valid to it and withholds the rest |
+
+**Choice:** (a). The ways for an operator to serve such a caller are a repository it reads whole (the packages it may use in a local
+repository of their own, or a virtual repository whose members it reads whole, Q-DEB-19 and formats/rpm.md Q-RPM-67), or for RPM an
+endpoint whose exposure rules select the packages, once RPM's metadata are built per endpoint (formats/rpm.md R-RPM-029, R-EP-018).
+Debian has no exposure adapter (formats/debian.md Q-DEB-26), and apk's rules by name build no index per endpoint (formats/alpine.md
+Q-APK-29). **Applied in the spec:** H-4174 of [permissions.md](../security/permissions.md) narrowed to these three formats. Test: the
+narrowed reader of `TestR_AUTHZ_007_DebActionMap` (integration `deblocal`): `404` for `InRelease`, `Release`, `Release.gpg` and
+`Packages.gz`, naming no package.
 
 ## What this does not cover
 

@@ -49,6 +49,9 @@ type vmember struct {
 // member not taken from that member (R-REPO-023), a remote member's part brought up to date first when the caller may fill it and its
 // stored versions alone when not (R-AUTHZ-008), and an entry whose path the caller may not read in its member left out (R-AUTHZ-009).
 //
+// The plan decides each member anywhere in it (the index's PathInfo.NameFiltered, Q-HELM-43): a caller whose grants name charts takes
+// each member it reads some charts of, and is shown those charts.
+//
 // A caller who reads the whole of every member gets the rendition every such caller gets, keyed by the members, their revisions and
 // settings, and validated against the claims it was rendered under, so that a 304 costs a query per member; any other caller renders on
 // every request, its ETag the key's with the body's digest, as a local index (Q-HELM-30, H-3321). An index a member was left out of is
@@ -79,8 +82,10 @@ func (f *Format) handleVirtualIndex(ctx context.Context, rq *formats.Request, w 
 
 // virtualMembers are the members of the plan in the resolution order, local before remote and each in its position, with their requests.
 // With fresh, a remote member the caller may fill is brought up to date first, as its own index is (R-HELM-013); without, its part is the
-// rows of its last fill.
+// rows of its last fill. A member's fetch of its index decides the populate check anywhere in the member, as the plan decided MayFill
+// for the index (formats.Request.WithRepositoryFill, Q-HELM-43); an archive's stays decided on its chart.
 func virtualMembers(ctx context.Context, rq *formats.Request, plan *formats.VirtualPlan, fresh bool) ([]*vmember, error) {
+	rq = rq.WithRepositoryFill()
 	pms := slices.Clone(plan.Members)
 	slices.SortStableFunc(pms, func(a, b formats.PlannedMember) int {
 		return cmp.Or(cmp.Compare(a.Tier, b.Tier), cmp.Compare(a.Position, b.Position))
@@ -149,6 +154,10 @@ type virtualIndex struct {
 	// decisions are the answers about each chart name in each member that the rendering asked (keep), in the order it asked them.
 	decisions []decision
 	asked     map[decisionKey]bool
+	// narrow says that the caller does not read every member whole; newest is the latest upload time of the entries the rendering
+	// wrote, the time of a narrow reader's index (Q-HELM-44).
+	narrow bool
+	newest time.Time
 }
 
 // decision is one answer of the claims, pin rules and patterns about a chart name in a member (Resolver.KeepsAway, R-REPO-023); a kept
@@ -164,24 +173,23 @@ type decisionKey struct {
 	name   string
 }
 
-// serve answers the index from its rendition, or renders it.
+// serve answers the index from its rendition, or renders it. The index of a caller who does not read every member whole is dated by the
+// entries it lists and validated by its body, so that neither moves with a version that caller may not read (Q-HELM-44).
 func (vi *virtualIndex) serve(ctx context.Context, w http.ResponseWriter) error {
 	rq := vi.rq
 	partial := slices.ContainsFunc(vi.ms, func(m *vmember) bool { return m.failure != nil })
-	all := !partial
-	if all {
-		names := make([]qname.Repo, len(vi.ms))
-		for i, m := range vi.ms {
-			names[i] = m.pm.Member.Name
-		}
-		scope, err := rq.Host.Resolver().ReadScope(ctx, rq, names)
-		if err != nil {
-			return err
-		}
-		for _, n := range names {
-			all = all && scope.Shape(n) == formats.ReadAll
-		}
+	names := make([]qname.Repo, len(vi.ms))
+	for i, m := range vi.ms {
+		names[i] = m.pm.Member.Name
 	}
+	scope, err := rq.Host.Resolver().ReadScope(ctx, rq, names)
+	if err != nil {
+		return err
+	}
+	for _, n := range names {
+		vi.narrow = vi.narrow || scope.Shape(n) != formats.ReadAll
+	}
+	all := !partial && !vi.narrow
 	if all {
 		for _, m := range vi.ms {
 			rev, err := vi.st.Revision(ctx, m.pm.Member.ID)
@@ -212,6 +220,9 @@ func (vi *virtualIndex) serve(ctx context.Context, w http.ResponseWriter) error 
 	}
 	// The rows carry the revisions they were read at, which may be newer than the queries above: the rendering is keyed by its own.
 	key, changed := vi.key()
+	if vi.narrow {
+		changed = vi.newest
+	}
 	var etag string
 	switch {
 	case all:
@@ -233,15 +244,20 @@ func (vi *virtualIndex) serve(ctx context.Context, w http.ResponseWriter) error 
 
 // key is the rendition's key of the index (R-HELM-006 for a virtual repository): the virtual repository, its settings, the endpoint and
 // the address, and of each member in the resolution order its id, its fill right, how its part is read, its revision, its settings and its
-// delivery rules. changed is the newest of the members' revisions, the index's `generated` and Last-Modified.
+// delivery rules. changed is the newest of the members' revisions, the index's `generated` and Last-Modified. The key of a narrow
+// reader's index leaves the revisions out: it validates that reader's index with the body's digest, which is what the reader sees.
 func (vi *virtualIndex) key() (formats.RenditionKey, time.Time) {
 	rq := vi.rq
 	h := sha256.New()
 	var changed time.Time
 	for _, m := range vi.ms {
+		rev := m.rev.Revision
+		if vi.narrow {
+			rev = 0
+		}
 		for _, s := range []string{
 			strconv.FormatInt(m.pm.Member.ID, 10), strconv.Itoa(int(m.pm.Tier)), strconv.FormatBool(m.pm.MayFill), strconv.FormatBool(m.listing),
-			strconv.FormatInt(m.rev.Revision, 10), strconv.FormatInt(m.mrq.Repo.Version, 10), m.set.Fingerprint(),
+			strconv.FormatInt(rev, 10), strconv.FormatInt(m.mrq.Repo.Version, 10), m.set.Fingerprint(),
 		} {
 			_, _ = io.WriteString(h, s)
 			_, _ = h.Write([]byte{0})
@@ -279,6 +295,15 @@ func (vi *virtualIndex) render(ctx context.Context) ([]byte, error) {
 		return nil, err
 	}
 	_, changed := vi.key()
+	vi.newest = time.Time{}
+	for i := range entries {
+		if t := entries[i].row.UploadedAt; t.After(vi.newest) {
+			vi.newest = t
+		}
+	}
+	if vi.narrow {
+		changed = vi.newest
+	}
 	var buf bytes.Buffer
 	iw := index.NewWriter(&buf, index.Header{Generated: changed, ContextPath: vi.ctxPath})
 	prev := ""

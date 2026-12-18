@@ -1028,12 +1028,15 @@ func TestR_ANS_022_ARoleLookupNobodyAnswersIsEmptyAndOneAMemberCouldNotAnswerIsA
 }
 
 // TestR_ANS_056_ARoleSearchIsAnsweredByTheFirstRemoteMemberThatAnswersWithTheMembersIdInIt: a member whose upstream has no v1 API
-// (404) is passed over, the next one answers, and its hits carry the member's id; a query outside the bounds asks no member.
+// (404) is passed over, the next one answers, and its hits carry the member's id; a query outside the bounds asks no member. Each
+// member's request decides the populate check anywhere in the member, as its plan did (Q-ANS-168).
 func TestR_ANS_056_ARoleSearchIsAnsweredByTheFirstRemoteMemberThatAnswersWithTheMembersIdInIt(t *testing.T) {
 	w := newWorld(t, local("loc", 1, 0), remote("rem-a", 2, 1), remote("rem-b", 3, 2))
 	var asked []string
+	var anywhere []bool
 	withHandler(t, formats.Remote, routeRoleSearch, func(_ context.Context, rq *formats.Request, rw http.ResponseWriter) error {
 		asked = append(asked, rq.Repo.Name.Key)
+		anywhere = append(anywhere, rq.RepositoryFill())
 		if rq.Repo.Name.Key == "rem-a" {
 			return missing()
 		}
@@ -1047,6 +1050,9 @@ func TestR_ANS_056_ARoleSearchIsAnsweredByTheFirstRemoteMemberThatAnswersWithThe
 	}
 	if strings.Join(asked, ",") != "rem-a,rem-b" {
 		t.Errorf("members asked: %v", asked)
+	}
+	if slices.Contains(anywhere, false) {
+		t.Errorf("the members' requests decided the populate check anywhere: %v, want every one", anywhere)
 	}
 	if r := w.get("v1/search/roles/", query("page_size=0")); r.Code != http.StatusBadRequest || len(asked) != 2 {
 		t.Errorf("a query outside its bounds: %d, asked %v", r.Code, asked)

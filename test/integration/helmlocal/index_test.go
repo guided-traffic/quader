@@ -46,8 +46,9 @@ func (e *env) getIndex(r *testenv.Replica, token string, hdr ...string) (testenv
 
 // TestR_HELM_006_R_HELM_007_TheIndexOfALocalRepository: the empty repository's index; an upload on one replica, then the index on another
 // lists it with its digest, the repository's contextPath and the headers of R-HELM-006; its ETag answers 304; a reader whose grant excludes
-// charts/secret/ does not see that chart; a delete through the chart repository API drops the version on the other replica (R-HELM-006,
-// R-HELM-007, R-HELM-012). Two replicas, about ten requests of archives below 600 bytes.
+// charts/secret/ does not see that chart; a reader whose grant names nginx alone reads an index of nginx with its own validator, which a
+// new version of secret does not move; a delete through the chart repository API drops the version on the other replica (R-HELM-006,
+// R-HELM-007, R-HELM-012, Q-HELM-43). Two replicas, about fifteen requests of archives below 600 bytes.
 func TestR_HELM_006_R_HELM_007_TheIndexOfALocalRepository(t *testing.T) {
 	e := newEnv(t)
 	other := e.st.Start(t, testenv.ReplicaOptions{Name: "web-2", Role: "web"})
@@ -82,12 +83,34 @@ func TestR_HELM_006_R_HELM_007_TheIndexOfALocalRepository(t *testing.T) {
 		t.Errorf("the index of a reader whose grant excludes charts/secret/: %d %s", a.Status, a.Body)
 	}
 
+	// erin's grant names the chart nginx: the index lists it and nothing of secret, after carol's rendering was kept on the replica, and
+	// its validator is erin's own on both replicas; a new version of secret moves carol's ETag and not erin's (Q-HELM-43, Q-HELM-44).
+	a, ix = e.getIndex(other, e.tokE)
+	narrow := a.Header.Get("ETag")
+	if a.Status != http.StatusOK || len(ix.Entries) != 1 || len(ix.Entries["nginx"]) != 1 || bytes.Contains(a.Body, []byte("secret")) ||
+		narrow == etag {
+		t.Fatalf("the index of a reader of nginx: %d, ETag %q (carol's %q)\n%s", a.Status, narrow, etag, a.Body)
+	}
+	if a, _ := e.getIndex(e.r, e.tokE, "If-None-Match", narrow); a.Status != http.StatusNotModified {
+		t.Errorf("erin's ETag on the other replica: %d, want 304", a.Status)
+	}
+	wantSaved(t, e.push(e.tokA, "", "secret-0.2.0.tgz", chart(t, "secret", "0.2.0", "c")))
+	if a, _ := e.getIndex(other, e.tokC, "If-None-Match", etag); a.Status != http.StatusOK {
+		t.Errorf("carol's index after a new version of secret: %d, want 200", a.Status)
+	}
+	if a, _ := e.getIndex(other, e.tokE, "If-None-Match", narrow); a.Status != http.StatusNotModified {
+		t.Errorf("erin's index after a new version of secret: %d, want 304", a.Status)
+	}
+	if a, ix := e.getIndex(e.r, e.tokC); len(ix.Entries["secret"]) != 2 {
+		t.Errorf("carol's index after erin's: %d %s", a.Status, a.Body)
+	}
+
 	del := e.send(http.MethodDelete, base+"api/charts/nginx/1.0.0", e.tokA, "", nil, false)
 	if del.Status != http.StatusOK || string(del.Body) != `{"deleted":true}` {
 		t.Fatalf("the delete: %d %s", del.Status, del.Body)
 	}
 	a, ix = e.getIndex(other, e.tokC, "If-None-Match", etag)
-	if a.Status != http.StatusOK || len(ix.Entries["nginx"]) != 0 || len(ix.Entries["secret"]) != 1 {
+	if a.Status != http.StatusOK || len(ix.Entries["nginx"]) != 0 || len(ix.Entries["secret"]) != 2 {
 		t.Fatalf("the index on the other replica after the delete: %d %s", a.Status, a.Body)
 	}
 }

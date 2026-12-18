@@ -288,6 +288,9 @@ together (Q-APK-3):
   against what the signed index names.
 - A directory whose last package is deleted keeps no index: its two files answer `404`.
 - The indexes are generated items (R-STOR-012): never scanned, never in the trash can, never counted against a quota, rebuilt on a reindex.
+- Reading an index needs `read` without package restriction: its path names no package, and a signed view per caller is not built
+  ([authorization.md](../authorization.md#q-authz-457--a-signed-index-of-a-whole-repository-stays-refused-to-a-caller-whose-read-depends-on-the-package)
+  Q-AUTHZ-457).
 
 Acceptance criteria:
 

@@ -358,6 +358,86 @@ func TestR_HELM_017_TheVirtualIndexTakesEachVersionFromTheFirstMember(t *testing
 	}
 }
 
+// TestR_HELM_017_AReaderOfSomeChartsGetsTheVirtualIndexOfThose: through the virtual repository a caller whose grants leave out the chart
+// secret reads an index that names tiny and nothing of secret, dated by the newest entry it lists (Q-HELM-43, Q-HELM-44); a new version
+// of secret and a moved revision leave its ETag and Last-Modified where they were, and its rendering and the rendition of a reader of the
+// whole repository are never served to the other. The remote member's index is fetched with the populate check asked anywhere in it.
+// Unit, rows of a few hundred bytes, milliseconds.
+func TestR_HELM_017_AReaderOfSomeChartsGetsTheVirtualIndexOfThose(t *testing.T) {
+	at := func(r rows.IndexRow, sec int64) rows.IndexRow {
+		r.UploadedAt = time.Unix(1_700_000_000+sec, 0).UTC()
+		return r
+	}
+	st := &vstore{
+		stored: map[int64][]rows.IndexRow{vLocal.ID: {at(vrowOf("tiny", "1.0.0", "local tiny"), 10), at(vrowOf("secret", "1.0.0", "local secret"), 20)}},
+		listed: map[int64][]rows.IndexRow{vRemote.ID: {at(vrowOf("tiny", "1.1.0", "remote tiny"), 15)}},
+		revs:   map[int64]int64{vLocal.ID: 3, vRemote.ID: 7, vMirror.ID: 2},
+	}
+	res := &vresolver{}
+	hide := false
+	up := &fillNoting{RemoteFetcher: vfetcher{}}
+	h := virtualHost(st, res, func(tg formats.Target) error {
+		if hide && strings.HasPrefix(tg.Path, "charts/secret/") {
+			return errNotAllowed
+		}
+		return nil
+	}, up)
+	ctx := context.Background()
+	get := func(header ...string) *formattest.Response {
+		t.Helper()
+		r, err := h.Serve(ctx, http.MethodGet, fileIndex, nil, false, func(rq *http.Request) {
+			for i := 0; i+1 < len(header); i += 2 {
+				rq.Header.Set(header[i], header[i+1])
+			}
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+
+	full := get() // the reader of the whole repository first: its rendition is kept
+	if got, _ := indexVersions(t, full); got["secret"] == nil {
+		t.Fatalf("the whole index lists %v", got)
+	}
+
+	res.narrow, hide = true, true
+	r := get()
+	got, _ := indexVersions(t, r)
+	if len(got) != 1 || len(got["tiny"]) != 2 || strings.Contains(r.Body.String(), "secret") {
+		t.Fatalf("a reader without secret reads %s", r.Body)
+	}
+	etag, modified := r.Header().Get("ETag"), r.Header().Get("Last-Modified")
+	if etag == full.Header().Get("ETag") {
+		t.Fatal("a reader without secret is validated by the whole index's ETag")
+	}
+	newest := time.Unix(1_700_000_015, 0).UTC()
+	if modified != newest.Format(http.TimeFormat) || generatedOf(t, r) != newest.Format(time.RFC3339) {
+		t.Fatalf("Last-Modified %q and generated %q, want the newest entry it lists, %v", modified, generatedOf(t, r), newest)
+	}
+
+	// secret gains a version and the local member's revision moves: nothing of what this reader sees moves.
+	st.stored[vLocal.ID] = append(st.stored[vLocal.ID], at(vrowOf("secret", "2.0.0", "local secret 2"), 30))
+	st.revs[vLocal.ID]++
+	if r := get("If-None-Match", etag); r.Code != http.StatusNotModified || r.Header().Get("Last-Modified") != modified {
+		t.Fatalf("after secret moved: %d, Last-Modified %q; want 304, %q", r.Code, r.Header().Get("Last-Modified"), modified)
+	}
+
+	// The remote member's index is fetched with the populate check asked anywhere in it, as the plan asked MayFill (Q-HELM-43).
+	if len(up.anywhere) == 0 || slices.Contains(up.anywhere, false) {
+		t.Errorf("the member's fetches of its index decided the populate check anywhere: %v, want every one", up.anywhere)
+	}
+
+	res.narrow, hide = false, false
+	if got, _ := indexVersions(t, get()); len(got["secret"]) != 2 {
+		t.Fatalf("the whole index after the narrow reader lists %v", got)
+	}
+	res.narrow, hide = true, true
+	if r := get(); r.Header().Get("ETag") != etag || strings.Contains(r.Body.String(), "secret") {
+		t.Fatalf("the reader without secret after the whole index: ETag %q, %s", r.Header().Get("ETag"), r.Body)
+	}
+}
+
 // TestR_HELM_018_ARemovalThroughAVirtualRepositoryIsRefused: DELETE api/charts/<name>/<version> on a virtual repository answers 405 in
 // the format's error shape, so that a version an index takes from a remote is never mistaken for the deploy target's. Unit, milliseconds.
 func TestR_HELM_018_ARemovalThroughAVirtualRepositoryIsRefused(t *testing.T) {

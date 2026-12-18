@@ -111,7 +111,7 @@ func errNoSuchRole() error {
 // virtualRolesFind answers the lookup of a role by the first remote member whose answer is not empty (Q-ANS-19) and gives the roles of
 // the answer the id of that member.
 func (f *Format) virtualRolesFind(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
-	members, err := f.remoteMembers(ctx, rq, "roles/lookup.json")
+	members, err := f.remoteMembers(ctx, rq, RoleLookupDocument)
 	if err != nil {
 		return err
 	}
@@ -267,7 +267,7 @@ func (f *Format) roleMember(ctx context.Context, rq *formats.Request, path strin
 
 // virtualRoleVersions answers the versions of a role from the member its id names.
 func (f *Format) virtualRoleVersions(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
-	mrq, member, err := f.roleMember(ctx, rq, "roles/lookup.json", nil)
+	mrq, member, err := f.roleMember(ctx, rq, RoleLookupDocument, nil)
 	if err != nil {
 		return err
 	}
@@ -287,7 +287,7 @@ func (f *Format) virtualRoleVersions(ctx context.Context, rq *formats.Request, w
 
 // virtualRoleArchive serves the archive of a role from the member its id names; the member's handler streams it with its own headers.
 func (f *Format) virtualRoleArchive(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
-	mrq, _, err := f.roleMember(ctx, rq, "roles/lookup.json", formats.Params{paramFile: rq.Params.Get(paramFile)})
+	mrq, _, err := f.roleMember(ctx, rq, RoleLookupDocument, formats.Params{paramFile: rq.Params.Get(paramFile)})
 	if err != nil {
 		return err
 	}

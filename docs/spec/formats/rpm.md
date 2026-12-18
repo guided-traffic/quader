@@ -1225,7 +1225,9 @@ passes are RPM-5's (2026-12-17), stated in [bastion.md](../bastion.md) R-BAS-141
 - A Bastion serves an RPM repository as it serves Debian's (R-BAS-055): the signed `repomd.xml` and its `.asc` pass unchanged, so
   clients verify them with the same key; `repomd.xml`, `.asc` and any file of a remote that is no package are `Metadata`,
   `signing-key.asc` and `repomd.xml.key` `Computed`, packages and content-addressed metadata files `Download`. An index path names no
-  package, so only a reader without package patterns is served the metadata. A Bastion can pair a `repomd.xml` with the signature of
+  package, so only a reader without package patterns is served the metadata
+  ([authorization.md](../authorization.md#q-authz-457--a-signed-index-of-a-whole-repository-stays-refused-to-a-caller-whose-read-depends-on-the-package)
+  Q-AUTHZ-457). A Bastion can pair a `repomd.xml` with the signature of
   the next generation for a short time (H-4016).
 
 ## Tests

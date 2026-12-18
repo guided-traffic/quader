@@ -167,6 +167,10 @@ func (w *Writer) Entry(e *Entry) error {
 	return w.err
 }
 
+// Generated sets the time Close writes as `generated`, in place of the header's: an index rendered for a caller whose read depends on
+// the chart is dated by the newest entry it lists (formats/helm.md Q-HELM-44), which is known once the entries are written.
+func (w *Writer) Generated(t time.Time) { w.h.Generated = t }
+
 // Close writes what follows the entries and flushes the index.
 func (w *Writer) Close() error {
 	if w.err != nil {

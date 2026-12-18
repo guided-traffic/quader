@@ -39,7 +39,7 @@ whole is [ansible.md](ansible.md).
 
 | File | Responsibility |
 |---|---|
-| [`handlers_remote.go`](../../internal/formats/ansible/handlers_remote.go) | the registration of the class (`registerClass(formats.Remote, ...)`), the eight handlers of its routes, the validators and replies |
+| [`handlers_remote.go`](../../internal/formats/ansible/handlers_remote.go) | the registration of the class (`registerClass(formats.Remote, ...)`), the eight handlers of its routes, the validators and replies; `namesRead`, the read of the API root, the role lookup and the role search, which a reader of some roles gets filtered (Q-ANS-168) |
 | [`remote.go`](../../internal/formats/ansible/remote.go) | the adapter: `AcceptResponse` (the role archive bound), `ExpectsType`, `PrepareFill`, `OnFill`, `Rewrite`; the checks of a collection and a version document |
 | [`remote_discovery.go`](../../internal/formats/ansible/remote_discovery.go) | `Discoverer` (the API root, its prefixes) and `UpstreamRequest` |
 | [`remote_target.go`](../../internal/formats/ansible/remote_target.go) | a canonical path taken apart, the variants and their grammar, the paging bounds |
@@ -48,7 +48,7 @@ whole is [ansible.md](ansible.md).
 | [`remote_fill.go`](../../internal/formats/ansible/remote_fill.go) | `FillInspector`: the identity of a collection archive, the shape of a role archive; `CommitFill` and `commitRole`, the package rows of what a remote cached, and `QueueDescribe` of a collection |
 | [`remote_describe.go`](../../internal/formats/ansible/remote_describe.go), [`formatdata/ansible/describe.go`](../../internal/formatdata/ansible/describe.go) | The job `ansible-remote-describe` (R-ANS-060, Q-ANS-152): `DescribeCached` reads the collection document through the remote's background upstream and records the upstream's deprecation with `SetUpstreamDeprecated`; the data port holds the key, `QueueDescribe` and the handler, which the composition root builds over `DescribeCached` (`wire_ansible.go`) |
 | [`roles.go`](../../internal/formats/ansible/roles.go) | a role's facts from a lookup, its README from its content document, the queueing of the README, what the screens show of a role (`describeRole`, R-ANS-056) |
-| [`role_search.go`](../../internal/formats/ansible/role_search.go) | `role search`: the bounds of the client's words, `UpstreamQuery`, the hits the caller may see (`renderRoleSearch`) |
+| [`role_search.go`](../../internal/formats/ansible/role_search.go) | `role search`: the bounds of the client's words, `UpstreamQuery`, the hits the caller may see (`renderRoleSearch`); `ownPage`, a narrow reader's page that counts only its own hits (Q-ANS-168) |
 | [`catalogue_roles.go`](../../internal/formats/ansible/catalogue_roles.go) | a role in the tab Upstream by `role/<id>` and the version probe of its download (Q-ANS-115) |
 | [`web/…/ansible-role.ts`](../../web/src/app/views/packages/ansible-role.ts) | the page of a role: its facts on Details, the state of its README and the line on publishing a role inside a collection; the page is addressed by the key `role/<id>` and titled by the summary's name ([api-and-ui.md](../spec/api-and-ui.md) Q-UI-1261) |
 | [`mirror.go`](../../internal/formats/ansible/mirror.go) | `discover.Lister`: the methods, the index listing by offset, the exact names, the plan of a collection |

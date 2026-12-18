@@ -287,7 +287,7 @@ func docsAddress(rc formats.RemoteContext, hosts []string, doc []byte, t target)
 func keepEveryRole(string) bool { return true }
 
 func checkRoleLookup(doc []byte) error {
-	_, err := renderRoleLookup(doc, "https://quader.invalid/", "o", "n", keepEveryRole)
+	_, err := renderRoleLookup(doc, "https://quader.invalid/", "o", "n", keepEveryRole, false)
 	return err
 }
 
@@ -444,7 +444,7 @@ func (a remoteAdapter) Rewrite(_ context.Context, rc formats.RemoteContext, p fo
 		return nil, missing()
 	case kindRoleLookup:
 		// No caller here: the request path decides each role for its caller (remoteRoleFind).
-		return renderRoleLookup(doc, repo, "", "", keepEveryRole)
+		return renderRoleLookup(doc, repo, "", "", keepEveryRole, false)
 	case kindRoleVersions:
 		return renderRoleVersions(doc, t.roleID, repo, func(u string) bool { return roleHostAllowed(hosts, u) }, repo)
 	}

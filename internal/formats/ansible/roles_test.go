@@ -109,7 +109,7 @@ func TestR_ANS_056_ARoleSearchAnswerKeepsWhatTheCallerMaySee(t *testing.T) {
 	const repo = "https://quader.example/api/ansible/p/remote/"
 	doc := roleFixture(t, "search.json")
 	params := url.Values{"autocomplete": {"docker"}, "page_size": {"3"}}
-	out, err := renderRoleSearch(doc, repo, params, func(pkg string) bool { return pkg != "role/50" })
+	out, err := renderRoleSearch(doc, repo, params, func(pkg string) bool { return pkg != "role/50" }, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,11 +139,11 @@ func TestR_ANS_056_ARoleSearchAnswerKeepsWhatTheCallerMaySee(t *testing.T) {
 		t.Errorf("the answer names an address of the upstream's API: %s", out)
 	}
 	// A page whose every hit is left out counts none: ansible-galaxy fails on hits it is promised and not given.
-	out, err = renderRoleSearch(doc, repo, params, func(string) bool { return false })
+	out, err = renderRoleSearch(doc, repo, params, func(string) bool { return false }, false)
 	if err != nil || !strings.Contains(string(out), `"count":0`) {
 		t.Errorf("a page left empty: %s %v", out, err)
 	}
-	if _, err := renderRoleSearch([]byte(`[]`), repo, params, func(string) bool { return true }); errs.KindOf(err) != errs.UpstreamFailed {
+	if _, err := renderRoleSearch([]byte(`[]`), repo, params, func(string) bool { return true }, false); errs.KindOf(err) != errs.UpstreamFailed {
 		t.Errorf("an answer that is no object: %v", err)
 	}
 }

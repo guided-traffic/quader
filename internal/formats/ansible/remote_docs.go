@@ -257,8 +257,8 @@ func renderRolePage(doc map[string]json.RawMessage, results []map[string]json.Ra
 // renderRoleLookup renders a role lookup for the repository whose URL is repo: the roles keep decides on, as the upstream sent them,
 // with their own addresses (url, related) on the repository's routes and without their GitHub repository (withoutGitHubRepository), the
 // count less the roles left out, the links of the page on the repository's routes. Every other member passes unchanged (R-ANS-020,
-// Q-ANS-36).
-func renderRoleLookup(doc []byte, repo string, owner, name string, keep func(pkg string) bool) ([]byte, error) {
+// Q-ANS-36). For a narrow caller, whose read depends on the role, the page counts only what it lists (ownPage, Q-ANS-168).
+func renderRoleLookup(doc []byte, repo string, owner, name string, keep func(pkg string) bool, narrow bool) ([]byte, error) {
 	var page map[string]json.RawMessage
 	if len(doc) > MaxDocumentBytes || json.Unmarshal(doc, &page) != nil || page == nil {
 		return nil, invalidDocument("a role lookup", "it is not a JSON object")
@@ -293,6 +293,9 @@ func renderRoleLookup(doc []byte, repo string, owner, name string, keep func(pkg
 		kept = append(kept, r)
 	}
 	keptCount(page, len(results), len(kept))
+	if narrow {
+		ownPage(page, len(kept))
+	}
 	q := url.Values{}
 	if owner != "" {
 		q.Set("owner__username", owner)

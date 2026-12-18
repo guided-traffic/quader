@@ -189,6 +189,48 @@ func TestR_HELM_013_TheIndexOfARemote(t *testing.T) {
 	}
 }
 
+// fillNoting is a remote engine that records, for each fetch of the index, whether it decides the populate check anywhere in the
+// repository (formats.Request.WithRepositoryFill).
+type fillNoting struct {
+	formats.RemoteFetcher
+	anywhere []bool
+}
+
+func (f *fillNoting) Metadata(ctx context.Context, rq *formats.Request, p formats.Path, variant string) (*formats.RemoteDocument, error) {
+	f.anywhere = append(f.anywhere, rq.RepositoryFill())
+	return f.RemoteFetcher.Metadata(ctx, rq, p, variant)
+}
+
+// TestR_HELM_013_AReaderOfSomeChartsReadsTheRemotesIndexOfThose: a caller whose grants name podinfo reads the remote's index with
+// podinfo's versions and nothing of redis, and its fetch of the upstream's index asks the populate check anywhere in the remote, since its
+// grants name no index; a reader of the whole remote fetches as before, at the index's path (Q-HELM-43). Unit, indexes of about 1 KB.
+func TestR_HELM_013_AReaderOfSomeChartsReadsTheRemotesIndexOfThose(t *testing.T) {
+	es := kitEntries()
+	up := &fillNoting{RemoteFetcher: kitRemote(es)}
+	shape, onlyChart := formats.ReadAll, false
+	o := hostOptions()
+	o.Class, o.RemoteURL, o.Remote, o.Resolver = formats.Remote, kitUpstream, up, shapeResolver{shape: &shape}
+	o.Allow = func(tg formats.Target) error {
+		if onlyChart && tg.Package != kitChart && (tg.Package != "" || tg.Path != "") && slices.Contains(tg.Actions, formats.ActionRead) {
+			return errs.E(errs.NotFound, errs.CodeNotFound, "The caller may not read the chart.")
+		}
+		return nil
+	}
+	h := formattest.NewHost(New(), o)
+	fill(t, h, upstreamIndex(es...), time.Now(), time.Time{})
+	if r, doc := getIndex(t, h); r.Code != http.StatusOK || len(doc.Entries[kitOther]) == 0 {
+		t.Fatalf("the whole index: %d %s", r.Code, r.Body)
+	}
+	shape, onlyChart = formats.ReadRows, true
+	r, doc := getIndex(t, h)
+	if r.Code != http.StatusOK || len(doc.Entries) != 1 || len(doc.Entries[kitChart]) != 2 || strings.Contains(r.Body.String(), kitOther) {
+		t.Fatalf("the index of a reader of %s: %d %s", kitChart, r.Code, r.Body)
+	}
+	if !slices.Equal(up.anywhere, []bool{false, true}) {
+		t.Errorf("the fetches of the index decided the populate check anywhere: %v, want [false true]", up.anywhere)
+	}
+}
+
 func sumOf(b []byte) []byte {
 	s := sha256.Sum256(b)
 	return s[:]

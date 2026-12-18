@@ -309,7 +309,7 @@ func TestR_ANS_020_AVersionOnAnUnlistedHostIsDroppedAndTheRestPointsToTheReposit
 // show are still read from the stored document (R-ANS-056).
 func TestR_ANS_020_ALookupNamesNoGitHubRepositoryTheClientCouldDownloadFrom(t *testing.T) {
 	doc := roleFixture(t, "lookup.json")
-	out, err := renderRoleLookup(doc, "https://quader.example/api/ansible/p/r/", "geerlingguy", "docker", keepEveryRole)
+	out, err := renderRoleLookup(doc, "https://quader.example/api/ansible/p/r/", "geerlingguy", "docker", keepEveryRole, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -333,12 +333,12 @@ func TestR_ANS_020_ALookupNamesNoGitHubRepositoryTheClientCouldDownloadFrom(t *t
 		t.Errorf("facts %+v", facts)
 	}
 	odd := []byte(`{"count":2,"results":[{"id":16,"url":"/api/v1/roles/16/","related":{"versions":"/api/v1/roles/16/versions/"}},{"id":"bad"}]}`)
-	out, err = renderRoleLookup(odd, "https://quader.example/api/ansible/p/r/", "geerlingguy", "pip", keepEveryRole)
+	out, err = renderRoleLookup(odd, "https://quader.example/api/ansible/p/r/", "geerlingguy", "pip", keepEveryRole, false)
 	if err != nil || !strings.Contains(string(out), `"related":{"versions":"https://quader.example/api/ansible/p/r/v1/roles/16/versions/"}`) ||
 		strings.Contains(string(out), `"bad"`) {
 		t.Errorf("a role's related addresses, a role without an id: %v %s", err, out)
 	}
-	if _, err := renderRoleLookup([]byte(`[1]`), "https://t/", "a", "b", keepEveryRole); err == nil {
+	if _, err := renderRoleLookup([]byte(`[1]`), "https://t/", "a", "b", keepEveryRole, false); err == nil {
 		t.Error("a lookup that is no object was accepted")
 	}
 }

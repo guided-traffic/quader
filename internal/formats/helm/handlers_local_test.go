@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -123,6 +124,134 @@ func TestR_HELM_006_R_HELM_007_TheIndexOfALocalRepository(t *testing.T) {
 	}
 	if r2, _ := getIndex(t, h, "If-None-Match", r.Header().Get("ETag")); r2.Code != http.StatusNotModified {
 		t.Fatalf("If-None-Match of the filtered index's ETag: %d", r2.Code)
+	}
+}
+
+// shapeResolver answers the read scope's shape from shape and the rest of the scope from the kit's, so that one host serves a reader of
+// the whole repository and a reader of some charts in turn.
+type shapeResolver struct {
+	proceedResolver
+	shape *formats.ReadShape
+}
+
+func (r shapeResolver) ReadScope(ctx context.Context, rq *formats.Request, repos []qname.Repo) (formats.ReadScope, error) {
+	s, err := r.proceedResolver.ReadScope(ctx, rq, repos)
+	return shapeScope{ReadScope: s, shape: *r.shape}, err
+}
+
+type shapeScope struct {
+	formats.ReadScope
+	shape formats.ReadShape
+}
+
+func (s shapeScope) Shape(qname.Repo) formats.ReadShape { return s.shape }
+
+// generatedOf is the index's `generated`.
+func generatedOf(t *testing.T, r *formattest.Response) string {
+	t.Helper()
+	var doc struct {
+		Generated string `yaml:"generated"`
+	}
+	if err := yaml.Unmarshal(r.Body.Bytes(), &doc); err != nil {
+		t.Fatal(err)
+	}
+	return doc.Generated
+}
+
+// TestR_HELM_006_ACallerWhoReadsSomeChartsGetsTheIndexOfThose: a caller whose grants name the chart nginx reads the index, which names
+// nginx and nothing of redis: no entry, no name, and a `generated`, Last-Modified and ETag that a redis upload or removal does not move
+// (Q-HELM-43, Q-HELM-44). Its rendering is never the rendition a reader of the whole repository is served from, in either order, and its
+// read is decided once without a package, so the index belongs to no chart (R-BAS-081). A caller who reads no chart gets 404, and a
+// provenance file stays its chart's. Unit, archives of a few hundred bytes, milliseconds.
+func TestR_HELM_006_ACallerWhoReadsSomeChartsGetsTheIndexOfThose(t *testing.T) {
+	ctx := context.Background()
+	shape, onlyNginx := formats.ReadAll, false
+	o := hostOptions()
+	o.Resolver = shapeResolver{shape: &shape}
+	o.Allow = func(tg formats.Target) error {
+		other := tg.Package != "nginx" && (tg.Package != "" || tg.Path != "")
+		if onlyNginx && other && slices.Contains(tg.Actions, formats.ActionRead) {
+			return errs.E(errs.NotFound, errs.CodeNotFound, "The caller may not read the chart.")
+		}
+		return nil
+	}
+	h := formattest.NewHost(New(), o)
+	for _, s := range []func(*formattest.Host) error{pushSigned("nginx", "1.0.0"), pushSigned("redis", "7.0.0")} {
+		if err := s(h); err != nil {
+			t.Fatal(err)
+		}
+	}
+	asFull := func() { shape, onlyNginx = formats.ReadAll, false }
+	asNarrow := func() { shape, onlyNginx = formats.ReadRows, true }
+
+	// The reader of the whole repository first: its rendition is kept.
+	full, doc := getIndex(t, h)
+	if full.Code != http.StatusOK || len(doc.Entries["redis"]) != 1 {
+		t.Fatalf("the whole index: %d %s", full.Code, full.Body)
+	}
+
+	asNarrow()
+	r, doc := getIndex(t, h)
+	if r.Code != http.StatusOK || len(doc.Entries) != 1 || len(doc.Entries["nginx"]) != 1 || strings.Contains(r.Body.String(), "redis") {
+		t.Fatalf("the index of a reader of nginx: %d %s", r.Code, r.Body)
+	}
+	etag, modified, generated := r.Header().Get("ETag"), r.Header().Get("Last-Modified"), generatedOf(t, r)
+	if etag == full.Header().Get("ETag") {
+		t.Fatal("a reader of nginx is validated by the whole index's ETag")
+	}
+	nginx := ArchivePath("nginx", "1.0.0")
+	var created struct {
+		Entries map[string][]struct {
+			Created string `yaml:"created"`
+		} `yaml:"entries"`
+	}
+	if err := yaml.Unmarshal(r.Body.Bytes(), &created); err != nil || generated != created.Entries["nginx"][0].Created {
+		t.Fatalf("generated %q, want nginx's created %v (%v)", generated, created.Entries["nginx"], err)
+	}
+	var shared bool
+	for _, d := range h.Decisions() {
+		shared = shared || d.Via == "Authorize" && d.Package == "" && d.Path == ""
+	}
+	if !shared {
+		t.Errorf("no read was decided without a package, so the index would belong to a chart: %+v", h.Decisions())
+	}
+
+	// A provenance file is its chart's.
+	for p, want := range map[string]int{nginx + suffixProvenance: http.StatusOK, ArchivePath("redis", "7.0.0") + suffixProvenance: http.StatusNotFound} {
+		if r, err := h.Serve(ctx, http.MethodGet, p, nil, false); err != nil || r.Code != want {
+			t.Errorf("GET %s: %v %d, want %d", p, err, r.Code, want)
+		}
+	}
+
+	// A version of redis comes and one goes: nothing of what the reader of nginx sees moves.
+	if err := push("redis", "7.1.0")(h); err != nil {
+		t.Fatal(err)
+	}
+	del, err := h.Serve(ctx, http.MethodDelete, pathDeletePrefix+"redis/7.0.0", nil, false)
+	wantAnswer(t, del, err, http.StatusOK, "")
+	r, _ = getIndex(t, h, "If-None-Match", etag)
+	if r.Code != http.StatusNotModified || r.Header().Get("ETag") != etag || r.Header().Get("Last-Modified") != modified {
+		t.Fatalf("after redis moved: %d, ETag %q, Last-Modified %q; want 304, %q, %q", r.Code, r.Header().Get("ETag"),
+			r.Header().Get("Last-Modified"), etag, modified)
+	}
+	if r, _ := getIndex(t, h); generatedOf(t, r) != generated {
+		t.Errorf("after redis moved generated is %q, want %q", generatedOf(t, r), generated)
+	}
+
+	// The reader of the whole repository again: redis 7.1.0 and not the narrow rendering.
+	asFull()
+	if _, doc := getIndex(t, h); len(doc.Entries["redis"]) != 1 || doc.Entries["redis"][0].Version != "7.1.0" {
+		t.Fatalf("the whole index after the narrow reader: %+v", doc.Entries)
+	}
+	asNarrow()
+	if r, doc := getIndex(t, h); len(doc.Entries) != 1 || r.Header().Get("ETag") != etag {
+		t.Fatalf("the reader of nginx after the whole index: %+v, ETag %q", doc.Entries, r.Header().Get("ETag"))
+	}
+
+	// A caller who reads no chart of the repository.
+	shape = formats.ReadNone
+	if r, _ := getIndex(t, h); r.Code != http.StatusNotFound {
+		t.Errorf("a caller who reads no chart: %d, want 404", r.Code)
 	}
 }
 

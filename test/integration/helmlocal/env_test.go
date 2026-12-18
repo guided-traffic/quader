@@ -38,14 +38,15 @@ const (
 	files   = "/files/" + project + "/" + repo + "/"
 )
 
-// env is one installation with a private local Helm repository and four people: alice may read, deploy and delete, carol may only
-// read, dave may read all but the chart secret (a path pattern), ops is the administrator and holds overwrite.
+// env is one installation with a private local Helm repository and five people: alice may read, deploy and delete, carol may only
+// read, dave may read all but the chart secret (a path pattern), erin may read the chart nginx alone (a package include), ops is the
+// administrator and holds overwrite.
 type env struct {
 	t  *testing.T
 	st *testenv.Stack
 	r  *testenv.Replica
 
-	tokA, tokC, tokD, tokAdmin string
+	tokA, tokC, tokD, tokE, tokAdmin string
 }
 
 // at is the env as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
@@ -70,7 +71,12 @@ func newEnv(t *testing.T) *env {
 	st.Policy("helm-partial", []string{"read"}, []string{repo}, dave)
 	st.Exec(`INSERT INTO authz_policy_pattern (policy_id, dimension, mode, pattern) SELECT id, 'path', 'exclude', 'charts/secret/**'
 		FROM authz_policy WHERE name = 'helm-partial'`)
+	erin := st.User("erin")
+	st.Policy("helm-nginx", []string{"read"}, []string{repo}, erin)
+	st.Exec(`INSERT INTO authz_policy_pattern (policy_id, dimension, mode, pattern) SELECT id, 'package', 'include', 'nginx'
+		FROM authz_policy WHERE name = 'helm-nginx'`)
 	e.tokA, e.tokC, e.tokD = st.Token(alice, scope.Default()), st.Token(carol, scope.Default()), st.Token(dave, scope.Default())
+	e.tokE = st.Token(erin, scope.Default())
 	admin := st.User("ops")
 	st.Bind("admin", admin)
 	e.tokAdmin = st.Token(admin, scope.Scope{Inherit: true, Admin: true})

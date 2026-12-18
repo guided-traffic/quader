@@ -89,10 +89,15 @@ func (f *Format) PackageDocumentRewrite() []catalog.Rewrite {
 }
 
 // Classify is the request descriptor of R-REPO-003 for a canonical path (R-ANS-002). A path it cannot classify is metadata, which
-// costs a refetch and never freezes a package list: a name or a version that does not parse is metadata of no version.
+// costs a refetch and never freezes a package list: a name or a version that does not parse is metadata of no version. A remote's
+// API root, its role lookup and its role search name no package and are served each caller filtered to the roles it may read, the root
+// naming none (NameFiltered, Q-ANS-168): a caller whose grants name roles or collections uses them, as the client must to install one.
 func (f *Format) Classify(p formats.Path) formats.PathInfo {
-	if p.Path == "" {
+	switch p.Path {
+	case "":
 		return formats.PathInfo{Kind: formats.PathComputed}
+	case RootDocument, RoleLookupDocument, roleSearchPath:
+		return formats.PathInfo{Kind: formats.PathMetadata, NameFiltered: true}
 	}
 	segs := strings.Split(p.Path, "/")
 	switch segs[0] {

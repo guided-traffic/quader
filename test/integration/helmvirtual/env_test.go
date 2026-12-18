@@ -52,8 +52,8 @@ const (
 )
 
 // tenv is one installation with one replica, the stub, an administrator's token, carol's, who reads every repository and may not
-// fill the remote (its cacheFillAction is deploy), and dave's, who may read and deploy to the local member and the virtual repository and
-// holds no manage.
+// fill the remote (its cacheFillAction is deploy), dave's, who may read and deploy to the local member and the virtual repository and
+// holds no manage, and nina's, who reads the virtual repository and the chart tiny alone in its members (a package include).
 type tenv struct {
 	t     *testing.T
 	st    *testenv.Stack
@@ -62,6 +62,7 @@ type tenv struct {
 	admin string
 	carol string
 	dave  string
+	nina  string
 }
 
 // at is the tenv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
@@ -115,6 +116,12 @@ func newEnv(t *testing.T) *tenv {
 	e.carol = e.st.Token(carol, scope.Default())
 	e.st.Policy("helm-deployers", []string{"read", "deploy"}, []string{local, all}, dave)
 	e.dave = e.st.Token(dave, scope.Default())
+	nina := e.st.User("nina")
+	e.st.Policy("helm-tiny-virtual", []string{"read"}, []string{all}, nina)
+	e.st.Policy("helm-tiny", []string{"read"}, []string{local, remote}, nina)
+	e.st.Exec(`INSERT INTO authz_policy_pattern (policy_id, dimension, mode, pattern)
+		SELECT id, 'package', 'include', 'tiny' FROM authz_policy WHERE name = 'helm-tiny'`)
+	e.nina = e.st.Token(nina, scope.Default())
 	e.r = e.st.Start(t, testenv.ReplicaOptions{Name: "all-1", Role: "all", DialOverride: run.DialOverride()})
 	return e
 }
