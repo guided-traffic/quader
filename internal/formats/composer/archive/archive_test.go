@@ -1,0 +1,171 @@
+package archive
+
+import (
+	"archive/zip"
+	"bytes"
+	"context"
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
+)
+
+const doc = "{\n    \"name\": \"foo/bar\"\n}\n"
+
+// build writes a zip of the named entries; a name ending in "/" is a directory, any other holds doc, or body when given.
+func build(t testing.TB, body string, names ...string) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	w := zip.NewWriter(&buf)
+	for _, n := range names {
+		f, err := w.CreateHeader(&zip.FileHeader{Name: n, Method: zip.Deflate})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.HasSuffix(n, "/") {
+			content := doc
+			if body != "" {
+				content = body
+			}
+			if _, err := f.Write([]byte(content)); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+func read(data []byte) ([]byte, string, error) {
+	return ComposerJSON(context.Background(), bytes.NewReader(data), int64(len(data)), untrusted.Limits{})
+}
+
+func detail(err error) (string, string) {
+	var e *errs.Error
+	if errors.As(err, &e) {
+		return e.Code, e.Detail
+	}
+	return "", ""
+}
+
+const (
+	noJSON   = "The archive is not one Quader reads: No composer.json found either at the top level or within the topmost directory."
+	manyTops = "The archive is not one Quader reads: Archive has more than one top level entry, and no composer.json was found on the top " +
+		"level, so it's an invalid archive. Top level paths found were: "
+)
+
+// R-COMPOSER-010: composer.json is found where Composer finds it, by the cases of tests/Composer/Test/Util/ZipTest.php at Composer's
+// tag 2.11.4, each fixture's entries (listed from its zip) rebuilt in the test, and Quader's own.
+func TestR_COMPOSER_010_ComposerJSONIsFoundAsComposerFindsIt(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		entries []string
+		found   string // the entry read, or "" for a refusal with want
+		want    string
+	}{
+		{"root.zip", []string{"composer.json"}, "composer.json", ""},
+		{"folder.zip", []string{"foo/", "foo/composer.json"}, "foo/composer.json", ""},
+		{"single-sub.zip", []string{"sub/", "sub/composer.json"}, "sub/composer.json", ""},
+		{
+			"metadata.zip",
+			[]string{"folder/composer.json", "folder/src/A.php", "Thumbs.db", "._folder", "__MACOSX/folder/._composer.json"},
+			"folder/composer.json", "",
+		},
+		{
+			"multiple.zip",
+			[]string{"folder1/", "folder1/.DS_Store", "folder1/composer.json", "folder2/", "folder2/composer.json"},
+			"",
+			manyTops + "folder1/,folder2/.",
+		},
+		{"nojson.zip", []string{"foo/"}, "", noJSON},
+		{"subfolders.zip", []string{"sub/", "sub/folder/", "sub/folder/composer.json"}, "", noJSON},
+		{"empty.zip", nil, "", noJSON},
+		// Quader's: a root file wins beside other top-level entries; a top-level file beside the directory is a second top-level entry;
+		// a directory without its own entry counts once; the other metadata names; a name with "\" is one top-level file.
+		{"root beside others", []string{"a/", "a/composer.json", "b/x", "composer.json"}, "composer.json", ""},
+		{"a file beside the directory", []string{"pkg/composer.json", "README.md"}, "", manyTops + "pkg/,README.md."},
+		{"no directory entries", []string{"pkg/src/A.php", "pkg/composer.json", "pkg/tests/B.php"}, "pkg/composer.json", ""},
+		{"metadata names", []string{".DS_Store", "desktop.INI", ".AppleDouble/x", "p/composer.json"}, "p/composer.json", ""},
+		{"metadata names/2", []string{".fseventsd", ".Spotlight-V100", ".Trashes", "p/composer.json"}, "p/composer.json", ""},
+		{"a backslash", []string{`pkg\composer.json`}, "", noJSON},
+		{"a directory named composer.json", []string{"composer.json/", "composer.json/composer.json"}, "composer.json/composer.json", ""},
+	} {
+		data := build(t, "", c.entries...)
+		if len(data) >= 1024 {
+			t.Fatalf("%s: the archive has %d bytes", c.name, len(data))
+		}
+		got, name, err := read(data)
+		if c.found != "" {
+			if err != nil || name != c.found || string(got) != doc {
+				t.Errorf("%s: %q %q %v, want %s", c.name, name, got, err, c.found)
+			}
+			continue
+		}
+		if code, d := detail(err); code != errs.CodeComposerInvalidArchive || d != c.want {
+			t.Errorf("%s: %v,\nwant %s", c.name, err, c.want)
+		}
+	}
+}
+
+// R-COMPOSER-010: composer.json is read to 1 MiB; what the untrusted reader refuses is refused as an invalid archive.
+func TestR_COMPOSER_010_TheArchiveIsBoundedAndUntrusted(t *testing.T) {
+	big := build(t, strings.Repeat(" ", MaxComposerJSON+1), "composer.json")
+	if len(big) >= 1024*2 {
+		t.Fatalf("the archive has %d bytes", len(big))
+	}
+	_, _, err := read(big)
+	if code, d := detail(err); code != errs.CodeComposerInvalidArchive || !strings.Contains(d, `entry "composer.json" is larger than 1048576 bytes`) {
+		t.Errorf("a composer.json of 1 MiB + 1 byte: %v", err)
+	}
+	if e := (*errs.Error)(nil); !errors.As(err, &e) || e.Status() != 422 {
+		t.Errorf("a composer.json of 1 MiB + 1 byte: %v, want 422", err)
+	}
+	twice := build(t, "", "composer.json", "composer.json")
+	for name, data := range map[string][]byte{"not a zip": []byte("PK\x03\x04 not a zip"), "a name twice": twice, "nothing": nil} {
+		if code, _ := detail(func() error { _, _, err := read(data); return err }()); code != errs.CodeComposerInvalidArchive {
+			t.Errorf("%s: %s", name, code)
+		}
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	data := build(t, "", "composer.json")
+	if _, _, err := ComposerJSON(ctx, bytes.NewReader(data), int64(len(data)), untrusted.Limits{}); !errors.Is(err, context.Canceled) {
+		t.Errorf("an ended context: %v", err)
+	}
+}
+
+// R-COMPOSER-010: PHP's dirname, which tells a top-level entry.
+func TestR_COMPOSER_010_DirnameAsPHP(t *testing.T) {
+	for in, want := range map[string]string{
+		"composer.json": ".", "foo/": ".", "foo//": ".", "foo/composer.json": "foo", "a/b/c": "a/b",
+		"a//b": "a", "/x": "/", "//x": "/", "/": "/", "": "", `a\b`: ".",
+	} {
+		if got := dirname(in); got != want {
+			t.Errorf("dirname(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// R-COMPOSER-010: whatever the bytes, ComposerJSON answers composer.json of at most 1 MiB or composer_invalid_archive, and never panics.
+func FuzzR_COMPOSER_010_ComposerJSON(f *testing.F) {
+	f.Add(build(f, "", "composer.json"))
+	f.Add(build(f, "", "foo/", "foo/composer.json"))
+	f.Add(build(f, "", "folder1/composer.json", "folder2/composer.json"))
+	f.Add(build(f, "", "__MACOSX/x", "p/composer.json"))
+	f.Fuzz(func(t *testing.T, data []byte) {
+		got, name, err := read(data)
+		if err != nil {
+			if code, _ := detail(err); code != errs.CodeComposerInvalidArchive {
+				t.Fatalf("%v", err)
+			}
+			return
+		}
+		if len(got) > MaxComposerJSON || !strings.HasSuffix(name, fileName) {
+			t.Fatalf("%q of %d bytes", name, len(got))
+		}
+	})
+}

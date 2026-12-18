@@ -1,0 +1,152 @@
+// Package archive reads the composer.json of a Composer package's zip as Composer 2.11.4 finds it (formats/composer.md R-COMPOSER-010,
+// Q-COMPOSER-12): Zip::getComposerJson and Zip::locateFile of src/Composer/Util/Zip.php, with the metadata entries of
+// Platform::isMetadataPath, over internal/formats/untrusted's zip reader. Nothing is extracted. A leaf: it imports errs,
+// internal/formats/untrusted and the standard library only.
+package archive
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"regexp"
+	"strings"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
+)
+
+// MaxComposerJSON bounds the composer.json read (R-COMPOSER-010).
+const MaxComposerJSON = 1 << 20
+
+// The file Composer looks for.
+const fileName = "composer.json"
+
+// reMetadata is Platform::METADATA_NAME_REGEX: the first segment of an entry that an operating system or an editor leaves beside a
+// package. PCRE's "$" without the D flag also matches before a final newline, and "." does not match one.
+var reMetadata = regexp.MustCompile(`^(?:\._.*|\.DS_Store|__MACOSX|\.AppleDouble|\.fseventsd|\.Spotlight-V100|\.Trashes|` +
+	`[Tt][Hh][Uu][Mm][Bb][Ss]\.[Dd][Bb]|[Dd][Ee][Ss][Kk][Tt][Oo][Pp]\.[Ii][Nn][Ii])\n?$`)
+
+// ComposerJSON opens the zip in ra, size bytes long, within l, and returns its composer.json and the entry's name: the entry named
+// composer.json at the root, else the one in the archive's only top-level directory. The bytes are at most MaxComposerJSON long and
+// are not parsed. An archive the untrusted reader refuses or that crosses a bound, one without a composer.json where Composer looks,
+// and one with more than one top-level entry and no composer.json at the root are 422 composer_invalid_archive, the last two with
+// Composer's sentence; the end of ctx and a failure of the source pass through.
+func ComposerJSON(ctx context.Context, ra io.ReaderAt, size int64, l untrusted.Limits) ([]byte, string, error) {
+	z, err := untrusted.NewZip(ctx, ra, size, l)
+	if err != nil {
+		return nil, "", refusal(ctx, err)
+	}
+	e, err := locate(z.Entries())
+	if err != nil {
+		return nil, "", err
+	}
+	data, err := z.ReadEntry(e, MaxComposerJSON)
+	if err != nil {
+		return nil, "", refusal(ctx, err)
+	}
+	return data, e.Name, nil
+}
+
+// locate is Zip::locateFile for composer.json over the entries in the order of the central directory.
+func locate(entries []untrusted.ZipEntry) (untrusted.ZipEntry, error) {
+	byName := make(map[string]untrusted.ZipEntry, len(entries))
+	for _, e := range entries {
+		byName[e.Name] = e
+	}
+	if e, ok := byName[fileName]; ok && !e.Dir {
+		return e, nil
+	}
+	var top []string
+	add := func(p string) error {
+		for _, t := range top {
+			if t == p {
+				return nil
+			}
+		}
+		if top = append(top, p); len(top) > 1 {
+			return invalid("Archive has more than one top level entry, and no composer.json was found on the top level, so it's an " +
+				"invalid archive. Top level paths found were: " + strings.Join(top, ","))
+		}
+		return nil
+	}
+	for _, e := range entries {
+		if isMetadataPath(e.Name) {
+			continue
+		}
+		dir := dirname(e.Name)
+		switch {
+		case dir == ".":
+			if err := add(e.Name); err != nil {
+				return untrusted.ZipEntry{}, err
+			}
+		case !strings.ContainsAny(dir, `/\`):
+			if err := add(dir + "/"); err != nil {
+				return untrusted.ZipEntry{}, err
+			}
+		}
+	}
+	if len(top) == 1 {
+		if e, ok := byName[top[0]+fileName]; ok && !e.Dir {
+			return e, nil
+		}
+	}
+	return untrusted.ZipEntry{}, invalid("No composer.json found either at the top level or within the topmost directory")
+}
+
+// isMetadataPath is Platform::isMetadataPath: the entry's first segment, with "\" read as "/" and leading slashes dropped, is one an
+// operating system or an editor leaves.
+func isMetadataPath(name string) bool {
+	top, _, _ := strings.Cut(strings.TrimLeft(strings.ReplaceAll(name, `\`, "/"), "/"), "/")
+	return reMetadata.MatchString(top)
+}
+
+// dirname is PHP's dirname on a system whose separator is "/": trailing slashes dropped, then the last segment and the slashes before
+// it; "." when no slash is left, "/" for the root.
+func dirname(p string) string {
+	end := len(p)
+	for end > 0 && p[end-1] == '/' {
+		end--
+	}
+	if end == 0 {
+		if len(p) > 0 {
+			return "/"
+		}
+		return ""
+	}
+	for end > 0 && p[end-1] != '/' {
+		end--
+	}
+	if end == 0 {
+		return "."
+	}
+	for end > 0 && p[end-1] == '/' {
+		end--
+	}
+	if end == 0 {
+		return "/"
+	}
+	return p[:end]
+}
+
+// refusal turns what the untrusted reader refuses, a bound included, into 422 composer_invalid_archive; the end of ctx and a failure of
+// the source pass through.
+func refusal(ctx context.Context, err error) error {
+	if cerr := ctx.Err(); cerr != nil {
+		return cerr
+	}
+	if untrusted.IsTooLarge(err) || untrusted.IsRefused(err) {
+		detail := "it does not read"
+		var e *errs.Error
+		if errors.As(err, &e) && e.Detail != "" {
+			detail = e.Detail
+		}
+		return errs.E(errs.Unprocessable, errs.CodeComposerInvalidArchive,
+			"The archive is not one Quader reads: "+strings.TrimSuffix(detail, ".")+".", errs.WithCause(err))
+	}
+	return err
+}
+
+func invalid(sentence string) *errs.Error {
+	return errs.E(errs.Unprocessable, errs.CodeComposerInvalidArchive, fmt.Sprintf("The archive is not one Quader reads: %s.", sentence))
+}

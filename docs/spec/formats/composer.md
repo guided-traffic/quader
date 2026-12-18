@@ -1,9 +1,10 @@
 # Composer repositories
 
-Status: specified on 2026-12-18 for the formats of the owner's choice of that day (NuGet v2, Composer, RubyGems, sbt); nothing of it is
-built. Every requirement names the package of [composer-plan.md](../../projektplan/plans/composer-plan.md) that builds it
-(`COMPOSER-<n>`); no package changes the platform's contract, and the plan's table says what each shared mechanism already offers. Facts
-marked [V] were read in the code at `40bb012f8` (2026-12-18).
+Status: specified on 2026-12-18 for the formats of the owner's choice of that day (NuGet v2, Composer, RubyGems, sbt); the leaves of
+COMPOSER-1 are built (R-COMPOSER-004, and R-COMPOSER-003, R-COMPOSER-005 and R-COMPOSER-010 in part), the rest is not. Every requirement
+names the package of [composer-plan.md](../../projektplan/plans/composer-plan.md) that builds it (`COMPOSER-<n>`); no package changes the
+platform's contract, and the plan's table says what each shared mechanism already offers. Facts marked [V] were read in the code at
+`40bb012f8` (2026-12-18).
 
 This page specifies how Quader serves PHP packages to Composer: the format `composer` with the classes `local`, `remote` and `virtual`;
 the Composer 2 repository Composer reads (`packages.json` and one metadata document per package and stability); the archives below it;
@@ -156,7 +157,9 @@ Acceptance criteria:
 ### R-COMPOSER-003 · Package names
 Priority: **P2** · Covers: PKG-COMPOSER-002
 
-Status: **Not built** (package COMPOSER-1).
+Status: **Partly built** (COMPOSER-1: the rule, the platform packages and the bound,
+[names.go](../../../internal/formats/composer/names/names.go), `422 composer_invalid_name`, unit `TestR_COMPOSER_003_*`; COMPOSER-2: the
+refusal at an upload, the lower-case path).
 
 - **Composer's rule** (Q-COMPOSER-7): `<vendor>/<package>` matching
   `^[a-z0-9]([_.-]?[a-z0-9]+)*/[a-z0-9](([_.]|-{1,2})?[a-z0-9]+)*$`, at most 214 bytes [I: the bound of an npm name, which Packagist does
@@ -174,30 +177,40 @@ Acceptance criteria:
 ### R-COMPOSER-004 · Versions, constraints and their order
 Priority: **P2** · Covers: PKG-COMPOSER-002
 
-Status: **Not built** (package COMPOSER-1).
+Status: **Built** (COMPOSER-1: [version.go](../../../internal/formats/composer/semver/version.go),
+[parse.go](../../../internal/formats/composer/semver/parse.go), [constraint.go](../../../internal/formats/composer/semver/constraint.go),
+[phpcompare.go](../../../internal/formats/composer/semver/phpcompare.go), `422 composer_invalid_version` and
+`422 composer_invalid_constraint`, unit `TestR_COMPOSER_004_*`; the exposure, the dependencies, the runtime and the advisories use it in
+their own packages).
 
 A leaf `internal/formats/composer/semver` follows composer/semver 3.6.0 (Q-COMPOSER-8):
 
 - **Normalization** (`VersionParser::normalize`): `v1.2` → `1.2.0.0`, `1.0.0-beta.1` → `1.0.0.0-beta1`, `1.0-RC2` → `1.0.0.0-RC2`,
   `1.2.3-p1` → `1.2.3.0-patch1`, date versions (`2026.12.18`), `dev-<branch>` kept, `<n>.x-dev` → `<n>.9999999.9999999.9999999-dev`; a
   version that does not normalize is no version. Stability: `stable`, `RC`, `beta`, `alpha`, `dev` (Composer's `VersionParser::parseStability`).
-- **Order** (`Comparator`, PHP's `version_compare` over normalized versions): `dev` < `alpha` < `beta` < `RC` < release < `patch`.
+- **Order** (`Comparator`, PHP's `version_compare` over normalized versions as PHP 8.5.14 compares them, the PHP of the image
+  `composer:2.11.4`, read in `ext/standard/versioning.c` of php-src's tag `php-8.5.14` [V-doc], a number past 64 bits by its digits,
+  which earlier releases cut at 2^63-1): `dev` < `alpha` < `beta` < `RC` < release < `patch`.
   Quader orders a `dev-<branch>` below every numbered version and the branches among themselves by name (Composer gives them no order
   that matters: a branch matches only a constraint that names it [V-doc]); no cleanup rule relies on it (R-COMPOSER-026).
 - **Constraints** (`VersionParser::parseConstraints`, `Constraint::matches`): `,` and space for *and*, `||` and `|` for *or*, `^`, `~`,
   `*` and `.*`, hyphen ranges, `@<stability>` flags and the inline alias `as`, read and matched as Composer does; used by the exposure's
   `range` (R-COMPOSER-027), the dependencies (R-COMPOSER-026), the runtime (R-COMPOSER-026) and the advisories' answer (R-COMPOSER-021).
-- **Bounds**: a version at most 256 bytes, a constraint at most 1,024 bytes and 64 alternatives [I].
+- **Bounds**: a version at most 256 bytes and its normalized form too (`1A` followed by 250 zeros grows by `-alpha`), a constraint at
+  most 1,024 bytes and 64 alternatives [I].
 
 Acceptance criteria:
 
 - Unit (`composer/semver`): composer/semver 3.6.0's `VersionParserTest` and `ComparatorTest` cases for normalize, stability, compare and
-  `parseConstraints` copied as tables with their source named; the bounds.
+  `parseConstraints` copied as tables with their source named, with `ConstraintTest`'s, `MultiConstraintTest`'s and `SemverTest`'s; the
+  bounds.
 
 ### R-COMPOSER-005 · A package's metadata documents
 Priority: **P2** · Covers: PKG-COMPOSER-002, PKG-COMPOSER-006
 
-Status: **Not built** (package COMPOSER-2; COMPOSER-4 and COMPOSER-8 render the remote's and the virtual's).
+Status: **Partly built** (COMPOSER-1: the minifier and the expander, one entry at a time and bounded,
+[minify.go](../../../internal/formats/composer/minify/minify.go), unit `TestR_COMPOSER_005_*`; the documents are COMPOSER-2's, and
+COMPOSER-4 and COMPOSER-8 render the remote's and the virtual's).
 
 - **Two documents per package**: `p2/<name>.json` lists the versions whose stability is not `dev`, `p2/<name>~dev.json` the `dev`
   ones (`dev-<branch>`, `<n>.x-dev`), each `{"minified": "composer/2.0", "packages": {"<name>": [ … ]}}`, the newest version first, as
@@ -332,26 +345,38 @@ Acceptance criteria:
 ### R-COMPOSER-010 · What is read of an archive
 Priority: **P2** · Covers: PKG-COMPOSER-005, PKG-COMPOSER-006
 
-Status: **Not built** (packages COMPOSER-1 and COMPOSER-2).
+Status: **Partly built** (COMPOSER-1: the read, [archive.go](../../../internal/formats/composer/archive/archive.go),
+[entry.go](../../../internal/formats/composer/entry/entry.go), [check.go](../../../internal/formats/composer/entry/check.go),
+[phpext.go](../../../internal/formats/composer/entry/phpext.go), `422 composer_invalid_archive`, unit `TestR_COMPOSER_010_*`; COMPOSER-2:
+the upload that reads it).
 
 - **A zip only** (Q-COMPOSER-12), read with the untrusted reader (`NewZip` of [zip.go](../../../internal/formats/untrusted/zip.go) [V],
   R-ARCH-028): no two spellings of one name, no links, no encryption, store and deflate only, the entry count and sizes within its bounds.
   Nothing is extracted.
 - **`composer.json`** is found as Composer finds it [V-doc]: at the archive's root, else in its only top-level directory, entries such as
   `__MACOSX/` and `.DS_Store` ignored; none, or more than one top-level entry without a root file, is refused `422` with Composer's
-  sentence. It is JSON of at most 1 MiB within R-ARCH-028's JSON bounds.
-- **Checked** (Composer's `ValidatingArrayLoader` for what a repository relies on [V-doc]): `name` (R-COMPOSER-003); `version` when present
-  (R-COMPOSER-009); each name of `require`, `require-dev`, `conflict`, `provide` and `replace` a package name or a platform package
-  (`php`, `ext-…`, `lib-…`, `composer-plugin-api`) with a constraint R-COMPOSER-004 reads; `type`, `license`, `description`, `keywords`,
-  `homepage`, `time`, `autoload`, `bin`, `extra` of the types Composer reads. A failed check is `422` naming the member.
+  sentence. It is UTF-8 JSON of at most 1 MiB within R-ARCH-028's JSON bounds, an object, no key named twice in one object. Every
+  refusal of this requirement, a bound of the untrusted reader included, is `422 composer_invalid_archive`.
+- **Checked** (Composer's `ValidatingArrayLoader` [V-doc], Q-COMPOSER-33) on `version` and the members the entry keeps (Q-COMPOSER-15):
+  the loader's errors refuse the archive naming each member in Composer's words (`name : must be present`, `require.acme/lib : invalid
+  version constraint (…)`); its warnings drop what they name, as Packagist keeps such a package (a `homepage` that is no http(s) URL, a
+  keyword outside its characters, a licence that is no string, a branch alias that is no numeric branch). `name` is R-COMPOSER-003's;
+  `version`, when present, a string or an integer R-COMPOSER-004 normalizes; each name of `require`, `require-dev`, `conflict`,
+  `provide` and `replace` of Composer's characters `[A-Za-z0-9_./-]`, never the package itself, no conflict with a package it replaces,
+  with a constraint R-COMPOSER-004 reads or `self.version`; a link name outside Composer's name rule (`Acme/Lib`) is kept, as Composer
+  only warns; `type`, `license`, `description`, `keywords`, `homepage`, `time`, `autoload`, `bin` (no `..` segment, no character a shell
+  proxy cannot hold), `extra`, `authors`, `support`, `funding`, `suggest`, `include-path`, `php-ext`, `scripts`, `archive` and
+  `autoload-dev` of the types Composer reads. A key the entry drops is not checked (`source`, `dist`, `transport-options`, `config`); a
+  member whose value is `null` is left out.
 - **Not checked**: what the code does, the autoload paths against the archive's files, `scripts` (Composer runs no dependency's scripts),
   the licence's text.
 
 Acceptance criteria:
 
-- Unit (`composer/archive`): a root `composer.json`; one in the only top-level directory beside `__MACOSX/`; two top-level entries
-  without a root file refused; a `composer.json` of 1 MiB + 1 byte refused; each kind of bad member named. Archives built in the test,
-  under 1 KB each.
+- Unit (`composer/archive`, `composer/entry`): a root `composer.json`; one in the only top-level directory beside `__MACOSX/`; two
+  top-level entries without a root file refused; a `composer.json` of 1 MiB + 1 byte refused (Composer 2.11.4's `ZipTest` cases rebuilt
+  in the test); each kind of bad member named (its `ValidatingArrayLoaderTest` providers as tables). Archives built in the test, under
+  1 KB each.
 
 ### R-COMPOSER-011 · A version is uploaded once
 Priority: **P2** · Covers: PKG-COMPOSER-005
@@ -896,10 +921,11 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 
 Made in this change: the presets' rows in R-REPO-062's table ([repositories-and-proxy.md](../repositories-and-proxy.md)); R-SIG-002's row
 ([signatures.md](../signatures.md)); the page's rows in [spec/README.md](../README.md). Made by the packages that build the format (the
-plan's checklist): R-ARCH-003's tree, R-ARCH-005's route row and R-API-079's row (COMPOSER-2); R-MAL-016's row, R-SIG-044's and R-SIG-063's
-rows, R-STOR-071's row (COMPOSER-3); R-REPO-065's probe row, R-REPO-066's preset repositories and R-OPS-049's row (COMPOSER-5); the
-ecosystems and the attribution of R-VULN-003, the default of `vulnerabilities.matching.public_upstreams` of R-VULN-010, R-VULN-056's
-products and readers, R-VULN-038's list of declared runtimes (COMPOSER-6, COMPOSER-7) and the formats R-EP-018 names (COMPOSER-7).
+plan's checklist): R-ARCH-003's leaves (COMPOSER-1), its tree, R-ARCH-005's route row and R-API-079's row (COMPOSER-2); R-MAL-016's row,
+R-SIG-044's and R-SIG-063's rows, R-STOR-071's row (COMPOSER-3); R-REPO-065's probe row, R-REPO-066's preset repositories and R-OPS-049's
+row (COMPOSER-5); the ecosystems and the attribution of R-VULN-003, the default of `vulnerabilities.matching.public_upstreams` of
+R-VULN-010, R-VULN-056's products and readers, R-VULN-038's list of declared runtimes (COMPOSER-6, COMPOSER-7) and the formats R-EP-018
+names (COMPOSER-7).
 
 ## Deferred
 
@@ -1381,6 +1407,23 @@ its client does differently. The official image `composer:2.11.4` is 78,955,719 
 | (b) Also `composer audit` against seeded advisory data | The client's audit | OSV data or a seed in the cluster for one line of output the integration tier proves with Composer's request |
 
 **Choice:** (a). **Applied in the spec:** R-COMPOSER-029.
+
+### Q-COMPOSER-33 · `composer.json` is checked by Composer's loader, and more strictly where Composer would misread it
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+Context: Composer's `ValidatingArrayLoader` reports errors and warnings; Packagist refuses a package with an error and drops what a
+warning names [V-doc]. A link name outside Composer's name rule is only a warning, and the loader then skips its check of the name's
+characters; the loader casts a float or a boolean `version` to a string (`1.10` becomes `1.1`), reads `time` with PHP's `DateTime`,
+which takes "tomorrow", and checks neither `autoload-dev` nor `archive`, whose wrong type stops Composer's `ArrayLoader` [V-doc].
+
+| Option | For | Against |
+|---|---|---|
+| (a) The loader's errors and warnings on the kept members, stricter where Composer misreads: a link's characters always checked, `version` a string or an integer, `time` a date of the forms packages write, `autoload-dev` and `archive` of their types, a key named twice refused (chosen) | What `composer validate` and Packagist accept, but for an archive Composer could not read or would read otherwise | A package with `"version": 1.5` or a `time` of "tomorrow", which Packagist takes, is refused |
+| (b) The loader as it is | Exactly Packagist's acceptance | A link that can never resolve, a version stored as another, an entry that stops a client's install |
+| (c) Every link name by Composer's name rule | One rule for all names | Refuses packages Composer and Packagist read, whose links name `Acme/Lib` |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-010.
 
 ## What this does not cover
 

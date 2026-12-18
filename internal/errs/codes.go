@@ -1260,6 +1260,22 @@ const (
 	CodeCondaFileExists = "conda_file_exists"
 )
 
+// Codes of the Composer format's rule libraries (formats/composer.md R-COMPOSER-003, R-COMPOSER-004, R-COMPOSER-010). Each answers 422
+// with Composer's JSON error body, whose first 200 bytes Composer prints (R-COMPOSER-008).
+const (
+	// CodeComposerInvalidName: composer_invalid_name (Unprocessable), a package name outside Composer's rule (R-COMPOSER-003).
+	CodeComposerInvalidName = "composer_invalid_name"
+	// CodeComposerInvalidVersion: composer_invalid_version (Unprocessable), a version Composer's VersionParser does not normalize, or
+	// one longer than 256 bytes (R-COMPOSER-004).
+	CodeComposerInvalidVersion = "composer_invalid_version"
+	// CodeComposerInvalidConstraint: composer_invalid_constraint (Unprocessable), a version constraint Composer's VersionParser does
+	// not read, or one beyond the bounds of 1,024 bytes and 64 alternatives (R-COMPOSER-004).
+	CodeComposerInvalidConstraint = "composer_invalid_constraint"
+	// CodeComposerInvalidArchive: composer_invalid_archive (Unprocessable), an archive whose composer.json Composer's rule does not
+	// find, or a composer.json that is no JSON object within its bounds or whose member Composer's loader refuses (R-COMPOSER-010).
+	CodeComposerInvalidArchive = "composer_invalid_archive"
+)
+
 // Codes of the Maven format (formats/maven.md R-MVN-005 to R-MVN-008). A deploy answers each as one line of text, "<code>: <detail>"
 // (Q-MVN-22): Maven prints the status line, curl the text.
 const (
@@ -1865,6 +1881,10 @@ var registry = []CodeInfo{
 	{CodeGoNotCached, Conflict, "Go module version not cached", "The remote repository the module version is copied from has cached its .mod or its .zip, not both: the go command fetches a version's .mod alone to resolve the module graph. Download the version through the remote first (go mod download <module>@<version>), or copy it from a repository that holds it whole."},
 	{CodeCondaInvalidPackage, Invalid, "Invalid conda package", "The file is not a conda package Quader reads: a file name that is not <name>-<version>-<build>.conda or .tar.bz2 by CEP-26, a zip or a tar it cannot read or that crosses a bound, no info/index.json or two, an index.json without its name, version, build, build_number or subdir, or one that names another file or another subdir than the path. The detail names the first. Nothing was stored."},
 	{CodeCondaFileExists, Conflict, "Conda file exists", "The channel holds this file with other bytes, or has it in the trash. A published file never changes, since a lock file pins its sha256: publish the change with a new build number, or delete or restore the stored file."},
+	{CodeComposerInvalidName, Unprocessable, "Invalid Composer package name", "A package name is <vendor>/<package> in lower case: letters, digits and the separators Composer allows (one of _ . - between words, -- too in the package part), at most 214 bytes, not ending in .json, and neither part a reserved device name (nul, con, prn, aux, com1 to com9, lpt1 to lpt9). A name with an upper-case letter is refused with the name Composer suggests. Nothing was stored."},
+	{CodeComposerInvalidVersion, Unprocessable, "Invalid Composer version", "The version is not one Composer normalizes (1.2.0, v1.2, 1.0.0-beta.1, 1.2.3-p1, 2026.12.18, dev-main, 2.x-dev), or it or its normalized form is longer than 256 bytes. Nothing was stored."},
+	{CodeComposerInvalidConstraint, Unprocessable, "Invalid Composer version constraint", "The version constraint is not one Composer reads (^1.2, ~1.2.0, >=1.0 <2.0, 1.0 - 2.0, 1.* || 2.*), or is longer than 1,024 bytes or has more than 64 alternatives. The detail names the part Composer does not read."},
+	{CodeComposerInvalidArchive, Unprocessable, "Invalid Composer archive", "The archive is no zip Quader reads, holds no composer.json at its root or in its only top-level directory, or its composer.json is no JSON object of at most 1 MiB or has a member Composer refuses. The detail names the member and Composer's reason. Nothing was stored."},
 	{CodeMavenFileExists, Conflict, "Maven file exists", "The file is stored with other bytes, or was stored with other bytes and removed. A release file never changes, since every client keeps it for good once it read it, and neither does a snapshot build's file: deploy a new version or a new build."},
 	{CodePOMCoordinates, Conflict, "POM coordinates differ from the path", "The groupId, artifactId and version of the POM, its parent's applied, are not those of the path it is deployed to; the detail names both. Deploy the POM at its own coordinates."},
 	{CodeInvalidPOM, Invalid, "Invalid POM", "The POM is not one Quader reads: not the XML of a project, an element of its coordinates or its parent given twice, a coordinate missing, or a property reference the POM alone does not resolve. Nothing was stored."},

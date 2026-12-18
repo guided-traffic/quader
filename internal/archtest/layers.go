@@ -11,7 +11,7 @@ import (
 type layer int
 
 const (
-	layerLeaf layer = iota // config, errs, buildinfo, qname, observability, cache, meta, rowfilter, backup/tables, backup/target, tlsfiles, formats/catalog, wellknown, formats/untrusted, formats/versionkey, formats/indexbuild, servefacts, formats/nuget/{id,version,nupkg,nuspec}, formats/deb/{control,debfile,version,index,archivekeys,advisorykey}, formats/oci/manifest, formats/chartarchive, formats/terraform/{version,moduledoc,hclread,providerdocs}, formats/pypi/{pep440,names,dist}, formats/helm/version, formats/go/{modpath,version,gomodfile,modzip}, formats/rpm/{rpmfile,rpmver,repodata,rpmtest,build,keys,advisorykey}, formats/apk/{version,apkfile,adb,apkindex,dirindex,alpinekeys,advisorykey}, formats/maven2/{version,layout}, formats/maven/{pom,metadata,jar}, formats/<id>/rows, auth/scope, ci/{reason,claims,subject}, auth/jws, vuln/{advisory,match,osv,metrics,runtimeeol}, mirror/discover, docs/manual: usable from every layer
+	layerLeaf layer = iota // config, errs, buildinfo, qname, observability, cache, meta, rowfilter, backup/tables, backup/target, tlsfiles, formats/catalog, wellknown, formats/untrusted, formats/versionkey, formats/indexbuild, servefacts, formats/nuget/{id,version,nupkg,nuspec}, formats/deb/{control,debfile,version,index,archivekeys,advisorykey}, formats/oci/manifest, formats/chartarchive, formats/terraform/{version,moduledoc,hclread,providerdocs}, formats/pypi/{pep440,names,dist}, formats/helm/version, formats/go/{modpath,version,gomodfile,modzip}, formats/rpm/{rpmfile,rpmver,repodata,rpmtest,build,keys,advisorykey}, formats/apk/{version,apkfile,adb,apkindex,dirindex,alpinekeys,advisorykey}, formats/maven2/{version,layout}, formats/maven/{pom,metadata,jar}, formats/composer/{names,semver,minify,archive,entry}, formats/<id>/rows, auth/scope, ci/{reason,claims,subject}, auth/jws, vuln/{advisory,match,osv,metrics,runtimeeol}, mirror/discover, docs/manual: usable from every layer
 
 	layerInfra  // meta/postgres, blob, cluster, outbound, secrets
 	layerDomain // repository, proxy, virtual, formatdata, authz, project, auth, jobs, audit, backup, manual, mirror, remotecuration/{rules/store,catalogue,queue,requests,retention}
@@ -288,6 +288,15 @@ func layerTable() []layerRule {
 		{"internal/formats/cargo/semver", layerLeaf},
 		{"internal/formats/cargo/index", layerLeaf},
 		{"internal/formats/cargo/crate", layerLeaf},
+		// The Composer rule libraries import only errs, internal/formats/untrusted, the standard library and each other: package names
+		// (names), versions and constraints after composer/semver (semver), the metadata minifier (minify), composer.json found in the
+		// zip (archive) and a local's entry read from it (entry). Leaves so that the format (edge), its data port and its vulnerability
+		// adapter read a name, a version and a constraint one way (formats/composer.md R-COMPOSER-003 to R-COMPOSER-005, R-COMPOSER-010).
+		{"internal/formats/composer/names", layerLeaf},
+		{"internal/formats/composer/semver", layerLeaf},
+		{"internal/formats/composer/minify", layerLeaf},
+		{"internal/formats/composer/archive", layerLeaf},
+		{"internal/formats/composer/entry", layerLeaf},
 		{"internal/auth/scope", layerLeaf},
 		// The CI federation's pure parts (R-CI-004, R-CI-010 to R-CI-014): reason names, the claim engine
 		// and the subject-token validation import only the standard library and each other, so that the

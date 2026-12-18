@@ -464,7 +464,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 422 Unprocessable Entity
 
 <details>
-<summary>53 codes</summary>
+<summary>57 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -476,6 +476,10 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `apk_name_mismatch` | **apk file name mismatch.** An apk package is uploaded to \<path\>/\<arch\>/\<name\>-\<version\>.apk, its file name the name and version its .PKGINFO or package info names. Nothing was stored. |
 | `apk_package_invalid` | **Invalid apk package.** The file is not an apk package Quader reads: a v2 package of gzip members (at most eight signatures, then the control part with a .PKGINFO naming pkgname, pkgver, arch and datahash, then the data part whose SHA-256 is datahash) or a v3 package (an ADB file of the schema pckg). The detail names what failed. |
 | `ci_provider_token_rejected` | **Token rejected by the provider.** The provider did not accept the token: it is unknown, expired or lacks read access to the user's account. |
+| `composer_invalid_archive` | **Invalid Composer archive.** The archive is no zip Quader reads, holds no composer.json at its root or in its only top-level directory, or its composer.json is no JSON object of at most 1 MiB or has a member Composer refuses. The detail names the member and Composer's reason. Nothing was stored. |
+| `composer_invalid_constraint` | **Invalid Composer version constraint.** The version constraint is not one Composer reads (^1.2, ~1.2.0, \>=1.0 \<2.0, 1.0 - 2.0, 1.\* \|\| 2.\*), or is longer than 1,024 bytes or has more than 64 alternatives. The detail names the part Composer does not read. |
+| `composer_invalid_name` | **Invalid Composer package name.** A package name is \<vendor\>/\<package\> in lower case: letters, digits and the separators Composer allows (one of \_ . - between words, -- too in the package part), at most 214 bytes, not ending in .json, and neither part a reserved device name (nul, con, prn, aux, com1 to com9, lpt1 to lpt9). A name with an upper-case letter is refused with the name Composer suggests. Nothing was stored. |
+| `composer_invalid_version` | **Invalid Composer version.** The version is not one Composer normalizes (1.2.0, v1.2, 1.0.0-beta.1, 1.2.3-p1, 2026.12.18, dev-main, 2.x-dev), or it or its normalized form is longer than 256 bytes. Nothing was stored. |
 | `content_refused` | **Content refused.** The package content has a structure Quader does not read: duplicate names, link entries, a document type declaration, names two readers would resolve differently, or a document that is not well-formed. |
 | `copy_not_supported` | **Copy not supported.** The target repository's format keeps rows of its own beside its files and has no copier yet, so nothing is copied or moved into it; the detail says what the copy would have to write. Publish the package there with the format's client, or copy it into a generic repository. |
 | `deb_invalid_archive` | **Invalid Debian package archive.** The upload is not an ar archive in the layout of deb(5), or a bound of the archive is crossed. |

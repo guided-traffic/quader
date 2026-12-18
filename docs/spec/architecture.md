@@ -477,6 +477,10 @@ Normative rules:
      The four Cargo rule libraries are leaves by list entry too: `formats/cargo/names`, `formats/cargo/semver`, `formats/cargo/index` and
      `formats/cargo/crate` (crates.io's names and the index paths, versions and Cargo's requirements, the publish frame and the index line,
      the `.crate` and its `Cargo.toml`, [formats/cargo.md](formats/cargo.md) R-CARGO-004 to R-CARGO-007, R-CARGO-010, Q-CARGO-29).
+     The five Composer rule libraries are leaves by list entry as well: `formats/composer/names`, `formats/composer/semver`,
+     `formats/composer/minify`, `formats/composer/archive` and `formats/composer/entry` (Composer's names, versions and constraints after
+     composer/semver, the metadata minifier, `composer.json` found in the zip and a local's entry read from it,
+     [formats/composer.md](formats/composer.md) R-COMPOSER-003 to R-COMPOSER-005, R-COMPOSER-010).
 
   No lower layer imports a higher one. Format packages reach storage only through the host interface
   (R-ARCH-009), so the diagram has no arrow from `formats` to `blob`.

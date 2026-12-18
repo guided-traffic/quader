@@ -17129,10 +17129,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-COMPOSER
 
-32 questions on [spec/formats/composer.md](spec/formats/composer.md).
+33 questions on [spec/formats/composer.md](spec/formats/composer.md).
 
 <details>
-<summary>Q-COMPOSER: 32 questions</summary>
+<summary>Q-COMPOSER: 33 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17168,6 +17168,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-COMPOSER-30](spec/formats/composer.md#q-composer-30--no-search-list-or-providers-api) | No search, list or providers API | Decided by the development agent on 2026-12-18 | (a) None of the three | — |
 | [Q-COMPOSER-31](spec/formats/composer.md#q-composer-31--exposure-by-name-version-and-composer-constraint) | Exposure by name, version and Composer constraint | Decided by the development agent on 2026-12-18 | (a) Globs over the name and the version, `range` a Composer constraint, `prereleases` by stability | — |
 | [Q-COMPOSER-32](spec/formats/composer.md#q-composer-32--one-e2e-set-of-two-cases-in-the-official-composer-image) | One e2e set of two cases in the official Composer image | Decided by the development agent on 2026-12-18 | (a) Two cases: an install through the virtual over a local and the stub, with the lock and a locked install; a revoked token | — |
+| [Q-COMPOSER-33](spec/formats/composer.md#q-composer-33--composerjson-is-checked-by-composers-loader-and-more-strictly-where-composer-would-misread-it) | `composer.json` is checked by Composer's loader, and more strictly where Composer would misread it | Decided by the development agent on 2026-12-18 | (a) The loader's errors and warnings on the kept members, stricter where Composer misreads: a link's characters always checked, `version` a string or an integer, `time` a date of the forms packages write, `autoload-dev` and `archive` of their types, a key named twice refused | — |
 
 </details>
 
