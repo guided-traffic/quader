@@ -228,8 +228,9 @@ func conformance() formattest.Fixture {
 			Seed: stocked,
 		}}},
 		Skip: map[formattest.Check]string{
-			formattest.CheckMerge: "local class only: the virtual class joins with R-RPM-019 (package RPM-8)",
-			formattest.CheckWiki:  "no wiki content: a package's description is shown as the version's facts (R-RPM-026)",
+			formattest.CheckMerge: "the core merges no path: the job rpm-index merges the members' metadata into one signed document for every " +
+				"caller, which lists a remote member's uncached packages to a caller who may not fill it (R-RPM-019, R-RPM-021, H-4136)",
+			formattest.CheckWiki: "no wiki content: a package's description is shown as the version's facts (R-RPM-026)",
 		},
 	}
 }
