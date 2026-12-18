@@ -51,7 +51,7 @@ func TestR_CARGO_022_ARegistryNameIsMadeOfTheKey(t *testing.T) {
 	}
 }
 
-// TestR_CONDA_021_TheFormatBaseOfARepositorysAddress: the address conda's channel_alias names (formats/conda.md R-CONDA-021, Q-CONDA-63),
+// TestR_CONDA_021_TheFormatBaseOfARepositorysAddress: the address conda's custom_channels names (formats/conda.md R-CONDA-021, Q-CONDA-63),
 // cut from a repository's address with a port, without one, and from the guide's placeholders, as the templates reach it. Strings, under
 // a millisecond.
 func TestR_CONDA_021_TheFormatBaseOfARepositorysAddress(t *testing.T) {

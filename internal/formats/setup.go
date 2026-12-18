@@ -219,6 +219,14 @@ type SetupData struct {
 	// R-GO-018: GONOSUMDB). Distinct, in the order of the packages' names, at most the format's maximum. The API reads them only for a
 	// format whose templates name this field; empty for a remote repository, for a repository whose locals hold none and in a guide.
 	LocalPrefixes []string
+	// UpstreamOn names, by key, the format's preset repositories of the project upstream (repositories-and-proxy.md R-REPO-066) that
+	// are switched on (R-REPO-068) and that the client the snippets set up may read: the reader with the credential the snippets give,
+	// anyone without one when they give none (formats/conda.md R-CONDA-021, Q-CONDA-73). A snippet points a client at a preset only
+	// where it is named here, so it works on an installation whose presets are off, as a new installation's are. A template reads
+	// one with `index .UpstreamOn "<key>"`, false for a preset not named. The API reads them only for a format whose templates or
+	// guide name this field; empty for a Bastion, whose project upstream is the installation's, and in a guide that names no
+	// repository.
+	UpstreamOn map[string]bool
 	// Facts are what the format's [SetupFacter] read of the repository the snippets are for, by the format's own names (formats/rpm.md
 	// R-RPM-025): the folder a client reads the repository at, and what the repository's settings make its clients do. A template reads
 	// one with `index .Facts "<name>"`, which is "" for a fact not set: for every fact of a format without the capability and in the
@@ -299,7 +307,7 @@ func SetupFuncs() template.FuncMap {
 
 // formatBase is the address a repository's address lies under with the project's and the repository's keys: the URL without its
 // trailing slash and its last two path segments ("https://q.example/api/conda" of "https://q.example/api/conda/p/r/"), for a client
-// setting that names the repositories of another project by their key (conda's channel_alias, formats/conda.md R-CONDA-021). A value
+// setting that names the repositories of another project by their key (conda's custom_channels, formats/conda.md R-CONDA-021). A value
 // that is no URL or has fewer than two path segments gives itself without its trailing slash.
 func formatBase(registryURL string) string {
 	u, err := url.Parse(registryURL)

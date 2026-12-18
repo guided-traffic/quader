@@ -392,12 +392,15 @@ func TestR_CONDA_025_FiveClientCases(t *testing.T) {
 
 	t.Run("R-CONDA-006 R-CONDA-020 mamba create installs from the virtual repository's shards after its HEAD probes", func(t *testing.T) {
 		home := condaHome(t)
+		// The installation's preset repositories are off (repositories-and-proxy.md R-REPO-068), so mamba's snippet names none of them:
+		// no mirrored_channels, which mamba 2.9 loads beside the repository and fails on while its preset is off (formats/conda.md
+		// R-CONDA-021, Q-CONDA-73).
+		for _, s := range e.snippets["mamba"] {
+			if strings.Contains(s.Content, "/upstream") {
+				t.Errorf("%s names the project upstream while its presets are off: %q", s.ID, s.Content)
+			}
+		}
 		e.configure(t, home, "", "mamba")
-		// mamba 2.9 loads every channel mirrored_channels names beside those of channels, and the snippet's conda-forge is the project
-		// upstream's preset repository, which this installation has switched off (repositories-and-proxy.md R-REPO-068): with the block
-		// mamba fails on "Subdir conda-forge/noarch not loaded!" (formats/conda.md R-CONDA-021, Q-CONDA-71). The case reads the
-		// repository; it holds that the block is still there, so a change of the snippet changes the case.
-		condaMust(t, home, "", "grep -q '^mirrored_channels:' .condarc && sed -i '/^mirrored_channels:/,$d' .condarc")
 		before := condaServedNow(t)
 		condaMust(t, home, "", "mamba create --yes --quiet --prefix \"$HOME/env\" "+condaHello)
 		d := condaServedNow(t).since(t, before)

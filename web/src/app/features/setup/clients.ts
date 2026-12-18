@@ -355,20 +355,20 @@ export function snippetText(id: string, reader: SnippetReader = { anonymous: fal
       return text($localize`:@@setup.caption.cargo-toml-publish:Add to the crate's \`Cargo.toml\`: \`cargo publish\` then cannot reach crates.io by mistake.`);
     case 'cargo.publish':
       return text($localize`:@@setup.caption.cargo-publish:Packages the crate and publishes it here; the index lists the version at once.`);
-    // conda, mamba and pixi (formats/conda.md R-CONDA-021, Q-CONDA-61): the token in `~/.netrc` for all three, the repository as the one
-    // channel with bare channel names through the project upstream, the publish by curl with the token from standard input.
+    // conda, mamba and pixi (formats/conda.md R-CONDA-021, Q-CONDA-61, Q-CONDA-73): the token in `~/.netrc` for all three, the repository as
+    // the one channel, conda-forge and bioconda through the project upstream only while their presets are on (the file then says so, and the
+    // guide explains it), the publish by curl with the token from standard input.
     case 'conda.configure.netrc':
     case 'mamba.configure.netrc':
     case 'pixi.configure.netrc':
       return text($localize`:@@setup.caption.conda-netrc:The client reads this host's token from \`~/.netrc\`, a file only you can read.`, null, true);
     case 'conda.configure.channels':
-      return text($localize`:@@setup.caption.condarc:Save as \`~/.condarc\`: this repository is the one channel, and a bare name such as \`conda-forge\` comes through Quader.`);
     case 'mamba.configure.channels':
-      return text($localize`:@@setup.caption.mambarc:Save as \`~/.condarc\`: this repository is the one channel, and conda-forge and its mirrors come through Quader.`);
+      return text($localize`:@@setup.caption.condarc:Save as \`~/.condarc\`: this repository is the one channel.`);
     case 'pixi.configure.channels':
       return text($localize`:@@setup.caption.pixi-manifest:Add to the workspace's \`pixi.toml\`: pixi reads its packages from this repository.`);
     case 'pixi.configure.mirrors':
-      return text($localize`:@@setup.caption.pixi-mirrors:Add to \`~/.pixi/config.toml\`: a manifest that names conda-forge reads it through Quader.`);
+      return text($localize`:@@setup.caption.pixi-mirrors:Add to \`~/.pixi/config.toml\`: a manifest that names one of these channels reads it through Quader.`);
     case 'conda.install':
     case 'conda.install.remote':
     case 'mamba.install':

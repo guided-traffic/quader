@@ -66887,7 +66887,7 @@
     </unit>
     <unit id="setup.caption.conda-netrc">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:363</note>
+        <note category="location">src/app/features/setup/clients.ts:364</note>
       </notes>
       <segment>
         <source>The client reads this host&apos;s token from `~/.netrc`, a file only you can read.</source>
@@ -66895,18 +66895,10 @@
     </unit>
     <unit id="setup.caption.condarc">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:365</note>
-      </notes>
-      <segment>
-        <source>Save as `~/.condarc`: this repository is the one channel, and a bare name such as `conda-forge` comes through Quader.</source>
-      </segment>
-    </unit>
-    <unit id="setup.caption.mambarc">
-      <notes>
         <note category="location">src/app/features/setup/clients.ts:367</note>
       </notes>
       <segment>
-        <source>Save as `~/.condarc`: this repository is the one channel, and conda-forge and its mirrors come through Quader.</source>
+        <source>Save as `~/.condarc`: this repository is the one channel.</source>
       </segment>
     </unit>
     <unit id="setup.caption.pixi-manifest">
@@ -66922,7 +66914,7 @@
         <note category="location">src/app/features/setup/clients.ts:371</note>
       </notes>
       <segment>
-        <source>Add to `~/.pixi/config.toml`: a manifest that names conda-forge reads it through Quader.</source>
+        <source>Add to `~/.pixi/config.toml`: a manifest that names one of these channels reads it through Quader.</source>
       </segment>
     </unit>
     <unit id="setup.caption.conda-curl">

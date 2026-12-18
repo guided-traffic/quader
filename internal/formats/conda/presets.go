@@ -14,8 +14,8 @@ func anacondaTerms() *catalog.PresetTerms {
 // upstreamPresets are the well-known channels of R-CONDA-016 (Q-CONDA-13, repositories-and-proxy.md R-REPO-062): conda-forge, the
 // default, and bioconda, community channels on conda.anaconda.org; Anaconda's three channels on repo.anaconda.com, conda's
 // default_channels, each with Anaconda's terms. Each host serves its package files itself, so no preset names an extra host [V-live]. Each
-// is a switched-off repository of the project upstream (R-REPO-066), whose key a channel name of conda's channel_alias reads
-// (R-CONDA-021). Every preset's noarch/repodata.json, the format's probe, answered 200 on 2026-12-17.
+// is a switched-off repository of the project upstream (R-REPO-066); the setup sends the channel conda-forge and bioconda to the
+// preset of that key while it is on (R-CONDA-021, Q-CONDA-73). Every preset's noarch/repodata.json, the format's probe, answered 200 on 2026-12-17.
 func upstreamPresets() []catalog.UpstreamPreset {
 	return []catalog.UpstreamPreset{
 		{ID: "conda-forge", DisplayName: "conda-forge", URL: "https://conda.anaconda.org/conda-forge/", Default: true},

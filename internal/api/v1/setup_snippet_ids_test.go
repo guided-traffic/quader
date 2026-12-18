@@ -16,13 +16,15 @@ var updateSnippetIDs = flag.Bool("update-snippet-ids", false, "rewrite web/src/a
 const snippetIDsFixture = "../../../web/src/app/features/setup/snippet-ids.fixture.ts"
 
 // renderedSnippetIDs renders every client of a format's templates, for a caller who may publish, with the scope given (every format is rendered with one: only npm has scoped variants, so only its ids change, Q-API-235), and returns the sorted
-// ids the API sends (snippetID, Q-API-160), per client.
-func renderedSnippetIDs(t *testing.T, scope string, f interface {
-	SetupTemplates() []formats.SetupTemplate
-},
-) map[string][]string {
+// ids the API sends (snippetID, Q-API-160), per client. Each is rendered with every preset of the format off and on (SetupData.UpstreamOn,
+// ADR-717): conda's pixi has a configuration file only while one is on.
+func renderedSnippetIDs(t *testing.T, scope string, f formats.Format) map[string][]string {
 	t.Helper()
 	tpls := f.SetupTemplates()
+	presets := map[string]bool{}
+	for _, p := range f.Descriptor().UpstreamPresets {
+		presets[p.ID] = true
+	}
 	out := map[string][]string{}
 	for _, tpl := range tpls {
 		if _, ok := out[tpl.Client]; ok {
@@ -40,19 +42,21 @@ func renderedSnippetIDs(t *testing.T, scope string, f interface {
 		for _, cred := range []string{credPlaceholder, credNone} {
 			for _, kind := range kinds {
 				for _, host := range []string{"", "quader.example.net", "quader.example.net:8443"} {
-					ss, err := renderSnippets(setupInput{
-						Templates: tpls, Client: tpl.Client, Credentials: cred, TokenEnvVar: "QUADER_TOKEN", MayPublish: true, Scope: scope, Kind: kind,
-						Data: formats.SetupData{
-							RegistryURL: "https://quader.example.net/x/", ImagePrefix: "quader.example.net/web/x", Repository: "x", Endpoint: "default",
-							RequiresAuth: true, Username: "alice", BoundHost: host,
-						},
-					})
-					if err != nil {
-						t.Fatal(err)
-					}
-					for _, s := range ss {
-						if !slices.Contains(ids, s.ID) {
-							ids = append(ids, s.ID)
+					for _, on := range []map[string]bool{nil, presets} {
+						ss, err := renderSnippets(setupInput{
+							Templates: tpls, Client: tpl.Client, Credentials: cred, TokenEnvVar: "QUADER_TOKEN", MayPublish: true, Scope: scope, Kind: kind,
+							Data: formats.SetupData{
+								RegistryURL: "https://quader.example.net/x/", ImagePrefix: "quader.example.net/web/x", Repository: "x", Endpoint: "default",
+								RequiresAuth: true, Username: "alice", BoundHost: host, UpstreamOn: on,
+							},
+						})
+						if err != nil {
+							t.Fatal(err)
+						}
+						for _, s := range ss {
+							if !slices.Contains(ids, s.ID) {
+								ids = append(ids, s.ID)
+							}
 						}
 					}
 				}
