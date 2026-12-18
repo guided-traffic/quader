@@ -253,7 +253,8 @@ func mergedFacts(held, src json.RawMessage, pom bool) (json.RawMessage, bool, er
 }
 
 // putCopied records the rows of the new files and of their builds in the target, as a deploy records them (R-MVN-006, R-MVN-008): a
-// tombstone of the same bytes is live again. A build's row is the copy's when the target has none; a recorded build stays as it is.
+// tombstone of the same bytes is live again. A build's row is the copy's when the target has none, never marked stamped; a recorded build
+// stays as it is.
 func putCopied(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEvent, fresh []copiedFile) error {
 	for _, c := range fresh {
 		file := c.lp.File
@@ -271,9 +272,10 @@ func putCopied(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEvent
 		if file.Build.IsZero() {
 			continue
 		}
+		// A copied build is never open: a base-version deploy to the target opens a build of its own above it (R-MVN-028).
 		b := rows.Build{
 			RepoID: e.Target.ID, GroupID: file.GroupID, ArtifactID: file.ArtifactID, Version: file.Version,
-			Number: file.Build.Number, Time: file.Build.Time, Uploader: e.Actor,
+			Number: file.Build.Number, Time: file.Build.Time, Uploader: e.Actor, Stamped: false,
 		}
 		if err := st.PutBuild(ctx, tx, b); err != nil {
 			return err

@@ -45,17 +45,20 @@ to one line of `text/plain` (Q-MVN-22, `refusal` and `writeText` of [errors.go](
 ## The local class
 
 A local repository takes one `PUT` per file as `mvn deploy` and Gradle send them, or through `/files/` (`RawDeploy`), and serves each file
-and its checksum files. A release file is stored once; a snapshot build's files are new by their stamp; a client's `maven-metadata.xml` is
-taken and dropped, because the documents are computed from the live rows of `maven_files` at each read. A removal turns a row into a
-tombstone; the documents follow in the same transaction.
+and its checksum files. A release file is stored once; a snapshot build's files are new by their stamp; a file sent by its base-version
+name, as sbt 1 sends it, is stored under a stamp Quader gives it (R-MVN-028); a client's `maven-metadata.xml` is taken and dropped,
+because the documents are computed from the live rows of `maven_files` at each read. A removal turns a row into a tombstone; the
+documents follow in the same transaction.
 
 ```mermaid
 flowchart LR
-  P["PUT g/a/v/file<br/>PUT /files/… (RawDeploy)"] --> D["upload.go deploy: layout.Parse,<br/>versionPolicy, base-version name"]
+  P["PUT g/a/v/file<br/>PUT /files/… (RawDeploy)"] --> D["upload.go deploy: layout.Parse,<br/>versionPolicy"]
   D -->|"maven-metadata.xml(.sha1)"| X["201, drained, nothing stored<br/>(/files/: Deployed.Discarded)"]
   D -->|"file.sha1, .md5, …"| K["Ingest().DeclareChecksum:<br/>202 pending, 201, 409 checksum_mismatch<br/>(/files/: Deployed.Checksum)"]
-  D -->|"a file"| S["store: deploy, ownership, Spool,<br/>checkPOM, held (200 / 409), shadowCheck"]
-  S --> C["Commit → hooks.go OnCommit:<br/>package lock, the file row again, claim,<br/>version (the POM its lead), maven_files,<br/>maven_builds, package.published"]
+  D -->|"a file"| S["admit: deploy, ownership, Spool;<br/>commit: checkPOM, held (200 / 409), shadowCheck"]
+  D -->|"a-1.0-SNAPSHOT.jar(.sha1)"| B["stamp.go deployStamped: admit, openBuild,<br/>commit at the stamped path, again on errRestamp;<br/>a checksum: declareStamped or 409"]
+  B --> S
+  S --> C["Commit → hooks.go OnCommit:<br/>package lock, checkStamp, the file row again,<br/>claim, version (the POM its lead), maven_files,<br/>maven_builds, package.published"]
   G["GET g/a/v/file[.sha1]"] --> R["handlers_local.go: Stat, Serve,<br/>a checksum from the blob's digest, ETag → 304"]
   M["GET …/maven-metadata.xml[.sha1]<br/>GET …/a-1.0-SNAPSHOT.jar"] --> Q["documents.go: LiveFiles, PathsAllowed,<br/>metadata.Render or Newest, ETag → 304"]
   RM["delete, trash, restore"] --> H["hooks_remove.go: tombstone, build row,<br/>version, Cascade of .asc, revision"]
@@ -65,9 +68,10 @@ flowchart LR
 |---|---|
 | [format.go](../../internal/formats/maven/format.go) | The descriptor (class local, layout `maven`, `ChecksumSidecars`, `FetchLeadFile`, `MatrixParameters`, the data port, `maven.` properties), `Match` (a read no route serves is `404`), `Inspect`, the name rule `groupId:artifactId` |
 | [routes.go](../../internal/formats/maven/routes.go) | The route table: `maven.file.get`, `maven.metadata.get`, `maven.put`; `Classify`, a checksum file the content of its file; `isMainJAR` |
-| [upload.go](../../internal/formats/maven/upload.go) | The deploy: the refusals, `checkPOM` (the path's coordinates, Q-MVN-28), `held` (a file once, its tombstone), the shadowing check of a first version, `RawDeploy` (a checksum file and a document answered as on the route, Q-MVN-52), `ScreenPublish` |
-| [hooks.go](../../internal/formats/maven/hooks.go) | `OnCommit`: the file row again under the package lock, the claim, the version and which POM leads it, a main JAR's prefix and Java line into the version's facts and their rows (`PutVersionFacts`), the rows of the file and the build, the revision, `package.published` |
-| [copy.go](../../internal/formats/maven/copy.go) | `OnItemsCopied`: a version copied into a local repository stored as its deploy: the coordinates checked, a path held or held with other bytes `maven_file_exists`, the claim, a new version from the source's row or the files a held version lacks (Q-MVN-47), the file and build rows with the caller as uploader (Q-MVN-48), the revision, `package.published` with `copiedFrom` (R-MVN-025) |
+| [upload.go](../../internal/formats/maven/upload.go) | The deploy: the refusals, `admit` (deploy on the path, ownership, the spool) and `commit` (`checkPOM`, the path's coordinates, Q-MVN-28; `held`, a file once, its tombstone; the shadowing check of a first version), `RawDeploy` (a checksum file and a document answered as on the route, Q-MVN-52; a base-version name answered with its stamped path), `ScreenPublish` |
+| [stamp.go](../../internal/formats/maven/stamp.go) | A base-version deploy (R-MVN-028): `openBuild` (the principal's open build that lacks the kind, else a new one numbered above the newest at Quader's clock), `deployStamped` (the commit at the stamped path, chosen again at most five times on `errRestamp`, then `503`), `checkStamp` (the choice again in `OnCommit`), `declareStamped` (a checksum on the principal's newest stamped file, else `409 snapshot_checksum_without_file`) |
+| [hooks.go](../../internal/formats/maven/hooks.go) | `OnCommit`: the file row again under the package lock, a base-version file's build chosen again (`checkStamp`), the claim, the version and which POM leads it, a main JAR's prefix and Java line into the version's facts and their rows (`PutVersionFacts`), the rows of the file and the build (marked stamped for a base-version file), the revision, `package.published` |
+| [copy.go](../../internal/formats/maven/copy.go) | `OnItemsCopied`: a version copied into a local repository stored as its deploy: the coordinates checked, a path held or held with other bytes `maven_file_exists`, the claim, a new version from the source's row or the files a held version lacks (Q-MVN-47), the file and build rows with the caller as uploader (Q-MVN-48), a build never marked stamped, the revision, `package.published` with `copiedFrom` (R-MVN-025) |
 | [hooks_remove.go](../../internal/formats/maven/hooks_remove.go) | `OnItemsRemoved`: each file's row a tombstone, a build's row with its last file and the file's `.asc` on a permanent removal, a version with its last live file; `OnItemsRestored`: the tombstone live again |
 | [facts.go](../../internal/formats/maven/facts.go) | A version's facts (`rows.Facts`): the POM's, its dependencies' properties resolved, and the goal prefix and Java line `readJAR` reads from a main JAR at a deploy and a fill (`withPOM`, `withJAR`: a newer build's wins) |
 | [handlers_local.go](../../internal/formats/maven/handlers_local.go) | A file and its checksum files |
@@ -76,7 +80,13 @@ flowchart LR
 | [view.go](../../internal/formats/maven/view.go) | The view: the order, the sort key and the pre-release of a version, the stored versions of a package, `Describe` and `Find` ([below](#the-view-and-the-extractors)) |
 | [settings.go](../../internal/formats/maven/settings.go), [settings.schema.json](../../internal/formats/maven/settings.schema.json) | `maven.versionPolicy` (R-MVN-005); a local's `maven.snapshotBuildSweep` and `maven.snapshotBuildRetentionDays` (R-MVN-009) |
 | [errors.go](../../internal/formats/maven/errors.go) | Every error as one line of `text/plain`, the Basic challenge on a `401`; a missing path's `404` in the decision point's sentence, so a hidden one reads the same |
-| [store.go](../../internal/formats/maven/store.go), [formatdata/maven](../../internal/formatdata/maven/store.go) | The data port over `maven_files` and `maven_builds` ([00256_maven.sql](../../internal/meta/postgres/migrations/00256_maven.sql)): the rows of a deploy, the live files of an artifact or a version, a group's main JARs and their newest versions' facts in one statement, a tombstone and its restore, a build row without files; a repository's purge clears both |
+| [store.go](../../internal/formats/maven/store.go), [formatdata/maven](../../internal/formatdata/maven/store.go) | The data port over `maven_files` and `maven_builds` ([00256_maven.sql](../../internal/meta/postgres/migrations/00256_maven.sql), the mark `stamped` of [00311](../../internal/meta/postgres/migrations/00311_maven_builds_stamped.sql)): the rows of a deploy, a version's newest build and its principal's newest stamped one, the live files of an artifact or a version, a group's main JARs and their newest versions' facts in one statement, a tombstone and its restore, a build row without files; a repository's purge clears both |
+
+**A base-version deploy and concurrency.** The path a file is stored at is fixed before the commit, so `OnCommit` cannot move a file into
+another build: under the package's lock `checkStamp` runs `openBuild` again, and an answer other than the path's build refuses the commit
+with `errRestamp` (as does a stamped path another deploy took meanwhile, `taken`), which `deployStamped` catches and commits the same
+spool at the build chosen anew. Each round commits the blob again (`blob.CommitAll` puts the object once more); a round is lost only to
+a deploy of the same version that committed meanwhile.
 
 **A checksum file on the format's route.** `deploy` hands it to the format host (`Ingest().DeclareChecksum`, Q-MVN-29): the host decides
 `deploy` on the file, parses the digest and either checks the live file or keeps the declaration in `pending_sidecars`, which the commit of
@@ -274,3 +284,5 @@ The creation form is the generic one: the presets come from the descriptor (Mave
 | Renders | `repository-maven-upload` (power, English and German): the page, the dialog with a `pom.xml` and three files chosen, the outcome with the deploys answered by the walk, a POM refused | a POM of 200 bytes, files of 40 B to 48 KiB, three `PUT`s answered in the browser | 7.2 (English), 7.1 (German) of worker time, measured 2026-12-14 |
 | Unit and kit | `maven`: kit check 31 over a snapshot version of two builds and a `.asc` copied into a second repository of the twin; `TestR_MVN_025_ACopiedVersionIsStoredAsItsDeploy`: the rows, the claim, `package.published` with `copiedFrom`, a copy again, a newer build joining, a tombstone's `maven_file_exists` | five files of bytes | under 0.01 each (measured 2026-12-14) |
 | Integration | [mavenlocal](../../test/integration/mavenlocal/copy_test.go), in the same installation: the subtest `R-MVN-025`: a snapshot version of two builds copied by the version route into a second local repository, its snapshot document and a `.sha1`, the copy again `unchanged`, a release moved by its folder, the target's artifact document, the source's tombstone | 6 files of bytes, about fifteen requests | 0.98 (2026-12-14, loaded machine); shard b |
+| Unit | `maven` ([stamp_test.go](../../internal/formats/maven/stamp_test.go)): sbt 1's publish by base-version names as one build Quader stamps and the next, builds never joined (Maven's, another principal's, a kind held or removed), a copied build, a base-version checksum on its stamped file or `409`, the choice made again in `OnCommit` and a stamped path taken meanwhile (`OnNextWrite`), `/files/` answering the stamped path (`TestR_MVN_028_*`) | POMs and files of bytes | under 0.01 each (measured 2026-12-18) |
+| Integration | [mavenlocal](../../test/integration/mavenlocal/stamp_test.go), in the same installation: the subtest `R-MVN-028`: sbt 1.13.2's publish replayed twice (the `401`, the POM, three JARs, each with `.sha1` and `.md5`), the document and a base-version read of build 2, a Maven build 3 after it, a second principal's build and his `409 snapshot_checksum_without_file`, a publish's four files at once in one build, four JARs of one name at once in four builds, each read back | about fifty requests of files below 1.1 KiB | 0.9 to 2.6 over two runs (measured 2026-12-18); shard a by `make integration-shards` on that day |

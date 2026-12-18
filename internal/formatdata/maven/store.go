@@ -1,5 +1,5 @@
-// Package maven is the data port of the Maven format (Q-ARCH-193, formats/maven.md R-MVN-006, R-MVN-008, R-MVN-012): the statements on
-// maven_files and maven_builds (internal/meta/postgres/queries/maven.sql, migration 00256) behind the Store interface that
+// Package maven is the data port of the Maven format (Q-ARCH-193, formats/maven.md R-MVN-006, R-MVN-008, R-MVN-012, R-MVN-028): the
+// statements on maven_files and maven_builds (internal/meta/postgres/queries/maven.sql, migrations 00256 and 00311) behind the Store interface that
 // internal/formats/maven declares, and the event package.published of a deploy. The format runs no SQL; this package holds it, and the
 // composition root binds one value per replica. The values that cross it are those of internal/formats/maven/rows, a leaf.
 package maven
@@ -115,9 +115,40 @@ func (s *Store) PutFile(ctx context.Context, tx meta.Tx, f rows.File) error {
 func (s *Store) PutBuild(ctx context.Context, tx meta.Tx, b rows.Build) error {
 	p := q.MavenPutBuildParams{
 		RepoID: b.RepoID, GroupID: b.GroupID, ArtifactID: b.ArtifactID, Version: b.Version,
-		Number: int32(b.Number), BuiltAt: b.Time.UTC(), Uploader: b.Uploader, //nolint:gosec // G115: a build number has at most nine digits (R-MVN-003)
+		Number: int32(b.Number), BuiltAt: b.Time.UTC(), Uploader: b.Uploader, Stamped: b.Stamped, //nolint:gosec // G115: a build number has at most nine digits (R-MVN-003)
 	}
 	return s.run(ctx, tx, func(qs *q.Queries) error { return qs.MavenPutBuild(ctx, p) })
+}
+
+// NewestBuild implements the port.
+func (s *Store) NewestBuild(ctx context.Context, tx meta.Tx, repoID int64, groupID, artifactID, version string) (rows.Build, bool, error) {
+	return s.newestBuild(ctx, tx, q.MavenNewestBuildParams{RepoID: repoID, GroupID: groupID, ArtifactID: artifactID, Version: version})
+}
+
+// NewestStampedBuild implements the port.
+func (s *Store) NewestStampedBuild(ctx context.Context, tx meta.Tx, repoID int64, groupID, artifactID, version, uploader string) (rows.Build, bool, error) {
+	return s.newestBuild(ctx, tx, q.MavenNewestBuildParams{
+		RepoID: repoID, GroupID: groupID, ArtifactID: artifactID, Version: version, StampedOnly: true, Uploader: uploader,
+	})
+}
+
+func (s *Store) newestBuild(ctx context.Context, tx meta.Tx, p q.MavenNewestBuildParams) (rows.Build, bool, error) {
+	var out rows.Build
+	var found bool
+	err := s.run(ctx, tx, func(qs *q.Queries) error {
+		out, found = rows.Build{}, false
+		rs, err := qs.MavenNewestBuild(ctx, p)
+		if err != nil || len(rs) == 0 {
+			return err
+		}
+		r := rs[0]
+		out, found = rows.Build{
+			RepoID: p.RepoID, GroupID: p.GroupID, ArtifactID: p.ArtifactID, Version: p.Version, Number: int(r.Number), Time: r.BuiltAt.UTC(),
+			Uploader: r.Uploader, Stamped: r.Stamped,
+		}, true
+		return nil
+	})
+	return out, found, err
 }
 
 // StoredVersions implements the port.

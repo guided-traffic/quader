@@ -123,13 +123,12 @@ func TestR_MVN_007_APOMNamesItsPathsCoordinates(t *testing.T) {
 	}
 }
 
-// TestR_MVN_008_ASnapshotIsDeployedUnderItsBuildsStamp: the base-version name answers 400 snapshot_not_timestamped (Q-MVN-7); two builds
-// are two rows below one version, and the version's lead is the newest build's POM whichever arrives last (R-MVN-008). Milliseconds;
-// files of a few hundred bytes.
+// TestR_MVN_008_ASnapshotIsDeployedUnderItsBuildsStamp: two builds a client stamped are two rows below one version, and the version's
+// lead is the newest build's POM whichever arrives last (R-MVN-008). A base-version name is stamped by Quader (stamp_test.go).
+// Milliseconds; files of a few hundred bytes.
 func TestR_MVN_008_ASnapshotIsDeployedUnderItsBuildsStamp(t *testing.T) {
 	const dir = "org/acme/lib/4.3-SNAPSHOT/"
 	h := newHost()
-	mustPut(t, h, dir+"lib-4.3-SNAPSHOT.jar", jarOf("base"), http.StatusBadRequest, "snapshot_not_timestamped")
 	mustPut(t, h, dir+"lib-4.3-20261213.101500-8.jar", jarOf("8"), http.StatusCreated, "")
 	mustPut(t, h, dir+"lib-4.3-20261213.101500-8.pom", pomOf("org.acme", "lib", "4.3-SNAPSHOT"), http.StatusCreated, "")
 	mustPut(t, h, dir+"lib-4.3-20261212.090000-7.pom", pomOf("org.acme", "lib", "4.3-SNAPSHOT"), http.StatusCreated, "")

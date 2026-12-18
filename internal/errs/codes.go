@@ -1297,8 +1297,8 @@ const (
 	CodeRubyGemsInvalidGem = "rubygems_invalid_gem"
 )
 
-// Codes of the Maven format (formats/maven.md R-MVN-005 to R-MVN-008). A deploy answers each as one line of text, "<code>: <detail>"
-// (Q-MVN-22): Maven prints the status line, curl the text.
+// Codes of the Maven format (formats/maven.md R-MVN-005 to R-MVN-008, R-MVN-028). A deploy answers each as one line of text,
+// "<code>: <detail>" (Q-MVN-22): Maven prints the status line, curl the text.
 const (
 	// CodeMavenFileExists: maven_file_exists (Conflict), a release file, or a snapshot build's, stored or removed with other bytes
 	// (R-MVN-006, Q-MVN-6).
@@ -1311,9 +1311,9 @@ const (
 	// CodeVersionPolicy: version_policy (Invalid), a release deployed to a repository that takes snapshots only, or the other way
 	// round (R-MVN-005).
 	CodeVersionPolicy = "version_policy"
-	// CodeSnapshotNotTimestamped: snapshot_not_timestamped (Invalid), a snapshot's file deployed by its base-version name instead of a
-	// build's stamp (R-MVN-008, Q-MVN-7).
-	CodeSnapshotNotTimestamped = "snapshot_not_timestamped"
+	// CodeSnapshotChecksumWithoutFile: snapshot_checksum_without_file (Conflict), a checksum file of a snapshot's base-version name whose
+	// file the uploader's newest stamped build does not hold (R-MVN-028, Q-MVN-56).
+	CodeSnapshotChecksumWithoutFile = "snapshot_checksum_without_file"
 )
 
 // Codes of the assistant (agent.md R-AGENT-001 to R-AGENT-009).
@@ -1916,7 +1916,7 @@ var registry = []CodeInfo{
 	{CodePOMCoordinates, Conflict, "POM coordinates differ from the path", "The groupId, artifactId and version of the POM, its parent's applied, are not those of the path it is deployed to; the detail names both. Deploy the POM at its own coordinates."},
 	{CodeInvalidPOM, Invalid, "Invalid POM", "The POM is not one Quader reads: not the XML of a project, an element of its coordinates or its parent given twice, a coordinate missing, or a property reference the POM alone does not resolve. Nothing was stored."},
 	{CodeVersionPolicy, Invalid, "Version kind not taken", "The repository takes releases only or snapshots only, and the file is of the other kind. Deploy it to a repository that takes it."},
-	{CodeSnapshotNotTimestamped, Invalid, "Snapshot not timestamped", "A snapshot's file is deployed under its build's stamp, as Maven and Gradle deploy it; the name with -SNAPSHOT is only read, never deployed."},
+	{CodeSnapshotChecksumWithoutFile, Conflict, "Snapshot checksum without its file", "A checksum file was sent by a snapshot's -SNAPSHOT name, and the newest build your earlier files of that name opened holds no file it can belong to. Quader stamps a file sent by that name as a build's and checks its checksum files against it: send the file first, then its checksum files."},
 	{CodeAgentEndpointInsecure, Invalid, "Model endpoint insecure", "The address is plain http to a host that is not a loopback address. What the assistant's tools return is the user's data and never crosses a network in plain text: use https, or http to a loopback address."},
 	{CodeAgentOff, Conflict, "Assistant off", "No model endpoint and model are set, so the assistant is off. An instance administrator sets them under Settings, Assistant."},
 	{CodeAgentLimitReached, RateLimited, "Assistant limit reached", "The user's turns or tokens of the UTC day are spent. The budget returns at the next UTC midnight, which Retry-After names; an instance administrator sets the budgets."},

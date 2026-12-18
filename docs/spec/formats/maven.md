@@ -8,8 +8,9 @@ builds (MVN-9), the setup, the guide and the screens (MVN-10), the e2e set of Ma
 (M8-5) and the screen's upload (FC-36). Every requirement names the package of [maven-plan.md](../../projektplan/plans/maven-plan.md) that builds it
 (`MVN-<n>` the format's, `MVN-P<n>` the platform's). Facts marked [V] were read in the code at `7a79b4191` (2026-12-13).
 sbt as a client of the format is specified on 2026-12-18 by the owner's order of that day ("sbt comes now", the Maven layout only, Ivy
-later) and not built: R-MVN-027 to R-MVN-031 and the changes they make to R-MVN-003, R-MVN-006, R-MVN-008 and R-MVN-019, each naming its
-package of [sbt-plan.md](../../projektplan/plans/sbt-plan.md) (`SBT-<n>`); their facts marked [V] were read at `8433f3b44` (2026-12-18).
+later): R-MVN-027 to R-MVN-031 and the changes they make to R-MVN-003, R-MVN-006, R-MVN-008 and R-MVN-019, each naming its package of
+[sbt-plan.md](../../projektplan/plans/sbt-plan.md) (`SBT-<n>`); their facts marked [V] were read at `8433f3b44` (2026-12-18). Built is
+the stamp of a base-version deploy (SBT-2, R-MVN-028); the rest is not built.
 
 This page specifies how Quader serves Maven repositories: the format `maven` with the classes `local`, `remote` and `virtual`; the
 Maven 2 layout that Maven, the Maven Wrapper, Gradle and sbt read and deploy to with plain `GET` and `PUT`; releases and timestamped snapshot
@@ -278,7 +279,8 @@ integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation` of `mavenlocal` (i
 `maven-metadata.xml` through `/files/` ([Q-MVN-52](#q-mvn-52--through-files-a-checksum-file-and-a-maven-metadataxml-are-taken-as-the-maven-route-takes-them))
 are built (LO-90): unit `TestR_STOR_009_AFormatsAddressTakesMatrixParametersWhereItDeclaresThem`,
 `TestR_MVN_006_ADeployThroughFilesTakesWhatTheMavenRouteTakes`, integration subtests "R-STOR-009 …" and "R-MVN-006 … through /files/" of
-`mavenlocal`. The screen's upload is built (FC-36,
+`mavenlocal`. A base-version name is stamped (SBT-2, R-MVN-028): `deployStamped` of [stamp.go](../../../internal/formats/maven/stamp.go),
+unit `TestR_MVN_028_ADeployThroughFilesAnswersTheStampedPath`. The screen's upload is built (FC-36,
 [Q-MVN-50](#q-mvn-50--the-screens-upload-reads-the-pom-and-takes-a-release-version)):
 [maven-upload-dialog.ts](../../../web/src/app/features/repositories/content/maven-upload-dialog.ts),
 [maven-upload-plan.ts](../../../web/src/app/features/repositories/content/maven-upload-plan.ts), [maven-api.ts](../../../web/src/app/api/maven-api.ts);
@@ -313,9 +315,8 @@ flowchart LR
   answer `409 maven_file_exists` for every caller, the holder of `overwrite` included (R-AUTHZ-006's formats with immutable versions). A
   removed release file can be deployed again only with the same bytes: its tombstone stays (R-MVN-013).
 - **A snapshot build's file** is new by its stamp; the same stamp and name again is treated as a release file.
-- A `PUT` of a base-version snapshot name (`<a>-<base>-SNAPSHOT.jar`) answers `400 snapshot_not_timestamped` (Q-MVN-7) until SBT-2
-  lands; from then on Quader stamps it as a build's file (R-MVN-028, Q-MVN-54), on the format's route and through `/files/` alike, and the
-  code `snapshot_not_timestamped` is removed.
+- A `PUT` of a base-version snapshot name (`<a>-<base>-SNAPSHOT.jar`) is stamped by Quader as a build's file (R-MVN-028, Q-MVN-54), on
+  the format's route and through `/files/` alike; `/files/` answers the stamped path.
 - A `PUT` of a `maven-metadata.xml` at any level, and of its checksum files, answers `201` and stores nothing; Quader's document is
   computed (R-MVN-010).
 - A file's checksum files are R-STOR-010's: after the file `201` or `409 checksum_mismatch`, before it pending (R-MVN-012).
@@ -354,8 +355,9 @@ elements are refused when repeated (Q-MVN-28). The facts the version shows are r
 ### R-MVN-008 · Snapshot builds
 Priority: **P1** · Covers: PKG-MAVEN-010, PKG-MAVEN-013, PKG-MAVEN-038
 
-Status: **Built** (MVN-2, MVN-3) for the class local: a build's files, its row of time, number and uploader and the refusal of a
-base-version name ([hooks.go](../../../internal/formats/maven/hooks.go)); the newest build and the read by the base-version name
+Status: **Built** (MVN-2, MVN-3) for the class local: a build's files and its row of time, number, uploader and mark
+([hooks.go](../../../internal/formats/maven/hooks.go)); a base-version name's file stamped as a build's (SBT-2, R-MVN-028,
+[stamp.go](../../../internal/formats/maven/stamp.go)); the newest build and the read by the base-version name
 (`snapshotName` of [documents.go](../../../internal/formats/maven/documents.go)); unit `TestR_MVN_008_ASnapshotIsDeployedUnderItsBuildsStamp`,
 `TestR_MVN_008_ABaseVersionNameIsTheNewestBuildsFileOfItsKind`, integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation`. A remote's
 read of a base-version name is built (MVN-4, Q-MVN-31): unit `TestR_MVN_008_ARemotesBaseVersionNameIsTheBuildItsUpstreamNames`,
@@ -364,8 +366,8 @@ document of the member R-MVN-016 picks names, read through the tiers (`virtualSn
 integration `TestR_MVN_016_R_MVN_017_AVirtualRepositoryMergesItsMembersAndDeploysToItsTarget`.
 
 - **A snapshot version** (`4.3-SNAPSHOT`) is one version of its package (R-MVN-004, Q-MVN-14). **A build** is the set of its files that
-  share one stamp `<yyyyMMdd.HHmmss>-<n>`; the stamp is the client's, read from the file name. Builds are rows below the version (time,
-  number, uploader), ordered by number, then stamp.
+  share one stamp `<yyyyMMdd.HHmmss>-<n>`; the stamp is the client's, read from the file name, or Quader's for a base-version deploy
+  (R-MVN-028). Builds are rows below the version (time, number, uploader, and whether Quader stamped it), ordered by number, then stamp.
 - **The newest build** of a snapshot version is the one with the highest number. Its files are what the snapshot's document names
   (R-MVN-010).
 - **A read by the base-version name** `<a>-<base>-SNAPSHOT[-<c>].<ext>` on a local or a virtual answers the bytes of the newest build that
@@ -373,8 +375,8 @@ integration `TestR_MVN_016_R_MVN_017_AVirtualRepositoryMergesItsMembersAndDeploy
   one. The read is decided on the name's path and on the build file's own, so a path pattern that excludes the file refuses it. Its
   checksum files answer that file's digests. Maven 3 never asks it; the Maven 2 clients, Ivy and sbt do: Coursier asks the base-version
   POM before any document, in sbt 1 and 2 (R-MVN-027).
-- A deploy refuses a base-version file name (`400 snapshot_not_timestamped`, Q-MVN-7) until SBT-2 lands; then Quader stamps it and the
-  build is a row as every other, marked as stamped by Quader (R-MVN-028, Q-MVN-54).
+- A deploy of a base-version file name is stamped by Quader: the build is a row as every other, marked as stamped by Quader (R-MVN-028,
+  Q-MVN-54).
 
 ### R-MVN-009 · Superseded snapshot builds
 Priority: **P1** · Covers: PKG-MAVEN-011
@@ -747,7 +749,7 @@ POM); e2e `TestR_MVN_026_MavenAndGradle` ([maven_test.go](../../../test/e2e/mave
   (H-3424).
 - A Gradle plugin is resolved through a remote of the preset `gradle-plugins`: its marker `<id>:<id>.gradle.plugin` is an ordinary POM.
 - Ivy layouts and Gradle's Ivy repositories are not served (Q-MVN-1, H-3413). sbt reads and publishes through the same URL
-  (R-MVN-027 to R-MVN-030); its base-version snapshots are refused until SBT-2 lands (H-3412).
+  (R-MVN-027 to R-MVN-030); sbt 1's base-version snapshots are stamped by Quader (R-MVN-028).
 
 ### R-MVN-020 · Clients, setup and guide
 Priority: **P1** · Covers: PKG-MAVEN-029
@@ -993,8 +995,10 @@ flowchart TB
 ### R-MVN-027 · sbt, a client of the format
 Priority: **P2** · Covers: PKG-JVM-012
 
-Status: **Not built** (packages SBT-1 to SBT-5). Today a resolve of sbt 1 and 2 and a publish of sbt 2 already work against a stand-in
-that answers as R-MVN-006, R-MVN-008, R-MVN-010 and R-MVN-018 do [V-run]; Quader itself has not been run with sbt.
+Status: **Partly built**: sbt 1's publish of a snapshot by its base-version names is stamped (SBT-2, R-MVN-028), its requests as
+logged replayed in integration `mavenlocal`; the rest is not built (SBT-1, SBT-3 to SBT-5). A resolve of sbt 1 and 2 and a publish of
+sbt 2 work against a stand-in that answers as R-MVN-006, R-MVN-008, R-MVN-010 and R-MVN-018 do [V-run]; Quader itself has not been run
+with sbt.
 
 - **Versions.** sbt 1.13 and 2.1 (the current 1.13.2 and 2.1.3) read and publish through `<repo>`, one URL for releases and snapshots, in
   every class. There is no format `sbt`, no layout to choose and no setting of its own.
@@ -1021,7 +1025,18 @@ that answers as R-MVN-006, R-MVN-008, R-MVN-010 and R-MVN-018 do [V-run]; Quader
 ### R-MVN-028 · A base-version deploy is stamped by Quader
 Priority: **P2** · Covers: PKG-JVM-016
 
-Status: **Not built** (package SBT-2). It closes H-3412.
+Status: **Built** (SBT-2), and with it H-3412 closed: `deployStamped`, `openBuild`, `checkStamp` and `declareStamped` of
+[stamp.go](../../../internal/formats/maven/stamp.go), `deploy`, `admit` and `commit` of [upload.go](../../../internal/formats/maven/upload.go),
+the choice made again and the mark written in `OnCommit` of [hooks.go](../../../internal/formats/maven/hooks.go), a copied build unmarked
+in `putCopied` of [copy.go](../../../internal/formats/maven/copy.go); the column in
+[00311_maven_builds_stamped.sql](../../../internal/meta/postgres/migrations/00311_maven_builds_stamped.sql), the queries `MavenPutBuild`
+and `MavenNewestBuild` of [maven.sql](../../../internal/meta/postgres/queries/maven.sql), the port's `NewestBuild` and
+`NewestStampedBuild` ([store.go](../../../internal/formatdata/maven/store.go)); the code `snapshot_checksum_without_file` in
+[codes.go](../../../internal/errs/codes.go). Unit `TestR_MVN_028_*` ([stamp_test.go](../../../internal/formats/maven/stamp_test.go)): sbt's
+publish as one build and the next, builds never joined, a copied build, the checksum's file, the choice made again under the lock and a
+stamped path taken meanwhile, `/files/`. Integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation` (its case R-MVN-028,
+[stamp_test.go](../../../test/integration/mavenlocal/stamp_test.go)): sbt 1.13.2's publish replayed twice, a Maven build after it, a
+second principal, a checksum without its file, a publish's four files and four JARs of one name at once.
 
 ```mermaid
 flowchart LR
@@ -1047,8 +1062,10 @@ flowchart LR
 - **Never open**: a build Maven, Gradle or sbt 2 stamped, a copied build (R-MVN-025 writes the mark `false`), a build of another
   principal. A base-version file after one of them opens a new build above it.
 - **Two deploys at once.** The choice is made again in the commit, under the snapshot version's package lock that R-MVN-009's sweep takes:
-  when a deploy meanwhile opened a build or filled the kind, the file is placed by the rule once more. Two deploys never collide on a
-  stamped name; files of two publishes of one principal at once can still share a build (H-4250).
+  when a deploy meanwhile opened a build or filled the kind, or stored its file under the same stamped name, the file is placed by the
+  rule once more. A deploy that loses five such rounds answers `503` with `Retry-After`. Two deploys never collide on a stamped name;
+  files of two publishes of one principal at once can still share a build (H-4250), and those of two principals at once spread over
+  builds (H-4255).
 - **A base-version checksum file** (`.sha1`, `.md5`, `.sha256`, `.sha512`, of a file or of its `.asc`) is declared on the file of its
   classifier and extension in the newest build the same principal opened by a base-version deploy (Q-MVN-56): R-STOR-010's `201` or
   `409 checksum_mismatch`. Without such a file it answers `409 snapshot_checksum_without_file`; no sbt sends a checksum before its file
@@ -1057,8 +1074,9 @@ flowchart LR
   answers its files (R-MVN-008), it is an earlier build once a newer one exists and the sweep and the cleanup treat it as such (R-MVN-009,
   Q-MVN-14). Maven 3 deploying next reads that document and numbers its build above it.
 - The `400 snapshot_not_timestamped` and its code are removed (no alias, pre-alpha).
-- **Data:** the column `maven_builds.stamped` (`boolean NOT NULL DEFAULT false`), a migration of its own; `rows.Build.Stamped`; the query
-  of the open build reads the version's newest build with its files' kinds.
+- **Data:** the column `maven_builds.stamped` (`boolean NOT NULL DEFAULT false`, migration 00311); `rows.Build.Stamped`; the query of the
+  open build reads the version's newest build by the primary key, and whether the build holds the file's kind is the row of the file's
+  stamped path in `maven_files`, live or the tombstone of a removed file, so a removed file's kind is not filled again in its build.
 
 ### R-MVN-029 · A remote reads an sbt plugin's legacy file names
 Priority: **P2** · Covers: quader-only
@@ -1079,8 +1097,9 @@ Status: **Not built** (package SBT-1).
 ### R-MVN-030 · sbt's setup and guide
 Priority: **P2** · Covers: PKG-JVM-014
 
-Status: **Not built** (packages SBT-3: the contract's placeholder `<package-head>`; SBT-4: the snippets, the guide and the screens; SBT-2:
-the guide's troubleshooting rows).
+Status: **Partly built**: the guide's troubleshooting rows of sbt (SBT-2,
+[troubleshooting.md](../../../internal/formats/maven/guide/troubleshooting.md)), written for the client `sbt` and shown once it exists. Not
+built: the contract's placeholder `<package-head>` (SBT-3), the client, the snippets, the guide's other parts and the screens (SBT-4).
 
 The client `sbt` (display name `sbt`, the tested major `1`, R-MVN-031) joins `maven` and `gradle`. Its snippets, with the URL, the user
 name `quader` and the token's variable filled in:
@@ -1117,7 +1136,8 @@ name `quader` and the token's variable filled in:
 ### R-MVN-031 · sbt's tests and what they cost
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (packages SBT-1 to SBT-5).
+Status: **Partly built**: SBT-2's rows, unit `TestR_MVN_028_*` (under 10 ms together) and the integration case R-MVN-028 of `mavenlocal`
+(0.9 to 2.6 s measured, about 50 requests of files below 1.1 KiB). Not built: the rows of SBT-1, SBT-3, SBT-4 and SBT-5.
 
 Each behaviour once, at the cheapest tier; sbt adds a case to the set `maven` and no leg
 ([Q-MVN-61](#q-mvn-61--sbts-case-runs-in-the-set-maven-with-sbt-in-the-maven-client-image)):
@@ -1992,7 +2012,7 @@ timestamped builds of Maven and Gradle (Q-MVN-5), the sweep removes superseded b
 | (c) Store base-version files under their name, each publish overwriting | What a file server does; sbt 1 unchanged | A path whose bytes change, which Q-MVN-6 rules out; beside timestamped builds of the same version a second "newest" for the document, the read and the virtual; no earlier builds; the sweep and the screens see nothing |
 | (d) A setting per repository among (a) to (c) | Choice | No case needs another behaviour than (b), which takes every client's deploy while (a) and (c) only lose something; a setting nobody needs (R-UI-067) |
 
-**Choice:** (b). **Applied in the spec:** R-MVN-006, R-MVN-008, R-MVN-028; H-3412 closes when SBT-2 lands.
+**Choice:** (b). **Applied in the spec:** R-MVN-006, R-MVN-008, R-MVN-028; H-3412 closed when SBT-2 was built.
 
 ### Q-MVN-55 · A base-version file joins its principal's open build, else opens one
 
@@ -2105,12 +2125,6 @@ Component: the computed documents (R-MVN-010). Subject: a client that reads `mav
 changes the rows. Live since MVN-3 for the class local. Maven warns by default and fails under `--strict-checksums`; a retry passes. What makes it
 real: strict checksums on a busy artifact.
 
-### H-3412 · Base-version snapshot deploys of sbt and Maven 2 are refused
-
-Component: the deploy (R-MVN-006). Subject: clients that write `<a>-<base>-SNAPSHOT.jar`, sbt 1.13.2 among them [V-run]. Live since
-MVN-2. What makes it real: an sbt 1 project publishing snapshots. R-MVN-028 (SBT-2, Q-MVN-54) stamps such a deploy; the package removes
-this entry when it lands.
-
 ### H-3413 · Ivy layouts are not served
 
 Component: the format (Q-MVN-1). Subject: Ivy, sbt with Ivy publishing (`publishMavenStyle := false`), sbt 1's Ivy plugin repositories
@@ -2221,7 +2235,7 @@ as a stated limit by the owner on 2026-12-15 ("(a) Als Grenze lassen").
 ### H-4250 · Two publishes of one snapshot by one principal at once can share builds
 
 Component: the stamp (R-MVN-028, Q-MVN-55). Subject: two jobs with one token publishing the same snapshot version with sbt 1 at the same
-time. Live once SBT-2 lands. A file joins its principal's open build while the build lacks its kind, so the files of both publishes can
+time. Live since SBT-2. A file joins its principal's open build while the build lacks its kind, so the files of both publishes can
 fall into one build and the next, each then holding files of both. Two deploys never store under one name (the choice is made again in the
 commit). What makes it real: a pipeline matrix that publishes one module's snapshot from several jobs with one token; one publishing job
 per snapshot version avoids it.
@@ -2253,3 +2267,12 @@ Component: authentication (R-MVN-018). Subject: sbt's resolves, of sbt 1 and 2, 
 sends a credential only after a `401`, for each file again, so a resolve costs twice the requests (254 `401` beside 254 `200` in one sbt 1
 build [V-run]). Quader cannot change it without forcing authentication, which Q-MVN-18 decided against. What makes it real: large sbt
 builds on a private repository, every resolve that misses Coursier's cache.
+
+### H-4255 · Two publishes of one snapshot by two principals at once spread over builds
+
+Component: the stamp (R-MVN-028, Q-MVN-55). Subject: two principals, two tokens or two people, publishing the same snapshot version with
+sbt 1 at the same time. Live since SBT-2. A file joins only the newest build, and only when its own principal opened it, so while both
+publish, a file after the other principal's opens a new build: each publish's files spread over several builds, the newest holds some
+kinds only, and a base-version read, which answers each kind from the newest build that holds it (R-MVN-008), can mix the two publishes'
+files. No file is lost and none is stored twice. What makes it real: two pipelines with tokens of their own that publish one module's
+snapshot at once; one publishing job per snapshot version avoids it.

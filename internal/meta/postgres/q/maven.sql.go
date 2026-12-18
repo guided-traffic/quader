@@ -94,8 +94,8 @@ type MavenFileRow struct {
 	RemovedAt   *time.Time
 }
 
-// The statements of the Maven data port (internal/formatdata/maven; formats/maven.md R-MVN-006, R-MVN-008): the row of a file a deploy
-// writes, the tombstone a path keeps, and the row of a snapshot build. Paths and coordinates are the format's, as written.
+// The statements of the Maven data port (internal/formatdata/maven; formats/maven.md R-MVN-006, R-MVN-008, R-MVN-028): the row of a file
+// a deploy writes, the tombstone a path keeps, and the row of a snapshot build. Paths and coordinates are the format's, as written.
 // The row of a path, live or the tombstone of a removed file.
 func (q *Queries) MavenFile(ctx context.Context, arg MavenFileParams) ([]MavenFileRow, error) {
 	rows, err := q.db.Query(ctx, mavenFile, arg.RepoID, arg.Path)
@@ -345,10 +345,71 @@ func (q *Queries) MavenMarkRestored(ctx context.Context, arg MavenMarkRestoredPa
 	return err
 }
 
+const mavenNewestBuild = `-- name: MavenNewestBuild :many
+SELECT number, built_at, uploader, stamped
+FROM maven_builds
+WHERE repo_id = $1::bigint AND group_id = $2::text AND artifact_id = $3::text
+  AND version = $4::text
+  AND (NOT $5::boolean OR (stamped AND uploader = $6::text))
+ORDER BY number DESC, built_at DESC
+LIMIT 1
+`
+
+type MavenNewestBuildParams struct {
+	RepoID      int64
+	GroupID     string
+	ArtifactID  string
+	Version     string
+	StampedOnly bool
+	Uploader    string
+}
+
+type MavenNewestBuildRow struct {
+	Number   int32
+	BuiltAt  time.Time
+	Uploader string
+	Stamped  bool
+}
+
+// The newest build of a snapshot version, the highest number, then the latest stamp, by the primary key backwards: the build a
+// base-version file joins (R-MVN-028, Q-MVN-55). With stamped_only, the newest of the builds the uploader opened by a base-version deploy:
+// the build a base-version checksum file is declared in (Q-MVN-56).
+func (q *Queries) MavenNewestBuild(ctx context.Context, arg MavenNewestBuildParams) ([]MavenNewestBuildRow, error) {
+	rows, err := q.db.Query(ctx, mavenNewestBuild,
+		arg.RepoID,
+		arg.GroupID,
+		arg.ArtifactID,
+		arg.Version,
+		arg.StampedOnly,
+		arg.Uploader,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MavenNewestBuildRow{}
+	for rows.Next() {
+		var i MavenNewestBuildRow
+		if err := rows.Scan(
+			&i.Number,
+			&i.BuiltAt,
+			&i.Uploader,
+			&i.Stamped,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const mavenPutBuild = `-- name: MavenPutBuild :exec
-INSERT INTO maven_builds (repo_id, group_id, artifact_id, version, number, built_at, uploader)
+INSERT INTO maven_builds (repo_id, group_id, artifact_id, version, number, built_at, uploader, stamped)
 VALUES ($1::bigint, $2::text, $3::text, $4::text,
-        $5::integer, $6, $7::text)
+        $5::integer, $6, $7::text, $8::boolean)
 ON CONFLICT DO NOTHING
 `
 
@@ -360,9 +421,10 @@ type MavenPutBuildParams struct {
 	Number     int32
 	BuiltAt    time.Time
 	Uploader   string
+	Stamped    bool
 }
 
-// Records a snapshot build at its first file; a recorded build stays as it is.
+// Records a snapshot build at its first file, stamped when a base-version deploy opened it (R-MVN-028); a recorded build stays as it is.
 func (q *Queries) MavenPutBuild(ctx context.Context, arg MavenPutBuildParams) error {
 	_, err := q.db.Exec(ctx, mavenPutBuild,
 		arg.RepoID,
@@ -372,6 +434,7 @@ func (q *Queries) MavenPutBuild(ctx context.Context, arg MavenPutBuildParams) er
 		arg.Number,
 		arg.BuiltAt,
 		arg.Uploader,
+		arg.Stamped,
 	)
 	return err
 }

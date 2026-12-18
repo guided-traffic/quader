@@ -37,6 +37,9 @@ type Build struct {
 	StoredAt time.Time
 	// Uploader is the principal that stored its first file, "" for none.
 	Uploader string
+	// Stamped says that a deploy of a base-version name opened the build with Quader's number and clock (R-MVN-028): only such a build
+	// takes the uploader's next base-version files. A build a client stamped, a copied one and a remote's are not.
+	Stamped bool
 }
 
 // Published is the event package.published of a deploy that stored a file (R-MVN-006): the file, the auto claim's outcome and the

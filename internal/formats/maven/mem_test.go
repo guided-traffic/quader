@@ -20,9 +20,10 @@ import (
 )
 
 // twin is the in-memory twin of the data port: the rows of maven_files by repository and path in the order of their deploys, the
-// builds, the published events, and the facts of each version by its id as PutVersionFacts wrote them (view_test.go). A file is stored
-// a second after the one before it, from t0, unless stamps names its time. host is the Host whose version rows GroupPluginFacts reads,
-// as the PostgreSQL port reads package_versions (bound by newHostOf); reads counts the calls that read the port.
+// builds with their uploader and mark (the newest read as maven_builds' primary key orders them), the published events, and the facts
+// of each version by its id as PutVersionFacts wrote them (view_test.go). A file is stored a second after the one before it, from t0,
+// unless stamps names its time. host is the Host whose version rows GroupPluginFacts reads, as the PostgreSQL port reads
+// package_versions (bound by newHostOf); reads counts the calls that read the port.
 type twin struct {
 	mu        sync.Mutex
 	files     map[fileKey]rows.File
@@ -84,6 +85,32 @@ func (t *twin) PutBuild(_ context.Context, _ formats.Tx, b rows.Build) error {
 	}
 	t.builds = append(t.builds, b)
 	return nil
+}
+
+func (t *twin) NewestBuild(_ context.Context, _ formats.Tx, repoID int64, groupID, artifactID, version string) (rows.Build, bool, error) {
+	return t.newestBuild(repoID, groupID, artifactID, version, func(rows.Build) bool { return true })
+}
+
+func (t *twin) NewestStampedBuild(_ context.Context, _ formats.Tx, repoID int64, groupID, artifactID, version, uploader string) (rows.Build, bool, error) {
+	return t.newestBuild(repoID, groupID, artifactID, version, func(b rows.Build) bool { return b.Stamped && b.Uploader == uploader })
+}
+
+// newestBuild is the build of the version with the highest number, then the latest stamp, among those keep takes, as the port orders them.
+func (t *twin) newestBuild(repoID int64, groupID, artifactID, version string, keep func(rows.Build) bool) (rows.Build, bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.reads++
+	var out rows.Build
+	found := false
+	for _, b := range t.builds {
+		if b.RepoID != repoID || b.GroupID != groupID || b.ArtifactID != artifactID || b.Version != version || !keep(b) {
+			continue
+		}
+		if !found || b.Number > out.Number || b.Number == out.Number && b.Time.After(out.Time) {
+			out, found = b, true
+		}
+	}
+	return out, found, nil
 }
 
 func (t *twin) StoredVersions(_ context.Context, repoID int64, groupID, artifactID string, limit int) ([]string, error) {

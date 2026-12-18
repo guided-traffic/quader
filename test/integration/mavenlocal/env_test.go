@@ -6,8 +6,9 @@
 // once (Q-MVN-6), a path outside the layout refused (Q-MVN-3), a file's checksum files through the platform's sidecars before and after
 // their file (R-MVN-012), the documents computed from the rows of two snapshot builds with their checksum files (R-MVN-008, R-MVN-010),
 // a removal through /files/ with its cascade and its tombstone (R-MVN-011, R-MVN-013), the rows and the page of a version's facts over
-// the store's SQL (R-MVN-021, R-MVN-023), and the sweep of superseded snapshot builds where a repository turns it on (R-MVN-009). The layout, the POM check, the documents'
-// bytes, the policy and the restore are the unit tests' and the kit's. Files of a few dozen to a few hundred bytes are built in the test.
+// the store's SQL (R-MVN-021, R-MVN-023), the sweep of superseded snapshot builds where a repository turns it on (R-MVN-009), and sbt 1's
+// base-version publishes stamped as builds by two principals and at once (R-MVN-028). The layout, the POM check, the documents' bytes,
+// the policy and the restore are the unit tests' and the kit's. Files of a few dozen bytes to about 1 KiB are built in the test.
 package mavenlocal
 
 import (
@@ -42,14 +43,14 @@ const (
 )
 
 // env is one installation with three private local Maven repositories, the second with the sweep on, the third a copy's target
-// (promoted), and three people: alice may read, deploy, delete and annotate, carol may only read, ops administers the installation and writes
-// the exposure rules of the endpoint customers (customersEndpoint).
+// (promoted), and four people: alice and bob may read, deploy, delete and annotate, carol may only read, ops administers the installation
+// and writes the exposure rules of the endpoint customers (customersEndpoint).
 type env struct {
 	t  *testing.T
 	st *testenv.Stack
 	r  *testenv.Replica
 
-	tokA, tokC, tokAdmin string
+	tokA, tokB, tokC, tokAdmin string
 	// db and store are a connection of the test's own and the data port over it, for the sweeper the test runs under its own clock.
 	db    *postgres.DB
 	store *mavendata.Store
@@ -72,14 +73,14 @@ func newEnv(t *testing.T) *env {
 	t.Helper()
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "mavenlocal"})
 	e := &env{t: t, st: st}
-	alice, carol, ops := st.User("alice"), st.User("carol"), st.User("ops")
+	alice, bob, carol, ops := st.User("alice"), st.User("bob"), st.User("carol"), st.User("ops")
 	st.Repository(repo, "local", "maven", "")
 	st.Repository(swept, "local", "maven", `{"maven":{"snapshotBuildSweep":true,"snapshotBuildRetentionDays":1}}`)
 	st.Repository(promoted, "local", "maven", "")
-	st.Policy("maven-writers", []string{"read", "deploy", "delete", "annotate"}, []string{repo, swept, promoted}, alice)
+	st.Policy("maven-writers", []string{"read", "deploy", "delete", "annotate"}, []string{repo, swept, promoted}, alice, bob)
 	st.Policy("maven-readers", []string{"read"}, []string{repo, swept, promoted}, carol)
 	st.Bind("admin", ops)
-	e.tokA, e.tokC = st.Token(alice, scope.Default()), st.Token(carol, scope.Default())
+	e.tokA, e.tokB, e.tokC = st.Token(alice, scope.Default()), st.Token(bob, scope.Default()), st.Token(carol, scope.Default())
 	e.tokAdmin = st.Token(ops, scope.Scope{Inherit: true, Admin: true})
 	e.r = st.Start(t, testenv.ReplicaOptions{Name: "web-1", Role: "all", Endpoints: customersEndpoint})
 	loaded, err := config.Load(config.Options{Environ: st.Environ(), Command: config.CommandAdmin})
@@ -101,6 +102,15 @@ func newEnv(t *testing.T) *env {
 // password ("" for none), and the request headers of kv, name and value in turn.
 func (e *env) send(method, path, token string, body []byte, kv ...string) testenv.Answer {
 	e.t.Helper()
+	a, err := e.try(method, path, token, body, kv...)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	return a
+}
+
+// try is send for a goroutine other than the test's: it answers the error instead of failing the test.
+func (e *env) try(method, path, token string, body []byte, kv ...string) (testenv.Answer, error) {
 	var rd io.Reader
 	if body != nil {
 		rd = bytes.NewReader(body)
@@ -108,7 +118,7 @@ func (e *env) send(method, path, token string, body []byte, kv ...string) testen
 	origin := e.st.Origin(e.r.Addr("default"))
 	req, err := http.NewRequestWithContext(context.Background(), method, origin+path, rd)
 	if err != nil {
-		e.t.Fatal(err)
+		return testenv.Answer{}, err
 	}
 	req.Host = testenv.DefaultHost
 	if token != "" {
@@ -123,11 +133,11 @@ func (e *env) send(method, path, token string, body []byte, kv ...string) testen
 	}
 	res, err := c.Do(req)
 	if err != nil {
-		e.t.Fatal(err)
+		return testenv.Answer{}, err
 	}
 	defer res.Body.Close()
-	b, _ := io.ReadAll(res.Body)
-	return testenv.Answer{Status: res.StatusCode, Header: res.Header, Body: b}
+	b, err := io.ReadAll(res.Body)
+	return testenv.Answer{Status: res.StatusCode, Header: res.Header, Body: b}, err
 }
 
 // put deploys body at a path of the layout, as Maven's HTTP transport does.

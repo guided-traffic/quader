@@ -7,7 +7,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 400 Bad Request
 
 <details>
-<summary>137 codes</summary>
+<summary>136 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -122,7 +122,6 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `role_not_allowed` | **Role not allowed.** System roles are bound to users, groups and service accounts only; never to anonymous, authenticated or CI identity mappings. |
 | `schedule_too_frequent` | **Schedule too frequent.** Two consecutive runs of the schedule lie closer than cleanup.min\_schedule\_interval; choose a schedule that runs less often. |
 | `secret_value_required` | **Secret value required.** A project Owner gives an upstream secret as a value: a secret reference is the installation's, and a stored credential does not follow a change of url, of an extra host that receives credentials or of forwardAuthOnRedirect. |
-| `snapshot_not_timestamped` | **Snapshot not timestamped.** A snapshot's file is deployed under its build's stamp, as Maven and Gradle deploy it; the name with -SNAPSHOT is only read, never deployed. |
 | `template_invalid` | **Template invalid.** The template has a syntax error, an unknown filter or source, or a bad argument. |
 | `template_unanchored` | **Template unanchored.** A template in repositories needs literal text next to every substitution, so a claim value alone cannot select a repository. |
 | `ttl_exceeds_maximum` | **Lifetime exceeds the maximum.** The requested lifetime is above the maximum for the token type; Quader does not clamp it. |
@@ -265,7 +264,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 409 Conflict
 
 <details>
-<summary>128 codes</summary>
+<summary>129 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -383,6 +382,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `signing_key_known` | **Signing key known.** The fingerprint is known to a repository in some state; a key is never imported twice. |
 | `signing_key_state` | **Signing key state.** The operation does not apply to the repository's keys in their state: a next key exists already, there is no next key to promote, or the key is not next or withheld. |
 | `signing_no_pending_key` | **No signing key pending.** No signing key is pending: create a signing key first, then upload the certificate the CA issued for its request. |
+| `snapshot_checksum_without_file` | **Snapshot checksum without its file.** A checksum file was sent by a snapshot's -SNAPSHOT name, and the newest build your earlier files of that name opened holds no file it can belong to. Quader stamps a file sent by that name as a build's and checks its checksum files against it: send the file first, then its checksum files. |
 | `support_bundle_collecting` | **Support bundle still collecting.** The support bundle still waits for parts of its replicas; read it again and download it once its state is ready, partial or failed. |
 | `sync_cancelled` | **Sync run cancelled.** An operator cancelled the job of the sync run. It is not counted as a failure of the source; the records written before the cancel stay, and the next run of the ecosystem finishes their alias groups. |
 | `sync_running` | **Sync running.** The sync's previous run still has downloads that wait or run; the answer names it. Run it again once that run has ended. |

@@ -10,13 +10,14 @@ import (
 )
 
 // OnCommit runs in the transaction that wrote a file of the layout (R-MVN-006). It takes the package's row lock, so that the checks after
-// it run alone among the commits of the package: the file's bytes once (Q-MVN-6, another deploy may have stored the path meanwhile). It
-// writes the version with its first file (claiming the package for its first version), makes a POM the version's lead with its facts
-// when it is the newest build's (R-MVN-007, R-MVN-008) and writes the rows of the runtime and the dependencies its facts declare
-// (R-MVN-023), raises the package's revision, sets the file's properties (R-MVN-003) and records
-// the file's row, its build's and package.published. A remote's fill is recorded by commitFill (R-MVN-014). Anything else is refused: a
-// file enters a Maven repository through its deploy, the one through /files/ included, or a remote's fill, and a file that reached it any
-// other way would be one no row names.
+// it run alone among the commits of the package: the build of a base-version file chosen again (R-MVN-028, checkStamp), and the file's
+// bytes once (Q-MVN-6, another deploy may have stored the path meanwhile). It writes the version with its first file (claiming the
+// package for its first version), makes a POM the version's lead with its facts when it is the newest build's (R-MVN-007, R-MVN-008) and
+// writes the rows of the runtime and the dependencies its facts declare (R-MVN-023), raises the package's revision, sets the file's
+// properties (R-MVN-003) and records the file's row, its build's (marked stamped when a base-version deploy opened it) and
+// package.published. A remote's fill is recorded by commitFill (R-MVN-014). Anything else is refused: a file enters a Maven repository
+// through its deploy, the one through /files/ included, or a remote's fill, and a file that reached it any other way would be one no row
+// names.
 func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
 	if c.Origin == formats.OriginFill && c.Repo.Class == formats.Remote {
 		return f.commitFill(ctx, tx, c)
@@ -39,6 +40,12 @@ func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEv
 	pkg, _, err := c.Packages.EnsureLocked(ctx, c.Repo, file.Package(), file.Package())
 	if err != nil {
 		return err
+	}
+	if up.stamped {
+		// Under the lock the build of a base-version file is chosen again: a deploy meanwhile may have changed it (R-MVN-028).
+		if err := checkStamp(ctx, tx, st, c.Repo.ID, up); err != nil {
+			return err
+		}
 	}
 	sum := sum32(c.Digests.SHA256)
 	if row, found, err := st.File(ctx, tx, c.Repo.ID, p); err != nil {
@@ -70,7 +77,7 @@ func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEv
 	if !file.Build.IsZero() {
 		b := rows.Build{
 			RepoID: c.Repo.ID, GroupID: file.GroupID, ArtifactID: file.ArtifactID, Version: file.Version,
-			Number: file.Build.Number, Time: file.Build.Time, Uploader: c.Actor,
+			Number: file.Build.Number, Time: file.Build.Time, Uploader: c.Actor, Stamped: up.stamped,
 		}
 		if err := st.PutBuild(ctx, tx, b); err != nil {
 			return err

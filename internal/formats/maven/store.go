@@ -19,6 +19,12 @@ type Store interface {
 	PutFile(ctx context.Context, tx formats.Tx, f rows.File) error
 	// PutBuild records a snapshot build in tx at its first file; a build that is recorded stays as it is.
 	PutBuild(ctx context.Context, tx formats.Tx, b rows.Build) error
+	// NewestBuild reads the newest build of a snapshot version (the highest number, then the latest stamp), with its uploader and its mark:
+	// the build a base-version file may join (R-MVN-028, Q-MVN-55). found is false for a version without builds. StoredAt is not set.
+	NewestBuild(ctx context.Context, tx formats.Tx, repoID int64, groupID, artifactID, version string) (b rows.Build, found bool, err error)
+	// NewestStampedBuild reads the newest of the builds of a snapshot version that uploader opened by a base-version deploy: the build a
+	// base-version checksum file is declared in (Q-MVN-56). found is false for none. StoredAt is not set.
+	NewestStampedBuild(ctx context.Context, tx formats.Tx, repoID int64, groupID, artifactID, version, uploader string) (b rows.Build, found bool, err error)
 	// StoredVersions lists at most limit versions of a package that hold a live file, the newest deploy first.
 	StoredVersions(ctx context.Context, repoID int64, groupID, artifactID string, limit int) ([]string, error)
 	// RecordPublished records package.published of a deploy in tx.

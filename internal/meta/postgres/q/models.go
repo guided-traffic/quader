@@ -1610,6 +1610,7 @@ type MavenBuild struct {
 	BuiltAt    time.Time
 	StoredAt   pgtype.Timestamptz
 	Uploader   string
+	Stamped    bool
 }
 
 type MavenFile struct {

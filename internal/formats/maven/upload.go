@@ -28,13 +28,17 @@ type upload struct {
 	repoKey       string
 	shadowing     shadowing
 	shadowSkipped bool
+	// stamped says that Quader chose file's build for a deploy of its base-version name (R-MVN-028): OnCommit chooses it again under the
+	// package's lock and marks a build it opens. principal is the deploy's caller, whose builds such a file joins.
+	stamped   bool
+	principal string
 }
 
 // handlePut is PUT <repo><path> (R-MVN-006): a file of the layout, a checksum file beside one, or a client's maven-metadata.xml and its
 // checksum files, which are taken and discarded. 201 for what it stored or took, 200 for the same bytes at a path again, 202 for a
 // checksum file that waits for its file (Q-MVN-29).
 func (f *Format) handlePut(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
-	status, err := f.deploy(ctx, rq, rq.Params.Get(paramPath), formats.Digests{})
+	status, _, err := f.deploy(ctx, rq, rq.Params.Get(paramPath), formats.Digests{})
 	if err != nil {
 		return err
 	}
@@ -43,48 +47,54 @@ func (f *Format) handlePut(ctx context.Context, rq *formats.Request, w http.Resp
 	return nil
 }
 
-// deploy takes what a PUT of p sends (R-MVN-006) and answers its status: a document and its checksum files are discarded (Q-MVN-9), a
-// file's checksum file is declared (R-MVN-012), a file is stored once (Q-MVN-6). A path outside the layout is 400 invalid_path (Q-MVN-3);
-// a version the repository's maven.versionPolicy does not take 400 version_policy (R-MVN-005); a base-version name 400
-// snapshot_not_timestamped (Q-MVN-7).
-func (f *Format) deploy(ctx context.Context, rq *formats.Request, p string, declared formats.Digests) (int, error) {
+// deploy takes what a PUT of p sends (R-MVN-006) and answers its status and the path of what it stored or declared: a document and its
+// checksum files are discarded (Q-MVN-9), a file's checksum file is declared (R-MVN-012), a file is stored once (Q-MVN-6), and a file or
+// a checksum file by a snapshot's base-version name is stamped as a build's (R-MVN-028). A path outside the layout is 400 invalid_path
+// (Q-MVN-3); a version the repository's maven.versionPolicy does not take 400 version_policy (R-MVN-005).
+func (f *Format) deploy(ctx context.Context, rq *formats.Request, p string, declared formats.Digests) (int, layout.Path, error) {
 	lp, err := layout.Parse(p)
 	if err != nil {
-		return 0, refusal(err)
+		return 0, lp, refusal(err)
 	}
 	if lp.Kind == layout.KindDocument {
-		return f.discard(ctx, rq, p, lp.Document)
+		status, err := f.discard(ctx, rq, p, lp.Document)
+		return status, lp, err
 	}
 	if v := lp.File.Version; !settingsOf(rq.Repo.Config).takes(v) {
 		kind := "a release"
 		if version.IsSnapshot(v) {
 			kind = "a snapshot"
 		}
-		return 0, errs.E(errs.Invalid, errs.CodeVersionPolicy, "The repository does not take "+kind+": "+lp.File.Package()+" "+v+".")
+		return 0, lp, errs.E(errs.Invalid, errs.CodeVersionPolicy, "The repository does not take "+kind+": "+lp.File.Package()+" "+v+".")
 	}
 	if lp.Kind == layout.KindSnapshotName {
-		return 0, errs.E(errs.Invalid, errs.CodeSnapshotNotTimestamped,
-			"A snapshot's file is deployed under its build's stamp, as "+lp.File.ArtifactID+"-<base>-<yyyyMMdd.HHmmss>-<n>; "+p+" is only read.")
+		return f.deployStamped(ctx, rq, lp, declared)
 	}
 	if lp.Checksum != "" {
-		pending, err := rq.Host.Ingest().DeclareChecksum(ctx, rq, formats.Path{Path: p}, rq.Body)
-		switch {
-		case err != nil:
-			return 0, err
-		case pending:
-			// Before its file the checksum waits for it, as through /files/ (R-STOR-010); Maven sends the file first.
-			return http.StatusAccepted, nil
-		}
-		return http.StatusCreated, nil
+		status, err := declareChecksum(ctx, rq, p)
+		return status, lp, err
 	}
 	created, err := f.store(ctx, rq, lp, declared)
-	if err != nil {
+	switch {
+	case err != nil:
+		return 0, lp, err
+	case created:
+		return http.StatusCreated, lp, nil
+	}
+	return http.StatusOK, lp, nil
+}
+
+// declareChecksum hands the checksum file at p to the format host (R-MVN-012, Q-MVN-29): 201 after its file, 202 while it waits for it.
+func declareChecksum(ctx context.Context, rq *formats.Request, p string) (int, error) {
+	pending, err := rq.Host.Ingest().DeclareChecksum(ctx, rq, formats.Path{Path: p}, rq.Body)
+	switch {
+	case err != nil:
 		return 0, err
+	case pending:
+		// Before its file the checksum waits for it, as through /files/ (R-STOR-010); Maven sends the file first.
+		return http.StatusAccepted, nil
 	}
-	if created {
-		return http.StatusCreated, nil
-	}
-	return http.StatusOK, nil
+	return http.StatusCreated, nil
 }
 
 // discard takes a client's maven-metadata.xml or its checksum file and stores nothing: Quader computes the document from its rows
@@ -105,33 +115,56 @@ func (f *Format) discard(ctx context.Context, rq *formats.Request, p string, d l
 }
 
 // store checks and stores a file of the layout (R-MVN-006): deploy on its path and the ownership of its package before the body is
-// read; then a POM's coordinates (R-MVN-007), the bytes the path held once (Q-MVN-6), the shadowing check of the package's first
-// version, and the commit. What makes the commit safe runs again in OnCommit. created is false for the same bytes at the path again.
+// read (admit), then the commit.
 func (f *Format) store(ctx context.Context, rq *formats.Request, lp layout.Path, declared formats.Digests) (created bool, err error) {
+	in, err := f.admit(ctx, rq, lp, declared)
+	if err != nil {
+		return false, err
+	}
+	return f.commit(ctx, rq, in, &upload{file: lp, repoKey: rq.Repo.Name.String()})
+}
+
+// admitted is a deploy's file past the checks its path's build does not change: the data port, how many live versions the package
+// had, and the spooled body.
+type admitted struct {
+	st   Store
+	live int
+	sp   formats.Spooled
+}
+
+// admit decides deploy on lp's path and the ownership of its package, then spools the body (R-MVN-006, R-STOR-004).
+func (f *Format) admit(ctx context.Context, rq *formats.Request, lp layout.Path, declared formats.Digests) (admitted, error) {
 	st, err := hostPort(rq.Host)
 	if err != nil {
-		return false, err
+		return admitted{}, err
 	}
-	file, p := lp.File, lp.String()
-	target := formats.Target{Package: file.Package(), Version: file.Version, Path: p, Actions: []formats.Action{formats.ActionDeploy}}
+	file := lp.File
+	target := formats.Target{Package: file.Package(), Version: file.Version, Path: lp.String(), Actions: []formats.Action{formats.ActionDeploy}}
 	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
-		return false, err
+		return admitted{}, err
 	}
-	repo := rq.RepoRef()
-	live, _, err := rq.Host.Packages().Versions(ctx, repo, file.Package())
+	live, _, err := rq.Host.Packages().Versions(ctx, rq.RepoRef(), file.Package())
 	if err != nil {
-		return false, err
+		return admitted{}, err
 	}
 	if err := rq.Host.CheckOwnership(ctx, rq, target, formats.OwnershipWrite{Publish: true, FirstVersion: len(live) == 0}); err != nil {
-		return false, err
+		return admitted{}, err
 	}
 	sp, err := rq.Host.Ingest().Spool(ctx, rq, rq.Body, formats.IngestOptions{Expect: declared, MediaType: mediaOf(lp), Length: rq.ContentLength})
 	if err != nil {
-		return false, refusal(err)
+		return admitted{}, refusal(err)
 	}
-	up := &upload{file: lp, repoKey: rq.Repo.Name.String()}
+	return admitted{st: st, live: len(live), sp: sp}, nil
+}
+
+// commit stores the admitted body at up.file: a POM's coordinates (R-MVN-007), the bytes the path held once (Q-MVN-6), the shadowing
+// check of the package's first version, and the commit. What makes the commit safe runs again in OnCommit. created is false for the same
+// bytes at the path again. For a stamped file (up.stamped) other bytes at its path mean a concurrent deploy took it: errRestamp.
+func (f *Format) commit(ctx context.Context, rq *formats.Request, in admitted, up *upload) (created bool, err error) {
+	lp := up.file
+	file, p := lp.File, lp.String()
 	if isPOM(lp) {
-		rc, err := sp.Open()
+		rc, err := in.sp.Open()
 		if err != nil {
 			return false, err
 		}
@@ -142,29 +175,38 @@ func (f *Format) store(ctx context.Context, rq *formats.Request, lp layout.Path,
 		}
 	}
 	if isMainJAR(lp) {
-		up.jar = readJAR(ctx, sp, file.Build.Number, f.limits())
+		up.jar = readJAR(ctx, in.sp, file.Build.Number, f.limits())
 	}
-	sum := sp.Digests().SHA256
-	if same, err := held(ctx, rq, st, p, sum); err != nil || same {
-		return false, err
+	sum := in.sp.Digests().SHA256
+	if same, err := held(ctx, rq, in.st, p, sum); err != nil || same {
+		return false, taken(up, err)
 	}
-	if up.shadowing, up.shadowSkipped, err = shadowCheck(ctx, rq, file.Package(), len(live)); err != nil {
+	if up.shadowing, up.shadowSkipped, err = shadowCheck(ctx, rq, file.Package(), in.live); err != nil {
 		return false, err
 	}
 	c := formats.Commit{
 		Path: formats.Path{Path: p}, MediaType: mediaOf(lp), Payload: up,
 		Inspection: &formats.Inspection{Package: file.Package(), Version: file.Version, Properties: properties(file)},
 	}
-	done, err := rq.Host.Ingest().Commit(ctx, rq, sp, c)
+	done, err := rq.Host.Ingest().Commit(ctx, rq, in.sp, c)
 	if err != nil {
 		// Bytes another deploy stored at the path meanwhile are the rule of Q-MVN-6, not the 403 the item store gives a path that holds
 		// other content; the same bytes are a repeat.
-		if same, herr := held(ctx, rq, st, p, sum); herr != nil || same {
-			return false, herr
+		if same, herr := held(ctx, rq, in.st, p, sum); herr != nil || same {
+			return false, taken(up, herr)
 		}
 		return false, err
 	}
 	return !done.Identical, nil
+}
+
+// taken is err for a stamped file whose path holds or held other bytes: its build was chosen while the path was free, so a concurrent
+// deploy took it, and the file's build is chosen again (R-MVN-028). Every other error stands.
+func taken(up *upload, err error) error {
+	if e, ok := errs.As(err); ok && up.stamped && e.Code == errs.CodeMavenFileExists {
+		return restamp(up.file.String())
+	}
+	return err
 }
 
 // held applies Q-MVN-6 to the bytes of a deploy before they are stored: a path the repository holds the same bytes at answers that
@@ -224,17 +266,19 @@ var _ formats.RawDeployer = (*Format)(nil)
 
 // RawDeploy implements [formats.RawDeployer]: PUT /files/<project>/<maven repository>/<path> is the format's deploy, with every check of
 // R-MVN-006 (Q-MVN-52). A file of the layout is stored; a checksum file is declared for its file (R-MVN-012) and answered as /files/
-// answers one; a maven-metadata.xml and its checksum files are taken and discarded (Q-MVN-9).
+// answers one; a maven-metadata.xml and its checksum files are taken and discarded (Q-MVN-9); a base-version name is stamped and answered
+// with its build's path (R-MVN-028).
 func (f *Format) RawDeploy(ctx context.Context, rq *formats.Request, declared formats.Digests) (formats.Deployed, error) {
 	p := rq.Path.Path
 	if rq.Path.Folder {
 		return formats.Deployed{}, errs.E(errs.Invalid, errs.CodeInvalidPath, "A Maven repository takes files of the Maven 2 layout, not folders.")
 	}
-	status, err := f.deploy(ctx, rq, p, declared)
+	status, lp, err := f.deploy(ctx, rq, p, declared)
 	if err != nil {
 		return formats.Deployed{}, err
 	}
-	lp, _ := layout.Parse(p) // deploy parsed it
+	// The path of what was stored or declared: a base-version name's is its build's (R-MVN-028).
+	p = lp.String()
 	switch {
 	case lp.Kind == layout.KindDocument:
 		return formats.Deployed{Path: p, Discarded: true}, nil

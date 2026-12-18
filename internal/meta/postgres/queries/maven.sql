@@ -1,5 +1,5 @@
--- The statements of the Maven data port (internal/formatdata/maven; formats/maven.md R-MVN-006, R-MVN-008): the row of a file a deploy
--- writes, the tombstone a path keeps, and the row of a snapshot build. Paths and coordinates are the format's, as written.
+-- The statements of the Maven data port (internal/formatdata/maven; formats/maven.md R-MVN-006, R-MVN-008, R-MVN-028): the row of a file
+-- a deploy writes, the tombstone a path keeps, and the row of a snapshot build. Paths and coordinates are the format's, as written.
 
 -- name: MavenFile :many
 -- The row of a path, live or the tombstone of a removed file.
@@ -17,11 +17,23 @@ VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(path)::text, sqlc.arg(group_id)::tex
 ON CONFLICT (repo_id, path) DO UPDATE SET stored_at = now(), removed_at = NULL, sha256 = EXCLUDED.sha256;
 
 -- name: MavenPutBuild :exec
--- Records a snapshot build at its first file; a recorded build stays as it is.
-INSERT INTO maven_builds (repo_id, group_id, artifact_id, version, number, built_at, uploader)
+-- Records a snapshot build at its first file, stamped when a base-version deploy opened it (R-MVN-028); a recorded build stays as it is.
+INSERT INTO maven_builds (repo_id, group_id, artifact_id, version, number, built_at, uploader, stamped)
 VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(group_id)::text, sqlc.arg(artifact_id)::text, sqlc.arg(version)::text,
-        sqlc.arg(number)::integer, sqlc.arg(built_at), sqlc.arg(uploader)::text)
+        sqlc.arg(number)::integer, sqlc.arg(built_at), sqlc.arg(uploader)::text, sqlc.arg(stamped)::boolean)
 ON CONFLICT DO NOTHING;
+
+-- name: MavenNewestBuild :many
+-- The newest build of a snapshot version, the highest number, then the latest stamp, by the primary key backwards: the build a
+-- base-version file joins (R-MVN-028, Q-MVN-55). With stamped_only, the newest of the builds the uploader opened by a base-version deploy:
+-- the build a base-version checksum file is declared in (Q-MVN-56).
+SELECT number, built_at, uploader, stamped
+FROM maven_builds
+WHERE repo_id = sqlc.arg(repo_id)::bigint AND group_id = sqlc.arg(group_id)::text AND artifact_id = sqlc.arg(artifact_id)::text
+  AND version = sqlc.arg(version)::text
+  AND (NOT sqlc.arg(stamped_only)::boolean OR (stamped AND uploader = sqlc.arg(uploader)::text))
+ORDER BY number DESC, built_at DESC
+LIMIT 1;
 
 -- name: MavenStoredVersions :many
 -- The versions of a package that hold a live file, the newest deploy first.
