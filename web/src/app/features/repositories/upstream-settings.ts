@@ -1,6 +1,21 @@
 import { ValueList, aroundValue } from '../../shared/value-list';
-import { Component, DestroyRef, LOCALE_ID, computed, inject, input, model, resource, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  Injector,
+  LOCALE_ID,
+  afterNextRender,
+  computed,
+  inject,
+  input,
+  model,
+  output,
+  resource,
+  signal,
+} from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
+import { formatTime } from '../../shared/time-format';
+import { CopyButton } from '../../shared/copy-button';
 import { RouterLink } from '@angular/router';
 import { upstreamName } from '../../core/upstream-project';
 import { presetTermsText, upstreamTokenWords } from './upstream/upstream-words';
@@ -12,8 +27,9 @@ import {
   RepositoriesApi,
   UpstreamPreset,
 } from '../../api/repositories-api';
-import { ConnectionTestRun, NO_RUN, finishedRun } from '../../api/connection-test';
+import { ConnectionTestOffer, ConnectionTestRun, NO_RUN, finishedRun } from '../../api/connection-test';
 import { ConnectionTest } from '../../shared/ui/connection-test';
+import { factLabel } from '../../shared/ui/connection-test-words';
 import { ErrorNotice } from '../../shared/error-notice';
 import { heldWhileFocused } from '../../shared/held-while-focused';
 import { Disclosure } from '../../shared/ui/disclosure';
@@ -43,6 +59,12 @@ import { certificateChoices, upstreamHost } from './certificate-choice';
 import { OutboundProxiesApi } from '../../api/outbound-proxies-api';
 import { valueOf } from '../../shared/paged-resource';
 import { SourceAccess, SourceHostChoice, SourceHosts, withSourceHosts } from './upstream/source-access';
+
+/**
+ * The setting a failed stage asks for, by its reason (R-UI-288): an RPM upstream that signs its metadata while the form holds no
+ * upstream keys (formats/rpm.md Q-RPM-94).
+ */
+const SETTING_OF_REASON: Readonly<Record<string, string>> = { rpm_upstream_keys_missing: '/rpm/upstreamKeys' };
 
 /** The id of the section; a server error at a pointer of the upstream settings that has no control lands here. */
 export const UPSTREAM_SECTION_ID = 'f-remote-upstream';
@@ -158,7 +180,7 @@ export function upstreamAuthLabel(mode: string): string {
  */
 @Component({
   selector: 'quader-upstream-settings',
-  imports: [Busy, ConnectionTest, Disclosure, ErrorNotice, NgTemplateOutlet, ProviderTermsNote, RouterLink, SourceAccess, SourceHosts, ValueList],
+  imports: [Busy, ConnectionTest, CopyButton, Disclosure, ErrorNotice, NgTemplateOutlet, ProviderTermsNote, RouterLink, SourceAccess, SourceHosts, ValueList],
   template: `
     <section class="upstream" [id]="sectionId" tabindex="-1" aria-labelledby="upstream-heading">
       <h2 id="upstream-heading" i18n="@@upstream.heading">Upstream</h2>
@@ -398,6 +420,45 @@ export function upstreamAuthLabel(mode: string): string {
           }
           @if (tryFile() && testRun().result?.passed === false) {
             <ng-container [ngTemplateOutlet]="fileTry" />
+          }
+          <!-- The setting the failed stage asks for (Q-UI-2378): the key the upstream publishes, offered with what to compare
+               (Q-RPM-95), and the way to the field in the advanced settings. Only where the place shows the format's fields. -->
+          @if (askedSetting(); as asked) {
+            <div class="asked-setting" data-testid="upstream-asked-setting">
+              @if (asked.offer; as offer) {
+                <p i18n="@@upstream.test.key-offer-hint">The upstream publishes the key that signs it. Compare the fingerprint with the one the upstream's vendor publishes before you use the key.</p>
+                <!-- The key's facts are its details: it is named by its user ID, the fingerprint stands here to compare, with a copy action (R-UI-283). -->
+                <dl class="offer-facts" data-testid="upstream-key-offer" data-detail>
+                  @for (f of offerFacts(offer); track f.name) {
+                    <dt>{{ f.label }}</dt>
+                    @if (f.name === 'fingerprint') {
+                      <dd class="fingerprint">
+                        <code translate="no">{{ f.value }}</code>
+                        <quader-copy-button class="on-line" [value]="f.value" i18n-label="@@upstream.test.copy-fingerprint" label="Copy the fingerprint" [quiet]="true" />
+                      </dd>
+                    } @else {
+                      <dd translate="no">{{ f.value }}</dd>
+                    }
+                  }
+                </dl>
+              } @else {
+                <p i18n="@@upstream.test.keys-field-hint">Paste the upstream's keys in the advanced settings, so that Quader checks what it signs.</p>
+              }
+              <div class="asked-actions">
+                @if (asked.offer; as offer) {
+                  <button class="btn btn-default" type="button" data-testid="upstream-use-offer" (click)="useOffer(offer)" i18n="@@upstream.test.use-key">Use this key</button>
+                }
+                <button
+                  class="btn"
+                  [class.btn-default]="asked.offer === null"
+                  [class.btn-tertiary]="asked.offer !== null"
+                  type="button"
+                  data-testid="upstream-open-setting"
+                  (click)="openSetting(asked.setting)"
+                  i18n="@@upstream.test.enter-keys"
+                >Enter the keys yourself</button>
+              </div>
+            </div>
           }
         </quader-connection-test>
         @if (tryFile() && testRun().result?.passed === true) {
@@ -973,6 +1034,42 @@ export function upstreamAuthLabel(mode: string): string {
     .try-file .field-action-row > .btn {
       margin-block-end: 0;
     }
+    .asked-setting {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: var(--quader-space-2);
+      margin-block-end: var(--quader-space-2);
+    }
+    .asked-setting p {
+      margin: 0;
+    }
+    .offer-facts {
+      display: grid;
+      grid-template-columns: max-content minmax(0, 1fr);
+      column-gap: var(--quader-space-4);
+      margin: 0;
+    }
+    .offer-facts dd {
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+    /* A fingerprint that wraps keeps its copy button on its first line (R-UI-175, .on-line), as hash-details.ts does. */
+    .offer-facts .fingerprint {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--quader-space-2);
+      min-inline-size: 0;
+    }
+    .offer-facts .fingerprint code {
+      min-inline-size: 0;
+      overflow-wrap: anywhere;
+    }
+    .asked-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--quader-space-2);
+    }
     .allow .btn {
       max-inline-size: 100%;
       white-space: normal;
@@ -991,6 +1088,7 @@ export class UpstreamSettings {
   private readonly certificatesApi = inject(ClientCertificatesApi);
   private readonly locale = inject(LOCALE_ID);
   private readonly session = inject(SessionStore);
+  private readonly injector = inject(Injector);
 
   /** The form of the repository; the section edits `upstream`. */
   readonly form = model.required<RepositoryForm>();
@@ -1017,6 +1115,13 @@ export class UpstreamSettings {
    * the group **Registries of this installation** after the well-known ones (Q-UI-907). The settings page passes none.
    */
   readonly own = input<readonly RegistryPresetChoice[]>([]);
+  /**
+   * The place shows the format's settings (the creation form's advanced settings, the settings page's format section): a failed stage
+   * that asks for one of them leads to its field (Q-UI-2378).
+   */
+  readonly formatFields = input(false);
+  /** A field of the format's settings is to be shown: the place opens the closed region that holds the control of this id. */
+  readonly reveal = output<string>();
   /** The router commands and the query of the form of a new virtual repository of the same format. */
   readonly virtualLink = input<readonly string[]>([]);
   readonly virtualQuery = input<Readonly<Record<string, string>>>({});
@@ -1098,6 +1203,45 @@ export class UpstreamSettings {
     const s = this.failedStage();
     return s?.reason === 'token_service_not_allowed' ? (s.facts.find((f) => f.name === 'tokenService')?.value ?? null) : null;
   });
+
+  /**
+   * The setting the failed stage asks for and the value it offers for it, where the place shows the format's fields (Q-UI-2378): an
+   * RPM upstream that signs while the form holds no keys, with the key of its repomd.xml.key (formats/rpm.md Q-RPM-94, Q-RPM-95).
+   */
+  protected readonly askedSetting = computed(() => {
+    const s = this.failedStage();
+    const setting = s?.reason ? SETTING_OF_REASON[s.reason] : undefined;
+    if (!this.formatFields() || !s || setting === undefined) return null;
+    return { setting, offer: s.offer?.setting === setting ? s.offer : null };
+  });
+
+  /** An offer's facts with their words; the creation date (a day, YYYY-MM-DD, which Angular reads as that local day) in the reader's form. */
+  protected offerFacts(offer: ConnectionTestOffer): readonly { name: string; label: string; value: string }[] {
+    return offer.facts.map((f) => ({
+      name: f.name,
+      label: factLabel(f.name),
+      value: f.name === 'created' ? formatTime(f.value, { part: 'date', zone: 'UTC' }) : f.value,
+    }));
+  }
+
+  /**
+   * Puts the offered value in its field and tests again (Q-RPM-95): the person's click is the only way it gets there. The place opens
+   * the region of the field, so the value is seen where it is kept; the focus stays with the test, whose stage now says which key
+   * verified.
+   */
+  protected async useOffer(offer: ConnectionTestOffer): Promise<void> {
+    const member = offer.setting.split('/').slice(2).join('/');
+    this.form.update((f) => ({ ...f, formatMember: { ...f.formatMember, [member]: offer.value } }));
+    this.reveal.emit(controlIdOf(offer.setting));
+    await this.test();
+  }
+
+  /** Opens the region of the setting's field and moves the focus there (Q-UI-2378). */
+  protected openSetting(setting: string): void {
+    const id = controlIdOf(setting);
+    this.reveal.emit(id);
+    afterNextRender(() => document.getElementById(id)?.focus(), { injector: this.injector });
+  }
 
   /** A preset is pressed while the URL the repository would use is its URL, compared as the server stores URLs (Q-UI-345). */
   protected pressed(p: Pick<UpstreamPreset, 'url'>): boolean {

@@ -312,6 +312,9 @@ type probeCheck struct {
 	verify             func(catalog.ProbeAnswer, json.RawMessage) catalog.ProbeVerdict
 	verifyBytes        int64
 	signatureSuffix    string // the detached signature beside the probe's file the stage Signature also asks (Q-ARCH-1339)
+	keySuffix          string // the key file beside it the stage asks where wantsKey says so (Q-REPO-678)
+	wantsKey           func(catalog.ProbeAnswer, json.RawMessage) bool
+	member             string // the format's member of the repository document, the only one an offer may name
 	settings           json.RawMessage
 
 	// The probe's answer, read by the stages after HTTP.
@@ -341,6 +344,7 @@ func (c *Clients) probe(ctx context.Context, cl *Client, q probeOf, progress out
 		// A preset's URL asks the preset's probe path where the format's is not on that registry (Q-MVN-33).
 		pc.probePath, pc.challengeReachable, registryRoot, pc.hint = e.ProbePathFor(s.URL), e.ProbeChallengeReachable, e.RegistryRoot, e.Hint
 		pc.verify, pc.verifyBytes, pc.signatureSuffix = e.Verify, e.VerifyBodyBytes, e.VerifySignatureSuffix
+		pc.keySuffix, pc.wantsKey, pc.member = e.VerifyKeySuffix, e.VerifyWantsKey, "/"+q.format+"/"
 	}
 	pc.target = probeURL(cl.origin, pc.probePath, registryRoot)
 	if file != "" {
@@ -575,15 +579,29 @@ func (p *probeCheck) signature(ctx context.Context, s *outbound.Step) error {
 	}
 	a := catalog.ProbeAnswer{Address: p.asked, Status: p.status, ContentType: p.header.Get("Content-Type"), Body: p.whole}
 	if p.signatureSuffix != "" {
-		sig, err := p.detached(ctx, s)
+		sig, err := p.beside(ctx, s, p.signatureSuffix, "the signature")
 		if err != nil {
 			return err
 		}
 		a.Signature = sig
 	}
+	if p.keySuffix != "" && a.Signature != nil && p.wantsKey(a, p.settings) {
+		key, err := p.beside(ctx, s, p.keySuffix, "the key file")
+		if err != nil {
+			return err
+		}
+		a.Key = key
+	}
 	v := p.verify(a, p.settings)
 	for _, f := range v.Facts {
 		s.Fact(f.Name, f.Value)
+	}
+	if o := v.Offer; o != nil && strings.HasPrefix(o.Setting, p.member) {
+		offer := outbound.Offer{Setting: o.Setting, Value: o.Value}
+		for _, f := range o.Facts {
+			offer.Facts = append(offer.Facts, outbound.Fact{Name: f.Name, Value: f.Value})
+		}
+		s.Offer(offer)
 	}
 	if v.Code != "" {
 		return outbound.Failed(v.Code, v.Message)
@@ -591,17 +609,17 @@ func (p *probeCheck) signature(ctx context.Context, s *outbound.Step) error {
 	return nil
 }
 
-// detached asks the detached signature beside the probe's file, the probe's address with the format's suffix, through the test's
-// client and with the repository's credential as the probe was (Q-ARCH-1339). Any answer is the format's to judge; a request that
-// fails fails the stage.
-func (p *probeCheck) detached(ctx context.Context, s *outbound.Step) (*catalog.ProbeAnswer, error) {
+// beside asks a file beside the probe's file, the probe's address with the format's suffix: the detached signature (Q-ARCH-1339) or the
+// key file (Q-REPO-678), through the test's client and with the repository's credential as the probe was. The answer is bounded as
+// every other answer of the test (64 KiB). Any answer is the format's to judge; a request that fails fails the stage.
+func (p *probeCheck) beside(ctx context.Context, s *outbound.Step, suffix, what string) (*catalog.ProbeAnswer, error) {
 	u := *p.target
-	u.Path, u.RawPath = u.Path+p.signatureSuffix, ""
+	u.Path, u.RawPath = u.Path+suffix, ""
 	asked := addressOf(&u)
 	ctx = outbound.WithCall(ctx, outbound.Call{Repo: p.cl.key, FlightRole: probeFlightRole})
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
-		return nil, outbound.Failed(outbound.ReasonRequestFailed, "the request for the signature cannot be built from the probe's address")
+		return nil, outbound.Failed(outbound.ReasonRequestFailed, "the request for "+what+" cannot be built from the probe's address")
 	}
 	resp, err := p.t.Client().Do(req) //nolint:gosec // G704: beside the probe's file on the upstream an administrator tests; the client checks every address against the egress policy (R-REPO-038)
 	if err != nil {

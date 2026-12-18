@@ -349,6 +349,15 @@ describe('Format settings rendered from the schema', () => {
       expect(toggle.getAttribute('aria-expanded')).toBe('true');
       await expectAccessible(r.root);
 
+      // Emptied, as when a preset's URL gives way to another upstream's, the block forgets its fold: a short key put in after it stands open.
+      r.fixture.componentRef.setInput('value', { upstreamKeys: '' });
+      await settle(r.fixture);
+      expect(r.root.querySelector('quader-disclosure.whole-text')).toBeNull();
+      r.fixture.componentRef.setInput('value', { upstreamKeys: 'KEY\nOF\nFIVE\nSHORT\nLINES' });
+      await settle(r.fixture);
+      expect(r.root.querySelector('quader-disclosure.whole-text')).toBeNull();
+      expect(el<HTMLTextAreaElement>(r.root, '#f-deb-upstreamKeys').value).toContain('FIVE');
+
       // A short block stands open, and stays open while it is typed past its rows.
       const s = await render('remote', { upstreamKeys: 'BLOCK' });
       expect(s.root.querySelector('quader-disclosure.whole-text')).toBeNull();

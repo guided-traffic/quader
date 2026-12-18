@@ -145,3 +145,87 @@ func TestR_REPO_024_AFormatsSignatureStageReadsTheSignatureBesideTheProbe(t *tes
 	}
 	wantFailure(t, test(413, "forged"), StageSignature, "detachedfmt_forged")
 }
+
+// wantsKeyFile is the wish of the test format keyfilefmt: the key file is asked for a member without a key.
+func wantsKeyFile(_ catalog.ProbeAnswer, settings json.RawMessage) bool {
+	var m struct {
+		Key string `json:"key"`
+	}
+	return json.Unmarshal(settings, &m) != nil || m.Key == ""
+}
+
+// verifyKeyFile is the verifier of the test format keyfilefmt: without a key of the member it fails and offers the key file's body for
+// the setting the body names after "for ", its own /keyfilefmt/key by default; facts say whether the key file was asked and cut.
+func verifyKeyFile(a catalog.ProbeAnswer, settings json.RawMessage) catalog.ProbeVerdict {
+	facts := []catalog.ProbeFact{{Name: "keyAsked", Value: strconv.FormatBool(a.Key != nil)}}
+	if !wantsKeyFile(a, settings) {
+		return catalog.ProbeVerdict{Facts: facts}
+	}
+	v := catalog.ProbeVerdict{Facts: facts, Code: "keyfilefmt_keys_missing", Message: "the upstream signs and the remote has no key"}
+	if k := a.Key; k != nil && k.Status == http.StatusOK {
+		v.Facts = append(v.Facts, catalog.ProbeFact{Name: "keyCut", Value: strconv.FormatBool(k.Cut)})
+		value, setting, _ := strings.Cut(string(k.Body), " for ")
+		if setting == "" {
+			setting = "/keyfilefmt/key"
+		}
+		v.Offer = &catalog.ProbeOffer{Setting: setting, Value: value, Facts: []catalog.ProbeFact{{Name: "fingerprint", Value: "F1"}}}
+	}
+	return v
+}
+
+// TestR_REPO_024_AFormatsSignatureStageOffersTheKeyBesideTheSignature: a verifier whose entry names a key suffix is handed the key file
+// beside the probe's file where its wish says so, after the signature, bounded as every answer of the test (Q-REPO-678): the stage
+// names that request, carries the verifier's offer for a setting of the format's own member, and drops an offer for another member's.
+// A member that needs no key asks no key file. Milliseconds; answers of a few bytes and one of 64 KiB.
+func TestR_REPO_024_AFormatsSignatureStageOffersTheKeyBesideTheSignature(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		dir, file, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/"), "/")
+		switch {
+		case file == "file":
+			_, _ = w.Write([]byte("abc"))
+		case file == "file.sig":
+			_, _ = w.Write([]byte("cba"))
+		case file == "file.key" && dir == "keyed":
+			_, _ = w.Write([]byte("KEY"))
+		case file == "file.key" && dir == "big":
+			_, _ = w.Write(bytes.Repeat([]byte("k"), maxProbeBody+1))
+		case file == "file.key" && dir == "foreign":
+			_, _ = w.Write([]byte("KEY for /otherfmt/key"))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	f := newFixture(t, fixtureOpts{servers: []*httptest.Server{srv}})
+	test := func(dir, member string) outbound.Stage {
+		res := f.clients.TestUnsaved(t.Context(), repository.UnsavedProbe{
+			Format: "keyfilefmt", Settings: settings(srv.URL+"/"+dir+"/file", repository.AuthNone), FormatSettings: json.RawMessage(member),
+		}, nil)
+		return res.Stages[len(res.Stages)-1]
+	}
+	factsOf := func(st outbound.Stage) map[string][]string {
+		m := map[string][]string{}
+		for _, x := range st.Facts {
+			m[x.Name] = append(m[x.Name], x.Value)
+		}
+		return m
+	}
+
+	st := test("keyed", ``)
+	facts := factsOf(st)
+	if st.Name != StageSignature || st.State != outbound.StageFailed || st.Reason != "keyfilefmt_keys_missing" ||
+		!slices.Equal(facts["request"], []string{"GET " + srv.URL + "/keyed/file.sig", "GET " + srv.URL + "/keyed/file.key"}) ||
+		st.Offer == nil || st.Offer.Setting != "/keyfilefmt/key" || st.Offer.Value != "KEY" || len(st.Offer.Facts) != 1 {
+		t.Fatalf("the key beside the signature: %+v, offer %+v", st, st.Offer)
+	}
+	if st := test("big", ``); st.Offer == nil || factsOf(st)["keyCut"][0] != "true" || len(st.Offer.Value) != maxProbeBody {
+		t.Fatalf("a key file over 64 KiB is cut: facts %v", factsOf(st))
+	}
+	if st := test("foreign", ``); st.Reason != "keyfilefmt_keys_missing" || st.Offer != nil {
+		t.Fatalf("an offer for another format's member: %+v", st.Offer)
+	}
+	if st := test("keyed", `{"key":"k"}`); st.State != outbound.StagePassed || factsOf(st)["keyAsked"][0] != "false" ||
+		len(factsOf(st)["request"]) != 1 || st.Offer != nil {
+		t.Fatalf("a member with a key asks the key file: %+v", st)
+	}
+}

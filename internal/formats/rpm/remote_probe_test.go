@@ -22,7 +22,8 @@ import (
 // the key of rpm.upstreamKeys that verifies the pair is its fact, named by its user ID; another key, a missing or unreadable signature with keys, and a
 // repomd.xml that does not read fail it with the remote's sentence, which names the key the signature names, by its key ID where the
 // packet names no fingerprint, version 3 or a version 4 packet with the issuer key ID alone (Q-RPM-90); without keys it passes and says
-// so. The hint fails the stage Format for a web page and for a URL that is no root. Milliseconds; a root of one package.
+// so where the upstream signs nothing (the rest without keys is TestR_RPM_018_ASigningUpstreamWithoutKeysIsNamedAndItsKeyOffered).
+// The hint fails the stage Format for a web page and for a URL that is no root. Milliseconds; a root of one package.
 func TestR_RPM_018_TheConnectionTestsStages(t *testing.T) {
 	ra := newRemoteAdapter(New())
 	files := tree(upstreamKey(), newRemotePkg("libfoo", "1.0", "1.el10", "x86_64"))
@@ -90,8 +91,8 @@ func TestR_RPM_018_TheConnectionTestsStages(t *testing.T) {
 			t.Errorf("%s by the key: %+v", name, v)
 		}
 	}
-	if v := ra.ProbeVerify(answer(sig(http.StatusNotFound, nil)), nil); v.Code != "" || facts(v)[factUpstreamKeys] != "none" {
-		t.Errorf("without keys: %+v", v)
+	if v := ra.ProbeVerify(answer(sig(http.StatusNotFound, nil)), nil); v.Code != "" || facts(v)[factUpstreamKeys] != "none" || v.Offer != nil {
+		t.Errorf("without keys, an upstream that signs nothing: %+v", v)
 	}
 
 	for _, c := range []struct {
@@ -147,5 +148,105 @@ func TestR_RPM_018_ThePresets(t *testing.T) {
 				t.Errorf("%s carries %d keys, want the %d of its distribution (%v)", p.ID, len(k.certs), len(pinned), err)
 			}
 		}
+	}
+}
+
+// TestR_RPM_018_ASigningUpstreamWithoutKeysIsNamedAndItsKeyOffered: without rpm.upstreamKeys, an upstream whose repomd.xml.asc holds a
+// signature of a version Quader verifies, 4 or openSUSE's 3 (Q-RPM-89), fails the stage Signature with rpm_upstream_keys_missing and the
+// test asks repomd.xml.key (Q-RPM-94); the key there that verifies the pair is offered for /rpm/upstreamKeys, armored alone, with its
+// user ID, fingerprint and creation date (Q-RPM-95). A key file that is absent, larger than the test reads, no key, or a key that does
+// not verify offers nothing; a signature packet of a version Quader does not read and a form with keys ask no key file. Milliseconds; a
+// root of one package and keys of about 1 KB.
+func TestR_RPM_018_ASigningUpstreamWithoutKeysIsNamedAndItsKeyOffered(t *testing.T) {
+	ra := newRemoteAdapter(New())
+	files := tree(upstreamKey(), newRemotePkg("libfoo", "1.0", "1.el10", "x86_64"))
+	addr := remoteUpstream + "/" + repoMDPath(remoteRoot)
+	signed := &formats.ProbeAnswer{Address: addr + ".asc", Status: http.StatusOK, Body: files[repoMDPath(remoteRoot)+".asc"]}
+	v3Sig := openpgptest.SignV3(t, files[repoMDPath(remoteRoot)], packet.SigTypeBinary, crypto.SHA512, time.Now().Add(-time.Hour))
+	v3 := &formats.ProbeAnswer{Address: addr + ".asc", Status: http.StatusOK, Body: v3Sig}
+	v5 := &formats.ProbeAnswer{Address: addr + ".asc", Status: http.StatusOK, Body: []byte{0x88, 0x01, 0x05}}
+	answer := func(sig, key *formats.ProbeAnswer) formats.ProbeAnswer {
+		return formats.ProbeAnswer{Address: addr, Status: http.StatusOK, Body: files[repoMDPath(remoteRoot)], Signature: sig, Key: key}
+	}
+	keyFile := func(status int, body string, cut bool) *formats.ProbeAnswer {
+		return &formats.ProbeAnswer{Address: addr + ".key", Status: status, Body: []byte(body), Cut: cut}
+	}
+
+	if ra.ProbeKeySuffix() != ".key" {
+		t.Fatalf("the key file is %q, want repomd.xml.key", ra.ProbeKeySuffix())
+	}
+	for name, c := range map[string]struct {
+		a      formats.ProbeAnswer
+		member json.RawMessage
+		want   bool
+	}{
+		"signed, no keys":         {answer(signed, nil), nil, true},
+		"signed, empty keys":      {answer(signed, nil), json.RawMessage(`{"upstreamKeys":"  "}`), true},
+		"signed, keys":            {answer(signed, nil), keyMember(upstreamKey()), false},
+		"a version 3 signature":   {answer(v3, nil), nil, true},
+		"a version 5 signature":   {answer(v5, nil), nil, false},
+		"no signature":            {answer(&formats.ProbeAnswer{Address: addr + ".asc", Status: http.StatusNotFound}, nil), nil, false},
+		"a signature over 64 KiB": {answer(&formats.ProbeAnswer{Address: addr + ".asc", Status: http.StatusOK, Body: signed.Body, Cut: true}, nil), nil, false},
+		"keys that do not read":   {answer(signed, nil), json.RawMessage(`{"upstreamKeys":"-----BEGIN PGP PUBLIC KEY BLOCK-----"}`), false},
+	} {
+		if got := ra.ProbeWantsKey(c.a, c.member); got != c.want {
+			t.Errorf("%s: wants the key file %v, want %v", name, got, c.want)
+		}
+	}
+
+	// The key beside the signature verifies it: offered, alone and armored again, with what a person compares.
+	v := ra.ProbeVerify(answer(signed, keyFile(http.StatusOK, otherKey().public+"\n"+upstreamKey().public, false)), nil)
+	if v.Code != probeKeysMissing || !strings.Contains(v.Message, "rpm.upstreamKeys holds no key") || v.Offer == nil || v.Offer.Setting != "/rpm/upstreamKeys" {
+		t.Fatalf("a signing upstream with its key beside it: %+v", v)
+	}
+	offered, err := openpgp.ParseCertificates([]byte(v.Offer.Value), time.Now(), openpgp.DefaultLimits())
+	if err != nil || len(offered) != 1 || !strings.EqualFold(offered[0].Fingerprint, upstreamKey().fp) {
+		t.Fatalf("the offered key: %v %+v", err, offered)
+	}
+	of := map[string]string{}
+	for _, f := range v.Offer.Facts {
+		of[f.Name] = f.Value
+	}
+	if of[factOfferedKey] != offered[0].UserID || of[factFingerprint] != offered[0].Fingerprint ||
+		of[factCreated] != offered[0].Created.UTC().Format(time.DateOnly) || len(of) != 3 {
+		t.Errorf("the offer's facts: %v", of)
+	}
+	if !strings.Contains(v.Message, offered[0].Fingerprint) {
+		t.Errorf("the sentence does not name the offered key's fingerprint: %s", v.Message)
+	}
+	// The offered key verifies what the remote then fetches.
+	if p := ra.ProbeVerify(answer(signed, nil), keyMember(testKey{public: v.Offer.Value})); p.Code != "" {
+		t.Errorf("the offered key in rpm.upstreamKeys: %+v", p)
+	}
+
+	for name, c := range map[string]struct {
+		key  *formats.ProbeAnswer
+		says string
+	}{
+		"not asked":      {nil, "No key is offered"},
+		"no key file":    {keyFile(http.StatusNotFound, "not found", false), "answered 404"},
+		"over the bound": {keyFile(http.StatusOK, upstreamKey().public, true), "larger than the 64 KiB"},
+		"no key in it":   {keyFile(http.StatusOK, "<html>a page</html>", false), "holds no key Quader takes"},
+		"another key":    {keyFile(http.StatusOK, otherKey().public, false), "verifies the signature"},
+	} {
+		v := ra.ProbeVerify(answer(signed, c.key), nil)
+		if v.Code != probeKeysMissing || v.Offer != nil || !strings.Contains(v.Message, c.says) ||
+			!strings.Contains(v.Message, strings.ToUpper(upstreamKey().fp)) {
+			t.Errorf("%s: %+v, want %s without an offer, saying %q and the key the signature names", name, v, probeKeysMissing, c.says)
+		}
+	}
+
+	// openSUSE's version 3 signature is checked as a version 4 one: its key beside it is offered and verifies the pair.
+	v = ra.ProbeVerify(answer(v3, keyFile(http.StatusOK, string(openpgptest.RSAPublicArmored(t)), false)), nil)
+	if v.Code != probeKeysMissing || v.Offer == nil || !strings.Contains(v.Message, strings.ToUpper(openpgptest.RSAFingerprint)) {
+		t.Fatalf("a version 3 signature without keys: %+v", v)
+	}
+	if p := ra.ProbeVerify(answer(v3, nil), keyMember(testKey{public: v.Offer.Value})); p.Code != "" {
+		t.Errorf("the offered key of a version 3 signature in rpm.upstreamKeys: %+v", p)
+	}
+	if v := ra.ProbeVerify(answer(v5, nil), nil); v.Code != "" || v.Offer != nil {
+		t.Errorf("a version 5 signature without keys: %+v", v)
+	} else if f := v.Facts; f[len(f)-1].Name != factSignatureVersion || f[len(f)-1].Value != "5" {
+		t.Errorf("a version 5 signature's facts: %+v", f)
 	}
 }

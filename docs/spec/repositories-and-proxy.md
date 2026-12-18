@@ -2926,7 +2926,7 @@ egress rules, proxy and credentials that real fetches use (Q-REPO-90).
   | HTTP | `request` (`GET` and the address asked), `status`, `protocol`, `server` | `upstream_server_error` (an answer from 500 on), `too_many_redirects`, `insecure_redirect`, `foreign_redirect`, `timeout`, `request_failed`; any answer below 500 passes |
   | Credential | `credential` (`none`, `basic`, `bearer`: how the probe carried it, never its value); for a Bearer challenge the facts of R-REPO-064 | `credential_refused` (`401` or `403` to the credential sent), `login_required` (`401` or `403` without one), the reasons of R-REPO-064 |
   | Format | `probePath` (`none`: the URL itself) or `file`, `contentType` | the format's `hint` code (below), `probe_not_found` (`404` or `410`), `probe_error` (another status from 400 on); a challenge followed to its token service passes |
-  | Signature, only for a format that verifies its upstream with keys of its settings (apk, RPM) | the format's: apk's `signedBy` (the key's algorithm and size), `keyId`, `packages`; RPM's `dataFiles`, `request` and `status` of the `repomd.xml.asc` it asks beside the probe ([architecture.md](architecture.md) Q-ARCH-1339), `upstreamKeys` (their number, or `none`), `signedBy` (the key's user ID; a fingerprint is a detail, R-UI-283) | the format's code (`apk_upstream_signature_invalid`, `apk_index_unreadable`, `rpm_upstream_signature_invalid`, `rpm_repomd_unreadable`), `probe_error` (an answer that is not `2xx`), `response_too_large` (more than the format reads), the request's reasons for the signature's request ([Q-REPO-659](#q-repo-659--a-formats-own-stage-of-the-upstream-test-reads-the-whole-answer-with-the-formats-settings)) |
+  | Signature, only for a format that verifies its upstream with keys of its settings (apk, RPM) | the format's: apk's `signedBy` (the key's algorithm and size), `keyId`, `packages`; RPM's `dataFiles`, `request` and `status` of the `repomd.xml.asc` it asks beside the probe ([architecture.md](architecture.md) Q-ARCH-1339) and, without keys, of `repomd.xml.key` ([Q-REPO-678](#q-repo-678--the-stage-signature-asks-the-key-file-beside-the-signature-and-may-offer-its-key)), `upstreamKeys` (their number, or `none`), `signedBy` (the key's user ID; a fingerprint is a detail, R-UI-283), `signatureVersion`; the stage's `offer` | the format's code (`apk_upstream_signature_invalid`, `apk_index_unreadable`, `rpm_upstream_signature_invalid`, `rpm_upstream_keys_missing`, `rpm_repomd_unreadable`), `probe_error` (an answer that is not `2xx`), `response_too_large` (more than the format reads), the request's reasons for the requests beside the probe ([Q-REPO-659](#q-repo-659--a-formats-own-stage-of-the-upstream-test-reads-the-whole-answer-with-the-formats-settings)) |
 
   A failed stage carries its last request and answer (`exchange`): the method, the address without the values of its query, the
   status, the head with every credential header `[redacted]`, and the first KiB of the body, in which every value of the repository's
@@ -14314,6 +14314,37 @@ flowchart LR
 
 **Choice:** (a). The stage runs on a `2xx` answer only; another fails it with `probe_error`, an answer over the bound with
 `response_too_large`. **Applied in the spec:** R-REPO-024's table of stages; [formats/alpine.md](formats/alpine.md) R-APK-017.
+
+### Q-REPO-678 · The stage Signature asks the key file beside the signature and may offer its key
+
+Status: **Decided by the development agent** on 2026-12-18 (package RPM-KEYS-FORM) — selected from the options below; it stands until
+the owner objects. Built: `ProbeKeyFile`, `RemoteCaps.KeyFile` of [remote.go](../../internal/formats/remote.go), `Entry.VerifyKeySuffix`,
+`Entry.VerifyWantsKey`, `ProbeAnswer.Key`, `ProbeVerdict.Offer` and `ProbeOffer` of [catalog.go](../../internal/formats/catalog/catalog.go),
+`beside` of [probe.go](../../internal/proxy/upstream/probe.go), `Stage.Offer` of [conntest.go](../../internal/outbound/conntest.go), the
+API's `ConnectionTestOffer`; RPM's [remote_probe.go](../../internal/formats/rpm/remote_probe.go) ([formats/rpm.md](formats/rpm.md)
+Q-RPM-95). Tests: `TestR_REPO_024_AFormatsSignatureStageOffersTheKeyBesideTheSignature` (`proxy/upstream`), the subtest of a stage's offer
+in `TestR_UI_288_TheStagesOfAConnection` (`outbound`), integration `rpmremote`.
+
+Context: an RPM upstream publishes the key of its signature beside it (`repomd.xml.key`); a remote without keys could take it on the
+administrator's word (formats/rpm.md Q-RPM-95). The test's verifier is handed the probe's answer and its signature only (Q-ARCH-1339),
+and a stage has facts but no value a form could take.
+
+```mermaid
+flowchart LR
+  sig["GET &lt;probe&gt;.asc"] --> want{"format wants the key?"}
+  want -- no --> v["ProbeVerify"]
+  want -- yes --> key["GET &lt;probe&gt;.key, 64 KiB"] --> v
+  v --> offer["stage: facts, code,<br/>offer for a setting of its member"]
+```
+
+| Option | For | Against |
+|---|---|---|
+| (a) An optional interface on the verifier names a key suffix and says per answer whether it wants it; the stage asks it after the signature through the test's client, bounded at 64 KiB; the verdict may carry an offer, a setting's pointer inside the format's member with its value and facts, which the stage carries as `offer` (chosen) | An addition: `ContractVersion` stays 27 ([ADR-723](../decisions.md#adr-723--the-format-contract-gains-the-key-file-beside-the-signature-and-a-value-the-test-offers)); no request without a need; the form names nothing of the format, it puts a value at a pointer; an offer for another member, or one that holds a secret of the test, is dropped | A field more on every stage of the API |
+| (b) The key in a fact | No API change | A fact is data shown in the list and in the report, never a value a form takes; the key would stand in the copied report |
+| (c) A second operation that fetches the key | Apart from the test | A second outbound path to keep equal to the test's; a second round trip |
+
+**Choice:** (a). **Applied in the spec:** R-REPO-024's table of stages; [architecture.md](architecture.md) R-ARCH-008's contract block and
+its table of optional interfaces; [api-and-ui.md](api-and-ui.md) R-UI-288.
 
 ### Q-REPO-651 · A preset's terms bind every remote on its host, of any format
 

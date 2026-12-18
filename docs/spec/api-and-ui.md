@@ -15446,6 +15446,10 @@ bei jedem Verbindungstest den ein Admin wählen kann pflicht sein ohne dass ich 
   Storage**, which the person fetches) keeps its own form.
 - The places: the assistant's **Test connection** (R-AGENT-001), a remote repository's and the creation flow's **Test connection**
   and an upstream registry's account (R-UI-082), a CI issuer's test (`POST /api/v1/ci/issuers:test`).
+- **A stage that names a missing setting leads to it**: where the form holds that setting, the failed stage's reason is followed by a
+  button that opens the advanced settings at the field; where the stage carries an `offer` (a value the upstream published, such as an
+  RPM upstream's signing key), its facts stand beside it with one sentence of what to compare, and **Use this key** puts the value in the
+  field and tests again. Nothing is filled without the click ([Q-UI-2378](#q-ui-2378--a-stage-that-names-a-missing-setting-leads-to-its-field)).
 
 Built (package CT-1): the stages and their recorder in [conntest.go](../../internal/outbound/conntest.go) and
 [probe.go](../../internal/outbound/probe.go), measured on the outbound factory's client of the test's purpose; the API's
@@ -15473,6 +15477,12 @@ own CA bundle named by its reference ([ci-federation.md](ci-federation.md) Q-CI-
 `TestR_CI_002_R_UI_288_TheIssuerTestShowsItsStages` of `internal/ci`, the subtests `R-CI-002 R-UI-288 …` of
 `TestR_CI_002_TheConnectionTestOfAnUnsavedIssuer` (integration area `ci`), the case "R-CI-002 R-UI-288 …" of `ci-issuer-screens.spec.ts`,
 the render walk `admin-ci-new-systems` (`github`, `github-test-failed`).
+
+Built (package RPM-KEYS-FORM): a stage's `offer` ([Q-REPO-678](repositories-and-proxy.md#q-repo-678--the-stage-signature-asks-the-key-file-beside-the-signature-and-may-offer-its-key))
+and the asked setting under a failed stage of the upstream test in
+[upstream-settings.ts](../../web/src/app/features/repositories/upstream-settings.ts), on the creation flow and a remote's settings;
+RPM's reason `rpm_upstream_keys_missing` ([formats/rpm.md](formats/rpm.md) Q-RPM-94). Tests: the cases "R-RPM-018 R-UI-288 …" of
+`repository-create.spec.ts`, the subtest of a stage's offer in `TestR_UI_288_TheStagesOfAConnection`, the render walk `new-rpm-remote-test`.
 
 ```mermaid
 flowchart LR
@@ -43910,6 +43920,37 @@ English at every width (the renders of 2026-12-18). So the name leaves 8 px unde
 `calc((var(--quader-control-height) - 1rem) / 2)`; beside the name they keep the button's box off the first field. A menu or an icon never
 leaves the name less than 10 rem in a card of its least width (20 rem), and a compact card's actions stand in its corner (R-UI-292): those
 cards keep their spacing. **Applied in the spec:** R-UI-174.
+
+### Q-UI-2378 · A stage that names a missing setting leads to its field
+
+Status: **Decided by the development agent on 2026-12-18** (package RPM-KEYS-FORM) — it stands until the owner objects. Built:
+`askedSetting`, `useOffer` and `openSetting` of [upstream-settings.ts](../../web/src/app/features/repositories/upstream-settings.ts), its
+`reveal` output taken by `reveal` of [repository-create.ts](../../web/src/app/features/repositories/repository-create.ts) and by the
+format section of the repository's settings; `folded` of [format-settings.ts](../../web/src/app/features/repositories/format-settings.ts)
+forgets the fold of an emptied block, so the default preset's keyring that stood in the field before the address changed does not fold the
+key put in after it. The offer's facts are the key's details (`data-detail`), its fingerprint with a copy action (R-UI-283). Tests: the
+cases "R-RPM-018 R-UI-288 …" of `repository-create.spec.ts` (about 0.3 s together), the case "R-UI-215 a block of keys longer than its
+rows …" of `format-settings.spec.ts`;
+the render walk `new-rpm-remote-test` (`keys-missing`, `keys-verified`, `unsigned`).
+
+Context: an RPM upstream that signs while the form holds no upstream keys fails the stage Signature (formats/rpm.md Q-RPM-94). The keys
+field stays in the advanced settings (CLAUDE.md, "Details on demand"); the person who reads the reason has to find it.
+
+```mermaid
+flowchart LR
+  f["failed stage: rpm_upstream_keys_missing"] --> o{"offer?"}
+  o -- yes --> k["facts: key, fingerprint, created<br/>+ compare sentence"] --> u["Use this key: field filled, test again"]
+  o -- no --> e["Enter the keys yourself: advanced settings open, field focused"]
+  k --> e
+```
+
+| Option | For | Against |
+|---|---|---|
+| (a) The UI maps the reason to the setting's pointer; under the failed stage a button opens the advanced settings at the field and focuses it; a stage's `offer` adds its facts and **Use this key** (chosen) | The field stays a detail; one click from the reason to the field; a value only by the person's click | A table of reasons to settings in the UI |
+| (b) The keys field moves into the main form for RPM | Always seen | A step of the plain path for a detail (CLAUDE.md) |
+| (c) The reason's text alone | Nothing to build | The person searches the advanced settings |
+
+**Choice:** (a). A form that does not hold the format's fields (the set's creation) shows the reason alone. **Applied in the spec:** R-UI-288.
 
 ## What this does not cover
 

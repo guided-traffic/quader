@@ -14797,6 +14797,37 @@ that the format does not filter by name. `deb`, `rpm` and `apk` set it; `Registe
 
 **Spec:** [spec/authorization.md](spec/authorization.md) R-AUTHZ-045, Q-AUTHZ-457, Q-AUTHZ-458.
 
+### ADR-723 · The format contract gains the key file beside the signature and a value the test offers
+
+**Status:** Decided by the development agent on 2026-12-18, building package RPM-KEYS-FORM
+([Q-REPO-678](spec/repositories-and-proxy.md#q-repo-678--the-stage-signature-asks-the-key-file-beside-the-signature-and-may-offer-its-key),
+[Q-RPM-95](spec/formats/rpm.md#q-rpm-95--the-test-offers-the-key-of-repomdxmlkey-the-administrators-click-puts-it-in-the-field)). An
+addition: `ContractVersion` stays where it stands.
+
+**Context.** An RPM remote without upstream keys took its metadata by TLS alone, and nothing told the administrator that the upstream
+signs it. The upstream test's verifier saw the probe's answer and the signature beside it (Q-ARCH-1339), never the key the upstream
+publishes beside them, and a stage of the test carried facts, never a value the form could take.
+
+**Decision.** The optional interface `ProbeKeyFile` (`ProbeKeySuffix`, `ProbeWantsKey(answer, settings)`) of a remote adapter, found into
+`RemoteCaps.KeyFile`; `Register` derives `catalog.Entry.VerifyKeySuffix` and `Entry.VerifyWantsKey`, and the catalog's check refuses a key
+suffix without a wish, without a signature suffix or with `/`, `?` or `#`. The stage Signature asks the key file after the signature
+when the format wants it, through the test's client and its bound of 64 KiB, into `ProbeAnswer.Key`. `ProbeVerdict.Offer`
+(`catalog.ProbeOffer`: a setting's JSON pointer, its value, facts) becomes the stage's `Offer` and the API's `offer`
+(`ConnectionTestOffer`); the stage drops an offer outside the format's member of the settings, the recorder one that holds a secret of
+the test.
+
+**Consequences.** `internal/formats/testdata/contract.txt` records the interface, the fields and the type. RPM implements it and asks
+`repomd.xml.key` only while its form holds no keys and `repomd.xml.asc` holds a signature the verifier reads: one request more in that
+case, none otherwise. No other format changes; apk requires its keys (Q-APK-8). No migration: nothing is stored.
+
+**Alternatives considered.** The key in a fact: a fact is shown and copied into the report, never a value a form takes. A second
+operation that fetches the key: a second outbound path to keep equal to the test's. Filling the field from the upstream without a
+click: trust on first use the administrator never saw (Q-RPM-95 (c)).
+
+**Spec:** [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-024, Q-REPO-678;
+[spec/formats/rpm.md](spec/formats/rpm.md) R-RPM-018, Q-RPM-94, Q-RPM-95; [spec/architecture.md](spec/architecture.md) R-ARCH-008;
+[spec/api-and-ui.md](spec/api-and-ui.md) R-UI-288, Q-UI-2378.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -15300,7 +15331,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-APK-5](spec/formats/alpine.md#q-apk-5--the-key-file-is--rsapub-below--keys) | The key file is `<repository key>-<8 hex digits>.rsa.pub`, below `-/keys/` | Decided by the development agent on 2026-12-17 | (a) `<repository key>-<8 hex of the key id>.rsa.pub` | — |
 | [Q-APK-6](spec/formats/alpine.md#q-apk-6--netrc-for-alpine-the-url-for-openwrt) | `.netrc` for Alpine, the URL for OpenWrt | Decided by the development agent on 2026-12-17 | (a) Alpine: `.netrc` of mode 0600; OpenWrt: the URL in a list file of mode 0600 | — |
 | [Q-APK-7](spec/formats/alpine.md#q-apk-7--a-remote-passes-trees-through) | A remote passes trees through | Decided by the development agent on 2026-12-17 | (a) Indexes byte for byte, verified before they are stored; packages checked against them | — |
-| [Q-APK-8](spec/formats/alpine.md#q-apk-8--apkupstreamkeys-is-required-the-presets-carry-the-distributions-keys) | `apk.upstreamKeys` is required; the presets carry the distributions' keys | Decided by the development agent on 2026-12-17 | (a) Required, filled by the presets | — |
+| [Q-APK-8](spec/formats/alpine.md#q-apk-8--apkupstreamkeys-is-required-the-presets-carry-the-distributions-keys) | `apk.upstreamKeys` is required; the presets carry the distributions' keys | Decided by the development agent on 2026-12-17 | (a) Required, filled by the presets | [ADR-723](#adr-723--the-format-contract-gains-the-key-file-beside-the-signature-and-a-value-the-test-offers) |
 | [Q-APK-9](spec/formats/alpine.md#q-apk-9--a-virtual-merges-same-named-indexes-per-path-and-signs-them) | A virtual merges same-named indexes per path and signs them | Decided by the development agent on 2026-12-17 | (a) The members' files of the same path merged, first member first, signed with the virtual's key | — |
 | [Q-APK-10](spec/formats/alpine.md#q-apk-10--a-package-once-per-directory-the-same-bytes-again-answer-200) | A package once per directory; the same bytes again answer `200` | Decided by the development agent on 2026-12-17 | (a) Once; the same SHA-256 again is `200`, other bytes `409` | — |
 | [Q-APK-11](spec/formats/alpine.md#q-apk-11--advisories-by-the-branch-in-the-path-the-origin-and-apks-order) | Advisories by the branch in the path, the origin and apk's order | Decided by the development agent on 2026-12-17 | (a) The first directory `v<major>.<minor>` of the path, the origin, key `<branch>/<origin>` | — |
@@ -15733,7 +15764,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1336](spec/architecture.md#q-arch-1336--a-route-names-the-authorization-scheme-it-reads-in-one-field) | A route names the authorization scheme it reads in one field | Decided by the development agent on 2026-12-17 (CARGO-1) | (a) `AuthScheme AuthScheme`, a string type with the values none, `token` and `bare`; Register refuses another; the dispatcher answers the stage the scheme of the route it matched | [ADR-693](#adr-693--a-route-names-the-authorization-scheme-it-reads-and-the-format-contract-rises-to-27) |
 | [Q-ARCH-1337](spec/architecture.md#q-arch-1337--the-name-guides-gain-cargo-an-addition-to-the-frozen-contract) | The name guides gain `cargo`, an addition to the frozen contract | Decided by the development agent on 2026-12-17 (package CARGO-5) | (a), recorded as [ADR-700](#adr-700--the-name-guides-gain-cargo). | [ADR-475](#adr-475--a-lookup-refuses-a-name-of-no-shape-and-the-catalogue-names-a-guide-and-the-sites-search), [ADR-700](#adr-700--the-name-guides-gain-cargo) |
 | [Q-ARCH-1338](spec/architecture.md#q-arch-1338--the-contract-gains-a-documents-spellings-a-stored-documents-deletion-and-the-search-hint-cargosearch-as-additions) | The contract gains a document's spellings, a stored document's deletion and the search hint `cargoSearch`, as additions | Decided by the development agent on 2026-12-17 (package CARGO-6) | (a) Two optional interfaces and one list value, added; `ContractVersion` stays 27 | [ADR-701](#adr-701--the-format-contract-gains-the-spellings-of-a-package-document-the-deletion-of-a-stored-document-and-cargos-search-hint) |
-| [Q-ARCH-1339](spec/architecture.md#q-arch-1339--the-stage-signature-reads-a-detached-signature-beside-the-probes-file) | The stage Signature reads a detached signature beside the probe's file | Decided by the development agent on 2026-12-17 (package RPM-7) | (a), recorded as [ADR-704](#adr-704--the-connection-tests-stage-signature-reads-a-detached-signature-beside-the-probes-file). | [ADR-704](#adr-704--the-connection-tests-stage-signature-reads-a-detached-signature-beside-the-probes-file) |
+| [Q-ARCH-1339](spec/architecture.md#q-arch-1339--the-stage-signature-reads-a-detached-signature-beside-the-probes-file) | The stage Signature reads a detached signature beside the probe's file | Decided by the development agent on 2026-12-17 (package RPM-7) | (a), recorded as [ADR-704](#adr-704--the-connection-tests-stage-signature-reads-a-detached-signature-beside-the-probes-file). | [ADR-704](#adr-704--the-connection-tests-stage-signature-reads-a-detached-signature-beside-the-probes-file), [ADR-723](#adr-723--the-format-contract-gains-the-key-file-beside-the-signature-and-a-value-the-test-offers) |
 | [Q-ARCH-1342](spec/architecture.md#q-arch-1342--register-refuses-a-format-whose-remote-cannot-answer-the-shadowing-check) | Register refuses a format whose remote cannot answer the shadowing check | Decided by the development agent on 2026-12-17 | (a) `Register` refuses a format with package names, `NoPackageDocument` and the classes `remote` and `virtual` whose remote adapter does not implement `NameServer`, with a message naming what is missing | [ADR-699](#adr-699--register-refuses-a-format-whose-remote-cannot-answer-the-shadowing-check) |
 | [Q-ARCH-1346](spec/architecture.md#q-arch-1346--a-formats-setup-can-read-the-folders-and-settings-of-the-repository-it-is-for) | A format's setup can read the folders and settings of the repository it is for | Decided by the development agent on 2026-12-17 (package RPM-11) | (a) An optional interface reads the class, the upstream URL, the stored settings and the index's units, and answers the folders to pick from and named facts a template reads with `index` | [ADR-337](#adr-337--the-format-contract-gains-the-deploy-through-files-that-a-format-publishes-itself), [ADR-707](#adr-707--the-format-contract-gains-what-a-formats-setup-reads-of-a-repository) |
 | [Q-ARCH-1353](spec/architecture.md#q-arch-1353--a-formats-setup-can-learn-which-preset-repositories-of-the-project-upstream-are-on) | A format's setup can learn which preset repositories of the project upstream are on | Decided by the development agent on 2026-12-18 (the rework of CONDA-13) | (a) A field of `SetupData`, the keys of the format's presets that are on and that the snippets' client may read, filled by the API only for a format whose text names it | [ADR-717](#adr-717--the-format-contract-gains-the-preset-repositories-a-setup-may-name) |
@@ -19082,10 +19113,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-340 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+341 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 340 questions</summary>
+<summary>Q-REPO: 341 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19429,6 +19460,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-661](spec/repositories-and-proxy.md#q-repo-661--a-stored-documents-404-is-asked-of-the-format-apart) | A stored document's 404 is asked of the format apart | Decided by the development agent on 2026-12-17 (package CARGO-6, by the owner's order of 2026-12-17 to close Cargo's gap of a crate with `-` or `_` deleted upstream) | (a) The engine hands its deletion hook `stored`; a format's optional `StoredDeletion` answers a stored document's 404, its `VersionLister` every other | [ADR-701](#adr-701--the-format-contract-gains-the-spellings-of-a-package-document-the-deletion-of-a-stored-document-and-cargos-search-hint) |
 | [Q-REPO-668](spec/repositories-and-proxy.md#q-repo-668--a-conda-repository-is-reindexed-by-the-job-that-builds-its-classic-index) | A Conda repository is reindexed by the job that builds its classic index | Decided by the development agent on 2026-12-17 (package CONDA-9) | (a) One job kind, `conda-index` on `index:<repository id>`: a local repository's reindex writes every shard again, a virtual one's builds every subdir again; a reindex is a coalesce enqueue that upgrades a waiting build | — |
 | [Q-REPO-673](spec/repositories-and-proxy.md#q-repo-673--an-apk-directorys-unit-names-its-package-count) | An apk directory's unit names its package count | Decided by the development agent on 2026-12-17 (package APK-8) | (a) The unit's member `apk` with `packages`, the live rows of the directory, counted in the state's query by the index `apk_packages_dir` | — |
+| [Q-REPO-678](spec/repositories-and-proxy.md#q-repo-678--the-stage-signature-asks-the-key-file-beside-the-signature-and-may-offer-its-key) | The stage Signature asks the key file beside the signature and may offer its key | Decided by the development agent on 2026-12-18 (package RPM-KEYS-FORM) | (a) An optional interface on the verifier names a key suffix and says per answer whether it wants it; the stage asks it after the signature through the test's client, bounded at 64 KiB; the verdict may carry an offer, a setting's pointer inside the format's member with its value and facts, which the stage carries as `offer` | [ADR-723](#adr-723--the-format-contract-gains-the-key-file-beside-the-signature-and-a-value-the-test-offers) |
 
 </details>
 
@@ -19455,10 +19487,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-87 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+89 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 87 questions</summary>
+<summary>Q-RPM: 89 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19547,6 +19579,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-91](spec/formats/rpm.md#q-rpm-91--an-endpoints-rules-narrow-names-and-s-by-rpms-order-an-architecture-is-no-dimension) | An endpoint's rules narrow names and `<EVR>`s, by rpm's order; an architecture is no dimension | Decided by the development agent on 2026-12-18 (package RPM-EP) | (a) Names, globs over the `<EVR>`, a range of `>=`, `>`, `<=`, `<`, `=` glued to an `<EVR>` and joined by single spaces, as apk's and Go's; a term without a release compares the version alone; no pre-release; no architecture | — |
 | [Q-RPM-92](spec/formats/rpm.md#q-rpm-92--a-remote-is-exposed-whole-or-not-at-all) | A remote is exposed whole or not at all | Decided by the development agent on 2026-12-18 (package RPM-EP) | (b), through the contract's `ExposureDimensions.Whole` ([endpoints.md](spec/endpoints.md) Q-EP-115). | [ADR-722](#adr-722--the-format-contract-gains-the-classes-an-endpoint-exposes-whole-and-the-documents-a-format-cuts) |
 | [Q-RPM-93](spec/formats/rpm.md#q-rpm-93--an-endpoints-metadata-are-cut-from-the-published-generation-at-the-request) | An endpoint's metadata are cut from the published generation at the request | Decided by the development agent on 2026-12-18 (package RPM-EP) | (a) At the request: the published generation's three files cut by the endpoint's view, a `repomd.xml` of them signed through the data port, kept per replica in the rendition cache by the source's digests, the endpoint and its exposure fingerprint | [ADR-722](#adr-722--the-format-contract-gains-the-classes-an-endpoint-exposes-whole-and-the-documents-a-format-cuts) |
+| [Q-RPM-94](spec/formats/rpm.md#q-rpm-94--without-keys-an-upstream-that-signs-fails-the-stage-signature) | Without keys, an upstream that signs fails the stage Signature | Decided by the development agent on 2026-12-18 (package RPM-KEYS-FORM) | (a) The stage fails with `rpm_upstream_keys_missing` where `repomd.xml.asc` holds a signature of a version the shared verifier reads (3, 4, 6; Q-RPM-89); it passes where the upstream signs nothing or only with a packet of another version | [ADR-723](#adr-723--the-format-contract-gains-the-key-file-beside-the-signature-and-a-value-the-test-offers) |
+| [Q-RPM-95](spec/formats/rpm.md#q-rpm-95--the-test-offers-the-key-of-repomdxmlkey-the-administrators-click-puts-it-in-the-field) | The test offers the key of `repomd.xml.key`; the administrator's click puts it in the field | Decided by the development agent on 2026-12-18 (package RPM-KEYS-FORM) | (a) Offer the key of `repomd.xml.key` that verifies the pair, armored alone, with its user ID, fingerprint and creation date and the sentence to compare the fingerprint with the vendor's; only **Use this key** puts it in the field | [ADR-723](#adr-723--the-format-contract-gains-the-key-file-beside-the-signature-and-a-value-the-test-offers) |
 | [Q-RPM-96](spec/formats/rpm.md#q-rpm-96--on-an-endpoint-that-does-not-fill-a-virtuals-cut-lists-what-its-remote-members-cache) | On an endpoint that does not fill, a virtual's cut lists what its remote members cache | Decided by the development agent on 2026-12-18 (RPM-EP's rework) | (a) The cut keeps a remote member's package only where the member caches the file at its member path with the SHA-256 the element names; the cached files are one statement for every member at a cut, and what the members cache of the root, a count and a sum of ids per member, one statement at a request of `repomd.xml` and part of the cut's key | — |
 | [Q-RPM-97](spec/formats/rpm.md#q-rpm-97--opensuses-preset-carries-suses-and-opensuses-backports-keys) | openSUSE's preset carries SUSE's and openSUSE's Backports keys | Decided by the development agent on 2026-12-18 (package SUSE-KEYS) | (a) The preset carries all six keys: openSUSE's three in `OpenSUSE`, SUSE's three in `SUSE` | — |
 
@@ -20360,10 +20394,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1156 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1157 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1156 questions</summary>
+<summary>Q-UI: 1157 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21523,6 +21557,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2375](spec/api-and-ui.md#q-ui-2375--the-render-check-card-overflow-measures-a-cards-content-against-its-frame) | The render check card-overflow measures a card's content against its frame | Decided by the development agent on 2026-12-18 (package FIX-3) | (a) Each text node's boxes and each outermost unit of a card against its frame (the padding box of the body row), on both sides, more than 1 px; what a box inside the card scrolls, clips or places out of the flow left out; a row without a border is no card | — |
 | [Q-UI-2376](spec/api-and-ui.md#q-ui-2376--settle-of-the-renders-ends-its-quiet-only-when-no-timer-of-the-page-is-due-soon) | settle of the renders ends its quiet only when no timer of the page is due soon | Decided by the development agent on 2026-12-18 (package FIX-3) | (a) After the 400 ms, wait on while a timer of the document is due within 500 ms (`SOON_MS`) or overdue, or an idle callback waits; what it begins is waited for as any call | — |
 | [Q-UI-2377](spec/api-and-ui.md#q-ui-2377--a-cards-name-keeps-10-rem-of-its-heads-line-and-actions-that-leave-it-less-take-a-line-under-it) | A card's name keeps 10 rem of its head's line, and actions that leave it less take a line under it | Decided by the development agent on 2026-12-18 (package FIX-3) | (a) The name keeps at least 10 rem of the head's line, half of a card at its least width (Q-UI-2311), or the whole line where that is narrower (`min-inline-size: min(100%, 10rem)`); the actions stand beside it where they leave it that and wrap to a line of their own under it, at the head's end, where they do not | — |
+| [Q-UI-2378](spec/api-and-ui.md#q-ui-2378--a-stage-that-names-a-missing-setting-leads-to-its-field) | A stage that names a missing setting leads to its field | Decided by the development agent on 2026-12-18 | (a) The UI maps the reason to the setting's pointer; under the failed stage a button opens the advanced settings at the field and focuses it; a stage's `offer` adds its facts and **Use this key** | [ADR-723](#adr-723--the-format-contract-gains-the-key-file-beside-the-signature-and-a-value-the-test-offers) |
 
 </details>
 

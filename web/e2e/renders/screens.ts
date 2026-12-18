@@ -132,7 +132,7 @@ import { yankActs, yankRefused, yankedNpm, yankedVersions } from './yanks';
 import { fileMove, folderCopy, imageCopy, pypiStaleCopy, versionCopy } from './copies';
 import { adminTrash, deletionFiles, imageTrash, repositoryTrash } from './trash';
 import { pypiProject, pypiRepos } from './pypi';
-import { rpmFinding, rpmKeysAndIndex, rpmPackage, rpmRemoteForm, rpmRepos, rpmSetupFolder, rpmUpload, rpmVirtualForm } from './rpm';
+import { rpmFinding, rpmKeysAndIndex, rpmPackage, rpmRemoteForm, rpmRemoteTest, rpmRepos, rpmSetupFolder, rpmUpload, rpmVirtualForm } from './rpm';
 import { helmChart, helmRepos, helmSigned } from './helm';
 import { goDeprecated, goModule, goRepos, moduleZip } from './go';
 import { mavenArtifact, mavenRepos } from './maven';
@@ -3195,6 +3195,7 @@ const rpmBase = `/ui/projects/${otherProject}`;
 const rpmScreens: Screen[] = [
   { id: 'new-rpm-local', path: `/ui/projects/${mainProject}/repositories/new/rpm`, kinds: ['power'], walk: createForm('Local') },
   { id: 'new-rpm-remote', path: `/ui/projects/${mainProject}/repositories/new/rpm`, kinds: ['power'], walk: rpmRemoteForm, de: true },
+  { id: 'new-rpm-remote-test', path: `/ui/projects/${mainProject}/repositories/new/rpm`, kinds: ['power'], walk: rpmRemoteTest, de: true },
   // In the project of the seeded RPM repositories, which only its administrator may create in.
   { id: 'new-rpm-virtual', path: `${rpmBase}/repositories/new/rpm`, kinds: ['admin'], walk: rpmVirtualForm, de: true },
   { id: 'setup-rpm', path: `${rpmBase}/repositories/${rpmRepos.local}/setup`, kinds: ['power'], walk: rpmSetupFolder, de: true },

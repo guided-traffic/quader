@@ -106,6 +106,8 @@ type (
 	// ProbeVerdict is what a [ProbeVerifier] says of the answer, with its facts.
 	ProbeVerdict = catalog.ProbeVerdict
 	ProbeFact    = catalog.ProbeFact
+	// ProbeOffer is a value a [ProbeVerifier] offers for a setting of its member (Q-REPO-678).
+	ProbeOffer = catalog.ProbeOffer
 	// Tx is the storage transaction as a format holds it: opaque, with no way to
 	// run SQL (meta.Tx's own rule). A format passes it to its data port and never
 	// unwraps it.
@@ -679,6 +681,7 @@ func CapabilitiesOf(f Format) Capabilities {
 		c.Remote.Hint, _ = ra.(ProbeHinter)
 		c.Remote.Verify, _ = ra.(ProbeVerifier)
 		c.Remote.SignatureFile, _ = ra.(ProbeSignatureFile)
+		c.Remote.KeyFile, _ = ra.(ProbeKeyFile)
 		c.Remote.Rows, _ = ra.(DocumentRowsDropper)
 		c.Remote.Versions, _ = ra.(VersionLister)
 		c.Remote.StoredDeletion, _ = ra.(StoredDeletion)
@@ -770,6 +773,9 @@ func CatalogEntry(f Format) catalog.Entry {
 		e.Verify, e.VerifyBodyBytes = v.ProbeVerify, v.ProbeBodyBytes()
 		if sf := caps.Remote.SignatureFile; sf != nil {
 			e.VerifySignatureSuffix = sf.ProbeSignatureSuffix()
+		}
+		if kf := caps.Remote.KeyFile; kf != nil {
+			e.VerifyKeySuffix, e.VerifyWantsKey = kf.ProbeKeySuffix(), kf.ProbeWantsKey
 		}
 	}
 	e.ClientDigest = slices.ContainsFunc(f.Routes(), func(r Route) bool { return r.ClientDigest.Checks })

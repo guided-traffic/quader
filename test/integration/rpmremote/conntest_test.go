@@ -25,6 +25,14 @@ type stage struct {
 		URL    string `json:"url"`
 		Status int    `json:"status"`
 	} `json:"exchange"`
+	Offer *struct {
+		Setting string `json:"setting"`
+		Value   string `json:"value"`
+		Facts   []struct {
+			Name  string `json:"name"`
+			Value string `json:"value"`
+		} `json:"facts"`
+	} `json:"offer"`
 }
 
 // fact is the value of a fact of the stage, "" without it.
@@ -56,7 +64,8 @@ func signatureOf(t *testing.T, a testenv.Answer) stage {
 
 // connectionTest is R-RPM-018's case of the stub: the unsaved test of a remote of the stub's root reads its repomd.xml and
 // repomd.xml.asc and verifies them with the key a, names that key, and refuses the key b with the signature's request as the stage's
-// last request (Q-ARCH-1339). Three tests, each two requests to the stub of about 2 KB together.
+// last request (Q-ARCH-1339); without keys it fails with rpm_upstream_keys_missing and offers the key a of repomd.xml.key for
+// rpm.upstreamKeys (Q-RPM-94, Q-RPM-95). Three tests, each two or three requests to the stub of about 3 KB together.
 func connectionTest(e *env) {
 	t := e.t
 	unsaved := func(keys ...string) stage {
@@ -77,7 +86,16 @@ func connectionTest(e *env) {
 		!strings.HasSuffix(s.Exchange.URL, "/repomd.xml.asc") {
 		t.Errorf("another key: %+v", s)
 	}
-	if s := unsaved(); s.State != "passed" || s.fact("upstreamKeys") != "none" {
-		t.Errorf("no keys: %+v", s)
+	s := unsaved()
+	if s.State != "failed" || s.Reason != "rpm_upstream_keys_missing" || s.fact("upstreamKeys") != "none" || s.Offer == nil ||
+		s.Offer.Setting != "/rpm/upstreamKeys" || !strings.Contains(s.Offer.Value, "BEGIN PGP PUBLIC KEY BLOCK") {
+		t.Fatalf("no keys: %+v", s)
+	}
+	offered := map[string]string{}
+	for _, f := range s.Offer.Facts {
+		offered[f.Name] = f.Value
+	}
+	if offered["offeredKey"] != rpmstub.UserID("a") || !strings.EqualFold(offered["fingerprint"], e.stub.Fingerprint("a")) {
+		t.Errorf("the offered key: %v", offered)
 	}
 }

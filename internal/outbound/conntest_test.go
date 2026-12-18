@@ -299,6 +299,32 @@ func TestR_UI_288_TheStagesOfAConnection(t *testing.T) {
 		}
 	})
 
+	t.Run("a stage's offer stands with the stage, and one that holds a secret of the test is dropped", func(t *testing.T) {
+		const secret = "s3cr3t-value"
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "ok") }))
+		t.Cleanup(srv.Close)
+		ct := NewConnectionTest(New(allowLoopback()).Client(PurposeRemote), []string{"http", "signature"}, WithSecrets(secret))
+		defer ct.Close()
+		ct.Run(context.Background(), "http", 5*time.Second, func(ctx context.Context, s *Step) error {
+			if err := getStage(ct, srv.URL)(ctx, s); err != nil {
+				return err
+			}
+			s.Offer(Offer{Setting: "/fmt/key", Value: "public", Facts: []Fact{{Name: "fingerprint", Value: "F1"}}})
+			return nil
+		})
+		ct.Run(context.Background(), "signature", time.Second, func(_ context.Context, s *Step) error {
+			s.Offer(Offer{Setting: "/fmt/key", Value: "public", Facts: []Fact{{Name: "offeredKey", Value: "echo " + secret}}})
+			return Failed("keys_missing", "the upstream signs")
+		})
+		r := ct.Result()
+		if o := stageOf(t, r, "http").Offer; o == nil || o.Value != "public" || factOf(Stage{Facts: o.Facts}, "fingerprint") != "F1" {
+			t.Fatalf("the offer: %+v", o)
+		}
+		if s := stageOf(t, r, "signature"); s.State != StageFailed || s.Offer != nil {
+			t.Fatalf("an offer with the secret: %+v", s)
+		}
+	})
+
 	t.Run("the test runs on a fresh pool: a connection the client holds is not reused", func(t *testing.T) {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "ok") }))
 		t.Cleanup(srv.Close)

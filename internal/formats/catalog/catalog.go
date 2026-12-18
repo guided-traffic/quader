@@ -539,6 +539,12 @@ type Entry struct {
 	// formats/rpm.md R-RPM-018, Q-ARCH-1339). formats.Register derives it from the verifier's optional formats.ProbeSignatureFile; ""
 	// asks nothing more.
 	VerifySignatureSuffix string
+	// VerifyKeySuffix names the key file the upstream publishes beside the probe's file, which the stage Signature asks after the
+	// signature where VerifyWantsKey says so, and hands Verify as ProbeAnswer.Key (RPM's ".key" of repomd.xml, formats/rpm.md R-RPM-018,
+	// repositories-and-proxy.md Q-REPO-678). formats.Register derives both from the verifier's optional formats.ProbeKeyFile; "" asks
+	// nothing.
+	VerifyKeySuffix string
+	VerifyWantsKey  func(a ProbeAnswer, settings json.RawMessage) bool
 
 	// settings is the compiled SettingsSchema, filled by Register.
 	settings *settingsSchema
@@ -558,6 +564,9 @@ type ProbeAnswer struct {
 	// Signature is the answer for the detached signature beside the probe's file (the entry's VerifySignatureSuffix), any status, for a
 	// Verify whose entry names one; nil otherwise.
 	Signature *ProbeAnswer
+	// Key is the answer for the key file beside the probe's file (the entry's VerifyKeySuffix), any status, for a Verify whose entry
+	// names one and wants it for this answer; nil otherwise.
+	Key *ProbeAnswer
 }
 
 // WebPage reports whether the answer is a page for a browser: its media type is text/html or application/xhtml+xml, or, without a
@@ -583,6 +592,18 @@ type ProbeVerdict struct {
 	Facts   []ProbeFact
 	Code    string
 	Message string
+	// Offer is a value the test offers for a setting of the format's member, nil for none (Q-REPO-678): the key the upstream publishes
+	// beside its signature, for a remote without keys.
+	Offer *ProbeOffer
+}
+
+// ProbeOffer is a value the upstream test offers for a setting the form holds empty: Setting is its JSON pointer in the repository
+// document, inside the format's member (/rpm/upstreamKeys); Value the value to put there; Facts what a person compares before taking it
+// (a key's user ID, its fingerprint, its creation date). Only a person's act puts the value in the field (Q-RPM-95).
+type ProbeOffer struct {
+	Setting string
+	Value   string
+	Facts   []ProbeFact
 }
 
 // ProbeFact is a fact of a stage: a name and a value that is data.
@@ -790,6 +811,9 @@ func check(e Entry) error {
 func checkSignatureSuffix(e Entry) error {
 	if e.VerifySignatureSuffix != "" && (e.Verify == nil || strings.ContainsAny(e.VerifySignatureSuffix, "/?#")) {
 		return fmt.Errorf("%q names the signature suffix %q, which needs a verifier and is the end of a file name (Q-ARCH-1339)", e.ID, e.VerifySignatureSuffix)
+	}
+	if (e.VerifyKeySuffix != "") != (e.VerifyWantsKey != nil) || e.VerifyKeySuffix != "" && (e.VerifySignatureSuffix == "" || strings.ContainsAny(e.VerifyKeySuffix, "/?#")) {
+		return fmt.Errorf("%q names the key suffix %q, which needs its wish, a signature suffix and is the end of a file name (Q-REPO-678)", e.ID, e.VerifyKeySuffix)
 	}
 	return nil
 }

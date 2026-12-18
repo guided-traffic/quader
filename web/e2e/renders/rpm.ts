@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { APIRequestContext, Page, expect } from '@playwright/test';
 import { amend, answer, read, Schema } from './answer';
+import { TestResult, exchange, passedTest, stage, testStream } from './upstream-test';
 import { locale } from './paths';
 import { expectStatus, otherProject, patient } from './seed';
 import { ui } from '../texts';
@@ -391,6 +392,99 @@ export async function* rpmRemoteForm(page: Page): AsyncGenerator<string> {
   await expect(page.locator('.advanced-settings .collapse-region.open')).toHaveCount(1);
   await expect(page.locator('#f-rpm-upstreamKeys')).not.toHaveValue('');
   yield 'advanced';
+}
+
+/** The key a vendor's upstream of the renders publishes beside its signature; made up, never fetched (formats/rpm.md Q-RPM-95). */
+const vendorKey = {
+  value: '-----BEGIN PGP PUBLIC KEY BLOCK-----\n\nmDMEZ9Q2ABYJKwYBBAHaRw8BAQdAExampleVendorReleaseKey\n=Ab12\n-----END PGP PUBLIC KEY BLOCK-----\n',
+  userId: 'Acme Vendor Release Key <release@packages.vendor.example.com>',
+  fingerprint: '6A3F0C1E9B2D4F8A7C5E1D3B9F0A2C4E6B8D0F12',
+  created: '2025-03-14',
+} as const;
+
+/** The test of an RPM remote of url as the server answers it, ending with the stage Signature in one of its three outcomes. */
+function rpmTest(url: string, state: 'missing' | 'verified' | 'unsigned'): TestResult {
+  const repomd = `${url}repodata/repomd.xml`;
+  const passed = passedTest({ asked: repomd, format: { probePath: 'repodata/repomd.xml', contentType: 'text/xml' } });
+  const asc = { request: `GET ${repomd}.asc`, status: state === 'unsigned' ? '404 Not Found' : '200 OK' };
+  if (state === 'unsigned') {
+    return { ...passed, stages: [...passed.stages, stage('signature', 31, { ...asc, dataFiles: '6', upstreamKeys: 'none' })] };
+  }
+  if (state === 'verified') {
+    const signed = { ...asc, dataFiles: '6', upstreamKeys: '1', signedBy: vendorKey.userId };
+    return { ...passed, stages: [...passed.stages, stage('signature', 34, signed)] };
+  }
+  const missing = stage(
+    'signature',
+    58,
+    {},
+    {
+      state: 'failed',
+      reason: 'rpm_upstream_keys_missing',
+      detail:
+        `GET ${repomd}.asc answered 200: the upstream signs its repomd.xml, and rpm.upstreamKeys holds no key to verify it with, so ` +
+        `Quader and its clients check the metadata by TLS alone; the signature names the key ${vendorKey.fingerprint}. ` +
+        `GET ${repomd}.key answered 200: the key ${vendorKey.fingerprint} verifies the signature, which is offered.`,
+      facts: [
+        { name: 'request', value: asc.request },
+        { name: 'status', value: asc.status },
+        { name: 'request', value: `GET ${repomd}.key` },
+        { name: 'status', value: '200 OK' },
+        { name: 'dataFiles', value: '6' },
+        { name: 'upstreamKeys', value: 'none' },
+      ],
+      exchange: exchange(`${repomd}.key`, 200, { 'Content-Type': 'application/pgp-keys' }, vendorKey.value),
+      offer: {
+        setting: '/rpm/upstreamKeys',
+        value: vendorKey.value,
+        facts: [
+          { name: 'offeredKey', value: vendorKey.userId },
+          { name: 'fingerprint', value: vendorKey.fingerprint },
+          { name: 'created', value: vendorKey.created },
+        ],
+      },
+    },
+  );
+  return { ...passed, passed: false, stages: [...passed.stages, missing] };
+}
+
+/**
+ * The connection test of a new RPM remote of no preset (R-RPM-018, Q-RPM-94, Q-RPM-95, api-and-ui.md Q-UI-2378), answered in the browser
+ * so no upstream is asked: an upstream that signs nothing passes with Upstream keys empty; another that signs fails the stage Signature
+ * and offers its key with what to compare; Use this key opens Advanced settings with the key in Upstream keys and tests again, which
+ * passes. The default preset's keyring stands in the field until the address changes, so the key put in after it stands open. Nothing is
+ * created.
+ */
+export async function* rpmRemoteTest(page: Page): AsyncGenerator<string> {
+  await page.locator('main input[name="class"][value="remote"]').check();
+  const upstream = page.locator('quader-upstream-settings');
+  const unsigned = 'https://mirror.example.org/tools/el10/x86_64/';
+  await page.locator('#f-remote-url').fill(unsigned);
+  await page.locator('#f-remote-url').press('Tab');
+  await page.route('**/upstream-tests', (route) => testStream(route, rpmTest(unsigned, 'unsigned')));
+  await upstream.getByRole('button', { name: ui('upstream.test', locale) }).click();
+  await expect(upstream.locator('[data-stage="signature"].state-passed')).toBeVisible();
+  await expect(upstream.locator('[data-testid="upstream-asked-setting"]')).toHaveCount(0);
+  yield 'unsigned';
+  await page.unroute('**/upstream-tests');
+  const url = 'https://packages.vendor.example.com/el10/x86_64/';
+  await page.locator('#f-remote-url').fill(url);
+  await page.locator('#f-remote-url').press('Tab');
+  await page.route('**/upstream-tests', (route) => testStream(route, rpmTest(url, 'missing')));
+  await upstream.getByRole('button', { name: ui('upstream.test', locale) }).click();
+  await expect(upstream.locator('[data-stage="signature"] [data-testid="upstream-use-offer"]')).toBeVisible();
+  await expect(page.locator('#f-rpm-upstreamKeys')).toHaveValue('');
+  yield 'keys-missing';
+  await page.unroute('**/upstream-tests');
+  await page.route('**/upstream-tests', (route) => testStream(route, rpmTest(url, 'verified')));
+  await upstream.locator('[data-testid="upstream-use-offer"]').click();
+  await expect(page.locator('.advanced-settings .collapse-region.open')).toHaveCount(1);
+  await expect(page.locator('#f-rpm-upstreamKeys')).toHaveValue(vendorKey.value);
+  await expect(page.locator('#f-rpm-upstreamKeys')).toBeVisible();
+  await expect(upstream.locator('[data-stage="signature"].state-passed')).toBeVisible();
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+  yield 'keys-verified';
+  await page.unroute('**/upstream-tests');
 }
 
 /**

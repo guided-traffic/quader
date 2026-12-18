@@ -10,6 +10,7 @@ export type ConnectionTestResult = Schema<'ConnectionTestResult'>;
 export type ConnectionTestStage = Schema<'ConnectionTestStage'>;
 export type ConnectionTestFact = Schema<'ConnectionTestFact'>;
 export type ConnectionTestExchange = Schema<'ConnectionTestExchange'>;
+export type ConnectionTestOffer = Schema<'ConnectionTestOffer'>;
 
 /** A test as it runs: the names of its stages, the stages decided so far, and the result once it has ended. */
 export interface ConnectionTestRun {

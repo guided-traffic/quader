@@ -75,3 +75,56 @@ export function streamed(result: ConnectionTestResult, progress: (run: Connectio
   }
   return structuredClone(result);
 }
+
+/** The key a fake RPM upstream publishes in repomd.xml.key: what the stage Signature offers and shows of it (formats/rpm.md Q-RPM-95). */
+export const RPM_OFFERED_KEY = {
+  value: '-----BEGIN PGP PUBLIC KEY BLOCK-----\n\nmDMEZ9Q2ABYJKwYBBAHaRw8BAQdA0Ok3ExampleVendorKey\n=Ab12\n-----END PGP PUBLIC KEY BLOCK-----\n',
+  userId: 'Example Vendor Release Key <release@vendor.example.com>',
+  fingerprint: '6A3F0C1E9B2D4F8A7C5E1D3B9F0A2C4E6B8D0F12',
+  created: '2025-03-14',
+} as const;
+
+/**
+ * The test of an RPM remote of `url` that ends with the stage Signature (formats/rpm.md R-RPM-018): `missing`, the upstream signs and no
+ * keys are entered, with the key of repomd.xml.key offered where `offer` (Q-RPM-94, Q-RPM-95); `verified`, the key entered verifies the
+ * signature; `unsigned`, the upstream signs nothing and no keys are entered.
+ */
+export function rpmUpstreamTest(url: string, state: 'missing' | 'verified' | 'unsigned', offer = true): ConnectionTestResult {
+  const repomd = `${url}repodata/repomd.xml`;
+  const passed = upstreamTestPassed(repomd, 'none');
+  const asc = [
+    { name: 'request', value: `GET ${repomd}.asc` },
+    { name: 'status', value: state === 'unsigned' ? '404 Not Found' : '200 OK' },
+  ];
+  const k = RPM_OFFERED_KEY;
+  const signature =
+    state === 'verified'
+      ? testStage('signature', { facts: [...asc, { name: 'dataFiles', value: '5' }, { name: 'upstreamKeys', value: '1' }, { name: 'signedBy', value: k.userId }] })
+      : state === 'unsigned'
+        ? testStage('signature', { facts: [...asc, { name: 'dataFiles', value: '5' }, { name: 'upstreamKeys', value: 'none' }] })
+        : testStage('signature', {
+            state: 'failed',
+            reason: 'rpm_upstream_keys_missing',
+            detail: `GET ${repomd}.asc answered 200: the upstream signs its repomd.xml, and rpm.upstreamKeys holds no key to verify it with, so Quader and its clients check the metadata by TLS alone; the signature names the key ${k.fingerprint}.`,
+            facts: [
+              ...asc,
+              { name: 'request', value: `GET ${repomd}.key` },
+              { name: 'status', value: offer ? '200 OK' : '404 Not Found' },
+              { name: 'dataFiles', value: '5' },
+              { name: 'upstreamKeys', value: 'none' },
+            ],
+            exchange: { method: 'GET', url: `${repomd}.key`, status: offer ? 200 : 404, header: [], body: '', bodyCut: false },
+            offer: offer
+              ? {
+                  setting: '/rpm/upstreamKeys',
+                  value: k.value,
+                  facts: [
+                    { name: 'offeredKey', value: k.userId },
+                    { name: 'fingerprint', value: k.fingerprint },
+                    { name: 'created', value: k.created },
+                  ],
+                }
+              : null,
+          });
+  return { ...passed, passed: state !== 'missing', stages: [...passed.stages, signature] };
+}

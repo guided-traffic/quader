@@ -18078,6 +18078,15 @@ type ConnectionTestFact struct {
 	Value string `json:"value"`
 }
 
+// ConnectionTestOffer A value a connection test's stage offers: `setting` is the JSON pointer of the setting in the repository document, inside the
+// format's member; `value` the value, public data the upstream published (an armored OpenPGP public key); `facts` what a person
+// compares before taking it, each a name and a value (`offeredKey`, the key's user ID; `fingerprint`; `created`, its creation date).
+type ConnectionTestOffer struct {
+	Facts   []ConnectionTestFact `json:"facts"`
+	Setting string               `json:"setting"`
+	Value   string               `json:"value"`
+}
+
 // ConnectionTestResult A connection test in stages (R-UI-288): every stage in order, the connection's (`address`, `dns`, `tcp`, `tls`) first, then
 // the protocol's. `passed` when no stage failed and none was left unreached.
 type ConnectionTestResult struct {
@@ -18089,8 +18098,8 @@ type ConnectionTestResult struct {
 // ConnectionTestStage One stage of a connection test. `facts` are what it learned, each a name and a value that is data (an address, a version, a
 // name, a number, a date) or one of the words `none`, `system`, `yes`, `no`, `not_asked`, and the upstream's `basic` and `bearer`
 // of its fact `credential`. A failed or skipped stage says why in `reason`, a code, and `detail`, the server's English sentence;
-// a failed one carries its last request and answer in `exchange`. No value holds a key, a password, a token, a credential
-// header's value or a query value.
+// a failed one carries its last request and answer in `exchange`. No value holds a secret key, a password, a token, a credential
+// header's value or a query value; an `offer` holds a public key the upstream published.
 type ConnectionTestStage struct {
 	Detail     *string                 `json:"detail"`
 	DurationMs int64                   `json:"durationMs"`
@@ -18102,6 +18111,12 @@ type ConnectionTestStage struct {
 	// with keys of its settings (apk, RPM; Q-ARCH-1335, Q-ARCH-1339).
 	Name string `json:"name"`
 
+	// Offer A value the stage offers for an empty setting of the form tested, absent for none (Q-REPO-678): an RPM remote's stage
+	// `signature` offers the key its upstream publishes in `repomd.xml.key` for `/rpm/upstreamKeys` when that key verifies the
+	// upstream's signature and the form holds no keys (formats/rpm.md Q-RPM-95). The form puts it in the field only on a person's
+	// act.
+	Offer *ConnectionTestOffer `json:"offer,omitempty"`
+
 	// Reason Of a failed or skipped stage. The connection's: `egress_denied`, `proxy_unknown`, `client_unavailable`, `ip_address`,
 	// `name_not_found`, `resolver_timeout`, `resolver_failed`, `connection_refused`, `unreachable`, `connect_failed`,
 	// `proxy_refused`, `plain_http`, `certificate_unknown_authority`, `certificate_expired`, `certificate_name_mismatch`,
@@ -18112,7 +18127,7 @@ type ConnectionTestStage struct {
 	// `credential_refused`, `credential_withheld`, `token_service_invalid`, `token_service_not_allowed`, `token_service_insecure`,
 	// `token_service_failed`, `probe_not_found`, `probe_error`. The upstream's stage `signature` (Q-REPO-659): `response_too_large`,
 	// `probe_error`, the request's reasons for a signature asked beside the probe, and the format's `apk_upstream_signature_invalid`,
-	// `apk_index_unreadable`, `rpm_upstream_signature_invalid` or `rpm_repomd_unreadable`. The formats' hints, of the
+	// `apk_index_unreadable`, `rpm_upstream_signature_invalid`, `rpm_upstream_keys_missing` or `rpm_repomd_unreadable`. The formats' hints, of the
 	// upstream's stage `format` (ADR-329), whose `detail` is the format's sentence naming the address asked:
 	// `ansible_api_root_expected`, `nuget_service_index_expected`, `nuget_service_index_incomplete`, `npm_registry_expected`,
 	// `oci_registry_expected`, `pypi_simple_index_expected`, `helm_index_expected`, `helm_index_unreadable`, `go_proxy_expected`,

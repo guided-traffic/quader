@@ -264,7 +264,9 @@ and `mirror` as reason ([R-REPO-057](../spec/repositories-and-proxy.md)); and th
 ## The upstream test
 
 `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/upstream-test` and `POST /api/v1/projects/{projectKey}/upstream-tests` send one
-request, and for a registry's challenge one login at its token service, through a remote repository's client
+request, for a registry's challenge one login at its token service, and for a format that verifies its upstream (apk, RPM) the signature
+beside the probe and, for RPM without upstream keys, the key file beside it, each read up to 64 KiB
+([Q-REPO-678](../spec/repositories-and-proxy.md#q-repo-678--the-stage-signature-asks-the-key-file-beside-the-signature-and-may-offer-its-key)), through a remote repository's client
 ([proxy/upstream/probe.go](../../internal/proxy/upstream/probe.go)), as a connection test in stages ([The connection tests](#the-connection-tests)).
 The client is the one real fetches use, so the address check, the trust store, the source network, the redirect limit and the credential
 policy apply unchanged; a refusal fails the stage Address with the reason `egress_denied`, the address and the rule, and counts in

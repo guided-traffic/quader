@@ -516,6 +516,9 @@ type RemoteCaps struct {
 	// SignatureFile names the detached signature beside the probe's file that the stage Signature hands Verify (Q-ARCH-1339); nil for
 	// an adapter whose probe's file carries its signature, or that has no Verify.
 	SignatureFile ProbeSignatureFile
+	// KeyFile names the key file beside the probe's file that the stage Signature asks after the signature and hands Verify
+	// (Q-REPO-678); nil for an adapter that offers no key, or that has no SignatureFile.
+	KeyFile ProbeKeyFile
 	// Rows drops the rows the format parsed from metadata documents the cache cleanup removes (storage.md R-STOR-045, Q-STOR-787); nil for
 	// an adapter whose fill writes none (Descriptor.DocumentRows false).
 	Rows DocumentRowsDropper
@@ -583,6 +586,16 @@ type ProbeVerifier interface {
 // VerifySignatureSuffix from it.
 type ProbeSignatureFile interface {
 	ProbeSignatureSuffix() string
+}
+
+// ProbeKeyFile is an optional interface of a [ProbeSignatureFile] whose upstream publishes the key of its signature beside the probe's
+// file (repositories-and-proxy.md Q-REPO-678): RPM's repomd.xml.key beside repomd.xml. After the signature the stage Signature asks
+// ProbeWantsKey with the answer, its Signature set, and the settings; on true it asks the probe's address with ProbeKeySuffix through the
+// same client, bounded as the signature, and hands the answer, whatever its status, to ProbeVerify as ProbeAnswer.Key. The verifier may
+// then offer the key for its setting (ProbeVerdict.Offer). Register derives the catalog's VerifyKeySuffix and VerifyWantsKey from it.
+type ProbeKeyFile interface {
+	ProbeKeySuffix() string
+	ProbeWantsKey(a ProbeAnswer, settings json.RawMessage) bool
 }
 
 // RemoteCapabilities returns the capabilities Register recorded for a format; the zero value for an ID that

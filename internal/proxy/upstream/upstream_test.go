@@ -193,6 +193,10 @@ func testCatalog() *catalog.Registry {
 		PatternSubject: catalog.SubjectPath,
 	}, Verify: verifyDetached, VerifyBodyBytes: maxProbeBody, VerifySignatureSuffix: ".sig"})
 	r.Register(catalog.Entry{Facts: catalog.Facts{
+		ID: "keyfilefmt", Classes: []catalog.Class{catalog.Remote}, Layout: "keyfilefmt", ProtocolBasePath: "/api/keyfilefmt/{project}/{key}/",
+		PatternSubject: catalog.SubjectPath,
+	}, Verify: verifyKeyFile, VerifyBodyBytes: maxProbeBody, VerifySignatureSuffix: ".sig", VerifyKeySuffix: ".key", VerifyWantsKey: wantsKeyFile})
+	r.Register(catalog.Entry{Facts: catalog.Facts{
 		ID: "hintregistryfmt", Classes: []catalog.Class{catalog.Remote}, Layout: "hintregistryfmt",
 		ProtocolBasePath: "/api/hintregistryfmt/{project}/{key}/", PatternSubject: catalog.SubjectPath, ProbePath: "v2/", ProbeChallengeReachable: true,
 	}, Hint: hintOfPages})

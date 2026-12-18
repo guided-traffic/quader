@@ -68,7 +68,7 @@ type Exchange struct {
 }
 
 // Stage is one stage of a test. Reason (a code the UI words) and Detail (the server's English sentence) say why it failed or was
-// skipped.
+// skipped. Offer is a value the stage offers for a setting of the form tested, nil for none.
 type Stage struct {
 	Name     string
 	State    StageState
@@ -77,6 +77,16 @@ type Stage struct {
 	Facts    []Fact
 	Duration time.Duration
 	Exchange *Exchange
+	Offer    *Offer
+}
+
+// Offer is a value a stage learned that the form tested may take for one of its settings, on a person's act (repositories-and-proxy.md
+// Q-REPO-678): Setting is the setting's JSON pointer, Value the value, Facts what the person compares before taking it. It is public
+// data the upstream published, never a secret: a value that holds one of the test's secrets is not offered.
+type Offer struct {
+	Setting string
+	Value   string
+	Facts   []Fact
 }
 
 // TestResult is a whole test: passed when no stage failed, every stage in order, and the time of all of them.
@@ -201,10 +211,14 @@ type Step struct {
 	facts   []Fact
 	answer  *Exchange
 	conceal bool
+	offer   *Offer
 }
 
 // Fact adds what the stage learned.
 func (s *Step) Fact(name, value string) { s.facts = append(s.facts, Fact{Name: name, Value: value}) }
+
+// Offer gives the stage a value for a setting of the form tested (Q-REPO-678); the last call counts.
+func (s *Step) Offer(o Offer) { s.offer = &o }
 
 // Answer gives the stage the exchange an earlier stage received (ConnectionTest.Exchange), for a stage that judges that answer without
 // a request of its own (an upstream's credential and its format, read from the probe's answer): a failure of the stage shows it.
@@ -248,7 +262,7 @@ func (t *ConnectionTest) Run(ctx context.Context, name string, bound time.Durati
 		ex.Body, ex.BodyCut = "", false
 	}
 	t.last = ex
-	st := Stage{Name: name, State: StagePassed, Facts: step.facts, Duration: dur}
+	st := Stage{Name: name, State: StagePassed, Facts: step.facts, Duration: dur, Offer: t.offerOf(step.offer)}
 	if err != nil {
 		st.State = StageFailed
 		st.Reason, st.Detail = t.reasonOf(err, bound)
@@ -283,6 +297,24 @@ func (t *ConnectionTest) add(s Stage) {
 	if t.progress != nil {
 		t.progress.Stage(s)
 	}
+}
+
+// offerOf is the stage's offer, nil for none and for one whose value or facts hold a secret of the test: an upstream that echoes the
+// credential it received into the file it offers gets nothing shown.
+func (t *ConnectionTest) offerOf(o *Offer) *Offer {
+	if o == nil {
+		return nil
+	}
+	parts := []string{o.Setting, o.Value}
+	for _, f := range o.Facts {
+		parts = append(parts, f.Value)
+	}
+	for _, p := range parts {
+		if t.redact(p) != p {
+			return nil
+		}
+	}
+	return o
 }
 
 func (t *ConnectionTest) redact(s string) string {

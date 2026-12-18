@@ -530,6 +530,9 @@ formats.ProbeAnswer: alias catalog.ProbeAnswer
 formats.ProbeFact: alias catalog.ProbeFact
 formats.ProbeHint: alias catalog.ProbeHint
 formats.ProbeHinter: method ProbeHint(ProbeAnswer) (ProbeHint, bool)
+formats.ProbeKeyFile: method ProbeKeySuffix() string
+formats.ProbeKeyFile: method ProbeWantsKey(ProbeAnswer, json.RawMessage) bool
+formats.ProbeOffer: alias catalog.ProbeOffer
 formats.ProbeRoute: field File bool
 formats.ProbeRoute: field Method string
 formats.ProbeRoute: field Route string
@@ -595,6 +598,7 @@ formats.RemoteCaps: field Folder FolderDocument
 formats.RemoteCaps: field Gate FactsGate
 formats.RemoteCaps: field Hint ProbeHinter
 formats.RemoteCaps: field Index IndexReader
+formats.RemoteCaps: field KeyFile ProbeKeyFile
 formats.RemoteCaps: field Mirror MirrorLister
 formats.RemoteCaps: field Names NameServer
 formats.RemoteCaps: field Redirects RedirectNamer
@@ -1241,7 +1245,9 @@ catalog.Entry: field SpellingRewrite func(string) []Rewrite
 catalog.Entry: field Spellings func(string, string) (string, string)
 catalog.Entry: field Verify func(ProbeAnswer, json.RawMessage) ProbeVerdict
 catalog.Entry: field VerifyBodyBytes int64
+catalog.Entry: field VerifyKeySuffix string
 catalog.Entry: field VerifySignatureSuffix string
+catalog.Entry: field VerifyWantsKey func(ProbeAnswer, json.RawMessage) bool
 catalog.Entry: field VersionCanon VersionCanon
 catalog.Entry: field VersionOrder VersionOrder
 catalog.Entry: method EcosystemOf(Class, string) string
@@ -1318,6 +1324,7 @@ catalog.ProbeAnswer: field Address string
 catalog.ProbeAnswer: field Body []byte
 catalog.ProbeAnswer: field ContentType string
 catalog.ProbeAnswer: field Cut bool
+catalog.ProbeAnswer: field Key *ProbeAnswer
 catalog.ProbeAnswer: field Signature *ProbeAnswer
 catalog.ProbeAnswer: field Status int
 catalog.ProbeAnswer: method WebPage() bool
@@ -1325,9 +1332,13 @@ catalog.ProbeFact: field Name string
 catalog.ProbeFact: field Value string
 catalog.ProbeHint: field Code string
 catalog.ProbeHint: field Message string
+catalog.ProbeOffer: field Facts []ProbeFact
+catalog.ProbeOffer: field Setting string
+catalog.ProbeOffer: field Value string
 catalog.ProbeVerdict: field Code string
 catalog.ProbeVerdict: field Facts []ProbeFact
 catalog.ProbeVerdict: field Message string
+catalog.ProbeVerdict: field Offer *ProbeOffer
 catalog.Registry: method CanonicalVersion(string, string) (string, bool)
 catalog.Registry: method FileProperties() []string
 catalog.Registry: method Freeze()

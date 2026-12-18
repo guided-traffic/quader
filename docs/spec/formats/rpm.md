@@ -754,7 +754,10 @@ Built (2026-12-17, package RPM-6): the shadowing lookup, `ServesName` of
 [architecture.md](../architecture.md) Q-ARCH-1339); unit
 `TestR_RPM_018_ThePresets`, `TestR_RPM_018_TheConnectionTestsStages`, integration
 `TestR_RPM_015_R_RPM_016_R_RPM_017_R_RPM_018_ARemotePassesWhatItsKeysAndRowsVouchFor`. Built (2026-12-18, package SUSE-KEYS): SUSE's and openSUSE's
-Backports keys in the preset `opensuse` (Q-RPM-97); unit `TestR_RPM_018_ThePresets`.
+Backports keys in the preset `opensuse` (Q-RPM-97); unit `TestR_RPM_018_ThePresets`. Built (2026-12-18, package RPM-KEYS-FORM): a signing
+upstream without keys fails the stage Signature and its `repomd.xml.key` is offered (Q-RPM-94, Q-RPM-95, `ProbeKeyFile` of
+[repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-678, the form's **Use this key** of [api-and-ui.md](../api-and-ui.md)
+Q-UI-2378); unit `TestR_RPM_018_ASigningUpstreamWithoutKeysIsNamedAndItsKeyOffered`, the web's `repository-create.spec.ts`.
 
 The presets (R-REPO-062; Q-RPM-23), each a tree whose `baseurl`s the setup knows (R-RPM-025), with the file its probe reads:
 
@@ -776,16 +779,25 @@ a mirror near the asker (`mirror.stadtwerke-soest.de` from Germany), a host no p
   and `repomd.xml.asc` beside it, and says how many metadata files `repomd.xml` lists (`dataFiles`), the request for the signature and
   its status, how many keys `rpm.upstreamKeys` holds (`upstreamKeys`, `none` without) and the key that verified the pair by its user
   ID (`signedBy`; its fingerprint is a detail, [api-and-ui.md](../api-and-ui.md) R-UI-283). With keys, a signature they do not verify,
-  or none, fails it with `rpm_upstream_signature_invalid` and the sentence a remote's refusal has, which names the key the signature names (by its key ID where the packet names no fingerprint, Q-RPM-90); the stage then shows the signature's request and answer. A
-  `repomd.xml` Quader does not read fails it with `rpm_repomd_unreadable`. Without keys it passes.
+  or none, fails it with `rpm_upstream_signature_invalid` and the sentence a remote's refusal has, which names the key the signature
+  names (by its key ID where the packet names no fingerprint, Q-RPM-90); the stage then shows the signature's request and answer. A
+  `repomd.xml` Quader does not read fails it with `rpm_repomd_unreadable`.
+- **Without keys** the stage passes where the upstream signs nothing, or signs only with a signature packet of a version Quader does not
+  read (`signatureVersion`). Where `repomd.xml.asc` holds a signature of a version Quader verifies, 3 as openSUSE's (Q-RPM-89), 4 or 6,
+  it fails with `rpm_upstream_keys_missing` (Q-RPM-94) and also asks `repomd.xml.key` beside it, at most 64 KiB, through the remote's own client. The
+  one key of that file that verifies the pair is offered for `rpm.upstreamKeys` with its user ID, fingerprint and creation date; the form
+  puts it in the field only when the administrator clicks **Use this key** (Q-RPM-95). A key file that is absent, larger, or holds no
+  key that verifies offers nothing, and the form leads to the field instead.
 
 ```mermaid
 flowchart LR
   http["HTTP: GET &lt;root&gt;/repodata/repomd.xml"] --> fmt["Format: the hint"]
-  fmt --> sig["Signature: repomd.xml read,<br/>GET repomd.xml.asc,<br/>verified with rpm.upstreamKeys"]
-  sig -- "a key verifies" --> ok["passed: signedBy"]
-  sig -- "no keys" --> none["passed: upstreamKeys none"]
-  sig -- "refused" --> bad["rpm_upstream_signature_invalid,<br/>the .asc request and answer"]
+  fmt --> sig["Signature: repomd.xml read,<br/>GET repomd.xml.asc"]
+  sig -- "keys, one verifies" --> ok["passed: signedBy"]
+  sig -- "keys, refused" --> bad["rpm_upstream_signature_invalid,<br/>the .asc request and answer"]
+  sig -- "no keys, no signature a key checks" --> none["passed: upstreamKeys none"]
+  sig -- "no keys, a v3, v4 or v6 signature" --> key["GET repomd.xml.key"]
+  key --> miss["rpm_upstream_keys_missing,<br/>offer: the key that verifies"]
 ```
 
 - **The hint** (`ProbeHinter`) fails the stage Format: a web page answered with `2xx` gets `rpm_root_expected`, the sentence that an RPM
@@ -799,10 +811,11 @@ flowchart LR
 Acceptance criteria:
 
 - Unit (`formats/rpm`): the presets register, `rocky` the default, each with its probe path and its keys (`TestR_RPM_018_ThePresets`);
-  the stage Signature and the hint (`TestR_RPM_018_TheConnectionTestsStages`); the keys pinned by fingerprint
+  the stage Signature and the hint (`TestR_RPM_018_TheConnectionTestsStages`); without keys, the key file asked and its key offered or
+  not (`TestR_RPM_018_ASigningUpstreamWithoutKeysIsNamedAndItsKeyOffered`); the keys pinned by fingerprint
   (`TestR_RPM_017_TheKeysOfThePresets`).
 - Integration `rpmremote`: the connection test against the stub shows the format's stage with the signature verified, another key
-  refused with the signature's request, and no keys passed.
+  refused with the signature's request, and no keys failed with the stub's key offered.
 
 ## The virtual class
 
@@ -1000,7 +1013,8 @@ sudo dnf install <package>
   remote without keys: `repo_gpgcheck=0` and `gpgcheck=1` with the keys each machine trusts, for Fedora and EPEL the key file the
   distribution's release package installs (`RPM-GPG-KEY-fedora-$releasever-$basearch`, `RPM-GPG-KEY-EPEL-$releasever`); zypper's
   `pkg_gpgcheck=1` with no `gpgkey`, and `repo_gpgcheck=1` for a remote of the preset `opensuse` whose keys were removed, whose metadata
-  are signed by the key its machines trust, `repo_gpgcheck=0` for every other upstream (Q-RPM-79).
+  are signed by the key its machines trust, `repo_gpgcheck=0` for every other upstream (Q-RPM-79). The connection test names an upstream that signs while the form holds no keys
+  and offers its key (R-RPM-018, Q-RPM-95), so such a remote gets `repo_gpgcheck=1` once the administrator takes it (H-4179).
 - **`skip_if_unavailable=0`** makes a failure loud on dnf5, whose default skips the repository and then reports "No match for argument"
   [V-run]; **`metadata_expire=300`** lets a client see a new package within five minutes instead of dnf's two days (a value in the
   snippet, editable).
@@ -1306,6 +1320,9 @@ Backports keys in `opensuse-keys`, signatures.md R-SIG-017, Q-SIG-519 and Q-SIG-
   ([H-4173](../../security/artifact-signatures.md#h-4173--almalinux-8s-older-packages-carry-a-signature-no-shipped-key-verifies)); Leap's
   packages of SUSE Linux Enterprise pass by `suse-keys`, an anchor of its own (Q-RPM-97); another remote's packages wait for an anchor,
   since `rpm.upstreamKeys` checks their signatures but trusts no signer.
+- **The offered upstream key is trust on first use** (Q-RPM-95): the key of `repomd.xml.key` comes over the same TLS as the metadata, so
+  it proves no more than TLS did at the test; once in `rpm.upstreamKeys` it pins the upstream to that key, and a later change of key or
+  a forged pair is refused (R-RPM-017). The form shows the fingerprint and asks the administrator to compare it with the vendor's.
 - **The key file is fetched once over TLS with credentials** (R-RPM-025): a key served later cannot slip in, because the client takes
   keys from the file only; a client that points `gpgkey` at a URL instead imports whatever key that URL serves when a signature changes
   [V-run], which is why the setup does not.
@@ -2223,7 +2240,8 @@ accept anything; a verifier is handed only the probe's answer.
 | (b) A stage of the format's own that reads the signature without the platform | No contract change | A format's code would send the test's requests |
 | (c) The probe asks the `.asc` alone | No second request | A verdict without the data it signs |
 
-**Choice:** (a). Without keys the stage passes and says so, as an apk remote's test does (Q-REPO-659). The key that verified is named by
+**Choice:** (a). Without keys the stage passes and says so, as an apk remote's test does (Q-REPO-659); since 2026-12-18 only where the
+upstream signs nothing Quader verifies (Q-RPM-94). The key that verified is named by
 its user ID, not its fingerprint, which the render check `hash-primary` refused as the first name of a thing on the screen (R-UI-283); the
 fingerprint stands in a refusal's sentence, under **Technical details**. **Applied in the spec:** R-RPM-018.
 
@@ -2669,6 +2687,50 @@ index at the request through the data port (R-APK-018).
 **Choice:** (a). The signing time is the source's revision, or the keys' earliest signing time where that is later. The attached
 documents are left out: an advisory, a group or a module names packages the endpoint may hide. **Applied in the spec:** R-RPM-029.
 
+### Q-RPM-94 · Without keys, an upstream that signs fails the stage Signature
+
+Status: **Decided by the development agent** on 2026-12-18 (package RPM-KEYS-FORM) — selected from the options below; it stands until
+the owner objects. Built: `withoutKeys` and `verifiableSignature` of [remote_probe.go](../../../internal/formats/rpm/remote_probe.go).
+Tests: `TestR_RPM_018_ASigningUpstreamWithoutKeysIsNamedAndItsKeyOffered` (Go unit, milliseconds), integration `rpmremote`.
+
+Context: a remote without `rpm.upstreamKeys` stores whatever `repomd.xml` its upstream sends, and its setup writes `repo_gpgcheck=0`
+(Q-RPM-79): the metadata rest on TLS even where the upstream signs them. The test passed such a remote.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The stage fails with `rpm_upstream_keys_missing` where `repomd.xml.asc` holds a signature of a version the shared verifier reads (3, 4, 6; Q-RPM-89); it passes where the upstream signs nothing or only with a packet of another version (chosen) | The test says what the administrator can change, in the stage that judges signatures; the failed stage carries the way to the field; a preset with keys passes as before | A remote that works shows a failed test until it has keys |
+| (b) The stage passes with a note | The test stays green | A stage has no state "passed with a note" (R-UI-288); the note is overlooked |
+| (c) As before: it passes | Nothing changes | The administrator never learns that the upstream signs |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-018.
+
+### Q-RPM-95 · The test offers the key of `repomd.xml.key`; the administrator's click puts it in the field
+
+Status: **Decided by the development agent** on 2026-12-18 (package RPM-KEYS-FORM) — selected from the options below; it stands until
+the owner objects. Built: `ProbeKeySuffix`, `ProbeWantsKey` and `keyOffer` of [remote_probe.go](../../../internal/formats/rpm/remote_probe.go);
+the form's offer in [upstream-settings.ts](../../../web/src/app/features/repositories/upstream-settings.ts). Tests:
+`TestR_RPM_018_ASigningUpstreamWithoutKeysIsNamedAndItsKeyOffered`, `TestR_REPO_024_AFormatsSignatureStageOffersTheKeyBesideTheSignature`
+(Go unit), integration `rpmremote`, `repository-create.spec.ts`.
+
+Context: an upstream that signs its metadata conventionally publishes the signing key beside them, `repodata/repomd.xml.key`
+(createrepo_c's layout, openSUSE's trees). That file comes over the same TLS as the metadata: at the test it proves nothing TLS did not.
+Once in `rpm.upstreamKeys` it pins the upstream to that key (trust on first use): a later key change or a forged pair is refused
+(R-RPM-017), and the setup writes `repo_gpgcheck=1` with the key (R-RPM-025). Q-RPM-61 refused the same fetch for the presets, whose
+keys Quader ships.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Offer the key of `repomd.xml.key` that verifies the pair, armored alone, with its user ID, fingerprint and creation date and the sentence to compare the fingerprint with the vendor's; only **Use this key** puts it in the field (chosen) | One click from TLS alone to a pinned key; the administrator sees what to compare; a key that does not verify is never offered | An administrator who does not compare trusts the first key, as TLS did |
+| (b) Only point at the field | Nothing fetched; the administrator fetches the key from the vendor | Most administrators then take the same file by hand, or nothing; the gap stays |
+| (c) Refuse to fill, and say nothing | Nothing to build | The metadata stay on TLS alone |
+
+**Choice:** (a). The fetch goes through the remote's own client (its proxy, credential, egress policy and the test's bound of 64 KiB,
+the bound of `rpm.upstreamKeys`). An offer whose text holds a secret of the test is dropped (Q-REPO-678). openSUSE's version 3 signature
+is checked as any other (Q-RPM-89), but Leap 15.6's `repomd.xml.key` holds the openSUSE Project Signing Key with the expiry of its older
+self-signature, 2026-06-19, which the key of the preset `opensuse` renews to 2030-05-26 [V-live, 2026-12-18]: the file holds no key
+Quader takes, the stage offers nothing and leads to the field, where the preset's keys are the ones to take. **Applied in the spec:**
+R-RPM-018; [api-and-ui.md](../api-and-ui.md) R-UI-288; [ADR-723](../../decisions.md#adr-723--the-format-contract-gains-the-key-file-beside-the-signature-and-a-value-the-test-offers).
+
 ### Q-RPM-96 · On an endpoint that does not fill, a virtual's cut lists what its remote members cache
 
 Status: **Decided by the development agent** on 2026-12-18 (RPM-EP's rework) — selected from the options below; it stands until the owner
@@ -2904,14 +2966,13 @@ model of a dependency (a name of the same format) cannot hold. The requirements 
 RPM-11. What makes it real: a reader who asks which packages of a repository need a library. What would end it: an index of the
 repository's provides that resolves a requirement to its packages.
 
-### H-4152 · A remote of no preset without upstream keys is set up with no check of its metadata
+### H-4179 · A signing upstream's remote saved without its keys is set up with no check of its metadata
 
-Component: the setup snippets (R-RPM-025, Q-RPM-79). Subject: dnf and zypper clients of a remote whose upstream no preset names and which
-carries no upstream keys, such as a company's mirror of openSUSE or a vendor's repository. Live since RPM-11 for dnf, since RPM-12 for
-zypper. The snippets write `repo_gpgcheck=0`: the client checks each package with the keys it has, the metadata by TLS alone, even where
-the upstream signs them. What makes it real: an upstream that signs its metadata and an administrator who enters no upstream keys; a
-reader may change the snippet's line to `repo_gpgcheck=1`. What would end it: the remote's form asking for the upstream's
-keys where the connection test finds a `repomd.xml.asc`.
+Component: the setup snippets (R-RPM-025, Q-RPM-79) and the connection test's offer (R-RPM-018, Q-RPM-95). Subject: dnf and zypper
+clients of a remote of no preset, or of a preset whose keys were removed, whose upstream signs its metadata and which holds no upstream
+keys. The test names it and offers the key only when an administrator runs it; a remote saved without the test, or whose administrator
+declines the key, writes `repo_gpgcheck=0` and its metadata rest on TLS. Live since RPM-11 for dnf, since RPM-12 for zypper; narrowed by RPM-KEYS-FORM. What makes it real: an administrator who
+saves without testing. What would end it: the remote's page naming a stored `repomd.xml.asc` that no key checks.
 
 ### H-4159 · A version a remote's rows do not list is not checked before its fetch
 

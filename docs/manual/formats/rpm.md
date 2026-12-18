@@ -54,6 +54,14 @@ On an endpoint with exposure rules the same snippet works ([below](#on-a-custome
 folder's `repomd.xml` and checks its signature. A virtual asks its **Members**, **Paths of remote members** once a remote member is
 chosen, and its **Deployment target**.
 
+What the stage **Signature** of **Test connection** says of a remote that is no preset:
+
+| The upstream | **Upstream keys** (in **Advanced settings**) | The stage |
+|---|---|---|
+| signs its `repomd.xml` | empty | fails: the metadata would be checked by TLS alone. Where the upstream publishes its key beside the signature, the stage shows the key, its fingerprint and its date; compare the fingerprint with the one the vendor publishes, then **Use this key** puts it in the field and tests again. **Enter the keys yourself** opens the field |
+| signs its `repomd.xml` | a key that verifies it | passes and names the key |
+| signs nothing | empty | passes |
+
 **Upload package** on a local repository's page asks for the file and the folder, offers the repository's folders and refuses a folder
 above the depth before anything is sent. **Indexes** in the settings lists every folder with the state of its index.
 

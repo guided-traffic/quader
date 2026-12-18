@@ -359,6 +359,8 @@
               [fieldErrors]="errorsOf('upstream')"
               [edit]="true"
               [keepsNoCopy]="storeArtifacts() === false"
+              [formatFields]="formatFormFields() && canSave('format')"
+              (reveal)="formatOpen.set(true)"
             />
             <quader-agent-mark [on]="marks.any('remote.url', 'remote.username')" [fields]="markedLabels('remote.url', 'remote.username')" />
           </fieldset>

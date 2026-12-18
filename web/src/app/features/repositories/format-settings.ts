@@ -440,10 +440,14 @@ export class FormatSettings {
    * of a thousand lines would otherwise make the page tens of thousands of pixels long the moment its section opens).
    */
   protected folded(n: SettingNode): number {
+    const text = this.text(n);
+    // An emptied block forgets its fold: a preset's keyring left behind when its URL changes must not fold the key pasted after it.
+    if (text === '') {
+      this.folds.delete(n.id);
+      return 0;
+    }
     const known = this.folds.get(n.id);
     if (known !== undefined) return known;
-    const text = this.text(n);
-    if (text === '') return 0;
     const count = text.split('\n').length;
     const lines = count > BLOCK_ROWS ? count : 0;
     this.folds.set(n.id, lines);

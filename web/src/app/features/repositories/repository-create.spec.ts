@@ -18,7 +18,7 @@ import {
   RPM_FORMAT,
   sampleRepositoryDefaults,
 } from '../../api/testing/fakes-catalog';
-import { upstreamTestFailed, upstreamTestPassed } from '../../api/testing/fakes-upstream-test';
+import { RPM_OFFERED_KEY, rpmUpstreamTest, upstreamTestFailed, upstreamTestPassed } from '../../api/testing/fakes-upstream-test';
 import { button, expectAccessible, renderScreen, settle, steppedClock, storedText, text, type } from '../../testing/screen';
 import { DraftStore } from '../../shared/drafts';
 import { classTrustHint } from './repository-class';
@@ -509,6 +509,70 @@ describe('The creation form of a repository', () => {
     const body = created(r.fake, 'rpm-virtual');
     expect(body.virtual).toEqual({ members: ['rpm-local', 'rocky'], deployTarget: 'rpm-local' });
     expect((body as unknown as { rpm: unknown }).rpm).toEqual({ paths: ['10/BaseOS/x86_64/os', '10/AppStream/x86_64/os'] });
+  });
+
+  it('R-RPM-018 R-UI-288 an upstream that signs while no keys are entered fails the stage Signature, offers its key, and Use this key puts it in the field and tests again', async () => {
+    const url = 'https://download.vendor.example.com/el10/x86_64/';
+    const r = await openForm('rpm', {
+      formats: [GENERIC_FORMAT, RPM_FORMAT],
+      setup: (fake) => (fake.upstreamTestResult = rpmUpstreamTest(url, 'missing')),
+    });
+    await chooseClass(r, 'remote');
+    type($(r, '#f-remote-url'), url);
+    await settle(r.fixture);
+    button(r.root, 'Test connection').click();
+    await settle(r.fixture);
+    const signature = $(r, '[data-testid="connection-test"] [data-stage="signature"]');
+    expect(text(signature.querySelector('[data-testid="connection-test-reason"]')!)).toContain('no upstream keys are entered');
+    // The offer stands in the failed stage with what to compare: the key's user ID, its fingerprint and its creation date (Q-RPM-95).
+    const offer = signature.querySelector('[data-testid="upstream-asked-setting"]')!;
+    expect(text(offer)).toContain('Compare the fingerprint');
+    const shown = Object.fromEntries(
+      [...offer.querySelectorAll('dt')].map((dt) => [text(dt), text(dt.nextElementSibling!.querySelector('code') ?? dt.nextElementSibling!)]),
+    );
+    expect(shown).toEqual({ Key: RPM_OFFERED_KEY.userId, Fingerprint: RPM_OFFERED_KEY.fingerprint, Created: '14.03.2025 (Fri.)' });
+    // The fingerprint is a detail of the key, named by its user ID, with its copy action (R-UI-283).
+    expect(offer.querySelector('[data-detail] .fingerprint quader-copy-button')).not.toBeNull();
+    // Nothing is filled before the click.
+    expect($<HTMLTextAreaElement>(r, '#f-rpm-upstreamKeys').value).toBe('');
+    expect(r.root.querySelector('.advanced-settings .collapse-region.open')).toBeNull();
+    await expectAccessible(r.root);
+
+    r.fake.upstreamTestResult = rpmUpstreamTest(url, 'verified');
+    $<HTMLButtonElement>(r, '[data-testid="upstream-use-offer"]').click();
+    await settle(r.fixture);
+    expect(r.fake.upstreamTests).toHaveLength(2);
+    expect(r.fake.upstreamTests[1]!.settings).toEqual({ upstreamKeys: RPM_OFFERED_KEY.value });
+    expect(r.root.querySelector('.advanced-settings .collapse-region.open')).not.toBeNull();
+    expect($<HTMLTextAreaElement>(r, '#f-rpm-upstreamKeys').value).toBe(RPM_OFFERED_KEY.value);
+    expect(text($(r, '[data-testid="connection-test-heading"] strong'))).toContain('The connection works');
+    expect(r.root.querySelector('[data-testid="upstream-asked-setting"]')).toBeNull();
+  });
+
+  it('R-RPM-018 R-UI-288 without a key beside the signature, Enter the keys yourself opens Advanced settings at Upstream keys; an unsigned upstream asks nothing', async () => {
+    const url = 'https://download.vendor.example.com/el10/x86_64/';
+    const r = await openForm('rpm', {
+      formats: [GENERIC_FORMAT, RPM_FORMAT],
+      setup: (fake) => (fake.upstreamTestResult = rpmUpstreamTest(url, 'missing', false)),
+    });
+    await chooseClass(r, 'remote');
+    type($(r, '#f-remote-url'), url);
+    await settle(r.fixture);
+    button(r.root, 'Test connection').click();
+    await settle(r.fixture);
+    const asked = $(r, '[data-stage="signature"] [data-testid="upstream-asked-setting"]');
+    expect(asked.querySelector('[data-testid="upstream-key-offer"]')).toBeNull();
+    expect(r.root.querySelector('[data-testid="upstream-use-offer"]')).toBeNull();
+    $<HTMLButtonElement>(r, '[data-testid="upstream-open-setting"]').click();
+    await settle(r.fixture);
+    expect(r.root.querySelector('.advanced-settings .collapse-region.open')).not.toBeNull();
+    expect(document.activeElement?.id).toBe('f-rpm-upstreamKeys');
+
+    r.fake.upstreamTestResult = rpmUpstreamTest(url, 'unsigned');
+    button(r.root, 'Test connection').click();
+    await settle(r.fixture);
+    expect(text($(r, '[data-testid="connection-test-heading"] strong'))).toContain('The connection works');
+    expect(r.root.querySelector('[data-testid="upstream-asked-setting"]')).toBeNull();
   });
 
   it('R-HELM-021 the line that points to OCI stands on Helm\'s form alone', async () => {
