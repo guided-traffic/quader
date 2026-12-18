@@ -62,13 +62,13 @@ Every registry Quader serves today and every one planned. Every format is also s
 | PyPI | pip, Twine, Poetry, uv | ✅ local · remote · virtual |
 | Helm chart repositories (`index.yaml`) | Helm, `helm cm-push` | ✅ local · remote · virtual |
 | Go modules | `go` | ✅ local · remote · virtual |
-| Maven | Maven, Gradle | ✅ local · remote · virtual |
+| Maven | Maven, Gradle, sbt | ✅ local · remote · virtual |
 | RPM | `dnf`, `yum`, `zypper` | ✅ local · remote · virtual |
 | Alpine Linux and OpenWrt (apk) | `apk` | ✅ local · remote · virtual |
 | Conda | `conda`, `mamba`, `micromamba`, `pixi` | ✅ local · remote · virtual |
 | Cargo | `cargo` | ✅ local · remote · virtual |
 | NuGet v2 (Chocolatey, PowerShell) | `choco`, PowerShellGet | 🗓️ later |
-| Gradle, Ivy, sbt | Gradle, Ivy, sbt | 🗓️ later |
+| Ivy layouts | Gradle (`ivy { }`), Ivy | 🗓️ later |
 | Eclipse P2 | Eclipse | 🗓️ later |
 | Model-serving containers (NVIDIA NIM) | – | 🗓️ later |
 | RubyGems | `gem`, Bundler | 🗓️ later |

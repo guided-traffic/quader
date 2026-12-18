@@ -2,17 +2,20 @@ package maven
 
 import "github.com/guided-traffic/quader/internal/formats"
 
-// The clients of the format (R-MVN-020): Maven, and Gradle, which reads and publishes through the same URL (R-MVN-019).
+// The clients of the format (R-MVN-020): Maven, and Gradle and sbt, which read and publish through the same URL (R-MVN-019,
+// R-MVN-027).
 const (
 	ClientMaven  = "maven"
 	ClientGradle = "gradle"
+	ClientSbt    = "sbt"
 )
 
-// clients are the clients of the format, with the majors the e2e set runs (R-MVN-026): Maven 3, Gradle 9.
+// clients are the clients of the format, with the majors the e2e set runs (R-MVN-026, R-MVN-031): Maven 3, Gradle 9, sbt 1.
 func clients() []formats.Client {
 	return []formats.Client{
 		{ID: ClientMaven, DisplayName: "Maven (mvn)", Versions: []string{"3"}},
 		{ID: ClientGradle, DisplayName: "Gradle", Versions: []string{"9"}},
+		{ID: ClientSbt, DisplayName: "sbt", Versions: []string{"1"}},
 	}
 }
 
@@ -114,12 +117,48 @@ func gradleRepository(indent string) string {
 `
 }
 
+// sbtCredentials writes the credential both majors of sbt read (R-MVN-030, Q-MVN-59): a file of its own, the reader's alone, named in
+// the global.sbt of sbt 1 and of sbt 2, which reach the build of project/ as no build.sbt does. Its realm is the one every Maven route
+// announces (errors.go): Ivy picks a credential by realm and host, and Coursier sends it only after a 401 of that realm. Its host is the
+// URL's without a port. The file is written whole, so a second run replaces the token; the line of each global.sbt is added once. The
+// here-document reaches cat on its standard input, so the token stands in no process list.
+const sbtCredentials = `{{if not .Anonymous}}mkdir -p ~/.sbt/1.0 ~/.config/sbt/2 && touch ~/.sbt/quader.credentials && chmod 600 ~/.sbt/quader.credentials
+cat >~/.sbt/quader.credentials <<EOF
+realm=Quader
+host={{hostname .RegistryURL}}
+user=` + loginUser + `
+password=` + formats.SetupTokenRef + `
+EOF
+for f in ~/.sbt/1.0/global.sbt ~/.config/sbt/2/global.sbt; do
+  grep -qsF quader.credentials "$f" || echo 'credentials += Credentials(Path.userHome / ".sbt" / "quader.credentials")' >>"$f"
+done
+{{end}}`
+
+// sbtRepositories makes sbt read the repository alone, for sbt itself, its plugins and every build (R-MVN-030, Q-MVN-60), as Maven's
+// mirror of `*` does: the launchers of sbt 1 and 2 read ~/.sbt/repositories, and the runner reads the override from the user's options
+// file. `local` keeps what `publishLocal` wrote readable. The quoted here-document is written as it stands.
+const sbtRepositories = `mkdir -p ~/.sbt ~/.config/sbt
+cat >~/.sbt/repositories <<'EOF'
+[repositories]
+  local
+  ` + credentialID + `: {{.RegistryURL}}
+EOF
+grep -qsxF -- -Dsbt.override.build.repos=true ~/.config/sbt/sbtopts || echo -Dsbt.override.build.repos=true >>~/.config/sbt/sbtopts
+`
+
+// sbtInstall is the dependency in build.sbt, the coordinates written apart by the package's head and leaf (architecture.md
+// Q-ARCH-1380): `%` with the artifact ID as stored, its Scala suffix included, so no `%%`.
+const sbtInstall = `libraryDependencies += "` + formats.SetupPackageHeadRef + `" % "` + formats.SetupPackageLeafRef + `" % "` + formats.SetupVersionRef + `"
+`
+
 // SetupTemplates are the client setup snippets of R-MVN-020 (Q-MVN-45). Maven: settings.xml with the server and, for a remote and a
 // virtual repository, a mirror of every repository; for a local one the repository in a profile beside Maven Central; the install is
 // `mvn dependency:get`; the publish distributionManagement. Gradle (Groovy DSL): the token in `~/.gradle/gradle.properties`, the
-// repository block, the dependency, and `maven-publish`'s publication. A template sees [formats.SetupData] and never a token: the
-// credential is the reference the client or the shell expands, in a line the API drops for a reader without one. The API shows a publish
-// only to a caller who may deploy there; a virtual repository's goes to its deploy target (R-MVN-016).
+// repository block, the dependency, and `maven-publish`'s publication. sbt (R-MVN-030): the credentials file named in global.sbt; for a
+// remote and a virtual repository the repositories file with the override, for a local one a resolver in build.sbt; the dependency;
+// `publishTo`. A template sees [formats.SetupData] and never a token: the credential is the reference the client or the shell expands, in
+// a line the API drops for a reader without one. The API shows a publish only to a caller who may deploy there; a virtual repository's
+// goes to its deploy target (R-MVN-016).
 func (f *Format) SetupTemplates() []formats.SetupTemplate {
 	local := []formats.Class{formats.Local}
 	reading := []formats.Class{formats.Remote, formats.Virtual}
@@ -150,5 +189,11 @@ publishing {
 		{ID: "gradle.repositories.configure", Client: ClientGradle, Section: "configure", Lang: "text", File: "build.gradle", Template: "repositories {\n" + gradleRepository("    ") + "}\n"},
 		{ID: "gradle.install", Client: ClientGradle, Section: "install", Lang: "text", File: "build.gradle", Template: gradleInstall, PackageExample: exampleArtifact},
 		{ID: "gradle.publishing.publish", Client: ClientGradle, Section: "publish", Lang: "text", File: "build.gradle", Template: gradlePublish, Classes: writable},
+
+		{ID: "sbt.credentials.configure", Client: ClientSbt, Section: "configure", Lang: "shell", Template: sbtCredentials},
+		{ID: "sbt.repositories.configure", Client: ClientSbt, Section: "configure", Lang: "shell", Template: sbtRepositories, Classes: reading},
+		{ID: "sbt.resolvers.configure", Client: ClientSbt, Section: "configure", Lang: "text", File: "build.sbt", Template: `resolvers += "` + credentialID + `" at "{{.RegistryURL}}"` + "\n", Classes: local},
+		{ID: "sbt.install", Client: ClientSbt, Section: "install", Lang: "text", File: "build.sbt", Template: sbtInstall, PackageExample: exampleArtifact},
+		{ID: "sbt.publish", Client: ClientSbt, Section: "publish", Lang: "text", File: "build.sbt", Template: `publishTo := Some("` + credentialID + `" at "{{.RegistryURL}}")` + "\n", Classes: writable},
 	}
 }

@@ -24,11 +24,11 @@ func TestR_API_053_EveryFormatNamesItsClients(t *testing.T) {
 		"terraform":   {"terraform", "tofu"},
 		"huggingface": {"hf", "llama.cpp"},
 		"ollama":      {"ollama"},
-		"pypi":        {"pip", "uv", "poetry"}, // pip with Twine is one client (formats/pypi.md R-PYPI-020, Q-PYPI-35)
-		"helm":        {"helm", "helm-push"},   // curl's upload is a publish snippet of helm (formats/helm.md R-HELM-020)
-		"go":          {"go"},                  // curl's upload of a module zip is a publish snippet of go (formats/go.md R-GO-018)
-		"maven":       {"maven", "gradle"},     // Gradle reads and publishes through the same URL (formats/maven.md R-MVN-019, R-MVN-020)
-		"apk":         {"apk", "apk-openwrt"},  // one program in two distributions (formats/alpine.md R-APK-021)
+		"pypi":        {"pip", "uv", "poetry"},    // pip with Twine is one client (formats/pypi.md R-PYPI-020, Q-PYPI-35)
+		"helm":        {"helm", "helm-push"},      // curl's upload is a publish snippet of helm (formats/helm.md R-HELM-020)
+		"go":          {"go"},                     // curl's upload of a module zip is a publish snippet of go (formats/go.md R-GO-018)
+		"maven":       {"maven", "gradle", "sbt"}, // Gradle and sbt read and publish through the same URL (formats/maven.md R-MVN-019, R-MVN-030)
+		"apk":         {"apk", "apk-openwrt"},     // one program in two distributions (formats/alpine.md R-APK-021)
 		// curl's upload is a publish snippet of each client (formats/conda.md R-CONDA-021, Q-CONDA-61)
 		"conda": {"conda", "mamba", "pixi"},
 		"rpm":   {"dnf", "zypper"}, // dnf and yum read one .repo file (formats/rpm.md R-RPM-025)

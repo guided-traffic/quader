@@ -8,14 +8,16 @@ import (
 )
 
 // TestR_UI_049_ALocalGuideNamesTheOneAddressForEverythingElse: where a local repository's setup leaves the client's default sources in
-// place (Maven's profile beside Maven Central, Gradle's block beside the build's repositories, Terraform's addresses beside the public
-// registries', npm's scope beside the default registry), its guide names the project's virtual repository as the one address for
-// everything else, and the virtual class with its guide while the project has none the reader may read (api-and-ui.md Q-UI-2194).
+// place (Maven's profile beside Maven Central, Gradle's block and sbt's resolver beside the build's repositories, Terraform's addresses
+// beside the public registries', npm's scope beside the default registry), its guide names the project's virtual repository as the one
+// address for everything else, and the virtual class with its guide while the project has none the reader may read (api-and-ui.md
+// Q-UI-2194).
 // The guides of a remote and a virtual repository say neither. Milliseconds, the templates only.
 func TestR_UI_049_ALocalGuideNamesTheOneAddressForEverythingElse(t *testing.T) {
 	cases := []struct{ format, client, section string }{
 		{"maven", "maven", "maven.configure"},
 		{"maven", "gradle", "maven.configure"},
+		{"maven", "sbt", "maven.configure"},
 		{"terraform", "terraform", "terraform.configure"},
 		{"terraform", "tofu", "terraform.configure"},
 		{"npm", "npm", "npm.configure"},

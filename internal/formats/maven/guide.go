@@ -11,9 +11,10 @@ import (
 //go:embed guide/*.md
 var guideFiles embed.FS
 
-// Guide is the guide of the Maven format (R-MVN-020, api-and-ui.md R-UI-049): what a local, a remote and a virtual repository is,
-// settings.xml and Gradle's repository block, where each client reads the token, a dependency, a deploy with `mvn deploy` and `gradle
-// publish`, releases and snapshots in one repository, the delete and the bound of earlier snapshot builds, and what each answer means.
+// Guide is the guide of the Maven format (R-MVN-020, R-MVN-030, api-and-ui.md R-UI-049): what a local, a remote and a virtual repository
+// is, settings.xml, Gradle's repository block and sbt's files, where each client reads the token, a dependency, a deploy with `mvn
+// deploy`, `gradle publish` and `sbt publish`, releases and snapshots in one repository, the delete and the bound of earlier snapshot
+// builds, and what each answer means.
 // Every statement describes Quader as the requirements define it. The format registers all three classes, so every section stands.
 func (f *Format) Guide() []formats.GuideSection { return guideSections() }
 

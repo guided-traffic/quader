@@ -782,7 +782,7 @@ filled in ([Q-MVN-45](#q-mvn-45--one-credential-named-quader-the-token-from-the-
 - A repository open to anonymous readers gets no `<server>`, no `gradle.properties` and no `credentials(…)`.
 - The guide (R-UI-049) explains the repository URL, releases and snapshots in one repository, a deploy and a resolve with both clients,
   and, for a local repository, how to bound earlier builds (R-MVN-009).
-- The third client, `sbt`, with its snippets and its parts of the guide, is R-MVN-030's (not built, SBT-4).
+- The third client, `sbt`, with its snippets and its parts of the guide, is R-MVN-030's.
 
 ### R-MVN-021 · Screens
 Priority: **P1** · Covers: PKG-MAVEN-001
@@ -998,8 +998,8 @@ flowchart TB
 Priority: **P2** · Covers: PKG-JVM-012
 
 Status: **Partly built**: sbt 1's publish of a snapshot by its base-version names is stamped (SBT-2, R-MVN-028), its requests as
-logged replayed in integration `mavenlocal`, and the setup contract's `<package-head>` its snippets need is built (SBT-3); the rest is
-not built (SBT-1, SBT-4, SBT-5). A resolve of sbt 1 and 2 and a publish of
+logged replayed in integration `mavenlocal`, and its setup and guide are built (SBT-3, SBT-4, R-MVN-030); the rest is not built (SBT-1,
+SBT-5). A resolve of sbt 1 and 2 and a publish of
 sbt 2 work against a stand-in that answers as R-MVN-006, R-MVN-008, R-MVN-010 and R-MVN-018 do [V-run]; Quader itself has not been run
 with sbt.
 
@@ -1116,18 +1116,23 @@ flowchart LR
 ### R-MVN-030 · sbt's setup and guide
 Priority: **P2** · Covers: PKG-JVM-014
 
-Status: **Partly built**: the guide's troubleshooting rows of sbt (SBT-2,
-[troubleshooting.md](../../../internal/formats/maven/guide/troubleshooting.md)), written for the client `sbt` and shown once it exists. Not
-built: the client, the snippets, the guide's other parts and the screens (SBT-4); the contract's placeholder `<package-head>` they use is
-built (SBT-3).
+Status: **Built** (SBT-2, SBT-3, SBT-4): the client and its five templates in [setup.go](../../../internal/formats/maven/setup.go), the
+guide's sbt parts of [configure.md](../../../internal/formats/maven/guide/configure.md), [authenticate.md](../../../internal/formats/maven/guide/authenticate.md),
+[install.md](../../../internal/formats/maven/guide/install.md), [publish.md](../../../internal/formats/maven/guide/publish.md) and
+[troubleshooting.md](../../../internal/formats/maven/guide/troubleshooting.md) (SBT-2), the contract's `<package-head>` (SBT-3); the tab
+and its captions in `FORMAT_CLIENTS` and `snippetText` ([clients.ts](../../../web/src/app/features/setup/clients.ts)). Unit
+`TestR_MVN_030_TheSbtSnippetsOfEveryClass`, `TestR_MVN_030_TheSbtShellSnippetsWriteTheirFilesOnce` (the two shell snippets run twice in
+`sh` against an empty home, [setup_test.go](../../../internal/formats/maven/setup_test.go)), `TestR_MVN_030_TheSbtSnippetsInEveryCredentialMode`
+([setup_marks_test.go](../../../internal/api/v1/setup_marks_test.go)), kit check 8 over the five templates and the guide; web unit
+`clients.spec.ts`; renders `setup-maven-sbt`, `setup-maven-sbt-local`.
 
 The client `sbt` (display name `sbt`, the tested major `1`, R-MVN-031) joins `maven` and `gradle`. Its snippets, with the URL, the user
 name `quader` and the token's variable filled in:
 
 | Template | Section, classes | Form | Content |
 |---|---|---|---|
-| `sbt.credentials.configure` | configure; every class, none for an anonymous reader | shell | `~/.sbt/quader.credentials` written by `printf` from `${QUADER_TOKEN}`, mode `600`: `realm=Quader`, `host=<host>` (the URL's host without scheme and port), `user=quader`, `password=<token>`; the line `credentials += Credentials(Path.userHome / ".sbt" / "quader.credentials")` appended to `~/.sbt/1.0/global.sbt` and `~/.config/sbt/2/global.sbt` |
-| `sbt.repositories.configure` | configure; remote, virtual | shell | `~/.sbt/repositories` with `local` and `quader: <repo>`; `-Dsbt.override.build.repos=true` appended to `~/.config/sbt/sbtopts` |
+| `sbt.credentials.configure` | configure; every class, none for an anonymous reader | shell | `~/.sbt/quader.credentials`, mode `600`, written whole by a here-document from `${QUADER_TOKEN}`: `realm=Quader`, `host=<host>` (the URL's host without scheme and port), `user=quader`, `password=<token>`; the line `credentials += Credentials(Path.userHome / ".sbt" / "quader.credentials")` added once to `~/.sbt/1.0/global.sbt` and `~/.config/sbt/2/global.sbt` |
+| `sbt.repositories.configure` | configure; remote, virtual | shell | `~/.sbt/repositories` with `local` and `quader: <repo>`; `-Dsbt.override.build.repos=true` added once to `~/.config/sbt/sbtopts` |
 | `sbt.resolvers.configure` | configure; local | text, `build.sbt` | `resolvers += "quader" at "<repo>"` |
 | `sbt.install` | install; every class | text, `build.sbt` | `libraryDependencies += "<package-head>" % "<package-leaf>" % "<version>"`, the example `org.acme:http-client` |
 | `sbt.publish` | publish; local, virtual | text, `build.sbt` | `publishTo := Some("quader" at "<repo>")`; a virtual's goes to its deploy target (R-MVN-016) |
@@ -1159,7 +1164,9 @@ Priority: **P2** · Covers: quader-only
 Status: **Partly built**: SBT-2's rows, unit `TestR_MVN_028_*` (under 10 ms together) and the integration case R-MVN-028 of `mavenlocal`
 (0.9 to 2.6 s measured, about 50 requests of files below 1.1 KiB); SBT-3's rows, unit `TestR_API_030_APackagesHeadAndLeafAreWrittenApart`
 and the kit's cases of check 8 (strings, under 0.1 s); SBT-1's rows, unit `TestR_MVN_029_*` (under 10 ms together) and the integration
-case R-MVN-029 of `mavenremote` (0.27 s measured, seven requests of a POM and a JAR of bytes). Not built: the rows of SBT-4 and SBT-5.
+case R-MVN-029 of `mavenremote` (0.27 s measured, seven requests of a POM and a JAR of bytes); SBT-4's rows, the three unit tests of
+R-MVN-030 (the snippets as strings, the two shell snippets run twice in `sh`, 0.1 s measured together), kit check 8 over sbt's templates
+and guide, web unit `clients.spec.ts` and two renders. Not built: the rows of SBT-5.
 
 Each behaviour once, at the cheapest tier; sbt adds a case to the set `maven` and no leg
 ([Q-MVN-61](#q-mvn-61--sbts-case-runs-in-the-set-maven-with-sbt-in-the-maven-client-image)):

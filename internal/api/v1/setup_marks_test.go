@@ -103,6 +103,36 @@ func TestR_MVN_020_AnElementOfSettingsXMLIsNoReadersPart(t *testing.T) {
 	}
 }
 
+// TestR_MVN_030_TheSbtSnippetsInEveryCredentialMode: sbt's credentials file takes the token by the mode (the configured variable, the
+// browser's placeholder) and is left out without a credential; a version page's line, asked with the mode none of a repository that asks
+// for a credential, is the dependency by its group and artifact, which reads the credential the configure snippet wrote (ADR-749).
+func TestR_MVN_030_TheSbtSnippetsInEveryCredentialMode(t *testing.T) {
+	data := formats.SetupData{RegistryURL: "https://quader.example.com:8443/api/maven/web/maven-local/", Project: "web", Key: "maven-local", RequiresAuth: true, AsksCredential: true}
+	render := func(creds, pkg, version string) map[string]snippet {
+		t.Helper()
+		ss, err := renderSnippets(setupInput{
+			Templates: (&maven.Format{}).SetupTemplates(), Client: maven.ClientSbt, Credentials: creds, TokenEnvVar: "CI_QUADER",
+			Data: data, Package: pkg, Version: version, MayPublish: true,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return byID(ss)
+	}
+	for creds, want := range map[string]string{credEnv: "password=${CI_QUADER}\n", credPlaceholder: "password={{token}}\n"} {
+		if c := render(creds, "", "")["sbt.configure.credentials"].Content; !strings.Contains(c, "host=quader.example.com\n") || !strings.Contains(c, want) {
+			t.Errorf("%s: the credentials file\n%s\nwants the host without its port and %q", creds, c, want)
+		}
+	}
+	page := render(credNone, "org.acme:lib_2.13", "1.0")
+	if _, ok := page["sbt.configure.credentials"]; ok {
+		t.Errorf("the mode none renders the credentials file")
+	}
+	if got := page["sbt.install"]; got.Content != `libraryDependencies += "org.acme" % "lib_2.13" % "1.0"`+"\n" || len(got.Marks) != 0 {
+		t.Errorf("the version page's line: %q, marks %+v", got.Content, got.Marks)
+	}
+}
+
 // TestR_NUGET_026_AClassGuidesNuGetConfigNamesTheAddressAsItReads: NuGet's nuget.config of a class guide names the service index with
 // `<project>` and `<repository>` as the page names them, not escaped, marked as one part (Q-UI-2182).
 func TestR_NUGET_026_AClassGuidesNuGetConfigNamesTheAddressAsItReads(t *testing.T) {

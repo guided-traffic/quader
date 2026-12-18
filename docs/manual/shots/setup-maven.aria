@@ -9,6 +9,7 @@
 - combobox "Client":
   - option "Maven (mvn)" [selected]
   - option "Gradle"
+  - option "sbt"
 - paragraph:
   - strong: Token
   - text: The snippets read it from

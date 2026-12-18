@@ -133,6 +133,13 @@ export const RENDERED_SNIPPET_IDS: Readonly<Record<string, readonly string[]>> =
     'maven.install',
     'maven.publish.pom',
   ],
+  'maven:sbt': [
+    'sbt.configure.credentials',
+    'sbt.configure.repositories',
+    'sbt.configure.resolvers',
+    'sbt.install',
+    'sbt.publish',
+  ],
   'npm:npm': [
     'npm.configure.npmrc',
     'npm.configure.npmrc-scoped',

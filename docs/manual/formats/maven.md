@@ -1,6 +1,7 @@
 # Maven
 
-Resolve and deploy Java artifacts with Maven or Gradle, keep releases and snapshot builds in one repository, and cache Maven Central.
+Resolve and deploy Java and Scala artifacts with Maven, Gradle or sbt, keep releases and snapshot builds in one repository, and cache
+Maven Central.
 
 | Class | What it serves | How a client reaches it |
 |---|---|---|
@@ -13,16 +14,28 @@ or a snapshot version (`4.3-SNAPSHOT`), which collects timestamped builds; a bui
 
 ## Configure the client
 
-**Set up client** has two tabs, **Maven** and **Gradle**. The token never stands in a POM or a build file:
+**Set up client** has three tabs, **Maven**, **Gradle** and **sbt**. The token never stands in a POM or a build file:
 
 - **Maven** reads it from the variable `QUADER_TOKEN` through the `<server>` named `quader` in `~/.m2/settings.xml`. The same server
   serves the reads and `distributionManagement`'s deploys.
 - **Gradle** reads it from `~/.gradle/gradle.properties`, which the snippet makes readable by you alone; the repository named `quader`
   takes it with `credentials(PasswordCredentials)`.
+- **sbt** reads it from `~/.sbt/quader.credentials`, readable by you alone, which the snippet names in the `global.sbt` of sbt 1 and
+  sbt 2, so the build of `project/` that resolves the plugins gets it too. Keep its `realm=Quader`: sbt picks a credential by realm and
+  host.
 
-A local repository is added beside Maven Central (Gradle: beside the build's own repositories), which a build still reads past Quader;
+A local repository is added beside Maven Central (Gradle and sbt: beside the build's own repositories), which a build still reads past Quader;
 its guide names the project's virtual repository as the one address for everything else. A remote or virtual one mirrors every repository
 a build names, so nothing is read past it. The guide below the snippets gives the Kotlin DSL, the `<dependency>` block and Gradle's plugin repositories.
+
+What sbt's snippets write, by class:
+
+| File | Local | Remote, virtual |
+|---|---|---|
+| `~/.sbt/quader.credentials`, named in `~/.sbt/1.0/global.sbt` and `~/.config/sbt/2/global.sbt` | yes | yes |
+| `~/.sbt/repositories` with `local` and the repository, `-Dsbt.override.build.repos=true` in `~/.config/sbt/sbtopts` | no | yes: sbt, its plugins and every build read the repository alone |
+| `resolvers += "quader" at "<repo>"` in `build.sbt` | yes, beside Maven Central | no |
+| `publishTo := Some("quader" at "<repo>")` in `build.sbt` | yes | a virtual: yes, the deploy goes to its deployment target |
 
 ![Set up client of a local Maven repository: the client Maven, the token read from QUADER_TOKEN, and settings.xml with the server quader](../shots/setup-maven.light.png)
 
@@ -50,6 +63,14 @@ repositories {
     }
 }
 ```
+
+```scala
+// example: build.sbt
+libraryDependencies += "org.acme" % "http-client" % "4.2.0"
+```
+
+The artifact ID stands as stored, a Scala library's suffix included (`lib_2.13`), so the line takes `%`, not `%%`. sbt 1 publishes a
+snapshot by its `-SNAPSHOT` names; Quader stamps them, and each `sbt publish` becomes a build of its own.
 
 Maven 3 reads `${QUADER_TOKEN}` from the environment. If your Maven leaves the text as it stands and gets `401`, write
 `${env.QUADER_TOKEN}`.
@@ -83,7 +104,7 @@ lists each file's path before anything is sent:
 | a file whose name does not start with `http-client-4.4.0` | not sent |
 
 The POM goes first; a refused file stops the files after it, and each row says what became of its file. A snapshot version is deployed
-with `mvn deploy` or `gradle publish`, which number its builds.
+with `mvn deploy`, `gradle publish` or `sbt publish`, which number its builds.
 
 ## A version's page
 

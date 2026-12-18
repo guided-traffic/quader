@@ -170,3 +170,20 @@ describe('Ansible Galaxy client setup', () => {
     expect(snippetText('ansible-galaxy.configure.token-env')?.caption).toContain('does not expand variables');
   });
 });
+
+describe('Maven client setup', () => {
+  it("R-MVN-030 Maven offers sbt beside Maven and Gradle, and its credentials file is a signed-in reader's step alone", () => {
+    expect(clientsOf('maven').map((c) => c.tab)).toEqual(['Maven', 'Gradle', 'sbt']);
+    expect(RENDERED_SNIPPET_IDS['maven:sbt']).toEqual([
+      'sbt.configure.credentials',
+      'sbt.configure.repositories',
+      'sbt.configure.resolvers',
+      'sbt.install',
+      'sbt.publish',
+    ]);
+    expect(snippetText('sbt.configure.credentials')?.signedIn).toBe(true);
+    expect(snippetText('sbt.configure.credentials')?.caption).toContain('~/.sbt/quader.credentials');
+    expect(snippetText('sbt.configure.repositories')?.signedIn).toBe(false);
+    expect(snippetText('sbt.install')?.caption).toBeNull();
+  });
+});

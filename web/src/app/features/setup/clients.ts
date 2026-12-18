@@ -27,8 +27,8 @@ export interface ClientChoice {
  * built on, and llama.cpp, which downloads a GGUF model itself (formats/huggingface.md R-HF-013). Ollama offers its own CLI, which pulls
  * a model by a name that starts with the registry's host (formats/ollama.md R-OLL-001). PyPI offers pip with Twine, uv and Poetry
  * (formats/pypi.md R-PYPI-020). Helm offers Helm and its push plugin (formats/helm.md R-HELM-020). Go offers the go command, whose
- * publish is `git archive` and curl (formats/go.md R-GO-018). Maven offers Maven and Gradle, which reads and publishes through the same
- * URL (formats/maven.md R-MVN-020). Cargo offers Cargo alone, which reads, publishes and yanks through one registry (formats/cargo.md
+ * publish is `git archive` and curl (formats/go.md R-GO-018). Maven offers Maven, and Gradle and sbt, which read and publish through the
+ * same URL (formats/maven.md R-MVN-020, R-MVN-030). Cargo offers Cargo alone, which reads, publishes and yanks through one registry (formats/cargo.md
  * R-CARGO-022). Alpine (apk) offers apk on Alpine Linux and apk on OpenWrt (formats/alpine.md R-APK-021). Conda offers conda, mamba
  * and pixi, each of which publishes with curl (formats/conda.md R-CONDA-021).
  */
@@ -86,10 +86,11 @@ export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]
   ],
   // The go command reads; a publish is `git archive` and curl, a publish snippet of the go command's (formats/go.md R-GO-018).
   go: [{ id: 'go', label: $localize`:@@setup.client.go:Go (go command)`, tab: 'Go' }],
-  // Gradle reads and publishes through the same URL as Maven (formats/maven.md R-MVN-019, R-MVN-020).
+  // Gradle and sbt read and publish through the same URL as Maven (formats/maven.md R-MVN-019, R-MVN-020, R-MVN-030).
   maven: [
     { id: 'maven', label: 'Maven (mvn)', tab: 'Maven' },
     { id: 'gradle', label: 'Gradle', tab: 'Gradle' },
+    { id: 'sbt', label: 'sbt', tab: 'sbt' },
   ],
   // apk is one program in two distributions whose keys, lists and release paths differ (formats/alpine.md R-APK-021).
   apk: [
@@ -340,6 +341,18 @@ export function snippetText(id: string, reader: SnippetReader = { anonymous: fal
       return text(null);
     case 'gradle.publish.publishing':
       return text($localize`:@@setup.caption.gradle-publish:Add to \`build.gradle\`: \`gradle publish\` sends releases and snapshots here.`);
+    // sbt (formats/maven.md R-MVN-030, Q-MVN-59, Q-MVN-60): the token in a credentials file of its own that the global.sbt of both majors
+    // names; a remote's and a virtual's repositories file with the override, a local's resolver beside the build's.
+    case 'sbt.configure.credentials':
+      return text($localize`:@@setup.caption.sbt-credentials:sbt reads the token from \`~/.sbt/quader.credentials\`, a file only you can read, for every build and its plugins.`, null, true);
+    case 'sbt.configure.repositories':
+      return text($localize`:@@setup.caption.sbt-repositories:sbt, its plugins and every build read this repository alone.`);
+    case 'sbt.configure.resolvers':
+      return text($localize`:@@setup.caption.sbt-resolvers:Add to \`build.sbt\`: sbt reads this repository beside Maven Central.`);
+    case 'sbt.install':
+      return text(null);
+    case 'sbt.publish':
+      return text($localize`:@@setup.caption.sbt-publish:Add to \`build.sbt\`: \`sbt publish\` sends releases and snapshots here.`);
     // Go (formats/go.md R-GO-018, Q-GO-17, Q-GO-43): the token in `~/.netrc`, one GOPROXY without `,direct`, GOSUMDB at the repository's
     // relay, GONOSUMDB for the organization's own modules, a publish by `git archive` and curl.
     case 'go.configure.netrc':

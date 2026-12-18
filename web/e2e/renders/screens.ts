@@ -6535,6 +6535,10 @@ export const screens: readonly Screen[] = [
   { id: 'setup-maven', path: `${O}/repositories/${mavenRepos.local}/setup`, kinds: ['plain', 'power'], de: true },
   { id: 'setup-maven-virtual', path: `${O}/repositories/${mavenRepos.virtual}/setup`, kinds: ['power'], walk: explained, de: true },
   { id: 'setup-maven-gradle', path: `${O}/repositories/${mavenRepos.virtual}/setup?client=gradle`, kinds: ['power'], de: true },
+  // sbt (formats/maven.md R-MVN-030): the credentials file named in global.sbt, the virtual's repositories file with the override and
+  // publishTo; the local's resolver in build.sbt beside Maven Central; each with its guide open, the troubleshooting rows of sbt among it.
+  { id: 'setup-maven-sbt', path: `${O}/repositories/${mavenRepos.virtual}/setup?client=sbt`, kinds: ['power'], walk: explained, de: true },
+  { id: 'setup-maven-sbt-local', path: `${O}/repositories/${mavenRepos.local}/setup?client=sbt`, kinds: ['power'], walk: explained, de: true },
   // Cargo (formats/cargo.md R-CARGO-022): the public local repository's registry in ~/.cargo/config.toml without a login, cargo add with
   // --registry, Cargo.toml's publish and the login before cargo publish for one who may publish; the public remote of crates.io that
   // replaces Cargo's default registry; the internal virtual's replacement, the token on cargo login's standard input, its publish to the
