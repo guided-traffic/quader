@@ -53,16 +53,15 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   and chain 18 (SIG-WAKE: the run of a job waits for every enqueue that shared its row, whatever the row's mode, so a signature check,
   a signing or a malware scan an upload asks for no longer waits for the next scheduled run, for every format; a scheduled task's job
   carries its kind's dedup mode; a test that waits for a signature verdict names the signatures and their jobs when it times out;
-  Q-ARCH-1361; v0.347.1). The RPM, apk, conda and Cargo plans are built whole.
+  Q-ARCH-1361; v0.347.1) and chain 19 (HELM-GONE: `upstream/jetstack`, `upstream/argo` and `upstream/grafana` are removed from every
+  installation: migration 00310 relabels exactly these three retired presets as system repositories, and the reconcile of the same
+  `quader migrate` removes them by the deletion every repository has, with `repository.deleted`, their virtual members detached and the
+  deletion job; the retire mechanism is unchanged, `retiredPresetIDs` empty; Q-HELM-45). The RPM, apk, conda and Cargo plans are built whole.
 - **Scope of this session** (the owner, 2026-12-18, about 11:30: "Also wir machen alle Features und Fixes fertig die sich auf die
   aktuellen Registries beziehen. Der große Rundumschlag über alle offenen H-Tickets ist aber nicht Teil dieser Session"): the features
   and fixes of the RPM, apk, conda and Cargo packages land; the open `H-…` gaps, those of these formats included, are item 9's
   effort ([decisions.md](decisions.md#2026-12-17--two-gaps-of-the-cargo-remote-now-every-other-gap-later-as-one-effort-after-the-new-registries)).
-- **In work (builders):** HELM-GONE (the owner, 2026-12-18, about 16:30, at the three rows **No longer offered** of his upstream
-  registries: "Helm repos 'no longer offered' sollen verschwinden … DU SOLLST RESTLOS AUSBAUEN / LÖSCHEN!!!", then "NUR DIE HELM
-  REPOS"): `upstream/jetstack`, `upstream/argo` and `upstream/grafana` are removed from every installation with their traces; the retire
-  mechanism of R-REPO-067 step 5 stays ([decisions.md](decisions.md#2026-12-18--the-three-helm-registries-taken-out-are-removed-the-retire-mechanism-stays)).
-  ANACONDA-MARK (the owner, the same message: "Anaconda bekommt doch nicht so viel Platz für ihre scheiß Politik. Sie bekommen ein
+- **In work (builders):** ANACONDA-MARK (the owner, 2026-12-18, about 16:30: "Anaconda bekommt doch nicht so viel Platz für ihre scheiß Politik. Sie bekommen ein
   rotes Ausrufezeichen welches diesen Warnungstext bei hover anzeigt …", and "ja" to building it): the provider's terms beside a
   registry become a red mark of the visibility icon's size, the note on hover, the link to the terms on click, no added height
   (Q-UI-2322, decided by him now); preview before it lands.
@@ -78,7 +77,7 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   to Q-APK-72, ADR-716 (APK-7), Q-CONDA-69, Q-CONDA-70, Q-REPO-677, H-4167 (CONDA-14), Q-RPM-87 (RPM-13), Q-CARGO-69, Q-CARGO-70,
   H-4171, H-4172, Q-ARCH-1354, ADR-718 (CARGO-10), H-4170 (CONDA-13), Q-RPM-88, Q-APK-73, ADR-719 (SIG-UK), Q-ARCH-1355, Q-API-614,
   H-4175 (CONDA-VN), Q-SIG-518, Q-ARCH-1356 (PGP-V3), Q-ARCH-1357 (VULN-REL), H-4181 (RPM-KEYS-FORM), H-4184 (SUSE-KEYS), Q-EP-116
-  (KIT-CEIL), ADR-727 (APK-EP), Q-UI-2382, H-4191 (NAME-WARN); reserved for HELM-GONE: migration 00310, Q-HELM-45, Q-REPO-679, ADR-728; for ANACONDA-MARK: Q-UI-2383.
+  (KIT-CEIL), ADR-727 (APK-EP), Q-UI-2382, H-4191 (NAME-WARN); unused by HELM-GONE: Q-REPO-679, ADR-728; reserved for ANACONDA-MARK: Q-UI-2383.
   **Blocks of the four format planners of 2026-12-18** (a new identifier skips them; what a plan leaves unused is freed when it lands):
   NuGet v2 R-NUGET-040–059, Q-NUGET-216–250, H-4195–4209, Q-UI-2390–2394, Q-REPO-685–689, Q-ARCH-1365–1369, Q-API-620–624,
   Q-VULN-395–399, Q-SIG-525–529, Q-STOR-830–834, R-UI-293–294, R-REPO-082–083, R-API-091–092, ADR-730–734; Composer R-COMPOSER-001–050,
