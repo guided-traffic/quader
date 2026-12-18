@@ -14,8 +14,8 @@ import (
 // its own here from a nightly or a dispatch of its sets (Q-ARCH-545). docs-search-index is an estimate until its first nightly: the
 // index build took 3.6 to 5.5 minutes in Docker on an M1 Ultra (docs/developer/docs-search.md), plus the model's download and the
 // builds of the indexer and the check. format-rpm's 11 are format-deb's, the leg of the same shape (a fresh cluster, a stub, a client pod
-// per official image, a set of a minute or two), and format-apk's 10 are format-pypi's 9 and a minute for its three client images, until
-// a nightly writes their own.
+// per official image, a set of a minute or two), format-apk's 10 are format-pypi's 9 and a minute for its three client images, and
+// format-conda's 10 are format-pypi's 9 and a minute for loading its one client image of 669 MB, until a nightly writes their own.
 var nightlyMinutes = map[string]int{
 	"docs-search-index": 12,
 	"e2e-npm":           150, "e2e-nuget": 110,
@@ -23,6 +23,7 @@ var nightlyMinutes = map[string]int{
 	"e2e-vuln": 34, "e2e-backup": 28, "e2e-oci": 19, "format-oci": 20, "format-deb": 11, "format-ansible": 15, "format-npm": 24,
 	"format-terraform": 10, "format-huggingface": 8, "format-ollama": 8, "format-pypi": 9,
 	"format-helm": 9, "format-go": 6, "format-maven": 14, "format-rpm": 11, "format-apk": 10,
+	"format-conda": 10,
 }
 
 // perfJobs run after the lanes, alone on the large class (Q-ARCH-325).

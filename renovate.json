@@ -371,6 +371,13 @@
       "enabled": false
     },
     {
+      "description": "The Miniforge image of the conda e2e set (E2E_CONDACLIENTS_IMAGE in tools/versions.env, R-CONDA-025): its tags are the conda release and Miniforge's build of it (26.9.4-2), read with the build as a fourth number so that a new build or release is an update and not a tag of another kind; tag and digest move together; TestR_CONDA_025_CondaClients compares conda with the tag and holds mamba to its major. pixi (E2E_CONDACLIENTS_PIXI_VERSION) and its checksums are a hand edit",
+      "matchDepNames": [
+        "docker.io/condaforge/miniforge3"
+      ],
+      "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-(?<build>\\d+)$"
+    },
+    {
       "description": "The four clients of the PyPI e2e set (E2E_PYPICLIENTS_PIP_VERSION, _UV_VERSION, _POETRY_VERSION and _TWINE_VERSION in tools/versions.env, R-PYPI-019) move to their newest releases, read as PEP 440 versions, in one pull request that waits for review: their dependencies are pinned in test/e2e/pypiclients/constraints.txt, which a new release can outgrow (the file's header gives the command that resolves it again)",
       "matchFileNames": [
         "tools/versions.env"

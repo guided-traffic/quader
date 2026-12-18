@@ -6,14 +6,14 @@
 #   client-images.sh load <set> <tar> [<note>]   loads the images from <tar>; without a loadable tar fails with a sentence that names
 #                                                the images and, from <note> (the builder's <tar>.failure), the fetch that failed
 #
-# <set> is npm, nuget, oci, apt, ansible, terraform, huggingface, ollama, pypi, maven, rpm or apk: the images of `make <set>-clients-image`, under the names deploy/dev/e2e.sh loads
+# <set> is npm, nuget, oci, apt, ansible, terraform, huggingface, ollama, pypi, maven, rpm, apk or conda: the images of `make <set>-clients-image`, under the names deploy/dev/e2e.sh loads
 # into kind. In CI the composite .github/actions/client-images runs `key`, then in the job `clients images` of the run (one
 # matrix row per set and runner kind, Q-ARCH-638) a lookup of the cache and on a miss `build` and the save, and in every leg the
 # restore and `load`. No workflow step builds a clients image another way, and no leg builds one (tests of
 # internal/tools/ciworkflows hold both).
 #
 # Why: each build installs OS packages and tools from hosts outside (the Ubuntu and Debian archives, npm, NuGet, PyPI,
-# Microsoft's registry, Docker Hub, quay.io, ghcr.io, the Go module proxy, Maven Central, Gradle's distribution site). In Test and Release 44519652288 (2026-11-19) `e2e (nuget)` and `e2e (ci)` failed in
+# Microsoft's registry, Docker Hub, quay.io, ghcr.io, GitHub's release downloads, the Go module proxy, Maven Central, Gradle's distribution site). In Test and Release 44519652288 (2026-11-19) `e2e (nuget)` and `e2e (ci)` failed in
 # the image build after ten minutes because archive.ubuntu.com did not answer (F-158), although nothing the image is made of had
 # changed. With the cache a leg whose inputs did not change loads the images from the tar and contacts none of those hosts. On
 # 2026-11-23 the inputs had changed, and three legs of one push and eight of the nightly built the same NuGet image side by side
@@ -42,7 +42,7 @@
 # Writes built=true (`build`) and key=... (`key`) to GITHUB_OUTPUT when that is set.
 set -euo pipefail
 
-usage() { echo "usage: client-images.sh key <set> | build <set> <tar> | load <set> <tar> [<note>]   (set: npm, nuget, oci, apt, ansible, terraform, huggingface, ollama, pypi, maven, rpm, apk)" >&2; exit 2; }
+usage() { echo "usage: client-images.sh key <set> | build <set> <tar> | load <set> <tar> [<note>]   (set: npm, nuget, oci, apt, ansible, terraform, huggingface, ollama, pypi, maven, rpm, apk, conda)" >&2; exit 2; }
 [ "$#" -ge 2 ] || usage
 command="$1" set_name="$2"
 
@@ -145,6 +145,13 @@ case "$set_name" in
     pins=(E2E_APKCLIENTS_ALPINE325_IMAGE E2E_APKCLIENTS_ALPINE322_IMAGE "E2E_APKCLIENTS_OPENWRT_$(printf '%s' "$arch" | tr '[:lower:]' '[:upper:]')_IMAGE")
     scripts=()
     build() { "$repo_root/test/e2e/apkclients/build.sh" quader-e2e-apkclients-; } ;;
+  conda)
+    dir=test/e2e/condaclients
+    images=("quader-e2e-condaclients-miniforge:$tag")
+    # pixi's release archive is one per architecture: both checksums are inputs, build.sh checks the runner's
+    pins=(E2E_CONDACLIENTS_IMAGE E2E_CONDACLIENTS_PIXI_VERSION E2E_CONDACLIENTS_PIXI_SHA256_LINUX_AMD64 E2E_CONDACLIENTS_PIXI_SHA256_LINUX_ARM64)
+    scripts=(.github/scripts/fetch.sh)
+    build() { "$repo_root/test/e2e/condaclients/build.sh" quader-e2e-condaclients-; } ;;
   *) usage ;;
 esac
 

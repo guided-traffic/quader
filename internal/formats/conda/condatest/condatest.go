@@ -1,12 +1,15 @@
-// Package condatest builds conda package files for the format's tests and its integration tests (formats/conda.md R-CONDA-004): a
-// .conda of a few hundred bytes, written as conda-package-handling writes one (a zip of metadata.json, pkg-<stem>.tar.zst and
-// info-<stem>.tar.zst, each stored), with info/index.json, info/run_exports.json and info/about.json. Nothing of the product imports it.
+// Package condatest builds conda package files for the format's tests, its integration tests and its e2e set (formats/conda.md
+// R-CONDA-004, R-CONDA-025): a .conda of a few hundred bytes, written as conda-package-handling writes one (a zip of metadata.json,
+// pkg-<stem>.tar.zst and info-<stem>.tar.zst, each stored), with info/index.json, info/run_exports.json and info/about.json, and
+// info/paths.json where a client installs it. Nothing of the product imports it.
 package condatest
 
 import (
 	"archive/tar"
 	"archive/zip"
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"time"
 
@@ -23,8 +26,11 @@ type Spec struct {
 	Noarch string
 	// Depends are index.json's depends.
 	Depends []string
-	// Data is the content of the one file of the package; "" stands for a line naming the package.
+	// Data is the content of the one file of the package, share/<name>/data.txt; "" stands for a line naming the package.
 	Data string
+	// Paths writes info/paths.json, which lists that file as conda-build does: rattler (pixi) links no package without it, conda links
+	// none of its files [V-run, formats/conda.md R-CONDA-025].
+	Paths bool
 }
 
 // Package is the .conda of name, version and build in subdir (500 to 900 bytes).
@@ -55,12 +61,17 @@ func Build(s Spec) []byte {
 	}
 	index, _ := json.Marshal(ix)
 	stem := s.Name + "-" + s.Version + "-" + s.Build
-	info := tarZst(
-		file{"info/index.json", index},
-		file{"info/run_exports.json", []byte(`{"weak":["` + s.Name + ` >=` + s.Version + `"]}`)},
-		file{"info/about.json", []byte(`{"summary":"` + s.Name + ` for the tests."}`)},
-	)
-	pkg := tarZst(file{"share/" + s.Name + "/data.txt", []byte(s.Data)})
+	data := file{"share/" + s.Name + "/data.txt", []byte(s.Data)}
+	infos := []file{
+		{"info/index.json", index},
+		{"info/run_exports.json", []byte(`{"weak":["` + s.Name + ` >=` + s.Version + `"]}`)},
+		{"info/about.json", []byte(`{"summary":"` + s.Name + ` for the tests."}`)},
+	}
+	if s.Paths {
+		infos = append(infos, file{"info/paths.json", pathsJSON(data)})
+	}
+	info := tarZst(infos...)
+	pkg := tarZst(data)
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
 	for _, m := range []file{
@@ -78,6 +89,18 @@ func Build(s Spec) []byte {
 		panic(err)
 	}
 	return buf.Bytes()
+}
+
+// pathsJSON is info/paths.json of a package of the one file f, in conda-build's form (paths_version 1).
+func pathsJSON(f file) []byte {
+	sum := sha256.Sum256(f.body)
+	doc, _ := json.Marshal(map[string]any{
+		"paths": []map[string]any{{
+			"_path": f.name, "path_type": "hardlink", "sha256": hex.EncodeToString(sum[:]), "size_in_bytes": len(f.body),
+		}},
+		"paths_version": 1,
+	})
+	return doc
 }
 
 // epoch is the time of every entry, so that a spec gives the same bytes on every run.

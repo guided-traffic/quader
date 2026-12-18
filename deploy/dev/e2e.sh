@@ -168,6 +168,14 @@
 #   e2e.sh apk-clients  the smoke test of the apk client pods (each image is the release its pin names, the CA is trusted, the edge
 #                       answers); builds the three images and starts the pods, which stay up
 #   e2e.sh apk-clients-down  removes the apk client pods and their namespace
+#   e2e.sh conda        the conda acceptance tests (every TestR_CONDA_025_...): the counting conda channel test upstream and one client
+#                       pod (Miniforge with conda and mamba, and pixi, in the namespace quader-e2e-conda); the default profile; a virtual
+#                       repository over a local one and a remote of the stub, configured by the setup snippets: conda create from the
+#                       shards and from the classic index, mamba create, pixi add, and what conda prints without the credential;
+#                       CI: job e2e-conda
+#   e2e.sh conda-clients  the smoke test of the conda client pod (the image runs the clients its pins name, both CA bundles trust the
+#                       CA, the edge answers); builds the image and starts the pod, which stays up
+#   e2e.sh conda-clients-down  removes the conda client pod and its namespace
 #   e2e.sh backup    the backup and restore suite (R-BAK-029, E5.11, E5.12): a backup during a publishing, deleting and collecting load restored into
 #                       the namespace quader-restore, the drain and kill -9 of a backup and of a restore, the journal across a restore with E5.12's CI
 #                       bullets (the issuer double, QUADER_E2E_OIDCSTUB=1) (nightly, dispatch, locally)
@@ -192,10 +200,10 @@
 # QUADER_E2E_CLIENTS_IMAGE_BUILD=0: the clients images the set loads are in the local Docker already (the pipeline's legs, a rerun);
 # without it the set builds them. QUADER_E2E_REUSE_CLIENTS=1 keeps client pods that already run in the right number (a test under
 # development). The client pods of a format: QUADER_E2E_<KIND>_CLIENTS_TARGET (host:port the forwarder in each pod relays to, default the
-# in-cluster HAProxy Ingress HTTPS port) for KIND NPM, NUGET, OCI, APT, ANSIBLE, TERRAFORM, HUGGINGFACE, PYPI, MAVEN, RPM and APK, and for OLLAMA the CONNECT
+# in-cluster HAProxy Ingress HTTPS port) for KIND NPM, NUGET, OCI, APT, ANSIBLE, TERRAFORM, HUGGINGFACE, PYPI, MAVEN, RPM, APK and CONDA, and for OLLAMA the CONNECT
 # proxy its server's HTTPS_PROXY names (default the Ollama test upstream's); QUADER_E2E_<KIND>_CLIENTS_PODS (how many)
 # for NPM, NUGET and OCI (default the set's, 1 without one). The counting test upstream of a format: QUADER_E2E_<NAME>STUB=1 for NPM, NUGET, OCI,
-# DEB, ANSIBLE, TERRAFORM, HF, OLLAMA, PYPI, HELM, GO, MAVEN, RPM and APK.
+# DEB, ANSIBLE, TERRAFORM, HF, OLLAMA, PYPI, HELM, GO, MAVEN, RPM, APK and CONDA.
 set -euo pipefail
 # shellcheck source=deploy/dev/lib.sh
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
@@ -407,6 +415,14 @@ case "$set_name" in
   apk-clients-down) APK_CLIENTS=down ;;
   apk) run='^TestR_APK_020_'; APK_CLIENTS=1; export QUADER_E2E_APKSTUB=1 ;;
   # <<< APK-10 apk
+  # >>> CONDA-13 conda
+  # The conda acceptance tests (formats/conda.md R-CONDA-020, R-CONDA-025, docs/developer/e2e.md#the-conda-tests): the counting conda
+  # channel test upstream, one client pod (Miniforge with conda and mamba, and pixi, in the namespace quader-e2e-conda), the default
+  # profile. CI runs `conda` as the job e2e-conda.
+  conda-clients) run='^TestR_CONDA_025_CondaClients$'; CONDA_CLIENTS=1 ;;
+  conda-clients-down) CONDA_CLIENTS=down ;;
+  conda) run='^TestR_CONDA_025_'; CONDA_CLIENTS=1; export QUADER_E2E_CONDASTUB=1 ;;
+  # <<< CONDA-13 conda
   # >>> M6a upgrade
   # The upgrade tests (R-HA-020, docs/developer/e2e.md#the-upgrade-tests): the release is removed, the database, Valkey and the
   # installation's object-store locations are emptied, a release is installed, upgraded to the chart of the working tree and the image under test under npm ci, npm publish
@@ -962,7 +978,7 @@ fi
 
 # ── the client pods of a format with one image per release ──────────────────
 # named_clients_up <client> <title> <name...> starts one client pod per name for the set of a format whose clients are one image per release
-# (deb's apt, ansible's, terraform's, huggingface's, ollama's, pypi's, apk's): the namespace quader-e2e-<client> of deploy/dev/<client>-clients.yaml (it creates the namespace with the first pod, which
+# (deb's apt, ansible's, terraform's, huggingface's, ollama's, pypi's, apk's, conda's): the namespace quader-e2e-<client> of deploy/dev/<client>-clients.yaml (it creates the namespace with the first pod, which
 # waits for the ConfigMap quader-e2e-<client>-ca of the dev CA), the pods quader-e2e-<client>-<name> of the images quader-e2e-<client>clients-<name>
 # built by test/e2e/<client>clients/build.sh, forwarding to QUADER_E2E_<CLIENT>_CLIENTS_TARGET; QUADER_E2E_REUSE_CLIENTS=1 keeps pods that run.
 # The tests read QUADER_E2E_<CLIENT>_CLIENTS_POD_PREFIX and QUADER_E2E_<CLIENT>_CLIENTS_NAMESPACE. named_clients_down <client> deletes the namespace.
@@ -1268,6 +1284,31 @@ if [ "${APK_CLIENTS:-}" = 1 ]; then
   export QUADER_E2E_APK_CLIENTS_POD_PREFIX="quader-e2e-apk-" QUADER_E2E_APK_CLIENTS_NAMESPACE="quader-e2e-apk"
 fi
 # <<< APK-10 apk
+
+# >>> CONDA-13 conda
+# ── the counting conda channel test upstream ────────────────────────────────
+# QUADER_E2E_CONDASTUB=1 builds the image of test/condastub (make conda-stub-image), loads it into kind and (re)starts the stub of
+# deploy/dev/condastub.yaml: Service condastub.<ns>.svc on 443 in front of one pod, TLS from the dev CA, the channel `e2e` with the
+# package stub-dep in two versions (test/condastub/e2e.go); it has no control API. The tests read QUADER_E2E_CONDASTUB_HOST (the
+# upstream URL of a remote repository is https://$QUADER_E2E_CONDASTUB_HOST/e2e/). Nothing here runs without the switch.
+if [ "${QUADER_E2E_CONDASTUB:-0}" = "1" ]; then
+  stub_up condastub "conda channel test upstream"
+  export QUADER_E2E_CONDASTUB_HOST="condastub.$NS.svc"
+fi
+
+# ── the conda client pod ─────────────────────────────────────────────────────
+# The client pod of the conda acceptance tests (formats/conda.md R-CONDA-025, docs/developer/e2e.md#the-conda-tests): Miniforge at its
+# pinned digest with conda and mamba, pixi's pinned binary and the forwarder, in the namespace quader-e2e-conda (Pod Security level
+# baseline, deploy/dev/conda-clients.yaml). The forwarder listens on localhost:<edge port> and relays to the in-cluster edge, so
+# `https://localhost:<edge port>/api/conda/...` is the channel URL of the setup snippets; the dev CA is mounted from a ConfigMap and
+# appended to conda's bundle and the system bundle (pixi's) at start, never baked into the image. The tests run the clients through
+# `kubectl -n quader-e2e-conda exec <pod> -- ...`.
+if [ "${CONDA_CLIENTS:-}" = down ]; then named_clients_down conda; log "conda client pod removed"; exit 0; fi
+if [ "${CONDA_CLIENTS:-}" = 1 ]; then
+  named_clients_up conda conda miniforge
+  export QUADER_E2E_CONDA_CLIENTS_POD_PREFIX="quader-e2e-conda-" QUADER_E2E_CONDA_CLIENTS_NAMESPACE="quader-e2e-conda"
+fi
+# <<< CONDA-13 conda
 
 REPORT_REL="${QUADER_E2E_REPORT:-.out/test-e2e.json}"
 log "go test -tags e2e -run '$run' (report: $REPORT_REL, artifacts: $OUT)"

@@ -1066,7 +1066,7 @@ nightly-load-guard: ## Before a dispatch that measures: exit 1 while load legs o
 	tools/nightly-load-guard.sh
 
 .PHONY: e2e
-e2e: ## End-to-end tests on the dev cluster (deploy/dev/e2e.sh); SET=push|failover|access-long|access|full|drain|drain-roles|npm|npm-closing|npm-ha|npm-ha-crash|npm-ha-soak|npm-ha-closing|ha-suite|ha-faults|ha-pooler|nuget-clients|nuget|nuget-closing|nuget-ha|drain-load|drain-load-b|drain-load-c|drain-load-e|drain-load-pooler|cold-crash|oci-clients|oci|oci-closing|oci-long|apt-clients|deb|deb-closing|ansible-clients|ansible|ansible-closing|terraform-clients|terraform|huggingface-clients|huggingface|ollama-clients|ollama|pypi-clients|pypi|helm|go|maven-clients|maven|rpm-clients|rpm|ci|ci-ha|bastion|bastion-long|vuln|vuln-long|vuln-pooler|upgrade|backup|backup-pitr|<go test -run regexp>, default: all but the profile switch
+e2e: ## End-to-end tests on the dev cluster (deploy/dev/e2e.sh); SET=push|failover|access-long|access|full|drain|drain-roles|npm|npm-closing|npm-ha|npm-ha-crash|npm-ha-soak|npm-ha-closing|ha-suite|ha-faults|ha-pooler|nuget-clients|nuget|nuget-closing|nuget-ha|drain-load|drain-load-b|drain-load-c|drain-load-e|drain-load-pooler|cold-crash|oci-clients|oci|oci-closing|oci-long|apt-clients|deb|deb-closing|ansible-clients|ansible|ansible-closing|terraform-clients|terraform|huggingface-clients|huggingface|ollama-clients|ollama|pypi-clients|pypi|helm|go|maven-clients|maven|rpm-clients|rpm|apk-clients|apk|conda-clients|conda|ci|ci-ha|bastion|bastion-long|vuln|vuln-long|vuln-pooler|upgrade|backup|backup-pitr|<go test -run regexp>, default: all but the profile switch
 	deploy/dev/e2e.sh '$(SET)'
 
 # >>> M2 npm-clients
@@ -1403,6 +1403,19 @@ apk-stub-image: ## Build the counting apk tree test upstream image (APK_STUB_IMA
 	-docker image prune --force --filter dangling=true --filter label=$(E2E_IMAGE_BUILD_LABEL) >/dev/null
 # <<< APK-10 apk-stub
 
+# >>> CONDA-13 conda-stub
+# The counting conda channel (test/condastub, formats/conda.md R-CONDA-025): the channel e2e with two versions of stub-dep. Edit only
+# between the markers.
+CONDA_STUB_IMAGE ?= quader-e2e-condastub:$(DEV_TAG)
+.PHONY: conda-stub-image
+conda-stub-image: ## Build the counting conda channel test upstream image (CONDA_STUB_IMAGE, IMAGE_ARCH) on the release base image
+	@mkdir -p .out/condastub
+	CGO_ENABLED=0 GOOS=linux GOARCH=$(IMAGE_ARCH) go build -trimpath -ldflags '-s -w' -o .out/condastub/condastub-linux-$(IMAGE_ARCH) ./test/condastub/cmd/condastub
+	$(FETCH) "the build of $(CONDA_STUB_IMAGE) on $(RUNTIME_BASE_IMAGE)" 120 3 docker buildx build --load --platform linux/$(IMAGE_ARCH) --build-arg RUNTIME_BASE_IMAGE=$(RUNTIME_BASE_IMAGE) --label $(E2E_IMAGE_BUILD_LABEL) \
+	  -f test/condastub/Containerfile -t $(CONDA_STUB_IMAGE) .out/condastub
+	-docker image prune --force --filter dangling=true --filter label=$(E2E_IMAGE_BUILD_LABEL) >/dev/null
+# <<< CONDA-13 conda-stub
+
 # >>> T16 oci-conformance
 # The OCI distribution conformance suite (R-OCI-035, docs/developer/oci.md): the module at the pinned tag is downloaded into
 # .out/oci-conformance/mod, its test package is compiled with the repository's Go toolchain (GOTOOLCHAIN=local, so no second Go is
@@ -1518,6 +1531,15 @@ rpm-clients-image: ## Build the three RPM client images (the pinned AlmaLinux 10
 apk-clients-image: ## Build the three apk client images (Alpine 3.25, Alpine 3.22 and OpenWrt 25.12 of their pins, with the forwarder) into the local Docker; APK_CLIENTS_IMAGE_PREFIX, default quader-e2e-apkclients-
 	test/e2e/apkclients/build.sh $(or $(APK_CLIENTS_IMAGE_PREFIX),quader-e2e-apkclients-)
 # <<< APK-10 apk-clients-image
+
+# >>> CONDA-13 conda-clients-image
+# The client image of the e2e set `conda` (formats/conda.md R-CONDA-020, R-CONDA-025, Q-CONDA-21: conda and mamba of the pinned Miniforge
+# image and pixi's release binary of its pin, with the forwarder; test/e2e/condaclients, docs/developer/e2e.md#the-conda-tests). Edit only
+# between the markers.
+.PHONY: conda-clients-image
+conda-clients-image: ## Build the conda client image (conda and mamba of the pinned Miniforge image, pixi of its pin, with the forwarder) into the local Docker; CONDA_CLIENTS_IMAGE_PREFIX, default quader-e2e-condaclients-
+	test/e2e/condaclients/build.sh $(or $(CONDA_CLIENTS_IMAGE_PREFIX),quader-e2e-condaclients-)
+# <<< CONDA-13 conda-clients-image
 
 # >>> fuzz-stored-format
 # The fuzz targets of the readers of the stored format of an encrypted connection (storage.md R-STOR-079, R-STOR-091,

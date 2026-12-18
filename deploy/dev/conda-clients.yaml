@@ -1,0 +1,62 @@
+# The client pod of the conda e2e set (formats/conda.md R-CONDA-020, R-CONDA-025, Q-CONDA-21, docs/developer/e2e.md#the-conda-tests): one
+# Pod of one image with conda and mamba of Miniforge and pixi, each trusting the dev CA appended to the bundle it reads, and a forwarder
+# that carries 127.0.0.1:<edge port> of the pod to the in-cluster edge, so that `https://localhost:<edge port>/api/conda/...`, the address
+# the setup snippets name, works unchanged and the edge's certificate is verified for `localhost`.
+#
+# The pod runs as root (the entrypoint appends the dev CA to the bundles below /opt/conda and /etc/ssl), which the Pod Security level
+# `restricted` of the namespace quader refuses, so it lives in a namespace of its own with the level `baseline` (root allowed; no privileged
+# container, no host path, no extra capability). Nothing else runs there, no ServiceAccount token is mounted, and the pod carries no
+# credential: the tests hand each case the token it needs, and each case runs in a home of its own with its own package cache.
+#
+# deploy/dev/e2e.sh (marker CONDA-13 conda) applies this file after replacing the variables below with sed; render() does not know them.
+# Nothing applies it but the e2e sets that use the clients.
+#
+#   ${POD}         pod name: quader-e2e-conda-miniforge
+#   ${IMAGE}       the image built by test/e2e/condaclients/build.sh (quader-e2e-condaclients-miniforge:<DEV_TAG>)
+#   ${EDGE_PORT}   the port of the edge (QUADER_DEV_HTTP_PORT), the forwarder's listener and the port of the repository URL
+#   ${TARGET}      host:port the forwarder relays to (the in-cluster HAProxy Ingress)
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: quader-e2e-conda
+  labels:
+    app.kubernetes.io/part-of: quader-dev
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/audit: baseline
+    pod-security.kubernetes.io/warn: baseline
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ${POD}
+  namespace: quader-e2e-conda
+  labels:
+    app.kubernetes.io/name: quader-e2e
+    app.kubernetes.io/component: e2e-conda-client
+    app.kubernetes.io/part-of: quader-dev
+spec:
+  terminationGracePeriodSeconds: 5
+  # The clients run on the control-plane node like the other client pods: a drain of a worker node never evicts them, and one copy of
+  # the image is loaded into the cluster.
+  nodeSelector: { node-role.kubernetes.io/control-plane: "" }
+  tolerations: [{ key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }]
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  containers:
+    - name: client
+      image: ${IMAGE}
+      imagePullPolicy: IfNotPresent
+      args: ["-listen", "127.0.0.1:${EDGE_PORT}", "-to", "${TARGET}", "-target-file", "/tmp/target"]
+      env:
+        - { name: QUADER_CA_FILE, value: /etc/quader-ca/ca.crt }
+      # the entrypoint has appended the CA (the last file it writes before it starts the forwarder)
+      readinessProbe:
+        exec: { command: ["test", "-e", "/tmp/ready"] }
+        periodSeconds: 2
+        failureThreshold: 60
+      resources:
+        requests: { cpu: 100m, memory: 256Mi }
+      volumeMounts:
+        - { name: ca, mountPath: /etc/quader-ca, readOnly: true }
+  volumes:
+    - { name: ca, configMap: { name: quader-e2e-conda-ca } }
