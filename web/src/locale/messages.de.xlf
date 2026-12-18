@@ -55858,8 +55858,8 @@
         <note category="location">src/app/features/repositories/upstream-settings.ts:405,406</note>
       </notes>
       <segment>
-        <source>The upstream signs its metadata, and Quader checks them with no key.</source>
-        <target>Der Upstream signiert seine Metadaten, und Quader prüft sie ohne Schlüssel.</target>
+        <source>The upstream signs its metadata, but no key is entered to check them.</source>
+        <target>Der Upstream signiert seine Metadaten, aber kein Schlüssel ist eingetragen, der sie prüft.</target>
       </segment>
     </unit>
     <unit id="upstream.unchecked.test">

@@ -402,7 +402,7 @@ export function upstreamAuthLabel(mode: string): string {
         <div class="banner-warning unchecked-signature" role="status" data-testid="upstream-unchecked-signature">
           <span class="material-icons inline warn" aria-hidden="true">warning</span>
           <div class="unchecked-body">
-            <p i18n="@@upstream.unchecked.text">The upstream signs its metadata, and Quader checks them with no key.</p>
+            <p i18n="@@upstream.unchecked.text">The upstream signs its metadata, but no key is entered to check them.</p>
             <div class="asked-actions">
               <button class="btn btn-default" type="button" data-testid="upstream-unchecked-test" [disabled]="testing()" [quaderBusy]="testing()" (click)="test()" i18n="@@upstream.unchecked.test">Test the connection</button>
               @if (formatFields()) {

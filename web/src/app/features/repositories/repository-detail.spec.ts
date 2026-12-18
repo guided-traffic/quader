@@ -427,7 +427,7 @@ describe('Repository edit form', () => {
     const fake = r.get(RepositoriesApi) as FakeRepositoriesApi;
     expect(fake.upstreamSignatureCalls).toEqual(['web/vendor-remote']);
     const notice = r.root.querySelector<HTMLElement>('[data-testid="upstream-unchecked-signature"]')!;
-    expect(text(notice)).toContain('The upstream signs its metadata, and Quader checks them with no key.');
+    expect(text(notice)).toContain('The upstream signs its metadata, but no key is entered to check them.');
     // The notice's Test the connection is the test's one button while it stands.
     expect([...r.root.querySelectorAll('quader-upstream-settings button')].filter((b) => text(b) === 'Test connection')).toHaveLength(0);
     await expectAccessible(r.root);
