@@ -1,7 +1,7 @@
 # Remote repositories
 
 Status: built (M2). The generic engine of the remote repositories ([internal/proxy](../../internal/proxy)) serves every format that has
-a remote adapter, today npm, NuGet, OCI, Debian and Ansible; [internal/formathost](../../internal/formathost) (`remote.go`) adapts a format to it and computes
+a remote adapter, every format but ClamAV; [internal/formathost](../../internal/formathost) (`remote.go`) adapts a format to it and computes
 the populate check per request. Not built, and refused with `422 not_applicable` when a configuration sets them, so that no setting is
 accepted without being enforced ([validate_remote.go](../../internal/repository/validate_remote.go)): the cleanup of unused cache content
 (`cache.unusedRetentionHours` above 0, R-REPO-046), client certificates (R-REPO-034), custom upstream headers (R-REPO-036) and named outbound proxies (`outboundProxy.mode: named`, R-REPO-037).
@@ -38,10 +38,11 @@ marks and names the digests the upstream announced for an artifact, and the engi
 
 ## When Quader asks the upstream
 
-Built ([remote-curation.md](remote-curation.md)): besides a client's miss, a probe's background download and a mirror's pass,
-Quader asks the upstream for a person's download ahead of a client and for the upstream catalogue's calls; a remote's delivery rules
-decide a client's miss before the steps below, and a catalogue call stores nothing. A person's package or version screen of a remote of
-any format but Debian and generic renews the stored pages of the package (and of the version) that are past their period, in the background
+Built ([remote-curation.md](remote-curation.md)): besides a client's miss, a probe's background download and a mirror's pass, Quader asks
+the upstream for a person's download ahead of a client and for the upstream catalogue's calls; a remote's delivery rules decide a client's
+miss before the steps below, and a catalogue call stores nothing. A person's package or version screen of a remote of any format with view
+pages (`formats.ViewRefresher`: all but Debian, RPM, Alpine, Conda, Cargo and generic) renews the stored pages of the package (and of the
+version) that are past their period, in the background
 ([Q-REPO-625](../spec/repositories-and-proxy.md#q-repo-625--a-screens-read-renews-a-remotes-stale-page-of-the-package-in-the-background),
 the pages per format in [Q-REPO-627](../spec/repositories-and-proxy.md#q-repo-627--every-remote-format-names-the-pages-its-screens-show-the-upstreams-state-from)).
 
@@ -125,7 +126,7 @@ Nothing of an answer is stored or completed to a client before these checks ([fe
 | The format's check of status and headers (`AcceptResponse`) | its refusal; nothing stored |
 | A media type of `proxy.blocked_content_types` (`text/html`, `application/xhtml+xml` by default) while `integrity.blockUnexpectedContentTypes` is on (the default), unless the format expects the type or the repository allows it | `502 upstream_content_type_blocked`; counts toward the circuit |
 | An announced length above the effective limit (`limits.maxArtifactBytes`, else `proxy.max_artifact_bytes`, 10 GiB by default; for a document `limits.maxMetadataBytes`, else `proxy.max_metadata_bytes`, 256 MiB by default, and a format's bound below both), or a body that crosses it | `502 upstream_item_too_large`; no negative entry, so a raised limit applies at once |
-| The announced digests against those computed while spooling, under `verify-if-available` (the default) and `require`; under `ignore` and `pass-through` only for a format whose descriptor sets `VerifyAnnouncedDigests` (OCI, npm, Ansible, which therefore refuse those two policies) and for a path named by its digest (Debian's by-hash files, `DigestAddressed`); a NuGet remote, or a Debian remote's other files, with `ignore` stores what came whatever its upstream announced | `502 upstream_integrity_mismatch`, the event `proxy.integrity_mismatch`, `quader_remote_integrity_failures_total`; nothing stored, no negative entry |
+| The announced digests against those computed while spooling, under `verify-if-available` (the default) and `require`; under `ignore` and `pass-through` only for a format whose descriptor sets `VerifyAnnouncedDigests` (OCI, npm, Ansible, PyPI, Maven, Cargo, Conda, Helm, Terraform, Ollama, Hugging Face, which therefore refuse those two policies) and for a path named by its digest (Debian's by-hash files, `DigestAddressed`); a NuGet remote, or a Debian remote's other files, with `ignore` stores what came whatever its upstream announced | `502 upstream_integrity_mismatch`, the event `proxy.integrity_mismatch`, `quader_remote_integrity_failures_total`; nothing stored, no negative entry |
 | A metadata document: the format's validation outside any transaction (`PrepareFill`) | the previous entry stays |
 | An artifact the format inspects (`InspectFill`, NuGet's identity check) | `502` to every request of the fetch; nothing stored; no byte reached a client before the hook ran |
 | The cache entry already holds another digest for the path (a duplicate fetch on another replica committed first) | the committed artifact is served to everyone; the leader's own client is aborted; the event `proxy.upstream_digest_changed` |
@@ -296,7 +297,7 @@ flowchart LR
 | A client's miss that passed the populate check | the artifact as an item, the document as a cache entry |
 | A pass of a remote in mode `mirror`, as the system ([mirror.md](mirror.md)) | the same, through the same fetch |
 | The background download a probe started (R-REPO-065): a caller that asked for one version without fetching it and may populate the repository | the content of that version, through a pass's fetch, charged to the caller's upstream budget and the remote's ceiling; at most 1,000 files and `limits.maxArtifactBytes` per version, one per version at a time, `limits.maxConcurrentFetches` per repository; the repository's patterns apply to every file; off with `remote.downloadOnProbe: false`. A probe through a virtual repository fills the member that serves the version, under the member's settings and the caller's populate permission on it (Q-REPO-367) |
-| A person's package or version screen of a remote that may populate it, every format but Debian and generic (Q-REPO-625, Q-REPO-627) | a page of the package or the version the remote already stores, past its period, renewed as a background request recorded as the mirror's fill; nothing new |
+| A person's package or version screen of a remote that may populate it, every format with view pages (Q-REPO-625, Q-REPO-627) | a page of the package or the version the remote already stores, past its period, renewed as a background request recorded as the mirror's fill; nothing new |
 | A `HEAD` of an uncached artifact | nothing |
 | A probe of the shadowing check (R-REPO-048) | nothing, but for the discovery document of a format that has one |
 | A pass-through query (NuGet's forwarded search) | the answer in the replica's memory only (`proxy_query_results`, at most one hour, within `proxy.query_cache_bytes`), served to every caller of the repository while current; the format filters it per caller ([query.go](../../internal/proxy/query.go)) |
@@ -580,6 +581,6 @@ remote. What makes it real: a takedown upstream (a malicious npm version removed
 from a lock file, which fetches the cached tarball and never the package's document; the mark then appears only when a client, a mirror
 pass, a background download or a person's screen of the package or the version
 ([Q-REPO-625](../spec/repositories-and-proxy.md#q-repo-625--a-screens-read-renews-a-remotes-stale-page-of-the-package-in-the-background))
-next fetches the document, and never where nothing does. A format without a `VersionLister` (Debian,
-generic) never shows it, nor does Maven or Helm for an upstream's 404. The mark is no takedown signal: what stops a malicious version is the
+next fetches the document, and never where nothing does. A format without a `VersionLister` (Debian, RPM,
+Alpine, Conda, generic) never shows it, nor does Maven or Helm for an upstream's 404. The mark is no takedown signal: what stops a malicious version is the
 malware gate, the vulnerability block and the delivery rules ([remote-curation.md](remote-curation.md)).

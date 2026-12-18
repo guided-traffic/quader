@@ -125,16 +125,16 @@ of a hidden version through `/files/` stayed open. The owner reversed it on 2026
   | NuGet | `acme.secret/2.0.0/**`, `acme.core/.registration/**`, `**/*.nupkg` | `acme.core/**`, `acme.*/**` |
   | OCI | `team/app/_tags/internal-*`, `**/_manifests/**` | `team/app/**`, `team/**` |
   | Ansible | `collections/acme/tools/*.tar.gz` | `collections/acme/tools/**` |
-  | Debian, RPM, ClamAV | every pattern that restricts: the packages have no path (below) | `**` |
+  | Debian, RPM, Alpine, Conda, Helm, ClamAV | every pattern that restricts: the packages have no path (below) | `**` |
 - **A write is decided on every file it writes or removes**, whether or not a file is there, and the first path not held refuses the
   whole request (Q-AUTHZ-256); what a removal takes besides the paths its route names the host decides against what is stored
   (`removalAllowed` over `items.RemoveSpec.Check`, Q-AUTHZ-257).
 
 ### Packages without a path (Q-AUTHZ-343)
 
-An APT archive and a ClamAV database have no document per package, so the decision point decides such a package without a path, and
-any path pattern on the repository hid every package from the package screens and the search while the pool route served the files the
-pattern admitted. Nothing was exposed. The owner chose to refuse such a pattern with a word of why (Q-AUTHZ-343, 2026-12-01):
+An APT archive, an RPM, apk, Conda or Helm repository and a ClamAV database have no document per package, so the decision point decides
+such a package without a path, and any path pattern on the repository hid every package from the package screens and the search while the
+pool route served the files the pattern admitted. Nothing was exposed. The owner chose to refuse such a pattern with a word of why (Q-AUTHZ-343, 2026-12-01):
 a format says that its packages have no document (`catalog.Facts.NoPackageDocument`, held to `PackageDocumentPath` by kit check 10),
 and the writers of a policy, an exposure rule, a token scope and a CI inline grant refuse every pattern that restricts there, with the
 repository named on the problem. A grant the save cannot see (a selector that comes to cover such a repository later, a grant stored
