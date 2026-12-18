@@ -71,7 +71,7 @@ import { gradeDetailsVersion, gradeDetailsVersions, javaArchivesVersion, javaArc
 import { disabledHit, imageArrivals, versionArrivals } from './arrivals';
 import { controllerAtWork, controllerIdle, coverageCounted, scannersWithCalls } from './malware-controller';
 import { markedFile, markedTechnical, markedFolder, markedList, markedNewest, markedVersion } from './malware-marks';
-import { malwareWaiting, scanFailedCard, scanStatesList, scanStatesPackage } from './scan-states';
+import { malwareWaiting, scanFailedCard, scanStatesList, scanStatesPackage, stateCards } from './scan-states';
 import { imageScannerDatabases } from './scanners';
 import { threeRoles } from './role-replicas';
 import { gradeDetailsWaiting, vulnScanningSettings } from './vuln-scanning';
@@ -5890,6 +5890,15 @@ export const screens: readonly Screen[] = [
   { id: 'package-version-apk', path: ver(O, apkPackage, apkPackage.version), kinds: ['plain'], walk: checksumsOpened, de: true },
   { id: 'package-version-apk-details', path: `${ver(O, apkPackage, apkPackage.version)}?tab=details`, kinds: ['plain'], de: true },
   { id: 'package-apk-versions', path: pkg(O, apkPackage), kinds: ['plain'], de: true, tables: versionList },
+  // An apk version's card below no release of Alpine and in a remote of OpenWrt (R-APK-023): the sentence of each, the states answered in
+  // the browser.
+  {
+    id: 'package-version-apk-scan-states',
+    path: `${ver(O, apkPackage, apkPackage.version)}?tab=vulnerabilities`,
+    kinds: ['plain'],
+    walk: stateCards('no_release', 'format_not_scanned'),
+    de: true,
+  },
   { id: 'package-version-terraform-details', path: `${ver(O, terraformModule, terraformModule.versions[1])}?tab=details`, kinds: ['plain'], de: true },
   // The older version is marked as fetched over HTTP without TLS (Q-TF-109, Q-UI-2184): the pill and its sentence under the facts.
   { id: 'package-version-terraform-unencrypted', path: ver(O, terraformModule, terraformModule.versions[0]), kinds: ['plain'], de: true },

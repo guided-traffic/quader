@@ -155,6 +155,29 @@ export async function* scanFailedCard(page: Page): AsyncGenerator<string> {
   await page.unroute(url);
 }
 
+/**
+ * A version's card in each state of `states` (formats/alpine.md R-APK-023): the sentence of why it is not checked, a picture each, named
+ * after the state.
+ */
+export function stateCards(...states: (typeof CHECK_STATES)[number][]): (page: Page) => AsyncGenerator<string> {
+  return async function* (page: Page): AsyncGenerator<string> {
+    const url = '**/api/v1/packages/*/versions/*/vulnerabilities**';
+    for (const state of states) {
+      await page.unroute(url);
+      await page.route(url, (route) =>
+        amend<'VulnerabilityVersionReport'>(route, (body) => {
+          for (const r of body.repositories) r.grade = withState(r.grade, state, 0);
+          return body;
+        }),
+      );
+      await page.reload();
+      await expect(page.locator('main quader-grade-card').first()).toBeVisible();
+      yield state.replaceAll('_', '-');
+    }
+    await page.unroute(url);
+  };
+}
+
 /** A version's files whose malware scan waits (Q-UI-1123): queued with its time, no scanner, no signatures, each in a picture. */
 export async function* malwareWaiting(page: Page): AsyncGenerator<string> {
   const waits: (Pick<Schema<'MalwareStatus'>, 'waiting' | 'queuedSince'> & { name: string })[] = [
