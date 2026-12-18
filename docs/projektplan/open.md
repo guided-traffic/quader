@@ -23,36 +23,43 @@ docs/projektplan/open.md weiter, unter „Resume here“") and runs in night mod
   `opensuse-keys`, CentOS Stream 9's packages verified, a signature without fingerprint named by its key ID, Q-RPM-89, Q-RPM-90,
   Q-SIG-517, ADR-720, H-4126 closed, H-4173 narrowed to AlmaLinux 8, H-4176 new; VULN-REL: the KEV and EPSS joins read a record's
   `upstream` CVEs, a CVE in the findings search and the export's `upstream` column, migration 00309, Q-VULN-391, Q-VULN-392,
-  ADR-721, H-4158 closed, H-4177 new). The RPM, apk, conda and Cargo plans are built whole.
-- **In work (builders):** RPM-EP in `.claude/worktrees/rpm-ep` (`3194652e8`: R-RPM-029, an endpoint with rules serves a local's
-  or a virtual's metadata cut to what it exposes and signed at the request, a remote exposed whole, `ExposureDimensions.Whole` and
-  `.Documents`, Q-RPM-91 to Q-RPM-93, Q-EP-115, Q-ARCH-1358, ADR-722, H-4160 closed, H-4178 new; reworking H-4136 on an endpoint that
-  does not fill and recording the cut's cost as H-4182); RPM-KEYS-FORM in `.claude/worktrees/rpm-keys-form` (`6f3351aef`: an RPM
-  remote's connection test names an upstream that signs while no keys are entered and offers the key that verifies it, Q-RPM-94,
-  Q-RPM-95, Q-REPO-678, Q-UI-2378, ADR-723, H-4152 closed, H-4179 new; reworking a notice on the remote's settings page for H-4179);
-  NAME-INDEX in `.claude/worktrees/name-index` (`22d71931a`, `cf405be6a`: Helm's `index.yaml` and an Ansible remote's root, lookup
-  and search filtered by name for a caller who reads only some, Debian, RPM and apk keep refusing their signed indexes, Q-HELM-43,
-  Q-HELM-44, Q-ANS-168, Q-AUTHZ-457, H-4180, H-4174 narrowed; reworking a policy warning for a package include on those three and
-  checking a frozen Ansible remote's fill).
-- **Next:** SUSE-KEYS (H-4176: Leap's packages are signed with SUSE's keys `F74F09BC3FA1D6CE` and `FEC28EAF09D9EA69`, inferred from
-  the release numbers; fetch the keys from SUSE, check one Leap package each, add them to the preset and ship them as their own anchor);
-  KIT-CEIL (RPM-EP's builder: the format kit's ceiling lets a path without a package through where the real ceiling, `itemOf`, hides
-  it, so the kit passed while the server refused; make the kit's ceiling the real one and run every format's kit); APK-EP (apk's
-  `APKINDEX` is hidden on an endpoint with package rules, read in the code, not run; declare `Documents` once its index is cut to the
-  rules). A UI fix still takes the next free slot; one kind cluster at a time. Into the next batch of findings:
+  ADR-721, H-4158 closed, H-4177 new; v0.344.0) and chain 15 (RPM-EP: an endpoint with rules serves an RPM local's or virtual's
+  metadata cut to what it exposes and signed at the request, a remote exposed whole, `ExposureDimensions.Whole` and `.Documents`, on an
+  endpoint that does not fill a virtual's cut lists only what its remote members cache, Q-RPM-91 to Q-RPM-93, Q-RPM-96, Q-EP-115,
+  Q-ARCH-1358, ADR-722, H-4160 closed, H-4136 narrowed, H-4178 and H-4182 new; SUSE-KEYS: SUSE's three package keys as the anchor
+  `suse-keys` and openSUSE's two Backports keys in `opensuse-keys` and the preset, Q-RPM-97, Q-SIG-519, Q-SIG-520, H-4176 closed;
+  NAME-INDEX: Helm's `index.yaml` and an Ansible remote's root, lookup and search filtered by name for a caller who reads only some, a
+  policy that narrows a Debian, RPM or apk repository by package warns, R-AUTHZ-045, `catalog.Facts.WholeIndex`, Q-HELM-43, Q-HELM-44,
+  Q-ANS-168, Q-AUTHZ-457, Q-AUTHZ-458, ADR-724, H-4174 narrowed, H-4180 and H-4183 new). The RPM, apk, conda and Cargo plans are built
+  whole.
+- **In work (builders):** KIT-CEIL in `.claude/worktrees/kit-ceil` (on chain 15's RPM-EP: the format kit decides a request on an
+  endpoint with rules as the decision point does, `itemOf` and the format's `Exposure`, every format's kit run; Q-ARCH-1359, Q-EP-116,
+  H-4185 to H-4187); RPM-CUT in `.claude/worktrees/rpm-cut` (H-4136 closed by the cached-only cut for a caller who may not fill and on an
+  endpoint with `exposure: all` that does not fill; H-4182: one cut per key in flight, the members' caches followed at most once per
+  period, the entry bound measured; Q-RPM-98, Q-RPM-99, Q-ARCH-1360, ADR-725, H-4188); RPM-KEYS-FORM on `rpm-keys-form-2` (`01aa05940`,
+  `0ec851a09` on chain 15: an RPM remote's connection test names an upstream that signs while no keys are entered and offers the key
+  that verifies it, a version 3 signature counted as signed, the remote's settings page says so, Q-RPM-94, Q-RPM-95, Q-REPO-678,
+  Q-UI-2378, Q-UI-2379, ADR-723, H-4152 closed, H-4179 new; reworking: the key shipped with Quader that the signature names is offered
+  where the upstream's `repomd.xml.key` offers none, as openSUSE's expired one, Q-RPM-100).
+- **Next:** UI-HANG (`main`'s CI: the screen `repository-npm-remote-upstream` ran into the 5-minute test timeout on chain 12's run,
+  parts 4 and 5, and on chain 14's, part 4; find why, with the run's evidence, and whether the other 15-second timeouts of chain 14's
+  run are load or defects, §3); APK-EP (apk's `APKINDEX` is hidden on an endpoint with package rules, read in the code, not run;
+  declare `Documents` once its index is cut to the rules; after KIT-CEIL, whose kit shows it); NAME-WARN (NAME-INDEX's builder: token
+  scopes and a CI mapping's inline grants that name packages of a Debian, RPM or apk repository get R-AUTHZ-045's warning too, each
+  surface rendered). A UI fix still takes the next free slot; one kind cluster at a time. Into the next batch of findings:
   `TestR_APK_006_..._TheIndexesFollowTheRowsAndTheKeys` asserts one build of two uploads without measuring that both came within
   `apk.index_delay` (2 s).
-- **Next free identifiers:** ADR-725, Q-UI-2380, H-4184, migration 00310, Q-REPO-679, Q-ARCH-1359, Q-API-615, Q-RPM-97, Q-EP-116,
-  Q-APK-74, Q-CONDA-76, Q-CARGO-71, Q-VULN-393, Q-SIG-519, Q-HELM-45, Q-AUTHZ-459. Reserved and unused: Q-RPM-77, Q-UI-2361 to Q-UI-2363,
+- **Next free identifiers:** ADR-726, Q-UI-2380, H-4189, migration 00310, Q-REPO-679, Q-ARCH-1361, Q-API-615, Q-RPM-101, Q-EP-117,
+  Q-APK-74, Q-CONDA-76, Q-CARGO-71, Q-VULN-393, Q-SIG-521, Q-HELM-45, Q-AUTHZ-459, R-AUTHZ-046. Reserved and unused: Q-RPM-77, Q-UI-2361 to Q-UI-2363,
   Q-REPO-672 (RPM-11), Q-ARCH-1347, ADR-708 (APK-8), Q-VULN-385, Q-SIG-511, Q-REPO-675, Q-ARCH-1348, Q-API-611, ADR-710 (CONDA-11),
   Q-REPO-674, H-4149 (FIX-2), Q-ARCH-1349, ADR-711, H-4153 (RPM-12), Q-APK-63, Q-APK-64, Q-ARCH-1350, ADR-712, H-4155 (APK-10),
   ADR-713, H-4156, H-4157 (CONDA-12), Q-RPM-85, Q-RPM-86, Q-VULN-388, Q-ARCH-1351, Q-ARCH-1352, Q-REPO-676, Q-API-613 (RPM-9),
   Q-CONDA-67, Q-RPM-81, Q-UI-2372, Q-UI-2373 (FIX-4), Q-APK-67, Q-APK-68, Q-VULN-389, Q-VULN-390, ADR-715 (APK-6), Q-SIG-514, Q-APK-69
   to Q-APK-72, ADR-716 (APK-7), Q-CONDA-69, Q-CONDA-70, Q-REPO-677, H-4167 (CONDA-14), Q-RPM-87 (RPM-13), Q-CARGO-69, Q-CARGO-70,
   H-4171, H-4172, Q-ARCH-1354, ADR-718 (CARGO-10), H-4170 (CONDA-13), Q-RPM-88, Q-APK-73, ADR-719 (SIG-UK), Q-ARCH-1355, Q-API-614,
-  H-4175 (CONDA-VN), Q-SIG-518, Q-ARCH-1356 (PGP-V3), Q-ARCH-1357 (VULN-REL), Q-UI-2379
-  unless RPM-KEYS-FORM's rework takes it. Given out: Q-RPM-96, H-4182 (RPM-EP's rework); H-4181 (RPM-KEYS-FORM's rework);
-  Q-AUTHZ-458, ADR-724, H-4183, the next R-AUTHZ (NAME-INDEX's rework).
+  H-4175 (CONDA-VN), Q-SIG-518, Q-ARCH-1356 (PGP-V3), Q-ARCH-1357 (VULN-REL), H-4181 (RPM-KEYS-FORM), H-4184 (SUSE-KEYS). Given out:
+  Q-ARCH-1359, Q-EP-116, H-4185 to H-4187 (KIT-CEIL); Q-RPM-98, Q-RPM-99, Q-ARCH-1360, ADR-725, H-4188 (RPM-CUT); Q-RPM-100
+  (RPM-KEYS-FORM's rework).
 - **Open with the owner's word:** the Go 1.27.5 compiler crash CONDA-10's builder met is reported upstream only on his word.
 
 1. **Block L**, built since 2026-12-11 ([decisions.md](decisions.md#2026-12-11--block-l-starts-now)): Hugging Face L1 landed in full on
@@ -1031,10 +1038,22 @@ docs/projektplan/open.md weiter, unter „Resume here“") and runs in night mod
    as before; only the sweep over all of them waits.
 ## 2 · Open work
 
+- **What RPM-EP, SUSE-KEYS and NAME-INDEX left** (their builders, 2026-12-18; landed with chain 15):
+  - RPM-EP: H-4136's rest and H-4182 (RPM-CUT in §1); a virtual's cut takes no package from a later member where the merge took it from
+    a remote that has not cached it (Q-RPM-96's Against, nothing fails); what the cut's two statements cost on a large cache is not
+    measured; the kit's ceiling (KIT-CEIL in §1); apk's `APKINDEX` on an endpoint with rules (APK-EP in §1).
+  - SUSE-KEYS: openSUSE's Backports key for SLE 15 (`8A49EB0325DB7AE0`) expires on 2027-05-09; `TestR_RPM_017_TheKeysOfThePresets`
+    turns red from about 2027-02-08 by design, and the key is fetched again from build.opensuse.org then. Leap 15.6's 24 `lp155`
+    packages were not sampled (by their release tag, openSUSE's key). The shares of Leap's packages per key are file counts; which key
+    signs a release kind is derived from 32 packages read.
+  - NAME-INDEX: H-4183 (a frozen Ansible remote fills its root, lookup and search for a caller who reads some roles) is derived from the
+    code, not run; token scopes and CI mappings get no R-AUTHZ-045 warning (NAME-WARN in §1); the manual's permissions page, at its
+    1,200-word cap, does not name the warning.
+
 - **What FIX-3, PGP-V3 and VULN-REL left** (their builders, 2026-12-18; landed with chain 14):
   - FIX-3: a short name beside actions about 10 rem wide loses a line ("README.md" in a 342 px card, "ada" with "Zuweisung
     aufheben"), and two rows of one list can place their action differently (Q-UI-2377's cost, accepted).
-  - PGP-V3: H-4176 (SUSE-KEYS in §1); the openSUSE key's second source today was keys.openpgp.org (src.opensuse.org answered 403);
+  - PGP-V3: H-4176 (closed by SUSE-KEYS in chain 15); the openSUSE key's second source today was keys.openpgp.org (src.opensuse.org answered 403);
     Ansible's posted signatures stay refused in version 3, no producer known (R-SIG-031).
   - VULN-REL: the adapter version 2 makes the owner's installation import every ecosystem in full once after the release; H-4177
     (26 Rocky Linux records name their CVE only in `related`, none in KEV on 2026-12-18; dormant); the findings search's cost is the
@@ -1043,7 +1062,7 @@ docs/projektplan/open.md weiter, unter „Resume here“") and runs in night mod
 - **What SIG-UK and CONDA-VN left** (their builders, 2026-12-18; landed with chain 13):
   - SIG-UK: H-4173 (CentOS Stream 9's version 3 signature packets, PGP-V3 in §1; AlmaLinux 8's packages signed with the subkey of its
     key that expired on 2024-01-12, not counted how many); one package per release was read live.
-  - CONDA-VN: H-4174 in §1's Next; the resolution explanation is tested at the unit tier, not called over HTTP in a stack.
+  - CONDA-VN: H-4174 (narrowed by NAME-INDEX in chain 15); the resolution explanation is tested at the unit tier, not called over HTTP in a stack.
 
 - **What CONDA-13 and CARGO-10 left** (their builders, 2026-12-18; landed with chain 12): the legs' runner minutes (about 9
   each) and the nightly minutes of `format-conda` (10) and `format-cargo` (9) are estimates until a run on `main` and the first nightly
@@ -1076,7 +1095,7 @@ docs/projektplan/open.md weiter, unter „Resume here“") and runs in night mod
   - FIX-2: its time rule needed a narrow exemption in the check `broken` (a time wider than its own capped box may break), kept: it is
     the rule's own consequence. Hugging Face's `private` and the check's offender and the stacked card's frame went to FIX-3.
   - RPM-9: `DependencyRanges` not declared (a requirement names a capability, not a package; H-4146 stays) and endpoint exposure not
-    built (H-4160, RPM-EP in §1); H-4158 (closed by VULN-REL in chain 14) and H-4159 (a version the remote's rows do not list is not checked before
+    built (H-4160, closed by RPM-EP in chain 15); H-4158 (closed by VULN-REL in chain 14) and H-4159 (a version the remote's rows do not list is not checked before
     its fetch, accepted). The two packages it recommends are in Next.
 
 - **What RPM-11 and APK-8 left** (their builders, 2026-12-18):
@@ -1238,6 +1257,15 @@ docs/projektplan/open.md weiter, unter „Resume here“") and runs in night mod
 
 ## 3 · Findings of tests and CI
 
+- **Chain 14's run (50255785821, 12155f652, 2026-12-18):** Semantic Release published v0.344.0. Four jobs failed, all on timeouts:
+  `e2e (push)` (`TestE99Scatter`, 100 requests/s: one replica served 19 % where 28 to 38 % is the bound, k6's p95 5.4 s and maximum
+  10.8 s; the first failure in twelve runs); `UI layout checks (screens, part 1 of 6)` (`admin-usage-caller` as auditor: no `main h1`
+  within 15 s at 390 px, the screen 2.5 minutes, its neighbours 10 to 22 s); part 3 (`repository-npm-upstream-readme` as power, the
+  README not visible within 15 s; `admin-settings-storage-offline` as admin, no answer to `proxy-offline` within 15 s); part 4
+  (`repository-npm-remote-upstream` as power, the 5-minute test timeout as on chain 12's run, and `files-mirror-delete` as admin, the
+  folder's menu not clickable within 15 s). Rerun of the four started at 10:24; the second 5-minute timeout of one screen is UI-HANG in
+  §1. Chain 15's gates passed whole: gate 15 (RPM-EP), gate 16 (RPM-EP, SUSE-KEYS and NAME-INDEX).
+
 - **Chain 5's run (50158385935, 910b70502, 2026-12-17):** Semantic Release published v0.336.0. `e2e (access-long)`, red on chain 4's
   run because UI-4 renamed the link "Set up client" and the test still looked for the old name, passed with UI-5's update.
   `e2e (npm) / leg`, red once on chain 4's run (`TestNPMReplicas`, valkey FLUSHALL, `npm login --auth-type=legacy` hung about 120 s after
@@ -1253,7 +1281,7 @@ docs/projektplan/open.md weiter, unter „Resume here“") and runs in night mod
   gitlab-ai-provider" open; the rerun passed both, and chain 13's run passed them too. Cause not verified: a read reaching the real
   registry (the case `routes.ts` names, nightly 49678236850) or the runner's load; one red run, watched. The lander's watcher had taken the Renovate run of the same commit for it and said "ended without a failed job"
   while Test and Release still ran: `hack/lander/watch.sh` now asks for `release.yml` alone. Chain 13's gate passed whole. Chain 13's run (50242244140): Semantic Release published v0.343.0;
-  every job that ended before chain 14's push passed. Chain 14's gate (FIX-3, then PGP-V3 and VULN-REL on it) passed whole.
+  every job passed, `e2e (npm)` last at 09:36. Chain 14's gate (FIX-3, then PGP-V3 and VULN-REL on it) passed whole.
 - **Chain 11's run (50229039088, 674eebe5b, 2026-12-18):** every job passed, `e2e (rpm)` with the fixed test among them; Semantic
   Release published v0.342.0, which the owner's installation runs. Chain 12's gate passed whole.
 - **Chain 10's run (50222480628, 43ca515b0, 2026-12-18):** `e2e (rpm) / leg` failed: FIX-4 names the publish example for the folder
