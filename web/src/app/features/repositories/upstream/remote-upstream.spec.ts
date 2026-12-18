@@ -424,6 +424,28 @@ describe('The tab Upstream of a remote repository', () => {
     expect(versionRow(root, '1.3.9').querySelector('[data-testid="yanked-mark"]')).toBeNull();
   });
 
+  it('R-OLL-016 a cloud model of Ollama carries its badge and says that nothing is downloaded in place of a size', async () => {
+    const { root, fixture } = await open({
+      manage: true,
+      url: '/projects/web/repositories/npmjs/upstream?q=gitlab',
+      fake: (c) => {
+        c.hits = SEARCH_HITS;
+        c.packages['gitlab-ai-provider'] = upstreamPackage({
+          name: 'gitlab-ai-provider',
+          versions: [upstreamVersion({ version: 'cloud', flags: ['cloud'], size: null }), upstreamVersion({ version: 'latest', size: 2_019_393_798 })],
+        });
+      },
+    });
+    hitRow(root, 'gitlab-ai-provider').querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+    await settle(fixture);
+    const cloud = versionRow(root, 'cloud');
+    expect(text(cloud.querySelector('.version-line .badge')!)).toBe('Cloud model');
+    expect(text(cloud.querySelector('th .facts-line')!)).toContain('Runs at the provider, nothing to download');
+    expect(text(cloud.querySelector('th .facts-line')!)).not.toContain('Size not told');
+    expect(text(versionRow(root, 'latest').querySelector('th .facts-line')!)).toContain('1.9 GiB');
+    await expectAccessible(root);
+  });
+
   it('R-CUR-018 the package state is said once:opened in a row only the rule the row does not name, looked up by name the badge too', async () => {
     const allowed = { delivered: true, decidedBy: { kind: 'section' as const, subject: '@gitlab/*', effect: 'allow' as const } };
     const { root, fixture } = await open({

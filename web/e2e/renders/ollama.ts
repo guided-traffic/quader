@@ -371,3 +371,35 @@ export function ollamaRemoteForm(chooseProject: (page: Page) => Promise<void>): 
     yield 'advanced';
   };
 }
+
+/**
+ * A cloud model's page (formats/ollama.md R-OLL-018, Q-OLL-66): the seed cannot fetch glm-5.4:cloud, so the tag's answer is changed in the
+ * browser into what the server answers for it, a config of 302 bytes that names ollama.com and no layer: the sentence where it runs in
+ * place of a size, the facts its config names, no sections.
+ */
+export async function* ollamaCloudModel(page: Page): AsyncGenerator<string> {
+  await page.route('**/api/v1/packages/*/versions/*', (route) =>
+    amend<'PackageVersion'>(route, (body) => ({
+      ...body,
+      sizeBytes: null,
+      metadata: {
+        ...body.metadata,
+        cloud: { host: 'ollama.com', model: 'glm-5.4' },
+        config: { digest: `sha256:c928addf866ee7382e1031de6347496c25b849b86defbd91218b75ea98954916`, size: 302 },
+        layers: [],
+        texts: [],
+        params: [],
+        modelFacts: [
+          { key: 'parameters', value: '744B', plain: true },
+          { key: 'quantization', value: 'FP8', plain: true },
+          { key: 'capabilities', value: 'completion, thinking, tools, vision' },
+          { key: 'contextSize', value: '1048576' },
+        ],
+      },
+    })),
+  );
+  await page.reload();
+  await expect(page.locator('main [data-testid="ollama-cloud"]')).toBeVisible();
+  yield '';
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+}

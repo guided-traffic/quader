@@ -30795,7 +30795,7 @@ type UpstreamVersion struct {
 	Delivery DeliveryDecision `json:"delivery"`
 	Digest   *string          `json:"digest"`
 
-	// Flags deprecated, yanked, unlisted, prerelease, vulnerable.
+	// Flags deprecated, yanked, unlisted, prerelease, vulnerable, cloud (an Ollama model that runs at its provider and has nothing to download).
 	Flags []string `json:"flags"`
 
 	// Inherited The decision without the version's own rule, its package level's (R-CUR-024); only to whoever may set rules.

@@ -15030,6 +15030,36 @@ terms ask, or nothing of what Chocolatey's do.
 **Spec:** [spec/formats/nuget.md](spec/formats/nuget.md) R-NUGET-046, Q-NUGET-225; [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md)
 R-REPO-062.
 
+### ADR-750 · The Ollama preset's catalogue reads a model's tags from ollama.com's page
+
+**Status:** Decided by the development agent on 2026-12-18 (package OLL-LOOKUP), building
+[Q-OLL-65](spec/formats/ollama.md#q-oll-65--a-lookup-by-name-lists-the-tags-ollamacom-shows-of-the-model) to
+[Q-OLL-68](spec/formats/ollama.md#q-oll-68--a-pull-of-a-cloud-model-through-a-remote-passes-as-any-models). It revises Q-OLL-13 and
+Q-OLL-30 for the preset `ollama`; `ContractVersion` stays where it stands.
+
+**Context.** The owner's first lookup of `glm-5.4` on a remote of the library answered "The upstream has no package named glm-5.4.":
+the lookup asked for `latest`, and glm-5.4's one tag is `cloud`, a model that runs at ollama.com. No Ollama registry lists a model's tags;
+ollama.com's page `/<namespace>/<model>/tags` does.
+
+**Decision.** At the preset `ollama`, a lookup by a name without a tag reads that page (one request of at most 2 MiB) and lists every tag
+it links as `/<name>:<tag>`; it reads the manifest of `latest` where listed and of at most four tags named as cloud models or held and
+no larger than a config. `ollama.com` is the preset's catalogue host (`UpstreamPreset.CatalogueHosts`): reached by the catalogue without
+a credential, never by a client's pull. A page that cannot be read lists nothing and the lookup asks for `latest`, as at every other
+upstream. A model whose config names a `remote_host` is a cloud model: flagged `cloud` in the catalogue, named on its page, and shown
+without a size. A pull of one passes as any model's.
+
+**Consequences.** A name finds what ollama.com shows; a listed tag has a size only once its manifest is read. The format depends on a
+web page's markup: a redesign empties the list without an error (formats/ollama.md H-4258). The catalogue's flags gain `cloud`; no
+migration, no field of the API.
+
+**Alternatives considered.** Probing a list of usual tags (guesses, a request each); every listed tag's manifest (63 requests for
+llama3.2, twice a person's budget a minute); ollama.com as an `extraHosts` entry (a client's fetch could reach it); a cloud mark by the
+tag's name (ollama.com's habit, not a fact).
+
+**Spec:** [spec/formats/ollama.md](spec/formats/ollama.md) R-OLL-001, R-OLL-012, R-OLL-016, R-OLL-018, Q-OLL-13, Q-OLL-30, Q-OLL-65 to
+Q-OLL-68, H-3114, H-4258; [spec/api-and-ui.md](spec/api-and-ui.md) Q-UI-2387, Q-UI-2388; [spec/remote-curation.md](spec/remote-curation.md)
+R-CUR-007.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -19193,10 +19223,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OLL
 
-31 questions on [spec/formats/ollama.md](spec/formats/ollama.md).
+35 questions on [spec/formats/ollama.md](spec/formats/ollama.md).
 
 <details>
-<summary>Q-OLL: 31 questions</summary>
+<summary>Q-OLL: 35 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19212,7 +19242,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OLL-10](spec/formats/ollama.md#q-oll-10--a-remote-holds-an-ed25519-key-of-its-own-generated-at-its-creation) | A remote holds an ed25519 key of its own, generated at its creation | Decided by the development agent on 2026-12-11 | (a) Generated in the creation's transaction, sealed, its public half shown | [ADR-401](#adr-401--a-formats-handshake-may-sign-the-token-request-with-a-key-of-the-repositorys-own) |
 | [Q-OLL-11](spec/formats/ollama.md#q-oll-11--a-remotes-artifact-limit-is-the-session-bounds-150-gib) | A remote's artifact limit is the session bound's 150 GiB | Decided by the development agent on 2026-12-11 | (a), a value in the field (ADR-358). | [ADR-358](#adr-358--a-format-may-declare-the-artifact-limit-a-new-remote-of-it-stores) |
 | [Q-OLL-12](spec/formats/ollama.md#q-oll-12--a-remote-reads-a-manifests-type-from-its-document-when-the-upstream-labels-it-json) | A remote reads a manifest's type from its document when the upstream labels it JSON | Decided by the development agent on 2026-12-11 | (a) `Content-Type` when it is a manifest type, the document's `mediaType` when it is `application/json`, else refused | — |
-| [Q-OLL-13](spec/formats/ollama.md#q-oll-13--an-upstreams-tags-are-looked-up-by-name) | An upstream's tags are looked up by name | Decided by the development agent on 2026-12-11 | (a) The held tags, and a tag the person types, looked up with one manifest request | — |
+| [Q-OLL-13](spec/formats/ollama.md#q-oll-13--an-upstreams-tags-are-looked-up-by-name) | An upstream's tags are looked up by name | Decided by the development agent on 2026-12-11 | (a) The held tags, and a tag the person types, looked up with one manifest request | [ADR-750](#adr-750--the-ollama-presets-catalogue-reads-a-models-tags-from-ollamacoms-page) |
 | [Q-OLL-14](spec/formats/ollama.md#q-oll-14--a-models-facts-are-read-from-its-config-and-text-layers-when-shown) | A model's facts are read from its config and text layers when shown | Decided by the development agent on 2026-12-11 | (a) Read from the blob store when the page is shown, bounded | — |
 | [Q-OLL-15](spec/formats/ollama.md#q-oll-15--the-e2e-set-ollama-pull-ollama-cp-and-ollama-push-through-a-proxy-no-ollama-run) | The e2e set: `ollama pull`, `ollama cp` and `ollama push`, through a proxy, no `ollama run` | Decided by the development agent on 2026-12-11 | (a) Pull through a remote, `cp` and push to a local repository, pull of it through a virtual repository; the server with `HTTPS_PROXY` to a CONNECT proxy of the test upstream | — |
 | [Q-OLL-16](spec/formats/ollama.md#q-oll-16--the-client-image-carries-the-releases-ollama-binary-alone) | The client image carries the release's `ollama` binary alone | Decided by the development agent on 2026-12-11 | (a); the builder measures (b) and takes it if its cache miss is cheaper. | — |
@@ -19220,7 +19250,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OLL-18](spec/formats/ollama.md#q-oll-18--the-classes-join-with-the-packages-that-build-them) | The classes join with the packages that build them | Decided by the development agent on 2026-12-12, building OL-1 | (a) OL-1 declares `local`; OL-3 adds `remote` with its presets, its limit and its download unit, OL-4 `virtual` | — |
 | [Q-OLL-19](spec/formats/ollama.md#q-oll-19--a-blob-that-a-kept-manifest-names-is-not-removed) | A blob that a kept manifest names is not removed | Decided by the development agent on 2026-12-12, building OL-1 | (a) The removal of such a blob is refused with 409 `DENIED`, naming the manifest; a manifest's removal cascades to the blobs and children no other manifest of the name names | — |
 | [Q-OLL-29](spec/formats/ollama.md#q-oll-29--a-remote-written-without-its-key-gets-it-at-its-first-use) | A remote written without its key gets it at its first use | Decided by the development agent on 2026-12-12, building OL-3 | (a); the creation hook stays for every remote a user creates. | — |
-| [Q-OLL-30](spec/formats/ollama.md#q-oll-30--a-lookup-without-a-tag-asks-the-upstream-for-latest) | A lookup without a tag asks the upstream for `latest` | Decided by the development agent on 2026-12-12, building OL-3 | (a) A filter that is no tag asks for `latest`, the tag Ollama pulls when none is named | — |
+| [Q-OLL-30](spec/formats/ollama.md#q-oll-30--a-lookup-without-a-tag-asks-the-upstream-for-latest) | A lookup without a tag asks the upstream for `latest` | Decided by the development agent on 2026-12-12, building OL-3 | (a) A filter that is no tag asks for `latest`, the tag Ollama pulls when none is named | [ADR-750](#adr-750--the-ollama-presets-catalogue-reads-a-models-tags-from-ollamacoms-page) |
 | [Q-OLL-35](spec/formats/ollama.md#q-oll-35--a-withheld-model-takes-its-own-blobs-with-it-and-a-replica-keeps-the-names-with-a-mark-in-memory) | A withheld model takes its own blobs with it, and a replica keeps the names with a mark in memory | Decided by the development agent on 2026-12-12, building OL-7 | (a) The manifest, its tags and each blob of the name that no manifest without a mark names; the serve check asks the rows only for a name the replica's set `ollama_withheld_names` holds, or while the set is not read | — |
 | [Q-OLL-36](spec/formats/ollama.md#q-oll-36--a-manifest-is-journaled-when-its-row-goes) | A manifest is journaled when its row goes | Decided by the development agent on 2026-12-12, building OL-7 | (a) Journal every manifest whose row a removal drops, a child included; a manifest that stays as a stored child is not journaled | — |
 | [Q-OLL-45](spec/formats/ollama.md#q-oll-45--the-server-resolves-a-bound-host-only-for-a-format-whose-text-asks) | The server resolves a bound host only for a format whose text asks | Decided by the development agent on 2026-12-12 | (a) The setup and the guide resolve the bound host on the server when a template or a section of the format names `.BoundHostPrivate`, within 2 s | [ADR-404](#adr-404--the-setup-data-says-whether-the-bound-host-resolves-to-an-address-that-is-not-public) |
@@ -19231,6 +19261,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OLL-62](spec/formats/ollama.md#q-oll-62--a-remote-copies-only-what-it-cached) | A remote copies only what it cached | Decided by the development agent on 2026-12-14 (package M8-12) | (a) An item of the closure the cache does not hold refuses the copy, item by item, with `ollama_not_cached` | — |
 | [Q-OLL-63](spec/formats/ollama.md#q-oll-63--a-tag-the-remote-stores-serves-the-name-in-the-shadowing-check) | A tag the remote stores serves the name in the shadowing check | Decided by the development agent on 2026-12-15 (package SW-10, H-3226 narrowed) | (a) The remote adapter declares its document a folder (`formats.FolderDocument`), and an entry stored below it counts as the stored document: one indexed read of the cache's rows | [ADR-581](#adr-581--the-format-contract-gains-the-package-document-that-is-a-folder-of-entries) |
 | [Q-OLL-64](spec/formats/ollama.md#q-oll-64--a-rule-on-a-remote-ollama-repository-cleans-its-cached-tags-as-ocis-are-cleaned) | A rule on a remote Ollama repository cleans its cached tags as OCI's are cleaned | Decided by the development agent on 2026-12-15 (package SW-35, [storage.md](spec/storage.md) H-3691 closed) | (a) The OCI units, marks and graph over both views and both manifest tables, with what differs as a layout of the format (a child's item is its blob, no attachments, the removal drops the rows and a row without a live item holds nothing) | — |
+| [Q-OLL-65](spec/formats/ollama.md#q-oll-65--a-lookup-by-name-lists-the-tags-ollamacom-shows-of-the-model) | A lookup by name lists the tags ollama.com shows of the model | Decided by the development agent on 2026-12-18 (package OLL-LOOKUP, revising Q-OLL-13 and Q-OLL-30 for the preset `ollama`) | (a) Read the model's tags page on ollama.com, its links of the model's own name only; where it cannot be read, ask for `latest` | [ADR-750](#adr-750--the-ollama-presets-catalogue-reads-a-models-tags-from-ollamacoms-page) |
+| [Q-OLL-66](spec/formats/ollama.md#q-oll-66--a-cloud-model-is-marked-by-its-config-and-has-no-size) | A cloud model is marked by its config and has no size | Decided by the development agent on 2026-12-18 (package OLL-LOOKUP) | (a) A model whose config names a `remote_host` is a cloud model: flagged `cloud` in the catalogue, the member `cloud` on its page, no size anywhere; a model of no layer has no size | — |
+| [Q-OLL-67](spec/formats/ollama.md#q-oll-67--of-the-listed-tags-the-lookup-reads-latest-and-the-ones-ollamacom-names-as-cloud-models) | Of the listed tags, the lookup reads latest and the ones ollama.com names as cloud models | Decided by the development agent on 2026-12-18 (package OLL-LOOKUP) | (a) The manifest of `latest` where listed (of a listed filter tag instead), and of at most four tags that are either named as cloud models by the page (`cloud`, `*-cloud`) or held and no larger than a config | — |
+| [Q-OLL-68](spec/formats/ollama.md#q-oll-68--a-pull-of-a-cloud-model-through-a-remote-passes-as-any-models) | A pull of a cloud model through a remote passes as any model's | Decided by the development agent on 2026-12-18 (package OLL-LOOKUP) | (a) The stub is fetched, stored and served like every model; the mark says what it is | [ADR-750](#adr-750--the-ollama-presets-catalogue-reads-a-models-tags-from-ollamacoms-page) |
 
 </details>
 
@@ -20741,10 +20775,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1160 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1162 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1160 questions</summary>
+<summary>Q-UI: 1162 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21908,6 +21942,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2379](spec/api-and-ui.md#q-ui-2379--a-remote-whose-stored-upstream-signature-no-key-checks-says-so-under-upstream) | A remote whose stored upstream signature no key checks says so under Upstream | Decided by the development agent on 2026-12-18 | (a) A read of what the remote stored, `GET …/upstream-signatures`, judged by the stage's rule; the page shows a notice under Upstream with the test and the field, and reads it again while it is seen | — |
 | [Q-UI-2380](spec/api-and-ui.md#q-ui-2380--the-npm-remotes-tab-upstream-renders-as-two-screens-so-that-neither-runs-into-the-five-minutes-of-a-test) | The npm remote's tab Upstream renders as two screens, so that neither runs into the five minutes of a test | Decided by the development agent on 2026-12-18 (package UI-HANG) | (a) Two screens of the one tab: the search, the package, the rules, the preview, the lookup, the delivered package, the range and the search without a hit; then what the upstream, a reader's mode or the guard refuses | — |
 | [Q-UI-2381](spec/api-and-ui.md#q-ui-2381--a-quader-the-renders-start-reaches-no-host-but-this-machines-and-a-screen-whose-call-it-refused-fails) | A quader the renders start reaches no host but this machine's, and a screen whose call it refused fails | Decided by the development agent on 2026-12-18 (package UI-HANG) | (a) The quader the renders start refuses every address but loopback (`deny_cidrs` `0.0.0.0/0` and `::/0` beside the profile's `allow_cidrs` of loopback); its answer 502 `egress_denied`, told by its code, fails the screen whatever the screen expects; the check of Q-UI-2149 stays | — |
+| [Q-UI-2387](spec/api-and-ui.md#q-ui-2387--a-cloud-model-in-the-lookup-carries-its-badge-and-says-that-nothing-is-downloaded-where-its-size-would-stand) | A cloud model in the lookup carries its badge and says that nothing is downloaded where its size would stand | Decided by the development agent on 2026-12-18 (package OLL-LOOKUP) | (a) The flag's badge "Cloud model" beside the tag, and "Runs at the provider, nothing to download" in place of the size | [ADR-750](#adr-750--the-ollama-presets-catalogue-reads-a-models-tags-from-ollamacoms-page) |
+| [Q-UI-2388](spec/api-and-ui.md#q-ui-2388--a-cloud-models-page-says-where-it-runs-in-place-of-its-size) | A cloud model's page says where it runs in place of its size | Decided by the development agent on 2026-12-18 (package OLL-LOOKUP) | (a) A note under the facts line, "Cloud model: runs at ollama.com, nothing to download.", and no size in the facts line | [ADR-750](#adr-750--the-ollama-presets-catalogue-reads-a-models-tags-from-ollamacoms-page) |
 
 </details>
 

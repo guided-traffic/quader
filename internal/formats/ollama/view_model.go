@@ -23,8 +23,9 @@ import (
 //	modelFacts  [{key, value, plain}] of the config, the platform's block of a model's facts; the first four plain
 //	texts       [{role, text, size, truncated, path}] of the template, the system prompt and the licences, each up to 256 KiB
 //	params      [{key, values}] of the params layer's JSON object, by key
+//	cloud       {host, model} of a cloud model, whose config names the host it runs at (cloud.go, Q-OLL-66)
 //
-// modelFacts, texts and params are content of the config and the text layers: the core drops them for a caller who may not read every
+// modelFacts, texts, params and cloud are content of the config and the text layers: the core drops them for a caller who may not read every
 // one of their paths (ContentPaths), as it drops an OCI image's configuration.
 
 // The bounds of R-OLL-018: a config read for its facts, and a text layer shown.
@@ -181,6 +182,12 @@ func describeContent(ctx context.Context, st Store, v formats.ViewVersion, m *Ma
 			d.Metadata[memberModelFacts] = facts
 			paths = append(paths, path)
 		}
+		if c, ok := cloudOf(body); found && ok {
+			d.Metadata[memberCloud] = c
+			if !slices.Contains(paths, path) {
+				paths = append(paths, path)
+			}
+		}
 	}
 	texts, params, read, err := textsOf(ctx, st, v, m)
 	if err != nil {
@@ -193,7 +200,7 @@ func describeContent(ctx context.Context, st Store, v formats.ViewVersion, m *Ma
 		d.Metadata[memberParams] = params
 	}
 	if paths = append(paths, read...); len(paths) > 0 {
-		d.ContentMetadata = []string{memberModelFacts, memberTexts, memberParams}
+		d.ContentMetadata = []string{memberModelFacts, memberTexts, memberParams, memberCloud}
 		d.ContentPaths = paths
 	}
 	return nil

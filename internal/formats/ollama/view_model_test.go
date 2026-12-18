@@ -214,3 +214,55 @@ func TestR_OLL_018_ARemotesFetchedTagHasTheModelPage(t *testing.T) {
 		t.Errorf("SortKey(%q) = %x, want 0x00, the tag and 0x00 0x01 as 00245 writes it", tag, k)
 	}
 }
+
+// TestR_OLL_018_ACloudModelsPageNamesWhereItRunsAndNoSize: a remote's tag of a cloud model (glm-5.4:cloud as registry.ollama.ai serves
+// it, a config of 302 bytes and no layer) names on its page the host it runs at, as content of its config, and shows no size, never the
+// config's bytes (Q-OLL-66). A small model with a layer keeps its size. Milliseconds; the recorded manifest and config.
+func TestR_OLL_018_ACloudModelsPageNamesWhereItRunsAndNoSize(t *testing.T) {
+	h := formattest.NewHost(New(), formattest.HostOptions{Class: formats.Remote, Data: newTwin(), Resolver: proceedResolver{}})
+	tw := bind(h)
+	const name, tag, id = "library/glm-5.4", "cloud", -9
+	body, config := readTestdata(t, "registry-ollama-glm-5.4-cloud.json"), readTestdata(t, "registry-ollama-glm-5.4-cloud-config.json")
+	putBlobs(h, name, blob{"application/vnd.docker.container.image.v1+json", config})
+	m, err := Parse(body, TypeModel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := tw.PutManifest(t.Context(), nil, manifestInput(1, name, m)); err != nil {
+		t.Fatal(err)
+	}
+	tw.listTag(id, name, tag, body)
+	ref := h.Ref()
+	v := formats.ViewVersion{ID: id, Repo: formats.RepoRef{Name: ref.Name, Class: formats.Remote, Format: ref.Format}, Package: name, Version: tag}
+	got, err := viewAdapter{}.Describe(t.Context(), h, []formats.ViewVersion{v}, formats.ViewDetails|formats.ViewFacts, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := got[v.ID]
+	if c := asJSON(t, d.Metadata[memberCloud]); c != `{"host":"ollama.com","model":"glm-5.4"}` {
+		t.Errorf("cloud = %s, want the host and the model", c)
+	}
+	if !slices.Contains(d.ContentMetadata, memberCloud) || !slices.Contains(d.ContentPaths, BlobPath(name, m.Config.Digest)) {
+		t.Errorf("content %v %v, want cloud as the config's content", d.ContentMetadata, d.ContentPaths)
+	}
+	if sizes, err := New().ViewSizes(t.Context(), h, []formats.ViewVersion{v}); err != nil || !sizes[v.ID].Unknown || sizes[v.ID].Bytes != 0 {
+		t.Errorf("size = %+v %v, want none", sizes, err)
+	}
+
+	const small, smallID = "1b", -10
+	cfg, layers := model(small)
+	putBlobs(h, name, append([]blob{cfg}, layers...)...)
+	sm := manifestOf(cfg, layers)
+	mm, err := Parse(sm, TypeModel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := tw.PutManifest(t.Context(), nil, manifestInput(1, name, mm)); err != nil {
+		t.Fatal(err)
+	}
+	tw.listTag(smallID, name, small, sm)
+	sv := formats.ViewVersion{ID: smallID, Repo: v.Repo, Package: name, Version: small}
+	if sizes, err := New().ViewSizes(t.Context(), h, []formats.ViewVersion{sv}); err != nil || sizes[sv.ID].Unknown || sizes[sv.ID].Bytes == 0 {
+		t.Errorf("size of a small model with a layer = %+v %v, want its bytes", sizes, err)
+	}
+}

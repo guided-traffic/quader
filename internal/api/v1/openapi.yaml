@@ -57678,7 +57678,7 @@ components:
           type: array
           items:
             type: string
-          description: deprecated, yanked, unlisted, prerelease, vulnerable.
+          description: deprecated, yanked, unlisted, prerelease, vulnerable, cloud (an Ollama model that runs at its provider and has nothing to download).
         platforms:
           type: array
           description: |

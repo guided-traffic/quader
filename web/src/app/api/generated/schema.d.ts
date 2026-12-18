@@ -29774,7 +29774,7 @@ export interface components {
              * @description The unpacked files' size where the upstream tells only that (npm); never counted as a download's size.
              */
             unpackedSize: number | null;
-            /** @description deprecated, yanked, unlisted, prerelease, vulnerable. */
+            /** @description deprecated, yanked, unlisted, prerelease, vulnerable, cloud (an Ollama model that runs at its provider and has nothing to download). */
             flags: string[];
             /**
              * @description What the version is built for, in the format's words: an image's platforms (`linux/amd64`, `linux/arm/v7`), a Debian

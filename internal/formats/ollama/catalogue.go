@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/config"
@@ -13,11 +14,16 @@ import (
 )
 
 // The upstream catalogue of a remote (remote-curation.md R-CUR-007, formats/ollama.md R-OLL-016, Q-OLL-13). No Ollama registry answers a
-// search, a catalogue or a name's tags, so a name is looked up by its exact spelling: its versions are the tags the remote holds (held.go)
-// and the one tag the lookup asks the upstream for, the filter where it is a tag and latest otherwise, each with the size of what its
-// manifest names. Nothing is scraped from a web page.
+// search, a catalogue or a name's tags. A name without a tag is looked up at the preset `ollama` on ollama.com's tags page of the model
+// (library.go, Q-OLL-65), and elsewhere, or where that page lists nothing, by the manifest of latest (Q-OLL-30); a name with a tag by that
+// tag's manifest alone. Its versions are the tags the remote holds (held.go), the tags the page lists and the tag asked for. A size is
+// read from a manifest only: a listed tag whose manifest the lookup does not read has none. A cloud model is flagged and has no size
+// (cloud.go, Q-OLL-66).
 //
-//	Package(name, filter) ─▶ held tags (the data port) ∪ GET <name>/manifests/<filter or latest> (u.Document, nothing stored)
+//	Package(name)          ─▶ held tags ∪ GET ollama.com/<name>/tags ─▶ the listed tags; latest and the cloud-named ones read
+//	                          └▶ no page, or no tag on it: GET <name>/manifests/latest (u.Document, nothing stored)
+//	Package(name:tag)      ─▶ held tags ∪ GET <name>/manifests/<tag>
+//	a model of no layer    ─▶ GET <name>/blobs/<config> ─▶ remote_host: the flag cloud, no size
 //	VersionProbe(name, tag) ─▶ GET <name>/manifests/<tag> ─▶ the probe of the tag (probe.go)
 
 // The sentences of the declaration (formats.CatalogueDeclaration).
@@ -26,7 +32,7 @@ const (
 	noLevels = "A name names its namespace and its model at once."
 )
 
-// lookedUpTag is the tag a lookup asks the upstream for when the filter is no tag.
+// lookedUpTag is the tag a lookup asks the upstream for when neither the name nor the filter names one.
 const lookedUpTag = "latest"
 
 var _ formats.Catalogue = remoteAdapter{}
@@ -59,7 +65,9 @@ func (remoteAdapter) CatalogueCaps(_ context.Context, u discover.Upstream) (disc
 	// The sites that list what the two presets serve (R-CUR-029): ollama.com's library, and Hugging Face's models with GGUF files.
 	switch presetOf(u.Base()) {
 	case presetOllama:
-		caps.Sites = []discover.SiteSearch{{Kind: discover.SitePackages, URL: "https://ollama.com/search", Query: "q"}}
+		caps.Sites = []discover.SiteSearch{{Kind: discover.SitePackages, URL: "https://" + libraryHost + "/search", Query: "q"}}
+		// The tags page of a model is read there (Q-OLL-65): the preset's catalogue host, which receives no credential.
+		caps.Hosts = []string{libraryHost}
 	case presetHuggingFace:
 		caps.Sites = []discover.SiteSearch{{Kind: discover.SitePackages, URL: "https://huggingface.co/models?library=gguf", Query: "search"}}
 	}
@@ -142,8 +150,8 @@ func (remoteAdapter) Children(context.Context, discover.Upstream, discover.Level
 	return discover.LevelPage{}, discover.ErrNotOffered
 }
 
-// Package implements [discover.Catalogue]: the tags the remote holds of the name and the looked-up tag where the upstream has it. A name
-// of which the remote holds nothing and whose looked-up tag the upstream does not have is not found.
+// Package implements [discover.Catalogue]: the tags the remote holds of the name, the tags ollama.com lists of it, and the tag asked for
+// where the upstream has it. A name of which none of them is found is not found.
 func (a remoteAdapter) Package(ctx context.Context, u discover.Upstream, name string, rq discover.VersionsRequest) (discover.PackageInfo, error) {
 	n, named, err := lookupModel(u, name)
 	if err != nil {
@@ -157,27 +165,101 @@ func (a remoteAdapter) Package(ctx context.Context, u discover.Upstream, name st
 		}
 		facts = held
 	}
-	look := lookedUpTag
-	if tag, ok := FoldTag(strings.TrimSpace(rq.Filter)); ok {
-		look = tag
-	} else if named != "" {
-		look = named
+	smallHeld := stubSized(facts)
+	var listed []string
+	if named == "" && presetOf(u.Base()) == presetOllama {
+		listed = listedTags(ctx, u, n)
 	}
-	if _, held := facts[look]; !held {
-		m, found, err := upstreamTag(ctx, u, n, look)
-		if err != nil {
-			return discover.PackageInfo{}, err
-		}
-		if found {
-			facts[look] = discover.VersionFacts{Version: look, Size: m.ContentSize(), Digest: m.Digest}
+	if look, ok := askedTag(named, rq.Filter, listed); ok {
+		if _, held := facts[look]; !held {
+			v, found, err := tagFacts(ctx, u, n, look)
+			if err != nil {
+				return discover.PackageInfo{}, err
+			}
+			if found {
+				facts[look] = v
+			}
 		}
 	}
+	for _, tag := range listed {
+		if _, known := facts[tag]; !known {
+			facts[tag] = discover.VersionFacts{Version: tag}
+		}
+	}
+	readMarks(ctx, u, n, facts, append(cloudListed(facts, listed), smallHeld...))
 	if len(facts) == 0 {
 		return discover.PackageInfo{}, nil
 	}
 	info := discover.PackageInfo{Found: true, Name: n}
 	info.Versions, info.Total, info.Cursor, info.Done = discover.PageVersions(sortedVersions(facts), rq)
 	return info, nil
+}
+
+// askedTag is the tag whose manifest the lookup reads for its size: the tag typed after the name, else the filter where it is a tag, else
+// latest. Where ollama.com listed the name's tags, only a tag it lists is asked: the page answers already that another is not there.
+func askedTag(named, filter string, listed []string) (string, bool) {
+	look := lookedUpTag
+	if named != "" {
+		look = named
+	} else if tag, ok := FoldTag(strings.TrimSpace(filter)); ok {
+		look = tag
+	}
+	return look, len(listed) == 0 || slices.Contains(listed, look)
+}
+
+// maxMarksRead bounds the tags a lookup reads beyond the one it asks for, to mark a cloud model (Q-OLL-66).
+const maxMarksRead = 4
+
+// stubSized are the tags among the held ones, in byte order, small enough to be no more than a config: a cloud model's stub, or a tiny
+// model.
+func stubSized(held map[string]discover.VersionFacts) []string {
+	var out []string
+	for tag, v := range held {
+		if v.Size > 0 && v.Size <= maxConfigBytes {
+			out = append(out, tag)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// cloudListed are the tags ollama.com lists that it names as cloud models and whose manifest the lookup has not read.
+func cloudListed(facts map[string]discover.VersionFacts, listed []string) []string {
+	var out []string
+	for _, tag := range listed {
+		if cloudNamed(tag) && facts[tag].Digest == "" {
+			out = append(out, tag)
+		}
+	}
+	return out
+}
+
+// readMarks reads, of at most maxMarksRead of the tags, the manifest and, of a model of no layer, the config, to flag a cloud model
+// (Q-OLL-66): the listed tags ollama.com names as cloud models, then the held tags small enough to be a stub, whose stored manifest
+// costs no request. A tag that cannot be read keeps what the lookup knows of it; nothing here fails the lookup.
+func readMarks(ctx context.Context, u discover.Upstream, name string, facts map[string]discover.VersionFacts, tags []string) {
+	for _, tag := range tags[:min(len(tags), maxMarksRead)] {
+		if v, found, err := tagFacts(ctx, u, name, tag); err == nil && found {
+			facts[tag] = v
+		}
+	}
+}
+
+// tagFacts are the facts of a tag read from its manifest through u (the stored copy where the remote holds one): its digest and the
+// size of what it names; a model of no layer has no size, and is flagged cloud where its config names the host it runs at.
+func tagFacts(ctx context.Context, u discover.Upstream, name, tag string) (discover.VersionFacts, bool, error) {
+	m, found, err := upstreamTag(ctx, u, name, tag)
+	if err != nil || !found {
+		return discover.VersionFacts{}, false, err
+	}
+	v := discover.VersionFacts{Version: tag, Size: m.ContentSize(), Digest: m.Digest}
+	if !m.IsList() && len(m.Layers) == 0 {
+		v.Size = 0
+		if runsRemotely(ctx, u, name, m) {
+			v.Flags = []string{flagCloud}
+		}
+	}
+	return v, true, nil
 }
 
 // repositoryOf is the repository an upstream the product lends is for; nil for one that names none.

@@ -589,7 +589,7 @@ Priority: **P1** · Covers: ART-044
       Version   string // canonical (R-CUR-006)
       Published time.Time
       Size      int64 // 0 unknown
-      Flags     []string
+      Flags     []string // deprecated, yanked, unlisted, prerelease, vulnerable, cloud (an Ollama cloud model, formats/ollama.md Q-OLL-66)
       Platforms []string
       Digest    string
   }

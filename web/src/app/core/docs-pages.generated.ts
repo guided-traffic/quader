@@ -163,7 +163,11 @@ export interface DocPages {
     | 'through-a-virtual-repository'
     | 'upload-files-on-the-screen'
     | 'upload-to-a-local-repository';
-  'formats/ollama': 'a-models-page' | 'a-remotes-own-key' | 'configure-the-client';
+  'formats/ollama':
+    | 'a-models-page'
+    | 'a-remotes-own-key'
+    | 'configure-the-client'
+    | 'finding-a-model-of-the-library';
   'formats/pypi':
     | 'a-versions-page'
     | 'attestations'

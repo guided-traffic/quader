@@ -70,7 +70,8 @@ who can make Quader download how much, and what is kept of content that no clien
 ## Which hosts the catalogue reaches
 
 - The upstream's origin and its `extraHosts`, and the catalogue hosts a format's preset declares (`hub.docker.com` for Docker Hub,
-  `gitlab.com` for GitLab, the replication host of the public npm registry that the mirror already reads). A person never names a host:
+  `gitlab.com` for GitLab, the replication host of the public npm registry that the mirror already reads, `ollama.com` for a model's
+  tags page, [formats/ollama.md](../spec/formats/ollama.md) Q-OLL-65). A person never names a host:
   a repository whose URL is no preset's has no catalogue host, so a second host cannot be used for a request forgery (R-CUR-008,
   Q-CUR-15). Every host passes the egress address policy at connect time ([egress.md](egress.md)).
 - A bulk download's expansion reads the same catalogue and reaches the same hosts, a catalogue host without the repository's

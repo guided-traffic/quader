@@ -167,7 +167,10 @@
               @if (v.published; as at) {
                 <quader-time-ago [at]="at" absolute="title" />&ngsp;·&ngsp;
               }
-              @if (v.size !== null && v.size > 0) {
+              @if (v.flags.includes('cloud')) {
+                <!-- A cloud model has nothing to download, so no size stands for it (formats/ollama.md Q-OLL-66, Q-UI-2387). -->
+                <ng-container i18n="@@upstream.size.cloud">Runs at the provider, nothing to download</ng-container>
+              } @else if (v.size !== null && v.size > 0) {
                 {{ size(v.size) }}
               } @else if (v.unpackedSize !== null && v.unpackedSize > 0) {
                 <!-- npm's registry tells the unpacked size, not the tarball's (R-NPM-049): said as what it is (R-UI-221). -->

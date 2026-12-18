@@ -43,7 +43,8 @@ var _ formats.ViewSizer = (*Format)(nil)
 
 // ViewSizes implements [formats.ViewSizer]: a tag's file is the manifest document, so the size the screens show for the version is the
 // model's, the manifest with its config and layers, and of a model list its children's as well (R-OLL-018). The manifest names every
-// size, so the size is known whether the layers are stored or not. One read answers for every tag asked for.
+// size, so the size is known whether the layers are stored or not. One read answers for every tag asked for. A cloud model has nothing to
+// download and shows no size (Q-OLL-66): a tag no larger than a config is read once more, its manifest and its config, to tell.
 func (*Format) ViewSizes(ctx context.Context, ports formats.DataPorts, vs []formats.ViewVersion) (map[formats.VersionID]formats.ViewSize, error) {
 	out := make(map[formats.VersionID]formats.ViewSize, len(vs))
 	if len(vs) == 0 {
@@ -54,21 +55,50 @@ func (*Format) ViewSizes(ctx context.Context, ports formats.DataPorts, vs []form
 		return nil, err
 	}
 	ids := make([]int64, len(vs))
-	asked := make(map[int64]bool, len(vs))
 	for i, v := range vs {
 		ids[i] = int64(v.ID)
-		asked[ids[i]] = true
 	}
 	sizes, err := st.VersionSizes(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
-	for id, n := range sizes {
-		if asked[id] {
-			out[formats.VersionID(id)] = formats.ViewSize{Bytes: n}
+	for _, v := range vs {
+		n, ok := sizes[int64(v.ID)]
+		if !ok {
+			continue
 		}
+		size := formats.ViewSize{Bytes: n}
+		if n <= maxConfigBytes {
+			cloud, err := storedCloud(ctx, st, v)
+			if err != nil {
+				return nil, err
+			}
+			size = formats.ViewSize{Unknown: cloud}
+			if !cloud {
+				size.Bytes = n
+			}
+		}
+		out[v.ID] = size
 	}
 	return out, nil
+}
+
+// storedCloud reports whether the stored tag of a version is a cloud model: a model of no layer whose stored config names a host.
+func storedCloud(ctx context.Context, st Store, v formats.ViewVersion) (bool, error) {
+	body, size, found, err := st.StoredFile(ctx, int64(v.ID), TagPath(v.Package, v.Version), MaxManifestBytes)
+	if err != nil || !found || size > MaxManifestBytes {
+		return false, err
+	}
+	m := parseStored(body)
+	if m == nil || m.IsList() || len(m.Layers) > 0 || m.Config.Size > maxConfigBytes {
+		return false, nil
+	}
+	config, _, found, err := st.StoredFile(ctx, int64(v.ID), BlobPath(v.Package, m.Config.Digest), maxConfigBytes)
+	if err != nil || !found {
+		return false, err
+	}
+	_, ok := cloudOf(config)
+	return ok, nil
 }
 
 // Withheld returns the tags of the repositories that name a manifest the journal replay withheld (R-OLL-020): the screens list none of

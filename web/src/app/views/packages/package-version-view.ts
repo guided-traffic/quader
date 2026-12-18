@@ -123,7 +123,7 @@ import { modelFactsOf } from './model-facts';
 import { wasmOf, wasmWord } from './wasm-facts';
 import { EarlierImagesBlock, earlierImagesOf } from './earlier-images';
 import { PypiFileKind, PypiFileRow, pypiFiles } from '../../features/packages/pypi-files';
-import { OllamaModelSections, ollamaModelOf, ollamaPart } from './ollama-model';
+import { OllamaModelSections, cloudText, ollamaModelOf, ollamaPart } from './ollama-model';
 import { gateReasonWord } from '../signatures/gate-words';
 import { SignatureBadge } from '../signatures/signature-badge';
 import { hasSignatureBadge } from '../signatures/signature-words';
@@ -1115,6 +1115,11 @@ export class PackageVersionView {
   protected readonly modelFactList = computed(() => (this.isModel() || this.ollama() !== null ? modelFactsOf(this.metadata()) : null));
   /** A tag of an Ollama repository: its model or its list, read from its manifest, config and text layers (formats/ollama.md R-OLL-018). */
   protected readonly ollama = computed(() => (this.format() === 'ollama' ? ollamaModelOf(this.metadata()) : null));
+  /** A cloud model of Ollama (Q-UI-2388): the sentence of where it runs; null for every other version. */
+  protected readonly cloudNote = computed(() => {
+    const c = this.ollama()?.cloud;
+    return c ? cloudText(c) : null;
+  });
   /** The tag holds a model whose files the Files tab names, an OCI model's or an Ollama model's. */
   protected readonly modelFilesNamed = computed(() => this.isModel() || this.ollama()?.kind === 'model');
   /** The version's file is a manifest document, named as what it is rather than by its tag item's path: an image's, an Ollama tag's. */

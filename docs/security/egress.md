@@ -227,7 +227,7 @@ lies in `scanner-grype`, a generic local repository that connects nowhere: the t
 ## Requests of the upstream catalogue
 
 Built ([remote-curation.md](remote-curation.md)): the catalogue of a remote reaches the upstream, its `extraHosts` and the
-catalogue hosts its preset declares (`hub.docker.com`, `gitlab.com`, npm's replication host); a person names no host. Every request passes
+catalogue hosts its preset declares (`hub.docker.com`, `gitlab.com`, npm's replication host, `ollama.com`); a person names no host. Every request passes
 the address policy at connect time like the remote's own, through the same lent upstream as a mirror's discovery below. A bulk
 download's expansion reaches the same hosts; the fetch of its rows does not (Q-CUR-167).
 

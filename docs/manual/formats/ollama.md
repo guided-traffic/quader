@@ -42,6 +42,18 @@ When the bound host resolves to a private address, Ollama reads a model's files 
 
 A remote signs its requests to the upstream with a key of its own, as Ollama does. Its **Details** tab shows the public key with a copy button and says where to add it: at `https://ollama.com/settings/keys` for the library, under **User settings › Ollama keys** at another Quader. Hugging Face takes no such key.
 
+## Finding a model of the library
+
+The registry lists no model's tags, so on a remote of the library **Look up by name** on the tab **Upstream** reads the model's tags
+page on ollama.com instead: `glm-5.4` or `llama3.2` lists every tag that page shows. Where that page cannot be read, the lookup finds
+the tag `latest`; Hugging Face's GGUF repositories are found by their name the same way, with their default quantisation.
+
+| A tag in the list | What it shows |
+|---|---|
+| `latest`, or the tag you typed after a colon or in the filter | its size |
+| every other tag | no size until you type or filter it |
+| a cloud model, such as `glm-5.4:cloud` | **Cloud model**: it runs at ollama.com, so nothing is downloaded and no size stands for it; its page says where it runs |
+
 ## A model's page
 
 A tag's page opens on the tab **Model** (**Models** for a model list): the parameters, the quantisation, the format and the architecture, then the template, the system prompt, the parameters as a table and the licence. A text longer than 256 KiB is cut and links its download. A model list shows its children by runner and format.

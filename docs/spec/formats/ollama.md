@@ -91,7 +91,7 @@ pull`, `ollama push`, and every program that asks an Ollama server to pull).
 | Classes | `local`, `remote`, `virtual` |
 | Protocol base path | `/api/ollama/{project}/{key}/`: the routes of R-OLL-003 below `v2/`, for tools and tests |
 | The client's address | `<host>`: `/v2/` on a host bound to the repository (`catalog.Facts.BoundRegistry`, [endpoints.md](../endpoints.md) R-EP-022); a model is `<host>/<namespace>/<model>:<tag>` (Q-OLL-2) |
-| Upstream presets ([R-REPO-062](../repositories-and-proxy.md#r-repo-062--upstream-presets-of-a-format)) | Ollama (`ollama`, `https://registry.ollama.ai/`, the default); Hugging Face GGUF (`huggingface-gguf`, `https://huggingface.co/`); no extra hosts: R2 and the Hub's CDN, to which a blob is redirected, receive no credential (R-REPO-039) |
+| Upstream presets ([R-REPO-062](../repositories-and-proxy.md#r-repo-062--upstream-presets-of-a-format)) | Ollama (`ollama`, `https://registry.ollama.ai/`, the default); Hugging Face GGUF (`huggingface-gguf`, `https://huggingface.co/`); no extra hosts: R2 and the Hub's CDN, to which a blob is redirected, receive no credential (R-REPO-039); `ollama.com` is the Ollama preset's catalogue host, read for a lookup alone ([Q-OLL-65](#q-oll-65--a-lookup-by-name-lists-the-tags-ollamacom-shows-of-the-model)) |
 | Upstream test | probe path `v2/`, the base of the protocol, for a registry of no preset; each preset asks the manifest of a small model's `latest`, the first request of a pull: `v2/library/all-minilm/manifests/latest` at `registry.ollama.ai`, `v2/bartowski/SmolLM2-135M-Instruct-GGUF/manifests/latest` at Hugging Face ([Q-REPO-629](#q-repo-629--the-ollama-presets-test-asks-a-small-models-manifest)); a key is first used at a model that needs it |
 | Artifact limit of a new remote | `limits.maxArtifactBytes` 161,061,273,600, 150 GiB, the session bound's default (`DefaultMaxArtifactBytes`, Q-OLL-11) |
 | Pattern subject, package names | `name`: `<namespace>/<model>` in lower case (R-OLL-002) |
@@ -514,6 +514,8 @@ Status: **Built** (OL-3): [remote.go](../../../internal/formats/ollama/remote.go
 - **A list** is stored with its children recorded as `child`; a child is fetched when a client asks for it as a blob and recorded with
   its references then (Q-OLL-8). A remote's background download of a probed list (R-OLL-016) fetches every child and its blobs.
 - A manifest whose config or layer the upstream does not serve is still stored: its blobs are fetched when asked (R-OCI-022's rule).
+- A cloud model's stub (a config that names a `remote_host`, no layer) is fetched, stored and served as any model; its mark says what it
+  is ([Q-OLL-68](#q-oll-68--a-pull-of-a-cloud-model-through-a-remote-passes-as-any-models), Q-OLL-66).
 
 Acceptance criteria:
 
@@ -625,16 +627,32 @@ Priority: **P2** · Covers: quader-only
 Status: **Built** (OL-3): [catalogue.go](../../../internal/formats/ollama/catalogue.go), [held.go](../../../internal/formats/ollama/held.go),
 [probe.go](../../../internal/formats/ollama/probe.go), `OllamaDownloadVersions` of the data port; unit `TestR_OLL_016_TheLookupOfAName`,
 `TestR_REPO_065_WhatAProbeOfOllamaIs`, kit checks 22 and 28; the probe through a virtual repository (OL-4)
-`TestR_REPO_065_WhatAProbeOfOllamaIsThroughAVirtualRepository`.
+`TestR_REPO_065_WhatAProbeOfOllamaIsThroughAVirtualRepository`. The tags of ollama.com's page and the cloud model (2026-12-18, package
+OLL-LOOKUP): [library.go](../../../internal/formats/ollama/library.go), [cloud.go](../../../internal/formats/ollama/cloud.go); unit
+`TestR_OLL_016_ATagsPageListsTheModelsOwnTags`, `TestR_OLL_016_ALookupByNameReadsTheTagsOllamaComLists`,
+`TestR_OLL_016_ACloudModelIsReadFromItsConfig` (milliseconds, the recorded answers of
+[testdata](../../../internal/formats/ollama/testdata): two tags pages trimmed to 2 and 6 KB, a manifest of 264 bytes and its config of
+302 bytes); web unit "R-OLL-016 a cloud model of Ollama …" of `remote-upstream.spec.ts`; render `repository-ollama-upstream-lookup`.
 
 - **Catalogue** (R-CUR-007, Q-OLL-13): the lookup by exact name; no search (`NoSearch`: "registry.ollama.ai and Hugging Face's Ollama
   view answer no search; enter a model's name, such as library/llama3.2"); no levels (`NoLevels`: a name names its namespace and its
-  model at once). A package's versions are the tags the remote holds and, for a filter text that is a tag, that tag when the upstream
-  has it (one manifest request); a filter that is no tag asks for `latest` (Q-OLL-30). Sizes are `perVersion`: a tag's size is its
-  layers' sum, read from its manifest. No tag is scraped from a web page. The lookup takes the names an `ollama run` command writes: a
-  bare name of the library (`llama3.2`, read as `library/llama3.2`), a namespace's, either with `:<tag>` and with `ollama.com/`,
-  `registry.ollama.ai/`, `hf.co/` or `huggingface.co/` before it; each preset links its site's search (ollama.com's, Hugging Face's
-  GGUF models) ([R-CUR-029](../remote-curation.md#r-cur-029--where-the-upstream-answers-no-search-the-tab-upstream-links-the-providers-own-search-and-says-how-to-enter-a-name)).
+  model at once). The lookup takes the names an `ollama run` command writes: a bare name of the library (`llama3.2`, read as
+  `library/llama3.2`), a namespace's, either with `:<tag>` and with `ollama.com/`, `registry.ollama.ai/`, `hf.co/` or `huggingface.co/`
+  before it; each preset links its site's search (ollama.com's, Hugging Face's GGUF models)
+  ([R-CUR-029](../remote-curation.md#r-cur-029--where-the-upstream-answers-no-search-the-tab-upstream-links-the-providers-own-search-and-says-how-to-enter-a-name)).
+  A package's versions are the tags the remote holds and:
+
+  | The lookup | Requests | Versions |
+  |---|---|---|
+  | `name`, preset `ollama` | `GET https://ollama.com/<name>/tags` (at most 2 MiB, no credential, Q-OLL-65); the manifest of `latest` where the page lists it, of a filter that is a listed tag instead; the manifest of each tag the page names a cloud model's (`cloud`, `*-cloud`) and of a held tag no larger than a config, at most four (Q-OLL-67) | every tag the page links as `/<name>:<tag>`, in its order |
+  | `name`, the page unreadable or without a tag, or another upstream | the manifest of `latest`, or of the filter where it is a tag (Q-OLL-30) | that tag where the upstream has it |
+  | `name:tag` | the manifest of the tag | that tag |
+
+  Sizes are `perVersion`: a tag's size is its config's and layers' sum, read from its manifest; a listed tag whose manifest the lookup
+  did not read has none (the page's rounded sizes are not read). A model whose manifest names no layer has no size, and is flagged
+  `cloud` where its config, read from the registry and checked against its digest, names a `remote_host` (Q-OLL-66). Hugging Face's
+  preset answers `latest` with its default quantisation, so a repository's name without a tag is found [V-live 2026-12-18:
+  `hf.co/bartowski/Llama-3.2-1B-Instruct-GGUF`, asked in lower case, answered after a redirect on the same host].
 - **Probes** (R-REPO-065): `GET` and `HEAD` of a manifest by tag, each a version's probe; the background download fills the tag's blobs
   and, for a list, every child and its blobs, so a second pull under the malware switch finds them checked (R-MAL-017's reasoning).
 - **One download** is one tag pulled with its blobs (`DownloadUnitImage`, R-OPS-049); the data port resolves a blob's digest to the
@@ -684,14 +702,18 @@ port's `StoredFile`; the version's size, the model's and not the tag file's, by 
 ([Q-OLL-59](#q-oll-59--a-remotes-tag-is-listed-with-the-key-of-a-tag-the-format-does-not-rank)); unit
 `TestR_OLL_018_ARemotesFetchedTagHasTheModelPage`, integration `TestR_OLL_018_ARemotesFetchedTagsAreVersionsWithTheModelPage`
 ([versions_test.go](../../../test/integration/ollamaremote/versions_test.go)); renders `package-ollama-remote-versions`, `package-version-ollama-remote*`
-(the tag a rule marked, its manifest's properties: storage.md Q-STOR-799, Q-OLL-64).
+(the tag a rule marked, its manifest's properties: storage.md Q-STOR-799, Q-OLL-64). A cloud model (OLL-LOOKUP, Q-OLL-66): the member
+`cloud` of [view_model.go](../../../internal/formats/ollama/view_model.go), `storedCloud` of [view.go](../../../internal/formats/ollama/view.go),
+`cloudNote` of [package-version-view.ts](../../../web/src/app/views/packages/package-version-view.ts); unit
+`TestR_OLL_018_ACloudModelsPageNamesWhereItRunsAndNoSize` (milliseconds, the recorded manifest and config), web unit "R-OLL-018 a cloud
+model says where it runs …" of `package-version.spec.ts`; render `package-version-ollama-cloud`.
 
 A model is named by its name and a version by its tag; a digest is a detail with a copy action ([api-and-ui.md](../api-and-ui.md)
 R-UI-283).
 
 | Where | What |
 |---|---|
-| The version's head | the tag and the total size; the facts line of the platform's block of a model's facts ([api-and-ui.md](../api-and-ui.md) R-UI-287): parameters (`model_type`, such as `8.0B`), quantisation (`file_type`, such as `Q4_K_M`), format (`model_format`, `gguf`), architecture (`model_family`), each where the config names it |
+| The version's head | the tag and the total size, of a cloud model in its place "Cloud model: runs at ollama.com, nothing to download." (Q-UI-2388); the facts line of the platform's block of a model's facts ([api-and-ui.md](../api-and-ui.md) R-UI-287): parameters (`model_type`, such as `8.0B`), quantisation (`file_type`, such as `Q4_K_M`), format (`model_format`, `gguf`), architecture (`model_family`), each where the config names it |
 | Sections | the template, the system prompt, the parameters (`params`, as a table of its JSON members), the licence (each layer's text); a model list's children by runner and format |
 | Commands | `ollama pull <host>/<name>:<tag>` (and `ollama run`), with the bound host the setup names (R-OLL-019) |
 | Details | the model's other facts (the capabilities, such as `completion`, `tools`, `vision`, `thinking`; the context length where the config names one; the families; the minimum Ollama version, `requires`); the manifest's digest, each layer's media type, size and digest |
@@ -699,6 +721,9 @@ R-UI-283).
 - The facts are the version's `metadata.modelFacts` (R-UI-287), read from the config blob (at most 64 KiB) when the page is shown, and the
   sections from the text layers (each shown up to 256 KiB, a longer one says so and links its download), through the blob store
   (Q-OLL-14); nothing of them is stored in a table.
+- A cloud model (Q-OLL-66) is a model whose config names a `remote_host`: its metadata member `cloud` names the host and the model there
+  (content of the config, as `modelFacts` is), and its size is unknown in every list (`ViewSize.Unknown`), never the config's bytes. A
+  tag no larger than 64 KiB is read for it once more, its manifest and config.
 - A tag whose manifest a restore's replay withholds (R-OLL-020) has no page: the screens list it nowhere. The read of the page's files
   (`OllamaStoredFile`) refuses what the serve check refuses as well: an item that holds a withheld manifest, and a blob of a name with a
   mark that no manifest without a mark names.
@@ -830,11 +855,11 @@ nightly's `format-ollama` ([e2e.md](../../developer/e2e.md#the-ollama-tests)). T
 
 | Tier | What | Data | Seconds [I] |
 |---|---|---|---|
-| Unit (`internal/formats/ollama`, `internal/formatdata/ollama`) | grammar, routes, the reader, hooks, the push sequences on the kit's memory host, probes, the setup data | recorded manifests of a few KB; blobs of bytes | 10 package seconds |
+| Unit (`internal/formats/ollama`, `internal/formatdata/ollama`) | grammar, routes, the reader, hooks, the push sequences on the kit's memory host, probes, the lookup with ollama.com's tags, the setup data | recorded manifests, configs and tags pages of a few KB; blobs of bytes | 10 package seconds |
 | Kit | `formattest.Run` with the format's fixtures (checks 11, 18, 19, 22, 24) | fixtures | 0.1 |
 | Integration (`test/integration/ollamalocal`, `ollamaremote`, `ollamavirtual`, one shard) | R-OLL-006 to R-OLL-017 and R-OLL-020 against the stack and `test/ollamastub` in process | blobs of bytes to 8 KiB; declared sizes for the bounds | 35 |
 | e2e (`e2e (ollama)`) | `ollama pull` through a remote with `HTTPS_PROXY`, `ollama cp` and `ollama push` to a local repository with the pod's key registered, `ollama pull` of the pushed model through a virtual repository (Q-OLL-15) | a model of a 128-byte GGUF, four text layers and a config, about 2 KB with its manifest | the set 5.3 to 5.7 s and its step 34 to 38 s [V, locally]; the leg about 9 minutes in CI and in the nightly |
-| Renders | the creation forms, the model's version page, the setup, the user's Ollama keys | one model with a list | 16 tests |
+| Renders | the creation forms, the model's version page and a cloud model's, the lookup on the tab Upstream, the setup, the user's Ollama keys | one model with a list; the lookup's and the cloud tag's answers in the browser | 18 tests |
 
 Every behaviour is tested once at the cheapest tier: the protocol sequences that no stock client sends in CI (the tensor push, a list,
 the parts after a revocation) are recorded sequences in the integration tier; the e2e set is the one place the real client meets the
@@ -863,9 +888,9 @@ checklist): R-SIG-063's table, R-ARCH-003's tree, and the client-facing tables o
 
 ## Deferred
 
-The Ollama client's `ollama run` against Quader (it reads the stored model, which the pull's digest check already proved); an Ollama
-registry's web API of ollama.com (search, a model's page, `ollama signin`);
-a mirror pass over a whole upstream namespace (no upstream lists its tags).
+The Ollama client's `ollama run` against Quader (it reads the stored model, which the pull's digest check already proved); the rest of
+ollama.com's web pages (its search, a model's description, `ollama signin`; only a model's tags page is read, Q-OLL-65);
+a mirror pass over a whole upstream namespace (no upstream lists a namespace's models).
 
 ## Security notes
 
@@ -882,6 +907,9 @@ a mirror pass over a whole upstream namespace (no upstream lists its tags).
 - Model files are the upstream's or the pusher's content: the template, the system prompt and the licence are shown as text and never
   run by Quader; a GGUF is checked by the model check (R-OLL-017). Ollama's `from` of a layer can name a file path of the machine that
   built the model; it is stored as it came and shown nowhere.
+- ollama.com's tags page is untrusted input read for a lookup alone (Q-OLL-65): at most 2 MiB, scanned once for links of the model's own
+  name, each tag held to the tag grammar of R-OLL-002, nothing else of the page kept or shown; the request carries no credential and
+  follows a redirect only on ollama.com. A cloud model's host is shown as text from its config (at most 255 bytes, never a link).
 
 ## Decisions
 
@@ -1046,10 +1074,12 @@ Status: **Decided by the development agent** on 2026-12-11 — selected from the
 
 | Option | For | Against |
 |---|---|---|
-| (a) The held tags, and a tag the person types, looked up with one manifest request (chosen) | No upstream lists tags [V-live]; one request per question | A person must know a tag ([H-3114](#h-3114--an-upstreams-tags-are-not-listed)) |
+| (a) The held tags, and a tag the person types, looked up with one manifest request (chosen) | No upstream lists tags [V-live]; one request per question | A person must know a tag ([H-3114](#h-3114--an-upstreams-tags-are-listed-only-at-the-preset-ollama)) |
 | (b) Read the tags from ollama.com's web pages | A list | A page is no API: it changes without notice, and it exists for one upstream |
 
-**Choice:** (a). **Applied in the spec:** R-OLL-016.
+**Choice:** (a). **Applied in the spec:** R-OLL-016. *Revised on 2026-12-18 for the preset `ollama`* by
+[Q-OLL-65](#q-oll-65--a-lookup-by-name-lists-the-tags-ollamacom-shows-of-the-model): the owner's first lookup of a model without
+`latest` found nothing, which costs more than a page that may change, since a page that lists nothing leaves this choice in place.
 
 ### Q-OLL-14 · A model's facts are read from its config and text layers when shown
 
@@ -1157,14 +1187,16 @@ the Job reads only the configuration.
 ### Q-OLL-30 · A lookup without a tag asks the upstream for `latest`
 
 Status: **Decided by the development agent** on 2026-12-12, building OL-3 — selected from the options below; it stands until the owner
-objects.
+objects. *Revised on 2026-12-18 (package OLL-LOOKUP):* at the preset `ollama` the lookup lists the tags of ollama.com's page first
+([Q-OLL-65](#q-oll-65--a-lookup-by-name-lists-the-tags-ollamacom-shows-of-the-model)) and asks for `latest` only where the page lists it,
+for its size; this choice holds for every other upstream and where the page lists nothing.
 
 Context: R-OLL-016 looks a typed tag up with one manifest request. A person who types only a model's name, of a model the remote never
 fetched, would find nothing: no upstream lists tags (H-3114).
 
 | Option | For | Against |
 |---|---|---|
-| (a) A filter that is no tag asks for `latest`, the tag Ollama pulls when none is named (chosen) | The name alone finds a model the upstream has, as `ollama pull <name>` does; one request | A model without `latest` is found only by a typed tag |
+| (a) A filter that is no tag asks for `latest`, the tag Ollama pulls when none is named (chosen) | The name alone finds a model the upstream has, as `ollama pull <name>` does; one request | A model without `latest` is found only by a typed tag (at the preset `ollama` lifted by Q-OLL-65; glm-5.4, whose one tag is `cloud`, was not found on 2026-12-18) |
 | (b) No request without a tag | No request a person did not type | The plain lookup of a name finds nothing on a new remote |
 
 **Choice:** (a). **Applied in the spec:** R-OLL-016.
@@ -1349,6 +1381,89 @@ order and the latest are its fetch's. **Applied:** `cacheLayouts` of [cachedtags
 statements `CleanupCachedTagUnits`, `CleanupCachedManifests` and `CleanupCachedOllamaManifestsDelete` of
 [cleanup.sql](../../../internal/meta/postgres/queries/cleanup.sql); tests in storage.md R-STOR-039.
 
+### Q-OLL-65 · A lookup by name lists the tags ollama.com shows of the model
+
+Status: **Decided by the development agent** on 2026-12-18 (package OLL-LOOKUP, revising Q-OLL-13 and Q-OLL-30 for the preset `ollama`) —
+selected from the options below; it stands until the owner objects. **Built:** [library.go](../../../internal/formats/ollama/library.go),
+the preset's `CatalogueHosts` in [format.go](../../../internal/formats/ollama/format.go), `Package` of
+[catalogue.go](../../../internal/formats/ollama/catalogue.go); tests in R-OLL-016.
+
+Context: the owner looked up `glm-5.4` on a remote of the library on 2026-12-18 and read "The upstream has no package named glm-5.4.";
+ollama.com shows it with 60.2K downloads. The lookup asked for `latest`, which glm-5.4 does not have: its one tag is `cloud`
+[V-live: `registry.ollama.ai/v2/library/glm-5.4/manifests/latest` 404 `MANIFEST_UNKNOWN`]. registry.ollama.ai answers no tags list
+(`tags/list` 404), and neither does `ollama.com/v2/…`; ollama.com's page `/library/<model>/tags` lists every tag as a link
+`/library/<model>:<tag>` (glm-5.4's one, llama3.2's 63 in 231 KB), and an unknown model's page answers 404.
+
+```mermaid
+flowchart LR
+  L["lookup of a name, preset ollama"] --> P["GET ollama.com/&lt;name&gt;/tags<br/>≤ 2 MiB, no credential"]
+  P -- "200 with links /&lt;name&gt;:&lt;tag&gt;" --> T["the listed tags, latest and the cloud ones read"]
+  P -- "another status, too large, no link" --> M["GET &lt;name&gt;/manifests/latest (Q-OLL-30)"]
+```
+
+| Option | For | Against |
+|---|---|---|
+| (a) Read the model's tags page on ollama.com, its links of the model's own name only; where it cannot be read, ask for `latest` (chosen) | A name finds every tag a person sees on ollama.com, with one request; a page that changes lists nothing and the lookup is what it was | A website, not an API: a new markup empties the list without an error ([H-4258](#h-4258--the-tags-ollamacom-lists-are-read-from-a-web-page)) |
+| (b) Probe a list of usual tags (`latest`, `cloud`, sizes) | Asks only the registry | Guesses; a request per guess; misses every other tag |
+| (c) Keep Q-OLL-30 | Nothing to build | A model without `latest` is not found by its name, the owner's case |
+
+Where ollama.com sits in the remote's egress: the preset's **catalogue host** (`catalog.UpstreamPreset.CatalogueHosts`, as Docker Hub's
+`hub.docker.com`, [remote-curation.md](../remote-curation.md) Q-CUR-15), not an `extraHosts` entry: the catalogue's reads reach it
+without a credential and follow a redirect only on its own host, and a client's pull, a fill or a probe never reaches it, so a remote
+fetches nothing more for a client than before. The capabilities name it in `hosts`.
+
+**Choice:** (a). **Applied in the spec:** R-OLL-016, the row Upstream presets of R-OLL-001, H-3114.
+
+### Q-OLL-66 · A cloud model is marked by its config and has no size
+
+Status: **Decided by the development agent** on 2026-12-18 (package OLL-LOOKUP) — selected from the options below; it stands until the
+owner objects. **Built:** [cloud.go](../../../internal/formats/ollama/cloud.go), `tagFacts` of
+[catalogue.go](../../../internal/formats/ollama/catalogue.go), the member `cloud` of [view_model.go](../../../internal/formats/ollama/view_model.go),
+`storedCloud` of [view.go](../../../internal/formats/ollama/view.go); tests in R-OLL-016 and R-OLL-018.
+
+Context: `glm-5.4:cloud`'s manifest (264 bytes) names a config of 302 bytes and `"layers": []`; the config names
+`"remote_host":"https://ollama.com","remote_model":"glm-5.4"` [V-live 2026-12-18]. `ollama pull glm-5.4:cloud` stores this stub and the
+local Ollama sends every request to ollama.com. Typed as `glm-5.4:cloud`, the lookup showed a model of 302 bytes.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A model whose config names a `remote_host` is a cloud model: flagged `cloud` in the catalogue, the member `cloud` on its page, no size anywhere; a model of no layer has no size (chosen) | The reader learns what it is and that nothing is downloaded; Ollama's own field decides; the config is read only for a model of no layer, so a model with weights costs no request | One request more per cloud tag the lookup reads; a page's tag list must read the stored manifest of a tag no larger than a config |
+| (b) Decide by the tag's name (`cloud`, `*-cloud`) | No request | A name is ollama.com's habit, not a fact; a model built `FROM` a cloud model keeps no such name |
+| (c) Decide by "no layer" alone | No config read | A model with no weights but a system layer of its own would be missed; the host it runs at is not known |
+
+**Choice:** (a). The config is read within 64 KiB and checked against its digest; one that cannot be read flags nothing.
+**Applied in the spec:** R-OLL-016, R-OLL-018; [api-and-ui.md](../api-and-ui.md) Q-UI-2387, Q-UI-2388.
+
+### Q-OLL-67 · Of the listed tags, the lookup reads latest and the ones ollama.com names as cloud models
+
+Status: **Decided by the development agent** on 2026-12-18 (package OLL-LOOKUP) — selected from the options below; it stands until the
+owner objects. **Built:** `askedTag`, `readMarks` of [catalogue.go](../../../internal/formats/ollama/catalogue.go).
+
+Context: the page names tags, not sizes a byte count can be taken from (it rounds, "2.0GB"), and not whether a tag is a cloud model.
+The catalogue spends 30 upstream requests per person and minute (R-CUR-008); llama3.2 lists 63 tags.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The manifest of `latest` where listed (of a listed filter tag instead), and of at most four tags that are either named as cloud models by the page (`cloud`, `*-cloud`) or held and no larger than a config (chosen) | Two to six requests a lookup; the tag `ollama pull <name>` takes keeps its size; glm-5.4's and gpt-oss's cloud tags are marked | A listed tag besides those has no size until it is typed or filtered; a cloud tag ollama.com names otherwise is marked only when read ([H-4258](#h-4258--the-tags-ollamacom-lists-are-read-from-a-web-page)) |
+| (b) Every listed tag's manifest | Every size | 63 requests for llama3.2: twice a person's budget a minute |
+| (c) No manifest beyond the page | One request | The default tag's size and every cloud mark lost |
+
+**Choice:** (a). A failure of these reads leaves the tag as listed; only the asked tag's failure fails the lookup, as before.
+**Applied in the spec:** R-OLL-016.
+
+### Q-OLL-68 · A pull of a cloud model through a remote passes as any model's
+
+Status: **Decided by the development agent** on 2026-12-18 (package OLL-LOOKUP) — selected from the options below; it stands until the
+owner objects. Nothing built: the remote serves the stub as it serves any manifest and config.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The stub is fetched, stored and served like every model; the mark says what it is (chosen) | It is what the upstream serves and what `ollama pull` asks for; the rules, the gates and the audit apply as to any tag | A team's remote hands out a model whose every use leaves the network to ollama.com, billed there |
+| (b) Refuse a cloud model's manifest at the remote | Keeps traffic in the network | Decides for the user what Ollama allows; a delivery rule of the package does that already where wanted |
+
+**Choice:** (a). Whoever wants no cloud model blocks its tag or name with a delivery rule
+([remote-curation.md](../remote-curation.md) R-CUR-001). **Applied in the spec:** R-OLL-012.
+
 ### Q-REPO-629 · The Ollama presets' test asks a small model's manifest
 
 Status: **Decided by the development agent on 2026-12-17** (package CT-2, H-3928 closed), applying the owner's rule that a connection
@@ -1409,11 +1524,13 @@ with a realm on another host, which Ollama refuses (#15661, open) and Quader's r
 key is an Ollama key, not a Hub account. What makes it real: private GGUF repositories; the Hugging Face format reads them with a token
 (formats/huggingface.md R-HF-009).
 
-### H-3114 · An upstream's tags are not listed
+### H-3114 · An upstream's tags are listed only at the preset `ollama`
 
-Component: the upstream catalogue (R-OLL-016). Subject: a person browsing a remote. Live. No upstream answers a tags list or `/v2/`
-[V-live], so the catalogue shows the tags the remote holds and finds another only when it is typed; no mirror pass can walk a namespace.
-What makes it real: browsing ollama.com's library from Quader instead of its website.
+Component: the upstream catalogue (R-OLL-016). Subject: a person browsing a remote of Hugging Face's preset or of another registry. Live.
+No registry answers a tags list or `/v2/` [V-live]; ollama.com's tags page serves the preset `ollama`
+([Q-OLL-65](#q-oll-65--a-lookup-by-name-lists-the-tags-ollamacom-shows-of-the-model)). Elsewhere the catalogue shows the tags the
+remote holds and `latest`, and finds another only when it is typed; no mirror pass can walk a namespace at any upstream. What makes it
+real: a GGUF repository's quantisations on Hugging Face, which its site lists and the lookup does not.
 
 ### H-3199 · Every request to an upstream that challenges reads and opens the remote's key
 
@@ -1432,3 +1549,12 @@ asks for the pushed tag and `latest`, a configuration change's for `latest` alon
 Component: the shadowing check's probe of a remote member (R-OLL-015, Q-OLL-51). Subject: a writer without `manage` who pushes the first
 version of a name through a local repository that a virtual repository holds beside a remote; an administrator whose configuration
 change the check reads (Q-REPO-502).
+
+### H-4258 · The tags ollama.com lists are read from a web page
+
+Component: the lookup at the preset `ollama` (R-OLL-016, Q-OLL-65, Q-OLL-67). Subject: a person looking up a model by its name. Live.
+The page is a website, not an API: a markup that stops linking `/<name>:<tag>` lists nothing, and the lookup falls back to `latest`
+without an error, so a model without `latest` is again found only by a typed tag. A listed tag besides `latest` and the cloud-named ones
+shows no size until it is typed or filtered, and a cloud model whose tag ollama.com does not name `cloud` or `*-cloud` is marked only
+once its manifest is read (a typed tag, a held one, its version page). What makes it real: a redesign of ollama.com; the unit tests run
+on pages recorded on 2026-12-18 and cannot see one.

@@ -295,6 +295,9 @@ export function flagText(flag: string): string {
       return $localize`:@@upstream.flag.insecure:Insecure`;
     case 'unsigned-index':
       return $localize`:@@upstream.flag.unsigned-index:Unsigned index`;
+    case 'cloud':
+      // An Ollama model that runs at its provider (formats/ollama.md Q-OLL-66, Q-UI-2387).
+      return $localize`:@@upstream.flag.cloud:Cloud model`;
     default:
       return flag;
   }

@@ -2055,6 +2055,16 @@ describe("An Ollama tag's page (formats/ollama.md R-OLL-018)", () => {
     await expectAccessible(files.root);
   });
 
+  it('R-OLL-018 a cloud model says where it runs and that nothing is downloaded, and shows no size', async () => {
+    const r = await openOllama('cloud');
+    expect(text(r.root.querySelector('[data-testid="ollama-cloud"]')!)).toBe('cloudCloud model: runs at ollama.com, nothing to download.');
+    expect(r.root.querySelector('.facts-line quader-version-size')).toBeNull();
+    await expectAccessible(r.root);
+    const model = await openOllama('3b');
+    expect(model.root.querySelector('[data-testid="ollama-cloud"]')).toBeNull();
+    expect(model.root.querySelector('.facts-line quader-version-size')).not.toBeNull();
+  });
+
   it("R-OLL-018 a list's tab Models names its models by runner and format, each digest behind its checksums button", async () => {
     const r = await openOllama('multi');
     expect(tabLabels(r)[0]).toBe('Models');

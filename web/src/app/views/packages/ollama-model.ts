@@ -47,9 +47,17 @@ export interface OllamaLayer {
   readonly size: number;
 }
 
+/** Where a cloud model runs (formats/ollama.md Q-OLL-66): the host its config names, such as `ollama.com`, and its name there. */
+export interface OllamaCloud {
+  readonly host: string;
+  readonly model: string;
+}
+
 /** What the page shows of a tag of an Ollama repository. */
 export interface OllamaModel {
   readonly kind: 'model' | 'list';
+  /** A cloud model: nothing of it is downloaded, it runs at the host; null for a model that runs where it is pulled. */
+  readonly cloud: OllamaCloud | null;
   readonly manifest: { readonly digest: string; readonly mediaType: string; readonly size: number } | null;
   readonly config: { readonly digest: string; readonly size: number } | null;
   readonly layers: readonly OllamaLayer[];
@@ -71,8 +79,10 @@ export function ollamaModelOf(metadata: Rec | undefined): OllamaModel | null {
   if (!metadata || (kind !== 'model' && kind !== 'list')) return null;
   const m = record(metadata['manifest']);
   const c = record(metadata['config']);
+  const cloud = record(metadata['cloud']);
   return {
     kind,
+    cloud: cloud && str(cloud, 'host') !== '' ? { host: str(cloud, 'host'), model: str(cloud, 'model') } : null,
     manifest: m ? { digest: str(m, 'digest'), mediaType: str(m, 'mediaType'), size: num(m, 'size') } : null,
     config: c ? { digest: str(c, 'digest'), size: num(c, 'size') } : null,
     layers: records(metadata['layers']).map((l) => ({ role: str(l, 'role'), mediaType: str(l, 'mediaType'), digest: str(l, 'digest'), size: num(l, 'size') })),
@@ -113,6 +123,11 @@ export function ollamaPart(m: OllamaModel | null): ImagePart | null {
 export function blobDownload(tagFileUrl: string | null, path: string): string | null {
   const base = /^(.*\/content\/)/.exec(tagFileUrl ?? '')?.[1];
   return base && path !== '' ? base + encodePath(path) : null;
+}
+
+/** The sentence of a cloud model on its page (Q-UI-2388): where it runs, and that nothing of it is downloaded. */
+export function cloudText(c: OllamaCloud): string {
+  return $localize`:@@pkg.ollama.cloud:Cloud model: runs at ${c.host}:host:, nothing to download.`;
 }
 
 /** The heading of a text layer's section, by its role. */

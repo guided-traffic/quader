@@ -81,7 +81,7 @@ import { signingAnswer } from './signing';
 import { withVerify } from './verify';
 import { boundRepository, boundSetup, ciSnippetTerraform, fetchedProviderDocs, keyRotation, upstreamSignature } from './terraform';
 import { ollamaCacheRule, ollamaCachePreview } from './ollama-cleanup';
-import { ollamaCached, ollamaKeysPage, ollamaModel, ollamaRemoteForm, ollamaRemoteKey, ollamaRepos, ollamaSetup } from './ollama';
+import { ollamaCached, ollamaCloudModel, ollamaKeysPage, ollamaModel, ollamaRemoteForm, ollamaRemoteKey, ollamaRepos, ollamaSetup } from './ollama';
 import { localModel, model, modelCommits } from './models';
 import { routeTooMany } from './suggestions';
 import { clamavDatabases, clamavRegistry, clamavRow, definitionsExpected, definitionsWith, switchState } from './clamav';
@@ -273,6 +273,7 @@ import {
   upstreamGoGuideWalk,
   upstreamGuideExpected,
   upstreamLookupWalk,
+  upstreamOllamaLookupWalk,
   upstreamMavenGuideWalk,
   upstreamOwnWalk,
   upstreamRefusedWalk,
@@ -5464,6 +5465,8 @@ export const screens: readonly Screen[] = [
   // dialog's line and a page's load, each with the spinner of the mark, in both languages; a held call is not waited for (`isHeld`).
   { id: 'loading-states', path: `${P}/repositories/npmjs/upstream`, kinds: ['power'], walk: loadingWalk, expected: upstreamExpected, de: ['power'], states: { list: { widths: [1440, 390] }, 'search-busy': { widths: [1440, 390] }, package: { widths: [1440, 390] }, preview: { widths: [1440, 390] }, page: { widths: [1440, 390] } } },
   { id: 'repository-oci-upstream-lookup', path: `${O}/repositories/docker-hub-remote/upstream`, kinds: ['power'], walk: upstreamLookupWalk, expected: upstreamExpected, tables: upstreamVersions },
+  // An Ollama remote's lookup by name (formats/ollama.md R-OLL-016): a cloud model, and a model whose tags ollama.com lists.
+  { id: 'repository-ollama-upstream-lookup', path: `${O}/repositories/${ollamaRepos.remote}/upstream`, kinds: ['power'], walk: upstreamOllamaLookupWalk, expected: upstreamExpected, de: true, tables: upstreamVersions },
   // An upstream without a search (R-CUR-029): the links to the provider's own search, the guide under the field, a name the upstream
   // does not have and one of no shape (a Terraform remote), and the guides of a Go and a Maven remote.
   { id: 'repository-terraform-upstream-guide', path: `${O}/repositories/terraform-registry/upstream`, kinds: ['power'], walk: upstreamTerraformGuideWalk, expected: upstreamGuideExpected, de: true, tables: upstreamVersions },
@@ -5848,6 +5851,8 @@ export const screens: readonly Screen[] = [
   { id: 'package-version-ollama-details', path: `${ver(O, ollamaModel, ollamaModel.tag)}?tab=details`, kinds: ['plain'], de: true },
   { id: 'package-version-ollama-files', path: `${ver(O, ollamaModel, ollamaModel.tag)}?tab=files`, kinds: ['plain'] },
   { id: 'package-version-ollama-list', path: ver(O, ollamaModel, ollamaModel.list), kinds: ['plain'], de: true },
+  // A cloud model (Q-OLL-66, ollama.ts): where it runs in place of a size, no sections; the tag's answer changed in the browser.
+  { id: 'package-version-ollama-cloud', path: ver(O, ollamaModel, ollamaModel.tag), kinds: ['plain'], walk: ollamaCloudModel, de: true },
   // A model an Ollama remote fetched (cached.ts): its tag is a version with the page of a pushed model, its time the fetch's.
   { id: 'package-ollama-remote-versions', path: pkg(O, ollamaCached), kinds: ['plain'], tables: versionList },
   { id: 'package-version-ollama-remote', path: ver(O, ollamaCached, ollamaCached.tag), kinds: ['plain'], de: true },

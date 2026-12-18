@@ -129,7 +129,7 @@ const ollamaDigest = (n: number): string => 'sha256:' + n.toString(16).padEnd(64
  * A tag of `team/llama3.2` as the view adapter describes it (internal/formats/ollama/view_model.go): the manifest, the config's facts,
  * the layers by role, the template, the parameters and the licence as text. Its one file is the tag item.
  */
-function ollamaVersion(tag: string, metadata: Record<string, unknown>, manifestSize: number): FakeVersion {
+function ollamaVersion(tag: string, metadata: Record<string, unknown>, manifestSize: number, sizeBytes: number | null = 2_019_393_798): FakeVersion {
   const path = `team/llama3.2/_tags/${tag}`;
   const manifest = metadata['manifest'] as { digest: string };
   return {
@@ -142,7 +142,7 @@ function ollamaVersion(tag: string, metadata: Record<string, unknown>, manifestS
     arrivedBy: 'upload',
     licenses: [],
     keywords: [],
-    sizeBytes: 2_019_393_798,
+    sizeBytes,
     sizePartial: false,
     downloadCount: 0,
     lastDownloadedAt: null,
@@ -214,6 +214,25 @@ export function ollamaFixture(fake: FakePackagesApi): void {
         ],
       },
       512,
+    ),
+    // A cloud model (formats/ollama.md Q-OLL-66): glm-5.4:cloud's config of 302 bytes and no layer; nothing to download, so no size.
+    ollamaVersion(
+      'cloud',
+      {
+        kind: 'model',
+        cloud: { host: 'ollama.com', model: 'glm-5.4' },
+        manifest: { digest: ollamaDigest(0xc10d), mediaType: 'application/vnd.docker.distribution.manifest.v2+json', size: 264 },
+        config: { digest: ollamaDigest(0xc928), size: 302 },
+        layers: [],
+        modelFacts: [
+          { key: 'parameters', value: '744B', plain: true },
+          { key: 'quantization', value: 'FP8', plain: true },
+          { key: 'capabilities', value: 'completion, thinking, tools, vision' },
+          { key: 'contextSize', value: '1048576' },
+        ],
+      },
+      264,
+      null,
     ),
   );
 }

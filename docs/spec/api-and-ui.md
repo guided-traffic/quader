@@ -44065,6 +44065,40 @@ answered 502 egress_denied (The address of registry.npmjs.org is refused by the 
 three refused requests (`dial tcp 104.16.4.34:443: egress denied`); with the route in place the two upstream screens and the README screen
 passed, and the check found nothing. **Applied in the spec:** none (development tooling); amends Q-UI-2149.
 
+### Q-UI-2387 · A cloud model in the lookup carries its badge and says that nothing is downloaded where its size would stand
+
+Status: **Decided by the development agent** on 2026-12-18 (package OLL-LOOKUP) — selected from the options below; it stands until the
+owner objects. Built: the flag `cloud` in `flagText` of [upstream-words.ts](../../web/src/app/features/repositories/upstream/upstream-words.ts)
+and the size line of [upstream-package.html](../../web/src/app/features/repositories/upstream/upstream-package.html); web unit "R-OLL-016
+a cloud model of Ollama …" of `remote-upstream.spec.ts`; render `repository-ollama-upstream-lookup` (`cloud`, `many-tags`).
+
+Context: the catalogue flags an Ollama tag `cloud` whose config names the host it runs at, and tells no size for it
+([formats/ollama.md](formats/ollama.md) Q-OLL-66). A version without a size reads "Size not told", which says the upstream kept a number
+back; a cloud model has none to tell.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The flag's badge "Cloud model" beside the tag, and "Runs at the provider, nothing to download" in place of the size (chosen) | The row says what the tag is and why it has no size, in the places a person reads both | Two words more in the row |
+| (b) The badge alone | Shorter | "Size not told" under it says something false |
+| (c) The host in the row ("runs at ollama.com") | Names the place | The catalogue's flag carries no host; a field of the API for one format |
+
+**Choice:** (a). The host stands on the tag's page (Q-UI-2388). **Applied in the spec:** [formats/ollama.md](formats/ollama.md) R-OLL-016.
+
+### Q-UI-2388 · A cloud model's page says where it runs in place of its size
+
+Status: **Decided by the development agent** on 2026-12-18 (package OLL-LOOKUP) — selected from the options below; it stands until the
+owner objects. Built: `cloudNote` of [package-version-view.ts](../../web/src/app/views/packages/package-version-view.ts), `cloudText` of
+[ollama-model.ts](../../web/src/app/views/packages/ollama-model.ts); web unit "R-OLL-018 a cloud model says where it runs …" of
+`package-version.spec.ts`; render `package-version-ollama-cloud`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A note under the facts line, "Cloud model: runs at ollama.com, nothing to download.", and no size in the facts line (chosen) | Where a person decides to pull it; the host from the model's own config | None found |
+| (b) "Size not known" as for an image of no fetched platform | No new text | Says the wrong thing: nothing is missing |
+| (c) A fact in Details | Beside the other facts | Hidden behind a disclosure, while it decides whether a pull downloads anything |
+
+**Choice:** (a). **Applied in the spec:** [formats/ollama.md](formats/ollama.md) R-OLL-018.
+
 ## What this does not cover
 
 ### H-4189 · Why a call a walk routes went unanswered and reached the server is not known

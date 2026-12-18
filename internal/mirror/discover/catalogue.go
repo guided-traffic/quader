@@ -399,9 +399,11 @@ type VersionFacts struct {
 	// UnpackedSize is the size of the unpacked files where the upstream tells only that (npm's dist.unpackedSize), 0 otherwise; it is
 	// never counted as a download's size.
 	UnpackedSize int64
-	Flags        []string
-	Platforms    []string
-	Digest       string
+	// Flags: deprecated, yanked, unlisted, prerelease, vulnerable, and cloud of an Ollama model that runs at its provider
+	// (formats/ollama.md Q-OLL-66).
+	Flags     []string
+	Platforms []string
+	Digest    string
 }
 
 // PackageInfo is a package looked up by its exact name and one page of its versions, newest first by the format's order.

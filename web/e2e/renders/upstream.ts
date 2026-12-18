@@ -668,6 +668,60 @@ export async function* upstreamLookupWalk(p: Page): AsyncGenerator<string> {
   await leaveRoutes(p);
 }
 
+// ---- Ollama: the tags ollama.com lists of a model (formats/ollama.md R-OLL-016, Q-OLL-65, Q-OLL-66) ----
+
+const ollamaCaps: Schema<'UpstreamCatalogue'> = {
+  ...ghcrCaps,
+  searchHint: 'noSearch',
+  guide: 'ollama',
+  sites: [{ kind: 'packages', url: 'https://ollama.com/search', query: 'q' }],
+  levelsReason: 'A name names its namespace and its model at once.',
+  hosts: ['ollama.com'],
+};
+
+/** A tag as the lookup answers it: a size only where the lookup read its manifest, the flag cloud of a cloud model. */
+function ollamaTag(version: string, over: Partial<Schema<'UpstreamVersion'>> = {}): Schema<'UpstreamVersion'> {
+  return {
+    version, published: null, size: null, unpackedSize: null, flags: [], platforms: [], digest: null, delivery: allExceptBlocked,
+    stored: 'none', queued: null, request: null, ...over,
+  };
+}
+
+/** llama3.2's first tags as ollama.com lists them: latest read for its size, the others named only, one the remote holds. */
+function llamaTags(): Schema<'UpstreamVersion'>[] {
+  const named = ['3b', '3b-text-q8_0', '3b-instruct-q4_K_M', '3b-instruct-fp16', '1b', '1b-text-q8_0', '1b-instruct-q4_K_M', '1b-instruct-fp16'];
+  return [
+    ollamaTag('latest', { size: 2_019_393_798, digest: `sha256:${'a80c4f17'.repeat(8)}` }),
+    ...named.map((t) => ollamaTag(t.toLowerCase(), t === '1b' ? { size: 1_321_098_329, stored: 'whole', digest: `sha256:${'baf6a787'.repeat(8)}` } : {})),
+  ];
+}
+
+/**
+ * An Ollama remote of registry.ollama.ai: the lookup of a cloud model, glm-5.4, whose one tag ollama.com lists runs at ollama.com and has
+ * nothing to download; then llama3.2, whose tags the page lists, latest with its size and the others without one.
+ */
+export async function* upstreamOllamaLookupWalk(p: Page): AsyncGenerator<string> {
+  await p.unrouteAll({ behavior: 'ignoreErrors' });
+  await p.route(capsUrl, (r) => answer<'UpstreamCatalogue'>(r, ollamaCaps));
+  await p.route(requestsUrl, (r) => answer<'DeliveryRequestPage'>(r, { items: [], nextCursor: null }));
+  await p.route(verdictsUrl, (r) => answer<'UpstreamVulnerabilities'>(r, { notCovered: true, versions: [] }));
+  await p.route(packageUrl, (r) => {
+    const llama = (new URL(r.request().url()).searchParams.get('name') ?? '').endsWith('llama3.2');
+    const versions = llama ? llamaTags() : [ollamaTag('cloud', { flags: ['cloud'], digest: `sha256:${'8699a086'.repeat(8)}` })];
+    return answer<'UpstreamPackage'>(r, {
+      name: llama ? 'library/llama3.2' : 'library/glm-5.4', description: '', tags: {}, delivery: allExceptBlocked, stored: llama ? 'partial' : 'none',
+      request: null, versions, total: versions.length, nextCursor: null, done: true, note: null,
+    });
+  });
+  await open(p, '?name=glm-5.4');
+  await expect(p.locator(`${tab} [data-testid="upstream-lookup"] quader-upstream-package tbody tr`).first()).toBeVisible();
+  yield 'cloud';
+  await open(p, '?name=llama3.2');
+  await expect(p.locator(`${tab} [data-testid="upstream-lookup"] quader-upstream-package tbody tr`).nth(4)).toBeVisible();
+  yield 'many-tags';
+  await leaveRoutes(p);
+}
+
 // ---- OCI: a namespace Docker Hub does not have ----
 
 const hubCaps: Schema<'UpstreamCatalogue'> = {
