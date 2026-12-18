@@ -239,11 +239,11 @@ func TestR_NUGET_015_R_REPO_029_TheGuideSaysTheCacheKeepsWhatTheUpstreamRemoved(
 	}
 }
 
-// TestR_UI_049_TheNuGetGuideNamesTheAddressAndThePackageSourceMapping: the configure section shows the address of
-// the service index, never a v2 address, and the mapping against dependency confusion with <clear />.
+// TestR_UI_049_TheNuGetGuideNamesTheAddressAndThePackageSourceMapping: the configure section of a v3 client shows the address
+// of the service index and the mapping against dependency confusion with <clear />.
 func TestR_UI_049_TheNuGetGuideNamesTheAddressAndThePackageSourceMapping(t *testing.T) {
 	for _, class := range guideClasses {
-		for _, client := range clientIDs() {
+		for _, client := range []string{ClientDotnet, ClientNuGet, ClientVisualStudio} {
 			got := renderGuide(t, guideData(class, client, false, false))["nuget.configure"]
 			for _, want := range []string{"https://quader.example.com/api/nuget/", "v3/index.json", "<clear />", "<packageSourceMapping>", "Acme.*"} {
 				if !strings.Contains(got, want) {
@@ -296,7 +296,7 @@ func TestR_UI_049_TheNuGetSectionsOfTheCommandsAreForTheCommandLine(t *testing.T
 			}
 		}
 	}
-	for _, c := range []string{ClientDotnet, ClientNuGet} {
+	for _, c := range []string{ClientDotnet, ClientNuGet, ClientPowerShell, ClientChocolatey} {
 		if got := renderGuide(t, guideData(formats.Remote, c, false, false)); got["nuget.publish"] != "" || slices.Contains(sectionIDs(got), "nuget.publish") {
 			t.Errorf("remote %s: a remote repository takes no push", c)
 		}
@@ -338,5 +338,56 @@ func TestR_UI_049_TheNuGetGuideNamesThePublishTarget(t *testing.T) {
 	}
 	if got := renderGuide(t, d)["nuget.publish"]; !strings.Contains(got, "You cannot push through `nuget-all`") {
 		t.Errorf("%s", got)
+	}
+}
+
+// TestR_NUGET_048_TheGuideOfPowerShellAndChocolatey: the two clients of the v2 feed get its address and never the service index,
+// the way to keep their default public source away, a push but no unlist and no lock file, PowerShellGet's limit, and the
+// troubleshooting lines of what each client prints for a 401 and an unknown package (R-NUGET-050).
+func TestR_NUGET_048_TheGuideOfPowerShellAndChocolatey(t *testing.T) {
+	want := map[string]map[string][]string{
+		ClientPowerShell: {
+			"nuget.configure":       {"`https://quader.example.com/api/nuget/nuget-all/v2`", "`Register-PSResourceRepository`", "`$cred`", "`PSGallery`", "`-Repository quader`", "finds nothing, with or without `-Credential`"},
+			"nuget.authenticate":    {"PSResourceGet sends `-Credential`", "`-ApiKey` of `Publish-PSResource`"},
+			"nuget.install":         {"`Install-PSResource -Name <package> -Repository quader`", "`PSCommand_<name>`", "PSResourceGet and PowerShellGet do not"},
+			"nuget.publish":         {"`Publish-PSResource -Path`", "no process list shows"},
+			"nuget.troubleshooting": {"Re-run the command with -Credential.", "could not be found", "No match was found"},
+		},
+		ClientChocolatey: {
+			"nuget.configure":       {"`https://quader.example.com/api/nuget/nuget-all/v2`", "`choco source add`", "`choco source disable --name chocolatey`", "process list"},
+			"nuget.authenticate":    {"The Chocolatey CLI sends the password of the source", "`--api-key` of `choco push`"},
+			"nuget.install":         {"`choco install <package> --source quader -y`", "does not pass through Quader"},
+			"nuget.publish":         {"`choco push`", "Invalid credentials specified."},
+			"nuget.troubleshooting": {"Failed to fetch results from V2 feed", "Invalid credentials specified."},
+		},
+	}
+	for client, sections := range want {
+		got := renderGuide(t, guideData(formats.Local, client, false, false))
+		for sid, phrases := range sections {
+			for _, p := range phrases {
+				if !strings.Contains(got[sid], p) {
+					t.Errorf("R-NUGET-048 %s %s lacks %q:\n%s", client, sid, p, got[sid])
+				}
+			}
+		}
+		for sid, text := range got {
+			// The troubleshooting table is every client's, and its row of an unknown path names both feeds.
+			if sid != "nuget.troubleshooting" && (strings.Contains(text, "v3/index.json") || strings.Contains(text, "nuget.config")) {
+				t.Errorf("R-NUGET-048 %s %s names the v3 feed or a nuget.config:\n%s", client, sid, text)
+			}
+		}
+		for _, sid := range []string{"nuget.maintain", "nuget.lockfiles"} {
+			if _, ok := got[sid]; ok {
+				t.Errorf("R-NUGET-048 %s gets %s", client, sid)
+			}
+		}
+	}
+	// A reader who is not signed in gets no credential of the two.
+	for _, client := range []string{ClientPowerShell, ClientChocolatey} {
+		for sid, text := range renderGuide(t, guideData(formats.Virtual, client, true, false)) {
+			if strings.Contains(text, "$cred") || strings.Contains(text, "--password") {
+				t.Errorf("R-NUGET-048 %s %s names a credential to an anonymous reader:\n%s", client, sid, text)
+			}
+		}
 	}
 }

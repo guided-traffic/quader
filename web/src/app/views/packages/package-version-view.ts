@@ -68,6 +68,7 @@ import {
   imageFacts,
   installScriptText,
   licenseLink,
+  chocolateyLinks,
   metadataLinks,
   pypiDependencies,
   pypiFacts,
@@ -890,14 +891,15 @@ export class PackageVersionView {
   protected readonly releaseNotes = computed(() => (this.format() === 'nuget' ? releaseNotes(this.metadata()) : ''));
   /**
    * What runs when a project uses a NuGet package (R-NUGET-039, Q-UI-1363): the build logic MSBuild imports into every build, the analyzers
-   * the compiler loads, the PowerShell scripts Visual Studio runs for a packages.config project; said under the links where npm's install
-   * script is said, each with the files, as text.
+   * the compiler loads, the PowerShell scripts Visual Studio runs for a packages.config project, the scripts the Chocolatey CLI runs and
+   * that may download past Quader (R-NUGET-049, Q-NUGET-226); said under the links where npm's install script is said, each with the
+   * files, as text.
    */
   protected readonly runs = computed(() => {
     const r = this.format() === 'nuget' ? nugetRuns(this.metadata()) : null;
     if (!r) return [];
     const list = (files: readonly string[]) => files.join(', ');
-    const out: { readonly kind: string; readonly icon: string; readonly text: string; readonly files: string }[] = [];
+    const out: { readonly kind: string; readonly icon: string; readonly text: string; readonly files: string; readonly after?: string }[] = [];
     if (r.build.length > 0) {
       out.push({ kind: 'build', icon: 'build', text: $localize`:@@pkg.runs.build:Adds build logic that runs in every build of a project that references it:`, files: list(r.build) });
     }
@@ -906,6 +908,15 @@ export class PackageVersionView {
     }
     if (r.scripts.length > 0) {
       out.push({ kind: 'scripts', icon: 'terminal', text: $localize`:@@pkg.runs.scripts:Runs PowerShell scripts when Visual Studio installs it into a packages.config project:`, files: list(r.scripts) });
+    }
+    if (r.chocolatey.length > 0) {
+      out.push({
+        kind: 'chocolatey',
+        icon: 'terminal',
+        text: $localize`:@@pkg.runs.chocolatey:Runs PowerShell scripts when Chocolatey installs, upgrades or uninstalls it:`,
+        files: list(r.chocolatey),
+        after: $localize`:@@pkg.runs.chocolatey-downloads:A script may download further files from addresses it names; those downloads do not pass through Quader.`,
+      });
     }
     return out;
   });
@@ -1024,8 +1035,11 @@ export class PackageVersionView {
     if (d.format === 'maven') return mavenLinks(d.metadata);
     if (d.format === 'cargo') return cargoLinks(d.metadata);
     if (d.format === 'conda') return condaLinks(d.metadata);
-    // NuGet's repository branch and commit after its source (R-NUGET-038, Q-UI-1362): links where the page knows the host's addresses.
-    return d.format === 'nuget' ? [...metadataLinks(d), ...revisionLinks(nugetRepository(d.metadata))] : metadataLinks(d);
+    // NuGet's repository branch and commit after its source (R-NUGET-038, Q-UI-1362): links where the page knows the host's addresses;
+    // a Chocolatey package's five addresses after them (R-NUGET-049).
+    return d.format === 'nuget'
+      ? [...metadataLinks(d), ...revisionLinks(nugetRepository(d.metadata)), ...chocolateyLinks(d.metadata)]
+      : metadataLinks(d);
   });
   /** The digest, media type, artifact type and size of an OCI tag, and the platforms of an index (R-OCI-031). */
   protected readonly image = computed(() => imageFacts(this.metadata()));

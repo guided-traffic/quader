@@ -279,16 +279,43 @@ export function nugetFrameworks(m: Record<string, unknown>): { readonly folders:
   return { folders: strings(m['frameworks']), dependencies: strings(m['dependencyFrameworks']) };
 }
 
-/** What runs when a project uses a NuGet package (R-NUGET-039): the files of each kind, by their package paths, as the server read them. */
+/**
+ * What runs when a project uses a NuGet package (R-NUGET-039): the files of each kind, by their package paths, as the server read them;
+ * Chocolatey's scripts, which its CLI runs (R-NUGET-049).
+ */
 export interface NugetRuns {
   readonly build: readonly string[];
   readonly analyzers: readonly string[];
   readonly scripts: readonly string[];
+  readonly chocolatey: readonly string[];
 }
 
 export function nugetRuns(m: Record<string, unknown>): NugetRuns | null {
-  const runs = { build: strings(m['buildFiles']), analyzers: strings(m['analyzers']), scripts: strings(m['scripts']) };
-  return runs.build.length + runs.analyzers.length + runs.scripts.length > 0 ? runs : null;
+  const runs = {
+    build: strings(m['buildFiles']),
+    analyzers: strings(m['analyzers']),
+    scripts: strings(m['scripts']),
+    chocolatey: strings(m['chocolateyScripts']),
+  };
+  return runs.build.length + runs.analyzers.length + runs.scripts.length + runs.chocolatey.length > 0 ? runs : null;
+}
+
+/**
+ * The five addresses of a Chocolatey package's `.nuspec` (formats/nuget.md R-NUGET-049) as entries of the version's row of links: the
+ * package's source, the software's source, its documentation, its issue tracker and its mailing list; a value that is no http or https
+ * address stays text.
+ */
+export function chocolateyLinks(m: Record<string, unknown>): MetadataLink[] {
+  const entries: [string, unknown][] = [
+    [$localize`:@@pkg.meta.package-source:Package source`, m['packageSourceUrl']],
+    [$localize`:@@pkg.meta.software-source:Software source`, m['projectSourceUrl']],
+    [$localize`:@@pkg.meta.documentation:Documentation`, m['docsUrl']],
+    [$localize`:@@pkg.meta.bugs:Issue tracker`, m['bugTrackerUrl']],
+    [$localize`:@@pkg.meta.mailing-list:Mailing list`, m['mailingListUrl']],
+  ];
+  return entries.flatMap(([label, value]): MetadataLink[] =>
+    typeof value === 'string' && value.trim() !== '' ? [{ label, text: value, href: safeHttpUrl(value) }] : [],
+  );
 }
 
 /** A fact that may be a link: its text, its address where the page can build one, and a longer text for its title. */

@@ -1,12 +1,12 @@
 # NuGet
 
-Restore, push and maintain NuGet packages with the .NET CLI, nuget.exe and Visual Studio, and set up the repositories they use.
+Restore, push and maintain NuGet packages with the .NET CLI, nuget.exe, Visual Studio, PowerShell and Chocolatey, and set up the repositories they use.
 
 ![Set up client of a NuGet repository: the client, the token and the step Configure with its nuget.config](../shots/setup-nuget.light.png)
 
 ## Configure the client
 
-A NuGet client takes the repository's **service index**, `<base URL>/api/nuget/<project>/<repository>/v3/index.json`, as a package source. Every repository serves the same packages as a NuGet v2 feed too, at `<base URL>/api/nuget/<project>/<repository>/v2`, for the clients that still read v2.
+The .NET CLI, nuget.exe and Visual Studio take the repository's **service index**, `<base URL>/api/nuget/<project>/<repository>/v3/index.json`, as a package source. PowerShell and the Chocolatey CLI read the repository's **v2 feed**, `<base URL>/api/nuget/<project>/<repository>/v2` ([below](#powershell-and-chocolatey)).
 
 | Client | How | Credential |
 |---|---|---|
@@ -31,6 +31,20 @@ A NuGet client takes the repository's **service index**, `<base URL>/api/nuget/<
 ```
 
 The user name is not checked. NuGet cannot encrypt a stored password on Linux and macOS, so the command form writes the expanded token into the user-level file; the `nuget.config` form keeps the reference `%QUADER_TOKEN%` and can be committed. `<clear />` drops every other source, nuget.org too, so no public package of the same ID slips in: put a remote of nuget.org into the virtual repository instead. Where several sources stay, package source mapping says which may serve which ID prefix; the guide shows it.
+
+## PowerShell and Chocolatey
+
+Set up client has a tab for each; both name the v2 feed and take the token from `$env:QUADER_TOKEN`.
+
+| Client | Configure | Install | Publish |
+|---|---|---|---|
+| PowerShell (PSResourceGet) | `Register-PSResourceRepository -Name quader -Uri <v2 feed> -Trusted`, and for a repository that is not public `$cred` from the token | `Install-PSResource -Name <id> -Repository quader -Credential $cred` | `Publish-PSResource -Path <folder> -Repository quader -ApiKey "$env:QUADER_TOKEN"` |
+| PowerShellGet, only for a public repository | `Register-PSRepository -Name quader -SourceLocation <v2 feed> …` | `Install-Module`, `Install-Script` | `Publish-Module` |
+| Chocolatey CLI | `choco source add --name quader --source <v2 feed>`, and for a repository that is not public `--user quader --password "$env:QUADER_TOKEN"` | `choco install <id> --source quader -y` | `choco push <file>.nupkg --source <v2 feed> --api-key "$env:QUADER_TOKEN"` |
+
+PowerShellGet finds nothing in a repository that asks for a credential, with or without `-Credential`; use PSResourceGet there. `choco source add` keeps the password, and `choco push` takes the token as an argument, which the process list shows while the command runs. The page of a PowerShell module or script offers PowerShell alone, that of a Chocolatey package Chocolatey alone; a library's page offers neither.
+
+A Chocolatey package's page links its package source, its software's source, its documentation, its issue tracker and its mailing list, and names the scripts Chocolatey runs when it installs, upgrades or uninstalls it. Such a script may download the software from its vendor: that download does not pass through Quader, and the machine needs to reach the vendor's site.
 
 ## Restore, push and maintain
 

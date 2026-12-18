@@ -73,7 +73,7 @@ func (s *Server) repositoryGuide(ctx context.Context, ps PackageServices, repoKe
 		TokenEnvVar: ps.TokenEnvVar, MayPublish: mayPublish,
 		Data: formats.SetupData{
 			RegistryURL: registry, ImagePrefix: imagePrefix(f, registry), Repository: repoKey.String(), Project: repoKey.Project, Key: repoKey.Key, Endpoint: acc.Subject.Endpoint,
-			RequiresAuth: requiresAuth, BoundHost: httpserver.BoundHost(ctx, repoKey),
+			RequiresAuth: requiresAuth, AsksCredential: requiresAuth, BoundHost: httpserver.BoundHost(ctx, repoKey),
 		},
 	}
 	// The folder and the keys the repository's snippets name, the format's choice (formats/rpm.md R-RPM-025).
@@ -198,7 +198,10 @@ func formatGuide(ctx context.Context, ps PackageServices, format string, class f
 	return renderGuide(ps.Guides, guideInput{
 		Format: f, Class: class, Client: client, Anonymous: sub.Anonymous, ExposureRules: exposureRules(ctx), TokenEnvVar: ps.TokenEnvVar,
 		MayPublish: !sub.Anonymous && class != formats.Remote,
-		Data:       formats.SetupData{RegistryURL: registry, ImagePrefix: imagePrefix(f, registry), Endpoint: sub.Endpoint, RequiresAuth: true},
+		// A class's guide names a credential for a signed-in reader, as for a repository that asks for one (ADR-749).
+		Data: formats.SetupData{
+			RegistryURL: registry, ImagePrefix: imagePrefix(f, registry), Endpoint: sub.Endpoint, RequiresAuth: true, AsksCredential: !sub.Anonymous,
+		},
 	})
 }
 

@@ -109704,5 +109704,104 @@
         <target>Hier wird noch nichts gezeigt.</target>
       </segment>
     </unit>
+    <unit id="setup.fold.powershellget">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:270</note>
+      </notes>
+      <segment>
+        <source>With PowerShellGet</source>
+        <target>Mit PowerShellGet</target>
+      </segment>
+    </unit>
+    <unit id="setup.caption.psresource-register">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:549</note>
+      </notes>
+      <segment>
+        <source>Registers this repository for PSResourceGet under the name `quader`.</source>
+        <target>Registriert dieses Repository für PSResourceGet unter dem Namen `quader`.</target>
+      </segment>
+    </unit>
+    <unit id="setup.caption.powershellget-register">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:552</note>
+      </notes>
+      <segment>
+        <source>For `Install-Module` and `Publish-Module`. PowerShellGet reads only repositories open without signing in.</source>
+        <target>Für `Install-Module` und `Publish-Module`. PowerShellGet liest nur Repositorys, die ohne Anmeldung offen sind.</target>
+      </segment>
+    </unit>
+    <unit id="setup.caption.psresource-publish">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:567</note>
+      </notes>
+      <segment>
+        <source>Packs the module or script of the folder and publishes it here.</source>
+        <target>Verpackt das Modul oder Skript des Ordners und veröffentlicht es hier.</target>
+      </segment>
+    </unit>
+    <unit id="setup.caption.choco-source-anonymous">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:571</note>
+      </notes>
+      <segment>
+        <source>Adds this repository as the source `quader`.</source>
+        <target>Fügt dieses Repository als Quelle `quader` hinzu.</target>
+      </segment>
+    </unit>
+    <unit id="setup.caption.choco-source">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:572</note>
+      </notes>
+      <segment>
+        <source>Adds this repository as the source `quader`. The token is an argument, which the process list shows.</source>
+        <target>Fügt dieses Repository als Quelle `quader` hinzu. Das Token ist ein Argument, das die Prozessliste zeigt.</target>
+      </segment>
+    </unit>
+    <unit id="pkg.runs.chocolatey">
+      <notes>
+        <note category="location">src/app/views/packages/package-version-view.ts:910</note>
+      </notes>
+      <segment>
+        <source>Runs PowerShell scripts when Chocolatey installs, upgrades or uninstalls it:</source>
+        <target>Führt PowerShell-Skripte aus, wenn Chocolatey es installiert, aktualisiert oder deinstalliert:</target>
+      </segment>
+    </unit>
+    <unit id="pkg.runs.chocolatey-downloads">
+      <notes>
+        <note category="location">src/app/views/packages/package-version-view.ts:912</note>
+      </notes>
+      <segment>
+        <source>A script may download further files from addresses it names; those downloads do not pass through Quader.</source>
+        <target>Ein Skript kann weitere Dateien von Adressen laden, die es nennt; diese Downloads laufen nicht über Quader.</target>
+      </segment>
+    </unit>
+    <unit id="pkg.meta.package-source">
+      <notes>
+        <note category="location">src/app/views/packages/version-metadata.ts:310</note>
+      </notes>
+      <segment>
+        <source>Package source</source>
+        <target>Paketquelle</target>
+      </segment>
+    </unit>
+    <unit id="pkg.meta.software-source">
+      <notes>
+        <note category="location">src/app/views/packages/version-metadata.ts:311</note>
+      </notes>
+      <segment>
+        <source>Software source</source>
+        <target>Quelle der Software</target>
+      </segment>
+    </unit>
+    <unit id="pkg.meta.mailing-list">
+      <notes>
+        <note category="location">src/app/views/packages/version-metadata.ts:314</note>
+      </notes>
+      <segment>
+        <source>Mailing list</source>
+        <target>Mailingliste</target>
+      </segment>
+    </unit>
   </file>
 </xliff>

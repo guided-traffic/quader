@@ -14948,6 +14948,36 @@ install snippet for sbt: the plain path would lose its most copied line.
 **Spec:** [spec/architecture.md](spec/architecture.md) R-ARCH-008, Q-ARCH-1380; [spec/formats/maven.md](spec/formats/maven.md) R-MVN-030;
 [spec/api-and-ui.md](spec/api-and-ui.md) R-API-030.
 
+### ADR-749 · The setup data says whether the repository asks for a credential, in every credential mode
+
+**Status:** Decided by the development agent on 2026-12-18, building package NV2-7 of NuGet v2
+([Q-NUGET-250](spec/formats/nuget.md#q-nuget-250--a-version-pages-powershell-command-fits-whether-the-repository-asks-for-a-credential)).
+An addition: `ContractVersion` stays where it stands.
+
+**Context.** A version page asks for its command with the credential mode none (R-API-030), and the API then clears
+`SetupData.RequiresAuth`, so a template cannot tell a repository that asks for a credential from one that does not. PSResourceGet keeps
+no credential with its registration and needs `-Credential $cred` on every read of such a repository; PowerShellGet reads none of them
+(H-4196). Rendered for the page, the PowerShell forms of a private repository lost `-Credential $cred`, which ends in a 401, and offered
+`Install-Module`, which finds nothing.
+
+**Decision.**
+- `formats.SetupData.AsksCredential` is true when the repository is not anonymously readable, in every credential mode: the value
+  `RequiresAuth` has before the mode none clears it. The client setup and the guide set it where they set `RequiresAuth`.
+- A template branches on it where the command names no token but depends on whether the repository asks for one: NuGet's
+  `Install-PSResource … -Credential $cred` and PowerShellGet's forms. A line that holds a token stays behind `RequiresAuth`.
+- `internal/formats/testdata/contract.txt` records the field.
+
+**Consequences.** A private repository's page offers `Install-PSResource … -Credential $cred` alone, which works in the session that
+ran Set up client's configure snippet; a public one's names no credential and offers PowerShellGet beside it. No other format reads the
+field, so no other snippet changes. No API field, no migration.
+
+**Alternatives considered.** Rendering the page's PowerShell command with the placeholder mode: the page's commands are the mode none by
+construction (R-UI-009), and one client would be the exception. Keeping `RequiresAuth` in the mode none: npm's always-auth and every
+credential part would come back into commands meant to hold none. PSResourceGet's `-CredentialInfo` with a SecretManagement vault: a
+second module and a vault the reader must set up, for a page's one line.
+
+**Spec:** [spec/architecture.md](spec/architecture.md) R-ARCH-008; [spec/formats/nuget.md](spec/formats/nuget.md) R-NUGET-048.
+
 ### ADR-740 · The bare token's method is `bare_token`, and the Bastion reads it on the paths of every format that declares it
 
 **Status:** Decided by the development agent on 2026-12-18 (package GEMS-1), building
@@ -18834,10 +18864,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NUGET
 
-185 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
+187 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
 
 <details>
-<summary>Q-NUGET: 185 questions</summary>
+<summary>Q-NUGET: 187 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19026,6 +19056,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NUGET-239](spec/formats/nuget.md#q-nuget-239--the-shadowing-probe-of-a-v2-upstream-reads-the-first-page-of-the-ids-feed) | The shadowing probe of a v2 upstream reads the first page of the ID's feed | Decided by the development agent on 2026-12-18 (NV2-4) | (a) Ask the first page of the ID's feed and read it, up to 4 MiB: an entry of the ID served, a feed without an entry not served, every doubt undetermined | [ADR-731](#adr-731--the-format-contract-gains-the-shadowing-probe-a-format-reads) |
 | [Q-NUGET-240](spec/formats/nuget.md#q-nuget-240--a-v2-search-page-asks-the-upstream-at-most-8-times) | A v2 search page asks the upstream at most 8 times | Decided by the development agent on 2026-12-18 (NV2-5) | (a) Ask again from where the upstream's entries ended, at most 8 requests for one page | — |
 | [Q-NUGET-245](spec/formats/nuget.md#q-nuget-245--a-remote-matched-in-no-ecosystem-serves-none-of-quaders-nuget-advisories) | A remote matched in no ecosystem serves none of Quader's NuGet advisories | Decided by the development agent on 2026-12-18 (NV2-6), following Q-NUGET-230 | (a) Mode local is off on a remote the format matches in no ecosystem, whatever `nuget.vulnerabilityInfo` says | — |
+| [Q-NUGET-249](spec/formats/nuget.md#q-nuget-249--set-up-client-shows-the-v2-clients-forms-of-no-kind-a-librarys-page-offers-neither-client) | Set up client shows the v2 clients' forms of no kind; a library's page offers neither client | Decided by the development agent on 2026-12-18 (NV2-7) | (a) Each client has forms of no kind beside those of its kinds; the web's `clientsOfKind` offers a library's page the three .NET clients alone | — |
+| [Q-NUGET-250](spec/formats/nuget.md#q-nuget-250--a-version-pages-powershell-command-fits-whether-the-repository-asks-for-a-credential) | A version page's PowerShell command fits whether the repository asks for a credential | Decided by the development agent on 2026-12-18 (NV2-7) | (a) A field of the setup data that says whether the repository asks for a credential in every mode; the PowerShell forms branch on it | [ADR-749](#adr-749--the-setup-data-says-whether-the-repository-asks-for-a-credential-in-every-credential-mode) |
 
 </details>
 

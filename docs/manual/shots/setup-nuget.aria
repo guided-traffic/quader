@@ -10,6 +10,8 @@
   - option ".NET CLI (dotnet)" [selected]
   - option "NuGet CLI (nuget.exe)"
   - option "Visual Studio"
+  - option "PowerShell (PSResourceGet)"
+  - option "Chocolatey CLI (choco)"
 - paragraph:
   - strong: Token
   - text: The snippets read it from

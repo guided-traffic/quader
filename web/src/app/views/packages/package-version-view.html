@@ -234,6 +234,9 @@
         <span class="material-icons inline" aria-hidden="true">{{ r.icon }}</span>{{ r.text }}&ngsp;<span class="runs-files" translate="no">{{
           r.files
         }}</span>
+        @if (r.after) {
+          &ngsp;<span>{{ r.after }}</span>
+        }
       </p>
     }
     <!-- Why no client can install the version, where the head has no button (Q-UI-1260, Q-UI-965, Q-UI-898, Q-UI-899), and why a version of the

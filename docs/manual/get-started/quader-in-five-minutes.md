@@ -41,7 +41,7 @@ flowchart TD
 | Format | Clients | Page |
 |---|---|---|
 | npm | npm, pnpm, Yarn | [Connecting a package client](../formats/client-setup.md) |
-| NuGet | .NET CLI, NuGet CLI, Visual Studio | [Connecting a package client](../formats/client-setup.md) |
+| NuGet | .NET CLI, NuGet CLI, Visual Studio, PowerShell, Chocolatey | [Connecting a package client](../formats/client-setup.md) |
 | OCI | Docker, Podman, Kubernetes | [Container images](../formats/container-images.md) |
 | Debian | APT | [Debian packages](../formats/apt-packages.md) |
 | Ansible | ansible-galaxy | [Ansible collections and roles](../formats/ansible-collections.md) |

@@ -15,7 +15,7 @@ import (
 func TestR_API_053_EveryFormatNamesItsClients(t *testing.T) {
 	want := map[formats.ID][]string{
 		"npm":         {"npm", "pnpm", "yarn", "yarn-classic"},
-		"nuget":       {"dotnet", "nuget", "visual-studio"},
+		"nuget":       {"dotnet", "nuget", "visual-studio", "powershell", "chocolatey"}, // the last two read the v2 feed (formats/nuget.md R-NUGET-048)
 		"generic":     {"curl", "wget", "powershell"},
 		"oci":         {"docker", "podman", "helm", "docker-model", "modctl", "kit", "wkg", "oras"},
 		"deb":         {"apt"},

@@ -938,6 +938,50 @@ describe('The page of a version (R-UI-111)', () => {
       const plain = await nuget();
       expect(plain.root.querySelector('[data-testid^="runs-"]')).toBeNull();
     });
+
+    it('R-NUGET-049 a Chocolatey package links its five addresses, says what its scripts run and offers choco alone', async () => {
+      const r = await nuget(
+        {},
+        withFacts({
+          kind: 'chocolatey',
+          packageSourceUrl: 'https://github.com/contoso/chocolatey-packages/tree/main/contoso-logging',
+          projectSourceUrl: 'https://github.com/contoso/logging',
+          docsUrl: 'https://docs.contoso.example/logging',
+          bugTrackerUrl: 'https://github.com/contoso/logging/issues',
+          mailingListUrl: 'javascript:alert(1)',
+          chocolateyScripts: ['tools/chocolateyInstall.ps1', 'tools/chocolateyUninstall.ps1'],
+        }),
+      );
+      const links = [...r.root.querySelectorAll<HTMLAnchorElement>('quader-version-links a')].map((a) => [text(a), a.getAttribute('href')]);
+      expect(links).toEqual(
+        expect.arrayContaining([
+          [expect.stringContaining('Package source'), 'https://github.com/contoso/chocolatey-packages/tree/main/contoso-logging'],
+          [expect.stringContaining('Software source'), 'https://github.com/contoso/logging'],
+          [expect.stringContaining('Documentation'), 'https://docs.contoso.example/logging'],
+          [expect.stringContaining('Issue tracker'), 'https://github.com/contoso/logging/issues'],
+        ]),
+      );
+      // An address that is no http or https address stays text.
+      expect(links.map(([, href]) => href)).not.toContain('javascript:alert(1)');
+      expect(text(r.root.querySelector('quader-version-links')!)).toContain('Mailing list');
+      const runs = text(r.root.querySelector('[data-testid="runs-chocolatey"]')!);
+      expect(runs).toContain('Runs PowerShell scripts when Chocolatey installs, upgrades or uninstalls it: tools/chocolateyInstall.ps1, tools/chocolateyUninstall.ps1');
+      expect(runs).toContain('those downloads do not pass through Quader.');
+      expect((await command(r))?.trim()).toBe('choco install Contoso.Logging --version 2.3.1 --source quader -y');
+      expect(commandPanel(r)!.querySelectorAll('[role="tab"]')).toHaveLength(0);
+      await expectAccessible(r.root);
+      await closeCommand(r);
+    });
+
+    it('R-NUGET-048 a PowerShell module offers PowerShell alone, with the credential of Set up client for a repository that asks for one', async () => {
+      const r = await nuget({}, withFacts({ kind: 'powershell-module', tags: ['PSModule'] }));
+      expect((await command(r))?.trim()).toBe('Install-PSResource -Name Contoso.Logging -Version 2.3.1 -Repository quader -Credential $cred');
+      const panel = commandPanel(r)!;
+      expect(panel.querySelectorAll('[role="tab"]')).toHaveLength(0);
+      expect(panel.querySelector('.command-form select')).toBeNull();
+      await expectAccessible(panel);
+      await closeCommand(r);
+    });
   });
 
   describe('Helm', () => {

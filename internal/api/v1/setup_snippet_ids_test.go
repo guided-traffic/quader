@@ -39,23 +39,27 @@ func renderedSnippetIDs(t *testing.T, scope string, f formats.Format) map[string
 			}
 		}
 		// A repository bound to no host, to one and to one with a port (SetupData.BoundHost, ADR-346): the Terraform snippets differ.
+		// A repository that asks for a credential and one readable without (SetupData.RequiresAuth): PowerShellGet's snippets are
+		// the second's alone (formats/nuget.md Q-NUGET-228).
 		for _, cred := range []string{credPlaceholder, credNone} {
-			for _, kind := range kinds {
-				for _, host := range []string{"", "quader.example.net", "quader.example.net:8443"} {
-					for _, on := range []map[string]bool{nil, presets} {
-						ss, err := renderSnippets(setupInput{
-							Templates: tpls, Client: tpl.Client, Credentials: cred, TokenEnvVar: "QUADER_TOKEN", MayPublish: true, Scope: scope, Kind: kind,
-							Data: formats.SetupData{
-								RegistryURL: "https://quader.example.net/x/", ImagePrefix: "quader.example.net/web/x", Repository: "x", Endpoint: "default",
-								RequiresAuth: true, Username: "alice", BoundHost: host, UpstreamOn: on,
-							},
-						})
-						if err != nil {
-							t.Fatal(err)
-						}
-						for _, s := range ss {
-							if !slices.Contains(ids, s.ID) {
-								ids = append(ids, s.ID)
+			for _, auth := range []bool{true, false} {
+				for _, kind := range kinds {
+					for _, host := range []string{"", "quader.example.net", "quader.example.net:8443"} {
+						for _, on := range []map[string]bool{nil, presets} {
+							ss, err := renderSnippets(setupInput{
+								Templates: tpls, Client: tpl.Client, Credentials: cred, TokenEnvVar: "QUADER_TOKEN", MayPublish: true, Scope: scope, Kind: kind,
+								Data: formats.SetupData{
+									RegistryURL: "https://quader.example.net/x/", ImagePrefix: "quader.example.net/web/x", Repository: "x", Endpoint: "default",
+									RequiresAuth: auth, Username: "alice", BoundHost: host, UpstreamOn: on,
+								},
+							})
+							if err != nil {
+								t.Fatal(err)
+							}
+							for _, s := range ss {
+								if !slices.Contains(ids, s.ID) {
+									ids = append(ids, s.ID)
+								}
 							}
 						}
 					}

@@ -1813,6 +1813,40 @@ function cargoSetup(repository: string, query: ClientSetupQuery, ttl: number, ba
 }
 
 /**
+ * The snippets of PowerShell and Chocolatey as the server renders them (internal/formats/nuget/setup.go, formats/nuget.md R-NUGET-048):
+ * both read the v2 feed `<registry>v2`, and the version follows the package. The fakes' NuGet repositories ask for a credential, so
+ * PSResourceGet's reads name the `$cred` of its configure snippet in every credential mode and PowerShellGet has no form (Q-NUGET-250);
+ * an install form follows the kind the page asks for.
+ */
+function v2Setup(
+  query: ClientSetupQuery,
+  add: (id: string, tab: ClientSnippet['tab'], language: ClientSnippet['language'], content: string) => void,
+  o: { registryUrl: string; target: string | null; ps: string | null; pkg: string; withVersion: string | null },
+): void {
+  const feed = `${o.registryUrl}v2`;
+  const opt = (flag: string): string => (o.withVersion ? ` ${flag} ${o.withVersion}` : '');
+  const kind = query.kind ?? '';
+  if (query.client === 'chocolatey') {
+    add('chocolatey.configure', 'configure', 'powershell', `choco source add --name quader --source ${feed}` + (o.ps ? ` \`\n  --user quader --password "${o.ps}"` : '') + '\n');
+    add(kind === 'chocolatey' ? 'chocolatey.install.package' : 'chocolatey.install', 'install', 'powershell', `choco install ${o.pkg}${opt('--version')} --source quader -y\n`);
+    if (o.target !== null && o.ps) add('chocolatey.publish', 'publish', 'powershell', `choco push acme-tool.1.2.3.nupkg --source ${feed} --api-key "${o.ps}"\n`);
+    return;
+  }
+  add(
+    'powershell.configure.psresource',
+    'configure',
+    'powershell',
+    `Register-PSResourceRepository -Name quader -Uri ${feed} -Trusted\n` +
+      (o.ps ? `$cred = [pscredential]::new('quader', (ConvertTo-SecureString "${o.ps}" -AsPlainText -Force))\n` : ''),
+  );
+  const prefix = kind === 'powershell-module' ? 'module-' : kind === 'powershell-script' ? 'script-' : '';
+  add(`powershell.install.${prefix}psresource`, 'install', 'powershell', `Install-PSResource -Name ${o.pkg}${opt('-Version')} -Repository quader -Credential $cred\n`);
+  if (o.target !== null && o.ps) {
+    add('powershell.publish.psresource', 'publish', 'powershell', `Publish-PSResource -Path ./Acme.Tools -Repository quader -ApiKey "${o.ps}"\n`);
+  }
+}
+
+/**
  * The NuGet snippets as the server renders them (internal/formats/nuget/setup.go, Q-NUGET-49): the
  * registry URL ends in a slash and the source is its `v3/index.json`; the ids are
  * `<client>.<section>[.<name>]`; the token is one spelling per shell (`${QUADER_TOKEN}`,
@@ -1821,7 +1855,7 @@ function cargoSetup(repository: string, query: ClientSetupQuery, ttl: number, ba
  * A virtual repository publishes through itself, so the push names the repository the caller chose.
  */
 function nugetSetup(repo: Repository, query: ClientSetupQuery, mayPublish: boolean, ttl: number): RawSetup {
-  const clients = ['dotnet', 'nuget', 'visual-studio'];
+  const clients = ['dotnet', 'nuget', 'visual-studio', 'powershell', 'chocolatey'];
   if (!clients.includes(query.client)) {
     throw new ApiError(400, { code: 'malformed_request', detail: 'unknown client' }, null);
   }
@@ -1841,6 +1875,21 @@ function nugetSetup(repo: Repository, query: ClientSetupQuery, mayPublish: boole
   const add = (id: string, tab: ClientSnippet['tab'], language: ClientSnippet['language'], content: string, fileName: string | null = null): void => {
     snippets.push({ id, tab, fileName, language, content });
   };
+  if (query.client === 'powershell' || query.client === 'chocolatey') {
+    v2Setup(query, add, { registryUrl, target, ps: refs.ps, pkg, withVersion });
+    return {
+      repository: refOf(repo),
+      format: 'nuget',
+      client: query.client,
+      credentials,
+      registryUrl,
+      endpointPath: `${registryUrl}v2`.replace(/^https?:/, ''),
+      username: credentials === 'none' ? null : 'alice',
+      publishTarget: target,
+      tokenTtlSeconds: ttl,
+      snippets,
+    };
+  }
 
   const config =
     '<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <packageSources>\n    <clear />\n' +

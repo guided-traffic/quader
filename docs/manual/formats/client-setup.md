@@ -48,7 +48,7 @@ Every address holds the project key and the repository key, so two projects can 
 | Format | Address of a repository (example) |
 |---|---|
 | npm | `https://quader.example.com/api/npm/web/npm/` |
-| NuGet | `https://quader.example.com/api/nuget/web/nuget/v3/index.json` |
+| NuGet | `https://quader.example.com/api/nuget/web/nuget/v3/index.json`; for PowerShell and Chocolatey `https://quader.example.com/api/nuget/web/nuget/v2` |
 | Container images (OCI) | `quader.example.com/web/docker`, the start of an image reference |
 | Debian (APT) | `https://quader.example.com/api/deb/web/deb/`, with the suite beside it |
 | Ansible | `https://quader.example.com/api/ansible/web/ansible/` |

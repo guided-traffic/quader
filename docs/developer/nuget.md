@@ -29,7 +29,7 @@ imports the format contract and the leaf packages below, and reaches its tables 
 | [handlers_v2.go](../../internal/formats/nuget/handlers_v2.go), [v2_store.go](../../internal/formats/nuget/v2_store.go) | The v2 feed ([below](#nuget-v2-the-feed-and-its-odata-leaf)): the service document, `$metadata` and the queries' handler, `answerCandidates` (the entries of an ID's versions a remote or a virtual hands over); a local repository's answer from the store's rows (`v2FromRows`) |
 | [handlers_v2_remote.go](../../internal/formats/nuget/handlers_v2_remote.go), [handlers_v2_virtual.go](../../internal/formats/nuget/handlers_v2_virtual.go), [search_v2.go](../../internal/formats/nuget/search_v2.go) | A remote's and a virtual's v2 answers: an ID's versions from the upstream (`v2RemoteVersions`) or the merged registration (`v2VirtualVersions`); the search passed through to a v2 upstream (`askV2Upstream`, `v2Keeper`) or answered from the rows, and a virtual's merged search (`v2VirtualSearch`, `mergeV2`) |
 | [view.go](../../internal/formats/nuget/view.go) | The `ViewAdapter` of the package screens: `Compare`, `Describe`, `Find`, `Withheld`, `Stored`, and `viewPort`, the part of the data port it reads (Q-NUGET-48) |
-| [setup.go](../../internal/formats/nuget/setup.go) | `clients` (dotnet, nuget, visual-studio) and `SetupTemplates` (Q-NUGET-49) |
+| [setup.go](../../internal/formats/nuget/setup.go) | `clients` (dotnet, nuget, visual-studio on v3; powershell, chocolatey on v2) and `SetupTemplates` (Q-NUGET-49), the v2 clients' in `v2Templates` (R-NUGET-048) |
 | [guide.go](../../internal/formats/nuget/guide.go), [guide/](../../internal/formats/nuget/guide) | `Guide` and its Markdown templates, one file per section (Q-NUGET-50) |
 | [exposure.go](../../internal/formats/nuget/exposure.go) | The exposure adapter: packages and versions, no tags; NuGet's range grammar. `hiddenVersion` and `onRulesEndpoint` are the questions the handlers ask (R-NUGET-034, [NuGet on a customer endpoint](#nuget-on-a-customer-endpoint)) |
 | [remote.go](../../internal/formats/nuget/remote.go), [remote_fill.go](../../internal/formats/nuget/remote_fill.go), [handlers_remote.go](../../internal/formats/nuget/handlers_remote.go) | The remote class ([below](#the-remote-class)) |
@@ -108,8 +108,11 @@ and `ViewStored`, written in [formatdata/nuget/view.go](../../internal/formatdat
 reads the file the `.nuspec` names with the `nupkg` leaf. A missing file, one over 1 MiB and one that is not UTF-8 are no README; a failing object store is an error, so that it is not cached as an absent README.
 The members of `metadata`, the ordering of `Stored` and the empty `Withheld` are decided in Q-NUGET-48.
 
-**The setup snippets** are `SetupTemplates()`: configure, install and, for `dotnet` and `nuget`, publish; Visual Studio has the `nuget.config` and the `PackageReference`. A credential part sits inside
-`{{if .RequiresAuth}}` and spells the token reference of the language of its template (Q-NUGET-49). To change a command, change the template, the expectation in `setup_test.go`
+**The setup snippets** are `SetupTemplates()`: configure, install and, for every client but Visual Studio, publish; Visual Studio has the `nuget.config` and the `PackageReference`. A credential part sits inside
+`{{if .RequiresAuth}}` and spells the token reference of the language of its template (Q-NUGET-49). PowerShell and Chocolatey (`v2Templates`)
+name the v2 feed `<registry>v2`; PSResourceGet's reads pass the `$cred` its configure snippet builds, and PowerShellGet's templates render
+only inside `{{if not .RequiresAuth}}`, so a repository that asks for a credential has none (Q-NUGET-228). Their guide sections take
+`configure-v2.md` and `install-v2.md` in place of the v3 texts (`byProtocol` of `guide.go`); the other sections branch on the client. To change a command, change the template, the expectation in `setup_test.go`
 (`TestR_NUGET_026_TheCommandsAreTheOnesOfTheSpecification`) and the one in [guide_nuget_test.go](../../internal/api/v1/guide_nuget_test.go), which renders it through the API with all three credential modes.
 
 **The install forms** (R-NUGET-037, Q-NUGET-155) are further install templates of a client, in the order the panel's select **Form** offers them, the
@@ -127,7 +130,8 @@ The screen passes it as the client setup's `kind`, and `renderSnippets` keeps th
 that places the version itself writes `<version>` in its text and has no `VersionSpec`; `text` is the language of a directive (`#r`, `#:package`,
 Cake's). To add a form: a template in `setup.go`, its line in `TestR_NUGET_037_TheInstallFormsOfEveryKind`, its name in `installFormLabel` of
 [clients.ts](../../web/src/app/features/setup/clients.ts) and its sentence in `snippetText`, then `go test ./internal/api/v1 -run RenderedSnippetIds
--update-snippet-ids`. A client without a form of a kind is not offered for it (`clientsOfKind`).
+-update-snippet-ids`. A client without a form of a kind is not offered for it (`clientsOfKind`); the two v2 clients are offered only for their own
+kinds, and their forms of no kind are Set up client's (Q-NUGET-249).
 
 **What the file list says** (R-NUGET-038, R-NUGET-039, Q-NUGET-158, Q-NUGET-159) is `nupkg.ContentsOf` over the entries `nupkg.Open` checked: the
 frameworks of the folders, the build logic MSBuild imports, the analyzers, the PowerShell scripts Visual Studio runs and the scripts Chocolatey runs,

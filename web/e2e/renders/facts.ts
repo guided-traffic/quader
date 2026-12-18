@@ -24,6 +24,13 @@ export const factsNugetTemplate = { format: 'nuget', name: 'Acme.Platform.Templa
 export const factsNugetPlain = { format: 'nuget', name: 'Acme.Platform.Meta', version: '1.0.0' } as const;
 /** A NuGet package that names its README (R-NUGET-024): its page opens on it, at the main installation and at a Bastion (R-UI-218, R-UI-232). */
 export const factsNugetReadme = { format: 'nuget', name: 'Acme.Platform.Json', version: '1.0.0' } as const;
+/**
+ * A Chocolatey package with the five addresses of its nuspec and its three scripts, and a PowerShell module with its commands as the
+ * tags PowerShell writes (R-NUGET-048, R-NUGET-049): their pages link the addresses, say what the scripts run and offer choco or
+ * PowerShell alone.
+ */
+export const factsChocolatey = { format: 'nuget', name: 'acme-agent', version: '2.4.0' } as const;
+export const factsPowerShellModule = { format: 'nuget', name: 'Acme.Platform.Ops', version: '1.3.0' } as const;
 export const factsCollection = { format: 'ansible', name: 'acme.network', version: '2.0.0' } as const;
 export const factsImage = {
   format: 'oci',
@@ -257,6 +264,36 @@ function smallNupkg(p: { readonly name: string; readonly version: string }, type
   ]);
 }
 
+/** A Chocolatey package: the five addresses Chocolatey's nuspec adds, its install, before-modify and uninstall scripts. */
+function chocolateyNupkg(): Buffer {
+  const { name: id, version } = factsChocolatey;
+  const nuspec = `<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd"><metadata><id>${id}</id><version>${version}</version><title>Acme Agent</title><authors>Acme</authors><owners>Platform engineering</owners><description>The monitoring agent of the platform's Windows hosts.</description><tags>monitoring agent windows admin</tags><projectUrl>https://agent.acme.example/</projectUrl>` +
+    '<packageSourceUrl>https://git.acme.example/platform/chocolatey-packages/src/branch/main/acme-agent</packageSourceUrl>' +
+    '<projectSourceUrl>https://git.acme.example/platform/agent</projectSourceUrl><docsUrl>https://agent.acme.example/docs/</docsUrl>' +
+    '<bugTrackerUrl>https://git.acme.example/platform/agent/issues</bugTrackerUrl><mailingListUrl>https://lists.acme.example/agent</mailingListUrl></metadata></package>';
+  const script = (what: string): Buffer => Buffer.from(`$ErrorActionPreference = 'Stop'\n# ${what} the Acme agent.\n`);
+  return zipArchive([
+    { name: `${id}.nuspec`, data: Buffer.from(nuspec) },
+    { name: 'tools/chocolateyInstall.ps1', data: script('Installs') },
+    { name: 'tools/chocolateyBeforeModify.ps1', data: script('Stops') },
+    { name: 'tools/chocolateyUninstall.ps1', data: script('Removes') },
+  ]);
+}
+
+/** A PowerShell module as Publish-PSResource packs it: the tag PSModule and a tag per command and per function. */
+function powerShellModuleNupkg(): Buffer {
+  const { name: id, version } = factsPowerShellModule;
+  const tags = ['PSModule', 'PSCommand_Get-AcmeService', 'PSCommand_Restart-AcmeService', 'PSFunction_Get-AcmeService', 'PSFunction_Restart-AcmeService', 'operations'];
+  const nuspec = `<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2011/08/nuspec.xsd"><metadata><id>${id}</id><version>${version}</version><authors>Platform engineering</authors><description>Commands to inspect and restart the platform's services.</description><tags>${tags.join(' ')}</tags></metadata></package>`;
+  return zipArchive([
+    { name: `${id}.nuspec`, data: Buffer.from(nuspec) },
+    { name: `${id}.psd1`, data: Buffer.from(`@{ ModuleVersion = '${version}'; RootModule = '${id}.psm1' }\n`) },
+    { name: `${id}.psm1`, data: Buffer.from('function Get-AcmeService { }\nfunction Restart-AcmeService { }\n') },
+  ]);
+}
+
 /** A package with its README named in the manifest and stored beside it. */
 function readmeNupkg(): Buffer {
   const { name: id, version } = factsNugetReadme;
@@ -397,6 +434,8 @@ export async function seedFacts(ctx: APIRequestContext, edge: string, token: str
   await push('package', smallNupkg(factsNugetTemplate, 'Template', 'content/service/.template.config/template.json', 'Project templates of the platform.'), `nuget push ${factsNugetTemplate.name}`);
   await push('package', smallNupkg(factsNugetPlain, null, null, 'A package that brings nothing but its description.'), `nuget push ${factsNugetPlain.name}`);
   await push('package', readmeNupkg(), `nuget push ${factsNugetReadme.name}`);
+  await push('package', chocolateyNupkg(), `choco push ${factsChocolatey.name}`);
+  await push('package', powerShellModuleNupkg(), `Publish-PSResource ${factsPowerShellModule.name}`);
   const archive = collectionArchive();
   const [namespace, name] = factsCollection.name.split('.') as [string, string];
   const ansible = await patient(() =>

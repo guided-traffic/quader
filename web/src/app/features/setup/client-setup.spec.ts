@@ -631,14 +631,19 @@ describe('Set up client', () => {
     expect(r.root.querySelector('quader-error-notice')).not.toBeNull();
   });
 
-  it('R-UI-018 R-OCI-030 NuGet and OCI repositories get their clients in the control and their snippets', async () => {
+  it('R-UI-018 R-OCI-030 R-NUGET-048 NuGet and OCI repositories get their clients in the control and their snippets', async () => {
     const nuget = await open({ project: 'web', key: 'nuget-all' });
     expect([...nuget.root.querySelectorAll<HTMLOptionElement>('select#setup-client option')].map((o) => o.value)).toEqual([
       'dotnet',
       'nuget',
       'visual-studio',
+      'powershell',
+      'chocolatey',
     ]);
     expect(snippets(nuget, 'configure').join('\n')).toContain('https://quader.example.net/api/nuget/web/nuget-all/v3/index.json');
+    // R-NUGET-048: PowerShell and Chocolatey read the v2 feed.
+    const choco = await open({ project: 'web', key: 'nuget-all', client: 'chocolatey' });
+    expect(snippets(choco, 'configure').join('\n')).toContain('choco source add --name quader --source https://quader.example.net/api/nuget/web/nuget-all/v2');
 
     const oci = await open({ project: 'web', key: 'oci-local' });
     expect([...oci.root.querySelectorAll<HTMLOptionElement>('select#setup-client option')].map((o) => o.value)).toEqual(['docker', 'podman']);

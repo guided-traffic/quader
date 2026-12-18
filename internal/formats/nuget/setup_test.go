@@ -29,7 +29,7 @@ func renderSetup(t *testing.T, tpl formats.SetupTemplate, d formats.SetupData) s
 }
 
 func setupData(auth bool) formats.SetupData {
-	return formats.SetupData{RegistryURL: "https://quader.example.com/api/nuget/nuget-all/", Repository: "nuget-all", Endpoint: "default", RequiresAuth: auth}
+	return formats.SetupData{RegistryURL: "https://quader.example.com/api/nuget/nuget-all/", Repository: "nuget-all", Endpoint: "default", RequiresAuth: auth, AsksCredential: auth}
 }
 
 // refFor is the spelling of the token reference that the language of a template allows.
@@ -41,12 +41,14 @@ var refFor = map[string]string{
 // TestR_NUGET_026_TheTemplatesSpellTheCredentialInTheirOwnSyntax: a template spells the token reference of
 // its own language (a nuget.config and cmd %V%, a POSIX shell ${V}, PowerShell $env:V) and no other, only
 // for a repository that is not anonymously readable, and a snippet without credential parts is a working
-// command or file.
+// command or file. The v3 clients name the service index and never the v2 feed, PowerShell and Chocolatey the v2 feed
+// and never the service index (R-NUGET-048).
 func TestR_NUGET_026_TheTemplatesSpellTheCredentialInTheirOwnSyntax(t *testing.T) {
 	tpls := New().SetupTemplates()
 	if len(tpls) == 0 {
 		t.Fatal("no templates")
 	}
+	const index, v2 = "https://quader.example.com/api/nuget/nuget-all/v3/index.json", "https://quader.example.com/api/nuget/nuget-all/v2"
 	for _, tpl := range tpls {
 		withAuth, without := renderSetup(t, tpl, setupData(true)), renderSetup(t, tpl, setupData(false))
 		want := refFor[tpl.Lang]
@@ -62,18 +64,34 @@ func TestR_NUGET_026_TheTemplatesSpellTheCredentialInTheirOwnSyntax(t *testing.T
 				}
 			}
 		}
+		address, other := index, "v2"
+		if readsV2(tpl.Client) {
+			address, other = v2, "v3"
+		}
 		for _, out := range []string{withAuth, without} {
-			if strings.Contains(out, "<no value>") || strings.Contains(out, "{{") || strings.Contains(out, "v2") {
+			if out == "" {
+				continue // a snippet this repository does not get, which the API leaves out
+			}
+			if strings.Contains(out, "<no value>") || strings.Contains(out, "{{") || strings.Contains(out, other) {
 				t.Errorf("R-NUGET-026 %s: %q", tpl.ID, out)
 			}
-			if tpl.Section != "install" && !strings.Contains(out, "https://quader.example.com/api/nuget/nuget-all/v3/index.json") {
-				t.Errorf("R-NUGET-026 %s: not the index.json address:\n%s", tpl.ID, out)
+			// PowerShell publishes to the repository it registered, by its name.
+			byName := tpl.Client == ClientPowerShell && tpl.Section == "publish"
+			if tpl.Section != "install" && !byName && !strings.Contains(out, address) {
+				t.Errorf("R-NUGET-026 %s: not the address %s:\n%s", tpl.ID, address, out)
 			}
 		}
 	}
 }
 
-func spellsCredential(tpl formats.SetupTemplate) bool { return tpl.Section != "install" }
+// spellsCredential is whether a template writes the token for a repository that asks for a credential: every configure and
+// publish template but PowerShellGet's, which is written only for a repository readable without one (Q-NUGET-228).
+func spellsCredential(tpl formats.SetupTemplate) bool {
+	return tpl.Section != "install" && !strings.HasPrefix(tpl.ID, "powershell.powershellget.")
+}
+
+// readsV2 is whether a client reads the v2 feed (R-NUGET-048).
+func readsV2(client string) bool { return client == ClientPowerShell || client == ClientChocolatey }
 
 // TestR_NUGET_026_TheNuGetConfigIsWellFormed: the nuget.config of the three clients is the one of the
 // specification: <clear />, one source with protocolVersion 3, and the credentials of that source only
@@ -185,7 +203,21 @@ func TestR_NUGET_037_TheInstallFormsOfEveryKind(t *testing.T) {
 			`visual-studio.pmc.install: NuGet\Install-Package Acme.Widgets -Version 1.2.3`,
 			`visual-studio.cpm.install: <PackageVersion Include="Acme.Widgets" Version="1.2.3" /> ` +
 				`<!-- In the project file: <PackageReference Include="Acme.Widgets" /> -->`,
+			// Set up client's forms of the v2 clients, which name no package (Q-NUGET-249).
+			"powershell.psresource.install: Install-PSResource -Name Acme.Widgets -Version 1.2.3 -Repository quader",
+			"powershell.powershellget.install: Install-Module -Name Acme.Widgets -RequiredVersion 1.2.3 -Repository quader",
+			"chocolatey.install: choco install Acme.Widgets --version 1.2.3 --source quader -y",
 		},
+		// R-NUGET-048.
+		KindPowerShellModule: {
+			"powershell.module-psresource.install: Install-PSResource -Name Acme.Widgets -Version 1.2.3 -Repository quader",
+			"powershell.module-powershellget.install: Install-Module -Name Acme.Widgets -RequiredVersion 1.2.3 -Repository quader",
+		},
+		KindPowerShellScript: {
+			"powershell.script-psresource.install: Install-PSResource -Name Acme.Widgets -Version 1.2.3 -Repository quader",
+			"powershell.script-powershellget.install: Install-Script -Name Acme.Widgets -RequiredVersion 1.2.3 -Repository quader",
+		},
+		KindChocolatey: {"chocolatey.package.install: choco install Acme.Widgets --version 1.2.3 --source quader -y"},
 		KindTool: {
 			"dotnet.tool-global.install: dotnet tool install --global Acme.Widgets --version 1.2.3",
 			"dotnet.tool-local.install: dotnet tool install --local Acme.Widgets --version 1.2.3",
@@ -210,7 +242,9 @@ func TestR_NUGET_037_TheInstallFormsOfEveryKind(t *testing.T) {
 		if spec == "" && !strings.Contains(tpl.Template, formats.SetupVersionRef) {
 			spec = "@" + formats.SetupVersionRef // the API's default
 		}
-		out := strings.ReplaceAll(tpl.Template, formats.SetupPackageRef, "Acme.Widgets"+strings.ReplaceAll(spec, formats.SetupVersionRef, "1.2.3"))
+		// A repository readable without a credential, which gets every form (Q-NUGET-228).
+		out := renderSetup(t, tpl, setupData(false))
+		out = strings.ReplaceAll(out, formats.SetupPackageRef, "Acme.Widgets"+strings.ReplaceAll(spec, formats.SetupVersionRef, "1.2.3"))
 		out = strings.ReplaceAll(out, formats.SetupVersionRef, "1.2.3")
 		if tpl.Lang == "xml" {
 			if err := xml.Unmarshal([]byte("<x>"+out+"</x>"), new(struct{})); err != nil {
@@ -230,7 +264,7 @@ func TestR_NUGET_037_TheInstallFormsOfEveryKind(t *testing.T) {
 }
 
 // TestR_NUGET_026_EveryClientHasConfigureAndInstall: the clients are the ones of the specification, each
-// with the sections the kit requires, and only the two command line clients push.
+// with the sections the kit requires, and every client but Visual Studio pushes.
 func TestR_NUGET_026_EveryClientHasConfigureAndInstall(t *testing.T) {
 	f := New()
 	sections := map[string]map[string]bool{}
@@ -248,7 +282,70 @@ func TestR_NUGET_026_EveryClientHasConfigureAndInstall(t *testing.T) {
 			t.Errorf("client %s has the sections %v", c.ID, s)
 		}
 	}
-	if strings.Join(ids, " ") != "dotnet nuget visual-studio" {
+	if strings.Join(ids, " ") != "dotnet nuget visual-studio powershell chocolatey" {
 		t.Errorf("clients %v", ids)
+	}
+}
+
+// TestR_NUGET_048_ThePowerShellAndChocolateyForms: every snippet of PowerShell and Chocolatey, written for a repository that asks
+// for a credential and for one readable without, as the API renders a template before it substitutes the package; PowerShellGet's
+// forms only for the second (Q-NUGET-228), PSResourceGet's read forms with the PSCredential of its configure snippet only for the
+// first (Q-NUGET-249), every address the v2 feed.
+func TestR_NUGET_048_ThePowerShellAndChocolateyForms(t *testing.T) {
+	const v2 = "https://quader.example.com/api/nuget/nuget-all/v2"
+	const psResource = "Install-PSResource -Name <package> -Repository quader"
+	private := map[string]string{
+		"powershell.psresource.configure": "Register-PSResourceRepository -Name quader -Uri " + v2 + " -Trusted\n" +
+			"$cred = [pscredential]::new('quader', (ConvertTo-SecureString \"$env:QUADER_TOKEN\" -AsPlainText -Force))\n",
+		"powershell.powershellget.configure":      "",
+		"chocolatey.configure":                    "choco source add --name quader --source " + v2 + " `\n  --user quader --password \"$env:QUADER_TOKEN\"\n",
+		"powershell.psresource.install":           psResource + " -Credential $cred\n",
+		"powershell.powershellget.install":        "",
+		"chocolatey.install":                      "choco install <package> --source quader -y\n",
+		"powershell.module-psresource.install":    psResource + " -Credential $cred\n",
+		"powershell.module-powershellget.install": "",
+		"powershell.script-psresource.install":    psResource + " -Credential $cred\n",
+		"powershell.script-powershellget.install": "",
+		"chocolatey.package.install":              "choco install <package> --source quader -y\n",
+		"powershell.psresource.publish":           "Publish-PSResource -Path ./Acme.Tools -Repository quader -ApiKey \"$env:QUADER_TOKEN\"\n",
+		"powershell.powershellget.publish":        "",
+		"chocolatey.publish":                      "choco push acme-tool.1.2.3.nupkg --source " + v2 + " --api-key \"$env:QUADER_TOKEN\"\n",
+	}
+	public := map[string]string{
+		"powershell.psresource.configure": "Register-PSResourceRepository -Name quader -Uri " + v2 + " -Trusted\n",
+		"powershell.powershellget.configure": "Register-PSRepository -Name quader -SourceLocation " + v2 + " -PublishLocation " + v2 + "/package `\n" +
+			"  -ScriptSourceLocation " + v2 + " -ScriptPublishLocation " + v2 + "/package -InstallationPolicy Trusted\n",
+		"chocolatey.configure":                    "choco source add --name quader --source " + v2 + "\n",
+		"powershell.psresource.install":           psResource + "\n",
+		"powershell.powershellget.install":        "Install-Module -Name <package> -Repository quader\n",
+		"chocolatey.install":                      "choco install <package> --source quader -y\n",
+		"powershell.module-psresource.install":    psResource + "\n",
+		"powershell.module-powershellget.install": "Install-Module -Name <package> -Repository quader\n",
+		"powershell.script-psresource.install":    psResource + "\n",
+		"powershell.script-powershellget.install": "Install-Script -Name <package> -Repository quader\n",
+		"chocolatey.package.install":              "choco install <package> --source quader -y\n",
+		"powershell.psresource.publish":           "Publish-PSResource -Path ./Acme.Tools -Repository quader -ApiKey \"$env:QUADER_TOKEN\"\n",
+		"powershell.powershellget.publish":        "Publish-Module -Path ./Acme.Tools -Repository quader -NuGetApiKey \"$env:QUADER_TOKEN\"\n",
+		"chocolatey.publish":                      "choco push acme-tool.1.2.3.nupkg --source " + v2 + " --api-key \"$env:QUADER_TOKEN\"\n",
+	}
+	var seen int
+	for _, tpl := range New().SetupTemplates() {
+		if !readsV2(tpl.Client) {
+			continue
+		}
+		seen++
+		for auth, want := range map[bool]map[string]string{true: private, false: public} {
+			w, ok := want[tpl.ID]
+			if !ok {
+				t.Errorf("R-NUGET-048: the template %s is not in this test", tpl.ID)
+				continue
+			}
+			if got := renderSetup(t, tpl, setupData(auth)); got != w {
+				t.Errorf("R-NUGET-048 %s with a credential %v:\n%q\nwant\n%q", tpl.ID, auth, got, w)
+			}
+		}
+	}
+	if seen != len(private) {
+		t.Errorf("R-NUGET-048: %d templates of the two clients, want %d", seen, len(private))
 	}
 }

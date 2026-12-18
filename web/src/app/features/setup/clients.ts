@@ -17,7 +17,7 @@ export interface ClientChoice {
  * The clients per format (R-UI-016, R-UI-009). The server owns the snippets and rejects a client
  * it does not know; this table only decides what the pickers offer. A format without an entry has
  * no setup screen yet and is not offered. NuGet offers the .NET CLI, nuget.exe
- * and Visual Studio (R-UI-018, Q-UI-93). OCI offers the Docker CLI and Podman (R-OCI-030), Helm for the Helm charts it holds
+ * and Visual Studio (R-UI-018, Q-UI-93), and PowerShell and the Chocolatey CLI, which read its v2 feed (formats/nuget.md R-NUGET-048). OCI offers the Docker CLI and Podman (R-OCI-030), Helm for the Helm charts it holds
  * (R-OCI-042; a chart's commands offer Helm alone, an image's never: `clientsOfKind`), and the four clients of models, Model Runner,
  * modctl, kit and ORAS (R-OCI-050; a model's commands offer the clients of its packaging); a Kubernetes cluster signs in with the image
  * pull secret of the Docker CLI's configure section. Debian offers APT: apt and apt-get read
@@ -48,6 +48,8 @@ export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]
     { id: 'dotnet', label: '.NET CLI (dotnet)', tab: '.NET CLI' },
     { id: 'nuget', label: 'NuGet CLI (nuget.exe)', tab: 'NuGet CLI' },
     { id: 'visual-studio', label: 'Visual Studio', tab: 'Visual Studio' },
+    { id: 'powershell', label: 'PowerShell (PSResourceGet)', tab: 'PowerShell' },
+    { id: 'chocolatey', label: 'Chocolatey CLI (choco)', tab: 'Chocolatey' },
   ],
   oci: [
     { id: 'docker', label: $localize`:@@setup.client.docker:Docker CLI (with Buildx)`, tab: 'Docker' },
@@ -138,9 +140,13 @@ export function clientsOfKind(format: string, kind: string | null, packaging: st
   if (format === 'nuget') {
     // A .NET tool and a template package are installed by the .NET CLI alone, an MSBuild project SDK is named in a project file or a
     // file-based app (formats/nuget.md R-NUGET-037, Q-UI-1360): nuget.exe and Visual Studio offer no form of what they cannot install.
+    // A PowerShell module or script is PowerShell's, a Chocolatey package the Chocolatey CLI's, and every other package the three
+    // clients' of .NET (R-NUGET-048).
     if (kind === 'dotnet-tool' || kind === 'template') return all.filter((c) => c.id === 'dotnet');
-    if (kind === 'msbuild-sdk') return all.filter((c) => c.id !== 'nuget');
-    return all;
+    if (kind === 'msbuild-sdk') return all.filter((c) => c.id === 'dotnet' || c.id === 'visual-studio');
+    if (kind === 'powershell-module' || kind === 'powershell-script') return all.filter((c) => c.id === 'powershell');
+    if (kind === 'chocolatey') return all.filter((c) => c.id === 'chocolatey');
+    return all.filter((c) => c.id !== 'powershell' && c.id !== 'chocolatey');
   }
   if (format !== 'oci') return all;
   const ids = ociClients(kind, packaging);
@@ -210,6 +216,20 @@ export function installFormLabel(id: string): string | null {
       return $localize`:@@setup.form.cpm:Central Package Management`;
     case 'visual-studio.install.sdk':
       return $localize`:@@setup.form.sdk:Project SDK`;
+    // PowerShell's forms (formats/nuget.md R-NUGET-048): PSResourceGet's, and PowerShellGet's for a repository readable without a
+    // credential; the Chocolatey CLI's one.
+    case 'powershell.install.psresource':
+    case 'powershell.install.module-psresource':
+    case 'powershell.install.script-psresource':
+      return 'Install-PSResource';
+    case 'powershell.install.powershellget':
+    case 'powershell.install.module-powershellget':
+      return 'Install-Module';
+    case 'powershell.install.script-powershellget':
+      return 'Install-Script';
+    case 'chocolatey.install':
+    case 'chocolatey.install.package':
+      return 'choco install';
     // A build cache is read by one build and written by the next (formats/oci.md R-OCI-053).
     case 'docker.install.cache-from':
       return $localize`:@@setup.form.cache-from:Read the cache`;
@@ -249,6 +269,7 @@ const text = (caption: string | null, fold: string | null = null, signedIn = fal
 export function snippetText(id: string, reader: SnippetReader = { anonymous: false }): SnippetText | null {
   const inPowerShell = $localize`:@@setup.fold.powershell:In PowerShell`;
   const pushArgument = $localize`:@@setup.caption.nuget-push-argument:The API key is only an argument, which the process list shows: push where nobody else is logged in.`;
+  const powerShellGet = $localize`:@@setup.fold.powershellget:With PowerShellGet`;
   switch (id) {
     case 'npm.configure.npmrc':
     case 'yarn-classic.configure.npmrc':
@@ -523,6 +544,37 @@ export function snippetText(id: string, reader: SnippetReader = { anonymous: fal
       return text($localize`:@@setup.caption.nuget-config:Save next to your solution. Every package then comes through this repository.`, $localize`:@@setup.fold.nuget-config:As a nuget.config file`);
     case 'visual-studio.configure.nugetconfig':
       return text($localize`:@@setup.caption.nuget-config:Save next to your solution. Every package then comes through this repository.`);
+    // PowerShell and the Chocolatey CLI read the v2 feed (formats/nuget.md R-NUGET-048, Q-NUGET-228): PSResourceGet keeps the token in
+    // a PSCredential of the session and its cmdlets take the API key in the process; PowerShellGet, in a fold, only where no credential
+    // is asked; choco takes the password and the API key only as arguments.
+    case 'powershell.configure.psresource':
+      return text($localize`:@@setup.caption.psresource-register:Registers this repository for PSResourceGet under the name \`quader\`.`);
+    case 'powershell.configure.powershellget':
+      return text(
+        $localize`:@@setup.caption.powershellget-register:For \`Install-Module\` and \`Publish-Module\`. PowerShellGet reads only repositories open without signing in.`,
+        powerShellGet,
+      );
+    case 'powershell.install.psresource':
+    case 'powershell.install.module-psresource':
+    case 'powershell.install.script-psresource':
+    case 'powershell.install.module-powershellget':
+    case 'powershell.install.script-powershellget':
+    case 'chocolatey.install':
+    case 'chocolatey.install.package':
+      return text(null);
+    case 'powershell.install.powershellget':
+    case 'powershell.publish.powershellget':
+      return text(null, powerShellGet);
+    case 'powershell.publish.psresource':
+      return text($localize`:@@setup.caption.psresource-publish:Packs the module or script of the folder and publishes it here.`);
+    case 'chocolatey.configure':
+      return text(
+        reader.anonymous
+          ? $localize`:@@setup.caption.choco-source-anonymous:Adds this repository as the source \`quader\`.`
+          : $localize`:@@setup.caption.choco-source:Adds this repository as the source \`quader\`. The token is an argument, which the process list shows.`,
+      );
+    case 'chocolatey.publish':
+      return text(pushArgument);
     case 'dotnet.configure.paket':
       return text(
         $localize`:@@setup.caption.paket-source:Paket reads its sources from \`paket.dependencies\`: put this line there in place of another \`source\`.`,

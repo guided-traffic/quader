@@ -77,8 +77,8 @@ type SetupTemplate struct {
 	// when the request names none, the prefixed ones are left out.
 	Packages string
 	// Kind is the kind of package an install template is for, in the format's words: the kind its view adapter sends as the member
-	// `kind` of a version's metadata (NuGet's "dotnet-tool", "template" and "msbuild-sdk", formats/nuget.md R-NUGET-037). "" is a
-	// package of no kind (a NuGet library). A request that names a kind gets the client's install templates of that kind, none when the
+	// `kind` of a version's metadata (NuGet's "dotnet-tool", "template" and "msbuild-sdk", formats/nuget.md R-NUGET-037, and
+	// "powershell-module", "powershell-script" and "chocolatey", R-NUGET-048). "" is a package of no kind (a NuGet library). A request that names a kind gets the client's install templates of that kind, none when the
 	// client has none for it; a request that names none gets those without a kind. A client may have several install templates of one
 	// kind: each is a form of installing the package (nuget.org's tabs), in the order a person meets them most, the first the default.
 	Kind string
@@ -205,6 +205,11 @@ type SetupData struct {
 	// snippet then makes the client send its credential without waiting for a
 	// challenge (always-auth, npmAlwaysAuth).
 	RequiresAuth bool
+	// AsksCredential is true when the repository is not anonymously readable, whatever the credential mode: RequiresAuth before the
+	// mode none cleared it (ADR-749). A read command that names a credential a configure snippet defines, which holds no token itself
+	// (PSResourceGet's `-Credential $cred`), and a form whose client cannot read such a repository at all (PowerShellGet's) branch on it,
+	// so a version page's command, which is rendered without a credential, still fits the repository (formats/nuget.md R-NUGET-048).
+	AsksCredential bool
 	// Anonymous is the credential mode none (R-API-030): the snippets send no credential, as for a reader who is not signed in, and
 	// a guide's sections leave out what needs one. A template whose credential is one line needs nothing of it, because the API drops
 	// that line; a template whose shape differs without a credential branches on it (wget's function then runs wget without a

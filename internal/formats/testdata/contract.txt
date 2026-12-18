@@ -752,6 +752,7 @@ formats.ServeNPMRemoteFacts: alias servefacts.NPMRemoteFacts
 formats.SessionRef: field Binding string
 formats.SessionRef: field ID uuid.UUID
 formats.SetupData: field Anonymous bool
+formats.SetupData: field AsksCredential bool
 formats.SetupData: field Bastion bool
 formats.SetupData: field BoundHost string
 formats.SetupData: field BoundHostPrivate bool

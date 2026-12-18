@@ -1250,7 +1250,7 @@ func (s *Server) clientSetup(r *http.Request, ps PackageServices, repoKey qname.
 		Templates: templates, Client: p.Client, Credentials: creds, TokenEnvVar: ps.TokenEnvVar,
 		Data: formats.SetupData{
 			RegistryURL: registry, ImagePrefix: imagePrefix(f, registry), Repository: repoKey.String(), Project: repoKey.Project, Key: repoKey.Key, Endpoint: acc.Subject.Endpoint,
-			RequiresAuth: requiresAuth, Bastion: bastion, BoundHost: boundHost,
+			RequiresAuth: requiresAuth, AsksCredential: requiresAuth, Bastion: bastion, BoundHost: boundHost,
 			BoundHostPrivate: readsPrivacy(templates, nil) && boundHostPrivate(ctx, resolveBoundHost, boundHost),
 			LocalPrefixes:    s.setupLocalPrefixes(r, ps, f, repo, templates), Facts: facts.Facts,
 			UpstreamOn: setupUpstreamOn(ctx, ps.Reader, acc, repo.Format, bastion, requiresAuth, creds == credNone, templates, nil),

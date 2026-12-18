@@ -107,6 +107,17 @@ func TestR_NUGET_037_TheFormsOfAKind(t *testing.T) {
 		"client=visual-studio&kind=dotnet-tool": nil,
 		"client=dotnet&kind=template":           {"dotnet.install.template dotnet new install Acme.Tool@2.0.0"},
 		"client=dotnet&kind=image":              installs("client=dotnet"),
+		// R-NUGET-048: a module's, a script's and a Chocolatey package's forms are their client's alone. The repository asks for a
+		// credential, so the command without one still names PSResourceGet's `$cred` and PowerShellGet has no form (ADR-749).
+		"client=powershell&kind=powershell-module": {
+			"powershell.install.module-psresource Install-PSResource -Name Acme.Tool -Version 2.0.0 -Repository quader -Credential $cred",
+		},
+		"client=powershell&kind=powershell-script": {
+			"powershell.install.script-psresource Install-PSResource -Name Acme.Tool -Version 2.0.0 -Repository quader -Credential $cred",
+		},
+		"client=chocolatey&kind=chocolatey":    {"chocolatey.install.package choco install Acme.Tool --version 2.0.0 --source quader -y"},
+		"client=dotnet&kind=powershell-module": nil,
+		"client=chocolatey&kind=dotnet-tool":   nil,
 	} {
 		if got := installs(query); strings.Join(got, "\n") != strings.Join(want, "\n") {
 			t.Errorf("%s:\n%s\nwant\n%s", query, strings.Join(got, "\n"), strings.Join(want, "\n"))
@@ -115,6 +126,27 @@ func TestR_NUGET_037_TheFormsOfAKind(t *testing.T) {
 	got := installs("client=dotnet")
 	if len(got) != 6 || got[2] != `dotnet.install.script #r "nuget: Acme.Tool, 2.0.0"` {
 		t.Errorf("the forms of a library: %q", got)
+	}
+	// A repository readable without a credential: PSResourceGet's form names no credential, and PowerShellGet's stands beside it.
+	public := setupServerWith(t, "https://quader.example.com", true, authed, func(ps *PackageServices) {
+		ps.Decider = packagesDecider{deploy: true, public: []string{"it/nuget-local"}}
+	})
+	var open gen.ClientSetup
+	w := get(public, "/api/v1/projects/it/repositories/nuget-local/client-setup?credentials=none&package=Acme.Tool&version=2.0.0&client=powershell&kind=powershell-script")
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &open) != nil {
+		t.Fatalf("%d %s", w.Code, w.Body.String())
+	}
+	var forms []string
+	for _, sn := range open.Snippets {
+		if sn.Tab == "install" {
+			forms = append(forms, strings.TrimSpace(sn.Content))
+		}
+	}
+	if want := []string{
+		"Install-PSResource -Name Acme.Tool -Version 2.0.0 -Repository quader",
+		"Install-Script -Name Acme.Tool -RequiredVersion 2.0.0 -Repository quader",
+	}; !slices.Equal(forms, want) {
+		t.Errorf("the forms of a public repository: %q", forms)
 	}
 }
 
@@ -138,10 +170,10 @@ func TestR_NUGET_026_TheSetupWithoutACredential(t *testing.T) {
 
 // TestR_UI_049_TheNuGetGuideShowsTheSnippetsOfTheClientSetup: for every client, the snippets of the guide of a NuGet
 // repository are the client setup's answer for the same repository with credentials=env, byte for byte,
-// and the guide answers for the three clients and no other.
+// and the guide answers for the five clients and no other.
 func TestR_UI_049_TheNuGetGuideShowsTheSnippetsOfTheClientSetup(t *testing.T) {
 	h := setupServer(t, "https://quader.example.com", true)
-	for _, client := range []string{"dotnet", "nuget", "visual-studio"} {
+	for _, client := range []string{"dotnet", "nuget", "visual-studio", "powershell", "chocolatey"} {
 		g := guideOf(t, get(h, "/api/v1/projects/it/repositories/nuget-local/guide?client="+client))
 		setup := setupOf(t, "/api/v1/projects/it/repositories/nuget-local/client-setup?credentials=env&client="+client)
 		for _, tab := range []string{"configure", "install", "publish"} {
@@ -171,7 +203,12 @@ func TestR_UI_049_TheNuGetGuideShowsTheSnippetsOfTheClientSetup(t *testing.T) {
 			t.Errorf("%s: sections %v", client, got)
 		}
 		conf := sectionOf(t, g, "nuget.configure")
-		if !strings.Contains(conf.Html, "&lt;clear /&gt;") || strings.Contains(conf.Html, "QUADER_TOKEN") || strings.Contains(conf.Html, "{{") {
+		// The v3 clients' one source is <clear /> in a nuget.config, the v2 clients' their client's own (formats/nuget.md R-NUGET-048).
+		oneSource := map[string]string{"powershell": "PSGallery", "chocolatey": "choco source disable"}[client]
+		if oneSource == "" {
+			oneSource = "&lt;clear /&gt;"
+		}
+		if !strings.Contains(conf.Html, oneSource) || strings.Contains(conf.Html, "QUADER_TOKEN") || strings.Contains(conf.Html, "{{") {
 			t.Errorf("%s: %s", client, conf.Html)
 		}
 	}

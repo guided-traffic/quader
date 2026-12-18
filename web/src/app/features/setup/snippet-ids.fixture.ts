@@ -157,6 +157,12 @@ export const RENDERED_SNIPPET_IDS: Readonly<Record<string, readonly string[]>> =
     'yarn-classic.install',
     'yarn-classic.publish',
   ],
+  'nuget:chocolatey': [
+    'chocolatey.configure',
+    'chocolatey.install',
+    'chocolatey.install.package',
+    'chocolatey.publish',
+  ],
   'nuget:dotnet': [
     'dotnet.configure.nugetconfig',
     'dotnet.configure.paket',
@@ -184,6 +190,18 @@ export const RENDERED_SNIPPET_IDS: Readonly<Record<string, readonly string[]>> =
     'nuget.install',
     'nuget.publish.cmd',
     'nuget.publish.powershell',
+  ],
+  'nuget:powershell': [
+    'powershell.configure.powershellget',
+    'powershell.configure.psresource',
+    'powershell.install.module-powershellget',
+    'powershell.install.module-psresource',
+    'powershell.install.powershellget',
+    'powershell.install.psresource',
+    'powershell.install.script-powershellget',
+    'powershell.install.script-psresource',
+    'powershell.publish.powershellget',
+    'powershell.publish.psresource',
   ],
   'nuget:visual-studio': [
     'visual-studio.configure.nugetconfig',

@@ -181,7 +181,10 @@ export class ClientCommand {
   readonly tab = input<'install' | 'publish'>('install');
   /** A snippet by its id instead of the tab's first: the check of a download (`curl.install.checksum`). */
   readonly snippetId = input<string | null>(null);
-  /** The version's kind, as its metadata names it (NuGet's `dotnet-tool`, `template`, `msbuild-sdk`): the server's forms of that kind. */
+  /**
+   * The version's kind, as its metadata names it (NuGet's `dotnet-tool`, `template`, `msbuild-sdk`, `powershell-module`,
+   * `powershell-script`, `chocolatey`): the server's forms of that kind.
+   */
   readonly kind = input<string | null>(null);
   /**
    * A Bastion's deployment the command installs from (R-BAS-007, Q-UI-1657): the server's command on that address (`bastion` and

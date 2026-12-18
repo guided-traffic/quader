@@ -409,7 +409,7 @@ export const NUGET_SETTINGS_SCHEMA = {
   },
 };
 
-/** NuGet as the catalog lists it: the .NET CLI, nuget.exe and Visual Studio, and its settings. */
+/** NuGet as the catalog lists it: the .NET CLI, nuget.exe, Visual Studio, PowerShell and Chocolatey, and its settings. */
 export const NUGET_FORMAT: FormatDescriptor = {
   ...PACKAGE_FORMAT,
   name: 'nuget',
@@ -418,6 +418,8 @@ export const NUGET_FORMAT: FormatDescriptor = {
     { id: 'dotnet', displayName: '.NET CLI (dotnet)' },
     { id: 'nuget', displayName: 'NuGet CLI (nuget.exe)' },
     { id: 'visual-studio', displayName: 'Visual Studio' },
+    { id: 'powershell', displayName: 'PowerShell (PSResourceGet)' },
+    { id: 'chocolatey', displayName: 'Chocolatey CLI (choco)' },
   ],
   protocolBasePath: '/api/nuget/{project}/{key}/v3/',
   upstreamPresets: [...NUGET_PRESETS],

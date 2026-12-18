@@ -188,7 +188,17 @@ import { nugetReindex } from './nuget-reindex';
 import { nugetOutsideLimits, nugetPackedLicence, nugetReadmeNone } from './nuget-limits';
 import { npmReindex } from './npm-reindex';
 import { deleteRemoteCache, deleteRemoteCacheAlone, deleteRemoteCacheWellKnown } from './remote-cache';
-import { factsCollection, factsImage, factsNpm, factsNuget, factsNugetPlain, factsNugetTemplate, factsNugetTool } from './facts';
+import {
+  factsChocolatey,
+  factsCollection,
+  factsImage,
+  factsNpm,
+  factsNuget,
+  factsNugetPlain,
+  factsNugetTemplate,
+  factsNugetTool,
+  factsPowerShellModule,
+} from './facts';
 import { usedByMany, usedByNone, usedByTwo } from './used-by';
 import { bareRole, blockedRole, pipRole } from './roles';
 import { accountOfferWalk, registryAccountWalk } from './upstream-accounts';
@@ -6112,6 +6122,10 @@ export const screens: readonly Screen[] = [
   { id: 'package-version-nuget-tool-head', path: ver(O, factsNugetTool, factsNugetTool.version), kinds: ['plain'], walk: formsHead, de: true },
   { id: 'package-version-nuget-template-head', path: ver(O, factsNugetTemplate, factsNugetTemplate.version), kinds: ['plain'], walk: formsHead },
   { id: 'package-version-nuget-plain-details', path: `${ver(O, factsNugetPlain, factsNugetPlain.version)}?tab=details`, kinds: ['plain'], de: true },
+  // A Chocolatey package and a PowerShell module (R-NUGET-048, R-NUGET-049): the five links and the scripts' note, and the panel of choco
+  // alone or of PowerShell alone with its forms.
+  { id: 'package-version-nuget-chocolatey-head', path: ver(O, factsChocolatey, factsChocolatey.version), kinds: ['plain'], walk: formsHead, de: true },
+  { id: 'package-version-nuget-powershell-head', path: ver(O, factsPowerShellModule, factsPowerShellModule.version), kinds: ['plain'], walk: formsHead, de: true },
   // An icon and a licence file outside their limits (R-NUGET-038, Q-NUGET-195): no picture, no link, the licence file named in Details.
   { id: 'package-version-nuget-outside-limits', path: ver(O, nugetOutsideLimits, nugetOutsideLimits.version), kinds: ['plain'], de: true, expected: nugetReadmeNone },
   { id: 'package-version-nuget-outside-limits-details', path: `${ver(O, nugetOutsideLimits, nugetOutsideLimits.version)}?tab=details`, kinds: ['plain'], de: true, expected: nugetReadmeNone },
@@ -6479,6 +6493,13 @@ export const screens: readonly Screen[] = [
   { id: 'setup-oci-kit', path: `${P}/repositories/images/setup?client=kit`, kinds: ['power'] },
   { id: 'setup-oci-wkg', path: `${P}/repositories/images/setup?client=wkg`, kinds: ['power'], de: true },
   { id: 'setup-nuget', path: `${O}/repositories/nuget/setup`, kinds: all },
+  // PowerShell and Chocolatey on the v2 feed (R-NUGET-048): a local repository read without signing in (PowerShellGet's fold), the
+  // remote and the virtual one that need a credential.
+  { id: 'setup-nuget-powershell-local', path: `${O}/repositories/nuget-internal/setup?client=powershell`, kinds: ['plain', 'anonymous'], expected: noSession, de: true },
+  { id: 'setup-nuget-powershell-virtual', path: `${O}/repositories/nuget/setup?client=powershell`, kinds: ['plain'] },
+  { id: 'setup-nuget-chocolatey-local', path: `${O}/repositories/nuget-internal/setup?client=chocolatey`, kinds: ['plain'], de: true },
+  { id: 'setup-nuget-chocolatey-remote', path: `${O}/repositories/nuget-org/setup?client=chocolatey`, kinds: ['plain'] },
+  { id: 'setup-nuget-chocolatey-virtual', path: `${O}/repositories/nuget/setup?client=chocolatey`, kinds: ['plain'] },
   { id: 'setup-deb', path: `${O}/repositories/${longDebKey}/setup`, kinds: all, walk: explained },
   { id: 'setup-ansible-local', path: `${O}/repositories/collections/setup`, kinds: ['anonymous', ...all], expected: noSession },
   { id: 'setup-ansible-remote', path: `${O}/repositories/galaxy/setup`, kinds: all },

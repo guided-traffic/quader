@@ -3065,7 +3065,7 @@ type SetupTemplate struct {
 	// written by its display name (ADR-285).
 	Packages string
 	// Kind is the kind of package an install template is for, as the version's metadata names it (`kind`: NuGet's "dotnet-tool",
-	// "template", "msbuild-sdk"), "" for a package of no kind; a request that names a kind gets the client's install templates of it,
+	// "template", "msbuild-sdk", "powershell-module", "powershell-script", "chocolatey"), "" for a package of no kind; a request that names a kind gets the client's install templates of it,
 	// none when the client has none, and several are the forms of installing the package, the first the default (ADR-293).
 	Kind string
 	// Examples are the literal values of the template the reader replaces (a file to publish, an image); the API names each
@@ -3083,7 +3083,8 @@ type SetupTemplate struct {
 
 // SetupData: RegistryURL, Repository, Project and Key (the two halves of Repository, Q-ARCH-420), Endpoint, Variant (the variant of a configure snippet the request asked for, in the
 // words of the format: npm's scope without "@"), ImagePrefix ("<host>/<projectKey>/<repoKey>" for the registry-root format, "" for
-// every other, Q-OCI-4), Username and RequiresAuth (the repository is not anonymously readable).
+// every other, Q-OCI-4), Username, RequiresAuth (the repository is not anonymously readable; cleared for the credential mode none)
+// and AsksCredential (the same, kept in every mode, ADR-749).
 // A template that needs the registry URL without its scheme, the key of a keyed credential line, derives it with the
 // template function schemeless (Q-ARCH-257).
 // A template of a format whose items are paths (the generic format) spells a file's path as SetupPathRef ("<path>"), the name a

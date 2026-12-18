@@ -47,6 +47,17 @@ describe('Snippet words', () => {
     expect(ids('msbuild-sdk')).toEqual(['dotnet', 'visual-studio']);
   });
 
+  it('R-NUGET-048 a PowerShell module or script is installed by PowerShell alone, a Chocolatey package by choco alone, a library by neither', () => {
+    const ids = (kind: string | null) => clientsOfKind('nuget', kind).map((c) => c.id);
+    expect(ids('powershell-module')).toEqual(['powershell']);
+    expect(ids('powershell-script')).toEqual(['powershell']);
+    expect(ids('chocolatey')).toEqual(['chocolatey']);
+    expect(installFormLabel('powershell.install.module-psresource')).toBe('Install-PSResource');
+    expect(installFormLabel('powershell.install.module-powershellget')).toBe('Install-Module');
+    expect(installFormLabel('powershell.install.script-powershellget')).toBe('Install-Script');
+    expect(installFormLabel('chocolatey.install.package')).toBe('choco install');
+  });
+
   it("R-OCI-050 a model's commands are its packaging's clients, another artifact's ORAS's, an image's Docker's and Podman's", () => {
     const ids = (kind: string | null, packaging: string | null = null) => clientsOfKind('oci', kind, packaging).map((c) => c.id);
     expect(ids('model', 'docker')).toEqual(['docker-model']);

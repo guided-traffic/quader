@@ -2319,7 +2319,7 @@ acceptance suite (R-NUGET-027) pins the tested versions.
 
 The client setup instructions in the UI (rendering owned by [api-and-ui.md](../api-and-ui.md))
 use the `index.json` URL for the .NET CLI, nuget.exe and Visual Studio, never a v2 address; PowerShell and the Chocolatey CLI, which
-read v2, get `<v2feed>` (R-NUGET-048, not built, NV2-7). Per repository they show:
+read v2, get `<v2feed>` (R-NUGET-048). Per repository they show:
 
 ```shell
 # .NET CLI; on Linux and macOS the password must be stored in clear text
@@ -2344,7 +2344,8 @@ the `nuget.config` and the `PackageReference` of a project (`<PackageReference I
 its Package Manager console and Central Package Management (R-NUGET-037). A publish snippet names the repository the reader chose and carries the token
 as the API key. `dotnet add package <id> --version <version>` and `nuget install <id> -Version <version> -Source quader` are
 the first install snippets of their clients, and R-NUGET-037 adds the further forms and those of a tool, a template and an SDK; `nuget sources add` leaves the clear-text switch out because nuget.exe on Windows encrypts the password
-and the guide says that Mono, Linux and macOS need `-StorePasswordInClearText`.
+and the guide says that Mono, Linux and macOS need `-StorePasswordInClearText`. PowerShell and the Chocolatey CLI have the snippets of
+R-NUGET-048.
 
 `nuget.config` for a repository checkout (values # example; `%QUADER_TOKEN%` is expanded from the
 environment on every platform):
@@ -3133,7 +3134,7 @@ links, in the same note, with the format's own sentence and the files, as text:
   below a `templates` folder, in any casing, which the Chocolatey CLI runs when it installs, upgrades or uninstalls the package (it takes
   the first file of the name in the installed package, `GetPackageScriptForAction` of 2.8.0 [V-doc]): "Runs PowerShell scripts when
   Chocolatey installs, upgrades or uninstalls it:", followed by "A script may download further files from addresses it names; those
-  downloads do not pass through Quader." (R-NUGET-049; the file list is built by NV2-3, the page's note is NV2-7's).
+  downloads do not pass through Quader." (R-NUGET-049).
 
 The file list is read once, at ingestion and at a remote's fill, from the names of the central directory the reader of R-NUGET-005 checked
 (no name that climbs, a bounded count and length); no entry is inflated and nothing is unpacked to disk. Each list keeps 20 names and
@@ -3640,9 +3641,11 @@ Acceptance criteria:
 ### R-NUGET-048 · PowerShell and Chocolatey packages: kinds, install forms and the client setup
 Priority: **P2** · Covers: PKG-NUGET-037, PKG-NUGET-038
 
-Status: **Partly built** (NV2-3: the kinds, `kindOf` of [view.go](../../../internal/formats/nuget/view.go) in the details and in a
-list's row, `rows.IsChocolatey`; not built: the forms, the setup and the guide, NV2-7). Until NV2-7 no install form names these kinds,
-so a version of them gets a library's forms (a kind no template names is a package of no kind, R-API-030).
+Status: **Built** (NV2-3: the kinds, `kindOf` of [view.go](../../../internal/formats/nuget/view.go) in the details and in a list's
+row, `rows.IsChocolatey`; NV2-7: the clients and their templates, `v2Templates` of
+[setup.go](../../../internal/formats/nuget/setup.go), the guide's v2 texts `configure-v2.md` and `install-v2.md` beside the client
+branches of [guide/](../../../internal/formats/nuget/guide/), the clients and their forms in
+[clients.ts](../../../web/src/app/features/setup/clients.ts); the clients' runs by R-NUGET-052, NV2-8).
 
 **Kinds**, added to R-NUGET-037's, read after the declared package types, in this order
 ([Q-NUGET-229](#q-nuget-229--the-kind-of-a-package-is-read-from-its-tags-and-files-the-galleries-own-properties-are-not-carried)):
@@ -3655,63 +3658,78 @@ as PSResourceGet 1.2.0 reads them (a script is never a module, `PSResourceInfo` 
 
 | Kind | Client tab | Forms |
 |---|---|---|
-| `powershell-module` | PowerShell | `Install-PSResource -Name <id> -Version <v> -Repository quader`; for a repository readable without a credential also `Install-Module -Name <id> -RequiredVersion <v> -Repository quader` |
-| `powershell-script` | PowerShell | `Install-PSResource -Name <id> -Version <v> -Repository quader`; for a repository readable without a credential also `Install-Script -Name <id> -RequiredVersion <v> -Repository quader` |
+| `powershell-module` | PowerShell | `Install-PSResource -Name <id> -Version <v> -Repository quader -Credential $cred`; for a repository readable without a credential without `-Credential $cred`, and also `Install-Module -Name <id> -RequiredVersion <v> -Repository quader` |
+| `powershell-script` | PowerShell | as a module's; `Install-Script` in place of `Install-Module` |
 | `chocolatey` | Chocolatey | `choco install <id> --version <v> --source quader -y` |
 
-A library, a tool, a template and an SDK keep R-NUGET-037's forms; PowerShell and Chocolatey have none of them.
+A library, a tool, a template and an SDK keep R-NUGET-037's forms, and their page offers neither PowerShell nor Chocolatey. Set up client,
+which names no package, shows the two clients' forms of no kind: `Install-PSResource` (and `Install-Module` where PowerShellGet is
+offered) and `choco install`
+([Q-NUGET-249](#q-nuget-249--set-up-client-shows-the-v2-clients-forms-of-no-kind-a-librarys-page-offers-neither-client)).
 
 **Set up client** gains two clients for every NuGet repository, `powershell` and `chocolatey`, whose snippets name `<v2feed>` and carry
 the token only from the environment, never in a URL ([Q-NUGET-228](#q-nuget-228--powershells-client-is-psresourceget-powershellget-only-where-no-credential-is-asked)):
 
 ```powershell
-Register-PSResourceRepository -Name quader -Uri 'https://quader.example.com/api/nuget/web/ps-all/v2' -Trusted
-$cred = [pscredential]::new('quader', (ConvertTo-SecureString $env:QUADER_TOKEN -AsPlainText -Force))
+Register-PSResourceRepository -Name quader -Uri https://quader.example.com/api/nuget/web/ps-all/v2 -Trusted
+$cred = [pscredential]::new('quader', (ConvertTo-SecureString "$env:QUADER_TOKEN" -AsPlainText -Force))
 Install-PSResource -Name Acme.Tools -Repository quader -Credential $cred
-Publish-PSResource -Path ./Acme.Tools -Repository quader -ApiKey $env:QUADER_TOKEN
+Publish-PSResource -Path ./Acme.Tools -Repository quader -ApiKey "$env:QUADER_TOKEN"
 ```
 
 ```powershell
-choco source add --name quader --source 'https://quader.example.com/api/nuget/web/choco-all/v2' --user quader --password $env:QUADER_TOKEN
+choco source add --name quader --source https://quader.example.com/api/nuget/web/choco-all/v2 `
+  --user quader --password "$env:QUADER_TOKEN"
 choco install acme-tool --source quader -y
-choco push acme-tool.1.2.3.nupkg --source 'https://quader.example.com/api/nuget/web/choco-local/v2' --api-key $env:QUADER_TOKEN
+choco push acme-tool.1.2.3.nupkg --source https://quader.example.com/api/nuget/web/choco-all/v2 --api-key "$env:QUADER_TOKEN"
 ```
 
-- For a repository readable without a credential the `-Credential` and `--user`/`--password` parts are left out, and the PowerShell tab
-  adds PowerShellGet's registration in a fold "With PowerShellGet (Install-Module)": `Register-PSRepository -Name quader -SourceLocation
-  '<v2feed>' -PublishLocation '<v2feed>/package' -ScriptSourceLocation '<v2feed>' -ScriptPublishLocation '<v2feed>/package'
-  -InstallationPolicy Trusted` and `Publish-Module -Path ./Acme.Tools -Repository quader -NuGetApiKey $env:QUADER_TOKEN`. For a
-  repository that asks for a credential PowerShellGet is not offered (H-4196).
+- The push names the repository the reader chose, as every publish snippet (R-NUGET-026); `Publish-PSResource` names the registered
+  `quader`.
+- For a repository readable without a credential the `$cred` line, `-Credential $cred` and `--user`/`--password` are left out, and the
+  PowerShell tab adds PowerShellGet in a fold "With PowerShellGet", whose caption names `Install-Module` and `Publish-Module`:
+  `Register-PSRepository -Name quader -SourceLocation <v2feed> -PublishLocation <v2feed>/package -ScriptSourceLocation <v2feed>
+  -ScriptPublishLocation <v2feed>/package -InstallationPolicy Trusted`, the install form `Install-Module` (`Install-Script` for a
+  script) and `Publish-Module -Path ./Acme.Tools -Repository quader -NuGetApiKey "$env:QUADER_TOKEN"`. For a repository that asks for a
+  credential PowerShellGet is not offered (H-4196). Both hold also for a version page's command, which is rendered without a credential:
+  a private repository's names `-Credential $cred` and offers no PowerShellGet form
+  ([Q-NUGET-250](#q-nuget-250--a-version-pages-powershell-command-fits-whether-the-repository-asks-for-a-credential)).
 - The URL ends in `/v2`, which PSResourceGet needs to take a repository for v2 (`GetRepoAPIVersion` reads the URL's end [V-doc]).
 - The catalogue's `-NuGetApiKey <username>:<token>` and `choco apikey -k <username>:<token>` are not used: Quader's key is the token
   alone (R-NUGET-012).
 - **The guide** of NuGet gains the two clients in `configure`, `authenticate`, `install` and `publish`, and the troubleshooting rows of
-  their answers to a 401 and to an unknown package (R-NUGET-050).
+  their answers to a 401 and to an unknown package (R-NUGET-050). Their sections name the v2 feed and neither `nuget.config` nor the
+  v3 index; the sections of lock files and of keeping a package are the .NET clients' alone.
 
 Acceptance criteria:
 
 - Unit (`nuget`, milliseconds): the kinds of a module, a script and a Chocolatey package (`TestR_NUGET_048_TheKinds`), their order
   (`TestR_NUGET_048_TheOrderOfTheKinds`); every form and
-  snippet written for a repository with and without a credential (`TestR_NUGET_048_ThePowerShellAndChocolateyForms`); kit check 8 with
-  the guide.
+  snippet written for a repository with and without a credential (`TestR_NUGET_048_ThePowerShellAndChocolateyForms`); the guide's
+  sections of the two clients (`TestR_NUGET_048_TheGuideOfPowerShellAndChocolatey`); kit check 8 with the guide.
+- Unit (`api/v1`, milliseconds): the guide's snippets equal Set up client's for all five clients, and a page's kind asks the forms of
+  that kind (`TestR_UI_049_TheNuGetGuideShowsTheSnippetsOfTheClientSetup`, `TestR_NUGET_037_TheFormsOfAKind`).
 - Integration (`nuget`, under a second): a list's row marks a Chocolatey package by the rule of the format
   (`TestR_API_029_TheDataPortReadsTheViewFromPostgreSQL`).
-- Web unit (`clients.spec.ts`): the two clients named; the snippets run unmodified in R-NUGET-052's cases.
+- Web unit: the clients of each kind and the names of their forms (`clients.spec.ts`), the five clients of Set up client and the v2
+  feed in Chocolatey's snippet (`client-setup.spec.ts`), a module's page with PowerShell alone and the `$cred` of Set up client
+  (`package-version.spec.ts`); the snippets run unmodified in R-NUGET-052's cases.
 
 ### R-NUGET-049 · What a v2 client reads of a package is stored, and Chocolatey's scripts are said
 Priority: **P2** · Covers: PKG-NUGET-038
 
-Status: **Partly built** (NV2-3: the reader of [nuspec.go](../../../internal/formats/nuget/nuspec/nuspec.go), the members of
+Status: **Built** (NV2-3: the reader of [nuspec.go](../../../internal/formats/nuget/nuspec/nuspec.go), the members of
 `rows.Metadata`, the scripts in the file list of [contents.go](../../../internal/formats/nuget/nupkg/contents.go), the view's members
-`packageSourceUrl`, `projectSourceUrl`, `docsUrl`, `bugTrackerUrl`, `mailingListUrl` and `chocolateyScripts`; not built: the version
-page's links and note, NV2-7).
+`packageSourceUrl`, `projectSourceUrl`, `docsUrl`, `bugTrackerUrl`, `mailingListUrl` and `chocolateyScripts`; NV2-7: the version page's
+links, `chocolateyLinks` of [version-metadata.ts](../../../web/src/app/views/packages/version-metadata.ts), and the note).
 
 - The ingestion of R-NUGET-005 stores the `.nuspec`'s `owners` and Chocolatey's elements `packageSourceUrl`, `projectSourceUrl`,
   `docsUrl`, `bugTrackerUrl` and `mailingListUrl` (an absolute `http` or `https` URL with a host, of at most 4 KiB each, another value
   dropped without refusing the package) in `nuget_version.metadata` (jsonb; no migration). Chocolatey's `choco pack` 2.8.0 writes them in
   the 2013/05 namespace of the `.nuspec` [V-run], which the reader accepts (every namespace below `http://schemas.microsoft.com/packaging/`).
-- A version's page shows the five addresses among its links as text links (Package source, Software source, Documentation, Issues,
-  Mailing list); the declared owners are written into the v2 entry only: the page's owners are Quader's (R-AUTHZ-018).
+- A version's page shows the five addresses among its links, after the source and the commit, as text links (Package source,
+  Software source, Documentation, Issue tracker, Mailing list; the last two words as every format's links name them); an address that
+  is no `http` or `https` address stays text. The declared owners are written into the v2 entry only: the page's owners are Quader's (R-AUTHZ-018).
 - R-NUGET-039's note gains Chocolatey's scripts (`chocolateyInstall.ps1`, `chocolateyBeforeModify.ps1`, `chocolateyUninstall.ps1`
   wherever Chocolatey finds them) with their two sentences. Quader reads the names of the scripts, never their content, and does not
   change them
@@ -3722,7 +3740,8 @@ Acceptance criteria:
 - Unit (`nuget/nuspec`, `nuget`, milliseconds): the elements read and bounded (`TestR_NUGET_049_TheChocolateyElements`, also a seed of
   `FuzzNuspec`), the scripts in the file list (`TestR_NUGET_039_WhatRunsWhenAProjectUsesThePackage`), the members stored and sent, the
   owners not sent (`TestR_NUGET_048_TheKinds`).
-- Web unit (`package-version.spec.ts`): the five links, the note with the Chocolatey scripts.
+- Web unit (`package-version.spec.ts`): the five links, the note with the Chocolatey scripts and its second sentence, choco alone
+  in the panel (`R-NUGET-049 a Chocolatey package links its five addresses, …`).
 
 ### R-NUGET-050 · Credentials of the v2 clients
 Priority: **P2** · Covers: PKG-NUGET-037, PKG-NUGET-038
@@ -7853,7 +7872,7 @@ repository". **Applied in the spec:** R-NUGET-046; [repositories-and-proxy.md](.
 
 Status: **Decided by the development agent** on 2026-12-18 under the owner's rule of 2026-12-15 that an address an author wrote into a
 package's own content stays the author's ([decisions.md](../../projektplan/decisions.md)); it stands until the owner objects.
-**Partly built** (NV2-3: the scripts' names are read and stored, the package is not changed; the page's sentence is NV2-7's).
+**Built** (NV2-3: the scripts' names are read and stored, the package is not changed; NV2-7: the page's sentence).
 
 Context: many community packages download their installer from the vendor when they install, because the community repository may not
 redistribute it; 7zip.install 15.14's `chocolateyInstall.ps1` downloads `http://www.7-zip.org/a/7z1514.exe` [V-live]. Chocolatey's own
@@ -7880,7 +7899,9 @@ Status: **Decided by the development agent** on 2026-12-18; it stands until the 
 
 ### Q-NUGET-228 · PowerShell's client is PSResourceGet; PowerShellGet only where no credential is asked
 
-Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Not built** (NV2-7).
+Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Built** (NV2-7): the templates
+`powershell.psresource.*` and `powershell.powershellget.*` of [setup.go](../../../internal/formats/nuget/setup.go), PowerShellGet's
+rendered only where `RequiresAuth` is false. Test: `TestR_NUGET_048_ThePowerShellAndChocolateyForms`.
 
 Context: PSResourceGet ships with PowerShell 7.6.8 [V-run] and is PowerShell's current client; PowerShellGet 2.2.5 is the classic one
 (`Install-Module`). Against a repository that answers 401, PowerShellGet 2.2.5 with PackageManagement 1.4.8.1 finds and installs
@@ -8119,6 +8140,45 @@ keyed by the ID: through such a remote a v3 client would see nuget.org's advisor
 | (c) Mode upstream on such a remote | The upstream's own data where it has some | Neither gallery's v2 feed has a vulnerability resource: the same as off, with a request |
 
 **Choice:** (a). **Applied in the spec:** R-NUGET-051.
+
+### Q-NUGET-249 · Set up client shows the v2 clients' forms of no kind; a library's page offers neither client
+
+Status: **Decided by the development agent** on 2026-12-18 (NV2-7); it stands until the owner objects. **Built:** the install
+templates of no kind `powershell.psresource.install`, `powershell.powershellget.install` and `chocolatey.install` of
+[setup.go](../../../internal/formats/nuget/setup.go), `clientsOfKind` of [clients.ts](../../../web/src/app/features/setup/clients.ts).
+Tests: `TestR_NUGET_048_ThePowerShellAndChocolateyForms`, `TestR_NUGET_037_TheFormsOfAKind` (unit), the clients of each kind in
+`clients.spec.ts` (web unit).
+
+Context: kit check 8 asks every client for an install template, and Set up client asks for the forms of no kind, since it names no
+package (R-API-030). R-NUGET-048 gave PowerShell and Chocolatey forms only of their own kinds; a version page of a library asks for no
+kind as well.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Each client has forms of no kind beside those of its kinds; the web's `clientsOfKind` offers a library's page the three .NET clients alone (chosen) | Set up client shows how to install with each client; a library's page offers no command that would install a library into PowerShell or Chocolatey | The same command stands twice in the templates, once with no kind and once by kind |
+| (b) Forms of the kinds only, and Set up client's install tab of the two clients empty | No repeated template | Fails kit check 8, and a reader of Set up client sees no install command |
+| (c) Let the server answer the v2 clients' forms for a library too | One rule on the server | A library's page offers `Install-PSResource` and `choco install`, which install nothing a project uses |
+
+**Choice:** (a). **Applied in the spec:** R-NUGET-048.
+
+### Q-NUGET-250 · A version page's PowerShell command fits whether the repository asks for a credential
+
+Status: **Decided by the development agent** on 2026-12-18 (NV2-7); it stands until the owner objects. **Built:**
+`formats.SetupData.AsksCredential`
+([ADR-749](../../decisions.md#adr-749--the-setup-data-says-whether-the-repository-asks-for-a-credential-in-every-credential-mode)), read by
+the PowerShell templates of [setup.go](../../../internal/formats/nuget/setup.go). Test: `TestR_NUGET_037_TheFormsOfAKind` (unit).
+
+Context: a version page renders its command without a credential (R-API-030), which cleared what the templates knew of the repository:
+the page of a private repository offered `Install-PSResource` without `-Credential $cred`, which answers 401, and `Install-Module`, which
+finds nothing there (H-4196).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A field of the setup data that says whether the repository asks for a credential in every mode; the PowerShell forms branch on it (chosen) | The page's command works after Set up client's configure snippet; PowerShellGet is never offered where it cannot read | One field more in the format contract |
+| (b) Render the page's PowerShell command with the placeholder mode | No contract change | The page's commands hold no credential mode by construction (R-UI-009); one client would be the exception |
+| (c) Leave it: the page names no credential | Nothing to build | A command that fails on every private repository, and a form that cannot work |
+
+**Choice:** (a). **Applied in the spec:** R-NUGET-048.
 
 ## What this does not cover
 
