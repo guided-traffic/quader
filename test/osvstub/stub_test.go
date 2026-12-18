@@ -132,7 +132,7 @@ func md5b64(b []byte) string {
 func TestR_VULN_029_LayoutAndHeaders(t *testing.T) { // R-VULN-004, R-VULN-029
 	f := newServer(t, Config{})
 
-	if r := f.get("/ecosystems.txt"); r.status != 200 || string(r.body) != "crates.io\nDebian\nGo\nMaven\nnpm\nNuGet\nPyPI\n" {
+	if r := f.get("/ecosystems.txt"); r.status != 200 || string(r.body) != "AlmaLinux\ncrates.io\nDebian\nGo\nMaven\nnpm\nNuGet\nPyPI\nRocky Linux\n" {
 		t.Fatalf("ecosystems.txt: %d %q", r.status, r.body)
 	}
 
@@ -861,7 +861,8 @@ func TestR_VULN_029_FixtureContent(t *testing.T) { // R-VULN-006 id rules, R-VUL
 				t.Errorf("%s: %v", r.ID, err)
 			}
 			for _, aff := range a.Affected {
-				// An entry of Debian names its release: "Debian:12" in the Debian archive (formats/debian.md Q-DEB-149).
+				// An entry of Debian names its release: "Debian:12" in the Debian archive (formats/debian.md Q-DEB-149), one of Rocky Linux
+				// "Rocky Linux:9" (formats/rpm.md R-RPM-027).
 				if aff.Package.Ecosystem != eco && !strings.HasPrefix(aff.Package.Ecosystem, eco+":") {
 					t.Errorf("%s: affected ecosystem %s in the %s archive", r.ID, aff.Package.Ecosystem, eco)
 				}
@@ -892,6 +893,8 @@ func TestR_VULN_029_FixtureContent(t *testing.T) { // R-VULN-006 id rules, R-VUL
 		{"Go", IDGo},
 		{"Maven", IDMaven},
 		{"crates.io", IDCrate},
+		{"Rocky Linux", IDRocky},
+		{"AlmaLinux", IDAlma},
 	} {
 		if !seen[need.eco+need.id] {
 			t.Errorf("fixture lacks %s %s", need.eco, need.id)

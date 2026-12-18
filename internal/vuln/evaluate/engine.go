@@ -64,10 +64,12 @@ type Options struct {
 // Service is the evaluation: the [vuln.Evaluator] port and the jobs. A replica builds one; it holds no state between calls
 // beyond its configuration.
 type Service struct {
-	o     Options
-	rule  ClaimRule
-	eco   map[string]Ecosystem
-	byFmt map[string]Ecosystem
+	o    Options
+	rule ClaimRule
+	eco  map[string]Ecosystem
+	// byFmt are the ecosystems of each format, more than one for a format whose repositories are matched each in the ecosystem of its
+	// upstream (ecosystemFor).
+	byFmt map[string][]Ecosystem
 	log   *slog.Logger
 }
 
@@ -90,17 +92,35 @@ func New(o Options) (*Service, error) {
 	if o.Enforcement == "" {
 		o.Enforcement = vuln.EnforceBlocks
 	}
-	s := &Service{o: o, rule: ClaimRule{Claims: o.Claims, Repos: o.Repos}, eco: map[string]Ecosystem{}, byFmt: map[string]Ecosystem{}, log: o.Log}
+	s := &Service{o: o, rule: ClaimRule{Claims: o.Claims, Repos: o.Repos}, eco: map[string]Ecosystem{}, byFmt: map[string][]Ecosystem{}, log: o.Log}
 	for _, e := range o.Ecosystems {
 		if e.Name == "" || e.Adapter == nil {
 			return nil, fmt.Errorf("evaluate: the ecosystem %q has no adapter", e.Name)
 		}
 		s.eco[e.Name] = e
 		for _, f := range e.Formats {
-			s.byFmt[f] = e
+			s.byFmt[f] = append(s.byFmt[f], e)
 		}
 	}
 	return s, nil
+}
+
+// ecosystemFor is the ecosystem a repository of the format is matched in, by its class and a remote's upstream URL; false for a format
+// without the adapter and for a repository that none of its format's ecosystems matches (ADR-714).
+func (s *Service) ecosystemFor(format string, class repository.Class, upstreamURL string) (Ecosystem, bool) {
+	for _, e := range s.byFmt[format] {
+		if e.Repositories == nil || e.Repositories(class, upstreamURL) {
+			return e, true
+		}
+	}
+	return Ecosystem{}, false
+}
+
+// perRepository reports whether the format's repositories are matched each in an ecosystem of its own (Ecosystem.Repositories): the
+// ecosystem of one is known only from its row.
+func (s *Service) perRepository(format string) bool {
+	list := s.byFmt[format]
+	return len(list) > 1 || len(list) == 1 && list[0].Repositories != nil
 }
 
 // Claims returns the internal-names rule of R-VULN-010 over this service's claim index and snapshot: the one rule the

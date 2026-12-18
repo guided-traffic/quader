@@ -33,7 +33,9 @@ func vulnAdapters() map[string]match.Adapter {
 			continue
 		}
 		if ad := formats.CapabilitiesFor(e.ID).Vulnerability; ad != nil {
-			out[e.Ecosystem] = ad
+			for _, name := range e.Ecosystems {
+				out[name] = ad
+			}
 		}
 	}
 	return out

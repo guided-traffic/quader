@@ -1,0 +1,121 @@
+package rpm
+
+import (
+	"os"
+	"testing"
+
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/rpm/advisorykey"
+	"github.com/guided-traffic/quader/internal/vuln/match"
+	"github.com/guided-traffic/quader/internal/vuln/osv"
+)
+
+// decodeFixture reads a record of testdata/osv as the sync decodes it with the format's adapter. The fixtures are records OSV published,
+// fetched on 2026-12-18 from https://api.osv.dev/v1/query (RLSA-2026:100662 of `Rocky Linux:9`, ALSA-2026:A009 of `AlmaLinux:9`) and
+// trimmed to the fields the tests read: identifiers, dates, the licence, one reference and the entries of kernel and kernel-core.
+func decodeFixture(t *testing.T, file, ecosystem string) *osv.Record {
+	t.Helper()
+	data, err := os.ReadFile("testdata/osv/" + file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec, err := osv.Decode(data, ecosystem, &Format{})
+	if err != nil {
+		t.Fatalf("decode %s: %v", file, err)
+	}
+	return rec
+}
+
+// affects is whether the record's entry of the key affects the stored <EVR>, under the key the evaluation gives the stored package.
+func affects(t *testing.T, rec *osv.Record, name, evr string) bool {
+	t.Helper()
+	key, ok := advisorykey.KeyOf(name, evr)
+	if !ok {
+		return false
+	}
+	for _, e := range rec.Advisory.Affected {
+		if e.Name == key && match.Affects(&Format{}, e, evr).Affected {
+			return true
+		}
+	}
+	return false
+}
+
+// TestR_RPM_027_ARockyAdvisoryMatchesAPackageOfItsReleaseBelowTheFixedVersion is R-RPM-027's unit criterion: an advisory of
+// `Rocky Linux:9` for kernel-core matches the stored kernel-core 0:5.14.0-503.el9 below its fixed version, and neither its fixed version
+// nor kernel-core 0:6.12.0-55.el10 of another release.
+func TestR_RPM_027_ARockyAdvisoryMatchesAPackageOfItsReleaseBelowTheFixedVersion(t *testing.T) {
+	rec := decodeFixture(t, "RLSA-2026_100662.json", advisorykey.RockyLinux)
+	if len(rec.Advisory.Affected) != 1 || rec.Advisory.Affected[0].Name != "9/kernel-core" || rec.Unevaluable != 0 {
+		t.Fatalf("entries %+v, unevaluable %d", rec.Advisory.Affected, rec.Unevaluable)
+	}
+	// Rocky Linux writes the epoch; the stored form leaves an epoch of 0 out.
+	if got := rec.Advisory.Affected[0].Fixed; len(got) != 1 || got[0] != "5.14.0-741.24.1.el9_9" {
+		t.Errorf("fixed = %v", got)
+	}
+	for _, c := range []struct {
+		evr  string
+		want bool
+	}{
+		{"5.14.0-503.el9", true},
+		{"0:5.14.0-503.el9", true},
+		{"5.14.0-741.24.1.el9_9", false},
+		{"6.12.0-55.el10", false},
+	} {
+		if got := affects(t, rec, "kernel-core", versionOf(c.evr)); got != c.want {
+			t.Errorf("kernel-core %s affected = %v, want %v", c.evr, got, c.want)
+		}
+	}
+}
+
+// versionOf is the stored form of an <EVR>.
+func versionOf(evr string) string { v, _ := versionCanon{}.Canonical(evr); return v }
+
+// TestR_RPM_027_AnAlmaLinuxAdvisoryWithoutEpochMeetsTheStoredVersion: AlmaLinux writes no epoch; its entries of a release are keyed alike.
+func TestR_RPM_027_AnAlmaLinuxAdvisoryWithoutEpochMeetsTheStoredVersion(t *testing.T) {
+	rec := decodeFixture(t, "ALSA-2026_A009.json", advisorykey.AlmaLinux)
+	if !affects(t, rec, "kernel-core", "5.14.0-503.el9") || affects(t, rec, "kernel-core", "5.14.0-611.54.6.el9_7") ||
+		!affects(t, rec, "kernel", "5.14.0-611.54.5.el9_7") {
+		t.Errorf("AlmaLinux's entries of release 9: %+v", rec.Advisory.Affected)
+	}
+}
+
+// TestR_RPM_027_ARepositoryIsMatchedInTheEcosystemOfItsUpstream: a remote of Rocky Linux in `Rocky Linux`, one of AlmaLinux in
+// `AlmaLinux`, a local repository and a remote of another host in none (H-4003); an entry of the plain ecosystem and one of a qualifier
+// that is no release are refused.
+func TestR_RPM_027_ARepositoryIsMatchedInTheEcosystemOfItsUpstream(t *testing.T) {
+	f := &Format{}
+	for _, c := range []struct {
+		class formats.Class
+		url   string
+		want  string
+	}{
+		{formats.Remote, "https://dl.rockylinux.org/pub/rocky/", advisorykey.RockyLinux},
+		{formats.Remote, "https://DL.RockyLinux.org/vault/rocky/", advisorykey.RockyLinux},
+		{formats.Remote, "https://repo.almalinux.org/almalinux/", advisorykey.AlmaLinux},
+		{formats.Remote, "https://dl.fedoraproject.org/pub/epel/", ""},
+		{formats.Remote, "https://mirror.example/rocky/", ""},
+		{formats.Local, "", ""},
+	} {
+		if got := f.RepositoryEcosystem(c.class, c.url); got != c.want {
+			t.Errorf("RepositoryEcosystem(%s, %s) = %q, want %q", c.class, c.url, got, c.want)
+		}
+	}
+	if eco := f.Ecosystems(); len(eco) != 2 || eco[0] != f.Ecosystem() || eco[1] != advisorykey.AlmaLinux {
+		t.Errorf("Ecosystems = %v", eco)
+	}
+	if _, ok := f.AdvisoryName("kernel-core"); ok {
+		t.Error("an entry of the plain ecosystem names no release and is refused")
+	}
+	for _, q := range []string{"", "9.4", "el9", "0"} {
+		if got, ok := f.AdvisoryQualifiedName(q, "kernel-core"); ok {
+			t.Errorf("AdvisoryQualifiedName(%q) = %q, want refused", q, got)
+		}
+	}
+	if got, ok := f.AdvisoryQualifiedName("10", "openssl-libs"); !ok || got != "10/openssl-libs" {
+		t.Errorf("AdvisoryQualifiedName(10) = %q, %v", got, ok)
+	}
+	if c, err := f.CompareVersions("1:1.0-1.el9", "2.0-1.el9"); err != nil || c != 1 {
+		t.Errorf("an epoch orders first: %d, %v", c, err)
+	}
+}

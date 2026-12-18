@@ -1035,7 +1035,15 @@ By "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-use
 ### R-RPM-027 · Advisories
 Priority: **P2** · Covers: quader-only
 
-Not built (package RPM-9).
+Built (2026-12-18, package RPM-9): the format names both ecosystems and a remote's by its upstream through the contract's
+`RepositoryEcosystems` ([ADR-714](../../decisions.md#adr-714--the-format-contract-gains-several-osv-ecosystems-of-a-format-one-per-repository),
+[vulnerability-scanning.md](../vulnerability-scanning.md) Q-VULN-386), its adapter in [vuln.go](../../../internal/formats/rpm/vuln.go), the keys in
+[advisorykey](../../../internal/formats/rpm/advisorykey/advisorykey.go) and `RPMKeys` of
+[keys.go](../../../internal/vuln/evaluate/keys.go); a miss reads the `<EVR>` from the remote's rows (Q-RPM-83); both ecosystems are
+imported with their attribution (Q-RPM-84). Unit `TestR_RPM_027_*` against two trimmed real records, integration
+`TestR_VULN_009_AnRPMRemoteOfRockyLinuxIsMatchedAgainstItsMajorRelease` and the archives of
+`TestR_VULN_003_RequestsOnlyTheArchivesOfTheEcosystemsItServes`. A record of Rocky Linux or AlmaLinux carries no KEV or EPSS flag
+(H-4158), and a version the remote's rows do not list is not checked before its fetch (H-4159).
 
 - **Ecosystems.** OSV publishes advisories of the ecosystems `Rocky Linux` and `AlmaLinux` that name binary packages and a release
   (`Rocky Linux:9`, `AlmaLinux:10`), with `<EVR>` versions (Rocky Linux with the epoch, AlmaLinux without) [V-live]; OSV has no
@@ -1046,7 +1054,8 @@ Not built (package RPM-9).
   and to carry more than one ecosystem per format (Q-RPM-32; R-VULN-003 and R-VULN-009 gain RPM's rows when RPM-9 lands).
 - **`public_upstreams`** gains `rpm: [dl.rockylinux.org, repo.almalinux.org]`.
 - **Licenses.** AlmaLinux's OSV records are MIT [V-live]; the license of Rocky Linux's records is read before RPM-9 imports them, and an
-  ecosystem whose records Quader may not redistribute is not imported (R-VULN-003).
+  ecosystem whose records Quader may not redistribute is not imported (R-VULN-003). Rocky Linux's records state CC-BY 4.0 in
+  `database_specific.license` and osv.dev lists the source as BSD [V-live 2026-12-18]: both allow it (Q-RPM-84).
 
 Acceptance criteria:
 
@@ -1060,10 +1069,16 @@ Priority: **P2** · Covers: quader-only
 Built in part (2026-12-17, package RPM-4): a package is an item of the ingestion, scanned and counted as every format's; a quota's
 refusal is the format's one line of text (`TestR_STOR_029_EveryFormatAnswersAQuotaRefusalInItsOwnShape`); the format declares no
 runtime (`TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`). The rebuild after a cleanup is RPM-5's. A version's `requires` and `provides`
-are shown as its facts (R-RPM-026, Q-RPM-74); the packages that depend on one are not listed (H-4146).
+are shown as its facts (R-RPM-026, Q-RPM-74); the packages that depend on one are not listed (H-4146). Built (2026-12-18, package RPM-9):
+the format's `VersionLiner`, a version's line its epoch and its numbers those of its version (Q-RPM-82), in
+[cleanup.go](../../../internal/formats/rpm/cleanup.go); unit `TestR_STOR_038_AnRPMVersionLineIsTheNumbersOfItsVersionInItsEpoch` and
+the kit's lines of the conformance fixture; the cleanup form offers the lines (`cleanup-model.ts`). `DependencyRanges` is not declared:
+a requirement names a capability, not a package (H-4146).
 
 - **Malware.** Every package is scanned as an artifact (R-MAL-013); generated metadata and the attached files of R-RPM-011 are not.
 - **Quotas, cleanup** count and remove packages; a cleanup that removes a package rebuilds its root. Metadata count toward no quota.
+- **Cleanup by line**: a version's line is its epoch and its numbers the first three numbers of its version (`1:2.4.1-3.el9` is
+  line `1`, 2.4.1); its release does not count (Q-RPM-82).
 - **Dependencies** of a version are its `requires` (R-API-086 lists the packages that depend on a package by its `provides` and name
   within the repository).
 - **No runtime**: an RPM declares no runtime whose end of life Quader tracks.
@@ -1075,7 +1090,7 @@ Acceptance criteria:
 ### R-RPM-029 · Endpoint exposure
 Priority: **P2** · Covers: quader-only
 
-Not built (package RPM-9).
+Not built: RPM-9 left it (H-4160). An endpoint serves no RPM repository's metadata filtered; R-EP-018 does not list the format.
 
 - An endpoint's rules (R-EP-012) select RPM packages by name, `<EVR>` with rpm's comparison (`>=`, `<`, `=`) and architecture; the
   metadata an endpoint serves list only what it exposes, built per endpoint as Debian's are (R-EP-018).
@@ -1156,6 +1171,7 @@ By the owner's rule "Tests stay runnable", each behaviour once, at the cheapest 
 | Integration `rpmlocal` | R-RPM-002, R-RPM-005 to R-RPM-014, R-RPM-028 to R-RPM-030 | `rpmtest` packages of a few hundred bytes; fifty for the parallel case | about 12 |
 | Integration `rpmremote` | R-RPM-015 to R-RPM-017 | the counting stub `test/rpmstub`, a signed tree of three tiny packages (5.8 KB with its metadata) | about 10 (6.7 to 16.2 measured on four local runs, RPM-6) |
 | Integration `rpmvirtual` | R-RPM-019 to R-RPM-022, Q-RPM-70 | the same stub with an advisory and a module file, packages of a few hundred bytes | 13 to 22 (the package on two local runs, the second beside a lint; the test 12.0 and 20.3, RPM-8) |
+| Integration `vulnfindings`, `vulnsync` | R-RPM-027: one remote declared as `dl.rockylinux.org` and one of another host; the two archives of the default sync | rows inserted directly, one test record per ecosystem in the OSV stub | about 3 (2.7 on one local run, RPM-9); the sync's test gains two archives of one record |
 | e2e `e2e (rpm)` | four cases, one per thing a client does differently | three client images (541 MB), two packages of 6.6 KB built by `rpmbuild` | go test 19 to 33 s, the step 134 s on a running cluster [V]; the leg about 10 runner minutes [I] |
 
 - **The e2e cases** (Q-RPM-35), each against a virtual over a local (one package published by `curl -T`) and a remote of the stub (one
@@ -1173,8 +1189,9 @@ Made in this change: the six presets' rows of R-REPO-062 ([repositories-and-prox
 R-SIG-063's rows ([signatures.md](../signatures.md)); the shared signing keys and index builds R-REPO-080 and R-REPO-081, their API
 R-API-089 and R-API-090 and their screens R-UI-290 and R-UI-291; the page's rows in [spec/README.md](../README.md). Made by the packages
 that build RPM: Debian's requirements of keys and index state (R-DEB-014 to R-DEB-018) point at the shared ones and lose their routes
-`…/deb/signing-keys` and `…/deb/index` (RPM-1, RPM-2); R-VULN-003's and R-VULN-009's rows and the default of
-`vulnerabilities.matching.public_upstreams` (RPM-9); R-MAL-016's and R-SIG-044's rows, R-OPS-049's row, R-EP-018's formats (RPM-9,
+`…/deb/signing-keys` and `…/deb/index` (RPM-1, RPM-2); R-VULN-003's and R-VULN-009's rows, R-VULN-010's default of
+`vulnerabilities.matching.public_upstreams`, R-API-087's row, the contract's `RepositoryEcosystems` (ADR-714) and Q-VULN-386 and
+Q-VULN-387 (RPM-9); R-MAL-016's and R-SIG-044's rows, R-OPS-049's row, R-EP-018's formats (RPM-9,
 RPM-10); bastion.md's section for RPM, R-BAS-141 (made by RPM-5, with the signed metadata it describes; RPM-4 declared the format's
 facts, R-RPM-031); remote-curation.md's row of the search hint `condaIndex` and the error catalogue's `rpm_upstream_signature_invalid`
 (RPM-6, Q-RPM-56, Q-RPM-60); the task row of `rpm-index-refresh` ([operations-and-observability.md](../operations-and-observability.md)
@@ -2367,6 +2384,58 @@ no metadata; openSUSE signs its metadata with the key every openSUSE machine has
 
 **Choice:** (a). **Applied in the spec:** R-RPM-025.
 
+### Q-RPM-82 · A version's line is its epoch; its numbers are those of its version
+
+Status: **Decided by the development agent** on 2026-12-18 while building RPM-9 — selected from the options below; it stands until the
+owner objects. Built: `VersionLine` of [cleanup.go](../../../internal/formats/rpm/cleanup.go).
+
+Context: a cleanup rule that keeps the newest versions per line (R-STOR-038) asks the format for a version's line and its numbers. An
+`<EVR>` is `[epoch:]version-release`; a packager raises the epoch when the version goes backwards, and the release counts builds of one
+version (`3.el9`, `3.el9_4`).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The line is the epoch (`""` for none or 0), the numbers are the leading numbers of the version's first three dot parts (chosen) | Versions of one epoch compare as their numbers; an epoch raised for a version that went backwards starts a line of its own, as rpm orders it | A version with a letter in its first part (`r1234`) has no line and is kept by count alone |
+| (b) No line: the kit's `NoVersionLine` | Nothing to get wrong | The cleanup's per-line rules are not offered for a format whose versions are numbers |
+| (c) The release joins the numbers | A rebuild counts as a step | A rule "keep 2 per minor" would keep two rebuilds of one version |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-028.
+
+### Q-RPM-83 · A miss reads the version's `<EVR>` from the remote's parsed rows
+
+Status: **Decided by the development agent** on 2026-12-18 while building RPM-9 — selected from the options below; it stands until the
+owner objects. Built: `RPMKeys.Miss` of [keys.go](../../../internal/vuln/evaluate/keys.go), the query `VulnRPMMissVersions` of
+[vuln_rpm.sql](../../../internal/meta/postgres/queries/vuln_rpm.sql).
+
+Context: before a remote fetches a package, the rule of the download is applied to its version (R-VULN-015). The file name
+`<name>-<version>-<release>.<arch>.rpm` carries no epoch, but a Rocky Linux record names its fixed versions with it
+(`0:5.14.0-…`), and a package of epoch 1 compares above every version of epoch 0.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The `<EVR>`s of the name the remote's parsed rows list for that version, the epoch included; none listed: no key (chosen) | The version is compared as the fill will store it; the rows are already in the database | A version the rows do not list is not checked before its fetch (H-4159) |
+| (b) The file's version with epoch 0 | No read | A package of epoch 1 is matched as if it were older and blocked by an advisory fixed long before |
+| (c) Read the header of the file before the check | Exact | The check exists to avoid the fetch |
+
+**Choice:** (a), as Debian's miss reads its rows (Q-DEB-149). **Applied in the spec:** R-RPM-027.
+
+### Q-RPM-84 · Both ecosystems are imported; Rocky Linux's records are attributed under CC-BY 4.0
+
+Status: **Decided by the development agent** on 2026-12-18 while building RPM-9 — selected from the options below; it stands until the
+owner objects. Built: the sources of [source.go](../../../internal/vuln/advisory/source.go).
+
+Context: R-VULN-003 imports an ecosystem only when its records may be redistributed. AlmaLinux's OSV database is MIT [V-live]. Rocky
+Linux's records state `"license": "CC-BY-4.0"` in `database_specific`, osv.dev's list of data sources names the source as BSD, and
+rockylinux.org's licensing page names BSD-3-Clause [V-live 2026-12-18]; none restricts commercial use. The archives are 6.7 MB (Rocky
+Linux) and 8.0 MB (AlmaLinux) [V-live].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Import both; attribute Rocky Linux's records under CC-BY 4.0 with the link to its errata, AlmaLinux's under MIT (chosen) | The stricter of the two licences a Rocky record names is met; the attribution is the one the records themselves state | The source's name and licence differ from osv.dev's list |
+| (b) Import AlmaLinux alone | One licence to read | A Rocky Linux remote, the plan's first case, gets no findings |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-027, R-VULN-003.
+
 ## What this does not cover
 
 ### H-4000 · A client whose key file is older than the promotion fails until it fetches the key
@@ -2555,3 +2624,24 @@ zypper. The snippets write `repo_gpgcheck=0`: the client checks each package wit
 the upstream signs them. What makes it real: an upstream that signs its metadata and an administrator who enters no upstream keys; a
 reader may change the snippet's line to `repo_gpgcheck=1`. What would end it: the remote's form asking for the upstream's
 keys where the connection test finds a `repomd.xml.asc`.
+
+### H-4158 · A record of Rocky Linux or AlmaLinux carries no KEV or EPSS flag
+
+Component: the joins of the known-exploited catalogue and of EPSS (R-VULN-003). Subject: every finding of an RPM remote. Both join on a
+record's `aliases`; Rocky Linux's and AlmaLinux's records name their CVEs in `upstream` and `related` [V-live], so a finding of theirs is
+never flagged as exploited and has no EPSS score. Live since RPM-9. What makes it real: a triage that sorts by KEV or EPSS. What would end
+it: the import reading `upstream` and `related` as the CVEs a record joins on.
+
+### H-4159 · A version a remote's rows do not list is not checked before its fetch
+
+Component: the miss of an RPM remote (Q-RPM-83). Subject: a package fetched before the remote's parse lists it (the first fetch of a root,
+or a package the upstream added after the parse). Its `<EVR>` is unknown, so the rule of the download is not applied; the version is
+evaluated once the fill stores it. Live since RPM-9. What makes it real: a malicious record and a client that fetches a package by a path
+it did not read from Quader's metadata. What would end it: the miss reading the epoch from the fetched header before the file is served.
+
+### H-4160 · An endpoint exposes an RPM repository whole or not at all
+
+Component: endpoint exposure (R-RPM-029, R-EP-018). Subject: an endpoint with rules on an RPM repository. RPM declares no `Exposure`: the
+metadata a client reads are signed by the repository's key over the whole tree, and a remote's are its upstream's, so a filtered list
+needs metadata built and signed per endpoint. Live since RPM-9 left it. What makes it real: an endpoint that should offer a subset of
+the packages. What would end it: an index build per endpoint's rules, signed with the repository's key, as Debian's.

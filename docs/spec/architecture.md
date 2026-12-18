@@ -2476,6 +2476,7 @@ type Capabilities struct {
 	CopyFetcher   CopyFetcher   // nil for a format whose remotes' versions are whole once their row exists (ADR-628)
 	Remote        RemoteCaps    // the optional interfaces of the remote adapter (WP3.0a, WP3.0b)
 	Vulnerability VulnerabilityAdapter // nil for a format without the vulnerability adapter (R-VULN-009, ADR-150)
+	RepositoryEcosystems RepositoryEcosystems // nil for a format that matches every repository in its adapter's one ecosystem (R-VULN-009, ADR-714)
 	ImageScanned  ImageScanned         // nil for a format whose content the image scanning does not read (R-VULN-033, ADR-190)
 	ServeFacts    ServeFactsKeyer      // nil for a format whose serve check reads nothing besides the item (Q-ARCH-291)
 	ViewSizer     ViewSizer            // nil for a format whose versions are the sum of their files (ADR-177)
@@ -2819,6 +2820,16 @@ type VulnerabilityAdapter interface {
 	// CompareVersions orders two normalized versions by the format's precedence (-1, 0, +1); an error for a version that
 	// does not parse.
 	CompareVersions(a, b string) (int, error)
+}
+
+// RepositoryEcosystems is the optional part of a VulnerabilityAdapter whose packages belong to one of several OSV ecosystems, which a
+// repository's upstream decides (vulnerability-scanning.md R-VULN-009, ADR-714): RPM's remotes of Rocky Linux and AlmaLinux.
+type RepositoryEcosystems interface {
+	// Ecosystems names every ecosystem a repository of the format can be matched in, the adapter's Ecosystem first.
+	Ecosystems() []string
+	// RepositoryEcosystem names the ecosystem a repository of the class is matched in; upstreamURL is a remote's upstream, "" for
+	// another class. "" matches the repository in none.
+	RepositoryEcosystem(class Class, upstreamURL string) string
 }
 
 // ImageScanned is the optional interface of a format whose stored content is read for what it holds (vulnerability-scanning.md R-VULN-033,
@@ -3511,8 +3522,8 @@ R-ARCH-025 says which changes keep the version (Q-ARCH-280).
 **Optional behaviour.** `Format` holds what every format answers. A behaviour that only some formats have, or that
 the core cannot call yet, is an optional interface of this package, found by `CapabilitiesOf` when the format registers
 and recorded in the registry (`CapabilitiesFor`, `RemoteCapabilities`); the core never asks the format value (the architecture
-test allows that assertion in `CapabilitiesOf` alone). Today there are 66: 35 on the format and 31 on its remote adapter, the
-fields of `Capabilities` and of `RemoteCaps` (`Capabilities.Remote`). Register derives a catalog fact from eight of them (the
+test allows that assertion in `CapabilitiesOf` alone). Today there are 67: 36 on the format and 31 on its remote adapter, the
+fields of `Capabilities` and of `RemoteCaps` (`Capabilities.Remote`). Register derives a catalog fact from ten of them (the
 `Entry` field named in the row). `TestR_ARCH_008_TheTablesOfOptionalInterfacesNameWhatCapabilitiesOfReads` holds the two
 tables and the three numbers to `CapabilitiesOf`.
 
@@ -3525,6 +3536,7 @@ tables and the three numbers to `CapabilitiesOf`.
 | `MoveKeeper` | `MoveKeeper` | the closure items a move leaves in the source because a version there still names them (OCI's and Ollama's shared layers and manifests) | R-STOR-019, Q-STOR-778, [ADR-506](../decisions.md#adr-506--a-move-leaves-in-the-source-what-a-kept-version-names) |
 | `CopyFetcher` | `CopyFetcher` | the files a copy out of a remote fetches through it before its transaction (Helm's `.prov`), and the refusal of a failed fetch | R-STOR-019, Q-STOR-808, [ADR-628](../decisions.md#adr-628--a-copy-out-of-a-remote-fetches-what-its-format-names-through-the-remote-before-the-transaction) |
 | `VulnerabilityAdapter` | `Vulnerability` | stored versions matched against advisories by name and version; `Entry.Ecosystem` | R-VULN-009, [ADR-150](../decisions.md#adr-150--the-format-contract-gains-the-optional-vulnerability-adapter) |
+| `RepositoryEcosystems` | `RepositoryEcosystems` | several OSV ecosystems, one per repository by its upstream; `Entry.Ecosystems`, `Entry.RepositoryEcosystem` | R-VULN-009, [ADR-714](../decisions.md#adr-714--the-format-contract-gains-several-osv-ecosystems-of-a-format-one-per-repository) |
 | `ImageScanned` | `ImageScanned` | stored content scanned for what it holds instead of matched by name; `Entry.ImageEcosystem` | R-VULN-033, [ADR-190](../decisions.md#adr-190--the-format-contract-gains-the-optional-interface-imagescanned-and-a-port-of-the-host-for-the-block-of-an-image-pull) |
 | `SourceSpeller` | `SourceSpeller` | the other spellings of an item a link's source is decided on (`nginx`, `library/nginx`) | Q-OCI-129 |
 | `NameSpeller` | `NameSpeller` | the canonical and the other spelling of a package name in a remote; `Entry.Spellings` | Q-OCI-279 |

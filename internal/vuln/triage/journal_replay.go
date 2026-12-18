@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strconv"
 	"unicode"
 	"unicode/utf8"
@@ -282,7 +283,7 @@ func cannotHold(ctx context.Context, qs *q.Queries, repoID int64, e vuln.BlockEn
 	case rows[0].Class == string(catalog.Virtual):
 		return "the restored repository is virtual and stores nothing", nil
 	}
-	if info, known := catalog.Default().Lookup(rows[0].Format); !known || info.Ecosystem != e.Ecosystem {
+	if info, known := catalog.Default().Lookup(rows[0].Format); !known || !slices.Contains(info.Ecosystems, e.Ecosystem) {
 		return "the restored repository is of another ecosystem", nil
 	}
 	if norm, ok := catalog.Default().NormalizeName(rows[0].Format, e.Package); !ok || norm != e.Package {

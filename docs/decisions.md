@@ -14595,6 +14595,37 @@ route.
 
 **Spec:** [architecture.md](spec/architecture.md) R-ARCH-009; [formats/cargo.md](spec/formats/cargo.md) R-CARGO-003, R-CARGO-019.
 
+### ADR-714 · The format contract gains several OSV ecosystems of a format, one per repository
+
+**Status:** Decided by the development agent on 2026-12-18, building package RPM-9
+([Q-VULN-386](spec/vulnerability-scanning.md#q-vuln-386--a-format-names-several-ecosystems-and-each-repository-is-matched-in-the-one-of-its-upstream),
+[Q-RPM-32](spec/formats/rpm.md#q-rpm-32--advisories-of-rocky-linux-and-almalinux-matched-per-repository)). An addition: `ContractVersion`
+stays where it stands.
+
+**Context.** A format named one OSV ecosystem (`VulnerabilityAdapter.Ecosystem`), and every repository of it that stores packages was
+matched in it. RPM's packages belong to whichever distribution a remote's upstream is: Rocky Linux's records must not judge an AlmaLinux
+package, and neither judges a local repository or a Fedora remote.
+
+**Decision.** The optional interface `RepositoryEcosystems` (`Ecosystems`, `RepositoryEcosystem(class, upstreamURL)`), found by
+`CapabilitiesOf` into `Capabilities.RepositoryEcosystems`; `Validate` holds the adapter's `Ecosystem` first and the list free of empty
+and repeated names. `Register` derives `catalog.Entry.Ecosystems` (the adapter's one ecosystem for any other format) and
+`Entry.RepositoryEcosystem`; `Entry.EcosystemOf(class, upstreamURL)` is the one rule the repository model gives a repository its ecosystem
+by. The sync imports every ecosystem of `Ecosystems` with the format's adapter; the evaluation's `Ecosystem.Repositories` matches each
+repository in the one of its upstream, from the snapshot on the hot path and from the repository row in a job. A repository a format
+matches in none is outside the scanning (`format_not_scanned`); a change of the upstream that moves a repository to another ecosystem,
+or to none, rescans it and resolves its findings of the old one with `scanning_disabled`.
+
+**Consequences.** `internal/formats/testdata/contract.txt` records the interface, the field and the catalog's two fields and method. The
+commit hook of such a format reads the repository row before its one round trip, one round trip more (RPM's uploads and fills only). RPM
+implements it; no other format does. No migration: `vuln_finding` and `vuln_affected` are keyed by ecosystem already.
+
+**Alternatives considered.** Every RPM repository matched in every RPM ecosystem: a Rocky package judged by AlmaLinux's versions
+(Q-RPM-32 (c)). The ecosystem as a repository setting: a choice the user must make right, where the upstream already says it.
+`Ecosystem()` returning several names: every format would change, for one.
+
+**Spec:** [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md) R-VULN-003, R-VULN-009, Q-VULN-386, Q-VULN-387;
+[spec/formats/rpm.md](spec/formats/rpm.md) R-RPM-027, Q-RPM-32; [spec/architecture.md](spec/architecture.md) R-ARCH-008.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -19232,10 +19263,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-76 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+79 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 76 questions</summary>
+<summary>Q-RPM: 79 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19270,7 +19301,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-29](spec/formats/rpm.md#q-rpm-29--the-setup-keeps-the-key-in-a-file-and-the-token-in-a-mode-600-repo-gpgcheck0-for-local-and-virtual) | The setup keeps the key in a file and the token in a mode-600 `.repo`; `gpgcheck=0` for local and virtual | Decided by the development agent on 2026-12-17 | (a) `curl` the key once to `/etc/pki/rpm-gpg/`, `gpgkey=file://`; `username`/`password` in the section of a mode-600 file; `repo_gpgcheck=1`, `gpgcheck=0` for local and virtual | — |
 | [Q-RPM-30](spec/formats/rpm.md#q-rpm-30--zyppers-credentials-in-credentialsd) | zypper's credentials in `credentials.d` | Decided by the development agent on 2026-12-17 | (a) `/etc/zypp/credentials.d/<name>` and `?credentials=<name>` | — |
 | [Q-RPM-31](spec/formats/rpm.md#q-rpm-31--errors-are-one-line-of-text-with-the-basic-challenge) | Errors are one line of text with the Basic challenge | Decided by the development agent on 2026-12-17 | (a) `text/plain`, one line; `401` with `WWW-Authenticate: Basic realm="quader"` | — |
-| [Q-RPM-32](spec/formats/rpm.md#q-rpm-32--advisories-of-rocky-linux-and-almalinux-matched-per-repository) | Advisories of Rocky Linux and AlmaLinux, matched per repository | Decided by the development agent on 2026-12-17 | (a) The format names its ecosystems (`Rocky Linux`, `AlmaLinux`) and the ecosystem of each repository from its upstream's host; the key is `<major>/<name>`, as Debian's `<codename>/<source>` | — |
+| [Q-RPM-32](spec/formats/rpm.md#q-rpm-32--advisories-of-rocky-linux-and-almalinux-matched-per-repository) | Advisories of Rocky Linux and AlmaLinux, matched per repository | Decided by the development agent on 2026-12-17 | (a) The format names its ecosystems (`Rocky Linux`, `AlmaLinux`) and the ecosystem of each repository from its upstream's host; the key is `<major>/<name>`, as Debian's `<codename>/<source>` | [ADR-714](#adr-714--the-format-contract-gains-several-osv-ecosystems-of-a-format-one-per-repository) |
 | [Q-RPM-33](spec/formats/rpm.md#q-rpm-33--a-packages-own-openpgp-signature-is-detected-verified-and-gated) | A package's own OpenPGP signature is detected, verified and gated | Decided by the development agent on 2026-12-17 | (a) The signature header's OpenPGP signatures, role `publisher`, subject the header, the package a `GateArtifact` | — |
 | [Q-RPM-34](spec/formats/rpm.md#q-rpm-34--a-remote-passes-every-file-of-its-tree) | A remote passes every file of its tree | Decided by the development agent on 2026-12-17 | (a) Every path, packages and hashed files immutable, the rest of the period | — |
 | [Q-RPM-35](spec/formats/rpm.md#q-rpm-35--one-e2e-set-of-four-cases) | One e2e set of four cases | Decided by the development agent on 2026-12-17 | (a) Through a virtual over a local and a remote: AlmaLinux 10 installs, AlmaLinux 10 without credentials gets the `401`, Fedora installs, Leap 16 installs | — |
@@ -19315,6 +19346,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-76](spec/formats/rpm.md#q-rpm-76--the-repositorys-roots-stand-in-its-index-panel-its-packages-are-one-list) | The repository's roots stand in its index panel; its packages are one list | Decided by the development agent on 2026-12-17 while building RPM-11 | (a) The package list stays one list by name; the roots stand in the index panel with their state, and a version's files name their roots | — |
 | [Q-RPM-78](spec/formats/rpm.md#q-rpm-78--zyppers-snippet-makes-the-folder-of-the-key-file) | zypper's snippet makes the folder of the key file | Decided by the development agent on 2026-12-18 while building RPM-12 | (a) `sudo install -d -m 0755 /etc/pki/rpm-gpg` before the fetch | — |
 | [Q-RPM-79](spec/formats/rpm.md#q-rpm-79--zypper-checks-a-remotes-metadata-without-upstream-keys-only-where-the-distribution-signs-them) | zypper checks a remote's metadata without upstream keys only where the distribution signs them | Decided by the development agent on 2026-12-18 while building RPM-12 | (a) `repo_gpgcheck=1` for the preset `opensuse`, `0` for every other remote without keys; `pkg_gpgcheck=1` always | — |
+| [Q-RPM-82](spec/formats/rpm.md#q-rpm-82--a-versions-line-is-its-epoch-its-numbers-are-those-of-its-version) | A version's line is its epoch; its numbers are those of its version | Decided by the development agent on 2026-12-18 while building RPM-9 | (a) The line is the epoch (`""` for none or 0), the numbers are the leading numbers of the version's first three dot parts | — |
+| [Q-RPM-83](spec/formats/rpm.md#q-rpm-83--a-miss-reads-the-versions--from-the-remotes-parsed-rows) | A miss reads the version's `<EVR>` from the remote's parsed rows | Decided by the development agent on 2026-12-18 while building RPM-9 | (a), as Debian's miss reads its rows (Q-DEB-149). | — |
+| [Q-RPM-84](spec/formats/rpm.md#q-rpm-84--both-ecosystems-are-imported-rocky-linuxs-records-are-attributed-under-cc-by-40) | Both ecosystems are imported; Rocky Linux's records are attributed under CC-BY 4.0 | Decided by the development agent on 2026-12-18 while building RPM-9 | (a) Import both; attribute Rocky Linux's records under CC-BY 4.0 with the link to its errata, AlmaLinux's under MIT | — |
 
 </details>
 
@@ -21283,10 +21317,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VULN
 
-249 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
+251 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
 
 <details>
-<summary>Q-VULN: 249 questions</summary>
+<summary>Q-VULN: 251 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21539,6 +21573,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VULN-382](spec/vulnerability-scanning.md#q-vuln-382--v-4-measures-the-first-publish-of-a-name-the-npm-dump-holds-with-its-claimed-name-match) | V-4 measures the first publish of a name the npm dump holds, with its claimed-name match | Decided by the development agent on 2026-12-16 | (a). | — |
 | [Q-VULN-383](spec/vulnerability-scanning.md#q-vuln-383--the-performance-runs-filler-fills-the-npm-dump-alone) | The performance run's filler fills the npm dump alone | Decided by the development agent on 2026-12-16 | (a). | — |
 | [Q-VULN-384](spec/vulnerability-scanning.md#q-vuln-384--the-commit-hook-writes-the-claimed-name-matches-with-its-reads-and-takes-them-back-where-the-claims-rule-decides-otherwise) | The commit hook writes the claimed-name matches with its reads, and takes them back where the claims rule decides otherwise | Decided by the development agent on 2026-12-16 | (a). | — |
+| [Q-VULN-386](spec/vulnerability-scanning.md#q-vuln-386--a-format-names-several-ecosystems-and-each-repository-is-matched-in-the-one-of-its-upstream) | A format names several ecosystems, and each repository is matched in the one of its upstream | Decided by the development agent on 2026-12-18 | (a), [ADR-714](#adr-714--the-format-contract-gains-several-osv-ecosystems-of-a-format-one-per-repository). | [ADR-714](#adr-714--the-format-contract-gains-several-osv-ecosystems-of-a-format-one-per-repository) |
+| [Q-VULN-387](spec/vulnerability-scanning.md#q-vuln-387--a-repository-its-upstream-moves-out-of-an-ecosystem-resolves-its-findings-there) | A repository its upstream moves out of an ecosystem resolves its findings there | Decided by the development agent on 2026-12-18 | (a). | [ADR-714](#adr-714--the-format-contract-gains-several-osv-ecosystems-of-a-format-one-per-repository) |
 
 </details>
 <!-- coverage-gen:end decisions -->

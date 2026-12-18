@@ -1,0 +1,67 @@
+{
+  "id": "RLSA-2026:100662",
+  "summary": "Important: kernel security, bug fix, and enhancement update",
+  "modified": "2026-11-21T06:30:04.029707806Z",
+  "published": "2026-11-21T06:05:18.552458Z",
+  "upstream": [
+    "CVE-2026-45861",
+    "CVE-2026-45970",
+    "CVE-2026-53049",
+    "CVE-2026-64549",
+    "CVE-2026-68148",
+    "CVE-2026-74480",
+    "CVE-2026-74493",
+    "CVE-2026-74631",
+    "CVE-2026-74637",
+    "CVE-2026-89638",
+    "CVE-2026-90347",
+    "CVE-2026-97528",
+    "CVE-2026-98232"
+  ],
+  "database_specific": {
+    "source_advisory": "RHSA-2026:100662",
+    "license": "CC-BY-4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  "schema_version": "1.9.2",
+  "severity": [
+    {
+      "type": "CVSS_V3",
+      "score": "CVSS:3.1/AV:L/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"
+    }
+  ],
+  "references": [
+    {
+      "type": "ADVISORY",
+      "url": "https://errata.rockylinux.org/RLSA-2026:100662"
+    }
+  ],
+  "affected": [
+    {
+      "package": {
+        "name": "kernel-core",
+        "ecosystem": "Rocky Linux:9",
+        "purl": "pkg:rpm/rocky-linux/kernel-core?distro=rocky-linux-9&epoch=0"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "0:5.14.0-741.24.1.el9_9"
+            }
+          ],
+          "database_specific": {
+            "yum_repository": "BaseOS"
+          }
+        }
+      ],
+      "database_specific": {
+        "source": "https://storage.googleapis.com/resf-osv-data/RLSA-2026:100662.json"
+      }
+    }
+  ]
+}

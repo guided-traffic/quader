@@ -1,0 +1,44 @@
+package app
+
+import (
+	"testing"
+
+	"github.com/guided-traffic/quader/internal/formats/catalog"
+	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/vuln/evaluate"
+)
+
+// TestR_VULN_009_RPMIsScannedInTheEcosystemOfEachRemotesUpstream (ADR-714, formats/rpm.md R-RPM-027): the registry's RPM names Rocky Linux
+// and AlmaLinux, the evaluation matches each with RPM's keys in the remotes of its host, the sync imports both with RPM's adapter, and the
+// catalog gives a local RPM repository none.
+func TestR_VULN_009_RPMIsScannedInTheEcosystemOfEachRemotesUpstream(t *testing.T) {
+	by := map[string]evaluate.Ecosystem{}
+	for _, e := range vulnEcosystems() {
+		by[e.Name] = e
+	}
+	for name, host := range map[string]string{"Rocky Linux": "https://dl.rockylinux.org/pub/rocky/", "AlmaLinux": "https://repo.almalinux.org/almalinux/"} {
+		e, ok := by[name]
+		if !ok || len(e.Formats) != 1 || e.Formats[0] != "rpm" || e.Keys != evaluate.RPMKeys || e.Repositories == nil {
+			t.Fatalf("%s: %+v", name, e)
+		}
+		if !e.Repositories(repository.Remote, host) || e.Repositories(repository.Local, "") {
+			t.Errorf("%s matches the wrong repositories", name)
+		}
+		if vulnAdapters()[name] == nil {
+			t.Errorf("the sync has no adapter of %s", name)
+		}
+	}
+	if e := by["Debian"]; e.Keys != evaluate.DebianKeys || e.Repositories != nil {
+		t.Errorf("Debian: %+v", e)
+	}
+	info, _ := catalog.Default().Lookup("rpm")
+	if got := info.EcosystemOf(catalog.Local, ""); got != "" {
+		t.Errorf("a local RPM repository is matched in %q", got)
+	}
+	if got := info.EcosystemOf(catalog.Remote, "https://repo.almalinux.org/almalinux/"); got != "AlmaLinux" {
+		t.Errorf("an AlmaLinux remote is matched in %q", got)
+	}
+	if npm, _ := catalog.Default().Lookup("npm"); npm.EcosystemOf(catalog.Remote, "https://mirror.internal/") != "npm" || npm.EcosystemOf(catalog.Virtual, "") != "" {
+		t.Error("a format of one ecosystem matches every repository that stores packages in it")
+	}
+}

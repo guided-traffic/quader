@@ -293,6 +293,20 @@ UPDATE vuln_finding f
  WHERE f.id = old.id
 RETURNING f.id::text AS id, old.status::text AS old_status;
 
+-- name: VulnResolveRepoFindingsOutside :many
+-- A repository whose upstream moved it into another ecosystem (formats.RepositoryEcosystems, ADR-714): every finding of another ecosystem
+-- that is not resolved resolves with scanning_disabled, since nothing evaluates it there any more.
+WITH old AS (
+    SELECT id, status FROM vuln_finding
+     WHERE repo_id = sqlc.arg(repo_id)::bigint AND ecosystem <> sqlc.arg(ecosystem)::text AND status <> 'resolved' FOR UPDATE
+)
+UPDATE vuln_finding f
+   SET status = 'resolved', status_before_resolution = old.status, resolved_reason = 'scanning_disabled', resolved_at = now(),
+       status_changed_at = now(), status_changed_by = NULL, revision = f.revision + 1
+  FROM old
+ WHERE f.id = old.id
+RETURNING f.id::text AS id, old.status::text AS old_status;
+
 -- name: VulnInsertFindingEvent :exec
 INSERT INTO vuln_finding_event (finding_id, change, from_status, to_status, reason, details)
 VALUES (sqlc.arg(finding_id)::text::uuid, sqlc.arg(change)::text, NULLIF(sqlc.arg(from_status)::text, ''), NULLIF(sqlc.arg(to_status)::text, ''),

@@ -69,6 +69,7 @@ formats.Capabilities: field PackagePrefixer PackagePrefixer
 formats.Capabilities: field RawDeployer RawDeployer
 formats.Capabilities: field Remote RemoteCaps
 formats.Capabilities: field RemovalLocker RemovalLocker
+formats.Capabilities: field RepositoryEcosystems RepositoryEcosystems
 formats.Capabilities: field ScreenPublisher ScreenPublisher
 formats.Capabilities: field ServeFacts ServeFactsKeyer
 formats.Capabilities: field SetupFacter SetupFacter
@@ -661,6 +662,8 @@ formats.RepoRef: field Class Class
 formats.RepoRef: field Format ID
 formats.RepoRef: field ID int64
 formats.RepoRef: field Name qname.Repo
+formats.RepositoryEcosystems: method Ecosystems() []string
+formats.RepositoryEcosystems: method RepositoryEcosystem(Class, string) string
 formats.Request: embedded *http.Request
 formats.Request: field CacheView bool
 formats.Request: field Endpoint EndpointFacts
@@ -1216,6 +1219,7 @@ catalog.Entry: field ClientDigest bool
 catalog.Entry: field DocumentPath func(string) (string, bool)
 catalog.Entry: field DocumentRewrite []Rewrite
 catalog.Entry: field Ecosystem string
+catalog.Entry: field Ecosystems []string
 catalog.Entry: field Exposure Exposure
 catalog.Entry: field FileProperties []string
 catalog.Entry: field Hint func(ProbeAnswer) (ProbeHint, bool)
@@ -1224,6 +1228,7 @@ catalog.Entry: field InPackage func(string) (string, bool)
 catalog.Entry: field Mirror bool
 catalog.Entry: field Names Names
 catalog.Entry: field PropertyPrefix string
+catalog.Entry: field RepositoryEcosystem func(Class, string) string
 catalog.Entry: field SpellingRewrite func(string) []Rewrite
 catalog.Entry: field Spellings func(string, string) (string, string)
 catalog.Entry: field Verify func(ProbeAnswer, json.RawMessage) ProbeVerdict
@@ -1231,6 +1236,7 @@ catalog.Entry: field VerifyBodyBytes int64
 catalog.Entry: field VerifySignatureSuffix string
 catalog.Entry: field VersionCanon VersionCanon
 catalog.Entry: field VersionOrder VersionOrder
+catalog.Entry: method EcosystemOf(Class, string) string
 catalog.Entry: method HasSettings() bool
 catalog.Entry: method ValidateSettings(Class, json.RawMessage) []SettingViolation
 catalog.ErrorShape: type string

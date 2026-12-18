@@ -11,7 +11,7 @@ import (
 type layer int
 
 const (
-	layerLeaf layer = iota // config, errs, buildinfo, qname, observability, cache, meta, rowfilter, backup/tables, backup/target, tlsfiles, formats/catalog, wellknown, formats/untrusted, formats/versionkey, formats/indexbuild, servefacts, formats/nuget/{id,version,nupkg,nuspec}, formats/deb/{control,debfile,version,index,archivekeys,advisorykey}, formats/oci/manifest, formats/chartarchive, formats/terraform/{version,moduledoc,hclread,providerdocs}, formats/pypi/{pep440,names,dist}, formats/helm/version, formats/go/{modpath,version,gomodfile,modzip}, formats/rpm/{rpmfile,rpmver,repodata,rpmtest,build,keys}, formats/apk/{version,apkfile,adb,apkindex,dirindex,alpinekeys}, formats/maven2/{version,layout}, formats/maven/{pom,metadata,jar}, formats/<id>/rows, auth/scope, ci/{reason,claims,subject}, auth/jws, vuln/{advisory,match,osv,metrics,runtimeeol}, mirror/discover, docs/manual: usable from every layer
+	layerLeaf layer = iota // config, errs, buildinfo, qname, observability, cache, meta, rowfilter, backup/tables, backup/target, tlsfiles, formats/catalog, wellknown, formats/untrusted, formats/versionkey, formats/indexbuild, servefacts, formats/nuget/{id,version,nupkg,nuspec}, formats/deb/{control,debfile,version,index,archivekeys,advisorykey}, formats/oci/manifest, formats/chartarchive, formats/terraform/{version,moduledoc,hclread,providerdocs}, formats/pypi/{pep440,names,dist}, formats/helm/version, formats/go/{modpath,version,gomodfile,modzip}, formats/rpm/{rpmfile,rpmver,repodata,rpmtest,build,keys,advisorykey}, formats/apk/{version,apkfile,adb,apkindex,dirindex,alpinekeys}, formats/maven2/{version,layout}, formats/maven/{pom,metadata,jar}, formats/<id>/rows, auth/scope, ci/{reason,claims,subject}, auth/jws, vuln/{advisory,match,osv,metrics,runtimeeol}, mirror/discover, docs/manual: usable from every layer
 
 	layerInfra  // meta/postgres, blob, cluster, outbound, secrets
 	layerDomain // repository, proxy, virtual, formatdata, authz, project, auth, jobs, audit, backup, manual, mirror, remotecuration/{rules/store,catalogue,queue,requests,retention}
@@ -246,6 +246,10 @@ func layerTable() []layerRule {
 		// The release keys of the presets' distributions, embedded and nothing else (formats/rpm.md R-RPM-017, Q-RPM-61): a leaf so that
 		// the format and the signatures read them one way.
 		{"internal/formats/rpm/keys", layerLeaf},
+		// The keys an RPM package is matched by against Rocky Linux's and AlmaLinux's advisories (formats/rpm.md R-RPM-027): the major
+		// release a release names and the host rule of a remote, standard library only, a leaf so that the format's adapter (edge) and the
+		// scanning's evaluation (domain) spell one key (R-VULN-009).
+		{"internal/formats/rpm/advisorykey", layerLeaf},
 		// The apk rule libraries import only errs, internal/formats/untrusted, internal/formats/versionkey, the standard library and each
 		// other: apk's version order and dependency grammar (version), the reader of a v2 package and its signatures (apkfile), the ADB
 		// files of a v3 package and index (adb), the v2 index (apkindex) and the renderer of a directory's two indexes (dirindex). Leaves

@@ -2,6 +2,7 @@ package evaluate
 
 import (
 	"context"
+	"strconv"
 
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/jobs"
@@ -142,7 +143,9 @@ func NewRepositoryHook(q JobEnqueuer) *RepositoryHook { return &RepositoryHook{j
 
 // OnUpdated implements [repository.Hooks].
 func (h *RepositoryHook) OnUpdated(ctx context.Context, tx meta.Tx, _ repository.Caller, before, after repository.Repository) error {
-	if h.jobs == nil || after.VulnerabilityEcosystem() == "" {
+	// A repository that left the scanning by its upstream (an RPM remote moved to a host no ecosystem matches, ADR-714) is rescanned too,
+	// so that its findings resolve.
+	if h.jobs == nil || after.VulnerabilityEcosystem() == "" && before.VulnerabilityEcosystem() == "" {
 		return nil
 	}
 	b, a := before.VulnerabilitySettings(), after.VulnerabilitySettings()
@@ -171,7 +174,12 @@ func upstreamOf(r repository.Repository) string {
 	return ""
 }
 
+// repoID is the row ID of a repository the scanning may read, also of one that has left every ecosystem (an RPM remote whose upstream
+// moved to another host, ADR-714), so that its findings resolve; false for a virtual.
 func repoID(r repository.Repository) (int64, bool) {
-	rv, ok := viewOf(r)
-	return rv.ID, ok
+	if r.Class == repository.Virtual {
+		return 0, false
+	}
+	id, err := strconv.ParseInt(r.ID, 10, 64)
+	return id, err == nil
 }

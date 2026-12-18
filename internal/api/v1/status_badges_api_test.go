@@ -353,8 +353,8 @@ func TestR_API_087_EveryFormatIsAddressed(t *testing.T) {
 	}
 	// Matched against advisory data; an OCI image is graded by the image scanning (R-VULN-033), which is no format's adapter.
 	slices.Sort(graded)
-	if !slices.Equal(graded, []string{"cargo", "deb", "go", "maven", "npm", "nuget", "pypi"}) {
-		t.Errorf("the formats matched against advisories are %v; the table of R-API-087 says Cargo, Debian, Go, Maven, npm, NuGet and PyPI (and OCI images by their scan)", graded)
+	if !slices.Equal(graded, []string{"cargo", "deb", "go", "maven", "npm", "nuget", "pypi", "rpm"}) {
+		t.Errorf("the formats matched against advisories are %v; the table of R-API-087 says Cargo, Debian, Go, Maven, npm, NuGet, PyPI and RPM (and OCI images by their scan)", graded)
 	}
 }
 

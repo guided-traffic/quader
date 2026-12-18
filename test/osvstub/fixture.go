@@ -43,6 +43,10 @@ const (
 	// (formats/cargo.md R-CARGO-024).
 	CrateVuln = "Quader-Test-Cratevuln" // 1.0.0 affected, 1.0.1 fixed
 
+	// The RPM test package: an entry of Rocky Linux 9 and one of AlmaLinux 9, the releases their records name (formats/rpm.md
+	// R-RPM-027).
+	RPMVuln = "quader-test-rpm" // 1.0-1.el9 affected, 1.0-2.el9 fixed
+
 	// Record identifiers.
 	IDVuln        = "GHSA-aaaa-aaaa-0001"
 	IDMal         = "MAL-2026-1234"
@@ -69,6 +73,8 @@ const (
 	IDGo          = "GHSA-aaaa-aaaa-0301"
 	IDMaven       = "GHSA-aaaa-aaaa-0401"
 	IDCrate       = "GHSA-aaaa-aaaa-0501"
+	IDRocky       = "RLSA-2026:9001"
+	IDAlma        = "ALSA-2026:9001"
 
 	// Toggles: groups of records that are off at start.
 	ToggleLate        = "late"         // IDLate (npm), IDNuGetLate (NuGet): an advisory that appears after a first sync
@@ -139,6 +145,9 @@ func mavenPkg(name string) Package { return Package{Ecosystem: "Maven", Name: na
 
 func cratePkg(name string) Package { return Package{Ecosystem: "crates.io", Name: name} }
 
+// rpmPkg is a binary package in release 9 of a distribution, as Rocky Linux's and AlmaLinux's records name it.
+func rpmPkg(eco, name string) Package { return Package{Ecosystem: eco + ":9", Name: name} }
+
 // debianPkg is a source package in Debian 12, as Debian's records name it.
 func debianPkg(name string) Package { return Package{Ecosystem: "Debian:12", Name: name} }
 
@@ -161,7 +170,7 @@ func malicious(id, name string, pkg Package, versions ...string) Advisory {
 	}
 }
 
-// DefaultFixture is the dataset for the test packages of test/npmstub and test/nugetstub, one Debian source package, one PyPI project, one Go module, one Maven artifact and one crate. Every call builds the
+// DefaultFixture is the dataset for the test packages of test/npmstub and test/nugetstub, one Debian source package, one PyPI project, one Go module, one Maven artifact, one crate and one RPM package of Rocky Linux and AlmaLinux. Every call builds the
 // same set. The ids are synthetic (GHSA-aaaa-…, MAL-2026-…): none is a real advisory.
 func DefaultFixture() *Fixture {
 	vuln := ghsa(IDVuln, "quader-test-vuln before 1.0.1", []Severity{{Type: "CVSS_V3", Score: cvssHigh}},
@@ -207,6 +216,12 @@ func DefaultFixture() *Fixture {
 		Affected{Package: mavenPkg(MavenVuln), Ranges: ecosystemRange(Introduced("0"), Fixed("1.0.1"))})
 	crate := ghsa(IDCrate, "quader-test-cratevuln before 1.0.1", []Severity{{Type: "CVSS_V3", Score: cvssHigh}},
 		Affected{Package: cratePkg(CrateVuln), Ranges: semver(Introduced("0"), Fixed("1.0.1"))})
+	rocky := ghsa(IDRocky, "quader-test-rpm before 1.0-2.el9", []Severity{{Type: "CVSS_V3", Score: cvssHigh}},
+		Affected{Package: rpmPkg("Rocky Linux", RPMVuln), Ranges: ecosystemRange(Introduced("0"), Fixed("1.0-2.el9"))})
+	rocky.DatabaseSpecific = nil
+	alma := ghsa(IDAlma, "quader-test-rpm before 1.0-2.el9", []Severity{{Type: "CVSS_V3", Score: cvssHigh}},
+		Affected{Package: rpmPkg("AlmaLinux", RPMVuln), Ranges: ecosystemRange(Introduced("0"), Fixed("1.0-2.el9"))})
+	alma.DatabaseSpecific = nil
 
 	late := ghsa(IDLate, "quader-test-late 2.0.0", []Severity{{Type: "CVSS_V3", Score: cvssHigh}},
 		Affected{Package: npmPkg(NPMLate), Ranges: semver(Introduced("2.0.0"), Fixed("2.0.1"))})
@@ -233,11 +248,13 @@ func DefaultFixture() *Fixture {
 			"NuGet": {
 				rec(nugetHigh), rec(malicious(IDNuGetMal, NuGetMal, nugetPkg(NuGetMal), "1.0.0")), rec(nugetMedium),
 			},
-			"Debian":    {rec(debian)},
-			"PyPI":      {rec(pypi)},
-			"Go":        {rec(golang)},
-			"Maven":     {rec(maven)},
-			"crates.io": {rec(crate)},
+			"Debian":      {rec(debian)},
+			"PyPI":        {rec(pypi)},
+			"Go":          {rec(golang)},
+			"Maven":       {rec(maven)},
+			"crates.io":   {rec(crate)},
+			"Rocky Linux": {rec(rocky)},
+			"AlmaLinux":   {rec(alma)},
 		},
 		Toggles: map[string]map[string][]Record{
 			ToggleLate:        {"npm": {rec(late)}, "NuGet": {rec(nugetLate)}},

@@ -1704,6 +1704,51 @@ func (q *Queries) VulnResolveRepoFindings(ctx context.Context, repoID int64) ([]
 	return items, nil
 }
 
+const vulnResolveRepoFindingsOutside = `-- name: VulnResolveRepoFindingsOutside :many
+WITH old AS (
+    SELECT id, status FROM vuln_finding
+     WHERE repo_id = $1::bigint AND ecosystem <> $2::text AND status <> 'resolved' FOR UPDATE
+)
+UPDATE vuln_finding f
+   SET status = 'resolved', status_before_resolution = old.status, resolved_reason = 'scanning_disabled', resolved_at = now(),
+       status_changed_at = now(), status_changed_by = NULL, revision = f.revision + 1
+  FROM old
+ WHERE f.id = old.id
+RETURNING f.id::text AS id, old.status::text AS old_status
+`
+
+type VulnResolveRepoFindingsOutsideParams struct {
+	RepoID    int64
+	Ecosystem string
+}
+
+type VulnResolveRepoFindingsOutsideRow struct {
+	ID        string
+	OldStatus string
+}
+
+// A repository whose upstream moved it into another ecosystem (formats.RepositoryEcosystems, ADR-714): every finding of another ecosystem
+// that is not resolved resolves with scanning_disabled, since nothing evaluates it there any more.
+func (q *Queries) VulnResolveRepoFindingsOutside(ctx context.Context, arg VulnResolveRepoFindingsOutsideParams) ([]VulnResolveRepoFindingsOutsideRow, error) {
+	rows, err := q.db.Query(ctx, vulnResolveRepoFindingsOutside, arg.RepoID, arg.Ecosystem)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []VulnResolveRepoFindingsOutsideRow{}
+	for rows.Next() {
+		var i VulnResolveRepoFindingsOutsideRow
+		if err := rows.Scan(&i.ID, &i.OldStatus); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const vulnSetFindingStatus = `-- name: VulnSetFindingStatus :execrows
 UPDATE vuln_finding
    SET status = $1::text, status_before_resolution = NULL, resolved_reason = NULL, resolved_at = NULL,

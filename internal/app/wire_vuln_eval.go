@@ -8,9 +8,11 @@ import (
 
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/formats"
-	"github.com/guided-traffic/quader/internal/formats/deb/advisorykey"
+	debkey "github.com/guided-traffic/quader/internal/formats/deb/advisorykey"
+	rpmkey "github.com/guided-traffic/quader/internal/formats/rpm/advisorykey"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/vuln"
 	"github.com/guided-traffic/quader/internal/vuln/evaluate"
 )
@@ -18,25 +20,47 @@ import (
 // The wiring of the evaluation of the vulnerability scanning (docs/developer/vulnerabilities.md): the service
 // behind the Evaluator port, and the kinds vuln-evaluate, vuln-rescan, vuln-findings-retention and vuln-dismissal-expiry.
 
+// vulnKeys is what maps a stored version to the advisories of an ecosystem whose advisories name another package than the stored one:
+// Debian's a source package in a release (formats/debian.md Q-DEB-149), Rocky Linux's and AlmaLinux's a package in a major release
+// (formats/rpm.md R-RPM-027); nil for every other ecosystem.
+func vulnKeys(ecosystem string) evaluate.Keys {
+	switch ecosystem {
+	case debkey.Ecosystem:
+		return evaluate.DebianKeys
+	case rpmkey.RockyLinux, rpmkey.AlmaLinux:
+		return evaluate.RPMKeys
+	}
+	return nil
+}
+
 // vulnEcosystems lists the ecosystems of the registered formats that have the vulnerability adapter, each with the IDs of the
-// formats that store its packages. The adapter is the format's own, taken by structural typing (match.Adapter).
+// formats that store its packages. The adapter is the format's own, taken by structural typing (match.Adapter). A format with several
+// ecosystems (formats.RepositoryEcosystems, ADR-714) names each, and each matches the repositories its RepositoryEcosystem gives it.
 func vulnEcosystems() []evaluate.Ecosystem {
 	byName := map[string]*evaluate.Ecosystem{}
 	for _, f := range formats.List() {
-		adapter := formats.CapabilitiesOf(f).Vulnerability
+		caps := formats.CapabilitiesOf(f)
+		adapter := caps.Vulnerability
 		if adapter == nil {
 			continue
 		}
-		e := byName[adapter.Ecosystem()]
-		if e == nil {
-			e = &evaluate.Ecosystem{Name: adapter.Ecosystem(), Adapter: adapter}
-			if e.Name == advisorykey.Ecosystem {
-				// Debian's advisories name a source package in a release, not the stored binary package (formats/debian.md Q-DEB-149).
-				e.Keys = evaluate.DebianKeys
-			}
-			byName[e.Name] = e
+		names := []string{adapter.Ecosystem()}
+		if r := caps.RepositoryEcosystems; r != nil {
+			names = r.Ecosystems()
 		}
-		e.Formats = append(e.Formats, string(f.Descriptor().ID))
+		for _, name := range names {
+			e := byName[name]
+			if e == nil {
+				e = &evaluate.Ecosystem{Name: name, Adapter: adapter, Keys: vulnKeys(name)}
+				if r := caps.RepositoryEcosystems; r != nil {
+					e.Repositories = func(class repository.Class, upstreamURL string) bool {
+						return r.RepositoryEcosystem(class, upstreamURL) == name
+					}
+				}
+				byName[name] = e
+			}
+			e.Formats = append(e.Formats, string(f.Descriptor().ID))
+		}
 	}
 	out := make([]evaluate.Ecosystem, 0, len(byName))
 	for _, e := range byName {

@@ -356,6 +356,16 @@ type rowConfig struct {
 	} `json:"remote"`
 }
 
+// rowUpstreamURL is the upstream URL of a remote repository's row, "" for another class and for a document that does not read: what
+// decides the ecosystem of a format with several (ecosystemFor).
+func rowUpstreamURL(row store.RepoInputs) string {
+	var cfg rowConfig
+	if repository.Class(row.Class) != repository.Remote || json.Unmarshal([]byte(row.Config), &cfg) != nil || cfg.Remote == nil {
+		return ""
+	}
+	return cfg.Remote.URL
+}
+
 // viewOfRow builds the view of a repository from its row, with the defaults of the members the document does not set.
 func viewOfRow(row store.RepoInputs, eco Ecosystem) (repoView, error) {
 	var cfg rowConfig
@@ -383,11 +393,13 @@ func (s *Service) readInputs(ctx context.Context, repoID int64) (rescanInputs, e
 		if err != nil {
 			return err
 		}
-		eco, known := s.byFmt[row.Format]
-		if !ok || row.Lifecycle != string(repository.Active) || !known || repository.Class(row.Class) == repository.Virtual {
+		if !ok || row.Lifecycle != string(repository.Active) || len(s.byFmt[row.Format]) == 0 || repository.Class(row.Class) == repository.Virtual {
 			in = rescanInputs{deleted: true}
 			return nil
 		}
+		// A repository its format's ecosystems match in none (an RPM remote of another distribution) has the view of ecosystem "",
+		// which resolves its findings (ADR-714).
+		eco, _ := s.ecosystemFor(row.Format, repository.Class(row.Class), rowUpstreamURL(row))
 		v, err := viewOfRow(row, eco)
 		if err != nil {
 			return err
@@ -488,29 +500,46 @@ func fingerprint(v repoView) string {
 	return string(b)
 }
 
+// resolveRepo resolves the repository's open findings with scanning_disabled: every one for keep "", else those of another ecosystem than
+// keep.
+func (s *Service) resolveRepo(ctx context.Context, repoID int64, keep string) error {
+	return s.o.Runner.InTx(ctx, func(tx meta.Tx) error {
+		ev, err := store.EvalOf(tx)
+		if err != nil {
+			return err
+		}
+		var done []store.Resolved
+		if keep == "" {
+			done, err = ev.ResolveRepo(ctx, repoID)
+		} else {
+			done, err = ev.ResolveRepoOutside(ctx, repoID, keep)
+		}
+		if err != nil {
+			return err
+		}
+		if len(done) > 0 {
+			s.changed(tx, repoID)
+		}
+		return s.resolvedEvents(ctx, ev, done, vuln.ResolvedScanningDisabled)
+	})
+}
+
 // rescanOnce is one pass over a repository with the inputs it was given.
 // from is the checkpoint to resume at, the zero value to start from the first name.
 func (s *Service) rescanOnce(ctx context.Context, run JobRun, rv repoView, from evalCheckpoint) (int, error) {
-	eco, ok := s.byFmt[rv.Format]
-	if !ok {
+	eco, ok := s.eco[rv.Ecosystem]
+	if !ok && rv.Ecosystem != "" {
 		return 0, nil
 	}
-	if !rv.Settings.Enabled {
-		err := s.o.Runner.InTx(ctx, func(tx meta.Tx) error {
-			ev, err := store.EvalOf(tx)
-			if err != nil {
-				return err
-			}
-			done, err := ev.ResolveRepo(ctx, rv.ID)
-			if err != nil {
-				return err
-			}
-			if len(done) > 0 {
-				s.changed(tx, rv.ID)
-			}
-			return s.resolvedEvents(ctx, ev, done, vuln.ResolvedScanningDisabled)
-		})
-		return 0, err
+	if !rv.Settings.Enabled || rv.Ecosystem == "" {
+		// Scanning off, or a repository its format's ecosystems match in none (ADR-714): every finding resolves.
+		return 0, s.resolveRepo(ctx, rv.ID, "")
+	}
+	if s.perRepository(rv.Format) {
+		// The upstream may have moved the repository from another ecosystem of its format: what was found there resolves.
+		if err := s.resolveRepo(ctx, rv.ID, eco.Name); err != nil {
+			return 0, err
+		}
 	}
 	var total int64
 	var complete bool

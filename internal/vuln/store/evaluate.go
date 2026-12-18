@@ -428,6 +428,20 @@ func (e *Eval) ResolveRepo(ctx context.Context, repoID int64) ([]Resolved, error
 	return out, nil
 }
 
+// ResolveRepoOutside resolves with scanning_disabled every open finding of the repository in another ecosystem than the one given: the
+// repository's upstream moved it into another ecosystem of its format (ADR-714).
+func (e *Eval) ResolveRepoOutside(ctx context.Context, repoID int64, ecosystem string) ([]Resolved, error) {
+	rows, err := e.qs.VulnResolveRepoFindingsOutside(ctx, q.VulnResolveRepoFindingsOutsideParams{RepoID: repoID, Ecosystem: ecosystem})
+	if err != nil {
+		return nil, fmt.Errorf("resolve a repository's findings of another ecosystem: %w", err)
+	}
+	out := make([]Resolved, len(rows))
+	for i, r := range rows {
+		out[i] = Resolved{ID: r.ID, Old: vuln.Status(r.OldStatus)}
+	}
+	return out, nil
+}
+
 // AddEvent appends a row to the history of a finding; details is any JSON-encodable value or nil.
 func (e *Eval) AddEvent(ctx context.Context, findingID string, change vuln.Change, from, to vuln.Status, reason string, details any) error {
 	var d string

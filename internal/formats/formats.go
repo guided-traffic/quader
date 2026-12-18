@@ -464,6 +464,9 @@ type Capabilities struct {
 	// Vulnerability is the adapter that lets the core match the format's stored versions against advisories
 	// (R-VULN-009, ADR-150); nil for a format without one, whose repositories are not_covered.
 	Vulnerability VulnerabilityAdapter
+	// RepositoryEcosystems names the several ecosystems of a format whose repositories are matched each in the ecosystem of its upstream
+	// (R-VULN-009, ADR-714); nil for a format that matches every repository in its adapter's one ecosystem.
+	RepositoryEcosystems RepositoryEcosystems
 	// ImageScanned is the optional interface of a format whose content the image scanning reads (R-VULN-033).
 	ImageScanned ImageScanned
 	// ServeFacts names the rows the format's serve check decides on for a path, so that the item lookup of a download reads
@@ -568,6 +571,7 @@ func CapabilitiesOf(f Format) Capabilities {
 	if v, ok := f.(VulnerabilityAdapter); ok {
 		c.Vulnerability = v
 	}
+	c.RepositoryEcosystems, _ = f.(RepositoryEcosystems)
 	if i, ok := f.(ImageScanned); ok {
 		c.ImageScanned = i
 	}
@@ -740,7 +744,10 @@ func CatalogEntry(f Format) catalog.Entry {
 	}
 	caps := CapabilitiesOf(f)
 	if v := caps.Vulnerability; v != nil {
-		e.Ecosystem = v.Ecosystem()
+		e.Ecosystem, e.Ecosystems = v.Ecosystem(), []string{v.Ecosystem()}
+		if r := caps.RepositoryEcosystems; r != nil {
+			e.Ecosystems, e.RepositoryEcosystem = slices.Clone(r.Ecosystems()), r.RepositoryEcosystem
+		}
 	}
 	if i := caps.ImageScanned; i != nil {
 		e.ImageEcosystem = i.ImageEcosystem()
@@ -775,6 +782,28 @@ func CatalogEntry(f Format) catalog.Entry {
 	return e
 }
 
+// validateEcosystems holds a format's several ecosystems to what the scanning keys them by (ADR-714): they belong to a vulnerability
+// adapter, its Ecosystem is the first, and none is empty or named twice.
+func validateEcosystems(id ID, c Capabilities) error {
+	r := c.RepositoryEcosystems
+	if r == nil {
+		return nil
+	}
+	list := r.Ecosystems()
+	switch {
+	case c.Vulnerability == nil:
+		return fmt.Errorf("%q names ecosystems per repository and has no vulnerability adapter", id)
+	case len(list) == 0 || list[0] != c.Vulnerability.Ecosystem():
+		return fmt.Errorf("%q: its ecosystems %q do not start with its adapter's ecosystem %q", id, list, c.Vulnerability.Ecosystem())
+	}
+	for i, e := range list {
+		if e == "" || slices.Contains(list[:i], e) {
+			return fmt.Errorf("%q: its ecosystems %q name one twice or an empty one", id, list)
+		}
+	}
+	return nil
+}
+
 // validateProperties refuses a property prefix that does not end in a dot and a file property that is no key below it.
 func validateProperties(id ID, d Descriptor) error {
 	if d.PropertyPrefix != "" && !strings.HasSuffix(d.PropertyPrefix, ".") {
@@ -804,6 +833,9 @@ func Validate(f Format) error {
 		return err
 	}
 	if err := validateSigningKeys(id, d); err != nil {
+		return err
+	}
+	if err := validateEcosystems(id, CapabilitiesOf(f)); err != nil {
 		return err
 	}
 	if d.VerifyAnnouncedDigests != d.ChecksumAlwaysVerified {

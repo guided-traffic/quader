@@ -89,7 +89,7 @@ func toRepository(r q.Repository, project string, cat *catalog.Registry) (Reposi
 	}
 	out.rid, out.PriorityMember = r.ID, s.PriorityMember
 	out.autoClaim = effectiveAutoClaim(info, known, &s)
-	if eco := cmp.Or(info.Ecosystem, info.ImageEcosystem); out.Class != Virtual && known && eco != "" {
+	if eco := cmp.Or(info.EcosystemOf(out.Class, storedUpstreamURL(out.Class, s.Remote)), info.ImageEcosystem); out.Class != Virtual && known && eco != "" {
 		out.vulnEcosystem, out.vulnerabilities = eco, vuln.DefaultSettings()
 		if s.Vulnerabilities != nil {
 			out.vulnerabilities = *s.Vulnerabilities
@@ -197,4 +197,19 @@ func toDocument(r q.Repository, cat *catalog.Registry) (Document, error) {
 
 func notFound(name qname.Repo) *errs.Error {
 	return errs.E(errs.NotFound, errs.CodeRepositoryNotFound, "no repository is named "+strconv.Quote(name.String()))
+}
+
+// storedUpstreamURL is the upstream URL of a remote's stored section, which decides the ecosystem of a format with several
+// (formats.RepositoryEcosystems, ADR-714); "" for another class and for a section that does not read.
+func storedUpstreamURL(class Class, raw json.RawMessage) string {
+	if class != Remote || len(raw) == 0 {
+		return ""
+	}
+	var r struct {
+		URL string `json:"url"`
+	}
+	if json.Unmarshal(raw, &r) != nil {
+		return ""
+	}
+	return r.URL
 }

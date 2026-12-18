@@ -38,6 +38,16 @@ const (
 	ecosystemDebian     = "Debian"
 	sourceDebianName    = "Debian Security Tracker via osv.dev"
 	sourceDebianLicense = "CC-BY 4.0"
+	// Rocky Linux's records (RLSA-, RXSA-) are the Rocky Enterprise Software Foundation's, derived from Red Hat's advisories; each states
+	// CC-BY 4.0 in database_specific.license (the records read 2026-12-18; osv.dev's data sources name the project's BSD licence) and is
+	// linked at errata.rockylinux.org. AlmaLinux's (ALSA-, ALBA-, ALEA-) are the AlmaLinux OSV database's, MIT (formats/rpm.md R-RPM-027).
+	ecosystemRocky     = "Rocky Linux"
+	sourceRockyName    = "Rocky Linux errata via osv.dev"
+	sourceRockyLicense = "CC-BY 4.0"
+	rockyRecordBase    = "https://errata.rockylinux.org/"
+	ecosystemAlma      = "AlmaLinux"
+	sourceAlmaName     = "AlmaLinux OSV database"
+	sourceAlmaLicense  = "MIT"
 )
 
 // SourceOf names the source of a record by its identifier prefix (R-VULN-003): GHSA- is the GitHub Advisory
@@ -61,14 +71,18 @@ func ImageSource(id string) Source {
 	return Source{Name: "Trivy vulnerability database", License: "Apache-2.0", URL: "https://avd.aquasec.com/nvd/" + url.PathEscape(strings.ToLower(id))}
 }
 
-// SourceIn is the attribution of an advisory of the ecosystem: an image's by ImageSource, Debian's by the source osv.dev converts it
-// from and the license it publishes it under, any other by SourceOf.
+// SourceIn is the attribution of an advisory of the ecosystem: an image's by ImageSource, Debian's, Rocky Linux's and AlmaLinux's by
+// their source and the license it publishes them under, any other by SourceOf.
 func SourceIn(ecosystem, id string) Source {
 	switch ecosystem {
 	case EcosystemOCI:
 		return ImageSource(id)
 	case ecosystemDebian:
 		return Source{Name: sourceDebianName, License: sourceDebianLicense, URL: osvRecordBase + url.PathEscape(id)}
+	case ecosystemRocky:
+		return Source{Name: sourceRockyName, License: sourceRockyLicense, URL: rockyRecordBase + url.PathEscape(id)}
+	case ecosystemAlma:
+		return Source{Name: sourceAlmaName, License: sourceAlmaLicense, URL: osvRecordBase + url.PathEscape(id)}
 	}
 	return SourceOf(id)
 }

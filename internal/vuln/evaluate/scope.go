@@ -30,9 +30,13 @@ type Ecosystem struct {
 	// Formats are the IDs of the formats whose repositories are matched in the ecosystem.
 	Formats []string
 	Adapter match.Adapter
-	// Keys, when set, maps a stored version to the names the ecosystem's advisories use ([DebianKeys]); nil matches a version under its
-	// own name.
+	// Keys, when set, maps a stored version to the names the ecosystem's advisories use ([DebianKeys], [RPMKeys]); nil matches a version
+	// under its own name.
 	Keys Keys
+	// Repositories, when set, says whether a repository of Formats is matched in the ecosystem, by its class and a remote's upstream URL
+	// ("" for another class): a format with several ecosystems matches each repository in the one of its upstream, or in none
+	// (formats.RepositoryEcosystems, ADR-714). Nil matches every repository of Formats that stores packages.
+	Repositories func(class repository.Class, upstreamURL string) bool
 }
 
 // Scope is how a stored version relates to public advisories (R-VULN-010).

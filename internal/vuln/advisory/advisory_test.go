@@ -53,7 +53,7 @@ func TestKindValid(t *testing.T) {
 	}
 }
 
-// R-VULN-003: the source is taken from the identifier prefix, and Debian's records from their ecosystem.
+// R-VULN-003: the source is taken from the identifier prefix, and Debian's, Rocky Linux's and AlmaLinux's records from their ecosystem.
 func TestR_VULN_003_SourceOf(t *testing.T) {
 	cases := []struct {
 		id, name, license, url string
@@ -75,6 +75,13 @@ func TestR_VULN_003_SourceOf(t *testing.T) {
 			got.URL != "https://osv.dev/vulnerability/"+id {
 			t.Errorf("SourceIn(Debian, %q) = %+v", id, got)
 		}
+	}
+	// Rocky Linux's and AlmaLinux's records by their ecosystem (formats/rpm.md R-RPM-027).
+	if got := SourceIn("Rocky Linux", "RLSA-2026:100662"); got != (Source{"Rocky Linux errata via osv.dev", "CC-BY 4.0", "https://errata.rockylinux.org/RLSA-2026:100662"}) {
+		t.Errorf("SourceIn(Rocky Linux) = %+v", got)
+	}
+	if got := SourceIn("AlmaLinux", "ALSA-2026:A009"); got != (Source{"AlmaLinux OSV database", "MIT", "https://osv.dev/vulnerability/ALSA-2026:A009"}) {
+		t.Errorf("SourceIn(AlmaLinux) = %+v", got)
 	}
 	if got := SourceIn("npm", "CVE-2026-0001"); got != SourceOf("CVE-2026-0001") {
 		t.Errorf("SourceIn(npm) = %+v, want the prefix's source", got)

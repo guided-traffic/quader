@@ -102401,7 +102401,7 @@
     <unit id="repo.content.hf.version">
       <notes>
         <note category="location">src/app/views/packages/package-detail-view.ts:320</note>
-        <note category="location">src/app/views/repositories/content-shape.ts:209</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:210</note>
       </notes>
       <segment>
         <source>Commit</source>
@@ -102456,7 +102456,7 @@
     <unit id="repo.content.hf.versions">
       <notes>
         <note category="location">src/app/views/packages/package-detail-view.ts:356</note>
-        <note category="location">src/app/views/repositories/content-shape.ts:208</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:209</note>
       </notes>
       <segment>
         <source>Commits</source>
@@ -105979,7 +105979,7 @@
     <unit id="repo.content.versions">
       <notes>
         <note category="location">src/app/views/repositories/clamav-databases.ts:148</note>
-        <note category="location">src/app/views/repositories/content-shape.ts:243</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:244</note>
       </notes>
       <segment>
         <source>Versions</source>
@@ -105988,7 +105988,7 @@
     </unit>
     <unit id="repo.content.no-scanning.ansible">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:76</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:77</note>
       </notes>
       <segment>
         <source>Collections are not checked for vulnerabilities: no public advisory source lists Ansible collections by version.</source>
@@ -105997,7 +105997,7 @@
     </unit>
     <unit id="repo.content.no-scanning.generic">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:78</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:79</note>
       </notes>
       <segment>
         <source>Files are not checked for vulnerabilities: a file has no package name and version that an advisory could name.</source>
@@ -106006,7 +106006,7 @@
     </unit>
     <unit id="repo.content.no-scanning.terraform">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:80</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:81</note>
       </notes>
       <segment>
         <source>Modules are not checked for vulnerabilities: no public advisory source lists Terraform modules by version.</source>
@@ -106015,7 +106015,7 @@
     </unit>
     <unit id="repo.content.no-scanning.huggingface">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:82</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:83</note>
       </notes>
       <segment>
         <source>Models are not checked for vulnerabilities: no public advisory source lists models by commit.</source>
@@ -106024,7 +106024,7 @@
     </unit>
     <unit id="repo.content.no-scanning.ollama">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:84</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:85</note>
       </notes>
       <segment>
         <source>Models are not checked for vulnerabilities: no public advisory source lists models by tag.</source>
@@ -106033,16 +106033,25 @@
     </unit>
     <unit id="repo.content.no-scanning.helm">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:86</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:87</note>
       </notes>
       <segment>
         <source>Charts are not checked for vulnerabilities: no public advisory source lists Helm charts, and a chart&apos;s vulnerabilities are those of its images.</source>
         <target>Charts werden nicht auf Schwachstellen geprüft: Keine öffentliche Advisory-Quelle führt Helm-Charts, und die Schwachstellen eines Charts sind die seiner Images.</target>
       </segment>
     </unit>
+    <unit id="repo.content.no-scanning.rpm">
+      <notes>
+        <note category="location">src/app/views/repositories/content-shape.ts:112</note>
+      </notes>
+      <segment>
+        <source>Only remotes of Rocky Linux and AlmaLinux are checked for vulnerabilities: no other distribution publishes advisories Quader reads, and a local repository&apos;s packages are your own.</source>
+        <target>Nur Remotes von Rocky Linux und AlmaLinux werden auf Schwachstellen geprüft: Keine andere Distribution veröffentlicht Advisories, die Quader liest, und die Pakete eines lokalen Repositorys sind Ihre eigenen.</target>
+      </segment>
+    </unit>
     <unit id="repo.content.no-scanning">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:119</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:120</note>
       </notes>
       <segment>
         <source>This package type is not scanned for vulnerabilities yet.</source>
@@ -106051,7 +106060,7 @@
     </unit>
     <unit id="repo.content.oci.copied">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:130</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:131</note>
       </notes>
       <segment>
         <source>Copied</source>
@@ -106060,7 +106069,7 @@
     </unit>
     <unit id="repo.content.stored">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:145</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:146</note>
       </notes>
       <segment>
         <source>Stored</source>
@@ -106069,7 +106078,7 @@
     </unit>
     <unit id="repo.content.oci.fill-remote">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:153</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:154</note>
       </notes>
       <segment>
         <source>It fills as clients pull images through it; Set up client shows how.</source>
@@ -106078,7 +106087,7 @@
     </unit>
     <unit id="repo.content.oci.fill">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:154</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:155</note>
       </notes>
       <segment>
         <source>Push an image with your client; Set up client shows how.</source>
@@ -106087,7 +106096,7 @@
     </unit>
     <unit id="repo.content.oci.items">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:156</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:157</note>
       </notes>
       <segment>
         <source>Images</source>
@@ -106096,7 +106105,7 @@
     </unit>
     <unit id="repo.content.oci.item">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:157</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:158</note>
       </notes>
       <segment>
         <source>Image</source>
@@ -106105,7 +106114,7 @@
     </unit>
     <unit id="repo.content.oci.versions">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:158</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:159</note>
       </notes>
       <segment>
         <source>Tags</source>
@@ -106114,7 +106123,7 @@
     </unit>
     <unit id="repo.content.oci.version">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:159</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:160</note>
       </notes>
       <segment>
         <source>Tag</source>
@@ -106123,7 +106132,7 @@
     </unit>
     <unit id="repo.content.oci.filter">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:160</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:161</note>
       </notes>
       <segment>
         <source>Filter images</source>
@@ -106132,7 +106141,7 @@
     </unit>
     <unit id="repo.content.oci.empty-remote3">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:162</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:163</note>
       </notes>
       <segment>
         <source>This repository has cached no images yet.</source>
@@ -106141,7 +106150,7 @@
     </unit>
     <unit id="repo.content.oci.empty3">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:163</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:164</note>
       </notes>
       <segment>
         <source>This repository holds no images yet.</source>
@@ -106150,7 +106159,7 @@
     </unit>
     <unit id="repo.content.oci.fill-others">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:165</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:166</note>
       </notes>
       <segment>
         <source>Members who may push to it fill it with their client.</source>
@@ -106159,7 +106168,7 @@
     </unit>
     <unit id="repo.content.oci.empty-filtered">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:166</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:167</note>
       </notes>
       <segment>
         <source>No image matches the filter.</source>
@@ -106168,8 +106177,8 @@
     </unit>
     <unit id="repo.content.oci.fetched">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:168</note>
-        <note category="location">src/app/views/repositories/content-shape.ts:217</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:169</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:218</note>
       </notes>
       <segment>
         <source>Fetched</source>
@@ -106178,7 +106187,7 @@
     </unit>
     <unit id="repo.content.oci.published">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:169</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:170</note>
       </notes>
       <segment>
         <source>Pushed</source>
@@ -106187,7 +106196,7 @@
     </unit>
     <unit id="repo.content.oci.verb">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:171</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:172</note>
       </notes>
       <segment>
         <source>Pull</source>
@@ -106196,7 +106205,7 @@
     </unit>
     <unit id="repo.content.oci.all-versions">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:174</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:175</note>
       </notes>
       <segment>
         <source>All <ph id="0" equiv="count" disp="count"/> tags</source>
@@ -106205,7 +106214,7 @@
     </unit>
     <unit id="repo.content.fill-remote">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:177</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:178</note>
       </notes>
       <segment>
         <source>It fills as clients fetch through it; Set up client shows how.</source>
@@ -106214,7 +106223,7 @@
     </unit>
     <unit id="repo.content.ollama.fill-remote">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:182</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:183</note>
       </notes>
       <segment>
         <source>It fills as Ollama pulls models through it; Set up client shows how.</source>
@@ -106223,7 +106232,7 @@
     </unit>
     <unit id="repo.content.ollama.fill">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:183</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:184</note>
       </notes>
       <segment>
         <source>Push a model with Ollama; Set up client shows how.</source>
@@ -106232,8 +106241,8 @@
     </unit>
     <unit id="repo.content.hf.items">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:186</note>
-        <note category="location">src/app/views/repositories/content-shape.ts:206</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:187</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:207</note>
       </notes>
       <segment>
         <source>Models</source>
@@ -106242,8 +106251,8 @@
     </unit>
     <unit id="repo.content.hf.item">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:187</note>
-        <note category="location">src/app/views/repositories/content-shape.ts:207</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:188</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:208</note>
       </notes>
       <segment>
         <source>Model</source>
@@ -106252,8 +106261,8 @@
     </unit>
     <unit id="repo.content.hf.filter">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:188</note>
-        <note category="location">src/app/views/repositories/content-shape.ts:210</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:189</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:211</note>
       </notes>
       <segment>
         <source>Filter models</source>
@@ -106262,8 +106271,8 @@
     </unit>
     <unit id="repo.content.hf.empty">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:190</note>
-        <note category="location">src/app/views/repositories/content-shape.ts:212</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:191</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:213</note>
       </notes>
       <segment>
         <source>This repository has cached no models yet.</source>
@@ -106272,8 +106281,8 @@
     </unit>
     <unit id="repo.content.ollama.empty">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:191</note>
-        <note category="location">src/app/views/repositories/content-shape.ts:213</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:192</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:214</note>
       </notes>
       <segment>
         <source>This repository holds no models yet.</source>
@@ -106282,7 +106291,7 @@
     </unit>
     <unit id="repo.content.ollama.fill-others">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:193</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:194</note>
       </notes>
       <segment>
         <source>Members who may push to it fill it with Ollama.</source>
@@ -106291,8 +106300,8 @@
     </unit>
     <unit id="repo.content.hf.empty-filtered">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:194</note>
-        <note category="location">src/app/views/repositories/content-shape.ts:216</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:195</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:217</note>
       </notes>
       <segment>
         <source>No model matches the filter.</source>
@@ -106301,7 +106310,7 @@
     </unit>
     <unit id="repo.content.hf.fill">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:203</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:204</note>
       </notes>
       <segment>
         <source>Upload a model with hf upload or Upload files; Set up client shows how.</source>
@@ -106310,7 +106319,7 @@
     </unit>
     <unit id="repo.content.hf.fill-others">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:215</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:216</note>
       </notes>
       <segment>
         <source>Members who may deploy to it upload models with hf upload.</source>
@@ -106319,8 +106328,8 @@
     </unit>
     <unit id="repo.content.published">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:217</note>
-        <note category="location">src/app/views/repositories/content-shape.ts:252</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:218</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:253</note>
       </notes>
       <segment>
         <source>Published</source>
@@ -106329,8 +106338,8 @@
     </unit>
     <unit id="repo.content.files.verb">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:218</note>
-        <note category="location">src/app/views/repositories/content-shape.ts:234</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:219</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:235</note>
       </notes>
       <segment>
         <source>Download</source>
@@ -106339,7 +106348,7 @@
     </unit>
     <unit id="repo.content.hf.all-versions">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:221</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:222</note>
       </notes>
       <segment>
         <source>All <ph id="0" equiv="count" disp="count"/> commits</source>
@@ -106348,7 +106357,7 @@
     </unit>
     <unit id="repo.content.files.fill">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:225</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:226</note>
       </notes>
       <segment>
         <source>Upload files with your client; Set up client shows how.</source>
@@ -106357,7 +106366,7 @@
     </unit>
     <unit id="repo.content.files">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:228</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:229</note>
       </notes>
       <segment>
         <source>Files</source>
@@ -106366,7 +106375,7 @@
     </unit>
     <unit id="repo.content.files.empty-remote">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:230</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:231</note>
       </notes>
       <segment>
         <source>This repository has cached no files yet.</source>
@@ -106375,7 +106384,7 @@
     </unit>
     <unit id="repo.content.files.empty3">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:231</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:232</note>
       </notes>
       <segment>
         <source>This repository holds no files yet.</source>
@@ -106384,7 +106393,7 @@
     </unit>
     <unit id="repo.content.files.fill-others">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:233</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:234</note>
       </notes>
       <segment>
         <source>Members who may upload to it fill it with their client.</source>
@@ -106393,7 +106402,7 @@
     </unit>
     <unit id="repo.content.fill">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:239</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:240</note>
       </notes>
       <segment>
         <source>Publish a package with your client; Set up client shows how.</source>
@@ -106402,7 +106411,7 @@
     </unit>
     <unit id="repo.content.items">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:241</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:242</note>
       </notes>
       <segment>
         <source>Packages</source>
@@ -106411,7 +106420,7 @@
     </unit>
     <unit id="repo.content.item">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:242</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:243</note>
       </notes>
       <segment>
         <source>Package</source>
@@ -106420,7 +106429,7 @@
     </unit>
     <unit id="repo.content.version">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:244</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:245</note>
       </notes>
       <segment>
         <source>Version</source>
@@ -106429,7 +106438,7 @@
     </unit>
     <unit id="repo.content.filter">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:245</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:246</note>
       </notes>
       <segment>
         <source>Filter packages</source>
@@ -106438,7 +106447,7 @@
     </unit>
     <unit id="repo.content.empty-remote3">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:247</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:248</note>
       </notes>
       <segment>
         <source>This repository has cached no packages yet.</source>
@@ -106447,7 +106456,7 @@
     </unit>
     <unit id="repo.content.empty3">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:248</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:249</note>
       </notes>
       <segment>
         <source>This repository holds no packages yet.</source>
@@ -106456,7 +106465,7 @@
     </unit>
     <unit id="repo.content.fill-others">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:250</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:251</note>
       </notes>
       <segment>
         <source>Members who may publish to it fill it with their client.</source>
@@ -106465,7 +106474,7 @@
     </unit>
     <unit id="repo.content.empty-filtered">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:251</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:252</note>
       </notes>
       <segment>
         <source>No package matches the filter.</source>
@@ -106474,7 +106483,7 @@
     </unit>
     <unit id="repo.content.verb">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:254</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:255</note>
       </notes>
       <segment>
         <source>Install</source>
@@ -106483,7 +106492,7 @@
     </unit>
     <unit id="repo.content.all-versions">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:257</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:258</note>
       </notes>
       <segment>
         <source>All <ph id="0" equiv="count" disp="count"/> versions</source>

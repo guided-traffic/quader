@@ -67,7 +67,8 @@ export interface ContentShape {
  * name; a Terraform module has no advisory source that names it (formats/terraform.md Q-TF-17); nor has a Hugging Face model
  * (formats/huggingface.md, no vulnerability matching in L1), nor an Ollama model, which never goes to the image scanner (formats/ollama.md
  * R-OLL-017); nor a Helm chart, whose vulnerabilities are its images' (formats/helm.md R-HELM-022). A Debian package is matched against
- * Debian's advisories by its source package and release (Q-DEB-26, Q-DEB-149).
+ * Debian's advisories by its source package and release (Q-DEB-26, Q-DEB-149). An RPM package is matched only in a remote of Rocky Linux
+ * or AlmaLinux (formats/rpm.md R-RPM-027, H-4003).
  */
 export function notScannedText(format: string | null | undefined): string {
   const f = format as FormatName;
@@ -106,9 +107,9 @@ export function notScannedText(format: string | null | undefined): string {
       // sentence below.
       break;
     case 'rpm':
-      // An RPM version is matched against its distribution's advisories once the format declares them (formats/rpm.md R-RPM-027): until
-      // then the sentence below.
-      break;
+      // An RPM version is matched in a remote of Rocky Linux or AlmaLinux (formats/rpm.md R-RPM-027); every other repository of the
+      // format is not, and says why.
+      return $localize`:@@repo.content.no-scanning.rpm:Only remotes of Rocky Linux and AlmaLinux are checked for vulnerabilities: no other distribution publishes advisories Quader reads, and a local repository's packages are your own.`;
     case 'cargo':
       // A crate version is matched against OSV's crates.io (formats/cargo.md R-CARGO-024): the sentence below stands only where the
       // installation does not import it.

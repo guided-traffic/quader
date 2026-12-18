@@ -7,7 +7,8 @@ flow with no fake behind a port ([test/integration/vulnflow](../../test/integrat
 the browser journeys and the client runs (`npm audit`, `pnpm audit`, `yarn npm audit`, `dotnet restore`) in the set `vuln`, the drain of a
 node during a full sync, the failure suite and the restore drill in the set `vuln-long`, and the performance scenarios of R-VULN-028 in the
 nightly job `vuln-perf` ([performance.yml](../../.github/workflows/performance.yml)). The package formats with the vulnerability adapter
-are npm, NuGet, PyPI, Go, Maven, Cargo and Debian ([Debian: keys instead of names](#debian-keys-instead-of-names-q-deb-149)); Ansible Galaxy and every other format
+are npm, NuGet, PyPI, Go, Maven, Cargo, Debian ([Debian: keys instead of names](#debian-keys-instead-of-names-q-deb-149)) and RPM
+([RPM: an ecosystem per repository](#rpm-an-ecosystem-per-repository-adr-714)); Ansible Galaxy and every other format
 without it show `not_covered`, and generic repositories are never evaluated (R-VULN-001). Container images are scanned by what they hold, in the pods of the unit `vuln-scanner-grype` (or `vuln-scanner-trivy` where the
 installation chose Trivy, [Grype, the default tool](#grype-the-default-tool-r-vuln-057-r-vuln-058))
 ([Container images](#container-images-r-vuln-033-to-r-vuln-037-r-vuln-041-to-r-vuln-043-r-vuln-048-r-vuln-049), R-VULN-033 to
@@ -112,7 +113,10 @@ from `pendingData`, and a repository that is not covered once more by its state,
 
 [internal/formats/vulnerability.go](../../internal/formats/vulnerability.go): `VulnerabilityAdapter` (R-VULN-009 verbatim), `VulnerabilityData` (`State`, `ForNames`, `All`,
 `InternalNames`, `CountAudit`, `Enabled`, `LocalByDefault`, `PageKey`, `Page`) and `NoVulnerabilityData()`. The matcher is not on the interface: a format imports the leaf
-`internal/vuln/match` and calls `match.Affects` (Q-VULN-73). `Capabilities.Vulnerability` is filled by `CapabilitiesOf`; `formats.Register` derives `catalog.Entry.Ecosystem` from it.
+`internal/vuln/match` and calls `match.Affects` (Q-VULN-73). `Capabilities.Vulnerability` is filled by `CapabilitiesOf`; `formats.Register` derives `catalog.Entry.Ecosystem` from it. A format whose
+packages belong to one of several ecosystems adds `RepositoryEcosystems` (`Ecosystems()`, `RepositoryEcosystem(class, upstreamURL)`,
+ADR-714): `Register` copies both into `Entry.Ecosystems` and `Entry.RepositoryEcosystem`, and `Entry.EcosystemOf(class, url)` is what the
+repository snapshot stores as a repository's ecosystem.
 `Host.Vulnerabilities()` is implemented by [formathost/vulnerability.go](../../internal/formathost/vulnerability.go) over `formathost.VulnPorts{Enabled, States, Advisories, Audit, LocalDefault, Pages}`
 (nil-safe: not complete, and `503 vulnerability_data_unavailable` for a read) and by the conformance kit's in-memory host (`HostOptions.Vulnerabilities`). `Enabled` is set by the
 composition root from `vulnerabilities.enabled`, never derived from which ports are wired. `proxy.Request.Version` and `proxy.Request.Addressed` are filled in
@@ -144,6 +148,33 @@ Tests: `TestR_VULN_009_Debian…` of [advisorykey_test.go](../../internal/format
 `TestR_VULN_009_ADebianPackageIsMatchedByItsSourcePackageInTheReleaseOfItsSuite` (three package files of about 1 KiB, a few seconds), and
 the sync's acceptance in `vulnsync`, which stores the stub's Debian record under its key. The other `vulnsync` tests sync `npm` and `NuGet`
 only (`syncedEcosystems` of [env_test.go](../../test/integration/vulnsync/env_test.go)), so a new ecosystem adds no archive to them.
+
+### RPM: an ecosystem per repository (ADR-714)
+
+RPM's advisories come from two OSV ecosystems, `Rocky Linux` and `AlmaLinux`, and which one a repository's packages belong to depends on
+its upstream ([Q-VULN-386](../spec/vulnerability-scanning.md#q-vuln-386--a-format-names-several-ecosystems-and-each-repository-is-matched-in-the-one-of-its-upstream)).
+
+```mermaid
+flowchart LR
+  F["rpm.Format<br/>RepositoryEcosystems"] -->|"Ecosystems()"| W["wire_vuln_eval.go<br/>one evaluate.Ecosystem each"]
+  F -->|"RepositoryEcosystem(class, url)"| S["repository snapshot<br/>VulnerabilityEcosystem()"]
+  S --> E["evaluate: ecosystemFor(format, class, url)"]
+  W --> E
+```
+
+| Where | What |
+|---|---|
+| [formats/vulnerability.go](../../internal/formats/vulnerability.go), [catalog.go](../../internal/formats/catalog/catalog.go) | `RepositoryEcosystems`; `Entry.Ecosystems`, `Entry.RepositoryEcosystem`, `Entry.EcosystemOf` ("" for a virtual, for a format without the adapter, and for a repository its format puts in none) |
+| [rpm/vuln.go](../../internal/formats/rpm/vuln.go), [rpm/advisorykey](../../internal/formats/rpm/advisorykey/advisorykey.go) | The adapter: a remote of `dl.rockylinux.org` is `Rocky Linux`, of `repo.almalinux.org` `AlmaLinux`, anything else none; an entry of `Rocky Linux:9` is stored under `9/<name>`, a stored `<EVR>` is keyed by the major release its release names (`.el9_4` is 9) |
+| [evaluate/engine.go](../../internal/vuln/evaluate/engine.go) `ecosystemFor`, `perRepository` | A format's ecosystems by name; `Ecosystem.Repositories` says which repositories one of them matches (nil: all). A rescan of a per-repository format resolves the repository's findings of its other ecosystems first (`resolveRepo`, `VulnResolveRepoFindingsOutside`, Q-VULN-387) |
+| [evaluate/keys.go](../../internal/vuln/evaluate/keys.go) `RPMKeys` | Versions keyed by `advisorykey.KeyOf`; the miss reads the `<EVR>` with its epoch from `rpm_remote_packages` (`VulnRPMMissVersions` of [vuln_rpm.sql](../../internal/meta/postgres/queries/vuln_rpm.sql), Q-RPM-83) |
+| [wire_vuln_eval.go](../../internal/app/wire_vuln_eval.go), [wire_vuln_sync.go](../../internal/app/wire_vuln_sync.go) | One `evaluate.Ecosystem` per name of `Ecosystems()` with its `Keys` and `Repositories`; the sync maps every name to the format's adapter |
+
+Tests: `TestR_RPM_027_*` of [rpm/vuln_test.go](../../internal/formats/rpm/vuln_test.go) against two trimmed real records (milliseconds),
+`TestR_VULN_009_AFormatOfSeveralEcosystemsMatchesEachRepositoryInTheOneOfItsUpstream` (evaluate) and
+`TestR_VULN_009_RPMIsScannedInTheEcosystemOfEachRemotesUpstream` (app); one integration test in `vulnfindings`,
+`TestR_VULN_009_AnRPMRemoteOfRockyLinuxIsMatchedAgainstItsMajorRelease` (rows inserted directly, about 3 s), and the stub's two records in
+the sync's acceptance.
 
 ### Schema
 

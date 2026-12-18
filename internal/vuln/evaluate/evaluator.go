@@ -47,7 +47,7 @@ func (s *Service) viewOfInputs(row store.RepoInputs, found bool) (repoView, Ecos
 	if !found || row.Lifecycle != string(repository.Active) || repository.Class(row.Class) == repository.Virtual {
 		return repoView{}, Ecosystem{}, false, nil
 	}
-	eco, known := s.byFmt[row.Format]
+	eco, known := s.ecosystemFor(row.Format, repository.Class(row.Class), rowUpstreamURL(row))
 	if !known {
 		return repoView{}, Ecosystem{}, false, nil
 	}
@@ -67,12 +67,15 @@ func (s *Service) OnVersionCommitted(ctx context.Context, tx meta.Tx, c vuln.Com
 	if !s.o.Enabled {
 		return nil
 	}
-	eco, known := s.byFmt[c.Format]
-	if !known {
+	if len(s.byFmt[c.Format]) == 0 {
 		return nil // a format without the adapter: nothing to read
 	}
 	ev, err := store.EvalOf(tx)
 	if err != nil {
+		return err
+	}
+	eco, known, err := s.commitEcosystem(ctx, ev, c)
+	if err != nil || !known {
 		return err
 	}
 	// Nothing here takes a second pool connection: the commit holds one, and concurrent commits that wait for one row lock hold the
@@ -91,6 +94,21 @@ func (s *Service) OnVersionCommitted(ctx context.Context, tx meta.Tx, c vuln.Com
 		}
 	}
 	return err
+}
+
+// commitEcosystem is the ecosystem the committed version is matched in. A format whose repositories are matched each in the ecosystem of
+// its upstream reads the repository row first, one round trip more (ADR-714); false for a repository matched in none.
+func (s *Service) commitEcosystem(ctx context.Context, ev *store.Eval, c vuln.CommittedVersion) (Ecosystem, bool, error) {
+	if !s.perRepository(c.Format) {
+		e := s.byFmt[c.Format][0]
+		return e, true, nil
+	}
+	row, found, err := ev.RepositoryInputs(ctx, c.RepoID)
+	if err != nil || !found {
+		return Ecosystem{}, false, err
+	}
+	e, ok := s.ecosystemFor(row.Format, repository.Class(row.Class), rowUpstreamURL(row))
+	return e, ok, nil
 }
 
 // commitReads are the answers of the commit hook's one round trip.
@@ -400,8 +418,15 @@ func missVerdict(pol vuln.Policy, in missInput, data advisory.DataState) vuln.Bl
 // (R-VULN-001) and the installation imports the ecosystem's advisory data (Q-VULN-344). The upstream catalogue asks it before it shows
 // the verdicts of versions not stored (remote-curation.md R-CUR-009, vuln.MissVerdicts).
 func (s *Service) Covers(format string) bool {
-	e, ok := s.byFmt[format]
-	return ok && s.o.Enabled && s.imported(e.Name)
+	if !s.o.Enabled {
+		return false
+	}
+	for _, e := range s.byFmt[format] {
+		if s.imported(e.Name) {
+			return true
+		}
+	}
+	return false
 }
 
 // withPendingAutoClaims adds to the holders read from the rows the auto claims the transaction decided to create in the

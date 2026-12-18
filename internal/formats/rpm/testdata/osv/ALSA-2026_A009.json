@@ -1,0 +1,65 @@
+{
+  "id": "ALSA-2026:A009",
+  "summary": "Important: kernel security update",
+  "modified": "2026-10-29T11:32:08.080787786Z",
+  "published": "2026-05-16T00:00:00Z",
+  "upstream": [
+    "CVE-2026-46300",
+    "CVE-2026-46333"
+  ],
+  "schema_version": "1.9.2",
+  "references": [
+    {
+      "type": "ADVISORY",
+      "url": "https://errata.almalinux.org/9/ALSA-2026-A009.html"
+    }
+  ],
+  "affected": [
+    {
+      "package": {
+        "name": "kernel",
+        "ecosystem": "AlmaLinux:9",
+        "purl": "pkg:rpm/almalinux/kernel"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "5.14.0-611.54.6.el9_7"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source": "https://github.com/AlmaLinux/osv-database/blob/master/advisories/almalinux9/ALSA-2026:A009.json"
+      }
+    },
+    {
+      "package": {
+        "name": "kernel-core",
+        "ecosystem": "AlmaLinux:9",
+        "purl": "pkg:rpm/almalinux/kernel-core"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "5.14.0-611.54.6.el9_7"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source": "https://github.com/AlmaLinux/osv-database/blob/master/advisories/almalinux9/ALSA-2026:A009.json"
+      }
+    }
+  ]
+}

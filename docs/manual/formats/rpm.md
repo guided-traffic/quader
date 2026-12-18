@@ -65,6 +65,17 @@ above the depth before anything is sent. **Indexes** in the settings lists every
 
 A remote's version shows its name and files, not its details.
 
+## Vulnerabilities and cleanup
+
+A remote of **Rocky Linux** (`dl.rockylinux.org`) is checked against Rocky Linux's advisories, one of **AlmaLinux**
+(`repo.almalinux.org`) against AlmaLinux's, each package in the major release its release names: `kernel-core` `5.14.0-503.el9` is
+checked in release 9. Every other repository reads **Not scanned**: the other distributions publish no advisories Quader reads, and a
+local repository's packages are your own. Findings, grades and the download block work as for every format
+([Vulnerabilities](../security/vulnerabilities.md)).
+
+A cleanup rule by release line reads a version's epoch as its line and the first three numbers of its version: `1:2.4.1-3.el9` is 2.4.1
+in line 1.
+
 Quader answers a refusal with one line `<code>: <message>`, which `curl` prints; dnf and zypper print only the status.
 
 | Code | Means |

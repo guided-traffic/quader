@@ -6,6 +6,7 @@ import (
 	"sort"
 
 	"github.com/guided-traffic/quader/internal/formats/deb/advisorykey"
+	rpmkey "github.com/guided-traffic/quader/internal/formats/rpm/advisorykey"
 	"github.com/guided-traffic/quader/internal/vuln/advisory"
 	"github.com/guided-traffic/quader/internal/vuln/match"
 	"github.com/guided-traffic/quader/internal/vuln/store"
@@ -88,6 +89,53 @@ func (debianKeys) Miss(ctx context.Context, ev *store.Eval, repoID int64, name, 
 			if k := (Key{m.Name, m.Version}); !slices.Contains(keys, k) {
 				keys = append(keys, k)
 			}
+		}
+	}
+	return keys, stored, nil
+}
+
+// RPMKeys are the [Keys] of the ecosystems Rocky Linux and AlmaLinux (formats/rpm.md R-RPM-027, Q-RPM-32): a stored package is matched
+// under "<major>/<name>" of the major release its release names, by the rule of internal/formats/rpm/advisorykey; a release that names
+// none is matched by nothing.
+var RPMKeys Keys = rpmKeys{}
+
+type rpmKeys struct{}
+
+func (rpmKeys) Versions(_ context.Context, _ *store.Eval, versions []store.StoredVersion) (map[int64][]Key, error) {
+	out := map[int64][]Key{}
+	for _, v := range versions {
+		if k, ok := rpmkey.KeyOf(v.Name, v.Version); ok {
+			out[v.VersionID] = []Key{{k, v.Version}}
+		}
+	}
+	return out, nil
+}
+
+func (rpmKeys) Stored(_ context.Context, _ *store.Eval, names []string) ([]string, error) {
+	var out []string
+	for _, n := range names {
+		if _, name, ok := rpmkey.SplitKey(n); ok && !slices.Contains(out, name) {
+			out = append(out, name)
+		}
+	}
+	return out, nil
+}
+
+// Miss reads the <EVR> of the version from the remote's parsed rows, since a file name carries no epoch: a version the rows do not list
+// has no key and is matched by nothing until its fill stores it, as Debian's (Q-DEB-149).
+func (rpmKeys) Miss(ctx context.Context, ev *store.Eval, repoID int64, name, version string) ([]Key, []string, error) {
+	evrs, err := ev.RPMMissVersions(ctx, repoID, name, version)
+	if err != nil {
+		return nil, nil, err
+	}
+	var keys []Key
+	stored := []string{version}
+	for _, evr := range evrs {
+		if !slices.Contains(stored, evr) {
+			stored = append(stored, evr)
+		}
+		if k, ok := rpmkey.KeyOf(name, evr); ok && !slices.Contains(keys, Key{k, evr}) {
+			keys = append(keys, Key{k, evr})
 		}
 	}
 	return keys, stored, nil

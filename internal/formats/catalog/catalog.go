@@ -484,6 +484,13 @@ type Entry struct {
 	// does not apply (R-VULN-002), and the scanning derives the ecosystems it syncs from the entries that have one
 	// (R-VULN-003).
 	Ecosystem string
+	// Ecosystems are every OSV ecosystem a repository of the format can be matched in, Ecosystem first; nil for a format without the
+	// adapter. formats.Register derives it; the scanning imports each with the format's adapter (R-VULN-003, ADR-714).
+	Ecosystems []string
+	// RepositoryEcosystem names the ecosystem of one repository of the format, by its class and a remote's upstream URL, "" for none:
+	// the format's optional formats.RepositoryEcosystems (RPM's remotes of Rocky Linux and AlmaLinux, formats/rpm.md R-RPM-027). Nil: every
+	// repository that stores packages is matched in Ecosystem. Read it through EcosystemOf.
+	RepositoryEcosystem func(class Class, upstreamURL string) string
 	// ImageEcosystem is the ecosystem of a format whose content the image scanning reads (R-VULN-033), "" for any other: its repositories
 	// have the scanning, and nothing matches them by name.
 	ImageEcosystem string
@@ -576,6 +583,19 @@ type Registry struct {
 	mu     sync.RWMutex
 	by     map[ID]Entry
 	frozen bool
+}
+
+// EcosystemOf is the OSV ecosystem a repository of the format is matched in (vulnerability-scanning.md R-VULN-009, ADR-714): "" for a
+// virtual repository, for a format without the adapter and for a repository RepositoryEcosystem matches in none. upstreamURL is a
+// remote's upstream, "" for another class.
+func (e Entry) EcosystemOf(class Class, upstreamURL string) string {
+	switch {
+	case class == Virtual || e.Ecosystem == "":
+		return ""
+	case e.RepositoryEcosystem != nil:
+		return e.RepositoryEcosystem(class, upstreamURL)
+	}
+	return e.Ecosystem
 }
 
 // NewRegistry returns an empty registry.
