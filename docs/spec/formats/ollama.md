@@ -650,7 +650,9 @@ OLL-LOOKUP): [library.go](../../../internal/formats/ollama/library.go), [cloud.g
 
   Sizes are `perVersion`: a tag's size is its config's and layers' sum, read from its manifest; a listed tag whose manifest the lookup
   did not read has none (the page's rounded sizes are not read). A model whose manifest names no layer has no size, and is flagged
-  `cloud` where its config, read from the registry and checked against its digest, names a `remote_host` (Q-OLL-66). Hugging Face's
+  `cloud` where its config, read from the registry and checked against its digest, names a `remote_host` (Q-OLL-66); a cloud tag's row
+  offers no download into the cache, its Cache column says **Not stored** alone ([remote-curation.md](../remote-curation.md) R-CUR-024,
+  Q-OLL-68). Hugging Face's
   preset answers `latest` with its default quantisation, so a repository's name without a tag is found [V-live 2026-12-18:
   `hf.co/bartowski/Llama-3.2-1B-Instruct-GGUF`, asked in lower case, answered after a redirect on the same host].
 - **Probes** (R-REPO-065): `GET` and `HEAD` of a manifest by tag, each a version's probe; the background download fills the tag's blobs
@@ -1463,6 +1465,12 @@ owner objects. Nothing built: the remote serves the stub as it serves any manife
 
 **Choice:** (a). Whoever wants no cloud model blocks its tag or name with a delivery rule
 ([remote-curation.md](../remote-curation.md) R-CUR-001). **Applied in the spec:** R-OLL-012.
+
+What passes is a client's pull. The tab Upstream offers no **Download** into the cache for a cloud tag (orchestrator, 2026-12-19, found in
+the render `repository-ollama-upstream-lookup`): beside "Runs at the provider, nothing to download" the act contradicted the row. Built:
+`cacheAct` of [upstream-package.ts](../../../web/src/app/features/repositories/upstream/upstream-package.ts); web unit "R-OLL-016 a cloud
+model offers no download into the cache …" of `remote-upstream.spec.ts`. **Applied in the spec:** R-OLL-016;
+[remote-curation.md](../remote-curation.md) R-CUR-024; [api-and-ui.md](../api-and-ui.md) Q-UI-2387.
 
 ### Q-REPO-629 · The Ollama presets' test asks a small model's manifest
 

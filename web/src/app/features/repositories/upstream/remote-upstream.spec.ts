@@ -446,6 +446,33 @@ describe('The tab Upstream of a remote repository', () => {
     await expectAccessible(root);
   });
 
+  it('R-OLL-016 a cloud model offers no download into the cache: its Cache column says Not stored alone, also where it is not delivered', async () => {
+    const { root, fixture } = await open({
+      manage: true,
+      url: '/projects/web/repositories/npmjs/upstream?q=gitlab',
+      fake: (c) => {
+        c.hits = SEARCH_HITS;
+        c.packages['gitlab-ai-provider'] = upstreamPackage({
+          name: 'gitlab-ai-provider',
+          versions: [
+            upstreamVersion({ version: 'cloud', flags: ['cloud'], size: null }),
+            upstreamVersion({ version: 'next-cloud', flags: ['cloud'], size: null, delivery: NOT_ALLOWED }),
+            upstreamVersion({ version: 'latest', size: 2_019_393_798 }),
+          ],
+        });
+      },
+    });
+    hitRow(root, 'gitlab-ai-provider').querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+    await settle(fixture);
+    const act = (version: string) => [...versionRow(root, version).querySelectorAll<HTMLButtonElement>('td.cache-cell button')].map((x) => text(x));
+    // "Runs at the provider, nothing to download" beside a Download would contradict itself; a client's pull still fetches the stub.
+    expect(act('cloud')).toEqual([]);
+    expect(act('next-cloud')).toEqual([]);
+    expect(text(versionRow(root, 'cloud').querySelector('td.cache-cell .state-line')!)).toBe('Not stored');
+    expect(act('latest')).toEqual(['Download gitlab-ai-provider latest']);
+    await expectAccessible(root);
+  });
+
   it('R-CUR-018 the package state is said once:opened in a row only the rule the row does not name, looked up by name the badge too', async () => {
     const allowed = { delivered: true, decidedBy: { kind: 'section' as const, subject: '@gitlab/*', effect: 'allow' as const } };
     const { root, fixture } = await open({

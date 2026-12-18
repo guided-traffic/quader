@@ -53001,7 +53001,7 @@
     </unit>
     <unit id="upstream.act.download">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:385</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:388</note>
       </notes>
       <segment>
         <source>Download</source>
@@ -53009,7 +53009,7 @@
     </unit>
     <unit id="upstream.act.examine">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:387</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:390</note>
       </notes>
       <segment>
         <source>Download for examination</source>
@@ -53017,7 +53017,7 @@
     </unit>
     <unit id="upstream.act.discard">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:389</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:392</note>
       </notes>
       <segment>
         <source>Discard</source>
@@ -53025,7 +53025,7 @@
     </unit>
     <unit id="upstream.rule.this-package">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:439</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:442</note>
       </notes>
       <segment>
         <source>Rule: this package</source>
@@ -53033,7 +53033,7 @@
     </unit>
     <unit id="upstream.preview.title-package">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:451</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:454</note>
       </notes>
       <segment>
         <source>Every version of <ph id="0" equiv="name" disp="name"/></source>
@@ -53041,7 +53041,7 @@
     </unit>
     <unit id="upstream.package.note.guarded">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:531</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:534</note>
       </notes>
       <segment>
         <source>This name was not looked up at the upstream, because this repository keeps it away from its upstream. The versions are those the repository holds.</source>
@@ -53049,7 +53049,7 @@
     </unit>
     <unit id="upstream.package.note.not-allowed">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:533</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:536</note>
       </notes>
       <segment>
         <source>This package is not allowed in this repository. Its versions at the upstream are shown to those who decide what it delivers; you can request it.</source>

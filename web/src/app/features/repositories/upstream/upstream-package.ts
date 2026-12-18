@@ -373,6 +373,9 @@ export class UpstreamPackageView {
     if (!this.actions.known() || v.queued) return null;
     const manager = this.actions.manager();
     if (v.stored === 'none') {
+      // A cloud model runs at the provider: its row says nothing is downloaded, so it offers no download into the cache either, for
+      // delivery or for examination (formats/ollama.md Q-OLL-68). A client's pull through the remote still fetches its stub.
+      if (v.flags.includes('cloud')) return null;
       if (v.delivery.delivered) return manager || this.actions.mayFill() ? 'download' : null;
       return manager ? 'examine' : null;
     }

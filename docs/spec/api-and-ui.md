@@ -44088,6 +44088,10 @@ back; a cloud model has none to tell.
 
 **Choice:** (a). The host stands on the tag's page (Q-UI-2388). **Applied in the spec:** [formats/ollama.md](formats/ollama.md) R-OLL-016.
 
+The row offers no **Download** into the cache either (orchestrator, 2026-12-19): beside "nothing to download" the act contradicted the
+row, so the column Cache says **Not stored** alone ([remote-curation.md](remote-curation.md) R-CUR-024,
+[formats/ollama.md](formats/ollama.md#q-oll-68--a-pull-of-a-cloud-model-through-a-remote-passes-as-any-models) Q-OLL-68).
+
 ### Q-UI-2388 · A cloud model's page says where it runs in place of its size
 
 Status: **Decided by the development agent** on 2026-12-18 (package OLL-LOOKUP) — selected from the options below; it stands until the

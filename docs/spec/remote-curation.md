@@ -1996,7 +1996,9 @@ the download; a switch on every version; the row's menu dissolved.
 - **The cache's act stands in the cache's cell**, at most one, by the state it changes: **Download** (not stored, delivered; a holder of
   `manage`, or a reader who may fill the repository), **Download for examination** (not stored, not delivered; `manage`), **Discard**
   (stored for examination; `manage`). A waiting or running download shows its state and no act; **Open the version** stays the link
-  under a stored version's state.
+  under a stored version's state. A version the catalogue flags `cloud` (an Ollama model that runs at its provider,
+  [formats/ollama.md](formats/ollama.md) Q-OLL-66) has nothing to download and offers neither download: its cache says **Not stored**
+  alone ([Q-OLL-68](formats/ollama.md#q-oll-68--a-pull-of-a-cloud-model-through-a-remote-passes-as-any-models)).
 - **A reader without `manage`** sees no switch: the badge, and **Request** in the delivery's cell where the version is not delivered,
   no block holds it and no request of it is open; **Request every version** in the head.
 - **After a switch** the row shows the server's answer at once, without a reload (R-UI-213); a refused write puts the switch back and

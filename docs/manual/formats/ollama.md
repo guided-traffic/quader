@@ -52,7 +52,7 @@ the tag `latest`; Hugging Face's GGUF repositories are found by their name the s
 |---|---|
 | `latest`, or the tag you typed after a colon or in the filter | its size |
 | every other tag | no size until you type or filter it |
-| a cloud model, such as `glm-5.4:cloud` | **Cloud model**: it runs at ollama.com, so nothing is downloaded and no size stands for it; its page says where it runs |
+| a cloud model, such as `glm-5.4:cloud` | **Cloud model**: it runs at ollama.com, so nothing is downloaded, no size stands for it and the tab offers no **Download** into the cache; its page says where it runs |
 
 ## A model's page
 
