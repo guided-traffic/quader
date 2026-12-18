@@ -129,14 +129,17 @@ describe('Scheduled tasks and recent jobs on the status screen', () => {
     const jobs = get(JobsApi) as FakeJobsApi;
     const run = button(root.querySelector('section[aria-labelledby="card-tasks"]')!, 'Run now');
     expect(run.classList).toContain('btn-tertiary');
+    // The row's action cell, which every list places at the row's end and a stacked card's corner (Q-UI-2369).
+    expect(run.closest('td')?.classList).toContain('actions');
     run.click();
     run.click();
     await settle(fixture, 10);
     expect(jobs.runs).toHaveLength(1);
     expect(jobs.runs[0]?.key).toBeTruthy();
-    expect(
-      root.querySelector('section[aria-labelledby="card-tasks"] quader-job-progress'),
-    ).toBeTruthy();
+    // The run's progress stands under the last run, not in the action cell.
+    const progress = root.querySelector('section[aria-labelledby="card-tasks"] quader-job-progress');
+    expect(progress).toBeTruthy();
+    expect(progress?.closest('td')?.classList).not.toContain('actions');
   });
 
   it('R-UI-038 a run that is refused shows the reason and offers the next click as a new run', async () => {

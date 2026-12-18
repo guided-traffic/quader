@@ -113,7 +113,7 @@ export function jobErrorText(code: NonNullable<Job['error']>['code']): string {
               <quader-no-value />
             }
           </td>
-          <td>
+          <td class="actions">
             @if (canCancel(j)) {
               <button class="btn btn-tertiary"
                 type="button"

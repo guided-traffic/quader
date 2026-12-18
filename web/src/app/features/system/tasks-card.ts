@@ -57,19 +57,20 @@ import { Busy } from '../../shared/ui/busy';
                     <quader-no-value />
                   }
                 </td>
+                <!-- A run in progress is the state of the task's runs, so it stands under the last one; the action cell holds only the
+                     action, which every list places at a row's end and a stacked card's corner (Q-UI-2369). -->
                 <td>
                   @if (t.lastRun; as r) {
                     {{ stateText(r.outcome) }}
                     @if (r.finishedAt; as at) {
-                      <time [attr.datetime]="at"> {{ at | time }}</time>
+                      <!-- The space before the time stands outside it: inside, a stacked card's time broke beside room for it. -->
+                      &ngsp;<time [attr.datetime]="at">{{ at | time }}</time>
                     }
-                  } @else {
+                  } @else if (!t.running && !active().get(t.name)) {
                     <quader-no-value />
                   }
-                </td>
-                <td>
                   @if (t.running || active().get(t.name)) {
-                    <span i18n="@@tasks.running">A run is in progress.</span>
+                    <span class="running" i18n="@@tasks.running">A run is in progress.</span>
                   }
                   @if (active().get(t.name); as id) {
                     <quader-job-progress
@@ -77,7 +78,10 @@ import { Busy } from '../../shared/ui/busy';
                       [label]="runLabel(t.name)"
                       (finished)="completed(t)"
                     />
-                  } @else if (canRun() && !t.running) {
+                  }
+                </td>
+                <td class="actions">
+                  @if (canRun() && !t.running && !active().get(t.name)) {
                     <!-- The row's one action is its quiet word (R-UI-163); its name says the task. -->
                     <button class="btn btn-tertiary"
                       type="button"
@@ -113,6 +117,10 @@ import { Busy } from '../../shared/ui/busy';
     }
     .head h2 {
       margin: 0;
+    }
+    /* The run in progress on a line of its own under the last run's outcome. */
+    .running {
+      display: block;
     }
   `,
 })

@@ -7186,8 +7186,10 @@ INV-12 makes roles, drains and Valkey MVP and INV-19 the backup job (Q-UI-7).
   checksums button ([Q-UI-1969](#q-ui-1969--a-build-is-named-by-its-version-and-build-date-the-analysers-image-and-database-by-theirs)),
   with a link to the notices of the bundled software of the same build (Q-UI-144); base URL and
   source; the maintenance mode, as a row only while it is not `normal` (Q-OPS-156); database (server version, schema version against the supported ones);
-  scheduled tasks (`/system/tasks`: next run, last outcome) with "Run now", which runs on a
-  `worker` replica; recent jobs (`/system/jobs`) with cancel.
+  scheduled tasks (`/system/tasks`: next run, last outcome, a run in progress under it) with "Run now", which runs on a
+  `worker` replica; recent jobs (`/system/jobs`) with cancel. **Run now**, **Cancel** and a backup's **Details** stand in the row's
+  action cell, at its end and in a stacked card's corner
+  ([Q-UI-2369](#q-ui-2369--a-rows-quiet-action-stands-in-its-action-cell-on-the-system-pages-too)).
 - **Jobs** (the tab `/admin/system/jobs`, and the recent jobs of the status screen, one table for both): kind, state (a badge,
   Q-UI-560), enqueued, progress, replica, result and cancel; the kind and the replica stay on one line, the result takes the
   room (Q-UI-563). The filters kind and state are the head of every list, **Filters** and its drawer with the chips of the set
@@ -43698,6 +43700,25 @@ without one; R-RPM-026 asks for it once a remote member is chosen.
 | (b) The field in the advanced settings | Nothing to build | A virtual of remote members serves nothing of them until the reader finds the field |
 
 **Choice:** (a). **Applied in the spec:** [formats/rpm.md](formats/rpm.md) R-RPM-026.
+
+### Q-UI-2369 · A row's quiet action stands in its action cell on the system pages too
+
+Status: **Decided by the development agent on 2026-12-18** (package FIX-2) — it stands until the owner objects. Built:
+[tasks-card.ts](../../web/src/app/features/system/tasks-card.ts), [job-table.ts](../../web/src/app/features/system/job-table.ts),
+[backups-page.html](../../web/src/app/features/system/backups/backups-page.html).
+
+Context: where the scheduled tasks stack (390 px), **Run now** stood on a line of its own 12 px right of every other line of its card: the
+quiet button's own padding, in a plain cell. Every other list puts its row's action in `td.actions`, which the shared rule of
+`_list-screens.scss` places at the row's end and in a stacked card's top corner. The tasks' cell held the run in progress too, and the
+jobs' **Cancel** and the backups' two **Details** were plain cells as well.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The action in `td.actions`; the run in progress under the last run's outcome (chosen) | The one rule every list follows; the progress, a bar of 12 rem, stands where there is room and beside the run it follows | The last run's cell grows while a run goes |
+| (b) A stacked card hangs a plain cell's leading quiet button by its padding | The cells stay as they were | A second place for a row's action; in a table the button still stood 12 px in from a text of the same column |
+| (c) A negative margin on **Run now** | One line | The next plain cell has the same fault |
+
+**Choice:** (a). **Applied in the spec:** R-UI-038.
 
 ### Q-UI-2370 · A time in a stacked card breaks between its pieces
 

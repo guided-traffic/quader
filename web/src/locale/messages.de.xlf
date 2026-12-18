@@ -23023,7 +23023,7 @@
         <note category="location">src/app/features/system/backups/backups-page.ts:133</note>
         <note category="location">src/app/features/system/backups/backups-page.ts:194</note>
         <note category="location">src/app/features/system/job-table.ts:153</note>
-        <note category="location">src/app/features/system/tasks-card.ts:126</note>
+        <note category="location">src/app/features/system/tasks-card.ts:134</note>
         <note category="location">src/app/views/files/folder-view.ts:241</note>
         <note category="location">src/app/views/packages/package-detail-view.ts:342</note>
         <note category="location">src/app/views/packages/package-table.ts:169</note>
@@ -79686,7 +79686,7 @@
     </unit>
     <unit id="tasks.running">
       <notes>
-        <note category="location">src/app/features/system/tasks-card.ts:72,74</note>
+        <note category="location">src/app/features/system/tasks-card.ts:73,75</note>
       </notes>
       <segment>
         <source>A run is in progress.</source>
@@ -79695,7 +79695,7 @@
     </unit>
     <unit id="tasks.run">
       <notes>
-        <note category="location">src/app/features/system/tasks-card.ts:89,90</note>
+        <note category="location">src/app/features/system/tasks-card.ts:93,94</note>
       </notes>
       <segment>
         <source> Run now </source>
@@ -79704,7 +79704,7 @@
     </unit>
     <unit id="system.tasks.loading">
       <notes>
-        <note category="location">src/app/features/system/tasks-card.ts:101,103</note>
+        <note category="location">src/app/features/system/tasks-card.ts:105,107</note>
       </notes>
       <segment>
         <source>Loading the tasks.</source>
@@ -79713,7 +79713,7 @@
     </unit>
     <unit id="tasks.caption">
       <notes>
-        <note category="location">src/app/features/system/tasks-card.ts:120</note>
+        <note category="location">src/app/features/system/tasks-card.ts:128</note>
       </notes>
       <segment>
         <source>Maintenance tasks</source>
@@ -79722,7 +79722,7 @@
     </unit>
     <unit id="tasks.col.name">
       <notes>
-        <note category="location">src/app/features/system/tasks-card.ts:122</note>
+        <note category="location">src/app/features/system/tasks-card.ts:130</note>
       </notes>
       <segment>
         <source>Task</source>
@@ -79731,7 +79731,7 @@
     </unit>
     <unit id="tasks.col.schedule">
       <notes>
-        <note category="location">src/app/features/system/tasks-card.ts:123</note>
+        <note category="location">src/app/features/system/tasks-card.ts:131</note>
       </notes>
       <segment>
         <source>Schedule (UTC)</source>
@@ -79740,7 +79740,7 @@
     </unit>
     <unit id="tasks.col.next">
       <notes>
-        <note category="location">src/app/features/system/tasks-card.ts:124</note>
+        <note category="location">src/app/features/system/tasks-card.ts:132</note>
       </notes>
       <segment>
         <source>Next run</source>
@@ -79749,7 +79749,7 @@
     </unit>
     <unit id="tasks.col.last">
       <notes>
-        <note category="location">src/app/features/system/tasks-card.ts:125</note>
+        <note category="location">src/app/features/system/tasks-card.ts:133</note>
       </notes>
       <segment>
         <source>Last run</source>
@@ -79758,7 +79758,7 @@
     </unit>
     <unit id="tasks.run.label">
       <notes>
-        <note category="location">src/app/features/system/tasks-card.ts:153</note>
+        <note category="location">src/app/features/system/tasks-card.ts:161</note>
       </notes>
       <segment>
         <source>Run now: task <ph id="0" equiv="name" disp="name"/></source>
@@ -79767,7 +79767,7 @@
     </unit>
     <unit id="tasks.started">
       <notes>
-        <note category="location">src/app/features/system/tasks-card.ts:167</note>
+        <note category="location">src/app/features/system/tasks-card.ts:175</note>
       </notes>
       <segment>
         <source>Task <ph id="0" equiv="name" disp="task.name"/> queued. A worker replica runs it.</source>
