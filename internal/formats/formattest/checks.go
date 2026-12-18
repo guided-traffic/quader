@@ -1090,8 +1090,8 @@ func (r *run) versionSpec(t formats.SetupTemplate) {
 	// template that places the package, and a VersionSpec would place the version twice.
 	if strings.Contains(t.Template, formats.SetupVersionRef) {
 		switch {
-		case t.Section != "install" || !strings.Contains(t.Template, formats.SetupPackageRef):
-			r.failf("setup template %q writes %s and is no install template that places %s", t.ID, formats.SetupVersionRef, formats.SetupPackageRef)
+		case !placesPackage(t):
+			r.failf("setup template %q writes %s and is no install template that places the package", t.ID, formats.SetupVersionRef)
 		case t.VersionSpec != "":
 			r.failf("setup template %q writes %s in its text and has a VersionSpec as well", t.ID, formats.SetupVersionRef)
 		}
@@ -1099,14 +1099,16 @@ func (r *run) versionSpec(t formats.SetupTemplate) {
 	if t.Kind != "" && t.Section != "install" {
 		r.failf("setup template %q names the kind %q and is not an install template", t.ID, t.Kind)
 	}
-	switch {
-	case t.PackageExample == "":
-	case t.Section != "install" || !strings.Contains(t.Template, formats.SetupPackageRef):
-		r.failf("setup template %q has a PackageExample and is no install template that places %s", t.ID, formats.SetupPackageRef)
+	if t.PackageExample != "" && !placesPackage(t) {
+		r.failf("setup template %q has a PackageExample and is no install template that places the package", t.ID)
 	}
-	// The last segment of the package's name is replaced where the package is: in an install template that places it.
-	if strings.Contains(t.Template, formats.SetupPackageLeafRef) && (t.Section != "install" || !strings.Contains(t.Template, formats.SetupPackageRef)) {
-		r.failf("setup template %q writes %s and is no install template that places %s", t.ID, formats.SetupPackageLeafRef, formats.SetupPackageRef)
+	// The parts of the package's name are replaced where the package is: the leaf in an install template that places the package
+	// whole or by its head and leaf, the head only beside the leaf (architecture.md Q-ARCH-1380).
+	if strings.Contains(t.Template, formats.SetupPackageLeafRef) && !placesPackage(t) {
+		r.failf("setup template %q writes %s and is no install template that places the package", t.ID, formats.SetupPackageLeafRef)
+	}
+	if strings.Contains(t.Template, formats.SetupPackageHeadRef) && (t.Section != "install" || !strings.Contains(t.Template, formats.SetupPackageLeafRef)) {
+		r.failf("setup template %q writes %s and is no install template that writes %s", t.ID, formats.SetupPackageHeadRef, formats.SetupPackageLeafRef)
 	}
 	for _, e := range t.Examples {
 		if strings.TrimSpace(e) == "" || !strings.Contains(t.Template, e) {
@@ -1121,6 +1123,16 @@ func (r *run) versionSpec(t formats.SetupTemplate) {
 	case t.Section != "install" || !strings.Contains(t.Template, formats.SetupFileNameRef) || !strings.Contains(t.WildcardNameTemplate, formats.SetupFileNameRef):
 		r.failf("setup template %q has a WildcardNameTemplate and is no install template that saves under %s in both forms", t.ID, formats.SetupFileNameRef)
 	}
+}
+
+// placesPackage reports whether a setup template is an install template that places the package: whole, as
+// formats.SetupPackageRef, or by its parts, formats.SetupPackageHeadRef and formats.SetupPackageLeafRef together.
+func placesPackage(t formats.SetupTemplate) bool {
+	if t.Section != "install" {
+		return false
+	}
+	return strings.Contains(t.Template, formats.SetupPackageRef) ||
+		strings.Contains(t.Template, formats.SetupPackageHeadRef) && strings.Contains(t.Template, formats.SetupPackageLeafRef)
 }
 
 // revision is check 9: a change leaves the affected package's rev_seq higher, and so does its removal of items without a

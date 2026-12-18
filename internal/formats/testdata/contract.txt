@@ -1167,6 +1167,7 @@ formats.ServeOCILocalBlob: value = servefacts.OCILocalBlob
 formats.ServeStored: value ServeMode = iota + 1 (place 0 of its group)
 formats.SetupFileNameRef: value = "<name>"
 formats.SetupFileRef: value = "<file>"
+formats.SetupPackageHeadRef: value = "<package-head>"
 formats.SetupPackageLeafRef: value = "<package-leaf>"
 formats.SetupPackageRef: value = "<package>"
 formats.SetupPathRef: value = "<path>"

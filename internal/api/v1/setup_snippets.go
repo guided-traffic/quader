@@ -382,19 +382,22 @@ func applyCredentials(content string, in setupInput) string {
 }
 
 // substitutePackage puts the package of an install snippet in place of the
-// placeholder, quoted for the language of the snippet, and attaches the version the
-// way the template says (formats.SetupTemplate.VersionSpec, default "@<version>").
+// placeholder, and its head and leaf in place of theirs, quoted for the language of
+// the snippet, and attaches the version the way the template says
+// (formats.SetupTemplate.VersionSpec, default "@<version>").
 func substitutePackage(content string, t formats.SetupTemplate, pkg, version string) string {
 	if pkg == "" {
 		if t.PackageExample != "" {
 			// The example the format's other snippets write, so one thing has one word on the page.
-			content = strings.ReplaceAll(content, formats.SetupPackageLeafRef, packageLeaf(t.PackageExample))
-			return strings.ReplaceAll(content, formats.SetupPackageRef, t.PackageExample)
+			head, leaf := packageParts(t.PackageExample)
+			return strings.NewReplacer(formats.SetupPackageHeadRef, head, formats.SetupPackageLeafRef, leaf,
+				formats.SetupPackageRef, t.PackageExample).Replace(content)
 		}
 		return content
 	}
-	content = strings.ReplaceAll(content, formats.SetupPackageLeafRef, packageLeaf(pkg))
 	quote := quoterFor(t.Lang)
+	head, leaf := packageParts(pkg)
+	content = strings.NewReplacer(formats.SetupPackageHeadRef, quote(head), formats.SetupPackageLeafRef, quote(leaf)).Replace(content)
 	if strings.Contains(t.Template, formats.SetupVersionRef) {
 		// The template places the version itself (formats.SetupTemplate.VersionSpec): each placeholder becomes its quoted value, and the
 		// version's stays for the reader when the request names none.
@@ -415,9 +418,15 @@ func substitutePackage(content string, t formats.SetupTemplate, pkg, version str
 	return strings.ReplaceAll(content, formats.SetupPackageRef, spec)
 }
 
-// packageLeaf is the last segment of a package's name, after its last "/" (formats.SetupPackageLeafRef).
-func packageLeaf(pkg string) string {
-	return pkg[strings.LastIndexByte(pkg, '/')+1:]
+// packageParts splits a package's name at its last "/" or ":": the head before it (formats.SetupPackageHeadRef), "" for a name
+// with neither, and the leaf after it (formats.SetupPackageLeafRef). "hashicorp/aws" is "hashicorp" and "aws", Maven's
+// "org.acme:http-client" is "org.acme" and "http-client" (architecture.md Q-ARCH-1380).
+func packageParts(pkg string) (head, leaf string) {
+	i := strings.LastIndexAny(pkg, "/:")
+	if i < 0 {
+		return "", pkg
+	}
+	return pkg[:i], pkg[i+1:]
 }
 
 // substituteFile puts a file's or a folder's path in place of the placeholders of a template of a format whose items are paths
@@ -504,7 +513,7 @@ func snippetMarks(content string, t formats.SetupTemplate, in setupInput) []snip
 	case credPlaceholder:
 		cands = append(cands, snippetMark{Text: tokenPlaceholder, Kind: markToken})
 	}
-	values := []string{formats.SetupPackageRef, formats.SetupPackageLeafRef, formats.SetupVersionRef}
+	values := []string{formats.SetupPackageRef, formats.SetupPackageHeadRef, formats.SetupPackageLeafRef, formats.SetupVersionRef}
 	if t.Lang == "xml" {
 		// An XML file's `<repository>` and `<project>` are also elements (Maven's settings.xml and POM), which are no reader's part:
 		// the address of a class guide is marked where its two placeholders stand together, as one part (Q-UI-2182).
@@ -514,6 +523,11 @@ func snippetMarks(content string, t formats.SetupTemplate, in setupInput) []snip
 	}
 	if t.Section == "install" && in.Package == "" && t.PackageExample != "" {
 		values = append(values, t.PackageExample)
+		if strings.Contains(t.Template, formats.SetupPackageHeadRef) {
+			// The template writes the example by its parts, which stand in place of the whole.
+			head, leaf := packageParts(t.PackageExample)
+			values = append(values, head, leaf)
+		}
 	}
 	for _, v := range append(values, t.Examples...) {
 		cands = append(cands, snippetMark{Text: v, Kind: markValue})

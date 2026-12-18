@@ -1,6 +1,7 @@
 package v1
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 
@@ -152,6 +153,65 @@ func TestR_API_030_PackageSubstitutionIsQuotedForTheLanguage(t *testing.T) {
 	ss, _ = renderSnippets(in)
 	if got := byID(ss)["x.install"].Content; got != "x add <package>\n" {
 		t.Errorf("without a package: %q", got)
+	}
+}
+
+// TestR_API_030_APackagesHeadAndLeafAreWrittenApart: an install template that names a package by its parts gets the part before the
+// last "/" or ":" and the part after it, quoted for its language, or the parts of its example when the request names no package, and
+// the example's parts are the reader's (architecture.md Q-ARCH-1380).
+func TestR_API_030_APackagesHeadAndLeafAreWrittenApart(t *testing.T) {
+	for pkg, want := range map[string][2]string{
+		"org.acme:http-client":                {"org.acme", "http-client"},
+		"hashicorp/aws":                       {"hashicorp", "aws"},
+		"registry.terraform.io/hashicorp/aws": {"registry.terraform.io/hashicorp", "aws"},
+		"localhost:8443/hashicorp/aws":        {"localhost:8443/hashicorp", "aws"},
+		"left-pad":                            {"", "left-pad"},
+	} {
+		if head, leaf := packageParts(pkg); head != want[0] || leaf != want[1] {
+			t.Errorf("packageParts(%q) = %q, %q, want %q, %q", pkg, head, leaf, want[0], want[1])
+		}
+	}
+	parts := formats.SetupPackageHeadRef + " " + formats.SetupPackageLeafRef
+	tpls := []formats.SetupTemplate{
+		{
+			ID: "x.sbt.install", Client: "x", Section: "install", Lang: "text", PackageExample: "org.acme:http-client",
+			Template: `dep += "` + formats.SetupPackageHeadRef + `" % "` + formats.SetupPackageLeafRef + `" % "` + formats.SetupVersionRef + `"` + "\n",
+		},
+		{ID: "x.install", Client: "x", Section: "install", Lang: "shell", Template: "x add " + parts + "\n"},
+		{ID: "x.xml.install", Client: "x", Section: "install", Lang: "xml", Template: `<Add Group="` + formats.SetupPackageHeadRef + `" Name="` + formats.SetupPackageLeafRef + `" />` + "\n"},
+	}
+	render := func(pkg, version string) map[string]snippet {
+		t.Helper()
+		ss, err := renderSnippets(setupInput{Templates: tpls, Client: "x", Credentials: credNone, Data: testData(), Package: pkg, Version: version})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return byID(ss)
+	}
+	m := render("org.acme:http-client", "1.0")
+	if got := m["x.install.sbt"]; got.Content != `dep += "org.acme" % "http-client" % "1.0"`+"\n" || len(got.Marks) != 0 {
+		t.Errorf("a named package: %q, marks %+v", got.Content, got.Marks)
+	}
+	m = render(`a b:c'd`, "")
+	if got := m["x.install"].Content; got != `x add 'a b' 'c'\''d'`+"\n" {
+		t.Errorf("shell: %q", got)
+	}
+	if got := m["x.install.xml"].Content; got != `<Add Group="a b" Name="c&#39;d" />`+"\n" {
+		t.Errorf("xml: %q", got)
+	}
+	if got := render("left-pad", "")["x.install"].Content; got != "x add '' left-pad\n" {
+		t.Errorf("a name without a separator: %q", got)
+	}
+	// Without a package the example stands by its parts, each the reader's; without an example the placeholders stand.
+	sbt := render("", "")["x.install.sbt"]
+	want := []snippetMark{{"org.acme", markValue}, {"http-client", markValue}, {formats.SetupVersionRef, markValue}}
+	if sbt.Content != `dep += "org.acme" % "http-client" % "<version>"`+"\n" || !reflect.DeepEqual(sbt.Marks, want) {
+		t.Errorf("the example: %q, marks %+v, want %+v", sbt.Content, sbt.Marks, want)
+	}
+	plain := render("", "")["x.install"]
+	want = []snippetMark{{formats.SetupPackageHeadRef, markValue}, {formats.SetupPackageLeafRef, markValue}}
+	if plain.Content != "x add "+parts+"\n" || !reflect.DeepEqual(plain.Marks, want) {
+		t.Errorf("no example: %q, marks %+v, want %+v", plain.Content, plain.Marks, want)
 	}
 }
 

@@ -14921,7 +14921,7 @@ R-NUGET-006, R-NUGET-045, Q-NUGET-239; [spec/architecture.md](spec/architecture.
 
 ### ADR-745 · The setup contract writes a package's head and its leaf apart
 
-**Status:** Decided by the development agent on 2026-12-18 in planning sbt, to be built by package SBT-3
+**Status:** Decided by the development agent on 2026-12-18 in planning sbt, built by package SBT-3
 ([Q-ARCH-1380](spec/architecture.md#q-arch-1380--a-setup-template-can-write-a-packages-head-and-its-leaf-apart)). An addition:
 `ContractVersion` stays where it stands.
 
@@ -14937,8 +14937,9 @@ the named package or of the template's `PackageExample`, quoted for the template
 `<package-leaf>` and outside an install template.
 
 **Consequences.** `internal/formats/testdata/contract.txt` records the constant. Maven's `sbt.install` writes
-`"<package-head>" % "<package-leaf>" % "<version>"`. Terraform's `<package-leaf>` is unchanged, as a provider's address holds no `:`. No
-migration, no API field.
+`"<package-head>" % "<package-leaf>" % "<version>"`. Terraform's `<package-leaf>` is unchanged, as a provider's address holds no `:` and
+its templates are `text`, which the leaf's quoting leaves alone. Without a package the example's two parts are the reader's marks
+(R-API-030). No migration, no API field.
 
 **Alternatives considered.** A field of `SetupTemplate` naming the separator: a field for one format, and two placeholders anyway. A
 format rendering its install line through an interface of its own: the quoting and the credential modes would move into the format. No

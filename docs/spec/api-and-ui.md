@@ -2081,10 +2081,11 @@ on:
   first stand in it ([ADR-208](../decisions.md#adr-208--a-setup-snippet-names-the-parts-that-are-the-readers-and-a-template-declares-its-examples),
   [Q-UI-802](#q-ui-802--the-server-names-the-readers-parts-of-a-snippet-and-an-image-has-one-word)): `token` is where the credential goes, the
   reference the credential mode wrote (`${QUADER_TOKEN}`, `%QUADER_TOKEN%`, `$env:QUADER_TOKEN`) or `{{token}}`; `value` is a part the reader
-  replaces: `<package>`, `<version>`, the `<project>` and `<repository>` of the guide of a class, and the examples a template declares
-  (`Examples`: an image `myapp:1.0`, a file to publish). An install template may declare a `PackageExample`, which it shows in place of
-  `<package>` when the request names no package: the OCI pull names `myapp:1.0`, the image its push names. A part that does not stand in
-  the snippet is not named.
+  replaces: `<package>` or its parts `<package-head>` and `<package-leaf>`, `<version>`, the `<project>` and `<repository>` of the guide
+  of a class, and the examples a template declares (`Examples`: an image `myapp:1.0`, a file to publish). An install template may declare
+  a `PackageExample`, which it shows in place of `<package>` when the request names no package: the OCI pull names `myapp:1.0`, the image
+  its push names; a template that writes the parts shows the example's parts, each marked (sbt's `"org.acme" % "http-client"`,
+  [architecture.md](architecture.md) Q-ARCH-1380). A part that does not stand in the snippet is not named.
   A `package`, `version` or `scope` above 256 bytes, with a control character or in the shape of a token is
   refused with `400`, and so is a `package` or `version` that starts with `-` (a client reads it as an option,
   quoted or not) and a `package` that the format's name rule does not take; the snippet holds the normalized

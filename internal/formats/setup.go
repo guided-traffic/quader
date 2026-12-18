@@ -47,7 +47,8 @@ type SetupTemplate struct {
 	// client that signs in to a registry host and not to a path (Helm's `helm registry login`, formats/oci.md R-OCI-042).
 	//
 	// The credential is one of the literals of [SetupTokenRefs], the one the syntax of
-	// the file or shell the template writes expands, and the placeholder of the package to install is [SetupPackageRef].
+	// the file or shell the template writes expands, and the placeholder of the package to install is [SetupPackageRef], or
+	// [SetupPackageHeadRef] and [SetupPackageLeafRef] for a client that names the package by its two parts.
 	// The API rewrites them after the template ran, by the credential mode of the
 	// request and by the package asked for, so that no template implements the three
 	// modes or the quoting.
@@ -65,8 +66,9 @@ type SetupTemplate struct {
 	// PackageExample is what an install template shows in place of
 	// [SetupPackageRef] when the request names no package: an example the reader
 	// replaces, the same one the format's other snippets write ("myapp:1.0" for an
-	// image). "" keeps the placeholder. Meaningful for an install template that
-	// places the package only (kit check 8).
+	// image), and its parts in place of [SetupPackageHeadRef] and [SetupPackageLeafRef].
+	// "" keeps the placeholders. Meaningful for an install template that places the
+	// package only (kit check 8).
 	PackageExample string
 	// Packages is the prefix of the normalized names an install template is for ("role/" for an Ansible role,
 	// ansible.md R-ANS-056), "" for every package. For a package a prefixed install template of the client claims,
@@ -145,12 +147,20 @@ const SetupVersionRef = "<version>"
 // and leaves it in place otherwise.
 const SetupPackageRef = "<package>"
 
-// SetupPackageLeafRef is how an install template spells the last segment of the package's name, after its last "/": the name a
-// configuration knows the package by (a Terraform provider's local name in required_providers, formats/terraform.md R-TF-012). The
-// API replaces it where it replaces [SetupPackageRef], by the segment of the package the request names or of the template's
-// PackageExample, unquoted: a segment of a name a format accepts needs no quoting. A template that writes it places
-// [SetupPackageRef] too (kit check 8).
+// SetupPackageLeafRef is how an install template spells the last segment of the package's name, after its last "/" or ":": the
+// name a configuration knows the package by (a Terraform provider's local name in required_providers, formats/terraform.md
+// R-TF-012), or the artifact of a client that writes a package's parts apart (sbt's "<group>" % "<artifact>", formats/maven.md
+// R-MVN-030). The API replaces it where it replaces [SetupPackageRef], by the segment of the package the request names, quoted for
+// the template's language, or of the template's PackageExample. A template that writes it places [SetupPackageRef] or
+// [SetupPackageHeadRef] too (kit check 8).
 const SetupPackageLeafRef = "<package-leaf>"
+
+// SetupPackageHeadRef is how an install template spells the package's name before its last "/" or ":", "" for a name with
+// neither: sbt's group in "<package-head>" % "<package-leaf>" (formats/maven.md R-MVN-030). The API replaces it where it replaces
+// [SetupPackageLeafRef], by the part of the package the request names, quoted for the template's language, or of the template's
+// PackageExample. Only an install template that writes [SetupPackageLeafRef] writes it, and such a template places the package
+// by the two (kit check 8, architecture.md Q-ARCH-1380).
+const SetupPackageHeadRef = "<package-head>"
 
 // SetupPathRef is how an install or publish template of a format whose items are paths (the generic format,
 // [SubjectPath]) spells the path of a file below RegistryURL, inside a double-quoted address. When the request names a

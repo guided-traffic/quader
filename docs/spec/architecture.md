@@ -3093,10 +3093,13 @@ type SetupTemplate struct {
 // "." as "_", "-" as "__", punycode), "" for a host with a port; formats.SetupFuncs() holds it as the template function hostvar of
 // every setup template and guide section (ADR-346), and formats.HostPort(url) as hostport: a URL's host with its port, the name of a
 // credentials block of Terraform and OpenTofu for a host with a port (ADR-351).
-// An install template that places SetupPackageRef may spell the last segment of the package's name, after its last "/", as
+// An install template that places SetupPackageRef may spell the last segment of the package's name, after its last "/" or ":", as
 // SetupPackageLeafRef ("<package-leaf>"): the name a configuration knows the package by, a Terraform provider's local name in
-// required_providers. The API replaces it where it replaces SetupPackageRef, by the segment of the named package or of PackageExample
-// (formats/terraform.md R-TF-012, Q-TF-36, ADR-346, amendment of 2026-12-11).
+// required_providers (formats/terraform.md R-TF-012, Q-TF-36, ADR-346, amendment of 2026-12-11). An install template places the
+// package by its parts instead when it spells the name before that separator as SetupPackageHeadRef ("<package-head>", "" for a
+// name with neither) beside SetupPackageLeafRef: sbt's "<package-head>" % "<package-leaf>" (formats/maven.md R-MVN-030). The API
+// replaces both where it replaces SetupPackageRef, by the parts of the named package, quoted for the template's language, or of
+// PackageExample; kit check 8 refuses the head without the leaf or outside an install template (Q-ARCH-1380, ADR-745).
 // Facts are what a SetupFacter read of the repository, by the format's own names; a template reads one with index .Facts "<name>",
 // "" for a fact not set (formats/rpm.md R-RPM-025, ADR-707).
 // UpstreamOn names by key the format's preset repositories of the project upstream that are switched on and that the snippets'
@@ -17566,7 +17569,9 @@ Rows already stored keep their mode: queued rows live minutes, and no installati
 ### Q-ARCH-1380 · A setup template can write a package's head and its leaf apart
 
 Status: **Decided by the development agent** on 2026-12-18 in planning sbt (package SBT-3 of
-[sbt-plan.md](../projektplan/plans/sbt-plan.md)) — selected from the options below; it stands until the owner objects. Not built.
+[sbt-plan.md](../projektplan/plans/sbt-plan.md)) — selected from the options below; it stands until the owner objects. Built
+(package SBT-3): `formats.SetupPackageHeadRef`, `substitutePackage` and `packageParts` of
+[setup_snippets.go](../../internal/api/v1/setup_snippets.go), kit check 8's `placesPackage`.
 
 Context: sbt names a dependency by its parts, `"org.acme" % "http-client" % "1.0"`, and has no form that takes `org.acme:http-client`
 whole [V-doc: sbt 2.1.3's `DependencyBuilders` builds a module only with `%`]. A setup template places the package as one value
@@ -17582,9 +17587,9 @@ template cannot split the package itself ([formats/maven.md](formats/maven.md) R
 
 **Choice:** (a). Kit check 8 takes `<package-head>` in an install template that also places `<package-leaf>`, and such a template counts
 as one that places the package. The API replaces `<package-head>` where it replaces `<package-leaf>`, by the part of the named package or
-of `PackageExample`, quoted for the template's language as the package is. Recorded in
+of `PackageExample`, quoted for the template's language as the package is; the example's two parts are the reader's marks. Recorded in
 [ADR-745](../decisions.md#adr-745--the-setup-contract-writes-a-packages-head-and-its-leaf-apart). **Applied in the spec:** R-ARCH-008's
-contract block when SBT-3 builds it; [formats/maven.md](formats/maven.md) R-MVN-030.
+contract block; [api-and-ui.md](api-and-ui.md) R-API-030; [formats/maven.md](formats/maven.md) R-MVN-030.
 
 ## What this does not cover
 

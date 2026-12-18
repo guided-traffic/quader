@@ -343,7 +343,7 @@ func TestR_ARCH_010_KitChecksCatchTheirDefects(t *testing.T) {
 			}
 		}
 	})
-	t.Run("R-ARCH-010 R-API-030 check 8: an example the text does not write, a package example off an install template, or a package's last segment without the package, fails", func(t *testing.T) {
+	t.Run("R-ARCH-010 R-API-030 check 8: an example the text does not write, a package example off an install template, or a package's part without the package, fails", func(t *testing.T) {
 		rc := formats.SetupTemplate{ID: "tf.rc.configure", Client: "tf", Section: "configure", Lang: "ini", Template: "x\n"}
 		install := formats.SetupTemplate{ID: "tf.install", Client: "tf", Section: "install", Lang: "shell", Template: "tf install " + formats.SetupPackageRef + "\n"}
 		cases := map[string][]formats.SetupTemplate{
@@ -353,8 +353,15 @@ func TestR_ARCH_010_KitChecksCatchTheirDefects(t *testing.T) {
 			"has a PackageExample and is no install template": {
 				{ID: "tf.rc.configure", Client: "tf", Section: "configure", Lang: "ini", Template: "x\n", PackageExample: "app"}, install,
 			},
-			"writes " + formats.SetupPackageLeafRef + " and is no install template that places " + formats.SetupPackageRef: {
+			"writes " + formats.SetupPackageLeafRef + " and is no install template that places the package": {
 				rc, {ID: "tf.install", Client: "tf", Section: "install", Lang: "shell", Template: "tf use " + formats.SetupPackageLeafRef + "\n"},
+			},
+			// The head names nothing without the leaf, and outside an install template no package is substituted.
+			"writes " + formats.SetupPackageHeadRef + " and is no install template that writes " + formats.SetupPackageLeafRef: {
+				rc, install, {ID: "tf.head.install", Client: "tf", Section: "install", Lang: "shell", Template: "tf group " + formats.SetupPackageHeadRef + " " + formats.SetupPackageRef + "\n"},
+			},
+			"tf.head.configure\" writes " + formats.SetupPackageHeadRef: {
+				install, {ID: "tf.head.configure", Client: "tf", Section: "configure", Lang: "text", Template: formats.SetupPackageHeadRef + " " + formats.SetupPackageLeafRef + "\n"},
 			},
 		}
 		for want, ts := range cases {
@@ -366,6 +373,11 @@ func TestR_ARCH_010_KitChecksCatchTheirDefects(t *testing.T) {
 		ok := []formats.SetupTemplate{
 			rc,
 			{ID: "tf.install", Client: "tf", Section: "install", Lang: "shell", Template: install.Template, PackageExample: "app:1.0"},
+			// The head and the leaf together place the package: a package example and the version in the text are the template's.
+			{
+				ID: "tf.parts.install", Client: "tf", Section: "install", Lang: "text", PackageExample: "org.acme:http-client",
+				Template: `dep "` + formats.SetupPackageHeadRef + `" % "` + formats.SetupPackageLeafRef + `" % "` + formats.SetupVersionRef + `"` + "\n",
+			},
 			{ID: "tf.publish", Client: "tf", Section: "publish", Lang: "shell", Template: "tf publish ./app.tgz\n", Examples: []string{"./app.tgz"}},
 		}
 		if got := checkMessages(override{Format: testformat.New(), templates: ok}, fx, formattest.CheckSetup); got != "" {
