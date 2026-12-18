@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,239 catalog features on 60 pages: 981 specified, 1,258 open. 1,857 spec requirements:
-1,063 cover catalog features, 794 cover none (`quader-only`, [listed at the
+**Totals.** 2,239 catalog features on 60 pages: 992 specified, 1,247 open. 1,886 spec requirements:
+1,085 cover catalog features, 801 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -63,7 +63,7 @@ end](#requirements-that-cover-no-catalog-feature)).
 | [Cargo (Rust crates) format](#cargo-rust-crates-format-pkg-cargo) | `PKG-CARGO` | 14 | – | 12 | 2 |
 | [Chef cookbook format](#chef-cookbook-format-pkg-chef) | `PKG-CHEF` | 10 | – | 0 | 10 |
 | [CocoaPods package format](#cocoapods-package-format-pkg-pods) | `PKG-PODS` | 15 | – | 0 | 15 |
-| [PHP Composer format](#php-composer-format-pkg-composer) | `PKG-COMPOSER` | 11 | – | 0 | 11 |
+| [PHP Composer format](#php-composer-format-pkg-composer) | `PKG-COMPOSER` | 11 | – | 11 | 0 |
 | [Conan (C/C++) format](#conan-cc-format-pkg-conan) | `PKG-CONAN` | 14 | – | 0 | 14 |
 | [Conda package format](#conda-package-format-pkg-conda) | `PKG-CONDA` | 15 | – | 15 | 0 |
 | [CRAN package format](#cran-package-format-pkg-cran) | `PKG-CRAN` | 16 | – | 0 | 16 |
@@ -2315,21 +2315,21 @@ Catalog page: [formats/cocoapods.md](../features/formats/cocoapods.md) · specif
 
 ## PHP Composer format (PKG-COMPOSER)
 
-Catalog page: [formats/composer.md](../features/formats/composer.md) · specified by priority: P2 0 of 11
+Catalog page: [formats/composer.md](../features/formats/composer.md) · specified by priority: P2 11 of 11
 
 | ID | Feature | Priority | Status | Covered by |
 |---|---|---|---|---|
-| PKG-COMPOSER-001 | Composer repositories in all three repository classes | P2 | open | – |
-| PKG-COMPOSER-002 | Composer protocol endpoint of a repository | P2 | open | – |
-| PKG-COMPOSER-003 | Composer client configuration | P2 | open | – |
-| PKG-COMPOSER-004 | Install packages | P2 | open | – |
-| PKG-COMPOSER-005 | Deploy a package archive | P2 | open | – |
-| PKG-COMPOSER-006 | Metadata calculation for local repositories | P2 | open | – |
-| PKG-COMPOSER-007 | Remote Composer repository: metadata and download addresses | P2 | open | – |
-| PKG-COMPOSER-008 | Download providers and custom download URL template | P2 | open | – |
-| PKG-COMPOSER-009 | Drupal upstreams | P2 | open | – |
-| PKG-COMPOSER-010 | Virtual Composer repositories | P2 | open | – |
-| PKG-COMPOSER-011 | Source installs under upstream curation | P2 | open | – |
+| PKG-COMPOSER-001 | Composer repositories in all three repository classes | P2 | specified | [R-COMPOSER-001](../spec/formats/composer.md), [R-COMPOSER-025](../spec/formats/composer.md) |
+| PKG-COMPOSER-002 | Composer protocol endpoint of a repository | P2 | specified | [R-COMPOSER-002](../spec/formats/composer.md), [R-COMPOSER-003](../spec/formats/composer.md), [R-COMPOSER-004](../spec/formats/composer.md), [R-COMPOSER-005](../spec/formats/composer.md), [R-COMPOSER-008](../spec/formats/composer.md), [R-COMPOSER-022](../spec/formats/composer.md) |
+| PKG-COMPOSER-003 | Composer client configuration | P2 | specified | [R-COMPOSER-007](../spec/formats/composer.md), [R-COMPOSER-024](../spec/formats/composer.md) |
+| PKG-COMPOSER-004 | Install packages | P2 | specified | [R-COMPOSER-015](../spec/formats/composer.md), [R-COMPOSER-023](../spec/formats/composer.md) |
+| PKG-COMPOSER-005 | Deploy a package archive | P2 | specified | [R-COMPOSER-009](../spec/formats/composer.md), [R-COMPOSER-010](../spec/formats/composer.md), [R-COMPOSER-011](../spec/formats/composer.md) |
+| PKG-COMPOSER-006 | Metadata calculation for local repositories | P2 | specified | [R-COMPOSER-005](../spec/formats/composer.md), [R-COMPOSER-006](../spec/formats/composer.md), [R-COMPOSER-010](../spec/formats/composer.md) |
+| PKG-COMPOSER-007 | Remote Composer repository: metadata and download addresses | P2 | specified | [R-COMPOSER-006](../spec/formats/composer.md), [R-COMPOSER-014](../spec/formats/composer.md), [R-COMPOSER-015](../spec/formats/composer.md), [R-COMPOSER-016](../spec/formats/composer.md), [R-COMPOSER-017](../spec/formats/composer.md), [R-COMPOSER-018](../spec/formats/composer.md) |
+| PKG-COMPOSER-008 | Download providers and custom download URL template | P2 | specified | [R-COMPOSER-016](../spec/formats/composer.md) |
+| PKG-COMPOSER-009 | Drupal upstreams | P2 | specified | [R-COMPOSER-014](../spec/formats/composer.md), [R-COMPOSER-018](../spec/formats/composer.md) |
+| PKG-COMPOSER-010 | Virtual Composer repositories | P2 | specified | [R-COMPOSER-019](../spec/formats/composer.md), [R-COMPOSER-020](../spec/formats/composer.md) |
+| PKG-COMPOSER-011 | Source installs under upstream curation | P2 | specified | [R-COMPOSER-015](../spec/formats/composer.md) |
 
 ## Conan (C/C++) format (PKG-CONAN)
 
@@ -2969,7 +2969,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>794 requirements</summary>
+<summary>801 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3391,6 +3391,13 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-CLAMAV-007 | The package view | P1 | [formats/clamav.md](../spec/formats/clamav.md) |
 | R-CLAMAV-008 | What the format leaves out | P1 | [formats/clamav.md](../spec/formats/clamav.md) |
 | R-CLAMAV-009 | The tests and what they cost | P1 | [formats/clamav.md](../spec/formats/clamav.md) |
+| R-COMPOSER-012 | Abandoned packages | P2 | [formats/composer.md](../spec/formats/composer.md) |
+| R-COMPOSER-013 | Deleting, restoring, copying and moving a version | P2 | [formats/composer.md](../spec/formats/composer.md) |
+| R-COMPOSER-021 | Security advisories answered by Quader | P2 | [formats/composer.md](../spec/formats/composer.md) |
+| R-COMPOSER-026 | Advisory matching, the runtime, dependencies, cleanup, quotas and malware | P2 | [formats/composer.md](../spec/formats/composer.md) |
+| R-COMPOSER-027 | Endpoint exposure | P2 | [formats/composer.md](../spec/formats/composer.md) |
+| R-COMPOSER-028 | Signatures and the Bastion | P2 | [formats/composer.md](../spec/formats/composer.md) |
+| R-COMPOSER-029 | Test suites and their cost | P2 | [formats/composer.md](../spec/formats/composer.md) |
 | R-CONDA-023 | Advisories, the runtime, dependencies, cleanup, quotas and malware | P2 | [formats/conda.md](../spec/formats/conda.md) |
 | R-CONDA-024 | Signatures and the Bastion | P2 | [formats/conda.md](../spec/formats/conda.md) |
 | R-CONDA-025 | Test suites and their cost | P2 | [formats/conda.md](../spec/formats/conda.md) |

@@ -106,11 +106,12 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 	// F6) lists nine P1 entries of PKG-GO-* and the P2 entry PKG-GO-005. formats/maven.md (R-MVN-001 to R-MVN-026, block B's F7) lists
 	// the 23 P1 entries of PKG-MAVEN-* and the P2 entries PKG-MAVEN-008, PKG-MAVEN-013, PKG-MAVEN-024 and PKG-MAVEN-028. Hugging Face's L3
 	// (R-HF-020 to R-HF-039) lists the P2 entries PKG-HF-005, PKG-HF-014 and PKG-HF-015. formats/rpm.md (R-RPM-001 to R-RPM-032, the
-	// owner's order of 2026-12-17) lists the 17 P2 entries of PKG-RPM-* but PKG-RPM-011.
+	// owner's order of 2026-12-17) lists the 17 P2 entries of PKG-RPM-* but PKG-RPM-011. formats/composer.md (R-COMPOSER-001 to
+	// R-COMPOSER-029, the owner's choice of 2026-12-18) lists the 11 P2 entries PKG-COMPOSER-001 to PKG-COMPOSER-011.
 	want := map[string][2]int{
 		prioMVP:   {395, 395},
 		prioP1:    {514, 421},
-		prioP2:    {884, 161},
+		prioP2:    {884, 172},
 		prioLater: {374, 4},
 		prioOut:   {72, 0},
 	}
@@ -132,11 +133,11 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		if got := len(m.Features); got != 2239 {
 			t.Errorf("catalog entries: got %d, want 2239", got)
 		}
-		if got := m.countSpecified(m.Features); got != 981 {
-			t.Errorf("listed entries: got %d, want 981", got)
+		if got := m.countSpecified(m.Features); got != 992 {
+			t.Errorf("listed entries: got %d, want 992", got)
 		}
-		if got := m.countOpen(m.Features); got != 1258 {
-			t.Errorf("not listed entries: got %d, want 1258", got)
+		if got := m.countOpen(m.Features); got != 1247 {
+			t.Errorf("not listed entries: got %d, want 1247", got)
 		}
 	})
 	t.Run("E0.8 requirement counts", func(t *testing.T) {
@@ -346,8 +347,10 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// 1856 since the repository list stays a table longer and its cards are compact (R-UI-292, one MVP requirement).
 		// 1857 since a policy that narrows a Debian, RPM or apk repository by package says that its clients get no index
 		// (R-AUTHZ-045, one P1 requirement).
-		if len(m.Reqs) != 1857 || count[prioMVP] != 754 || count[prioP1] != 841 || count[prioP2] != 261 {
-			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1857 (754, 841, 261)",
+		// 1886 since Composer's repositories are specified (R-COMPOSER-001 to R-COMPOSER-029, all P2, not built; the owner's choice of
+		// 2026-12-18): 1857 + 29.
+		if len(m.Reqs) != 1886 || count[prioMVP] != 754 || count[prioP1] != 841 || count[prioP2] != 290 {
+			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1886 (754, 841, 290)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
 	})

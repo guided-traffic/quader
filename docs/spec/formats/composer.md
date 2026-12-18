@@ -1,0 +1,1466 @@
+# Composer repositories
+
+Status: specified on 2026-12-18 for the formats of the owner's choice of that day (NuGet v2, Composer, RubyGems, sbt); nothing of it is
+built. Every requirement names the package of [composer-plan.md](../../projektplan/plans/composer-plan.md) that builds it
+(`COMPOSER-<n>`); no package changes the platform's contract, and the plan's table says what each shared mechanism already offers. Facts
+marked [V] were read in the code at `40bb012f8` (2026-12-18).
+
+This page specifies how Quader serves PHP packages to Composer: the format `composer` with the classes `local`, `remote` and `virtual`;
+the Composer 2 repository Composer reads (`packages.json` and one metadata document per package and stability); the archives below it;
+how a package version gets into a local repository without a publish command; how a remote reads Packagist or Drupal's registry, whose
+metadata names archives on version-control hosts and on Drupal's file server; how a virtual repository merges its members' documents; the
+security advisories Composer asks for; the screens, the setup and the tests. Mechanisms shared by all formats are owned by other pages and
+only refined here:
+
+| Topic | Owner |
+|---|---|
+| Repository model, classes, keys, patterns, the virtual resolution, claims and pins, the deploy target | [repositories-and-proxy.md](../repositories-and-proxy.md) (R-REPO-003, R-REPO-019 to R-REPO-023) |
+| Remote request path, flights, periods, the negative cache, redirects, integrity against announced digests, metadata URL rewriting, presets, probes, the shadowing check, mirrors, a version the upstream no longer offers | [repositories-and-proxy.md](../repositories-and-proxy.md) (R-REPO-024 to R-REPO-029, R-REPO-039, R-REPO-041, R-REPO-043, R-REPO-048, R-REPO-050 to R-REPO-052, R-REPO-062, R-REPO-065, R-REPO-079) |
+| Ingestion, items, raw deploy, copy and move, the trash can, quotas, signed download links | [storage.md](../storage.md) (R-STOR-003, R-STOR-007, R-STOR-015, R-STOR-019, R-STOR-022, R-STOR-071) |
+| Credentials, the 401 challenge | [identity-and-authentication.md](../identity-and-authentication.md) (R-AUTH-001, R-AUTH-002) |
+| Actions, name and path patterns, the cache fill, virtual repositories, hidden existence, visibility | [authorization.md](../authorization.md) (R-AUTHZ-005, R-AUTHZ-006, R-AUTHZ-008, R-AUTHZ-009, R-AUTHZ-016, R-AUTHZ-033) |
+| Deprecated packages, the dependencies of a version, client setup, guides | [api-and-ui.md](../api-and-ui.md) (R-API-030, R-API-085, R-API-086, R-UI-049) |
+| Format contract, kit, untrusted input, the route table | [architecture.md](../architecture.md) (R-ARCH-005, R-ARCH-008, R-ARCH-010, R-ARCH-028) |
+| Endpoint exposure | [endpoints.md](../endpoints.md) (R-EP-012, R-EP-018) |
+| Advisories, client audits, the runtimes' end of life | [vulnerability-scanning.md](../vulnerability-scanning.md) (R-VULN-003, R-VULN-009, R-VULN-010, R-VULN-017, R-VULN-038, R-VULN-056) |
+| The malware gate, signatures and receipt attestations, the Bastion | [malware-scanning.md](../malware-scanning.md) (R-MAL-013, R-MAL-016), [signatures.md](../signatures.md) (R-SIG-002, R-SIG-044), [bastion.md](../bastion.md) (R-BAS-019, R-BAS-095) |
+
+Covers: [features/formats/composer.md](../../features/formats/composer.md) (`PKG-COMPOSER-*`); every entry is listed, none is deferred.
+
+External references, normative wherever this page does not say otherwise: the Composer documentation's
+[Repositories](https://getcomposer.org/doc/05-repositories.md), [Config](https://getcomposer.org/doc/06-config.md),
+[Versions and constraints](https://getcomposer.org/doc/articles/versions.md) and
+[Authentication for privately hosted packages](https://getcomposer.org/doc/articles/authentication-for-private-packages.md), and
+Packagist's [API documentation](https://packagist.org/apidoc).
+
+## Conventions on this page
+
+| Placeholder | Meaning |
+|---|---|
+| `<repo>` | The repository URL, `https://quader.example.com/api/composer/<p>/<r>` *(example)*: what `composer repo add` takes; `packages.json` is below it |
+| `<p>/<r>` | The project key and the repository key; `composer-local`, `composer-remote`, `composer-all` are example keys of the three classes |
+| `<name>` | A package name, `<vendor>/<package>` in lower case: `monolog/monolog`, `acme/hello` |
+| `<version>` | A version as Composer writes it in metadata (its "pretty" version): `1.2.0`, `v3.0.0-beta.1`, `dev-main`, `2.x-dev` |
+| `<normalized>` | The version normalized by Composer's rule (`version_normalized`): `1.2.0.0`, `3.0.0.0-beta1`, `dev-main`, `2.9999999.9999999.9999999-dev` |
+| `<reference>` | A `dist` entry's `reference`: the commit a version-control host archived (`e371dd2…`, 40 hexadecimal digits), or a registry's own (`8.x-1.18`) |
+
+Tags: [V] read in this repository's code at `40bb012f8`; [V-doc] read on 2026-12-18 in the source of Composer 2.11.4 (the tag `2.11.4` of
+composer/composer: `src/Composer/Repository/ComposerRepository.php`, `src/Composer/Downloader/FileDownloader.php`,
+`src/Composer/Util/{AuthHelper,Zip,Url,Platform}.php`, `src/Composer/Util/Http/{CurlDownloader,ResponseWarnings}.php`,
+`src/Composer/Package/Loader/{ArrayLoader,ValidatingArrayLoader}.php`, `src/Composer/Policy/CooldownPolicyConfig.php`,
+`src/Composer/FilterList/ComposerRepositoryFilterInformation.php`, `src/Composer/Repository/Vcs/*Driver.php`, `doc/…`), of
+composer/semver 3.6.0 (`src/VersionParser.php`, `src/Comparator.php`, the version Composer 2.11.4 locks) or of composer/metadata-minifier
+1.0.1; [V-live] one request to the upstream named, on 2026-12-18; [V-run] Composer 2.11.4 in the image `composer:2.11.4` (PHP 8.5.14), run on
+2026-12-18 against a stand-in repository that logged every request and answered as this page specifies; [I] inferred, proven by the test
+the requirement names.
+
+## Client behaviour this page relies on
+
+| Fact | Tag | Used by |
+|---|---|---|
+| Composer reads `<repo>/packages.json` first; with a `metadata-url` it reads one document per package, `%package%` replaced by the name in lower case, and `<name>~dev.json` only when the stability settings admit dev versions; it skips platform packages (`php`, `ext-*`, `lib-*`) and asks nothing else | [V-doc] `ComposerRepository.php`; [V-run] | R-COMPOSER-002, R-COMPOSER-005 |
+| A URL of the root document that starts with `/` is resolved against the scheme and host of the repository URL, not its path; a `dist.url` is used as written and must be absolute | [V-doc] `canonicalizeUrl`, `ArrayLoader.php` | R-COMPOSER-002, R-COMPOSER-006 |
+| A per-package document is revalidated with `If-Modified-Since` (the `Last-Modified` of the previous answer), never `If-None-Match`; `304` keeps the cached document; `404` is an absent package and costs nothing more | [V-doc] `asyncFetchFile`; [V-run] | R-COMPOSER-005 |
+| A document marked `"minified": "composer/2.0"` is expanded by composer/metadata-minifier: each version lists only what differs from the one before, `"__unset"` removes a key | [V-doc] `MetadataMinifier::expand` | R-COMPOSER-005, Q-COMPOSER-3 |
+| The dist cache key is the SHA-1 of the dist URL: a URL must name one content for ever | [V-doc] `FileDownloader.php` | R-COMPOSER-006, Q-COMPOSER-6 |
+| A non-empty `shasum` is checked as the SHA-1 of the downloaded file: "The checksum verification of the file failed (downloaded from …)"; an empty one checks nothing | [V-doc] `FileDownloader.php`; [V-run] | R-COMPOSER-006, R-COMPOSER-016 |
+| The repository's credentials go to a dist URL of the same origin (host and port) only | [V-doc] `FileDownloader.php`, `Url::getOrigin` | R-COMPOSER-007 |
+| `composer.lock` records each version's `dist` as served (Quader's absolute URL, `reference`, `shasum`); `composer install` from a lock downloads those URLs and reads no metadata | [V-run] | R-COMPOSER-006, R-COMPOSER-023 |
+| `auth.json` (`http-basic` keyed by `host:port`, or `bearer`) is sent before any `401`: `Authorization: Basic …` or `Bearer <token>` on every request to the host | [V-run] | R-COMPOSER-007 |
+| A `401` without stored credentials: an interactive Composer asks `Username:` and a hidden `Password:` and, with `store-auths` at its default `prompt`, offers to store them in the global `auth.json`; a non-interactive one stops with "The '<url>' URL required authentication (HTTP 401). You must be using the interactive console to authenticate" | [V-doc] `AuthHelper.php`; [V-run] | R-COMPOSER-007, R-COMPOSER-024 |
+| `secure-http` is `true` by default: an `http` repository URL stops Composer with "Your configuration does not allow connections to http://…" | [V-doc] `Config.php`, `doc/06-config.md`; [V-run] | R-COMPOSER-007 |
+| An error answer is shown as "The "<url>" file could not be downloaded (HTTP/1.1 <status>)", followed by the first 200 bytes of a body of `Content-Type: application/json`, or by its `warning` member when it has one; a `problem+json` body is not shown | [V-doc] `CurlDownloader::failResponse`, `isJsonResponse`, `ResponseWarnings.php` | R-COMPOSER-008, Q-COMPOSER-9 |
+| `preferred-install` is `dist` by default; with `source` or `--prefer-source` and no `source` in the metadata Composer installs the `dist`; the fallback from a failed `dist` to `source` is off by default (`source-fallback: false`) | [V-doc] `Config.php`, `doc/06-config.md`; [V-run] | R-COMPOSER-015, Q-COMPOSER-18 |
+| `security-advisories` of the root document: with an `api-url` Composer posts `packages[]=<name>` form fields, at most 500 names a request, and reads `{"advisories": {"<name>": [ … ]}}`; an entry with `title`, `sources` and `reportedAt` is a full advisory (`advisoryId`, `packageName`, `remoteId`, `affectedVersions` as a Composer constraint, `cve`, `link`, `severity`) | [V-doc] `getSecurityAdvisories`, `PartialSecurityAdvisory::create`; [V-run] | R-COMPOSER-021 |
+| `policy.advisories.block` is `true` by default: an update leaves out every version an advisory affects ("these were not loaded, because they are affected by security advisories"); `composer audit` lists the advisories of the installed versions, and runs after every `update` and `install` | [V-doc] `doc/06-config.md`; [V-run] | R-COMPOSER-021 |
+| `filter` of the root document with `metadata: true` makes Composer read each package document's `filter` member; `policy.malware.block` is `true` by default and blocks the versions a list names, also on `install` | [V-doc] `ComposerRepositoryFilterInformation.php`, `getFilter`, `doc/06-config.md` | R-COMPOSER-022 |
+| A `policy.cooldown` refuses a version of a Composer repository without `published-time` with an error, unless the repository sets `require-published-time: false` | [V-doc] `CooldownPolicyConfig.php` | R-COMPOSER-005, R-COMPOSER-015 |
+| An archive's `composer.json` is the one at the archive's root, else the one in its only top-level directory, ignoring `__MACOSX`, `.DS_Store` and the like; more than one top-level entry without a root `composer.json` is an invalid archive; extracting a zip with one top-level directory installs its contents | [V-doc] `Zip::locateFile`, `Platform::isMetadataPath`; [V-run] | R-COMPOSER-010 |
+| A package name matches `^[a-z0-9]([_.-]?[a-z0-9]+)*/[a-z0-9](([_.]\|-{1,2})?[a-z0-9]+)*$`, is lower case, does not end in `.json`, and neither part is a reserved device name (`nul`, `con`, `com1`, …) | [V-doc] `ValidatingArrayLoader::hasPackageNamingError` | R-COMPOSER-003 |
+| `composer repo add <name> composer <url>` and `composer repo disable packagist.org` write the repository and `{"packagist.org": false}` into `composer.json` | [V-run] | R-COMPOSER-024 |
+| The version-control drivers write `dist` URLs: GitHub `https://api.github.com/repos/<o>/<r>/zipball/<ref>`, GitLab `<api>/repository/archive.zip?sha=<ref>`, Bitbucket `https://bitbucket.org/<o>/<r>/get/<ref>.zip`, Forgejo `<api>/archive/<ref>.zip` (`forgejo-domains` defaults to `codeberg.org`), each with an empty `shasum`; the generic Git, Mercurial and Subversion drivers write none | [V-doc] `src/Composer/Repository/Vcs/*Driver.php` | R-COMPOSER-016, H-4211 |
+| repo.packagist.org's `packages.json`: `packages: []`, `metadata-url` `https://repo.packagist.org/p2/%package%.json`, `providers-url` without `provider-includes`, `notify-batch`, `search` and `list` on packagist.org, `security-advisories` `{metadata: true, api-url: https://packagist.org/api/security-advisories/}`, `filter` `{metadata: true, lists: {malware: {enabled: true}}, summary-url}`, `warning`; `cache-control: public, max-age=900`, `Last-Modified` | [V-live] | R-COMPOSER-014, R-COMPOSER-018 |
+| repo.packagist.org's `p2/monolog/monolog.json`: minified, 86,451 bytes, 93 versions, 228,192 bytes expanded; each version with `source` (GitHub, `.git`) and `dist` (`api.github.com/…/zipball/<sha>`, `shasum` empty), `published-time`, `time`, `support`, `funding`; a document-level `security-advisories` of partial advisories; `~dev.json` 9,602 bytes, `dev-main` with `default-branch` and a branch alias; `If-Modified-Since` `304`; an unknown package `404 text/html` of 35 bytes. The largest read: `laravel/framework` 1,032,331 bytes minified, 7,469,525 expanded | [V-live] | R-COMPOSER-005, R-COMPOSER-014 |
+| An `api.github.com` zipball answers `302` to `codeload.github.com`, which serves `application/zip` (218,887 bytes for one monolog commit, the same SHA-1 on two fetches, one top-level directory `Seldaek-monolog-e371dd2/`); the two requests left `x-ratelimit-used: 0`. A gitlab.com archive (`…/repository/archive.zip?sha=<ref>`) answered `200 application/zip` directly | [V-live] | R-COMPOSER-016, H-4210, H-4213 |
+| packages.drupal.org/8: `metadata-url` `/files/packages/8/p2/%package%.json` (host-relative), `available-package-patterns: ["drupal/*"]`, `search`, `security-advisories` `{metadata: true, api-url: …/8/security-advisories}`, a `warning` that Composer 1 is unsupported; `drupal/token` minified, 24 versions, `dist` on `ftp.drupal.org` (`token-8.x-1.18.zip`, `reference` `8.x-1.18`) with a SHA-1 `shasum`, `published-time` | [V-live] | R-COMPOSER-016, R-COMPOSER-018 |
+| wpackagist.org's `packages.json` has `providers-url` and yearly `provider-includes` and no `metadata-url`, `cache-control: no-cache` | [V-live] | Q-COMPOSER-22 |
+| OSV's ecosystem `Packagist`: `all.zip` of 11,594,873 bytes, 7,651 records: 6,718 `GHSA-`, 932 `DRUPAL-` (837 of them under the ecosystem `Packagist:https://packages.drupal.org/8`, 95 under `Packagist`), 1 `MAL-`; ranges `ECOSYSTEM` (14,017), `SEMVER` (94), explicit `versions[]`; every `DRUPAL-` record links `https://www.drupal.org/sa-<rest of its id in lower case>`; its source repository, DrupalSecurityTeam/drupal-advisory-database, states the MIT licence | [V-live] | R-COMPOSER-026, Q-COMPOSER-26 |
+
+## The format
+
+### R-COMPOSER-001 · The Composer format and its descriptor
+Priority: **P2** · Covers: PKG-COMPOSER-001
+
+Status: **Not built** (packages COMPOSER-2 to COMPOSER-8).
+
+- **The format** `composer` (Q-COMPOSER-1): repositories of the classes `local`, `remote` and `virtual`, served at
+  `/api/composer/<p>/<r>/`, for Composer 2 (Q-COMPOSER-2). Composer 1's provider files are neither served nor read; a Composer 1 client
+  reads nothing of a Quader repository.
+- **The descriptor** declares: the display name **Composer**, the ecosystem name `Packagist` of OSV (R-COMPOSER-026), the probe path
+  `packages.json` (R-COMPOSER-018), the presets of R-COMPOSER-018, the checksum algorithm SHA-1 for a `dist` and `ChecksumRequireUnsupported` (R-COMPOSER-016), the upload
+  route of R-COMPOSER-009 for the raw deploy (`RawDeployer`, [rawdeploy.go](../../../internal/formats/rawdeploy.go) [V]) and the screen's
+  upload (`ScreenPublisher`, [view.go](../../../internal/formats/view.go) [V]), the deprecation subject `package` (R-COMPOSER-012), no
+  signature (R-COMPOSER-028) and the runtime PHP (R-COMPOSER-026).
+- **The package and its versions**: a package is a name of R-COMPOSER-003; a version is a version of R-COMPOSER-004 within it, unique by its
+  normalized form.
+- **Covers** the catalogue's three classes; Composer 1 locals of PKG-COMPOSER-001 are not offered (Q-COMPOSER-2): Packagist ended Composer 1
+  on 2025-09-01 (the catalogue), Drupal's registry warns that Composer 1 is not supported [V-live], and the catalogue's own window for a
+  Composer 1 local ends in December 2026.
+
+Acceptance criteria:
+
+- Kit `TestR_COMPOSER_001_Conformance`: the descriptor, the three classes, the routes of R-COMPOSER-002 answered in each class.
+
+### R-COMPOSER-002 · The repository URL, `packages.json` and the routes below it
+Priority: **P2** · Covers: PKG-COMPOSER-002
+
+Status: **Not built** (package COMPOSER-2 declares every route; COMPOSER-4, COMPOSER-6 and COMPOSER-8 fill the remote's, the advisories'
+and the virtual's).
+
+| Route below `<repo>/` | Method | Answer |
+|---|---|---|
+| `packages.json` | `GET`, `HEAD` | The root document (below) |
+| `p2/<name>.json`, `p2/<name>~dev.json` | `GET`, `HEAD` | A package's metadata document of its tagged or its dev versions (R-COMPOSER-005) |
+| `<name>/<version>.zip` | `GET`, `HEAD`; `PUT` | A local version's archive (R-COMPOSER-006); its upload (R-COMPOSER-009) |
+| `dist/<name>/<token>.<type>` | `GET`, `HEAD` | A remote version's archive (R-COMPOSER-006, R-COMPOSER-016) |
+| `api/security-advisories/` | `POST`; `GET` with `packages[]=` in the query | The advisories of the names asked (R-COMPOSER-021) |
+
+- **The root document** (Q-COMPOSER-5) is JSON:
+
+```json
+{
+  "packages": [],
+  "metadata-url": "https://quader.example.com/api/composer/acme/composer-all/p2/%package%.json",
+  "security-advisories": {"metadata": false, "api-url": "https://quader.example.com/api/composer/acme/composer-all/api/security-advisories/"},
+  "filter": {"metadata": true, "lists": {"malware": {"enabled": true}}}
+}
+```
+
+  `security-advisories` stands while the repository answers advisories (R-COMPOSER-021); `filter` only on a remote whose upstream
+  announces filter lists and on a virtual over such a remote (R-COMPOSER-022). No `notify-batch`, `search`, `list`, `providers-api`,
+  `available-packages`, `providers-url` or `provider-includes` (Q-COMPOSER-5, Q-COMPOSER-30). Every URL Quader writes is absolute, from the
+  URL the installation or the Bastion is reached under, as every format's rendered address (R-COMPOSER-028).
+- **Paths of three or four segments** are told apart by their shape alone: a local archive has three segments and ends in `.zip`, a remote
+  archive starts with `dist/` and has four, a document starts with `p2/` and ends in `.json`; a vendor called `p2`, `dist` or `api` does not
+  collide (Q-COMPOSER-6).
+- `packages.json` on the raw path `/files/<p>/<r>/packages.json` is no Composer document: the raw path serves stored files only (the
+  catalogue's note).
+- The reindex of R-REPO-016 answers `405` for the format: every document is rendered from rows when it is asked (R-COMPOSER-005), so there
+  is nothing to calculate again (PKG-COMPOSER-006's "recalculate").
+
+Acceptance criteria:
+
+- Integration (`composerlocal`): `packages.json` of each class names the repository's own `metadata-url`, `api-url` and no other member;
+  the paths `p2/acme/dist.json`, `dist/acme/dist/1.0.0.zip` and `acme/dist/1.0.0.zip` reach three different handlers.
+
+### R-COMPOSER-003 · Package names
+Priority: **P2** · Covers: PKG-COMPOSER-002
+
+Status: **Not built** (package COMPOSER-1).
+
+- **Composer's rule** (Q-COMPOSER-7): `<vendor>/<package>` matching
+  `^[a-z0-9]([_.-]?[a-z0-9]+)*/[a-z0-9](([_.]|-{1,2})?[a-z0-9]+)*$`, at most 214 bytes [I: the bound of an npm name, which Packagist does
+  not state], not ending in `.json`, neither part a reserved device name; Composer's own check [V-doc]. An upload of a name with an
+  upper-case letter is refused with the name Composer suggests in lower case.
+- **The name in lower case is the package**: Composer asks in lower case [V-doc], Packagist answers an upper-case path as well [V-live];
+  Quader answers `p2/<name>.json` for the lower-case name only and `404` for any other spelling, which Composer never sends.
+- A name a remote's upstream serves outside the rule is left out of the remote's answers with its versions and counted (R-COMPOSER-015).
+
+Acceptance criteria:
+
+- Unit (`composer/names`): Composer's valid and invalid names of `ValidatingArrayLoaderTest` as a table, the reserved names, `.json`, the
+  suggestion for `Acme/HelloWorld`.
+
+### R-COMPOSER-004 · Versions, constraints and their order
+Priority: **P2** · Covers: PKG-COMPOSER-002
+
+Status: **Not built** (package COMPOSER-1).
+
+A leaf `internal/formats/composer/semver` follows composer/semver 3.6.0 (Q-COMPOSER-8):
+
+- **Normalization** (`VersionParser::normalize`): `v1.2` → `1.2.0.0`, `1.0.0-beta.1` → `1.0.0.0-beta1`, `1.0-RC2` → `1.0.0.0-RC2`,
+  `1.2.3-p1` → `1.2.3.0-patch1`, date versions (`2026.12.18`), `dev-<branch>` kept, `<n>.x-dev` → `<n>.9999999.9999999.9999999-dev`; a
+  version that does not normalize is no version. Stability: `stable`, `RC`, `beta`, `alpha`, `dev` (Composer's `VersionParser::parseStability`).
+- **Order** (`Comparator`, PHP's `version_compare` over normalized versions): `dev` < `alpha` < `beta` < `RC` < release < `patch`.
+  Quader orders a `dev-<branch>` below every numbered version and the branches among themselves by name (Composer gives them no order
+  that matters: a branch matches only a constraint that names it [V-doc]); no cleanup rule relies on it (R-COMPOSER-026).
+- **Constraints** (`VersionParser::parseConstraints`, `Constraint::matches`): `,` and space for *and*, `||` and `|` for *or*, `^`, `~`,
+  `*` and `.*`, hyphen ranges, `@<stability>` flags and the inline alias `as`, read and matched as Composer does; used by the exposure's
+  `range` (R-COMPOSER-027), the dependencies (R-COMPOSER-026), the runtime (R-COMPOSER-026) and the advisories' answer (R-COMPOSER-021).
+- **Bounds**: a version at most 256 bytes, a constraint at most 1,024 bytes and 64 alternatives [I].
+
+Acceptance criteria:
+
+- Unit (`composer/semver`): composer/semver 3.6.0's `VersionParserTest` and `ComparatorTest` cases for normalize, stability, compare and
+  `parseConstraints` copied as tables with their source named; the bounds.
+
+### R-COMPOSER-005 · A package's metadata documents
+Priority: **P2** · Covers: PKG-COMPOSER-002, PKG-COMPOSER-006
+
+Status: **Not built** (package COMPOSER-2; COMPOSER-4 and COMPOSER-8 render the remote's and the virtual's).
+
+- **Two documents per package**: `p2/<name>.json` lists the versions whose stability is not `dev`, `p2/<name>~dev.json` the `dev`
+  ones (`dev-<branch>`, `<n>.x-dev`), each `{"minified": "composer/2.0", "packages": {"<name>": [ … ]}}`, the newest version first, as
+  Packagist orders them (`3.14.0` first and `1.0.0-RC1` last of monolog's 93 [V-live]); a remote's document keeps its upstream's order, held entries
+  last (R-COMPOSER-015). A name the repository holds answers `200` for both, an empty list where it has no version of that
+  stability; a name it does not hold answers `404` with no body, before any upstream request a negative cache already answered
+  (R-COMPOSER-017), and never a redirect.
+- **Minified** (Q-COMPOSER-3): each version after the first carries only the keys that differ from the version before it, `"__unset"`
+  for a key it lacks, as composer/metadata-minifier 1.0.1 writes it [V-doc]. Measured for `monolog/monolog` with `source` dropped and
+  `dist` rewritten: 77,578 bytes minified against 219,417 expanded, 8,459 against 9,216 with gzip [I: computed on the live document].
+- **Compressed** when the request's `Accept-Encoding` takes gzip, which Composer's sends (`deflate, gzip, br, zstd` [V-run]); the format
+  renders, compresses and caches a document once per revision of its inputs (the rendition cache, `RenditionCache` of
+  [host.go](../../../internal/formats/host.go) [V]); the platform's compression of JSON answers covers `/api/v1/` only
+  ([answer_marks.go](../../../internal/api/v1/answer_marks.go) [V]).
+- **`Last-Modified`** (Q-COMPOSER-4): the second the replica rendered the document's bytes, at least one second after the date it gave the
+  previous different bytes of the same path; the same bytes keep their date. A request whose `If-Modified-Since` is at or after that date
+  answers `304`. Composer revalidates by date alone [V-doc].
+- **A version's entry** is Composer's package array: for a local the keys of R-COMPOSER-015's local rule (Q-COMPOSER-15), for a remote the
+  upstream's entry changed as R-COMPOSER-015 says; in every class `name`, `version`, `version_normalized`, `dist` (R-COMPOSER-006),
+  `time` and `published-time` (RFC 3339; a local's the second its upload was stored, a remote's the upstream's), and `abandoned` while the
+  package is deprecated (R-COMPOSER-012).
+- **Bounds** (R-ARCH-028): a rendered document is streamed, one version's entry in memory at a time; a package of more than 20,000 versions
+  in one document answers `502` on a remote and is refused on an upload [I: `aws/aws-sdk-php` has 2,583 [V-live], the most of the
+  documents read].
+
+Acceptance criteria:
+
+- Unit (`composer`): the renderer over rows: the two documents split by stability, the order, minified output that composer/metadata-minifier's
+  expand of a fixture turns back into the entries (vectors from its tests), the date rule (a change within the second is dated a second
+  later, the same bytes keep their date), `304` at and after the date.
+- Integration (`composerlocal`): an unknown name `404` for both documents; a held name with only tagged versions answers `~dev` with an
+  empty list; `Accept-Encoding: gzip` answers gzip; `If-Modified-Since` of the answer's date `304`, after an upload `200` with a later date.
+
+### R-COMPOSER-006 · The `dist` entry and Quader's archive addresses
+Priority: **P2** · Covers: PKG-COMPOSER-006, PKG-COMPOSER-007
+
+Status: **Not built** (package COMPOSER-2; COMPOSER-4 the remote's).
+
+- **Every `dist` a client reads names Quader** (Q-COMPOSER-6; the owner's rule that no answer sends a client outside Quader for an
+  artifact's bytes, [decisions.md](../../projektplan/decisions.md)):
+
+| Class | `url` | `type` | `reference` | `shasum` |
+|---|---|---|---|---|
+| Local | `<repo>/<name>/<version>.zip` | `zip` | the SHA-1 of the archive, in hexadecimal | the SHA-1 of the archive |
+| Remote | `<repo>/dist/<name>/<token>.<type>`: `<token>` is the upstream's `reference` where it is 1 to 128 characters of `[A-Za-z0-9._-]` starting with a letter or digit, else `h-` and the first 40 hexadecimal digits of the SHA-256 of the upstream's `dist.url` | the upstream's, `zip` or `tar` (H-4220) | the upstream's | the upstream's when it gave one; once Quader stores the archive, the SHA-1 of the stored archive (Q-COMPOSER-21) |
+| Virtual | the member's address with the virtual's `<repo>` | as the member's | as the member's | as the member's |
+
+- **One URL, one content**: Composer keys its cache by the URL [V-doc]; a local version's archive never changes (R-COMPOSER-011), and a
+  remote's token changes with the upstream's `reference`, so a moved dev branch gets a new URL (R-COMPOSER-016).
+- **`composer.lock` keeps the URL** [V-run]: a lock written through the virtual repository installs through it; the repository's address
+  is part of every lock, as Packagist's `api.github.com` addresses are part of a lock written against Packagist.
+- `GET` of an archive answers `application/zip` (a `tar` `application/x-tar`) with `Content-Length`, a strong `ETag` of the SHA-256 and
+  `Content-Disposition: attachment; filename="<vendor>-<package>-<version>.<type>"` (`/` written `-`).
+
+Acceptance criteria:
+
+- Unit (`composer`): the token of a 40-hexadecimal reference, of `8.x-1.18`, of `trunk/@123` (hashed), of a reference of 129 characters.
+- Integration (`composerlocal`): the `dist` of an uploaded version names `<repo>/acme/hello/1.0.0.zip` with the archive's SHA-1 as
+  `reference` and `shasum`, and the archive answers with those bytes.
+
+### R-COMPOSER-007 · Credentials and the `401`
+Priority: **P2** · Covers: PKG-COMPOSER-003
+
+Status: **Not built** (package COMPOSER-2).
+
+- **Two forms, both the platform's** (Q-COMPOSER-10): `Authorization: Basic base64(<any user>:<token>)` (Composer's `http-basic`) and
+  `Authorization: Bearer <token>` (Composer's `bearer`), read by the authentication stage as on every route (R-AUTH-001); a password is
+  never a Basic password (R-AUTH-001). No form of Composer's own is added. Both proven by Composer [V-run].
+- **The `401`**: a private repository answers a request without a credential `401` with `WWW-Authenticate: Basic realm="quader"`, the
+  challenge of every format's routes (R-AUTH-002), and the body of R-COMPOSER-008 with R-AUTH-002's code; an interactive Composer then asks for a user name and the
+  token as password and offers to store them (R-COMPOSER-024) [V-doc].
+- **HTTPS**: Composer refuses `http` by default (`secure-http`) [V-run]; the setup never offers `secure-http: false` (R-COMPOSER-024).
+- **Same origin**: every `dist` a client reads is on the repository's origin (R-COMPOSER-006), so Composer sends the credential with every
+  download [V-doc]; nothing Quader writes names a credential in a URL.
+- A public repository (R-AUTHZ-033) answers reads without a credential; an upload needs one.
+
+Acceptance criteria:
+
+- Integration (`composerlocal`): a private repository: no credential `401` with the Basic challenge; Basic with the token as password and
+  any user name `200`; Bearer `200`; a wrong token `401`; a public repository's documents and archives without a credential `200`, its
+  upload `401`.
+
+### R-COMPOSER-008 · Errors in Composer's form
+Priority: **P2** · Covers: PKG-COMPOSER-002
+
+Status: **Not built** (package COMPOSER-2).
+
+- **Shape** (Q-COMPOSER-9): an error on a Composer route answers `Content-Type: application/json` and `{"error": "<detail>", "code":
+  "<code>"}`, the body of the Bastion's shape `npm` ([bastion.go](../../../internal/formats/catalog/bastion.go) `ShapeNPM` [V]); Composer
+  prints its status line and the body's first 200 bytes [V-doc], so the detail is a sentence that names the cause first.
+- **The absent package** answers `404` without a body (R-COMPOSER-005); an absent archive, version or route `404` with the body.
+- **Statuses**: `400 validation_failed` (a request Composer would not send), `401` (R-COMPOSER-007), `403` (an action the caller may not
+  take, a version the delivery rules hold back, the malware gate), `404`, `405` (an upload to a remote, or to a virtual without a deploy
+  target), `409` (R-COMPOSER-011), `413` (an archive over the bound), `422` (an archive R-COMPOSER-010 refuses), `429` with `Retry-After`
+  (the platform's limits; Composer waits up to 60 s and retries three times [V-doc]), `502` and `503` (R-COMPOSER-017).
+
+Acceptance criteria:
+
+- Unit (`composer`): each status's body and type. Integration (`composerlocal`): a refused upload prints Quader's detail in Composer's
+  error, checked on the body Composer reads (the first 200 bytes).
+
+## The local class
+
+### R-COMPOSER-009 · Uploading a version
+Priority: **P2** · Covers: PKG-COMPOSER-005
+
+Status: **Not built** (package COMPOSER-2).
+
+Composer has no publish command (the catalogue). A version gets into a local repository by its archive (Q-COMPOSER-11):
+
+- **`PUT <repo>/<name>/<version>.zip`** with the archive as the body (`curl --upload-file`), `deploy` on the name; the path's `<name>` and
+  `<version>` name the version. Answers: `201` with `{"name": …, "version": …, "dist": {…}}`, the entry's `dist` (R-COMPOSER-006); the same
+  bytes again `200` (R-COMPOSER-011).
+- **The raw deploy** `PUT /files/<p>/<r>/<name>/<version>.zip` is the same upload (`RawDeployer` [V]), as Go's module zips
+  ([go.md](go.md) R-GO-006); any other raw path in a Composer repository is refused `422` naming the path the archive goes to.
+- **The screen's upload** (`ScreenPublisher` [V]) takes the archive alone: the name from its `composer.json`, the version from its
+  `version` member or, where it has none, from the field the screen asks for with the dialog's other fields (R-COMPOSER-025).
+- **The version**: the path's, normalized by R-COMPOSER-004; a `composer.json` that names a `version` must name the same normalized
+  version, else `422`; a version of stability `dev` is refused `422` (Q-COMPOSER-13, H-4217). The `name` of `composer.json` must be the
+  path's name, else `422`.
+- **What is stored**: the archive as an item at `<name>/<version>.zip`, the version row with the entry of R-COMPOSER-015's local rule, and
+  the package's revision that changes its documents. A virtual repository's upload goes to its deploy target (R-COMPOSER-020).
+- **The shadowing check** (R-REPO-048): the first upload of a name a remote member of a virtual repository over the local serves is refused
+  `403 shadows_remote_package` unless the caller holds `manage` (R-COMPOSER-018).
+
+Acceptance criteria:
+
+- Integration (`composerlocal`, archives of a few hundred bytes built in the test): an upload `201` and the version in both documents as
+  its stability says; the raw path the same; a `composer.json` with another name `422`; with another version `422`; `dev-main` `422`; an
+  upload without `deploy` `403`; to a remote `405`.
+
+### R-COMPOSER-010 · What is read of an archive
+Priority: **P2** · Covers: PKG-COMPOSER-005, PKG-COMPOSER-006
+
+Status: **Not built** (packages COMPOSER-1 and COMPOSER-2).
+
+- **A zip only** (Q-COMPOSER-12), read with the untrusted reader (`NewZip` of [zip.go](../../../internal/formats/untrusted/zip.go) [V],
+  R-ARCH-028): no two spellings of one name, no links, no encryption, store and deflate only, the entry count and sizes within its bounds.
+  Nothing is extracted.
+- **`composer.json`** is found as Composer finds it [V-doc]: at the archive's root, else in its only top-level directory, entries such as
+  `__MACOSX/` and `.DS_Store` ignored; none, or more than one top-level entry without a root file, is refused `422` with Composer's
+  sentence. It is JSON of at most 1 MiB within R-ARCH-028's JSON bounds.
+- **Checked** (Composer's `ValidatingArrayLoader` for what a repository relies on [V-doc]): `name` (R-COMPOSER-003); `version` when present
+  (R-COMPOSER-009); each name of `require`, `require-dev`, `conflict`, `provide` and `replace` a package name or a platform package
+  (`php`, `ext-…`, `lib-…`, `composer-plugin-api`) with a constraint R-COMPOSER-004 reads; `type`, `license`, `description`, `keywords`,
+  `homepage`, `time`, `autoload`, `bin`, `extra` of the types Composer reads. A failed check is `422` naming the member.
+- **Not checked**: what the code does, the autoload paths against the archive's files, `scripts` (Composer runs no dependency's scripts),
+  the licence's text.
+
+Acceptance criteria:
+
+- Unit (`composer/archive`): a root `composer.json`; one in the only top-level directory beside `__MACOSX/`; two top-level entries
+  without a root file refused; a `composer.json` of 1 MiB + 1 byte refused; each kind of bad member named. Archives built in the test,
+  under 1 KB each.
+
+### R-COMPOSER-011 · A version is uploaded once
+Priority: **P2** · Covers: PKG-COMPOSER-005
+
+Status: **Not built** (package COMPOSER-2; the tombstone COMPOSER-3).
+
+- **Once** (Q-COMPOSER-14): an upload of a normalized version the package holds answers `200` with the stored `dist` when its bytes are the
+  stored archive's (a CI job that runs twice), else `409 version_exists`. `1.2.0` and `v1.2.0` are one version.
+- **A tombstone** keeps a deleted version's SHA-256 (R-STOR-019): its upload again answers `409` unless the bytes are the deleted
+  archive's, which restores nothing and answers `409` naming the trash can (R-COMPOSER-013).
+- Every `composer.lock` that recorded a version's `shasum` stays true.
+
+Acceptance criteria:
+
+- Integration (`composerlocal`): the same bytes twice `201`, `200`; other bytes `409`; `v1.0.0` after `1.0.0` `409`; after a delete,
+  other bytes `409`.
+
+### R-COMPOSER-012 · Abandoned packages
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package COMPOSER-3).
+
+- **Composer's `abandoned`** (`true`, or the name of the package to use instead) is the platform's deprecation of a package (R-API-085,
+  Q-COMPOSER-16): the `Deprecator` of [deprecation.go](../../../internal/formats/deprecation.go) [V] with the subject `package`, no reasons,
+  the alternate package as `abandoned`'s name, no message (Composer's metadata carries none). Set and cleared by the management operation
+  of R-API-085 with `deploy` on the package.
+- **Rendered** into every version's entry of both documents while it stands; Composer's `composer audit` fails on abandoned packages by
+  default (`audit.abandoned: fail` [V-doc]) and `policy.abandoned` can block them.
+- **A remote** shows the upstream's `abandoned` as the version's deprecation (`DeprecationFinder`, R-API-085) and passes it in its entries
+  (R-COMPOSER-015).
+
+Acceptance criteria:
+
+- Integration (`composerlocal`): a package marked abandoned with `acme/new-hello` shows `"abandoned": "acme/new-hello"` in every version of
+  both documents and the deprecation in the package list's filter; cleared, it shows none.
+
+### R-COMPOSER-013 · Deleting, restoring, copying and moving a version
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package COMPOSER-3).
+
+- **Delete** moves the archive and the version row to the trash can (R-STOR-019); the documents leave the version out from the next
+  revision. **Restore** brings both back unchanged (the same `dist`, `reference` and `shasum`).
+- **Copy and move** (R-STOR-015) take the version row with its entry and the archive; into a local the address becomes
+  `<name>/<version>.zip` of the target with the same SHA-1 `reference`. A remote's stored version copied into a local keeps its entry but
+  for `dist`, which the local writes (a promotion of what a remote fetched).
+- A delete of the last version leaves the name answered `404`.
+
+Acceptance criteria:
+
+- Integration (`composerlocal`): delete, the documents without the version, restore with the same `shasum`; a copy to a second local
+  serves the same bytes at its address.
+
+## The remote class
+
+### R-COMPOSER-014 · A remote reads the upstream's `packages.json` and per-package documents
+Priority: **P2** · Covers: PKG-COMPOSER-007, PKG-COMPOSER-009
+
+Status: **Not built** (package COMPOSER-4).
+
+```mermaid
+sequenceDiagram
+    participant C as composer
+    participant Q as Quader (composer-remote)
+    participant P as repo.packagist.org
+    participant G as api.github.com / codeload.github.com
+    C->>Q: GET packages.json
+    Q-->>C: 200, metadata-url and api-url of the remote
+    Q->>P: GET packages.json (the discovery document)
+    P-->>Q: metadata-url https://repo.packagist.org/p2/%package%.json
+    C->>Q: GET p2/monolog/monolog.json
+    Q->>P: GET p2/monolog/monolog.json (If-Modified-Since when stored)
+    P-->>Q: 200, minified, 93 versions
+    Q-->>C: 200, each dist on Quader, no source
+    C->>Q: GET dist/monolog/monolog/e371dd2….zip
+    Q->>G: GET repos/Seldaek/monolog/zipball/e371dd2…
+    G-->>Q: 302 codeload.github.com, then 200 application/zip
+    Note over Q: shasum checked where the upstream gave one; stored as an item
+    Q-->>C: 200, the stored archive
+```
+
+- **The upstream URL** is a Composer 2 repository's URL, the path before `packages.json`, normalized with a last slash
+  (`https://repo.packagist.org/`, `https://packages.drupal.org/8/`, another Quader's `<repo>/`) (Q-COMPOSER-17). The catalogue's separate
+  "registry URL" and "upstream URL" (PKG-COMPOSER-007) are one URL: the upstream's metadata names every archive's address.
+- **The discovery document** (`Discoverer`, [remote.go](../../../internal/formats/remote.go) [V]) is the upstream's `packages.json`, stored,
+  revalidated under the metadata period and read for its `metadata-url` (required: a document without one answers `502`, and the
+  connection test's hint names Composer 1, Q-COMPOSER-2), its `filter` (R-COMPOSER-022) and its `search` (R-COMPOSER-018). Each URL is resolved as Composer resolves it:
+  absolute, or host-relative against the upstream URL's scheme and host [V-doc]. A `metadata-url` on a host that is neither the
+  upstream's nor in `extraHosts` answers `502 foreign_host_denied`.
+- **Addresses**: a package's documents are the `metadata-url` with `%package%` replaced by `<name>` and by `<name>~dev`; archives are the
+  entries' `dist.url` (R-COMPOSER-016).
+- **What a remote stores**: the upstream's documents as fetched (they are the input of every answer, R-COMPOSER-015); each archive as an
+  item at `dist/<name>/<token>.<type>`; a version row with the upstream's entry as it came when its first archive is stored, so the screens
+  and the cleanup see a remote's versions as a local's and a version the upstream drops stays served (R-COMPOSER-017). The purge of a
+  restore that left the remote caches out removes the items, the stored documents and the version rows (R-BAK-008).
+- **Credentials to the upstream** are the remote's (R-REPO-024): Basic or Bearer to the upstream's origin and to the hosts that receive
+  them; another Quader takes the remote's `bearer`.
+- **Who reads what is stored** is Quader's alone: an upstream's account decides only what the remote may fetch; once stored, a version is
+  read by whoever the remote's members, visibility and grants allow ([CLAUDE.md](../../../CLAUDE.md), "A remote's restrictions end where
+  the data is stored").
+
+Acceptance criteria:
+
+- Integration (`composerremote`, the counting stub `test/composerstub` serving a `packages.json`, two packages' documents and their
+  archives on a second host): the root document and a package document twice, one upstream request each; an archive fetched from the
+  second host once and then served without a request; a host-relative `metadata-url` resolved against the host; a `metadata-url` on a host
+  outside `extraHosts` `502`; the purge of a restore leaves no row and the next read asks the upstream again.
+
+### R-COMPOSER-015 · Remote: the document a client reads
+Priority: **P2** · Covers: PKG-COMPOSER-004, PKG-COMPOSER-007, PKG-COMPOSER-011
+
+Status: **Not built** (package COMPOSER-4).
+
+The remote renders each document from the stored upstream document per request (the `Rewrite` of the remote adapter [V], R-REPO-043),
+streamed version by version, and caches the rendition (R-COMPOSER-005):
+
+- **Expanded, changed, minified again**: the upstream's document is expanded (`composer/2.0`) or read as it is (not minified); for each
+  version:
+  - `dist.url` becomes Quader's address (R-COMPOSER-006), `dist.shasum` as R-COMPOSER-016 says; the upstream URL becomes a row of the
+    remote's URL map (`DocumentNamedArtifacts`, [remote.go](../../../internal/formats/remote.go) [V]), the only address its archive is
+    fetched from.
+  - `source` is dropped (Q-COMPOSER-18): a client never clones from outside Quader, `--prefer-source` and `preferred-install: source`
+    install the `dist` [V-run], and what a curation rule holds back cannot be fetched past it (PKG-COMPOSER-011).
+  - A version without a `dist`, with a `dist` that is not `zip` or `tar`, or whose `dist.url` is not absolute `http` or `https` is left out
+    and counted (Q-COMPOSER-18, H-4211, H-4220): Composer could not install it through Quader.
+  - `notification-url` is dropped (Q-COMPOSER-19): Quader reports no download to the upstream.
+  - Everything else stays as the upstream wrote it (Q-COMPOSER-19): `require` with its platform packages, `require-dev`, `conflict`,
+    `provide`, `replace`, `suggest`, `autoload`, `extra` with `branch-alias`, `default-branch`, `abandoned`, `time`, `published-time`,
+    `support`, `funding`, `homepage` and the other links the author wrote.
+- **The document level**: `packages` of the one name; the upstream's `security-advisories` member is dropped (Quader answers advisories
+  itself, R-COMPOSER-021); the upstream's per-package `filter` is kept (R-COMPOSER-022).
+- **An entry Quader cannot read costs only its version**: an entry whose `name` is not the document's name or whose `version` does not
+  normalize is left out and counted; a document of which no entry is read is no document (`502`), and a stored one stays.
+- **Held versions** (R-REPO-079): the entries of the versions the remote stored that the upstream's document no longer lists are appended
+  from their version rows, with R-REPO-079's mark on the screens; a client's `composer.lock` keeps installing them.
+- **Delivery rules** (R-CUR-001) act on the name and the normalized version: a held-back version is left out and its archive answers
+  `403 not_allowed_in_repository` without an upstream request.
+
+Acceptance criteria:
+
+- Unit (`composer`): over a stub document: `source` and `notification-url` gone, `dist` rewritten, a version without `dist`, a `phar` dist and
+  a relative URL left out and counted, the document-level `security-advisories` gone and `filter` kept, a held version appended once, the
+  output expanded equal to the input's other keys.
+- Integration (`composerremote`): `composer`'s requests replayed (the log of 2026-12-18 [V-run]): the rendered document has no `source`;
+  a rule that holds back `1.1.0` leaves it out and answers its archive `403`.
+
+### R-COMPOSER-016 · Remote: archives, their hosts and their checksums
+Priority: **P2** · Covers: PKG-COMPOSER-007, PKG-COMPOSER-008
+
+Status: **Not built** (package COMPOSER-4).
+
+- **The address is the entry's** (Q-COMPOSER-20): the remote fetches the upstream `dist.url` the URL map row holds, following redirects by
+  R-REPO-039 (the credential to no other origin, `https` never to `http`, at most 5). An archive asked before its document (a lock after a
+  purge) makes the engine fill both documents of its name first and read the map again; still none answers `404`.
+- **Hosts**: a URL on a host that is neither the upstream's nor in `extraHosts` answers `502 foreign_host_denied` (R-REPO-043, H-4212); the
+  presets carry the hosts their archives are on (R-COMPOSER-018). No download provider or URL template is configured (PKG-COMPOSER-008):
+  the metadata names the archive.
+- **`shasum`** (Q-COMPOSER-21, R-REPO-041): an upstream `shasum` of 40 hexadecimal digits is the expected SHA-1 of the archive; under the
+  default `verify-if-available` a difference answers `502 upstream_integrity_mismatch`, a security event and nothing stored. An empty
+  `shasum` (every GitHub, GitLab and Bitbucket archive [V-doc]) announces nothing: the archive is stored with the digests Quader computes
+  (H-4210). Once stored, the entry states the stored archive's SHA-1. `require`, which asks for a SHA-256 or stronger, is not applicable:
+  the format declares `ChecksumRequireUnsupported` and a remote with it answers `422 not_applicable`, as Maven's (Q-MVN-32); `ignore` and
+  `pass-through` act as R-REPO-041 says.
+- **Immutables**: a stored archive never changes and is never fetched again (R-REPO-041). A dev branch that moved has a new `reference` and
+  so a new address; the earlier archive stays stored and answers its own address, which older locks name (H-4216).
+- **The version row** of an archive's first storing holds the upstream's entry as it came (R-COMPOSER-014); a later archive of the same dev
+  version updates the row's entry.
+
+Acceptance criteria:
+
+- Integration (`composerremote`): an archive whose bytes differ from the stub's `shasum` `502` and no item; an empty `shasum` stored and
+  then stated as the stored SHA-1; a remote created with `checksumPolicy: require` `422`; a `302` from the stub's API host to its files host followed without the credential; a `dist` on a host
+  outside `extraHosts` `502`; an archive asked first after a purge filled through its documents.
+
+### R-COMPOSER-017 · Remote: periods, absences and the upstream's failures
+Priority: **P2** · Covers: PKG-COMPOSER-007
+
+Status: **Not built** (package COMPOSER-4).
+
+- **Periods**: the root document and each package document are fresh for `cache.metadataTtlSeconds` (`600`; Packagist states
+  `max-age=900` [V-live]) and revalidated after it with the stored `Last-Modified` and `ETag`; an upstream `404` is remembered
+  `cache.notFoundTtlSeconds` (`600`), so that Composer's lookup of every name of a tree in every repository stays cheap.
+- **Absences**: the upstream's `404` of `p2/<name>.json` is the package's absence, answered `404`, and marks the versions the remote holds
+  as gone from the upstream (R-REPO-079) when the remote had stored that document; a `404` of the `~dev` document is an empty list where
+  the tagged document exists. Packagist answers a removed package `404` [V-live].
+- **Failures**: any other failure of the upstream answers `502` with R-COMPOSER-008's body naming the upstream, never `404`; a stored
+  document past its period is served while the upstream fails, as every remote's (R-REPO-026); a `429` of the upstream answers `503` with
+  its `Retry-After`.
+
+Acceptance criteria:
+
+- Integration (`composerremote`): an unknown package `404`, then no upstream request within the period; the stub's `500` with nothing
+  stored `502`; a package the stub drops after the remote stored a version stays served with that version; a stub that answers `429`
+  `503` with `Retry-After`.
+
+### R-COMPOSER-018 · Remote: the presets, the connection test, the probe, the catalogue, the shadowing check, the mirror
+Priority: **P2** · Covers: PKG-COMPOSER-007, PKG-COMPOSER-009
+
+Status: **Not built** (package COMPOSER-5; the presets' facts COMPOSER-4).
+
+- **The presets** (R-REPO-062, Q-COMPOSER-22), each a switched-off repository of the project `upstream` from the release that brings the
+  format (R-REPO-066):
+
+| `id` | Display name | `url` | `extraHosts` | Default |
+|---|---|---|---|---|
+| `packagist` | Packagist | `https://repo.packagist.org/` | `api.github.com`, `codeload.github.com`, `gitlab.com`, `bitbucket.org`, `codeberg.org`, no credential (the archive hosts of the version-control drivers [V-doc]; `codeload.github.com` the redirect of every GitHub archive [V-live]) | yes |
+| `drupal` | Drupal | `https://packages.drupal.org/8/` | `ftp.drupal.org`, no credential (every project's archive [V-live]) | |
+
+  Neither carries terms (Q-COMPOSER-23): Packagist publishes no terms of service (`/terms` and `/tos` answer `404` [V-live]) and its API
+  documentation asks for a contact in the `User-Agent`, at most 10 concurrent requests and revalidation by `If-Modified-Since` [V-live];
+  Drupal.org's terms of service (updated 16 July 2025) restrict no mirror or proxy [V-live]. The guide of the remote says that an
+  operator can send Packagist a contact with the custom header `User-Agent` (R-REPO-024; Quader's own is `quader/<version>`,
+  [factory.go](../../../internal/outbound/factory.go) [V]).
+- **The connection test** (R-UI-288) ends with the format's probe, `GET <url>packages.json`: it passes when the answer is a JSON object with a
+  `metadata-url` whose host the remote may reach. The format's hint (`ProbeHinter`):
+
+| Code | When | The words (English) |
+|---|---|---|
+| `composer_v1_only` | a JSON object with `providers-url` or `provider-includes` and no `metadata-url` | The address serves Composer 1 metadata only. Quader reads Composer 2 repositories, whose packages.json names a metadata-url. |
+| `composer_web_page` | a success, `404` or `410` that is a web page | The address answered with a web page, not as a Composer repository. A Composer repository's URL is the one before packages.json, such as https://repo.packagist.org/. |
+| `composer_root_unreadable` | another success | The address answered, but not with a Composer repository's packages.json, which names a metadata-url. |
+| `composer_metadata_host` | a `metadata-url` on a host neither the upstream's nor in the extra hosts | The repository's metadata is on <host>, which is not among the remote's hosts. Add it to the extra hosts. |
+
+- **The probe** (R-REPO-065): `HEAD` of an archive, "an archive of a package version".
+- **The catalogue** (R-CUR-007): `Lookup` by exact name (the package document), a name outside R-COMPOSER-003 refused `400
+  validation_failed` before any request; `Search` through the discovery document's `search` template (`%query%`, `%type%` empty; Packagist's
+  on `packagist.org`, a catalogue host of the preset without a credential, Drupal's on its own host), the first 100 hits named by name and
+  description, `results[]`, `total` and `next` [V-live]; an upstream without `search` searches `none` with the guide `composer` ("A package",
+  `monolog/monolog`). `VersionProbe` names a version's archive.
+- **The shadowing check** (R-REPO-048) reads a name's tagged document as its package document.
+- **The mirror** (R-REPO-051): `names` only, the names the include patterns name literally; a pass's plan is every version of both
+  documents, newest first, each its archive, within the version bounds (R-REPO-052).
+
+Acceptance criteria:
+
+- Unit (`composer`): the hint: a web page `composer_web_page`, wpackagist's shape `composer_v1_only`, a JSON answer without `metadata-url`
+  `composer_root_unreadable`, Packagist's shape none, a `metadata-url` on another host `composer_metadata_host`.
+- Kit: the probe and the catalogue's three cases (Packagist's shape, no `search`, a `search` that answers `404`).
+- Integration (`composerremote`): a mirror pass with `include: ["acme/hello"]` stores its versions and asks for no other name; a first
+  upload of a name the remote serves `403 shadows_remote_package`.
+
+## The virtual class
+
+### R-COMPOSER-019 · Virtual: merged documents, the first member wins a version, claims
+Priority: **P2** · Covers: PKG-COMPOSER-010
+
+Status: **Not built** (package COMPOSER-8).
+
+- **A document** (`<name>.json` and `<name>~dev.json` alike) is the union of the members' entries for the name (strategy `Merge`,
+  R-REPO-019), after claims, in the members' resolution order (tier, position) (Q-COMPOSER-24). Composer itself stops at the first
+  repository that has a package (the catalogue); a virtual repository gives the merge instead, so a local's `1.3.0` and Packagist's other
+  versions of one name are one list.
+- **Claims decide first** (R-REPO-023): a name a local member holds is claimed, so no remote member is asked for it and a public package of
+  the same name cannot add a version (dependency confusion); a manual claim `acme/*` keeps every such name from the remote members.
+  A name nobody claimed is merged from every member (H-4221).
+- **The same normalized version in two members**: the entry of the first member in the resolution order is served; a remote member's stored
+  version ranks as a cached version (tier `remote cached`), so the entry comes from the member the archive will come from.
+- **An archive** comes from the member whose entry was served: the virtual's address is the member's with the virtual's `<repo>`
+  (R-COMPOSER-006), resolved through the members by path.
+- **The root document** names the virtual (R-COMPOSER-002): its `security-advisories` by its own mode (R-COMPOSER-021), its `filter` the
+  union of its remote members' lists (R-COMPOSER-022).
+- A member that cannot answer is left out and the merge goes on, the answer marked partial (R-REPO-020); a caller who may not fill a remote
+  member sees its stored versions only (R-AUTHZ-008); a name the caller may not read in a member is left out (R-AUTHZ-009).
+
+Acceptance criteria:
+
+- Unit: each version from the first member over parts in any order; a local's version over a remote's; a remote's stored version over an
+  earlier remote's entry; a held version; a member the caller may not fill.
+- Integration (`composervirtual`, two locals and a remote on the stub): a name of the three lists the locals' `1.0.0` and the remote's other
+  versions, `1.0.0`'s archive from the first local; a name the first local claims as `acme/*` hides the stub's version and the stub is
+  never asked; a caller who may not fill the remote sees its stored versions only.
+
+### R-COMPOSER-020 · Virtual: uploads go to the deploy target
+Priority: **P2** · Covers: PKG-COMPOSER-010
+
+Status: **Not built** (package COMPOSER-8).
+
+- `PUT <virtual>/<name>/<version>.zip` goes to the virtual's deploy target as an upload to that local repository, with its checks, the
+  shadowing check included (R-REPO-048); without a target it answers `405` (R-REPO-021).
+- The `dist` its answer names is the virtual's address of the version.
+
+Acceptance criteria:
+
+- Integration (`composervirtual`): an upload through the virtual lands in its target and is in the merged document; without a target
+  `405`.
+
+## Advisories and filter lists
+
+### R-COMPOSER-021 · Security advisories answered by Quader
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package COMPOSER-6; COMPOSER-2 declares the route).
+
+Composer asks the repository for the advisories of every package it resolves and, by default, leaves out every version an advisory
+affects (`policy.advisories.block`) and lists them in `composer audit` [V-doc, V-run]. Quader answers from its own advisory data
+(Q-COMPOSER-25), on local, remote and virtual repositories, and sends nothing out:
+
+- **The setting** `composer.securityAdvisories`, a member of every class: `local` or `off`. A document that sets none is `local` while the
+  installation's `vulnerabilities.enabled` (R-VULN-025) is `true` and the OSV source is not `off`, else `off`. An explicit `local` while
+  `vulnerabilities.enabled` is `false` answers as `off`.
+- **The root document** carries `"security-advisories": {"metadata": false, "api-url": "<repo>/api/security-advisories/"}` while the mode
+  is `local` and the `Packagist` data is `complete`; otherwise it carries none, and a direct request answers `404` for `off` and `503
+  vulnerability_data_unavailable` while the data is not complete (as NuGet's R-VULN-018).
+- **The request**: `POST` with form fields `packages[]=<name>` (Composer's, at most 500 names [V-doc]) or `GET` with the same query; at most
+  1,000 names and 256 KiB, else `413`; `read` on the addressed repository. A name outside R-COMPOSER-003 is ignored.
+- **The answer** `{"advisories": {"<name>": [ … ]}}`: the names internal for an audit through the addressed repository (R-VULN-010) are
+  withheld; for every other name the non-withdrawn advisories of the ecosystem `Packagist` (one query for the whole request), each:
+
+| Field | Value |
+|---|---|
+| `advisoryId`, `remoteId` | The canonical identifier (`GHSA-…`, `DRUPAL-…`, `MAL-…`) |
+| `packageName` | The name |
+| `title` | The summary; for a malicious record without one, `Malicious code in <name>` |
+| `link` | R-VULN-017's `url` rule: `https://github.com/advisories/<GHSA id>` when the identifier or an alias is a GHSA identifier, else `https://osv.dev/vulnerability/<id>` |
+| `cve` | The first `CVE-` alias in sorted order, else `null` |
+| `affectedVersions` | The affected ranges as Composer constraints joined with ` \|\| `: `>=A,<F`, `>=A,<=L`, `>=A`, `<F` for `introduced: "0"`, `*` for every version, `==V` for each explicit version (R-COMPOSER-004) |
+| `source` | The attribution's name (R-VULN-003): `GitHub Advisory Database`, `Drupal security advisories`, `OpenSSF malicious-packages` |
+| `sources` | `[{"name": <source>, "remoteId": <id>}]` |
+| `reportedAt` | `published` as `YYYY-MM-DD HH:MM:SS` UTC, Packagist's form [V-live] |
+| `severity` | `critical`, `high`, `medium`, `low`; `malicious` as `critical`; `none` and unknown as `null` |
+| `composerRepository` | `<repo>` |
+
+  Composer matches `affectedVersions` against the installed versions itself; no version is sent.
+- **A virtual repository** in mode `local` answers itself and consults no member; its internal names are those of R-VULN-010's table.
+- **The answer is cached** per replica, `Packagist` data epoch and set of claim holders the repository reaches, as NuGet's page is
+  (R-VULN-018), and carries `Cache-Control: private, max-age=600`.
+
+Acceptance criteria:
+
+- Unit (`composer`): the rendering of a GHSA record with a CVE alias, a DRUPAL record, a MAL record and a record with explicit versions;
+  the constraint text matched by R-COMPOSER-004 against the record's ranges for the versions on both sides of each bound.
+- Integration (`composerlocal`, the advisory store seeded with three records of a few hundred bytes): the root document's member while the
+  data is complete and none while it is not; `POST` of two names answers one with its advisory; a name a local claims withheld through the
+  local and answered through a remote; `off` `404`; 1,001 names `413`.
+
+### R-COMPOSER-022 · The upstream's filter lists are passed through
+Priority: **P2** · Covers: PKG-COMPOSER-002
+
+Status: **Not built** (package COMPOSER-4; the virtual's union COMPOSER-8).
+
+- **A remote whose upstream announces filter lists** (`filter.metadata: true` and lists `enabled`, Packagist's `malware` [V-live]) announces
+  the same lists in its root document with `metadata: true` and no `summary-url` or `api-url`, and keeps each document's `filter` member as
+  the upstream wrote it (Q-COMPOSER-27); Composer then reads the marks from the documents it fetches anyway and blocks what
+  `policy.malware.block` blocks [V-doc]. A list name Composer reserves is dropped by Composer itself [V-doc].
+- **A virtual repository** announces the union of its remote members' lists; a document keeps the `filter` entries of the members whose
+  entries it serves.
+- **Quader acts on no list itself**: a marked version is stored, scanned and served as any other (H-4219); Quader's own protection is the
+  malware gate (R-MAL-013), the advisories of `MAL-` records (R-COMPOSER-021) and the delivery rules (R-CUR-001).
+
+Acceptance criteria:
+
+- Integration (`composerremote`): the stub's root document with a `malware` list and a document with a `filter` entry: the remote's root
+  document announces `malware`, the rendered document keeps the entry; a stub without `filter` gives none.
+
+## Clients and screens
+
+### R-COMPOSER-023 · Composer
+Priority: **P2** · Covers: PKG-COMPOSER-004
+
+Status: **Not built** (package COMPOSER-10 proves each difference on the kind cluster).
+
+| Client | Reads | Writes | Its own difference |
+|---|---|---|---|
+| `composer` (tested: 2.11.4, the pin of the client image) | `packages.json`, both documents of every name of a tree, archives, advisories | — | the credential before any `401`, from `auth.json` or `COMPOSER_AUTH`; minified documents; `If-Modified-Since` only; `shasum` checked; Quader's `dist` URLs in `composer.lock`; advisories posted and versions blocked by default; `secure-http` |
+| `curl` | archives | the upload `PUT` (R-COMPOSER-009) | Basic or Bearer by hand |
+
+- Composer 2.2 and later read every route this page serves [I: `metadata-url` since 2.0, `security-advisories` and `filter` read since
+  later 2.x releases, which a client before them ignores]; the plain path names Composer 2.11.
+- Tools that read a Composer repository (Renovate, Dependabot) read the same documents [I]; Quader writes nothing beyond the protocol.
+- **`composer install --prefer-dist`** is the catalogue's recommended mode and Composer's default; with `--prefer-source` the client
+  installs the same `dist`, as no `source` is served (R-COMPOSER-015) [V-run].
+- Quader ships no wrapper around Composer: Composer and `curl` are the plain path.
+
+Acceptance criteria: R-COMPOSER-029's e2e set.
+
+### R-COMPOSER-024 · Setup snippets and guide
+Priority: **P2** · Covers: PKG-COMPOSER-003
+
+Status: **Not built** (package COMPOSER-9).
+
+The client setup (R-API-030) gives each class its snippets (Q-COMPOSER-29); the token is typed into Composer's own hidden prompt or
+read from the environment, never written into a command, a URL or a file the snippet writes:
+
+| Class | Configure (in the project) | Credential | Install | Upload |
+|---|---|---|---|---|
+| Virtual or remote | `composer repo add quader composer <repo>` and `composer repo disable packagist.org` | the first `composer install` asks: any user name, the token as password, stored in the global `auth.json` when Composer offers it; in CI `COMPOSER_AUTH='{"bearer": {"<host>": "'"$QUADER_TOKEN"'"}}'` | `composer require <name>`, `composer install` | `curl --fail-with-body -H "Authorization: Bearer $QUADER_TOKEN" --upload-file <file>.zip <repo>/<name>/<version>.zip` (a virtual with a deploy target) |
+| Local | `composer repo add quader-local composer <repo>` (Packagist stays) | the same | `composer require <name>` | the same `curl` to the local |
+
+- **The repository's name** in `composer.json` is the key with every character but letters, digits, `-` and `_` written `-` *(example:
+  `quader` stands for it above)*.
+- **A public repository** gets the configure lines without the credential lines; an upload still needs the token.
+- **Left out of the plain path**, each with its reason in the guide: `composer config http-basic.<host> <user> <token>` and `bearer.<host>`
+  (the token in the shell's history and the process list), credentials in the repository URL (Composer would write them into
+  `composer.lock`), `secure-http: false` (the credential in plain text), Packagist kept beside a virtual repository over it (Composer would
+  ask both and take a name from the first that has it).
+- **CI**: the guide's GitLab CI and GitHub Actions lines set `COMPOSER_AUTH` from the CI's secret; the upload's line builds the archive
+  with `composer archive --format=zip` and names the version from the tag.
+- The guide (R-UI-049) explains the plain path once: one repository over the virtual repository, Packagist disabled, the organization's
+  packages uploaded by CI from their tags.
+
+Acceptance criteria:
+
+- Unit (`composer`, `TestR_COMPOSER_024_…`): every snippet for the three classes and a public repository; no snippet holds the token in a
+  URL, an argument or a written file; the repository name of the key `composer.all`.
+- Web unit and the renders `setup-composer-*` (R-COMPOSER-025).
+
+### R-COMPOSER-025 · The screens of a Composer repository
+Priority: **P2** · Covers: PKG-COMPOSER-001
+
+Status: **Not built** (package COMPOSER-9).
+
+By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-user-the-plain-user-the-power-user-and-the-administrator)):
+
+- **New Composer repository** offers local, remote and virtual. Local: the key. Remote: the key, **Upstream URL** with
+  `https://repo.packagist.org/` in the field and **Packagist** and **Drupal** as the one-click choices, **Authentication** at None and
+  **Test connection** beside the URL with its stages (R-UI-288) and the hint of R-COMPOSER-018. Virtual: the key, **Members** and **Deploy
+  target**. Periods, mirror, delivery rules, advisories' mode and notes stay in the details.
+- **The upload** on a local's or a virtual's page: the archive, and a **Version** field only when its `composer.json` names none
+  (R-COMPOSER-009).
+- **A version's page** shows **Package** (name, version, type, released, published, license, PHP it needs, homepage and support links),
+  **Dependencies** grouped as `require` and `require-dev`, each with its constraint, platform packages (`php`, `ext-…`) apart, linked to its
+  page where the repository holds it, **Provides and replaces** where there are any, **Suggests**, the README first where the archive has
+  one, and **Download** of the archive; an abandoned package carries the deprecation mark with its replacement (R-API-085), a held version
+  R-REPO-079's mark, a dev version its branch. `reference` and `shasum` stand in the version's details with a copy action, never as a
+  column or a title (R-UI-283).
+- Package lists, the search and the suggestions find packages by name and by description (R-API-062).
+- Every view reads again by itself (R-UI-213), every load shows the spinner (R-UI-217), and the page has one scrollbar (R-UI-215).
+
+Acceptance criteria:
+
+- Renders `composer-*` (both schemes, 390, 1,024 and 1,440 px): a version with README, twelve dependencies of both kinds and three
+  platform packages; an abandoned package; a dev version; the three creation flows; the connection test's hint; the upload with and
+  without the version field.
+
+## Scanning, exposure, signatures and the Bastion
+
+### R-COMPOSER-026 · Advisory matching, the runtime, dependencies, cleanup, quotas and malware
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (packages COMPOSER-6 and COMPOSER-7).
+
+- **Advisories** (R-VULN-009, Q-COMPOSER-26): `VulnerabilityAdapter` with the OSV ecosystem `Packagist` [V-live]; a record's package is
+  matched by its name in lower case, its ranges by R-COMPOSER-004's order (`ECOSYSTEM` and `SEMVER` alike). Drupal's records under
+  `Packagist:https://packages.drupal.org/8` are read under the same names (`QualifiedAdapter` of
+  [match.go](../../../internal/vuln/match/match.go) [V], the qualifier `https://packages.drupal.org/8` and no other). `Packagist` joins the
+  ecosystems of `vulnerabilityEcosystems()` ([vulnerabilities.go](../../../internal/config/vulnerabilities.go) [V], R-VULN-003), and
+  `vulnerabilities.matching.public_upstreams` gains `composer: [repo.packagist.org, packages.drupal.org]` as its default, so a remote of
+  either preset is matched with `matchPublicAdvisories: auto`.
+- **Attribution** (R-VULN-003): a `DRUPAL-` record is attributed to `Drupal security advisories`, `MIT` (the licence of
+  DrupalSecurityTeam/drupal-advisory-database [V-live]), linked at `https://www.drupal.org/sa-<rest in lower case>` (`SourceOf` of
+  [source.go](../../../internal/vuln/advisory/source.go) [V]); `GHSA-` and `MAL-` as today.
+- **The runtime** (R-VULN-038, R-VULN-056, Q-COMPOSER-28): PHP, by the constraint of `require.php` of the version's entry, read with
+  R-COMPOSER-004; endoflife.date's product `php` [V-live] joins the products `vuln-sync-eol` keeps
+  ([runtimeeol.go](../../../internal/vuln/runtimeeol/runtimeeol.go) [V]); a version without `require.php` declares none.
+- **Dependencies** (R-API-086): `require` by name with its constraint, platform packages left out; `DependencyRanges` answers `RangeHolds`
+  for a candidate the constraint admits and `RangeOutside` for one it does not. `require-dev` is shown and never matched.
+- **Cleanup rules** read R-COMPOSER-004's order; `VersionLiner` gives major, minor, patch and the line `<major>.<minor>` of a numbered
+  version; a dev version is its own line `dev-<branch>`. No version is protected by the format. Quotas count every archive as every stored
+  file.
+- **Malware**: every archive is scanned and gated as every stored file (R-MAL-013); ClamAV reads zip. When the gate holds a file back the
+  answer is `403` with R-COMPOSER-008's body (R-MAL-016's row).
+
+Acceptance criteria:
+
+- Unit (`composer`): the advisory's names and ranges, a Drupal record under its qualified ecosystem, a qualifier of another registry left
+  out; the kit's ranges and lines (`1.2.3.0` in `1.2`); `DependencyRanges` over `^1.2`, `~1.2.0`, `>=1.0 <1.5 || ^2.0`; the runtime of
+  `>=8.1`, `^7.4 || ^8.0` and a version without `require.php`. Unit (`vuln/advisory`): the attribution of `DRUPAL-CORE-2018-001`.
+
+### R-COMPOSER-027 · Endpoint exposure
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package COMPOSER-7).
+
+The format implements `Exposure()` (R-EP-018), so its repositories can be served on an endpoint with `exposure: rules` (Q-COMPOSER-31):
+
+| Dimension (R-EP-012) | For Composer |
+|---|---|
+| `packages` | globs over the name |
+| `versions` | globs over the version as written, and `range`: a constraint of R-COMPOSER-004, at most 256 bytes (`^1.2`, `>=1.0 <2.0`) |
+| `prereleases` | a version of stability `RC`, `beta` or `alpha`; `dev` versions are prereleases too |
+| `distTags` | none: Composer has no tags |
+
+- Filtered: both documents (a hidden version's entry left out, a name with none left `404`), archives of hidden versions `404`, the
+  advisories of a hidden name withheld.
+
+Acceptance criteria:
+
+- Unit (`composer`): the range's edges (`^1.2`, `>=1.0 <2.0`, 257 bytes). Integration (`composerlocal`): an endpoint whose rule admits
+  `>=1.1` lists `1.1.0` and not `1.0.0`, and answers `404` for `1.0.0`'s archive.
+
+### R-COMPOSER-028 · Signatures and the Bastion
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (packages COMPOSER-2 and COMPOSER-3).
+
+- **Signatures** (R-SIG-022): the format declares none. Neither Packagist nor Composer knows a signature of a package; Composer checks a
+  `dist` against its `shasum`, which is no signature. R-SIG-002's row is made with this page. `Attests` "every archive": Quader's receipt
+  attestation of each stored archive (R-SIG-044's row).
+- **The Bastion** (bastion.md) serves a Composer repository by its rules alone: archives are Downloads, immutable, with `Content-Length`
+  and a strong `ETag` of their SHA-256; `packages.json` and the package documents are documents with their `Last-Modified` and `304`,
+  rendered for the Bastion's URL (R-COMPOSER-002); the advisories are `Volatile`, passed through; an upload is refused `403 read_only` in
+  the shape `npm` without the body being read.
+
+Acceptance criteria:
+
+- Kit: the signature declaration and the Bastion facts.
+
+## Tests
+
+### R-COMPOSER-029 · Test suites and their cost
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (each package lands its own cases).
+
+By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), each behaviour once, at the cheapest tier that shows it:
+
+| Tier | Cases | Data | Seconds [I] |
+|---|---|---|---|
+| Unit and kit | names, versions and constraints (composer/semver's tables), the minifier, the archive reader, the entry, the renderer and its dates, the rewrite, the tokens, the advisories' rendering, the hint, the snippets, the range; the kit's checks | strings, documents and zips of a few hundred bytes built in the test | about 6 |
+| Integration `composerlocal` | R-COMPOSER-002 to R-COMPOSER-013, R-COMPOSER-021, R-COMPOSER-027 | archives of 300 to 900 bytes built in the test; three advisory records | about 6 |
+| Integration `composerremote` | R-COMPOSER-014 to R-COMPOSER-018, R-COMPOSER-022 | the counting stub `test/composerstub` with packages of one file, its archives on a second host | about 5 |
+| Integration `composervirtual` | R-COMPOSER-019, R-COMPOSER-020 | the same | about 4 |
+| e2e `e2e (composer)` | two cases, one per thing Composer does differently (R-COMPOSER-023) | the image `composer:2.11.4`; two packages of one file; the stub as upstream | the step about 60 s; the leg about 8 runner-minutes |
+
+- **The e2e cases** (Q-COMPOSER-32), in the client image with `COMPOSER_HOME` in the test's directory, `COMPOSER_CAFILE` naming the stack's
+  CA, and a project whose `composer.json` names the virtual repository (a local as deploy target and a remote of the stub) with Packagist
+  disabled: (1) an archive uploaded with `curl` to the virtual; `composer require` of it, whose `require` names the stub's package, with the
+  token in `COMPOSER_AUTH` as Bearer and `preferred-install: source`; `composer.lock` names the virtual's `dist` URLs and the stored
+  archives' SHA-1 for both packages, and `vendor/` holds both; `composer install` again from the lock with an empty cache; (2) the same
+  install with a revoked token: Composer stops non-interactively on Quader's `401`.
+- The set is `composer`; it runs on a push only when Composer's own files change (the word rule of `.github/scripts/e2e-legs.sh`, which
+  matches no tracked file below `internal/` and `cmd/` today [V]), and in the nightly as `format-composer`. Its client image is the official
+  Composer image pinned by digest,
+  `docker.io/library/composer:2.11.4@sha256:d301f89c4b4af25be5c735b80cac42e3caaa06c638006b10fa81ab39c4d92646` [V-live], 78,955,719
+  bytes compressed for amd64 [V-live] and 218 MB unpacked for arm64 [V-run], with the forwarder of every client image
+  (`test/e2e/composerclients`, the set `composer` of `.github/scripts/client-images.sh`).
+- **Not a test**: the advisories through Composer (`composer audit`, the update's blocking) and the filter lists are Composer's reading of
+  R-COMPOSER-021 and R-COMPOSER-022, logged on 2026-12-18 [V-run] and proven in the integration tier with the requests as Composer sends
+  them; the e2e cluster holds no OSV data.
+
+## Changes to other pages
+
+Made in this change: the presets' rows in R-REPO-062's table ([repositories-and-proxy.md](../repositories-and-proxy.md)); R-SIG-002's row
+([signatures.md](../signatures.md)); the page's rows in [spec/README.md](../README.md). Made by the packages that build the format (the
+plan's checklist): R-ARCH-003's tree, R-ARCH-005's route row and R-API-079's row (COMPOSER-2); R-MAL-016's row, R-SIG-044's and R-SIG-063's
+rows, R-STOR-071's row (COMPOSER-3); R-REPO-065's probe row, R-REPO-066's preset repositories and R-OPS-049's row (COMPOSER-5); the
+ecosystems and the attribution of R-VULN-003, the default of `vulnerabilities.matching.public_upstreams` of R-VULN-010, R-VULN-056's
+products and readers, R-VULN-038's list of declared runtimes (COMPOSER-6, COMPOSER-7) and the formats R-EP-018 names (COMPOSER-7).
+
+## Deferred
+
+None of the catalogue's entries. Not offered, each with its decision: Composer 1 (Q-COMPOSER-2), the download providers and URL templates
+of PKG-COMPOSER-008 (Q-COMPOSER-20: the metadata names every archive), `search`, `list` and `providers-api` (Q-COMPOSER-30, H-4222).
+
+## Security notes
+
+- **No client leaves Quader for a package's bytes.** Every `dist` names Quader and no `source` is served (R-COMPOSER-015): a curation
+  rule, the malware gate and the delivery rules cannot be passed by `--prefer-source`, and a client needs no route to GitHub, GitLab,
+  Bitbucket or Drupal's file server. The links an author wrote (`homepage`, `support`) stay theirs.
+- **Dependency confusion.** A virtual repository merges names; a claim of the local's name keeps every remote away from it
+  (R-COMPOSER-019, R-REPO-023), and the first upload of a name a remote serves is a `manage` holder's decision (R-REPO-048). A name nobody
+  claimed is merged (H-4221). The setup disables Packagist beside the virtual repository, so Composer asks Quader alone (R-COMPOSER-024).
+- **What a remote stores is what its entry names.** An upstream `shasum` is held (R-COMPOSER-016); archives of version-control hosts
+  announce none, and Quader stores what it fetched first and serves those bytes for ever (H-4210).
+- **A version never changes** once uploaded (R-COMPOSER-011): every `composer.lock` that recorded its `shasum` stays true, and a deleted
+  version cannot come back with other bytes.
+- **Credentials stay out of URLs, arguments and files the setup writes**: Composer's prompt or `COMPOSER_AUTH` (R-COMPOSER-024); every
+  archive is on the repository's origin, so the credential goes nowhere else (R-COMPOSER-007).
+- **Archives are untrusted input**: read with the untrusted zip reader, never extracted; `composer.json` within R-ARCH-028's bounds
+  (R-COMPOSER-010). The upstream's documents are streamed within bounds (R-COMPOSER-005).
+- **Advisories leak no internal name**: Composer posts every name of a tree; Quader answers from its own data and sends nothing out
+  (R-COMPOSER-021), and a claimed name is withheld (R-VULN-010).
+
+## Decisions
+
+Each question below was decided by the development agent from the listed options; the choices stand until the owner objects.
+
+### Q-COMPOSER-1 · A format of its own at `/api/composer/`
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+Context: files of shared packages named after a format start its e2e leg by the word rule of `e2e-legs.sh`
+([e2e-legs.sh](../../../.github/scripts/e2e-legs.sh) [V]); the word `composer` matches no tracked file below `internal/` and `cmd/` today [V].
+
+| Option | For | Against |
+|---|---|---|
+| (a) ID `composer`, directories `internal/formats/composer` and `internal/formatdata/composer`; a shared package's file for the format carries the word `composer` (`wire_composer_remote.go`, `<n>_composer.sql`) (chosen) | The client's name, which the catalogue and every PHP developer use; the word rule works as it is | — |
+| (b) ID `php` or `packagist` | The language; the public registry | A format is named by its client; Packagist is one upstream of many |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-001, R-COMPOSER-029.
+
+### Q-COMPOSER-2 · Composer 2's metadata only; no Composer 1 provider files
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+Context: Composer 2 reads `metadata-url` and ignores the provider files where it is present [V-doc]; Packagist ended Composer 1 on
+2025-09-01 (the catalogue) and its `packages.json` lists no `provider-includes` [V-live]; Drupal's registry warns that Composer 1 is not
+supported [V-live]; the catalogue's Composer 1 window for a local ends in December 2026.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Composer 2 only: `metadata-url` served and read; a remote of an upstream without one is refused with a hint (chosen) | One protocol; no SHA-256-addressed provider files to build, store and keep in step | wpackagist.org, which serves provider files only [V-live], cannot be a remote's upstream |
+| (b) Serve provider files for locals too | Composer 1 clients of a local | A client no public registry serves any longer; a second renderer for a few weeks of the catalogue's window |
+| (c) Read provider files from an upstream | wpackagist | A remote of SHA-256-addressed include files for one registry of WordPress plugins |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-001, R-COMPOSER-014, R-COMPOSER-018.
+
+### Q-COMPOSER-3 · The documents are minified, and compressed when asked
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+Context: `monolog/monolog` rewritten is 77,578 bytes minified and 219,417 expanded, 8,459 and 9,216 with gzip; `laravel/framework` is
+1,032,331 bytes minified and 7,469,525 expanded as Packagist serves it [V-live, I]. The platform's compression covers `/api/v1/` only [V];
+npm and NuGet compress their own renditions [V].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Minified as composer/metadata-minifier writes it, gzip when the request takes it, both cached as renditions (chosen) | The protocol's own form, which Packagist serves; a seventh of the bytes for a large package before compression; the cache holds the small form | A minifier and an expander to keep exact, against the library's tests |
+| (b) Expanded, with gzip | No minifier | Seven times the bytes rendered, cached and hashed for a large package |
+| (c) Minified, no gzip | No compression | Ten times the bytes on the wire for every document |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-005.
+
+### Q-COMPOSER-4 · A document is dated the second it was made, a second after the different one before
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+Context: Composer revalidates a document with `If-Modified-Since` only, in whole seconds [V-doc]; a document changes with an upload, a
+remote's fill, a stored archive (its `shasum`), a claim, a rule, a deprecation or an exposure, and only some of these have a time. apk
+reads dates the same way and its merged indexes take this rule ([alpine.md](alpine.md) Q-APK-47).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The second the replica rendered the bytes, at least a second after the date it gave the previous different bytes of the path; the same bytes keep their date (chosen) | Every change a replica serves is newer for a client; nothing to store; one rule for the three classes | Another replica dates by its own clock (H-4218) |
+| (b) The newest time among the inputs (the package's revision, the stored upstream document) | One date for every replica | A claim, a rule or an exposure that changes a document leaves its date, and Composer keeps the old document |
+| (c) No `Last-Modified` | Never a wrong `304` | Every run downloads every document of a tree again |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-005.
+
+### Q-COMPOSER-5 · The root document names the metadata, the advisories and the filter lists only
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+Context: the catalogue leaves open which optional fields the system emits (PKG-COMPOSER-002).
+
+| Option | For | Against |
+|---|---|---|
+| (a) `packages: []`, `metadata-url`, `security-advisories` while answered, `filter` where a remote's upstream lists; no `notify-batch`, `available-packages`, `search`, `list` or `providers-api` (chosen) | What Composer needs to resolve, install and audit; no download report leaves Quader; an unknown name is a fast `404` from rows | `composer search` finds nothing (H-4222); Composer asks every name of a tree, also those Quader does not hold |
+| (b) `available-packages` for a local | Composer skips names the local does not hold | A list of every name in every root document; a virtual over a remote cannot list |
+| (c) `notify-batch` | Download counts from the client | Quader counts its own downloads; a report to Packagist of an organization's installs is no plain default |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-002.
+
+### Q-COMPOSER-6 · Archive addresses: a local's by version, a remote's by reference
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+Context: Composer keys its download cache by the URL [V-doc], so a URL must name one content; a dev branch's archive changes with every
+commit while its version stays `dev-main` [V-live]; a version may contain characters a path segment cannot hold (`dev-feature/x`), and a
+path's `%2F` is decoded to `/` by the platform ([path.go](../../../internal/repository/path.go) [V]).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Local `<name>/<version>.zip` (a version never changes there and a local holds no dev version); remote `dist/<name>/<token>.<type>`, the token the upstream's `reference` or a hash of the upstream URL (chosen) | One URL per content in every class; the upload's path is the download's; three and four segments tell the two apart | A remote's address does not say its version; the screens do |
+| (b) `<name>/<version>/<reference>.zip` everywhere | One layout | A version of `/` breaks the path; a local has no reference to give |
+| (c) `<name>/<sha256>.zip` | Content-addressed | The upload's path would need the digest before the upload |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-002, R-COMPOSER-006.
+
+### Q-COMPOSER-7 · Composer's name rule; the name in lower case is the package
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Composer's `hasPackageNamingError` rule, lower case only, one package per name (chosen) | What `composer validate` and Packagist enforce [V-doc]; Composer asks in lower case [V-doc] | — |
+| (b) Names of any case, folded | A name an older tool wrote in capitals | Composer refuses such a name itself; two spellings of one package to keep apart |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-003.
+
+### Q-COMPOSER-8 · Versions and constraints in a leaf that follows composer/semver 3.6.0
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+Context: Composer's versions are not Semantic Versioning: four parts, `patch` above a release, `dev-` branches, `<n>.x-dev`, stability
+flags, `|` and space in constraints [V-doc]. The platform holds npm's, PEP 440's, Ansible's and Cargo's readers, none of them Composer's [V].
+
+| Option | For | Against |
+|---|---|---|
+| (a) A leaf `formats/composer/semver` that follows composer/semver 3.6.0's `VersionParser` and `Comparator`, tested with its own tables (chosen) | The order and the matching Composer applies, so an advisory's range, an exposure's range and the runtime mean what Composer means | About 600 lines to keep in step with the library's next release |
+| (b) A Semantic Versioning library | Code that exists | `1.0.0.0`, `patch`, `dev-main` and `||` read wrong or not at all |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-004.
+
+### Q-COMPOSER-9 · Errors in npm's JSON shape
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+Context: Composer prints the first 200 bytes of an error's body of `Content-Type: application/json`, or its `warning` member, and nothing of
+`application/problem+json` [V-doc]; the Bastion's shapes are `problem`, `npm`, `text`, `distribution` and `galaxy` ([bastion.go](../../../internal/formats/catalog/bastion.go) [V]).
+
+| Option | For | Against |
+|---|---|---|
+| (a) `{"error": "<detail>", "code": "<code>"}` as `application/json`, the shape `npm` at the Bastion too (chosen) | Composer shows the detail; no new shape in the contract | The detail shows as JSON after Composer's status line |
+| (b) `{"warning": "<detail>"}` and a new Bastion shape `composer` | Composer prints "Warning from <url>: <detail>" as a line of its own | A contract change of the Bastion's shapes for a line of output |
+| (c) Problem details | The platform's own | Composer prints the status alone |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-008, R-COMPOSER-028.
+
+### Q-COMPOSER-10 · Basic with the token as password, and Bearer; no scheme of its own
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+Context: Composer sends `http-basic` as `Basic` and `bearer` as `Bearer` [V-run]; the authentication stage reads both on every route, a Basic
+password only as a token (R-AUTH-001 [V]).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The platform's Basic and Bearer (chosen) | No platform change; Composer's interactive prompt asks for a user and a password, which a token answers | A user name that means nothing |
+| (b) Bearer only | One form | Composer's prompt writes `http-basic`; a first install could not store the credential |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-007.
+
+### Q-COMPOSER-11 · An upload is a `PUT` of the zip at its address
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+Context: Composer has no publish command (the catalogue, [V-doc]); Go's module zips are uploaded the same way ([go.md](go.md) R-GO-006 [V]).
+The catalogue's deploy-time version property (PKG-COMPOSER-005) is the generic raw deploy's.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `PUT <repo>/<name>/<version>.zip`, the raw path the same, the screen reading `composer.json` (chosen) | One `curl` line in CI; the version from the tag the job runs for, as an archive from Git has no `version` | The name is written twice, in the path and in `composer.json` |
+| (b) A multipart form with a version field | One endpoint for any path | A form for one archive and one string |
+| (c) The version only from `composer.json` | No path to write | Most packages' `composer.json` names no version, as Composer recommends [V-doc] |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-009.
+
+### Q-COMPOSER-12 · The archive is a zip read as Composer reads it
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Zip only, `composer.json` at the root or in the only top-level directory, by Composer's rule (chosen) | `composer archive`'s default and every version-control host's archive; what Quader accepts Composer installs | A tar a team builds by hand is refused |
+| (b) Zip and tar | Every archive Composer extracts | A second untrusted reader for a rare upload |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-010.
+
+### Q-COMPOSER-13 · A local holds tagged versions only, no `dev-` branches
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+Context: a dev version's content changes with every commit while its version stays; a local's versions never change (R-COMPOSER-011).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Refuse a `dev` stability on upload (chosen) | A version once holds without an exception; every lock of a local's version stays true | A team that installs a branch keeps a `vcs` repository for it (H-4217) |
+| (b) A dev version replaced by each upload, its earlier archives kept by reference | Branch builds from CI | A mutable version in a class whose rule is immutability, and a cleanup of its own |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-009.
+
+### Q-COMPOSER-14 · A version once; the same bytes again answer `200`
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `409` for other bytes, `200` for the same, by normalized version; the tombstone's digest after a delete (chosen) | A CI job that runs twice passes; every lock's `shasum` stays true; Cargo's and Go's rule | — |
+| (b) Replace on upload | A fix without a new version | Every lock written before breaks on its `shasum` |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-011.
+
+### Q-COMPOSER-15 · A local's entry is the `composer.json` keys Composer's loader reads
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+Context: Composer's `ArrayLoader` reads `name`, `version`, `type`, `target-dir`, `extra`, `bin`, `license`, `time`, `published-time`, `dist`,
+`source`, the five link kinds, `suggest`, `autoload`, `autoload-dev`, `include-path`, `php-ext`, `homepage`, `keywords`, `description`,
+`authors`, `support`, `funding`, `abandoned`, `notification-url`, `archive`, `scripts`, `default-branch`, `installation-source` and
+`transport-options` [V-doc].
+
+| Option | For | Against |
+|---|---|---|
+| (a) The loader's keys as `composer.json` gives them, but those Quader writes (`version`, `version_normalized`, `dist`, `time` where `composer.json` has none, `published-time`, `abandoned`) and those no repository may set (`source`, `notification-url`, `installation-source`, `transport-options`, `default-branch`) (chosen) | What Packagist's entries carry; root-only keys (`config`, `repositories`, `minimum-stability`) never reach a consumer | — |
+| (b) The whole `composer.json` | Nothing to choose | A package's `repositories` or `config` in a consumer's metadata, which Composer ignores and a reader misreads |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-005, R-COMPOSER-009.
+
+### Q-COMPOSER-16 · `abandoned` is the platform's package deprecation
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The `Deprecator` with the subject `package` and the replacement as the alternate (chosen) | Marked as every format's deprecation (R-API-085); `composer audit` reports it [V-doc] | Composer's `abandoned` is per version in the metadata; Quader writes it into every version |
+| (b) Only what `composer.json` says at upload | No operation | A package is abandoned after its last release, never in it |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-012.
+
+### Q-COMPOSER-17 · A remote reads Composer 2 upstreams; the root document is its discovery document
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+Context: the catalogue names an upstream URL for archives and a registry URL for metadata (PKG-COMPOSER-007); Packagist's metadata names
+archives on version-control hosts and Drupal's on its file server [V-live].
+
+| Option | For | Against |
+|---|---|---|
+| (a) One URL, the repository's; `packages.json` read as the discovery document; the entries name the archives (chosen) | What a person types is what Composer takes; no second address that can disagree | — |
+| (b) A registry URL and an archive URL | The catalogue's two fields | One of them is ignored by every Composer upstream in use |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-014.
+
+### Q-COMPOSER-18 · A remote drops `source` and leaves out a version without a usable `dist`
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+Context: the owner's rule that no answer sends a client outside Quader for an artifact's bytes (2026-12-15,
+[decisions.md](../../projektplan/decisions.md)); Composer with `--prefer-source` or `preferred-install: source` clones `source`
+[V-doc], and with no `source` installs the `dist` [V-run]; the generic Git, Mercurial and Subversion drivers write no `dist` [V-doc].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Drop `source` everywhere; leave out a version with no `dist` Quader can serve (chosen) | No clone past curation, the gate or the rules (PKG-COMPOSER-011); a client needs no route to any host but Quader | A package whose host offers no archive cannot be installed through Quader (H-4211) |
+| (b) Keep `source` for dev versions | Branch checkouts for development | Clones from outside Quader, which the owner's rule excludes |
+| (c) Fetch `source` with Git and serve an archive | Every version installable | A Git client in the remote (Terraform's is that format's own, [git_source.go](../../../internal/formats/terraform/git_source.go) [V]) and Mercurial and Subversion besides |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-015.
+
+### Q-COMPOSER-19 · What else a remote changes in an entry
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `notification-url` and the document's `security-advisories` dropped, `filter` kept, every other key as the upstream wrote it (chosen) | No report of installs to the upstream; one source of advisories, Quader's; Composer resolves `require`, `replace`, `provide`, platform packages and branch aliases as it would from Packagist | — |
+| (b) Keep the upstream's `security-advisories` | Packagist's partial advisories for free | Two sources, one of which knows no internal name |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-015.
+
+### Q-COMPOSER-20 · A remote follows the `dist` URL as written; no download templates
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+Context: the catalogue offers download providers and a custom template with positional placeholders (PKG-COMPOSER-008) and leaves open
+whether the custom one is supported; every Composer upstream read names its archives in its entries [V-live], and Drupal's carry SHA-1
+`shasum`s [V-live].
+
+| Option | For | Against |
+|---|---|---|
+| (a) The entry's URL, the hosts in `extraHosts`, the presets carrying their hosts (chosen) | Nothing to configure; what Composer would fetch is what Quader fetches | A package on a host no preset names needs that host added (H-4212) |
+| (b) Providers and a template | Archives from `git.drupalcode.org` instead of `ftp.drupal.org` | A second address per version that can disagree with the entry and its `shasum` |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-016.
+
+### Q-COMPOSER-21 · `shasum`: the upstream's checked, the stored archive's stated
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+Context: the archives of GitHub, GitLab and Bitbucket come with an empty `shasum` [V-doc, V-live]; Drupal's with one [V-live]; Helm's remote
+states a stored archive's digest the same way ([helm.md](helm.md) R-HELM-013 [V]); R-REPO-041's `require` asks for SHA-256 or stronger [V].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Check a given `shasum` under R-REPO-041's policy, `require` not applicable as the digest is SHA-1; state the stored archive's SHA-1 once stored (chosen) | Composer checks the bytes Quader serves from the second install on; a changed archive upstream changes nothing served | A lock written before the first storing carries an empty `shasum` |
+| (b) Pass the upstream's `shasum` through | The upstream's word | An empty `shasum` for every GitHub package, for ever |
+| (c) Declare the check always on (`ChecksumAlwaysVerified`) | No policy to set | Every GitHub archive would be refused |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-006, R-COMPOSER-016.
+
+### Q-COMPOSER-22 · Two presets: Packagist and Drupal
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+Context: R-REPO-062's rule (Q-REPO-321): a public registry of the format's ecosystem whose address is the same for every user, whose probe
+answers without a credential, and that the remote serves with a URL and hosts alone. The owner kept one Helm preset because none of Helm's
+was leading (2026-12-17). Packagist is Composer's default registry; every Drupal 8 and later site requires packages.drupal.org/8 for its
+modules (the catalogue's PKG-COMPOSER-009) [V-live]; wpackagist serves Composer 1 only [V-live]; packages.drupal.org/7 answers too
+[V-live], for Drupal 7, which no longer receives core support [I].
+
+| Option | For | Against |
+|---|---|---|
+| (a) `packagist` (default) and `drupal` (`/8/`) (chosen) | The two registries a PHP team uses; both pass the probe and need hosts alone | — |
+| (b) Packagist alone | One choice | A Drupal team types the URL and the file host |
+| (c) Also wpackagist and Drupal 7 | More one-click choices | A preset that fails its test; a registry of an ended release (H-4223) |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-018, [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-062.
+
+### Q-COMPOSER-23 · No terms on either preset; a contact in the `User-Agent` is the operator's
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+Context: a preset carries terms only where the provider restricts use (R-REPO-062; Anaconda's alone today). Packagist publishes no terms of
+service and asks in its API documentation for a `User-Agent` with a contact, at most 10 concurrent requests and `If-Modified-Since`,
+warning that it may block addresses otherwise [V-live]; Drupal.org's terms restrict no proxy [V-live].
+
+| Option | For | Against |
+|---|---|---|
+| (a) No `Terms`; the remote's guide names the custom `User-Agent` header for a contact (chosen) | Nothing to confirm where nothing is restricted; the contact is the operator's to give, never Quader's | A remote without it sends `quader/<version>` with no contact |
+| (b) Terms for Packagist's best practices | A dialog before use | A confirmation of practices that are no terms; Quader revalidates and bounds its flights already |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-018.
+
+### Q-COMPOSER-24 · A virtual repository: the first member wins a version
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+Context: the catalogue leaves the merge open (PKG-COMPOSER-010); Composer stops at the first repository that has a name.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The union by normalized version after claims, the first member in the resolution order wins a version (chosen) | Every format's rule (R-REPO-019); a local's own builds and the public versions of one name in one list | A name nobody claims takes versions from every member (H-4221) |
+| (b) The first member that has the name serves it whole | Composer's own rule | A remote's newer versions hidden behind a local's one version, or the reverse |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-019.
+
+### Q-COMPOSER-25 · Quader answers `security-advisories` from its own data; no forward mode
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+Context: Composer posts every name of a tree to the repository's `api-url` and blocks affected versions by default [V-run]; npm's audit has a
+`forward` mode with withholding rules of its own (R-NPM-038), NuGet an `upstream` pass-through (R-VULN-018). OSV's `Packagist` holds
+GitHub's and Drupal's advisories [V-live].
+
+| Option | For | Against |
+|---|---|---|
+| (a) `local` or `off`; `local` by default while advisory data is on (chosen) | No name of the organization leaves Quader; one source for the screens and the client; nothing to forward | An advisory only Packagist's own database holds is missed (H-4214) |
+| (b) Also `upstream`: forward to Packagist's API | Packagist's database too | The names of a tree posted to Packagist, withholding to build again |
+| (c) Pass the upstream's partial advisories in the documents | No request | Identifiers and ranges only, no titles; none for a local |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-021.
+
+### Q-COMPOSER-26 · Drupal's records match the same names; `DRUPAL-` is attributed to Drupal's database
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+Context: 837 of OSV's 932 `DRUPAL-` records name the ecosystem `Packagist:https://packages.drupal.org/8`, 95 plain `Packagist` [V-live]; a
+`drupal/<module>` name on packages.drupal.org is the project drupal.org publishes, and its versions are those Drupal's registry serves
+[V-live]. An adapter may read a qualified ecosystem (`QualifiedAdapter` [V]).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Read the qualifier `https://packages.drupal.org/8` under the plain names; attribute `DRUPAL-` to Drupal's database, MIT, linked at drupal.org (chosen) | Every Drupal module's advisory reaches a remote of the preset and a virtual over it; the source named as GHSA's and RustSec's are | A `drupal/` name another registry served would match too, which no registry does today [I] |
+| (b) Plain `Packagist` only | No qualifier | 837 advisories of Drupal's modules unseen |
+| (c) Match qualified records only through a remote of packages.drupal.org | Exact | A local copy of a module and a virtual's merged view lose them |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-026.
+
+### Q-COMPOSER-27 · The upstream's filter lists are passed through and Quader acts on none
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+Context: Packagist announces a `malware` list whose marks stand in each package document's `filter` [V-live]; Composer blocks marked
+versions by default, on `install` too [V-doc]; Packagist removes a malicious package entirely as well (`404` [V-live]).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Announce the lists with `metadata: true` and keep the documents' marks; Quader itself acts on none (chosen) | Composer protects as it would against Packagist, at no cost; Quader's own gate and `MAL-` advisories stay its own protection | A client that turned the policy off installs a marked version Quader stored (H-4219) |
+| (b) Also hold back a marked version | Protection without the client's policy | An upstream's list deciding what Quader serves, beside the delivery rules that are for that |
+| (c) Drop the lists | One source | Composer's malware protection lost through Quader |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-022.
+
+### Q-COMPOSER-28 · The runtime is PHP, from `require.php`
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+Context: a version's `require.php` is the PHP it runs on [V-doc]; endoflife.date's `php` lists the lines with their end of security support
+(8.1 ended 2025-12-31, 8.2 ends 2026-12-31) [V-live]; a version that cannot run on any supported line grades C at best (R-VULN-038).
+
+| Option | For | Against |
+|---|---|---|
+| (a) PHP by `require.php`, read with R-COMPOSER-004 (chosen) | The runtime every PHP package names; the grade says when a package needs an ended PHP | `ext-*` requirements are not judged |
+| (b) No runtime | Nothing to read | A package for PHP 7 only grades as one for PHP 8 |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-026.
+
+### Q-COMPOSER-29 · The setup: `composer repo`, the token through Composer's prompt or `COMPOSER_AUTH`
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+Context: Composer 2.11's `composer repo add` and `repo disable packagist.org` write the repository [V-run]; on a `401` Composer asks for a
+user and a hidden password and offers to store them [V-doc]; `COMPOSER_AUTH` holds `auth.json`'s content in the environment [V-doc];
+`composer config bearer.<host> <token>` takes the token as an argument [V-doc].
+
+| Option | For | Against |
+|---|---|---|
+| (a) `composer repo` for the repository, Composer's prompt on a workstation, `COMPOSER_AUTH` in CI (chosen) | The token is never an argument, a URL or a file the snippet writes; Composer stores it where it reads it | The first install asks for a user name that means nothing |
+| (b) `composer config --auth bearer.<host> <token>` | One line | The token in the shell's history and the process list |
+| (c) `auth.json` written beside `composer.json` | Explicit | A file with the token in the project, one `git add` from a leak |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-024.
+
+### Q-COMPOSER-30 · No search, list or providers API
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) None of the three (chosen) | Composer resolves, installs and audits without them; Quader's own search finds every package (R-API-062) | `composer search` and `composer show --available` find nothing through Quader (H-4222) |
+| (b) `search` over stored packages and a remote's upstream | The command works | A second search with its own paging and limits for a command the screens answer |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-002.
+
+### Q-COMPOSER-31 · Exposure by name, version and Composer constraint
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Globs over the name and the version, `range` a Composer constraint, `prereleases` by stability (chosen) | What a person writes in `composer.json` is what an endpoint's rule takes | — |
+| (b) Globs only | Nothing to parse | "1.x and later" cannot be said |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-027.
+
+### Q-COMPOSER-32 · One e2e set of two cases in the official Composer image
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+Context: the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)): a format adds a small, constant amount; one case per thing
+its client does differently. The official image `composer:2.11.4` is 78,955,719 bytes compressed for amd64 [V-live].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Two cases: an install through the virtual over a local and the stub, with the lock and a locked install; a revoked token (chosen) | Composer's own reading of Quader (the credential before the `401`, the minified documents, `shasum`, the lock's URLs, `--prefer-source` on a `dist`) once | The advisories and the filter lists are shown in the integration tier only |
+| (b) Also `composer audit` against seeded advisory data | The client's audit | OSV data or a seed in the cluster for one line of output the integration tier proves with Composer's request |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-029.
+
+## What this does not cover
+
+### H-4210 · A remote's archive from a version-control host is checked against nothing its publisher stated
+
+Component: the remote (R-COMPOSER-016). Subject: every archive of GitHub, GitLab, Bitbucket and Codeberg, which Composer's drivers list with
+an empty `shasum` [V-doc]; Packagist's packages are nearly all such [V-live]. **Live** under `verify-if-available`: Quader stores the bytes
+it fetched first and serves them for ever, but nothing tells whether those were the bytes the publisher's commit archived. What makes it
+real: a host or a path to it that serves other bytes at the first fetch. GitHub's archives were the same on two fetches [V-live].
+
+### H-4211 · A version whose upstream offers only `source` is left out
+
+Component: the remote (R-COMPOSER-015). Subject: packages on a generic Git, Mercurial or Subversion host, whose entries carry no `dist`
+[V-doc]. **Live** wherever an upstream lists such a package; how many of Packagist's do is not measured. Composer through Quader reports
+the version as not found; the remote's counter says how many were left out.
+
+### H-4212 · An archive on a host outside the remote's hosts answers `502`
+
+Component: the remote (R-COMPOSER-016). Subject: a Packagist package on a self-hosted GitLab, a Forgejo besides Codeberg or another host no
+preset names. **Live** for such packages: the install fails with `502 foreign_host_denied` until an administrator adds the host to the
+remote's `extraHosts`.
+
+### H-4213 · One credential per remote: GitHub's API limit cannot be raised apart
+
+Component: the remote and R-REPO-024. Subject: the `packagist` preset's archives on `api.github.com`, whose anonymous limit is 60 requests
+an hour. **Dormant**: two archive requests left `x-ratelimit-used: 0` [V-live], so archive redirects do not seem to count. What makes it
+real: GitHub counting them; a GitHub token can only be the remote's credential, which would go to Packagist as well.
+
+### H-4214 · Advisories only Packagist's own database or FriendsOfPHP hold are not reported
+
+Component: the advisories (R-COMPOSER-021). Subject: records of Packagist's security advisories (`PKSA-…`) and of
+FriendsOfPHP/security-advisories without a GitHub or Drupal record in OSV. **Live** for every such record; how many there are is not
+measured [I].
+
+### H-4215 · With advisories off, `composer audit` says none were found
+
+Component: the advisories (R-COMPOSER-021). Subject: a repository in mode `off`, or one whose `Packagist` data is not complete. **Live** in
+that mode: the root document carries no `security-advisories`, and Composer reports "No security vulnerability advisories found." as it
+does for a repository without advisories; the screens say that the data is off or incomplete, Composer cannot.
+
+### H-4216 · Every commit of a dev branch a client installs is stored
+
+Component: the remote (R-COMPOSER-016). Subject: dev versions (`dev-main`), whose archive changes with every commit. **Live** where clients
+install dev branches through a remote: each commit installed is one stored archive under the one version until a cleanup rule removes it.
+
+### H-4217 · A local holds no dev branches
+
+Component: the upload (R-COMPOSER-009, Q-COMPOSER-13). Subject: a team that installs a branch of its own package. **Live** for such teams:
+they keep a `vcs` repository for the branch, outside Quader.
+
+### H-4218 · Two replicas date documents by their own clocks
+
+Component: the documents' `Last-Modified` (R-COMPOSER-005, Q-COMPOSER-4). Subject: an installation of several replicas behind one address.
+**Live** there: a replica whose clock is behind another's by more than the time between two changes can date a newer document earlier than
+the client's copy and answer `304`, until the next change of the document; a clock ahead costs a full answer only. As apk's merged
+indexes (H-4119).
+
+### H-4219 · A version an upstream's filter list marks is served to a client that does not block it
+
+Component: the filter lists (R-COMPOSER-022, Q-COMPOSER-27). Subject: a version Packagist marks as malware while it is still listed.
+**Live** for a client with `policy.malware.block: false` and for any client reading the archive by URL: Quader acts on no list; its malware
+gate and `MAL-` advisories are its own protection.
+
+### H-4220 · A `dist` other than zip or tar is left out
+
+Component: the remote (R-COMPOSER-015). Subject: entries of the types `gzip`, `xz`, `phar`, `rar` or `7z`. **Dormant**: no such entry was
+seen in the documents read [V-live].
+
+### H-4221 · A name no claim covers is merged from every member
+
+Component: the virtual repository (R-COMPOSER-019). Subject: a package a local holds under a name its claims do not cover, while a remote
+member serves the same name. **Live** until a claim exists: a public version can be resolved for an internal name (dependency confusion);
+the first upload of a name a remote serves is a `manage` holder's decision (R-REPO-048), a later public version is not stopped.
+
+### H-4222 · `composer search` finds nothing through Quader
+
+Component: the root document (Q-COMPOSER-30). Subject: `composer search` and `composer show --available`. **Live**: Composer reports no
+match; Quader's search on the screens and the API finds every package.
+
+### H-4223 · Drupal 7's registry is no preset
+
+Component: the presets (Q-COMPOSER-22). Subject: `https://packages.drupal.org/7/`, which answers [V-live]. **Dormant** until a team
+still builds Drupal 7: it types the URL and adds `ftp.drupal.org` to the remote's hosts itself.

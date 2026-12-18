@@ -3109,6 +3109,8 @@ Priority: **MVP** · Covers: RMT-004
 | `conda` | `anaconda-r` | Anaconda R | `https://repo.anaconda.com/pkgs/r/` | none (as above) | |
 | `conda` | `anaconda-msys2` | Anaconda MSYS2 | `https://repo.anaconda.com/pkgs/msys2/` | none (as above) | |
 | `cargo` | `crates-io` | crates.io | `https://index.crates.io/` | `static.crates.io` and `crates.io`, no credential (the `.crate` files and the search its `config.json` names, [formats/cargo.md](formats/cargo.md) R-CARGO-015, R-CARGO-018) | yes |
+| `composer` | `packagist` | Packagist | `https://repo.packagist.org/` | `api.github.com`, `codeload.github.com`, `gitlab.com`, `bitbucket.org` and `codeberg.org`, no credential (the archives the version-control hosts serve for Packagist's packages, which the remote fetches itself, [formats/composer.md](formats/composer.md) R-COMPOSER-016, R-COMPOSER-018) | yes |
+| `composer` | `drupal` | Drupal | `https://packages.drupal.org/8/` | `ftp.drupal.org`, no credential (every project's archive, [formats/composer.md](formats/composer.md) R-COMPOSER-018) | |
 
 Which registries are presets is [Q-REPO-321](#q-repo-321--which-registries-are-presets). Verified on 2026-11-12 with one request
 each from a workstation, by the planning agent and again before the presets were built: the four OCI registries answer `GET /v2/`
@@ -3120,6 +3122,8 @@ AlmaLinux, CentOS Stream and openSUSE, none for Fedora and EPEL, and the presets
 and 10 and of CentOS Stream 9 and 10 ([formats/rpm.md](formats/rpm.md) R-RPM-017).
 OpenWrt's probe answered 200 on 2026-12-17 with an index of 110,925 bytes, which the preset's key `openwrt-25.12.pem` verifies
 ([formats/alpine.md](formats/alpine.md) R-APK-017).
+The Composer presets' probes answered 200 on 2026-12-18, one request each: `packages.json` of Packagist and of Drupal's registry, each
+with a `metadata-url` ([formats/composer.md](formats/composer.md) R-COMPOSER-018).
 
 By hand on 2026-11-12, through a Quader remote of each new preset created from its URL alone, on the UI development profile of a
 workstation with internet access: a pull of an image by the registry protocol (the challenge, an anonymous token, the index, a
