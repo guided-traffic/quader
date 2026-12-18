@@ -354,11 +354,12 @@ func TestR_NPM_038_WhereTheAuditIsNotAvailable(t *testing.T) {
 			h, twin, p := auditHost(t, c.class, c.config)
 			fetched(t, twin, "lodash")
 			for _, path := range []string{auditBulkPath, "-/npm/v1/security/audits/quick", "-/npm/v1/security/audits"} {
+				h.UseEndpoint(t, c.facts, rulesFor(c.facts)...)
 				rq, err := h.NewRequest(context.Background(), http.MethodPost, path, strings.NewReader(`{"lodash":["4.17.21"]}`))
 				if err != nil {
 					t.Fatal(err)
 				}
-				rq.Endpoint, rq.CacheView = c.facts, c.view
+				rq.CacheView = c.view
 				r := h.ServeRequest(rq, false)
 				var b errorBody
 				_ = json.Unmarshal(r.Body.Bytes(), &b)

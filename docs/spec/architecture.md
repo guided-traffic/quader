@@ -4362,8 +4362,10 @@ Check 35 is specified with the documents of an endpoint with exposure rules ([en
 35. Exposed documents, for a format whose exposure adapter narrows versions: every document a client reads to learn a package's
     versions is served on an endpoint whose one rule hides one version, and once on an endpoint without rules. With the rule it answers
     `200`, does not name the hidden version, and still names every other version it named without the rule; one document of each class
-    at least names the hidden version without the rule. The in-memory host applies the endpoint's view as the decision point's ceiling
-    (a read of a hidden version is a missing resource), so a format may filter with its own view or by deciding each version.
+    at least names the hidden version without the rule. The rule is a rule as an administrator writes it, and the in-memory host decides
+    every target of the request on it with the decision point's own code (`authz.RepositoryExposure`,
+    [Q-ARCH-1359](#q-arch-1359--the-kit-decides-an-endpoints-exposure-with-the-decision-points-own-code)): a read the rule does not expose
+    is a missing resource, so a format may filter with its own view or by deciding each version.
 
     | Class | Documents | Package and seed | Hidden |
     |---|---|---|---|
@@ -16822,8 +16824,9 @@ held to what production answers. The virtual class followed the same day with a 
 ([Q-ARCH-1306](#q-arch-1306--check-35-holds-the-virtual-class-with-a-hidden-version-per-merge-case)).
 
 **Applied:** check 35 ([checks_exposed.go](../../internal/formats/formattest/checks_exposed.go)), `HostOptions.Endpoint` and the
-host's `ceiling` ([host.go](../../internal/formats/formattest/host.go)), `ExposureFixture.Documents` and `Hidden`, the test format's
-`IgnoresExposure` (`TestR_EP_018_KitCheck35`); the fixtures of npm, NuGet, Maven, Go and OCI.
+host's `ceiling` ([host.go](../../internal/formats/formattest/host.go)), which decides with the decision point's code since
+[Q-ARCH-1359](#q-arch-1359--the-kit-decides-an-endpoints-exposure-with-the-decision-points-own-code), `ExposureFixture.Documents` and
+`Hidden`, the test format's `IgnoresExposure` (`TestR_EP_018_KitCheck35`); the fixtures of npm, NuGet, Maven, Go and OCI.
 
 ### Q-ARCH-1305 · The kit's virtual host has the members the merge case's parts name
 
@@ -17396,6 +17399,34 @@ build, which the `View` fixture's seed does not run.
 **Choice:** (a). The reach must return the text of a `200`; a failure of the reach fails the check, so a format cannot pass by reading
 nothing. The host's endpoint is set after the seed (`SetEndpoint`), because a write on an endpoint with rules is read-only. **Applied in
 the spec:** check 35.
+
+### Q-ARCH-1359 · The kit decides an endpoint's exposure with the decision point's own code
+
+Status: **Decided by the development agent** on 2026-12-18 (package KIT-CEIL) — selected from the options below; it stands until the owner
+objects. Built: `authz.RepositoryExposure` ([exposure_repository.go](../../internal/authz/exposure_repository.go)), which shares
+`admitsRead`, `viewOf` and `ceilingRefusal` with `ExposureCeiling` and `ceilingRefuses`
+([exposure.go](../../internal/authz/exposure.go), [decide.go](../../internal/authz/decide.go)) and the rule check `validateOn` with the
+restore's replay; `HostOptions.ExposureRules`, `Host.SetEndpoint` and `UseEndpoint` with rules, `Host.ceiling` and the endpoint guard
+of `ServeRequest` ([host.go](../../internal/formats/formattest/host.go)). Tests: `TestR_EP_013_ARepositorysExposureDecidesAsTheDecisionPoint`
+(unit, `internal/authz`, milliseconds, no data); check 35 of every narrowing format.
+
+Context: the kit's ceiling decided a target by its package and version against the endpoint's view and let every target without a
+package through. The decision point decides on the item of the coordinate: a path without a package of a format with package names is
+hidden by every rule unless the format cuts its documents (`catalog.Exposure.Documents`, [endpoints.md](endpoints.md) Q-EP-115), path
+patterns apply, and a version of a format without the versions dimension is hidden. A kit could pass what the server hides, and a test
+could hand a request an endpoint with a view of its own, which no server does.
+
+| Option | For | Against |
+|---|---|---|
+| (a) An exported seam in `internal/authz`: a repository's rules checked as the API checks them, compiled as the grant index compiles them, and decided by the functions the decision point calls (chosen) | One implementation; the kit cannot drift from the server; `formattest` may import `authz` already (`internal/archtest`) | An exported type whose one caller is the kit |
+| (b) The pure part (rules, items, evaluation) moved into a leaf package both import | No export for the kit | The evaluation reads the grant index's repository facts, spellings and catalog; several hundred lines moved for no change of behaviour |
+| (c) A copy in the kit, pinned by a test against the decision point | `authz` unchanged | Two implementations; the pin holds only the cases it names |
+
+**Choice:** (a). **Rationale:** a kit whose ceiling is a second implementation is held to that implementation, not to the server; (a) is
+the only option in which a change of the decision point reaches every format's kit without a step. The Host decides on its own endpoint
+alone: a request that brings an endpoint with rules or a view of its own panics, as the endpoint is the listener's (R-EP-002) and the
+ceiling its rules'. The switch failed no kit check; the format tests that gave a request a view of their own now give the Host rules.
+**Applied in the spec:** check 35, Q-ARCH-1304, [endpoints.md](endpoints.md) R-EP-013.
 
 ## What this does not cover
 

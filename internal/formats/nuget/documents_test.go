@@ -8,12 +8,15 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -589,6 +592,17 @@ type exposureView struct {
 func (v exposureView) Package(name string) bool { return v.packages[name] }
 func (v exposureView) Version(name, ver string) bool {
 	return v.packages[name] && v.versions[ver]
+}
+
+// rules is the rule the view stands for: its packages at its versions, pre-releases among them; none for a view without versions.
+func (v exposureView) rules() []authz.ExposureRuleInput {
+	if len(v.versions) == 0 {
+		return nil
+	}
+	return []authz.ExposureRuleInput{{
+		Name: "rule", Enabled: true, Packages: authz.PatternLists{Include: slices.Sorted(maps.Keys(v.packages))},
+		Versions: authz.VersionLists{Include: slices.Sorted(maps.Keys(v.versions))}, Prereleases: true,
+	}}
 }
 
 // TestR_NUGET_034_DocumentsOnAnEndpointWithExposureRules: the version list and the three

@@ -131,12 +131,12 @@ func TestR_NUGET_034_TheScanDecidesOnTheFlagsOfTheReadableVersions(t *testing.T)
 // serveSearchOn serves a search on an endpoint.
 func serveSearchOn(t *testing.T, h *formattest.Host, ep *formats.EndpointFacts, query string) *formattest.Response {
 	t.Helper()
+	useEndpoint(t, h, ep)
 	rq, err := h.NewRequest(context.Background(), http.MethodGet, "v3/search", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	rq.URL.RawQuery = query
-	rq.Endpoint = *ep
 	return h.ServeRequest(rq, false)
 }
 
@@ -173,6 +173,7 @@ func TestR_NUGET_034_TheMergedSearchFiltersEveryMemberByTheViewOfTheAddressedRep
 		}
 	}
 	// The default endpoint does not restrict.
+	useEndpoint(t, h, nil)
 	if d := decodeSearch(t, doSearch(t, h, "q=acme")); d.TotalHits != 2 || len(d.Data[0].Versions) != 4 {
 		t.Errorf("default endpoint: %+v", d)
 	}

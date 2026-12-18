@@ -551,15 +551,37 @@ func (s *ExposureService) resolve(ctx context.Context, qs *q.Queries, in Exposur
 			ps = append(ps, ProblemField{Pointer: prefix + "/repository", Code: errs.CodeUnknownRepository, Detail: fmt.Sprintf("no repository %q exists", in.Repository)})
 		} else {
 			rr.repoID, rr.format = rows[0].ID, rows[0].Format
-			ps = append(ps, s.validateForFormat(in, rr.format, prefix)...)
-			ps = append(ps, s.validateWhole(in, rr.format, repository.Class(rows[0].Class), prefix)...)
+			ps = append(ps, s.validateFor(in, rr.format, repository.Class(rows[0].Class), prefix)...)
 		}
 	}
 	if err := problemError(ps); err != nil {
 		return rr, err
 	}
-	rr.dims = ruleDims{Packages: in.Packages, Paths: in.Paths, Versions: in.Versions, Prereleases: in.Prereleases, Tags: in.Tags}
+	rr.dims = dimsOf(in)
 	return rr, nil
+}
+
+// validateFor checks an input against the repository it names, of the format and the class: the dimensions the format supports and
+// the class it exposes whole. resolve calls it with the repository it read.
+func (s *ExposureService) validateFor(in ExposureRuleInput, format string, class repository.Class, prefix string) []ProblemField {
+	return append(s.validateForFormat(in, format, prefix), s.validateWhole(in, format, class, prefix)...)
+}
+
+// validateOn checks a normalized input whose repository is known as a write of the API checks it: its syntax, then validateFor. The
+// journal's replay and NewRepositoryExposure check a rule with it.
+func (s *ExposureService) validateOn(in ExposureRuleInput, format string, class repository.Class) []ProblemField {
+	return append(validateSyntax(in, ""), s.validateFor(in, format, class, "")...)
+}
+
+// pureExposureService is a rule service for its pure helpers over the catalog (nil is catalog.Default): reading a row as a rule and
+// validating a rule against its format. It holds no database, recorder or change notifier, so it writes nothing.
+func pureExposureService(reg *catalog.Registry) *ExposureService {
+	return &ExposureService{o: ExposureServiceOptions{Ceiling: NewExposureCeiling(nil, reg)}}
+}
+
+// dimsOf is the stored form of a validated input's dimensions.
+func dimsOf(in ExposureRuleInput) ruleDims {
+	return ruleDims{Packages: in.Packages, Paths: in.Paths, Versions: in.Versions, Prereleases: in.Prereleases, Tags: in.Tags}
 }
 
 func mustText(v any) string { return string(mustJSON(v)) }

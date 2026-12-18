@@ -750,21 +750,32 @@ func (e *Engine) ceilingRefuses(idx *Index, sub Subject, c Coordinate, actions [
 	if cl == nil {
 		return Decision{}, false
 	}
+	reason, a := ceilingRefusal(actions, func(a Action) CeilingVerdict { return cl.Admits(idx, sub.Endpoint, c, a) })
+	if reason == "" {
+		return Decision{}, false
+	}
+	return e.refusal(sub, c, nil, reason, a, epoch), true
+}
+
+// ceilingRefusal is the order in which a ceiling refuses the actions of a coordinate (Q-EP-21): the first write it makes read-only, then
+// the first action it does not admit, a read it hides; "" when it admits every action. ceilingRefuses and RepositoryExposure.Refusal
+// decide with it.
+func ceilingRefusal(actions []Action, admits func(Action) CeilingVerdict) (reason string, missing Action) {
 	for _, a := range actions {
-		if a != Read && cl.Admits(idx, sub.Endpoint, c, a) == CeilingReadOnly {
-			return e.refusal(sub, c, nil, ReasonEndpointReadOnly, a, epoch), true
+		if a != Read && admits(a) == CeilingReadOnly {
+			return ReasonEndpointReadOnly, a
 		}
 	}
 	for _, a := range actions {
-		switch cl.Admits(idx, sub.Endpoint, c, a) {
+		switch admits(a) {
 		case CeilingAdmits:
 		case CeilingReadOnly:
-			return e.refusal(sub, c, nil, ReasonEndpointReadOnly, a, epoch), true
+			return ReasonEndpointReadOnly, a
 		default:
-			return e.refusal(sub, c, nil, ReasonExposure, a, epoch), true
+			return ReasonExposure, a
 		}
 	}
-	return Decision{}, false
+	return "", ""
 }
 
 // writesContent reports whether the actions change content: anything besides

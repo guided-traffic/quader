@@ -395,12 +395,8 @@ func TestR_NUGET_017_ANotFoundMergeIs404AndAFailedOneIsNotHiddenAs404(t *testing
 func TestR_NUGET_017_TheEndpointsExposureCutsTheMerge(t *testing.T) {
 	res := &mergeResolver{docs: docsOf([]formats.MemberDocument{localFlat(t, "local", 0, "1.0.0")}, nil)}
 	h := virtualHost(t, res, nil)
-	rq, err := h.NewRequest(context.Background(), http.MethodGet, "v3/flatcontainer/acme.widgets/index.json", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	rq.Endpoint.Rules = true
-	if r := h.ServeRequest(rq, false); r.Code != http.StatusNotFound {
+	h.UseEndpoint(t, formats.EndpointFacts{Name: "customers", Rules: true})
+	if r := get(t, h, http.MethodGet, "v3/flatcontainer/acme.widgets/index.json"); r.Code != http.StatusNotFound {
 		t.Errorf("status %d: %s", r.Code, r.Body.String())
 	}
 	if res.merges != 0 {
@@ -522,11 +518,11 @@ func TestR_NUGET_019_ThePublishResourcesAreListedWhenThereIsADeploymentTarget(t 
 // serveOn serves a GET through the endpoint a test names.
 func serveOn(t *testing.T, h *formattest.Host, path string, ep formats.EndpointFacts, hdr ...string) *formattest.Response {
 	t.Helper()
+	useEndpoint(t, h, &ep)
 	rq, err := h.NewRequest(context.Background(), http.MethodGet, path, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	rq.Endpoint = ep
 	for i := 0; i+1 < len(hdr); i += 2 {
 		rq.Header.Set(hdr[i], hdr[i+1])
 	}

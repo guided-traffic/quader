@@ -1230,6 +1230,13 @@ func Allowed(sub Subject, idx *Index, a Action, c Coordinate) bool {
   ([Q-EP-65](#q-ep-65--the-tail-of-r-ep-013-is-measured-in-the-cpu-time-of-the-deciding-thread)),
   only with `QUADER_PERF_GATE=1`, which `make test-performance` sets in the nightly run
   ([Q-ARCH-250](architecture.md#q-arch-250--a-p99-bound-in-microseconds-is-a-nightly-gate-and-the-per-change-test-asserts-allocations-and-the-median)).
+- **The format contract's kit decides the same way.** Its in-memory host takes an endpoint's rules as an administrator writes them
+  and decides every target of a request on them with the decision point's own code (`authz.RepositoryExposure`,
+  [architecture.md](architecture.md#q-arch-1359--the-kit-decides-an-endpoints-exposure-with-the-decision-points-own-code) Q-ARCH-1359):
+  a path without a package of a format with package names is hidden unless the format cuts its documents
+  ([Q-EP-115](#q-ep-115--a-format-declares-the-classes-an-endpoint-exposes-whole-and-the-documents-it-cuts)), and a version of a
+  format without the versions dimension is hidden. A kit therefore cannot pass a read the server hides.
+  `TestR_EP_013_ARepositorysExposureDecidesAsTheDecisionPoint` compares both on the same rules (unit, milliseconds, no data).
 
 Acceptance criteria (fixture of R-EP-012):
 
@@ -1512,8 +1519,9 @@ type ExposureView interface {
 - **Order.** Filtering runs on every response, after the merge of a virtual repository and after
   the rewrite of a remote document, and before compression. Stored upstream documents stay
   unchanged. Check 35 of the conformance kit serves the local, remote and virtual documents its fixtures name, of a format whose
-  rules narrow versions, on an endpoint whose rule hides one version, and holds the answer to naming it nowhere
-  ([architecture.md](architecture.md) Q-ARCH-1304, Q-ARCH-1306; a version list no fixture names is H-295).
+  rules narrow versions, on an endpoint whose rule hides one version, decided as the decision point decides it (R-EP-013), and holds
+  the answer to naming it nowhere ([architecture.md](architecture.md) Q-ARCH-1304, Q-ARCH-1306, Q-ARCH-1359; a version list no fixture
+  names is H-295).
 - **URLs.** Every URL in a served document is built at serve time from the response base URL of the
   request's endpoint and host (R-EP-003, [repositories-and-proxy.md](repositories-and-proxy.md)
   R-REPO-043).

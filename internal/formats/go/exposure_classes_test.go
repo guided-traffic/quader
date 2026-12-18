@@ -7,34 +7,35 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
-// exposedModule is the module of the exposure tests: the endpoint's view admits it with v1.0.0 alone.
+// exposedModule is the module of the exposure tests: the endpoint's rule exposes it with v1.0.0 alone.
 const exposedModule = "git.example.com/acme/lib"
 
-// oneVersionView is an endpoint's exposure view that admits exposedModule at v1.0.0 and nothing else.
-type oneVersionView struct{}
+// oneVersion is the rule of the endpoint customers: exposedModule at v1.0.0, and nothing else.
+var oneVersion = authz.ExposureRuleInput{
+	Name: "lib", Enabled: true, Packages: authz.PatternLists{Include: []string{exposedModule}}, Versions: authz.VersionLists{Include: []string{"v1.0.0"}},
+}
 
-func (oneVersionView) Package(name string) bool { return name == exposedModule }
-
-func (oneVersionView) Version(name, v string) bool { return name == exposedModule && v == "v1.0.0" }
-
-// listOn answers the module's @v/list of h, on the endpoint customers with oneVersionView when rules is set, else on one without rules.
+// listOn answers the module's @v/list of h, on the endpoint customers with the rule oneVersion when rules is set, else on one without
+// rules.
 func listOn(t *testing.T, h *formattest.Host, rules bool) string {
 	t.Helper()
+	if rules {
+		h.UseEndpoint(t, formats.EndpointFacts{Name: "customers", Rules: true, ExposureFingerprint: "fp"}, oneVersion)
+	} else {
+		h.UseEndpoint(t, formats.EndpointFacts{})
+	}
 	p, _ := listPath(exposedModule)
-	rq, err := h.NewRequest(context.Background(), http.MethodGet, p, nil)
+	resp, err := h.Serve(context.Background(), http.MethodGet, p, nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rules {
-		rq.Endpoint = formats.EndpointFacts{Name: "customers", Rules: true, ExposureFingerprint: "fp", Exposure: oneVersionView{}}
-	}
-	resp := h.ServeRequest(rq, false)
 	if resp.Code != http.StatusOK {
 		t.Fatalf("the list (rules %v): %d %s", rules, resp.Code, resp.Body)
 	}
@@ -52,7 +53,7 @@ func wantExposedList(t *testing.T, h *formattest.Host) {
 	}
 }
 
-// TestR_GO_021_ALocalListNamesOnlyWhatTheEndpointExposes: a local repository's @v/list on an endpoint whose view admits v1.0.0 of the
+// TestR_GO_021_ALocalListNamesOnlyWhatTheEndpointExposes: a local repository's @v/list on an endpoint whose rule exposes v1.0.0 of the
 // module leaves out v1.1.0, which the same list names without rules (R-GO-021, R-EP-018, H-295's local class). Unit, the kit's
 // in-memory host, two zips of a few hundred bytes; milliseconds.
 func TestR_GO_021_ALocalListNamesOnlyWhatTheEndpointExposes(t *testing.T) {

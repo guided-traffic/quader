@@ -468,15 +468,18 @@ func (e *ExposureCeiling) Admits(x *Index, endpoint string, c Coordinate, a Acti
 	if r == nil {
 		return CeilingHidesRead
 	}
-	f := e.exposure(r.Format)
-	if !f.Exposable {
-		return CeilingHidesRead
+	var rules []*compiledRule
+	if ee := x.exposure[endpoint]; ee != nil {
+		rules = ee.byRepo[r.ID]
 	}
-	ee := x.exposure[endpoint]
-	if ee == nil {
-		return CeilingHidesRead
-	}
-	if admitsItem(ee.byRepo[r.ID], itemOf(c, r, f), f.Versioning) {
+	return admitsRead(rules, r, e.exposure(r.Format), c)
+}
+
+// admitsRead decides a read of the coordinate on the rules of the addressed repository r of an endpoint with rules: a format that is not
+// exposable hides it, else an enabled rule that admits its item (itemOf) exposes it. [ExposureCeiling.Admits] and
+// [RepositoryExposure.Admits] decide with it, so the format contract's kit cannot admit what the decision point hides.
+func admitsRead(rules []*compiledRule, r *repoInfo, f catalog.Exposure, c Coordinate) CeilingVerdict {
+	if f.Exposable && admitsItem(rules, itemOf(c, r, f), f.Versioning) {
 		return CeilingAdmits
 	}
 	return CeilingHidesRead
@@ -541,15 +544,22 @@ func (e *ExposureCeiling) View(x *Index, endpoint string, repoKey qname.Repo) *E
 	if r == nil {
 		return &ExposureView{}
 	}
-	f := e.exposure(r.Format)
-	if !f.Exposable {
-		return &ExposureView{}
-	}
 	var rules []*compiledRule
 	if ee := x.exposure[endpoint]; ee != nil {
 		rules = ee.byRepo[r.ID]
 	}
-	reg, format := e.reg, r.Format
+	return viewOf(e.reg, rules, r)
+}
+
+// viewOf is the view the rules of the addressed repository r give it: none for a format that is not exposable. [ExposureCeiling.View]
+// and [RepositoryExposure.View] build it.
+func viewOf(reg *catalog.Registry, rules []*compiledRule, r *repoInfo) *ExposureView {
+	en, _ := reg.Lookup(r.Format)
+	f := en.Exposure
+	if !f.Exposable {
+		return &ExposureView{}
+	}
+	format := r.Format
 	return &ExposureView{
 		rules: rules, v: f.Versioning, repo: r,
 		doc: func(name string) string { return documentPathIn(reg, format, name) },

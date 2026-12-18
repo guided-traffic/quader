@@ -347,11 +347,12 @@ func TestR_VULN_017_WhereLocalStillAnswers501(t *testing.T) {
 			}
 			h := localHost(t, c.class, c.config, data)
 			for _, path := range []string{auditBulkPath, "-/npm/v1/security/audits/quick", "-/npm/v1/security/audits"} {
+				h.UseEndpoint(t, c.facts, rulesFor(c.facts)...)
 				rq, err := h.NewRequest(context.Background(), http.MethodPost, path, strings.NewReader(`{"lodash":["4.17.21"]}`))
 				if err != nil {
 					t.Fatal(err)
 				}
-				rq.Endpoint, rq.CacheView = c.facts, c.view
+				rq.CacheView = c.view
 				r := h.ServeRequest(rq, false)
 				if r.Code != 501 || errorCode(t, r) != errs.CodeNPMAuditUnavailable {
 					t.Errorf("%s: %d %s", path, r.Code, r.Body)

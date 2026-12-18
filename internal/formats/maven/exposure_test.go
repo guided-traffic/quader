@@ -74,23 +74,22 @@ func TestR_MVN_024_ARulesRangeIsMavensSyntaxInMavensOrder(t *testing.T) {
 	}
 }
 
-// rulesView is one rule as the decision point takes it: packages by name, a range of the adapter and no pre-releases. The decision point
-// is not under test; what the documents do with its answer is.
-type rulesView struct {
-	packages map[string]bool
-	rng      string
+// customers is the endpoint with exposure rules of the exposure tests.
+var customers = formats.EndpointFacts{Name: "customers", Rules: true, ExposureFingerprint: "fp"}
+
+// packagesInRange is one rule of the endpoint: the packages by name, the versions in a range of Maven's syntax, no pre-releases.
+func packagesInRange(rng string, packages ...string) authz.ExposureRuleInput {
+	r := authz.ExposureRuleInput{Name: "customers", Enabled: true, Packages: authz.PatternLists{Include: packages}}
+	if rng != "" {
+		r.Versions.Range = &rng
+	}
+	return r
 }
 
-func (v rulesView) Package(name string) bool { return v.packages[name] }
-
-func (v rulesView) Version(name, ver string) bool {
-	return v.packages[name] && !(viewAdapter{}).Prerelease(ver) && exposure{}.InRange(ver, v.rng)
-}
-
-// TestR_MVN_024_TheDocumentsListOnlyWhatTheViewExposes: on an endpoint whose view admits org.acme:lib and the plugin
+// TestR_MVN_024_TheDocumentsListOnlyWhatTheViewExposes: on an endpoint whose rule exposes org.acme:lib and the plugin
 // org.acme:acme-maven-plugin in [1.0,2.0] without pre-releases, the artifact's document lists 1.0 and 2.0 and not 2.1-rc1 or
 // 3.0-SNAPSHOT, its .sha1 is the digest of those bytes; the snapshot version's document, its base-version name and the document of a
-// package the view does not admit answer 404; the group's document names the admitted plugin and not the other. Without a view each
+// package the rule does not expose answer 404; the group's document names the exposed plugin and not the other. Without rules each
 // lists everything (R-MVN-024, R-EP-018). Unit through the GET route over the twin; ten files of a few hundred bytes; milliseconds.
 func TestR_MVN_024_TheDocumentsListOnlyWhatTheViewExposes(t *testing.T) {
 	h := newHost()
@@ -104,15 +103,14 @@ func TestR_MVN_024_TheDocumentsListOnlyWhatTheViewExposes(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	view := rulesView{packages: map[string]bool{"org.acme:lib": true, "org.acme:acme-maven-plugin": true}, rng: "[1.0,2.0]"}
+	h.UseEndpoint(t, customers, packagesInRange("[1.0,2.0]", "org.acme:lib", "org.acme:acme-maven-plugin"))
 	on := func(p string) *formattest.Response {
 		t.Helper()
-		rq, err := h.NewRequest(context.Background(), http.MethodGet, p, nil)
+		resp, err := h.Serve(context.Background(), http.MethodGet, p, nil, false)
 		if err != nil {
 			t.Fatal(err)
 		}
-		rq.Endpoint = formats.EndpointFacts{Name: "customers", Rules: true, ExposureFingerprint: "fp", Exposure: view}
-		return h.ServeRequest(rq, false)
+		return resp
 	}
 
 	lib := on("org/acme/lib/maven-metadata.xml")
@@ -136,6 +134,7 @@ func TestR_MVN_024_TheDocumentsListOnlyWhatTheViewExposes(t *testing.T) {
 		t.Errorf("the group's document on the endpoint names\n%s\nwant acme alone", g)
 	}
 
+	h.UseEndpoint(t, formats.EndpointFacts{})
 	all := string(read(t, h, "org/acme/lib/maven-metadata.xml"))
 	g := string(read(t, h, "org/acme/maven-metadata.xml"))
 	if !strings.Contains(all, "2.1-rc1") || !strings.Contains(all, "3.0-SNAPSHOT") || !strings.Contains(g, "<prefix>other</prefix>") {
@@ -144,15 +143,15 @@ func TestR_MVN_024_TheDocumentsListOnlyWhatTheViewExposes(t *testing.T) {
 }
 
 // TestR_MVN_024_ARuleByPackageNamesServesTheGroupsDocument: the decision point refuses the folder's artifact org:acme on an endpoint
-// whose rule names only the packages org.acme:* (emulated by the Host's Allow as the ceiling refuses it); the group's document
-// org/acme/maven-metadata.xml then lists the plugins of org.acme the rule exposes, its .sha1 the digest of those bytes, and answers the one
-// 404 where it exposes none. On an endpoint without rules a refusal of org:acme stays the answer: there it is the grants' (R-MVN-024,
-// Q-MVN-42, Q-MVN-53). Unit through the GET route over the twin; four files of a few hundred bytes; milliseconds.
+// whose rule names only the plugin org.acme:acme-maven-plugin; the group's document org/acme/maven-metadata.xml then lists the plugins of
+// org.acme the rule exposes, its .sha1 the digest of those bytes, and answers the one 404 where the rule exposes none. On an endpoint
+// without rules a refusal of org:acme stays the answer: there it is the grants' (R-MVN-024, Q-MVN-42, Q-MVN-53). Unit through the GET
+// route over the twin; four files of a few hundred bytes; milliseconds.
 func TestR_MVN_024_ARuleByPackageNamesServesTheGroupsDocument(t *testing.T) {
-	view := rulesView{packages: map[string]bool{"org.acme:acme-maven-plugin": true}, rng: "[1.0,)"}
+	grantsOfPlugin := false // the grants read the plugin alone
 	o := hostOptions()
 	o.Allow = func(t formats.Target) error {
-		if slices.Contains(t.Actions, formats.ActionRead) && t.Package != "" && !view.Package(t.Package) {
+		if grantsOfPlugin && slices.Contains(t.Actions, formats.ActionRead) && t.Package != "" && t.Package != "org.acme:acme-maven-plugin" {
 			return authz.NotFound()
 		}
 		return nil
@@ -165,33 +164,33 @@ func TestR_MVN_024_ARuleByPackageNamesServesTheGroupsDocument(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	on := func(p string, ev formats.ExposureView, rules bool) *formattest.Response {
+	on := func(p string) *formattest.Response {
 		t.Helper()
-		rq, err := h.NewRequest(context.Background(), http.MethodGet, p, nil)
+		resp, err := h.Serve(context.Background(), http.MethodGet, p, nil, false)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if rules {
-			rq.Endpoint = formats.EndpointFacts{Name: "customers", Rules: true, ExposureFingerprint: "fp", Exposure: ev}
-		}
-		return h.ServeRequest(rq, false)
+		return resp
 	}
-	g := on("org/acme/maven-metadata.xml", view, true)
+	h.UseEndpoint(t, customers, packagesInRange("[1.0,)", "org.acme:acme-maven-plugin"))
+	g := on("org/acme/maven-metadata.xml")
 	if body := g.Body.String(); g.Code != http.StatusOK || !strings.Contains(body, "<prefix>acme</prefix>") || strings.Contains(body, "other") ||
 		strings.Contains(body, "<versioning>") {
 		t.Fatalf("the group's document on the endpoint: %d\n%s", g.Code, body)
 	}
 	sum := sha1.Sum(g.Body.Bytes()) //nolint:gosec // as above
-	if s := on("org/acme/maven-metadata.xml.sha1", view, true); s.Code != http.StatusOK || s.Body.String() != hex.EncodeToString(sum[:]) {
+	if s := on("org/acme/maven-metadata.xml.sha1"); s.Code != http.StatusOK || s.Body.String() != hex.EncodeToString(sum[:]) {
 		t.Fatalf("its .sha1 = %d %q", s.Code, s.Body.String())
 	}
-	none := rulesView{packages: map[string]bool{"org.acme:lib": true}}
 	for _, c := range []struct {
-		name  string
-		ev    formats.ExposureView
-		rules bool
-	}{{"a rule that exposes no plugin of the group", none, true}, {"no rules: the grants refuse org:acme", nil, false}} {
-		if r := on("org/acme/maven-metadata.xml", c.ev, c.rules); r.Code != http.StatusNotFound || r.Body.String() != "not_found: The resource does not exist." {
+		name string
+		set  func()
+	}{
+		{"a rule that exposes no plugin of the group", func() { h.UseEndpoint(t, customers, packagesInRange("", "org.acme:lib")) }},
+		{"no rules: the grants refuse org:acme", func() { h.UseEndpoint(t, formats.EndpointFacts{}); grantsOfPlugin = true }},
+	} {
+		c.set()
+		if r := on("org/acme/maven-metadata.xml"); r.Code != http.StatusNotFound || r.Body.String() != "not_found: The resource does not exist." {
 			t.Errorf("%s: %d %q, want the one 404", c.name, r.Code, r.Body.String())
 		}
 	}

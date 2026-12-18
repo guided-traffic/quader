@@ -15360,10 +15360,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-371 questions on [spec/architecture.md](spec/architecture.md).
+372 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 371 questions</summary>
+<summary>Q-ARCH: 372 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15738,6 +15738,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1346](spec/architecture.md#q-arch-1346--a-formats-setup-can-read-the-folders-and-settings-of-the-repository-it-is-for) | A format's setup can read the folders and settings of the repository it is for | Decided by the development agent on 2026-12-17 (package RPM-11) | (a) An optional interface reads the class, the upstream URL, the stored settings and the index's units, and answers the folders to pick from and named facts a template reads with `index` | [ADR-337](#adr-337--the-format-contract-gains-the-deploy-through-files-that-a-format-publishes-itself), [ADR-707](#adr-707--the-format-contract-gains-what-a-formats-setup-reads-of-a-repository) |
 | [Q-ARCH-1353](spec/architecture.md#q-arch-1353--a-formats-setup-can-learn-which-preset-repositories-of-the-project-upstream-are-on) | A format's setup can learn which preset repositories of the project upstream are on | Decided by the development agent on 2026-12-18 (the rework of CONDA-13) | (a) A field of `SetupData`, the keys of the format's presets that are on and that the snippets' client may read, filled by the API only for a format whose text names it | [ADR-717](#adr-717--the-format-contract-gains-the-preset-repositories-a-setup-may-name) |
 | [Q-ARCH-1358](spec/architecture.md#q-arch-1358--check-35-follows-a-document-to-the-file-it-names-and-seeds-a-formats-own-virtual) | Check 35 follows a document to the file it names and seeds a format's own virtual | Decided by the development agent on 2026-12-18 (package RPM-EP) | (a) `Reach`, a function that follows a served document to the text a client reads, on the same endpoint; `Seed`, run after the `View` fixture's; `Virtual`, a format's own virtual case with its seed, package, versions, documents and hidden version | — |
+| [Q-ARCH-1359](spec/architecture.md#q-arch-1359--the-kit-decides-an-endpoints-exposure-with-the-decision-points-own-code) | The kit decides an endpoint's exposure with the decision point's own code | Decided by the development agent on 2026-12-18 (package KIT-CEIL) | (a) An exported seam in `internal/authz`: a repository's rules checked as the API checks them, compiled as the grant index compiles them, and decided by the functions the decision point calls | — |
 
 </details>
 

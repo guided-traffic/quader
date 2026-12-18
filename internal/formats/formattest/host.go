@@ -29,6 +29,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"testing"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/qname"
@@ -126,8 +127,13 @@ type HostOptions struct {
 	// that a request may name (formats.RepositoryAllowed). The items stay one store for every repository.
 	Members []repository.Repository
 	// Endpoint is the endpoint every request the Host builds arrived on (formats.Request.Endpoint): the zero value is one without
-	// exposure rules. Check 35 sets one whose rule hides a version (R-EP-018).
+	// exposure rules. On one with rules (Rules) the Host builds its view (Exposure) from ExposureRules, and its fingerprint where the
+	// options name none; NewHost panics on a view set here (Host.SetEndpoint). Check 35 sets one whose rules hide a version (R-EP-018).
 	Endpoint formats.EndpointFacts
+	// ExposureRules are the endpoint's exposure rules for the addressed repository (R-EP-012), checked as the API checks a rule and
+	// decided with the decision point's own code (authz.RepositoryExposure, R-EP-013, Q-ARCH-1359): a target the server hides on the
+	// endpoint, the Host hides. A rule exposes only while Enabled, and none exposes nothing.
+	ExposureRules []authz.ExposureRuleInput
 }
 
 // Host is the in-memory implementation of formats.Host: an item store, the
@@ -197,6 +203,8 @@ type Host struct {
 	packageReads int
 	// spooled counts the bytes Ingest().Spool took (SpooledBytes).
 	spooled int64
+	// exposure is what the endpoint with rules exposes of the addressed repository (SetEndpoint); nil on an endpoint without rules.
+	exposure *authz.RepositoryExposure
 }
 
 // removal is one removal of items the Host began: the files its first event named, its reason, and whether a request made it.
@@ -320,7 +328,8 @@ type Notification struct {
 var _ formats.Host = (*Host)(nil)
 
 // NewHost creates the in-memory Host of a format. It panics when the data port
-// binding is wrong, like the composition root refuses to start.
+// binding is wrong, like the composition root refuses to start, and when an
+// endpoint's exposure rule is one the API refuses.
 func NewHost(f formats.Format, o HostOptions) *Host {
 	if o.Class == "" {
 		o.Class = formats.Local
@@ -367,6 +376,9 @@ func NewHost(f formats.Format, o HostOptions) *Host {
 		m.note = h.noteRead
 	}
 	h.withDelivery(o)
+	if err := h.SetEndpoint(o.Endpoint, o.ExposureRules...); err != nil {
+		panic("formattest: " + err.Error())
+	}
 	return h
 }
 
@@ -566,29 +578,81 @@ func (h *Host) authorize(t formats.Target) error {
 	return nil
 }
 
-// SetEndpoint makes the endpoint the requests after it come through, and so the ceiling they are decided under: a test seeds a
-// repository through an endpoint without rules, whose writes are no reads of the endpoint, and reads it through one with rules, as
-// check 35 does.
-func (h *Host) SetEndpoint(e formats.EndpointFacts) { h.opts.Endpoint = e }
-
-// ceiling is the endpoint's exposure as the decision point applies it before any grant (authz.Ceiling, R-EP-013): on an endpoint with
-// rules, a read of a package or a version its view hides is a missing resource, and so is every read where the view is missing (fail
-// closed); any other action is refused as a write on such an endpoint. Without rules it admits everything.
-func (h *Host) ceiling(t formats.Target) error {
-	ep := h.opts.Endpoint
-	if !ep.Rules {
+// SetEndpoint makes the endpoint the requests the Host builds after it come through, with the endpoint's exposure rules for the
+// addressed repository when it has rules (HostOptions.Endpoint, HostOptions.ExposureRules): the Host checks the rules as the API checks
+// a rule, gives the endpoint the view the decision point would build from them and decides every target of a request under them, so a
+// test seeds through an endpoint without rules, whose writes are no reads of the endpoint, and reads through one with rules. A rule
+// without a name is named rule-<n>; an endpoint with rules and none exposes nothing. It refuses a view the endpoint brings itself, rules
+// for an endpoint without rules, and a rule the API refuses.
+func (h *Host) SetEndpoint(e formats.EndpointFacts, rules ...authz.ExposureRuleInput) error {
+	switch {
+	case e.Exposure != nil:
+		return fmt.Errorf("the endpoint %q brings its own exposure view: the Host builds it from the endpoint's rules", e.Name)
+	case !e.Rules && len(rules) > 0:
+		return fmt.Errorf("the endpoint %q has no exposure rules and %d rules are given", e.Name, len(rules))
+	case !e.Rules:
+		h.opts.Endpoint, h.opts.ExposureRules, h.exposure = e, nil, nil
 		return nil
 	}
-	for _, a := range t.Actions {
-		if a != formats.ActionRead {
-			return errs.E(errs.Forbidden, errs.CodeEndpointReadOnly, "The endpoint is read-only.")
+	named := slices.Clone(rules)
+	for i := range named {
+		if named[i].Name == "" {
+			named[i].Name = "rule-" + strconv.Itoa(i+1)
 		}
 	}
-	v := ep.Exposure
-	if v == nil || (t.Package != "" && !v.Package(t.Package)) || (t.Version != "" && !v.Version(t.Package, t.Version)) {
-		return authz.NotFound()
+	cat := catalog.NewRegistry()
+	cat.Register(formats.CatalogEntry(h.f))
+	repo := authz.ExposedRepository{Name: h.repo.Name, Class: h.repo.Class, Format: h.repo.Format}
+	if rs, ok := h.repo.Remote(); ok {
+		repo.UpstreamURL = rs.URL
 	}
+	x, err := authz.NewRepositoryExposure(cat, repo, named)
+	if err != nil {
+		return err
+	}
+	e.Exposure = x.View()
+	if e.ExposureFingerprint == "" {
+		e.ExposureFingerprint = "kit:" + e.Name
+	}
+	h.opts.Endpoint, h.opts.ExposureRules, h.exposure = e, named, x
 	return nil
+}
+
+// UseEndpoint is SetEndpoint for a test: a refusal fails it.
+func (h *Host) UseEndpoint(t testing.TB, e formats.EndpointFacts, rules ...authz.ExposureRuleInput) {
+	t.Helper()
+	if err := h.SetEndpoint(e, rules...); err != nil {
+		t.Fatalf("formattest: %v", err)
+	}
+}
+
+// requestEndpoint panics on a request whose endpoint is not the Host's where either has exposure rules: the Host decides a request's
+// targets under the rules of its own endpoint (SetEndpoint), so a request that brings another endpoint with rules, its own view or no
+// rules where the Host has some would be decided under a ceiling the format does not see, which no server does.
+func (h *Host) requestEndpoint(rq *formats.Request) {
+	e, own := rq.Endpoint, h.opts.Endpoint
+	if !e.Rules && !own.Rules {
+		return
+	}
+	if e.Rules && own.Rules && e.Name == own.Name && e.Exposure == own.Exposure {
+		return
+	}
+	panic(fmt.Sprintf("formattest: the request comes through the endpoint %q (rules %v) and the Host's endpoint is %q (rules %v): "+
+		"give an endpoint with rules to the Host with SetEndpoint or HostOptions.ExposureRules, never to the request alone", e.Name, e.Rules,
+		own.Name, own.Rules))
+}
+
+// ceiling is the endpoint's exposure as the decision point applies it to every action of a target before any grant (R-EP-013): on an
+// endpoint with rules, authz.RepositoryExposure decides the target on the Host's rules with the decision point's own code, a write
+// 403 endpoint_read_only and a read the 404 of a missing resource unless an enabled rule exposes it. A path without a package of a
+// format with package names is hidden by every rule unless the format cuts its documents (catalog.Exposure.Documents, endpoints.md
+// Q-EP-115), and path patterns, versions, pre-releases and the class a format exposes whole decide as on the server. Without rules it
+// admits everything.
+func (h *Host) ceiling(t formats.Target) error {
+	if h.exposure == nil {
+		return nil
+	}
+	return h.exposure.Refusal(authz.Coordinate{Repository: h.repo.Name, Path: t.Path, Package: t.Package, Version: t.Version, Actions: t.Actions, Part: t.Part})
 }
 
 // WikiReadable implements formats.Host: false when the options say the caller may not read the wiki, else what Allow says of
@@ -788,9 +852,9 @@ func (Resolver) ReadScope(_ context.Context, rq *formats.Request, _ []qname.Repo
 	return kitScope{h: h}, nil
 }
 
-// kitScope is the read scope Allow stands for: every repository is read whole while Allow is nil, and row by row once a
-// test decides targets with it. A package and each of its versions are decided on the package document's path, as the
-// decision point decides them (Q-AUTHZ-255).
+// kitScope is the read scope Allow and the endpoint's ceiling stand for: every repository is read whole while Allow is nil on an
+// endpoint without rules, and row by row otherwise. A package and each of its versions are decided on the package document's path,
+// by the ceiling as well, as the decision point decides them (Q-AUTHZ-250, Q-AUTHZ-255).
 type kitScope struct {
 	formats.NoCompiledRows
 	h *Host
@@ -812,7 +876,7 @@ func (s kitScope) MayRead(repo qname.Repo, pkg, version string) bool {
 
 func (s kitScope) mayRead(_ qname.Repo, pkg, version string) bool {
 	read := []formats.Action{formats.ActionRead}
-	if s.h.ceiling(formats.Target{Package: pkg, Version: version, Actions: read}) != nil {
+	if s.h.exposure != nil && s.h.ceiling(formats.Target{Package: pkg, Version: version, Path: s.h.exposure.DocumentPath(pkg), Actions: read}) != nil {
 		return false
 	}
 	allow := s.h.opts.Allow
@@ -1273,8 +1337,10 @@ func (h *Host) Serve(ctx context.Context, method, escapedPath string, body io.Re
 	return h.ServeRequest(rq, sameOrigin), nil
 }
 
-// ServeRequest runs a prepared request through formats.ServeRoute.
+// ServeRequest runs a prepared request through formats.ServeRoute. It panics on a request whose endpoint has exposure rules the Host
+// did not set (SetEndpoint).
 func (h *Host) ServeRequest(rq *formats.Request, sameOrigin bool) *Response {
+	h.requestEndpoint(rq)
 	h.mu.Lock()
 	h.routes = append(h.routes, rq.Route.Name)
 	h.reads, h.served, h.servedPaths = nil, false, nil

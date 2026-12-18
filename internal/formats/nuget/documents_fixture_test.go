@@ -197,15 +197,13 @@ func (fx *docFixture) get(path string, hdr ...string) *formattest.Response {
 
 func (fx *docFixture) do(method, path string, endpoint *formats.EndpointFacts, hdr ...string) *formattest.Response {
 	fx.t.Helper()
+	useEndpoint(fx.t, fx.host, endpoint)
 	rq, err := fx.host.NewRequest(context.Background(), method, path, nil)
 	if err != nil {
 		fx.t.Fatalf("%s %s: %v", method, path, err)
 	}
 	for i := 0; i+1 < len(hdr); i += 2 {
 		rq.Header.Set(hdr[i], hdr[i+1])
-	}
-	if endpoint != nil {
-		rq.Endpoint = *endpoint
 	}
 	return fx.host.ServeRequest(rq, false)
 }

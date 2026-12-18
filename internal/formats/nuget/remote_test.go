@@ -799,15 +799,13 @@ func TestR_NUGET_034_TheValidatorOfARemoteDocumentOnAnEndpointWithRulesFollowsOn
 	customers := &formats.EndpointFacts{Name: "customers", Rules: true, ExposureFingerprint: "fp1", Exposure: view}
 	on := func(h *formattest.Host, path string, endpoint *formats.EndpointFacts, hdr ...string) *formattest.Response {
 		t.Helper()
+		useEndpoint(t, h, endpoint)
 		rq, err := h.NewRequest(context.Background(), http.MethodGet, path, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
 		for i := 0; i+1 < len(hdr); i += 2 {
 			rq.Header.Set(hdr[i], hdr[i+1])
-		}
-		if endpoint != nil {
-			rq.Endpoint = *endpoint
 		}
 		return h.ServeRequest(rq, false)
 	}

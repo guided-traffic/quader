@@ -4,11 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/nuget/rows"
@@ -17,7 +19,9 @@ import (
 
 // rulesView is the decision of one rule the way the decision point takes it: a package
 // include, the version range of the format's adapter and the pre-release switch. The
-// decision point is not under test here; what the handlers do with the answer is.
+// decision point is not under test here; what the handlers do with the answer is. A request
+// served on its endpoint carries the rule itself (rules, useEndpoint), which the kit's Host
+// decides with the decision point's own code.
 type rulesView struct {
 	x        *exposure
 	packages map[string]bool
@@ -39,6 +43,45 @@ func (v rulesView) Version(name, ver string) bool {
 
 func (v rulesView) endpoint(name, fingerprint string) *formats.EndpointFacts {
 	return &formats.EndpointFacts{Name: name, Rules: true, ExposureFingerprint: fingerprint, Exposure: v}
+}
+
+// rules is the rule the view stands for, as an administrator writes it.
+func (v rulesView) rules() []authz.ExposureRuleInput {
+	in := authz.ExposureRuleInput{
+		Name: "rule", Enabled: true, Packages: authz.PatternLists{Include: slices.Sorted(maps.Keys(v.packages))},
+		Prereleases: v.pre,
+	}
+	if v.rng != "" {
+		rng := v.rng
+		in.Versions.Range = &rng
+	}
+	return []authz.ExposureRuleInput{in}
+}
+
+// ruled is a test view that stands for the rules an administrator would write.
+type ruled interface {
+	rules() []authz.ExposureRuleInput
+}
+
+// useEndpoint makes ep the endpoint of h's next requests: an endpoint with rules gets the rules its test view stands for, which the
+// Host decides with the decision point's own code (R-EP-013); nil is the default endpoint.
+func useEndpoint(t testing.TB, h *formattest.Host, ep *formats.EndpointFacts) {
+	t.Helper()
+	if ep == nil {
+		h.UseEndpoint(t, formats.EndpointFacts{})
+		return
+	}
+	e := *ep
+	var rules []authz.ExposureRuleInput
+	switch v := e.Exposure.(type) {
+	case nil:
+	case ruled:
+		rules = v.rules()
+	default:
+		t.Fatalf("the endpoint %q carries a view %T that stands for no rules", e.Name, v)
+	}
+	e.Exposure = nil
+	h.UseEndpoint(t, e, rules...)
 }
 
 // TestR_NUGET_034_RangeNotationOfRules: a rule's range is NuGet's interval notation, a bare
@@ -224,14 +267,8 @@ func TestR_NUGET_034_PagingRunsOverTheExposedVersions(t *testing.T) {
 func TestR_NUGET_034_ServiceIndexOfAnEndpointWithRulesListsNoPublish(t *testing.T) {
 	h := newHost(t, formattest.HostOptions{})
 	serve := func(ep *formats.EndpointFacts) *formattest.Response {
-		rq, err := h.NewRequest(context.Background(), http.MethodGet, "v3/index.json", nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if ep != nil {
-			rq.Endpoint = *ep
-		}
-		return h.ServeRequest(rq, false)
+		useEndpoint(t, h, ep)
+		return get(t, h, http.MethodGet, "v3/index.json")
 	}
 	def, rules := serve(nil), serve(acmeSdkView().endpoint("customers", "fp"))
 	if def.Code != 200 || rules.Code != 200 {

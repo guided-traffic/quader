@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/rpm/build"
@@ -62,12 +63,12 @@ func TestR_RPM_029_TheRangeOfARuleIsRpmsOrder(t *testing.T) {
 	}
 }
 
-// rangeView is an endpoint's view that exposes every package and, of one, the versions inside a range of rpm's order.
-type rangeView struct{ pkg, expr string }
-
-func (rangeView) Package(string) bool { return true }
-func (v rangeView) Version(name, version string) bool {
-	return name != v.pkg || exposure{}.InRange(version, v.expr)
+// rangeRules are the rules of an endpoint that expose every package and, of one, the versions inside a range of rpm's order.
+func rangeRules(pkg, expr string) []authz.ExposureRuleInput {
+	return []authz.ExposureRuleInput{
+		{Name: "range", Enabled: true, Packages: authz.PatternLists{Include: []string{pkg}}, Versions: authz.VersionLists{Range: &expr}, Prereleases: true},
+		{Name: "others", Enabled: true, Packages: authz.PatternLists{Exclude: []string{pkg}}, Prereleases: true},
+	}
 }
 
 // TestR_RPM_029_AnEndpointWithRulesServesTheRootCutToWhatItExposes: on an endpoint whose rules expose quader-hello below 2.0, a local
@@ -79,7 +80,8 @@ func (v rangeView) Version(name, version string) bool {
 func TestR_RPM_029_AnEndpointWithRulesServesTheRootCutToWhatItExposes(t *testing.T) {
 	ctx := context.Background()
 	h := formattest.NewHost(New(), hostOptions())
-	customers := formats.EndpointFacts{Name: "customers", Rules: true, ExposureFingerprint: "fp", Exposure: rangeView{pkg: "quader-hello", expr: "<2.0"}}
+	customers := formats.EndpointFacts{Name: "customers", Rules: true, ExposureFingerprint: "fp"}
+	hello := rangeRules("quader-hello", "<2.0")
 	first := time.Unix(1_700_000_000, 0)
 	for _, v := range []string{"1.0", "2.0"} {
 		if err := uploaded("quader-hello-"+v+"-1.noarch.rpm", pkg("quader-hello", v, "1", "noarch"))(h); err != nil {
@@ -95,7 +97,7 @@ func TestR_RPM_029_AnEndpointWithRulesServesTheRootCutToWhatItExposes(t *testing
 	if err := publish(first)(h); err != nil {
 		t.Fatal(err)
 	}
-	h.SetEndpoint(customers)
+	h.UseEndpoint(t, customers, hello...)
 	get := func(p string, mods ...func(*http.Request)) *formattest.Response {
 		t.Helper()
 		resp, err := h.Serve(ctx, http.MethodGet, p, nil, false, mods...)
@@ -150,14 +152,14 @@ func TestR_RPM_029_AnEndpointWithRulesServesTheRootCutToWhatItExposes(t *testing
 	}
 
 	// The next build: quader-hello 1.5 joins; the cut of the generation before stays readable.
-	h.SetEndpoint(formats.EndpointFacts{})
+	h.UseEndpoint(t, formats.EndpointFacts{})
 	if err := uploaded("quader-hello-1.5-1.noarch.rpm", pkg("quader-hello", "1.5", "1", "noarch"))(h); err != nil {
 		t.Fatal(err)
 	}
 	if err := publish(first.Add(time.Minute))(h); err != nil {
 		t.Fatal(err)
 	}
-	h.SetEndpoint(customers)
+	h.UseEndpoint(t, customers, hello...)
 	next := get("repodata/" + RepoMD)
 	text, err = reachPrimary("repodata/"+RepoMD, next.Body.Bytes(), func(p string) (*formattest.Response, error) { return get(p), nil })
 	if err != nil || !strings.Contains(text, "quader-hello-1.5-1") || strings.Contains(text, "quader-hello-2.0") {
@@ -245,9 +247,10 @@ func TestR_RPM_029_AnEndpointThatDoesNotFillListsARemoteMembersPackageOnlyWhenIt
 	tw := twinOf(h)
 	tw.cache(3, root+"/"+file("quader-b"), body("quader-b"))
 	tw.cache(3, root+"/"+file("quader-d"), []byte("another build of quader-d"))
+	every := rangeRules("none", ">=0")
 	listed := func(ep formats.EndpointFacts) []string {
 		t.Helper()
-		h.SetEndpoint(ep)
+		h.UseEndpoint(t, ep, every...)
 		get := func(p string) (*formattest.Response, error) { return h.Serve(ctx, http.MethodGet, p, nil, false) }
 		md, err := get(root + "/repodata/" + RepoMD)
 		if err != nil || md.Code != http.StatusOK {
@@ -265,7 +268,7 @@ func TestR_RPM_029_AnEndpointThatDoesNotFillListsARemoteMembersPackageOnlyWhenIt
 		}
 		return out
 	}
-	customers := formats.EndpointFacts{Name: "customers", Rules: true, ExposureFingerprint: "fp", Exposure: rangeView{pkg: "none", expr: ">=0"}}
+	customers := formats.EndpointFacts{Name: "customers", Rules: true, ExposureFingerprint: "fp"}
 	if got := listed(customers); !slices.Equal(got, []string{"quader-a", "quader-b"}) {
 		t.Fatalf("an endpoint that does not fill lists %v, want the local member's quader-a and the cached quader-b", got)
 	}
@@ -276,7 +279,7 @@ func TestR_RPM_029_AnEndpointThatDoesNotFillListsARemoteMembersPackageOnlyWhenIt
 	if tw.exposed.asked != 2 {
 		t.Fatalf("the cached files were read %d times for two cuts", tw.exposed.asked)
 	}
-	partners := formats.EndpointFacts{Name: "partners", Rules: true, CacheFill: true, ExposureFingerprint: "fp", Exposure: customers.Exposure}
+	partners := formats.EndpointFacts{Name: "partners", Rules: true, CacheFill: true, ExposureFingerprint: "fp"}
 	if got := listed(partners); !slices.Equal(got, names) {
 		t.Fatalf("an endpoint that fills lists %v, want every package", got)
 	}
@@ -299,7 +302,8 @@ func TestR_RPM_029_AMemberPathIsDecidedOnTheMembersVersionWithItsEpoch(t *testin
 		o := hostOptions()
 		o.Class, o.RepoKey, o.Resolver = formats.Virtual, "all", packageResolver{member: formats.RepoRef{ID: 2, Name: member.Name, Class: formats.Remote, Format: ID}}
 		o.Remote = &formattest.MemRemote{Artifacts: map[string][]byte{a.path(): a.body}}
-		o.Endpoint = formats.EndpointFacts{Name: "customers", Rules: true, ExposureFingerprint: "fp", Exposure: rangeView{pkg: "libfoo", expr: c.expr}}
+		o.Endpoint = formats.EndpointFacts{Name: "customers", Rules: true, ExposureFingerprint: "fp"}
+		o.ExposureRules = rangeRules("libfoo", c.expr)
 		h := formattest.NewHost(New(), o)
 		*h.Repo() = repository.Assemble(*h.Repo(), []repository.Repository{member}, nil, 60)
 		twinOf(h).parsed(2, remoteRoot, row)
@@ -322,7 +326,8 @@ func TestR_RPM_029_AMemberPathIsDecidedOnTheMembersVersionWithItsEpoch(t *testin
 func TestR_RPM_029_AVirtualServesNoFileOfItsMembersTreesOnAnEndpointWithRules(t *testing.T) {
 	o := hostOptions()
 	o.Class, o.RepoKey = formats.Virtual, "all"
-	o.Endpoint = formats.EndpointFacts{Name: "customers", Rules: true, ExposureFingerprint: "fp", Exposure: rangeView{pkg: "libfoo", expr: ">=0"}}
+	o.Endpoint = formats.EndpointFacts{Name: "customers", Rules: true, ExposureFingerprint: "fp"}
+	o.ExposureRules = rangeRules("libfoo", ">=0")
 	h := formattest.NewHost(New(), o)
 	for _, p := range []string{"10/BaseOS/x86_64/os/.treeinfo", "media.1/media", remoteRoot + "/comps.xml", remoteRoot + "/updateinfo.xml"} {
 		resp, err := h.Serve(context.Background(), http.MethodGet, p, nil, false)

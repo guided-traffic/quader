@@ -7,6 +7,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
@@ -15,9 +16,9 @@ import (
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
-// The image of the exposure tests: app with the tags 1.0 and 2.0 and a cosign signature tag of each. The endpoint's view admits app at
-// 1.0; the decision point refuses the tag 2.0 (exposedAllow), and what follows a digest, the signature tag of 2.0, is the format's own
-// filter (exposedMask over the image's graph).
+// The image of the exposure tests: app with the tags 1.0 and 2.0 and a cosign signature tag of each. The endpoint's rule exposes app at
+// 1.0 (appAt1); the grants refuse the tag 2.0 on every endpoint (exposedAllow), and what follows a digest, the signature tag of 2.0, is
+// the format's own filter (exposedMask over the image's graph).
 var (
 	exposedA, exposedB = digestN(0xa1), digestN(0xb2)
 	sigA, sigB         = digestN(0xa3), digestN(0xb4)
@@ -46,15 +47,14 @@ func (g *graphTwin) ExposureGraph(context.Context, int64, string, bool, int) (ro
 	return g.graph, nil
 }
 
-// appAt1 is the endpoint's view: app, at 1.0.
-type appAt1 struct{}
+// appAt1 is the endpoint's rule: app, at 1.0.
+var appAt1 = authz.ExposureRuleInput{
+	Name: "app", Enabled: true, Packages: authz.PatternLists{Include: []string{"app"}}, Versions: authz.VersionLists{Include: []string{"1.0"}},
+	Prereleases: true,
+}
 
-func (appAt1) Package(name string) bool { return name == "app" }
-
-func (appAt1) Version(name, tag string) bool { return name == "app" && tag == "1.0" }
-
-// exposedAllow is the decision point's answer on the endpoint for a tag that is a version: 2.0 is refused, as appAt1 refuses it. It
-// answers so with and without rules, so that what the endpoint changes is the format's own filter.
+// exposedAllow is the grants' answer for a tag that is a version: 2.0 is refused, as appAt1 hides it. It answers so with and without
+// rules, so that what the endpoint changes is the format's own filter.
 func exposedAllow(t formats.Target) error {
 	if t.Path == TagPath("app", "2.0") {
 		return errs.E(errs.NotFound, errs.CodeNotFound, "The resource does not exist.")
@@ -77,14 +77,15 @@ func exposedHost(class formats.Class, mods ...func(*formattest.HostOptions)) (*f
 // tagsOn answers app's tags list of h, on the endpoint customers with appAt1 when rules is set, else on one without rules.
 func tagsOn(t *testing.T, h *formattest.Host, rules bool) []string {
 	t.Helper()
-	rq, err := h.NewRequest(context.Background(), http.MethodGet, "app/tags/list", nil)
+	if rules {
+		h.UseEndpoint(t, formats.EndpointFacts{Name: "customers", Rules: true, ExposureFingerprint: "fp"}, appAt1)
+	} else {
+		h.UseEndpoint(t, formats.EndpointFacts{})
+	}
+	resp, err := h.Serve(context.Background(), http.MethodGet, "app/tags/list", nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rules {
-		rq.Endpoint = formats.EndpointFacts{Name: "customers", Rules: true, ExposureFingerprint: "fp", Exposure: appAt1{}}
-	}
-	resp := h.ServeRequest(rq, false)
 	if resp.Code != http.StatusOK {
 		t.Fatalf("the tags list (rules %v): %d %s", rules, resp.Code, resp.Body)
 	}
@@ -103,7 +104,7 @@ func wantExposedTags(t *testing.T, h *formattest.Host) {
 	}
 }
 
-// TestR_OCI_057_ALocalTagsListNamesOnlyWhatTheEndpointExposes: a local repository's tags list on an endpoint whose view admits app at 1.0
+// TestR_OCI_057_ALocalTagsListNamesOnlyWhatTheEndpointExposes: a local repository's tags list on an endpoint whose rule exposes app at 1.0
 // leaves out the signature tag of 2.0, whose subject no exposed tag reaches, and keeps 1.0's (R-OCI-057, R-EP-018, H-295's local class).
 // Unit, the twin's tags and a graph of four manifests; milliseconds.
 func TestR_OCI_057_ALocalTagsListNamesOnlyWhatTheEndpointExposes(t *testing.T) {

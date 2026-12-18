@@ -8,49 +8,42 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/formats"
 )
 
-// CheckExposedDocuments is check 35 (endpoints.md R-EP-018, H-295): a format whose exposure adapter narrows versions filters every
-// document a client reads to learn a package's versions by the endpoint's view, on the local, the remote and the virtual class. The core
-// calls no filter (Q-ARCH-257): a document handler that forgets the format's own filter names a version the endpoint hides. The check
-// serves each document on an endpoint whose one rule hides one version of the package (HostOptions.Endpoint), whose view the Host also
-// applies as the decision point's ceiling (Host.ceiling), and once on an endpoint without rules: with the rule, the answer is 200 and
-// names no hidden version, and every other version it named without the rule it still names; for a format whose document names its
-// versions in a file it links to, the text is what a client reads by following the link (ExposureFixture.Reach). The local documents
-// are the Exposure fixture's (ExposureFixture.Documents) over the View fixture's seed and the Exposure fixture's (ExposureFixture.Seed),
-// the remote ones the Delivery fixture's documents and listings over its upstream, the version Refused hidden, besides the Exposure
-// fixture's own remote case (ExposureFixture.Remote), and the virtual ones the merged documents of the Merge fixture's cases that name a
-// Hidden version, on a virtual repository whose resolver answers the case's merge and whose members are the case's (H-295), or the
-// Exposure fixture's own virtual case for a format that builds its virtual documents itself (ExposureFixture.Virtual). A format whose
-// adapter narrows no versions passes with no documents, as check 29 passes it with no fixture. In process, bytes, milliseconds.
+// CheckExposedDocuments is check 35 (endpoints.md R-EP-018, H-295): a format whose exposure adapter narrows versions filters every document
+// a client reads to learn a package's versions by the endpoint's view, on the local, the remote and the virtual class. The core calls no
+// filter (Q-ARCH-257): a document handler that forgets the format's own filter names a version the endpoint hides. The check serves each
+// document on an endpoint whose rules hide one version of the package (hidingRules), under which the Host decides every target with the
+// decision point's code and builds the format's view (Host.SetEndpoint, Q-ARCH-1359), and once on an endpoint without rules: with the rule,
+// the answer is 200 and names no hidden version, and every other version it named without the rule it still names; for a format whose
+// document names its versions in a file it links to, the text is what a client reads by following the link (ExposureFixture.Reach). The
+// local documents are the Exposure fixture's (ExposureFixture.Documents) over the View fixture's seed and the Exposure fixture's
+// (ExposureFixture.Seed), the remote ones the Delivery fixture's documents and listings over its upstream, the version Refused hidden,
+// besides the Exposure fixture's own remote case (ExposureFixture.Remote), and the virtual ones the merged documents of the Merge fixture's
+// cases that name a Hidden version, on a virtual repository whose resolver answers the case's merge and whose members are the case's
+// (H-295), or the Exposure fixture's own virtual case for a format that builds its virtual documents itself (ExposureFixture.Virtual). A
+// format whose adapter narrows no versions passes with no documents, as check 29 passes it with no fixture. In process, bytes,
+// milliseconds.
 const CheckExposedDocuments Check = 35
 
 // exposedEndpoint is the name of the kit's endpoint with rules, and its fingerprint.
 const exposedEndpoint = "kit-exposure"
 
-// hidingView is the view of an endpoint whose one rule hides the versions of a package: every package, and every version of them but
-// those. A view without a package hides the versions in every package: a merged document's package is the format's name of it. It answers a tag as the decision point's view does (authz.ExposureView.Tag): a tag stays when the version it points to is
-// exposed, for a format that reads tags from the view through an interface of its own (npm's dist-tags).
-type hidingView struct {
-	pkg    string
-	hidden []string
-}
-
-func (v hidingView) Package(string) bool { return true }
-
-func (v hidingView) Tag(name, _, version string) bool { return v.Version(name, version) }
-
-func (v hidingView) Version(name, version string) bool {
-	if v.pkg != "" && name != v.pkg {
-		return true
+// hidingRules are the rules of an endpoint that hide one version of a package and expose everything else, as an administrator writes
+// them (R-EP-012): one rule exposes the package without the version, in its canonical form as the API takes it (Q-EP-69), and one every
+// other package. Without a package, one rule hides the version in every package: a merged document's package is the format's name of
+// it. The Host decides with them as the decision point does and builds the view the format filters with from them.
+func hidingRules(pkg, hidden string) []authz.ExposureRuleInput {
+	versions := authz.VersionLists{Exclude: []string{hidden}}
+	if pkg == "" {
+		return []authz.ExposureRuleInput{{Name: "hide-version", Enabled: true, Versions: versions, Prereleases: true}}
 	}
-	for _, h := range v.hidden {
-		if version == h {
-			return false
-		}
+	return []authz.ExposureRuleInput{
+		{Name: "hide-version", Enabled: true, Packages: authz.PatternLists{Include: []string{pkg}}, Versions: versions, Prereleases: true},
+		{Name: "others", Enabled: true, Packages: authz.PatternLists{Exclude: []string{pkg}}, Prereleases: true},
 	}
-	return true
 }
 
 // exposedDocuments is check 35.
@@ -300,8 +293,10 @@ func (r *run) exposedServe(s exposedSet, p string, rule bool) (*Response, string
 	if rule { // after the seed, whose writes are no reads of the endpoint
 		e := h.opts.Endpoint
 		e.Name, e.Rules, e.ExposureFingerprint = exposedEndpoint, true, exposedEndpoint
-		e.Exposure = hidingView{pkg: s.pkg, hidden: []string{s.hidden, r.canonical(s.hidden)}}
-		h.SetEndpoint(e)
+		if err := h.SetEndpoint(e, hidingRules(s.pkg, r.canonical(s.hidden))...); err != nil {
+			r.failf("check 35: the %s repository's endpoint does not take the rules that hide %s: %v", s.class, s.what(), err)
+			return nil, "", false
+		}
 	}
 	get := func(path string) (*Response, error) {
 		return h.Serve(context.Background(), http.MethodGet, path, nil, false)

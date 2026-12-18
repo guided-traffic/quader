@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/npm/document"
@@ -364,26 +365,52 @@ func TestR_NPM_048_TheFilterOfAMergedOrRewrittenDocument(t *testing.T) {
 	})
 }
 
-// onCustomers puts a request on an endpoint with exposure rules: the facts the dispatcher
-// derives from the listener and the request's index.
-func onCustomers(view tagView, fingerprint string) func(*formats.Request) {
-	return func(rq *formats.Request) {
-		rq.Endpoint = formats.EndpointFacts{Name: "customers", Rules: true, ExposureFingerprint: fingerprint, Exposure: view}
+// endpoint is where a request of the handler tests comes through: the endpoint's facts and, on one with rules, its rules for the
+// repository, which the kit's host decides the request's targets under and builds the view from; mod changes the request.
+type endpoint struct {
+	facts formats.EndpointFacts
+	rules []authz.ExposureRuleInput
+	mod   func(*formats.Request)
+}
+
+// exampleRules are the example rule of R-EP-012 as an administrator writes it: @acme/sdk and @acme/sdk-* without @acme/sdk-internal,
+// versions in ">=2.0.0" without the excluded ones, no pre-releases, the tags latest and lts.
+func exampleRules(excluded ...string) []authz.ExposureRuleInput {
+	rng := ">=2.0.0"
+	return []authz.ExposureRuleInput{{
+		Name: "acme-sdk", Enabled: true,
+		Packages: authz.PatternLists{Include: []string{"@acme/sdk", "@acme/sdk-*"}, Exclude: []string{"@acme/sdk-internal"}},
+		Versions: authz.VersionLists{Exclude: excluded, Range: &rng}, Tags: authz.PatternLists{Include: []string{"latest", "lts"}},
+	}}
+}
+
+// onCustomers is the endpoint customers with the rules and the exposure fingerprint the index would give them.
+func onCustomers(rules []authz.ExposureRuleInput, fingerprint string) endpoint {
+	return endpoint{facts: formats.EndpointFacts{Name: "customers", Rules: true, ExposureFingerprint: fingerprint}, rules: rules}
+}
+
+// rulesFor are the rules a test of another feature gives an endpoint: on one with rules a rule that exposes everything, so that the
+// answer it reads is the format's on such an endpoint and not the ceiling's; none on one without.
+func rulesFor(e formats.EndpointFacts) []authz.ExposureRuleInput {
+	if !e.Rules {
+		return nil
 	}
+	return []authz.ExposureRuleInput{{Name: "all", Enabled: true, Prereleases: true}}
 }
 
-func onDefault(rq *formats.Request) {
-	rq.Endpoint = formats.EndpointFacts{Name: "default", CacheFill: true}
-}
+var onDefault = endpoint{facts: formats.EndpointFacts{Name: "default", CacheFill: true}}
 
-func (rf *repoFixture) on(at func(*formats.Request), method, path, body string, hdr ...string) *formatsResponse {
+func (rf *repoFixture) on(at endpoint, method, path, body string, hdr ...string) *formatsResponse {
 	rf.t.Helper()
+	rf.h.UseEndpoint(rf.t, at.facts, at.rules...)
 	rq, err := rf.h.NewRequest(context.Background(), method, path, strings.NewReader(body))
 	if err != nil {
 		rf.t.Fatalf("%s %s: %v", method, path, err)
 	}
 	rq.Subject = rf.opts.Subject
-	at(rq)
+	if at.mod != nil {
+		at.mod(rq)
+	}
 	for i := 0; i+1 < len(hdr); i += 2 {
 		rq.Header.Set(hdr[i], hdr[i+1])
 	}
@@ -405,7 +432,7 @@ func TestR_NPM_048_HandlersOnAnEndpointWithRules(t *testing.T) {
 	rf.publish("@acme/sdk", "2.1.0", map[string]any{"description": "the sdk"})
 	rf.publishTag("@acme/sdk", "2.1.0-rc.1", "next")
 	rf.publish("@acme/billing", "3.0.0")
-	cust := onCustomers(fixtureView(), "sha256:one")
+	cust := onCustomers(exampleRules("2.0.1"), "sha256:one")
 
 	t.Run("R-NPM-048 the full and the abbreviated document list the exposed versions; default lists all", func(t *testing.T) {
 		full := decodeDoc(t, rf.on(cust, http.MethodGet, "@acme%2fsdk", "").Body)
@@ -431,7 +458,7 @@ func TestR_NPM_048_HandlersOnAnEndpointWithRules(t *testing.T) {
 		if r := rf.on(cust, http.MethodGet, "@acme%2fsdk", "", "If-None-Match", a.Header.Get("ETag")); r.Code != http.StatusNotModified {
 			t.Fatalf("the same rules: %d", r.Code)
 		}
-		narrowed := onCustomers(hide200{fixtureView()}, "sha256:two")
+		narrowed := onCustomers(exampleRules("2.0.1", "2.0.0"), "sha256:two")
 		r := rf.on(narrowed, http.MethodGet, "@acme%2fsdk", "", "If-None-Match", a.Header.Get("ETag"))
 		if r.Code != http.StatusOK || !slices.Equal(keysOf(decodeDoc(t, r.Body), "versions"), []string{"2.1.0"}) {
 			t.Fatalf("after the rule change: %d %s", r.Code, r.Body)
@@ -473,7 +500,8 @@ func TestR_NPM_048_HandlersOnAnEndpointWithRules(t *testing.T) {
 		}
 	})
 	t.Run("R-NPM-048 R-EP-013 ?write=true answers 403 endpoint_read_only", func(t *testing.T) {
-		withWrite := func(rq *formats.Request) { cust(rq); rq.URL.RawQuery = "write=true" }
+		withWrite := cust
+		withWrite.mod = func(rq *formats.Request) { rq.URL.RawQuery = "write=true" }
 		r := rf.on(withWrite, http.MethodGet, "@acme%2fsdk", "")
 		if r.Code != http.StatusForbidden || !strings.Contains(string(r.Body), errs.CodeEndpointReadOnly) {
 			t.Fatalf("%d %s", r.Code, r.Body)
@@ -483,17 +511,10 @@ func TestR_NPM_048_HandlersOnAnEndpointWithRules(t *testing.T) {
 			t.Fatalf("the read of a write was not decided as a write: %+v", last)
 		}
 	})
-	t.Run("R-EP-012 an endpoint with rules but without a view exposes nothing", func(t *testing.T) {
+	t.Run("R-EP-012 an endpoint with rules but none for the repository exposes nothing", func(t *testing.T) {
 		r := rf.on(onCustomers(nil, "sha256:none"), http.MethodGet, "@acme%2fsdk", "")
 		if r.Code != http.StatusNotFound {
 			t.Fatalf("%d %s", r.Code, r.Body)
 		}
 	})
 }
-
-// hide200 is the example rule narrowed to hide 2.0.0 as well.
-type hide200 struct{ exampleRule }
-
-func (r hide200) Version(n, v string) bool { return v != "2.0.0" && r.exampleRule.Version(n, v) }
-
-func (r hide200) Tag(n, tag, v string) bool { return v != "2.0.0" && r.exampleRule.Tag(n, tag, v) }

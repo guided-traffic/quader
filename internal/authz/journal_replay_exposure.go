@@ -184,18 +184,14 @@ func (r exposureReplay) journalState(raw json.RawMessage, rule ExposureRule) exp
 	}
 	in.Name, in.Description, in.Repository = rule.Name, "", rule.Repository
 	in = normInput(in)
-	svc := r.pure()
-	if len(validateSyntax(in, "")) > 0 || len(svc.validateForFormat(in, rule.Format, "")) > 0 || len(svc.validateWhole(in, rule.Format, rule.Class, "")) > 0 {
+	if len(r.pure().validateOn(in, rule.Format, rule.Class)) > 0 {
 		return exposureJournalState{}
 	}
 	return exposureJournalState{Valid: true, Endpoint: rule.Endpoint, RepositoryID: rule.RepositoryID, State: in}
 }
 
-// pure is a rule service for its pure helpers: reading a row as a rule and validating a rule against its format.
-// It holds no database, recorder or change notifier, so it writes nothing.
-func (r exposureReplay) pure() *ExposureService {
-	return &ExposureService{o: ExposureServiceOptions{Ceiling: NewExposureCeiling(nil, r.reg)}}
-}
+// pure is the replay's rule service for its pure helpers (pureExposureService).
+func (r exposureReplay) pure() *ExposureService { return pureExposureService(r.reg) }
 
 // detail is the detail of a result: a reason, or the journaled after-state of a suspended rule.
 func exposureDetail(kv ...any) json.RawMessage {
