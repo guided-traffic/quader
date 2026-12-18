@@ -223,6 +223,8 @@ const LINKED_DEPENDENCIES: Readonly<Record<FormatName, boolean>> = {
   cargo: true,
   // The dependencies are read for the screens with the view data (formats/composer.md R-COMPOSER-026, package COMPOSER-7).
   composer: false,
+  // A dependency names a gem, which a RubyGems repository holds by its name as written (formats/rubygems.md R-GEMS-003).
+  rubygems: true,
 };
 /** The formats whose versions may be Helm charts, which show the same chart blocks (Q-UI-2030). */
 const CHART_FORMATS: ReadonlySet<string> = new Set(['oci', 'helm']);
@@ -730,6 +732,9 @@ export class PackageVersionView {
         return condaDependencies(m);
       case 'cargo':
         return cargoDependencies(m);
+      case 'rubygems':
+        // A gem's dependencies come with the format's view data (formats/rubygems.md R-GEMS-024, package GEMS-8).
+        return [];
       case 'apk':
         return apkDependencies(m);
       case 'go':
@@ -795,6 +800,7 @@ export class PackageVersionView {
       case 'go':
       case 'cargo':
       case 'composer':
+      case 'rubygems':
         return [];
       case 'conda':
         return condaFacts(d.metadata);

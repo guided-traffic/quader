@@ -1,0 +1,57 @@
+package rubygems
+
+import (
+	"context"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/rubygems/rows"
+)
+
+// Store is the format's data port (Q-ARCH-193): the tables rubygems_gems and rubygems_files, implemented by internal/formatdata/rubygems
+// and bound by the composition root. The commit of a push and the yank write through it in their transaction; the push, the compact
+// index, the specs files and the .rz read through it. Where a method takes a transaction, a nil one reads in a transaction of its own.
+type Store interface {
+	// Gem reads the gem of a fold (names.Fold); found is false for a name the repository never took.
+	Gem(ctx context.Context, tx formats.Tx, repoID int64, fold string) (g rows.Gem, found bool, err error)
+	// LockGem takes the row of the fold in tx, inserting it with the spelling name when the repository never held the fold, and returns
+	// the spelling it holds: a second push of another spelling waits for the first and then reads its spelling (R-GEMS-003).
+	LockGem(ctx context.Context, tx formats.Tx, repoID int64, fold, name string) (held string, err error)
+	// Files reads every file of a gem, in any state, without its specification.
+	Files(ctx context.Context, tx formats.Tx, repoID int64, fold string) ([]rows.File, error)
+	// PutFile records a stored file as live in tx; a tombstone of the same name, version and platform becomes live with it.
+	PutFile(ctx context.Context, tx formats.Tx, f rows.File) error
+	// SetInfoMD5 writes the MD5 of the gem's info as served in tx ("" for a gem none of whose files is listed).
+	SetInfoMD5(ctx context.Context, tx formats.Tx, repoID int64, fold, md5 string) error
+	// SetYank sets the yank of every live file of a version in tx, which holds the gem's lock, and records package.metadata_changed with
+	// the change yank or unyank (R-GEMS-012). changed is false when every file held the yank and the reason already; nothing is recorded
+	// then.
+	SetYank(ctx context.Context, tx formats.Tx, c rows.YankChange) (changed bool, err error)
+	// Listed reads the files the repository lists, the live files of unyanked versions, with their gems' spellings and MD5s, ordered by
+	// the gem's name in bytes: what versions, names and the specs files are rendered from (R-GEMS-005, R-GEMS-006).
+	Listed(ctx context.Context, repoID int64) ([]rows.Listed, error)
+	// Spec reads a live file with its kept specification; found is false for a file the repository does not hold live.
+	Spec(ctx context.Context, repoID int64, fold, version, platform string) (f rows.File, found bool, err error)
+	// Yanks reads the yanked live versions of the named gems (spellings) with their reasons, for the screens.
+	Yanks(ctx context.Context, repoID int64, names []string) ([]rows.Yank, error)
+	// StoredVersions lists at most limit versions of a gem with a live file, the newest publish first.
+	StoredVersions(ctx context.Context, repoID int64, fold string, limit int) ([]string, error)
+	// RecordPublished records package.published of a push in tx.
+	RecordPublished(ctx context.Context, tx formats.Tx, p rows.Published) error
+}
+
+// portOf asserts the data port a hook or a handler was handed.
+func portOf(data any) (Store, error) {
+	if st, ok := data.(Store); ok && st != nil {
+		return st, nil
+	}
+	return nil, errs.E(errs.Internal, errs.CodeInternal, "rubygems: the data port is not bound")
+}
+
+// hostPort is the data port of the host a handler or the view runs on.
+func hostPort(h formats.DataPorts) (Store, error) {
+	if h == nil {
+		return portOf(nil)
+	}
+	return portOf(h.FormatData(ID))
+}

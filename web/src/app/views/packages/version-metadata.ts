@@ -594,6 +594,8 @@ const CASE_FOLDED: Readonly<Record<FormatName, boolean>> = {
   // A package's name is compared as written; the dependencies, which Composer folds to lower case, come with the view data
   // (formats/composer.md R-COMPOSER-003, package COMPOSER-7).
   composer: false,
+  // A gem's name is the identity as written, case and all; a repository holds one spelling per name (formats/rubygems.md R-GEMS-003).
+  rubygems: false,
 };
 
 /**

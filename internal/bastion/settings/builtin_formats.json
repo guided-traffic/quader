@@ -242,6 +242,17 @@
     "matrixParameters": false
   },
   {
+    "id": "rubygems",
+    "registryRoot": false,
+    "replayHeaders": [],
+    "rateLimitedStatus": 429,
+    "retryAfterMaxSeconds": 0,
+    "boundPrefixes": [],
+    "errorShape": "text",
+    "readWithBody": [],
+    "matrixParameters": false
+  },
+  {
     "id": "terraform",
     "registryRoot": false,
     "replayHeaders": [],

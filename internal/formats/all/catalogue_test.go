@@ -53,6 +53,7 @@ func TestR_CUR_007_EveryRemoteFormatDeclaresItsCatalogue(t *testing.T) {
 		"cargo": {search: "search", built: true},
 		// No class remote until package COMPOSER-4; the catalogue is package COMPOSER-5's (formats/composer.md R-COMPOSER-018).
 		"composer": nil,
+		"rubygems": nil, // no class remote yet (formats/rubygems.md R-GEMS-018, package GEMS-6)
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

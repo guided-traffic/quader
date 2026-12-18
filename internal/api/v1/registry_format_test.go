@@ -156,6 +156,7 @@ func TestR_UI_052_TheFormatListSaysWhichFormatsAreScanned(t *testing.T) {
 		"npm": true, "nuget": true, "oci": true, "deb": true, "generic": false, "ansible": false, "clamav": false, "terraform": false,
 		"huggingface": false, "ollama": false, "pypi": true, "helm": false, "go": true, "maven": true, "apk": true, "conda": false, "rpm": true,
 		"cargo": true, "composer": false,
+		"rubygems": false, // its advisories come with package GEMS-8 (formats/rubygems.md R-GEMS-025)
 	}
 	seen := 0
 	for _, f := range body.Formats {

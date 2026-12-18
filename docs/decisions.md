@@ -17689,10 +17689,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GEMS
 
-36 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
+38 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
 
 <details>
-<summary>Q-GEMS: 36 questions</summary>
+<summary>Q-GEMS: 38 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17732,6 +17732,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GEMS-34](spec/formats/rubygems.md#q-gems-34--the-specifications-yaml-tree-is-bounded-before-it-is-built) | The specification's YAML tree is bounded before it is built | Decided by the development agent on 2026-12-18 | (a), in `internal/formats/rubygems/gemfile` (`indicators`, `ParseCost`). | — |
 | [Q-GEMS-35](spec/formats/rubygems.md#q-gems-35--rubygems-grammar-with-quaders-bounds-what-gem-build-never-writes-is-refused) | RubyGems' grammar with Quader's bounds; what `gem build` never writes is refused | Decided by the development agent on 2026-12-18 | (a) RubyGems' grammar and matching; a version of at most 128 characters, a platform of 64, a requirement of 32 constraints; a blank version, white space around one, one that is invalid once `-` is `.pre.`, the platform `current`, a day before 1900 or off the calendar, and a checksum algorithm other than SHA1, SHA256 and SHA512 refused | — |
 | [Q-GEMS-36](spec/formats/rubygems.md#q-gems-36--the-rz-of-an-older-specification-is-written-in-rubygems-4s-shape) | The `.rz` of an older specification is written in RubyGems 4's shape | Decided by the development agent on 2026-12-18 | (a) The writer writes from the kept fields, in the shape RubyGems 4 gives a specification it wrote | — |
+| [Q-GEMS-37](spec/formats/rubygems.md#q-gems-37--a-version-is-fetched-by-the-download-of-any-of-its-platforms-gem) | A version is fetched by the download of any of its platforms' `.gem` | Decided by the development agent on 2026-12-18 | (a) `FetchAnyFile` | — |
+| [Q-GEMS-38](spec/formats/rubygems.md#q-gems-38--an-error-line-begins-with-its-code) | An error line begins with its code | Decided by the development agent on 2026-12-18 | (a) One line `<code>: <sentence>`, no header of the format's own | — |
 
 </details>
 

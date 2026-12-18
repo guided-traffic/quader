@@ -73,6 +73,8 @@ var (
 		"rpm_remote_roots",
 		// The roots of rpm.paths an RPM remote's upstream answered 404 for (formats/rpm.md Q-RPM-70, migration 00306).
 		"rpm_remote_absent_roots",
+		// The gems of a RubyGems repository; their files cascade from them (formats/rubygems.md R-GEMS-014, migration 00313).
+		"rubygems_gems",
 	}
 	kept = []string{
 		// The architecture directories of a local or virtual apk repository, which no remote has (formats/alpine.md R-APK-009).

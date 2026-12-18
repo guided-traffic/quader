@@ -264,7 +264,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 409 Conflict
 
 <details>
-<summary>131 codes</summary>
+<summary>133 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -369,6 +369,8 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `rpm_depth_conflict` | **Folder depth conflict.** The folder depth cannot change to this value: packages lie above it, two packages of one name, epoch, version, release and architecture would share a root, or the roots hold attached documents (comps.xml, modules.yaml, updateinfo.xml), which belong to the roots of the depth they were uploaded at. The detail says which. An upload that a change of the depth overtook is refused too: upload it again. |
 | `rpm_nevra_exists` | **RPM package exists in the root.** Another path of the same metadata root holds a package of this name, epoch, version, release and architecture; one root lists each once. The detail names the path: delete that package, or publish a new release. |
 | `rpm_package_exists` | **RPM package exists.** The path holds a package with other bytes, or has one in the trash. A package's bytes never change, since the metadata name its digest: publish it under a new release, or delete or restore the stored one. |
+| `rubygems_name_taken` | **Gem name taken.** The repository holds a gem whose name differs from the push's only by case: one spelling per name. Push under the spelling the detail names. Nothing was stored. |
+| `rubygems_version_exists` | **Gem version exists.** The file of this name, version and platform is published with other bytes, is in the trash, or was deleted within 90 days with other bytes; or the version equals a published one in RubyGems' order (1.0 and 1.0.0). A published file never changes, since every Gemfile.lock that uses it holds its checksum: publish a new version. |
 | `rule_disabled` | **Rule disabled.** The cleanup rule is disabled: it can be previewed, edited and deleted, but a run that changes content needs it enabled. |
 | `security_key_not_declared` | **No security key declared.** No security key is declared for the local administrator, so there is no challenge to answer; sign in with the password alone. |
 | `session_exhausted` | **Upload session exhausted.** The upload session sealed as many segments under its data key as one key may; it is aborted. Start the upload again. |
@@ -467,7 +469,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 422 Unprocessable Entity
 
 <details>
-<summary>63 codes</summary>
+<summary>66 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -512,11 +514,14 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `rpm_malformed` | **Malformed RPM package.** The file is not an RPM package Quader reads: a lead with the magic of an RPM package, a signature header and a header within their bounds, as rpm writes them. The detail names what failed. Nothing was stored. |
 | `rpm_name_invalid` | **Invalid RPM package name.** The package's header names no valid package name: letters, digits and .\_+- that start with a letter or a digit, at most 255 bytes. Nothing was stored. |
 | `rpm_path_depth` | **Package above the folder depth.** The repository indexes a package in the root at its folder depth (rpm.depth): a package goes into a directory at that depth or below it. The detail names the depth. Nothing was stored. |
+| `rubygems_deploy_path` | **Wrong path for the gem.** A .gem deployed through /files/ belongs at gems/\<full\>.gem of its own specification; the detail names the path. Nothing was stored. |
 | `rubygems_invalid_gem` | **Invalid .gem.** The .gem is not one Quader reads: not a tar of metadata.gz, data.tar.gz and an optional checksums.yaml.gz with their .sig files, a link, a directory, a name used twice, more than 16 entries, a metadata.gz beyond 1 MiB or 4 MiB unpacked, YAML with a tag other than RubyGems' own classes, an alias, a nesting, a scalar or a node count beyond its bound, a merge key or a key given twice, a field of the wrong type, the platform current, a date before 1900, or a checksum in checksums.yaml.gz that differs from the entry. The detail names the entry and the rule. Nothing was stored. |
 | `rubygems_invalid_name` | **Invalid gem name.** A gem name has ASCII letters, digits, ., - and \_ only, holds a letter, does not start with ., - or \_, and has at most 128 characters. Nothing was stored. |
 | `rubygems_invalid_platform` | **Invalid gem platform.** A gem's platform is ruby, or a platform such as x86\_64-linux or arm64-darwin written as RubyGems writes it in a file name. Nothing was stored. |
+| `rubygems_invalid_push` | **Invalid gem push.** The push is not one Quader reads: a multipart form without one part gem, or an attestations part that is not a JSON array of at most 16 Sigstore bundles of at most 64 KiB each. Nothing was stored. |
 | `rubygems_invalid_requirement` | **Invalid gem requirement.** A requirement is one of =, !=, \>, \<, \>=, \<= or ~\> (= when none is given) and a gem version. The detail names the dependency. Nothing was stored. |
 | `rubygems_invalid_version` | **Invalid gem version.** A gem version starts with a digit and has parts of ASCII letters and digits separated by dots, a - read as .pre., as Gem::Version reads it, and at most 128 characters, without blanks. Nothing was stored. |
+| `rubygems_yank_platform` | **Yank of one platform.** Quader yanks a version with all its platforms: a yank that names a platform is taken only for a version of that platform alone. Yank without --platform, or delete the one file. |
 | `signature_invalid` | **Signature invalid.** The posted signature is no OpenPGP signature within the bounds, names no issuer fingerprint, or does not match the content it signs. |
 | `signing_key_mismatch` | **Certificate for another key.** The certificate's public key is not the key of the pending certificate request. |
 | `signing_key_unsupported` | **Unsupported signing key.** The key kind's import rules refuse the key: for an OpenPGP key, it is not an unprotected or passphrase-protected EdDSALegacy (Ed25519) or RSA key of at least 3072 bits that can sign, has no expiry, was not created in the future and has no signing subkeys. |

@@ -1304,6 +1304,19 @@ const (
 	CodeRubyGemsInvalidPlatform = "rubygems_invalid_platform"
 	// CodeRubyGemsInvalidGem: rubygems_invalid_gem (Unprocessable), a .gem the reader refuses or that crosses a bound (R-GEMS-004).
 	CodeRubyGemsInvalidGem = "rubygems_invalid_gem"
+	// CodeRubyGemsNameTaken: rubygems_name_taken (Conflict), a push whose name differs from a held gem's only by case (R-GEMS-003).
+	CodeRubyGemsNameTaken = "rubygems_name_taken"
+	// CodeRubyGemsVersionExists: rubygems_version_exists (Conflict), a push of a file the repository holds with other bytes, has in the
+	// trash or keeps as a tombstone of other bytes, or of a version equal in order to a held one (R-GEMS-010).
+	CodeRubyGemsVersionExists = "rubygems_version_exists"
+	// CodeRubyGemsInvalidPush: rubygems_invalid_push (Unprocessable), a push whose form or attestations Quader does not read (R-GEMS-009).
+	CodeRubyGemsInvalidPush = "rubygems_invalid_push"
+	// CodeRubyGemsDeployPath: rubygems_deploy_path (Unprocessable), a .gem deployed through /files/ to a path other than its own
+	// (R-GEMS-011).
+	CodeRubyGemsDeployPath = "rubygems_deploy_path"
+	// CodeRubyGemsYankPlatform: rubygems_yank_platform (Unprocessable), a yank of one platform of a version with files of several
+	// (R-GEMS-012).
+	CodeRubyGemsYankPlatform = "rubygems_yank_platform"
 )
 
 // Codes of the Maven format (formats/maven.md R-MVN-005 to R-MVN-008, R-MVN-028). A deploy answers each as one line of text,
@@ -1924,6 +1937,11 @@ var registry = []CodeInfo{
 	{CodeRubyGemsInvalidRequirement, Unprocessable, "Invalid gem requirement", "A requirement is one of =, !=, >, <, >=, <= or ~> (= when none is given) and a gem version. The detail names the dependency. Nothing was stored."},
 	{CodeRubyGemsInvalidPlatform, Unprocessable, "Invalid gem platform", "A gem's platform is ruby, or a platform such as x86_64-linux or arm64-darwin written as RubyGems writes it in a file name. Nothing was stored."},
 	{CodeRubyGemsInvalidGem, Unprocessable, "Invalid .gem", "The .gem is not one Quader reads: not a tar of metadata.gz, data.tar.gz and an optional checksums.yaml.gz with their .sig files, a link, a directory, a name used twice, more than 16 entries, a metadata.gz beyond 1 MiB or 4 MiB unpacked, YAML with a tag other than RubyGems' own classes, an alias, a nesting, a scalar or a node count beyond its bound, a merge key or a key given twice, a field of the wrong type, the platform current, a date before 1900, or a checksum in checksums.yaml.gz that differs from the entry. The detail names the entry and the rule. Nothing was stored."},
+	{CodeRubyGemsNameTaken, Conflict, "Gem name taken", "The repository holds a gem whose name differs from the push's only by case: one spelling per name. Push under the spelling the detail names. Nothing was stored."},
+	{CodeRubyGemsVersionExists, Conflict, "Gem version exists", "The file of this name, version and platform is published with other bytes, is in the trash, or was deleted within 90 days with other bytes; or the version equals a published one in RubyGems' order (1.0 and 1.0.0). A published file never changes, since every Gemfile.lock that uses it holds its checksum: publish a new version."},
+	{CodeRubyGemsInvalidPush, Unprocessable, "Invalid gem push", "The push is not one Quader reads: a multipart form without one part gem, or an attestations part that is not a JSON array of at most 16 Sigstore bundles of at most 64 KiB each. Nothing was stored."},
+	{CodeRubyGemsDeployPath, Unprocessable, "Wrong path for the gem", "A .gem deployed through /files/ belongs at gems/<full>.gem of its own specification; the detail names the path. Nothing was stored."},
+	{CodeRubyGemsYankPlatform, Unprocessable, "Yank of one platform", "Quader yanks a version with all its platforms: a yank that names a platform is taken only for a version of that platform alone. Yank without --platform, or delete the one file."},
 	{CodeMavenFileExists, Conflict, "Maven file exists", "The file is stored with other bytes, or was stored with other bytes and removed. A release file never changes, since every client keeps it for good once it read it, and neither does a snapshot build's file: deploy a new version or a new build."},
 	{CodePOMCoordinates, Conflict, "POM coordinates differ from the path", "The groupId, artifactId and version of the POM, its parent's applied, are not those of the path it is deployed to; the detail names both. Deploy the POM at its own coordinates."},
 	{CodeInvalidPOM, Invalid, "Invalid POM", "The POM is not one Quader reads: not the XML of a project, an element of its coordinates or its parent given twice, a coordinate missing, or a property reference the POM alone does not resolve. Nothing was stored."},

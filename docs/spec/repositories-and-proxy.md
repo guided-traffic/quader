@@ -1128,7 +1128,7 @@ What a reindex does, by format and class ([Q-REPO-603](#q-repo-603--r-ops-022-is
 | virtual Conda (`conda-index`, the kind of every build of its classic index) | 202 | every subdir it holds a build of, from its members' stored indexes (R-CONDA-018) |
 | any remote | 400 | nothing: its index is the upstream's; a Conda remote with delivery rules builds its classic index by itself (R-CONDA-018) |
 | a virtual one of another format | 400 | nothing: it merges its members at each request (R-REPO-020) |
-| a local one of another format | 405 | nothing: its metadata is rendered from rows at each request (R-ARCH-012) |
+| a local one of another format | 405 | nothing: its metadata is rendered from rows at each request (R-ARCH-012), a local RubyGems repository's compact and classic index among them ([formats/rubygems.md](formats/rubygems.md) R-GEMS-005, R-GEMS-006) |
 
 - npm and NuGet metadata is rendered per request from package rows ([architecture.md](architecture.md) R-ARCH-012), so a reindex
   rebuilds those rows from the repository's items and the next request renders from them. Neither creates rows for items without one.

@@ -1,0 +1,100 @@
+// Package rows holds the values that cross the data port of the RubyGems format (Q-ARCH-193, formats/rubygems.md R-GEMS-005,
+// R-GEMS-009, R-GEMS-010, R-GEMS-012): the gem of a local repository with the MD5 of its info as served, a file of a version with its
+// kept specification and its line of the compact index, a change of a version's yank and the published event. The format
+// (internal/formats/rubygems) declares the port and internal/formatdata/rubygems implements it; both import this leaf, so that neither
+// imports the other.
+//
+//	rubygems_gems   (repo, fold)                    the spelling, the info MD5
+//	rubygems_files  (repo, fold, version, platform) the SHA-256, the specification, the info line, the yank, the state
+//
+// It is a leaf: it imports the standard library only.
+package rows
+
+import "time"
+
+// The states of a file's row (R-GEMS-010, R-GEMS-013): served, in the trash with its item, or the tombstone of a deleted file, which
+// keeps its SHA-256 so that the same name, version and platform take no other bytes.
+const (
+	StateLive    = "live"
+	StateTrashed = "trashed"
+	StateDeleted = "deleted"
+)
+
+// Ruby is the platform of a pure-Ruby gem as the rows keep it.
+const Ruby = "ruby"
+
+// Gem is a gem name a local repository holds or held: its spelling, the key that keeps one spelling per name ignoring case (Q-GEMS-6),
+// and the MD5 of its info file as served, "" while no file of it is listed.
+type Gem struct {
+	RepoID  int64
+	Fold    string
+	Name    string
+	InfoMD5 string
+}
+
+// File is a file of a gem version: one platform's .gem.
+type File struct {
+	RepoID int64
+	// Fold is the gem's key (names.Fold), Name its spelling.
+	Fold, Name string
+	// Version is the version as RubyGems writes it; Platform the platform of its file name, Ruby for a pure gem; OriginalPlatform the
+	// platform as its specification names it, which the specs files list.
+	Version, Platform, OriginalPlatform string
+	SHA256                              [32]byte
+	Size                                int64
+	// Prerelease is the version's: a version with a letter.
+	Prerelease bool
+	// Spec is the kept specification as JSON (gemfile.Spec); set where it is written and where Spec reads it, nil elsewhere.
+	Spec []byte
+	// Line is the file's line of the gem's info file, without its "\n".
+	Line string
+	// Attestations says that the push kept Sigstore bundles beside the file (R-GEMS-009).
+	Attestations bool
+	Yanked       bool
+	YankReason   string
+	State        string
+	PublishedAt  time.Time
+	// RemovedAt is when the file went to the trash or became a tombstone; zero for a live one.
+	RemovedAt time.Time
+}
+
+// Listed is a file of a version the repository lists: a live file of an unyanked version, with its gem's spelling and info MD5.
+type Listed struct {
+	Fold, Name, InfoMD5                 string
+	Version, Platform, OriginalPlatform string
+	Prerelease                          bool
+}
+
+// YankChange is a change of a version's yank: every live file of the version takes it. Actor is the principal of the change, RepoKey
+// the repository's qualified name for the audit event.
+type YankChange struct {
+	RepoID     int64
+	RepoKey    string
+	Fold, Name string
+	Version    string
+	Yanked     bool
+	Reason     string
+	Actor      string
+}
+
+// Yank is a yanked live version of a gem, for the screens.
+type Yank struct {
+	Name, Version, Reason string
+}
+
+// ShadowPair is a virtual repository and the remote member of it whose gem a first version shadows (R-REPO-048).
+type ShadowPair struct {
+	Virtual, Remote string
+}
+
+// Published is what package.published of a push records.
+type Published struct {
+	RepoKey, Name, Version, Platform, Path string
+	SHA256                                 [32]byte
+	Size                                   int64
+	Actor                                  string
+	// Claim is the auto claim's outcome of a first version, "" otherwise; ShadowUndetermined and Shadowed what its shadowing check found.
+	Claim              string
+	ShadowUndetermined bool
+	Shadowed           []ShadowPair
+}

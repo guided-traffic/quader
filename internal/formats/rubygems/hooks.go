@@ -1,0 +1,145 @@
+package rubygems
+
+import (
+	"context"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/rubygems/index"
+	"github.com/guided-traffic/quader/internal/formats/rubygems/rows"
+)
+
+// upload travels from the push through the item store to OnCommit as the payload of the .gem's commit.
+type upload struct {
+	in            *incoming
+	repoKey       string
+	shadowing     shadowing
+	shadowSkipped bool
+}
+
+// kept is the payload of the attestations a push keeps beside its .gem (R-GEMS-009, Q-GEMS-37): a companion of the .gem's commit that no
+// version links, so that a read of it is no fetch of the version (FetchAnyFile).
+type kept struct{}
+
+// OnCommit runs in the transaction that wrote an item (R-GEMS-009, R-GEMS-010). The .gem of a push takes the gem's package row lock and
+// its fold's row, so that the checks after them run alone among the commits that could break them: the name's spelling, the file once
+// and the version's spelling (another push may have taken either meanwhile). It joins the version of its string or creates it (claiming
+// the gem for its first version), sets the .gem's properties, records the file's row with its specification and its info line, writes the
+// gem's info MD5 anew and records package.published. The attestations kept beside the .gem change no row. Anything else is refused: a
+// gem enters a RubyGems repository through its push or a deploy to its path; a file that reached it any other way would be one no index
+// lists.
+func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
+	switch p := c.Payload.(type) {
+	case *upload:
+		return f.commitGem(ctx, tx, c, p)
+	case *kept:
+		return nil
+	}
+	return errs.E(errs.Conflict, errs.CodeConflict,
+		"A gem reaches a RubyGems repository through its push (gem push, POST api/v1/gems) or a deploy to gems/<full>.gem; a write of "+
+			"another kind is not accepted.")
+}
+
+func (f *Format) commitGem(ctx context.Context, tx formats.Tx, c formats.CommitEvent, p *upload) error {
+	st, err := portOf(c.Data)
+	if err != nil {
+		return err
+	}
+	in := p.in
+	pkg, _, err := c.Packages.EnsureLocked(ctx, c.Repo, in.name(), in.name())
+	if err != nil {
+		return err
+	}
+	// The fold's row after the package's: a push of another spelling waits here for this one and then reads its spelling.
+	if held, err := st.LockGem(ctx, tx, c.Repo.ID, in.fold, in.name()); err != nil {
+		return err
+	} else if held != in.name() {
+		return nameTaken(in.name(), held)
+	}
+	repeat, files, err := admissible(ctx, st, tx, c.Repo.ID, in, time.Now())
+	switch {
+	case err != nil:
+		return err
+	case repeat:
+		// The same .gem stored meanwhile: the push finds the repeat when it asks again (publish).
+		return versionExists(in.name(), in.label())
+	}
+	live, err := c.Packages.Versions(ctx, pkg)
+	if err != nil {
+		return err
+	}
+	claim, first, err := joinVersion(ctx, c, p, pkg, live)
+	if err != nil {
+		return err
+	}
+	_, at, err := c.Packages.BumpRevision(ctx, pkg)
+	if err != nil {
+		return err
+	}
+	if err := c.Packages.SetProperties(ctx, c.Item, properties(in.spec)); err != nil {
+		return err
+	}
+	row := rows.File{
+		RepoID: c.Repo.ID, Fold: in.fold, Name: in.name(), Version: in.version(), Platform: in.spec.Platform,
+		OriginalPlatform: platformOf(in.spec.OriginalPlatform), SHA256: in.gem.SHA256, Size: c.Size,
+		Prerelease: in.spec.Version.Prerelease(), Spec: in.specJSON, Attestations: in.attestations != nil, State: rows.StateLive,
+		PublishedAt: at,
+	}
+	// A file of a yanked version is yanked with it: a version is yanked as a whole (R-GEMS-012).
+	row.Yanked, row.YankReason = versionYank(files, in.version())
+	// The line's created_at is the file's publish time in Quader (R-GEMS-005), read from PostgreSQL after the lock.
+	row.Line = infoLine(in, at)
+	if err := st.PutFile(ctx, tx, row); err != nil {
+		return err
+	}
+	if err := refreshInfo(ctx, st, tx, c.Repo.ID, in.fold); err != nil {
+		return err
+	}
+	pub := rows.Published{
+		RepoKey: p.repoKey, Name: in.name(), Version: in.version(), Platform: in.spec.Platform, Path: c.Path.Path,
+		SHA256: in.gem.SHA256, Size: c.Size, Actor: c.Actor,
+	}
+	if first {
+		pub.Claim, pub.ShadowUndetermined, pub.Shadowed = claim, p.shadowing.undetermined, p.shadowing.shadowed
+	}
+	return st.RecordPublished(ctx, tx, pub)
+}
+
+// infoLine is the file's line of the gem's info file (R-GEMS-005): its runtime dependencies, its checksum, its requirements on Ruby and
+// RubyGems and its publish time.
+func infoLine(in *incoming, at time.Time) string {
+	return index.FromSpec(in.spec, in.gem.Checksum(), at).String()
+}
+
+// joinVersion links the .gem to the live version of its string, or creates the version with the .gem as its lead: a version holds one
+// file per platform (R-GEMS-003). For the gem's first version the claim and the namespace auto claim run (R-REPO-023).
+func joinVersion(ctx context.Context, c formats.CommitEvent, p *upload, pkg formats.PackageRef, live []formats.VersionRow) (claim string, first bool, err error) {
+	in := p.in
+	for _, v := range live {
+		if v.Version == in.version() {
+			return "", false, c.Packages.LinkItem(ctx, c.Item, v.ID, v.LeadItem == 0)
+		}
+	}
+	first = len(live) == 0
+	if first && p.shadowSkipped {
+		// The last version went away between the shadowing check and this commit: R-REPO-048 has not been asked. The client retries.
+		return "", false, errs.E(errs.Unavailable, errs.CodeShadowCheckUnavailable,
+			in.name()+" lost its last version while this push ran; try again.", errs.WithRetryAfter(time.Second))
+	}
+	target := formats.Target{Package: in.name(), Version: in.version(), Path: c.Path.Path, Actions: []formats.Action{formats.ActionDeploy}}
+	if err := c.Packages.Claim(ctx, target, formats.OwnershipWrite{Publish: true, FirstVersion: first}); err != nil {
+		return "", false, err
+	}
+	if first {
+		res, err := c.Packages.AutoClaim(ctx, in.name())
+		if err != nil {
+			return "", false, err
+		}
+		claim = res.String()
+	}
+	_, err = c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{
+		Version: in.version(), DisplayVersion: in.version(), LeadItem: &c.Item, CreatedBy: c.Actor,
+	})
+	return claim, first, err
+}

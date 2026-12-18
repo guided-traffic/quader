@@ -1,0 +1,188 @@
+package rubygems
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/rubygems/gemfile"
+	"github.com/guided-traffic/quader/internal/formats/rubygems/gemtest"
+	"github.com/guided-traffic/quader/internal/formats/rubygems/names"
+	"github.com/guided-traffic/quader/internal/formats/rubygems/rows"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
+)
+
+// readIncoming reads a gem the test built as a push would.
+func readIncoming(t *testing.T, s gemtest.Spec) *incoming {
+	t.Helper()
+	g, err := gemfile.Read(context.Background(), bytes.NewReader(gemtest.Gem(s)), untrusted.DefaultLimits())
+	if err != nil {
+		t.Fatalf("read %s: %v", gemtest.Full(s), err)
+	}
+	return &incoming{gem: g, spec: g.Spec, fold: names.Fold(g.Spec.Name), path: names.GemPath(g.Spec.Full())}
+}
+
+func codeOf(err error) string {
+	if e, ok := errs.As(err); ok {
+		return e.Code
+	}
+	if err != nil {
+		return err.Error()
+	}
+	return ""
+}
+
+// TestR_GEMS_010_AFileOnce holds the rules a push meets before it stores a file (R-GEMS-003, R-GEMS-010): the same bytes again are a
+// repeat, other bytes under a held, trashed or recently deleted file and a version equal in RubyGems' order are 409, a tombstone older
+// than 90 days or of the same bytes lets the file in, and a name the repository holds in another spelling is 409 of its own.
+func TestR_GEMS_010_AFileOnce(t *testing.T) {
+	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+	in := readIncoming(t, gemtest.Spec{Name: "acme", Version: "1.0.0"})
+	other := readIncoming(t, gemtest.Spec{Name: "acme", Version: "1.0.0", Summary: "Other bytes."}).gem.SHA256
+	row := func(version, platform string, sha [32]byte, state string, removed time.Time) rows.File {
+		return rows.File{RepoID: 1, Fold: "acme", Name: "acme", Version: version, Platform: platform, SHA256: sha, State: state, RemovedAt: removed}
+	}
+	day := 24 * time.Hour
+	cases := []struct {
+		name   string
+		held   string // the spelling of the gem the repository holds, "" for none
+		files  []rows.File
+		repeat bool
+		code   string
+	}{
+		{name: "nothing held"},
+		{name: "the same bytes live", held: "acme", files: []rows.File{row("1.0.0", "ruby", in.gem.SHA256, rows.StateLive, time.Time{})}, repeat: true},
+		{
+			name: "other bytes live", held: "acme", files: []rows.File{row("1.0.0", "ruby", other, rows.StateLive, time.Time{})},
+			code: errs.CodeRubyGemsVersionExists,
+		},
+		{
+			name: "the same bytes in the trash", held: "acme", files: []rows.File{row("1.0.0", "ruby", in.gem.SHA256, rows.StateTrashed, now)},
+			code: errs.CodeRubyGemsVersionExists,
+		},
+		{
+			name: "other bytes deleted 89 days ago", held: "acme",
+			files: []rows.File{row("1.0.0", "ruby", other, rows.StateDeleted, now.Add(-89*day))}, code: errs.CodeRubyGemsVersionExists,
+		},
+		{name: "other bytes deleted 91 days ago", held: "acme", files: []rows.File{row("1.0.0", "ruby", other, rows.StateDeleted, now.Add(-91*day))}},
+		{
+			name: "the same bytes deleted a day ago", held: "acme",
+			files: []rows.File{row("1.0.0", "ruby", in.gem.SHA256, rows.StateDeleted, now.Add(-day))},
+		},
+		{name: "another platform of the version", held: "acme", files: []rows.File{row("1.0.0", "x86_64-linux", other, rows.StateLive, time.Time{})}},
+		{
+			name: "1.0 held beside 1.0.0", held: "acme", files: []rows.File{row("1.0", "ruby", other, rows.StateLive, time.Time{})},
+			code: errs.CodeRubyGemsVersionExists,
+		},
+		{
+			name: "1.0 in the trash beside 1.0.0", held: "acme", files: []rows.File{row("1.0", "ruby", other, rows.StateTrashed, now)},
+			code: errs.CodeRubyGemsVersionExists,
+		},
+		{name: "1.0 deleted beside 1.0.0", held: "acme", files: []rows.File{row("1.0", "ruby", other, rows.StateDeleted, now.Add(-day))}},
+		{name: "the name held as Acme", held: "Acme", code: errs.CodeRubyGemsNameTaken},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			st := newTwin()
+			if c.held != "" {
+				st.gems = []rows.Gem{{RepoID: 1, Fold: "acme", Name: c.held}}
+			}
+			st.files = c.files
+			repeat, _, err := admissible(context.Background(), st, nil, 1, in, now)
+			if repeat != c.repeat || codeOf(err) != c.code {
+				t.Fatalf("admissible = %v, %q; want %v, %q", repeat, codeOf(err), c.repeat, c.code)
+			}
+		})
+	}
+}
+
+// TestR_GEMS_009_TheAttestationsOfAPush holds the part attestations of gem push --attestation to its frame (R-GEMS-009): a JSON array of
+// Sigstore bundles, kept compact; an empty array keeps nothing; anything else is 422 rubygems_invalid_push.
+func TestR_GEMS_009_TheAttestationsOfAPush(t *testing.T) {
+	bundle := gemtest.Bundle("acme-1.0.0.gem")
+	many := "[" + strings.Repeat(bundle+",", maxBundles) + bundle + "]"
+	cases := []struct {
+		name, body string
+		kept       bool
+		code       string
+	}{
+		{name: "one bundle", body: "[ " + bundle + " ]", kept: true},
+		{name: "an empty array", body: "[]"},
+		{name: "no JSON", body: "attestations", code: errs.CodeRubyGemsInvalidPush},
+		{name: "an object", body: bundle, code: errs.CodeRubyGemsInvalidPush},
+		{name: "17 bundles", body: many, code: errs.CodeRubyGemsInvalidPush},
+		{
+			name: "another media type", body: `[{"mediaType":"application/json","verificationMaterial":{},"messageSignature":{}}]`,
+			code: errs.CodeRubyGemsInvalidPush,
+		},
+		{
+			name: "no verification material", body: `[{"mediaType":"application/vnd.dev.sigstore.bundle.v0.3+json","dsseEnvelope":{}}]`,
+			code: errs.CodeRubyGemsInvalidPush,
+		},
+		{
+			name: "no signature", body: `[{"mediaType":"application/vnd.dev.sigstore.bundle.v0.3+json","verificationMaterial":{}}]`,
+			code: errs.CodeRubyGemsInvalidPush,
+		},
+		{name: "a bundle beyond 64 KiB", body: `[{"mediaType":"application/vnd.dev.sigstore.bundle.v0.3+json","verificationMaterial":{},` +
+			`"messageSignature":{},"pad":"` + strings.Repeat("a", maxBundleBytes) + `"}]`, code: errs.CodeRubyGemsInvalidPush},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got, err := readAttestations(strings.NewReader(c.body))
+			if codeOf(err) != c.code || (got != nil) != c.kept {
+				t.Fatalf("readAttestations = %d bytes, %q; want kept %v, %q", len(got), codeOf(err), c.kept, c.code)
+			}
+			if c.kept && !json.Valid(got) {
+				t.Fatalf("kept attestations are no JSON: %s", got)
+			}
+		})
+	}
+}
+
+// TestR_GEMS_012_AVersionIsYankedWithAllItsPlatforms holds the yank of gem yank (R-GEMS-012, H-4237): --platform beside another platform
+// of the version is 422, the yank without it takes every platform, a platform pushed into a yanked version is yanked with it, and a
+// version or platform the repository does not hold is 404.
+func TestR_GEMS_012_AVersionIsYankedWithAllItsPlatforms(t *testing.T) {
+	o := hostOptions()
+	st := o.Data.(*twin)
+	h := formattest.NewHost(New(), o)
+	for _, s := range []gemtest.Spec{{Name: "acme", Version: "1.0.0"}, {Name: "acme", Version: "1.0.0", Platform: "x86_64-linux"}} {
+		if err := pushed(s)(h); err != nil {
+			t.Fatal(err)
+		}
+	}
+	yank := func(form string, code int, body string) {
+		t.Helper()
+		r, err := send(h, http.MethodDelete, pathYank, []byte(form), func(r *http.Request) {
+			r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if r.Code != code || !strings.HasPrefix(r.Body.String(), body) {
+			t.Fatalf("yank %s = %d %q; want %d %q…", form, r.Code, r.Body.String(), code, body)
+		}
+	}
+	yank("gem_name=acme&version=1.0.0&platform=x86_64-linux", http.StatusUnprocessableEntity, errs.CodeRubyGemsYankPlatform+": ")
+	yank("gem_name=acme&version=1.0.0&platform=arm64-darwin", http.StatusNotFound, "")
+	yank("gem_name=acme&version=2.0.0", http.StatusNotFound, "")
+	yank("gem_name=Acme&version=1.0.0", http.StatusNotFound, "")
+	yank("gem_name=acme&version=1.0.0", http.StatusOK, "Successfully deleted gem: acme (1.0.0)")
+	if err := pushed(gemtest.Spec{Name: "acme", Version: "1.0.0", Platform: "arm64-darwin"})(h); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range st.files {
+		if !f.Yanked {
+			t.Errorf("%s %s %s is not yanked", f.Name, f.Version, f.Platform)
+		}
+	}
+	if r, err := send(h, http.MethodGet, "info/acme", nil); err != nil || r.Code != http.StatusNotFound {
+		t.Fatalf("info of a gem with every version yanked: %v %v", r, err)
+	}
+}

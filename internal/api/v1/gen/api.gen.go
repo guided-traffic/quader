@@ -3801,6 +3801,7 @@ const (
 	FormatNameOllama      FormatName = "ollama"
 	FormatNamePypi        FormatName = "pypi"
 	FormatNameRpm         FormatName = "rpm"
+	FormatNameRubygems    FormatName = "rubygems"
 	FormatNameTerraform   FormatName = "terraform"
 )
 
@@ -3842,6 +3843,8 @@ func (e FormatName) Valid() bool {
 	case FormatNamePypi:
 		return true
 	case FormatNameRpm:
+		return true
+	case FormatNameRubygems:
 		return true
 	case FormatNameTerraform:
 		return true
@@ -4598,6 +4601,7 @@ const (
 	LocalFormatNameOllama      LocalFormatName = "ollama"
 	LocalFormatNamePypi        LocalFormatName = "pypi"
 	LocalFormatNameRpm         LocalFormatName = "rpm"
+	LocalFormatNameRubygems    LocalFormatName = "rubygems"
 	LocalFormatNameTerraform   LocalFormatName = "terraform"
 )
 
@@ -4637,6 +4641,8 @@ func (e LocalFormatName) Valid() bool {
 	case LocalFormatNamePypi:
 		return true
 	case LocalFormatNameRpm:
+		return true
+	case LocalFormatNameRubygems:
 		return true
 	case LocalFormatNameTerraform:
 		return true

@@ -47,6 +47,9 @@ func TestR_API_079_EveryFormatWithPackageScreensCountsTheFetchesOfItsVersionsByI
 		// The archive; packages.json and a package's documents, which a resolution reads of many packages, are none (formats/composer.md
 		// R-COMPOSER-001).
 		"composer": formats.FetchLeadFile,
+		// Any .gem: each is the whole version for its platform; the compact index, the specs files, a .rz and the attestations kept beside a
+		// .gem are none (formats/rubygems.md R-GEMS-001, Q-GEMS-37).
+		"rubygems": formats.FetchAnyFile,
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -112,6 +115,8 @@ func TestR_REPO_065_EveryFormatDeclaresItsProbes(t *testing.T) {
 		"cargo": {"HEAD cargo.crate.get"},
 		// No class remote until package COMPOSER-4; its probe is package COMPOSER-5's (formats/composer.md R-COMPOSER-018).
 		"composer": nil,
+		// No class remote yet; its probes come with it (formats/rubygems.md R-GEMS-018, package GEMS-6).
+		"rubygems": nil,
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -211,6 +216,8 @@ func TestR_OPS_053_EveryRemoteFormatDeclaresWhatOneDownloadIs(t *testing.T) {
 		// No class remote until package COMPOSER-4: no download from an upstream, and the row of R-OPS-049 is package COMPOSER-5's
 		// (formats/composer.md, "Changes to other pages").
 		"composer": formats.DownloadUnitUndeclared,
+		// No class remote yet; its row of R-OPS-049 comes with it (formats/rubygems.md R-GEMS-001, package GEMS-6).
+		"rubygems": formats.DownloadUnitUndeclared,
 	}
 	for _, f := range formats.List() {
 		d := f.Descriptor()
@@ -269,6 +276,9 @@ func TestR_STOR_071_EveryFormatDeclaresWhetherItsClientsCheck(t *testing.T) {
 		// Composer checks an archive against the shasum of its dist (formats/composer.md R-COMPOSER-006); the row of R-STOR-071 is package
 		// COMPOSER-3's, and no route declares the check until then.
 		"composer": nil,
+		// Bundler checks a .gem against the checksum of its info line; the route declares it with the signed link's row (formats/rubygems.md
+		// R-GEMS-002, package GEMS-5).
+		"rubygems": nil,
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

@@ -1,6 +1,6 @@
 # RubyGems repositories
 
-Status: specified on 2026-12-18 for block D's RubyGems row; nothing of it is built. Every requirement names the package of
+Status: specified on 2026-12-18 for block D's RubyGems row; the class `local` is built (GEMS-1, GEMS-3, GEMS-4). Every requirement names the package of
 [rubygems-plan.md](../../projektplan/plans/rubygems-plan.md) that builds it (`GEMS-<n>`); two packages change the platform (GEMS-1, the
 bare token's method for every format that declares it; GEMS-2, a remote document refreshed by its appended tail), and the plan's table says
 why. Facts marked [V] were read in the code at `8433f3b44` (2026-12-18).
@@ -92,7 +92,13 @@ the requirement names.
 ### R-GEMS-001 · The RubyGems format and its descriptor
 Priority: **P2** · Covers: PKG-GEMS-001
 
-Status: **Not built** (packages GEMS-3 to GEMS-9).
+Status: **Partly built** (GEMS-4: the format registered with the class `local`, `name`, display name, `protocolBasePath`,
+`patternSubject`, `packageNames`, `priorityMembers`, `pinsAndClaims`, `ownershipDefault`, `PropertyPrefix`, `VersionFetch`, the Bastion
+facts, the data port, `Yanker`, `RawDeployer` and `ScreenPublisher`, [format.go](../../../internal/formats/rubygems/format.go),
+[store.go](../../../internal/formatdata/rubygems/store.go), kit `TestR_GEMS_001_Conformance`; the classes `remote` and `virtual` with their
+facts (`upstreamPresets`, `probePath`, the periods, `MaxDocumentBytes`, `DownloadUnit`, `ChecksumAlwaysVerified`, `Probes`) come with their
+adapters, GEMS-6 and GEMS-9, since the contract refuses a class without its adapter; the view's interfaces with GEMS-8, of which GEMS-4
+holds the versions' order and yanks that every format's view needs, [view.go](../../../internal/formats/rubygems/view.go)).
 
 The format `rubygems` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V]). Its package is
 `internal/formats/rubygems`, its data port `internal/formatdata/rubygems` (Q-GEMS-1). Its descriptor:
@@ -113,7 +119,7 @@ The format `rubygems` is registered in `internal/formats/all` ([all.go](../../..
 | `Ecosystem` | `RubyGems` | OSV's name (R-GEMS-025) |
 | `MaxDocumentBytes` | 64 MiB | an upstream's `versions`, 25 MB on rubygems.org [V-live] and growing |
 | `VersionCanon` | the version as written (R-GEMS-003) | delivery rules and the catalogue |
-| `VersionFetch` | `FetchLeadFile`, the `.gem` | a resolution reads many info files and `.rz` files and no `.gem`: such a read is no fetch |
+| `VersionFetch` | `FetchAnyFile`: a version's `.gem` of any platform | a resolution reads many info files and `.rz` files and no `.gem`: such a read is no fetch; a version holds one `.gem` per platform, each of which a client installs (Q-GEMS-37) |
 | `DownloadUnit` | `DownloadUnitVersion` | one platform's `.gem` of a version, the one a client installs |
 | `ChecksumAlwaysVerified` | `true` | Bundler checks every `.gem` against the info line's `checksum`, RubyGems checks none, so the remote checks it whatever the policy (Q-GEMS-20) |
 | `Probes` | `rubygems.gem.get`, `HEAD` | R-GEMS-018 |
@@ -131,13 +137,15 @@ The format `rubygems` is registered in `internal/formats/all` ([all.go](../../..
 
 Acceptance criteria:
 
-- Unit (`formats/all`): the descriptor registers; `TestR_API_079_…` holds `FetchLeadFile`; the kit runs over the format
+- Unit (`formats/all`): the descriptor registers; `TestR_API_079_…` holds `FetchAnyFile`; the kit runs over the format
   (`TestR_GEMS_001_Conformance`).
 
 ### R-GEMS-002 · The repository URL and the routes below it
 Priority: **P2** · Covers: PKG-GEMS-002
 
-Status: **Not built** (packages GEMS-4, GEMS-6, GEMS-9).
+Status: **Built** for the class `local` (GEMS-4): [routes.go](../../../internal/formats/rubygems/routes.go), every route with its own
+matcher and `AuthScheme: formats.AuthSchemeBare` on the push, the yank, the signin and the owners; integration `rubygemslocal`. Not built:
+`ClientDigest` on `rubygems.gem.get`, the signed link's route fact (GEMS-5); the remote's and the virtual's kinds (GEMS-6, GEMS-9).
 
 The routes below `/api/rubygems/{project}/{key}/`, mounted by the dispatcher as every format's (R-ARCH-005):
 
@@ -151,7 +159,7 @@ The routes below `/api/rubygems/{project}/{key}/`, mounted by the dispatcher as 
 | `GET`, `HEAD` `specs.4.8.gz`, `latest_specs.4.8.gz`, `prerelease_specs.4.8.gz` | `rubygems.specs.get` | all | `Computed` (local), `Metadata` (remote without rules), the build (virtual, remote with rules) | R-GEMS-006 |
 | `POST` `api/v1/gems` | `rubygems.push` | local, virtual | `Upload` | R-GEMS-009 |
 | `DELETE` `api/v1/gems/yank` | `rubygems.yank` | local, virtual | `Admin` | R-GEMS-012 |
-| `POST` `api/v1/api_key`; `GET`, `POST`, `DELETE` `api/v1/gems/<name>/owners[.json\|.yaml]` | `rubygems.signin`, `rubygems.owners` | all | `Computed` | `403` with the page to go to (R-GEMS-014) |
+| `POST` `api/v1/api_key`; `GET`, `POST`, `DELETE` `api/v1/gems/<name>/owners[.json\|.yaml]` | `rubygems.signin`, `rubygems.owners.get`, `rubygems.owners.add`, `rubygems.owners.remove` | all | `Computed` (`GET`), `Admin` (`POST`, `DELETE`), the action `read` | `403` with the page to go to (R-GEMS-014) |
 
 - **No dependency API.** `api/v1/dependencies` answers `404`, as rubygems.org's does [V-live]: Bundler reads the compact index first and
   only falls back to the dependency API on the compact index's failure [V-doc] (Q-GEMS-32).
@@ -170,16 +178,19 @@ The routes below `/api/rubygems/{project}/{key}/`, mounted by the dispatcher as 
 
 Acceptance criteria:
 
+- A `POST` and a `DELETE` that change nothing are still of the kind `Admin`: a Bastion refuses them as writes without reading a body, and
+  their action is `read`, so that every reader learns where to go instead (R-GEMS-014).
 - Integration (`rubygemslocal`): each route answers its class; `info/.bad`, `gems/rack.gem`, `quick/Marshal.4.8/x.rz` answer `404`;
   `PUT versions` `405` with `Allow: GET, HEAD`; `api/v1/dependencies?gems=rack` `404`.
 
 ### R-GEMS-003 · Names, versions, platforms and requirements
 Priority: **P2** · Covers: PKG-GEMS-006
 
-Status: **Partly built** (GEMS-3: the grammar, [version.go](../../../internal/formats/rubygems/gemver/version.go),
+Status: **Built** (GEMS-3: the grammar, [version.go](../../../internal/formats/rubygems/gemver/version.go),
 [requirement.go](../../../internal/formats/rubygems/gemver/requirement.go), [platform.go](../../../internal/formats/rubygems/gemver/platform.go),
-[names.go](../../../internal/formats/rubygems/names/names.go), unit `TestR_GEMS_003_*`; the `409` of a second spelling and of an equal
-version is GEMS-4's).
+[names.go](../../../internal/formats/rubygems/names/names.go), unit `TestR_GEMS_003_*`; GEMS-4: the `409` of a second spelling and of an
+equal version, `admissible` of [push.go](../../../internal/formats/rubygems/push.go) and the gem's row locked by its folded name in
+[hooks.go](../../../internal/formats/rubygems/hooks.go), unit `TestR_GEMS_010_AFileOnce`, integration `rubygemslocal`).
 
 A leaf `internal/formats/rubygems/gemver` holds RubyGems' grammar (Q-GEMS-7), and `internal/formats/rubygems/names` the name rules
 (Q-GEMS-6). Each refusal is `422` with its code: `rubygems_invalid_name`, `rubygems_invalid_version`, `rubygems_invalid_requirement`,
@@ -214,8 +225,9 @@ Priority: **P2** · Covers: PKG-GEMS-006
 
 Status: **Partly built** (GEMS-3: the reader, its bounds and the specification,
 [gemfile.go](../../../internal/formats/rubygems/gemfile/gemfile.go), [yaml.go](../../../internal/formats/rubygems/gemfile/yaml.go),
-[spec.go](../../../internal/formats/rubygems/gemfile/spec.go), unit `TestR_GEMS_004_*`; the commits that read it, the push (GEMS-4) and
-the remote's fill (GEMS-6), come with their packages).
+[spec.go](../../../internal/formats/rubygems/gemfile/spec.go), unit `TestR_GEMS_004_*`; GEMS-4: the push, the deploy and the screen's
+upload read it, [push.go](../../../internal/formats/rubygems/push.go), [deploy.go](../../../internal/formats/rubygems/deploy.go), the kit's
+crafted gems; not built: the remote's fill, GEMS-6).
 
 A `.gem` is read once, at its commit (a push, a deploy, an upload, a remote's fill), with R-ARCH-028's bounds:
 
@@ -259,8 +271,10 @@ Acceptance criteria:
 ### R-GEMS-005 · The compact index of a local repository
 Priority: **P2** · Covers: PKG-GEMS-015
 
-Status: **Partly built** (GEMS-3: the lines written and read, [index.go](../../../internal/formats/rubygems/index/index.go), unit
-`TestR_GEMS_005_*`; the files rendered from the rows and served are GEMS-4's).
+Status: **Built** (GEMS-3: the lines written and read, [index.go](../../../internal/formats/rubygems/index/index.go), unit
+`TestR_GEMS_005_*`; GEMS-4: the files rendered from the rows and served, [versions.go](../../../internal/formats/rubygems/versions.go),
+[info.go](../../../internal/formats/rubygems/info.go), each filtered by [filter.go](../../../internal/formats/rubygems/filter.go), the rows
+of [00313_rubygems.sql](../../../internal/meta/postgres/migrations/00313_rubygems.sql); integration `rubygemslocal`).
 
 A local repository renders its compact index per request from its rows (R-ARCH-012, Q-GEMS-16), format version 2 of the Compact Index
 API:
@@ -275,7 +289,8 @@ quaderapp 0.2.0 0a1b2c3d4e5f60718293a4b5c6d7e8f9
 - **`versions`**: the header line `created_at:` with the repository's creation time and `---`, then one line per gem name in byte order:
   the name, its unyanked versions in RubyGems' order joined by `,` (a platform file written `<version>-<platform>`), and the MD5 of the
   gem's `info` as served. The MD5 is computed when the gem's info changes (a push, a yank, a delete, a restore) and kept with the gem's
-  revision, so `versions` is rendered without rendering any `info`.
+  revision, so `versions` is rendered without rendering any `info`; for a caller who may read only some of a gem's files the MD5 is that
+  of the `info` this caller is served.
 - **`info/<name>`**: `---`, then one line per file of an unyanked version in RubyGems' order, platform `ruby` first:
   `<version>[-<platform>] <dep>:<req>[&<req>],…|checksum:<sha256>[,ruby:<req>][,rubygems:<req>],created_at:<RFC 3339 UTC>`. The
   dependencies are the runtime ones, by name; `ruby:` and `rubygems:` are left out when the requirement is `>= 0`; `created_at` is the
@@ -295,7 +310,9 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-GEMS-013, PKG-GEMS-014
 
 Status: **Partly built** (GEMS-3: the writer, [marshal.go](../../../internal/formats/rubygems/marshal/marshal.go), unit
-`TestR_GEMS_006_*`; the files rendered from the rows and served are GEMS-4's).
+`TestR_GEMS_006_*`; GEMS-4: a local's files rendered from the rows and served, [specs.go](../../../internal/formats/rubygems/specs.go),
+[spec.go](../../../internal/formats/rubygems/spec.go), integration `rubygemslocal`; not built: the remote's and the virtual's, GEMS-6 and
+GEMS-9).
 
 `gem install` needs a version's `.rz`; `gem sources -a`, `gem search -r`, `gem fetch`, `gem outdated` and `gem update` need the specs files
 [V-doc, V-run]. Every class serves them (Q-GEMS-3); a local renders them from its rows with a Ruby Marshal 4.8 writer in Go, the leaf
@@ -307,7 +324,8 @@ Status: **Partly built** (GEMS-3: the writer, [marshal.go](../../../internal/for
   symbols and ivars `Gem::SafeMarshal` permits [V-doc]. Its bytes are Ruby's own for a specification RubyGems 4 wrote: the object
   table, the links to a version's string met again and the encodings as `marshal.c` writes them [V-run]. Of an older specification the
   writer writes what RubyGems 4 holds of the kept fields, which a client loads alike, in RubyGems 4's shape (Q-GEMS-36) [I]. Rendered per
-  request from the kept fields and kept in the rendition cache; nothing is stored beside the `.gem`.
+  request from the kept specification, a few kilobytes written in microseconds, and answered as immutable; nothing is stored beside the
+  `.gem`.
 - **`specs.4.8.gz`**, **`latest_specs.4.8.gz`**, **`prerelease_specs.4.8.gz`**: gzip of `Marshal.dump` of an array of
   `[name, Gem::Version, platform]` (the platform a string), for every unyanked release file, the newest release of each name and platform,
   and every pre-release file. Rendered per request, `application/octet-stream`, with an `ETag` and `304`.
@@ -330,14 +348,16 @@ Acceptance criteria:
 ### R-GEMS-007 · Errors in RubyGems' form
 Priority: **P2** · Covers: PKG-GEMS-006, PKG-GEMS-008
 
-Status: **Not built** (package GEMS-4).
+Status: **Built** (GEMS-4): `WriteError` of [errors.go](../../../internal/formats/rubygems/errors.go), the Bastion's shape in
+[bastion.go](../../../internal/formats/rubygems/bastion.go); integration `rubygemslocal`.
 
 `gem push`, `gem yank` and `gem signin` print the body of every answer as it came, and Bundler prints its own words per status [V-doc,
 V-run] (Q-GEMS-12):
 
-- Every error on a RubyGems route is one sentence, `text/plain; charset=utf-8`, that says what to do: "This version of quaderdemo
-  (0.1.0) is already published with other content. Publish a new version." (`409`); "This token may not publish to acme/gems-local. Ask
-  a manager of the repository for the role Developer." (`403`). The machine code of the refusal stands in the `X-Quader-Error` header.
+- Every error on a RubyGems route is one line `<code>: <sentence>`, `text/plain; charset=utf-8`, whose sentence says what to do:
+  "rubygems_version_exists: This version of quaderdemo (0.1.0) is already published with other content. Publish a new version." (`409`);
+  "forbidden: This token may not publish to acme/gems-local. Ask a manager of the repository for the role Developer." (`403`) (Q-GEMS-38).
+  The refusals of the chain before the handler (the credential, the action, a limit) are written alike.
 - A `401` carries `WWW-Authenticate: Basic realm="Quader"`; its body names the token page.
 - The Bastion answers in the shape `text` ([wire.go](../../../internal/bastion/iface/wire.go) `ErrorShapeText` [V]).
 
@@ -348,12 +368,12 @@ Acceptance criteria:
 ### R-GEMS-008 · Credentials: `Basic` for reads, the bare token for push and yank
 Priority: **P2** · Covers: PKG-GEMS-003, PKG-GEMS-004, PKG-GEMS-005
 
-Status: **Partly built** (GEMS-1: the method `bare_token` of [auth.go](../../../internal/auth/auth.go) and
+Status: **Built** (GEMS-1: the method `bare_token` of [auth.go](../../../internal/auth/auth.go) and
 [principal.go](../../../internal/httpserver/caller/principal.go), read by `credentialHeader` of [stage.go](../../../internal/auth/stage.go)
 on every route that declares `AuthSchemeBare`, and the Bastion's reading on `/api/rubygems/…` in `parseCredential` of
 [credential.go](../../../internal/bastion/engine/credential.go), unit `TestR_GEMS_008_ABareTokenIsReadOnRubyGemsPushAndNotOnItsReads`
-over a stand-in of the dispatcher's match and `TestR_BAS_019_ABareTokenIsReadOnThePathsOfTheFormatsThatDeclareIt`; not built: the
-routes and their declarations, and the integration cases (GEMS-4)).
+over a stand-in of the dispatcher's match and `TestR_BAS_019_ABareTokenIsReadOnThePathsOfTheFormatsThatDeclareIt`; GEMS-4: the routes
+and their declarations, [routes.go](../../../internal/formats/rubygems/routes.go), integration `rubygemslocal`).
 
 - **Reads** take what both clients send: `Basic` with any user name and a Quader token as the password (R-AUTH-001), which `gem` sends
   from a source URL's user information and Bundler from `bundle config` or `BUNDLE_<HOST>` [V-doc, V-run]; `Bearer` is read as on every
@@ -379,7 +399,11 @@ Acceptance criteria:
 ### R-GEMS-009 · Pushing a gem
 Priority: **P2** · Covers: PKG-GEMS-006
 
-Status: **Not built** (packages GEMS-4, GEMS-5).
+Status: **Partly built** (GEMS-4: [push.go](../../../internal/formats/rubygems/push.go),
+[hooks.go](../../../internal/formats/rubygems/hooks.go), [store.go](../../../internal/formatdata/rubygems/store.go); unit
+`TestR_GEMS_009_TheAttestationsOfAPush`, integration `rubygemslocal`; not built: the attestations kept as `provenance` signatures, GEMS-5,
+until which a push keeps them beside the `.gem` at `gems/<full>.gem.attestations.json` and nothing reads them; the virtual's deploy
+target, GEMS-9).
 
 `POST <repo>/api/v1/gems` publishes a gem to a local repository, or to a virtual repository's deploy target (R-GEMS-021):
 
@@ -392,7 +416,8 @@ Status: **Not built** (packages GEMS-4, GEMS-5).
 - **On success** the gem's rows, the info MD5 and the revision are written in one transaction ([Host.Write]); the answer is `200`
   `text/plain` "Successfully registered gem: <name> (<version>[-<platform>])", the sentence rubygems.org writes [I].
 - **The attestations** are kept as signatures of the `.gem` with the scheme `sigstore-bundle` and the role `provenance` (R-GEMS-027); a
-  bundle that does not parse refuses the push with `422`.
+  part that is no JSON array of Sigstore bundles (each an object with a bundle's `mediaType`, its `verificationMaterial` and a
+  `dsseEnvelope` or a `messageSignature`), more than 16 of them or one beyond 64 KiB refuses the push with `422 rubygems_invalid_push`.
 
 Acceptance criteria:
 
@@ -402,7 +427,11 @@ Acceptance criteria:
 ### R-GEMS-010 · A version's file is published once
 Priority: **P2** · Covers: PKG-GEMS-006
 
-Status: **Not built** (package GEMS-4).
+Status: **Partly built** (GEMS-4: `admissible` of [push.go](../../../internal/formats/rubygems/push.go), checked before the spool's
+commit and again in the commit's transaction under the gem's lock ([hooks.go](../../../internal/formats/rubygems/hooks.go)), the tombstone
+read from the file's row in the state `deleted` with its SHA-256
+([00313_rubygems.sql](../../../internal/meta/postgres/migrations/00313_rubygems.sql)); unit `TestR_GEMS_010_AFileOnce`, integration
+`rubygemslocal`; not built: the delete that writes the tombstone and its integration case, GEMS-5).
 
 - A file is identified by name, version and platform. The same bytes again answer `200` with the same sentence, so a retried CI job
   passes; other bytes answer `409` for every caller (Q-GEMS-8). rubygems.org answers "Repushing of gem versions is not allowed" [I].
@@ -419,11 +448,13 @@ Acceptance criteria:
 ### R-GEMS-011 · Deploy by path and the screen's upload
 Priority: **P2** · Covers: PKG-GEMS-007
 
-Status: **Not built** (package GEMS-4).
+Status: **Built** (GEMS-4): [deploy.go](../../../internal/formats/rubygems/deploy.go); integration `rubygemslocal`. The screen's dialog is
+GEMS-10's.
 
 A `.gem` is self-describing, so the format implements `RawDeployer` and `ScreenPublisher` (Q-GEMS-15): a `PUT` to the repository's
 `/files/` address and an upload on the screen run R-GEMS-009's checks and write the same rows. The path must be `gems/<full>.gem` of the
-specification read; any other path answers `422` naming the expected one. The catalogue's "stored but invisible" file elsewhere does not
+specification read; any other path answers `422 rubygems_deploy_path` naming the expected one in `canonicalPath`, which the screen follows
+once. The catalogue's "stored but invisible" file elsewhere does not
 exist: a repository holds only gems the index lists.
 
 Acceptance criteria:
@@ -434,7 +465,8 @@ Acceptance criteria:
 ### R-GEMS-012 · Yank
 Priority: **P2** · Covers: PKG-GEMS-008
 
-Status: **Not built** (package GEMS-4).
+Status: **Built** (GEMS-4): [yank.go](../../../internal/formats/rubygems/yank.go); unit
+`TestR_GEMS_012_AVersionIsYankedWithAllItsPlatforms`, integration `rubygemslocal`.
 
 `DELETE <repo>/api/v1/gems/yank` with `gem_name`, `version` and optional `platform` yanks through the platform's `Yanker`
 ([yank.go](../../../internal/formats/yank.go) [V], Q-GEMS-14), as the management operation of R-API-085 and the screen do:
@@ -445,6 +477,7 @@ Status: **Not built** (package GEMS-4).
   answers whoever may read it, so unyank restores the version.
 - **A platform** named by `platform` yanks the version only when it holds that platform's file alone; a version with files of several
   platforms answers `422` "Quader yanks a version with all its platforms; run gem yank without --platform, or delete the one file" (H-4237).
+- **A file pushed into a yanked version** is yanked with it: a version is yanked as a whole.
 - **Unyank** is the screen's and R-API-085's: RubyGems 4 has no unyank command [V-doc]. The reason of a yank is the screen's; `gem yank`
   sends none.
 - The answer is `200` `text/plain` "Successfully deleted gem: <name> (<version>)" [I]; a version the repository does not hold answers
@@ -471,13 +504,15 @@ Acceptance criteria:
 ### R-GEMS-014 · Signin, owners and what RubyGems' other commands ask
 Priority: **P2** · Covers: PKG-GEMS-004
 
-Status: **Not built** (package GEMS-4).
+Status: **Built** (GEMS-4): [signin.go](../../../internal/formats/rubygems/signin.go); integration `rubygemslocal`.
 
 - **`gem signin`** (`POST api/v1/api_key`) answers `403` with "Create a token at <the token page's URL> and set it as GEM_HOST_API_KEY, or
   write it to ~/.gem/credentials for <repo>." (Q-GEMS-13): Quader has no password a client could exchange, and `gem` prints the body
   [V-doc]. The catalogue's `api/v1/api_key.yaml` is not served (PKG-GEMS-004 in the Deferred note of Q-GEMS-13).
 - **`gem owner`** (`api/v1/gems/<name>/owners`) answers `403` with "Owners are the repository's members: <the members page's URL>."
-- Both answer the same to every caller; no route reveals whether a gem exists.
+- Both answer the same to every caller who may read the repository, whether or not the gem exists; a caller who may not is refused
+  first, as on every route (`401` for a private repository without a valid token: `gem signin`'s own `Basic` with an email and a password
+  is no token).
 
 Acceptance criteria:
 
@@ -997,7 +1032,7 @@ Status: **Decided by the development agent** on 2026-12-18 — selected from the
 | (a) One sentence `text/plain`, the code in `X-Quader-Error`; the Bastion's shape `text` (chosen) | `gem` prints the body as it came; a sentence reads in a terminal | — |
 | (b) Problem details JSON | The platform's default | `gem` prints raw JSON to the person |
 
-**Choice:** (a). **Applied in the spec:** R-GEMS-007.
+**Choice:** (a). **Applied in the spec:** R-GEMS-007. Its header is revised by Q-GEMS-38: the code begins the line.
 
 ### Q-GEMS-13 · `gem signin` and `gem owner` answer `403` with the page to go to
 
@@ -1317,6 +1352,39 @@ Ruby's and the writer's bytes are equal [measured 2026-12-18, one run]. A remote
 | (b) Keep the YAML's object identities and encodings with the specification and replay them | rubygems.org's bytes for old gems too | A model of Ruby's object graph stored per version, for gems nobody builds today |
 
 **Choice:** (a). **Applied in the spec:** R-GEMS-006.
+
+### Q-GEMS-37 · A version is fetched by the download of any of its platforms' `.gem`
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+Built: GEMS-4.
+
+Context: a version holds one `.gem` per platform (R-GEMS-003); the first one pushed becomes the version's lead file and each later one is
+linked beside it (`joinVersion` of [hooks.go](../../../internal/formats/rubygems/hooks.go) [V]). `FetchLeadFile` counts the lead's
+download alone, `FetchAnyFile` the download of any file linked to the version ([view.go](../../../internal/formats/view.go) [V]). The
+attestations a push keeps beside a `.gem` are linked to no version [V].
+
+| Option | For | Against |
+|---|---|---|
+| (a) `FetchAnyFile` (chosen) | The `.gem` of `x86_64-linux` is the version for its platform as much as the pure gem; the index documents, the `.rz` and the attestations stay no fetch | — |
+| (b) `FetchLeadFile`, as first specified | — | Only the platform pushed first counts: a native gem whose users install its platform builds shows no `downloadCount` (R-API-079), and a cleanup rule by the last download takes a version in use for unused |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-001.
+
+### Q-GEMS-38 · An error line begins with its code
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+Built: GEMS-4.
+
+Context: Q-GEMS-12 put the code of a refusal in an `X-Quader-Error` header. `gem` prints the body of an answer and no header [V-doc]; the
+Bastion's shape `text`, which answers the same clients, writes one line `<code>: <detail>`
+([wire.go](../../../internal/bastion/iface/wire.go) `ErrorShapeText` [V]), and so does Maven's deploy (Q-MVN-22 [V]).
+
+| Option | For | Against |
+|---|---|---|
+| (a) One line `<code>: <sentence>`, no header of the format's own (chosen) | The code reaches the person and the CI log `gem` prints; the installation and a Bastion answer a client alike; one renderer for the platform's text shape | The line starts with a word a person may skip |
+| (b) The sentence alone, the code in `X-Quader-Error` (Q-GEMS-12) | A cleaner sentence | The code is in no client's output; a Bastion's refusal and the installation's differ; a header only this format sets |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-007.
 
 ## What this does not cover
 

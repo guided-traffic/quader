@@ -286,6 +286,22 @@ func TestR_LIM_036_R_LIM_009_EveryRouteOfEveryFormatCountsByItsKind(t *testing.T
 			"composer.advisories.post": formats.Volatile,
 			"composer.advisories.get":  formats.Volatile,
 		},
+		// A .gem never changes under its name (R-GEMS-010); versions, info, names, the specs files and a .rz are rendered from the
+		// repository's rows; signin and the owners answer where to go instead (formats/rubygems.md R-GEMS-002, R-GEMS-014).
+		"rubygems": {
+			"rubygems.versions.get":  formats.Computed,
+			"rubygems.info.get":      formats.Computed,
+			"rubygems.names.get":     formats.Computed,
+			"rubygems.gem.get":       formats.Download,
+			"rubygems.spec.get":      formats.Computed,
+			"rubygems.specs.get":     formats.Computed,
+			"rubygems.push":          formats.Upload,
+			"rubygems.yank":          formats.Admin,
+			"rubygems.signin":        formats.Admin,
+			"rubygems.owners.get":    formats.Computed,
+			"rubygems.owners.add":    formats.Admin,
+			"rubygems.owners.remove": formats.Admin,
+		},
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

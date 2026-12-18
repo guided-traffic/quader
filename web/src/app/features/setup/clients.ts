@@ -110,6 +110,8 @@ export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]
   cargo: [{ id: 'cargo', label: 'Cargo', tab: 'Cargo' }],
   // Composer comes with its setup snippets (formats/composer.md R-COMPOSER-024, package COMPOSER-9).
   composer: [],
+  // Bundler and gem come with their snippets (formats/rubygems.md R-GEMS-022, package GEMS-10).
+  rubygems: [],
 };
 
 export function clientsOf(format: string): readonly ClientChoice[] {

@@ -25,6 +25,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/ollama"
 	"github.com/guided-traffic/quader/internal/formats/pypi"
 	"github.com/guided-traffic/quader/internal/formats/rpm"
+	"github.com/guided-traffic/quader/internal/formats/rubygems"
 	"github.com/guided-traffic/quader/internal/formats/terraform"
 )
 
@@ -48,4 +49,5 @@ func init() {
 	formats.Register(rpm.New())
 	formats.Register(cargo.New())
 	formats.Register(composer.New())
+	formats.Register(rubygems.New())
 }

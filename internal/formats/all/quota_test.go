@@ -28,6 +28,8 @@ func TestR_STOR_029_EveryFormatAnswersAQuotaRefusalInItsOwnShape(t *testing.T) {
 		"cargo": 507, // Cargo's error list; cargo prints the status and the detail (formats/cargo.md R-CARGO-008)
 		// {"error": …}; Composer prints the status line and the body's first 200 bytes (formats/composer.md R-COMPOSER-008)
 		"composer": 507,
+		// One line of text; gem push prints the body, Bundler its own words for the status (formats/rubygems.md R-GEMS-007)
+		"rubygems": 507,
 	}
 	refusal := quota.Exceeded(quota.ScopeRepository, "web-frontend/npm-local", 10<<30, 10<<30, -1)
 	seen := map[formats.ID]bool{}

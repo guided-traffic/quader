@@ -1,0 +1,217 @@
+package rubygems
+
+import (
+	"archive/tar"
+	"bytes"
+	"compress/gzip"
+	"context"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+	"testing"
+
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/formattest/crafted"
+	"github.com/guided-traffic/quader/internal/formats/rubygems/gemtest"
+)
+
+// conformance is the fixture of the kit over the local class (R-GEMS-001, R-GEMS-002): a push goes through its route into the in-memory
+// twin of the data port and is read back through the compact index, the specs files, the .rz and the download; a yank takes the version
+// out of the index. The checks of the remote and the virtual class are skipped until their packages join.
+func conformance() formattest.Fixture {
+	demo := gemtest.Spec{Name: "Acme_Tools", Version: "1.0.0", Deps: []gemtest.Dep{{Name: "rack", Req: []string{"~> 3.0"}}}}
+	demoLinux := gemtest.Spec{Name: "Acme_Tools", Version: "1.0.0", Platform: "x86_64-linux"}
+	demoRC := gemtest.Spec{Name: "Acme_Tools", Version: "1.1.0.rc1"}
+	other := gemtest.Spec{Name: "acme-other", Version: "3.0.0"}
+	seed := func(steps ...func(h *formattest.Host) error) func(h *formattest.Host) error {
+		return func(h *formattest.Host) error {
+			for _, s := range steps {
+				if err := s(h); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}
+	do := func(fn func(h *formattest.Host) error) func(context.Context, *formattest.Host) error {
+		return func(_ context.Context, h *formattest.Host) error { return fn(h) }
+	}
+	yank := func(form string) func(context.Context, *formattest.Host) error {
+		return func(_ context.Context, h *formattest.Host) error {
+			r, err := send(h, http.MethodDelete, pathYank, []byte(form), func(r *http.Request) {
+				r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			})
+			if err == nil && r.Code != http.StatusOK {
+				err = fmt.Errorf("yank %s: %d %s", form, r.Code, r.Body.String())
+			}
+			return err
+		}
+	}
+	held := seed(pushed(demo), pushed(demoLinux), pushed(demoRC))
+	versions := []string{"0.1.0", "0.9", "1.0.0.a", "1.0.0.rc1", "1.0.0", "1.0.1", "2.0.0"}
+	return formattest.Fixture{
+		Host: hostOptions,
+		Rejects: []string{
+			"info", "info/", "info/12", "info/a/b", "info/-a", "gems/rack.gem", "gems/rack-.gem", "gems/rack-1.0.gem/x", "gems/-1.0.gem",
+			"quick/Marshal.4.8/rack.gemspec.rz", "quick/Marshal.4.8/rack-1.0.gemspec", "quick/Marshal.4.4/rack-1.0.gemspec.rz",
+			"specs.4.8", "specs.4.4.gz", "other_specs.4.8.gz", "versions/x", "names/x", "api/v1/gems/rack/owners/x",
+			"api/v1/gems/rack/versions", "api/v1/gems/yank/x", "api/v1/api_key.yaml", "api/v1/gems/12/owners",
+		},
+		Paths: []formattest.PathCase{
+			{Path: "gems/Acme_Tools-1.0.0.gem", Want: formats.PathInfo{Kind: formats.Content, Package: "Acme_Tools", Version: "1.0.0"}},
+			{Path: "gems/Acme_Tools-1.0.0-x86_64-linux.gem", Want: formats.PathInfo{Kind: formats.Content, Package: "Acme_Tools", Version: "1.0.0"}},
+			{Path: "gems/Acme_Tools-1.0.0.gem.attestations.json", Want: formats.PathInfo{Kind: formats.Content, Package: "Acme_Tools", Version: "1.0.0"}},
+			{Path: "quick/Marshal.4.8/Acme_Tools-1.0.0.gemspec.rz", Want: formats.PathInfo{Kind: formats.PathComputed, Package: "Acme_Tools", Version: "1.0.0"}},
+			{Path: "info/Acme_Tools", Want: formats.PathInfo{Kind: formats.PathMetadata, Package: "Acme_Tools"}},
+			{Path: pathVersions, Want: formats.PathInfo{Kind: formats.PathMetadata, NameFiltered: true}},
+			{Path: pathNames, Want: formats.PathInfo{Kind: formats.PathMetadata, NameFiltered: true}},
+			{Path: fileSpecs, Want: formats.PathInfo{Kind: formats.PathMetadata, NameFiltered: true}},
+			{Path: pathPush, Want: formats.PathInfo{Kind: formats.PathMetadata}},
+			{Path: "notes.txt", Want: formats.PathInfo{Kind: formats.PathMetadata}},
+		},
+		Names: []formattest.NameCase{
+			{Spellings: []string{"Acme_Tools"}},
+			{Spellings: []string{"rack"}},
+			{Spellings: []string{"nokogiri"}},
+		},
+		OtherPackage: &formattest.OtherPackage{Name: "acme-other", Seed: pushed(other)},
+		Inspect:      inspectGem(gemtest.Path(demo)),
+		Content: []formattest.ContentCase{
+			{Name: "versions", Path: pathVersions, Seed: held},
+			{Name: "versions, HEAD", Method: http.MethodHead, Path: pathVersions, Seed: held},
+			{Name: "versions of an empty repository", Path: pathVersions},
+			{Name: "an info file", Path: "info/Acme_Tools", Seed: held},
+			{Name: "an info file, HEAD", Method: http.MethodHead, Path: "info/Acme_Tools", Seed: held},
+			{Name: "an info file of another spelling", Path: "info/acme_tools", Seed: held, Status: http.StatusNotFound},
+			{Name: "an info file the repository does not hold", Path: "info/rack", Seed: held, Status: http.StatusNotFound},
+			{Name: "names", Path: pathNames, Seed: held},
+			{Name: "a .gem", Path: gemtest.Path(demo), Seed: held},
+			{Name: "a platform .gem, HEAD", Method: http.MethodHead, Path: gemtest.Path(demoLinux), Seed: held},
+			{Name: "a .gem the repository does not hold", Path: "gems/Acme_Tools-9.0.0.gem", Seed: held, Status: http.StatusNotFound},
+			{Name: "a .gem of another spelling", Path: "gems/acme_tools-1.0.0.gem", Seed: held, Status: http.StatusNotFound},
+			{Name: "a .rz", Path: "quick/Marshal.4.8/Acme_Tools-1.0.0.gemspec.rz", Seed: held},
+			{Name: "a .rz of a platform", Path: "quick/Marshal.4.8/Acme_Tools-1.0.0-x86_64-linux.gemspec.rz", Seed: held},
+			{Name: "a .rz the repository does not hold", Path: "quick/Marshal.4.8/Acme_Tools-9.0.0.gemspec.rz", Seed: held, Status: http.StatusNotFound},
+			{Name: "specs", Path: fileSpecs, Seed: held},
+			{Name: "latest specs", Path: fileLatestSpecs, Seed: held},
+			{Name: "prerelease specs, HEAD", Method: http.MethodHead, Path: filePrereleaseSpecs, Seed: held},
+			{Name: "the owners of a gem", Path: pathPush + "/Acme_Tools/owners", Seed: held, Status: http.StatusForbidden},
+		},
+		NoContent: map[string]string{
+			routeOwners: "Quader has no gem owners: the list answers 403 with the repository's members instead (formats/rubygems.md R-GEMS-014, Q-GEMS-13)",
+		},
+		Changes: []formattest.ChangeCase{
+			{Name: "a first version (OnCommit)", Package: "Acme_Tools", Do: do(pushed(demo))},
+			{Name: "a platform of a version (OnCommit)", Package: "Acme_Tools", Seed: pushed(demo), Do: do(pushed(demoLinux))},
+			{Name: "a second version (OnCommit)", Package: "Acme_Tools", Seed: pushed(demo), Do: do(pushed(demoRC))},
+			{Name: "a yank", Package: "Acme_Tools", Seed: held, Do: yank("gem_name=Acme_Tools&version=1.0.0")},
+		},
+		NoRevision: map[string]string{
+			"OnItemsRemoved":  "the delete of a gem's files and its tombstone are R-GEMS-013's (package GEMS-5); the base hook changes nothing",
+			routeSignin:       "Quader has no password to exchange: gem signin answers 403 with the token page and changes nothing (formats/rubygems.md R-GEMS-014)",
+			routeOwnersAdd:    "Quader has no gem owners: the change answers 403 and changes nothing (formats/rubygems.md R-GEMS-014)",
+			routeOwnersRemove: "Quader has no gem owners: the change answers 403 and changes nothing (formats/rubygems.md R-GEMS-014)",
+		},
+		Actions: map[string]formattest.RouteAction{
+			routeSignin:       {Own: formats.ActionRead, Why: "gem signin changes nothing and answers every reader where a token is made (R-GEMS-014)"},
+			routeOwnersAdd:    {Own: formats.ActionRead, Why: "a change of owners changes nothing and answers every reader who decides instead (R-GEMS-014)"},
+			routeOwnersRemove: {Own: formats.ActionRead, Why: "a change of owners changes nothing and answers every reader who decides instead (R-GEMS-014)"},
+		},
+		Yank: &formattest.YankFixture{Package: "Acme_Tools", Version: "1.0.0", Absent: "9.9.9", Seed: held},
+		View: &formattest.ViewFixture{
+			Versions: versions, Package: "Acme_Tools", Prereleases: []string{"1.0.0.a", "1.0.0.rc1"},
+			NoVersionLine:  "the version lines of RubyGems' versions come with the view data of package GEMS-8 (formats/rubygems.md R-GEMS-025)",
+			NoDependencies: "the dependencies of a gem's versions come with the view data of package GEMS-8 (formats/rubygems.md R-GEMS-025)",
+			Seed: func(h *formattest.Host) error {
+				for _, v := range versions {
+					if err := pushed(gemtest.Spec{Name: "Acme_Tools", Version: v})(h); err != nil {
+						return err
+					}
+				}
+				return nil
+			},
+		},
+		Skip: map[formattest.Check]string{
+			formattest.CheckRewrite:         "local class only: the remote class joins with R-GEMS-015 (package GEMS-6)",
+			formattest.CheckMerge:           "local class only: the virtual class joins with R-GEMS-019 (package GEMS-9)",
+			formattest.CheckDelivery:        "local class only: no remote class, so no delivery rules (remote-curation.md R-CUR-023)",
+			formattest.CheckUpstreamDeleted: "local class only: no remote class, so no upstream that deletes (repositories-and-proxy.md R-REPO-029)",
+			formattest.CheckCatalogue:       "local class only: no remote class, so no upstream catalogue (remote-curation.md R-CUR-023)",
+			formattest.CheckVersionPlan:     "local class only: no remote class, so no download ahead and no mirror pass (remote-curation.md R-CUR-011)",
+			formattest.CheckWiki:            "no wiki content: a gem's description is a fact of its version (formats/rubygems.md R-GEMS-024)",
+			formattest.CheckSetup:           "no clients yet: the setup snippets and the guide of RubyGems are R-GEMS-023's (package GEMS-10)",
+		},
+	}
+}
+
+// inspectGem are the crafted .gem files of check 6 (R-GEMS-004, Q-GEMS-34): each is refused with a client error within the deadline.
+func inspectGem(path string) []formattest.InspectCase {
+	minimal := "--- !ruby/object:Gem::Specification\nname: Acme_Tools\nversion: !ruby/object:Gem::Version\n  version: 1.0.0\n"
+	var laughs strings.Builder
+	laughs.WriteString(minimal + "a0: &a0 [x, x, x, x, x, x, x, x, x, x]\n")
+	for i := 1; i < 10; i++ {
+		fmt.Fprintf(&laughs, "a%d: &a%d [*a%d, *a%d, *a%d, *a%d, *a%d, *a%d, *a%d, *a%d, *a%d, *a%d]\n", i, i, i-1, i-1, i-1, i-1, i-1, i-1, i-1, i-1, i-1, i-1)
+	}
+	deep := minimal + "metadata: " + strings.Repeat("[", 100_000) + strings.Repeat("]", 100_000) + "\n"
+	entries := make([]tarEntry, 0, 1000)
+	for i := range 1000 {
+		entries = append(entries, tarEntry{name: fmt.Sprintf("f%d", i)})
+	}
+	cases := []struct {
+		name string
+		data []byte
+	}{
+		{"not a tar", []byte("this is not a gem")},
+		{"a tar of 1,000 entries", plainTar(entries...)},
+		{"metadata.gz expanding to 512 MiB", plainTar(tarEntry{name: "metadata.gz", body: crafted.GzipZeros(512 << 20)}, tarEntry{name: "data.tar.gz"})},
+		{"a specification of a billion aliases", plainTar(tarEntry{name: "metadata.gz", body: gzipped(laughs.String())}, tarEntry{name: "data.tar.gz"})},
+		{"a specification nested 100,000 deep", plainTar(tarEntry{name: "metadata.gz", body: gzipped(deep)}, tarEntry{name: "data.tar.gz"})},
+		{"a .gem at another path", gemtest.Gem(gemtest.Spec{Name: "Acme_Tools", Version: "2.0.0"})},
+	}
+	out := make([]formattest.InspectCase, 0, len(cases))
+	for _, c := range cases {
+		data := c.data
+		out = append(out, formattest.InspectCase{Name: c.name, Path: path, MediaType: mediaGem, Input: crafted.Input{
+			Name: c.name, Size: int64(len(data)), Open: func() io.ReadCloser { return io.NopCloser(bytes.NewReader(data)) },
+			ReaderAt: bytes.NewReader(data),
+		}})
+	}
+	return out
+}
+
+type tarEntry struct {
+	name string
+	body []byte
+}
+
+// plainTar is a tar of the entries, as gem build writes a .gem.
+func plainTar(entries ...tarEntry) []byte {
+	var b bytes.Buffer
+	tw := tar.NewWriter(&b)
+	for _, e := range entries {
+		_ = tw.WriteHeader(&tar.Header{Name: e.name, Mode: 0o444, Size: int64(len(e.body)), Typeflag: tar.TypeReg})
+		_, _ = tw.Write(e.body)
+	}
+	_ = tw.Close()
+	return b.Bytes()
+}
+
+func gzipped(s string) []byte {
+	var b bytes.Buffer
+	zw := gzip.NewWriter(&b)
+	_, _ = zw.Write([]byte(s))
+	_ = zw.Close()
+	return b.Bytes()
+}
+
+// TestR_GEMS_001_Conformance runs the conformance kit over the format (R-GEMS-001, R-GEMS-002, R-ARCH-010): the routes and their
+// examples, the error shape, the crafted .gem files of check 6, the package rows of a push, the yank, the documents for every caller, the
+// Bastion's checks. Gems of 4 KB, a tar's blocks around a few hundred bytes.
+func TestR_GEMS_001_Conformance(t *testing.T) {
+	formattest.Run(t, New(), conformance())
+}
+
+// FuzzR_ARCH_028_Match: Match never resolves a path that is not clean and never panics.
+func FuzzR_ARCH_028_Match(f *testing.F) { formattest.FuzzMatch(f, New()) }

@@ -1,0 +1,88 @@
+# The RubyGems format
+
+Status: the leaves (package GEMS-3 of [rubygems-plan.md](../projektplan/plans/rubygems-plan.md)), the bare token's method `bare_token`
+(GEMS-1) and the format with its class `local` (GEMS-4) are built. The delete, the restore and the copy, the signatures, the remote, the
+virtual, the view data, the screens and the e2e set come with GEMS-5 to GEMS-11. The requirements are in
+[spec/formats/rubygems.md](../spec/formats/rubygems.md).
+
+## The local class
+
+```mermaid
+flowchart LR
+  push["POST api/v1/gems<br/>.gem or gem push --attestation's form"] --> p["push.go<br/>read, deploy, admissible, shadowing"]
+  put["PUT /files/…/gems/&lt;full&gt;.gem<br/>the screen's upload"] --> d["deploy.go<br/>RawDeploy: the gem's own path"]
+  d --> p
+  p -- "spool, Commit<br/>attestations as a companion" --> hook["hooks.go OnCommit<br/>gem locked by its fold, admissible again"]
+  hook --> rows[("rubygems_gems<br/>rubygems_files")]
+  yank["DELETE api/v1/gems/yank<br/>R-API-085's yank and unyank"] --> y["yank.go<br/>the Yanker"]
+  y --> rows
+  rows --> docs["versions.go, info.go<br/>versions, info/&lt;name&gt;, names"]
+  rows --> specs["specs.go, spec.go<br/>the specs files, the .rz"]
+  docs --> filter["filter.go<br/>readable"]
+  specs --> filter
+  gem["GET gems/&lt;full&gt;.gem"] --> items[("items")]
+  signin["POST api/v1/api_key<br/>api/v1/gems/&lt;name&gt;/owners"] --> s["signin.go<br/>403 with the page to go to"]
+```
+
+| File | Responsibility |
+|---|---|
+| [format.go](../../internal/formats/rubygems/format.go) | The descriptor of the class `local` (R-GEMS-001): `FetchAnyFile` (Q-GEMS-37), the name rule of patterns, the properties `gem.*`; `Inspect` of a `.gem` that reaches the repository by its path |
+| [routes.go](../../internal/formats/rubygems/routes.go) | The twelve routes of R-GEMS-002, each with its own matcher, the scheme `AuthSchemeBare` on the push, the yank, the signin and the owners; `Classify`, a `.gem` and its attestations content, `info/<name>` the gem's document, `versions`, `names` and the specs files documents filtered by name, a `.rz` computed |
+| [versions.go](../../internal/formats/rubygems/versions.go), [info.go](../../internal/formats/rubygems/info.go) | The compact index rendered from the rows at each request (R-GEMS-005): `versions` with the kept info MD5, or the MD5 of the info this caller is served when it reads fewer files; `info/<name>` from the kept lines in RubyGems' order; `names`; `writeDoc`, the `ETag`, `Repr-Digest`, `304` and `no-cache` of every document |
+| [specs.go](../../internal/formats/rubygems/specs.go), [spec.go](../../internal/formats/rubygems/spec.go) | The three specs files and a version's `.rz` written by the leaf `marshal` from the rows and the kept specification (R-GEMS-006) |
+| [handlers_local.go](../../internal/formats/rubygems/handlers_local.go) | A `.gem` as stored, immutable |
+| [push.go](../../internal/formats/rubygems/push.go) | The push (R-GEMS-009): the raw `.gem` or the form with its `attestations`, the `.gem` read by `gemfile`, `deploy`, `admissible` (the spelling, a file once, the tombstone, an equal version; R-GEMS-003, R-GEMS-010), the claims and the shadowing check of a first version, the commit with the attestations at `gems/<full>.gem.attestations.json` |
+| [hooks.go](../../internal/formats/rubygems/hooks.go) | `OnCommit`: the package row, the gem locked by its folded name, `admissible` again, the version with each platform's `.gem` linked to it, the file's row with its info line, a version's yank inherited, the info MD5, `package.published` |
+| [deploy.go](../../internal/formats/rubygems/deploy.go) | `RawDeployer`: a `PUT` through `/files/` runs the push's checks, at `gems/<full>.gem` of the gem's own specification alone (`422 rubygems_deploy_path` with `canonicalPath`); `ScreenPublisher` sends the screen's upload there (R-GEMS-011) |
+| [yank.go](../../internal/formats/rubygems/yank.go) | `gem yank`'s form and the platform's `Yanker` in one function (R-GEMS-012): a version yanked with all its platforms, `--platform` only of a one-platform version (H-4237), the info MD5, the revision |
+| [signin.go](../../internal/formats/rubygems/signin.go) | `gem signin` and `gem owner`: `403` with the token page or the members page (R-GEMS-014) |
+| [filter.go](../../internal/formats/rubygems/filter.go) | `readAccess` by the host's read scope; `readable`, the one filter of every list by each file's read |
+| [errors.go](../../internal/formats/rubygems/errors.go) | Every error as one line `<code>: <sentence>` of `text/plain`, the `401`'s `Basic` challenge and the token page (R-GEMS-007, Q-GEMS-38) |
+| [store.go](../../internal/formats/rubygems/store.go) | The data port `Store`, implemented by [formatdata/rubygems](../../internal/formatdata/rubygems/store.go) over [rubygems.sql](../../internal/meta/postgres/queries/rubygems.sql); its row types in [rows](../../internal/formats/rubygems/rows/rows.go) |
+| [view.go](../../internal/formats/rubygems/view.go) | The version screens' order by `gemver` and the yank of a version; the view's facts are GEMS-8's |
+| [signatures.go](../../internal/formats/rubygems/signatures.go), [bastion.go](../../internal/formats/rubygems/bastion.go) | No signature until GEMS-5; the Bastion's facts, the error shape `text` |
+| [gemtest](../../internal/formats/rubygems/gemtest/gemtest.go) | A deterministic `.gem` of 4 KB (the blocks of its tar) as `gem build` writes one, a Sigstore bundle's shape and `gem push --attestation`'s form, for the tests of the format and of the integration tier |
+
+The migration [00313_rubygems.sql](../../internal/meta/postgres/migrations/00313_rubygems.sql) holds two tables:
+
+| Table | Column | What it holds |
+|---|---|---|
+| `rubygems_gems` | `repo_id`, `name_fold` | the key: one spelling per name in a repository (Q-GEMS-6) |
+| | `name`, `info_md5` | the spelling held; the MD5 of the info a caller who reads every file is served, the last field of the gem's `versions` line |
+| `rubygems_files` | `repo_id`, `name_fold`, `version`, `platform` | the key: one `.gem` per version and platform; the platform `ruby` for a pure gem |
+| | `original_platform` | the platform as the specification writes it, which the specs files list |
+| | `sha256`, `size`, `info_line` | the `.gem`'s checksum and the file's line of `info` as served, `created_at` its publish time |
+| | `spec`, `prerelease` | the kept specification (R-GEMS-004), from which the `.rz` is written |
+| | `attestations` | whether the push kept Sigstore bundles beside the `.gem` |
+| | `yanked`, `yank_reason` | the version's yank, the same on every platform's row |
+| | `state`, `removed_at` | `live`, `trashed` or `deleted`: a deleted file stays as a tombstone that keeps its `sha256` for 90 days (R-GEMS-010) |
+
+`rubygems_files` cascades from `rubygems_gems`, which `upstream_repository_purge` names; the migration recreates the function.
+
+A row moves between its states with the `.gem`:
+
+| Event | Row | The documents |
+|---|---|---|
+| push, deploy, upload | `live`; a tombstone of the same `sha256` (or older than 90 days) is taken over | list the file |
+| yank, unyank | `yanked` on every live row of the version | drop and list the version again |
+| delete into the trash, restore, delete for good | `trashed`, `live`, `deleted` (GEMS-5) | drop the file, list it again, drop it |
+
+## The leaves
+
+| Package | Responsibility |
+|---|---|
+| [names](../../internal/formats/rubygems/names) | RubyGems' names, the fold of a name, the paths of a `.gem`, an info file and a `.rz` (R-GEMS-003) |
+| [gemver](../../internal/formats/rubygems/gemver) | `Gem::Version`, `Gem::Requirement` and `Gem::Platform` with Quader's bounds (R-GEMS-003, Q-GEMS-35) |
+| [gemfile](../../internal/formats/rubygems/gemfile) | The bounded `.gem` reader and its specification read as a YAML node tree (R-GEMS-004, Q-GEMS-5, Q-GEMS-34) |
+| [marshal](../../internal/formats/rubygems/marshal) | The Ruby Marshal 4.8 writer of the `.rz` and the specs files (R-GEMS-006, Q-GEMS-4) |
+| [index](../../internal/formats/rubygems/index) | The lines of the compact index, written and read (R-GEMS-005) |
+
+## Tests
+
+| Tier | Where | Seconds | Data |
+|---|---|---|---|
+| Unit, the leaves | `TestR_GEMS_003_*` to `TestR_GEMS_006_*` in the five leaves | under 1 | gems of a few KB in `testdata` |
+| Unit and kit, the format | [internal/formats/rubygems](../../internal/formats/rubygems): the kit (`TestR_GEMS_001_Conformance`) over an in-memory twin of the data port ([mem_test.go](../../internal/formats/rubygems/mem_test.go)); a file once, the tombstone, an equal version and another spelling, the attestations' frame and bounds, a yank of every platform ([push_test.go](../../internal/formats/rubygems/push_test.go)) | under 3, most of it the kit | `gemtest` gems of 4 KB |
+| Integration | [test/integration/rubygemslocal](../../test/integration/rubygemslocal): the routes and the paths that are none, the three credentials and a revoked token, the push raw and as a form and each refusal, repeats, `versions`, `info` and `names` byte for byte with `304` and a `Range`, a caller who reads `acme-*` alone, the specs files and the `.rz`, the deploy through `/files/`, yank and unyank, signin and owners | about 5 for the area, of which about 3.5 the cases | gems of 4 KB |
+
+Run the integration area with `make integration-run ARGS="./test/integration/rubygemslocal/"`.

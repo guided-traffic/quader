@@ -1,0 +1,167 @@
+// Package gemtest builds .gem files and push bodies for the format's tests and its integration tests (formats/rubygems.md R-GEMS-004,
+// R-GEMS-009): a .gem of 4 KB, the blocks of a plain tar of metadata.gz, data.tar.gz and checksums.yaml.gz as `gem build` writes one, the
+// multipart body of `gem push --attestation`, and a Sigstore bundle of the shape a push carries, which nothing verifies. Nothing of the
+// product imports it.
+package gemtest
+
+import (
+	"archive/tar"
+	"bytes"
+	"compress/gzip"
+	"crypto/sha256"
+	"crypto/sha512"
+	"encoding/hex"
+	"mime/multipart"
+	"strings"
+	"time"
+)
+
+// Spec is what a built .gem's specification declares.
+type Spec struct {
+	Name, Version string
+	// Platform is the platform as the specification writes it, "" for a pure gem.
+	Platform string
+	// Summary is "" for a line naming the gem.
+	Summary string
+	// RequiredRuby is the requirement on Ruby, its constraints like ">= 3.2", none for any Ruby.
+	RequiredRuby []string
+	// Deps are the gem's dependencies.
+	Deps []Dep
+	// Data is the content of data.tar.gz, which nothing unpacks; "" stands for a line naming the gem.
+	Data string
+}
+
+// Dep is one dependency: its constraints like "~> 3.0", and development true for a development dependency.
+type Dep struct {
+	Name        string
+	Req         []string
+	Development bool
+}
+
+// mtime is the time of every entry: a .gem of the same spec has the same bytes.
+var mtime = time.Date(1980, 1, 2, 0, 0, 0, 0, time.UTC)
+
+// Full is the full name of s's file: <name>-<version>[-<platform>].
+func Full(s Spec) string {
+	if s.Platform == "" || s.Platform == "ruby" {
+		return s.Name + "-" + s.Version
+	}
+	return s.Name + "-" + s.Version + "-" + s.Platform
+}
+
+// Path is the path of s's .gem in a repository: gems/<full>.gem.
+func Path(s Spec) string { return "gems/" + Full(s) + ".gem" }
+
+// Metadata is the YAML of s's specification, as `gem build` writes metadata.gz's content.
+func Metadata(s Spec) string {
+	var b strings.Builder
+	b.WriteString("--- !ruby/object:Gem::Specification\nname: " + s.Name + "\nversion: !ruby/object:Gem::Version\n  version: " + quote(s.Version) + "\n")
+	platform := s.Platform
+	if platform == "" {
+		platform = "ruby"
+	}
+	b.WriteString("platform: " + platform + "\nauthors:\n- Quader Test\nbindir: bin\ncert_chain: []\ndate: 1980-01-02 00:00:00.000000000 Z\n")
+	if len(s.Deps) == 0 {
+		b.WriteString("dependencies: []\n")
+	} else {
+		b.WriteString("dependencies:\n")
+	}
+	for _, d := range s.Deps {
+		typ := ":runtime"
+		if d.Development {
+			typ = ":development"
+		}
+		req := requirement(d.Req, "    ")
+		b.WriteString("- !ruby/object:Gem::Dependency\n  name: " + d.Name + "\n  requirement: !ruby/object:Gem::Requirement\n" + req)
+		b.WriteString("  type: " + typ + "\n  prerelease: false\n  version_requirements: !ruby/object:Gem::Requirement\n" + req)
+	}
+	summary := s.Summary
+	if summary == "" {
+		summary = "The gem " + s.Name + " of Quader's tests"
+	}
+	b.WriteString("email:\n- dev@example.com\nexecutables: []\nextensions: []\nextra_rdoc_files: []\nfiles:\n- lib/" + s.Name + ".rb\n")
+	b.WriteString("licenses:\n- MIT\nmetadata: {}\nrdoc_options: []\nrequire_paths:\n- lib\n")
+	b.WriteString("required_ruby_version: !ruby/object:Gem::Requirement\n" + requirement(s.RequiredRuby, "  "))
+	b.WriteString("required_rubygems_version: !ruby/object:Gem::Requirement\n" + requirement(nil, "  "))
+	b.WriteString("requirements: []\nrubygems_version: 4.0.20\nspecification_version: 4\nsummary: " + summary + "\ntest_files: []\n")
+	return b.String()
+}
+
+// requirement writes a Gem::Requirement's requirements at the indent, ">= 0" for none.
+func requirement(cs []string, indent string) string {
+	if len(cs) == 0 {
+		cs = []string{">= 0"}
+	}
+	var b strings.Builder
+	b.WriteString(indent + "requirements:\n")
+	for _, c := range cs {
+		op, v, _ := strings.Cut(c, " ")
+		b.WriteString(indent + "- - \"" + op + "\"\n" + indent + "  - !ruby/object:Gem::Version\n" + indent + "    version: " + quote(v) + "\n")
+	}
+	return b.String()
+}
+
+// quote writes a version as YAML's single-quoted scalar, as Psych writes one that would read as a number.
+func quote(v string) string { return "'" + v + "'" }
+
+// Gem is the .gem of s: metadata.gz, data.tar.gz and checksums.yaml.gz with the SHA256 and SHA512 of the two.
+func Gem(s Spec) []byte {
+	data := s.Data
+	if data == "" {
+		data = "lib/" + s.Name + ".rb of " + Full(s)
+	}
+	meta, body := gz(Metadata(s)), gz(data)
+	sums := "---\nSHA256:\n  metadata.gz: " + sum256(meta) + "\n  data.tar.gz: " + sum256(body) + "\nSHA512:\n  metadata.gz: " +
+		sum512(meta) + "\n  data.tar.gz: " + sum512(body) + "\n"
+	var b bytes.Buffer
+	tw := tar.NewWriter(&b)
+	for _, e := range []struct {
+		name string
+		body []byte
+	}{{"metadata.gz", meta}, {"data.tar.gz", body}, {"checksums.yaml.gz", gz(sums)}} {
+		_ = tw.WriteHeader(&tar.Header{Name: e.name, Mode: 0o444, Size: int64(len(e.body)), ModTime: mtime, Typeflag: tar.TypeReg})
+		_, _ = tw.Write(e.body)
+	}
+	_ = tw.Close()
+	return b.Bytes()
+}
+
+// Bundle is a Sigstore bundle of the shape `gem push --attestation` sends: its media type, verification material and a DSSE envelope.
+// Nothing verifies it; subject names what it says it attests.
+func Bundle(subject string) string {
+	return `{"mediaType":"application/vnd.dev.sigstore.bundle.v0.3+json","verificationMaterial":{"certificate":{"rawBytes":"MAo="},` +
+		`"tlogEntries":[]},"dsseEnvelope":{"payload":"` + hex.EncodeToString([]byte(subject)) + `","payloadType":"application/vnd.in-toto+json",` +
+		`"signatures":[{"sig":"MAo="}]}}`
+}
+
+// Multipart is the body of `gem push --attestation`: the part gem with the .gem and, when attestations is not "", the part attestations
+// with the JSON array. It returns the body and its Content-Type.
+func Multipart(gem []byte, attestations string) ([]byte, string) {
+	var b bytes.Buffer
+	mw := multipart.NewWriter(&b)
+	w, _ := mw.CreateFormFile("gem", "gem.gem")
+	_, _ = w.Write(gem)
+	if attestations != "" {
+		_ = mw.WriteField("attestations", attestations)
+	}
+	_ = mw.Close()
+	return b.Bytes(), mw.FormDataContentType()
+}
+
+func gz(s string) []byte {
+	var b bytes.Buffer
+	zw := gzip.NewWriter(&b)
+	_, _ = zw.Write([]byte(s))
+	_ = zw.Close()
+	return b.Bytes()
+}
+
+func sum256(b []byte) string {
+	s := sha256.Sum256(b)
+	return hex.EncodeToString(s[:])
+}
+
+func sum512(b []byte) string {
+	s := sha512.Sum512(b)
+	return hex.EncodeToString(s[:])
+}

@@ -799,6 +799,7 @@ quader/
 │   │   ├── ollama/              # the Ollama model registry below v2/ (formats/ollama.md); rows/ the data port's row types (leaf layer)
 │   │   ├── pypi/                # the Python package index: upload, files, core metadata (formats/pypi.md); names/ pep440/ dist/ the packaging standards' rules, rows/ the data port's row types (leaf layer)
 │   │   ├── rpm/                 # RPM (YUM/DNF) repositories: the routes, the upload by PUT, the key files (formats/rpm.md); rpmfile/ rpmver/ repodata/ rpmtest/ rpm's file format, order and metadata, rows/ the data port's row types (leaf layer)
+│   │   ├── rubygems/            # RubyGems gem sources: the compact and the classic index rendered from rows, push, yank, deploy by path (formats/rubygems.md); names/ gemver/ gemfile/ marshal/ index/ RubyGems' rules, the .gem, the Marshal writer and the index lines, rows/ the data port's row types (leaf layer), gemtest/ gems for the tests
 │   │   └── terraform/           # the Terraform module and provider registry (formats/terraform.md); version/ the version grammar and order, moduledoc/ the README at a module's root (leaf layer)
 │   ├── proxy/                   # remote fetch engine
 │   │   ├── upstream/            # per-remote HTTP clients, credentials, hop policy
@@ -838,6 +839,7 @@ quader/
 │   │   ├── npm/
 │   │   ├── ollama/              # ollama_manifests and ollama_references, the rows of a model's manifests and what they name (formats/ollama.md R-OLL-005)
 │   │   ├── pypi/                # pypi_files, a row per distribution file and the tombstone of a deleted name (formats/pypi.md R-PYPI-010)
+│   │   ├── rubygems/            # rubygems_gems, a row per gem name with its spelling and info MD5, and rubygems_files, a row per .gem with its info line, kept specification, yank and tombstone (formats/rubygems.md R-GEMS-005, R-GEMS-010)
 │   │   └── terraform/           # tf_versions, tf_module_views, tf_files, tf_tombstones, tf_signing_keys and the job terraform-reindex (formats/terraform.md R-TF-008, R-TF-011)
 │   ├── blob/                    # BlobStore interface, spool, digests
 │   │   ├── object/              # the object-store port (Store, its values and error kinds)

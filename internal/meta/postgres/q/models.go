@@ -2526,6 +2526,34 @@ type RpmRootGeneration struct {
 	SupersededAt pgtype.Timestamptz
 }
 
+type RubygemsFile struct {
+	RepoID           int64
+	NameFold         string
+	Version          string
+	Platform         string
+	OriginalPlatform string
+	Sha256           []byte
+	Size             int64
+	Prerelease       bool
+	Spec             json.RawMessage
+	InfoLine         string
+	Attestations     bool
+	Yanked           bool
+	YankReason       string
+	PublishedAt      pgtype.Timestamptz
+	ChangedAt        pgtype.Timestamptz
+	State            string
+	RemovedAt        pgtype.Timestamptz
+}
+
+type RubygemsGem struct {
+	RepoID    int64
+	NameFold  string
+	Name      string
+	InfoMd5   string
+	ChangedAt pgtype.Timestamptz
+}
+
 type RuntimeEolLine struct {
 	Product     string
 	Line        string
