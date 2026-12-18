@@ -39,7 +39,7 @@ func TestR_REPO_066_TheProductDeclaresOneRepositoryPerPresetAndTheSystemReposito
 		"huggingface:huggingface",
 		"maven:maven-central", "maven:google", "maven:gradle-plugins",
 		"npm:npmjs",
-		"nuget:nuget-org",
+		"nuget:nuget-org", "nuget:powershell-gallery", "nuget:chocolatey",
 		"oci:docker-hub", "oci:quay", "oci:ghcr", "oci:gitlab",
 		"ollama:ollama", "ollama:huggingface-gguf",
 		"pypi:pypi",

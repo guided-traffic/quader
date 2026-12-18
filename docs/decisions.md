@@ -15008,6 +15008,28 @@ document itself.
 **Spec:** [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-027; [spec/formats/rubygems.md](spec/formats/rubygems.md)
 R-GEMS-016, Q-GEMS-18; [spec/architecture.md](spec/architecture.md) R-ARCH-008.
 
+### ADR-748 · Chocolatey's terms are a second note of the catalog
+
+**Status:** Decided by the development agent on 2026-12-18, building package NV2-6
+([formats/nuget.md](spec/formats/nuget.md#q-nuget-225--the-chocolatey-preset-carries-chocolateys-terms-the-powershell-gallerys-none)
+Q-NUGET-225). An addition: `ContractVersion` stays where it stands.
+
+**Context.** Chocolatey's community repository is a NuGet preset whose terms restrict organisations (R-NUGET-046). ADR-698 gave a preset
+its provider's terms with one note, `anaconda`, and foresaw that a new kind of terms adds a note constant and its sentence in the screens.
+
+**Decision.** `catalog.TermsNoteChocolatey = "chocolatey"` joins `termsNotes`, so `Register` admits it; the API's enum of
+`UpstreamPresetTerms.note` gains it, and the screens word it (`providerTermsNote`, `providerTermsLink`, `providerTermsConfirm`).
+`internal/formats/testdata/contract.txt` records the one line.
+
+**Consequences.** A remote of `community.chocolatey.org` asks for the confirmation of Chocolatey's terms as one of `repo.anaconda.com` does
+for Anaconda's (Q-REPO-651); no other format changes.
+
+**Alternatives considered.** Reusing the note `anaconda` or a generic note: the sentence beside the preset would say what Anaconda's
+terms ask, or nothing of what Chocolatey's do.
+
+**Spec:** [spec/formats/nuget.md](spec/formats/nuget.md) R-NUGET-046, Q-NUGET-225; [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md)
+R-REPO-062.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -18782,10 +18804,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NUGET
 
-184 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
+185 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
 
 <details>
-<summary>Q-NUGET: 184 questions</summary>
+<summary>Q-NUGET: 185 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18957,7 +18979,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NUGET-222](spec/formats/nuget.md#q-nuget-222--an-unknown-id-is-an-empty-feed-an-unknown-version-404) | An unknown ID is an empty feed, an unknown version 404 | Decided by the development agent on 2026-12-18 | (a) `FindPackagesById`, `Search()` and `Packages()` 200 with no entry; `Packages(Id,Version)` and a download 404 | — |
 | [Q-NUGET-223](spec/formats/nuget.md#q-nuget-223--what-no-client-sends-is-not-served) | What no client sends is not served | Decided by the development agent on 2026-12-18 | (a) Serve only R-NUGET-040's table; the rest 404 `nuget_unknown_path` or 400 | — |
 | [Q-NUGET-224](spec/formats/nuget.md#q-nuget-224--a-v2-upstreams-package-hash-binds-the-fill-under-verify-if-available) | A v2 upstream's package hash binds the fill under verify-if-available | Decided by the development agent on 2026-12-18 | (a) Announce the hash (`BeforeArtifact`); it binds under `verify-if-available`, the default; `require` stays not applicable | — |
-| [Q-NUGET-225](spec/formats/nuget.md#q-nuget-225--the-chocolatey-preset-carries-chocolateys-terms-the-powershell-gallerys-none) | The Chocolatey preset carries Chocolatey's terms, the PowerShell Gallery's none | Decided by the development agent on 2026-12-18, following the owner's rule that a preset carries a provider's terms that restrict use through a proxy or by organisations (R-REPO-062, Q-UI-2322) | (a) Chocolatey's preset with terms (`chocolatey`, version `2026-06-03`), confirmed when switched on; the PowerShell Gallery without | — |
+| [Q-NUGET-225](spec/formats/nuget.md#q-nuget-225--the-chocolatey-preset-carries-chocolateys-terms-the-powershell-gallerys-none) | The Chocolatey preset carries Chocolatey's terms, the PowerShell Gallery's none | Decided by the development agent on 2026-12-18, following the owner's rule that a preset carries a provider's terms that restrict use through a proxy or by organisations (R-REPO-062, Q-UI-2322) | (a) Chocolatey's preset with terms (`chocolatey`, version `2026-06-03`), confirmed when switched on; the PowerShell Gallery without | [ADR-748](#adr-748--chocolateys-terms-are-a-second-note-of-the-catalog) |
 | [Q-NUGET-226](spec/formats/nuget.md#q-nuget-226--an-address-in-an-install-script-stays-the-authors-and-quader-does-not-internalize-a-package) | An address in an install script stays the author's, and Quader does not internalize a package | Decided by the development agent on 2026-12-18 under the owner's rule of 2026-12-15 that an address an author wrote into a package's own content stays the author's ([decisions.md](projektplan/decisions.md)) | (a) The package is stored and served as the upstream sent it; its scripts are named on its page with the sentence that they may download; the vendor's download is not Quader's | — |
 | [Q-NUGET-227](spec/formats/nuget.md#q-nuget-227--a-mirror-of-a-v2-upstream-discovers-by-names-only) | A mirror of a v2 upstream discovers by names only | Decided by the development agent on 2026-12-18 | (a) `names` only: the patterns without a wildcard, the delivery rules' IDs and the IDs held | — |
 | [Q-NUGET-228](spec/formats/nuget.md#q-nuget-228--powershells-client-is-psresourceget-powershellget-only-where-no-credential-is-asked) | PowerShell's client is PSResourceGet; PowerShellGet only where no credential is asked | Decided by the development agent on 2026-12-18 | (a) PSResourceGet the client of the tab; PowerShellGet's registration in a fold, only for a repository readable without a credential | — |
@@ -18973,6 +18995,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NUGET-238](spec/formats/nuget.md#q-nuget-238--a-v2-entrys-package-address-is-judged-by-the-hosts-of-the-remote-as-every-url-map-row) | A v2 entry's package address is judged by the hosts of the remote, as every URL-map row | Decided by the development agent on 2026-12-18 (NV2-4) | (a) Record the address whatever its host; the engine refuses a host that is neither the origin nor an extra host | — |
 | [Q-NUGET-239](spec/formats/nuget.md#q-nuget-239--the-shadowing-probe-of-a-v2-upstream-reads-the-first-page-of-the-ids-feed) | The shadowing probe of a v2 upstream reads the first page of the ID's feed | Decided by the development agent on 2026-12-18 (NV2-4) | (a) Ask the first page of the ID's feed and read it, up to 4 MiB: an entry of the ID served, a feed without an entry not served, every doubt undetermined | [ADR-731](#adr-731--the-format-contract-gains-the-shadowing-probe-a-format-reads) |
 | [Q-NUGET-240](spec/formats/nuget.md#q-nuget-240--a-v2-search-page-asks-the-upstream-at-most-8-times) | A v2 search page asks the upstream at most 8 times | Decided by the development agent on 2026-12-18 (NV2-5) | (a) Ask again from where the upstream's entries ended, at most 8 requests for one page | — |
+| [Q-NUGET-245](spec/formats/nuget.md#q-nuget-245--a-remote-matched-in-no-ecosystem-serves-none-of-quaders-nuget-advisories) | A remote matched in no ecosystem serves none of Quader's NuGet advisories | Decided by the development agent on 2026-12-18 (NV2-6), following Q-NUGET-230 | (a) Mode local is off on a remote the format matches in no ecosystem, whatever `nuget.vulnerabilityInfo` says | — |
 
 </details>
 
@@ -19771,7 +19794,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-648](spec/repositories-and-proxy.md#q-repo-648--the-catalogs-indexstate-comes-from-the-composition-root-not-from-the-formats-contract) | The catalog's indexState comes from the composition root, not from the format's contract | Decided by the development agent on 2026-12-17 (package RPM-2) | (a) `indexState` in the catalog is true when the composition root registered an index state service for the format | — |
 | [Q-REPO-649](spec/repositories-and-proxy.md#q-repo-649--a-stored-document-is-read-as-a-stream-beside-its-bytes) | A stored document is read as a stream beside its bytes | Decided by the development agent on 2026-12-17 (package CONDA-1) | (a) `Open` beside `Bytes`: the replica's bytes cache when it holds the document, else the object store's read, verified as an artifact's and never put into the cache; a lost object before the first byte is filled again as for `Bytes` | — |
 | [Q-REPO-650](spec/repositories-and-proxy.md#q-repo-650--a-key-a-formats-clients-read-as-part-of-its-protocol-is-refused-at-the-create-as-a-reserved-name) | A key a format's clients read as part of its protocol is refused at the create, as a reserved name | Decided by the development agent on 2026-12-17 (package CONDA-2) | (a) The format's list and reason in the catalog; the create answers 422 `reserved_name` with the reason; Register refuses an entry that is no key, a key twice, keys without a reason and a preset whose id is one | — |
-| [Q-REPO-651](spec/repositories-and-proxy.md#q-repo-651--a-presets-terms-bind-every-remote-on-its-host-of-any-format) | A preset's terms bind every remote on its host, of any format | Decided by the development agent on 2026-12-17 (package CONDA-8) | (a) The host of the URL decides, across the registered formats; the preset whose URL it is names the terms, else the first of the host; registration holds every preset of a host to one set of terms | [ADR-698](#adr-698--an-upstream-preset-carries-its-providers-terms) |
+| [Q-REPO-651](spec/repositories-and-proxy.md#q-repo-651--a-presets-terms-bind-every-remote-on-its-host-of-any-format) | A preset's terms bind every remote on its host, of any format | Decided by the development agent on 2026-12-17 (package CONDA-8) | (a) The host of the URL decides, across the registered formats; the preset whose URL it is names the terms, else the first of the host; registration holds every preset of a host to one set of terms | [ADR-698](#adr-698--an-upstream-preset-carries-its-providers-terms), [ADR-748](#adr-748--chocolateys-terms-are-a-second-note-of-the-catalog) |
 | [Q-REPO-652](spec/repositories-and-proxy.md#q-repo-652--a-write-asks-for-the-terms-when-it-makes-a-remote-use-them-termsaccepted-names-their-version) | A write asks for the terms when it makes a remote use them; `termsAccepted` names their version | Decided by the development agent on 2026-12-17 (package CONDA-8) | (a) A write that leaves a remote switched on at a URL bound by terms, where before it was not (a create, a switch on, a move onto the host, terms of another version) asks; `termsAccepted=<version>` as a query parameter, as `confirmShadowing`; the reconcile asks nothing | [ADR-698](#adr-698--an-upstream-preset-carries-its-providers-terms) |
 | [Q-REPO-653](spec/repositories-and-proxy.md#q-repo-653--switch-all-on-leaves-a-repository-with-terms-off-a-batch-confirms-by-key) | Switch all on leaves a repository with terms off; a batch confirms by key | Decided by the development agent on 2026-12-17 (package CONDA-8) | (a) Switch all on skips them and answers what it switched on; a batch carries `termsAccepted` by key beside `confirmShadowing` | — |
 | [Q-REPO-657](spec/repositories-and-proxy.md#q-repo-657--the-shared-index-frame-is-code-in-one-package-each-format-keeps-its-units-in-a-table-of-its-own) | The shared index frame is code in one package; each format keeps its units in a table of its own | Decided by the development agent on 2026-12-17 (package APK-3) | (a) The frame in a domain package `internal/formatdata/indexjob` (the key, the arguments, the reindex's upgrade, the raise in the pre-commit step, the states, the wait, the snapshot, the publication and its outcome); each format keeps its unit table with the shared columns and its statements | — |

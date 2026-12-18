@@ -30,9 +30,9 @@ function row(root: HTMLElement, name: string): HTMLTableRowElement {
 }
 
 describe('Upstream registries (R-UI-187)', () => {
-  it('R-UI-187 groups the twelve registries by format in catalog order and puts scanner-trivy under System repositories, the name of the project\'s page', async () => {
+  it('R-UI-187 groups the fourteen registries by format in catalog order and puts scanner-trivy under System repositories, the name of the project\'s page', async () => {
     const { root } = await render();
-    expect(text(root.querySelector('h1')!)).toBe('Upstream registries 12');
+    expect(text(root.querySelector('h1')!)).toBe('Upstream registries 14');
     const groups = [...root.querySelectorAll('tr.group-row .format-name > span')].map((name) => text(name));
     expect(groups).toEqual(['Ansible Galaxy', 'Debian (APT)', 'npm', 'NuGet', 'OCI (Docker)']);
     const oci = [...root.querySelectorAll('tbody tr')];
@@ -126,20 +126,29 @@ describe('Upstream registries (R-UI-187)', () => {
     expect(npm.querySelector('td.status-cell [data-testid="status-off-listed"]')).not.toBeNull();
   });
 
-  it('R-UI-187 Switch all on names the registries that are off and sends switch-on-all; with nothing off it is disabled and says why', async () => {
+  it('R-UI-187 R-REPO-062 Switch all on names the registries that are off but one under its provider\'s terms and sends switch-on-all; with nothing it can switch on it is disabled and says why', async () => {
     const { fixture, root, api } = await render({ setup: (a) => a.set('galaxy', { state: 'active' }) });
     button(root, 'Switch all on').click();
     await settle(fixture);
     const asked = dialog()!;
-    expect(text(asked)).toContain('Switch on 11 registries?');
+    expect(text(asked)).toContain('Switch on 12 registries?');
     expect(text(asked)).toContain('Each is Internal once it is on');
     const names = [...asked.querySelectorAll('li')].map((li) => text(li));
-    expect(names).toHaveLength(11);
+    expect(names).toHaveLength(12);
     expect(names).toContain('Docker Hub');
     expect(names).not.toContain('Ansible Galaxy');
+    // The server leaves a registry under its provider's terms off: it is switched on alone, with their confirmation.
+    expect(names).not.toContain('Chocolatey community');
     buttonByText(asked, 'Switch all on').click();
     await settle(fixture);
     expect(api.calls).toContainEqual({ op: 'switch-on-all' });
+    expect(button(root, 'Switch all on').disabled).toBe(true);
+    expect(text(root)).toContain("The registries that are off carry their provider's terms: switch each on in its row.");
+    expect(button(root, 'Switch all on').getAttribute('aria-describedby')).toBe('upstream-all-on');
+  });
+
+  it('R-UI-187 with every registry on, Switch all on is disabled and says so', async () => {
+    const { root } = await render({ setup: (a) => (a.items = a.items.map((i) => (i.kind === 'preset' ? { ...i, state: 'active' as const } : i))) });
     expect(button(root, 'Switch all on').disabled).toBe(true);
     expect(text(root)).toContain('Every registry is on.');
   });
@@ -188,7 +197,7 @@ describe('Upstream registries (R-UI-187)', () => {
     buttonByText(overlay(), 'Switch on').click();
     await settle(fixture);
     expect(api.calls.filter((c) => c.op === 'switch-on-all')).toEqual([{ op: 'switch-on-all' }, { op: 'switch-on-all', confirmShadowing: confirmation }]);
-    expect(text(root)).toContain('Every registry is on.');
+    expect(text(root)).toContain("The registries that are off carry their provider's terms: switch each on in its row.");
   });
 
   it('R-UI-187 choosing Public in a row asks with the owner sentence before it is sent', async () => {
@@ -366,7 +375,8 @@ describe("Upstream registries: the mark of a provider's terms (R-REPO-062)", () 
     const inCard = [...root.querySelectorAll<HTMLElement>('li.registry-card .card-title')].find((t) => t.querySelector('a')?.textContent?.trim() === 'Quay')!;
     expect(inCard.querySelector('[data-testid="provider-terms"]')!.getAttribute('href')).toBe(terms.url);
     expect(row(root, 'Docker Hub').querySelector('[data-testid="provider-terms"]')).toBeNull();
-    expect(root.querySelectorAll('[data-testid="provider-terms"]')).toHaveLength(2);
+    // Quay's in its row and its card, and Chocolatey's, the fake catalog's preset with terms, in both.
+    expect(root.querySelectorAll('[data-testid="provider-terms"]')).toHaveLength(4);
     await expectAccessible(root);
   });
 });
@@ -386,7 +396,7 @@ describe('Upstream registries: the cards where the table would stack (R-UI-187)'
     const { root } = await render({ setup: statusCases });
     const lists = [...root.querySelectorAll<HTMLElement>('.registry-cards ul.cards[role="list"]')];
     const heads = lists.map((ul) => text(document.getElementById(ul.getAttribute('aria-labelledby')!)!));
-    expect(heads).toEqual(['Ansible Galaxy0 of 1 on', 'Debian (APT)0 of 5 on', 'npm0 of 1 on', 'NuGet0 of 1 on', 'OCI (Docker)2 of 4 on']);
+    expect(heads).toEqual(['Ansible Galaxy0 of 1 on', 'Debian (APT)0 of 5 on', 'npm0 of 1 on', 'NuGet0 of 3 on', 'OCI (Docker)2 of 4 on']);
     const oci = lists[4]!;
     expect([...oci.querySelectorAll(':scope > li .card-title > a')].map((a) => text(a))).toEqual(['Docker Hub', 'Quay', 'GitHub (ghcr.io)', 'GitLab']);
     const docker = card(root, 'Docker Hub');

@@ -96,7 +96,7 @@ function replaced(items: readonly UpstreamRepository[], next: readonly UpstreamR
           class="btn btn-confirm"
           type="button"
           [disabled]="bulkBusy() || offRows().length === 0"
-          [attr.aria-describedby]="allOn() ? 'upstream-all-on' : null"
+          [attr.aria-describedby]="allOn() || onlyTermsOff() ? 'upstream-all-on' : null"
           (click)="switchAllOn()"
           i18n="@@wellknown.all-on"
         >
@@ -106,6 +106,10 @@ function replaced(items: readonly UpstreamRepository[], next: readonly UpstreamR
     </quader-page-header>
     @if (canWrite() && allOn()) {
       <p id="upstream-all-on" class="hint all-on" i18n="@@wellknown.all-on.none">Every registry is on.</p>
+    } @else if (canWrite() && onlyTermsOff()) {
+      <p id="upstream-all-on" class="hint all-on" i18n="@@wellknown.all-on.only-terms">
+        The registries that are off carry their provider's terms: switch each on in its row.
+      </p>
     }
 
     @if (actionError(); as e) {
@@ -447,11 +451,16 @@ export class UpstreamRegistries {
 
   protected readonly presets = computed(() => (this.items() ?? []).filter((r) => r.kind === 'preset'));
   protected readonly system = computed(() => (this.items() ?? []).filter((r) => r.kind === 'system'));
-  protected readonly offRows = computed(() =>
-    this.presets().filter((r) => r.state === 'not-switched-on' || r.state === 'switched-off'),
-  );
+  private readonly off = computed(() => this.presets().filter((r) => r.state === 'not-switched-on' || r.state === 'switched-off'));
+  /**
+   * The registries **Switch all on** switches on: every one that is off but one whose provider attaches terms, which the server leaves
+   * off and which is switched on alone, with the confirmation of its terms (R-REPO-062).
+   */
+  protected readonly offRows = computed(() => this.off().filter((r) => !r.terms));
   /** Nothing is off: **Switch all on** is disabled and says why. */
-  protected readonly allOn = computed(() => this.items() !== null && this.offRows().length === 0);
+  protected readonly allOn = computed(() => this.items() !== null && this.off().length === 0);
+  /** Only registries whose provider attaches terms are off: **Switch all on** is disabled and says why. */
+  protected readonly onlyTermsOff = computed(() => this.off().length > 0 && this.offRows().length === 0);
   /** The preset repositories that match the search, grouped by format in the list's order (catalog order). */
   protected readonly groups = computed<readonly FormatGroup[]>(() => {
     const q = this.search().trim().toLowerCase();
@@ -518,7 +527,7 @@ export class UpstreamRegistries {
     forms.registerOpener('setAllUpstreamRepositoriesVisibility', openWhen(() => this.setAll(), page), destroyed);
     forms.registerOpener(
       'switchOnAllUpstreamRepositories',
-      openWhen(() => this.switchAllOn(), () => page() ?? (this.offRows().length === 0 ? 'Every registry is on.' : null)),
+      openWhen(() => this.switchAllOn(), () => page() ?? (this.allOn() ? 'Every registry is on.' : this.onlyTermsOff() ? "The registries that are off carry their provider's terms: each is switched on in its row." : null)),
       destroyed,
     );
     const row = (what: string) => (): string =>

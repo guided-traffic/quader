@@ -42224,10 +42224,10 @@ components:
         url:
           type: string
           format: uri
-          description: The provider's terms (`https://www.anaconda.com/legal/terms/terms-of-service`).
+          description: The provider's terms (`https://www.anaconda.com/legal/terms/terms-of-service`, `https://chocolatey.org/terms`).
         note:
           type: string
-          enum: [anaconda]
+          enum: [anaconda, chocolatey]
           description: Which sentence the UI shows beside the preset and in the confirming dialog, in the reader's language.
         version:
           type: string

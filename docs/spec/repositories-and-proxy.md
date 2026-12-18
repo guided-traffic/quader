@@ -2126,7 +2126,7 @@ Priority: **MVP** · Covers: quader-only
   repositories the product declares (`wellknown.Declared`, package `internal/wellknown`), and every one of them:
   - one **preset repository** per upstream preset of every registered format (R-REPO-062): the preset's `id` is its key, the preset's
     format its format, the class `remote`, the preset's `url` and `extraHosts`, and the format settings the preset carries
-    (Q-REPO-379); today thirty-eight, forty with NuGet's two of R-NUGET-046 (not built, NV2-6): `docker-hub`, `quay`, `ghcr`, `gitlab` (OCI), `npmjs` (npm), `nuget-org`, `powershell-gallery`, `chocolatey` (NuGet), `debian`,
+    (Q-REPO-379); today forty: `docker-hub`, `quay`, `ghcr`, `gitlab` (OCI), `npmjs` (npm), `nuget-org`, `powershell-gallery`, `chocolatey` (NuGet), `debian`,
     `debian-security`, `ubuntu`, `ubuntu-security`, `ubuntu-ports` (Debian), `github` (generic), `galaxy` (Ansible Galaxy), `terraform-registry`,
     `opentofu-registry` (Terraform), `huggingface` (Hugging Face), `ollama`, `huggingface-gguf` (Ollama), `pypi` (PyPI),
     `prometheus-community` (Helm), `golang` (Go), `maven-central`, `google`, `gradle-plugins` (Maven),
@@ -3050,7 +3050,7 @@ Priority: **MVP** · Covers: RMT-004
   Where the preset is offered or its repository of the project `upstream` is switched on (the creation flow's one-click choice, the
   upstream registries' list and a registry's page), a red mark stands beside it, whose tooltip is the note and which links the terms. Anaconda's three channels carry terms
   ([formats/conda.md](formats/conda.md) Q-CONDA-13, the owner's decision of 2026-12-17), and Chocolatey's community repository
-  (the note `chocolatey`, [formats/nuget.md](formats/nuget.md) Q-NUGET-225; not built, NV2-6). Registration refuses terms without an https URL,
+  (the note `chocolatey`, [formats/nuget.md](formats/nuget.md) Q-NUGET-225). Registration refuses terms without an https URL,
   with a note the UI does not word or a version that is no date, and two presets of one host whose terms differ (`checkTerms`,
   [catalog.go](../../internal/formats/catalog/catalog.go)). Built (CONDA-8): `UpstreamPreset.Terms`; the item of the project `upstream`
   carries the terms of its address (`terms`, Q-API-597); `<quader-provider-terms>` of
@@ -3065,7 +3065,10 @@ Priority: **MVP** · Covers: RMT-004
   - The API requires it too: such a write without `termsAccepted` naming the preset's terms version answers `422`
     `upstream_terms_required`, so the rule holds for every client, not only the screen.
   - A confirmation is an audit event `repository.upstream_terms.accepted`: the actor, the repository, the preset and the terms version.
-  - **Switch all on** (R-REPO-073) leaves a repository whose preset carries terms off; it is switched on alone, with the dialog.
+  - **Switch all on** (R-REPO-073) leaves a repository whose preset carries terms off; it is switched on alone, with the dialog. The
+    screen's question names only the registries it switches on, and while only such registries are off the button is disabled with
+    "The registries that are off carry their provider's terms: switch each on in its row." (`offRows` of
+    [upstream-registries.ts](../../web/src/app/features/upstream/upstream-registries.ts)).
   - Built (CONDA-8): the rule `checkTerms` of [terms.go](../../internal/repository/terms.go) in every create and update of a repository
     (Q-REPO-651, Q-REPO-652), `termsAccepted` on the writes of R-REPO-073 and on a repository's create, replace and patch, by key in a
     batch (Q-REPO-653), `withoutTerms` of Switch all on; `TermsConfirm` of
@@ -3088,8 +3091,8 @@ Priority: **MVP** · Covers: RMT-004
 | `oci` | `gitlab` | GitLab | `https://registry.gitlab.com/` | `gitlab.com`, receives the credential (token service `https://gitlab.com/jwt/auth`) | |
 | `npm` | `npmjs` | npm public registry | `https://registry.npmjs.org/` | none | yes |
 | `nuget` | `nuget-org` | nuget.org | `https://api.nuget.org/v3/index.json` | `*.nuget.org`, no credential | yes |
-| `nuget` | `powershell-gallery` | PowerShell Gallery | `https://www.powershellgallery.com/api/v2/` | `cdn.powershellgallery.com`, no credential (every package redirects there; a v2 feed, [formats/nuget.md](formats/nuget.md) R-NUGET-046; not built, NV2-6) | |
-| `nuget` | `chocolatey` | Chocolatey community | `https://community.chocolatey.org/api/v2/` | `packages.chocolatey.org`, no credential (every package redirects there; carries Chocolatey's terms, `Terms`; [formats/nuget.md](formats/nuget.md) Q-NUGET-225; not built, NV2-6) | |
+| `nuget` | `powershell-gallery` | PowerShell Gallery | `https://www.powershellgallery.com/api/v2/` | `cdn.powershellgallery.com`, no credential (every package redirects there; a v2 feed, [formats/nuget.md](formats/nuget.md) R-NUGET-046) | |
+| `nuget` | `chocolatey` | Chocolatey community | `https://community.chocolatey.org/api/v2/` | `packages.chocolatey.org`, no credential (every package redirects there; carries Chocolatey's terms, `Terms`; [formats/nuget.md](formats/nuget.md) Q-NUGET-225) | |
 | `deb` | `debian` | Debian | `https://deb.debian.org/debian/` | none | yes |
 | `deb` | `debian-security` | Debian security updates | `https://deb.debian.org/debian-security/` | none | |
 | `deb` | `ubuntu` | Ubuntu | `https://archive.ubuntu.com/ubuntu/` | none | |
@@ -3136,8 +3139,10 @@ OpenWrt's probe answered 200 on 2026-12-17 with an index of 110,925 bytes, which
 ([formats/alpine.md](formats/alpine.md) R-APK-017).
 The Composer presets' probes answered 200 on 2026-12-18, one request each: `packages.json` of Packagist and of Drupal's registry, each
 with a `metadata-url` ([formats/composer.md](formats/composer.md) R-COMPOSER-018).
-The service documents of the PowerShell Gallery's and Chocolatey's v2 feeds answered 200 on 2026-12-18, one request each, and a
-package of each redirected to its extra host ([formats/nuget.md](formats/nuget.md) R-NUGET-045).
+The probes of the PowerShell Gallery's and Chocolatey's presets, the v2 service document at each URL, answered 200 on 2026-12-18 with 338
+and 408 bytes of `application/xml`, one request each before the presets were built, and pass NuGet's hint (`TestR_NUGET_046_ThePresets`
+holds both documents); a package of each redirected to its extra host when the presets were specified
+([formats/nuget.md](formats/nuget.md) R-NUGET-045, R-NUGET-046).
 
 By hand on 2026-11-12, through a Quader remote of each new preset created from its URL alone, on the UI development profile of a
 workstation with internet access: a pull of an image by the registry protocol (the challenge, an anonymous token, the index, a

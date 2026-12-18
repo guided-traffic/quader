@@ -87,8 +87,23 @@ export const NUGET_PRESETS: readonly UpstreamPreset[] = [
     id: 'nuget-org',
     displayName: 'nuget.org',
     url: 'https://api.nuget.org/v3/index.json',
-    extraHosts: [{ pattern: '*.nuget.org', sendCredentials: false }],
+    extraHosts: [{ pattern: '*.nuget.org', sendCredentials: false }, { pattern: '*.blob.core.windows.net', sendCredentials: false }],
     default: true,
+  },
+  {
+    id: 'powershell-gallery',
+    displayName: 'PowerShell Gallery',
+    url: 'https://www.powershellgallery.com/api/v2/',
+    extraHosts: [{ pattern: 'cdn.powershellgallery.com', sendCredentials: false }],
+    default: false,
+  },
+  {
+    id: 'chocolatey',
+    displayName: 'Chocolatey community',
+    url: 'https://community.chocolatey.org/api/v2/',
+    extraHosts: [{ pattern: 'packages.chocolatey.org', sendCredentials: false }],
+    default: false,
+    terms: { url: 'https://chocolatey.org/terms', note: 'chocolatey', version: '2026-06-03' },
   },
 ];
 export const OCI_PRESETS: readonly UpstreamPreset[] = [

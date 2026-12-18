@@ -136,6 +136,8 @@ const PROPER_NAMES: Readonly<Record<string, string>> = {
   ghcr: 'GitHub (ghcr.io)',
   gitlab: 'GitLab',
   'nuget-org': 'nuget.org',
+  'powershell-gallery': 'PowerShell Gallery',
+  chocolatey: 'Chocolatey community',
   galaxy: 'Ansible Galaxy',
   debian: 'Debian',
   ubuntu: 'Ubuntu',

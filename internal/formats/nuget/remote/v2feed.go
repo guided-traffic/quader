@@ -37,6 +37,9 @@ type V2Page struct {
 	Packages map[string]*url.URL
 	// Hashes are the SHA-512 digests the entries announce, by the version's URL form (Q-NUGET-224).
 	Hashes map[string][]byte
+	// Sizes are the package sizes the entries announce (d:PackageSize), by the version's URL form; a mirror's plan reads them
+	// (R-REPO-052).
+	Sizes map[string]int64
 	// Next is the address of the next page, nil for none.
 	Next *url.URL
 	// Entries is the number of entries the page holds, Dropped the number of them that are left out: another ID, a version that
@@ -58,7 +61,7 @@ func ReadV2Page(doc []byte, max int64, maxEntries int, lowerID string, origin *u
 		return nil, invalid("The upstream's NuGet v2 feed of " + lowerID + " cannot be read: " + shorten(err.Error()))
 	}
 	base := feedBase(feed.Base, origin)
-	p := &V2Page{Packages: map[string]*url.URL{}, Hashes: map[string][]byte{}, Entries: len(feed.Entries)}
+	p := &V2Page{Packages: map[string]*url.URL{}, Hashes: map[string][]byte{}, Sizes: map[string]int64{}, Entries: len(feed.Entries)}
 	for _, e := range feed.Entries {
 		leaf, ver, ok := v2Leaf(e, lowerID)
 		if !ok {
@@ -77,6 +80,9 @@ func ReadV2Page(doc []byte, max int64, maxEntries int, lowerID string, origin *u
 			if sum, err := base64.StdEncoding.DecodeString(strings.TrimSpace(e.Value("PackageHash"))); err == nil && len(sum) == 64 {
 				p.Hashes[ver] = sum
 			}
+		}
+		if n, err := strconv.ParseInt(strings.TrimSpace(e.Value("PackageSize")), 10, 64); err == nil && n > 0 {
+			p.Sizes[ver] = n
 		}
 		p.Leaves, p.Versions = append(p.Leaves, leaf), append(p.Versions, ver)
 	}

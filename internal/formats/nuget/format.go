@@ -19,7 +19,6 @@ package nuget
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"reflect"
 
@@ -76,20 +75,9 @@ func (f *Format) Descriptor() formats.Descriptor {
 			Classes:          []formats.Class{formats.Local, formats.Remote, formats.Virtual},
 			Layout:           Layout,
 			ProtocolBasePath: "/api/nuget/{project}/{key}/",
-			// nuget.org is the one preset of the remote class, with the host family it serves
-			// search and symbols from (R-NUGET-014, R-REPO-062). The upstream test requests the
-			// service index itself, so there is no probe path (R-REPO-024).
-			UpstreamPresets: []catalog.UpstreamPreset{
-				{
-					ID: "nuget-org", DisplayName: "nuget.org", URL: "https://api.nuget.org/v3/index.json", Default: true,
-					// nuget.org's symbol server redirects a found file to Azure's blob storage (measured on 2026-12-07), which a
-					// remote of nuget.org must be allowed to follow without its credentials (R-NUGET-022, Q-NUGET-178).
-					ExtraHosts: []catalog.PresetHost{{Pattern: "*.nuget.org"}, {Pattern: "*.blob.core.windows.net"}},
-					// nuget.org's symbol server, on a host of the family above: a remote of nuget.org answers debuggers' symbol
-					// requests from it (R-NUGET-022, Q-NUGET-178), and a remote of another upstream asks none until it is set.
-					Settings: json.RawMessage(`{"symbolServerUrl":"` + NuGetOrgSymbolServer + `"}`),
-				},
-			},
+			// nuget.org, the default, the PowerShell Gallery and Chocolatey's community repository (presets.go, R-REPO-062,
+			// R-NUGET-046). The upstream test requests the URL itself, so there is no probe path (R-REPO-024).
+			UpstreamPresets: upstreamPresets(),
 			// 300 s for the service index, version lists, registrations and vulnerability
 			// data; the not-found period stays the generic 1800 s (Q-NUGET-2).
 			DefaultMetadataTTLSeconds: &metadataTTL,

@@ -78,7 +78,7 @@ const REASONS: Readonly<Record<string, string>> = {
   probe_not_found: $localize`:@@conntest.reason.probe-not-found:The upstream has nothing at the address the test asks: check the address.`,
   probe_error: $localize`:@@upstream.test.answered-error:The upstream answered with an error.`,
   ansible_api_root_expected: $localize`:@@upstream.test.hint.ansible-api-root:The address answered, but not with the API root of a Galaxy server, which usually ends in /api/.`,
-  nuget_service_index_expected: $localize`:@@upstream.test.hint.nuget-service-index:The address answered, but not with a NuGet v3 service index, which usually ends in /v3/index.json.`,
+  nuget_service_index_expected: $localize`:@@upstream.test.hint.nuget-service-index:The address answered, but with neither a NuGet v3 service index, which usually ends in /v3/index.json, nor the root of a NuGet v2 feed, which usually ends in /api/v2/.`,
   nuget_service_index_incomplete: $localize`:@@upstream.test.hint.nuget-incomplete:The address answered with a NuGet service index that lacks a resource Quader needs; the server's note names it.`,
   npm_registry_expected: $localize`:@@upstream.test.hint.npm-registry:The address answered with a web page, not as an npm registry. The registry of npmjs.com is https://registry.npmjs.org/, not its website.`,
   oci_registry_expected: $localize`:@@upstream.test.hint.oci-registry:The address answered with a web page, not as an OCI registry. A registry's address is the host of its API, such as https://registry-1.docker.io/ for Docker Hub.`,

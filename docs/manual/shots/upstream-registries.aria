@@ -1,4 +1,4 @@
-- heading "Upstream registries 38" [level=1]
+- heading "Upstream registries 40" [level=1]
 - paragraph: The public registries this installation offers to every project. Each is off until you switch it on.
 - button "Set visibility of all"
 - button "Switch all on"
@@ -278,8 +278,8 @@
       - option "Internal" [selected]
       - option "Public"
     - text: 0 B
-- heading "NuGet 0 of 1 on" [level=2]
-- list "NuGet 0 of 1 on":
+- heading "NuGet 0 of 3 on" [level=2]
+- list "NuGet 0 of 3 on":
   - listitem:
     - link "nuget.org":
       - /url: /ui/admin/upstream/nuget-org
@@ -287,6 +287,31 @@
     - switch "Switch on nuget.org"
     - img "Internal": shield
     - combobox "Visibility of nuget.org":
+      - option "Private"
+      - option "Internal" [selected]
+      - option "Public"
+    - text: 0 B
+  - listitem:
+    - link "PowerShell Gallery":
+      - /url: /ui/admin/upstream/powershell-gallery
+    - text: upstream/powershell-gallery
+    - switch "Switch on PowerShell Gallery"
+    - img "Internal": shield
+    - combobox "Visibility of PowerShell Gallery":
+      - option "Private"
+      - option "Internal" [selected]
+      - option "Public"
+    - text: 0 B
+  - listitem:
+    - link "Chocolatey community":
+      - /url: /ui/admin/upstream/chocolatey
+    - link "Chocolatey's terms of use":
+      - /url: https://chocolatey.org/terms
+      - text: priority_high
+    - text: upstream/chocolatey
+    - switch "Switch on Chocolatey community"
+    - img "Internal": shield
+    - combobox "Visibility of Chocolatey community":
       - option "Private"
       - option "Internal" [selected]
       - option "Public"

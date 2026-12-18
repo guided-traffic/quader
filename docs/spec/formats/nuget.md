@@ -75,8 +75,8 @@ for the same packages; there is no per-repository protocol switch
 Format registration (R-REPO-003 in [repositories-and-proxy.md](../repositories-and-proxy.md)):
 name `nuget`; classes `local`, `remote`, `virtual`; protocol base path template `/api/nuget/{project}/{key}/`;
 three upstream presets ([R-REPO-062](../repositories-and-proxy.md#r-repo-062--upstream-presets-of-a-format)): nuget.org (`nuget-org`, `https://api.nuget.org/v3/index.json`, the default), with the
-extra host `{"pattern": "*.nuget.org", "sendCredentials": false}` (R-NUGET-014), and the PowerShell Gallery and Chocolatey's
-community repository of R-NUGET-046 (not built, NV2-6); default metadata
+extra hosts `*.nuget.org` and `*.blob.core.windows.net`, no credential (R-NUGET-014, R-NUGET-022), and the PowerShell Gallery and
+Chocolatey's community repository of R-NUGET-046; default metadata
 period 300 s and not-found period 1800 s (R-NUGET-015); pattern subject `name` (R-REPO-005);
 priority members (R-REPO-022), pin rules and namespace claims (R-REPO-023) supported; package
 name = package ID, lowercased as R-NUGET-003 defines `lower_id`; package-document path
@@ -3420,8 +3420,8 @@ a package, its digest) and the v3 routes over it: [discovery.go](../../../intern
 and the NuGet stub's v2 face [v2.go](../../../test/nugetstub/v2.go). Built (NV2-5): v2 through every remote,
 [handlers_v2_remote.go](../../../internal/formats/nuget/handlers_v2_remote.go), the search passed through,
 [search_v2.go](../../../internal/formats/nuget/search_v2.go) with `v2SearchRequest` of
-[remote_v2.go](../../../internal/formats/nuget/remote_v2.go), and the listing of a feed of more pages, `recordV2Listing` there.
-**Not built:** the mirror discovery (NV2-6).
+[remote_v2.go](../../../internal/formats/nuget/remote_v2.go), and the listing of a feed of more pages, `recordV2Listing` there. Built (NV2-6): the mirror discovery, `MirrorMethods` of
+[mirror.go](../../../internal/formats/nuget/mirror.go) and `v2MirrorPlan` of [mirror_plan.go](../../../internal/formats/nuget/mirror_plan.go).
 
 ```mermaid
 flowchart LR
@@ -3507,7 +3507,9 @@ flowchart LR
 
 **Mirror discovery** of a v2 upstream offers the method `names` alone
 ([Q-NUGET-227](#q-nuget-227--a-mirror-of-a-v2-upstream-discovers-by-names-only)): it has no catalog, and a listing of the PowerShell
-Gallery or Chocolatey would page through every package against their limits.
+Gallery or Chocolatey would page through every package against their limits. The plan of an ID reads the pages of its feed as the
+remote does (page n+1 only when page n names it, within Q-NUGET-237's bounds) and plans every version, the unlisted ones included,
+with the size its entry announces (`d:PackageSize`, the mirror bound of R-REPO-052); an ID without an entry is an empty plan.
 
 Acceptance criteria:
 
@@ -3542,11 +3544,18 @@ Acceptance criteria:
   remote holds (`TestR_NUGET_045_ASearchInTheOtherProtocolAnswersFromWhatTheRemoteHolds`); the count of a search answer
   (`TestR_NUGET_045_ASearchAnswerCarriesItsCount`) and the texts of a filter (`TestR_NUGET_045_TheTextsAFilterCompares`); the stub's
   capped search (`TestR_NUGET_045_TheStubsV2SearchCapsItsPages`). Built.
+- Unit (`nuget`, milliseconds, a fake upstream of a few KiB): a v2 upstream's methods are `names` alone, the feed and the listing
+  unavailable without a request (`TestR_NUGET_045_AMirrorOfAV2UpstreamDiscoversByNamesAlone`); the plan from two pages of the feed,
+  newest first with the unlisted and the pre-release versions and the announced sizes, an empty plan for an ID without an entry, a
+  next page the upstream does not have refused (`TestR_NUGET_045_TheMirrorPlanOfAV2UpstreamIsReadFromTheFeed`). Built.
 
 ### R-NUGET-046 · The PowerShell Gallery and Chocolatey's community repository as presets
 Priority: **P2** · Covers: PKG-NUGET-037, PKG-NUGET-038
 
-Status: **Not built** (NV2-6).
+Status: **Built** (NV2-6): [presets.go](../../../internal/formats/nuget/presets.go), `TermsNoteChocolatey` of
+[catalog.go](../../../internal/formats/catalog/catalog.go), the three texts of
+[upstream-words.ts](../../../web/src/app/features/repositories/upstream/upstream-words.ts). Each preset's service document answered
+200 on 2026-12-18, one request each, and passes the format's hint (`testdata/presets`).
 
 The format gains two upstream presets ([R-REPO-062](../repositories-and-proxy.md#r-repo-062--upstream-presets-of-a-format)); nuget.org
 stays the default:
@@ -3577,8 +3586,10 @@ stays the default:
 
 Acceptance criteria:
 
-- Unit (`catalog`, `nuget`): the presets register with their hosts and the terms, and `GET /api/v1/formats` serves them
-  (`TestR_NUGET_046_ThePresets`); web unit: the note, the link and the confirmation of `chocolatey` (`upstream-words.spec.ts`).
+- Unit (`nuget`, milliseconds, the two service documents of 2026-12-18, 746 bytes): the presets register with their hosts and the terms,
+  and each URL's answer passes the upstream test (`TestR_NUGET_046_ThePresets`); unit (`api/v1`, under a second): `GET /api/v1/formats`
+  serves them, the note admitted by the document (`TestR_NUGET_046_TheFormatListServesTheV2Presets`); web unit: the note, the link and
+  the confirmation of `chocolatey` in English and German (`upstream-words.spec.ts`).
 
 ### R-NUGET-047 · A virtual repository's v2 feed
 Priority: **P2** · Covers: PKG-NUGET-004
@@ -3741,7 +3752,8 @@ Acceptance criteria:
 ### R-NUGET-051 · Advisories for the packages of the PowerShell Gallery and Chocolatey
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (NV2-6).
+Status: **Built** (NV2-6): [ecosystems.go](../../../internal/formats/nuget/ecosystems.go), `vulnModeOf` of
+[vuln_documents.go](../../../internal/formats/nuget/vuln_documents.go).
 
 OSV has no ecosystem of the PowerShell Gallery or of Chocolatey (its list of ecosystems, read on 2026-12-18 [V-live]); its `NuGet`
 ecosystem names packages of nuget.org. The format adds `formats.RepositoryEcosystems`
@@ -3750,12 +3762,16 @@ ecosystem names packages of nuget.org. The format adds `formats.RepositoryEcosys
 ([Q-NUGET-230](#q-nuget-230--a-remote-of-the-powershell-gallery-or-of-chocolatey-is-matched-in-no-ecosystem)): `Ecosystems()` is
 `NuGet` alone; `RepositoryEcosystem` gives a remote whose upstream is on `www.powershellgallery.com` or `community.chocolatey.org` none
 (`format_not_scanned`) and every other NuGet repository `NuGet`, as today. A local or virtual repository holding modules or Chocolatey
-packages is matched in `NuGet` by ID (H-4201). The v3 vulnerability resource (R-NUGET-023) has no v2 counterpart, and no v2 client asks
-for one; a blocked version is refused through `<v2feed>/package/…` as through the flat container (R-NUGET-044).
+packages is matched in `NuGet` by ID (H-4201). Such a remote serves none of Quader's NuGet advisories either: `nuget.vulnerabilityInfo:
+local` is off on it, so its service index lists no `VulnerabilityInfo/6.7.0` and its registration entries carry no advisory of
+nuget.org's ID ([Q-NUGET-245](#q-nuget-245--a-remote-matched-in-no-ecosystem-serves-none-of-quaders-nuget-advisories)). The v3
+vulnerability resource (R-NUGET-023) has no v2 counterpart, and no v2 client asks for one; a blocked version is refused through
+`<v2feed>/package/…` as through the flat container (R-NUGET-044).
 
 Acceptance criteria:
 
-- Unit (`nuget`, milliseconds): the ecosystem of a remote of each preset, of nuget.org and of a local repository
+- Unit (`nuget`, milliseconds): the ecosystem of a remote of each preset, of nuget.org and of a local repository, also in the
+  catalog's entry; the service index of a remote of each preset without `VulnerabilityInfo`, nuget.org's with it
   (`TestR_NUGET_051_TheEcosystemOfARepository`).
 
 ### R-NUGET-052 · The v2 cases of the end-to-end set
@@ -7818,7 +7834,7 @@ PSReadLine 1.0.0.10, published in 2014, does not (its size matches, its hash doe
 ### Q-NUGET-225 · The Chocolatey preset carries Chocolatey's terms, the PowerShell Gallery's none
 
 Status: **Decided by the development agent** on 2026-12-18, following the owner's rule that a preset carries a provider's terms that
-restrict use through a proxy or by organisations (R-REPO-062, Q-UI-2322); it stands until the owner objects. **Not built** (NV2-6).
+restrict use through a proxy or by organisations (R-REPO-062, Q-UI-2322); it stands until the owner objects. **Built** (NV2-6).
 
 Context: Chocolatey's terms of 3 June 2026 ask organisations, from 1 January 2027, not to use the community repository directly, and
 name a repository that caches its packages with the community repository as upstream as the exception; its documentation states rate
@@ -7853,7 +7869,7 @@ page says caching the package does not make such a download more reliable [V-liv
 
 ### Q-NUGET-227 · A mirror of a v2 upstream discovers by names only
 
-Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Not built** (NV2-6).
+Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Built** (NV2-6).
 
 | Option | For | Against |
 |---|---|---|
@@ -7898,7 +7914,7 @@ module's manifest (`ItemType`, `FileList`, `CompanyName`, …), Chocolatey's com
 
 ### Q-NUGET-230 · A remote of the PowerShell Gallery or of Chocolatey is matched in no ecosystem
 
-Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Not built** (NV2-6).
+Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Built** (NV2-6).
 
 Context: OSV has no ecosystem for either [V-live]; its `NuGet` ecosystem names nuget.org's packages, a namespace of its own: a module
 `Az.Accounts` of the PowerShell Gallery is not nuget.org's `Az.Accounts`.
@@ -8085,6 +8101,24 @@ is a request the client waits for.
 
 **Choice:** (a). A page without `$top`, 100 entries (Q-NUGET-221), is whole from any upstream that answers 13 or more a page; the
 bound follows the upstream's limits, not what a client asks for. **Applied in the spec:** R-NUGET-045.
+
+### Q-NUGET-245 · A remote matched in no ecosystem serves none of Quader's NuGet advisories
+
+Status: **Decided by the development agent** on 2026-12-18 (NV2-6), following Q-NUGET-230; it stands until the owner objects. **Built:**
+`vulnModeOf` of [vuln_documents.go](../../../internal/formats/nuget/vuln_documents.go). Test: `TestR_NUGET_051_TheEcosystemOfARepository`
+(unit, milliseconds).
+
+Context: Q-NUGET-230 keeps a remote of the PowerShell Gallery or of Chocolatey out of the scanning. In mode local (R-VULN-018,
+R-NUGET-023) every NuGet repository also lists `VulnerabilityInfo/6.7.0` and writes Quader's advisories into its registration entries,
+keyed by the ID: through such a remote a v3 client would see nuget.org's advisories of `Az.Accounts` on the gallery's `Az.Accounts`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Mode local is off on a remote the format matches in no ecosystem, whatever `nuget.vulnerabilityInfo` says (chosen) | The documents say what the scanning says: nothing of nuget.org on a gallery's package | An administrator cannot turn Quader's NuGet advisories on for such a remote |
+| (b) Keep mode local | No rule | False advisories in every client that reads the remote through v3 |
+| (c) Mode upstream on such a remote | The upstream's own data where it has some | Neither gallery's v2 feed has a vulnerability resource: the same as off, with a request |
+
+**Choice:** (a). **Applied in the spec:** R-NUGET-051.
 
 ## What this does not cover
 

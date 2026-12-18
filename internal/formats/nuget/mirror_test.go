@@ -536,7 +536,8 @@ func TestR_REPO_051_NoNameThatTheScopeRefusesIsReturned(t *testing.T) {
 	}
 }
 
-// A plan lists the version list and the registration through the remote engine and stores the .nupkg of every version.
+// A plan reads the service index, the version list and the registration through the remote engine and stores the .nupkg of every
+// version.
 func TestR_REPO_051_ThePlanIsTheVersionListNewestFirstWithAPathAndAPrereleaseFlagPerVersion(t *testing.T) {
 	f := newFakeUpstream(true, true)
 	f.docs["acme.a/index.json"] = []byte(`{"versions":["1.0.0","2.0.0-beta.1","1.10.0","2.0.0","1.2.0+build5","1.0.0.0","not a version","1.9.0-rc.2","1.9.0-rc.10"]}`)
@@ -570,7 +571,7 @@ func TestR_REPO_051_ThePlanIsTheVersionListNewestFirstWithAPathAndAPrereleaseFla
 	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("items\n%v\nwant\n%v", got, want)
 	}
-	if wantDocs := []string{"acme.a/index.json|doc", "acme.a/.registration/index.json|doc", "acme.a/.registration/page/1.10.0/2.0.0-beta.1.json|doc"}; !slices.Equal(f.docReqs, wantDocs) {
+	if wantDocs := []string{".nuget/index.json|doc", "acme.a/index.json|doc", "acme.a/.registration/index.json|doc", "acme.a/.registration/page/1.10.0/2.0.0-beta.1.json|doc"}; !slices.Equal(f.docReqs, wantDocs) {
 		t.Errorf("documents %v, want %v", f.docReqs, wantDocs)
 	}
 	if len(f.gets) != 0 {
@@ -598,8 +599,8 @@ func TestR_REPO_051_APlanOfAnIDTheUpstreamDoesNotHaveIsEmptyAndNoError(t *testin
 			t.Errorf("%s: %+v, %v", name, plan, err)
 		}
 	}
-	if len(f.docReqs) != 2 {
-		t.Errorf("documents %v: the version list only", f.docReqs)
+	if len(f.docReqs) != 4 {
+		t.Errorf("documents %v: the service index and the version list only", f.docReqs)
 	}
 	// A registration that is missing leaves the plan standing on the version list.
 	f.docs["acme.nop/index.json"] = []byte(`{"versions":["1.0.0"]}`)

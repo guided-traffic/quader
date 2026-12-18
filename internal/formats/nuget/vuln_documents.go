@@ -77,9 +77,16 @@ func vulnInfoModeOf(d formats.VulnerabilityData, s settings, class formats.Class
 	return VulnInfoUpstream
 }
 
-// vulnModeOf is the mode of the repository the request acts on.
+// vulnModeOf is the mode of the repository the request acts on. Mode local is off on a remote of a gallery the format matches in no
+// ecosystem (ecosystems.go): Quader's NuGet data names nuget.org's packages, not the gallery's (R-NUGET-051).
 func vulnModeOf(rq *formats.Request) string {
-	return vulnInfoModeOf(rq.Host.Vulnerabilities(), settingsOf(rq.Repo.Config), rq.Repo.Class)
+	mode := vulnInfoModeOf(rq.Host.Vulnerabilities(), settingsOf(rq.Repo.Config), rq.Repo.Class)
+	if mode == VulnInfoLocal && rq.Repo.Class == formats.Remote {
+		if s, ok := rq.Repo.Remote(); ok && galleryUpstream(s.URL) {
+			return VulnInfoOff
+		}
+	}
+	return mode
 }
 
 // vulnListing says whether the service index of the repository lists VulnerabilityInfo, and returns the input of the index's

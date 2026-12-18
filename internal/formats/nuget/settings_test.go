@@ -94,13 +94,14 @@ func TestR_NUGET_001_TheDescriptorCarriesTheCatalogFacts(t *testing.T) {
 	if !slices.Contains(d.Classes, formats.Local) || !slices.Contains(d.Classes, formats.Remote) || !slices.Contains(d.Classes, formats.Virtual) {
 		t.Errorf("classes = %v, want local, remote and virtual (Q-NUGET-28, Q-NUGET-56)", d.Classes)
 	}
-	want := []catalog.UpstreamPreset{{
+	// The default preset; the two v2 feeds beside it are R-NUGET-046's (presets_test.go).
+	want := catalog.UpstreamPreset{
 		ID: "nuget-org", DisplayName: "nuget.org", URL: "https://api.nuget.org/v3/index.json", Default: true,
 		ExtraHosts: []catalog.PresetHost{{Pattern: "*.nuget.org"}, {Pattern: "*.blob.core.windows.net"}},
 		// R-NUGET-022, Q-NUGET-178: a remote of nuget.org asks its symbol server.
 		Settings: json.RawMessage(`{"symbolServerUrl":"https://symbols.nuget.org/download/symbols"}`),
-	}}
-	if !reflect.DeepEqual(d.UpstreamPresets, want) || d.ProbePath != "" {
+	}
+	if len(d.UpstreamPresets) == 0 || !reflect.DeepEqual(d.UpstreamPresets[0], want) || d.ProbePath != "" {
 		t.Errorf("R-REPO-062 presets = %+v probe %q", d.UpstreamPresets, d.ProbePath)
 	}
 	if d.DefaultMetadataTTLSeconds == nil || *d.DefaultMetadataTTLSeconds != 300 || d.DefaultNotFoundTTLSeconds == nil || *d.DefaultNotFoundTTLSeconds != 1800 {

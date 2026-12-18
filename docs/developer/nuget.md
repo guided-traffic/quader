@@ -628,11 +628,14 @@ A resource of the v3 layout without a v2 counterpart (the registration documents
 NotFound from `UpstreamRequest` under the remote's own variant. A virtual repository asks a v2 member's version list and registration
 under its variants `flat` and `registration`, which `v2MergedPage` maps to the first page of the ID's feed in `UpstreamRequest` and
 `PrepareFill`; the merge reads the later pages through the member (`remoteV2MemberEntries`). The rest of the code that reads those
-stored documents (the mirror's plan, `DescribeCached`, the catalogue, `view_refresh`) sees a v2 remote as holding none. A feed of more
-pages names every version of the ID only when it is read whole: `recordV2Listing` records it then (`Store.RecordUpstreamVersions`,
-R-REPO-079), once per content of its pages and replica (a rendition marker). The stub's v2 face is [v2.go](../../test/nugetstub/v2.go):
-the corpus as Chocolatey writes it, 40 entries a page with skiptokens, the package's 302 to the second host, `BadDigest`, and a
-`Search()` capped at 40 entries a page.
+stored documents (`DescribeCached`, the catalogue, `view_refresh`) sees a v2 remote as holding none. The mirror reads the feed instead:
+`MirrorMethods` offers `names` alone and `v2MirrorPlan` plans from the pages through `Upstream.Document` (Q-NUGET-227). A remote of
+`www.powershellgallery.com` or `community.chocolatey.org` is in no OSV ecosystem (`RepositoryEcosystem` of
+[ecosystems.go](../../internal/formats/nuget/ecosystems.go)) and has mode local of `vulnerabilityInfo` off (`vulnModeOf`, R-NUGET-051).
+A feed of more pages names every version of the ID only when it is read whole: `recordV2Listing` records it then
+(`Store.RecordUpstreamVersions`, R-REPO-079), once per content of its pages and replica (a rendition marker). The stub's v2 face is
+[v2.go](../../test/nugetstub/v2.go): the corpus as Chocolatey writes it, 40 entries a page with skiptokens, the package's 302 to the
+second host, `BadDigest`, and a `Search()` capped at 40 entries a page.
 
 **Search.** `handleSearch` sends a remote repository to `runRemoteSearch`. A query goes to the upstream unless `forwardSearch` is off, the request is the cache view or comes through an endpoint
 that fills no caches, or a name of the query is protected (`withheldNames` hands each term, each phrase word and each run of ID characters to `Resolver.KeepsAway`; Q-NUGET-80). The format

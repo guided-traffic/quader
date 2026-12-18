@@ -6832,6 +6832,15 @@ export const screens: readonly Screen[] = [
     de: true,
     expected: [{ match: /^PUT \/api\/v1\/upstream-repositories\/anaconda-main\/state answered 422$/, why: 'the switch the server refuses until the terms are confirmed' }],
   },
+  // Chocolatey's community repository (formats/nuget.md R-NUGET-046): its note is two sentences, the tooltip's and the dialog's longest.
+  {
+    id: 'admin-upstream-registry-terms-chocolatey',
+    path: '/ui/admin/upstream/chocolatey',
+    kinds: ['admin'],
+    walk: registryTermsWalk,
+    de: true,
+    expected: [{ match: /^PUT \/api\/v1\/upstream-repositories\/chocolatey\/state answered 422$/, why: 'the switch the server refuses until the terms are confirmed' }],
+  },
   // One registry's switch saving (R-UI-217): its spinner in the word's box, nothing in the row or the column moved; in German too.
   { id: 'admin-upstream-busy', path: '/ui/admin/upstream', kinds: ['admin'], walk: upstreamSwitchBusy, only: narrowAndWide, de: true },
   // The size of the cache in Details beside Virtual, on and off (R-UI-188), in German too.

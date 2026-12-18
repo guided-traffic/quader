@@ -14,7 +14,7 @@ in it, and it has no members, policies or service accounts.
 | Format | Registries, each `upstream/<key>` |
 |---|---|
 | npm | `npmjs` |
-| NuGet | `nuget-org` |
+| NuGet | `nuget-org`, `powershell-gallery`, `chocolatey` |
 | OCI | `docker-hub`, `quay`, `ghcr` (ghcr.io), `gitlab` |
 | Alpine | `alpine`, `openwrt` |
 | Debian | `debian`, `debian-security`, `ubuntu`, `ubuntu-security`, `ubuntu-ports`, each with its archive keys |
@@ -52,7 +52,7 @@ Every registry starts **switched off** and **Internal**: nothing reaches a publi
   packages; **Switch on** confirms, and the audit log records each name.
 - **Switch all on** switches on every registry that is off, each at **Internal**, a Private one too; it never makes one public. It asks
   the same way, once for all of them.
-- `anaconda-*` registries carry Anaconda's terms, a red **!** that shows them on hover; confirmed when switched on, skipped by
+- `anaconda-*` and `chocolatey` carry provider terms, a red **!** shows them on hover; confirmed when switched on, skipped by
   **Switch all on**.
 - A switched-off registry answers `404 repository_disabled`.
 
@@ -89,7 +89,7 @@ level asks for a recent sign-in. Where the installation restricts **Internal**, 
   ([stages](remote-repositories.md#test-connection)).
 - An account goes only to the hosts it was entered for. Saving an address on other hosts asks you to enter the account again or remove
   it; a release that moves the registry removes it, and the row says so.
-- The page also names the virtual repositories listing it.
+- The page names the virtual repositories listing it.
 
 The registry's settings page keeps only **Offline** and the administrator's notes editable; the rest reads "Managed in Admin area ›
 Upstream registries." Download limits apply as to every repository ([Download limits](download-limits.md)).

@@ -390,7 +390,7 @@
     <unit id="wellknown.heading">
       <notes>
         <note category="location">src/app/app.routes.ts:156</note>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:403</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:407</note>
         <note category="location">src/app/features/upstream/upstream.routes.ts:7</note>
       </notes>
       <segment>
@@ -3394,7 +3394,7 @@
     </unit>
     <unit id="wellknown.repository.debian-security">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:175</note>
+        <note category="location">src/app/core/upstream-project.ts:177</note>
       </notes>
       <segment>
         <source>Debian security updates</source>
@@ -3402,7 +3402,7 @@
     </unit>
     <unit id="wellknown.repository.ubuntu-security">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:177</note>
+        <note category="location">src/app/core/upstream-project.ts:179</note>
       </notes>
       <segment>
         <source>Ubuntu security updates</source>
@@ -3410,7 +3410,7 @@
     </unit>
     <unit id="wellknown.repository.ubuntu-ports">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:179</note>
+        <note category="location">src/app/core/upstream-project.ts:181</note>
       </notes>
       <segment>
         <source>Ubuntu ports</source>
@@ -3418,7 +3418,7 @@
     </unit>
     <unit id="wellknown.repository.github">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:181</note>
+        <note category="location">src/app/core/upstream-project.ts:183</note>
       </notes>
       <segment>
         <source>GitHub releases</source>
@@ -3426,7 +3426,7 @@
     </unit>
     <unit id="wellknown.repository.npmjs">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:183</note>
+        <note category="location">src/app/core/upstream-project.ts:185</note>
       </notes>
       <segment>
         <source>npm public registry</source>
@@ -3434,7 +3434,7 @@
     </unit>
     <unit id="wellknown.repository.golang">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:185</note>
+        <note category="location">src/app/core/upstream-project.ts:187</note>
       </notes>
       <segment>
         <source>Go module mirror</source>
@@ -3442,7 +3442,7 @@
     </unit>
     <unit id="wellknown.repository.scanner-trivy">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:187</note>
+        <note category="location">src/app/core/upstream-project.ts:189</note>
       </notes>
       <segment>
         <source>Image scanning database (Trivy)</source>
@@ -3450,7 +3450,7 @@
     </unit>
     <unit id="wellknown.repository.scanner-grype">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:189</note>
+        <note category="location">src/app/core/upstream-project.ts:191</note>
       </notes>
       <segment>
         <source>Image scanning database (Grype)</source>
@@ -3458,7 +3458,7 @@
     </unit>
     <unit id="wellknown.repository.clamav">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:191</note>
+        <note category="location">src/app/core/upstream-project.ts:193</note>
       </notes>
       <segment>
         <source>ClamAV definitions</source>
@@ -33794,8 +33794,8 @@
         <note category="location">src/app/features/projects/projects-home.ts:252</note>
         <note category="location">src/app/features/repositories/repository-class.ts:28</note>
         <note category="location">src/app/features/search/search-results.ts:529</note>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:478</note>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:504</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:487</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:513</note>
       </notes>
       <segment>
         <source>Visibility</source>
@@ -45514,7 +45514,7 @@
     <unit id="repo.system.heading">
       <notes>
         <note category="location">src/app/features/repositories/repository-list.ts:366</note>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:409</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:413</note>
       </notes>
       <segment>
         <source>System repositories</source>
@@ -53175,23 +53175,39 @@
     </unit>
     <unit id="upstream.provider-terms.anaconda">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:106</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:107</note>
       </notes>
       <segment>
         <source>Anaconda&apos;s terms of service require a paid plan for an organization of more than 200 employees and forbid a mirror or a proxy of this channel without Anaconda&apos;s authorization.</source>
       </segment>
     </unit>
+    <unit id="upstream.provider-terms.chocolatey">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:109</note>
+      </notes>
+      <segment>
+        <source>From 1 January 2027, Chocolatey&apos;s terms of use let an organization use the community repository only through a repository that caches its packages, as this one does. Its rate limits count against this installation&apos;s outgoing address.</source>
+      </segment>
+    </unit>
     <unit id="upstream.provider-terms.anaconda.link">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:116</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:119</note>
       </notes>
       <segment>
         <source>Anaconda&apos;s terms of service</source>
       </segment>
     </unit>
+    <unit id="upstream.provider-terms.chocolatey.link">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:121</note>
+      </notes>
+      <segment>
+        <source>Chocolatey&apos;s terms of use</source>
+      </segment>
+    </unit>
     <unit id="upstream.provider-terms.link">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:118</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:123</note>
       </notes>
       <segment>
         <source>The provider&apos;s terms</source>
@@ -53199,15 +53215,23 @@
     </unit>
     <unit id="upstream.provider-terms.anaconda.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:126</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:131</note>
       </notes>
       <segment>
         <source>We hold Anaconda&apos;s authorization to mirror this channel through a proxy</source>
       </segment>
     </unit>
+    <unit id="upstream.provider-terms.chocolatey.confirm">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:133</note>
+      </notes>
+      <segment>
+        <source>Our machines use the community repository only through this repository</source>
+      </segment>
+    </unit>
     <unit id="upstream.provider-terms.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:128</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:135</note>
       </notes>
       <segment>
         <source>We meet the provider&apos;s terms</source>
@@ -53215,7 +53239,7 @@
     </unit>
     <unit id="upstream.terms.terraform-registry">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:140</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:147</note>
       </notes>
       <segment>
         <source>The Terraform Registry&apos;s terms allow its use with Terraform only and forbid storing a significant portion of its content: the repository keeps only the versions its users install.</source>
@@ -53223,7 +53247,7 @@
     </unit>
     <unit id="upstream.hint.docker-hub">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:157</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:164</note>
       </notes>
       <segment>
         <source>Search for an image name, for example nginx; official images are under library/&lt;name&gt;.</source>
@@ -53231,7 +53255,7 @@
     </unit>
     <unit id="upstream.hint.docker-hub-unavailable">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:159</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:166</note>
       </notes>
       <segment>
         <source>Docker Hub&apos;s search is not available at the moment; enter an image&apos;s full name, for example library/nginx, or open a namespace.</source>
@@ -53239,7 +53263,7 @@
     </unit>
     <unit id="upstream.hint.quay">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:161</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:168</note>
       </notes>
       <segment>
         <source>Search for an image name or a word of the description, for example prometheus.</source>
@@ -53247,7 +53271,7 @@
     </unit>
     <unit id="upstream.hint.ghcr">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:163</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:170</note>
       </notes>
       <segment>
         <source>ghcr.io offers no search; enter an image&apos;s full name, for example stefanprodan/podinfo.</source>
@@ -53255,7 +53279,7 @@
     </unit>
     <unit id="upstream.hint.gitlab">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:165</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:172</note>
       </notes>
       <segment>
         <source>GitLab&apos;s registry offers no search; open a project to see its images, or enter an image&apos;s full name.</source>
@@ -53263,7 +53287,7 @@
     </unit>
     <unit id="upstream.hint.oci-registry">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:167</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:174</note>
       </notes>
       <segment>
         <source>This registry offers no search; enter an image&apos;s full name.</source>
@@ -53271,7 +53295,7 @@
     </unit>
     <unit id="upstream.hint.npm-registry">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:169</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:176</note>
       </notes>
       <segment>
         <source>Search for a package name, a keyword or a maintainer, for example express; a search takes 2 to 64 characters.</source>
@@ -53279,7 +53303,7 @@
     </unit>
     <unit id="upstream.hint.npm-no-search">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:171</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:178</note>
       </notes>
       <segment>
         <source>This registry offers no search; enter a package&apos;s exact name, for example express.</source>
@@ -53287,7 +53311,7 @@
     </unit>
     <unit id="upstream.hint.nuget-search">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:173</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:180</note>
       </notes>
       <segment>
         <source>Search for a package ID or a word of the description, for example Serilog; id:, owner: and tags: narrow the search.</source>
@@ -53295,7 +53319,7 @@
     </unit>
     <unit id="upstream.hint.nuget-no-search">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:175</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:182</note>
       </notes>
       <segment>
         <source>This NuGet upstream offers no search; enter a package&apos;s exact ID, for example Serilog.</source>
@@ -53303,7 +53327,7 @@
     </unit>
     <unit id="upstream.hint.galaxy">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:177</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:184</note>
       </notes>
       <segment>
         <source>Search for a namespace, a collection name, a tag or a word of the description, for example docker.</source>
@@ -53311,7 +53335,7 @@
     </unit>
     <unit id="upstream.hint.galaxy-no-search">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:179</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:186</note>
       </notes>
       <segment>
         <source>This Galaxy offers no search; open a namespace or enter a collection&apos;s exact name, for example community.general.</source>
@@ -53319,7 +53343,7 @@
     </unit>
     <unit id="upstream.hint.apt-index">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:181</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:188</note>
       </notes>
       <segment>
         <source>Search for words of a package&apos;s name or description, for example nginx; Quader searches only the suites whose index it has read.</source>
@@ -53327,7 +53351,7 @@
     </unit>
     <unit id="upstream.hint.helm-index">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:183</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:190</note>
       </notes>
       <segment>
         <source>Search for words of a chart&apos;s name, description or keywords, for example prometheus; Quader searches the index it has read.</source>
@@ -53335,7 +53359,7 @@
     </unit>
     <unit id="upstream.hint.apk-index">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:185</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:192</note>
       </notes>
       <segment>
         <source>Search for words of a package&apos;s name, for example nginx; Quader searches the indexes it has read and those of the directories set to mirror.</source>
@@ -53343,7 +53367,7 @@
     </unit>
     <unit id="upstream.hint.cargo-search">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:187</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:194</note>
       </notes>
       <segment>
         <source>Search for a crate&apos;s name or a word of its description, for example serde.</source>
@@ -53351,7 +53375,7 @@
     </unit>
     <unit id="upstream.hint.hugging-face">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:189</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:196</note>
       </notes>
       <segment>
         <source>Search for a word of a model&apos;s ID, its organization or its name, for example Qwen2.5; open a model by its full ID, for example Qwen/Qwen2.5-0.5B-Instruct.</source>
@@ -53359,7 +53383,7 @@
     </unit>
     <unit id="upstream.hint.conda-index">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:191</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:198</note>
       </notes>
       <segment>
         <source>Search for a word of a package&apos;s name, for example numpy; Quader searches the indexes it has read.</source>
@@ -53367,7 +53391,7 @@
     </unit>
     <unit id="upstream.hint.rpm-index">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:193</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:200</note>
       </notes>
       <segment>
         <source>Search for a word of a package&apos;s name, for example httpd; Quader searches the folders whose index it has read.</source>
@@ -53375,7 +53399,7 @@
     </unit>
     <unit id="upstream.hint.no-search">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:195</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:202</note>
       </notes>
       <segment>
         <source>This upstream offers no search; enter a package&apos;s exact name.</source>
@@ -53383,7 +53407,7 @@
     </unit>
     <unit id="upstream.level.scope">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:206</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:213</note>
       </notes>
       <segment>
         <source>Scope</source>
@@ -53391,7 +53415,7 @@
     </unit>
     <unit id="upstream.level.namespace">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:208</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:215</note>
       </notes>
       <segment>
         <source>Namespace</source>
@@ -53399,7 +53423,7 @@
     </unit>
     <unit id="upstream.level.project">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:210</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:217</note>
       </notes>
       <segment>
         <source>Project</source>
@@ -53407,7 +53431,7 @@
     </unit>
     <unit id="upstream.level.suite">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:212</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:219</note>
       </notes>
       <segment>
         <source>Suite</source>
@@ -53415,7 +53439,7 @@
     </unit>
     <unit id="upstream.level.component">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:214</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:221</note>
       </notes>
       <segment>
         <source>Component</source>
@@ -53423,7 +53447,7 @@
     </unit>
     <unit id="upstream.level.architecture">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:216</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:223</note>
       </notes>
       <segment>
         <source>Architecture</source>
@@ -53431,7 +53455,7 @@
     </unit>
     <unit id="upstream.unknown.scope">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:229</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:236</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="upstream" disp="upstream"/> has no scope “<ph id="1" equiv="name" disp="name"/>”.</source>
@@ -53439,7 +53463,7 @@
     </unit>
     <unit id="upstream.unknown.namespace">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:231</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:238</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="upstream" disp="upstream"/> has no namespace “<ph id="1" equiv="name" disp="name"/>”.</source>
@@ -53447,7 +53471,7 @@
     </unit>
     <unit id="upstream.unknown.project">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:233</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:240</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="upstream" disp="upstream"/> has no public project “<ph id="1" equiv="name" disp="name"/>”.</source>
@@ -53455,7 +53479,7 @@
     </unit>
     <unit id="upstream.unknown.suite">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:235</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:242</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="upstream" disp="upstream"/> has no suite “<ph id="1" equiv="name" disp="name"/>”.</source>
@@ -53463,7 +53487,7 @@
     </unit>
     <unit id="upstream.unknown.component">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:237</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:244</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="upstream" disp="upstream"/> has no component “<ph id="1" equiv="name" disp="name"/>” in this suite.</source>
@@ -53471,7 +53495,7 @@
     </unit>
     <unit id="upstream.unknown.architecture">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:239</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:246</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="upstream" disp="upstream"/> has no architecture “<ph id="1" equiv="name" disp="name"/>” in this suite.</source>
@@ -53479,7 +53503,7 @@
     </unit>
     <unit id="upstream.unknown.level">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:241</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:248</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="upstream" disp="upstream"/> has no level “<ph id="1" equiv="name" disp="name"/>”.</source>
@@ -53487,7 +53511,7 @@
     </unit>
     <unit id="upstream.rule.char">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:250</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:257</note>
       </notes>
       <segment>
         <source>“<ph id="0" equiv="char" disp="char"/>”</source>
@@ -53495,7 +53519,7 @@
     </unit>
     <unit id="upstream.rule.lowercase-digits">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:254</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:261</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="upstream" disp="upstream"/> allows only lowercase letters and digits in this name, no <ph id="1" equiv="chars" disp="chars"/>.</source>
@@ -53503,7 +53527,7 @@
     </unit>
     <unit id="upstream.rule.lowercase-digits-only">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:255</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:262</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="upstream" disp="upstream"/> allows only lowercase letters and digits in this name.</source>
@@ -53511,7 +53535,7 @@
     </unit>
     <unit id="upstream.rule.lowercase-digits-underscore">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:258</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:265</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="upstream" disp="upstream"/> allows only lowercase letters, digits and underscores in this name, no <ph id="1" equiv="chars" disp="chars"/>.</source>
@@ -53519,7 +53543,7 @@
     </unit>
     <unit id="upstream.rule.lowercase-digits-underscore-only">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:259</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:266</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="upstream" disp="upstream"/> allows only lowercase letters, digits and underscores in this name.</source>
@@ -53527,7 +53551,7 @@
     </unit>
     <unit id="upstream.unknown.suggestion">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:267</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:274</note>
       </notes>
       <segment>
         <source>Did you mean “<ph id="0" equiv="name" disp="name"/>”?</source>
@@ -53535,7 +53559,7 @@
     </unit>
     <unit id="upstream.flag.deprecated">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:274</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:281</note>
       </notes>
       <segment>
         <source>Deprecated</source>
@@ -53543,7 +53567,7 @@
     </unit>
     <unit id="upstream.flag.yanked">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:276</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:283</note>
       </notes>
       <segment>
         <source>Yanked</source>
@@ -53551,7 +53575,7 @@
     </unit>
     <unit id="upstream.flag.unlisted">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:278</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:285</note>
       </notes>
       <segment>
         <source>Unlisted</source>
@@ -53559,7 +53583,7 @@
     </unit>
     <unit id="upstream.flag.prerelease">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:280</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:287</note>
       </notes>
       <segment>
         <source>Pre-release</source>
@@ -53567,7 +53591,7 @@
     </unit>
     <unit id="upstream.flag.official">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:282</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:289</note>
       </notes>
       <segment>
         <source>Official</source>
@@ -53575,7 +53599,7 @@
     </unit>
     <unit id="upstream.flag.verified">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:284</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:291</note>
       </notes>
       <segment>
         <source>Verified publisher</source>
@@ -53583,7 +53607,7 @@
     </unit>
     <unit id="upstream.flag.vulnerable">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:286</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:293</note>
       </notes>
       <segment>
         <source>Vulnerable</source>
@@ -53591,7 +53615,7 @@
     </unit>
     <unit id="upstream.flag.insecure">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:288</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:295</note>
       </notes>
       <segment>
         <source>Insecure</source>
@@ -53599,7 +53623,7 @@
     </unit>
     <unit id="upstream.flag.unsigned-index">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:290</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:297</note>
       </notes>
       <segment>
         <source>Unsigned index</source>
@@ -53607,7 +53631,7 @@
     </unit>
     <unit id="upstream.verdict.none-known">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:303</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:310</note>
       </notes>
       <segment>
         <source>No known vulnerability</source>
@@ -53615,7 +53639,7 @@
     </unit>
     <unit id="upstream.verdict.malicious">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:307</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:314</note>
       </notes>
       <segment>
         <source>Known as malicious</source>
@@ -53623,7 +53647,7 @@
     </unit>
     <unit id="upstream.verdict.triage">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:309</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:316</note>
       </notes>
       <segment>
         <source>Blocked in triage</source>
@@ -53631,7 +53655,7 @@
     </unit>
     <unit id="upstream.verdict.missing-data">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:311</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:318</note>
       </notes>
       <segment>
         <source>Vulnerability data incomplete</source>
@@ -53639,7 +53663,7 @@
     </unit>
     <unit id="upstream.verdict.blocked">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:313</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:320</note>
       </notes>
       <segment>
         <source>Blocked: vulnerability</source>
@@ -53647,7 +53671,7 @@
     </unit>
     <unit id="upstream.verdict.not-covered.oci">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:334</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:341</note>
       </notes>
       <segment>
         <source>An image is analysed for vulnerabilities once its platforms are stored.</source>
@@ -53655,7 +53679,7 @@
     </unit>
     <unit id="upstream.verdict.not-covered">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:352</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:359</note>
       </notes>
       <segment>
         <source>This repository&apos;s versions are not analysed for vulnerabilities.</source>
@@ -53663,7 +53687,7 @@
     </unit>
     <unit id="upstream.token.huggingface">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:417</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:424</note>
       </notes>
       <segment>
         <source>Hub access token (optional)</source>
@@ -53671,7 +53695,7 @@
     </unit>
     <unit id="upstream.token.huggingface.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:418</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:425</note>
       </notes>
       <segment>
         <source>For private and gated models. Everyone who may read this repository reads what this Hugging Face account may: a gated model the account was granted, a private model it can see.</source>
@@ -53679,7 +53703,7 @@
     </unit>
     <unit id="upstream.state.offline-until">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:437</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:444</note>
       </notes>
       <segment>
         <source>The upstream is assumed offline until <ph id="0" equiv="time" disp="clockAfter(wait)"/>; Quader retries then.</source>
@@ -53687,7 +53711,7 @@
     </unit>
     <unit id="upstream.state.offline-retry">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:438</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:445</note>
       </notes>
       <segment>
         <source>The upstream is busy with a client&apos;s fetch or assumed offline; try again in a moment.</source>
@@ -53695,7 +53719,7 @@
     </unit>
     <unit id="upstream.state.offline-mode">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:440</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:447</note>
       </notes>
       <segment>
         <source>This repository is in offline mode: it asks its upstream nothing.</source>
@@ -53703,7 +53727,7 @@
     </unit>
     <unit id="upstream.state.budget-wait">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:443</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:450</note>
       </notes>
       <segment>
         <source>The upstream catalogue&apos;s budget is used up; try again in <ph id="0" equiv="seconds" disp="wait"/> s.</source>
@@ -53711,7 +53735,7 @@
     </unit>
     <unit id="upstream.state.budget">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:444</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:451</note>
       </notes>
       <segment>
         <source>The upstream catalogue&apos;s budget is used up; try again in a minute.</source>
@@ -53719,7 +53743,7 @@
     </unit>
     <unit id="upstream.state.too-large-package">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:447</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:454</note>
       </notes>
       <segment>
         <source>This package&apos;s document is larger than the catalogue reads; Quader does not read it for browsing.</source>
@@ -53727,7 +53751,7 @@
     </unit>
     <unit id="upstream.state.too-large">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:448</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:455</note>
       </notes>
       <segment>
         <source>The upstream&apos;s answer is larger than the catalogue reads; Quader does not read it for browsing.</source>
@@ -53735,7 +53759,7 @@
     </unit>
     <unit id="upstream.state.not-offered">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:450</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:457</note>
       </notes>
       <segment>
         <source>The upstream of this repository does not answer this.</source>
@@ -71792,7 +71816,7 @@
     <unit id="wellknown.col.registry">
       <notes>
         <note category="location">src/app/features/upstream/registry-presets.ts:213</note>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:475</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:484</note>
       </notes>
       <segment>
         <source>Registry</source>
@@ -71801,8 +71825,8 @@
     <unit id="projects.col.actions">
       <notes>
         <note category="location">src/app/features/upstream/registry-presets.ts:215</note>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:493</note>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:505</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:502</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:514</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -72061,15 +72085,23 @@
     </unit>
     <unit id="wellknown.all-on.none">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:108,111</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:108,109</note>
       </notes>
       <segment>
         <source>Every registry is on.</source>
       </segment>
     </unit>
+    <unit id="wellknown.all-on.only-terms">
+      <notes>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:111,115</note>
+      </notes>
+      <segment>
+        <source> The registries that are off carry their provider&apos;s terms: switch each on in its row. </source>
+      </segment>
+    </unit>
     <unit id="registries.loading">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:127,128</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:131,132</note>
       </notes>
       <segment>
         <source>Loading the registries.</source>
@@ -72077,8 +72109,8 @@
     </unit>
     <unit id="wellknown.details">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:227,228</note>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:382,383</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:231,232</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:386,387</note>
       </notes>
       <segment>
         <source>Details</source>
@@ -72086,7 +72118,7 @@
     </unit>
     <unit id="wellknown.system.hint">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:337,338</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:341,342</note>
       </notes>
       <segment>
         <source>Repositories Quader reads for its own work, which decides their state.</source>
@@ -72094,7 +72126,7 @@
     </unit>
     <unit id="wellknown.clients.clamav">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:371,373</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:375,377</note>
       </notes>
       <segment>
         <source>Serves the definitions to your ClamAV installations.</source>
@@ -72102,7 +72134,7 @@
     </unit>
     <unit id="wellknown.clients.none">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:373,375</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:377,379</note>
       </notes>
       <segment>
         <source>Not offered: Quader alone reads it.</source>
@@ -72110,7 +72142,7 @@
     </unit>
     <unit id="wellknown.description">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:404</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:408</note>
       </notes>
       <segment>
         <source>The public registries this installation offers to every project. Each is off until you switch it on.</source>
@@ -72118,7 +72150,7 @@
     </unit>
     <unit id="wellknown.search">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:405</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:409</note>
       </notes>
       <segment>
         <source>Filter registries</source>
@@ -72126,7 +72158,7 @@
     </unit>
     <unit id="wellknown.empty">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:406</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:410</note>
       </notes>
       <segment>
         <source>Quader offers no registry yet.</source>
@@ -72134,7 +72166,7 @@
     </unit>
     <unit id="wellknown.empty-filtered">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:407</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:411</note>
       </notes>
       <segment>
         <source>No registry matches.</source>
@@ -72142,7 +72174,7 @@
     </unit>
     <unit id="wellknown.col.on">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:477</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:486</note>
       </notes>
       <segment>
         <source>On</source>
@@ -72150,7 +72182,7 @@
     </unit>
     <unit id="wellknown.col.status">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:479</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:488</note>
       </notes>
       <segment>
         <source>Status</source>
@@ -72158,7 +72190,7 @@
     </unit>
     <unit id="wellknown.col.virtual">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:483</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:492</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:518,519</note>
       </notes>
       <segment>
@@ -72167,7 +72199,7 @@
     </unit>
     <unit id="wellknown.help.listed">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:485</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:494</note>
       </notes>
       <segment>
         <source>The number of virtual repositories, in every project, that list the registry as a member.</source>
@@ -72175,7 +72207,7 @@
     </unit>
     <unit id="wellknown.col.size">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:489</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:498</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:522,523</note>
       </notes>
       <segment>
@@ -72184,7 +72216,7 @@
     </unit>
     <unit id="wellknown.help.size">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:491</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:500</note>
       </notes>
       <segment>
         <source>The gross size of what the registry&apos;s cache holds: every file in full, also where the store keeps one copy for several.</source>
@@ -72192,7 +72224,7 @@
     </unit>
     <unit id="wellknown.col.repository">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:496</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:505</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -72200,7 +72232,7 @@
     </unit>
     <unit id="wellknown.col.use">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:497</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:506</note>
       </notes>
       <segment>
         <source>Use</source>
@@ -72208,7 +72240,7 @@
     </unit>
     <unit id="wellknown.col.clients">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:500</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:509</note>
       </notes>
       <segment>
         <source>Clients</source>
@@ -72216,7 +72248,7 @@
     </unit>
     <unit id="wellknown.help.clients">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:502</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:511</note>
       </notes>
       <segment>
         <source>Whether the repository answers clients.</source>
@@ -72224,7 +72256,7 @@
     </unit>
     <unit id="wellknown.level.label">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:577</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:586</note>
       </notes>
       <segment>
         <source>Visibility of <ph id="0" equiv="name" disp="r.displayName"/></source>
@@ -84018,7 +84050,7 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:81</note>
       </notes>
       <segment>
-        <source>The address answered, but not with a NuGet v3 service index, which usually ends in /v3/index.json.</source>
+        <source>The address answered, but with neither a NuGet v3 service index, which usually ends in /v3/index.json, nor the root of a NuGet v2 feed, which usually ends in /api/v2/.</source>
       </segment>
     </unit>
     <unit id="upstream.test.hint.nuget-incomplete">

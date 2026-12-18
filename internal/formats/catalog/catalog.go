@@ -313,8 +313,13 @@ type PresetTerms struct {
 // than 200 employees, and Anaconda's authorization for a mirror or a proxy.
 const TermsNoteAnaconda = "anaconda"
 
+// TermsNoteChocolatey is the note of Chocolatey's terms of use (formats/nuget.md Q-NUGET-225): from 1 January 2027 an organisation uses
+// the community repository only through a repository that caches its packages, and its rate limits count against the installation's
+// outgoing address.
+const TermsNoteChocolatey = "chocolatey"
+
 // termsNotes are the kinds of note a preset's terms may name; each is worded by the UI (R-REPO-062).
-var termsNotes = []string{TermsNoteAnaconda}
+var termsNotes = []string{TermsNoteAnaconda, TermsNoteChocolatey}
 
 // ProbePathFor is the resource the upstream test of a remote with the normalized URL asks (R-REPO-024): the probe path of the preset
 // whose URL it is, where that preset names one, else the format's.

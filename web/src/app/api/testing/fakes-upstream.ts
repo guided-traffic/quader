@@ -97,6 +97,8 @@ export function presetRepository(format: string, p: UpstreamPreset, over: Partia
     storedFiles: 0,
     storedBytes: 0,
     configVersion: 1,
+    // The item carries the terms of its address, as the server's does (Q-API-597).
+    ...(p.terms ? { terms: p.terms } : {}),
     ...over,
   };
 }

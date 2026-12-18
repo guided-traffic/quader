@@ -21,7 +21,7 @@ import (
 // idempotent and the engine may repeat it after a drain or a crash.
 //
 // Files: mirror.go (the methods, the exact IDs, the helpers), mirror_feed.go (the catalog), mirror_listing.go (the search),
-// mirror_plan.go (the plan of an ID).
+// mirror_plan.go (the plan of an ID, from a v3 upstream's version list or a v2 upstream's feed).
 
 var _ discover.Lister = remoteAdapter{}
 
@@ -45,11 +45,15 @@ const (
 func (remoteAdapter) MirrorHosts(*url.URL) []string { return nil }
 
 // MirrorMethods reports what the upstream's service index offers: feed with Catalog/3.0.0, listing with a search
-// resource, names always (R-REPO-051, Q-NUGET-95).
+// resource, names always (R-REPO-051, Q-NUGET-95). A v2 upstream offers names alone (Q-NUGET-227): it has no catalog, and paging
+// through its Packages() would cost a gallery tens of thousands of requests against its limits and Chocolatey's terms.
 func (remoteAdapter) MirrorMethods(ctx context.Context, u discover.Upstream) ([]discover.Method, error) {
 	d, err := feedDiscovery(ctx, u)
 	if err != nil {
 		return nil, err
+	}
+	if d != nil && d.V2 {
+		return []discover.Method{discover.MethodNames}, nil
 	}
 	var out []discover.Method
 	if d != nil && d.Catalog != nil {

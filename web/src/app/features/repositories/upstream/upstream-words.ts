@@ -97,13 +97,16 @@ export function decidedByText(delivery: DeliveryDecision): string | null {
 }
 
 /**
- * What the terms of an upstream's provider ask, in one sentence, by the note the server names (R-REPO-062, formats/conda.md Q-CONDA-13):
- * beside the preset where it is offered and in the dialog that confirms the terms. Null for a note this screen does not know.
+ * What the terms of an upstream's provider ask, in one sentence, by the note the server names (R-REPO-062, formats/conda.md Q-CONDA-13,
+ * formats/nuget.md Q-NUGET-225): beside the preset where it is offered and in the dialog that confirms the terms. Null for a note this
+ * screen does not know.
  */
 export function providerTermsNote(note: string): string | null {
   switch (note) {
     case 'anaconda':
       return $localize`:@@upstream.provider-terms.anaconda:Anaconda's terms of service require a paid plan for an organization of more than 200\u00a0employees and forbid a mirror or a proxy of this channel without Anaconda's authorization.`;
+    case 'chocolatey':
+      return $localize`:@@upstream.provider-terms.chocolatey:From 1\u00a0January 2027, Chocolatey's terms of use let an organization use the community repository only through a repository that caches its packages, as this one does. Its rate limits count against this installation's outgoing address.`;
     default:
       return null;
   }
@@ -114,6 +117,8 @@ export function providerTermsLink(note: string): string {
   switch (note) {
     case 'anaconda':
       return $localize`:@@upstream.provider-terms.anaconda.link:Anaconda's terms of service`;
+    case 'chocolatey':
+      return $localize`:@@upstream.provider-terms.chocolatey.link:Chocolatey's terms of use`;
     default:
       return $localize`:@@upstream.provider-terms.link:The provider's terms`;
   }
@@ -124,6 +129,8 @@ export function providerTermsConfirm(note: string): string {
   switch (note) {
     case 'anaconda':
       return $localize`:@@upstream.provider-terms.anaconda.confirm:We hold Anaconda's authorization to mirror this channel through a proxy`;
+    case 'chocolatey':
+      return $localize`:@@upstream.provider-terms.chocolatey.confirm:Our machines use the community repository only through this repository`;
     default:
       return $localize`:@@upstream.provider-terms.confirm:We meet the provider's terms`;
   }
