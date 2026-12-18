@@ -19,8 +19,9 @@ import (
 // reports whether one path without a package is an answer for the repository as
 // a whole that names nothing it holds, where the format cuts no document (Go's
 // relayed checksum database: `supported`, `latest`, a tile): the decision point
-// decides it on the repository as it decides a cut document (Q-EP-118); nil for
-// none. The grants still decide either kind of path on the path itself.
+// decides it on the repository, the ceiling as a cut document (Q-EP-118) and
+// every grant as the repository-level coordinate (authorization.md Q-AUTHZ-460);
+// nil for none. The grants decide a cut document on its path.
 type ExposureDimensions struct {
 	Packages, Versions, Tags bool
 	Whole                    map[Class]string

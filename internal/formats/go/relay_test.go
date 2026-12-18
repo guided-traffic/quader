@@ -158,3 +158,47 @@ func TestR_GO_014_OnAnEndpointWithRulesTheRelayAnswersAsOnAnyEndpoint(t *testing
 		}
 	})
 }
+
+// TestR_GO_014_ACallerWhoMayReadSomeModulesIsRelayedTheDatabase: a caller whose grant names modules, decided as the decision point
+// matches a grant (authorization.md Q-AUTHZ-460: a path without a module the format's catalog entry declares, RepositoryPaths, matches as
+// the repository, every other path by its module), reads `supported` with 200, and `latest` and the tiles, so the go command checks
+// modules through the repository rather than ask the database itself (Q-GO-44); a lookup of another module answers 404 without a query.
+// The test holds the relay's targets to the format's own declaration. Milliseconds; two lookup lines and two tiles of the test database.
+func TestR_GO_014_ACallerWhoMayReadSomeModulesIsRelayedTheDatabase(t *testing.T) {
+	l := newFakeLog(t)
+	l.hold("git.example.com/acme/lib", "v1.0.0", "h1:zip", "h1:mod")
+	l.hold("git.example.com/acme/tool", "v1.0.0", "h1:zip2", "h1:mod2")
+	db := "sumdb/" + l.name + "/"
+	lookup := db + "lookup/git.example.com/acme/lib@v1.0.0"
+	ofRepository := formats.CatalogEntry(New()).Exposure.RepositoryPaths
+	up := &formattest.MemRemote{Queries: l.query}
+	o := hostOptions()
+	o.Class, o.RemoteURL, o.Remote = formats.Remote, kitUpstream, up
+	o.Document = map[string]any{"go": map[string]any{"checksumDatabase": l.vkey + " https://" + l.name + "/"}}
+	o.Allow = func(t formats.Target) error {
+		if t.Package == "git.example.com/acme/lib" || t.Package == "" && ofRepository(t.Path) {
+			return nil
+		}
+		return authz.NotFound()
+	}
+	h := formattest.NewHost(New(), o)
+	serve := func(p string, status int) {
+		t.Helper()
+		res, err := h.Serve(t.Context(), http.MethodGet, p, nil, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.Code != status {
+			t.Errorf("%s = %d %q, want %d", p, res.Code, res.Body, status)
+		}
+	}
+	// The lookup comes first: the test database holds a record once it is looked up, so the tiles below exist.
+	for _, p := range []string{lookup, db + "supported", db + "latest", db + "tile/8/0/000.p/1", db + "tile/8/data/000.p/1"} {
+		serve(p, http.StatusOK)
+	}
+	serve(db+"lookup/git.example.com/acme/tool@v1.0.0", http.StatusNotFound)
+	want := []string{"query " + lookup, "query " + db + "latest", "query " + db + "latest", "query " + db + "tile/8/0/000.p/1", "query " + db + "tile/8/data/000.p/1"}
+	if got := up.Asked(); !slices.Equal(got, want) {
+		t.Errorf("the remote was asked %q, want %q", got, want)
+	}
+}

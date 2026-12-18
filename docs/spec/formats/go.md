@@ -647,14 +647,15 @@ its first relaying remote member and the refusal of its local members' modules (
 who may read the module (`privateLookup`, Q-GO-39, FU-7); the go command checks a
 module through a virtual's relay, its database's own name unreachable, e2e `TestR_GO_017_R_GO_023_TheGoCommand` (GO-10); `supported`
 refused with `403` where nothing is relayed (`notRelayed`, Q-GO-44, LO-122); on an endpoint with exposure rules `supported`, `latest` and
-the tiles decided on the repository (`ofRepository`, [endpoints.md](../endpoints.md) Q-EP-118, EP-FIX), unit
-`TestR_GO_014_OnAnEndpointWithRulesTheRelayAnswersAsOnAnyEndpoint`.
+the tiles decided on the repository (`ofRepository`, [endpoints.md](../endpoints.md) Q-EP-118, EP-FIX), by the grants too
+([authorization.md](../authorization.md) Q-AUTHZ-460, EP-FIX), unit `TestR_GO_014_OnAnEndpointWithRulesTheRelayAnswersAsOnAnyEndpoint`,
+`TestR_GO_014_ACallerWhoMayReadSomeModulesIsRelayedTheDatabase`.
 
 A go command never connects to a checksum database past Quader (the owner's rule of 2026-12-15): it reads the database at the repository,
-which relays it, or its check fails. proxy.golang.org relays none [V-live] (Q-GO-14). An endpoint with exposure rules that serves the
-repository relays as the default endpoint does: `supported`, `latest` and the tiles name no module and are decided on the repository, a
-lookup on its module ([endpoints.md](../endpoints.md) Q-EP-118). A caller whose grants name packages reads none of the three
-([H-4190](#h-4190--a-caller-whose-grants-name-packages-is-sent-past-the-relay-by-supporteds-404)).
+which relays it, or its check fails. proxy.golang.org relays none [V-live] (Q-GO-14). `supported`, `latest` and the tiles name no
+module and are decided on the repository, a lookup on its module: by an endpoint's rules ([endpoints.md](../endpoints.md) Q-EP-118) and
+by the grants ([authorization.md](../authorization.md) Q-AUTHZ-460), so whoever may read anything of the repository is relayed the
+database, on any endpoint that serves it.
 
 ```mermaid
 flowchart LR
@@ -694,7 +695,9 @@ Acceptance criteria:
 - Unit (`go`, milliseconds): `supported` `403` `go_sumdb_not_relayed`, not kept, to a caller who may not fill and for another
   database; another database's lookup `404`; on an endpoint with a rule for one module `supported`, `latest`, a tile and that module's
   lookup relayed, another module's lookup `404` with no query, another database's `supported` `403`, and nothing of the repository
-  served where the only rule is disabled (`TestR_GO_014_OnAnEndpointWithRulesTheRelayAnswersAsOnAnyEndpoint`).
+  served where the only rule is disabled (`TestR_GO_014_OnAnEndpointWithRulesTheRelayAnswersAsOnAnyEndpoint`); to a caller whose grant
+  names one module `supported`, `latest`, a tile and that module's lookup relayed, another module's lookup `404` with no query
+  (`TestR_GO_014_ACallerWhoMayReadSomeModulesIsRelayedTheDatabase`).
 - Integration (`goremote`, `govirtual`, `golocal`): `supported` `200` on a remote with the database and on a virtual over it, `403`
   `go_sumdb_not_relayed` on a local, on a remote without one and for a caller who may not fill; a lookup and a tile relayed once and
   then from the replica's cache; a lookup of a module the virtual's local member holds answered `404` with no request to the stub's
@@ -1689,19 +1692,6 @@ declaration), the engine's `TestR_REPO_041_AFillTheFormatInspectsWhileItStreamsK
 80 KiB, about 0.01 s), the step of `goremote` with a zip of 96 KiB the database contradicts (integration, about 0.02 s).
 
 ## What this does not cover
-
-### H-4190 · A caller whose grants name packages is sent past the relay by `supported`'s `404`
-
-Component: the relay of R-GO-014 (`sumSupported` and `virtualSumDB` of [relay.go](../../../internal/formats/go/relay.go)) over the path
-dimension of the grants ([authorization.md](../authorization.md) R-AUTHZ-005). Subject: a go command with the default `GOSUMDB` whose caller
-reads a relaying remote or virtual repository only through grants or a token scope with package or path patterns, on any endpoint. Live
-with GO-5. The grants decide `sumdb/<name>/supported` on its path, which names no package, so it fails such a pattern
-(`TestR_EP_013_APathTheFormatAnswersForTheRepositoryIsDecidedOnTheRepository`) and answers the `404` of a missing resource, which the go
-command reads as leave to connect to the database itself, past Quader, against Q-GO-44; with the setup's `GOSUMDB` (R-GO-018) `latest`
-fails the check instead. What makes it real: a team whose access is narrowed by package patterns and whose go commands lack the setup's
-`GOSUMDB` line, on a network that reaches `sum.golang.org`. What would end it: `supported` refused with `403` to a caller the repository
-does not hide itself from, or the relay's answers that name no module decided on the repository by the grants too, as
-[endpoints.md](../endpoints.md) Q-EP-118 decides them for the ceiling.
 
 ### H-3380 · A module the checksum database lacks is stored unverified
 

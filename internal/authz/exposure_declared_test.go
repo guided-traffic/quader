@@ -146,22 +146,11 @@ func TestR_EP_013_APathWithoutAPackageOfAFormatThatCutsItsDocumentsIsDecidedOnTh
 // TestR_EP_013_APathTheFormatAnswersForTheRepositoryIsDecidedOnTheRepository: a path without a package that the format declares an
 // answer for the repository as a whole (catalog.Exposure.RepositoryPaths, Q-EP-118), as Go declares its relay's supported, latest and
 // tiles (formats/go.md R-GO-014), is decided by the ceiling on the repository: an enabled rule of it exposes the path whatever packages
-// the rule names, and a repository without one hides it. A lookup names its module and is decided on it, a path without a package the
-// declaration does not name is hidden as before, and the grants still decide on the path, so a grant limited to packages reads no such
-// path on any endpoint (formats/go.md H-4190). In process, microseconds.
+// the rule names, and a repository without one hides it. A lookup names its module and is decided on it, and a path without a package
+// the declaration does not name is hidden as before. A grant limited to packages reads such a path on the endpoint as everywhere
+// (Q-AUTHZ-460). In process, microseconds.
 func TestR_EP_013_APathTheFormatAnswersForTheRepositoryIsDecidedOnTheRepository(t *testing.T) {
-	reg := catalog.NewRegistry()
-	reg.Register(catalog.Entry{
-		Facts: catalog.Facts{
-			ID: "goish", Classes: []catalog.Class{catalog.Remote}, Layout: "goish", PatternSubject: catalog.SubjectName, PackageNames: true,
-		},
-		Names:        exactNames{},
-		DocumentPath: func(name string) (string, bool) { return name + "/@v/list", name != "" },
-		Exposure: catalog.Exposure{
-			Exposable: true, Packages: true, Versions: true, Versioning: semverish{},
-			RepositoryPaths: func(p string) bool { return strings.HasPrefix(p, "sumdb/") && !strings.Contains(p, "/lookup/") },
-		},
-	})
+	reg := goishRegistry()
 	f := newFixture().repo("go-remote", "remote", "goish", "").repo("go-other", "remote", "goish", "")
 	f.policy(policyDef{name: "all", selectors: []string{"go-remote", "go-other"}, entries: map[string][]string{idBot: {"read"}}})
 	f.policy(policyDef{name: "lib", selectors: []string{"go-remote"}, pkgInc: []string{"example.com/lib"}, entries: map[string][]string{idCarol: {"read"}}})
@@ -183,8 +172,8 @@ func TestR_EP_013_APathTheFormatAnswersForTheRepositoryIsDecidedOnTheRepository(
 		{"a lookup of a module the rule exposes is read", bot, lookup("example.com/lib"), Allow, ReasonAllowGrant, ""},
 		{"a lookup of a module the rule does not name is hidden", bot, lookup("example.com/tool"), DenyHidden, ReasonExposure, Read},
 		{"a path without a package the format does not declare is hidden", bot, read("go-remote", "", "example.com/"), DenyHidden, ReasonExposure, Read},
-		{"a grant limited to packages reads no such path on the endpoint", onEP(carolSub, "customers"), read("go-remote", "", supported), DenyHidden, ReasonNoGrant, Read},
-		{"nor on the default endpoint", onEP(carolSub, "default"), read("go-remote", "", supported), DenyHidden, ReasonNoGrant, Read},
+		{"a grant limited to packages reads such a path on the endpoint", onEP(carolSub, "customers"), read("go-remote", "", supported), Allow, ReasonAllowGrant, ""},
+		{"and on the default endpoint", onEP(carolSub, "default"), read("go-remote", "", supported), Allow, ReasonAllowGrant, ""},
 	}, &n)
 	if n != 8 {
 		t.Fatalf("%d cases ran", n)

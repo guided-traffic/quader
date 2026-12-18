@@ -1083,7 +1083,8 @@ Priority: **MVP** · Covers: quader-only
     package, [Q-EP-115](#q-ep-115--a-format-declares-the-classes-an-endpoint-exposes-whole-and-the-documents-it-cuts)), or the path
     names nothing the repository holds (`ExposureDimensions.RepositoryPaths`: Go's relayed `supported`, `latest` and tiles of the
     checksum database, [Q-EP-118](#q-ep-118--a-path-that-names-nothing-the-repository-holds-is-decided-on-the-repository)). On any other
-    format with package names such a path fails every rule. The grants decide either on the path itself.
+    format with package names such a path fails every rule. The grants decide a cut document on its path and a path that names nothing
+    the repository holds on the repository ([authorization.md](authorization.md) Q-AUTHZ-460).
   - A version of a format without the versions dimension (apk, the ClamAV definitions) is admitted with its package: such a rule
     narrows by package and path alone ([Q-EP-117](#q-ep-117--a-rule-of-a-format-without-the-versions-dimension-refuses-no-version)).
   - A tag is visible when a rule that admits its package admits the tag name and the version the
@@ -3370,9 +3371,9 @@ owner's rule of 2026-12-15 ([formats/go.md](formats/go.md) Q-GO-44).
 
 | Option | For | Against |
 |---|---|---|
-| (a) A predicate of the exposure adapter, `ExposureDimensions.RepositoryPaths`, carried into `catalog.Exposure`: the ceiling decides a path without a package it names as the repository's (chosen) | Decided by the coordinate's path, so the decision, its explanation, check-exposure and the kit agree; the grants still decide the path; the format names its paths, `authz` no format | A contract field that one format uses |
+| (a) A predicate of the exposure adapter, `ExposureDimensions.RepositoryPaths`, carried into `catalog.Exposure`: the ceiling decides a path without a package it names as the repository's (chosen) | Decided by the coordinate's path, so the decision, its explanation, check-exposure and the kit agree; the grants can read the same declaration ([authorization.md](authorization.md) Q-AUTHZ-460); the format names its paths, `authz` no format | A contract field that one format uses |
 | (b) Go declares `Documents` | No contract change | `Documents` says the format cuts every document without a package; a later Go path without a module that lists modules would be exposed unseen |
-| (c) The relay authorizes the three as a coordinate of the repository | No contract change; a grant limited to packages reads them too | check-exposure of the path says hidden while the request is served; a grant's path patterns no longer reach them |
+| (c) The relay authorizes the three as a coordinate of the repository | No contract change; a grant limited to packages reads them too | check-exposure of the path says hidden while the request is served |
 
 **Choice:** (a). **Rationale:** the answers are the public database's, the same whatever the repository holds, so an endpoint that serves
 the repository serves them, and the relay keeps the go command from the database there as on the default endpoint. An endpoint without an
@@ -3381,8 +3382,8 @@ enabled rule of the repository hides it whole, the relay's paths with it, as a m
 **What an exposed answer reveals:** nothing of what the repository holds or hides. `supported` tells whether the remote relays the database
 to the caller, `latest` is the public log's signed tree head, and a tile holds hashes, a data tile the records, of every module version the
 public log records, not of the repository's. A lookup names its module and stays decided on it: a hidden module answers `404` without a
-query, and a private path never reaches the database (R-GO-014). The grants still decide each path on itself, so a caller whose grants
-name packages reads none of the three on any endpoint ([formats/go.md](formats/go.md) H-4190). **Applied in the spec:** R-EP-012,
+query, and a private path never reaches the database (R-GO-014). The grants decide the three on the repository too, so a caller who may
+read any module of it reads them ([authorization.md](authorization.md) Q-AUTHZ-460). **Applied in the spec:** R-EP-012,
 R-EP-013, R-EP-018; [formats/go.md](formats/go.md) R-GO-014.
 
 ## What this does not cover

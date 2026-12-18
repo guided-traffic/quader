@@ -72,9 +72,10 @@ func classifySumDB(p string) (formats.PathInfo, bool) {
 }
 
 // ofRepository reports whether a path is an answer of the relay that names no module (R-GO-014): `supported`, `latest` or a tile of any
-// database. Each is the public database's, the same whatever the repository holds, so an endpoint with exposure rules decides it on the
-// repository (the exposure adapter's RepositoryPaths, endpoints.md Q-EP-118) and the relay answers it there as on any endpoint, `supported`
-// never 404 (Q-GO-44); a lookup names its module and is decided on it.
+// database. Each is the public database's, the same whatever the repository holds, so the decision point decides it on the repository (the
+// exposure adapter's RepositoryPaths): an endpoint's rules (endpoints.md Q-EP-118) and the grants (authorization.md Q-AUTHZ-460) alike, and
+// whoever may read anything of the repository is relayed the database, `supported` never 404 (Q-GO-44); a lookup names its module and is
+// decided on it.
 func ofRepository(p string) bool {
 	rest, ok := strings.CutPrefix(strings.TrimPrefix(p, "/"), sumdbPrefix)
 	if !ok {

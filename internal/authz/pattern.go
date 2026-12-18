@@ -212,9 +212,11 @@ func (r resourceSet) matches(repoLevel bool, pkg, path string) bool {
 }
 
 // matchesIn is matches for a coordinate of the repository r: a package with two spellings there (formats/oci.md Q-OCI-279) is inside the
-// set when a pattern written for either spelling admits it and no exclude names either (matchEither), in each dimension.
+// set when a pattern written for either spelling admits it and no exclude names either (matchEither), in each dimension. A path the
+// format answers for the repository as a whole matches as the repository-level coordinate (repoInfo.ofRepository, Q-AUTHZ-460); grants,
+// token scopes and CI mappings' grants all decide here.
 func (s resourceSet) matchesIn(r *repoInfo, repoLevel bool, pkg, path string) bool {
-	if repoLevel {
+	if repoLevel || r.ofRepository(pkg, path) {
 		return true
 	}
 	altPkg, altPath := r.otherSpelling(pkg, path)

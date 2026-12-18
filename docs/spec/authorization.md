@@ -851,6 +851,10 @@ Each dimension has an `include` and an `exclude` list. Matching rules:
   the excluded names (Q-AUTHZ-160). A raw path under `/files/` and in the items API carries the
   package and the version its format gives it, so an npm tarball is decided on its package
   ([endpoints.md](endpoints.md) R-EP-014).
+- A path the format declares an answer for the repository as a whole, which names nothing the repository holds
+  (`catalog.Exposure.RepositoryPaths`: Go's relayed `supported`, `latest` and tiles of the checksum database,
+  [formats/go.md](formats/go.md) R-GO-014), matches as the repository-level coordinate, for a policy's grant, a token's scope and a
+  CI mapping's grant alike ([Q-AUTHZ-460](#q-authz-460--a-path-that-names-nothing-the-repository-holds-matches-every-grant-of-the-repository)).
 - A coordinate that is not repository-level and carries no path does not match a `paths` dimension that holds any
   pattern, include or exclude, except an include list that holds `**`, which admits every path (Q-AUTHZ-250, Q-AUTHZ-343): nothing
   shows that what it stands for lies outside the excluded paths. The
@@ -8971,6 +8975,30 @@ warning, and what it tells the administrator?
 virtual repository is left out: its members decide its content, and a pattern on a policy of the virtual alone is refused
 (Q-AUTHZ-452). **Applied in the spec:** R-AUTHZ-045, R-AUTHZ-021's list of warnings, H-4174 of
 [permissions.md](../security/permissions.md).
+### Q-AUTHZ-460 · A path that names nothing the repository holds matches every grant of the repository
+
+Status: **Decided by the development agent on 2026-12-18** (package EP-FIX) — selected from the options below; it stands until the
+owner objects. Built: `repoInfo.ofRepository` of [index.go](../../internal/authz/index.go), read by `resourceSet.matchesIn` of
+[pattern.go](../../internal/authz/pattern.go), where a policy's grant, a token's scope and a CI mapping's grant all match. Tests:
+`TestR_AUTHZ_005_APathTheFormatAnswersForTheRepositoryMatchesEveryGrantOfIt` (unit, `internal/authz`, microseconds),
+`TestR_GO_014_ACallerWhoMayReadSomeModulesIsRelayedTheDatabase` (the Go kit, milliseconds).
+
+Context: the grants decided Go's relayed `supported`, `latest` and tiles on their paths. A caller whose grants or token scope name
+modules matched none of them (Q-AUTHZ-160) and read `404` from `supported`, which the go command takes as leave to ask `sum.golang.org`
+itself, past Quader ([formats/go.md](formats/go.md) Q-GO-44), on every endpoint. An endpoint's rules decide the three on the repository
+since [endpoints.md](endpoints.md) Q-EP-118.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The grants decide a path the format declares in `catalog.Exposure.RepositoryPaths` as the repository-level coordinate, as an endpoint's rules do (chosen) | One declaration of the format for the ceiling and the three kinds of grant, in the one place they match (`matchesIn`); no format name in `internal/authz`; the holders and the populate check follow | A grant's path patterns do not narrow the three |
+| (b) The relay answers `supported` with `403` once the coarse check of the repository passed | No change of the decision point | The format cannot tell a grant's `404` from the endpoint's; the caller still reads no `latest` and no tile, so the go command fails rather than verify |
+| (c) Leave it | — | A caller who may read some modules verifies against the public database directly, against Q-GO-44 |
+
+**Choice:** (a). **Rationale:** the answers are the public database's, the same whatever the repository holds (Q-EP-118), so whoever may
+read anything of the repository may read them, as the repository-level coordinate asks "anywhere in this repository" (Q-AUTHZ-455). A
+lookup names its module and stays decided on it; a caller with no grant of the repository reads none of the three. **Applied in the
+spec:** R-AUTHZ-005; [formats/go.md](formats/go.md) R-GO-014.
+
 ## What this does not cover
 
 ### H-21 · A generic repository has no reservation, and a reservation is per repository

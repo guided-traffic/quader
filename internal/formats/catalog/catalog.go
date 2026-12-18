@@ -446,7 +446,9 @@ type Exposure struct {
 	// RepositoryPaths reports whether a path without a package is an answer for
 	// the repository as a whole that names nothing it holds (Go's relayed
 	// checksum database): the ceiling decides it on the repository, as it decides
-	// a cut document (endpoints.md Q-EP-118). Nil: no such path.
+	// a cut document (endpoints.md Q-EP-118), and a grant, a token scope and a CI
+	// mapping's grant match it as the repository-level coordinate
+	// (authorization.md Q-AUTHZ-460). Nil: no such path.
 	RepositoryPaths func(path string) bool
 }
 

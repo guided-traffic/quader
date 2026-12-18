@@ -55,7 +55,7 @@ choose another endpoint's ceiling and a decision on a detached context keeps it 
 - Go's relayed `supported`, `latest` and tiles of the checksum database name no module and are decided on the repository
   (`catalog.Exposure.RepositoryPaths`, [Q-EP-118](../spec/endpoints.md#q-ep-118--a-path-that-names-nothing-the-repository-holds-is-decided-on-the-repository)):
   they are the public database's, the same whatever the repository holds, so they tell nothing of a hidden module, and a lookup is
-  decided on its module.
+  decided on its module. The grants decide them on the repository too ([Q-AUTHZ-460](../spec/authorization.md#q-authz-460--a-path-that-names-nothing-the-repository-holds-matches-every-grant-of-the-repository)).
 - A listing on such an endpoint holds only the repositories with an enabled rule (`Readable`). A holder of
   `repositories:read-config`, who needs no read grant to list or read a repository's configuration, is bound by the
   exposure alone (`Decider.ExposedOn` in [ceiling.go](../../internal/authz/ceiling.go), through `edge.Access.Exposed`, used by
@@ -195,9 +195,6 @@ The gaps of the spec pages whose mechanism this page describes:
 - [H-61](../spec/endpoints.md#h-61--exposure-follows-the-members-of-an-addressed-virtual-repository): exposure follows the members of an addressed virtual repository.
 - [H-4185](../spec/formats/alpine.md#h-4185--an-endpoint-with-exposure-rules-serves-no-index-and-no-key-of-an-apk-repository): an apk
   repository's index and keys are hidden on an endpoint with rules, so `apk update` finds no index there.
-- [H-4190](../spec/formats/go.md#h-4190--a-caller-whose-grants-name-packages-is-sent-past-the-relay-by-supporteds-404): the grants decide
-  the relay's `supported` on its path, so a caller whose grants name packages reads its `404` and the go command asks the public database
-  itself.
 
 ### H-166 · A job that acts on behalf of a request decides without the request's endpoint
 

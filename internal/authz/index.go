@@ -127,6 +127,16 @@ type repoInfo struct {
 	// spellRules is spell as the rules a statement of the database applies (catalog.Entry.SpellingRewrite), nil where spell is nil or
 	// the format states no rules (CompileRows then leaves a row a spelling decides to Go).
 	spellRules []catalog.Rewrite
+	// repoPaths is the format's catalog.Exposure.RepositoryPaths, nil where it declares none (ofRepository).
+	repoPaths func(path string) bool
+}
+
+// ofRepository reports whether a coordinate without a package names a path its format answers for the repository as a whole and that
+// names nothing the repository holds (catalog.Exposure.RepositoryPaths: Go's relayed supported, latest and tiles). A grant, a token
+// scope and a CI mapping's grant match it as the repository-level coordinate, whatever their patterns (authorization.md Q-AUTHZ-460), as
+// an endpoint's rules decide it on the repository (endpoints.md Q-EP-118).
+func (r *repoInfo) ofRepository(pkg, path string) bool {
+	return r != nil && r.repoPaths != nil && pkg == "" && path != "" && r.repoPaths(path)
 }
 
 // spellingRulesOf is spellingOf as the rules of catalog.Entry.SpellingRewrite.
@@ -483,6 +493,9 @@ func (b *builder) addRepositories(rows []q.AuthzBuildRepositoriesRow, members []
 		}
 		info.spell = spellingOf(b.reg, r.Format, info.Class, cfg.Remote.URL)
 		info.spellRules = spellingRulesOf(b.reg, r.Format, info.Class, cfg.Remote.URL)
+		if e, known := catalog.Or(b.reg).Lookup(r.Format); known {
+			info.repoPaths = e.Exposure.RepositoryPaths
+		}
 		if artifacts == LevelPublic {
 			b.x.publicContent = true
 		}

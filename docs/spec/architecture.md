@@ -2403,7 +2403,7 @@ type ExposureAdapter interface {
 
 // ExposureDimensions: what a rule may narrow; Whole, the classes an endpoint exposes whole, each with its reason; Documents, that
 // the format cuts every document without a package to the view, which the ceiling then decides as the repository's (ADR-722);
-// RepositoryPaths, the paths without a package the ceiling decides as the repository's because they name nothing it holds (ADR-726).
+// RepositoryPaths, the paths without a package the ceiling and the grants decide as the repository's because they name nothing it holds (ADR-726).
 type ExposureDimensions struct {
 	Packages, Versions, Tags bool
 	Whole                    map[Class]string

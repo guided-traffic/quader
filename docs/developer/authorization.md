@@ -108,7 +108,10 @@ Subject (who, groups, credential scope, MinEpoch)  +  Coordinate (repository, pa
   `anonymous`. Groups come from `Subject.Groups`, resolved by the authentication stage at request time; tokens carry none.
 - **Coordinate.** A coordinate with neither package nor path is repository-level and matches every grant that covers the
   repository; callers must pass the path or the package of an item whenever there is one, otherwise a restricted grant
-  would match.
+  would match. A path without a package that the format declares in `catalog.Exposure.RepositoryPaths` (Go's relayed
+  `supported`, `latest` and tiles) matches as repository-level too: `resourceSet.matchesIn` asks `repoInfo.ofRepository`,
+  bound from the catalog when the index is built, and is the one place a policy's grant, a token scope and a CI mapping's grant
+  match, so the decision, the holders and the populate check agree (Q-AUTHZ-460).
 - **Outcomes** map one to one to the rows of R-AUTHZ-016: `Allow`, `DenyUnauthenticated` (401), `DenyHidden` (404),
   `DenyVisible` (403), `DenyStale` (503 `authz_stale`), `DenyEpochUnknown` (412 `authz_epoch_unknown`). `Decision.Err()`
   returns the `*errs.Error`; `Decision.Reason` carries the code of R-AUTHZ-029 (`deny.no-grant`, `deny.scope`,
