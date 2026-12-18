@@ -140,13 +140,19 @@ func coordinate(v repository.Repository, d Descriptor) authz.Coordinate {
 
 // memberCoordinate is the coordinate a member is asked with: the request's, with the path as the member's own format describes it
 // for a virtual repository that takes members of every format (Q-REPO-543), so that a grant on the member's package names decides
-// it as at the member. ok is false for a member whose format gave no descriptor: it takes no part.
+// it as at the member; and without the path where the descriptor is RepositoryFill and the path is in no package, so that the
+// member is decided anywhere in it (R-AUTHZ-005). ok is false for a member whose format gave no descriptor: it takes no part.
 func memberCoordinate(coord authz.Coordinate, d Descriptor, m repository.Repository) (authz.Coordinate, bool) {
 	md, ok := d.member(m.Format)
-	if !ok || d.Members == nil {
-		return coord, ok
+	if !ok {
+		return coord, false
 	}
-	coord.Format, coord.Kind, coord.Path, coord.Package, coord.Version = md.Format, md.Kind, md.Path, md.Package, md.Version
+	if d.Members != nil {
+		coord.Format, coord.Kind, coord.Path, coord.Package, coord.Version = md.Format, md.Kind, md.Path, md.Package, md.Version
+	}
+	if d.RepositoryFill && coord.Package == "" {
+		coord.Path = ""
+	}
 	return coord, true
 }
 

@@ -27,12 +27,14 @@ type RepoSpec struct {
 	Level        string
 }
 
-// Grant gives a principal actions on repositories, by key, or binds a system role to it.
+// Grant gives a principal actions on repositories, by key, or binds a system role to it. Packages are the policy's package include
+// patterns: none leaves it on every package.
 type Grant struct {
 	Repos     []string
 	Principal string
 	Actions   []string
 	Role      string
+	Packages  []string
 }
 
 // The principals of the fixtures.
@@ -91,6 +93,9 @@ func NewDecider(tb testing.TB, repos []RepoSpec, grants []Grant) *authz.Engine {
 		snap.Policies = append(snap.Policies, q.AuthzBuildPoliciesRow{ID: pid, Name: pid, ResourceType: "repository"})
 		for j, k := range g.Repos {
 			snap.Selectors = append(snap.Selectors, q.AuthzBuildSelectorsRow{PolicyID: pid, Ordinal: int16(j), Kind: "key", RepositoryID: ids[k]})
+		}
+		for _, pat := range g.Packages {
+			snap.Patterns = append(snap.Patterns, q.AuthzBuildPatternsRow{PolicyID: pid, Dimension: "package", Mode: "include", Pattern: pat})
 		}
 		kind, name := "user", strings.TrimPrefix(g.Principal, "user-")
 		snap.Entries = append(snap.Entries, q.AuthzBuildEntriesRow{PolicyID: pid, PrincipalID: g.Principal, PrincipalKind: kind, PrincipalName: name, Actions: g.Actions})

@@ -627,7 +627,10 @@ Priority: **P2** · Covers: PKG-CONDA-012
 Status: **Built** (CONDA-10): [virtual.go](../../../internal/formats/conda/virtual.go), the choice;
 [handlers_virtual.go](../../../internal/formats/conda/handlers_virtual.go), the indexes, a shard and a file; unit
 `TestR_CONDA_017_ANameFromTheFirstMemberThatHasIt`, `TestR_REPO_065_WhatAProbeOfCondaIsThroughAVirtualRepository` and the kit with the
-class; integration `condavirtual`. The classic index is R-CONDA-018's build of the same choice (CONDA-9).
+class; integration `condavirtual`. The classic index is R-CONDA-018's build of the same choice (CONDA-9). CONDA-VN, Q-CONDA-74: the
+members of a caller whose read depends on the name, `virtualView`'s `WithRepositoryFill` and `memberCoordinate` of
+[virtual/engine.go](../../../internal/virtual/engine.go); unit `TestR_AUTHZ_009_AMemberIsDecidedAnywhereInItForADocumentTheFormatFiltersByName`,
+integration `TestR_CONDA_017_ACallerWhoReadsSomeNamesIsServedThoseNamesOfEveryMember`.
 
 A virtual repository takes each package name whole from one member (Q-CONDA-14): after the claims (R-REPO-023, a member's claim of a name
 keeps every other member away from it), the first member in the resolution order (R-REPO-019) that has the name. A member has a name in a
@@ -653,7 +656,9 @@ flowchart LR
   member has one of the subdir; otherwise `404`, and clients read the classic index (R-CONDA-018).
 - **The caller's read**: the choice is the same for every caller; a caller whose read of a member depends on the name sees, of the names
   chosen from that member, those the member's own indexes show it (Q-CONDA-37, Q-CONDA-47), and no other member's builds take their place
-  (Q-CONDA-53).
+  (Q-CONDA-53). Which members take part is decided anywhere in each member, not on the index's path, which no grant by name covers: such
+  a caller uses every member it reads a name of, and makes a remote member fetch what it has not stored, as the member would directly
+  (Q-CONDA-74, Q-CONDA-68). A member it reads nothing of takes no part and is not asked.
 - **A shard** `<hex>` is served from the member that holds a shard of that hash whose name the virtual takes from that member; any other
   hash answers `404`. A local member finds it among its rows of the last seven days, a remote member among what it stored or can fetch.
 - **A file** `<subdir>/<file>` is served from the member the virtual takes the file's name from, when the name's own plan (its claims and
@@ -665,8 +670,11 @@ Acceptance criteria:
 
 - Integration (`condavirtual`, a local and the stub): a name in both members comes from the local only, also when the remote has a newer
   version; a name in the local's `noarch` keeps the remote's `linux-64` builds out; a name the local claims and does not hold is served by
-  no member; a shard and a file of the name from the other member `404`, the stub not asked. Unit (`conda`): a claim of the second member
-  wins over the first, the claims asked for the members that hold the name alone.
+  no member; a shard and a file of the name from the other member `404`, the stub not asked. A caller who reads two names of both
+  members, over a remote that stored nothing: both indexes list the one from the local, the other from the remote, which fetches each
+  index once; their shards come from those members, a third name's shard and file `404`. A caller who reads nothing of the remote: the
+  local's names, the stub not asked. Unit (`conda`): a claim of the second member wins over the first, the claims asked for the members
+  that hold the name alone.
 
 ### R-CONDA-018 · The built classic index of a virtual and of a filtered remote
 Priority: **P2** · Covers: PKG-CONDA-006, PKG-CONDA-007, PKG-CONDA-012
@@ -2033,6 +2041,29 @@ text is held by the unit tests of R-CONDA-021, its route by the integration tier
 
 **Choice:** (a). **Applied in the spec:** R-CONDA-025.
 
+### Q-CONDA-74 · A virtual decides its members for a caller whose read depends on the name anywhere in each member
+
+Status: **Decided by the development agent** on 2026-12-18 (package CONDA-VN) — selected from the options below; it stands until the
+owner objects. Built: `virtualView` of [virtual.go](../../../internal/formats/conda/virtual.go) marks its plan
+(`formats.Request.WithRepositoryFill`), the engine decides a member of a marked plan anywhere in it (`memberCoordinate` of
+[virtual/engine.go](../../../internal/virtual/engine.go), [authorization.md](../authorization.md) Q-AUTHZ-456). Tests:
+`TestR_AUTHZ_009_AMemberIsDecidedAnywhereInItForADocumentTheFormatFiltersByName` (unit), integration
+`TestR_CONDA_017_ACallerWhoReadsSomeNamesIsServedThoseNamesOfEveryMember`.
+
+Context: measured on 2026-12-18 (integration `condavirtual`, a caller who reads the virtual and two names of a local and a remote member):
+the shard index and the classic index listed no name, a shard and a file of a readable name of either member were `404`, and the remote
+asked its upstream nothing. The plan decided each member's read on the index's path, which names no package; a grant by name matches no
+such path, so both members were left out before the filter of Q-CONDA-37 and Q-CONDA-47 could show their names.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The format marks the plan; the engine decides a member's read and fill of a path in no package anywhere in it, and the format filters each member's names as the member does (chosen) | A virtual serves what its members serve the caller directly; one mark for the populate check and the plan; the route keeps the path | A remote member's fill is asked anywhere, as directly (H-4166) |
+| (b) The format plans with an empty path, as npm's and NuGet's searches do | No change of the engine | The route's patterns and claims would be asked of an empty path; a remote member's fetch still needs the mark |
+| (c) Leave it | Nothing to build | A caller whose grants name packages cannot install through a Conda virtual at all |
+
+**Choice:** (a). A caller who reads every name of a member is decided as before; one who reads nothing of a member is refused there
+anywhere too, so the member takes no part and its upstream is not asked. **Applied in the spec:** R-CONDA-017.
+
 ## What this does not cover
 
 
@@ -2221,8 +2252,9 @@ restore purged; the first client read of each subdir closes it.
 
 ### H-4166 · A caller with `read` of some names and `deploy` of others fills a frozen Conda remote's indexes
 
-Component: the populate check of a remote's indexes and shards (R-CONDA-015, Q-CONDA-68). Subject: a caller who may read some names of a
-remote whose `cacheFillAction` is `deploy`, and deploy only other names. Live with CONDA-14. The check asks each action
+Component: the populate check of a remote's indexes and shards (R-CONDA-015, Q-CONDA-68), directly and as a member of a virtual
+(R-CONDA-017, Q-CONDA-74). Subject: a caller who may read some names of a remote whose `cacheFillAction` is `deploy`, and deploy only
+other names. Live with CONDA-14, through a virtual with CONDA-VN. The check asks each action
 anywhere in the repository, so such a caller makes the remote fetch an index or a shard though no one name has both; what it is served
 stays the names it reads, and a file is decided on its name. What makes it real: a frozen mirror with `deploy` granted by name to other
 names than `read`.

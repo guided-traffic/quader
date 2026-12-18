@@ -153,7 +153,7 @@ and the `.crate` the engine's walk serves come from one member (Q-CARGO-55):
 | File | Responsibility |
 |---|---|
 | [virtual.go](../../internal/formats/cargo/virtual.go) | The adapter (`Strategy`, `LocalDocument`, `Merge`); the index file of a spelling decided over the merges of the name's spellings (Q-CARGO-54), the partial mark of a member left out; a `.crate` through the engine's walk; `writeTarget`, the deploy target of a publish, a yank and an unyank (Q-CARGO-56) |
-| [search_virtual.go](../../internal/formats/cargo/search_virtual.go) | The virtual's search: each member's own search in resolution order, a name once unless a claim keeps it away, a failing upstream answered by the member's rows (Q-CARGO-57) |
+| [search_virtual.go](../../internal/formats/cargo/search_virtual.go) | The virtual's search: each member's own search in resolution order, a name once unless a claim keeps it away, a failing upstream answered by the member's rows (Q-CARGO-57); the members planned anywhere in each, so a caller whose grant names crates searches them (`WithRepositoryFill`, Q-AUTHZ-456) |
 
 The publish, the yank and the unyank serve the classes `local` and `virtual` (routes.go): the handler acts on the target and still knows
 the virtual's URL, so a dependency that names the virtual's index loses its `registry` as one of the target's does.

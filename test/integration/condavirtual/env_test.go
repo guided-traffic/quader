@@ -50,15 +50,22 @@ const (
 	claimed = "acme-claimed"
 )
 
+// narrowNames are the names narrow may read in the members.
+var narrowNames = []string{"acme-hello", "acme-other"}
+
 // tenv is one installation with one replica, the stub, an administrator's token and dave's, who reads every repository and may deploy
-// to the local member and the virtual repository and holds no manage.
+// to the local member and the virtual repository and holds no manage; narrow's, who reads the virtual repository and of its members only
+// the names acme-hello and acme-other (R-AUTHZ-005); and loner's, who reads the virtual repository and the local member and nothing of the
+// remote member.
 type tenv struct {
-	t     *testing.T
-	st    *testenv.Stack
-	stub  *condastub.Server
-	r     *testenv.Replica
-	admin string
-	dave  string
+	t      *testing.T
+	st     *testenv.Stack
+	stub   *condastub.Server
+	r      *testenv.Replica
+	admin  string
+	dave   string
+	narrow string
+	loner  string
 }
 
 // at is the tenv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
@@ -108,6 +115,15 @@ func newEnv(t *testing.T, seed ...func(st *testenv.Stack)) *tenv {
 	e.st.Policy("conda-readers", []string{"read"}, []string{local, remote, all}, dave)
 	e.st.Policy("conda-deployers", []string{"read", "deploy"}, []string{local, all}, dave)
 	e.dave = e.st.Token(dave, scope.Default())
+	narrow, loner := e.st.User("narrow"), e.st.User("loner")
+	e.st.Policy("conda-virtual-readers", []string{"read"}, []string{all}, narrow)
+	e.st.Policy("conda-narrow", []string{"read"}, []string{local, remote}, narrow)
+	for _, name := range narrowNames {
+		e.st.Exec(`INSERT INTO authz_policy_pattern (policy_id, dimension, mode, pattern)
+			SELECT id, 'package', 'include', $1 FROM authz_policy WHERE name = 'conda-narrow'`, name)
+	}
+	e.st.Policy("conda-local-readers", []string{"read"}, []string{all, local}, loner)
+	e.narrow, e.loner = e.st.Token(narrow, scope.Default()), e.st.Token(loner, scope.Default())
 	for _, f := range seed {
 		f(e.st)
 	}

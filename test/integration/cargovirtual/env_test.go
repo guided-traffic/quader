@@ -46,16 +46,17 @@ const (
 )
 
 // tenv is one installation with one replica, the stub, an administrator's token, carol's, who reads every repository and may not fill
-// the remote member (its cacheFillAction is deploy), and dave's, who reads and deploys to the first member and reads the virtual
-// repositories, and manages none.
+// the remote member (its cacheFillAction is deploy), dave's, who reads and deploys to the first member and reads the virtual
+// repositories, and manages none, and narrow's, who reads the virtual repository and of its members only the crate hello (R-AUTHZ-005).
 type tenv struct {
-	t     *testing.T
-	st    *testenv.Stack
-	stub  *cargostub.Server
-	r     *testenv.Replica
-	admin string
-	carol string
-	dave  string
+	t      *testing.T
+	st     *testenv.Stack
+	stub   *cargostub.Server
+	r      *testenv.Replica
+	admin  string
+	carol  string
+	dave   string
+	narrow string
 }
 
 // at is the tenv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
@@ -123,6 +124,12 @@ func newEnv(t *testing.T) *tenv {
 	e.st.Policy("cargo-deployers", []string{"read", "deploy"}, []string{first}, dave)
 	e.st.Policy("cargo-virtual-readers", []string{"read"}, []string{all, readOnly}, dave)
 	e.dave = e.st.Token(dave, scope.Default())
+	narrow := e.st.User("narrow")
+	e.st.Policy("cargo-narrow-virtual", []string{"read"}, []string{all}, narrow)
+	e.st.Policy("cargo-narrow", []string{"read"}, []string{first, second, remote}, narrow)
+	e.st.Exec(`INSERT INTO authz_policy_pattern (policy_id, dimension, mode, pattern)
+		SELECT id, 'package', 'include', 'hello' FROM authz_policy WHERE name = 'cargo-narrow'`)
+	e.narrow = e.st.Token(narrow, scope.Default())
 	e.r = e.st.Start(t, testenv.ReplicaOptions{Name: "all-1", Role: "all", DialOverride: run.DialOverride()})
 	return e
 }

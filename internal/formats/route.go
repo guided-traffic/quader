@@ -638,10 +638,11 @@ func (rq *Request) WriteTarget(target *repository.Repository) *Request {
 
 // WithRepositoryFill returns a copy of the request whose fetches from a remote repository decide the populate check (R-AUTHZ-008) for a
 // path the format's Classify places in no package anywhere in the repository, the repository-level coordinate of R-AUTHZ-005, rather
-// than at the path. It is for a document that lists the packages of many names (a Conda subdir's index and its shards), asked by a caller
-// whose read depends on the name: such a caller's grants name packages and no such path, and what it is served of the document is the
-// format's to filter by name (formats/conda.md R-CONDA-015). A fetch of a path in a package is decided on that package as before, as is
-// what the populate event records. A request derived from the copy (Member) keeps it.
+// than at the path; on a virtual repository its plan (Resolver.Plan) decides each member's read and fill of such a path so too
+// (R-AUTHZ-009 rule 2). It is for a document that lists the packages of many names (a Conda subdir's index and its shards, a Cargo
+// search), asked by a caller whose read depends on the name: such a caller's grants name packages and no such path, and what it is
+// served of the document is the format's to filter by name (formats/conda.md R-CONDA-015, R-CONDA-017). A path in a package is decided
+// on that package as before, as is what the populate event records. A request derived from the copy (Member) keeps it.
 func (rq *Request) WithRepositoryFill() *Request {
 	c := *rq
 	c.repositoryFill = true

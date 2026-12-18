@@ -531,8 +531,22 @@ func TestR_NUGET_018_BridgePlan(t *testing.T) {
 	}) {
 		t.Fatalf("plan = %+v", plan)
 	}
-	if d := b.eng.plan; d.Kind != catalog.KindSearch || d.Path != "v3/search" {
+	if d := b.eng.plan; d.Kind != catalog.KindSearch || d.Path != "v3/search" || d.RepositoryFill {
 		t.Fatalf("descriptor = %+v", d)
+	}
+}
+
+// TestR_AUTHZ_009_BridgePlansARequestAnywhereInEachMember: a request made by formats.Request.WithRepositoryFill is planned with a
+// descriptor marked RepositoryFill, so the engine decides each member of a path in no package anywhere in it (formats/conda.md
+// Q-CONDA-74); the path stays the request's, for the route. Microseconds, a fake engine.
+func TestR_AUTHZ_009_BridgePlansARequestAnywhereInEachMember(t *testing.T) {
+	b := newBridge(t)
+	p := formats.Path{Path: "noarch/repodata_shards.msgpack.zst"}
+	if _, err := b.r.Plan(t.Context(), b.rq.WithRepositoryFill(), p, formats.PathInfo{Kind: formats.PathMetadata}); err != nil {
+		t.Fatal(err)
+	}
+	if d := b.eng.plan; !d.RepositoryFill || d.Path != p.Path {
+		t.Fatalf("descriptor = %+v, want RepositoryFill at the request's path", d)
 	}
 }
 

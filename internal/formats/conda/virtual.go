@@ -155,8 +155,11 @@ type decision struct {
 }
 
 // virtualView reads the members of a virtual repository for the subdir, and the choice of its names: the kept one when the members'
-// states and the claim decisions are those it was made under, else a new one, kept unless a member was left out.
+// states and the claim decisions are those it was made under, else a new one, kept unless a member was left out. The members' read and
+// fill are decided anywhere in each member (formats.Request.WithRepositoryFill, Q-CONDA-74): a caller whose grants name packages uses
+// a member as it would directly, and is shown that member's names as its own indexes show them (vview.show).
 func (f *Format) virtualView(ctx context.Context, rq *formats.Request, subdir string) (*vview, error) {
+	rq = rq.WithRepositoryFill()
 	p := formats.Path{Path: subdir + "/" + FileShardIndex}
 	plan, err := rq.Host.Resolver().Plan(ctx, rq, p, f.Classify(p))
 	if err != nil {

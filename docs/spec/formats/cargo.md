@@ -523,7 +523,9 @@ Priority: **P2** · Covers: PKG-CARGO-009
 Status: **Built** for the class `local` (CARGO-3): [search.go](../../../internal/formats/cargo/search.go),
 [owners.go](../../../internal/formats/cargo/owners.go), integration `cargolocal`; the remote's search (CARGO-5), integration
 `cargoremote`, kit `TestR_CARGO_001_Conformance`; the virtual's search (CARGO-8),
-[search_virtual.go](../../../internal/formats/cargo/search_virtual.go), integration `cargovirtual`.
+[search_virtual.go](../../../internal/formats/cargo/search_virtual.go), integration `cargovirtual`; its members for a caller whose grant
+names crates (CONDA-VN, [Q-AUTHZ-456](../authorization.md#q-authz-456--a-virtuals-member-is-decided-anywhere-in-it-for-a-document-the-format-filters-by-name)),
+integration `cargovirtual`.
 
 - **Search** (Q-CARGO-14): `GET <repo>/api/v1/crates?q=<q>&per_page=<n>`, `per_page` 10 by default and at most 100, unknown parameters
   ignored. A local answers the crates whose canonical name contains the canonical form of `q`, an exact name first, then by name:
@@ -535,7 +537,8 @@ Status: **Built** for the class `local` (CARGO-3): [search.go](../../../internal
   (H-4133); a name a claim or a pin rule keeps from a member is not taken from it, and a remote member whose upstream fails answers from
   its stored crates (Q-CARGO-57).
   The search reads what the caller may read: a caller whose grant names crates gets the crates it names, counted in `total`, not a
-  refusal (Q-CARGO-37); delivery rules leave a name out whose every version is held back (H-4064).
+  refusal (Q-CARGO-37), through a virtual too, whose members are planned anywhere in each, not on the search's path (Q-AUTHZ-456);
+  delivery rules leave a name out whose every version is held back (H-4064).
 - **Owners** (Q-CARGO-13, Q-CARGO-36): Quader has no crate owners; who may publish a crate is decided by the repository's members and
   their roles. `GET`, `PUT` and `DELETE <repo>/api/v1/crates/<name>/owners` answer every caller who may read the repository `403` with the detail "Quader has no crate owners: who may publish
   <name> is decided by the members of <p>/<r>, <members URL>", which `cargo owner` prints [V-run].
@@ -547,7 +550,8 @@ Acceptance criteria:
 - Integration (`cargolocal`): a search for `acme` finds `acme-core` and `Acme_Tools`, `per_page=1` one with `total` 2; `cargo owner`'s
   three requests `403` with the detail; `/me` `303`. Integration (`cargoremote`, `cargovirtual`): the stub's search passed through once and
   kept; the virtual's merged answer names a crate of three members once, with the first member's `max_version` and the three totals
-  summed, and not the stub's crate that a claim keeps away.
+  summed, and not the stub's crate that a claim keeps away; a caller who reads one crate of the members finds it through the virtual,
+  with the first member's `max_version`, and not a crate it may not read.
 
 ## The remote class
 

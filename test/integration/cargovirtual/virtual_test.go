@@ -145,6 +145,16 @@ func TestR_CARGO_019_R_CARGO_020_AVirtualRegistryMergesItsMembers(t *testing.T) 
 		}
 	})
 
+	t.Run("R-CARGO-014 a caller who reads some crates of the members searches them through the virtual repository", func(t *testing.T) {
+		e := e.at(t)
+		if got := search(t, e.do(http.MethodGet, all, "api/v1/crates?q=hello", e.narrow, nil)); got.names != "hello" || got.max != "1.0.0" {
+			t.Errorf("narrow's search for hello: %+v, want hello with the first member's 1.0.0", got)
+		}
+		if got := search(t, e.do(http.MethodGet, all, "api/v1/crates?q=dual", e.narrow, nil)); got.names != "" {
+			t.Errorf("narrow's search for dual names %q, want nothing: narrow may not read dual-name", got.names)
+		}
+	})
+
 	t.Run("R-CARGO-003 a public virtual repository over members that are not public says auth-required", func(t *testing.T) {
 		e := e.at(t)
 		if a := e.do(http.MethodGet, readOnly, "config.json", "", nil); a.Status != http.StatusUnauthorized {

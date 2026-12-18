@@ -1836,8 +1836,9 @@ func (rq *Request) Member(m *repository.Repository) (*Request, error)
 func (rq *Request) WriteTarget(target *repository.Repository) *Request
 
 // WithRepositoryFill returns a copy whose fetches of a path the format's Classify places in no package have the populate check decided on
-// the repository level, not on the path; the fill is recorded at the path. For a document of many names asked by a caller whose read
-// depends on the name (formats/conda.md R-CONDA-015, Q-CONDA-68, ADR-319). RepositoryFill reports the mark.
+// the repository level, not on the path, and whose plan of a virtual repository decides each member's read and fill of such a path so
+// too; the fill is recorded at the path. For a document of many names asked by a caller whose read depends on the name (formats/conda.md
+// R-CONDA-015, R-CONDA-017, Q-CONDA-68, Q-CONDA-74, ADR-319). RepositoryFill reports the mark.
 func (rq *Request) WithRepositoryFill() *Request
 func (rq *Request) RepositoryFill() bool
 

@@ -81,7 +81,8 @@ Around these steps:
   npm's fetch of the upstream's signing keys (once per `signatures.remote.refresh_after`) and OCI's fetch of the signatures of a manifest
   a moved tag now names. `cacheFillAction`, `cache_fill: false` and the Bastion's refusal of an anonymous caller still decide.
 - A document that lists many names, asked by a caller whose read depends on the name (a Conda subdir's index and its shards), has step 9
-  decided on the repository level: such a caller fills it when it may fill the remote anywhere, and is served only the names it reads
+  decided on the repository level, directly and through a virtual repository whose plan decides the member so (Q-AUTHZ-456): such a caller
+  fills it when it may fill the remote anywhere, and is served only the names it reads
   (`formats.Request.WithRepositoryFill`, `populate.on`,
   [Q-CONDA-68](../spec/formats/conda.md#q-conda-68--a-caller-whose-read-depends-on-the-name-fills-a-remotes-indexes-and-shards-when-it-may-fill-the-remote-anywhere));
   the fill is recorded at the document's path. A caller who reads no name is refused before the engine.

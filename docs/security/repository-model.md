@@ -163,7 +163,9 @@ The routing above is the same for everybody; the engine ([virtual.md](../develop
 
 - **A member the caller cannot read is never consulted.** `Resolver.Plan` asks `MemberUsableOn` for each member the route kept and
   leaves the others out, so a package that exists only in such a member answers 404, byte for byte as a package that does not exist
-  (tested for artifacts and documents, `TestR_AUTHZ_009_PerMemberDecisions`).
+  (tested for artifacts and documents, `TestR_AUTHZ_009_PerMemberDecisions`). A document a format filters by name (a Conda index, a Cargo
+  search) is planned anywhere in each member, so a caller whose grants name packages uses the members it reads names of, and the format
+  shows it those names alone; a member it reads nothing of stays out (Q-AUTHZ-456).
 - **A merged document is shared only between callers owed the same bytes.** The key of the merged-metadata cache holds the readable
   members, whether the caller may fill each remote member and the endpoint (Q-REPO-110), so a caller who may not fill a mirror, or who
   is on an endpoint with `cache_fill: false`, never receives the entry of one who may. The entry validates itself against the

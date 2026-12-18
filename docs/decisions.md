@@ -3477,8 +3477,15 @@ a path the format's `Classify` places in no package on the repository level (R-A
 path; a Conda remote marks the request of a caller whose read depends on the name, so that such a caller fills its indexes and shards. An
 addition, so `ContractVersion` stays; `internal/formats/testdata/contract.txt` changes in the same change.
 
+**Extended again on 2026-12-18** by [Q-AUTHZ-456](spec/authorization.md#q-authz-456--a-virtuals-member-is-decided-anywhere-in-it-for-a-document-the-format-filters-by-name):
+a virtual repository's plan of a request so marked decides each member's read and fill of a path in no package on the member's
+repository level too (`virtual.Descriptor.RepositoryFill`, `memberCoordinate`); a Conda virtual and a Cargo virtual's search mark their
+plans, so that a caller whose read depends on the name uses the members it reads names of. No request marked before plans a virtual
+repository, so `ContractVersion` stays, and the surface of `contract.txt` does not change.
+
 **Spec:** [spec/architecture.md](spec/architecture.md) R-ARCH-008; [spec/formats/debian.md](spec/formats/debian.md) R-DEB-021;
-[spec/formats/oci.md](spec/formats/oci.md) Q-OCI-280; [spec/formats/conda.md](spec/formats/conda.md) R-CONDA-015, Q-CONDA-68.
+[spec/formats/oci.md](spec/formats/oci.md) Q-OCI-280; [spec/formats/conda.md](spec/formats/conda.md) R-CONDA-015, R-CONDA-017,
+Q-CONDA-68, Q-CONDA-74; [spec/authorization.md](spec/authorization.md) R-AUTHZ-009, Q-AUTHZ-456.
 
 ### ADR-320 · A mirror plan names the versions it leaves out
 
@@ -15762,10 +15769,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTHZ
 
-186 questions on [spec/authorization.md](spec/authorization.md).
+187 questions on [spec/authorization.md](spec/authorization.md).
 
 <details>
-<summary>Q-AUTHZ: 186 questions</summary>
+<summary>Q-AUTHZ: 187 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15955,6 +15962,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTHZ-452](spec/authorization.md#q-authz-452--a-policy-of-virtual-repositories-alone-takes-no-package-or-path-pattern) | A policy of virtual repositories alone takes no package or path pattern | Decided by the development agent on 2026-12-16 | (a) Refuse: 422 `virtual_patterns_not_applicable` at each pattern list | — |
 | [Q-AUTHZ-454](spec/authorization.md#q-authz-454--the-assistants-usage-per-user-is-read-with-usageread) | The assistant's usage per user is read with usage:read | Decided by the development agent on 2026-12-16 | (a) `usage:read` | — |
 | [Q-AUTHZ-455](spec/authorization.md#q-authz-455--a-repository-level-coordinate-matches-a-resource-set-whatever-its-patterns) | A repository-level coordinate matches a resource set whatever its patterns | Decided by the development agent on 2026-12-18 | (a) The sentence follows the code: a repository-level coordinate matches every resource set; a coordinate that is not repository-level and carries no package name matches none with a package pattern (Q-AUTHZ-160) | — |
+| [Q-AUTHZ-456](spec/authorization.md#q-authz-456--a-virtuals-member-is-decided-anywhere-in-it-for-a-document-the-format-filters-by-name) | A virtual's member is decided anywhere in it for a document the format filters by name | Decided by the development agent on 2026-12-18 | (a) A format marks the request (`formats.Request.WithRepositoryFill`); the plan's descriptor carries `RepositoryFill`, and `memberCoordinate` drops the path where the coordinate names no package; the format filters by name | [ADR-319](#adr-319--the-format-contract-gains-the-paths-named-by-their-digest-the-package-of-a-pass-through-query-and-the-extra-hosts-of-an-upstream) |
 
 </details>
 
@@ -16799,10 +16807,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CONDA
 
-69 questions on [spec/formats/conda.md](spec/formats/conda.md).
+70 questions on [spec/formats/conda.md](spec/formats/conda.md).
 
 <details>
-<summary>Q-CONDA: 69 questions</summary>
+<summary>Q-CONDA: 70 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16875,6 +16883,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONDA-71](spec/formats/conda.md#q-conda-71--the-mamba-case-cuts-the-snippets-mirrored_channels) | The mamba case cuts the snippet's `mirrored_channels` | Superseded by [Q-CONDA-73](spec/formats/conda.md#q-conda-73--the-setup-names-a-preset-only-while-it-is-on-each-name-in-custom_channels) | (a) The case runs the snippets as rendered, cuts the block after holding that it is there, and the gap is H-4169 | — |
 | [Q-CONDA-72](spec/formats/conda.md#q-conda-72--the-e2e-set-publishes-by-the-tests-put-not-by-curl-in-the-pod) | The e2e set publishes by the test's `PUT`, not by `curl` in the pod | Decided by the development agent on 2026-12-18 (package CONDA-13) | (a) The test sends the snippet's request, a `PUT` of the file with the token as Basic's password through the virtual | — |
 | [Q-CONDA-73](spec/formats/conda.md#q-conda-73--the-setup-names-a-preset-only-while-it-is-on-each-name-in-custom_channels) | The setup names a preset only while it is on, each name in `custom_channels` | Decided by the development agent on 2026-12-18 (the rework of CONDA-13, at the orchestrator's decision that a snippet points a client at a preset only where the preset is on) | (a) For each of `conda-forge` and `bioconda` whose preset is on: conda's and mamba's `custom_channels` at the project upstream, mamba's `mirrored_channels` of conda-forge, pixi's `[mirrors]`; a preset that is off is named nowhere | [ADR-717](#adr-717--the-format-contract-gains-the-preset-repositories-a-setup-may-name) |
+| [Q-CONDA-74](spec/formats/conda.md#q-conda-74--a-virtual-decides-its-members-for-a-caller-whose-read-depends-on-the-name-anywhere-in-each-member) | A virtual decides its members for a caller whose read depends on the name anywhere in each member | Decided by the development agent on 2026-12-18 (package CONDA-VN) | (a) The format marks the plan; the engine decides a member's read and fill of a path in no package anywhere in it, and the format filters each member's names as the member does | [ADR-319](#adr-319--the-format-contract-gains-the-paths-named-by-their-digest-the-package-of-a-pass-through-query-and-the-extra-hosts-of-an-upstream) |
 
 </details>
 
