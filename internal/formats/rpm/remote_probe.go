@@ -24,7 +24,8 @@ import (
 //	Format     the hint of probe_hint.go
 //	Signature  repomd.xml unread                     ─▶ rpm_repomd_unreadable
 //	           no keys, no signature a key checks    ─▶ passed: upstreamKeys none (signatureVersion for a version Quader does not read)
-//	           no keys, a version 3, 4 or 6 one      ─▶ rpm_upstream_keys_missing; the key of repomd.xml.key offered where it verifies
+//	           no keys, a version 3, 4 or 6 one      ─▶ rpm_upstream_keys_missing; the key Quader ships offered where it verifies
+//	                                                    (Q-RPM-100), else the key of repomd.xml.key where it verifies
 //	           keys, no pair                         ─▶ rpm_upstream_signature_invalid, the sentence of the remote's refusal, the key the signature names
 //	           keys verify it                        ─▶ passed: signedBy the key's user ID
 
@@ -68,10 +69,14 @@ func (remoteAdapter) ProbeSignatureSuffix() string { return ".asc" }
 func (remoteAdapter) ProbeKeySuffix() string { return ".key" }
 
 // ProbeWantsKey asks repomd.xml.key only where the stage fails for want of keys: the form holds none and the upstream signs with a
-// signature Quader verifies (Q-RPM-94, Q-RPM-95).
+// signature Quader verifies (Q-RPM-94, Q-RPM-95), and no key Quader ships verifies it, which the stage offers instead (Q-RPM-100).
 func (remoteAdapter) ProbeWantsKey(a formats.ProbeAnswer, settings json.RawMessage) bool {
 	keys, err := keysOf(settings)
-	return err == nil && !keys.set() && verifiableSignature(a.Signature)
+	if err != nil || keys.set() || !verifiableSignature(a.Signature) {
+		return false
+	}
+	offer, _ := shippedOffer(a, time.Now())
+	return offer == nil
 }
 
 // ProbeVerify reads the probe's repomd.xml and verifies it with repomd.xml.asc and the keys of the member (R-RPM-017, R-RPM-018).
@@ -111,7 +116,7 @@ func (remoteAdapter) ProbeVerify(a formats.ProbeAnswer, settings json.RawMessage
 // withoutKeys is the stage of a form without rpm.upstreamKeys (Q-RPM-94): it passes where the upstream signs nothing, or signs only
 // with a signature packet of a version Quader does not read, which no key would make it check; it fails with
 // rpm_upstream_keys_missing where the upstream signs with a version Quader verifies, 3 (openSUSE's, Q-RPM-89), 4 or 6, offering the
-// key of repomd.xml.key that verifies it (Q-RPM-95).
+// key Quader ships that verifies it (Q-RPM-100), or else the key of repomd.xml.key that does (Q-RPM-95).
 func withoutKeys(a formats.ProbeAnswer, facts []formats.ProbeFact) formats.ProbeVerdict {
 	s := a.Signature
 	if !verifiableSignature(s) {
@@ -120,7 +125,10 @@ func withoutKeys(a formats.ProbeAnswer, facts []formats.ProbeFact) formats.Probe
 		}
 		return formats.ProbeVerdict{Facts: facts}
 	}
-	offer, note := keyOffer(a)
+	offer, note := shippedOffer(a, time.Now())
+	if offer == nil {
+		offer, note = keyOffer(a)
+	}
 	return formats.ProbeVerdict{
 		Facts: facts, Code: probeKeysMissing, Offer: offer,
 		Message: "GET " + s.Address + " answered 200: the upstream signs its repomd.xml, and rpm.upstreamKeys holds no key to verify it " +
@@ -193,21 +201,10 @@ func keyOffer(a formats.ProbeAnswer) (*formats.ProbeOffer, string) {
 		return nil, "No key of " + k.Address + " verifies the signature: no key is offered."
 	}
 	for _, c := range certs {
-		if !strings.EqualFold(c.Fingerprint, fp) {
-			continue
+		if strings.EqualFold(c.Fingerprint, fp) {
+			return offerOf(c, openpgp.ArmorCertificates(c)), k.Address + " holds the key that verifies it, " + nameOfCert(c) +
+				" with the fingerprint " + c.Fingerprint + ", which is offered."
 		}
-		name := c.UserID
-		if name == "" {
-			name = c.Fingerprint
-		}
-		return &formats.ProbeOffer{
-			Setting: keysSetting, Value: string(openpgp.ArmorCertificates(c)),
-			Facts: []formats.ProbeFact{
-				{Name: factOfferedKey, Value: name},
-				{Name: factFingerprint, Value: c.Fingerprint},
-				{Name: factCreated, Value: c.Created.UTC().Format(time.DateOnly)},
-			},
-		}, k.Address + " holds the key that verifies it, " + name + " with the fingerprint " + c.Fingerprint + ", which is offered."
 	}
 	return nil, "No key of " + k.Address + " verifies the signature: no key is offered."
 }

@@ -19487,10 +19487,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-89 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+90 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 89 questions</summary>
+<summary>Q-RPM: 90 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19583,6 +19583,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-95](spec/formats/rpm.md#q-rpm-95--the-test-offers-the-key-of-repomdxmlkey-the-administrators-click-puts-it-in-the-field) | The test offers the key of `repomd.xml.key`; the administrator's click puts it in the field | Decided by the development agent on 2026-12-18 (package RPM-KEYS-FORM) | (a) Offer the key of `repomd.xml.key` that verifies the pair, armored alone, with its user ID, fingerprint and creation date and the sentence to compare the fingerprint with the vendor's; only **Use this key** puts it in the field | [ADR-723](#adr-723--the-format-contract-gains-the-key-file-beside-the-signature-and-a-value-the-test-offers) |
 | [Q-RPM-96](spec/formats/rpm.md#q-rpm-96--on-an-endpoint-that-does-not-fill-a-virtuals-cut-lists-what-its-remote-members-cache) | On an endpoint that does not fill, a virtual's cut lists what its remote members cache | Decided by the development agent on 2026-12-18 (RPM-EP's rework) | (a) The cut keeps a remote member's package only where the member caches the file at its member path with the SHA-256 the element names; the cached files are one statement for every member at a cut, and what the members cache of the root, a count and a sum of ids per member, one statement at a request of `repomd.xml` and part of the cut's key | — |
 | [Q-RPM-97](spec/formats/rpm.md#q-rpm-97--opensuses-preset-carries-suses-and-opensuses-backports-keys) | openSUSE's preset carries SUSE's and openSUSE's Backports keys | Decided by the development agent on 2026-12-18 (package SUSE-KEYS) | (a) The preset carries all six keys: openSUSE's three in `OpenSUSE`, SUSE's three in `SUSE` | — |
+| [Q-RPM-100](spec/formats/rpm.md#q-rpm-100--without-keys-the-test-offers-the-key-quader-ships-that-the-signature-names) | Without keys, the test offers the key Quader ships that the signature names | Decided by the development agent on 2026-12-18 (package RPM-KEYS-FORM) | (c) The shipped key the signature names, by its fingerprint or by its key ID where the packet names no fingerprint, offered only where it verifies the pair at the test and the keys field would keep it, with the preset that carries it; before the file's, whose request is then not made | — |
 
 </details>
 

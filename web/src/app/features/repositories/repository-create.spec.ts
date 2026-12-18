@@ -549,6 +549,29 @@ describe('The creation form of a repository', () => {
     expect(r.root.querySelector('[data-testid="upstream-asked-setting"]')).toBeNull();
   });
 
+  it('R-RPM-018 R-UI-288 a key Quader ships is offered with the well-known registry that carries it, not with the sentence to compare the fingerprint', async () => {
+    const url = 'https://downloadcontentcdn.opensuse.org/distribution/leap/15.6/repo/oss/';
+    const r = await openForm('rpm', {
+      formats: [GENERIC_FORMAT, RPM_FORMAT],
+      setup: (fake) => (fake.upstreamTestResult = rpmUpstreamTest(url, 'missing', 'shipped')),
+    });
+    await chooseClass(r, 'remote');
+    type($(r, '#f-remote-url'), url);
+    await settle(r.fixture);
+    button(r.root, 'Test connection').click();
+    await settle(r.fixture);
+    const offer = $(r, '[data-stage="signature"] [data-testid="upstream-asked-setting"]');
+    expect(text($(r, '[data-testid="upstream-key-shipped"]'))).toBe('Quader ships this key for the well-known registry openSUSE.');
+    expect(text(offer)).not.toContain('Compare the fingerprint');
+    // The preset stands in the sentence, not as a fact of the key's details (Q-RPM-100).
+    expect([...offer.querySelectorAll('dt')].map(text)).toEqual(['Key', 'Fingerprint', 'Created']);
+    await expectAccessible(r.root);
+    r.fake.upstreamTestResult = rpmUpstreamTest(url, 'verified');
+    $<HTMLButtonElement>(r, '[data-testid="upstream-use-offer"]').click();
+    await settle(r.fixture);
+    expect(r.fake.upstreamTests[1]!.settings).toEqual({ upstreamKeys: RPM_OFFERED_KEY.value });
+  });
+
   it('R-RPM-018 R-UI-288 without a key beside the signature, Enter the keys yourself opens Advanced settings at Upstream keys; an unsigned upstream asks nothing', async () => {
     const url = 'https://download.vendor.example.com/el10/x86_64/';
     const r = await openForm('rpm', {

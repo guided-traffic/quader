@@ -446,7 +446,13 @@ export function upstreamAuthLabel(mode: string): string {
           @if (askedSetting(); as asked) {
             <div class="asked-setting" data-testid="upstream-asked-setting">
               @if (asked.offer; as offer) {
-                <p i18n="@@upstream.test.key-offer-hint">The upstream publishes the key that signs it. Compare the fingerprint with the one the upstream's vendor publishes before you use the key.</p>
+                <!-- A key Quader ships with a preset is no trust on first use (Q-RPM-100): the form says where it comes from, not the
+                     sentence to compare the fingerprint, which stands for a key of the upstream's own file (Q-RPM-95). -->
+                @if (shippedWith(offer); as preset) {
+                  <p data-testid="upstream-key-shipped" i18n="@@upstream.test.key-shipped-hint">Quader ships this key for the well-known registry <span translate="no">{{ preset }}</span>.</p>
+                } @else {
+                  <p i18n="@@upstream.test.key-offer-hint">The upstream publishes the key that signs it. Compare the fingerprint with the one the upstream's vendor publishes before you use the key.</p>
+                }
                 <!-- The key's facts are its details: it is named by its user ID, the fingerprint stands here to compare, with a copy action (R-UI-283). -->
                 <dl class="offer-facts" data-testid="upstream-key-offer" data-detail>
                   @for (f of offerFacts(offer); track f.name) {
@@ -1260,9 +1266,14 @@ export class UpstreamSettings {
     return typeof held === 'string' && held.trim() !== '' ? null : u;
   });
 
-  /** An offer's facts with their words; the creation date (a day, YYYY-MM-DD, which Angular reads as that local day) in the reader's form. */
+  /** The preset whose keys hold an offered key Quader ships (Q-RPM-100), null for a key of the upstream's own file. */
+  protected shippedWith(offer: ConnectionTestOffer): string | null {
+    return offer.facts.find((f) => f.name === 'shippedWith')?.value ?? null;
+  }
+
+  /** An offer's facts with their words, the preset that ships the key left to the sentence above them; the creation date (a day, YYYY-MM-DD, which Angular reads as that local day) in the reader's form. */
   protected offerFacts(offer: ConnectionTestOffer): readonly { name: string; label: string; value: string }[] {
-    return offer.facts.map((f) => ({
+    return offer.facts.filter((f) => f.name !== 'shippedWith').map((f) => ({
       name: f.name,
       label: factLabel(f.name),
       value: f.name === 'created' ? formatTime(f.value, { part: 'date', zone: 'UTC' }) : f.value,

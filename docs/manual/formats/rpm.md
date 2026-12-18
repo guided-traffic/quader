@@ -62,8 +62,10 @@ What the stage **Signature** of **Test connection** says of a remote that is no 
 | signs its `repomd.xml` | a key that verifies it | passes and names the key |
 | signs nothing | empty | passes |
 
-openSUSE's own key file beside its metadata holds an expired copy of its key, so the stage offers no key for openSUSE; the preset
-**openSUSE** carries the current keys.
+Where the upstream signs with a key Quader ships for one of the well-known registries, the stage offers that key and says so: "Quader
+ships this key for the well-known registry openSUSE." A mirror of openSUSE or Rocky Linux with empty upstream keys gets its
+distribution's key back with **Use this key**. Quader prefers that key to the one the upstream publishes beside the signature, since it
+was checked when Quader took it. openSUSE's own file holds an expired copy of its key.
 
 A saved remote without **Upstream keys** whose upstream signs says so in its settings under **Upstream** once it fetched a folder's
 metadata: **Test the connection** runs the test that offers the key, **Enter the keys yourself** opens the field.

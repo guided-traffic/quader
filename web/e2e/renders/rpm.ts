@@ -404,7 +404,15 @@ const vendorKey = {
 } as const;
 
 /** The test of an RPM remote of url as the server answers it, ending with the stage Signature in one of its three outcomes. */
-function rpmTest(url: string, state: 'missing' | 'verified' | 'unsigned'): TestResult {
+/** The openSUSE Project Signing Key as Quader ships it with the preset openSUSE (formats/rpm.md Q-RPM-100); its value is a stand-in. */
+const openSUSEKey = {
+  userId: 'openSUSE Project Signing Key <opensuse@opensuse.org>',
+  fingerprint: 'AD485664E901B867051AB15F35A2F86E29B700A4',
+  created: '2022-06-20',
+  value: '-----BEGIN PGP PUBLIC KEY BLOCK-----\n\nmQINBGKwfiIBEADe9bKROWax5CI83KUly\n=oSUS\n-----END PGP PUBLIC KEY BLOCK-----\n',
+};
+
+function rpmTest(url: string, state: 'missing' | 'shipped' | 'verified' | 'unsigned'): TestResult {
   const repomd = `${url}repodata/repomd.xml`;
   const passed = passedTest({ asked: repomd, format: { probePath: 'repodata/repomd.xml', contentType: 'text/xml' } });
   const asc = { request: `GET ${repomd}.asc`, status: state === 'unsigned' ? '404 Not Found' : '200 OK' };
@@ -414,6 +422,39 @@ function rpmTest(url: string, state: 'missing' | 'verified' | 'unsigned'): TestR
   if (state === 'verified') {
     const signed = { ...asc, dataFiles: '6', upstreamKeys: '1', signedBy: vendorKey.userId };
     return { ...passed, stages: [...passed.stages, stage('signature', 34, signed)] };
+  }
+  if (state === 'shipped') {
+    const shipped = stage(
+      'signature',
+      61,
+      {},
+      {
+        state: 'failed',
+        reason: 'rpm_upstream_keys_missing',
+        detail:
+          `GET ${repomd}.asc answered 200: the upstream signs its repomd.xml, and rpm.upstreamKeys holds no key to verify it with, so ` +
+          `Quader and its clients check the metadata by TLS alone; the signature names the key ID 35A2F86E29B700A4. Quader ships the key ` +
+          `that verifies it with its preset openSUSE, ${openSUSEKey.userId} with the fingerprint ${openSUSEKey.fingerprint}, which is offered.`,
+        facts: [
+          { name: 'request', value: asc.request },
+          { name: 'status', value: asc.status },
+          { name: 'dataFiles', value: '13' },
+          { name: 'upstreamKeys', value: 'none' },
+        ],
+        exchange: exchange(`${repomd}.asc`, 200, { 'Content-Type': 'text/plain' }, '-----BEGIN PGP SIGNATURE-----'),
+        offer: {
+          setting: '/rpm/upstreamKeys',
+          value: openSUSEKey.value,
+          facts: [
+            { name: 'offeredKey', value: openSUSEKey.userId },
+            { name: 'fingerprint', value: openSUSEKey.fingerprint },
+            { name: 'created', value: openSUSEKey.created },
+            { name: 'shippedWith', value: 'openSUSE' },
+          ],
+        },
+      },
+    );
+    return { ...passed, passed: false, stages: [...passed.stages, shipped] };
   }
   const missing = stage(
     'signature',
@@ -451,8 +492,9 @@ function rpmTest(url: string, state: 'missing' | 'verified' | 'unsigned'): TestR
 
 /**
  * The connection test of a new RPM remote of no preset (R-RPM-018, Q-RPM-94, Q-RPM-95, api-and-ui.md Q-UI-2378), answered in the browser
- * so no upstream is asked: an upstream that signs nothing passes with Upstream keys empty; another that signs fails the stage Signature
- * and offers its key with what to compare; Use this key opens Advanced settings with the key in Upstream keys and tests again, which
+ * so no upstream is asked: an upstream that signs nothing passes with Upstream keys empty; openSUSE Leap without keys fails the stage
+ * Signature and offers the key Quader ships for openSUSE (Q-RPM-100); another that signs fails the stage Signature and offers its key with
+ * what to compare; Use this key opens Advanced settings with the key in Upstream keys and tests again, which
  * passes. The default preset's keyring stands in the field until the address changes, so the key put in after it stands open. Nothing is
  * created.
  */
@@ -467,6 +509,14 @@ export async function* rpmRemoteTest(page: Page): AsyncGenerator<string> {
   await expect(upstream.locator('[data-stage="signature"].state-passed')).toBeVisible();
   await expect(upstream.locator('[data-testid="upstream-asked-setting"]')).toHaveCount(0);
   yield 'unsigned';
+  await page.unroute('**/upstream-tests');
+  const leap = 'https://download.opensuse.org/distribution/leap/15.6/repo/oss/';
+  await page.locator('#f-remote-url').fill(leap);
+  await page.locator('#f-remote-url').press('Tab');
+  await page.route('**/upstream-tests', (route) => testStream(route, rpmTest(leap, 'shipped')));
+  await upstream.getByRole('button', { name: ui('upstream.test', locale) }).click();
+  await expect(upstream.locator('[data-testid="upstream-key-shipped"]')).toBeVisible();
+  yield 'keys-shipped';
   await page.unroute('**/upstream-tests');
   const url = 'https://packages.vendor.example.com/el10/x86_64/';
   await page.locator('#f-remote-url').fill(url);

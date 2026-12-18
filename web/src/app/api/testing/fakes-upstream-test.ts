@@ -86,10 +86,11 @@ export const RPM_OFFERED_KEY = {
 
 /**
  * The test of an RPM remote of `url` that ends with the stage Signature (formats/rpm.md R-RPM-018): `missing`, the upstream signs and no
- * keys are entered, with the key of repomd.xml.key offered where `offer` (Q-RPM-94, Q-RPM-95); `verified`, the key entered verifies the
- * signature; `unsigned`, the upstream signs nothing and no keys are entered.
+ * keys are entered, with the key of repomd.xml.key offered where `offer` (Q-RPM-94, Q-RPM-95), or a key Quader ships with its preset
+ * openSUSE where `offer` is `shipped`, asking no key file (Q-RPM-100); `verified`, the key entered verifies the signature; `unsigned`, the
+ * upstream signs nothing and no keys are entered.
  */
-export function rpmUpstreamTest(url: string, state: 'missing' | 'verified' | 'unsigned', offer = true): ConnectionTestResult {
+export function rpmUpstreamTest(url: string, state: 'missing' | 'verified' | 'unsigned', offer: boolean | 'shipped' = true): ConnectionTestResult {
   const repomd = `${url}repodata/repomd.xml`;
   const passed = upstreamTestPassed(repomd, 'none');
   const asc = [
@@ -108,12 +109,19 @@ export function rpmUpstreamTest(url: string, state: 'missing' | 'verified' | 'un
             detail: `GET ${repomd}.asc answered 200: the upstream signs its repomd.xml, and rpm.upstreamKeys holds no key to verify it with, so Quader and its clients check the metadata by TLS alone; the signature names the key ${k.fingerprint}.`,
             facts: [
               ...asc,
-              { name: 'request', value: `GET ${repomd}.key` },
-              { name: 'status', value: offer ? '200 OK' : '404 Not Found' },
+              ...(offer === 'shipped'
+                ? []
+                : [
+                    { name: 'request', value: `GET ${repomd}.key` },
+                    { name: 'status', value: offer ? '200 OK' : '404 Not Found' },
+                  ]),
               { name: 'dataFiles', value: '5' },
               { name: 'upstreamKeys', value: 'none' },
             ],
-            exchange: { method: 'GET', url: `${repomd}.key`, status: offer ? 200 : 404, header: [], body: '', bodyCut: false },
+            exchange:
+              offer === 'shipped'
+                ? { method: 'GET', url: `${repomd}.asc`, status: 200, header: [], body: '', bodyCut: false }
+                : { method: 'GET', url: `${repomd}.key`, status: offer ? 200 : 404, header: [], body: '', bodyCut: false },
             offer: offer
               ? {
                   setting: '/rpm/upstreamKeys',
@@ -122,6 +130,7 @@ export function rpmUpstreamTest(url: string, state: 'missing' | 'verified' | 'un
                     { name: 'offeredKey', value: k.userId },
                     { name: 'fingerprint', value: k.fingerprint },
                     { name: 'created', value: k.created },
+                    ...(offer === 'shipped' ? [{ name: 'shippedWith', value: 'openSUSE' }] : []),
                   ],
                 }
               : null,
