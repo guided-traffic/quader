@@ -281,19 +281,20 @@ all four columns green.
 
 | Registry | Spec page | Implementation | Integration tests | E2E tests |
 |---|---|---|---|---|
-| NuGet v2 (OData; also Chocolatey, PowerShell) | ⚪ | ⚪ | ⚪ | ⚪ |
-| Gradle (rest), Ivy, sbt | ⚪ | ⚪ | ⚪ | ⚪ |
+| NuGet v2 (OData; also Chocolatey, PowerShell): a second protocol of the format `nuget` | 🟡 [formats/nuget.md](../spec/formats/nuget.md) R-NUGET-040 to R-NUGET-052, [nuget2-plan.md](plans/nuget2-plan.md) | ⚪ | ⚪ | ⚪ |
+| sbt (the Maven layout; a client of the format `maven`) | 🟡 [formats/maven.md](../spec/formats/maven.md) R-MVN-027 to R-MVN-031, [sbt-plan.md](plans/sbt-plan.md) | ⚪ | ⚪ | ⚪ |
+| Gradle (rest), Ivy: later, by the owner's choice of 2026-12-18 | ⚪ | ⚪ | ⚪ | ⚪ |
 | Eclipse P2 (remote) | ⚪ | ⚪ | ⚪ | ⚪ |
 | Model-serving containers, NVIDIA NIM (remote) | ⚪ | ⚪ | ⚪ | ⚪ |
 | Cargo (Rust) | 🟡 [formats/cargo.md](../spec/formats/cargo.md), [cargo-plan.md](plans/cargo-plan.md) | ⚪ | ⚪ | ⚪ |
-| RubyGems | ⚪ | ⚪ | ⚪ | ⚪ |
+| RubyGems | 🟡 [formats/rubygems.md](../spec/formats/rubygems.md), [rubygems-plan.md](plans/rubygems-plan.md) | ⚪ | ⚪ | ⚪ |
 | Terraform / OpenTofu registry (modules, providers): moved to [block T](#t--terraform-for-provisioning-quader-before-block-l) | 🟡 | ⚪ | ⚪ | ⚪ |
-| PHP Composer | ⚪ | ⚪ | ⚪ | ⚪ |
+| PHP Composer | 🟡 [formats/composer.md](../spec/formats/composer.md), [composer-plan.md](plans/composer-plan.md) | ⚪ | ⚪ | ⚪ |
 | Conan (C/C++) | ⚪ | ⚪ | ⚪ | ⚪ |
 | Conda | 🟡 [formats/conda.md](../spec/formats/conda.md), [conda-plan.md](plans/conda-plan.md) | ⚪ | ⚪ | ⚪ |
 | Dart / Flutter pub | ⚪ | ⚪ | ⚪ | ⚪ |
 | Hex (Elixir) | ⚪ | ⚪ | ⚪ | ⚪ |
-| Swift | ⚪ | ⚪ | ⚪ | ⚪ |
+| Swift: later, by the owner's choice of 2026-12-18 (no central public registry to proxy) | ⚪ | ⚪ | ⚪ | ⚪ |
 | CRAN (R) | ⚪ | ⚪ | ⚪ | ⚪ |
 | LuaRocks | ⚪ | ⚪ | ⚪ | ⚪ |
 | Puppet | ⚪ | ⚪ | ⚪ | ⚪ |

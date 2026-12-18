@@ -61,11 +61,12 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   aktuellen Registries beziehen. Der große Rundumschlag über alle offenen H-Tickets ist aber nicht Teil dieser Session"): the features
   and fixes of the RPM, apk, conda and Cargo packages land; the open `H-…` gaps, those of these formats included, are item 9's
   effort ([decisions.md](decisions.md#2026-12-17--two-gaps-of-the-cargo-remote-now-every-other-gap-later-as-one-effort-after-the-new-registries)).
-- **In work (builders):** ANACONDA-MARK (the owner, 2026-12-18, about 16:30: "Anaconda bekommt doch nicht so viel Platz für ihre scheiß Politik. Sie bekommen ein
+- **In work (builders):** COMPOSER-1, GEMS-1, GEMS-2, GEMS-3 (item 10). **Waiting for the owner's preview approval:** ANACONDA-MARK
+  (branch `anaconda-mark`, the preview sent at 19:00; the owner, 2026-12-18, about 16:30: "Anaconda bekommt doch nicht so viel Platz für ihre scheiß Politik. Sie bekommen ein
   rotes Ausrufezeichen welches diesen Warnungstext bei hover anzeigt …", and "ja" to building it): the provider's terms beside a
   registry become a red mark of the visibility icon's size, the note on hover, the link to the terms on click, no added height
-  (Q-UI-2322, decided by him now); preview before it lands.
-- **Next:** item 10, the formats NuGet v2, Composer, RubyGems and sbt: four planners since 18:25, builders from their plans; item 9 next
+  (Q-UI-2322, decided by him now); it lands on his "freigeben".
+- **Next:** item 10, the formats NuGet v2, Composer, RubyGems and sbt: planned, builders from the plans; item 9 next
   week (the owner, 2026-12-18: "Wir können morgen leider noch nicht an den Security-Tickets arbeiten. Das machen wir nächste Woche.");
   what the packages of item 8 left is in §2.
 - **Next free identifiers:** ADR-729, Q-UI-2384, H-4193, migration 00311, Q-REPO-680, Q-ARCH-1362, Q-API-615, Q-RPM-101, Q-EP-119,
@@ -78,14 +79,11 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   H-4171, H-4172, Q-ARCH-1354, ADR-718 (CARGO-10), H-4170 (CONDA-13), Q-RPM-88, Q-APK-73, ADR-719 (SIG-UK), Q-ARCH-1355, Q-API-614,
   H-4175 (CONDA-VN), Q-SIG-518, Q-ARCH-1356 (PGP-V3), Q-ARCH-1357 (VULN-REL), H-4181 (RPM-KEYS-FORM), H-4184 (SUSE-KEYS), Q-EP-116
   (KIT-CEIL), ADR-727 (APK-EP), Q-UI-2382, H-4191 (NAME-WARN); unused by HELM-GONE: Q-REPO-679, ADR-728; reserved for ANACONDA-MARK: Q-UI-2383.
-  **Blocks of the four format planners of 2026-12-18** (a new identifier skips them; what a plan leaves unused is freed when it lands):
-  NuGet v2 R-NUGET-040–059, Q-NUGET-216–250, H-4195–4209, Q-UI-2390–2394, Q-REPO-685–689, Q-ARCH-1365–1369, Q-API-620–624,
-  Q-VULN-395–399, Q-SIG-525–529, Q-STOR-830–834, R-UI-293–294, R-REPO-082–083, R-API-091–092, ADR-730–734; Composer R-COMPOSER-001–050,
-  Q-COMPOSER-1–50, H-4210–4229, Q-UI-2395–2399, Q-REPO-690–694, Q-ARCH-1370–1374, Q-API-625–629, Q-VULN-400–404, Q-SIG-530–534,
-  Q-STOR-835–839, R-UI-295–296, R-REPO-084–085, R-API-093–094, ADR-735–739; RubyGems R-GEMS-001–050, Q-GEMS-1–50, H-4230–4249,
-  Q-UI-2400–2404, Q-REPO-695–699, Q-ARCH-1375–1379, Q-API-630–634, Q-VULN-405–409, Q-SIG-535–539, Q-STOR-840–844, R-UI-297–298,
-  R-REPO-086–087, R-API-095–096, ADR-740–744; sbt R-MVN-027–034, Q-MVN-54–65, H-4250–4254, Q-UI-2405–2406, Q-ARCH-1380–1381,
-  Q-STOR-845–846, ADR-745–746.
+  **Item 10's identifiers:** used by the plans R-NUGET-040–052, Q-NUGET-216–232, H-4195–4203; R-COMPOSER-001–029, Q-COMPOSER-1–32,
+  H-4210–4223; R-GEMS-001–028, Q-GEMS-1–33, H-4230–4238; R-MVN-027–031, Q-MVN-54–61, H-4250–4254, Q-ARCH-1380, ADR-745 (SBT-3);
+  reserved for builders: COMPOSER-1 Q-COMPOSER-33–36, H-4224, H-4225, ADR-735; GEMS-1 ADR-740, Q-ARCH-1376, H-4239; GEMS-2 ADR-741,
+  Q-ARCH-1375, H-4240; GEMS-3 Q-GEMS-34–36, H-4241. Every other number of the planners' blocks is free again; a new block starts above
+  ADR-745, Q-ARCH-1380, H-4254 and the shared numbers named here.
 - **Open with the owner's word:** the Go 1.27.5 compiler crash CONDA-10's builder met is reported upstream only on his word.
 
 1. **Block L**, built since 2026-12-11 ([decisions.md](decisions.md#2026-12-11--block-l-starts-now)): Hugging Face L1 landed in full on
@@ -1063,9 +1061,14 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
    numbered H-4000 and above. Until then a builder still closes the gaps its own package names, and a new gap is written on its page
    as before; only the sweep over all of them waits.
 10. **The formats of 2026-12-18: NuGet v2, Composer, RubyGems, sbt** ([decisions.md](decisions.md#2026-12-18--the-next-formats-nuget-v2-composer-rubygems-sbt)):
-   one planner each since 18:25 (worktrees `plan-nuget2`, `plan-composer`, `plan-rubygems`, `plan-sbt`; the common brief in the
-   development agent's scratchpad, `orch/format-planner-brief.md`), each delivering a spec (NuGet v2 in `nuget.md`, sbt in `maven.md`,
-   `composer.md`, `rubygems.md`) and a plan under `plans/`; builders start from the plans as slots free.
+   planned the same evening by one planner each, about 85 builder-days in all, no question for the owner:
+   [nuget2-plan.md](plans/nuget2-plan.md) (NV2-1 to NV2-8, 23.5 days; v2 a second protocol of `nuget`),
+   [composer-plan.md](plans/composer-plan.md) (COMPOSER-1 to COMPOSER-10, 24 days), [rubygems-plan.md](plans/rubygems-plan.md) (GEMS-1
+   to GEMS-11, 28 days) and [sbt-plan.md](plans/sbt-plan.md) (SBT-1 to SBT-5, 9 days). In work since about 19:10: COMPOSER-1, GEMS-1,
+   GEMS-2, GEMS-3. The queue, by the owner's order: NV2-1, NV2-3 and NV2-4 (no dependency) at the next free slots, then SBT-2 and
+   SBT-3, then each plan's schedule. Shared files to schedule: the coverage counts, the R-REPO-062 preset table, `e2e-legs.sh` and the
+   nightly lanes (four formats add about 8 minutes each to lanes 2 and 3 at about 199 minutes), `ContractVersion` (GEMS-2 and SBT-3 both
+   raise it), the migration numbers.
 
 ## 2 · Open work
 
