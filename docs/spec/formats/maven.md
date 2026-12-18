@@ -780,7 +780,7 @@ filled in ([Q-MVN-45](#q-mvn-45--one-credential-named-quader-the-token-from-the-
 - A repository open to anonymous readers gets no `<server>`, no `gradle.properties` and no `credentials(…)`.
 - The guide (R-UI-049) explains the repository URL, releases and snapshots in one repository, a deploy and a resolve with both clients,
   and, for a local repository, how to bound earlier builds (R-MVN-009).
-- The third client, `sbt`, with its snippets and its parts of the guide, is R-MVN-030's (not built, SBT-3).
+- The third client, `sbt`, with its snippets and its parts of the guide, is R-MVN-030's (not built, SBT-4).
 
 ### R-MVN-021 · Screens
 Priority: **P1** · Covers: PKG-MAVEN-001
@@ -996,7 +996,8 @@ flowchart TB
 Priority: **P2** · Covers: PKG-JVM-012
 
 Status: **Partly built**: sbt 1's publish of a snapshot by its base-version names is stamped (SBT-2, R-MVN-028), its requests as
-logged replayed in integration `mavenlocal`; the rest is not built (SBT-1, SBT-3 to SBT-5). A resolve of sbt 1 and 2 and a publish of
+logged replayed in integration `mavenlocal`, and the setup contract's `<package-head>` its snippets need is built (SBT-3); the rest is
+not built (SBT-1, SBT-4, SBT-5). A resolve of sbt 1 and 2 and a publish of
 sbt 2 work against a stand-in that answers as R-MVN-006, R-MVN-008, R-MVN-010 and R-MVN-018 do [V-run]; Quader itself has not been run
 with sbt.
 
@@ -1099,7 +1100,8 @@ Priority: **P2** · Covers: PKG-JVM-014
 
 Status: **Partly built**: the guide's troubleshooting rows of sbt (SBT-2,
 [troubleshooting.md](../../../internal/formats/maven/guide/troubleshooting.md)), written for the client `sbt` and shown once it exists. Not
-built: the contract's placeholder `<package-head>` (SBT-3), the client, the snippets, the guide's other parts and the screens (SBT-4).
+built: the client, the snippets, the guide's other parts and the screens (SBT-4); the contract's placeholder `<package-head>` they use is
+built (SBT-3).
 
 The client `sbt` (display name `sbt`, the tested major `1`, R-MVN-031) joins `maven` and `gradle`. Its snippets, with the URL, the user
 name `quader` and the token's variable filled in:
@@ -1137,7 +1139,8 @@ name `quader` and the token's variable filled in:
 Priority: **P2** · Covers: quader-only
 
 Status: **Partly built**: SBT-2's rows, unit `TestR_MVN_028_*` (under 10 ms together) and the integration case R-MVN-028 of `mavenlocal`
-(0.9 to 2.6 s measured, about 50 requests of files below 1.1 KiB). Not built: the rows of SBT-1, SBT-3, SBT-4 and SBT-5.
+(0.9 to 2.6 s measured, about 50 requests of files below 1.1 KiB); SBT-3's rows, unit `TestR_API_030_APackagesHeadAndLeafAreWrittenApart`
+and the kit's cases of check 8 (strings, under 0.1 s). Not built: the rows of SBT-1, SBT-4 and SBT-5.
 
 Each behaviour once, at the cheapest tier; sbt adds a case to the set `maven` and no leg
 ([Q-MVN-61](#q-mvn-61--sbts-case-runs-in-the-set-maven-with-sbt-in-the-maven-client-image)):
@@ -1169,7 +1172,7 @@ R-API-086's and R-API-087's rows and the lists of R-VULN-003, R-VULN-010, R-VULN
 needs its own checksums trusted (Q-MVN-13); both are answered here and change nothing there.
 
 For sbt (made in this change): [architecture.md](../architecture.md) Q-ARCH-1380 decides the placeholder `<package-head>`, recorded in
-ADR-745; R-ARCH-008's contract block takes it when SBT-3 builds it. No preset changes (R-REPO-062): sbt reads Maven Central through
+ADR-745; R-ARCH-008's contract block takes it, built by SBT-3. No preset changes (R-REPO-062): sbt reads Maven Central through
 `maven-central`, and `repo.scala-sbt.org`'s plugin repositories are Ivy (H-3413). R-SIG-002's row is unchanged. `.github/scripts/e2e-legs.sh`
 needs no pattern: sbt's test and image live under `test/e2e/maven_` and `test/e2e/mavenclients/`, its pins are named `E2E_MAVENCLIENTS_*`.
 
