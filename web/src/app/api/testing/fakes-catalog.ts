@@ -22,6 +22,7 @@ import {
   DeleteOutcome,
   FormatDescriptor,
   MirrorStatus,
+  UpstreamSignatures,
   Repository,
   RepositoriesApi,
   RepositoryClass,
@@ -202,6 +203,7 @@ export const GENERIC_FORMAT: FormatDescriptor = {
   signatureKinds: [{ name: 'signature file', role: 'publisher' }],
   signingKeys: null,
   indexState: false,
+  upstreamSignatures: false,
   refusedKeys: [],
   refusedKeysReason: null,
 };
@@ -242,6 +244,7 @@ export const CLAMAV_DEFINITIONS_FORMAT: FormatDescriptor = {
   signatureKinds: [],
   signingKeys: null,
   indexState: false,
+  upstreamSignatures: false,
   refusedKeys: [],
   refusedKeysReason: null,
 };
@@ -529,6 +532,8 @@ export const RPM_FORMAT: FormatDescriptor = {
   ...DEB_FORMAT,
   name: 'rpm',
   displayName: 'RPM',
+  // The settings page asks what an RPM remote stored of its upstream's signatures (Q-UI-2379).
+  upstreamSignatures: true,
   clients: [
     { id: 'dnf', displayName: 'DNF (dnf, yum)' },
     { id: 'zypper', displayName: 'zypper' },
@@ -1078,6 +1083,15 @@ export class FakeRepositoriesApi extends RepositoriesApi {
   upstreamTestProjects: string[] = [];
   upstreamTestResult: ConnectionTestResult = upstreamTestPassed('https://registry.npmjs.org/-/ping');
   upstreamTestError: ApiError | null = null;
+
+  /** The answer of upstreamSignatures by repository key; a key without one answers no unchecked root. */
+  upstreamSignatureAnswers: Record<string, UpstreamSignatures> = {};
+  upstreamSignatureCalls: string[] = [];
+
+  override async upstreamSignatures(key: string): Promise<UpstreamSignatures> {
+    this.upstreamSignatureCalls.push(key);
+    return structuredClone(this.upstreamSignatureAnswers[key] ?? { setting: '/rpm/upstreamKeys', uncheckedRoots: [] });
+  }
 
   override async mirrorStatus(key: string): Promise<MirrorStatus> {
     this.mirrorStatusCalls++;

@@ -828,6 +828,7 @@ func (a *App) apiOptions(doc *v1.Document, bastion v1.BastionServices, legal *le
 		ProxyOffline:       part[infra](a.parts).offline,
 		Deb:                a.debAPI(),
 		IndexStates:        a.indexStates(),
+		UpstreamSignatures: a.upstreamSignatures(),
 		Resolution:         a.resolutionExplainer(),
 		// The imprint and the privacy notice of ui.legal, rendered once above (R-UI-225).
 		Legal: legal,

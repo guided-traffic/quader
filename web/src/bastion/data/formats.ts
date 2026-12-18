@@ -39,6 +39,7 @@ function format(f: Entry & Pick<FormatDescriptor, 'name'>): FormatDescriptor {
     signatureKinds: [],
     signingKeys: null,
     indexState: false,
+    upstreamSignatures: false,
     refusedKeys: [],
     refusedKeysReason: null,
     ...f,

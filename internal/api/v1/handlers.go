@@ -258,6 +258,11 @@ type Options struct {
 	// indexState).
 	IndexStates map[string]IndexStateService
 
+	// UpstreamSignatures reads what a remote repository of a format stored of its upstream's signatures that no key checks, by format ID
+	// (upstream_signatures.go, api-and-ui.md Q-UI-2379); nil answers the read with 503, and a format without a service answers it with
+	// 400 not_applicable. The catalog names them (FormatDescriptor upstreamSignatures).
+	UpstreamSignatures map[string]UpstreamSignatureService
+
 	// >>> T-17 deb
 	// Deb holds the services of the Debian (APT) operations (deb_coordinates.go); a nil member answers its operation with 503.
 	Deb DebServices

@@ -1,7 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { TimePipe } from '../../shared/time-pipe';
 import { TechnicalDetails } from '../../shared/technical-details';
-import { LIVE_SLOW_MS, live } from '../../core/live-refresh';
+import { LIVE_IDLE_MS, LIVE_SLOW_MS, live, refreshResource } from '../../core/live-refresh';
 import { DocumentBlock } from '../../shared/document-block';
 import { Component, DestroyRef, Injector, afterNextRender, computed, effect, inject, input, resource, signal, untracked, viewChild } from '@angular/core';
 import { AgentForms, AgentMark, AgentMarks, FillOutcome } from '../../shared/agent-fill';
@@ -500,6 +500,19 @@ export class RepositoryDetail implements HasUnsavedChanges {
     params: () => (this.consumer() !== null && this.mirrorCapable() && this.manages() ? this.ref() : undefined),
     loader: ({ params }) => this.api.mirrorStatus(params),
   });
+  /**
+   * What the remote stored of its upstream's signatures that no key checks (api-and-ui.md Q-UI-2379), for the notice under Upstream:
+   * asked of a remote of a format that stores them, again after each save (the stored repository is the parameter); a failure shows no
+   * notice. A fill stores a signature without the viewer's act, so the page reads it again while it is seen (R-UI-213).
+   */
+  private readonly upstreamSignatures = resource({
+    params: () => {
+      const repo = this.stored();
+      return repo?.class === 'remote' && this.format()?.upstreamSignatures === true ? { ref: this.ref(), repo } : undefined;
+    },
+    loader: ({ params }) => this.api.upstreamSignatures(params.ref),
+  });
+  protected readonly uncheckedSignature = computed(() => valueOf(this.upstreamSignatures) ?? null);
   /** The consumer view shows the mirror's status while the remote mirrors, and while that read failed, so its notice can say why. */
   protected readonly consumerMirrorShown = computed(
     () => valueOf(this.consumerMirror)?.mode === 'mirror' || (this.consumerMirror.error() != null && this.consumer() !== null),
@@ -926,6 +939,11 @@ export class RepositoryDetail implements HasUnsavedChanges {
     );
     // Whether the section Malware scan is shown: an Owner holds no settings:read, so the side bar has not asked (Q-UI-874).
     void this.malwareSwitch.load();
+    // A fill of the remote stores its upstream's signature without the viewer's act (Q-UI-2379): read again while the page is seen.
+    live({
+      reload: () => refreshResource(this.upstreamSignatures, () => this.api.upstreamSignatures(this.ref())),
+      every: () => (this.upstreamSignatures.hasValue() ? LIVE_IDLE_MS : null),
+    });
     // The credential check is the replica's, and changes without the viewer's act: read again while the page is seen (R-UI-213).
     live({
       reload: async () => {

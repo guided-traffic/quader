@@ -1916,6 +1916,10 @@ type FormatDescriptor struct {
 	// upstream, whose remote repositories need a `url`, and for a format without the class `remote`.
 	UpstreamPresets []UpstreamPreset `json:"upstreamPresets"`
 
+	// UpstreamSignatures Whether `getUpstreamSignatures` reads what the format's remote repositories stored of their upstream's signatures
+	// (api-and-ui.md Q-UI-2379): RPM. A remote's settings page asks it to say that its upstream signs while it holds no keys.
+	UpstreamSignatures bool `json:"upstreamSignatures"`
+
 	// VulnerabilityScanning Whether stored versions of the format are matched against advisories (the format has the vulnerability adapter, R-VULN-009); a format without it has no vulnerability counts anywhere (R-UI-052).
 	VulnerabilityScanning bool `json:"vulnerabilityScanning"`
 

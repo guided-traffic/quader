@@ -18,6 +18,8 @@ export type FormatDescriptor = Schema<'FormatDescriptor'>;
 export type JobReference = Schema<'JobReference'>;
 export type RepositoryClass = Repository['class'];
 export type MirrorStatus = Schema<'MirrorStatus'>;
+/** What a remote stored of its upstream's signatures that no key checks (api-and-ui.md Q-UI-2379). */
+export type UpstreamSignatures = Schema<'UpstreamSignatures'>;
 export type MirrorState = MirrorStatus['state'];
 export type RepositoryResolution = Schema<'RepositoryResolution'>;
 /** The body of a cache invalidation: an absent path is the whole repository, an absent scope `metadata` (R-API-024). */
@@ -173,6 +175,11 @@ export abstract class RepositoriesApi {
   abstract move(ref: string, targetProject: string, idempotencyKey: string): Promise<Versioned<Repository>>;
   /** `GET …/repositories/{key}/mirror`: the status of a remote repository's mirror (R-REPO-056). */
   abstract mirrorStatus(ref: string): Promise<MirrorStatus>;
+  /**
+   * `GET …/repositories/{key}/upstream-signatures`: the roots of a remote whose stored upstream signature a key could check while it holds
+   * none, and the keys' setting (Q-UI-2379); only for a format whose descriptor says `upstreamSignatures`.
+   */
+  abstract upstreamSignatures(ref: string): Promise<UpstreamSignatures>;
   /** `POST …/repositories/{key}/mirror/run`: requests a pass now; the job that was queued (R-REPO-056). */
   abstract runMirror(ref: string, full: boolean, idempotencyKey: string): Promise<JobReference>;
   /** `DELETE …/repositories/{key}/cache`: deletes the cache of a disabled remote repository; the job that was queued (Q-REPO-505). */
@@ -293,6 +300,10 @@ export class HttpRepositoriesApi extends RepositoriesApi {
 
   async mirrorStatus(ref: string): Promise<MirrorStatus> {
     return (await this.client.getJson<MirrorStatus>(`${repositoryUrl(ref)}/mirror`)).body;
+  }
+
+  async upstreamSignatures(ref: string): Promise<UpstreamSignatures> {
+    return (await this.client.getJson<UpstreamSignatures>(`${repositoryUrl(ref)}/upstream-signatures`)).body;
   }
 
   async runMirror(ref: string, full: boolean, idempotencyKey: string): Promise<JobReference> {

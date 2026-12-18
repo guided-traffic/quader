@@ -201,6 +201,21 @@ func (s *Store) RemoteRootsParsed(ctx context.Context, repoID int64, roots []str
 	return out, err
 }
 
+// RemoteSignatures reads the stored repomd.xml.asc of at most limit roots of a remote, by root: the composition root's read of the
+// notice of a remote whose upstream signs while it holds no upstream keys (api-and-ui.md Q-UI-2379).
+func (s *Store) RemoteSignatures(ctx context.Context, repoID int64, limit int) ([]rows.RootSignature, error) {
+	var out []rows.RootSignature
+	err := s.run(ctx, nil, func(qs *q.Queries) error {
+		rs, err := qs.RpmRemoteSignatures(ctx, q.RpmRemoteSignaturesParams{RepoID: repoID, Lim: lim(limit)})
+		out = make([]rows.RootSignature, len(rs))
+		for i, r := range rs {
+			out[i] = rows.RootSignature{Root: r.Root, Signature: r.Signature}
+		}
+		return err
+	})
+	return out, err
+}
+
 // EnqueueRemoteParse implements the port.
 func (s *Store) EnqueueRemoteParse(ctx context.Context, tx meta.Tx, repoID int64, fetch []string) error {
 	return s.runTx(ctx, tx, func(tx meta.Tx, _ *q.Queries) error { return s.enqueueParse(ctx, tx, repoID, fetch) })

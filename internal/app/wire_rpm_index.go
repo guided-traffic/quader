@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"sync/atomic"
@@ -88,6 +89,37 @@ func (a *App) rpmStore() (*rpmdata.Store, bool) {
 	}
 	st, ok := b.Get(rpmformat.ID).(*rpmdata.Store)
 	return st, ok
+}
+
+// upstreamSignatures are the reads of what a format's remotes stored of their upstream's signatures (api-and-ui.md Q-UI-2379): RPM's
+// stored repomd.xml.asc.
+func (a *App) upstreamSignatures() map[string]v1.UpstreamSignatureService {
+	st, ok := a.rpmStore()
+	if !ok {
+		return nil
+	}
+	return map[string]v1.UpstreamSignatureService{string(rpmformat.ID): rpmSignatures{st: st}}
+}
+
+// rpmSignatureRoots bounds the roots whose stored signature one read judges, as the API's answer does.
+const rpmSignatureRoots = 1000
+
+// rpmSignatures reads the stored repomd.xml.asc of an RPM remote's roots and names those a key could check while it holds no keys
+// (rpmformat.UncheckedRoots).
+type rpmSignatures struct{ st *rpmdata.Store }
+
+func (rpmSignatures) Setting() string { return rpmformat.KeysSetting }
+
+func (r rpmSignatures) Unchecked(ctx context.Context, repoID int64, config json.RawMessage) ([]string, error) {
+	if rpmformat.SettingsOf(config).UpstreamKeys != "" {
+		// Keys decide what the remote stores (R-RPM-017): nothing to read.
+		return []string{}, nil
+	}
+	stored, err := r.st.RemoteSignatures(ctx, repoID, rpmSignatureRoots)
+	if err != nil {
+		return nil, err
+	}
+	return rpmformat.UncheckedRoots(config, stored), nil
 }
 
 // rpmIndex reads the index state of a local RPM repository (R-RPM-012, R-API-090): each metadata root at the folder depth is a unit, ""

@@ -43952,6 +43952,43 @@ flowchart LR
 
 **Choice:** (a). A form that does not hold the format's fields (the set's creation) shows the reason alone. **Applied in the spec:** R-UI-288.
 
+### Q-UI-2379 · A remote whose stored upstream signature no key checks says so under Upstream
+
+Status: **Decided by the development agent on 2026-12-18** (package RPM-KEYS-FORM, rework) — it stands until the owner objects. Built:
+`UncheckedRoots` of [remote_unchecked.go](../../internal/formats/rpm/remote_unchecked.go) (the rule of Q-RPM-94 over what is stored),
+`RemoteSignatures` of [formatdata/rpm/remote.go](../../internal/formatdata/rpm/remote.go), `GET …/upstream-signatures`
+(`getUpstreamSignatures`, [upstream_signatures.go](../../internal/api/v1/upstream_signatures.go)) with the descriptor's `upstreamSignatures`,
+wired in [wire_rpm_index.go](../../internal/app/wire_rpm_index.go); `uncheckedNotice` of
+[upstream-settings.ts](../../web/src/app/features/repositories/upstream-settings.ts) and `upstreamSignatures` of
+[repository-detail.ts](../../web/src/app/features/repositories/repository-detail.ts). Tests:
+`TestR_RPM_018_ARemoteWithoutKeysWhoseStoredSignatureAKeyCouldCheckIsNamed` (Go unit, milliseconds), the subtest "R-RPM-018 a remote
+without keys names the roots …" (integration `rpmremote`, 0.17 s), the case "R-RPM-018 R-UI-288 a remote whose stored upstream signature
+…" of `repository-detail.spec.ts`, the render walk `repository-settings-rpm-remote` (`checked`, `unchecked`).
+
+Context: a remote saved without the test, or whose administrator declined the offered key, keeps `repo_gpgcheck=0` and stores what
+its upstream sends ([formats/rpm.md](formats/rpm.md) H-4179). The remote's fills store each root's `repomd.xml.asc` beside its
+`repomd.xml` (`rpm_remote_roots.signature`, Q-RPM-55), with or without keys.
+
+```mermaid
+flowchart LR
+  page["settings page of a remote<br/>(format with upstreamSignatures)"] --> api["GET …/upstream-signatures"]
+  api --> db[("rpm_remote_roots.signature")]
+  db --> rule{"no keys and a v3, v4 or v6 signature?<br/>(Q-RPM-94)"}
+  rule -- "roots" --> notice["notice under Upstream:<br/>Test the connection · Enter the keys yourself"]
+  rule -- "none" --> quiet["nothing shown"]
+```
+
+| Option | For | Against |
+|---|---|---|
+| (a) A read of what the remote stored, `GET …/upstream-signatures`, judged by the stage's rule; the page shows a notice under Upstream with the test and the field, and reads it again while it is seen (chosen) | Reads only stored rows, asks no upstream; the same rule as the test, so the notice and the test agree; a format joins by a service; the repository's read and its ETag stay as they are | One request more on an RPM remote's settings page, and one a minute while it is seen |
+| (b) A member of the repository's read | No request more | Every read of every repository pays a format's query; its ETag would have to follow a fill (as `credentialCheck` does) |
+| (c) A fact the fill records on the repository (a flag) | Read with the repository | A second record of what `rpm_remote_roots` already holds; a write per fill |
+| (d) A request to the upstream on a page view | Current | Refused by the package: a page view must not reach the upstream |
+
+**Choice:** (a). The notice is shown while some root signs, the form's field holds no key and no failed stage of a test already asks for
+it; **Test the connection** runs the test whose stage Signature offers the upstream's key (Q-RPM-95), **Enter the keys yourself** opens
+the format's section at the field. **Applied in the spec:** [formats/rpm.md](formats/rpm.md) R-RPM-018, R-RPM-025, H-4179.
+
 ## What this does not cover
 
 ### H-4090 · The roles of a list shown as cards are measured in Chromium only

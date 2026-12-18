@@ -114,6 +114,7 @@ flowchart LR
 | [remote_fill.go](../../internal/formats/rpm/remote_fill.go) | A cached package becomes the version its row names (Q-RPM-59); the version goes with its lead file |
 | [remote_catalogue.go](../../internal/formats/rpm/remote_catalogue.go) | `Bind`, the catalogue over the rows (Q-RPM-60) and `ServesName`, the shadowing lookup in a virtual's `rpm.paths` (Q-RPM-58) |
 | [presets.go](../../internal/formats/rpm/presets.go), [keys/](../../internal/formats/rpm/keys/keys.go) | The six presets (R-RPM-018) and the release keys three of them carry as `rpm.upstreamKeys` ([below](#the-presets-keys)) |
+| [remote_unchecked.go](../../internal/formats/rpm/remote_unchecked.go) | The settings page's notice: the roots whose stored `repomd.xml.asc` a key could check while the remote holds none (Q-UI-2379) |
 | [probe_hint.go](../../internal/formats/rpm/probe_hint.go), [remote_probe.go](../../internal/formats/rpm/remote_probe.go) | The connection test: the hint on the URL (`rpm_root_expected`, `rpm_root_absent`) and the stage Signature, `repomd.xml` and `repomd.xml.asc` verified with `rpm.upstreamKeys` as the snapshot verifies them (Q-RPM-63); without keys, a signing upstream fails it and `repomd.xml.key` is offered ([below](#a-remote-without-keys)) |
 | [formatdata/rpm/remote.go](../../internal/formatdata/rpm/remote.go), [remote_parse.go](../../internal/formatdata/rpm/remote_parse.go) | The statements of [rpm_remote.sql](../../internal/meta/postgres/queries/rpm_remote.sql); the job `rpm-remote-parse` (key `parse:<repository id>`, the indexer's `Remote`), `PurgeRemoteCaches` for a restore without the remote caches |
 | [app/wire_rpm_index.go](../../internal/app/wire_rpm_index.go) | The job's runtime: the background upstream, the format's `FetchRoot` and `ReadRootFile`, the item store that removes a refused package |
@@ -181,10 +182,16 @@ certificate of the file that verifies the pair, armored alone, with its user ID,
 ([Q-RPM-95](../spec/formats/rpm.md#q-rpm-95--the-test-offers-the-key-of-repomdxmlkey-the-administrators-click-puts-it-in-the-field)). The
 form's `upstream-settings.ts` shows it under the failed stage; only **Use this key** writes it into the field.
 
+A saved remote is named on its settings page instead: `UncheckedRoots` of
+[remote_unchecked.go](../../internal/formats/rpm/remote_unchecked.go) judges the stored `rpm_remote_roots.signature` of each root
+(`RemoteSignatures`, at most 1,000) by the same rule (`checkableSignature`), served by `GET …/upstream-signatures` through `rpmSignatures` of
+[wire_rpm_index.go](../../internal/app/wire_rpm_index.go)
+([Q-UI-2379](../spec/api-and-ui.md#q-ui-2379--a-remote-whose-stored-upstream-signature-no-key-checks-says-so-under-upstream)).
+
 ```mermaid
 flowchart LR
-  asc["GET repomd.xml.asc"] --> v4{"v4 signature?"}
-  v4 -- "no (none, v3)" --> pass["passed"]
+  asc["GET repomd.xml.asc"] --> v4{"a v3, v4 or v6 signature?"}
+  v4 -- "no (none, another version)" --> pass["passed"]
   v4 -- yes --> key["GET repomd.xml.key<br/>≤ 64 KiB"] --> ver{"a key verifies the pair?"}
   ver -- yes --> offer["failed, rpm_upstream_keys_missing<br/>+ offer /rpm/upstreamKeys"]
   ver -- "no, absent, too large" --> plain["failed, rpm_upstream_keys_missing<br/>no offer"]
@@ -406,6 +413,9 @@ makes them with new keys in the same image and keeps no private key.
 | Unit | `formats/rpm`, `rpm/keys`, `proxy/upstream` (RPM-7): every embedded key read strictly with its pinned fingerprint and 90 days of life (`TestR_RPM_017_TheKeysOfThePresets`); the presets (`TestR_RPM_018_ThePresets`); the hint and the stage Signature's verdicts (`TestR_RPM_018_TheConnectionTestsStages`); a `repomd.xml` named by SHA-512 (`TestR_RPM_016_TheSnapshotAndTheDigests`); the stage reading a detached signature beside the probe (`TestR_REPO_024_AFormatsSignatureStageReadsTheSignatureBesideTheProbe`) | the seven key files (13 KB), a root's `repomd.xml` of a few hundred bytes signed in the test | each under 0.02 |
 | Integration | `rpmremote` (RPM-7): an unsaved remote's connection test against the stub, verified and refused by another key (`TestR_RPM_015_R_RPM_016_R_RPM_017_R_RPM_018_*`, the subtest `R-RPM-018 …`); without keys failed with `rpm_upstream_keys_missing` and the stub's `repomd.xml.key` offered (RPM-KEYS-FORM) | the stub's `repomd.xml`, `.asc` and `.key`, about 3 KB a test | 0.01 the subtest |
 | Unit | `formats/rpm`, `proxy/upstream`, `outbound` (RPM-KEYS-FORM): when the stage wants the key file, the offer of the key that verifies the pair and none for a foreign, broken, absent or too large file, a v3 signature passing (`TestR_RPM_018_ASigningUpstreamWithoutKeysIsNamedAndItsKeyOffered`); the stage asking the key file after the signature, its bound, an offer for another member dropped (`TestR_REPO_024_AFormatsSignatureStageOffersTheKeyBesideTheSignature`); an offer that holds a secret dropped (a subtest of `TestR_UI_288_TheStagesOfAConnection`) | keys and a `repomd.xml` of a few hundred bytes made in the test, one file of 64 KiB + 1 | each under 0.02 |
+| Unit | `formats/rpm` (RPM-KEYS-FORM): the notice's rule over stored signatures, with and without keys, v3, unreadable, none (`TestR_RPM_018_ARemoteWithoutKeysWhoseStoredSignatureAKeyCouldCheckIsNamed`) | the signature of a root signed in the test, a few hundred bytes | under 0.01 |
+| Integration | `rpmremote` (RPM-KEYS-FORM): a remote without keys names no root before a fill and the stub's root after it, without asking the stub; one with keys none (the subtest "R-RPM-018 a remote without keys names the roots …") | the stub's `repomd.xml` and `.asc`, about 2 KB | 0.17 |
+| Web unit | `repository-detail.spec.ts` (RPM-KEYS-FORM): the notice under Upstream, its two actions, a typed key ending it, none with keys or for another format (`R-RPM-018 R-UI-288` in the name) | fixtures of the fake API | about 0.5 |
 | Web unit | `repository-create.spec.ts` (RPM-KEYS-FORM): the failed stage, its offer, **Use this key** filling the field and testing again; **Enter the keys yourself** opening the advanced settings at the field; an unsigned upstream asking nothing (`R-RPM-018 R-UI-288` in the names) | fixtures of the fake API | about 0.3 together |
 | Unit and kit | `formats/rpm`, `repodata`, `rpm/build` (RPM-8): the member path's kinds, a merged file of the fixtures' elements relocated and read back, `xml:base` dropped, a `filelists` element without `pkgid` refused, a merged generation (`TestR_RPM_019_*`), the probes through a virtual (`TestR_REPO_065_WhatAProbeOfRPMIsThroughAVirtualRepository`), the member route's refusal in the kit | the createrepo_c goldens, elements of a few dozen bytes | each under 0.01 |
 | Integration | `rpmvirtual` (RPM-8): the roots of both members, a local `<NEVRA>` first, the member paths, the gate, the merged advisories and modules, the virtual's own key, a claim, a remote member's changed `repomd.xml`, the upload through the deployment target and `405` without one, a path of `rpm.paths` the stub lacks settling the shadowing check once (`TestR_RPM_019_R_RPM_020_R_RPM_021_R_RPM_022_*`) | the stub with an advisory and a module file, five packages of a few hundred bytes | 13.2 and 21.6 the package on two local runs, the second beside a lint; the test 12.0 and 20.3 |

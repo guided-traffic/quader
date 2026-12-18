@@ -128,13 +128,16 @@ func withoutKeys(a formats.ProbeAnswer, facts []formats.ProbeFact) formats.Probe
 	}
 }
 
-// verifiableSignature reports a repomd.xml.asc that answered 200 whole and holds a signature packet of a version the shared verifier
-// reads, 3, 4 or 6 (internal/openpgp, Q-RPM-89).
+// verifiableSignature reports a repomd.xml.asc that answered 200 whole and holds a signature a key could check (checkableSignature).
 func verifiableSignature(s *formats.ProbeAnswer) bool {
-	if s == nil || s.Status != http.StatusOK || s.Cut {
-		return false
-	}
-	sigs, err := untrusted.OpenPGPSignatureFacts(s.Body)
+	return s != nil && s.Status == http.StatusOK && !s.Cut && checkableSignature(s.Body)
+}
+
+// checkableSignature reports a repomd.xml.asc that holds a signature packet of a version the shared verifier reads, 3 (openSUSE's,
+// Q-RPM-89), 4 or 6 (internal/openpgp), which a key of rpm.upstreamKeys could check: the one rule of the test's stage (Q-RPM-94) and of
+// the settings page's notice (UncheckedRoots, api-and-ui.md Q-UI-2379).
+func checkableSignature(asc []byte) bool {
+	sigs, err := untrusted.OpenPGPSignatureFacts(asc)
 	if err != nil {
 		return false
 	}

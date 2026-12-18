@@ -598,7 +598,7 @@ GitLab CI OIDC federation: trusted CI issuers and their signing keys, identity m
 Repository configuration (create, read, update, list, delete) and the format catalog.
 
 <details>
-<summary>38 operations</summary>
+<summary>39 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
@@ -636,6 +636,7 @@ Repository configuration (create, read, update, list, delete) and the format cat
 | Make the next signing key the primary one | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys/promote` | `manage` on the repository |
 | Retire the next signing key, or confirm the retirement of a withheld one | `DELETE` `/api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys/{fingerprint}` | `manage` on the repository |
 | Return a withheld signing key to the repository | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys/{fingerprint}/reinstate` | `manage` on the repository |
+| Read which stored upstream signatures of a remote repository no key checks | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/upstream-signatures` | `repositories:read-config`, or Owner of the project |
 | Read the state of a repository's index | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/index` | `read` on the repository |
 | Read the newest reindex of a repository | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/reindex` | `manage` on the repository |
 | Rebuild the derived metadata of a repository | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/reindex` | `manage` on the repository |

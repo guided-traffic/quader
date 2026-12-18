@@ -87,6 +87,14 @@ WHERE p.repo_id = sqlc.arg(repo_id)::bigint AND p.name > sqlc.arg(after)::text C
 ORDER BY p.name
 LIMIT sqlc.arg(lim)::int;
 
+-- name: RpmRemoteSignatures :many
+-- The stored repomd.xml.asc of the roots of a remote that have one, by root, for the notice of a remote whose upstream signs while it
+-- holds no upstream keys (api-and-ui.md Q-UI-2379). Reads no upstream.
+SELECT root, signature::bytea AS signature FROM rpm_remote_roots
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND signature IS NOT NULL
+ ORDER BY root
+ LIMIT sqlc.arg(lim)::int;
+
 -- name: RpmRemoteRootsParsed :many
 -- Whether each named root of a remote has a snapshot and rows of it: the shadowing lookup asks before it trusts an absence (R-RPM-018).
 -- A root the upstream does not serve counts as parsed, with no rows, until its recheck (Q-RPM-70).

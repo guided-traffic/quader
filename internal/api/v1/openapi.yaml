@@ -10284,6 +10284,7 @@ paths:
                       - { name: signature file, role: publisher }
                     signingKeys: null
                     indexState: false
+                    upstreamSignatures: false
                     refusedKeys: []
                     refusedKeysReason: null
                     settingsSchema: null
@@ -27426,6 +27427,49 @@ paths:
           $ref: "#/components/responses/DebNotImplemented"
         "503":
           $ref: "#/components/responses/Unavailable"
+  /api/v1/projects/{projectKey}/repositories/{repoKey}/upstream-signatures:
+    parameters:
+      - $ref: "#/components/parameters/ProjectKey"
+      - $ref: "#/components/parameters/RepoKey"
+    get:
+      operationId: getUpstreamSignatures
+      tags: [repositories]
+      summary: Read which stored upstream signatures of a remote repository no key checks
+      description: |
+        The roots of a remote repository whose stored signature of the upstream's metadata a key of the format's upstream keys could
+        check, while the repository holds none (api-and-ui.md Q-UI-2379, formats/rpm.md R-RPM-018): an RPM remote's stored
+        `repomd.xml.asc` with a signature of a version Quader verifies (3, 4 or 6), the rule of the connection test's stage Signature
+        (Q-RPM-94). Empty for a remote with keys, for an upstream that signs nothing, and before a fill stored any signature. It
+        reads what the remote stored and asks no upstream. `setting` is the JSON pointer of the keys' field the remote's settings page
+        leads to. A local or virtual repository, and a repository of a format whose remotes store no signature
+        (`upstreamSignatures` of `GET /api/v1/formats`), answer `400 not_applicable`. The project's Owner, or a holder of
+        `repositories:read-config`.
+      x-quader-ci: provisioning
+      x-quader-permission:
+        permission: repositories:read-config
+        project: path.projectKey
+        projectRole: owner
+      responses:
+        "200":
+          description: The roots whose upstream signs while the repository holds no keys.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UpstreamSignatures"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /api/v1/projects/{projectKey}/repositories/{repoKey}/index:
     parameters:
       - $ref: "#/components/parameters/ProjectKey"
@@ -41771,7 +41815,7 @@ components:
     # >>> M1 repository
     FormatDescriptor:
       type: object
-      required: [name, classes, clients, layout, protocolBasePath, upstreamPresets, defaultMetadataTtlSeconds, defaultNotFoundTtlSeconds, defaultMaxArtifactBytes, patternSubject, packageNames, sourceAccess, pathPatterns, priorityMembers, pinsAndClaims, checksumSidecars, vulnerabilityScanning, yanks, copies, renames, mirror, passThrough, wiki, unlistable, systemOnly, namespaces, signatureKinds, signingKeys, indexState, refusedKeys, refusedKeysReason, settingsSchema]
+      required: [name, classes, clients, layout, protocolBasePath, upstreamPresets, defaultMetadataTtlSeconds, defaultNotFoundTtlSeconds, defaultMaxArtifactBytes, patternSubject, packageNames, sourceAccess, pathPatterns, priorityMembers, pinsAndClaims, checksumSidecars, vulnerabilityScanning, yanks, copies, renames, mirror, passThrough, wiki, unlistable, systemOnly, namespaces, signatureKinds, signingKeys, indexState, upstreamSignatures, refusedKeys, refusedKeysReason, settingsSchema]
       properties:
         name:
           type: string
@@ -41937,6 +41981,11 @@ components:
           description: |
             Whether the format builds the index of its local and virtual repositories in units (a Debian suite, an RPM root) whose state
             `getIndexState` reads (R-API-090, R-REPO-081). The repository page shows the index panel for such a repository.
+        upstreamSignatures:
+          type: boolean
+          description: |
+            Whether `getUpstreamSignatures` reads what the format's remote repositories stored of their upstream's signatures
+            (api-and-ui.md Q-UI-2379): RPM. A remote's settings page asks it to say that its upstream signs while it holds no keys.
         refusedKeys:
           type: array
           maxItems: 64
@@ -54942,6 +54991,26 @@ components:
           maxItems: 1000
           items:
             $ref: "#/components/schemas/TerraformSigningKey"
+    UpstreamSignatures:
+      type: object
+      description: |
+        What a remote repository stored of its upstream's signatures that no key checks (api-and-ui.md Q-UI-2379): the notice of its
+        settings page.
+      required: [setting, uncheckedRoots]
+      properties:
+        setting:
+          type: string
+          maxLength: 256
+          description: The JSON pointer of the format's upstream keys in the repository document (`/rpm/upstreamKeys`).
+        uncheckedRoots:
+          type: array
+          maxItems: 1000
+          description: |
+            The roots (an RPM folder, empty for the top) whose stored signature a key could check while the repository holds no
+            upstream keys, by name; of at most the first 1,000 roots that stored one.
+          items:
+            type: string
+            maxLength: 1024
     IndexState:
       type: object
       description: The state of each unit of a repository's index (R-API-090), in the format's order of its units.

@@ -527,6 +527,9 @@ func (s *Server) ListFormats(w http.ResponseWriter, r *http.Request) {
 		// IndexState says whether the format builds its index in units whose state GET …/index reads (R-API-090): the composition
 		// root offers its read (Options.IndexStates), so the repository page shows the index panel.
 		IndexState bool `json:"indexState"`
+		// UpstreamSignatures says whether GET …/upstream-signatures reads what the format's remotes stored of their upstream's
+		// signatures (Q-UI-2379): the composition root offers its read (Options.UpstreamSignatures).
+		UpstreamSignatures bool `json:"upstreamSignatures"`
 		// RefusedKeys and RefusedKeysReason are the catalog facts of the same names: the keys a repository of the format cannot carry
 		// and why, the detail of the create's 422 reserved_name (R-REPO-002, Q-REPO-650), so the creation form refuses such a key before
 		// it is sent (Q-API-612).
@@ -563,6 +566,7 @@ func (s *Server) ListFormats(w http.ResponseWriter, r *http.Request) {
 		}
 		x.Mirror = mirrorFact(catalog.Default(), string(d.ID))
 		x.IndexState = s.o.IndexStates[string(d.ID)] != nil
+		x.UpstreamSignatures = s.o.UpstreamSignatures[string(d.ID)] != nil
 		if sk := d.SigningKeys; sk != nil {
 			x.SigningKeys = &gen.FormatSigningKeys{Kind: gen.FormatSigningKeysKind(sk.Kind), Rotation: gen.FormatSigningKeysRotation(sk.Rotation)}
 		}

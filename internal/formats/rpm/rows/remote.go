@@ -44,3 +44,9 @@ type RootParsed struct {
 	Root   string
 	Parsed bool
 }
+
+// RootSignature is the stored repomd.xml.asc of a root of a remote (Q-UI-2379).
+type RootSignature struct {
+	Root      string
+	Signature []byte
+}

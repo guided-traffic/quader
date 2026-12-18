@@ -498,6 +498,45 @@ func (q *Queries) RpmRemoteSearch(ctx context.Context, arg RpmRemoteSearchParams
 	return items, nil
 }
 
+const rpmRemoteSignatures = `-- name: RpmRemoteSignatures :many
+SELECT root, signature::bytea AS signature FROM rpm_remote_roots
+ WHERE repo_id = $1::bigint AND signature IS NOT NULL
+ ORDER BY root
+ LIMIT $2::int
+`
+
+type RpmRemoteSignaturesParams struct {
+	RepoID int64
+	Lim    int32
+}
+
+type RpmRemoteSignaturesRow struct {
+	Root      string
+	Signature []byte
+}
+
+// The stored repomd.xml.asc of the roots of a remote that have one, by root, for the notice of a remote whose upstream signs while it
+// holds no upstream keys (api-and-ui.md Q-UI-2379). Reads no upstream.
+func (q *Queries) RpmRemoteSignatures(ctx context.Context, arg RpmRemoteSignaturesParams) ([]RpmRemoteSignaturesRow, error) {
+	rows, err := q.db.Query(ctx, rpmRemoteSignatures, arg.RepoID, arg.Lim)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RpmRemoteSignaturesRow{}
+	for rows.Next() {
+		var i RpmRemoteSignaturesRow
+		if err := rows.Scan(&i.Root, &i.Signature); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const rpmRemoteStoredMismatches = `-- name: RpmRemoteStoredMismatches :many
 SELECT i.path FROM items i
   JOIN rpm_remote_packages p ON p.repo_id = i.repo_id AND p.path = i.path

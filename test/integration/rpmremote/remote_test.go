@@ -15,11 +15,13 @@ package rpmremote
 
 import (
 	"bytes"
+	"encoding/json"
 	"encoding/xml"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -263,6 +265,43 @@ func TestR_RPM_015_R_RPM_016_R_RPM_017_R_RPM_018_ARemotePassesWhatItsKeysAndRows
 		e.parsed("rpm-ttl", 4)
 		if n := e.gets(e.primary()); n != 1 {
 			t.Errorf("the stub served the new primary %d times, want once", n)
+		}
+	})
+
+	t.Run("R-RPM-018 a remote without keys names the roots whose stored signature a key could check, one with keys none", func(t *testing.T) {
+		e := e.at(t)
+		unchecked := func(repo string) []string {
+			t.Helper()
+			a := e.api(http.MethodGet, reposPath+"/"+repo+"/upstream-signatures", nil)
+			var body struct {
+				Setting        string   `json:"setting"`
+				UncheckedRoots []string `json:"uncheckedRoots"`
+			}
+			if a.Status != http.StatusOK || json.Unmarshal(a.Body, &body) != nil || body.Setting != "/rpm/upstreamKeys" {
+				t.Fatalf("upstream-signatures of %s: %d %s", repo, a.Status, a.Body)
+			}
+			return body.UncheckedRoots
+		}
+		e.create("rpm-unchecked", 600)
+		if got := unchecked("rpm-unchecked"); len(got) != 0 {
+			t.Errorf("before any fill: %v, want none", got)
+		}
+		if a := e.get("rpm-unchecked", repoMD); a.Status != http.StatusOK {
+			t.Fatalf("repomd.xml: %d %s", a.Status, a.Body)
+		}
+		gets, ascGets := e.gets(repoMD), e.gets(repoMD+".asc")
+		if got := unchecked("rpm-unchecked"); !slices.Equal(got, []string{rpmstub.Root}) {
+			t.Errorf("after the fill: %v, want [%s]", got, rpmstub.Root)
+		}
+		if e.gets(repoMD) != gets || e.gets(repoMD+".asc") != ascGets {
+			t.Error("the read asked the upstream")
+		}
+		e.create("rpm-checked", 600, "a")
+		if a := e.get("rpm-checked", repoMD); a.Status != http.StatusOK {
+			t.Fatalf("repomd.xml with keys: %d %s", a.Status, a.Body)
+		}
+		if got := unchecked("rpm-checked"); len(got) != 0 {
+			t.Errorf("with keys: %v, want none", got)
 		}
 	})
 

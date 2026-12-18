@@ -26,6 +26,7 @@ import {
   RegistryPresetChoice,
   RepositoriesApi,
   UpstreamPreset,
+  UpstreamSignatures,
 } from '../../api/repositories-api';
 import { ConnectionTestOffer, ConnectionTestRun, NO_RUN, finishedRun } from '../../api/connection-test';
 import { ConnectionTest } from '../../shared/ui/connection-test';
@@ -395,10 +396,29 @@ export function upstreamAuthLabel(mode: string): string {
         }
       </div>
 
+      @if (uncheckedNotice(); as u) {
+        <!-- A saved remote whose upstream signs while no key checks it (Q-UI-2379): the same two ways as the failed stage, the test that
+             offers the upstream's key and the field. -->
+        <div class="banner-warning unchecked-signature" role="status" data-testid="upstream-unchecked-signature">
+          <span class="material-icons inline warn" aria-hidden="true">warning</span>
+          <div class="unchecked-body">
+            <p i18n="@@upstream.unchecked.text">The upstream signs its metadata, and Quader checks them with no key.</p>
+            <div class="asked-actions">
+              <button class="btn btn-default" type="button" data-testid="upstream-unchecked-test" [disabled]="testing()" [quaderBusy]="testing()" (click)="test()" i18n="@@upstream.unchecked.test">Test the connection</button>
+              @if (formatFields()) {
+                <button class="btn btn-tertiary" type="button" data-testid="upstream-unchecked-open" (click)="openSetting(u.setting)" i18n="@@upstream.test.enter-keys">Enter the keys yourself</button>
+              }
+            </div>
+          </div>
+        </div>
+      }
       <div class="test">
-        <button class="btn btn-default" type="button" [disabled]="testing()" [quaderBusy]="testing()" (click)="test()">
-          <ng-container i18n="@@upstream.test">Test connection</ng-container>
-        </button>
+        <!-- While the notice stands, its Test the connection is the test's one button: the result then takes the notice's place. -->
+        @if (!uncheckedNotice()) {
+          <button class="btn btn-default" type="button" [disabled]="testing()" [quaderBusy]="testing()" (click)="test()">
+            <ng-container i18n="@@upstream.test">Test connection</ng-container>
+          </button>
+        }
         @if (upstream().passwordStored !== 'none' && upstream().password === '') {
           <span class="hint" i18n="@@upstream.test.stored"
             >The test does not use the stored password; type it to test with it.</span
@@ -1065,6 +1085,14 @@ export function upstreamAuthLabel(mode: string): string {
       min-inline-size: 0;
       overflow-wrap: anywhere;
     }
+    .unchecked-body {
+      display: grid;
+      gap: var(--quader-space-2);
+      min-inline-size: 0;
+    }
+    .unchecked-body p {
+      margin: 0;
+    }
     .asked-actions {
       display: flex;
       flex-wrap: wrap;
@@ -1122,6 +1150,11 @@ export class UpstreamSettings {
   readonly formatFields = input(false);
   /** A field of the format's settings is to be shown: the place opens the closed region that holds the control of this id. */
   readonly reveal = output<string>();
+  /**
+   * What the saved remote stored of its upstream's signatures that no key checks (api-and-ui.md Q-UI-2379): the settings page passes the
+   * answer of `GET …/upstream-signatures`, the creation form none.
+   */
+  readonly uncheckedSignature = input<UpstreamSignatures | null>(null);
   /** The router commands and the query of the form of a new virtual repository of the same format. */
   readonly virtualLink = input<readonly string[]>([]);
   readonly virtualQuery = input<Readonly<Record<string, string>>>({});
@@ -1213,6 +1246,18 @@ export class UpstreamSettings {
     const setting = s?.reason ? SETTING_OF_REASON[s.reason] : undefined;
     if (!this.formatFields() || !s || setting === undefined) return null;
     return { setting, offer: s.offer?.setting === setting ? s.offer : null };
+  });
+
+  /**
+   * The notice that the upstream signs while no key checks it (Q-UI-2379): while some stored root signs, the form holds no value at the
+   * keys' setting and no failed stage of a test already asks for it.
+   */
+  protected readonly uncheckedNotice = computed(() => {
+    const u = this.uncheckedSignature();
+    if (!u || u.uncheckedRoots.length === 0 || this.askedSetting() !== null) return null;
+    const member = u.setting.split('/').slice(2).join('/');
+    const held = this.form().formatMember[member];
+    return typeof held === 'string' && held.trim() !== '' ? null : u;
   });
 
   /** An offer's facts with their words; the creation date (a day, YYYY-MM-DD, which Angular reads as that local day) in the reader's form. */

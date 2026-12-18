@@ -360,6 +360,7 @@
               [edit]="true"
               [keepsNoCopy]="storeArtifacts() === false"
               [formatFields]="formatFormFields() && canSave('format')"
+              [uncheckedSignature]="uncheckedSignature()"
               (reveal)="formatOpen.set(true)"
             />
             <quader-agent-mark [on]="marks.any('remote.url', 'remote.username')" [fields]="markedLabels('remote.url', 'remote.username')" />

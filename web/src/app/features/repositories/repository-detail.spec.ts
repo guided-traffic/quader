@@ -9,6 +9,7 @@ import {
   GENERIC_FORMAT,
   OCI_FORMAT,
   PACKAGE_FORMAT,
+  RPM_FORMAT,
   sampleMirrorStatus,
 } from '../../api/testing/fakes-catalog';
 import { AnsibleApi } from '../../api/ansible-api';
@@ -406,6 +407,53 @@ describe('Repository edit form', () => {
     const stored = await open(remote('storing-remote', 'storing'), 'storing-remote');
     await openSection(stored.fixture, stored.root, 'Cache');
     expect(keep(stored.root)).toBeNull();
+  });
+
+  it('R-RPM-018 R-UI-288 a remote whose stored upstream signature no key checks says so under Upstream, with the test and the field; one that is checked says nothing', async () => {
+    const rpmRemote = (key: string, rpm: Record<string, unknown>, unchecked: string[]) => (fake: FakeRepositoriesApi) => {
+      fake.formatsResult = [GENERIC_FORMAT, RPM_FORMAT];
+      fake.repositories.push({
+        key,
+        project: 'web',
+        class: 'remote',
+        format: 'rpm',
+        description: 'A vendor',
+        remote: { url: 'https://packages.vendor.example.com/el10/x86_64/' },
+        rpm,
+      } as never);
+      fake.upstreamSignatureAnswers[`web/${key}`] = { setting: '/rpm/upstreamKeys', uncheckedRoots: unchecked };
+    };
+    const r = await open(rpmRemote('vendor-remote', {}, ['']), 'vendor-remote');
+    const fake = r.get(RepositoriesApi) as FakeRepositoriesApi;
+    expect(fake.upstreamSignatureCalls).toEqual(['web/vendor-remote']);
+    const notice = r.root.querySelector<HTMLElement>('[data-testid="upstream-unchecked-signature"]')!;
+    expect(text(notice)).toContain('The upstream signs its metadata, and Quader checks them with no key.');
+    // The notice's Test the connection is the test's one button while it stands.
+    expect([...r.root.querySelectorAll('quader-upstream-settings button')].filter((b) => text(b) === 'Test connection')).toHaveLength(0);
+    await expectAccessible(r.root);
+    // Enter the keys yourself opens the format's section at its field.
+    button(notice, 'Enter the keys yourself').click();
+    await settle(r.fixture);
+    expect(document.activeElement?.id).toBe('f-rpm-upstreamKeys');
+    // Test the connection runs the test, whose stage Signature offers the upstream's key (Q-RPM-95).
+    button(notice, 'Test the connection').click();
+    await settle(r.fixture);
+    expect(fake.upstreamTests).toHaveLength(1);
+    // A key typed into the field ends the notice before it is saved.
+    type(r.root.querySelector<HTMLTextAreaElement>('#f-rpm-upstreamKeys')!, '-----BEGIN PGP PUBLIC KEY BLOCK-----');
+    await settle(r.fixture);
+    expect(r.root.querySelector('[data-testid="upstream-unchecked-signature"]')).toBeNull();
+
+    // A remote whose stored signatures a key checks, or whose upstream signs nothing, shows no notice.
+    const checked = await open(rpmRemote('rocky', { upstreamKeys: 'BLOCK' }, []), 'rocky');
+    expect(checked.root.querySelector('[data-testid="upstream-unchecked-signature"]')).toBeNull();
+    expect(button(checked.root.querySelector('quader-upstream-settings')!, 'Test connection')).not.toBeNull();
+    // A format whose remotes store no signature is not asked.
+    const npm = await open((fake) => {
+      fake.formatsResult = [GENERIC_FORMAT, PACKAGE_FORMAT];
+      fake.repositories.push({ key: 'npm-remote', project: 'web', class: 'remote', format: 'npm', description: 'npmjs' } as never);
+    }, 'npm-remote');
+    expect((npm.get(RepositoriesApi) as FakeRepositoriesApi).upstreamSignatureCalls).toEqual([]);
   });
 
   it('R-REPO-044 the image gate of an OCI remote holds Keep a copy with its reason; the same gate of a package format does not', async () => {

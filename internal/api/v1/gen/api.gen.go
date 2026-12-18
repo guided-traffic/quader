@@ -20044,6 +20044,10 @@ type FormatDescriptor struct {
 	// upstream, whose remote repositories need a `url`, and for a format without the class `remote`.
 	UpstreamPresets []UpstreamPreset `json:"upstreamPresets"`
 
+	// UpstreamSignatures Whether `getUpstreamSignatures` reads what the format's remote repositories stored of their upstream's signatures
+	// (api-and-ui.md Q-UI-2379): RPM. A remote's settings page asks it to say that its upstream signs while it holds no keys.
+	UpstreamSignatures bool `json:"upstreamSignatures"`
+
 	// VulnerabilityScanning Whether stored versions of the format are matched against advisories (the format has the vulnerability adapter, R-VULN-009); a format without it has no vulnerability counts anywhere (R-UI-052).
 	VulnerabilityScanning bool `json:"vulnerabilityScanning"`
 
@@ -30624,6 +30628,17 @@ type UpstreamSearchPage struct {
 // is empty (R-CUR-008); `null` for a search the upstream answered.
 type UpstreamSearchPageNote string
 
+// UpstreamSignatures What a remote repository stored of its upstream's signatures that no key checks (api-and-ui.md Q-UI-2379): the notice of its
+// settings page.
+type UpstreamSignatures struct {
+	// Setting The JSON pointer of the format's upstream keys in the repository document (`/rpm/upstreamKeys`).
+	Setting string `json:"setting"`
+
+	// UncheckedRoots The roots (an RPM folder, empty for the top) whose stored signature a key could check while the repository holds no
+	// upstream keys, by name; of at most the first 1,000 roots that stored one.
+	UncheckedRoots []string `json:"uncheckedRoots"`
+}
+
 // UpstreamSiteSearch A search on the provider's own site (R-CUR-029): the screen opens `url` in a new tab, with the text of the lookup field as the
 // parameter `query` where the site takes one.
 type UpstreamSiteSearch struct {
@@ -38950,6 +38965,9 @@ type ServerInterface interface {
 	// GetUpstreamCatalogue The upstream catalogue's capabilities of a remote repository
 	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/upstream)
 	GetUpstreamCatalogue(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string)
+	// GetUpstreamSignatures Read which stored upstream signatures of a remote repository no key checks
+	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/upstream-signatures)
+	GetUpstreamSignatures(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey)
 	// TestRepositoryUpstream Test the saved upstream of a remote repository, stage by stage
 	// (POST /api/v1/projects/{projectKey}/repositories/{repoKey}/upstream-test)
 	TestRepositoryUpstream(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string)
@@ -58981,6 +58999,41 @@ func (siw *ServerInterfaceWrapper) GetUpstreamCatalogue(w http.ResponseWriter, r
 	handler.ServeHTTP(w, r)
 }
 
+// GetUpstreamSignatures operation middleware
+func (siw *ServerInterfaceWrapper) GetUpstreamSignatures(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey RepoKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetUpstreamSignatures(w, r, projectKey, repoKey)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // TestRepositoryUpstream operation middleware
 func (siw *ServerInterfaceWrapper) TestRepositoryUpstream(w http.ResponseWriter, r *http.Request) {
 
@@ -69919,6 +69972,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys/{fingerprint}", wrapper.RetireSigningKey)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys/{fingerprint}/reinstate", wrapper.ReinstateSigningKey)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/deb/coordinates", wrapper.PutDebCoordinates)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/upstream-signatures", wrapper.GetUpstreamSignatures)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/index", wrapper.GetIndexState)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/reindex", wrapper.GetRepositoryReindex)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/reindex", wrapper.ReindexRepository)

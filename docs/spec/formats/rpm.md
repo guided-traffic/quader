@@ -757,7 +757,10 @@ Built (2026-12-17, package RPM-6): the shadowing lookup, `ServesName` of
 Backports keys in the preset `opensuse` (Q-RPM-97); unit `TestR_RPM_018_ThePresets`. Built (2026-12-18, package RPM-KEYS-FORM): a signing
 upstream without keys fails the stage Signature and its `repomd.xml.key` is offered (Q-RPM-94, Q-RPM-95, `ProbeKeyFile` of
 [repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-678, the form's **Use this key** of [api-and-ui.md](../api-and-ui.md)
-Q-UI-2378); unit `TestR_RPM_018_ASigningUpstreamWithoutKeysIsNamedAndItsKeyOffered`, the web's `repository-create.spec.ts`.
+Q-UI-2378), and the settings page's notice of a saved remote whose stored signature no key checks (Q-UI-2379); unit
+`TestR_RPM_018_ASigningUpstreamWithoutKeysIsNamedAndItsKeyOffered`, `TestR_RPM_018_ARemoteWithoutKeysWhoseStoredSignatureAKeyCouldCheckIsNamed`,
+the web's `repository-create.spec.ts` and `repository-detail.spec.ts`, the subtest "R-RPM-018 a remote without keys names the roots …" of
+integration `rpmremote`.
 
 The presets (R-REPO-062; Q-RPM-23), each a tree whose `baseurl`s the setup knows (R-RPM-025), with the file its probe reads:
 
@@ -788,6 +791,10 @@ a mirror near the asker (`mirror.stadtwerke-soest.de` from Germany), a host no p
   one key of that file that verifies the pair is offered for `rpm.upstreamKeys` with its user ID, fingerprint and creation date; the form
   puts it in the field only when the administrator clicks **Use this key** (Q-RPM-95). A key file that is absent, larger, or holds no
   key that verifies offers nothing, and the form leads to the field instead.
+- **A saved remote without keys** whose fills stored a root's `repomd.xml.asc` with a signature of version 3, 4 or 6, the same rule, says so
+  on its settings page under Upstream, with **Test the connection** and **Enter the keys yourself** (`GET …/upstream-signatures`, which
+  reads what the remote stored and asks no upstream; [api-and-ui.md](../api-and-ui.md) Q-UI-2379). A preset with its keys, an upstream that
+  signs nothing, and a remote no fill has reached yet show nothing.
 
 ```mermaid
 flowchart LR
@@ -1013,8 +1020,9 @@ sudo dnf install <package>
   remote without keys: `repo_gpgcheck=0` and `gpgcheck=1` with the keys each machine trusts, for Fedora and EPEL the key file the
   distribution's release package installs (`RPM-GPG-KEY-fedora-$releasever-$basearch`, `RPM-GPG-KEY-EPEL-$releasever`); zypper's
   `pkg_gpgcheck=1` with no `gpgkey`, and `repo_gpgcheck=1` for a remote of the preset `opensuse` whose keys were removed, whose metadata
-  are signed by the key its machines trust, `repo_gpgcheck=0` for every other upstream (Q-RPM-79). The connection test names an upstream that signs while the form holds no keys
-  and offers its key (R-RPM-018, Q-RPM-95), so such a remote gets `repo_gpgcheck=1` once the administrator takes it (H-4179).
+  are signed by the key its machines trust, `repo_gpgcheck=0` for every other upstream (Q-RPM-79). The connection test names an upstream
+  that signs while the form holds no keys and offers its key (R-RPM-018, Q-RPM-95), and the settings page of a saved one names it once a
+  fill stored the signature (Q-UI-2379), so such a remote gets `repo_gpgcheck=1` once the administrator takes a key (H-4179).
 - **`skip_if_unavailable=0`** makes a failure loud on dnf5, whose default skips the repository and then reports "No match for argument"
   [V-run]; **`metadata_expire=300`** lets a client see a new package within five minutes instead of dnf's two days (a value in the
   snippet, editable).
@@ -2966,13 +2974,18 @@ model of a dependency (a name of the same format) cannot hold. The requirements 
 RPM-11. What makes it real: a reader who asks which packages of a repository need a library. What would end it: an index of the
 repository's provides that resolves a requirement to its packages.
 
-### H-4179 · A signing upstream's remote saved without its keys is set up with no check of its metadata
+### H-4179 · A signing upstream's remote without keys is named only after a fill stored its signature
 
-Component: the setup snippets (R-RPM-025, Q-RPM-79) and the connection test's offer (R-RPM-018, Q-RPM-95). Subject: dnf and zypper
-clients of a remote of no preset, or of a preset whose keys were removed, whose upstream signs its metadata and which holds no upstream
-keys. The test names it and offers the key only when an administrator runs it; a remote saved without the test, or whose administrator
-declines the key, writes `repo_gpgcheck=0` and its metadata rest on TLS. Live since RPM-11 for dnf, since RPM-12 for zypper; narrowed by RPM-KEYS-FORM. What makes it real: an administrator who
-saves without testing. What would end it: the remote's page naming a stored `repomd.xml.asc` that no key checks.
+Component: the setup snippets (R-RPM-025, Q-RPM-79), the connection test's offer (R-RPM-018, Q-RPM-95) and the settings page's notice
+([api-and-ui.md](../api-and-ui.md) Q-UI-2379). Subject: dnf and zypper clients of a remote of no preset, or of a preset whose keys were
+removed, whose upstream signs its metadata and which holds no upstream keys. Such a remote stores what its upstream sends, its metadata rest
+on TLS until an administrator enters a key, and its setup writes `repo_gpgcheck=0`; a remote of the preset `opensuse` writes
+`repo_gpgcheck=1`, so its zypper clients check openSUSE's signature with the key they trust (R-RPM-025). Its settings page names it once a
+fill stored a root's `repomd.xml.asc`: a remote saved without the test that no client has read yet says nothing, and the setup snippets say
+nothing either way. The notice is shown, not enforced: an administrator who leaves it stays on TLS. Live since RPM-11 for dnf, since RPM-12
+for zypper; narrowed by RPM-KEYS-FORM to these cases. What makes it real: a remote saved without testing and set up on clients before its
+first fill, or a notice left standing. What would end it: the setup snippet of such a remote naming the stored signature as the page does,
+or a save of a remote of no preset that runs the stage Signature itself.
 
 ### H-4159 · A version a remote's rows do not list is not checked before its fetch
 

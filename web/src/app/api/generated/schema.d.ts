@@ -11021,6 +11021,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{projectKey}/repositories/{repoKey}/upstream-signatures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002), unique within its project (Q-REPO-212). */
+                repoKey: components["parameters"]["RepoKey"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read which stored upstream signatures of a remote repository no key checks
+         * @description The roots of a remote repository whose stored signature of the upstream's metadata a key of the format's upstream keys could
+         *     check, while the repository holds none (api-and-ui.md Q-UI-2379, formats/rpm.md R-RPM-018): an RPM remote's stored
+         *     `repomd.xml.asc` with a signature of a version Quader verifies (3, 4 or 6), the rule of the connection test's stage Signature
+         *     (Q-RPM-94). Empty for a remote with keys, for an upstream that signs nothing, and before a fill stored any signature. It
+         *     reads what the remote stored and asks no upstream. `setting` is the JSON pointer of the keys' field the remote's settings page
+         *     leads to. A local or virtual repository, and a repository of a format whose remotes store no signature
+         *     (`upstreamSignatures` of `GET /api/v1/formats`), answer `400 not_applicable`. The project's Owner, or a holder of
+         *     `repositories:read-config`.
+         */
+        get: operations["getUpstreamSignatures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{projectKey}/repositories/{repoKey}/index": {
         parameters: {
             query?: never;
@@ -19121,6 +19153,11 @@ export interface components {
              *     `getIndexState` reads (R-API-090, R-REPO-081). The repository page shows the index panel for such a repository.
              */
             indexState: boolean;
+            /**
+             * @description Whether `getUpstreamSignatures` reads what the format's remote repositories stored of their upstream's signatures
+             *     (api-and-ui.md Q-UI-2379): RPM. A remote's settings page asks it to say that its upstream signs while it holds no keys.
+             */
+            upstreamSignatures: boolean;
             /**
              * @description The repository keys the format's clients read as a part of its protocol, which a repository of the format cannot carry
              *     (R-REPO-002, Q-REPO-650): Conda's subdirs (`noarch`, `linux-64`, …; formats/conda.md Q-CONDA-18). A create with one answers
@@ -27907,6 +27944,19 @@ export interface components {
         };
         TerraformSigningKeyList: {
             keys: components["schemas"]["TerraformSigningKey"][];
+        };
+        /**
+         * @description What a remote repository stored of its upstream's signatures that no key checks (api-and-ui.md Q-UI-2379): the notice of its
+         *     settings page.
+         */
+        UpstreamSignatures: {
+            /** @description The JSON pointer of the format's upstream keys in the repository document (`/rpm/upstreamKeys`). */
+            setting: string;
+            /**
+             * @description The roots (an RPM folder, empty for the top) whose stored signature a key could check while the repository holds no
+             *     upstream keys, by name; of at most the first 1,000 roots that stored one.
+             */
+            uncheckedRoots: string[];
         };
         /** @description The state of each unit of a repository's index (R-API-090), in the format's order of its units. */
         IndexState: {
@@ -38432,6 +38482,7 @@ export interface operations {
                      *           ],
                      *           "signingKeys": null,
                      *           "indexState": false,
+                     *           "upstreamSignatures": false,
                      *           "refusedKeys": [],
                      *           "refusedKeysReason": null,
                      *           "settingsSchema": null
@@ -52495,6 +52546,38 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             501: components["responses"]["DebNotImplemented"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getUpstreamSignatures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002), unique within its project (Q-REPO-212). */
+                repoKey: components["parameters"]["RepoKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The roots whose upstream signs while the repository holds no keys. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpstreamSignatures"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
         };
     };

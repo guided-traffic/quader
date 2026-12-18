@@ -4,6 +4,7 @@ import { amend, answer, read, Schema } from './answer';
 import { TestResult, exchange, passedTest, stage, testStream } from './upstream-test';
 import { locale } from './paths';
 import { expectStatus, otherProject, patient } from './seed';
+import { changeReal } from './deb-member-dates';
 import { ui } from '../texts';
 
 /*
@@ -485,6 +486,31 @@ export async function* rpmRemoteTest(page: Page): AsyncGenerator<string> {
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   yield 'keys-verified';
   await page.unroute('**/upstream-tests');
+}
+
+/**
+ * The settings of the remote of Rocky Linux (R-RPM-018, api-and-ui.md Q-UI-2379): with the preset's keys it says nothing of the upstream's
+ * signatures; then its read answered in the browser without the keys, as after an administrator removed them, and the stored signature
+ * of a root answered unchecked, since the profile's remote fetches nothing: the notice under Upstream with Test the connection and Enter
+ * the keys yourself. Nothing is changed on the server.
+ */
+export async function* rpmRemoteUnchecked(page: Page): AsyncGenerator<string> {
+  const upstream = page.locator('quader-upstream-settings');
+  const notice = upstream.locator('[data-testid="upstream-unchecked-signature"]');
+  await expect(upstream.locator('#f-remote-url')).toBeVisible();
+  await page.waitForResponse((r) => r.url().endsWith('/upstream-signatures')).catch(() => undefined);
+  await expect(notice).toHaveCount(0);
+  yield 'checked';
+  const repo = `**/api/v1/projects/${otherProject}/repositories/${rpmRepos.remote}`;
+  await page.route(repo, (route) => changeReal<'Repository'>(route, (body) => ({ ...body, rpm: { depth: 0, paths: [], ...body.rpm, upstreamKeys: null } })));
+  await page.route('**/upstream-signatures', (route) =>
+    answer<'UpstreamSignatures'>(route, { setting: '/rpm/upstreamKeys', uncheckedRoots: ['9/BaseOS/x86_64/os'] }),
+  );
+  await page.reload();
+  await expect(notice).toBeVisible();
+  yield 'unchecked';
+  await page.unroute(repo);
+  await page.unroute('**/upstream-signatures');
 }
 
 /**

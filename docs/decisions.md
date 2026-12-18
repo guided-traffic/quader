@@ -20394,10 +20394,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1157 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1158 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1157 questions</summary>
+<summary>Q-UI: 1158 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21558,6 +21558,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2376](spec/api-and-ui.md#q-ui-2376--settle-of-the-renders-ends-its-quiet-only-when-no-timer-of-the-page-is-due-soon) | settle of the renders ends its quiet only when no timer of the page is due soon | Decided by the development agent on 2026-12-18 (package FIX-3) | (a) After the 400 ms, wait on while a timer of the document is due within 500 ms (`SOON_MS`) or overdue, or an idle callback waits; what it begins is waited for as any call | — |
 | [Q-UI-2377](spec/api-and-ui.md#q-ui-2377--a-cards-name-keeps-10-rem-of-its-heads-line-and-actions-that-leave-it-less-take-a-line-under-it) | A card's name keeps 10 rem of its head's line, and actions that leave it less take a line under it | Decided by the development agent on 2026-12-18 (package FIX-3) | (a) The name keeps at least 10 rem of the head's line, half of a card at its least width (Q-UI-2311), or the whole line where that is narrower (`min-inline-size: min(100%, 10rem)`); the actions stand beside it where they leave it that and wrap to a line of their own under it, at the head's end, where they do not | — |
 | [Q-UI-2378](spec/api-and-ui.md#q-ui-2378--a-stage-that-names-a-missing-setting-leads-to-its-field) | A stage that names a missing setting leads to its field | Decided by the development agent on 2026-12-18 | (a) The UI maps the reason to the setting's pointer; under the failed stage a button opens the advanced settings at the field and focuses it; a stage's `offer` adds its facts and **Use this key** | [ADR-723](#adr-723--the-format-contract-gains-the-key-file-beside-the-signature-and-a-value-the-test-offers) |
+| [Q-UI-2379](spec/api-and-ui.md#q-ui-2379--a-remote-whose-stored-upstream-signature-no-key-checks-says-so-under-upstream) | A remote whose stored upstream signature no key checks says so under Upstream | Decided by the development agent on 2026-12-18 | (a) A read of what the remote stored, `GET …/upstream-signatures`, judged by the stage's rule; the page shows a notice under Upstream with the test and the field, and reads it again while it is seen | — |
 
 </details>
 
