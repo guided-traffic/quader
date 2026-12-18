@@ -65,6 +65,9 @@ with librepo 1.21.2 and rpm 6.1.0 with rpm-sequoia (Fedora 45), and zypper 1.14.
 | zypper reads the key from `repodata/repomd.xml.key` beside the metadata when it has none; `download.opensuse.org` serves one there | [V-run], [V-live] | R-RPM-006 |
 | dnf 4 sends `username`/`password` of the repository section preemptively on every request, the `gpgkey` URL included; dnf5 sends them for metadata and packages but not for a `gpgkey` URL (`401 for …/repomd.xml.key`); a key file on disk works with both | [V-run] | R-RPM-024, Q-RPM-29 |
 | zypper sends credentials only after a `401` with a challenge; it reads them from `/etc/zypp/credentials.d/<name>` named by `?credentials=<name>` in the `baseurl`; it asks `HEAD repodata/repomd.xml` and `GET media.1/media` first | [V-run] | R-RPM-024, R-RPM-025 |
+| zypper with `repo_gpgcheck=1` and `--non-interactive` refuses a `repomd.xml` without `.asc` ("File 'repomd.xml' … is unsigned. Continue? [yes/no] (no): no") and one signed by a key rpm's database lacks ("trust temporarily, or trust always? [r/t/a/?] (r): r"), then "Signature verification failed for repomd.xml"; with `repo_gpgcheck=0` and `pkg_gpgcheck=1` it reads unsigned metadata and refuses an unsigned package ("Signature verification failed [6-File is unsigned]") | [V-run] through Quader | R-RPM-025, Q-RPM-79 |
+| dnf 4.20 and dnf5 with `repo_gpgcheck=0` and `gpgcheck=1` read unsigned metadata and refuse an unsigned package ("GPG check FAILED"; "The package is not signed"); dnf5 with `gpgcheck=0` installs an unsigned package, which rpm 6.1 refuses to `rpm -i` by its `%_pkgverify_level all` | [V-run] through Quader | R-RPM-025, Q-RPM-29 |
+| openSUSE Leap 16 has no `/etc/pki/rpm-gpg/`: a `curl -o` into it fails | [V-run] | R-RPM-025, Q-RPM-78 |
 | A `401` prints "Status code: 401 for <url>" (dnf 4: "Failed to download metadata for repo"); dnf5 skips an unreachable repository silently unless `skip_if_unavailable=0` (its default is `1`; dnf 4.14's is `False`) | [V-run] | R-RPM-024, R-RPM-025 |
 | dnf's `metadata_expire` defaults to 172800 s on dnf 4.14 and dnf5 | [V-run] | R-RPM-025 |
 | The RPM signature header holds the header's digests (`SHA256HEADER` 273, `SHA3_256HEADER` 279) and its signatures (`DSAHEADER` 267, `RSAHEADER` 268, rpm 6's `OPENPGP` 278); `MODULARITYLABEL` is 5096; the header names the payload's digests in `PAYLOADSHA256` 5092 (rpm 4.14's `PAYLOADDIGEST`, its algorithm in 5093), `PAYLOADSHA512` 5121 and `PAYLOADSHA3_256` 5123 | [V-doc] rpm 6.1 `rpmtag.h` | R-RPM-003, R-RPM-030 |
@@ -974,15 +977,16 @@ sudo dnf install <package>
   packages is in the guide, details on demand). A remote with keys: `repo_gpgcheck=1` and `gpgcheck=1` with its `signing-key.asc`. A
   remote without keys: `repo_gpgcheck=0` and `gpgcheck=1` with the keys each machine trusts, for Fedora and EPEL the key file the
   distribution's release package installs (`RPM-GPG-KEY-fedora-$releasever-$basearch`, `RPM-GPG-KEY-EPEL-$releasever`); zypper's
-  `pkg_gpgcheck=1` with no `gpgkey`.
+  `pkg_gpgcheck=1` with no `gpgkey`, and `repo_gpgcheck=1` for openSUSE, whose metadata are signed by the key its machines trust,
+  `repo_gpgcheck=0` for every other upstream (Q-RPM-79).
 - **`skip_if_unavailable=0`** makes a failure loud on dnf5, whose default skips the repository and then reports "No match for argument"
   [V-run]; **`metadata_expire=300`** lets a client see a new package within five minutes instead of dnf's two days (a value in the
   snippet, editable).
-- **zypper**: the key as above, imported with `rpm --import` (zypper trusts the keys of rpm's database [I]), a file
-  `/etc/zypp/credentials.d/quader-web-rpm-local` (mode 600) with `username=` and `password=`, and a `.repo` file in `/etc/zypp/repos.d/`
-  with `type=rpm-md`, a `baseurl` that ends in `?credentials=quader-web-rpm-local`, `repo_gpgcheck=1` and `pkg_gpgcheck=0` [V-run, with
-  the key taken from `repodata/repomd.xml.key` by `--gpg-auto-import-keys`, which the snippet does not use: it trusts any key served
-  there].
+- **zypper**: the key as above into `/etc/pki/rpm-gpg/`, which the snippet makes first (openSUSE has none, Q-RPM-78), imported with
+  `rpm --import` (zypper trusts the keys of rpm's database [V-run]), a file `/etc/zypp/credentials.d/quader-web-rpm-local` (mode 600)
+  with `username=` and `password=`, and a `.repo` file in `/etc/zypp/repos.d/` with `type=rpm-md`, a `baseurl` that ends in
+  `?credentials=quader-web-rpm-local`, `repo_gpgcheck=1` and `pkg_gpgcheck=0` [V-run, e2e `rpm`]. `--gpg-auto-import-keys` is not used:
+  it trusts any key served at `repodata/repomd.xml.key`.
 - **Publish**: `curl --upload-file <file>.rpm <repo>/<root>/` with the credential on curl's input as above (R-RPM-009).
 - The guide explains the roots and the depth, the key's rotation (R-RPM-008) and what a client prints when its key file is old,
   `$releasever`, the groups, modules and advisories (R-RPM-011), and the clock: a client whose clock trails the database's by more
@@ -2321,6 +2325,41 @@ per release and architecture), and the platform's repository page lists packages
 
 **Choice:** (a). **Applied in the spec:** R-RPM-026.
 
+### Q-RPM-78 · zypper's snippet makes the folder of the key file
+
+Status: **Decided by the development agent** on 2026-12-18 while building RPM-12 — selected from the options below; it stands until the
+owner objects. Built: `zypperConfigure` of [setup.go](../../../internal/formats/rpm/setup.go).
+
+Context: the snippet fetched the key into `/etc/pki/rpm-gpg/`, which openSUSE Leap 16 lacks [V-run]: `curl -o` failed, `rpm --import`
+found no file, and zypper then refused the repository's `repomd.xml.asc` as signed by a key it was asked to trust (e2e `rpm`, first run).
+
+| Option | For | Against |
+|---|---|---|
+| (a) `sudo install -d -m 0755 /etc/pki/rpm-gpg` before the fetch (chosen) | One line; the key lies where dnf's lies, so the key panel's command of Q-RPM-75 fits both | A folder of the RHEL family on openSUSE |
+| (b) `curl --create-dirs` | No line more | curl makes the folder `0750`, and dnf's snippet would carry a flag it never needs |
+| (c) Another place on openSUSE (`/etc/zypp/`) | openSUSE's own tree | Two key paths, two refetch commands on the key panel |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-025.
+
+### Q-RPM-79 · zypper checks a remote's metadata without upstream keys only where the distribution signs them
+
+Status: **Decided by the development agent** on 2026-12-18 while building RPM-12 — selected from the options below; it stands until the
+owner objects. Built: `zypperConfigure` and the fact `signedMetadata` of `SetupFacts` in [setup.go](../../../internal/formats/rpm/setup.go).
+
+Context: the remote's zypper snippet wrote `repo_gpgcheck=1` whatever the upstream. Through Quader with `--non-interactive`, zypper refuses
+a `repomd.xml` without `.asc` and one signed by a key rpm's database lacks; with `repo_gpgcheck=0` and `pkg_gpgcheck=1` it reads the
+metadata and still refuses an unsigned package; dnf 4.20 and dnf5 behave alike under dnf's `repo_gpgcheck=0` [V-run]. Fedora and EPEL sign
+no metadata; openSUSE signs its metadata with the key every openSUSE machine has in rpm's database [I], and its remote holds no keys
+(H-4126).
+
+| Option | For | Against |
+|---|---|---|
+| (a) `repo_gpgcheck=1` for the preset `opensuse`, `0` for every other remote without keys; `pkg_gpgcheck=1` always (chosen) | Each snippet works as written; openSUSE's metadata stay checked on the client, the only check they have | A fact more in the setup |
+| (b) `repo_gpgcheck=0` for every remote without keys, as dnf's | One rule for both clients | openSUSE's signed metadata checked by nobody |
+| (c) `repo_gpgcheck=1` everywhere, as before | The strictest | zypper refuses every remote of Fedora, EPEL and of an upstream whose key the machine lacks |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-025.
+
 ## What this does not cover
 
 ### H-4000 · A client whose key file is older than the promotion fails until it fetches the key
@@ -2500,3 +2539,12 @@ declares no dependencies to the platform (the view fixture's `NoDependencies`): 
 model of a dependency (a name of the same format) cannot hold. The requirements stand as the version's facts (Q-RPM-74). Live since
 RPM-11. What makes it real: a reader who asks which packages of a repository need a library. What would end it: an index of the
 repository's provides that resolves a requirement to its packages.
+
+### H-4152 · A remote of no preset without upstream keys is set up with no check of its metadata
+
+Component: the setup snippets (R-RPM-025, Q-RPM-79). Subject: dnf and zypper clients of a remote whose upstream no preset names and which
+carries no upstream keys, such as a company's mirror of openSUSE or a vendor's repository. Live since RPM-11 for dnf, since RPM-12 for
+zypper. The snippets write `repo_gpgcheck=0`: the client checks each package with the keys it has, the metadata by TLS alone, even where
+the upstream signs them. What makes it real: an upstream that signs its metadata and an administrator who enters no upstream keys; a
+reader may change the snippet's line to `repo_gpgcheck=1`. What would end it: the remote's form asking for the upstream's
+keys where the connection test finds a `repomd.xml.asc`.

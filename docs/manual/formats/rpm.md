@@ -16,7 +16,7 @@ many levels below the repository have an index of their own: with 2, `el10/x86_6
 
 **Set up client** has two tabs: **DNF** for dnf and yum, which read the same `.repo` file, and **zypper**. **Folder** offers the
 repository's folders, the one published last in the field; any other can be typed with dnf's variables (`$releasever`, `$basearch`). The
-snippet fetches the repository's key once into `/etc/pki/rpm-gpg/`, writes the `.repo` file readable by root alone, and adds the token
+snippet fetches the repository's key once into `/etc/pki/rpm-gpg/` (zypper's makes the folder first: openSUSE has none), writes the `.repo` file readable by root alone, and adds the token
 from `QUADER_TOKEN` without a command line ever showing it.
 
 ![Set up client of a local RPM repository: the folder el10/aarch64 chosen, the key fetched into a file and the .repo file that names the folder](../shots/setup-rpm.light.png)
@@ -37,7 +37,8 @@ metadata_expire=300
 |---|---|
 | `repo_gpgcheck=1`, `gpgcheck=0` (local and virtual) | Quader signs each folder's metadata, which name every package's SHA-256; your own packages are often unsigned |
 | `repo_gpgcheck=1`, `gpgcheck=1` (remote of Rocky Linux, AlmaLinux, CentOS Stream) | the upstream's keys, which Quader serves as the repository's key file |
-| `repo_gpgcheck=0`, `gpgcheck=1` (remote of Fedora, EPEL, openSUSE) | their metadata are unsigned; each package is checked with the key the distribution's release package installs |
+| `repo_gpgcheck=0`, `gpgcheck=1` (remote of Fedora, EPEL, or of another upstream without keys) | their metadata are unsigned, or signed by a key Quader does not hold; each package is checked with the key the distribution's release package installs |
+| zypper: `repo_gpgcheck=1`, `pkg_gpgcheck=1` (remote of openSUSE) | openSUSE signs its metadata with the key every openSUSE system trusts already |
 | `skip_if_unavailable=0` | dnf5 would otherwise skip a failing repository and report "No match for argument" |
 | `metadata_expire=300` | a new package is seen within five minutes |
 

@@ -128,9 +128,13 @@ REPO
 }
 
 // zypperConfigure is zypper's configure snippet: the key imported into rpm's database, which zypper trusts, the credential file and the
-// .repo file that names it (Q-RPM-30). A remote without upstream keys is checked by the keys each machine trusts already.
+// .repo file that names it (Q-RPM-30). openSUSE and SUSE have no /etc/pki/rpm-gpg, so the snippet makes the key file's folder first
+// (Q-RPM-78). A remote without upstream keys is checked by the keys each machine trusts already: its packages, and its metadata only where
+// the preset's distribution signs them with such a key (openSUSE), since zypper refuses unsigned metadata and metadata by a key rpm's
+// database lacks under repo_gpgcheck=1 (Q-RPM-79).
 func zypperConfigure(remote bool) string {
-	importKey := tplFetchKey + `sudo rpm --import ` + tplKeyFile + `
+	importKey := `sudo install -d -m 0755 /etc/pki/rpm-gpg
+` + tplFetchKey + `sudo rpm --import ` + tplKeyFile + `
 `
 	checks := `repo_gpgcheck=1
 pkg_gpgcheck=0
@@ -138,9 +142,11 @@ gpgkey=file://` + tplKeyFile + `
 `
 	if remote {
 		importKey = `{{if ne (index .Facts "keys") "distribution"}}` + importKey + `{{end}}`
-		checks = `repo_gpgcheck=1
+		checks = `{{if eq (index .Facts "keys") "distribution"}}repo_gpgcheck={{if index .Facts "signedMetadata"}}1{{else}}0{{end}}
 pkg_gpgcheck=1
-{{if ne (index .Facts "keys") "distribution"}}gpgkey=file://` + tplKeyFile + `
+{{else}}repo_gpgcheck=1
+pkg_gpgcheck=1
+gpgkey=file://` + tplKeyFile + `
 {{end}}`
 	}
 	return importKey + tplZypCredentials + `sudo tee ` + tplZypRepo + ` >/dev/null <<'REPO'
@@ -183,10 +189,12 @@ func (f *Format) SetupRoot(root string) bool {
 	return true
 }
 
-// presetSetup is what the setup of a remote of a preset offers: the folders of its tree and the distribution's key file.
+// presetSetup is what the setup of a remote of a preset offers: the folders of its tree, the distribution's key file, and whether the
+// distribution signs its metadata with a key its machines trust already (zypper's repo_gpgcheck, Q-RPM-79).
 type presetSetup struct {
-	roots []string
-	key   string
+	roots  []string
+	key    string
+	signed bool
 }
 
 // presetRoots are the folders of a preset's tree a remote of it offers (R-RPM-025): each a root of every release and architecture the
@@ -209,7 +217,7 @@ func presetRoots(id string) (presetSetup, bool) {
 	case "epel":
 		return presetSetup{roots: []string{"$releasever/Everything/$basearch"}, key: "file:///etc/pki/rpm-gpg/RPM-GPG-KEY-EPEL-$releasever"}, true
 	case "opensuse":
-		return presetSetup{roots: []string{"tumbleweed/repo/oss", "distribution/leap/$releasever/repo/oss"}}, true
+		return presetSetup{roots: []string{"tumbleweed/repo/oss", "distribution/leap/$releasever/repo/oss"}, signed: true}, true
 	}
 	return presetSetup{}, false
 }
@@ -222,11 +230,12 @@ func presetRoots(id string) (presetSetup, bool) {
 //   - A virtual repository offers its roots: those its last builds published and those its setting rpm.paths lists.
 //   - A remote of a preset offers the preset's roots; a remote of another upstream the reader names one, or its address is a root itself.
 //     A remote with upstream keys is checked by them (keys ""); one without by the distribution's own keys (keys "distribution") and,
-//     for Fedora and EPEL, the key file their release package installs (distributionKey).
+//     for Fedora and EPEL, the key file their release package installs (distributionKey); openSUSE's metadata by the key every openSUSE
+//     machine trusts (signedMetadata).
 func (f *Format) SetupFacts(repo formats.SetupRepo) formats.SetupFacts {
 	set := SettingsOf(repo.Config)
 	var roots []string
-	keys, distKey := "", ""
+	keys, distKey, signed := "", "", false
 	switch repo.Class {
 	case formats.Local:
 		if set.Depth == 0 {
@@ -238,7 +247,7 @@ func (f *Format) SetupFacts(repo formats.SetupRepo) formats.SetupFacts {
 	case formats.Remote:
 		roots = []string{}
 		if p, ok := presetOf(repo.URL); ok {
-			roots, distKey = slices.Clone(p.roots), p.key
+			roots, distKey, signed = slices.Clone(p.roots), p.key, p.signed
 		}
 		if strings.TrimSpace(set.UpstreamKeys) == "" {
 			keys = "distribution"
@@ -254,6 +263,9 @@ func (f *Format) SetupFacts(repo formats.SetupRepo) formats.SetupFacts {
 	}
 	if distKey != "" {
 		facts["distributionKey"] = distKey
+	}
+	if signed && keys != "" {
+		facts["signedMetadata"] = "yes"
 	}
 	if root != "" {
 		facts["root"] = root + "/"

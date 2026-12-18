@@ -12,6 +12,7 @@ skip_if_unavailable=0
 metadata_expire=300
 REPO
 ## zypper.shell.configure
+sudo install -d -m 0755 /etc/pki/rpm-gpg
 sudo curl -fsS -o /etc/pki/rpm-gpg/RPM-GPG-KEY-quader-web-rpm-local https://quader.example.com/api/rpm/web/rpm-local/signing-key.asc
 sudo rpm --import /etc/pki/rpm-gpg/RPM-GPG-KEY-quader-web-rpm-local
 sudo tee /etc/zypp/repos.d/quader-web-rpm-local.repo >/dev/null <<'REPO'

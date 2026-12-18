@@ -21,7 +21,7 @@ enabled=1
 autorefresh=1
 type=rpm-md
 baseurl=https://quader.example.com/api/rpm/web/rpm-fedora/releases/$releasever/Everything/$basearch/os/?credentials=quader-web-rpm-fedora
-repo_gpgcheck=1
+repo_gpgcheck=0
 pkg_gpgcheck=1
 REPO
 ## dnf.install

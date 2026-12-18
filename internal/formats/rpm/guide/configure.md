@@ -10,7 +10,7 @@ A client reads the repository through a `.repo` file. The snippet below fetches 
 |---|---|---|---|
 | local, virtual | `1` | `0` | this repository's `signing-key.asc` |
 | remote with upstream keys | `1` | `1` | the upstream keys, served as `signing-key.asc` |
-| remote without upstream keys | `0` | `1` | the distribution's own key on each host |
+| remote without upstream keys | `0` (zypper and openSUSE: `1`) | `1` | the distribution's own key on each host |
 
 `repo_gpgcheck=1` checks the signature of `repomd.xml`, which names every package's SHA-256. `gpgcheck=0` lets your own unsigned packages install; set it to `1` where every package is signed and its publisher's key is imported with `rpm --import`.
 
@@ -18,7 +18,7 @@ A client reads the repository through a `.repo` file. The snippet below fetches 
 
 ### zypper
 
-zypper reads the credential from a file below `/etc/zypp/credentials.d/`, which the `.repo` file names with `?credentials=` at the end of `baseurl`; it sends it after the server asks. The key is imported into rpm's database with `rpm --import`, which zypper trusts. Do not use `--gpg-auto-import-keys`: it trusts any key the server offers.
+zypper reads the credential from a file below `/etc/zypp/credentials.d/`, which the `.repo` file names with `?credentials=` at the end of `baseurl`; it sends it after the server asks. Its settings are `repo_gpgcheck` and `pkg_gpgcheck`. The snippet makes `/etc/pki/rpm-gpg/`, which openSUSE lacks, and imports the key into rpm's database with `rpm --import`, which zypper trusts. Do not use `--gpg-auto-import-keys`: it trusts any key the server offers.
 
 ### Your own certificate authority
 

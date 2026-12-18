@@ -19199,10 +19199,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-74 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+76 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 74 questions</summary>
+<summary>Q-RPM: 76 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19280,6 +19280,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-74](spec/formats/rpm.md#q-rpm-74--a-version-is-described-by-its-first-binary-package) | A version is described by its first binary package | Decided by the development agent on 2026-12-17 while building RPM-11 | (a) The facts of the first binary package by architecture, its requirements and provides named with that architecture; the five newest changelog entries; read from the stored entries of primary and other, no file opened | — |
 | [Q-RPM-75](spec/formats/rpm.md#q-rpm-75--the-key-panel-shows-the-command-that-fetches-the-key-file-again) | The key panel shows the command that fetches the key file again | Decided by the development agent on 2026-12-17 while building RPM-11 | (a) While a next key is announced, the panel shows the setup's fetch of the key file and zypper's `rpm --import` | — |
 | [Q-RPM-76](spec/formats/rpm.md#q-rpm-76--the-repositorys-roots-stand-in-its-index-panel-its-packages-are-one-list) | The repository's roots stand in its index panel; its packages are one list | Decided by the development agent on 2026-12-17 while building RPM-11 | (a) The package list stays one list by name; the roots stand in the index panel with their state, and a version's files name their roots | — |
+| [Q-RPM-78](spec/formats/rpm.md#q-rpm-78--zyppers-snippet-makes-the-folder-of-the-key-file) | zypper's snippet makes the folder of the key file | Decided by the development agent on 2026-12-18 while building RPM-12 | (a) `sudo install -d -m 0755 /etc/pki/rpm-gpg` before the fetch | — |
+| [Q-RPM-79](spec/formats/rpm.md#q-rpm-79--zypper-checks-a-remotes-metadata-without-upstream-keys-only-where-the-distribution-signs-them) | zypper checks a remote's metadata without upstream keys only where the distribution signs them | Decided by the development agent on 2026-12-18 while building RPM-12 | (a) `repo_gpgcheck=1` for the preset `opensuse`, `0` for every other remote without keys; `pkg_gpgcheck=1` always | — |
 
 </details>
 

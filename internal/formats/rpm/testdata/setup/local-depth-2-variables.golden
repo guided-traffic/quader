@@ -13,6 +13,7 @@ metadata_expire=300
 REPO
 printf 'username=%s\npassword=%s\n' quader "${QUADER_TOKEN}" | sudo tee -a /etc/yum.repos.d/quader-web-rpm-local.repo >/dev/null
 ## zypper.shell.configure
+sudo install -d -m 0755 /etc/pki/rpm-gpg
 printf 'user = "%s:%s"\n' quader "${QUADER_TOKEN}" | sudo curl -fsS --config - -o /etc/pki/rpm-gpg/RPM-GPG-KEY-quader-web-rpm-local https://quader.example.com/api/rpm/web/rpm-local/signing-key.asc
 sudo rpm --import /etc/pki/rpm-gpg/RPM-GPG-KEY-quader-web-rpm-local
 sudo install -m 0600 /dev/null /etc/zypp/credentials.d/quader-web-rpm-local
