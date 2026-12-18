@@ -1,10 +1,12 @@
 // Package layout reads a path below a repository's root in the Maven 2 layout (formats/maven.md R-MVN-003): the file of a release or
 // of a snapshot build with its coordinates, build, classifier and extension; the base-version name of a snapshot's file (R-MVN-008); the
-// maven-metadata.xml of a folder with the levels it can be (R-MVN-010); and the checksum files and the `.asc` signature beside them.
+// maven-metadata.xml of a folder with the levels it can be (R-MVN-010); an sbt plugin's file by its legacy name (R-MVN-029); and the
+// checksum files and the `.asc` signature beside them.
 //
 //	<g>/<a>/<v>/<a>-<v>[-<c>].<ext>[.asc][.<sha1|md5|sha256|sha512>]        a release's file
 //	<g>/<a>/<base>-SNAPSHOT/<a>-<base>-<yyyyMMdd.HHmmss>-<n>[-<c>].<ext>[…]  a snapshot build's file
 //	<g>/<a>/<base>-SNAPSHOT/<a>-<base>-SNAPSHOT[-<c>].<ext>[…]               a snapshot's base-version name
+//	<g>/<n>_2.12_1.0/<v>/<n>-<v>[-<c>].<ext>[…]                              a release's file by an sbt plugin's legacy name (also _2.10_0.13)
 //	<folder>/maven-metadata.xml[.<sha1|md5|sha256|sha512>]                   a document
 //
 // The parse is exact: a path is read one way or refused, and Path.String writes it back as it came.
@@ -40,6 +42,9 @@ var checksums = [...]string{"sha1", "md5", "sha256", "sha512"}
 // doubleExtensions are the extensions of two parts, read whole (R-MVN-003).
 var doubleExtensions = [...]string{"tar.gz", "tar.bz2", "tar.xz"}
 
+// pluginSuffixes end the artifact ID of an sbt plugin whose release's files may carry the legacy name (R-MVN-029): sbt 1's and sbt 0.13's.
+var pluginSuffixes = [...]string{"_2.12_1.0", "_2.10_0.13"}
+
 // Kind is what a path names.
 type Kind int
 
@@ -52,6 +57,9 @@ const (
 	KindSnapshotName
 	// KindDocument is a maven-metadata.xml.
 	KindDocument
+	// KindLegacyPluginName is a release's file of an sbt plugin by its legacy name, `<g>/<n>_2.12_1.0/<v>/<n>-<v>[-<c>].<ext>` or the
+	// same below `<n>_2.10_0.13` (R-MVN-029): a file of the version of its folder, which a remote fetches and a local refuses (Q-MVN-58).
+	KindLegacyPluginName
 )
 
 // Coordinates are a version's group ID, artifact ID and version.
@@ -136,18 +144,26 @@ func digits(s string) bool {
 }
 
 // File is a file of the layout: a version's coordinates, the build of a snapshot's file (zero for a release's file and a base-version
-// name), its classifier and its extension.
+// name), its classifier and its extension, and whether it is named by an sbt plugin's legacy name.
 type File struct {
 	Coordinates
 	Build      Build
 	Classifier string
 	Extension  string
+	// Legacy names the file by the artifact ID without its plugin suffix (KindLegacyPluginName); only a release's file of an artifact
+	// whose ID ends in one of the suffixes is so named.
+	Legacy bool
 }
 
-// Name is the file's name: `<a>-<v>[-<c>].<ext>`, or `<a>-<base>-<stamp>[-<c>].<ext>` for a build's.
+// Name is the file's name: `<a>-<v>[-<c>].<ext>`, `<a>-<base>-<stamp>[-<c>].<ext>` for a build's, `<n>-<v>[-<c>].<ext>` for a legacy
+// name.
 func (f File) Name() string {
 	var b strings.Builder
-	b.WriteString(f.ArtifactID)
+	if n, ok := pluginName(f.ArtifactID); ok && f.Legacy {
+		b.WriteString(n)
+	} else {
+		b.WriteString(f.ArtifactID)
+	}
 	b.WriteByte('-')
 	if base, ok := version.Base(f.Version); ok && !f.Build.IsZero() {
 		b.WriteString(base)
@@ -191,7 +207,7 @@ type Document struct {
 // Path is a path of the layout.
 type Path struct {
 	Kind Kind
-	// File is the file a KindFile or KindSnapshotName path names, or whose signature or checksum file it names.
+	// File is the file a KindFile, KindSnapshotName or KindLegacyPluginName path names, or whose signature or checksum file it names.
 	File File
 	// Document is the document of a KindDocument path.
 	Document Document
@@ -321,13 +337,28 @@ func parseFile(segs []string, name string) (File, Kind, error) {
 			return File{}, 0, errors.New("a snapshot's file is named <artifact>-<base>-<yyyyMMdd.HHmmss>-<n>")
 		}
 	} else if !ok {
-		return File{}, 0, errors.New("the file name does not start with <artifact>-<version>")
+		n, plugin := pluginName(a)
+		if rest, ok = strings.CutPrefix(name, n+"-"+v); !plugin || !ok {
+			return File{}, 0, errors.New("the file name does not start with <artifact>-<version>")
+		}
+		f.Legacy, kind = true, KindLegacyPluginName
 	}
 	var err error
 	if f.Classifier, f.Extension, err = classifierAndExtension(rest); err != nil {
 		return File{}, 0, err
 	}
 	return f, kind, nil
+}
+
+// pluginName is an sbt plugin's artifact ID without its suffix, the name its legacy files start with; ok is false for an artifact ID
+// that ends in no plugin suffix or is the suffix alone.
+func pluginName(a string) (string, bool) {
+	for _, s := range pluginSuffixes {
+		if n, ok := strings.CutSuffix(a, s); ok && n != "" {
+			return n, true
+		}
+	}
+	return "", false
 }
 
 // buildVersion reports whether a version folder is a build's version, `4.3-20261213.101500-7`: Maven reads such a version in the folder

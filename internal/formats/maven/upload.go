@@ -3,6 +3,7 @@ package maven
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -49,10 +50,14 @@ func (f *Format) handlePut(ctx context.Context, rq *formats.Request, w http.Resp
 
 // deploy takes what a PUT of p sends (R-MVN-006) and answers its status and the path of what it stored or declared: a document and its
 // checksum files are discarded (Q-MVN-9), a file's checksum file is declared (R-MVN-012), a file is stored once (Q-MVN-6), and a file or
-// a checksum file by a snapshot's base-version name is stamped as a build's (R-MVN-028). A path outside the layout is 400 invalid_path
-// (Q-MVN-3); a version the repository's maven.versionPolicy does not take 400 version_policy (R-MVN-005).
+// a checksum file by a snapshot's base-version name is stamped as a build's (R-MVN-028). A path outside the layout, an sbt plugin's
+// legacy name among them (R-MVN-029), is 400 invalid_path (Q-MVN-3); a version the repository's maven.versionPolicy does not take 400
+// version_policy (R-MVN-005).
 func (f *Format) deploy(ctx context.Context, rq *formats.Request, p string, declared formats.Digests) (int, layout.Path, error) {
 	lp, err := layout.Parse(p)
+	if err == nil && lp.Kind == layout.KindLegacyPluginName {
+		err = fmt.Errorf("%w: %q is an sbt plugin's legacy name, which a remote fetches and a local does not take", layout.ErrInvalidPath, p)
+	}
 	if err != nil {
 		return 0, lp, refusal(err)
 	}

@@ -98,6 +98,23 @@ func TestR_MVN_006_APathOutsideTheLayoutIsRefused(t *testing.T) {
 	mustPut(t, h, "org/acme/lib/1.0./lib-1.0..jar", jarOf("x"), http.StatusBadRequest, "invalid_version")
 }
 
+// TestR_MVN_029_ALocalRefusesAnSbtPluginsLegacyName: a local answers a deploy of an sbt plugin's file by its legacy name, and of its
+// checksum file, 400 invalid_path and stores nothing; a read of it is 404; the Maven-valid name in the same folder is stored (Q-MVN-58).
+// Milliseconds; bytes.
+func TestR_MVN_029_ALocalRefusesAnSbtPluginsLegacyName(t *testing.T) {
+	const legacy, valid = "org/acme/sbt-kit_2.12_1.0/1.0/sbt-kit-1.0.jar", "org/acme/sbt-kit_2.12_1.0/1.0/sbt-kit_2.12_1.0-1.0.jar"
+	h := newHost()
+	mustPut(t, h, legacy, jarOf("legacy"), http.StatusBadRequest, "invalid_path")
+	mustPut(t, h, legacy+".sha1", sha1Of(jarOf("legacy")), http.StatusBadRequest, "invalid_path")
+	if stored(t, h, legacy) {
+		t.Fatal("the legacy name was stored")
+	}
+	if r, err := get(h, legacy); err != nil || r.Code != http.StatusNotFound {
+		t.Errorf("GET of the legacy name: %v %v, want 404", r, err)
+	}
+	mustPut(t, h, valid, jarOf("valid"), http.StatusCreated, "")
+}
+
 // TestR_MVN_007_APOMNamesItsPathsCoordinates: a POM whose coordinates, its parent's applied, differ from its path's answers 409
 // pom_coordinates; one that names them through its parent and a property is stored; one that does not parse, and one that gives an
 // element of its identity twice (Q-MVN-28), answer 400 invalid_pom. The version keeps the stored POM's facts. Milliseconds; POMs of a few

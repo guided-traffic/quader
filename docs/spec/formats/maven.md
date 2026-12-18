@@ -10,7 +10,8 @@ builds (MVN-9), the setup, the guide and the screens (MVN-10), the e2e set of Ma
 sbt as a client of the format is specified on 2026-12-18 by the owner's order of that day ("sbt comes now", the Maven layout only, Ivy
 later): R-MVN-027 to R-MVN-031 and the changes they make to R-MVN-003, R-MVN-006, R-MVN-008 and R-MVN-019, each naming its package of
 [sbt-plan.md](../../projektplan/plans/sbt-plan.md) (`SBT-<n>`); their facts marked [V] were read at `8433f3b44` (2026-12-18). Built is
-the stamp of a base-version deploy (SBT-2, R-MVN-028); the rest is not built.
+the stamp of a base-version deploy (SBT-2, R-MVN-028) and a remote's read of an sbt plugin's legacy names (SBT-1, R-MVN-029); the rest is
+not built.
 
 This page specifies how Quader serves Maven repositories: the format `maven` with the classes `local`, `remote` and `virtual`; the
 Maven 2 layout that Maven, the Maven Wrapper, Gradle and sbt read and deploy to with plain `GET` and `PUT`; releases and timestamped snapshot
@@ -199,7 +200,8 @@ Status: **Built**: the parse is built (MVN-1): `Parse`, `Path.String` (its inver
 [layout/layout.go](../../../internal/formats/maven2/layout/layout.go); unit `TestR_MVN_003_*`. The rows, the properties and the `400` are
 built (MVN-2): `properties` of [format.go](../../../internal/formats/maven/format.go) set by the deploy's hook
 ([hooks.go](../../../internal/formats/maven/hooks.go)), the `400 invalid_path` of [upload.go](../../../internal/formats/maven/upload.go);
-integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation` (its case "a path outside the layout is refused").
+integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation` (its case "a path outside the layout is refused"). An sbt plugin's legacy
+name is built (SBT-1): `KindLegacyPluginName` and `File.Legacy` of layout.go; unit `TestR_MVN_029_AnSbtPluginsLegacyNameIsAKindOfItsOwn`.
 
 ```text
 <g>/<a>/<v>/<a>-<v>[-<c>].<ext>[.asc][.<sha1|md5|sha256|sha512>]        a release or a snapshot build's file
@@ -223,7 +225,7 @@ integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation` (its case "a path 
   for a build, `maven.build` (R-STOR-020).
 - A checksum file and an `.asc` are files of the file they name; a Gradle `.module` file is a version file with the extension `module`
   (R-MVN-019).
-- **An sbt plugin's legacy name** (not built, SBT-1): in an artifact folder whose name ends in `_2.10_0.13` or `_2.12_1.0`, a file named
+- **An sbt plugin's legacy name**: in an artifact folder whose name ends in `_2.10_0.13` or `_2.12_1.0`, a file named
   by the artifact ID without that suffix (`sbt-assembly_2.12_1.0/2.3.1/sbt-assembly-2.3.1.pom`) is a file of the layout of its own kind,
   which a remote fetches and a local refuses (R-MVN-029, Q-MVN-58). Every other name outside the layout stays outside it.
 
@@ -1082,7 +1084,23 @@ flowchart LR
 ### R-MVN-029 · A remote reads an sbt plugin's legacy file names
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package SBT-1).
+Status: **Built** (SBT-1): `KindLegacyPluginName`, `File.Legacy` and `pluginName` of
+[layout/layout.go](../../../internal/formats/maven2/layout/layout.go); `versionFile` of [routes.go](../../../internal/formats/maven/routes.go)
+takes the name into a remote's and a virtual's file route, `Classify`, the fill and the removal; a local's `deploy` of
+[upload.go](../../../internal/formats/maven/upload.go) answers it `400 invalid_path` and `handleFile` of
+[handlers_local.go](../../../internal/formats/maven/handlers_local.go) `404`. Unit `TestR_MVN_029_*`: the parse and its inverse, the
+remote's fetch, the SHA-1 announced and the rows on the twin, a local's refusal. Integration
+`TestR_MVN_014_ARemoteProxiesAnUpstreamInTheMaven2Layout` (its case R-MVN-029, [remote_test.go](../../../test/integration/mavenremote/remote_test.go)):
+the stub's plugin fetched once with its `.sha1` by a remote and again by a virtual's remote member, the valid name `404`, a local's `PUT`
+`400`.
+
+```mermaid
+flowchart LR
+  P["GET g/n_2.12_1.0/v/n-v.jar"] --> K{"layout.Parse:<br/>KindLegacyPluginName"}
+  K -- "remote" --> R["BeforeArtifact: upstream's .sha1<br/>→ fetched, checked, stored, rows"]
+  K -- "virtual" --> V["the tiers: a remote member fetches it"]
+  K -- "local" --> L["GET 404, PUT 400 invalid_path"]
+```
 
 - **The name.** In an artifact folder whose name ends in `_2.12_1.0` (sbt 1's plugins) or `_2.10_0.13` (sbt 0.13's), a release's file named
   by the artifact ID without that suffix, `<g>/<n>_2.12_1.0/<v>/<n>-<v>[-<c>].<ext>[.asc][.<sha1|md5|sha256|sha512>]`, is a file of the
@@ -1140,7 +1158,8 @@ Priority: **P2** · Covers: quader-only
 
 Status: **Partly built**: SBT-2's rows, unit `TestR_MVN_028_*` (under 10 ms together) and the integration case R-MVN-028 of `mavenlocal`
 (0.9 to 2.6 s measured, about 50 requests of files below 1.1 KiB); SBT-3's rows, unit `TestR_API_030_APackagesHeadAndLeafAreWrittenApart`
-and the kit's cases of check 8 (strings, under 0.1 s). Not built: the rows of SBT-1, SBT-4 and SBT-5.
+and the kit's cases of check 8 (strings, under 0.1 s); SBT-1's rows, unit `TestR_MVN_029_*` (under 10 ms together) and the integration
+case R-MVN-029 of `mavenremote` (0.27 s measured, seven requests of a POM and a JAR of bytes). Not built: the rows of SBT-4 and SBT-5.
 
 Each behaviour once, at the cheapest tier; sbt adds a case to the set `maven` and no leg
 ([Q-MVN-61](#q-mvn-61--sbts-case-runs-in-the-set-maven-with-sbt-in-the-maven-client-image)):
@@ -2260,7 +2279,7 @@ the Ivy format of H-3413 closes it.
 ### H-4253 · An sbt plugin's legacy names are served by a remote alone
 
 Component: R-MVN-029. Subject: a plugin an sbt 1 build publishes with `sbtPluginPublishLegacyMavenStyle := true`, and a remote's probe or
-mirror pass over legacy names (Q-MVN-34, R-MVN-015). Live once SBT-1 lands: a local refuses the names with `400 invalid_path`, and a remote
+mirror pass over legacy names (Q-MVN-34, R-MVN-015). Live since SBT-1: a local refuses the names with `400 invalid_path`, and a remote
 stores them only when a client asks, as a version's download and the mirror's plan look for the Maven-valid names. What makes it real: an
 organization that publishes its plugins in the legacy style; sbt 1.13's default is the valid names.
 

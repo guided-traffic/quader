@@ -40,10 +40,11 @@ func (signatureAdapter) Declaration() formats.SignatureDeclaration {
 	}
 }
 
-// fileOf reads a stored path of the layout: a file, or the `.asc` beside one; ok is false for anything else.
+// fileOf reads a stored path of the layout: a file, or the `.asc` beside one, by an sbt plugin's legacy name too (R-MVN-029); ok is false
+// for anything else.
 func fileOf(p string) (layout.Path, bool) {
 	lp, err := layout.Parse(p)
-	return lp, err == nil && lp.Kind == layout.KindFile && lp.Checksum == ""
+	return lp, err == nil && versionFile(lp) && lp.Checksum == ""
 }
 
 // Detect implements formats.SignatureAdapter: an `.asc` names one signature per OpenPGP packet, its file the subject by path; a file

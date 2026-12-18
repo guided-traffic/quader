@@ -75,6 +75,19 @@ func SnapshotDocument(group, artifact, v, timestamp string, number int, exts ...
 	return []byte(b.String())
 }
 
+// LegacyPluginPath is the path of an sbt 1 plugin's release file by its legacy name (formats/maven.md R-MVN-029),
+// `<g>/<name>_2.12_1.0/<v>/<name>-<v>.<ext>`, as Maven Central holds sbt-assembly 2.3.1.
+func LegacyPluginPath(group, name, v, ext string) string {
+	return strings.ReplaceAll(group, ".", "/") + "/" + name + "_2.12_1.0/" + v + "/" + name + "-" + v + "." + ext
+}
+
+// PutLegacyPlugin stores an sbt 1 plugin's POM and JAR by their legacy names alone, each with its `.sha1`; the POM names the artifact ID
+// without the suffix, as sbt writes it.
+func PutLegacyPlugin(s *Server, group, name, v string) {
+	s.Put(LegacyPluginPath(group, name, v, "pom"), POM(group, name, v))
+	s.Put(LegacyPluginPath(group, name, v, "jar"), JAR(group+":"+name+":"+v))
+}
+
 // ── the artifacts of the e2e set maven (cmd/mavenstub) ──────────────────────
 
 // The e2e set's three artifacts, in the group E2EGroup: what a real client resolves through a remote of the stub.

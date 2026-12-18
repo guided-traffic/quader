@@ -20,12 +20,14 @@ const (
 	paramPackage = "package"
 )
 
-// fileExamples are paths of files of the layout: a release's, a snapshot build's, a classified one, a signature and checksum files.
+// fileExamples are paths of files of the layout: a release's, a snapshot build's, a classified one, a signature and checksum files, and
+// an sbt plugin's file by its legacy name.
 func fileExamples() []string {
 	return []string{
 		"org/acme/lib/1.0/lib-1.0.jar", "org/acme/lib/1.0/lib-1.0.pom", "org/acme/lib/1.0/lib-1.0-sources.jar",
 		"org/acme/lib/4.3-SNAPSHOT/lib-4.3-20261213.101500-7.jar", "org/acme/lib/1.0/lib-1.0.jar.sha1", "org/acme/lib/1.0/lib-1.0.pom.asc",
 		"org/acme/lib/1.0/lib-1.0.jar.asc.md5", "com/example/tools/http-client/2.1.0/http-client-2.1.0.tar.gz",
+		"com/eed3si9n/sbt-assembly_2.12_1.0/2.3.1/sbt-assembly-2.3.1.pom",
 	}
 }
 
@@ -52,14 +54,15 @@ func decoded(escaped string) (string, bool) {
 	return strings.Join(parts, "/"), true
 }
 
-// matchFile matches a file of the layout, its signature and their checksum files (R-MVN-002): what a GET of a local repository serves.
+// matchFile matches a file of the layout, its signature and their checksum files (R-MVN-002): what a GET of a local repository serves,
+// and an sbt plugin's legacy names, which a remote and a virtual repository serve and a local answers 404 (R-MVN-029).
 func matchFile(escaped string) (formats.Params, bool) {
 	p, ok := decoded(escaped)
 	if !ok {
 		return nil, false
 	}
 	lp, err := layout.Parse(p)
-	if err != nil || lp.Kind != layout.KindFile {
+	if err != nil || !versionFile(lp) {
 		return nil, false
 	}
 	return formats.Params{paramPath: p, paramPackage: lp.File.Package()}, true
@@ -73,7 +76,7 @@ func matchDocument(escaped string) (formats.Params, bool) {
 		return nil, false
 	}
 	lp, err := layout.Parse(p)
-	if err != nil || lp.Kind == layout.KindFile {
+	if err != nil || versionFile(lp) {
 		return nil, false
 	}
 	ps := formats.Params{paramPath: p}
@@ -140,9 +143,10 @@ func (f *Format) buildRoutes() []formats.Route {
 }
 
 // Classify says how a path behaves (R-MVN-003): a file of a version, its signature and their checksum files are content of the
-// version, which never changes (R-MVN-006, R-MVN-012); a snapshot's base-version name and a maven-metadata.xml are documents of their
-// package, a snapshot version's document of its version too (R-MVN-008, R-MVN-010). A folder names no package: `org/acme/lib` is the
-// group org.acme.lib and the artifact org.acme:lib alike, and only the rows say which holds anything. Any other path names nothing.
+// version, which never changes (R-MVN-006, R-MVN-012), by an sbt plugin's legacy name too (R-MVN-029); a snapshot's base-version name
+// and a maven-metadata.xml are documents of their package, a snapshot version's document of its version too (R-MVN-008, R-MVN-010).
+// A folder names no package: `org/acme/lib` is the group org.acme.lib and the artifact org.acme:lib alike, and only the rows say which
+// holds anything. Any other path names nothing.
 func (f *Format) Classify(p formats.Path) formats.PathInfo {
 	if p.Folder {
 		return formats.PathInfo{Kind: formats.PathMetadata}
@@ -157,7 +161,7 @@ func (f *Format) Classify(p formats.Path) formats.PathInfo {
 		return formats.PathInfo{Kind: formats.PathMetadata}
 	}
 	switch lp.Kind {
-	case layout.KindFile:
+	case layout.KindFile, layout.KindLegacyPluginName:
 		return formats.PathInfo{Kind: formats.Content, Package: lp.File.Package(), Version: lp.File.Version}
 	case layout.KindSnapshotName:
 		return formats.PathInfo{Kind: formats.PathMetadata, Package: lp.File.Package(), Version: lp.File.Version}
@@ -180,13 +184,19 @@ func (f *Format) PackageDocumentPath(name string) (formats.Path, bool) {
 	return formats.Path{Path: p}, true
 }
 
+// versionFile reports whether a path names a version's file, its signature or their checksum files: a file of the layout, or an sbt
+// plugin's file by its legacy name, which only a remote fetches and stores (R-MVN-029).
+func versionFile(lp layout.Path) bool {
+	return lp.Kind == layout.KindFile || lp.Kind == layout.KindLegacyPluginName
+}
+
 // isPOM reports whether a path is a version's POM, not its signature or a checksum file.
 func isPOM(lp layout.Path) bool {
-	return lp.Kind == layout.KindFile && !lp.Signature && lp.Checksum == "" && lp.File.Classifier == "" && lp.File.Extension == "pom"
+	return versionFile(lp) && !lp.Signature && lp.Checksum == "" && lp.File.Classifier == "" && lp.File.Extension == "pom"
 }
 
 // isMainJAR reports whether a path is a version's main JAR, the file without a classifier whose plugin descriptor names a goal prefix
 // (Q-MVN-12) and whose classes declare the version's Java (Q-MVN-20).
 func isMainJAR(lp layout.Path) bool {
-	return lp.Kind == layout.KindFile && !lp.Signature && lp.Checksum == "" && lp.File.Classifier == "" && lp.File.Extension == "jar"
+	return versionFile(lp) && !lp.Signature && lp.Checksum == "" && lp.File.Classifier == "" && lp.File.Extension == "jar"
 }

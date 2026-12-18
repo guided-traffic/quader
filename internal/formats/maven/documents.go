@@ -43,7 +43,7 @@ const documentType = "text/xml"
 func (f *Format) handleDocument(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	p := rq.Params.Get(paramPath)
 	lp, err := layout.Parse(p)
-	if err != nil || lp.Kind == layout.KindFile {
+	if err != nil || versionFile(lp) {
 		return notFound()
 	}
 	switch rq.RepoRef().Class {

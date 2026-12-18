@@ -18,14 +18,15 @@ import (
 	"github.com/guided-traffic/quader/test/mavenstub"
 )
 
-// The upstream's artifacts: lib with a release, tool whose document changes during the test, a snapshot of lib, and bad, whose `.sha1`
-// names other bytes.
+// The upstream's artifacts: lib with a release, tool whose document changes during the test, a snapshot of lib, bad, whose `.sha1`
+// names other bytes, and the sbt plugin sbt-kit, whose 1.0 the upstream holds by its legacy names alone (R-MVN-029).
 const (
 	group    = "org.acme"
 	lib      = group + ":lib"
 	tool     = group + ":tool"
 	snapshot = "2.0-SNAPSHOT"
 	stamp    = "20261213.101500"
+	plugin   = "sbt-kit"
 )
 
 // corpus puts the upstream's files into the stub.
@@ -40,12 +41,13 @@ func corpus(s *mavenstub.Server) {
 	bad := mavenstub.Path(group, "bad", "1.0", "1.0", "jar")
 	s.PutRaw(bad, mavenstub.JAR("bad 1.0"))
 	s.PutRaw(bad+".sha1", mavenstub.SHA1([]byte("other bytes")))
+	mavenstub.PutLegacyPlugin(s, group, plugin, "1.0")
 }
 
 // Integration, area mavenremote: one installation, two remotes over the stub, one whose documents are fresh for 600 s and one for 1 s
 // (R-MVN-014). The stub's counts show a file and its `.sha1` asked once, a document revalidated with 304 once its period ends, an absence
-// asked once per negative period; the rows show the versions, files and builds a fill gave rows; one wait of 1.1 s. R-MVN-015's cases
-// run in the same installation (catalogue_test.go).
+// asked once per negative period; the rows show the versions, files and builds a fill gave rows; one wait of 1.1 s. R-MVN-029's case
+// (an sbt plugin's legacy names) and R-MVN-015's (catalogue_test.go) run in the same installation.
 func TestR_MVN_014_ARemoteProxiesAnUpstreamInTheMaven2Layout(t *testing.T) {
 	e := newEnv(t)
 	corpus(e.stub)
@@ -155,6 +157,11 @@ func TestR_MVN_014_ARemoteProxiesAnUpstreamInTheMaven2Layout(t *testing.T) {
 		}
 	})
 
+	t.Run("R-MVN-029 an sbt plugin's legacy name is fetched once and checked by a remote and a virtual, and refused by a local", func(t *testing.T) {
+		e := e.at(t)
+		legacyCases(t, e, deployer)
+	})
+
 	catalogueCases(t, e, deployer)
 
 	// Last: the purge empties every Maven remote of the installation.
@@ -162,6 +169,45 @@ func TestR_MVN_014_ARemoteProxiesAnUpstreamInTheMaven2Layout(t *testing.T) {
 		e := e.at(t)
 		purgeAndRefetch(t, e, jar)
 	})
+}
+
+// legacyCases are R-MVN-029's: the remote answers the plugin's Maven-valid name 404 as its upstream does, fetches the legacy POM and JAR
+// once each with their `.sha1` and records them as a version of the folder's coordinates; the virtual over the local and a second remote
+// reads the JAR through that remote; the local refuses a deploy of the legacy name with 400 invalid_path.
+func legacyCases(t *testing.T, e *tenv, deployer string) {
+	t.Helper()
+	pom, jar := mavenstub.LegacyPluginPath(group, plugin, "1.0", "pom"), mavenstub.LegacyPluginPath(group, plugin, "1.0", "jar")
+	jarBytes := mavenstub.JAR(group + ":" + plugin + ":1.0")
+	if a := e.get("maven-remote", mavenstub.Path(group, plugin+"_2.12_1.0", "1.0", "1.0", "pom")); a.Status != http.StatusNotFound {
+		t.Errorf("the Maven-valid name the upstream does not hold: %d %.200q, want 404", a.Status, a.Body)
+	}
+	for _, p := range []string{pom, jar, pom, jar} {
+		want := mavenstub.POM(group, plugin, "1.0")
+		if p == jar {
+			want = jarBytes
+		}
+		if a := e.get("maven-remote", p); a.Status != http.StatusOK || !bytes.Equal(a.Body, want) {
+			t.Fatalf("%s: %d %.200q", p, a.Status, a.Body)
+		}
+	}
+	for _, p := range []string{pom, jar, pom + ".sha1", jar + ".sha1"} {
+		if n := e.requests(p, 0); n != 1 {
+			t.Errorf("the stub was asked for %s %d times, want once", p, n)
+		}
+	}
+	if v, f := e.versions("maven-remote", group+":"+plugin+"_2.12_1.0"), e.files("maven-remote"); v != "1.0" || !has(f, pom, jar) {
+		t.Errorf("rows: versions %q, files %q; want 1.0 with the legacy POM and JAR", v, f)
+	}
+	if a := e.get("maven-v", jar); a.Status != http.StatusOK || !bytes.Equal(a.Body, jarBytes) {
+		t.Errorf("the legacy JAR through the virtual: %d %.200q", a.Status, a.Body)
+	}
+	if n := e.requests(jar, 0); n != 2 {
+		t.Errorf("the stub was asked for the JAR %d times, want once more for the virtual's remote member", n)
+	}
+	a := e.st.Do(e.r, http.MethodPut, "/api/maven/"+project+"/maven-local/"+jar, deployer, jarBytes)
+	if a.Status != http.StatusBadRequest || !has(string(a.Body), "invalid_path") {
+		t.Errorf("a deploy of the legacy name to the local: %d %q, want 400 invalid_path", a.Status, a.Body)
+	}
 }
 
 // purgeAndRefetch is the purge of a restore that left the remote caches out (R-BAK-008, R-MVN-014): the cached files, the stored

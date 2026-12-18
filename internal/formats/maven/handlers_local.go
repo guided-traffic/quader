@@ -15,11 +15,12 @@ import (
 
 // handleFile is GET and HEAD of a file of the layout, its signature and their checksum files (R-MVN-002): the stored item, with the
 // ETag and the conditional answers of every download; a checksum file is the file's digest in lowercase hex (R-MVN-012). A remote
-// answers it by handleRemoteFile, a virtual repository by handleVirtualFile.
+// answers it by handleRemoteFile, a virtual repository by handleVirtualFile; a local answers an sbt plugin's legacy name 404, as it
+// holds none (R-MVN-029).
 func (f *Format) handleFile(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	p := rq.Params.Get(paramPath)
 	lp, err := layout.Parse(p)
-	if err != nil || lp.Kind != layout.KindFile {
+	if err != nil || !versionFile(lp) {
 		return notFound()
 	}
 	switch rq.RepoRef().Class {
@@ -27,6 +28,9 @@ func (f *Format) handleFile(ctx context.Context, rq *formats.Request, w http.Res
 		return f.handleRemoteFile(ctx, rq, w, lp)
 	case formats.Virtual:
 		return f.handleVirtualFile(ctx, rq, w, lp)
+	}
+	if lp.Kind == layout.KindLegacyPluginName {
+		return notFound()
 	}
 	file, alg := p, sidecar.Algorithm("")
 	if lp.Checksum != "" {

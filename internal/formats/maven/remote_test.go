@@ -139,6 +139,46 @@ func TestR_MVN_014_ARemoteRecordsWhatItFetchesAsALocalDoes(t *testing.T) {
 	}
 }
 
+// TestR_MVN_029_ARemoteFetchesAnSbtPluginsLegacyName: a remote matches an sbt plugin's file by its legacy name, asks its upstream for it,
+// announces the SHA-1 of the upstream's `.sha1` for the check, and records the fetched POM and JAR as a version of the folder's
+// coordinates led by the POM, the rows at the legacy paths; the path is content of that version (Q-MVN-58). Milliseconds; a POM and a
+// JAR of a few hundred bytes.
+func TestR_MVN_029_ARemoteFetchesAnSbtPluginsLegacyName(t *testing.T) {
+	const (
+		pkg = "org.acme:sbt-kit_2.12_1.0"
+		pom = "org/acme/sbt-kit_2.12_1.0/1.0/sbt-kit-1.0.pom"
+		jar = "org/acme/sbt-kit_2.12_1.0/1.0/sbt-kit-1.0.jar"
+	)
+	up := kitRemote(kitKept)
+	for p, body := range map[string][]byte{pom: pomOf("org.acme", "sbt-kit", "1.0"), jar: jarOf(pkg + ":1.0")} {
+		up.Artifacts[p], up.Docs[p+".sha1"] = body, sha1Of(body)
+	}
+	h := remoteHost(up)
+	if info := h.Format().Classify(formats.Path{Path: jar}); info.Kind != formats.Content || info.Package != pkg || info.Version != "1.0" {
+		t.Errorf("Classify(%s) = %+v, want content of %s 1.0", jar, info, pkg)
+	}
+	raw, _ := hex.DecodeString(string(sha1Of(up.Artifacts[jar])))
+	if d, err := announced(t, h, jar); err != nil || !bytes.Equal(d.SHA1, raw) {
+		t.Errorf("announced %x, %v; want the upstream's SHA-1 %x", d.SHA1, err, raw)
+	}
+	resp, err := get(h, jar)
+	if err != nil || resp.Code != http.StatusOK || !bytes.Equal(resp.Body.Bytes(), up.Artifacts[jar]) || !slices.Contains(up.Asked(), "artifact "+jar) {
+		t.Fatalf("GET %s: %v %v, asked %v; want the upstream's bytes", jar, resp, err, up.Asked())
+	}
+	fill(t, h, pom, up.Artifacts[pom])
+	fill(t, h, jar, up.Artifacts[jar])
+	vs := h.StoredVersions()
+	if len(vs) != 1 || vs[0].Package != pkg || vs[0].Version != "1.0" || vs[0].LeadPath != pom {
+		t.Fatalf("versions %+v, want %s 1.0 led by its legacy POM", vs, pkg)
+	}
+	tw := twinOf(h)
+	for _, p := range []string{pom, jar} {
+		if row, ok := tw.files[at(p)]; !ok || row.ArtifactID != "sbt-kit_2.12_1.0" || row.Version != "1.0" {
+			t.Errorf("the row of %s: %+v, %v", p, row, ok)
+		}
+	}
+}
+
 // TestR_MVN_014_ARemotesDocumentListsTheUpstreamsVersionsAndTheHeld: an artifact's document is rendered from the upstream's versions and
 // the versions the remote holds that the upstream no longer lists, less the kind the repository does not take; its .sha1 is the
 // digest of the same bytes; a snapshot version's document is served as the upstream wrote it. Milliseconds; documents of under 1 KiB.

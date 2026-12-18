@@ -24,8 +24,8 @@ type removedFile struct {
 func filesOf(items []formats.RemovedItem) (map[string][]removedFile, []string) {
 	out := map[string][]removedFile{}
 	for _, it := range items {
-		lp, err := layout.Parse(it.Item.Path)
-		if err != nil || lp.Kind != layout.KindFile || lp.Checksum != "" {
+		lp, ok := fileOf(it.Item.Path)
+		if !ok {
 			continue
 		}
 		pkg := lp.File.Package()

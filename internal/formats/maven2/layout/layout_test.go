@@ -215,3 +215,59 @@ func TestR_MVN_008_ABuildStampIsReadAndWrittenAsItCame(t *testing.T) {
 		t.Errorf("Path() = %q", got)
 	}
 }
+
+// TestR_MVN_029_AnSbtPluginsLegacyNameIsAKindOfItsOwn: in an artifact folder ending in `_2.12_1.0` or `_2.10_0.13`, a release's file named by
+// the artifact ID without the suffix reads as KindLegacyPluginName of the folder's coordinates, with its classifier, `.asc` and checksum
+// files, and Path.String writes it back; the Maven-valid name in the same folder stays KindFile; a snapshot's, another suffix's, the
+// suffix alone and another name stay outside the layout (Q-MVN-58). Microseconds; strings.
+func TestR_MVN_029_AnSbtPluginsLegacyNameIsAKindOfItsOwn(t *testing.T) {
+	asm := coords("com.eed3si9n", "sbt-assembly_2.12_1.0", "2.3.1")
+	old := coords("org.acme", "sbt-old_2.10_0.13", "0.9")
+	legacy := func(c Coordinates, classifier, ext string) File {
+		return File{Coordinates: c, Classifier: classifier, Extension: ext, Legacy: true}
+	}
+	cases := []struct {
+		path string
+		want Path
+	}{
+		{"com/eed3si9n/sbt-assembly_2.12_1.0/2.3.1/sbt-assembly-2.3.1.pom", Path{Kind: KindLegacyPluginName, File: legacy(asm, "", "pom")}},
+		{"com/eed3si9n/sbt-assembly_2.12_1.0/2.3.1/sbt-assembly-2.3.1.jar", Path{Kind: KindLegacyPluginName, File: legacy(asm, "", "jar")}},
+		{
+			"com/eed3si9n/sbt-assembly_2.12_1.0/2.3.1/sbt-assembly-2.3.1-sources.jar.asc.sha1",
+			Path{Kind: KindLegacyPluginName, File: legacy(asm, "sources", "jar"), Signature: true, Checksum: "sha1"},
+		},
+		{"com/eed3si9n/sbt-assembly_2.12_1.0/2.3.1/sbt-assembly-2.3.1.pom.md5", Path{Kind: KindLegacyPluginName, File: legacy(asm, "", "pom"), Checksum: "md5"}},
+		{"org/acme/sbt-old_2.10_0.13/0.9/sbt-old-0.9.jar", Path{Kind: KindLegacyPluginName, File: legacy(old, "", "jar")}},
+		{"com/eed3si9n/sbt-assembly_2.12_1.0/2.3.1/sbt-assembly_2.12_1.0-2.3.1.pom", Path{Kind: KindFile, File: File{Coordinates: asm, Extension: "pom"}}},
+	}
+	for _, c := range cases {
+		got, err := Parse(c.path)
+		if err != nil {
+			t.Errorf("Parse(%q): %v", c.path, err)
+			continue
+		}
+		if got != c.want {
+			t.Errorf("Parse(%q) = %+v, want %+v", c.path, got, c.want)
+		}
+		if s := got.String(); s != c.path {
+			t.Errorf("Parse(%q).String() = %q", c.path, s)
+		}
+	}
+	if p := asm.Package(); p != "com.eed3si9n:sbt-assembly_2.12_1.0" {
+		t.Errorf("Package() = %q", p)
+	}
+	for _, p := range []string{
+		"org/acme/sbt-x_2.12_1.0/1.0-SNAPSHOT/sbt-x-1.0-SNAPSHOT.jar",          // a snapshot's base-version name
+		"org/acme/sbt-x_2.12_1.0/1.0-SNAPSHOT/sbt-x-1.0-20261213.101500-1.jar", // a snapshot build
+		"org/acme/sbt-x_2.13/1.0/sbt-x-1.0.jar",                                // another suffix
+		"org/acme/sbt-x_2.12_1.0_extra/1.0/sbt-x-1.0.jar",                      // no suffix at the end
+		"org/acme/_2.12_1.0/1.0/-1.0.jar",                                      // the suffix alone
+		"org/acme/sbt-x_2.12_1.0/1.0/sbt-y-1.0.jar",                            // another name
+		"org/acme/sbt-x_2.12_1.0/1.0/sbt-x_2.10_0.13-1.0.jar",                  // the other suffix's name
+		"org/acme/sbt-x_2.12_1.0/1.0/sbt-x-1.0.1.jar",                          // another version's name
+	} {
+		if got, err := Parse(p); !errors.Is(err, ErrInvalidPath) {
+			t.Errorf("Parse(%q) = %+v, %v; want ErrInvalidPath", p, got, err)
+		}
+	}
+}

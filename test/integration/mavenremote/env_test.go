@@ -4,7 +4,7 @@
 // against the counting test upstream of test/mavenstub: a file fetched once with its `.sha1` and then served with no request and with
 // Quader's checksum file, a document revalidated with the upstream's ETag once its period ends, an absence remembered for the negative
 // period, a file whose `.sha1` it does not match refused and not stored, a snapshot upstream's base-version name answered by the build
-// its document names, a restore's purge of the cache and the rows, and of R-MVN-015 a mirror pass and the shadowing check of a local's
+// its document names, an sbt plugin's legacy names fetched by a remote and a virtual and refused by a local (R-MVN-029), a restore's purge of the cache and the rows, and of R-MVN-015 a mirror pass and the shadowing check of a local's
 // first deploy (catalogue_test.go). The parse, the fill's rows, the rendering of a document, the
 // catalogue, the probe and the delivery checks are the unit tests' and the kit's (internal/formats/maven). The stub runs in the test
 // process on TLS as repo.maven.localhost; the replica reaches it through app.Options.DialOverride, and the egress rules admit the loopback

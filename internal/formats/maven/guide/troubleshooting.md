@@ -30,4 +30,5 @@ Quader answers a refusal on Maven's addresses with one line of text, `<code>: <d
 - `PUT operation failed because the destination file exists and overwriting is disabled` is sbt's own refusal of a release published a second time: a release never changes, publish a new version.
 - A plugin that resolves without Quader and not through it may be published only to an Ivy repository such as `repo.scala-sbt.org`; Quader serves the Maven layout alone. Use a version of the plugin on Maven Central.
 - A repository that hides its existence answers `404` to sbt, which then never sends its credential: such a repository is not read by sbt.
+- `400 invalid_path` on a plugin's publish to a local repository means `sbtPluginPublishLegacyMavenStyle := true`: a local takes the Maven-valid names sbt publishes by default; remove the setting. A remote serves both names.
 {{- end}}
