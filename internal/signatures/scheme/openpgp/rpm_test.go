@@ -172,3 +172,91 @@ func signerOf(t *testing.T, out scheme.Output) signatures.Signer {
 	}
 	return s
 }
+
+// TestR_SIG_017_LeapsPackagesVerifyWithTheOpenSUSEAndSUSEKeys: the header signature of a package of each signer of openSUSE Leap's
+// packages verifies against its header's digest with a certificate of the shipped anchor that holds its key, opensuse-keys or suse-keys,
+// parsed as the anchor is stored (signatures.md R-SIG-017, Q-SIG-519, Q-SIG-520): valid from its making until the key's expiry, not valid
+// a minute after it, and named by no certificate of the other anchor. Unit, milliseconds, five version 3 packets of 280 to 536 bytes read
+// from Leap's packages on 2026-12-18 (testdata/README.md).
+func TestR_SIG_017_LeapsPackagesVerifyWithTheOpenSUSEAndSUSEKeys(t *testing.T) {
+	anchor := func(armored []byte) []anchors.OpenPGPCertificate {
+		p, err := anchors.Parse(anchors.KindOpenPGP, anchors.Material{OpenPGP: &anchors.OpenPGPMaterial{Keys: string(armored)}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p.OpenPGP
+	}
+	openSUSE, suse := anchor(keys.OpenSUSE()), anchor(keys.SUSE())
+	for _, tc := range []struct {
+		file, digest    string
+		anchor, other   []anchors.OpenPGPCertificate
+		fingerprint     string
+		bits            int
+		signed, expires int64
+	}{
+		{
+			"leap-15.6-libverto-libev1-32bit-rsaheader.pgp", "efcf4d789c19cfb58e7d4122d3847938ebf0819f213085c822096ef08e0e1cc6",
+			suse, openSUSE, "FEAB502539D846DB2C0961CA70AF9E8139DB7C82", 2048, 1704290682, 1854101402,
+		},
+		{
+			"leap-15.6-389-ds-rsaheader.pgp", "b3df8f70df1dbb71771e13446b188f7a04c6105d434328d1655d1b05d7323c24",
+			suse, openSUSE, "7F009157B127B994D5CFBE76F74F09BC3FA1D6CE", 4096, 1715251635, 1867413102,
+		},
+		{
+			"leap-16.0-389-ds-rsaheader.pgp", "85121d02024b6b8c16e494b4cc5c0d6f2aa0b6aada9960d1401b1f6bb7aefd1f" +
+				"e25e3cba3b6a50d0a3eb2c3d7664cefe45c7cae6fc23e75241c5fa5329ba7f86",
+			suse, openSUSE, "1C59D66FCD52563A16933DBCFEC28EAF09D9EA69", 4096, 1774374529, 1880286348,
+		},
+		{
+			"leap-15.6-libomalloc-devel-rsaheader.pgp", "c0419ca6fec7975fe9f3f4cab93cd9b7b80b3c4ac77f535822bdb68235aaa2df" +
+				"c87de6a07e6a31636d6beb60b9166fdff1c3c12037487978d1032c4d55e14ea5",
+			openSUSE, suse, "F044C2C507A1262B538AAADD8A49EB0325DB7AE0", 4096, 1715620750, 1809873972,
+		},
+		{
+			"leap-16.0-radcli-compat-devel-rsaheader.pgp", "62661d2913817aca8583ea31b791d8764a9ad692de97dfbb26a90970650deabb" +
+				"f6640542d89835f4924e5d575b4ba6a7007fbc0e54bd72f588c6286aafb43022",
+			openSUSE, suse, "BF3F9A67D3A2FF98A73F5E07488C583D287A0027", 4096, 1757504679, 2092820451,
+		},
+	} {
+		t.Run("R-SIG-017 "+tc.file, func(t *testing.T) {
+			sig, err := os.ReadFile(filepath.Join("testdata", tc.file))
+			if err != nil {
+				t.Fatal(err)
+			}
+			digest, err := hex.DecodeString(tc.digest)
+			if err != nil {
+				t.Fatal(err)
+			}
+			// match is the anchor's certificate that names the packet's key, verified at the time asked.
+			match := func(certs []anchors.OpenPGPCertificate, d []byte, at time.Time) KeyMatch {
+				for _, c := range certs {
+					m, err := VerifyDigest(sig, d, c, at)
+					if err != nil {
+						t.Fatalf("%s: %v", c.Fingerprint, err)
+					}
+					if m.Named {
+						return m
+					}
+				}
+				return KeyMatch{}
+			}
+			signed, expires := time.Unix(tc.signed, 0), time.Unix(tc.expires, 0)
+			for _, c := range []struct {
+				at    time.Time
+				valid bool
+			}{{signed.Add(time.Hour), true}, {expires.Add(-time.Minute), true}, {expires.Add(time.Minute), false}} {
+				m := match(tc.anchor, digest, c.at)
+				if !m.Verified || m.ValidAt != c.valid || m.Fingerprint != tc.fingerprint || m.Bits != tc.bits {
+					t.Fatalf("at %s: %+v; want verified, valid %v", c.at.UTC().Format(time.RFC3339), m, c.valid)
+				}
+			}
+			if m := match(tc.other, digest, signed.Add(time.Hour)); m.Named {
+				t.Errorf("the other anchor names the key: %+v", m)
+			}
+			digest[0] ^= 1
+			if m := match(tc.anchor, digest, signed.Add(time.Hour)); !m.Named || m.Verified {
+				t.Errorf("another digest: %+v", m)
+			}
+		})
+	}
+}

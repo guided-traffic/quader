@@ -706,7 +706,9 @@ Built (2026-12-17, package RPM-6): the check of [remote_snapshot.go](../../../in
 integration `rpmremote`. Built (2026-12-17, package RPM-7): the presets' keys, the leaf [keys](../../../internal/formats/rpm/keys/keys.go);
 unit `TestR_RPM_017_TheKeysOfThePresets`. Built (2026-12-18, package PGP-V3): version 3 signatures, read by
 [packets.go](../../../internal/openpgp/packets.go), and openSUSE's key in its preset (Q-RPM-89); unit
-`TestR_RPM_017_AVersion3SignatureVerifiesUnderTheRulesOfVersion4`, `TestR_RPM_017_OpenSUSEsKeyVerifiesItsVersion3Signature`.
+`TestR_RPM_017_AVersion3SignatureVerifiesUnderTheRulesOfVersion4`, `TestR_RPM_017_OpenSUSEsKeyVerifiesItsVersion3Signature`. Built
+(2026-12-18, package SUSE-KEYS): SUSE's keys and openSUSE's Backports keys in the leaf (Q-RPM-97); unit
+`TestR_RPM_017_TheKeysOfThePresets`.
 
 - **`rpm.upstreamKeys`** of a remote holds the OpenPGP keys that sign its upstream's `repomd.xml` (armoured, at most 64 KiB, a details
   setting). With keys set, a fetched `repomd.xml` is stored only with a `repomd.xml.asc` that one of them verifies; a missing or failing
@@ -718,8 +720,10 @@ unit `TestR_RPM_017_TheKeysOfThePresets`. Built (2026-12-18, package PGP-V3): ve
   Quader's own check the `repomd.xml` of `BaseOS` of its release on 2026-12-17 [V-live]. Fedora and EPEL sign no metadata [V-live: no
   `repomd.xml.asc`], so their presets carry none and their remotes trust TLS (H-4001). openSUSE signs the `repomd.xml` of Tumbleweed,
   Leap 16.0 and Leap 15.6 with a version 3 signature of the openSUSE Project Signing Key, which its preset carries; Quader's check verified
-  the three on 2026-12-18 [V-live] (Q-RPM-89). The same keys sign the distributions' packages, so the release also ships them as the
-  anchors `rocky-keys`, `almalinux-keys`, `centos-stream-keys` and `opensuse-keys` (signatures.md R-SIG-017, Q-SIG-516, Q-SIG-517).
+  the three on 2026-12-18 [V-live] (Q-RPM-89). Leap's packages are signed by openSUSE, its Backports and SUSE, whose keys the preset
+  carries as well (Q-RPM-97). The same keys sign the distributions' packages, so the release also ships them as the anchors `rocky-keys`,
+  `almalinux-keys`, `centos-stream-keys`, `opensuse-keys` and `suse-keys` (signatures.md R-SIG-017, Q-SIG-516, Q-SIG-517, Q-SIG-519,
+  Q-SIG-520).
 - **A version 3 signature** (openSUSE's metadata and packages, CentOS Stream 9's packages) is checked under the rules of version 4
   (Q-RPM-89): RSA over a binary or text document, a hash version 4 accepts, the hash's first two octets equal to the packet's before the
   RSA check, made by a version 4 key or subkey whose key ID it names and that could sign, unexpired and unrevoked, at the signature's
@@ -749,7 +753,8 @@ Built (2026-12-17, package RPM-6): the shadowing lookup, `ServesName` of
 [probe_hint.go](../../../internal/formats/rpm/probe_hint.go) and [remote_probe.go](../../../internal/formats/rpm/remote_probe.go) (Q-RPM-63,
 [architecture.md](../architecture.md) Q-ARCH-1339); unit
 `TestR_RPM_018_ThePresets`, `TestR_RPM_018_TheConnectionTestsStages`, integration
-`TestR_RPM_015_R_RPM_016_R_RPM_017_R_RPM_018_ARemotePassesWhatItsKeysAndRowsVouchFor`.
+`TestR_RPM_015_R_RPM_016_R_RPM_017_R_RPM_018_ARemotePassesWhatItsKeysAndRowsVouchFor`. Built (2026-12-18, package SUSE-KEYS): SUSE's and openSUSE's
+Backports keys in the preset `opensuse` (Q-RPM-97); unit `TestR_RPM_018_ThePresets`.
 
 The presets (R-REPO-062; Q-RPM-23), each a tree whose `baseurl`s the setup knows (R-RPM-025), with the file its probe reads:
 
@@ -760,7 +765,7 @@ The presets (R-REPO-062; Q-RPM-23), each a tree whose `baseurl`s the setup knows
 | `centos-stream` | CentOS Stream | `https://mirror.stream.centos.org/` | `10-stream/BaseOS/x86_64/os/repodata/repomd.xml` | CentOS's signing key |
 | `fedora` | Fedora | `https://dl.fedoraproject.org/pub/fedora/linux/` | `development/rawhide/Everything/x86_64/os/repodata/repomd.xml` | none |
 | `epel` | EPEL | `https://dl.fedoraproject.org/pub/epel/` | `10/Everything/x86_64/repodata/repomd.xml` | none |
-| `opensuse` | openSUSE | `https://downloadcontentcdn.opensuse.org/` | `tumbleweed/repo/oss/repodata/repomd.xml` | the openSUSE Project Signing Key, which signs in version 3 packets (Q-RPM-89) |
+| `opensuse` | openSUSE | `https://downloadcontentcdn.opensuse.org/` | `tumbleweed/repo/oss/repodata/repomd.xml` | the openSUSE Project Signing Key, which signs in version 3 packets (Q-RPM-89), openSUSE's two Backports keys and SUSE's three package keys (Q-RPM-97) |
 
 Every probe answered `200` on 2026-12-17 [V-live]. `download.opensuse.org` answers `repomd.xml` itself and redirects every other file to
 a mirror near the asker (`mirror.stadtwerke-soest.de` from Germany), a host no preset can name; its content host
@@ -1277,7 +1282,8 @@ R-SIG-017 (SIG-UK); version 3 packets in the OpenPGP check and openSUSE's key as
 R-SIG-017, Q-SIG-516 and Q-SIG-517, and the preset's row of R-REPO-062 (PGP-V3); R-EP-012's validation and matching, R-EP-018's formats and validators, Q-EP-115 and the contract's
 `ExposureDimensions.Whole` and `Documents` (ADR-722), the signing on the request path on
 [repository-signing-keys.md](../../security/repository-signing-keys.md), R-EP-018's cached-only rule for RPM (Q-RPM-96) and RPM's sentence
-of it on [repository-model.md](../../security/repository-model.md) (RPM-EP).
+of it on [repository-model.md](../../security/repository-model.md) (RPM-EP); SUSE's keys as the anchor `suse-keys` and openSUSE's
+Backports keys in `opensuse-keys`, signatures.md R-SIG-017, Q-SIG-519 and Q-SIG-520, and the preset's row of R-REPO-062 (SUSE-KEYS).
 
 ## Deferred
 
@@ -1295,10 +1301,9 @@ of it on [repository-model.md](../../security/repository-model.md) (RPM-EP).
   metadata and packages with the distribution's keys, and the remote itself refuses metadata its keys do not verify (R-RPM-017). Fedora
   and EPEL sign packages but not metadata: their remotes trust TLS for the metadata (H-4001). Behind a signature gate the presets'
   packages pass by the shipped anchors of their keys, except AlmaLinux 8's older ones
-  ([H-4173](../../security/artifact-signatures.md#h-4173--almalinux-8s-older-packages-carry-a-signature-no-shipped-key-verifies)) and
-  the packages of openSUSE Leap that SUSE signs
-  ([H-4176](../../security/artifact-signatures.md#h-4176--opensuse-leaps-packages-of-suse-linux-enterprise-carry-a-signature-no-shipped-key-verifies));
-  another remote's packages wait for an anchor, since `rpm.upstreamKeys` checks their signatures but trusts no signer.
+  ([H-4173](../../security/artifact-signatures.md#h-4173--almalinux-8s-older-packages-carry-a-signature-no-shipped-key-verifies)); Leap's
+  packages of SUSE Linux Enterprise pass by `suse-keys`, an anchor of its own (Q-RPM-97); another remote's packages wait for an anchor,
+  since `rpm.upstreamKeys` checks their signatures but trusts no signer.
 - **The key file is fetched once over TLS with credentials** (R-RPM-025): a key served later cannot slip in, because the client takes
   keys from the file only; a client that points `gpgkey` at a URL instead imports whatever key that URL serves when a signature changes
   [V-run], which is why the setup does not.
@@ -2689,6 +2694,38 @@ key: the count of their live package files below the root and the sum of the fil
 back from the trash with its id. An element whose checksum is not a SHA-256 is matched by its path alone. A caller who may not fill on an
 endpoint that fills, and an endpoint with `exposure: all` that does not fill, keep H-4136. **Applied in the spec:** R-RPM-019, R-RPM-029,
 H-4136, H-4182; [endpoints.md](../endpoints.md) R-EP-018.
+
+### Q-RPM-97 · openSUSE's preset carries SUSE's and openSUSE's Backports keys
+
+Status: **Decided by the development agent** on 2026-12-18 (package SUSE-KEYS) — selected from the options below; it stands until the
+owner objects. Built: `SUSE` and `OpenSUSE` of the leaf [keys](../../../internal/formats/rpm/keys/keys.go), the preset `opensuse` of
+[presets.go](../../../internal/formats/rpm/presets.go). Tests: `TestR_RPM_017_TheKeysOfThePresets`, `TestR_RPM_018_ThePresets` (Go unit,
+milliseconds), `TestR_SIG_017_LeapsPackagesVerifyWithTheOpenSUSEAndSUSEKeys` (Go unit, five packets of Leap's packages).
+
+Context: a remote of the preset serves Tumbleweed and Leap. Leap's packages carry the keys of three signers, openSUSE, its Backports and
+SUSE (signatures.md Q-SIG-519 counts them), and Leap 15.6's update roots of SUSE Linux Enterprise and of the Backports
+(`update/leap/15.6/sle`, `update/leap/15.6/backports`) sign their `repomd.xml` with SUSE's 2023 key and the Backports' key; Quader's
+check verified both with the preset's keys on 2026-12-18 [V-live]. The keys, each the same at two places that day (developer/rpm.md,
+The presets' keys):
+
+| Key | Fingerprint | Expires |
+|---|---|---|
+| SuSE Package Signing Key (SUSE Linux Enterprise 12 and 15) | `FEAB 5025 39D8 46DB 2C09 61CA 70AF 9E81 39DB 7C82` | 2028-10-02 |
+| SUSE Package Signing Key (SUSE Linux Enterprise 15 since 2023) | `7F00 9157 B127 B994 D5CF BE76 F74F 09BC 3FA1 D6CE` | 2029-03-05 |
+| SUSE 16 Package Signing Key | `1C59 D66F CD52 563A 1693 3DBC FEC2 8EAF 09D9 EA69` | 2029-08-01 |
+| openSUSE:Backports OBS Project (SUSE Linux Enterprise 15 SP6) | `F044 C2C5 07A1 262B 538A AADD 8A49 EB03 25DB 7AE0` | 2027-05-09 |
+| openSUSE Backports for SUSE Linux 16 | `BF3F 9A67 D3A2 FF98 A73F 5E07 488C 583D 287A 0027` | 2036-04-26 |
+
+SUSE's keys page still lists the 2023 key and the key of SUSE Linux Enterprise 16 with their earlier expiries (2027-01-18, 2027-05-09);
+the files SUSE's update server and Leap's packages ship carry the later ones, which the leaf holds.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The preset carries all six keys: openSUSE's three in `OpenSUSE`, SUSE's three in `SUSE` (chosen) | Every package of the tree and the update roots' metadata verify from the first request; the remote and the two anchors hold the same keys | A remote of Tumbleweed alone trusts SUSE's keys for its metadata too, which never sign it |
+| (b) openSUSE's keys alone, SUSE's in the anchor only | The preset names one publisher | `update/leap/15.6/sle` refused; a package that reads verified behind a gate was refused by the remote's own check |
+| (c) A preset per tree (Tumbleweed, Leap) | Each remote holds only its tree's keys | Two presets of one host; the setup's roots (R-RPM-025) split |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-017, R-RPM-018; signatures.md R-SIG-017, Q-SIG-519, Q-SIG-520.
 
 ## What this does not cover
 

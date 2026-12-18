@@ -111,11 +111,14 @@ func anchorsOf() []Anchor {
 			Material: anchors.Material{PublicKey: alpineKeys()},
 		},
 		// The release keys the RPM presets give their remotes as rpm.upstreamKeys, which sign the distributions' packages as well
-		// (Q-SIG-516, Q-SIG-517): the same leaf, so that a remote and the anchor never hold two sets.
+		// (Q-SIG-516, Q-SIG-517): the same leaf, so that a remote and the anchor never hold two sets. The preset opensuse carries
+		// openSUSE's and SUSE's, two anchors an administrator switches apart, since SUSE's keys sign SUSE Linux Enterprise too
+		// (Q-SIG-519, Q-SIG-520).
 		openPGP(KeyRocky, "Rocky Linux release keys", presetRocky, keys.Rocky()),
 		openPGP(KeyAlmaLinux, "AlmaLinux release keys", presetAlma, keys.AlmaLinux()),
 		openPGP(KeyCentOSStream, "CentOS official signing key", presetCentOS, keys.CentOS()),
-		openPGP(KeyOpenSUSE, "openSUSE Project signing key", presetOpenSUSE, keys.OpenSUSE()),
+		openPGP(KeyOpenSUSE, "openSUSE Project and Backports signing keys", presetOpenSUSE, keys.OpenSUSE()),
+		openPGP(KeySUSE, "SUSE package signing keys", presetOpenSUSE, keys.SUSE()),
 	}
 }
 

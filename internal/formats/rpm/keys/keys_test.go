@@ -14,7 +14,8 @@ import (
 // remote's rpm.upstreamKeys and as strictly as an administrator's keys (no expired, revoked or weak key, no secret material), holds
 // exactly the keys whose fingerprints are pinned here, and no key is within 90 days of its expiry, so a release ships a distribution's
 // newer key before its remotes stop verifying. The fingerprints are those of rockylinux.org/keys, almalinux.org/security,
-// www.centos.org/keys and openSUSE's build key package (docs/developer/rpm.md, The presets' keys). Milliseconds, the embedded files only.
+// www.centos.org/keys, openSUSE's build key package and SUSE's keys page (docs/developer/rpm.md, The presets' keys). Milliseconds, the
+// embedded files only.
 func TestR_RPM_017_TheKeysOfThePresets(t *testing.T) {
 	const warnBefore = 90 * 24 * time.Hour
 	now := time.Now()
@@ -38,6 +39,13 @@ func TestR_RPM_017_TheKeysOfThePresets(t *testing.T) {
 		}},
 		{"openSUSE", OpenSUSE(), []string{
 			"AD485664E901B867051AB15F35A2F86E29B700A4", // openSUSE Project Signing Key
+			"F044C2C507A1262B538AAADD8A49EB0325DB7AE0", // openSUSE:Backports OBS Project (SUSE Linux Enterprise 15)
+			"BF3F9A67D3A2FF98A73F5E07488C583D287A0027", // openSUSE Backports for SUSE Linux 16
+		}},
+		{"SUSE", SUSE(), []string{
+			"FEAB502539D846DB2C0961CA70AF9E8139DB7C82", // SuSE Package Signing Key (SUSE Linux Enterprise 12 and 15)
+			"7F009157B127B994D5CFBE76F74F09BC3FA1D6CE", // SUSE Package Signing Key (SUSE Linux Enterprise 15 since 2023)
+			"1C59D66FCD52563A16933DBCFEC28EAF09D9EA69", // SUSE 16 Package Signing Key
 		}},
 	} {
 		t.Run("R-RPM-017 "+tc.name, func(t *testing.T) {

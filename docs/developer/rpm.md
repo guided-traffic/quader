@@ -176,7 +176,11 @@ the release keys as `rpm.upstreamKeys`, so that a remote made from one verifies 
 packages, so [release.go](../../internal/signatures/shipped/release.go) ships them as the anchors `rocky-keys`, `almalinux-keys`,
 `centos-stream-keys` and `opensuse-keys` ([Q-SIG-516](../spec/signatures.md#q-sig-516--the-rpm-presets-release-keys-are-shipped-as-anchors),
 [Q-SIG-517](../spec/signatures.md#q-sig-517--opensuses-key-is-shipped-as-an-anchor), with the package of each release that showed it).
-Fedora and EPEL publish no `repomd.xml.asc`: those presets carry none.
+openSUSE Leap carries SUSE Linux Enterprise's packages signed by SUSE and its Backports signed by openSUSE's build service, so the
+preset `opensuse` carries those keys too (`SUSE` and `OpenSUSE` of [keys.go](../../internal/formats/rpm/keys/keys.go),
+[Q-RPM-97](../spec/formats/rpm.md#q-rpm-97--opensuses-preset-carries-suses-and-opensuses-backports-keys)), and SUSE's ship as an anchor of
+their own, `suse-keys` ([Q-SIG-519](../spec/signatures.md#q-sig-519--suses-package-keys-are-shipped-as-their-own-anchor), with the count
+of Leap's packages per key). Fedora and EPEL publish no `repomd.xml.asc`: those presets carry none.
 
 openSUSE signs its metadata and packages, and CentOS Stream 9 its packages, in version 3 signature packets, which the OpenPGP module
 refuses; [packets.go](../../internal/openpgp/packets.go) reads them into the module's signature and checks them under the rules of version 4,
@@ -206,6 +210,11 @@ flowchart LR
 | `almalinux-10.asc` | `EE6D B7B9 8F5B F5ED D9DA 0DE5 DEE5 C11C C2A1 E572` | `https://repo.almalinux.org/almalinux/RPM-GPG-KEY-AlmaLinux-10` | `https://almalinux.org/security/` |
 | `centos-official.asc` | `99DB 70FA E1D7 CE22 7FB6 4882 05B5 55B3 8483 C65D` | `https://www.centos.org/keys/RPM-GPG-KEY-CentOS-Official-SHA256` | `https://www.centos.org/keys/`; the same bytes as `RPM-GPG-KEY-centosofficial-SHA256` of the `centos-stream-release` package's dist-git on gitlab.com |
 | `opensuse.asc` | `AD48 5664 E901 B867 051A B15F 35A2 F86E 29B7 00A4` | `https://download.opensuse.org/tumbleweed/repo/oss/repodata/repomd.xml.key`, the same bytes as the content host's | `https://keys.openpgp.org` (the same fingerprint); on 2026-12-17 the same bytes as `gpg-pubkey-29b700a4-6a17fa38.asc` of the `openSUSE-build-key` package on src.opensuse.org |
+| `opensuse-backports-sle15.asc` | `F044 C2C5 07A1 262B 538A AADD 8A49 EB03 25DB 7AE0` | `https://build.opensuse.org/projects/openSUSE:Backports:SLE-15-SP6/signing_keys/download?kind=gpg` | the same bytes as Leap 15.6's `update/leap/15.6/backports/repodata/repomd.xml.key` and `gpg-pubkey-25db7ae0-645bae34.asc` of Leap 16.0's `openSUSE-build-key` |
+| `opensuse-backports-sle16.asc` | `BF3F 9A67 D3A2 FF98 A73F 5E07 488C 583D 287A 0027` | `https://build.opensuse.org/projects/openSUSE:Backports:SLE-16.0/signing_keys/download?kind=gpg` | the same bytes as `gpg-pubkey-287a0027-682477e3.asc` of Leap 16.0's `openSUSE-build-key` |
+| `suse-sle12-sle15.asc` | `FEAB 5025 39D8 46DB 2C09 61CA 70AF 9E81 39DB 7C82` | `gpg-pubkey-39db7c82-66c5d91a.asc` of Leap 16.0's `suse-build-key`, SUSE's package | `https://www.suse.com/support/security/keys/`: the same key packets |
+| `suse-sle15.asc` | `7F00 9157 B127 B994 D5CF BE76 F74F 09BC 3FA1 D6CE` | `https://updates.suse.com/SUSE/Products/SLE-BCI/15-SP6/x86_64/product/repodata/repomd.xml.key` | the same bytes as Leap 15.6's `update/leap/15.6/sle/repodata/repomd.xml.key`; the same fingerprint on SUSE's keys page |
+| `suse-sle16.asc` | `1C59 D66F CD52 563A 1693 3DBC FEC2 8EAF 09D9 EA69` | `https://updates.suse.com/SUSE/Products/SLE-BCI/16.0/x86_64/product/repodata/repomd.xml.key` | the same key packets as `gpg-pubkey-09d9ea69-68595a8c.asc` of Leap 16.0's `suse-build-key` and `openSUSE-build-key`; the same fingerprint on SUSE's keys page |
 
 Obtained and checked on 2026-12-17. Each file is the distribution's own, byte for byte, except `almalinux-8.asc`: AlmaLinux's file also
 holds the key that expired on 2024-01-12 (`5E9B 8F56 17B5 066C E920 57C3 488F CF7C 3ABB 34F8`), which the strict parse of
@@ -213,7 +222,11 @@ holds the key that expired on 2024-01-12 (`5E9B 8F56 17B5 066C E920 57C3 488F CF
 `repomd.xml.asc` of Rocky Linux and AlmaLinux 8, 9 and 10 and of CentOS Stream 9 and 10 were verified once with these keys by
 `internal/openpgp`; openSUSE's key was obtained on 2026-12-18 and verified the version 3 signatures of Tumbleweed's, Leap 16.0's and
 Leap 15.6's `repomd.xml` the same way. Leap 15.6's pair is committed under [keys/testdata](../../internal/formats/rpm/keys/testdata/)
-for `TestR_RPM_017_OpenSUSEsKeyVerifiesItsVersion3Signature`.
+for `TestR_RPM_017_OpenSUSEsKeyVerifiesItsVersion3Signature`. SUSE's and the Backports' keys were obtained on 2026-12-18; gpg verified
+with each the header signature of one of Leap's packages, which
+[TestR_SIG_017_LeapsPackagesVerifyWithTheOpenSUSEAndSUSEKeys](../../internal/signatures/scheme/openpgp/rpm_test.go) keeps, and Quader's
+check the `repomd.xml` of `update/leap/15.6/sle` and `update/leap/15.6/backports`. SUSE's keys page lists the 2023 key and SUSE Linux
+Enterprise 16's with expiries of 2027; SUSE's own files carry the extended ones of 2029, so the leaf takes those.
 
 **Renewing a key.** A distribution that rotates or extends a key is a release of Quader: fetch the file again in an empty folder, read it
 with `gpg --show-keys` only, check the fingerprint at the second place, replace the file and the pinned fingerprint in

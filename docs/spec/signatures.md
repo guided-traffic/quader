@@ -917,7 +917,7 @@ together with their preset; no general list of public code-signing CAs; every sh
 | `nuget-org` | `ca` (pinned certificates) | nuget.org's repository signing certificates as its `RepositorySignatures` resource lists them (three on 2026-11-21, 2018 to 2027) | the release |
 | `nuget-org-timestamping` | `ca`, use `timestamping` | the roots of the timestamp authorities whose tokens nuget.org's repository countersignatures carry, so that a countersignature made with a certificate that expired since is judged at its stamped time ([Q-SIG-29](#q-sig-29--nugetorgs-preset-ships-the-timestamping-roots-its-countersignatures-need)): VeriSign Universal Root CA, DigiCert Assured ID Root CA and DigiCert Trusted Root G4, read on 2026-11-21 from twelve packages | the release |
 | `alpine-keys` | `public-key` | the 18 keys Alpine Linux signs its indexes and packages with, the preset `alpine`'s `apk.upstreamKeys` from the same leaf (`internal/formats/apk/alpinekeys`, [formats/alpine.md](formats/alpine.md) R-APK-017, R-APK-024) | the release |
-| `rocky-keys`, `almalinux-keys`, `centos-stream-keys`, `opensuse-keys` | `openpgp` | the release keys Rocky Linux 8 to 10, AlmaLinux 8 to 10, CentOS Stream and openSUSE sign their `repomd.xml` and their packages with, the presets `rocky`'s, `almalinux`'s, `centos-stream`'s and `opensuse`'s `rpm.upstreamKeys` from the same leaf (`internal/formats/rpm/keys`, [formats/rpm.md](formats/rpm.md) R-RPM-017, R-RPM-030, [Q-SIG-516](#q-sig-516--the-rpm-presets-release-keys-are-shipped-as-anchors), [Q-SIG-517](#q-sig-517--opensuses-key-is-shipped-as-an-anchor)) | the release |
+| `rocky-keys`, `almalinux-keys`, `centos-stream-keys`, `opensuse-keys`, `suse-keys` | `openpgp` | the release keys Rocky Linux 8 to 10, AlmaLinux 8 to 10, CentOS Stream, openSUSE with its Backports, and SUSE sign their `repomd.xml` and their packages with, the presets `rocky`'s, `almalinux`'s, `centos-stream`'s and `opensuse`'s `rpm.upstreamKeys` from the same leaf; `opensuse` carries both of the last two, since Leap holds SUSE's packages (`internal/formats/rpm/keys`, [formats/rpm.md](formats/rpm.md) R-RPM-017, R-RPM-030, [Q-SIG-516](#q-sig-516--the-rpm-presets-release-keys-are-shipped-as-anchors), [Q-SIG-517](#q-sig-517--opensuses-key-is-shipped-as-an-anchor), [Q-SIG-519](#q-sig-519--suses-package-keys-are-shipped-as-their-own-anchor), [Q-SIG-520](#q-sig-520--opensuses-backports-keys-join-opensuses-anchor)) | the release |
 
 - Each is a shipped anchor of the preset that names it ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-062), present whether
   or not the well-known repository is switched on; `sigstore-public` belongs to no preset.
@@ -8538,20 +8538,68 @@ read once on 2026-12-18 [V-live]:
 | Tree | Package | Signature | Signer |
 |---|---|---|---|
 | Tumbleweed | `2ping-bash-completion-4.6.1-1.3` | version 3, RSA, SHA-512 | `35A2F86E29B700A4`: the preset's key; verified with it |
-| Leap 16.0 | `389-ds-3.0.6~git249.6688af9b2-160000.1.1` | version 3, RSA, SHA-512 | `FEC28EAF09D9EA69`: not the preset's key (H-4176) |
-| Leap 15.6 | `389-ds-2.2.8~git51.3688d68-150600.6.6` | version 3, RSA, SHA-256 | `F74F09BC3FA1D6CE`: not the preset's key (H-4176) |
-
-Both Leap packages carry the release of a package SUSE builds for SUSE Linux Enterprise and Leap takes unchanged [I]; the keys behind
-the two key IDs were not fetched.
+| Leap 16.0 | `389-ds-3.0.6~git249.6688af9b2-160000.1.1` | version 3, RSA, SHA-512 | `FEC28EAF09D9EA69`: SUSE's, shipped since Q-SIG-519 |
+| Leap 15.6 | `389-ds-2.2.8~git51.3688d68-150600.6.6` | version 3, RSA, SHA-256 | `F74F09BC3FA1D6CE`: SUSE's, shipped since Q-SIG-519 |
 
 | Option | For | Against |
 |---|---|---|
-| (a) The anchor `opensuse-keys`, the preset's key from the same leaf (chosen) | Tumbleweed's packages read **Verified · public** and pass a gate, as the other presets' do; one switch | Leap's packages SUSE signs do not pass (H-4176) |
+| (a) The anchor `opensuse-keys`, the preset's key from the same leaf (chosen) | Tumbleweed's packages read **Verified · public** and pass a gate, as the other presets' do; one switch | Leap's packages SUSE signs passed only with [Q-SIG-519](#q-sig-519--suses-package-keys-are-shipped-as-their-own-anchor) |
 | (b) No anchor | Ships nothing that verifies only part of the preset | Not one of the preset's packages passes a gate |
 | (c) SUSE's keys in the preset and the anchor too | Leap's packages pass | Keys not fetched or checked in this change; a second publisher's keys in openSUSE's anchor |
 
-**Choice:** (a). **Applied in the spec:** R-SIG-017; [formats/rpm.md](formats/rpm.md) R-RPM-017;
-[H-4176](../security/artifact-signatures.md#h-4176--opensuse-leaps-packages-of-suse-linux-enterprise-carry-a-signature-no-shipped-key-verifies).
+**Choice:** (a). **Applied in the spec:** R-SIG-017; [formats/rpm.md](formats/rpm.md) R-RPM-017; Q-SIG-519, Q-SIG-520.
+
+### Q-SIG-519 · SUSE's package keys are shipped as their own anchor
+
+Status: **Decided by the development agent on 2026-12-18** in building package SUSE-KEYS; it stands until the owner objects. Built:
+`anchorsOf` of [release.go](../../internal/signatures/shipped/release.go), `SUSE` of the leaf
+[internal/formats/rpm/keys](../../internal/formats/rpm/keys/keys.go). Tests: `TestR_SIG_017_LeapsPackagesVerifyWithTheOpenSUSEAndSUSEKeys`
+(Go unit, five packets of Leap's packages, milliseconds), `TestR_SIG_017_EveryShippedDocumentParses`, `TestR_RPM_017_TheKeysOfThePresets`
+(Go unit, milliseconds), the count of shipped anchors of `TestR_SIG_018_TheConfigurationsAnchorsAreAppliedByTheMigration` (integration
+area `signatures`).
+
+Context: openSUSE Leap carries SUSE Linux Enterprise's packages as SUSE built and signed them. Each package's release names its origin:
+`lp156`, `lp160` is openSUSE's own, `bp156`, `bp160` openSUSE's Backports (Q-SIG-520), any other one SUSE Linux Enterprise's. The file
+names of `x86_64/` and `noarch/` of each Leap's `repo/oss` were counted, and 32 packages of every release kind had their signature header
+read once on 2026-12-18 [V-live]; each kind had one key throughout the sample:
+
+| Leap | Packages | Release | Share | Key |
+|---|---|---|---|---|
+| 15.6 | 63,112 | `150600.*` | 20 % | `F74F09BC3FA1D6CE`, SUSE Package Signing Key (2023) |
+| 15.6 | | `150000.*` to `150500.*`, a bare number | 31 % | `70AF9E8139DB7C82`, SuSE Package Signing Key (2013) |
+| 15.6 | | `bp156.*` | 46 % | `8A49EB0325DB7AE0`, openSUSE:Backports |
+| 15.6 | | `lp156.*` | 2 % | `35A2F86E29B700A4`, openSUSE Project |
+| 16.0 | 63,569 | `160000.*`, a bare number | 68 % | `FEC28EAF09D9EA69`, SUSE 16 Package Signing Key |
+| 16.0 | | `bp160.*` | 31 % | `488C583D287A0027`, openSUSE Backports for SUSE Linux 16 |
+| 16.0 | | `lp160.*` | 1 % | `35A2F86E29B700A4`, openSUSE Project |
+
+The shares are of file names, every version counted, and the key of a kind is the sample's [I]. SUSE's keys also sign SUSE Linux
+Enterprise itself, and SUSE publishes two reserve keys (`A1BFC02BD588DC46`, `C7B81E4373F03759`) that sign nothing yet.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The anchor `suse-keys` of the preset `opensuse`: SUSE's three keys that sign Leap's packages, from the same leaf (chosen) | Leap's packages of SUSE Linux Enterprise read **Verified · public** and pass a gate; an administrator who trusts openSUSE and not SUSE switches SUSE's keys off alone | Two anchors for one preset |
+| (b) SUSE's keys inside `opensuse-keys` | One anchor per preset | A second publisher's keys behind openSUSE's switch, SUSE Linux Enterprise's packages trusted by it |
+| (c) The reserve keys too | Leap verifies the day SUSE switches to them | Keys that sign nothing, against Q-SIG-516's rule; a switch is a release of Quader as any key change |
+
+**Choice:** (a). **Applied in the spec:** R-SIG-017; [formats/rpm.md](formats/rpm.md) R-RPM-017, R-RPM-018, Q-RPM-97.
+
+### Q-SIG-520 · openSUSE's Backports keys join openSUSE's anchor
+
+Status: **Decided by the development agent on 2026-12-18** in building package SUSE-KEYS; it stands until the owner objects. Built: `OpenSUSE`
+of the leaf [internal/formats/rpm/keys](../../internal/formats/rpm/keys/keys.go). Tests: those of Q-SIG-519.
+
+Context: the count of Q-SIG-519 found a third signer: openSUSE's build service signs the Backports for SUSE Linux Enterprise 15 SP6 and
+16, almost half of Leap 15.6's packages and a third of Leap 16.0's, with a key of each project, neither SUSE's nor the openSUSE Project
+Signing Key.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Both keys in `opensuse-keys` (chosen) | One publisher, openSUSE, behind one switch; Leap's packages verify whole | The anchor holds three keys |
+| (b) An anchor `opensuse-backports-keys` | A switch for the community's packages alone | A third anchor for one preset, for a distinction no other preset makes |
+| (c) A gap | Nothing shipped beyond SUSE's | Half of Leap 15.6 stays refused behind a gate |
+
+**Choice:** (a). **Applied in the spec:** R-SIG-017; [formats/rpm.md](formats/rpm.md) R-RPM-017, Q-RPM-97.
 
 ## What this does not cover
 

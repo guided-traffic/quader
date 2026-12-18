@@ -63,7 +63,7 @@ above the depth before anything is sent. **Indexes** in the settings lists every
 |---|---|
 | **Files** | each `.rpm` with the folder it lies in; a source package beside the binary ones |
 | **Details** | the description; **Dependencies**, the requirements and provides of the package it is described by, named with its architecture; the five newest changelog entries; **Package details** with the architectures, the build time, the source package, the installed size, vendor, packager and group |
-| **Signatures** | the package's header signature and the key that made it: **Verified · public** for a package of Rocky Linux, AlmaLinux 9 and 10, CentOS Stream and openSUSE Tumbleweed; a remote's own **Upstream keys** match a signature and trust no signer |
+| **Signatures** | the package's header signature and the key that made it: **Verified · public** for a package of Rocky Linux, AlmaLinux 9 and 10, CentOS Stream, openSUSE Tumbleweed and Leap; a remote's own **Upstream keys** match a signature and trust no signer |
 
 A remote's version shows its name and files, not its details.
 

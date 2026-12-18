@@ -4,6 +4,7 @@ import (
 	"crypto"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -110,8 +111,9 @@ func TestR_RPM_018_TheConnectionTestsStages(t *testing.T) {
 }
 
 // TestR_RPM_018_ThePresets: the six presets register with the class remote, Rocky Linux the default, each with the probe of one of its
-// roots; Rocky Linux, AlmaLinux, CentOS Stream and openSUSE carry their distribution's keys as rpm.upstreamKeys, which a remote reads, and
-// Fedora and EPEL none (H-4001). The keys themselves are pinned in internal/formats/rpm/keys. Milliseconds.
+// roots; Rocky Linux, AlmaLinux, CentOS Stream and openSUSE carry their distribution's keys as rpm.upstreamKeys, which a remote reads,
+// openSUSE SUSE's beside its own (Q-RPM-97), and Fedora and EPEL none (H-4001). The keys themselves are pinned in
+// internal/formats/rpm/keys. Milliseconds.
 func TestR_RPM_018_ThePresets(t *testing.T) {
 	want := []struct {
 		id, url, probe string
@@ -122,7 +124,7 @@ func TestR_RPM_018_ThePresets(t *testing.T) {
 		{"centos-stream", "https://mirror.stream.centos.org/", "10-stream/BaseOS/x86_64/os/repodata/repomd.xml", keys.CentOS()},
 		{"fedora", "https://dl.fedoraproject.org/pub/fedora/linux/", "development/rawhide/Everything/x86_64/os/repodata/repomd.xml", nil},
 		{"epel", "https://dl.fedoraproject.org/pub/epel/", "10/Everything/x86_64/repodata/repomd.xml", nil},
-		{"opensuse", "https://downloadcontentcdn.opensuse.org/", "tumbleweed/repo/oss/repodata/repomd.xml", keys.OpenSUSE()},
+		{"opensuse", "https://downloadcontentcdn.opensuse.org/", "tumbleweed/repo/oss/repodata/repomd.xml", slices.Concat(keys.OpenSUSE(), keys.SUSE())},
 	}
 	got := New().Descriptor().UpstreamPresets
 	if len(got) != len(want) {

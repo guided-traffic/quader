@@ -19421,10 +19421,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-86 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+87 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 86 questions</summary>
+<summary>Q-RPM: 87 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19514,15 +19514,16 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-92](spec/formats/rpm.md#q-rpm-92--a-remote-is-exposed-whole-or-not-at-all) | A remote is exposed whole or not at all | Decided by the development agent on 2026-12-18 (package RPM-EP) | (b), through the contract's `ExposureDimensions.Whole` ([endpoints.md](spec/endpoints.md) Q-EP-115). | [ADR-722](#adr-722--the-format-contract-gains-the-classes-an-endpoint-exposes-whole-and-the-documents-a-format-cuts) |
 | [Q-RPM-93](spec/formats/rpm.md#q-rpm-93--an-endpoints-metadata-are-cut-from-the-published-generation-at-the-request) | An endpoint's metadata are cut from the published generation at the request | Decided by the development agent on 2026-12-18 (package RPM-EP) | (a) At the request: the published generation's three files cut by the endpoint's view, a `repomd.xml` of them signed through the data port, kept per replica in the rendition cache by the source's digests, the endpoint and its exposure fingerprint | [ADR-722](#adr-722--the-format-contract-gains-the-classes-an-endpoint-exposes-whole-and-the-documents-a-format-cuts) |
 | [Q-RPM-96](spec/formats/rpm.md#q-rpm-96--on-an-endpoint-that-does-not-fill-a-virtuals-cut-lists-what-its-remote-members-cache) | On an endpoint that does not fill, a virtual's cut lists what its remote members cache | Decided by the development agent on 2026-12-18 (RPM-EP's rework) | (a) The cut keeps a remote member's package only where the member caches the file at its member path with the SHA-256 the element names; the cached files are one statement for every member at a cut, and what the members cache of the root, a count and a sum of ids per member, one statement at a request of `repomd.xml` and part of the cut's key | — |
+| [Q-RPM-97](spec/formats/rpm.md#q-rpm-97--opensuses-preset-carries-suses-and-opensuses-backports-keys) | openSUSE's preset carries SUSE's and openSUSE's Backports keys | Decided by the development agent on 2026-12-18 (package SUSE-KEYS) | (a) The preset carries all six keys: openSUSE's three in `OpenSUSE`, SUSE's three in `SUSE` | — |
 
 </details>
 
 ### Q-SIG
 
-266 questions on [spec/signatures.md](spec/signatures.md).
+268 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 266 questions</summary>
+<summary>Q-SIG: 268 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19792,6 +19793,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-515](spec/signatures.md#q-sig-515--an-rpm-or-apk-remotes-upstream-keys-check-its-packages-signatures-and-are-no-anchor) | An RPM or apk remote's upstream keys check its packages' signatures and are no anchor | Decided by the development agent on 2026-12-18 in building package SIG-UK | (a) As Debian's: the keys of the remote that attaches the signature join the integrity check, never the trust step | — |
 | [Q-SIG-516](spec/signatures.md#q-sig-516--the-rpm-presets-release-keys-are-shipped-as-anchors) | The RPM presets' release keys are shipped as anchors | Decided by the development agent on 2026-12-18 in building package SIG-UK | (a) One `openpgp` anchor per preset, `rocky-keys`, `almalinux-keys`, `centos-stream-keys`, the preset's keys from the same leaf | [ADR-720](#adr-720--the-openpgp-verifier-reads-version-3-signatures-under-the-rules-of-version-4) |
 | [Q-SIG-517](spec/signatures.md#q-sig-517--opensuses-key-is-shipped-as-an-anchor) | openSUSE's key is shipped as an anchor | Decided by the development agent on 2026-12-18 in building package PGP-V3 | (a) The anchor `opensuse-keys`, the preset's key from the same leaf | [ADR-720](#adr-720--the-openpgp-verifier-reads-version-3-signatures-under-the-rules-of-version-4) |
+| [Q-SIG-519](spec/signatures.md#q-sig-519--suses-package-keys-are-shipped-as-their-own-anchor) | SUSE's package keys are shipped as their own anchor | Decided by the development agent on 2026-12-18 in building package SUSE-KEYS | (a) The anchor `suse-keys` of the preset `opensuse`: SUSE's three keys that sign Leap's packages, from the same leaf | — |
+| [Q-SIG-520](spec/signatures.md#q-sig-520--opensuses-backports-keys-join-opensuses-anchor) | openSUSE's Backports keys join openSUSE's anchor | Decided by the development agent on 2026-12-18 in building package SUSE-KEYS | (a) Both keys in `opensuse-keys` | — |
 
 </details>
 

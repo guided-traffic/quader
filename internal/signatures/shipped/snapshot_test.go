@@ -17,9 +17,9 @@ import (
 // regenerate is the hint of every failure of the snapshot: the embedded data is made by the generator, not by hand.
 const regenerate = "; run `make shipped-anchors` and commit internal/signatures/shipped/data"
 
-// TestR_SIG_017_EveryShippedDocumentParses holds the shipped anchors (R-SIG-017, Q-SIG-4, Q-SIG-29, Q-SIG-516, Q-SIG-517): the eleven
-// keys in their order, each of its kind and preset, and each anchor's material parses as stored material (anchors.Parse: nuget.org's
-// certificates of 2018 and 2021 have expired and still judge the countersignatures made while they were valid).
+// TestR_SIG_017_EveryShippedDocumentParses holds the shipped anchors (R-SIG-017, Q-SIG-4, Q-SIG-29, Q-SIG-516, Q-SIG-517, Q-SIG-519,
+// Q-SIG-520): the twelve keys in their order, each of its kind and preset, and each anchor's material parses as stored material
+// (anchors.Parse: nuget.org's certificates of 2018 and 2021 have expired and still judge the countersignatures made while they were valid).
 func TestR_SIG_017_EveryShippedDocumentParses(t *testing.T) {
 	want := []struct {
 		key, kind, preset string
@@ -35,7 +35,8 @@ func TestR_SIG_017_EveryShippedDocumentParses(t *testing.T) {
 		{KeyRocky, anchors.KindOpenPGP, "rocky", 3},
 		{KeyAlmaLinux, anchors.KindOpenPGP, "almalinux", 3},
 		{KeyCentOSStream, anchors.KindOpenPGP, "centos-stream", 1},
-		{KeyOpenSUSE, anchors.KindOpenPGP, "opensuse", 1},
+		{KeyOpenSUSE, anchors.KindOpenPGP, "opensuse", 3},
+		{KeySUSE, anchors.KindOpenPGP, "opensuse", 3},
 	}
 	got := Anchors()
 	if len(got) != len(want) {
