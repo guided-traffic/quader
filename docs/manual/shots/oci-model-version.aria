@@ -14,7 +14,7 @@
       - 'button "Malware scan: No malware, under <time>''s signatures. Details"': No malware
       - text: · Pushed <time> ·
       - time: <time>
-      - text: · <n> <unit> · Parameters <n> M · Quantization IQ<n>_XXS/Q<n>_K_M · Format GGUF · Architecture llama · Last download never · <n> downloads
+      - text: · <n> <unit> · <n> M parameters · Quantization IQ<n>_XXS/Q<n>_K_M · Format GGUF · Architecture llama · Last download never · <n> downloads
   - tablist:
     - tab "Files" [selected]
     - tab "Signatures"

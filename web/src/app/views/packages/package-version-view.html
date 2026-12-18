@@ -133,12 +133,16 @@
           <quader-version-size [bytes]="d.sizeBytes ?? null" [partial]="d.sizePartial" [spelled]="true" />
         }
         <!-- A model's plain facts beside its size (R-UI-287, Q-UI-2001): parameters, quantization, format and architecture as the model
-             names them, each with its label as its title; the rest stand in Details. -->
+             names them, each with its label as its title, a parameter count with its word; the rest stand in Details. -->
         @if (modelFactList(); as mf) {
           @for (f of mf.plain; track f.key) {
-            <span class="model-fact" [attr.data-testid]="'model-fact-' + f.key" [attr.title]="f.label"
-              ><span class="visually-hidden">{{ f.label }}&ngsp;</span><span translate="no">{{ f.value }}</span></span
-            >
+            @if (f.lineNamed) {
+              <span class="model-fact" [attr.data-testid]="'model-fact-' + f.key">{{ f.line }}</span>
+            } @else {
+              <span class="model-fact" [attr.data-testid]="'model-fact-' + f.key" [attr.title]="f.label"
+                ><span class="visually-hidden">{{ f.label }}&ngsp;</span><span translate="no">{{ f.line }}</span></span
+              >
+            }
           }
         }
         @if (downloads()) {

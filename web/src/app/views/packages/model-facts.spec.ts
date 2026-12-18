@@ -24,6 +24,13 @@ describe('A model is shown as a model (api-and-ui.md R-UI-287)', () => {
       ['Format', 'GGUF'],
       ['Architecture', 'llama'],
     ]);
+    // A parameter count never stands without its word on the facts line: "361.82 M" alone reads as a size.
+    expect(f.plain.map((x) => [x.line, x.lineNamed])).toEqual([
+      ['361.82 M\u00a0parameters', true],
+      ['IQ2_XXS/Q4_K_M', false],
+      ['GGUF', false],
+      ['llama', false],
+    ]);
     expect(f.details.map((x) => [x.label, x.value, x.numeric, x.time])).toEqual([
       ['Context size', '8192', true, false],
       ['Tool use', 'Yes', false, false],

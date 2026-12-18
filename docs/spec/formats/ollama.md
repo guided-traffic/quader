@@ -713,7 +713,7 @@ R-UI-283).
 
 | Where | What |
 |---|---|
-| The version's head | the tag and the total size, of a cloud model in its place "Cloud model: runs at ollama.com, nothing to download." (Q-UI-2388); the facts line of the platform's block of a model's facts ([api-and-ui.md](../api-and-ui.md) R-UI-287): parameters (`model_type`, such as `8.0B`), quantisation (`file_type`, such as `Q4_K_M`), format (`model_format`, `gguf`), architecture (`model_family`), each where the config names it |
+| The version's head | the tag and the total size, of a cloud model in its place "Cloud model: runs at ollama.com, nothing to download." (Q-UI-2388); the facts line of the platform's block of a model's facts ([api-and-ui.md](../api-and-ui.md) R-UI-287): parameters (`model_type`, written with its word: "8.0B parameters"), quantisation (`file_type`, such as `Q4_K_M`), format (`model_format`, `gguf`), architecture (`model_family`), each where the config names it |
 | Sections | the template, the system prompt, the parameters (`params`, as a table of its JSON members), the licence (each layer's text); a model list's children by runner and format |
 | Commands | `ollama pull <host>/<name>:<tag>` (and `ollama run`), with the bound host the setup names (R-OLL-019) |
 | Details | the model's other facts (the capabilities, such as `completion`, `tools`, `vision`, `thinking`; the context length where the config names one; the families; the minimum Ollama version, `requires`); the manifest's digest, each layer's media type, size and digest |

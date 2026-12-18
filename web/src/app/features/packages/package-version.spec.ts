@@ -2020,8 +2020,11 @@ describe("An Ollama tag's page (formats/ollama.md R-OLL-018)", () => {
     expect(cut.querySelector('a')!.getAttribute('href')).toBe(
       `/api/v1/projects/web/repositories/ollama-local/content/team/llama3.2/_blobs/sha256%3A11c${'e'.repeat(61)}`,
     );
-    // The plain path's four facts beside the size, each with its label (R-UI-287); none of them a hash.
-    expect([...r.root.querySelectorAll('.model-fact')].map((f) => f.getAttribute('title'))).toEqual(['Parameters', 'Quantization', 'Format', 'Architecture']);
+    // The plain path's four facts beside the size, the parameter count with its word, the others with their label as the title
+    // (R-UI-287); none of them a hash.
+    const facts = [...r.root.querySelectorAll('.model-fact')];
+    expect(text(facts[0]!)).toBe('3.2B parameters');
+    expect(facts.map((f) => f.getAttribute('title'))).toEqual([null, 'Quantization', 'Format', 'Architecture']);
     expect(text(r.root.querySelector('.facts-line')!)).not.toMatch(/[0-9a-f]{12}/);
     await expectAccessible(r.root);
   });
@@ -2059,6 +2062,8 @@ describe("An Ollama tag's page (formats/ollama.md R-OLL-018)", () => {
     const r = await openOllama('cloud');
     expect(text(r.root.querySelector('[data-testid="ollama-cloud"]')!)).toBe('cloudCloud model: runs at ollama.com, nothing to download.');
     expect(r.root.querySelector('.facts-line quader-version-size')).toBeNull();
+    // Where no size stands, "744B" alone would read as bytes: the parameter count keeps its word (R-UI-287).
+    expect(text(r.root.querySelector('[data-testid="model-fact-parameters"]')!)).toBe('744B parameters');
     await expectAccessible(r.root);
     const model = await openOllama('3b');
     expect(model.root.querySelector('[data-testid="ollama-cloud"]')).toBeNull();

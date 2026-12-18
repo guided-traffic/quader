@@ -15,6 +15,13 @@ export interface ModelFact {
   readonly numeric: boolean;
   /** The value is a time the page writes in the reader's words (when the model was created). */
   readonly time: boolean;
+  /**
+   * The text the facts line shows: the value, except where a bare value would be misread. A parameter count stands with its word
+   * ("744B parameters"), never alone, where it could be read as a size in bytes (R-UI-287).
+   */
+  readonly line: string;
+  /** The facts line's text names the fact itself, so the label is not said before it. */
+  readonly lineNamed: boolean;
 }
 
 /** A model's facts: the plain path's (at most four) and the rest, for Details. */
@@ -104,6 +111,12 @@ function value(key: string, v: string): string {
   return v;
 }
 
+/** The facts line's text of a fact: a parameter count with its word, every other value as it is. */
+function line(key: string, v: string): string {
+  if (key === 'parameters') return $localize`:@@pkg.model.fact.parameters-count:${v}:count:\u00a0parameters`;
+  return v;
+}
+
 /**
  * The facts of a version's metadata (`modelFacts`); null where it lists none: no model, or a reader who may not read its config. The
  * plain path takes the facts the format marks `plain`, at most four, in their order; Details the rest.
@@ -119,10 +132,13 @@ export function modelFactsOf(metadata: Readonly<Record<string, unknown>> | undef
     const key = typeof r['key'] === 'string' ? r['key'] : '';
     const v = typeof r['value'] === 'string' ? r['value'].trim() : '';
     if (key === '' || v === '') continue;
+    const shown = value(key, v);
     const fact: ModelFact = {
       key,
       label: label(key),
-      value: value(key, v),
+      value: shown,
+      line: line(key, shown),
+      lineNamed: key === 'parameters',
       numeric: key === 'contextSize' && /^\d+$/.test(v),
       time: key === 'created' && !Number.isNaN(Date.parse(v)),
     };

@@ -44,6 +44,7 @@ export const NO_COUNT = new Map([
  */
 export const NEVER_ONE = new Map([
   ['limits.wait.minutes', 'from 90 seconds on, so at least 2 minutes'],
+  ['pkg.model.fact.parameters-count', "a model's parameter count with its magnitude as the model names it (744B, 361.82 M), never one"],
   ['bastion.replicas.ok-half', 'two addresses share the Bastion (sharing 2)'],
   ['bastion.replicas.ok-part', 'more than two addresses share the Bastion'],
   ['bastion.projects.all', 'shown when the projects are more than the rows shown'],

@@ -15143,7 +15143,7 @@ By "simple by default, details on demand" (R-UI-067) and "a hash is a detail" (R
 |---|---|---|
 | A list's kind | no mark | the badge **Model** after the name |
 | The version page's heading of the artifact | Image | Model |
-| The facts line beside the size | the platforms | four facts at most, each where the model names it: parameters, quantisation, format, architecture ("361.82 M · IQ2_XXS/Q4_K_M · GGUF · llama"), [Q-UI-2001](#q-ui-2001--a-models-plain-path-shows-four-facts) |
+| The facts line beside the size | the platforms | four facts at most, each where the model names it: parameters, quantisation, format, architecture ("361.82 M parameters · IQ2_XXS/Q4_K_M · GGUF · llama"), [Q-UI-2001](#q-ui-2001--a-models-plain-path-shows-four-facts) |
 | Details | the configuration, the layers, the history per platform | every other fact of the model (context size, precision, capabilities, name, family, version, vendor, created) and the layers |
 | The tab Files | by role ("Layer 2 of linux/arm64") | by the path the layer names, else by its role ("Weights (GGUF)"); each digest behind its checksums button |
 | The version's commands | Docker, Podman | the clients of its packaging, no pull by digest |
@@ -15151,6 +15151,10 @@ By "simple by default, details on demand" (R-UI-067) and "a hash is a detail" (R
 
 - The facts are the format's (`metadata.modelFacts`: an ordered list of a label's key and a value, the first four on the plain path), so the
   block reads no packaging; a fact the model does not name is left out, never shown empty.
+- A parameter count never stands without its word: the facts line writes "744B parameters" ("744B Parameter"), never "744B" with the
+  label only as a title, as a bare count beside a size, or in its place on a cloud model's page (formats/ollama.md R-OLL-018), reads as
+  bytes (orchestrator, 2026-12-18, package OLL-LOOKUP). The other facts of the line stand as the model names them, their label as the
+  title; Details names every fact by its label.
 - A model's facts are content of its config: who may not read the config reads the kind and the files (by their roles where only the
   config names the paths), not the facts, and Details says the facts are shown to whoever may pull the model (Q-OCI-273).
 
