@@ -90,4 +90,4 @@ A remote starts at **nuget.org** (`https://api.nuget.org/v3/index.json`, further
 
 ## Not available
 
-- The queries of the NuGet v2 feed (`…/v2`) of a remote or virtual repository, which answer `501 nuget_not_implemented`: a local repository serves its v2 feed, and the v2 feed of every class serves its service document and the download of a package.
+- The queries of the NuGet v2 feed (`…/v2`) of a remote or virtual repository answer `501 nuget_not_implemented`. A local repository serves its v2 feed; the v2 feed of every class serves its service document and the download of a package.
