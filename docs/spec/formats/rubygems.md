@@ -176,10 +176,14 @@ Acceptance criteria:
 ### R-GEMS-003 · Names, versions, platforms and requirements
 Priority: **P2** · Covers: PKG-GEMS-006
 
-Status: **Not built** (package GEMS-3).
+Status: **Partly built** (GEMS-3: the grammar, [version.go](../../../internal/formats/rubygems/gemver/version.go),
+[requirement.go](../../../internal/formats/rubygems/gemver/requirement.go), [platform.go](../../../internal/formats/rubygems/gemver/platform.go),
+[names.go](../../../internal/formats/rubygems/names/names.go), unit `TestR_GEMS_003_*`; the `409` of a second spelling and of an equal
+version is GEMS-4's).
 
 A leaf `internal/formats/rubygems/gemver` holds RubyGems' grammar (Q-GEMS-7), and `internal/formats/rubygems/names` the name rules
-(Q-GEMS-6):
+(Q-GEMS-6). Each refusal is `422` with its code: `rubygems_invalid_name`, `rubygems_invalid_version`, `rubygems_invalid_requirement`,
+`rubygems_invalid_platform`.
 
 - **Names** follow `Gem::SpecificationPolicy` [V-doc]: `[a-zA-Z0-9._-]+`, at least one letter, not starting with `.`, `-` or `_`, at most
   128 characters (Quader's bound [I]). A name is its own identity, as written: RubyGems and Bundler ask `info/<name>` and `gems/<full>.gem`
@@ -192,36 +196,56 @@ A leaf `internal/formats/rubygems/gemver` holds RubyGems' grammar (Q-GEMS-7), an
 - **Platforms** follow `Gem::Platform` [V-doc]: `ruby`, or `<cpu>-<os>[-<version>]` such as `x86_64-linux`, `x86_64-linux-gnu`,
   `arm64-darwin`, `x64-mingw-ucrt`, `java`. A version holds one `.gem` per platform.
 - **Requirements** are `Gem::Requirement`'s: one or more `<op> <version>`, `op` one of `=`, `!=`, `>`, `<`, `>=`, `<=`, `~>` (`~> 2.3`
-  is `>= 2.3, < 3`; `~> 2.3.1` is `>= 2.3.1, < 2.4`); none is `>= 0`. In an info line they are joined by `&` and written without spaces
-  around the operator as the compact index does (`~> 1.4`, `>= 3.2`) [V-live].
+  is `>= 2.3, < 3`; `~> 2.3.1` is `>= 2.3.1, < 2.4`); none is `>= 0`. In an info line each is written `<op> <version>` with one space,
+  in the order of their text, joined by `&`, as the compact index does (`ruby:< 4.1.dev&>= 3.2`) [V-live].
+- **Bounds and refusals** [I] (Q-GEMS-35): a version of at most 128 characters, a platform of at most 64, a requirement of at most 32
+  constraints. Quader refuses what `Gem::Version` reads but `gem build` never writes: an empty or blank version (RubyGems reads `0`),
+  white space around it, and a version that is not valid once each `-` is read as `.pre.` (`1.0--1`).
 
 Acceptance criteria:
 
 - Unit (`rubygems/gemver`, `rubygems/names`, milliseconds): each rule above against tables taken from RubyGems' own tests
   (`test_gem_version.rb`, `test_gem_requirement.rb`, `test_gem_platform.rb`), including `1.0 == 1.0.0`, `1.0.a < 1.0`, `~>` with one, two
-  and three segments, and every platform string of rubygems.org's `info/nokogiri` [V-live].
+  and three segments, and every platform string of rubygems.org's `info/nokogiri` [V-live]; each expected answer is RubyGems 4.0.20's
+  in `ruby:4.0.10-slim-trixie` [V-run].
 
 ### R-GEMS-004 · A `.gem` and what is read of it
 Priority: **P2** · Covers: PKG-GEMS-006
 
-Status: **Not built** (package GEMS-3).
+Status: **Partly built** (GEMS-3: the reader, its bounds and the specification,
+[gemfile.go](../../../internal/formats/rubygems/gemfile/gemfile.go), [yaml.go](../../../internal/formats/rubygems/gemfile/yaml.go),
+[spec.go](../../../internal/formats/rubygems/gemfile/spec.go), unit `TestR_GEMS_004_*`; the commits that read it, the push (GEMS-4) and
+the remote's fill (GEMS-6), come with their packages).
 
 A `.gem` is read once, at its commit (a push, a deploy, an upload, a remote's fill), with R-ARCH-028's bounds:
 
 - **The tar** through `untrusted`'s tar reader ([untrusted](../../../internal/formats/untrusted) [V]): entries `metadata.gz`,
-  `data.tar.gz`, `checksums.yaml.gz` and any `<entry>.sig`; another entry, a duplicate, a link or a path with `/` refuses the gem; at most
-  16 entries. `data.tar.gz` is not unpacked: its digest is taken while it streams.
+  `data.tar.gz`, `checksums.yaml.gz` and a `<entry>.sig` of each of them (at most 64 KiB, kept for R-GEMS-027, not checked here);
+  another entry, a duplicate, a directory, a link, a path with `/` or a signature of an entry the gem lacks refuses the gem; at most 16
+  entries. `data.tar.gz` is not unpacked: its SHA-1, SHA-256 and SHA-512 are taken while it streams (RubyGems' `verify_gz` also inflates
+  it [V-doc]; Quader leaves its content to the scans of R-GEMS-025).
 - **`metadata.gz`** is gunzipped within 1 MiB compressed and 4 MiB uncompressed and parsed with `go.yaml.in/yaml/v3`'s node API, never
   decoded into Go values by tag (Q-GEMS-5): the root must be a mapping tagged `!ruby/object:Gem::Specification`; a version a mapping
   tagged `!ruby/object:Gem::Version` with `version`; a requirement `!ruby/object:Gem::Requirement` with `requirements` of `[op, version]`
   pairs; a dependency `!ruby/object:Gem::Dependency` with `name`, `requirement`, `type` (`:runtime` or `:development`) and `prerelease`;
-  any other `!ruby/…` tag, an anchor reused more than 64 times, a nesting deeper than 32 or a scalar longer than 64 KiB refuses the gem.
+  any other `!ruby/…` tag, an anchor used more than 64 times, a nesting deeper than 32, a scalar longer than 64 KiB, more than 100,000
+  nodes with every alias counted as the nodes it stands for, a merge key or a key given twice refuses the gem. The tree is bounded before
+  it is built: a scan counts the bytes that may begin a node, refuses more than 100,000, and charges the tree's memory to the request's
+  guard (Q-GEMS-34).
 - **What is kept** of the specification: `name`, `version`, `platform`, `summary`, `description`, `authors`, `email`, `homepage`,
   `licenses`, `metadata` (string to string, at most 64 pairs), `required_ruby_version`, `required_rubygems_version`, `date`, the runtime and
   development dependencies with their requirements, `cert_chain`, `rubygems_version` and `specification_version`. These are the fields
   `_dump` writes (R-GEMS-006) and the facts of the version's page (R-GEMS-024).
-- **`checksums.yaml.gz`**, when present, must name the SHA256 of `metadata.gz` and `data.tar.gz` as read; a mismatch refuses the gem, as
-  RubyGems does [V-doc]. SHA512 is checked too.
+- **The platform** is read as `Gem::Specification#platform=` reads it [V-doc]: the platform as written is the original platform, the legacy
+  names `mswin32`, `i586-linux` and `powerpc-darwin` become `x86-mswin32`, `x86-linux` and `ppc-darwin`, any other is written as
+  `Gem::Platform` writes it (`i686-darwin8` is `x86-darwin-8`), and `current`, the platform of whatever machine reads it, refuses the
+  gem. **The date** is its day, as `Gem::Specification#date=` keeps it; a day before 1900 or one the calendar lacks refuses the gem [I],
+  and a specification without a date, which `gem build` never writes, gets `1980-01-02`.
+- **`checksums.yaml.gz`**, when present, names digests by algorithm (RubyGems 4 writes SHA256 and SHA512 [V-run], RubyGems 2 wrote SHA1
+  and SHA512 [I]); every digest it names must equal the entry's as read, as `Gem::Package#verify_checksums` requires [V-doc]. A
+  mismatch, an algorithm other than SHA1, SHA256 and SHA512, or an entry the gem lacks refuses the gem.
+- **A refusal** is `422 rubygems_invalid_gem` naming the entry and the rule; a name, version, requirement or platform of the
+  specification outside R-GEMS-003 answers that requirement's code.
 - **The file name** is `<full>.gem` of the specification's `name`, `version` and `platform`; a push takes it from the specification
   whatever the client named the file.
 
@@ -235,7 +259,8 @@ Acceptance criteria:
 ### R-GEMS-005 · The compact index of a local repository
 Priority: **P2** · Covers: PKG-GEMS-015
 
-Status: **Not built** (package GEMS-4).
+Status: **Partly built** (GEMS-3: the lines written and read, [index.go](../../../internal/formats/rubygems/index/index.go), unit
+`TestR_GEMS_005_*`; the files rendered from the rows and served are GEMS-4's).
 
 A local repository renders its compact index per request from its rows (R-ARCH-012, Q-GEMS-16), format version 2 of the Compact Index
 API:
@@ -269,7 +294,8 @@ Acceptance criteria:
 ### R-GEMS-006 · The classic index: the specs files and the `.rz` of a version
 Priority: **P2** · Covers: PKG-GEMS-013, PKG-GEMS-014
 
-Status: **Not built** (packages GEMS-3, GEMS-4).
+Status: **Partly built** (GEMS-3: the writer, [marshal.go](../../../internal/formats/rubygems/marshal/marshal.go), unit
+`TestR_GEMS_006_*`; the files rendered from the rows and served are GEMS-4's).
 
 `gem install` needs a version's `.rz`; `gem sources -a`, `gem search -r`, `gem fetch`, `gem outdated` and `gem update` need the specs files
 [V-doc, V-run]. Every class serves them (Q-GEMS-3); a local renders them from its rows with a Ruby Marshal 4.8 writer in Go, the leaf
@@ -278,8 +304,10 @@ Status: **Not built** (packages GEMS-3, GEMS-4).
 - **`quick/Marshal.4.8/<full>.gemspec.rz`**: zlib deflate of `Marshal.dump` of a `Gem::Specification` (`u:` with `_dump`'s array of
   R-GEMS-004's kept fields), its versions `U:Gem::Version`, its requirements `U:Gem::Requirement`, its dependencies `o:Gem::Dependency`
   with `@name`, `@requirement`, `@type`, `@prerelease`, `@version_requirements`, its date a `Time` with its zone ivar: only classes,
-  symbols and ivars `Gem::SafeMarshal` permits [V-doc]. Rendered per request from the kept fields and kept in the rendition cache; nothing
-  is stored beside the `.gem`.
+  symbols and ivars `Gem::SafeMarshal` permits [V-doc]. Its bytes are Ruby's own for a specification RubyGems 4 wrote: the object
+  table, the links to a version's string met again and the encodings as `marshal.c` writes them [V-run]. Of an older specification the
+  writer writes what RubyGems 4 holds of the kept fields, which a client loads alike, in RubyGems 4's shape (Q-GEMS-36) [I]. Rendered per
+  request from the kept fields and kept in the rendition cache; nothing is stored beside the `.gem`.
 - **`specs.4.8.gz`**, **`latest_specs.4.8.gz`**, **`prerelease_specs.4.8.gz`**: gzip of `Marshal.dump` of an array of
   `[name, Gem::Version, platform]` (the platform a string), for every unyanked release file, the newest release of each name and platform,
   and every pre-release file. Rendered per request, `application/octet-stream`, with an `ETag` and `304`.
@@ -292,8 +320,9 @@ Acceptance criteria:
 
 - Unit (`rubygems/marshal`, milliseconds): the writer's output for the specifications of `testdata`'s gems equals byte for byte the `.rz`
   and specs files Ruby 4.0.10 writes of the same gems (`Marshal.dump` of the specification and of the tuples, deflated and gzipped,
-  as the indexer gem `rubygems-generate_index` does [I]), committed as `testdata` of under 4 KB [V-run]; a field outside
-  the permitted set is refused at compile time (a closed type).
+  as the indexer gem `rubygems-generate_index` does [I]), committed as `testdata` of under 4 KB [V-run]; the bytes compared are the
+  inflated ones, since Go's deflate and zlib's choose other blocks for the same bytes [V-run]; a field outside the permitted set is
+  refused at compile time (a closed type).
 - Integration (`rubygemslocal`): the three specs files list the expected tuples; `.rz` answers for every file of a version, `404` for a
   yanked one.
 - e2e (`rubygems`): `gem install` from the virtual loads the `.rz` (R-GEMS-028).
@@ -1238,6 +1267,56 @@ Status: **Decided by the development agent** on 2026-12-18 — selected from the
 | (c) The alpine image (50 MB) | Smaller | musl's platform `x86_64-linux-musl` differs from most CI machines' |
 
 **Choice:** (a). **Applied in the spec:** R-GEMS-028.
+
+### Q-GEMS-34 · The specification's YAML tree is bounded before it is built
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+Context: `go.yaml.in/yaml/v3` builds a node of about 205 bytes for each node of the document and stops only at a nesting of 10,000
+[measured 2026-12-18: a list of 1,048,576 entries]; the worst input costs about 100 bytes of tree per byte of YAML, so the 4 MiB a
+`metadata.gz` may unpack to could hold about 500 MB [measured: 214 MB for 2 MiB of `-` lines]. Its tree keeps an alias as one node
+pointing at its anchor; expanding it is the reader's walk [V]. The specifications of the `testdata` gems hold 94 to 165 nodes and
+are charged 51 to 90 KB [V-run]; a specification grows by about one node per file it lists.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A linear scan counts the bytes that may begin a node (`-`, `?` and `:` before white space, `,`, `[`, `{`); more than 100,000 refuses the gem; the tree's cost at three nodes of 256 bytes per such byte is charged to the request's memory guard before the parse; the walk then counts nodes through aliases, the nesting, each anchor's uses and each scalar (chosen) | The memory is bounded and charged before a node is built: at most about 85 MB, for the `testdata` gems under 100 KB; an alias bomb ends in the walk | The scan counts inside strings and comments too, so a description of 100,000 commas is refused |
+| (b) The 4 MiB bound on the document only | Nothing to write | About 500 MB per request in the worst case, uncharged |
+| (c) A streaming YAML reader of Quader's own | Exact bounds | A parser to write and keep for one format |
+
+**Choice:** (a), in `internal/formats/rubygems/gemfile` (`indicators`, `ParseCost`). **Applied in the spec:** R-GEMS-004.
+
+### Q-GEMS-35 · RubyGems' grammar with Quader's bounds; what `gem build` never writes is refused
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+Context: `Gem::Version` reads a blank version as `0`, strips white space and reads each `-` as `.pre.` without checking the result;
+`Gem::Specification#platform=` maps `current` to the platform of the machine that runs it; `#date=` reads any day `Time.utc` rolls over;
+`Gem::Package#verify_checksums` takes any algorithm OpenSSL knows; a version, a platform and a requirement have no length bound
+[V-doc, V-run]. `gem build` 4.0.20 writes none of these [V-run].
+
+| Option | For | Against |
+|---|---|---|
+| (a) RubyGems' grammar and matching; a version of at most 128 characters, a platform of 64, a requirement of 32 constraints; a blank version, white space around one, one that is invalid once `-` is `.pre.`, the platform `current`, a day before 1900 or off the calendar, and a checksum algorithm other than SHA1, SHA256 and SHA512 refused (chosen) | One spelling per version; no field whose meaning depends on the machine that reads it; bounded work; every gem `gem build` writes reads | A hand-made specification RubyGems would read is refused, with the reason |
+| (b) RubyGems' acceptance exactly | Every gem RubyGems reads, reads | ` 1.0` and `1.0` two strings of one version; `current` a different platform per reader; no bound |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-003, R-GEMS-004.
+
+### Q-GEMS-36 · The `.rz` of an older specification is written in RubyGems 4's shape
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+Context: Ruby's Marshal bytes of a specification follow how RubyGems loaded it: the YAML of older RubyGems shares one requirement through
+an alias, gives a dependency only `version_requirements`, holds a `Gem::Platform` as its platform, or lacks `required_ruby_version`, whose
+default RubyGems shares between objects; Psych's `!binary` text is ASCII-8BIT [V-doc]. Of 300 random specifications RubyGems 4 wrote,
+Ruby's and the writer's bytes are equal [measured 2026-12-18, one run]. A remote passes its upstream's `.rz` through unread (R-GEMS-015).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The writer writes from the kept fields, in the shape RubyGems 4 gives a specification it wrote (chosen) | One closed writer over typed fields; Ruby's bytes for every gem built with RubyGems 3 or 4 | The `.rz` of an old gem pushed to a local differs in its bytes from rubygems.org's, with the same fields |
+| (b) Keep the YAML's object identities and encodings with the specification and replay them | rubygems.org's bytes for old gems too | A model of Ruby's object graph stored per version, for gems nobody builds today |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-006.
 
 ## What this does not cover
 

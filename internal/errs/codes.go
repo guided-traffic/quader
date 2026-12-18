@@ -1280,6 +1280,23 @@ const (
 	CodeComposerInvalidArchive = "composer_invalid_archive"
 )
 
+// Codes of the RubyGems format's rule libraries (formats/rubygems.md R-GEMS-003, R-GEMS-004). The format answers each as one line of
+// text, which gem push prints (R-GEMS-007).
+const (
+	// CodeRubyGemsInvalidName: rubygems_invalid_name (Unprocessable), a gem name outside RubyGems' rules (R-GEMS-003).
+	CodeRubyGemsInvalidName = "rubygems_invalid_name"
+	// CodeRubyGemsInvalidVersion: rubygems_invalid_version (Unprocessable), a version outside Gem::Version's grammar (R-GEMS-003).
+	CodeRubyGemsInvalidVersion = "rubygems_invalid_version"
+	// CodeRubyGemsInvalidRequirement: rubygems_invalid_requirement (Unprocessable), a requirement outside Gem::Requirement's grammar
+	// (R-GEMS-003).
+	CodeRubyGemsInvalidRequirement = "rubygems_invalid_requirement"
+	// CodeRubyGemsInvalidPlatform: rubygems_invalid_platform (Unprocessable), a platform that is not ruby or Gem::Platform's own
+	// spelling of it (R-GEMS-003).
+	CodeRubyGemsInvalidPlatform = "rubygems_invalid_platform"
+	// CodeRubyGemsInvalidGem: rubygems_invalid_gem (Unprocessable), a .gem the reader refuses or that crosses a bound (R-GEMS-004).
+	CodeRubyGemsInvalidGem = "rubygems_invalid_gem"
+)
+
 // Codes of the Maven format (formats/maven.md R-MVN-005 to R-MVN-008). A deploy answers each as one line of text, "<code>: <detail>"
 // (Q-MVN-22): Maven prints the status line, curl the text.
 const (
@@ -1890,6 +1907,11 @@ var registry = []CodeInfo{
 	{CodeComposerInvalidVersion, Unprocessable, "Invalid Composer version", "The version is not one Composer normalizes (1.2.0, v1.2, 1.0.0-beta.1, 1.2.3-p1, 2026.12.18, dev-main, 2.x-dev), or it or its normalized form is longer than 256 bytes. Nothing was stored."},
 	{CodeComposerInvalidConstraint, Unprocessable, "Invalid Composer version constraint", "The version constraint is not one Composer reads (^1.2, ~1.2.0, >=1.0 <2.0, 1.0 - 2.0, 1.* || 2.*), or is longer than 1,024 bytes or has more than 64 alternatives. The detail names the part Composer does not read."},
 	{CodeComposerInvalidArchive, Unprocessable, "Invalid Composer archive", "The archive is no zip Quader reads, holds no composer.json at its root or in its only top-level directory, or its composer.json is no JSON object of at most 1 MiB or has a member Composer refuses. The detail names the member and Composer's reason. Nothing was stored."},
+	{CodeRubyGemsInvalidName, Unprocessable, "Invalid gem name", "A gem name has ASCII letters, digits, ., - and _ only, holds a letter, does not start with ., - or _, and has at most 128 characters. Nothing was stored."},
+	{CodeRubyGemsInvalidVersion, Unprocessable, "Invalid gem version", "A gem version starts with a digit and has parts of ASCII letters and digits separated by dots, a - read as .pre., as Gem::Version reads it, and at most 128 characters, without blanks. Nothing was stored."},
+	{CodeRubyGemsInvalidRequirement, Unprocessable, "Invalid gem requirement", "A requirement is one of =, !=, >, <, >=, <= or ~> (= when none is given) and a gem version. The detail names the dependency. Nothing was stored."},
+	{CodeRubyGemsInvalidPlatform, Unprocessable, "Invalid gem platform", "A gem's platform is ruby, or a platform such as x86_64-linux or arm64-darwin written as RubyGems writes it in a file name. Nothing was stored."},
+	{CodeRubyGemsInvalidGem, Unprocessable, "Invalid .gem", "The .gem is not one Quader reads: not a tar of metadata.gz, data.tar.gz and an optional checksums.yaml.gz with their .sig files, a link, a directory, a name used twice, more than 16 entries, a metadata.gz beyond 1 MiB or 4 MiB unpacked, YAML with a tag other than RubyGems' own classes, an alias, a nesting, a scalar or a node count beyond its bound, a merge key or a key given twice, a field of the wrong type, the platform current, a date before 1900, or a checksum in checksums.yaml.gz that differs from the entry. The detail names the entry and the rule. Nothing was stored."},
 	{CodeMavenFileExists, Conflict, "Maven file exists", "The file is stored with other bytes, or was stored with other bytes and removed. A release file never changes, since every client keeps it for good once it read it, and neither does a snapshot build's file: deploy a new version or a new build."},
 	{CodePOMCoordinates, Conflict, "POM coordinates differ from the path", "The groupId, artifactId and version of the POM, its parent's applied, are not those of the path it is deployed to; the detail names both. Deploy the POM at its own coordinates."},
 	{CodeInvalidPOM, Invalid, "Invalid POM", "The POM is not one Quader reads: not the XML of a project, an element of its coordinates or its parent given twice, a coordinate missing, or a property reference the POM alone does not resolve. Nothing was stored."},

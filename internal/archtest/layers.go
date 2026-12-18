@@ -301,6 +301,16 @@ func layerTable() []layerRule {
 		{"internal/formats/composer/minify", layerLeaf},
 		{"internal/formats/composer/archive", layerLeaf},
 		{"internal/formats/composer/entry", layerLeaf},
+		// The RubyGems rule libraries import only errs, workmem (gemfile, for the YAML tree's charge), internal/formats/untrusted,
+		// internal/formats/versionkey, go.yaml.in/yaml/v3 (gemfile alone, its node API), the standard library and each other: RubyGems'
+		// names and the paths of the index (names), versions, platforms and requirements (gemver), the .gem and its specification
+		// (gemfile), the Marshal writer of the .rz and the specs files (marshal) and the compact index's lines (index). Leaves so that the
+		// format (edge), its data port and its jobs read a gem one way (formats/rubygems.md R-GEMS-003 to R-GEMS-006, Q-GEMS-4, Q-GEMS-5).
+		{"internal/formats/rubygems/names", layerLeaf},
+		{"internal/formats/rubygems/gemver", layerLeaf},
+		{"internal/formats/rubygems/gemfile", layerLeaf},
+		{"internal/formats/rubygems/marshal", layerLeaf},
+		{"internal/formats/rubygems/index", layerLeaf},
 		{"internal/auth/scope", layerLeaf},
 		// The CI federation's pure parts (R-CI-004, R-CI-010 to R-CI-014): reason names, the claim engine
 		// and the subject-token validation import only the standard library and each other, so that the

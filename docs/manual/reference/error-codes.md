@@ -465,7 +465,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 422 Unprocessable Entity
 
 <details>
-<summary>57 codes</summary>
+<summary>62 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -509,6 +509,11 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `rpm_malformed` | **Malformed RPM package.** The file is not an RPM package Quader reads: a lead with the magic of an RPM package, a signature header and a header within their bounds, as rpm writes them. The detail names what failed. Nothing was stored. |
 | `rpm_name_invalid` | **Invalid RPM package name.** The package's header names no valid package name: letters, digits and .\_+- that start with a letter or a digit, at most 255 bytes. Nothing was stored. |
 | `rpm_path_depth` | **Package above the folder depth.** The repository indexes a package in the root at its folder depth (rpm.depth): a package goes into a directory at that depth or below it. The detail names the depth. Nothing was stored. |
+| `rubygems_invalid_gem` | **Invalid .gem.** The .gem is not one Quader reads: not a tar of metadata.gz, data.tar.gz and an optional checksums.yaml.gz with their .sig files, a link, a directory, a name used twice, more than 16 entries, a metadata.gz beyond 1 MiB or 4 MiB unpacked, YAML with a tag other than RubyGems' own classes, an alias, a nesting, a scalar or a node count beyond its bound, a merge key or a key given twice, a field of the wrong type, the platform current, a date before 1900, or a checksum in checksums.yaml.gz that differs from the entry. The detail names the entry and the rule. Nothing was stored. |
+| `rubygems_invalid_name` | **Invalid gem name.** A gem name has ASCII letters, digits, ., - and \_ only, holds a letter, does not start with ., - or \_, and has at most 128 characters. Nothing was stored. |
+| `rubygems_invalid_platform` | **Invalid gem platform.** A gem's platform is ruby, or a platform such as x86\_64-linux or arm64-darwin written as RubyGems writes it in a file name. Nothing was stored. |
+| `rubygems_invalid_requirement` | **Invalid gem requirement.** A requirement is one of =, !=, \>, \<, \>=, \<= or ~\> (= when none is given) and a gem version. The detail names the dependency. Nothing was stored. |
+| `rubygems_invalid_version` | **Invalid gem version.** A gem version starts with a digit and has parts of ASCII letters and digits separated by dots, a - read as .pre., as Gem::Version reads it, and at most 128 characters, without blanks. Nothing was stored. |
 | `signature_invalid` | **Signature invalid.** The posted signature is no OpenPGP signature within the bounds, names no issuer fingerprint, or does not match the content it signs. |
 | `signing_key_mismatch` | **Certificate for another key.** The certificate's public key is not the key of the pending certificate request. |
 | `signing_key_unsupported` | **Unsupported signing key.** The key kind's import rules refuse the key: for an OpenPGP key, it is not an unprotected or passphrase-protected EdDSALegacy (Ed25519) or RSA key of at least 3072 bits that can sign, has no expiry, was not created in the future and has no signing subkeys. |

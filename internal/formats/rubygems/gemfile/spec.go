@@ -1,0 +1,100 @@
+package gemfile
+
+import (
+	"github.com/guided-traffic/quader/internal/formats/rubygems/gemver"
+	"github.com/guided-traffic/quader/internal/formats/rubygems/names"
+)
+
+// Spec is what Quader keeps of a gem's specification (R-GEMS-004): the fields Gem::Specification#_dump writes into a version's .rz
+// (R-GEMS-006) and the facts of the version's page (R-GEMS-024), as metadata.gz names them. A field RubyGems holds as nil is nil here.
+type Spec struct {
+	Name    string         `json:"name"`
+	Version gemver.Version `json:"version"`
+	// Platform is the platform as RubyGems writes it in a file name, [gemver.Ruby] for a pure gem.
+	Platform string `json:"platform"`
+	// OriginalPlatform is the platform the gem was built for as its specification names it (original_platform), which differs from
+	// Platform only for platforms RubyGems renamed since; the specs files list it.
+	OriginalPlatform string `json:"originalPlatform"`
+
+	Summary     *string `json:"summary"`
+	Description *string `json:"description"`
+	Homepage    *string `json:"homepage"`
+	// Email is nil, one address or a list, as the specification holds it.
+	Email    Strings  `json:"email"`
+	Authors  []string `json:"authors"`
+	Licenses []string `json:"licenses"`
+	// Metadata is the specification's metadata in its order, string to string.
+	Metadata []Pair `json:"metadata"`
+
+	// RequiredRuby and RequiredRubyGems are required_ruby_version and required_rubygems_version, [gemver.Default] where the
+	// specification has none.
+	RequiredRuby     gemver.Requirement `json:"requiredRuby"`
+	RequiredRubyGems gemver.Requirement `json:"requiredRubyGems"`
+	// Dependencies are the runtime and development dependencies in the specification's order.
+	Dependencies []Dependency `json:"dependencies"`
+
+	// Date is the specification's date, YYYY-MM-DD: RubyGems keeps a day, at midnight UTC.
+	Date string `json:"date"`
+	// CertChain is the signing certificates, PEM, root first and signer last (R-GEMS-027).
+	CertChain []string `json:"certChain"`
+	// RubyGemsVersion is the version of RubyGems that built the gem, empty where the specification names none.
+	RubyGemsVersion      string `json:"rubygemsVersion"`
+	SpecificationVersion int    `json:"specificationVersion"`
+}
+
+// Strings is a field RubyGems holds as nil, one string or a list of strings.
+type Strings struct {
+	Values []string `json:"values"`
+	// List is true for a list, false for one string or nil (no Values).
+	List bool `json:"list"`
+}
+
+// IsNil reports whether the field is nil.
+func (s Strings) IsNil() bool { return !s.List && len(s.Values) == 0 }
+
+// Pair is an entry of the specification's metadata.
+type Pair struct {
+	Key   string `json:"key"`
+	Value string `json:"value"`
+}
+
+// The types of a dependency (Gem::Dependency::TYPES).
+const (
+	Runtime     = "runtime"
+	Development = "development"
+)
+
+// Dependency is a Gem::Dependency of the specification.
+type Dependency struct {
+	Name string `json:"name"`
+	// Type is [Runtime] or [Development].
+	Type        string             `json:"type"`
+	Requirement gemver.Requirement `json:"requirement"`
+	Prerelease  bool               `json:"prerelease"`
+}
+
+// Full is the full name of the specification's file.
+func (s Spec) Full() names.Full {
+	return names.Full{Name: s.Name, Version: s.Version, Platform: s.Platform}
+}
+
+// Runtime is the runtime dependencies in the specification's order: those a compact index line lists.
+func (s Spec) Runtime() []Dependency {
+	var out []Dependency
+	for _, d := range s.Dependencies {
+		if d.Type == Runtime {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+// MetadataValue is the value of key in the specification's metadata, empty when it has none.
+func (s Spec) MetadataValue(key string) string {
+	for _, p := range s.Metadata {
+		if p.Key == key {
+			return p.Value
+		}
+	}
+	return ""
+}

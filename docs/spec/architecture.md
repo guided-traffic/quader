@@ -481,6 +481,10 @@ Normative rules:
      `formats/composer/minify`, `formats/composer/archive` and `formats/composer/entry` (Composer's names, versions and constraints after
      composer/semver, the metadata minifier, `composer.json` found in the zip and a local's entry read from it,
      [formats/composer.md](formats/composer.md) R-COMPOSER-003 to R-COMPOSER-005, R-COMPOSER-010).
+     The five RubyGems rule libraries are leaves by list entry: `formats/rubygems/names`, `formats/rubygems/gemver`,
+     `formats/rubygems/gemfile`, `formats/rubygems/marshal` and `formats/rubygems/index` (RubyGems' names and the index paths, versions,
+     platforms and requirements, the `.gem` and its specification read as a YAML node tree, the Marshal writer of the `.rz` and the specs
+     files, the compact index's lines, [formats/rubygems.md](formats/rubygems.md) R-GEMS-003 to R-GEMS-006, Q-GEMS-4, Q-GEMS-5).
 
   No lower layer imports a higher one. Format packages reach storage only through the host interface
   (R-ARCH-009), so the diagram has no arrow from `formats` to `blob`.
