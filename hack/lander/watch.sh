@@ -3,7 +3,8 @@
 # not on the run's end). Says the first failed jobs at once, Semantic Release's result when its job ends, and the failed jobs of
 # the finished run. Needs gh, signed in for this repository.
 #
-#   hack/lander/watch.sh <sha>       the run of that head commit on main (waits up to 20 minutes for it to appear)
+#   hack/lander/watch.sh <sha>       the Test and Release run of that head commit on main (waits up to 20 minutes for it to appear;
+#                                    another workflow of the same commit, such as Renovate's, is never taken for it)
 #   hack/lander/watch.sh --run <id>  a run by its ID
 #
 # Exit 0 when the run ended without a failed job, 1 when a job failed, 2 on a usage error or no run found.
@@ -22,7 +23,7 @@ else
   sha="$1"
   run=""
   for _ in $(seq 1 60); do
-    run=$(gh run list --branch main --limit 20 --json databaseId,headSha \
+    run=$(gh run list --workflow release.yml --branch main --limit 20 --json databaseId,headSha \
       --jq ".[] | select(.headSha | startswith(\"$sha\")) | .databaseId" | head -n 1)
     [ -n "$run" ] && break
     sleep 20
