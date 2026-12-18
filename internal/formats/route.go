@@ -591,6 +591,13 @@ type PathInfo struct {
 	// RoutingName is the name a format derives for an artifact that belongs to no
 	// package, so that patterns, claims and pin rules can protect it.
 	RoutingName string
+	// NameFiltered marks a path in no package that is a document of many names the format
+	// serves each caller filtered to the names it may read (a Conda subdir's index or shard,
+	// a Cargo search): a virtual repository's plan of it, and the resolution explanation of
+	// it, decide each member's read and fill anywhere in the member (R-AUTHZ-009 rule 2,
+	// R-AUTHZ-005), which a grant by name covers and the path does not
+	// (authorization.md Q-AUTHZ-456). No decision of the path itself reads it.
+	NameFiltered bool
 }
 
 // Addressed is the key of the repository the client addressed: the outermost virtual
@@ -638,11 +645,11 @@ func (rq *Request) WriteTarget(target *repository.Repository) *Request {
 
 // WithRepositoryFill returns a copy of the request whose fetches from a remote repository decide the populate check (R-AUTHZ-008) for a
 // path the format's Classify places in no package anywhere in the repository, the repository-level coordinate of R-AUTHZ-005, rather
-// than at the path; on a virtual repository its plan (Resolver.Plan) decides each member's read and fill of such a path so too
-// (R-AUTHZ-009 rule 2). It is for a document that lists the packages of many names (a Conda subdir's index and its shards, a Cargo
-// search), asked by a caller whose read depends on the name: such a caller's grants name packages and no such path, and what it is
-// served of the document is the format's to filter by name (formats/conda.md R-CONDA-015, R-CONDA-017). A path in a package is decided
-// on that package as before, as is what the populate event records. A request derived from the copy (Member) keeps it.
+// than at the path. It is for a document that lists the packages of many names (a Conda subdir's index and its shards), asked by a caller
+// whose read depends on the name: such a caller's grants name packages and no such path, and what it is served of the document is the
+// format's to filter by name (formats/conda.md R-CONDA-015). A fetch of a path in a package is decided on that package as before, as is
+// what the populate event records. A request derived from the copy (Member) keeps it, so the member requests of a virtual repository's
+// view fetch so (R-CONDA-017); the plan itself reads PathInfo.NameFiltered.
 func (rq *Request) WithRepositoryFill() *Request {
 	c := *rq
 	c.repositoryFill = true

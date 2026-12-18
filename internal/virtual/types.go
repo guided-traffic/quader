@@ -38,10 +38,10 @@ type Descriptor struct {
 	// StoredOnly marks a member's descriptor whose format's protocol is not /files/: the path means nothing to an upstream of that
 	// format, so a remote member of it gives its stored files and its upstream is not asked (formats/generic.md Q-GENERIC-29).
 	StoredOnly bool
-	// RepositoryFill decides each member's read and fill of a path in no package anywhere in the member (R-AUTHZ-005), not at the
-	// path: the path is a document of many names that the format filters by name for the caller (formats.Request.WithRepositoryFill),
-	// so a caller whose grants name packages uses the member as it would use the member directly.
-	RepositoryFill bool
+	// NameFiltered decides each member's read and fill of a path in no package anywhere in the member (R-AUTHZ-005), not at the
+	// path: the path is a document of many names that the format filters by name for the caller (formats.PathInfo.NameFiltered),
+	// so a caller whose grants name packages uses the member as it would use the member directly (Q-AUTHZ-456).
+	NameFiltered bool
 }
 
 // Name is the name routing works on: the package, else the routing name.

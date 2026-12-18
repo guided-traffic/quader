@@ -31,7 +31,7 @@ flowchart LR
 | File | Responsibility |
 |---|---|
 | [format.go](../../internal/formats/conda/format.go) | The descriptor of the class `local` (R-CONDA-001): `FetchAnyFile` and the file properties (Q-CONDA-33), the refused keys (Q-CONDA-18), `NoCopy` (Q-CONDA-38); `Inspect` for the platform's checks; the name rule of patterns |
-| [routes.go](../../internal/formats/conda/routes.go) | The layout `<subdir>/<file>`, `parsePath`, `Match`, `Classify` and the five routes of R-CONDA-002 |
+| [routes.go](../../internal/formats/conda/routes.go) | The layout `<subdir>/<file>`, `parsePath`, `Match`, `Classify` (an index and a shard `NameFiltered`, Q-CONDA-75) and the five routes of R-CONDA-002 |
 | [upload.go](../../internal/formats/conda/upload.go) | `PUT` and `RawDeploy`: the file read while it spools (`condapkg.Read`), its record with Quader's digests, a file once per path (Q-CONDA-6), the claim and the shadowing check, the answer `201` or `200` |
 | [hooks.go](../../internal/formats/conda/hooks.go) | `OnCommit`: the name's package row, then the repository's revision row (H-4100); the version, the properties, the record, `describeVersion` (the facts of `about.json` into the version's attributes, the runtime and dependency rows through `PutVersionFacts`, Q-CONDA-62), the name's shard, the removal of shards replaced seven days before (Q-CONDA-36), `package.published` |
 | [delete.go](../../internal/formats/conda/delete.go) | `LockRemoval`, `OnItemsRemoved`, `OnItemsRestored`: the records to the trash and back, the versions settled and their runtime and dependency rows read again from the files left, every touched name's shard written again |
@@ -116,7 +116,7 @@ flowchart LR
 
 | File | Responsibility |
 |---|---|
-| [virtual.go](../../internal/formats/conda/virtual.go) | The class's descriptor rows and `VirtualAdapter` (`FirstMatch`, no core merge); the view of a subdir: the members in resolution order, planned anywhere in each (`WithRepositoryFill`, Q-CONDA-74), a local's names from its rows, a remote's from the index it serves (else its classic index, and then no shard index); the key of the members' states; `pick`; the replica's `choiceCache` of 200,000 names, reused while the claims it asked answer the same (Q-CONDA-51) |
+| [virtual.go](../../internal/formats/conda/virtual.go) | The class's descriptor rows and `VirtualAdapter` (`FirstMatch`, no core merge); the view of a subdir: the members in resolution order, planned anywhere in each (`Classify`'s `NameFiltered`, Q-CONDA-74, Q-CONDA-75) and fetched for by requests marked `WithRepositoryFill`, a local's names from its rows, a remote's from the index it serves (else its classic index, and then no shard index); the key of the members' states; `pick`; the replica's `choiceCache` of 200,000 names, reused while the claims it asked answer the same (Q-CONDA-51) |
 | [handlers_virtual.go](../../internal/formats/conda/handlers_virtual.go) | The shard index (`404` when a member has none of the subdir), a shard by its hash from the name's member, a file from the name's member when the name's plan admits it, the classic index from the build, merged per request only for a caller the build does not serve (Q-CONDA-57, H-4130); a caller's narrower read as the member's own indexes show it (`show`, Q-CONDA-53); `Quader-Resolved-From` |
 
 ## The built classic index

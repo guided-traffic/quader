@@ -1836,9 +1836,8 @@ func (rq *Request) Member(m *repository.Repository) (*Request, error)
 func (rq *Request) WriteTarget(target *repository.Repository) *Request
 
 // WithRepositoryFill returns a copy whose fetches of a path the format's Classify places in no package have the populate check decided on
-// the repository level, not on the path, and whose plan of a virtual repository decides each member's read and fill of such a path so
-// too; the fill is recorded at the path. For a document of many names asked by a caller whose read depends on the name (formats/conda.md
-// R-CONDA-015, R-CONDA-017, Q-CONDA-68, Q-CONDA-74, ADR-319). RepositoryFill reports the mark.
+// the repository level, not on the path; the fill is recorded at the path. For a document of many names asked by a caller whose read
+// depends on the name (formats/conda.md R-CONDA-015, Q-CONDA-68, ADR-319). RepositoryFill reports the mark.
 func (rq *Request) WithRepositoryFill() *Request
 func (rq *Request) RepositoryFill() bool
 
@@ -1875,6 +1874,9 @@ type PathInfo struct {
 	Package     string // normalized, "" when the path belongs to no package
 	Version     string
 	RoutingName string // for an artifact without a package, so patterns, claims and pins can protect it
+	// NameFiltered: a document of many names served filtered by name (a Conda index, a Cargo search); a virtual's plan and the
+	// resolution explanation decide each member of it anywhere in the member (authorization.md Q-AUTHZ-456, ADR-319).
+	NameFiltered bool
 }
 
 // ServeRoute runs rq.Route.Handler with the guarantees the core owes every route (the dispatcher and the

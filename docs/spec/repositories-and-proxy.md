@@ -1397,7 +1397,9 @@ For a request to virtual repository V with descriptor d (R-REPO-003) by caller c
   never sent, because members are not exposed there ([endpoints.md](endpoints.md) R-EP-018).
 - **Resolution explanation.** `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/resolution?path=<client path>`
   evaluates steps 1 to 6 for the calling principal without transferring content and without
-  contacting upstreams, and returns per member the decision and its reason (`disabled`,
+  contacting upstreams, deciding each member as a request of the path does (a path the format classifies `NameFiltered`, such as a
+  Conda index, anywhere in the member, [authorization.md](authorization.md) Q-AUTHZ-456, [formats/conda.md](formats/conda.md)
+  Q-CONDA-75), and returns per member the decision and its reason (`disabled`,
   `not_admitted`, `pinned-out`, `claimed-elsewhere`, `refused-claimed`, `no-read`, `no-cache-fill`,
   `not-allowed` (a remote member's delivery rules refuse the path, [remote-curation.md](remote-curation.md) R-CUR-004),
   `hit`, `miss`, `negative`, `offline`, `circuit-open`). Members the caller cannot read appear only

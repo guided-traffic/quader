@@ -379,7 +379,8 @@ what it needs of its neighbours it declares as interfaces ([Q-REPO-111](../spec/
 `Plan(ctx, caller, v, descriptor)` is steps 1 to 5: `Routing.Route` (patterns, pin rules, claims, order; the caller plays no part),
 then `Decider.MemberUsableOn` for each member the route kept, which is the per-member `read` and the populate check
 (R-AUTHZ-009 rules 2 and 3), on the request's coordinate, or without its path for a path in no package of a plan marked
-`Descriptor.RepositoryFill` (a document the format filters by name, `formats.Request.WithRepositoryFill`, Q-AUTHZ-456). The plan holds the members in resolution order with `MayFill`, the number of members the caller cannot read,
+`Descriptor.NameFiltered` (a document the format filters by name, its `Classify`'s `PathInfo.NameFiltered`, Q-AUTHZ-456); the
+resolution explanation builds the same descriptor (`resolutionDescriptor`), so it decides each member as the request does. The plan holds the members in resolution order with `MayFill`, the number of members the caller cannot read,
 and the fingerprint. The plan does not repeat the gate on the virtual repository (rule 1) nor the rule for anonymous callers (rule 6):
 the coarse check of the request decided both through `DecideOn` before the format ran; `Plan` of a request that skipped it would
 consult only the members the caller can read, which is safe, but would not refuse.

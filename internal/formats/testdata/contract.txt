@@ -503,6 +503,7 @@ formats.Params: method Get(string) string
 formats.Params: type map[string]string
 formats.Path: alias repository.Cleaned
 formats.PathInfo: field Kind PathKind
+formats.PathInfo: field NameFiltered bool
 formats.PathInfo: field Package string
 formats.PathInfo: field RoutingName string
 formats.PathInfo: field Version string

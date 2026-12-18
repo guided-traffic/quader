@@ -69,7 +69,7 @@ func conformance() formattest.Fixture {
 			{Path: "ac/me/acme-core", Want: formats.PathInfo{Kind: formats.PathMetadata, Package: "acme_core"}},
 			{Path: FileConfig, Want: formats.PathInfo{Kind: formats.PathComputed}},
 			{Path: pathPublish, Want: formats.PathInfo{Kind: formats.PathMetadata}},
-			{Path: pathCrates, Want: formats.PathInfo{Kind: formats.PathVolatile}},
+			{Path: pathCrates, Want: formats.PathInfo{Kind: formats.PathVolatile, NameFiltered: true}},
 			{Path: UpstreamDiscoveryPath, Want: formats.PathInfo{Kind: formats.PathMetadata}},
 			{Path: "notes.txt", Want: formats.PathInfo{Kind: formats.PathMetadata}},
 		},

@@ -90,7 +90,7 @@ func resolutionDescriptor(v repository.Repository, path string) (virtual.Descrip
 	info := f.Classify(cleaned)
 	d := virtual.Descriptor{
 		Format: v.Format, Path: cleaned.Path, Kind: info.Kind.RequestKind(),
-		Package: info.Package, Version: info.Version, RoutingName: info.RoutingName,
+		Package: info.Package, Version: info.Version, RoutingName: info.RoutingName, NameFiltered: info.NameFiltered,
 	}
 	return formathost.MemberDescriptors(formats.Lookup, v, cleaned, d), nil
 }

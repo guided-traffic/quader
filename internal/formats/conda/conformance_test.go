@@ -69,9 +69,10 @@ func conformance() formattest.Fixture {
 		Paths: []formattest.PathCase{
 			{Path: file(hello), Want: formats.PathInfo{Kind: formats.Content, Package: "acme-hello", Version: "1.0.0"}},
 			{Path: "linux-64/r-base-4.5.2-h0_0.tar.bz2", Want: formats.PathInfo{Kind: formats.Content, Package: "r-base", Version: "4.5.2"}},
-			{Path: "noarch/" + FileShardIndex, Want: formats.PathInfo{Kind: formats.PathComputed}},
-			{Path: "noarch/" + FileRepodata, Want: formats.PathInfo{Kind: formats.PathComputed}},
-			{Path: "linux-64/" + FileRepodataZst, Want: formats.PathInfo{Kind: formats.PathComputed}},
+			{Path: "noarch/" + FileShardIndex, Want: formats.PathInfo{Kind: formats.PathComputed, NameFiltered: true}},
+			{Path: "noarch/" + FileRepodata, Want: formats.PathInfo{Kind: formats.PathComputed, NameFiltered: true}},
+			{Path: "linux-64/" + FileRepodataZst, Want: formats.PathInfo{Kind: formats.PathComputed, NameFiltered: true}},
+			{Path: "noarch/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.msgpack.zst", Want: formats.PathInfo{Kind: formats.PathComputed, NameFiltered: true}},
 			{Path: "noarch/notes.txt", Want: formats.PathInfo{Kind: formats.PathMetadata}},
 		},
 		Names: []formattest.NameCase{

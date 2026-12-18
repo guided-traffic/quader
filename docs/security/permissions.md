@@ -668,7 +668,7 @@ repository carries a package include. Live: the handler authorizes the document'
 match and the read is `404` though the caller may download the packages it names; through a virtual repository such a member takes no
 part, the same answer (Q-AUTHZ-456). It fails closed: no name the caller may not read is shown. What makes it real: a policy with a
 package include on a repository of those formats, whose clients need the index to install anything. A format that filters such a
-document by name marks its request instead (`formats.Request.WithRepositoryFill`), as Conda and Cargo's search do.
+document by name marks it in its `Classify` instead (`formats.PathInfo.NameFiltered`), as Conda and Cargo's search do.
 
 ### H-2475 · A user declared before anyone signed in is bound to whoever signs in first with that username
 

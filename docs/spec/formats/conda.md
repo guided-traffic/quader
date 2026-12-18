@@ -628,9 +628,10 @@ Status: **Built** (CONDA-10): [virtual.go](../../../internal/formats/conda/virtu
 [handlers_virtual.go](../../../internal/formats/conda/handlers_virtual.go), the indexes, a shard and a file; unit
 `TestR_CONDA_017_ANameFromTheFirstMemberThatHasIt`, `TestR_REPO_065_WhatAProbeOfCondaIsThroughAVirtualRepository` and the kit with the
 class; integration `condavirtual`. The classic index is R-CONDA-018's build of the same choice (CONDA-9). CONDA-VN, Q-CONDA-74: the
-members of a caller whose read depends on the name, `virtualView`'s `WithRepositoryFill` and `memberCoordinate` of
+members of a caller whose read depends on the name, `Classify`'s `NameFiltered` of an index or a shard and `memberCoordinate` of
 [virtual/engine.go](../../../internal/virtual/engine.go); unit `TestR_AUTHZ_009_AMemberIsDecidedAnywhereInItForADocumentTheFormatFiltersByName`,
-integration `TestR_CONDA_017_ACallerWhoReadsSomeNamesIsServedThoseNamesOfEveryMember`.
+integration `TestR_CONDA_017_ACallerWhoReadsSomeNamesIsServedThoseNamesOfEveryMember`; the resolution explanation of such a path, Q-CONDA-75,
+unit `TestR_REPO_019_TheResolutionExplanationDescribesAPathAsTheRequestPlansIt`.
 
 A virtual repository takes each package name whole from one member (Q-CONDA-14): after the claims (R-REPO-023, a member's claim of a name
 keeps every other member away from it), the first member in the resolution order (R-REPO-019) that has the name. A member has a name in a
@@ -2044,9 +2045,10 @@ text is held by the unit tests of R-CONDA-021, its route by the integration tier
 ### Q-CONDA-74 · A virtual decides its members for a caller whose read depends on the name anywhere in each member
 
 Status: **Decided by the development agent** on 2026-12-18 (package CONDA-VN) — selected from the options below; it stands until the
-owner objects. Built: `virtualView` of [virtual.go](../../../internal/formats/conda/virtual.go) marks its plan
-(`formats.Request.WithRepositoryFill`), the engine decides a member of a marked plan anywhere in it (`memberCoordinate` of
-[virtual/engine.go](../../../internal/virtual/engine.go), [authorization.md](../authorization.md) Q-AUTHZ-456). Tests:
+owner objects. Built: `Classify` of [routes.go](../../../internal/formats/conda/routes.go) marks an index and a shard
+(`formats.PathInfo.NameFiltered`, Q-CONDA-75), the engine decides a member of such a plan anywhere in it (`memberCoordinate` of
+[virtual/engine.go](../../../internal/virtual/engine.go), [authorization.md](../authorization.md) Q-AUTHZ-456), and `virtualView` of
+[virtual.go](../../../internal/formats/conda/virtual.go) makes its members' requests fetch so (`formats.Request.WithRepositoryFill`). Tests:
 `TestR_AUTHZ_009_AMemberIsDecidedAnywhereInItForADocumentTheFormatFiltersByName` (unit), integration
 `TestR_CONDA_017_ACallerWhoReadsSomeNamesIsServedThoseNamesOfEveryMember`.
 
@@ -2063,6 +2065,29 @@ such path, so both members were left out before the filter of Q-CONDA-37 and Q-C
 
 **Choice:** (a). A caller who reads every name of a member is decided as before; one who reads nothing of a member is refused there
 anywhere too, so the member takes no part and its upstream is not asked. **Applied in the spec:** R-CONDA-017.
+
+### Q-CONDA-75 · The resolution explanation of an index or a shard decides the members as the request does
+
+Status: **Decided by the development agent** on 2026-12-18 (package CONDA-VN) — selected from the options below; it stands until the
+owner objects. Built: `NameFiltered` of `formats.PathInfo` ([route.go](../../../internal/formats/route.go)), set by `Classify` of
+[routes.go](../../../internal/formats/conda/routes.go) for each subdir's indexes and shards, read by the plan's descriptor
+(`descriptorOf` of [formathost/virtual.go](../../../internal/formathost/virtual.go)) and by the explanation's (`resolutionDescriptor` of
+[resolution_api.go](../../../internal/api/v1/resolution_api.go)). Tests: `TestR_REPO_019_TheResolutionExplanationDescribesAPathAsTheRequestPlansIt`,
+`TestR_AUTHZ_009_AMemberIsDecidedAnywhereInItForADocumentTheFormatFiltersByName` (unit), the kit's check 3 of Conda and Cargo.
+
+Context: Q-CONDA-74 first marked the plan through the request (`WithRepositoryFill`), which only the format's handler holds. The
+explanation (`GET …/resolution?path=`, R-REPO-019) builds its descriptor from `Classify` alone, so for a caller who reads some names it
+called both members of an index unreadable while the request used them.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `Classify` says it: `PathInfo.NameFiltered`, read where a descriptor is built (chosen) | One source for the request and the explanation; a path is described once, by the format | A contract addition (ADR-319's extension) |
+| (b) The explanation asks the format's handler | No contract change | A handler serves, it does not describe; an explanation must not fetch or render |
+| (c) Mark the existing `PathComputed` kind | No new field | Helm's `index.yaml` is `PathComputed` and is served unfiltered: its members would be decided anywhere |
+
+**Choice:** (a). Cargo's search path is marked the same way (formats/cargo.md R-CARGO-014). **Applied in the spec:** R-CONDA-017,
+[authorization.md](../authorization.md) R-AUTHZ-009 rule 2, [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-019's
+resolution explanation.
 
 ## What this does not cover
 

@@ -89,7 +89,7 @@ func (r *resolver) descriptorOf(rq *formats.Request, p formats.Path, info format
 	d := virtual.Descriptor{
 		Format: rq.Repo.Format, Path: p.Path, Kind: info.Kind.RequestKind(),
 		Package: info.Package, Version: info.Version, RoutingName: info.RoutingName, Variant: variant,
-		RepositoryFill: rq.RepositoryFill(),
+		NameFiltered: info.NameFiltered,
 	}
 	return MemberDescriptors(r.find, *rq.Repo, p, d)
 }

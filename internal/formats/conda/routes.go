@@ -223,7 +223,8 @@ func (f *Format) Classify(p formats.Path) formats.PathInfo {
 	case cp.kind == kindFile:
 		return formats.PathInfo{Kind: formats.Content, Package: cp.file.Name, Version: cp.file.Version}
 	}
-	return formats.PathInfo{Kind: formats.PathComputed}
+	// An index or a shard lists the packages of many names, served to each caller as far as it reads them (R-CONDA-010, Q-CONDA-75).
+	return formats.PathInfo{Kind: formats.PathComputed, NameFiltered: true}
 }
 
 // PackageDocumentPath reports ok false for every name: a channel has no document per package at a path of the name; a subdir's indexes

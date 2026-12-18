@@ -209,7 +209,8 @@ func (f *Format) Classify(p formats.Path) formats.PathInfo {
 		return formats.PathInfo{Kind: formats.PathMetadata, Package: names.Canonical(lname)}
 	}
 	if p.Path == pathCrates {
-		return formats.PathInfo{Kind: formats.PathVolatile}
+		// The search lists crates of many names, each caller's as far as it reads them (readable, Q-AUTHZ-456).
+		return formats.PathInfo{Kind: formats.PathVolatile, NameFiltered: true}
 	}
 	return formats.PathInfo{Kind: formats.PathMetadata}
 }

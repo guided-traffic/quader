@@ -1199,8 +1199,8 @@ the remote request path (R-REPO-025, step 9) is this setting.
   `populate_not_permitted` (R-AUTHZ-015).
 - **A document of many names is filled on the repository.** A format may ask the check of a path it places in no package on the
   repository level (`formats.Request.WithRepositoryFill`): a Conda subdir's index and its shards, asked by a caller whose read depends on
-  the name, whose grants match no such path; a virtual repository's plan of such a document decides its remote members' fill so too
-  (R-AUTHZ-009 rule 2). Every refusal above still applies; the fill is recorded at the path, and what the caller is
+  the name, whose grants match no such path; a virtual repository's plan of a path the format classifies `NameFiltered` decides its
+  remote members' fill so too (R-AUTHZ-009 rule 2). Every refusal above still applies; the fill is recorded at the path, and what the caller is
   served stays the names it reads ([formats/conda.md](formats/conda.md)
   [Q-CONDA-68](formats/conda.md#q-conda-68--a-caller-whose-read-depends-on-the-name-fills-a-remotes-indexes-and-shards-when-it-may-fill-the-remote-anywhere)).
 - Remote repositories never accept uploads, whatever the grants
@@ -1289,10 +1289,10 @@ Priority: **MVP** · Covers: IAM-024, PKG-NPM-042, PKG-NPM-045, PKG-NUGET-027
    A token scope that admits `read` on the virtual repository admits these member reads for the
    request that went through it (R-AUTHZ-013, Q-AUTHZ-163). A member of the project `upstream` is decided the same way, on its
    own level and the grants that name it (R-AUTHZ-041). A document of many names that the format filters by name for the caller
-   (a Conda subdir's index, a Cargo search; `formats.Request.WithRepositoryFill`) has each member's read and fill of a path in no
-   package decided anywhere in the member (R-AUTHZ-005): a grant by name matches no such path, and the format shows of each member the
-   names the caller reads there, as the member does directly
-   ([Q-AUTHZ-456](#q-authz-456--a-virtuals-member-is-decided-anywhere-in-it-for-a-document-the-format-filters-by-name)).
+   (a Conda subdir's index, a Cargo search; its `Classify` says `formats.PathInfo.NameFiltered`) has each member's read and fill of a
+   path in no package decided anywhere in the member (R-AUTHZ-005), in the request's plan and in the resolution explanation alike: a
+   grant by name matches no such path, and the format shows of each member the names the caller reads there, as the member does
+   directly ([Q-AUTHZ-456](#q-authz-456--a-virtuals-member-is-decided-anywhere-in-it-for-a-document-the-format-filters-by-name)).
 3. **Fetching through a virtual repository** is checked on the remote member with that member's
    `cacheFillAction` (R-AUTHZ-008).
 4. **Merged metadata** (npm package documents, NuGet registrations, search results) MUST be built
@@ -8870,7 +8870,7 @@ directly (measured 2026-12-18, integration `condavirtual` and `cargovirtual`).
 
 | Option | For | Against |
 |---|---|---|
-| (a) A format marks the request (`formats.Request.WithRepositoryFill`); the plan's descriptor carries `RepositoryFill`, and `memberCoordinate` drops the path where the coordinate names no package; the format filters by name (chosen) | One mark for the populate check of R-AUTHZ-008 and the plan; a format that serves a whole-repository index unfiltered (Debian, RPM, apk, Helm) does not mark and keeps the decision on its path | Each format that filters a document by name marks its plan; a remote member's fill is asked anywhere (formats/conda.md H-4166) |
+| (a) The format's `Classify` marks the path (`formats.PathInfo.NameFiltered`); the plan's and the explanation's descriptor carry it (`virtual.Descriptor.NameFiltered`), and `memberCoordinate` drops the path where the coordinate names no package; the format filters by name (chosen) | One mark the request's plan and the resolution explanation both read from the format ([formats/conda.md](formats/conda.md) Q-CONDA-75); a format that serves a whole-repository index unfiltered (Debian, RPM, apk, Helm) does not mark and keeps the decision on its path | A contract addition; a remote member's fill is asked anywhere (formats/conda.md H-4166) |
 | (b) Every plan of a path in no package at the repository level | No mark | A format that serves its index unfiltered would hand a name-scoped caller every name of a member |
 | (c) Each format plans with an empty path, as npm's and NuGet's searches do | No change of the engine | The route's patterns and claims are asked of an empty path; a Conda remote member's fetch needs the mark anyway |
 
@@ -8879,8 +8879,10 @@ repository level too, so the member takes no part and its upstream is not asked.
 [Q-CONDA-74](formats/conda.md#q-conda-74--a-virtual-decides-its-members-for-a-caller-whose-read-depends-on-the-name-anywhere-in-each-member))
 and Cargo's search (formats/cargo.md R-CARGO-014), an extension of [ADR-319](../decisions.md#adr-319--the-format-contract-gains-the-paths-named-by-their-digest-the-package-of-a-pass-through-query-and-the-extra-hosts-of-an-upstream). **Applied in the spec:** R-AUTHZ-009 rule 2, R-AUTHZ-008's document of many names.
 Tests: `TestR_AUTHZ_009_AMemberIsDecidedAnywhereInItForADocumentTheFormatFiltersByName` of
-[repository_fill_test.go](../../internal/virtual/repository_fill_test.go), `TestR_AUTHZ_009_BridgePlansARequestAnywhereInEachMember`
-of [formathost/virtual_test.go](../../internal/formathost/virtual_test.go) (unit); integration `condavirtual`, `cargovirtual`.
+[name_filtered_test.go](../../internal/virtual/name_filtered_test.go) (the plan and the explanation),
+`TestR_AUTHZ_009_BridgePlansADocumentFilteredByNameAnywhereInEachMember` of
+[formathost/virtual_test.go](../../internal/formathost/virtual_test.go), `TestR_REPO_019_TheResolutionExplanationDescribesAPathAsTheRequestPlansIt`
+of [resolution_descriptor_test.go](../../internal/api/v1/resolution_descriptor_test.go) (unit); integration `condavirtual`, `cargovirtual`.
 
 ## What this does not cover
 

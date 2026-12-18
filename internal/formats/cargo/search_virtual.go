@@ -16,12 +16,12 @@ import (
 // through its upstream (remoteSearch), the local members first and each tier by position. A crate is named once, by the first member that
 // names it; a name a claim, a pin rule or a pattern of the virtual repository keeps away from a member is not taken from it (R-REPO-023).
 // total is the sum of the members' totals. Each member is asked for one page; the answer is the first page of the union. A remote member
-// whose upstream fails answers from its rows, as one that may not ask its upstream does. The members are planned anywhere in each
-// (formats.Request.WithRepositoryFill): a caller whose grants name crates searches a member as it would directly (readAccess), and
-// readable keeps its hits to those crates.
+// whose upstream fails answers from its rows, as one that may not ask its upstream does. The members are planned anywhere in each (the
+// search's PathInfo.NameFiltered, Q-AUTHZ-456): a caller whose grants name crates searches a member as it would directly (readAccess),
+// and readable keeps its hits to those crates.
 func virtualSearch(ctx context.Context, rq *formats.Request, q string, perPage int) (*searchAnswer, error) {
 	out := &searchAnswer{Crates: []searchCrate{}}
-	plan, err := rq.Host.Resolver().Plan(ctx, rq.WithRepositoryFill(), rq.Path, formats.PathInfo{Kind: formats.PathVolatile})
+	plan, err := rq.Host.Resolver().Plan(ctx, rq, rq.Path, (&Format{}).Classify(rq.Path))
 	if err != nil || !plan.Admitted || len(plan.Members) == 0 {
 		return out, err
 	}

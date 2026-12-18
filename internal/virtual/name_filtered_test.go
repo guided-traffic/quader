@@ -9,10 +9,11 @@ import (
 	vt "github.com/guided-traffic/quader/internal/virtual/virtualtest"
 )
 
-// TestR_AUTHZ_009_AMemberIsDecidedAnywhereInItForADocumentTheFormatFiltersByName: a descriptor marked RepositoryFill (a document of
-// many names the format filters by name, formats.Request.WithRepositoryFill) has each member's read and fill of a path in no package
+// TestR_AUTHZ_009_AMemberIsDecidedAnywhereInItForADocumentTheFormatFiltersByName: a descriptor marked NameFiltered (a document of
+// many names the format filters by name, formats.PathInfo.NameFiltered) has each member's read and fill of a path in no package
 // decided anywhere in the member (R-AUTHZ-009 rules 2 and 3, R-AUTHZ-005, formats/conda.md Q-CONDA-74). dave reads npm-all and, of
-// npm-local and npm-remote, the packages left-*; bob reads npm-all and npm-local whole. Real decision point, no I/O, microseconds.
+// npm-local and npm-remote, the packages left-*; bob reads npm-all and npm-local whole. The resolution explanation of the same descriptor
+// (R-REPO-019, Q-CONDA-75) names the members the plan uses as such. Real decision point, no I/O, microseconds.
 func TestR_AUTHZ_009_AMemberIsDecidedAnywhereInItForADocumentTheFormatFiltersByName(t *testing.T) {
 	dave := subjectFor("user-dave")
 	w := newWorld(t, func(o *worldOpts) {
@@ -24,9 +25,9 @@ func TestR_AUTHZ_009_AMemberIsDecidedAnywhereInItForADocumentTheFormatFiltersByN
 	})
 	index := virtual.Descriptor{Format: vt.Format, Path: "index.json", Kind: catalog.KindMetadata}
 	wide := index
-	wide.RepositoryFill = true
+	wide.NameFiltered = true
 	other := metadataOf("right-pad")
-	other.RepositoryFill = true
+	other.NameFiltered = true
 	cases := []struct {
 		name string
 		sub  authz.Subject
@@ -46,6 +47,16 @@ func TestR_AUTHZ_009_AMemberIsDecidedAnywhereInItForADocumentTheFormatFiltersByN
 			}
 		})
 	}
+	t.Run("R-REPO-019 the explanation decides each member as the plan does", func(t *testing.T) {
+		ex, got := explained(t, w, dave, wide)
+		if ex.UnreadableMembers != 0 || got["npm-local"] == "" || got["npm-local"] == "no-read" || got["npm-remote"] == "" ||
+			got["npm-remote"] == "no-read" || got["npm-remote"] == "no-cache-fill" {
+			t.Fatalf("the explanation: %+v, want both members readable and the remote fillable", ex)
+		}
+		if ex, _ := explained(t, w, dave, index); ex.UnreadableMembers != 2 {
+			t.Errorf("at the document's path the explanation counts %d unreadable members, want 2", ex.UnreadableMembers)
+		}
+	})
 }
 
 // usedMembers names the members a plan uses, in order, a remote that the caller may fill marked ":fill".
