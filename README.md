@@ -20,7 +20,7 @@ tested, and not yet stable.
 
 ## ✨ Features
 
-- 📦 **Fourteen formats:** npm, NuGet, PyPI, Maven and Gradle, Go modules, container images and Helm charts (OCI), Helm chart repositories, Debian packages (APT), Ansible Galaxy, Terraform and OpenTofu modules and providers, Hugging Face and Ollama models, generic files, ClamAV signatures.
+- 📦 **Eighteen formats:** npm, NuGet, PyPI, Maven and Gradle, Go modules, container images and Helm charts (OCI), Helm chart repositories, Debian packages (APT), RPM packages, Alpine and OpenWrt packages (apk), Conda packages, Rust crates (Cargo), Ansible Galaxy, Terraform and OpenTofu modules and providers, Hugging Face and Ollama models, generic files, ClamAV signatures.
 - 🔁 **Local, remote and virtual repositories:** publish your own, cache a public registry on demand, merge both behind one address.
 - 🪞 **Mirrors:** a remote can keep what its upstream offers, so builds go on when the upstream is gone.
 - 🗂️ **Projects with members and roles:** Reader, Developer, Maintainer, Owner; every project private, internal or public.
@@ -63,15 +63,17 @@ Every registry Quader serves today and every one planned. Every format is also s
 | Helm chart repositories (`index.yaml`) | Helm, `helm cm-push` | ✅ local · remote · virtual |
 | Go modules | `go` | ✅ local · remote · virtual |
 | Maven | Maven, Gradle | ✅ local · remote · virtual |
+| RPM | `dnf`, `yum`, `zypper` | ✅ local · remote · virtual |
+| Alpine Linux and OpenWrt (apk) | `apk` | ✅ local · remote · virtual |
+| Conda | `conda`, `mamba`, `micromamba`, `pixi` | ✅ local · remote · virtual |
+| Cargo | `cargo` | ✅ local · remote · virtual |
 | NuGet v2 (Chocolatey, PowerShell) | `choco`, PowerShellGet | 🗓️ later |
 | Gradle, Ivy, sbt | Gradle, Ivy, sbt | 🗓️ later |
 | Eclipse P2 | Eclipse | 🗓️ later |
 | Model-serving containers (NVIDIA NIM) | – | 🗓️ later |
-| Cargo | `cargo` | 🗓️ later |
 | RubyGems | `gem`, Bundler | 🗓️ later |
 | PHP Composer | `composer` | 🗓️ later |
 | Conan | `conan` | 🗓️ later |
-| Conda | `conda` | 🗓️ later |
 | Dart and Flutter pub | `dart pub`, `flutter pub` | 🗓️ later |
 | Hex | `mix` | 🗓️ later |
 | Swift packages | `swift package` | 🗓️ later |
@@ -81,8 +83,6 @@ Every registry Quader serves today and every one planned. Every format is also s
 | Chef | – | 🗓️ later |
 | CocoaPods | `pod` | 🗓️ later |
 | Bower | `bower` | 🗓️ later |
-| RPM | `dnf`, `yum` | 🗓️ later |
-| Alpine Linux | `apk` | 🗓️ later |
 | Opkg | `opkg` | 🗓️ later |
 | Hugging Face datasets | `datasets`, `huggingface_hub` | 🗓️ later |
 | Git LFS | `git lfs` | 🗓️ later |
