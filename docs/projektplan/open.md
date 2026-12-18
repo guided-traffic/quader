@@ -10,21 +10,31 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 docs/projektplan/open.md weiter, unter „Resume here“") and runs in night mode. Item 8's new registries and the UI fixes:
 
 - **Landed:** chain 6 (UI-8, HELM-P under the name HELM-PRESET, CARGO-9, APK-8, the translation files, and R-VULN-011's test with an
-  ecosystem no format reads). The owner's installation ran 0.337.0 when chain 6 was pushed.
-- **Built, not landed (chain 7):** RPM-11 `e07f6bd4d` (on `65abc1b3b`): RPM's setup, guide, screens and manual page; Q-RPM-72 to
-  Q-RPM-76, Q-UI-2359, Q-UI-2360, Q-API-609, Q-ARCH-1346, ADR-707, H-4145, H-4146. CONDA-11 `655913e58`, `cf0598148`, `4ecde73d2` (on
-  `65abc1b3b`): conda's view data, match specs, runtime, setup of conda, mamba and pixi, the guide; Q-CONDA-59 to Q-CONDA-63, H-4150,
-  H-4151. At landing: `internal/api/v1/registry_format_test.go:152` says a Conda version is not matched "until its view data
-  (CONDA-11)", while Conda has no advisory source (Q-CONDA-19): correct the comment.
-- **In work (builders):** FIX-2 in `.claude/worktrees/fix-2` with three UI fixes beside it
-  (the scheduled-task card's **Run now** stood 12 px indented; the German `admin-ci` at 390 px, whose tab row is 4 px wider than its
-  panel, red on `main` already; a date running past a stacked card of the signing-keys panel in German, which RPM-11 saw); RPM-12 in
-  `.claude/worktrees/rpm-12` (on RPM-11, its own kind cluster); APK-10 in `.claude/worktrees/apk-10` (on APK-8, its own kind cluster).
-- **Next:** CONDA-12 (after CONDA-11; it sets `LINKED_DEPENDENCIES.conda` and corrects the comment at `clients.ts:93`, CONDA-11's
-  report), RPM-9, RPM-13; APK-6, APK-7; CONDA-13, CONDA-14; CARGO-10. A UI fix still takes the next free slot.
-- **Next free identifiers:** ADR-713, Q-UI-2371, H-4156, migration 00307, Q-REPO-676, Q-ARCH-1351, Q-API-612, Q-RPM-82, Q-APK-65,
-  Q-CONDA-64, Q-CARGO-68, Q-VULN-386, Q-SIG-512, Q-HELM-43. Reserved and unused: Q-RPM-77, Q-UI-2361 to Q-UI-2363, Q-REPO-672
-  (RPM-11), Q-ARCH-1347, ADR-708 (APK-8), Q-VULN-385, Q-SIG-511, Q-REPO-675, Q-ARCH-1348, Q-API-611, ADR-710 (CONDA-11).
+  ecosystem no format reads; v0.338.0) and chain 7 (RPM-11: RPM's setup, guide, screens and manual page; CONDA-11: conda's view data,
+  match specs, runtime, the setup of conda, mamba and pixi, the guide).
+- **Built, not landed (chain 8, stacked in `.claude/worktrees/landing` as `landing-chain8`):** RPM-12 `7fd39e353`, `e52191440` (on
+  `e07f6bd4d`): the e2e set `rpm` with dnf 4, dnf5 and zypper, zypper's key folder on Leap 16 (Q-RPM-78) and `repo_gpgcheck` only for
+  the openSUSE preset (Q-RPM-79), H-4152; `rpmlocal` failed twice beside a load of 23 to 41 in its builder's runs and passed in chain 7's
+  gate. APK-10 `d105c9a8b`, `8ff58898f` (on `4a02eddb7`): the e2e set `apk` (Alpine 3.25, 3.22, OpenWrt 25.12), Q-APK-61, Q-APK-62,
+  H-4154; at the stacking `format-apk` went into lane 2 after `format-maven`, the lane that ended first once `format-rpm` had joined
+  lane 3 (both 189 minutes, lane 1 260). FIX-2 `f7dc5e379`, `1f3f79cb4`, `b37c9880b`, `39287d522` (on `710aa5225`): Cargo's
+  `auth-required` from the anonymous read (`Host.ReadableAnonymously`, Q-CARGO-67, ADR-709), the German `admin-ci`'s help sign, a time
+  in a stacked card (Q-UI-2370, with a narrow exemption in the check `broken` that the fix needs), Run now, Cancel and a backup's
+  Details in the actions cell (Q-UI-2369).
+- **In work (builders):** CONDA-12 in `.claude/worktrees/conda-12` (on chain 7's `bda91c618`), RPM-9 in `.claude/worktrees/rpm-9` (on
+  `bda91c618`), FIX-3 in `.claude/worktrees/fix-3` (on chain 8's `a55bd0584`: `settle` and a timer between two calls, the check
+  `sideways` naming a clipped element, a check of a stacked card's frame, Hugging Face's `private` from the anonymous read).
+- **Next:** RPM-13; APK-6, APK-7; CONDA-13, CONDA-14; CARGO-10. A UI fix still takes the next free slot. Into the next batch of
+  findings: `TestR_APK_006_..._TheIndexesFollowTheRowsAndTheKeys` asserts one build of two uploads without measuring that both came
+  within `apk.index_delay` (2 s); chain 7's gate met a second generation beside a load of 35, and the rerun passed. RPM's setup page offers `hello-1.0-1.el10.x86_64.rpm` as the file to publish whatever folder was chosen (`el10/aarch64` in the
+  render): the example's architecture could follow the folder.
+- **Next free identifiers:** ADR-715, Q-UI-2377, H-4162, migration 00308, Q-REPO-677, Q-ARCH-1353, Q-API-614, Q-RPM-87, Q-APK-65,
+  Q-CONDA-68, Q-CARGO-68, Q-VULN-389, Q-SIG-512, Q-HELM-43. Reserved and unused: Q-RPM-77, Q-UI-2361 to Q-UI-2363, Q-REPO-672
+  (RPM-11), Q-ARCH-1347, ADR-708 (APK-8), Q-VULN-385, Q-SIG-511, Q-REPO-675, Q-ARCH-1348, Q-API-611, ADR-710 (CONDA-11), Q-REPO-674,
+  H-4149 (FIX-2), Q-RPM-80, Q-RPM-81, Q-ARCH-1349, ADR-711, H-4153 (RPM-12), Q-APK-63, Q-APK-64, Q-ARCH-1350, ADR-712, H-4155
+  (APK-10). Given out: ADR-713, Q-UI-2371 to Q-UI-2373, Q-API-612, Q-CONDA-64 to Q-CONDA-67, H-4156, H-4157 (CONDA-12); ADR-714,
+  Q-RPM-82 to Q-RPM-86, Q-VULN-386 to Q-VULN-388, Q-ARCH-1351, Q-ARCH-1352, Q-REPO-676, Q-API-613, H-4158 to H-4160, migration 00307
+  (RPM-9); Q-UI-2374 to Q-UI-2376, H-4161 (FIX-3).
 - **Open with the owner's word:** the Go 1.27.5 compiler crash CONDA-10's builder met is reported upstream only on his word.
 
 1. **Block L**, built since 2026-12-11 ([decisions.md](decisions.md#2026-12-11--block-l-starts-now)): Hugging Face L1 landed in full on
