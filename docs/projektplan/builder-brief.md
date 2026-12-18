@@ -29,4 +29,5 @@ Every brief the development agent gives a builder ends with the block below, unc
 
 Commits (hash, subject). What you built, per requirement. What you verified and how (each gate with its result). What you did not verify. Every test added with tier, run time, data. Identifiers used. Where the code differed from the plan or the spec. Open points, each with your recommendation. Separate what is measured from what is derived.
 
+- **A file the global gitignore hides is still yours to commit.** The owner's `~/.gitignore` ignores `local_*`, so `local_test.go` never reaches a commit unless added with `git add -f` (GEMS-4's integration cases were left out so on 2026-12-18). Before your report, `git status --short --ignored` must list no file of yours outside `.out/`, `.dev/`, `node_modules/` and build output.
 - **Your scratch files** (logs, pictures, scripts) go under a folder of your package's name in the scratchpad (`<scratchpad>/<package>/`), never at its top: several builders share it, and a sibling wrote over another's log on 2026-11-27.
