@@ -112,12 +112,13 @@ WITH base AS NOT MATERIALIZED (
     JOIN repositories r ON r.id = f.repo_id
     JOIN project rp ON rp.id = r.project_id
   LEFT JOIN LATERAL (
-    -- The EPSS score of the finding (R-VULN-030, Q-VULN-372): the highest among the CVE names of its alias group, read only while the
-    -- list filters or sorts by it; by the primary key of vuln_epss for each name.
+    -- The EPSS score of the finding (R-VULN-030, Q-VULN-372): the highest among the CVE names of its alias group and their upstream
+    -- CVEs (Q-VULN-391), read only while the list filters or sorts by it; by the primary key of vuln_epss for each name.
     SELECT e.epss FROM vuln_epss e
      WHERE sqlc.arg(epss_rows)::boolean
        AND e.cve_id = ANY(ARRAY(SELECT g.id FROM vuln_advisory g WHERE g.ecosystem = f.ecosystem AND g.canonical_id = f.advisory_id
                                 UNION SELECT unnest(g.aliases) FROM vuln_advisory g WHERE g.ecosystem = f.ecosystem AND g.canonical_id = f.advisory_id
+                                UNION SELECT unnest(g.upstream) FROM vuln_advisory g WHERE g.ecosystem = f.ecosystem AND g.canonical_id = f.advisory_id
                                 UNION SELECT f.advisory_id))
      ORDER BY e.epss DESC LIMIT 1) ep ON true
    WHERE (f.repo_id = ANY(sqlc.arg(whole)::bigint[])
@@ -134,7 +135,7 @@ WITH base AS NOT MATERIALIZED (
      AND (sqlc.arg(ecosystem)::text = '' OR f.ecosystem = sqlc.arg(ecosystem)::text)
      AND (sqlc.arg(advisory)::text = '' OR (f.ecosystem, f.advisory_id) IN (
           SELECT a.ecosystem, a.canonical_id FROM vuln_advisory a
-           WHERE a.id = sqlc.arg(advisory)::text OR a.aliases @> ARRAY[sqlc.arg(advisory)::text]
+           WHERE a.id = sqlc.arg(advisory)::text OR a.aliases @> ARRAY[sqlc.arg(advisory)::text] OR a.upstream @> ARRAY[sqlc.arg(advisory)::text]
           UNION
           SELECT v.ecosystem, v.advisory_id FROM vuln_finding v
            WHERE v.advisory_id = sqlc.arg(advisory)::text
@@ -241,12 +242,13 @@ SELECT p.id::text AS id, p.repo_id, p.repo_key, p.format, p.ecosystem, p.package
   FROM p
   LEFT JOIN principal pr ON pr.id = p.status_changed_by
   LEFT JOIN LATERAL (
-    -- The score of a row of the page while the source is on (R-VULN-030): the highest among the CVE names of its alias group, with
-    -- the percentile of that score.
+    -- The score of a row of the page while the source is on (R-VULN-030): the highest among the CVE names of its alias group and
+    -- their upstream CVEs (Q-VULN-391), with the percentile of that score.
     SELECT e.epss, e.percentile FROM vuln_epss e
      WHERE sqlc.arg(epss_on)::boolean
        AND e.cve_id = ANY(ARRAY(SELECT g.id FROM vuln_advisory g WHERE g.ecosystem = p.ecosystem AND g.canonical_id = p.advisory_id
                                 UNION SELECT unnest(g.aliases) FROM vuln_advisory g WHERE g.ecosystem = p.ecosystem AND g.canonical_id = p.advisory_id
+                                UNION SELECT unnest(g.upstream) FROM vuln_advisory g WHERE g.ecosystem = p.ecosystem AND g.canonical_id = p.advisory_id
                                 UNION SELECT p.advisory_id))
      ORDER BY e.epss DESC, e.percentile DESC LIMIT 1) es ON true
   LEFT JOIN LATERAL (
@@ -276,12 +278,13 @@ SELECT count(*)::bigint AS n
           FROM vuln_finding f
           JOIN repositories r ON r.id = f.repo_id
   LEFT JOIN LATERAL (
-    -- The EPSS score of the finding (R-VULN-030, Q-VULN-372): the highest among the CVE names of its alias group, read only while the
-    -- list filters or sorts by it; by the primary key of vuln_epss for each name.
+    -- The EPSS score of the finding (R-VULN-030, Q-VULN-372): the highest among the CVE names of its alias group and their upstream
+    -- CVEs (Q-VULN-391), read only while the list filters or sorts by it; by the primary key of vuln_epss for each name.
     SELECT e.epss FROM vuln_epss e
      WHERE sqlc.arg(epss_rows)::boolean
        AND e.cve_id = ANY(ARRAY(SELECT g.id FROM vuln_advisory g WHERE g.ecosystem = f.ecosystem AND g.canonical_id = f.advisory_id
                                 UNION SELECT unnest(g.aliases) FROM vuln_advisory g WHERE g.ecosystem = f.ecosystem AND g.canonical_id = f.advisory_id
+                                UNION SELECT unnest(g.upstream) FROM vuln_advisory g WHERE g.ecosystem = f.ecosystem AND g.canonical_id = f.advisory_id
                                 UNION SELECT f.advisory_id))
      ORDER BY e.epss DESC LIMIT 1) ep ON true
          WHERE (f.repo_id = ANY(sqlc.arg(whole)::bigint[])
@@ -298,7 +301,7 @@ SELECT count(*)::bigint AS n
      AND (sqlc.arg(ecosystem)::text = '' OR f.ecosystem = sqlc.arg(ecosystem)::text)
      AND (sqlc.arg(advisory)::text = '' OR (f.ecosystem, f.advisory_id) IN (
           SELECT a.ecosystem, a.canonical_id FROM vuln_advisory a
-           WHERE a.id = sqlc.arg(advisory)::text OR a.aliases @> ARRAY[sqlc.arg(advisory)::text]
+           WHERE a.id = sqlc.arg(advisory)::text OR a.aliases @> ARRAY[sqlc.arg(advisory)::text] OR a.upstream @> ARRAY[sqlc.arg(advisory)::text]
           UNION
           SELECT v.ecosystem, v.advisory_id FROM vuln_finding v
            WHERE v.advisory_id = sqlc.arg(advisory)::text
@@ -402,8 +405,9 @@ SELECT e.at, COALESCE(e.actor::text, '')::text AS actor_id, COALESCE(p.name, '')
  LIMIT 1000;
 
 -- name: VulnAdvisoryResolve :one
--- An advisory by identifier or alias with its group's aliases and affected entries (R-VULN-020): the record the identifier
--- names, else the group's canonical record. Returns no row for an unknown identifier.
+-- An advisory by identifier or alias with its group's aliases, the group's upstream CVEs that are none of them (Q-VULN-391) and
+-- affected entries (R-VULN-020): the record the identifier names, else the group's canonical record. Returns no row for an unknown
+-- identifier.
 WITH hit AS (
   SELECT a.canonical_id
     FROM vuln_advisory a
@@ -427,6 +431,13 @@ SELECT rep.ecosystem, rep.canonical_id AS id, rep.kind, rep.summary, rep.details
                          UNION
                          SELECT unnest(g.aliases) FROM vuln_advisory g WHERE g.ecosystem = rep.ecosystem AND g.canonical_id = rep.canonical_id) s
                   WHERE s.x <> rep.canonical_id), '{}')::text[] AS aliases,
+       COALESCE((SELECT array_agg(u.x ORDER BY u.x)
+                   FROM (SELECT unnest(g.upstream) AS x FROM vuln_advisory g WHERE g.ecosystem = rep.ecosystem AND g.canonical_id = rep.canonical_id
+                         EXCEPT
+                         SELECT g.id FROM vuln_advisory g WHERE g.ecosystem = rep.ecosystem AND g.canonical_id = rep.canonical_id
+                         EXCEPT
+                         SELECT unnest(g.aliases) FROM vuln_advisory g WHERE g.ecosystem = rep.ecosystem AND g.canonical_id = rep.canonical_id) u),
+                '{}')::text[] AS upstream,
        COALESCE((SELECT jsonb_agg(jsonb_build_object('name', x.name, 'ranges', x.ranges, 'versions', to_jsonb(x.versions),
                                                      'fixed', to_jsonb(x.fixed)) ORDER BY x.ord)
                    FROM vuln_affected x WHERE x.ecosystem = rep.ecosystem AND x.advisory_id = rep.id), '[]'::jsonb)::text AS affected

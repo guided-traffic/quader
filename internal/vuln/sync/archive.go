@@ -475,7 +475,7 @@ func (s *Service) writeChunk(ctx context.Context, z *untrusted.ZipReader, eco st
 		if err != nil {
 			return 0, 0, err // it decoded in the first pass
 		}
-		batch = append(batch, store.Written{Advisory: rec.Advisory, SHA256: rec.SHA256[:]})
+		batch = append(batch, store.Written{Advisory: rec.Advisory, Upstream: rec.Upstream, SHA256: rec.SHA256[:]})
 	}
 	if err := s.commitBatch(ctx, eco, batch); err != nil {
 		return 0, 0, err

@@ -6,9 +6,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strconv"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/jobs"
+	"github.com/guided-traffic/quader/internal/vuln/match"
 	vsync "github.com/guided-traffic/quader/internal/vuln/sync"
 	"github.com/guided-traffic/quader/test/osvstub"
 )
@@ -268,8 +270,9 @@ func TestR_VULN_007_ALaterAliasVectorChangeIsAdopted(t *testing.T) {
 func TestR_VULN_004_ARisenAdapterVersionForcesAFullUnconditionalImport(t *testing.T) {
 	e := newEnv(t, options{})
 	e.mustSucceed(taskOSV, nil)
-	if got := e.stateOf("adapter_version", "osv", "npm"); got != "1" {
-		t.Fatalf("adapter version %q after the first import, want 1", got)
+	current := strconv.Itoa(match.AdapterVersion("npm"))
+	if got := e.stateOf("adapter_version", "osv", "npm"); got != current {
+		t.Fatalf("adapter version %q after the first import, want %s", got, current)
 	}
 	// Nothing changed: the run is incremental, it asks for the change file and not the archive.
 	e.stub.ResetCounts()
@@ -313,8 +316,8 @@ func TestR_VULN_004_ARisenAdapterVersionForcesAFullUnconditionalImport(t *testin
 	if got, want := e.number("SELECT count(*) FROM vuln_pending_evaluation WHERE ecosystem = 'npm'"), e.advisories("npm"); got != want {
 		t.Errorf("%d of %d records were queued: the unchanged ones were skipped by their digest", got, want)
 	}
-	if got := e.stateOf("adapter_version", "osv", "npm"); got != "1" {
-		t.Errorf("adapter version %q after the import, want 1", got)
+	if got := e.stateOf("adapter_version", "osv", "npm"); got != current {
+		t.Errorf("adapter version %q after the import, want %s", got, current)
 	}
 	if got := e.number("SELECT data_epoch FROM vuln_source_state WHERE source = 'osv' AND ecosystem = 'npm'"); got <= epoch {
 		t.Errorf("the epoch %d did not rise (it was %d)", got, epoch)

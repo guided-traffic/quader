@@ -84866,7 +84866,7 @@
     </unit>
     <unit id="vuln.adv.identifier">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/advisory-view.ts:53,54</note>
+        <note category="location">src/app/features/vulnerabilities/advisory-view.ts:54,55</note>
       </notes>
       <segment>
         <source>Identifier</source>
@@ -84875,16 +84875,25 @@
     </unit>
     <unit id="vuln.adv.aliases">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/advisory-view.ts:56,57</note>
+        <note category="location">src/app/features/vulnerabilities/advisory-view.ts:57,58</note>
       </notes>
       <segment>
         <source>Aliases</source>
         <target>Aliase</target>
       </segment>
     </unit>
+    <unit id="vuln.adv.upstream">
+      <notes>
+        <note category="location">src/app/features/vulnerabilities/advisory-view.ts:61,62</note>
+      </notes>
+      <segment>
+        <source>CVEs</source>
+        <target>CVEs</target>
+      </segment>
+    </unit>
     <unit id="vuln.adv.kind">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/advisory-view.ts:59,60</note>
+        <note category="location">src/app/features/vulnerabilities/advisory-view.ts:64,65</note>
       </notes>
       <segment>
         <source>Kind</source>
@@ -84893,7 +84902,7 @@
     </unit>
     <unit id="vuln.adv.severity">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/advisory-view.ts:61,63</note>
+        <note category="location">src/app/features/vulnerabilities/advisory-view.ts:66,68</note>
       </notes>
       <segment>
         <source>Severity</source>
@@ -84902,7 +84911,7 @@
     </unit>
     <unit id="vuln.adv.exploited">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/advisory-view.ts:69,71</note>
+        <note category="location">src/app/features/vulnerabilities/advisory-view.ts:74,76</note>
       </notes>
       <segment>
         <source>Known exploited</source>
@@ -84911,7 +84920,7 @@
     </unit>
     <unit id="vuln.adv.exploited-yes">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/advisory-view.ts:72,73</note>
+        <note category="location">src/app/features/vulnerabilities/advisory-view.ts:77,78</note>
       </notes>
       <segment>
         <source>Yes, on the CISA known-exploited list</source>
@@ -84920,7 +84929,7 @@
     </unit>
     <unit id="vuln.adv.exploited-since">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/advisory-view.ts:74,75</note>
+        <note category="location">src/app/features/vulnerabilities/advisory-view.ts:79,80</note>
       </notes>
       <segment>
         <source>since <ph id="0" equiv="INTERPOLATION" disp="{{ a.knownExploitedAddedAt }}"/></source>
@@ -84929,7 +84938,7 @@
     </unit>
     <unit id="vuln.adv.cwe">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/advisory-view.ts:79,80</note>
+        <note category="location">src/app/features/vulnerabilities/advisory-view.ts:84,85</note>
       </notes>
       <segment>
         <source>Weaknesses</source>
@@ -84938,7 +84947,7 @@
     </unit>
     <unit id="vuln.adv.published">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/advisory-view.ts:83,85</note>
+        <note category="location">src/app/features/vulnerabilities/advisory-view.ts:88,90</note>
       </notes>
       <segment>
         <source>Published</source>
@@ -84947,7 +84956,7 @@
     </unit>
     <unit id="vuln.adv.modified">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/advisory-view.ts:88,90</note>
+        <note category="location">src/app/features/vulnerabilities/advisory-view.ts:93,95</note>
       </notes>
       <segment>
         <source>Modified</source>
@@ -84956,7 +84965,7 @@
     </unit>
     <unit id="vuln.adv.withdrawn">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/advisory-view.ts:93,95</note>
+        <note category="location">src/app/features/vulnerabilities/advisory-view.ts:98,100</note>
       </notes>
       <segment>
         <source>Withdrawn</source>
@@ -84965,7 +84974,7 @@
     </unit>
     <unit id="vuln.adv.fixed">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/advisory-view.ts:98,99</note>
+        <note category="location">src/app/features/vulnerabilities/advisory-view.ts:103,104</note>
       </notes>
       <segment>
         <source>Fixed in</source>
@@ -84974,7 +84983,7 @@
     </unit>
     <unit id="vuln.adv.affected">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/advisory-view.ts:110,111</note>
+        <note category="location">src/app/features/vulnerabilities/advisory-view.ts:115,116</note>
       </notes>
       <segment>
         <source>Affected</source>
@@ -84983,7 +84992,7 @@
     </unit>
     <unit id="vuln.adv.references">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/advisory-view.ts:119,121</note>
+        <note category="location">src/app/features/vulnerabilities/advisory-view.ts:124,126</note>
       </notes>
       <segment>
         <source>References</source>
@@ -84992,7 +85001,7 @@
     </unit>
     <unit id="vuln.adv.external">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/advisory-view.ts:130,132</note>
+        <note category="location">src/app/features/vulnerabilities/advisory-view.ts:135,137</note>
       </notes>
       <segment>
         <source>(opens another site)</source>
@@ -85001,7 +85010,7 @@
     </unit>
     <unit id="vuln.adv.source">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/advisory-view.ts:141,142</note>
+        <note category="location">src/app/features/vulnerabilities/advisory-view.ts:146,147</note>
       </notes>
       <segment>
         <source>Source:</source>
@@ -85010,7 +85019,7 @@
     </unit>
     <unit id="vuln.adv.license">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/advisory-view.ts:144,145</note>
+        <note category="location">src/app/features/vulnerabilities/advisory-view.ts:149,150</note>
       </notes>
       <segment>
         <source>, licensed under</source>

@@ -26032,6 +26032,12 @@ export interface components {
             /** @description The canonical identifier. */
             id: string;
             aliases: string[];
+            /**
+             * @description The CVEs the advisory is derived from (OSV `upstream`), such as those a distribution's advisory fixes, sorted; none of them
+             *     is an alias. `knownExploited` and the EPSS score are read for them as for the aliases, and the filter `advisory` of the
+             *     findings finds the advisory by them (R-VULN-006, Q-VULN-391).
+             */
+            upstream: string[];
             kind: components["schemas"]["VulnerabilityKind"];
             summary: string;
             details: string;

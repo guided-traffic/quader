@@ -85,6 +85,7 @@ export function sampleAdvisory(over: Partial<VulnerabilityAdvisory> = {}): Vulne
     ecosystem: 'npm',
     id: 'GHSA-aaaa-aaaa-0001',
     aliases: ['CVE-2026-1111'],
+    upstream: [],
     kind: 'vulnerability',
     summary: 'Prototype pollution in quader-test-vuln',
     details: 'A crafted object can pollute the prototype.\n\n<script>window.pwned = 1</script>\n\nSee [the report](javascript:alert(1)).',

@@ -3371,6 +3371,7 @@ type VulnAdvisory struct {
 	OwnCvssVector     pgtype.Text
 	OwnCvssScore      pgtype.Numeric
 	AdapterVersion    int32
+	Upstream          []string
 }
 
 type VulnAffected struct {

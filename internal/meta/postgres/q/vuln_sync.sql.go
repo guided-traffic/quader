@@ -50,9 +50,9 @@ SELECT DISTINCT ON (v.id) v.id, v.canonical_id, v.aliases, v.kind, (v.withdrawn 
        (CASE WHEN v.own_severity IS NULL THEN COALESCE(v.cvss_score, 0) ELSE COALESCE(v.own_cvss_score, 0) END)::float8 AS own_cvss_score
   FROM unnest($1::text[]) AS n(name)
  CROSS JOIN LATERAL (
-       SELECT x.ecosystem, x.id, x.canonical_id, x.modified, x.published, x.withdrawn, x.kind, x.aliases, x.summary, x.details, x.severity, x.severity_source, x.cvss_version, x.cvss_vector, x.cvss_score, x.known_exploited, x.kev_date_added, x."references", x.cwe_ids, x.record_sha256, x.own_severity, x.own_severity_source, x.own_cvss_version, x.own_cvss_vector, x.own_cvss_score, x.adapter_version FROM vuln_advisory x WHERE x.ecosystem = $2::text AND x.id = n.name
+       SELECT x.ecosystem, x.id, x.canonical_id, x.modified, x.published, x.withdrawn, x.kind, x.aliases, x.summary, x.details, x.severity, x.severity_source, x.cvss_version, x.cvss_vector, x.cvss_score, x.known_exploited, x.kev_date_added, x."references", x.cwe_ids, x.record_sha256, x.own_severity, x.own_severity_source, x.own_cvss_version, x.own_cvss_vector, x.own_cvss_score, x.adapter_version, x.upstream FROM vuln_advisory x WHERE x.ecosystem = $2::text AND x.id = n.name
        UNION ALL
-       (SELECT x.ecosystem, x.id, x.canonical_id, x.modified, x.published, x.withdrawn, x.kind, x.aliases, x.summary, x.details, x.severity, x.severity_source, x.cvss_version, x.cvss_vector, x.cvss_score, x.known_exploited, x.kev_date_added, x."references", x.cwe_ids, x.record_sha256, x.own_severity, x.own_severity_source, x.own_cvss_version, x.own_cvss_vector, x.own_cvss_score, x.adapter_version FROM vuln_advisory x WHERE x.aliases @> ARRAY[n.name] OFFSET 0)) AS v
+       (SELECT x.ecosystem, x.id, x.canonical_id, x.modified, x.published, x.withdrawn, x.kind, x.aliases, x.summary, x.details, x.severity, x.severity_source, x.cvss_version, x.cvss_vector, x.cvss_score, x.known_exploited, x.kev_date_added, x."references", x.cwe_ids, x.record_sha256, x.own_severity, x.own_severity_source, x.own_cvss_version, x.own_cvss_vector, x.own_cvss_score, x.adapter_version, x.upstream FROM vuln_advisory x WHERE x.aliases @> ARRAY[n.name] OFFSET 0)) AS v
  WHERE v.ecosystem = $2::text
  ORDER BY v.id
 `
@@ -339,21 +339,22 @@ func (q *Queries) VulnAdvisoryStored(ctx context.Context, arg VulnAdvisoryStored
 }
 
 const vulnAdvisoryUpsert = `-- name: VulnAdvisoryUpsert :exec
-INSERT INTO vuln_advisory (ecosystem, id, canonical_id, modified, published, withdrawn, kind, aliases, summary, details,
+INSERT INTO vuln_advisory (ecosystem, id, canonical_id, modified, published, withdrawn, kind, aliases, upstream, summary, details,
                            severity, severity_source, cvss_version, cvss_vector, cvss_score,
                            own_severity, own_severity_source, own_cvss_version, own_cvss_vector, own_cvss_score,
                            "references", cwe_ids, record_sha256, adapter_version)
 SELECT $1::text, d.id, d.id, d.modified, d.published, d.withdrawn, d.kind,
-       ARRAY(SELECT jsonb_array_elements_text(d.aliases)), d.summary, d.details, d.severity, d.severity_source,
+       ARRAY(SELECT jsonb_array_elements_text(d.aliases)), ARRAY(SELECT jsonb_array_elements_text(d.upstream)), d.summary, d.details,
+       d.severity, d.severity_source,
        d.cvss_version, d.cvss_vector, d.cvss_score, d.severity, d.severity_source, d.cvss_version, d.cvss_vector, d.cvss_score,
        COALESCE(d.refs, '[]'::jsonb),
        ARRAY(SELECT jsonb_array_elements_text(d.cwe_ids)), decode(d.record_sha256, 'hex'), $2::int
   FROM jsonb_to_recordset($3::jsonb) AS d(id text, modified timestamptz, published timestamptz, withdrawn timestamptz,
-       kind text, aliases jsonb, summary text, details text, severity text, severity_source text, cvss_version text,
+       kind text, aliases jsonb, upstream jsonb, summary text, details text, severity text, severity_source text, cvss_version text,
        cvss_vector text, cvss_score numeric, refs jsonb, cwe_ids jsonb, record_sha256 text)
 ON CONFLICT (ecosystem, id) DO UPDATE
    SET modified = EXCLUDED.modified, published = EXCLUDED.published, withdrawn = EXCLUDED.withdrawn, kind = EXCLUDED.kind,
-       aliases = EXCLUDED.aliases, summary = EXCLUDED.summary, details = EXCLUDED.details,
+       aliases = EXCLUDED.aliases, upstream = EXCLUDED.upstream, summary = EXCLUDED.summary, details = EXCLUDED.details,
        own_severity = EXCLUDED.own_severity, own_severity_source = EXCLUDED.own_severity_source,
        own_cvss_version = EXCLUDED.own_cvss_version, own_cvss_vector = EXCLUDED.own_cvss_vector,
        own_cvss_score = EXCLUDED.own_cvss_score, "references" = EXCLUDED."references", cwe_ids = EXCLUDED.cwe_ids,
@@ -484,9 +485,9 @@ func (q *Queries) VulnEPSSPut(ctx context.Context, arg VulnEPSSPutParams) error 
 const vulnKEVApply = `-- name: VulnKEVApply :many
 WITH names AS MATERIALIZED (
     SELECT c.id AS cid, c.known_exploited, c.kev_date_added,
-           ARRAY(SELECT m.id FROM vuln_advisory m WHERE m.ecosystem = c.ecosystem AND m.canonical_id = c.id
-                 UNION
-                 SELECT unnest(m.aliases) FROM vuln_advisory m WHERE m.ecosystem = c.ecosystem AND m.canonical_id = c.id) AS names
+           ARRAY(SELECT DISTINCT u.name FROM vuln_advisory m
+                  CROSS JOIN LATERAL (SELECT m.id UNION ALL SELECT unnest(m.aliases) UNION ALL SELECT unnest(m.upstream)) AS u(name)
+                  WHERE m.ecosystem = c.ecosystem AND m.canonical_id = c.id) AS names
       FROM unnest($2::text[]) AS i(id)
      CROSS JOIN LATERAL (SELECT x.ecosystem, x.id, x.known_exploited, x.kev_date_added FROM vuln_advisory x
                           WHERE x.ecosystem = $1::text AND x.id = i.id OFFSET 0) AS c
@@ -510,8 +511,8 @@ type VulnKEVApplyParams struct {
 }
 
 // Sets the known-exploited flag and the date of the canonical records among ids from the catalog: a record is known exploited
-// when its identifier, or any alias or member of its group, is listed, and the date is the earliest of them. It returns the
-// records whose flag or date changed.
+// when its identifier, or any alias, upstream CVE or member of its group, is listed, and the date is the earliest of them
+// (Q-VULN-391). It returns the records whose flag or date changed.
 // By lookups of the primary key, not by estimate (Q-VULN-95). `c.id = ANY(ids)` and the join of the update on `a.id = h.cid` left the choice to the
 // estimates, and the plan read the whole ecosystem twice, a bitmap scan of 231,012 rows for the records and another one as the build side of a hash
 // join, for every chunk of 2,000 records: 116 chunks, 43 s of an import in which the same statements take 4.5 s without that. The records come from
@@ -539,9 +540,17 @@ func (q *Queries) VulnKEVApply(ctx context.Context, arg VulnKEVApplyParams) ([]s
 }
 
 const vulnKEVCandidates = `-- name: VulnKEVCandidates :many
-SELECT DISTINCT canonical_id FROM vuln_advisory
- WHERE ecosystem = $1::text
-   AND (known_exploited OR id = ANY($2::text[]) OR aliases && $2::text[])
+SELECT canonical_id FROM vuln_advisory WHERE ecosystem = $1::text AND known_exploited
+UNION
+SELECT v.canonical_id
+  FROM unnest($2::text[]) AS n(name)
+ CROSS JOIN LATERAL (
+       SELECT x.ecosystem, x.canonical_id FROM vuln_advisory x WHERE x.ecosystem = $1::text AND x.id = n.name
+       UNION ALL
+       (SELECT x.ecosystem, x.canonical_id FROM vuln_advisory x WHERE x.aliases @> ARRAY[n.name] OFFSET 0)
+       UNION ALL
+       (SELECT x.ecosystem, x.canonical_id FROM vuln_advisory x WHERE x.upstream @> ARRAY[n.name] OFFSET 0)) AS v
+ WHERE v.ecosystem = $1::text
 `
 
 type VulnKEVCandidatesParams struct {
@@ -549,8 +558,12 @@ type VulnKEVCandidatesParams struct {
 	Cves      []string
 }
 
-// The canonical records of an ecosystem that the catalog may change the flag of: the flagged ones, and those that are or alias a
-// listed identifier (R-VULN-008).
+// The canonical records of an ecosystem that the catalog may change the flag of: the flagged ones, and those that are, alias or
+// name upstream a listed identifier (R-VULN-008, Q-VULN-391).
+// By lookups of indexes, not by a scan of the ecosystem: the flagged ones by the partial index of 00309, each listed identifier by the
+// primary key and the GIN indexes of the aliases and of the upstream CVEs, through a LATERAL as in VulnAdvisoryGroupRows. One filter
+// `aliases && cves OR upstream && cves` over the ecosystem tested every element of every array against every one of the 1,853 listed
+// identifiers: 3.6 s for Debian's 81,363 records on 2026-12-18 against 40 ms by the lookups (Q-VULN-392).
 func (q *Queries) VulnKEVCandidates(ctx context.Context, arg VulnKEVCandidatesParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, vulnKEVCandidates, arg.Ecosystem, arg.Cves)
 	if err != nil {

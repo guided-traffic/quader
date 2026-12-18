@@ -519,7 +519,7 @@ func (s *Server) detailsHTML(text string) string {
 
 func (s *Server) toAdvisory(a report.Advisory) gen.VulnerabilityAdvisory {
 	out := gen.VulnerabilityAdvisory{
-		Ecosystem: a.Ecosystem, Id: a.ID, Aliases: orEmpty(a.Aliases), Kind: gen.VulnerabilityKind(a.Kind), Summary: a.Summary,
+		Ecosystem: a.Ecosystem, Id: a.ID, Aliases: orEmpty(a.Aliases), Upstream: orEmpty(a.Upstream), Kind: gen.VulnerabilityKind(a.Kind), Summary: a.Summary,
 		Details: a.Details, DetailsHtml: s.detailsHTML(a.Details), Severity: gen.VulnerabilitySeverity(a.Severity), Cvss: toCvss(a.CVSS.Version, a.CVSS.Vector, a.CVSSScore),
 		KnownExploited: a.KnownExploited, KnownExploitedAddedAt: toDate(a.KnownExploitedAddedAt), Cwe: orEmpty(a.CWEIDs),
 		FixedVersions: orEmpty(a.FixedVersions), Modified: a.Modified, Affected: make([]gen.VulnerabilityAffected, 0, len(a.Affected)),

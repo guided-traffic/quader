@@ -236,6 +236,8 @@ func (Sync) Count(ctx context.Context, db q.DBTX, ecosystem string) (int, error)
 // Written is one record of a batch with the digest of the bytes it was decoded from.
 type Written struct {
 	Advisory advisory.Advisory
+	// Upstream are the record's upstream CVE identifiers (osv.Record.Upstream, Q-VULN-392).
+	Upstream []string
 	SHA256   []byte
 }
 
@@ -246,6 +248,7 @@ type advisoryDoc struct {
 	Withdrawn    *time.Time           `json:"withdrawn"`
 	Kind         string               `json:"kind"`
 	Aliases      []string             `json:"aliases"`
+	Upstream     []string             `json:"upstream"`
 	Summary      string               `json:"summary"`
 	Details      string               `json:"details"`
 	Severity     string               `json:"severity"`
@@ -287,7 +290,8 @@ func (Sync) Upsert(ctx context.Context, db q.DBTX, ecosystem string, adapterVers
 	for _, w := range batch {
 		a := w.Advisory
 		d := advisoryDoc{
-			ID: a.ID, Modified: a.Modified, Kind: string(a.Kind), Aliases: nonNil(a.Aliases), Summary: a.Summary, Details: a.Details,
+			ID: a.ID, Modified: a.Modified, Kind: string(a.Kind), Aliases: nonNil(a.Aliases), Upstream: nonNil(w.Upstream),
+			Summary: a.Summary, Details: a.Details,
 			Severity: string(a.Severity), SeveritySrc: string(a.SeveritySource), Refs: a.References, CWEIDs: nonNil(a.CWEIDs),
 			RecordSHA256: hex.EncodeToString(w.SHA256),
 		}

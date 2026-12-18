@@ -32,9 +32,10 @@ export function referenceLinks(advisory: Pick<VulnerabilityAdvisory, 'references
 }
 
 /**
- * An advisory as the finding and the advisory page show it (R-VULN-022): identifier and aliases, severity with its
- * vector, the known-exploited date, CWEs, affected ranges, fixed versions, the references as external links, and the
- * source and license line of R-VULN-003.
+ * An advisory as the finding and the advisory page show it (R-VULN-022): identifier and aliases, the CVEs a distribution's
+ * advisory is derived from (`upstream`, Q-VULN-391), severity with its vector, the known-exploited date, CWEs, affected
+ * ranges, fixed versions, the references as external links, and the source and license line of R-VULN-003. Each alias and
+ * CVE stands with its comma in a `with-stop` box: "CVE-" / "2026-93577" broke apart at 390 px.
  *
  * The advisory's `details` are Markdown from an untrusted source (R-VULN-006). The API renders them with the sanitizer
  * of the package README and sends the result as `detailsHtml`; the view binds that HTML through the README component
@@ -54,7 +55,11 @@ export function referenceLinks(advisory: Pick<VulnerabilityAdvisory, 'references
         <dd translate="no">{{ a.id }}</dd>
         @if (a.aliases.length > 0) {
           <dt i18n="@@vuln.adv.aliases">Aliases</dt>
-          <dd translate="no">{{ a.aliases.join(', ') }}</dd>
+          <dd translate="no">@for (c of a.aliases; track c; let last = $last) {<span class="with-stop">{{ c }}@if (!last) {,}</span>@if (!last) {&ngsp;}}</dd>
+        }
+        @if (a.upstream.length > 0) {
+          <dt i18n="@@vuln.adv.upstream">CVEs</dt>
+          <dd translate="no">@for (c of a.upstream; track c; let last = $last) {<span class="with-stop">{{ c }}@if (!last) {,}</span>@if (!last) {&ngsp;}}</dd>
         }
         <dt i18n="@@vuln.adv.kind">Kind</dt>
         <dd>{{ kind() }}</dd>

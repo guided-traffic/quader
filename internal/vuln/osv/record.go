@@ -36,6 +36,9 @@ const (
 	// cannot fan out into rows (vuln_affected.ord is a smallint).
 	MaxAliases  = 256
 	MaxAffected = 20000
+	// MaxUpstream bounds upstream[]; a record above it is rejected. A distribution's advisory names every CVE it fixes there: Debian's
+	// DLA-4974-1 named 3,128 identifiers on 2026-12-18, the most of any record of the ten imported ecosystems (Q-VULN-391).
+	MaxUpstream = 8192
 	// maxSeverities bounds severity[] before the vectors are parsed.
 	maxSeverities = 32
 	maxURL        = 2048
@@ -70,6 +73,10 @@ type Record struct {
 	Own Own
 	// Vectors are the vectors of severity[] that parsed, in record order.
 	Vectors []Vector
+	// Upstream are the CVE identifiers of upstream[] that are neither the record's identifier nor one of its aliases, once each,
+	// sorted: the vulnerabilities a distribution's advisory is derived from. The known-exploited flag and the EPSS score are read
+	// for them as for the aliases; the alias groups are not (Q-VULN-391, Q-VULN-392).
+	Upstream []string
 }
 
 type wireRecord struct {
@@ -79,6 +86,7 @@ type wireRecord struct {
 	Published     string   `json:"published"`
 	Withdrawn     string   `json:"withdrawn"`
 	Aliases       []string `json:"aliases"`
+	Upstream      []string `json:"upstream"`
 	Summary       string   `json:"summary"`
 	Details       string   `json:"details"`
 	Severity      []struct {
@@ -145,10 +153,13 @@ func Decode(data []byte, ecosystem string, ad match.Adapter) (*Record, error) {
 		return nil, reject("%d aliases", len(w.Aliases))
 	}
 	a.Aliases = aliasesOf(w.ID, w.Aliases)
+	if len(w.Upstream) > MaxUpstream {
+		return nil, reject("%d upstream identifiers", len(w.Upstream))
+	}
 	a.References = referencesOf(w)
 	a.CWEIDs = cweOf(w.DatabaseSpecific.CWEIDs)
 
-	rec := &Record{SHA256: sha256.Sum256(data)}
+	rec := &Record{SHA256: sha256.Sum256(data), Upstream: upstreamOf(w.ID, a.Aliases, w.Upstream)}
 	if len(w.Affected) > MaxAffected {
 		return nil, reject("%d affected entries", len(w.Affected))
 	}
@@ -227,6 +238,20 @@ func aliasesOf(self string, in []string) []string {
 	for _, a := range in {
 		if a != self && ValidID(a) {
 			out = append(out, a)
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+// upstreamOf keeps the CVE identifiers of upstream[] that are neither the record's own identifier nor one of its aliases, once
+// each, sorted (R-VULN-006, Q-VULN-391). related[] is not read: the OSV schema says it names other vulnerabilities, and the
+// records of the language ecosystems use it so.
+func upstreamOf(self string, aliases, in []string) []string {
+	out := make([]string, 0, len(in))
+	for _, u := range in {
+		if u != self && cvePattern.MatchString(u) && !slices.Contains(aliases, u) {
+			out = append(out, u)
 		}
 	}
 	slices.Sort(out)

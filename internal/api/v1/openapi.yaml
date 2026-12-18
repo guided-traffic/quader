@@ -52346,12 +52346,20 @@ components:
     VulnerabilityAdvisory:
       type: object
       additionalProperties: false
-      required: [ecosystem, id, aliases, kind, summary, details, detailsHtml, severity, cvss, knownExploited, knownExploitedAddedAt, cwe, affected, fixedVersions, references, source, modified, published, withdrawn]
+      required: [ecosystem, id, aliases, upstream, kind, summary, details, detailsHtml, severity, cvss, knownExploited, knownExploitedAddedAt, cwe, affected, fixedVersions, references, source, modified, published, withdrawn]
       description: One advisory (R-VULN-020). `details` is Markdown from an untrusted source and has to be rendered through the sanitizer (R-UI-008).
       properties:
         ecosystem: {type: string}
         id: {type: string, description: The canonical identifier.}
         aliases: {type: array, maxItems: 1000, items: {type: string}}
+        upstream:
+          type: array
+          maxItems: 8192
+          items: {type: string}
+          description: |
+            The CVEs the advisory is derived from (OSV `upstream`), such as those a distribution's advisory fixes, sorted; none of them
+            is an alias. `knownExploited` and the EPSS score are read for them as for the aliases, and the filter `advisory` of the
+            findings finds the advisory by them (R-VULN-006, Q-VULN-391).
         kind: {$ref: "#/components/schemas/VulnerabilityKind"}
         summary: {type: string}
         details: {type: string}
