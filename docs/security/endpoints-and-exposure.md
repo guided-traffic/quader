@@ -98,7 +98,10 @@ same rules (R-EP-018, [developer/endpoints.md](../developer/endpoints.md#package
   grants still decide the path itself, so a grant limited to packages reads no root's metadata on any endpoint. A remote, whose metadata
   are its upstream's, is exposed whole, and a rule that would narrow it is refused (Q-RPM-92). The cut is signed with the key of the
   whole tree, so its signature does not say which endpoint it belongs to
-  ([H-4178](../spec/formats/rpm.md#h-4178--a-client-cannot-tell-an-endpoints-cut-from-the-whole-tree-by-its-signature)).
+  ([H-4178](../spec/formats/rpm.md#h-4178--a-client-cannot-tell-an-endpoints-cut-from-the-whole-tree-by-its-signature)). On an
+  endpoint that does not fill, a virtual's cut lists a remote member's package only where the member caches it with the digest the
+  metadata name ([Q-RPM-96](../spec/formats/rpm.md#q-rpm-96--on-an-endpoint-that-does-not-fill-a-virtuals-cut-lists-what-its-remote-members-cache)),
+  so it shows no package that answers `404` there, nor what the member's upstream publishes beyond the cache.
 - **Member names.** On an endpoint with rules no answer carries `Quader-Resolved-From`, and a member's failure is reported as the
   addressed repository's, with its code and `Retry-After` (Q-EP-56; H-294).
 - **Cache state.** On an endpoint with rules no answer of a format route carries `Cache-Status`: `formats.ServeRoute` removes it

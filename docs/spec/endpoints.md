@@ -1506,7 +1506,9 @@ type ExposureView interface {
   ([Q-EP-97](#q-ep-97--the-conformance-kit-holds-every-formats-merge-to-restricted)): OCI lists the
   tags whose manifest the member stored (R-OCI-027), and Debian,
   whose index is one signed document, serves such a caller a cached-only index
-  ([formats/debian.md](formats/debian.md) Q-DEB-148).
+  ([formats/debian.md](formats/debian.md) Q-DEB-148). RPM's endpoint with rules that does not fill cuts a virtual's signed
+  metadata to the packages a remote member caches ([formats/rpm.md](formats/rpm.md) Q-RPM-96); a caller who may not fill on an
+  endpoint that fills still sees them all there (H-4136).
 - **Order.** Filtering runs on every response, after the merge of a virtual repository and after
   the rewrite of a remote document, and before compression. Stored upstream documents stay
   unchanged. Check 35 of the conformance kit serves the local, remote and virtual documents its fixtures name, of a format whose

@@ -61,6 +61,90 @@ func (q *Queries) RpmMarkRoot(ctx context.Context, arg RpmMarkRootParams) (int64
 	return change_seq, err
 }
 
+const rpmMembersCacheState = `-- name: RpmMembersCacheState :many
+SELECT i.repo_id, count(*)::bigint AS files, COALESCE(sum(i.id), 0)::text AS id_sum
+  FROM items i
+ WHERE i.repo_id = ANY($1::bigint[]) AND i.trashed_at IS NULL AND i.kind = 'file'
+   AND starts_with(i.path, $2::text) AND right(i.path, 4) = '.rpm'
+ GROUP BY i.repo_id
+ ORDER BY i.repo_id
+`
+
+type RpmMembersCacheStateParams struct {
+	RepoIds []int64
+	Prefix  string
+}
+
+type RpmMembersCacheStateRow struct {
+	RepoID int64
+	Files  int64
+	IDSum  string
+}
+
+// What remote members cache of a root, as two numbers per member that change whenever a package file below the root enters or leaves its
+// cache: the count of its live package files and the sum of their ids. An endpoint that does not fill keys its cut of a virtual
+// repository's metadata on them (formats/rpm.md R-RPM-029, Q-RPM-96), so a file a filling caller brought into the cache, or one a cleanup
+// took out, gives a new cut at the next request. The sum and not the highest id, since a file restored from the trash keeps its id.
+func (q *Queries) RpmMembersCacheState(ctx context.Context, arg RpmMembersCacheStateParams) ([]RpmMembersCacheStateRow, error) {
+	rows, err := q.db.Query(ctx, rpmMembersCacheState, arg.RepoIds, arg.Prefix)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RpmMembersCacheStateRow{}
+	for rows.Next() {
+		var i RpmMembersCacheStateRow
+		if err := rows.Scan(&i.RepoID, &i.Files, &i.IDSum); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const rpmMembersCached = `-- name: RpmMembersCached :many
+SELECT i.repo_id, i.path::text AS path, i.blob_sha256
+  FROM items i
+ WHERE i.repo_id = ANY($1::bigint[]) AND i.trashed_at IS NULL AND i.kind = 'file'
+   AND starts_with(i.path, $2::text) AND right(i.path, 4) = '.rpm'
+`
+
+type RpmMembersCachedParams struct {
+	RepoIds []int64
+	Prefix  string
+}
+
+type RpmMembersCachedRow struct {
+	RepoID     int64
+	Path       string
+	BlobSha256 []byte
+}
+
+// The package files remote members cache below a root, each with its SHA-256: what the cut of a virtual repository's metadata on an
+// endpoint that does not fill lists of them (formats/rpm.md R-RPM-029, Q-RPM-96). One statement for every remote member of the root.
+func (q *Queries) RpmMembersCached(ctx context.Context, arg RpmMembersCachedParams) ([]RpmMembersCachedRow, error) {
+	rows, err := q.db.Query(ctx, rpmMembersCached, arg.RepoIds, arg.Prefix)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RpmMembersCachedRow{}
+	for rows.Next() {
+		var i RpmMembersCachedRow
+		if err := rows.Scan(&i.RepoID, &i.Path, &i.BlobSha256); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const rpmPublishedRoots = `-- name: RpmPublishedRoots :many
 
 SELECT repo_id, root FROM rpm_roots

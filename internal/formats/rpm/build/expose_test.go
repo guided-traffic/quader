@@ -31,8 +31,8 @@ func TestR_RPM_029_AnEndpointsGenerationListsWhatItExposes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	below2 := func(name string, evr rpmver.EVR) bool {
-		return name != "quader-hello" || rpmver.CompareEVR(evr, rpmver.EVR{Version: "2.0"}) < 0
+	below2 := func(p repodata.PackageRow) bool {
+		return p.Name != "quader-hello" || rpmver.CompareEVR(p.EVR, rpmver.EVR{Version: "2.0"}) < 0
 	}
 	files, err := build.Expose(sourceOf(t, published), below2)
 	if err != nil {
@@ -82,7 +82,7 @@ func TestR_RPM_029_AnEndpointsGenerationListsWhatItExposes(t *testing.T) {
 			t.Fatalf("the same generation and view name other files: %s and %s", files[i].Path, again[i].Path)
 		}
 	}
-	none, err := build.Expose(sourceOf(t, published), func(string, rpmver.EVR) bool { return false })
+	none, err := build.Expose(sourceOf(t, published), func(repodata.PackageRow) bool { return false })
 	if err != nil {
 		t.Fatal(err)
 	}

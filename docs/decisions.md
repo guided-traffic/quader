@@ -19421,10 +19421,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-85 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+86 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 85 questions</summary>
+<summary>Q-RPM: 86 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19513,6 +19513,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-91](spec/formats/rpm.md#q-rpm-91--an-endpoints-rules-narrow-names-and-s-by-rpms-order-an-architecture-is-no-dimension) | An endpoint's rules narrow names and `<EVR>`s, by rpm's order; an architecture is no dimension | Decided by the development agent on 2026-12-18 (package RPM-EP) | (a) Names, globs over the `<EVR>`, a range of `>=`, `>`, `<=`, `<`, `=` glued to an `<EVR>` and joined by single spaces, as apk's and Go's; a term without a release compares the version alone; no pre-release; no architecture | — |
 | [Q-RPM-92](spec/formats/rpm.md#q-rpm-92--a-remote-is-exposed-whole-or-not-at-all) | A remote is exposed whole or not at all | Decided by the development agent on 2026-12-18 (package RPM-EP) | (b), through the contract's `ExposureDimensions.Whole` ([endpoints.md](spec/endpoints.md) Q-EP-115). | [ADR-722](#adr-722--the-format-contract-gains-the-classes-an-endpoint-exposes-whole-and-the-documents-a-format-cuts) |
 | [Q-RPM-93](spec/formats/rpm.md#q-rpm-93--an-endpoints-metadata-are-cut-from-the-published-generation-at-the-request) | An endpoint's metadata are cut from the published generation at the request | Decided by the development agent on 2026-12-18 (package RPM-EP) | (a) At the request: the published generation's three files cut by the endpoint's view, a `repomd.xml` of them signed through the data port, kept per replica in the rendition cache by the source's digests, the endpoint and its exposure fingerprint | [ADR-722](#adr-722--the-format-contract-gains-the-classes-an-endpoint-exposes-whole-and-the-documents-a-format-cuts) |
+| [Q-RPM-96](spec/formats/rpm.md#q-rpm-96--on-an-endpoint-that-does-not-fill-a-virtuals-cut-lists-what-its-remote-members-cache) | On an endpoint that does not fill, a virtual's cut lists what its remote members cache | Decided by the development agent on 2026-12-18 (RPM-EP's rework) | (a) The cut keeps a remote member's package only where the member caches the file at its member path with the SHA-256 the element names; the cached files are one statement for every member at a cut, and what the members cache of the root, a count and a sum of ids per member, one statement at a request of `repomd.xml` and part of the cut's key | — |
 
 </details>
 

@@ -2,9 +2,12 @@ package rpm
 
 import (
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -14,7 +17,8 @@ import (
 
 // What an endpoint with exposure rules reads of a local or a virtual repository (formats/rpm.md R-RPM-029, Q-RPM-93): the format filters
 // a root's published generation by the endpoint's view at request time, and the data port hands it the files of the generations the
-// retention keeps and the signature of the repomd.xml it built, made with the repository's key, which the format never holds.
+// retention keeps and the signature of the repomd.xml it built, made with the repository's key, which the format never holds. On an
+// endpoint that does not fill, it also hands what a virtual repository's remote members cache of the root (Q-RPM-96).
 
 // Generations lists the content-addressed files of a root's retained generations, the newest first (R-RPM-012), each a map of a path
 // below the root to its SHA-256: a client that read an endpoint's repomd.xml before the last build still fetches the files it names.
@@ -54,4 +58,48 @@ func (s *Store) SignRepoMD(ctx context.Context, repoID int64, repomd []byte, at 
 		at = e
 	}
 	return openpgp.DetachSign(repomd, keys, at)
+}
+
+// CacheState is what the remote members cache of a root, for the key of an endpoint's cut (Q-RPM-96): per member that caches a package
+// file below the root, "<id>:<count>:<sum of ids>", in id order, joined by spaces; "" when none does. One statement for every member.
+func (s *Store) CacheState(ctx context.Context, memberIDs []int64, root string) (string, error) {
+	var list []q.RpmMembersCacheStateRow
+	err := s.run(ctx, nil, func(qs *q.Queries) (err error) {
+		list, err = qs.RpmMembersCacheState(ctx, q.RpmMembersCacheStateParams{RepoIds: memberIDs, Prefix: rootPrefix(root)})
+		return err
+	})
+	parts := make([]string, 0, len(list))
+	for _, r := range list {
+		parts = append(parts, strconv.FormatInt(r.RepoID, 10)+":"+strconv.FormatInt(r.Files, 10)+":"+r.IDSum)
+	}
+	return strings.Join(parts, " "), err
+}
+
+// CachedPackages is the package files the remote members cache below a root, by member, each path with its SHA-256 in hex: what an
+// endpoint that does not fill lists of them (Q-RPM-96). One statement for every member.
+func (s *Store) CachedPackages(ctx context.Context, memberIDs []int64, root string) (map[int64]map[string]string, error) {
+	var list []q.RpmMembersCachedRow
+	err := s.run(ctx, nil, func(qs *q.Queries) (err error) {
+		list, err = qs.RpmMembersCached(ctx, q.RpmMembersCachedParams{RepoIds: memberIDs, Prefix: rootPrefix(root)})
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[int64]map[string]string, len(memberIDs))
+	for _, r := range list {
+		if out[r.RepoID] == nil {
+			out[r.RepoID] = map[string]string{}
+		}
+		out[r.RepoID][r.Path] = hex.EncodeToString(r.BlobSha256)
+	}
+	return out, nil
+}
+
+// rootPrefix is what the path of every file below a root starts with; "" for the repository's root.
+func rootPrefix(root string) string {
+	if root == "" {
+		return ""
+	}
+	return root + "/"
 }

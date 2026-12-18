@@ -5,11 +5,14 @@ package rpmvirtual
 import (
 	"bytes"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/openpgp"
+	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/rpmstub"
 )
 
@@ -128,6 +131,36 @@ func TestR_RPM_019_R_RPM_020_R_RPM_021_R_RPM_022_AVirtualMergesItsMembersUnderIt
 		}
 		if _, err := openpgp.VerifyDetached(md.Body, sig.Body, e.certs(rLocal), time.Now(), openpgp.DefaultLimits()); err == nil {
 			t.Error("repomd.xml.asc verifies with the local member's key")
+		}
+	})
+
+	t.Run("R-RPM-029 an endpoint that does not fill lists a remote member's package once its cache holds it", func(t *testing.T) {
+		e := e.at(t)
+		// libbar is cached: the subtest before read it by its member path on the default endpoint, which fills; tool is not.
+		sa := e.st.ServiceAccount("customer-acme")
+		e.st.Policy("rpm-customer", []string{"read"}, []string{rVirtual, rLocal, rRemote}, sa)
+		tok := e.st.Token(sa, scope.Scope{Inherit: true, Endpoints: []string{"customers"}})
+		a := e.st.Do(e.r, http.MethodPost, "/api/v1/endpoints/customers/exposure-rules", e.admin, `{"name":"rpm-whole","repository":"`+project+"/"+rVirtual+`"}`)
+		if a.Status != http.StatusCreated {
+			t.Fatalf("create the rule: %d %s", a.Status, a.Body)
+		}
+		epoch := a.Header.Get("Quader-Authz-Epoch")
+		customers := func(p string) testenv.Answer { return e.customers(tok, rVirtual, p, "Quader-Authz-Min-Epoch", epoch) }
+		if got, want := hrefs(e.fileBy(customers, shared, "primary")), []string{viaLocal(libfoo), viaRemote(libbar)}; !slices.Equal(got, want) {
+			t.Fatalf("the endpoint's primary lists %v, want %v", got, want)
+		}
+		md, sig := customers(shared+"/repodata/repomd.xml"), customers(shared+"/repodata/repomd.xml.asc")
+		if _, err := openpgp.VerifyDetached(md.Body, sig.Body, e.certs(rVirtual), time.Now(), openpgp.DefaultLimits()); err != nil {
+			t.Fatalf("the endpoint's repomd.xml.asc does not verify with the virtual repository's key: %v", err)
+		}
+		status(t, customers(shared+"/"+viaRemote(tool)), http.StatusNotFound, "")
+		// A fill through the default endpoint brings tool into the remote member's cache; the next repomd.xml lists it.
+		status(t, e.get(rVirtual, shared+"/"+viaRemote(tool), e.admin), http.StatusOK, "")
+		if got, want := hrefs(e.fileBy(customers, shared, "primary")), []string{viaLocal(libfoo), viaRemote(libbar), viaRemote(tool)}; !slices.Equal(got, want) {
+			t.Fatalf("after the fill the endpoint's primary lists %v, want %v", got, want)
+		}
+		if a := customers(shared + "/" + viaRemote(tool)); a.Status != http.StatusOK || !bytes.Equal(a.Body, e.stub.File(tool.File())) {
+			t.Fatalf("tool by its member path on the endpoint: %d", a.Status)
 		}
 	})
 

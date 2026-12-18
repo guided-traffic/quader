@@ -175,8 +175,10 @@ The routing above is the same for everybody; the engine ([virtual.md](../develop
   ([Q-EP-97](../spec/endpoints.md#q-ep-97--the-conformance-kit-holds-every-formats-merge-to-restricted)): npm, NuGet
   and Ansible by their merges, OCI by the tags whose manifest the member stored ([oci-virtual.md](oci-virtual.md)), Debian, whose index is
   one signed document for every caller, by a cached-only index the build writes where such a caller can exist ([deb-virtual.md](deb-virtual.md)).
-  RPM does not hold to it: its merged metadata are one signed document for every caller and list a remote member's uncached packages
-  to such a caller, whose download then answers `404` ([H-4136](../spec/formats/rpm.md#h-4136--a-caller-who-may-not-fill-a-remote-member-sees-its-uncached-packages-listed));
+  RPM holds to it on an endpoint with rules that does not fill, whose cut of the merged metadata lists a remote member's package only
+  where the member caches it ([Q-RPM-96](../spec/formats/rpm.md#q-rpm-96--on-an-endpoint-that-does-not-fill-a-virtuals-cut-lists-what-its-remote-members-cache));
+  elsewhere its merged metadata are one signed document for every caller and list a remote member's uncached packages to a caller who
+  may not fill, whose download then answers `404` ([H-4136](../spec/formats/rpm.md#h-4136--a-caller-who-may-not-fill-a-remote-member-sees-its-uncached-packages-listed));
   its fixture skips check 5.
 - **The explanation names no member the caller cannot read.** Such members are a count, the claimants of `decidedBy` are filtered by `read`, and
   the keys appear only for a holder of `repositories:read-config`. The claim or pin pattern itself is shown (H-7 names the same disclosure).

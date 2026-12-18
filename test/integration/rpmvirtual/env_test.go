@@ -5,8 +5,9 @@
 // members, the merge in the members' order with a local <NEVRA> shadowing the remote's, the member paths, a claim that hides a remote's
 // name, the merged advisories and modules, the signature by the virtual repository's own key, the gate, the rebuild after a remote
 // member's changed repomd.xml, the upload through the deployment target, and the shadowing check over a path of rpm.paths the upstream
-// lacks (Q-RPM-70). The merge, the relocation and the renderer are the unit tests' (internal/formats/rpm/repodata, build); the handlers'
-// probes and refusals the kit's. The replica is the production composition root in the role all, so that its jobs run. Packages of a
+// lacks (Q-RPM-70), and the cut an endpoint with rules that does not fill serves, which lists a remote member's package once its cache
+// holds it (R-RPM-029, Q-RPM-96). The merge, the relocation and the renderer are the unit tests' (internal/formats/rpm/repodata, build);
+// the handlers' probes and refusals the kit's. The replica is the production composition root in the role all, so that its jobs run. Packages of a
 // few hundred bytes, the stub's metadata of about 3 KB.
 //
 // What these tests do not prove, and who does: that dnf and zypper install through a virtual repository, which is the e2e set rpm's
@@ -16,6 +17,7 @@ package rpmvirtual
 
 import (
 	"bytes"
+	"context"
 	"encoding/xml"
 	"io"
 	"net/http"
@@ -103,7 +105,7 @@ func newEnv(t *testing.T) *env {
 	e.st.Policy("carol-reads", []string{"read"}, []string{rLocal, rVirtual}, carol) // no read on the remote member
 	e.admin = e.st.Token(ops, scope.Scope{Inherit: true, Admin: true})
 	e.alice, e.carol = e.st.Token(alice, scope.Default()), e.st.Token(carol, scope.Default())
-	e.r = e.st.Start(t, testenv.ReplicaOptions{Name: "all-1", Role: "all"})
+	e.r = e.st.Start(t, testenv.ReplicaOptions{Name: "all-1", Role: "all", Endpoints: customersEndpoint})
 	t.Cleanup(func() {
 		if t.Failed() {
 			t.Logf("the tail of the replica's log:\n%s", testenv.Tail(e.r.Logs.String(), 40))
@@ -112,6 +114,36 @@ func newEnv(t *testing.T) *env {
 	e.primaryKey(rLocal)
 	e.primaryKey(rVirtual)
 	return e
+}
+
+// The endpoint with exposure rules of R-RPM-029: customers, with a listener and a host of its own, which accepts the tokens bound to it
+// (R-EP-010) and fills no cache (R-EP-019, the default of a further endpoint).
+const (
+	customersHost     = "rpm.acme.test"
+	customersEndpoint = `{"customers":{"listen":"127.0.0.1:0","base_url":"https://` + customersHost + `","surface":["packages"]}}`
+)
+
+// customers reads a path below a repository through the endpoint customers, as dnf with the token as the password, with the headers of
+// kv.
+func (e *env) customers(token, repo, p string, kv ...string) testenv.Answer {
+	e.t.Helper()
+	url := "http://" + e.r.Addr("customers") + "/api/rpm/" + project + "/" + repo + "/" + p
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, url, nil)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	req.Host = customersHost
+	req.SetBasicAuth("ci", token)
+	for i := 0; i+1 < len(kv); i += 2 {
+		req.Header.Set(kv[i], kv[i+1])
+	}
+	res, err := (&http.Client{Timeout: 10 * time.Second}).Do(req)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	defer res.Body.Close()
+	b, _ := io.ReadAll(res.Body)
+	return testenv.Answer{Status: res.StatusCode, Header: res.Header, Body: b}
 }
 
 // virtual seeds a virtual repository with its members in order and its deployment target ("" for none).
@@ -202,7 +234,13 @@ func (m repomd) href(typ string) string {
 // generation or the type is not named.
 func (e *env) file(repo, root, typ string) []byte {
 	e.t.Helper()
-	a := e.get(repo, root+"/repodata/repomd.xml", e.admin)
+	return e.fileBy(func(p string) testenv.Answer { return e.get(repo, p, e.admin) }, root, typ)
+}
+
+// fileBy is file, read by get.
+func (e *env) fileBy(get func(p string) testenv.Answer, root, typ string) []byte {
+	e.t.Helper()
+	a := get(root + "/repodata/repomd.xml")
 	if a.Status != http.StatusOK {
 		return nil
 	}
@@ -214,7 +252,7 @@ func (e *env) file(repo, root, typ string) []byte {
 	if href == "" {
 		return nil
 	}
-	f := e.get(repo, root+"/"+href, e.admin)
+	f := get(root + "/" + href)
 	if f.Status != http.StatusOK {
 		e.t.Fatalf("%s/%s = %d %s", root, href, f.Status, f.Body)
 	}
@@ -235,8 +273,13 @@ var locationRE = regexp.MustCompile(`<location href="([^"]+)"/>`)
 // listed are the hrefs the root's merged primary lists, sorted; nil before its first generation.
 func (e *env) listed(repo, root string) []string {
 	e.t.Helper()
+	return hrefs(e.file(repo, root, "primary"))
+}
+
+// hrefs are the hrefs a primary lists, sorted.
+func hrefs(primary []byte) []string {
 	var out []string
-	for _, s := range locationRE.FindAllSubmatch(e.file(repo, root, "primary"), -1) {
+	for _, s := range locationRE.FindAllSubmatch(primary, -1) {
 		out = append(out, string(s[1]))
 	}
 	slices.Sort(out)

@@ -5,6 +5,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/rpm/build"
 	"github.com/guided-traffic/quader/internal/formats/rpm/repodata"
+	"github.com/guided-traffic/quader/internal/formats/rpm/rpmtest"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -209,6 +211,75 @@ func wholeFile(t *testing.T, h *formattest.Host, typ string) string {
 		t.Fatalf("the published repomd.xml names no %s", typ)
 	}
 	return d.Location
+}
+
+// TestR_RPM_029_AnEndpointThatDoesNotFillListsARemoteMembersPackageOnlyWhenItsCacheHoldsIt: on an endpoint with rules that does not fill
+// (R-EP-019), a virtual repository's cut lists a local member's package and a remote member's package that the member caches with the
+// digest the element names, and neither one it does not cache nor one it caches with other bytes (Q-RPM-96). Once a fill through another
+// endpoint brings a package into the cache, the next repomd.xml lists it with nothing forgotten, since what the members cache is part of
+// the cut's key; the cached files are read once per cut. On an endpoint that fills every package is listed. Milliseconds; four packages
+// of a few hundred bytes.
+func TestR_RPM_029_AnEndpointThatDoesNotFillListsARemoteMembersPackageOnlyWhenItsCacheHoldsIt(t *testing.T) {
+	ctx := context.Background()
+	const root = "el10"
+	local := repository.Repository{ID: "2", Name: qname.Repo{Project: "it", Key: "rpm-local"}, Class: repository.Local, Format: string(ID), Lifecycle: repository.Active}
+	remote := repository.Repository{ID: "3", Name: qname.Repo{Project: "it", Key: "rpm-remote"}, Class: repository.Remote, Format: string(ID), Lifecycle: repository.Active}
+	names := []string{"quader-a", "quader-b", "quader-c", "quader-d"}
+	file := func(name string) string { return "Packages/" + name + "-1.0-1.noarch.rpm" }
+	body := func(name string) []byte { // the bytes published hashes for the element's checksum
+		return rpmtest.Build(rpmtest.Spec{Name: name, Version: "1.0", Release: "1", Arch: "noarch", Summary: "a test package"})
+	}
+	hrefs := []string{"members/rpm-local/" + file(names[0])}
+	specs := []rpmtest.Spec{{Name: names[0], Version: "1.0", Release: "1"}}
+	for _, n := range names[1:] {
+		hrefs = append(hrefs, "members/rpm-remote/"+file(n))
+		specs = append(specs, rpmtest.Spec{Name: n, Version: "1.0", Release: "1"})
+	}
+	o := hostOptions()
+	o.Class, o.RepoKey = formats.Virtual, "all"
+	h := formattest.NewHost(New(), o)
+	*h.Repo() = repository.Assemble(*h.Repo(), []repository.Repository{local, remote}, nil, 60)
+	if err := published(root, time.Unix(1_700_000_000, 0), hrefs, specs...)(h); err != nil {
+		t.Fatal(err)
+	}
+	tw := twinOf(h)
+	tw.cache(3, root+"/"+file("quader-b"), body("quader-b"))
+	tw.cache(3, root+"/"+file("quader-d"), []byte("another build of quader-d"))
+	listed := func(ep formats.EndpointFacts) []string {
+		t.Helper()
+		h.SetEndpoint(ep)
+		get := func(p string) (*formattest.Response, error) { return h.Serve(ctx, http.MethodGet, p, nil, false) }
+		md, err := get(root + "/repodata/" + RepoMD)
+		if err != nil || md.Code != http.StatusOK {
+			t.Fatalf("repomd.xml on %s: %v %v", ep.Name, err, md)
+		}
+		text, err := reachPrimary(root+"/repodata/"+RepoMD, md.Body.Bytes(), get)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, n := range names {
+			if strings.Contains(text, `<name>`+n+`</name>`) {
+				out = append(out, n)
+			}
+		}
+		return out
+	}
+	customers := formats.EndpointFacts{Name: "customers", Rules: true, ExposureFingerprint: "fp", Exposure: rangeView{pkg: "none", expr: ">=0"}}
+	if got := listed(customers); !slices.Equal(got, []string{"quader-a", "quader-b"}) {
+		t.Fatalf("an endpoint that does not fill lists %v, want the local member's quader-a and the cached quader-b", got)
+	}
+	tw.cache(3, root+"/"+file("quader-c"), body("quader-c")) // a fill through another endpoint
+	if got := listed(customers); !slices.Equal(got, []string{"quader-a", "quader-b", "quader-c"}) {
+		t.Fatalf("after quader-c entered the cache the endpoint lists %v", got)
+	}
+	if tw.exposed.asked != 2 {
+		t.Fatalf("the cached files were read %d times for two cuts", tw.exposed.asked)
+	}
+	partners := formats.EndpointFacts{Name: "partners", Rules: true, CacheFill: true, ExposureFingerprint: "fp", Exposure: customers.Exposure}
+	if got := listed(partners); !slices.Equal(got, names) {
+		t.Fatalf("an endpoint that fills lists %v, want every package", got)
+	}
 }
 
 // TestR_RPM_029_AMemberPathIsDecidedOnTheMembersVersionWithItsEpoch: a virtual repository's member path and its own path of a package

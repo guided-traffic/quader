@@ -69,3 +69,23 @@ ON CONFLICT (repo_id, root) DO UPDATE SET checked_at = EXCLUDED.checked_at, rech
 -- name: RpmRemoteClearAbsent :exec
 -- A root whose snapshot is stored is served by the upstream.
 DELETE FROM rpm_remote_absent_roots WHERE repo_id = sqlc.arg(repo_id)::bigint AND root = sqlc.arg(root)::text;
+
+-- name: RpmMembersCacheState :many
+-- What remote members cache of a root, as two numbers per member that change whenever a package file below the root enters or leaves its
+-- cache: the count of its live package files and the sum of their ids. An endpoint that does not fill keys its cut of a virtual
+-- repository's metadata on them (formats/rpm.md R-RPM-029, Q-RPM-96), so a file a filling caller brought into the cache, or one a cleanup
+-- took out, gives a new cut at the next request. The sum and not the highest id, since a file restored from the trash keeps its id.
+SELECT i.repo_id, count(*)::bigint AS files, COALESCE(sum(i.id), 0)::text AS id_sum
+  FROM items i
+ WHERE i.repo_id = ANY(sqlc.arg(repo_ids)::bigint[]) AND i.trashed_at IS NULL AND i.kind = 'file'
+   AND starts_with(i.path, sqlc.arg(prefix)::text) AND right(i.path, 4) = '.rpm'
+ GROUP BY i.repo_id
+ ORDER BY i.repo_id;
+
+-- name: RpmMembersCached :many
+-- The package files remote members cache below a root, each with its SHA-256: what the cut of a virtual repository's metadata on an
+-- endpoint that does not fill lists of them (formats/rpm.md R-RPM-029, Q-RPM-96). One statement for every remote member of the root.
+SELECT i.repo_id, i.path::text AS path, i.blob_sha256
+  FROM items i
+ WHERE i.repo_id = ANY(sqlc.arg(repo_ids)::bigint[]) AND i.trashed_at IS NULL AND i.kind = 'file'
+   AND starts_with(i.path, sqlc.arg(prefix)::text) AND right(i.path, 4) = '.rpm';

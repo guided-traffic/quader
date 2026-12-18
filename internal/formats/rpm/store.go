@@ -103,9 +103,16 @@ type KeyStore interface {
 // Q-RPM-93): the content-addressed files of a root's retained generations, the newest first, each a map of a path below the root to its
 // SHA-256, and the signature of a repomd.xml the format built from them, made with the repository's signing keys, which the format never
 // holds (docs/security/repository-signing-keys.md). A repository without a key to sign with answers 404.
+//
+// On an endpoint that does not fill, a virtual repository's cut lists a remote member's package only where the member caches it
+// (Q-RPM-96): CacheState is a short text that changes whenever a package file below the root enters or leaves a member's cache, part of
+// the cut's key, and CachedPackages the files themselves, by member, each path with its SHA-256 in hex; each is one statement for every
+// member.
 type ExposedStore interface {
 	Generations(ctx context.Context, repoID int64, root string) ([]map[string]string, error)
 	SignRepoMD(ctx context.Context, repoID int64, repomd []byte, at time.Time) ([]byte, error)
+	CacheState(ctx context.Context, memberIDs []int64, root string) (string, error)
+	CachedPackages(ctx context.Context, memberIDs []int64, root string) (map[int64]map[string]string, error)
 }
 
 // portOf asserts the data port a hook or a handler was handed.

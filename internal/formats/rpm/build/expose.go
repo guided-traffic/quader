@@ -8,11 +8,11 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/formats/rpm/repodata"
-	"github.com/guided-traffic/quader/internal/formats/rpm/rpmver"
 )
 
-// Keep decides whether an endpoint exposes a package of a root: its name and its <EVR>.
-type Keep func(name string, evr rpmver.EVR) bool
+// Keep decides whether an endpoint lists a package element of a root's primary: by its name and its <EVR>, and where it lies, which on an
+// endpoint that does not fill decides whether a virtual repository's remote member holds it (formats/rpm.md Q-RPM-96).
+type Keep func(p repodata.PackageRow) bool
 
 // Source opens one of the three metadata files of a published generation as it is stored: its body, compressed as the suffix of its
 // location says.
@@ -30,7 +30,7 @@ func Expose(open Source, keep Keep) ([]File, error) {
 	listed := 0
 	err := read(open, repodata.Primary, func(r io.Reader) error {
 		_, err := repodata.ReadPrimary(r, lim, func(p repodata.PackageRow) error {
-			if keep(p.Name, p.EVR) {
+			if keep(p) {
 				kept[p.Checksum] = true
 				listed++
 				merged[repodata.Primary].Add(p.Raw)

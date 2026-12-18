@@ -23,10 +23,63 @@ import (
 )
 
 // exposedTwin is the twin's part an endpoint with exposure rules reads: the generations the twin's builds published by root, the newest
-// first, and the repomd.xml it signed.
+// first, the repomd.xml it signed, and the package files remote members cache by member id, each path with its SHA-256 in hex.
 type exposedTwin struct {
 	gens   map[string][]map[string]string
 	signed [][]byte
+	cached map[int64]map[string]string
+	asked  int
+}
+
+// cache records a package file a remote member caches.
+func (t *twin) cache(memberID int64, path string, body []byte) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.exposed.cached == nil {
+		t.exposed.cached = map[int64]map[string]string{}
+	}
+	if t.exposed.cached[memberID] == nil {
+		t.exposed.cached[memberID] = map[string]string{}
+	}
+	sum := sha256.Sum256(body)
+	t.exposed.cached[memberID][path] = hex.EncodeToString(sum[:])
+}
+
+// below is what the members cache below a root.
+func (t *twin) below(memberIDs []int64, root string) map[int64]map[string]string {
+	out := map[int64]map[string]string{}
+	for _, id := range memberIDs {
+		for p, sum := range t.exposed.cached[id] {
+			if root == "" || strings.HasPrefix(p, root+"/") {
+				if out[id] == nil {
+					out[id] = map[string]string{}
+				}
+				out[id][p] = sum
+			}
+		}
+	}
+	return out
+}
+
+// CacheState is the files the members cache below the root, sorted: it changes with them, as the data port's count and sum of ids do.
+func (t *twin) CacheState(_ context.Context, memberIDs []int64, root string) (string, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var parts []string
+	for id, files := range t.below(memberIDs, root) {
+		for p, sum := range files {
+			parts = append(parts, fmt.Sprint(id, ":", p, ":", sum))
+		}
+	}
+	slices.Sort(parts)
+	return strings.Join(parts, " "), nil
+}
+
+func (t *twin) CachedPackages(_ context.Context, memberIDs []int64, root string) (map[int64]map[string]string, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.exposed.asked++
+	return t.below(memberIDs, root), nil
 }
 
 func (t *twin) Generations(_ context.Context, repoID int64, root string) ([]map[string]string, error) {

@@ -75,8 +75,8 @@ versions it exposes, signed with the repository's key, so the `.repo` file and t
 - Versions compare as rpm compares them: `<2.0` hides every release of 2.0, `>=1:0` keeps epoch 1 and above.
 - A hidden package answers `404`. Groups, advisories and modules are not served there: `dnf group list` and `dnf updateinfo` find none.
 - A remote is exposed whole: a rule on it takes no names or versions. To offer part of a distribution, narrow a virtual repository over it.
-- Without cache fill a virtual repository lists remote packages its cache does not hold, and dnf fails on them: fill them through the
-  default endpoint first.
+- Without cache fill (the default of a further endpoint) a virtual repository lists only the remote packages its cache holds, so dnf
+  installs what it lists. A package fetched once through the default endpoint shows up at dnf's next metadata refresh.
 
 ## Vulnerabilities and cleanup
 
