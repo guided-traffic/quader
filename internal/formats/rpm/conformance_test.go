@@ -183,8 +183,12 @@ func conformance() formattest.Fixture {
 		},
 		View: &formattest.ViewFixture{
 			Versions: versions, Package: lib,
-			NoPrereleases:  "dnf installs the highest version a root lists, a ~rc1 one included (formats/rpm.md R-RPM-004)",
-			NoVersionLine:  "the release line of an <EVR> for the cleanup rules is not decided yet (formats/rpm.md R-RPM-004)",
+			NoPrereleases: "dnf installs the highest version a root lists, a ~rc1 one included (formats/rpm.md R-RPM-004)",
+			Lines: map[string]formattest.Line{
+				"0.9-1": {Major: "0", Minor: "9", Patch: "0"}, "1.0~rc1-1": {Major: "1", Minor: "0", Patch: "0"},
+				"1.0-1": {Major: "1", Minor: "0", Patch: "0"}, "1.0-2": {Major: "1", Minor: "0", Patch: "0"},
+				"1.0^git1-1": {Major: "1", Minor: "0", Patch: "0"}, "1:0.1-1": {Major: "0", Minor: "1", Patch: "0", Line: "1"},
+			},
 			NoDependencies: "a requirement names a capability (a file, a library, a provide), not a package of the format (formats/rpm.md R-RPM-026)",
 			Seed: func(h *formattest.Host) error {
 				for i, v := range versions {

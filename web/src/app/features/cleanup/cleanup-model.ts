@@ -65,9 +65,9 @@ const CAPS: Readonly<Record<FormatName, ConditionCaps>> = {
   // conda installs the highest version a spec allows, an rc or a dev one included, so it has no pre-releases; its release line is the
   // first three numbers after the epoch (formats/conda.md R-CONDA-003, Q-CONDA-60).
   conda: { versioned: true, lines: true, prereleases: false },
-  // dnf installs the highest version the metadata list, so RPM has no pre-releases (a tilde only sorts a version lower); the release
-  // line of an <EVR> is not decided yet (formats/rpm.md R-RPM-004).
-  rpm: { versioned: true, lines: false, prereleases: false },
+  // dnf installs the highest version the metadata list, so RPM has no pre-releases (a tilde only sorts a version lower); its release
+  // line is the leading numbers of the version in its epoch (formats/rpm.md R-RPM-028, Q-RPM-82).
+  rpm: { versioned: true, lines: true, prereleases: false },
   // SemVer 2 has pre-releases (formats/cargo.md R-CARGO-005) and one release line read as npm's, a major of 0 included
   // (formats/cargo.md R-CARGO-024, Q-CARGO-58).
   cargo: { versioned: true, lines: true, prereleases: true },

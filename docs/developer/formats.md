@@ -145,6 +145,7 @@ latest-version lookup ranks a module's (generic's `moduleLayout`, R-GENERIC-012)
 | Helm | none yet: SemVer's line comes with `VersionLiner` (formats/helm.md R-HELM-022) | none | the chart archive (lead) |
 | Go | none yet: the line `v<major>.<minor>` comes with `VersionLiner` (formats/go.md R-GO-020, GO-7) | none | the module zip (lead) and its `.mod` |
 | Maven | none yet: `formats.NoVersionLine` until `VersionLiner` (MVN-7) | none | every file of the version folder, the POM the lead (the newest build's for a snapshot); checksum files are no items |
+| RPM | the epoch is the line, the version's first three numbers the numbers; the release does not count ([cleanup.go](../../internal/formats/rpm/cleanup.go), Q-RPM-82) | none | every binary package of the `<EVR>` |
 
 The files of a version are the items linked to it (`items.version_id`); removing all of them in one `RemoveIn` keeps each format's
 documents consistent, which `TestR_<FMT>_…_TheRemovalOf…WithoutARequest…` in the format's integration area shows (npm, NuGet, Debian,
