@@ -255,8 +255,8 @@ func conformance() formattest.Fixture {
 		}}},
 		Skip: map[formattest.Check]string{
 			formattest.CheckMerge: "the core merges no path: the job rpm-index merges the members' metadata into one signed document for every " +
-				"caller, which lists a remote member's uncached packages to a caller who may not fill it; only an endpoint with rules that " +
-				"does not fill cuts them to what the member caches (R-RPM-019, R-RPM-021, Q-RPM-96, H-4136)",
+				"caller, which the format cuts at the request to what a remote member caches for a caller who may not fill it " +
+				"(R-RPM-019, R-RPM-021, Q-RPM-96, Q-RPM-98)",
 			formattest.CheckWiki: "no wiki content: a package's description is shown as the version's facts (R-RPM-026)",
 		},
 	}

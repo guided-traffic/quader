@@ -112,8 +112,13 @@ func (unsupportedResolver) ShadowCheck(context.Context, *formats.Request, string
 	return formats.ShadowOutcome{}, errNoResolver()
 }
 
-// missCache is the rendition cache of a host that has none: it never hits.
-type missCache struct{}
+// missCache is the rendition cache of a host that has none: it never hits, and Load still
+// joins the renders of a key in flight (Q-ARCH-1360).
+type missCache struct{ flights }
 
-func (missCache) Get(formats.RenditionKey) ([]byte, bool) { return nil, false }
-func (missCache) Put(formats.RenditionKey, []byte)        {}
+func (*missCache) Get(formats.RenditionKey) ([]byte, bool) { return nil, false }
+func (*missCache) Put(formats.RenditionKey, []byte)        {}
+
+func (m *missCache) Load(ctx context.Context, k formats.RenditionKey, render func(context.Context) ([]byte, error)) ([]byte, error) {
+	return m.load(ctx, k, m.Get, m.Put, render)
+}

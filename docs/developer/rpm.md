@@ -8,7 +8,7 @@ attached documents and the change of the folder depth (RPM-5); package signature
 test's stage Signature (RPM-7, [below](#the-presets-keys)); the class `virtual` with its merged, signed metadata and its member paths
 (RPM-8, [below](#the-virtual)); the setup, the guide and the screens (RPM-11, [below](#setup-and-screens)); the e2e set `rpm` with dnf
 4.20, dnf5 and zypper (RPM-12, [e2e.md](e2e.md#the-rpm-tests)); the advisories of Rocky Linux and AlmaLinux (RPM-9,
-[vuln.go](../../internal/formats/rpm/vuln.go)); the endpoint exposure (RPM-EP, [below](#endpoint-exposure)). Below the format lie its
+[vuln.go](../../internal/formats/rpm/vuln.go)); the endpoint exposure and the cut for a caller who may not fill (RPM-EP, RPM-CUT, [below](#endpoint-exposure-and-the-cut-for-a-caller-who-may-not-fill)). Below the format lie its
 rule libraries (RPM-3).
 
 
@@ -294,31 +294,42 @@ flowchart LR
 | [version-metadata.ts](../../web/src/app/views/packages/version-metadata.ts) | `rpmFacts`, `rpmDependencies`, `rpmChangelog`: the version page's blocks |
 | [rpm.ts](../../web/e2e/renders/rpm.ts) | The renders' seed (a local of depth 2, a remote of Rocky Linux, a virtual over both; a package written by `rpm()`) and the walks |
 
-## Endpoint exposure
+## Endpoint exposure and the cut for a caller who may not fill
 
-On an endpoint with exposure rules (R-RPM-029) a local or a virtual root's `repodata/` is cut from its published generations at the
-request; a remote is exposed whole (Q-RPM-92). Nothing is stored and no job runs: the replica's rendition cache keeps the cut.
+A local or a virtual root's `repodata/` is cut from its published generations at the request on an endpoint with exposure rules
+(R-RPM-029), and a virtual's for a caller who may not fill a remote member on any endpoint (Q-RPM-98); a remote is exposed whole
+(Q-RPM-92). Nothing is stored and no job runs: the replica's rendition cache keeps the cut, and `RenditionCache.Load` renders each key
+once while in flight (Q-ARCH-1360).
 
 ```mermaid
 flowchart LR
-  rq["GET repodata/repomd.xml<br/>on an endpoint with rules"] --> sg["serveGenerated<br/>Authorize the path"]
-  sg --> sx["exposed.go serveExposed"]
-  sx -- "tree/&lt;sha of the published repomd.xml&gt;[/cached-&lt;state&gt;]" --> rc[("rendition cache<br/>endpoint, fingerprint")]
-  sx -. "endpoint that does not fill:<br/>CacheState, CachedPackages" .-> held["the remote members'<br/>cached package files"]
+  rq["GET repodata/repomd.xml"] --> sg["serveGenerated<br/>Authorize, virtualGate"]
+  sg --> nx["newExposer: the view (rules),<br/>the remote members not filled (Plan.MayFill)"]
+  nx -- "neither" --> pub["the published file"]
+  nx --> sx["serveCut"]
+  sx -- "tree/&lt;sha of the published repomd.xml&gt;[/cached-&lt;members, state&gt;]" --> rc[("rendition cache<br/>Load: once in flight")]
+  sx -. "members not filled:<br/>CacheState once per period, CachedPackages per cut" .-> held["their cached<br/>package files"]
   held -.-> cut
-  sx --> cut["build.Expose: primary rows the view keeps,<br/>filelists and other by pkgid"]
-  cut --> md["build.ExposedRepoMD<br/>revision of the source"]
+  sx --> cut["build.Expose: primary rows kept,<br/>filelists and other by pkgid"]
+  cut --> md["build.ExposedRepoMD<br/>revision of the source; attached<br/>documents passed without rules"]
   md --> sign["ExposedStore.SignRepoMD<br/>(data port, custody's Signers)"]
-  f["GET repodata/&lt;sha&gt;-&lt;type&gt;.xml.zst"] -- "file/&lt;path&gt;, else the cut of<br/>each generation the retention keeps" --> rc
+  f["GET repodata/&lt;sha&gt;-&lt;type&gt;.xml.zst"] -- "the published file, else file/&lt;path&gt;,<br/>else the cut of each retained generation" --> rc
 ```
+
+| Who | What `repomd.xml` they read |
+|---|---|
+| Endpoint with rules | the cut to its view, without attached documents; of a virtual also without the uncached packages of the members not filled |
+| Endpoint without rules, a virtual's caller who may not fill a remote member (`cacheFillAction`, `cache_fill: false`) | the cut to what those members cache, with the published attached documents |
+| Anyone else | the published file: no cut, no statement |
 
 | File | Responsibility |
 |---|---|
 | [exposure.go](../../internal/formats/rpm/exposure.go) | The adapter: `Dimensions` (packages, versions, the remote whole, `Documents`), the range of rpm's comparisons (Q-RPM-91) |
-| [exposed.go](../../internal/formats/rpm/exposed.go) | `serveExposed`: the endpoint's `repomd.xml` and `.asc` of the current generation, a metadata file of any retained generation, the cache keys (Q-RPM-93); `holds`, `observe`, `readHeld`: on an endpoint that does not fill, a virtual's remote member's package only where the member caches it (Q-RPM-96) |
+| [exposed.go](../../internal/formats/rpm/exposed.go) | `serveCut`: the cut's `repomd.xml` and `.asc` of the current generation, a metadata file of any retained generation, the cache keys (Q-RPM-93); `newExposer`: the members not filled (Q-RPM-98); `holds`, `observe`, `cacheState`, `readHeld`: what they cache, its state once per period (Q-RPM-96, Q-RPM-99); `attached` |
+| [handlers.go](../../internal/formats/rpm/handlers.go) `serveGenerated`, `handleFile` | Which request is cut; the other files of a tree answer `404` on an endpoint with rules |
 | [build/expose.go](../../internal/formats/rpm/build/expose.go) | `Expose` (a generation's three files cut by a `Keep`, rendered by `RenderMerged`, so the same input gives the same bytes) and `ExposedRepoMD` |
 | [store.go](../../internal/formats/rpm/store.go) `ExposedStore`, [formatdata/rpm/exposed.go](../../internal/formatdata/rpm/exposed.go) | The published generations of a root, newest first; the signature of a `repomd.xml` by the repository's keys, which the format never holds; `CacheState` and `CachedPackages`, one statement each for every remote member of the root ([rpm_virtual.sql](../../internal/meta/postgres/queries/rpm_virtual.sql)) |
-| [documents.go](../../internal/formats/rpm/documents.go), [handlers.go](../../internal/formats/rpm/handlers.go) `handleFile` | The attached documents and the other files of a tree answer `404` on an endpoint with rules |
+| [documents.go](../../internal/formats/rpm/documents.go) | The attached documents answer `404` on an endpoint with rules |
 | [handlers_virtual.go](../../internal/formats/rpm/handlers_virtual.go) `memberVersion`, `membersVersions` | A member path decided on the member row's `<EVR>` with its epoch |
 
 **The ceiling.** A root's metadata name no package; `Documents` makes the decision point decide such a path as the repository's (an
@@ -326,18 +337,20 @@ enabled rule of it exposes it), while the grants still decide the path itself ([
 Q-EP-115). Every path without a package must therefore be cut, a key, or a `404` on an endpoint with rules: a new route of the kind
 keeps that.
 
-**An endpoint that does not fill.** There no caller fills a remote member, so a virtual's cut keeps a remote member's package element only
-where the member caches the file at its member path (`parsePath` of `members/<key>/<href>` below the root) with the element's SHA-256
-(Q-RPM-96); a local member's elements and every element on an endpoint that fills pass. A fill through another endpoint or a cleanup
-changes the cache while the published generation stays, so `observe` reads `CacheState` (per remote member the count of its live `.rpm`
-files below the root and the sum of their ids) at each request that needs a cut and appends its hash to the `tree/` and `files/` keys;
+**Members not filled.** `newExposer` takes every active remote member on an endpoint that does not fill, and on one that fills those the
+plan of the request's path holds without `MayFill`, decided in process. The cut keeps such a member's package element only where the
+member caches the file at its member path (`parsePath` of `members/<key>/<href>` below the root) with the element's SHA-256. A fill
+through another endpoint or a cleanup changes the cache while the published generation stays, so `observe` hashes the members' ids and
+their `CacheState` (per member the count of its live `.rpm` files below the root and the sum of their ids) into the `tree/` and `files/`
+keys; `cacheState` reads it once per `virtual.mergedMetadataTtlSeconds`, in periods counted from the epoch (key `cache-state/<ids>/…`);
 `readHeld` reads the files themselves once per cut. A cut file's `file/<path>` key needs neither, since its path names its digest.
 
-**Cost.** The first request of a cut per replica reads the published `primary`, `filelists` and `other`, renders the cut and signs it;
-each cut file is kept under its path, so a file above an eighth of `cache.rendition_bytes` is cut again at each request. Concurrent first
-requests each cut. A build, a rule change and a key change give new keys; on an endpoint that does not fill, so does every change of a
-remote member's cache of the root, and each request of a virtual's `repomd.xml` there costs the statement of `CacheState`
-([H-4182](../spec/formats/rpm.md#h-4182--an-endpoints-cut-is-made-again-where-one-would-do)).
+**Cost.** The first request of a cut per replica reads the published `primary`, `filelists` and `other`, renders the cut and signs it:
+4.4 to 12.1 s and 1.1 to 2.3 GB allocated for every package of a root of 1,887 to 26,820 packages (measured, [H-4182](../spec/formats/rpm.md#h-4182--a-cut-file-above-the-caches-bound-and-every-cut-after-an-hour-is-cut-again)).
+Concurrent requests of one key wait for it. Each cut file is kept under its path; the list of a generation carries the bytes of a file
+the cache did not keep (above an eighth of `cache.rendition_bytes`), so requests in flight share it and a later one cuts again. A build,
+a rule change, a key change, another set of members not filled and a change of their caches (at most once per period) give new keys;
+every entry lives at most an hour.
 
 ## The leaves
 
@@ -436,4 +449,6 @@ makes them with new keys in the same image and keeps no private key.
 | e2e | set `rpm` (RPM-12): the pins, dnf 4.20, dnf 4.20's `401`, dnf5, zypper through the virtual ([e2e.md](e2e.md#the-rpm-tests)) | two packages of 6.6 KB built by `rpmbuild` ([test/rpmstub/e2e](../../test/rpmstub/e2e)) | go test 19 to 33 s, the step 134 s on a running cluster |
 | Unit and kit | `formats/rpm`, `rpm/build`, `authz`, `formats` (RPM-EP): the range's order and refusals (`TestR_RPM_029_TheRangeOfARuleIsRpmsOrder`), a generation's cut (`TestR_RPM_029_AnEndpointsGenerationListsWhatItExposes`), the cut served, signed once, kept per file and cut again after the cache forgot it, the hidden package, documents and whole-tree files `404` (`TestR_RPM_029_AnEndpointWithRulesServesTheRootCutToWhatItExposes`), a member path on the row's epoch, a virtual's files `404`, on an endpoint that does not fill a remote member's package listed only once its cache holds it with the element's digest, the cut made again when the cache changes (`TestR_RPM_029_AnEndpointThatDoesNotFillListsARemoteMembersPackageOnlyWhenItsCacheHoldsIt`); the kit's checks 29 and 35 over the local and the virtual class; the whole class and `Documents` in the decision point (`TestR_EP_012_ARuleExposesAClassTheFormatExposesWholeWithoutNarrowing`, `TestR_EP_013_APathWithoutAPackageOfAFormatThatCutsItsDocumentsIsDecidedOnTheRepository`) | packages of a few hundred bytes, a generation of three | each under 0.02 |
 | Integration | `rpmlocal` (RPM-EP): an endpoint `customers` whose rule exposes `quader-hello <2.0` lists 1.0 and not 2.0, its `repomd.xml` verified by the repository's key, the key file the same, the 2.0 package and `comps.xml` `404` (the subtest `R-RPM-029 …`); `endpoints`: a rule narrowing an RPM remote refused (the subtest `R-EP-012 R-RPM-029 …`); `rpmvirtual`: on `customers`, which does not fill, the virtual lists the remote member's cached package and not its uncached one until a fill through the default endpoint (the subtest `R-RPM-029 an endpoint that does not fill …`) | two packages of a few hundred bytes; the stub's tree | 1.5, 0.01 and 0.19 (one local run each) |
+| Unit | `formats/rpm`, `formathost` (RPM-CUT): a reader who may not fill on an endpoint that fills and every reader of an endpoint without rules that does not fill read the cut with the attached documents, one who may fill the published file with no cut, signature or statement (`TestR_RPM_019_ACallerWhoMayNotFillARemoteMemberReadsWhatItCaches`); the state read once per period (`TestR_RPM_029_AnEndpointThatDoesNotFill…`); `Load` joins a key in flight, a document above the bound, an error, a cancelled leader, a panic, a cache of no budget (`TestR_ARCH_012_ARenditionInFlightIsRenderedOnce`) | three packages of a few hundred bytes, two attached documents; documents of up to 1,100 bytes | each under 0.01 |
+| Integration | `rpmvirtual` (RPM-CUT): with `cacheFillAction` `deploy`, alice reads the local package and the cached one, signed by the virtual's key, with the merged `updateinfo`, and `404` for the uncached one (the subtest `R-RPM-019 a reader who may not fill …`); the subtest of R-RPM-029 waits out a period of one second | the stub's tree | 0.15 and 0.69 (one local run) |
 

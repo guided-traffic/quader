@@ -92,7 +92,12 @@ versions it exposes, signed with the repository's key, so the `.repo` file and t
 - A hidden package answers `404`. Groups, advisories and modules are not served there: `dnf group list` and `dnf updateinfo` find none.
 - A remote is exposed whole: a rule on it takes no names or versions. To offer part of a distribution, narrow a virtual repository over it.
 - Without cache fill (the default of a further endpoint) a virtual repository lists only the remote packages its cache holds, so dnf
-  installs what it lists. A package fetched once through the default endpoint shows up at dnf's next metadata refresh.
+  installs what it lists. A package fetched once through the default endpoint shows up within the virtual repository's
+  `virtual.mergedMetadataTtlSeconds`, at most an hour, at dnf's next metadata refresh.
+
+The same holds on any endpoint for a reader who may not fill a remote member (`remote.cacheFillAction: deploy` without Deploy on it).
+That reader's metadata list the member's cached packages only, signed with the same key. Groups, advisories and modules stay where the
+endpoint has no rules.
 
 ## Vulnerabilities and cleanup
 

@@ -216,7 +216,7 @@ func New(o Options) (*Host, error) {
 		o.Formats = formats.Lookup
 	}
 	if o.Renditions == nil {
-		o.Renditions = missCache{}
+		o.Renditions = &missCache{}
 	}
 	h := &Host{pr: newProbes()}
 	if o.Remote == nil && o.Engine != nil {

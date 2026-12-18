@@ -1057,6 +1057,19 @@ func (r renditions) Put(k formats.RenditionKey, doc []byte) {
 	r.h.renders[k] = append([]byte(nil), doc...)
 }
 
+// Load renders a document the Host does not hold and keeps it; the Host joins no renders in flight, which formathost's cache does
+// (Q-ARCH-1360).
+func (r renditions) Load(ctx context.Context, k formats.RenditionKey, render func(context.Context) ([]byte, error)) ([]byte, error) {
+	if b, ok := r.Get(k); ok {
+		return b, nil
+	}
+	b, err := render(ctx)
+	if err == nil {
+		r.Put(k, b)
+	}
+	return b, err
+}
+
 // links builds the URLs of the in-memory Host (C-11).
 type links struct {
 	base string

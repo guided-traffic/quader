@@ -654,6 +654,7 @@ formats.RemovedItem: field Item ItemRef
 formats.RemovedItem: field SHA256 []byte
 formats.RemovedItem: field Version VersionID
 formats.RenditionCache: method Get(RenditionKey) ([]byte, bool)
+formats.RenditionCache: method Load(context.Context, RenditionKey, func(context.Context) ([]byte, error)) ([]byte, error)
 formats.RenditionCache: method Put(RenditionKey, []byte)
 formats.RenditionKey: field BaseURL string
 formats.RenditionKey: field Encoding string

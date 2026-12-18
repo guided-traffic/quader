@@ -3762,7 +3762,7 @@ type Host interface {
 	Remote() RemoteFetcher       // remote engine (repositories-and-proxy.md); Exchange sends one request through a remote's upstream client outside the cache (Q-NPM-62); Query passes a Volatile request through with a registered per-replica cache (Q-ARCH-270); Gate runs the artifact gate without fetching (Q-ARCH-272); IntegrityMismatch writes the security event of a stored artifact the format refuses (ADR-636)
 	Resolver() Resolver          // virtual resolution (repositories-and-proxy.md); Plan, KeepsAway and ReadScope serve a format that fans a request out over the members (Q-ARCH-271); Check decides the checks of the first stored hit without serving it (Q-SIG-241, ADR-256)
 	Links(rq *Request) LinkBuilder // absolute URLs on the response base URL of rq's endpoint and host (R-ARCH-006); Page links a screen of the web interface on the origin that serves it (ADR-642)
-	Renditions() RenditionCache  // rendered documents (R-ARCH-012), keyed by a struct the core hashes
+	Renditions() RenditionCache  // rendered documents (R-ARCH-012), keyed by a struct the core hashes; Load renders a key once while in flight (Q-ARCH-1360)
 	FormatData(id ID) any        // the data port bound to a format (Q-ARCH-193); nil without Descriptor.DataPort
 	RestoredAt(ctx context.Context) (time.Time, error) // system_state restored_at; zero until a restore ran
 	Vulnerabilities() VulnerabilityData // the scanning's data for the audit routes (R-VULN-017, R-VULN-018); NoVulnerabilityData until wired
@@ -4565,7 +4565,8 @@ Priority: **MVP** · Covers: FMT-011
 - The rendering is cached in the rendition cache under (repository, package, `rev_seq`, variant,
   base URL, encoding, rendering settings, render version). Each request reads the current `rev_seq`
   with one indexed query, so a cached rendering can never outlive a commit, whether or not a
-  notification has arrived. [formats/npm.md](formats/npm.md) and [formats/nuget.md](formats/nuget.md)
+  notification has arrived. Its `Load` renders a key once while it is in flight on a replica, and
+  concurrent requests of the key share the result (Q-ARCH-1360). [formats/npm.md](formats/npm.md) and [formats/nuget.md](formats/nuget.md)
   apply this rule.
   - The rendering settings are the format's `quader.yaml` keys that change the bytes and the serving
     repository's `config_version`. The render version is a constant of the format that a release
@@ -17442,6 +17443,32 @@ It made visible what the decision point hides today, which the formats' tests no
 ([alpine.md](formats/alpine.md) H-4185), the ClamAV definitions ([clamav-definitions.md](../security/clamav-definitions.md) H-4186)
 and Go's checksum-database relay ([go.md](formats/go.md) H-4187). **Applied in the spec:** check 35, Q-ARCH-1304,
 [endpoints.md](endpoints.md) R-EP-013.
+
+### Q-ARCH-1360 · The rendition cache renders a key once while in flight, and keeps its bound of an eighth
+
+Status: **Decided by the development agent** on 2026-12-18 (package RPM-CUT) — selected from the options below; it stands until the owner
+objects. Built: `RenditionCache.Load` ([host.go](../../internal/formats/host.go)), `flights` of
+[renditions.go](../../internal/formathost/renditions.go), the stand-ins of [stubs.go](../../internal/formathost/stubs.go) and the kit's
+[host.go](../../internal/formats/formattest/host.go); RPM's cut ([formats/rpm.md](formats/rpm.md) R-RPM-029). Tests:
+`TestR_ARCH_012_ARenditionInFlightIsRenderedOnce` (unit, milliseconds, documents of a few bytes to 1,100 bytes).
+
+Context: a document missing from a replica's rendition cache is rendered by every request that misses it, so many clients after a build
+or a rule change render it many times. RPM's cut of a root's metadata takes seconds and gigabytes there
+([formats/rpm.md](formats/rpm.md) H-4182). A document above an eighth of `cache.rendition_bytes` is not stored.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `Load(ctx, key, render)` on the contract's `RenditionCache`: a hit, else the render in flight for the key, else a render of its own that concurrent `Load`s of the key wait for and share, a document above the bound included; an error shared, not stored (chosen) | Every format can use it, for one call where it calls `Get` and `Put`; the join is per key, so nested renders of other keys do not wait on each other | A method of the contract; a format that keeps `Get` and `Put` joins nothing |
+| (b) A join of its own in RPM's cut | No contract change | Each format that renders something dear repeats it |
+| (c) No join | Nothing to build | Concurrent first requests each render (H-4182) |
+
+**Choice:** (a). A waiter whose leader's context ended renders under its own, since a client that went away says nothing about the
+document; a render that panics fails its waiters and panics in its leader's request. A cache of no budget joins as well. The bound of
+one entry stays an eighth of the budget: the largest cut file measured, 17.6 MB of a root of 26,820 packages, lies below it at the
+default budget, and a larger bound would let one root's file push out a fifth or more of every other format's documents; an installation
+that serves larger roots raises `cache.rendition_bytes` (H-4182). The method is an addition, recorded in
+[ADR-725](../decisions.md#adr-725--the-rendition-cache-renders-a-key-once-while-in-flight): `ContractVersion` stays. **Applied in the
+spec:** R-ARCH-012 and R-ARCH-008's contract block.
 
 ## What this does not cover
 

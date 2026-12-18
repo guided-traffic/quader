@@ -55,7 +55,7 @@ func TestR_RPM_029_AnEndpointsGenerationListsWhatItExposes(t *testing.T) {
 		}
 	}
 	at := time.Unix(1_700_000_100, 0)
-	md, err := build.ExposedRepoMD(files, at)
+	md, err := build.ExposedRepoMD(files, nil, at)
 	if err != nil {
 		t.Fatal(err)
 	}

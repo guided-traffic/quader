@@ -839,7 +839,10 @@ the roots, the merge of the members' files and the member paths, `buildVirtual` 
 [virtual_build.go](../../../internal/formatdata/rpm/virtual_build.go), `Relocate` and `ReadPackageIDs` of
 [upstream.go](../../../internal/formats/rpm/repodata/upstream.go), `handleMember` of
 [handlers_virtual.go](../../../internal/formats/rpm/handlers_virtual.go)); unit `TestR_RPM_019_*`, integration
-`TestR_RPM_019_R_RPM_020_R_RPM_021_R_RPM_022_AVirtualMergesItsMembersUnderItsOwnKey`.
+`TestR_RPM_019_R_RPM_020_R_RPM_021_R_RPM_022_AVirtualMergesItsMembersUnderItsOwnKey`. Built (2026-12-18, package RPM-CUT): a caller who
+may not fill a remote member reads the metadata cut to what the member caches (Q-RPM-98), `newExposer` and `serveCut` of
+[exposed.go](../../../internal/formats/rpm/exposed.go); unit `TestR_RPM_019_ACallerWhoMayNotFillARemoteMemberReadsWhatItCaches`, the
+subtest `R-RPM-019 a reader who may not fill the remote member reads what its cache holds` of `rpmvirtual`.
 
 ```mermaid
 flowchart LR
@@ -862,8 +865,11 @@ flowchart LR
   asks `<root>/members/<memberKey>/<href>` (Q-RPM-66); its other bytes stay the member's. Such a path resolves on that member, which must
   be an active member of the virtual (`404` otherwise), with the virtual's patterns, pins and claims, the member's read rule and a remote
   member's fill rule (R-AUTHZ-009), as Debian's (R-DEB-027); the answer names the member in `Quader-Resolved-From`. A remote member's
-  package with an `xml:base` is left out (R-RPM-016). A caller who may not fill sees a remote's uncached package listed and gets `404`
-  for it (H-4136), except on an endpoint with rules that does not fill, whose cut lists only what the member caches (R-RPM-029, Q-RPM-96).
+  package with an `xml:base` is left out (R-RPM-016).
+- **A caller who may not fill** a remote member (its `remote.cacheFillAction`, R-AUTHZ-008, or an endpoint with `cache_fill: false`,
+  R-EP-019) reads the merged metadata cut to what that member caches, signed with the virtual's key at the request, so every package
+  listed to it can be downloaded (R-EP-018, Q-RPM-98); on an endpoint without rules the attached documents pass through. A caller who may
+  fill every remote member reads the merge as published.
 - **The gate.** The merged `repomd.xml`, its signature and its files list every member's packages, one merge for every caller: reading
   them needs read without package restriction on every active member, else `403` `rpm_members_unreadable` (Q-RPM-67, as Debian's
   Q-DEB-19). A package by its own path and a member path follow the member's read rule alone.
@@ -874,7 +880,8 @@ Acceptance criteria:
 
 - Integration `rpmvirtual`: a virtual over a local (root `el10/x86_64`) and a remote of the stub (root `10/BaseOS/x86_64/os` in
   `rpm.paths`) serves both roots; a `<NEVRA>` both hold comes from the local; a claimed name hides the remote's; a package read at its
-  member path equals the member's bytes.
+  member path equals the member's bytes; with `cacheFillAction` `deploy`, a reader who may not fill reads metadata that list the local
+  package and the remote's cached one, not its uncached one, verify with the virtual's key and name the merged `updateinfo`.
 
 ### R-RPM-020 · Virtual: advisories, groups and modules are merged
 Priority: **P2** · Covers: PKG-RPM-015
@@ -1149,18 +1156,21 @@ subtest `R-RPM-029 an endpoint with rules lists and serves what it exposes …` 
 RPM remote is exposed whole …` of `endpoints`. Built (2026-12-18, RPM-EP's rework): on an endpoint that does not fill, a virtual's cut
 lists a remote member's package only where the member caches it (Q-RPM-96), `CacheState` and `CachedPackages` of the data port; unit
 `TestR_RPM_029_AnEndpointThatDoesNotFillListsARemoteMembersPackageOnlyWhenItsCacheHoldsIt`, the subtest `R-RPM-029 an endpoint that does
-not fill lists a remote member's package once its cache holds it` of `rpmvirtual`. A client cannot tell an endpoint's cut from the whole
-tree by its signature (H-4178); a cut is made again where one would do (H-4182).
+not fill lists a remote member's package once its cache holds it` of `rpmvirtual`. Built (2026-12-18, package RPM-CUT): the cut follows
+the members' caches once per period (Q-RPM-99), and each entry is rendered once while in flight on a replica (`RenditionCache.Load`,
+[architecture.md](../architecture.md) Q-ARCH-1360); unit `TestR_RPM_029_AnEndpointThatDoesNotFillListsARemoteMembersPackageOnlyWhenItsCacheHoldsIt`,
+`TestR_ARCH_012_ARenditionInFlightIsRenderedOnce`. A client cannot tell an endpoint's cut from the whole tree by its signature
+(H-4178); a cut file above the cache's bound is cut again (H-4182).
 
 ```mermaid
 flowchart LR
-  C[dnf on an endpoint with rules] -->|repomd.xml, .asc| X[serveExposed]
+  C[dnf on an endpoint with rules,<br/>or a caller who may not fill] -->|repomd.xml, .asc| X[serveCut]
   X --> P[published generation of the root]
   P -->|primary, filelists, other| K[cut to the endpoint's view]
-  H[a remote member's cached files] -.->|endpoint that does not fill| K
+  H[a remote member's cached files,<br/>their state once per period] -.->|member the caller may not fill| K
   K --> M[repomd.xml of the cut]
   M -->|ExposedStore.SignRepoMD| S[signed with the repository's key]
-  K -.->|per replica| R[(rendition cache)]
+  K -.->|per replica, once in flight| R[(rendition cache)]
   S -.-> R
 ```
 
@@ -1173,11 +1183,11 @@ flowchart LR
   (Q-RPM-93). Each generation the retention keeps (R-RPM-012) is cut the same way, so a client in the middle of an update finds its files.
   The attached documents (`comps`, `updateinfo`, `modules`) and any other file of a tree answer `404` there. A virtual's member path is
   decided on the member row's `<EVR>`, its epoch included.
-- **An endpoint that does not fill** (`cache_fill: false`, the default of a further endpoint, R-EP-019). A virtual's cut lists a remote
-  member's package only where the member caches the file at its member path, with the SHA-256 the package element names, so every
-  package it lists can be downloaded there (R-EP-018, Q-RPM-96); a local member's packages are listed as on any endpoint. A package that
-  enters the member's cache through another endpoint is listed at the next request of `repomd.xml`, one that a cleanup takes out leaves
-  it.
+- **A member the caller may not fill**, every remote member on an endpoint that does not fill (`cache_fill: false`, the default of a
+  further endpoint, R-EP-019). A virtual's cut lists such a member's package only where the member caches the file at its member path,
+  with the SHA-256 the package element names, so every package it lists can be downloaded there (R-EP-018, Q-RPM-96, Q-RPM-98); a local
+  member's packages are listed as on any endpoint. A package that enters the member's cache through another endpoint is listed, one that a
+  cleanup takes out leaves it, once the virtual's `virtual.mergedMetadataTtlSeconds` passed (Q-RPM-99).
 - **Remote.** A remote is exposed whole or not at all: its metadata are its upstream's, signed by the upstream's key, so a rule on it
   narrows nothing (Q-RPM-92); a subset of a remote is exposed through a virtual over it.
 - **Keys.** `signing-key.asc` and `repomd.xml.key` serve the same repository key on the endpoint, so the setup's `gpgkey` (R-RPM-025)
@@ -1274,7 +1284,7 @@ By the owner's rule "Tests stay runnable", each behaviour once, at the cheapest 
 | Unit and kit | the reader and its fuzz seeds, `rpmver`, the renderer against `createrepo_c`'s goldens, the frames, the merge of R-RPM-020, the snippets, the presets, the advisory keys, the signature extractor, the exposure's range and cut (R-RPM-029); the kit's checks | two fixture packages of about 7 KB built by `rpmbuild`, goldens of a few KB, packages of a few hundred bytes written by the test writer `rpmtest` | about 8 package seconds |
 | Integration `rpmlocal` | R-RPM-002, R-RPM-005 to R-RPM-014, R-RPM-028 to R-RPM-030 | `rpmtest` packages of a few hundred bytes; fifty for the parallel case | about 12 |
 | Integration `rpmremote` | R-RPM-015 to R-RPM-017 | the counting stub `test/rpmstub`, a signed tree of three tiny packages (5.8 KB with its metadata) | about 10 (6.7 to 16.2 measured on four local runs, RPM-6) |
-| Integration `rpmvirtual` | R-RPM-019 to R-RPM-022, Q-RPM-70; R-RPM-029 on an endpoint that does not fill (Q-RPM-96) | the same stub with an advisory and a module file, packages of a few hundred bytes | 13 to 22 (the package on two local runs, the second beside a lint; the test 12.0 and 20.3, RPM-8); the subtest of R-RPM-029 0.19 (one local run, RPM-EP) |
+| Integration `rpmvirtual` | R-RPM-019 to R-RPM-022, Q-RPM-70; R-RPM-029 on an endpoint that does not fill (Q-RPM-96); a reader who may not fill (Q-RPM-98) | the same stub with an advisory and a module file, packages of a few hundred bytes | 13 to 22 (the package on two local runs, the second beside a lint; the test 12.0 and 20.3, RPM-8); the subtest of R-RPM-029 0.69, waiting out the period of a second, and that of Q-RPM-98 0.15 (one local run, RPM-CUT) |
 | Integration `vulnfindings`, `vulnsync` | R-RPM-027: one remote declared as `dl.rockylinux.org` and one of another host; the two archives of the default sync | rows inserted directly, one test record per ecosystem in the OSV stub | about 3 (2.7 on one local run, RPM-9); the sync's test gains two archives of one record |
 | e2e `e2e (rpm)` | four cases, one per thing a client does differently | three client images (541 MB), two packages of 6.6 KB built by `rpmbuild` | go test 19 to 33 s, the step 134 s on a running cluster [V]; the leg about 10 runner minutes [I] |
 
@@ -1312,7 +1322,8 @@ R-SIG-017, Q-SIG-516 and Q-SIG-517, and the preset's row of R-REPO-062 (PGP-V3);
 `ExposureDimensions.Whole` and `Documents` (ADR-722), the signing on the request path on
 [repository-signing-keys.md](../../security/repository-signing-keys.md), R-EP-018's cached-only rule for RPM (Q-RPM-96) and RPM's sentence
 of it on [repository-model.md](../../security/repository-model.md) (RPM-EP); SUSE's keys as the anchor `suse-keys` and openSUSE's
-Backports keys in `opensuse-keys`, signatures.md R-SIG-017, Q-SIG-519 and Q-SIG-520, and the preset's row of R-REPO-062 (SUSE-KEYS).
+Backports keys in `opensuse-keys`, signatures.md R-SIG-017, Q-SIG-519 and Q-SIG-520, and the preset's row of R-REPO-062 (SUSE-KEYS); the same rule for a caller who may not fill on every endpoint
+(Q-RPM-98), the contract's `RenditionCache.Load` ([architecture.md](../architecture.md) Q-ARCH-1360, ADR-725) (RPM-CUT).
 
 ## Deferred
 
@@ -1340,11 +1351,12 @@ Backports keys in `opensuse-keys`, signatures.md R-SIG-017, Q-SIG-519 and Q-SIG-
 - **The key file is fetched once over TLS with credentials** (R-RPM-025): a key served later cannot slip in, because the client takes
   keys from the file only; a client that points `gpgkey` at a URL instead imports whatever key that URL serves when a signature changes
   [V-run], which is why the setup does not.
-- **An endpoint's cut is signed with the repository's key on the request path** (R-RPM-029, Q-RPM-93): a request for a root's
-  `repomd.xml` on an endpoint with rules opens the repository's private key through the data port when the replica has not signed that
-  cut yet; the format never holds the key. The cut lists only what the endpoint exposes, and a remote, whose metadata are the upstream's,
-  is exposed whole (Q-RPM-92). The signature does not name the endpoint (H-4178). On an endpoint that does not fill, a virtual's cut
-  shows of a remote member only what its cache holds, not what the member's upstream publishes beyond it (Q-RPM-96).
+- **A cut is signed with the repository's key on the request path** (R-RPM-029, Q-RPM-93, Q-RPM-98): a request for a root's
+  `repomd.xml` on an endpoint with rules, and a virtual's for a caller who may not fill a remote member on any endpoint, opens the
+  repository's private key through the data port when the replica has not signed that cut yet; the format never holds the key. The cut
+  lists only what the endpoint exposes, and a remote, whose metadata are the upstream's, is exposed whole (Q-RPM-92). The signature does
+  not name the endpoint or the caller (H-4178). A member the caller may not fill shows only what its cache holds, not what its upstream
+  publishes beyond it (Q-RPM-96).
 - **Credentials stay out of URLs** (R-RPM-024); the `.repo` file that holds them is mode 600.
 - **Untrusted input.** Every RPM header, `repomd.xml`, `primary` of an upstream and attached file is read with declared bounds and a
   fuzz target (R-RPM-003, R-RPM-016, R-RPM-011).
@@ -2699,7 +2711,8 @@ index at the request through the data port (R-APK-018).
 | (c) The whole tree on every endpoint | Nothing to build | An endpoint lists packages it hides: R-EP-018 refused |
 
 **Choice:** (a). The signing time is the source's revision, or the keys' earliest signing time where that is later. The attached
-documents are left out: an advisory, a group or a module names packages the endpoint may hide. **Applied in the spec:** R-RPM-029.
+documents are left out: an advisory, a group or a module names packages the endpoint may hide. Concurrent first requests share one cut
+since [architecture.md](../architecture.md) Q-ARCH-1360. **Applied in the spec:** R-RPM-029.
 
 ### Q-RPM-94 · Without keys, an upstream that signs fails the stage Signature
 
@@ -2753,7 +2766,7 @@ objects. Built: `holds`, `observe` and `readHeld` of [exposed.go](../../../inter
 hundred bytes), the subtest `R-RPM-029 an endpoint that does not fill …` of `rpmvirtual` (0.19 s on one local run, the stub's packages).
 
 Context: a further endpoint fills no cache by default (R-EP-019), so a remote member's package that is not cached answers `404` at its
-member path there, while the virtual's merged `primary` lists every package of the member's upstream (H-4136); dnf then fails the
+member path there, while the virtual's merged `primary` lists every package of the member's upstream; dnf then fails the
 transaction. R-EP-018 wants every version a document lists to be downloadable on the same endpoint. Debian serves such a caller a
 cached-only index its build writes (Q-DEB-148). RPM's endpoint already cuts and signs the virtual's metadata at the request (Q-RPM-93).
 
@@ -2768,8 +2781,55 @@ cached-only index its build writes (Q-DEB-148). RPM's endpoint already cuts and 
 cleanup of the member's cache, change no input of the virtual's build (R-RPM-021). So what the members cache of the root is part of the
 key: the count of their live package files below the root and the sum of the files' ids, which changes when one enters, leaves or comes
 back from the trash with its id. An element whose checksum is not a SHA-256 is matched by its path alone. A caller who may not fill on an
-endpoint that fills, and an endpoint with `exposure: all` that does not fill, keep H-4136. **Applied in the spec:** R-RPM-019, R-RPM-029,
-H-4136, H-4182; [endpoints.md](../endpoints.md) R-EP-018.
+endpoint that fills, and every caller on an endpoint with `exposure: all` that does not fill, read the same cut since Q-RPM-98; the
+state is read once per period since Q-RPM-99. **Applied in the spec:** R-RPM-019, R-RPM-029, H-4182; [endpoints.md](../endpoints.md)
+R-EP-018.
+
+### Q-RPM-98 · A caller who may not fill a remote member reads the cut on every endpoint
+
+Status: **Decided by the development agent** on 2026-12-18 (package RPM-CUT) — selected from the options below; it stands until the owner
+objects. Built: `newExposer`, `serveCut` and `attached` of [exposed.go](../../../internal/formats/rpm/exposed.go), `serveGenerated` of
+[handlers.go](../../../internal/formats/rpm/handlers.go), `ExposedRepoMD` of [build/expose.go](../../../internal/formats/rpm/build/expose.go).
+Tests: `TestR_RPM_019_ACallerWhoMayNotFillARemoteMemberReadsWhatItCaches` (unit, milliseconds, three packages of a few hundred bytes and
+two attached documents), the subtest `R-RPM-019 a reader who may not fill the remote member reads what its cache holds` of `rpmvirtual`.
+
+Context: Q-RPM-96 cut a virtual's metadata to what its remote members cache on an endpoint with rules that does not fill. A reader whose
+fill of a remote member needs an action it does not hold (R-AUTHZ-008), and every reader of an endpoint with `exposure: all` and
+`cache_fill: false`, still read the merge as published, which lists every package of the member's upstream; each uncached one answers
+`404` and dnf fails the transaction (R-EP-018). Debian serves such a caller a cached-only index its build writes, one for every caller
+who may not fill any remote member (Q-DEB-148).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The cut of Q-RPM-96 at the request for the remote members the caller may not fill, by the plan of R-REPO-019 for the path (`MayFill`); its key carries those members; without rules the published attached documents pass through (chosen) | Exact per caller: a member the caller may fill keeps every package; the cut and the signature Q-RPM-93 already makes; a caller who may fill every member reads the published generation, with no cut and no statement | A cut and a signature per replica, root, endpoint and set of members not filled; the private key opens on the request path of an endpoint without rules too |
+| (b) A cached-only generation the build writes beside the virtual's, as Debian's | Built once per change | A second signed generation per root, its retention, a build that follows the members' caches; one cut for a caller who may fill one member and not another |
+| (c) Keep, and document the `404` | No work | R-EP-018 stays broken for RPM's virtual |
+
+**Choice:** (a). Without rules no package is hidden by a rule, so `comps`, `updateinfo` and `modules` are named as published and served
+from the published files; an advisory or a module may then name a package the cut leaves out, which dnf reads as not installable, as it
+reads one of another repository. A remote member the plan does not hold for the path counts as not filled. The fill right is decided on
+the root's path, not per package (H-4188). **Applied in the spec:** R-RPM-019, R-RPM-029; [endpoints.md](../endpoints.md) R-EP-018.
+
+### Q-RPM-99 · The cut follows the members' caches once per period, the virtual's merged-metadata period
+
+Status: **Decided by the development agent** on 2026-12-18 (package RPM-CUT) — selected from the options below; it stands until the owner
+objects. Built: `observe` and `cacheState` of [exposed.go](../../../internal/formats/rpm/exposed.go). Tests:
+`TestR_RPM_029_AnEndpointThatDoesNotFillListsARemoteMembersPackageOnlyWhenItsCacheHoldsIt` (unit, milliseconds: a fill within the period
+is not listed, after it it is; three state reads for three periods), the subtest `R-RPM-029 an endpoint that does not fill …` of
+`rpmvirtual` (a period of one second).
+
+Context: Q-RPM-96 read the members' cache state, one statement, at every request of `repomd.xml`, and every package file that entered or
+left a member's cache of the root made the next request cut and sign again (H-4182). Debian looks at its remote members' caches once per
+check, every `virtual.mergedMetadataTtlSeconds` (7,200 s by default), and builds a new cached-only index at most then (Q-DEB-148).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The virtual's `virtual.mergedMetadataTtlSeconds`: the state is read once per period and replica, in periods counted from the epoch, and kept for the period in the rendition cache (chosen) | The setting already says how long a virtual's merged view may lag behind its members, and Debian's cached-only index follows the caches at the same period; one knob, 0 reads at every request | A fill through another endpoint is listed up to a period later, a cleaned-up package stays listed up to a period and answers `404`; an entry lives at most the cache's hour, so a period above an hour acts as an hour |
+| (b) `rpm.virtual_index_interval` (60 s), the period of RPM's build | RPM's own setting | An installation-wide interval of the build, not of what a virtual shows; up to 60 cuts an hour per root and set |
+| (c) At every request, as before | A fill is listed at once | A statement per request of `repomd.xml`, a cut and a signature per change of a cache |
+
+**Choice:** (a). Periods counted from the epoch end at the same instant on every replica, so replicas move to a new state together.
+**Applied in the spec:** R-RPM-029, H-4182.
 
 ### Q-RPM-97 · openSUSE's preset carries SUSE's and openSUSE's Backports keys
 
@@ -2956,17 +3016,6 @@ It is a document of the remote's period, bounded as a metadata document, and a l
 (Q-RPM-71). Live since RPM-6. What makes it real:
 an installation that boots hosts from a remote's tree; dnf and zypper themselves read no such file.
 
-### H-4136 · A caller who may not fill a remote member sees its uncached packages listed
-
-Component: the member paths (R-RPM-019). Subject: a reader of a virtual whose remote member's `remote.cacheFillAction` the reader does
-not hold, on an endpoint that fills; and every reader on an endpoint with `cache_fill: false` and `exposure: all` (R-EP-019). The merged
-`primary` lists every package of the remote's roots of `rpm.paths`, one merge for every caller (Q-RPM-67), and an endpoint with rules
-that fills cuts it by its rules alone (Q-RPM-93); a package not yet cached answers `404` at its member path, and dnf fails the
-transaction. An endpoint with rules that does not fill lists only what the member caches (Q-RPM-96). Live since RPM-8. What makes it
-real: a remote whose fill needs more than read, read through a virtual by such callers, or an endpoint configured with `exposure: all`
-and without fill. What would end it: the cut of Q-RPM-96 for such a caller and on such an endpoint as well, there with the attached
-documents passed through, keyed by whether the caller may fill each remote member, as Debian serves its cached-only index (Q-DEB-148).
-
 ### H-4137 · A virtual's build holds a member's file and the merged files in memory
 
 Component: the virtual's build (R-RPM-021). Subject: a root of a large remote member. The build reads each member's compressed
@@ -3044,18 +3093,36 @@ the CVEs they fix in `related` and none in `upstream`. `related` is not read, si
 there, so such a finding is never flagged as exploited, has no EPSS score and is not found by its CVE. Live since RPM-9, dormant on
 2026-12-18: none of their CVEs was in the catalog [V]. What makes it real: the catalog listing one of them. What would end it: Rocky
 Linux's export naming them in `upstream`, as its other 5,372 records do; the next full sync reads them then, with no change of Quader.
-### H-4182 · An endpoint's cut is made again where one would do
+### H-4182 · A cut file above the cache's bound, and every cut after an hour, is cut again
 
-Component: endpoint exposure (R-RPM-029, Q-RPM-93, Q-RPM-96). Subject: a replica that serves a local or a virtual root on an endpoint with
-rules. A cut reads the published `primary`, `filelists` and `other` whole, decompresses them, writes the kept elements compressed and
-signs a `repomd.xml`; not measured. It is made again where one would do in three cases: concurrent first requests of a root's
-`repomd.xml` on a replica each cut and sign, since nothing joins identical requests in flight; a cut file above an eighth of
-`cache.rendition_bytes` (32 MiB of the default 256 MiB) is not kept, so each request of it cuts its generation again; and on an endpoint
-that does not fill, every package file that enters or leaves a remote member's cache of the root (a fill through another endpoint, a
-cleanup) makes the next request of the virtual's `repomd.xml` cut the root again (Q-RPM-96), which also makes every such request one
-statement dearer, a count of the members' cached package files below the root. Every entry of the rendition cache also expires within
-an hour. Live since RPM-EP. What makes it real: a root of thousands of packages read by many clients at once after a build or a rule
-change, a cut `primary` above the bound, or a remote member filled often through the default endpoint while clients read the virtual
-through an endpoint that does not fill. What would end it: one cut per key in flight on a replica, a bound for one entry above the
-largest cut, and a cut that follows the members' caches at most once per period, as Debian's check does (Q-DEB-148).
+Component: the cut (R-RPM-029, Q-RPM-93, Q-RPM-96, Q-RPM-98). Subject: a replica that serves a local or a virtual root cut for an
+endpoint with rules or a caller who may not fill. Concurrent requests share one cut ([architecture.md](../architecture.md)
+Q-ARCH-1360), and the members' caches are read once per period (Q-RPM-99). What is left: a cut file above an eighth of
+`cache.rendition_bytes` (32 MiB of the default 256 MiB) is not kept, so each request of it that does not meet one in flight cuts its
+generation again; and every entry of the rendition cache expires within an hour, so each replica cuts and signs each root again hourly
+per endpoint and set of members not filled. One cut of every package of a root, measured on 2026-12-18 (one run on an Apple M1 Ultra
+beside other builds, the published files recompressed as Quader stores them):
+
+| Root | Packages | Cut `primary` | Cut `filelists` | Cut `other` | Time | Allocated |
+|---|---|---|---|---|---|---|
+| Rocky Linux 9 BaseOS x86_64 | 1,887 | 10.9 MB | 0.9 MB | 0.6 MB | 4.6 s | 1.1 GB |
+| Rocky Linux 9 AppStream x86_64 | 7,852 | 2.1 MB | 12.4 MB | 1.2 MB | 4.4 s | 1.5 GB |
+| EPEL 9 Everything x86_64 | 26,820 | 5.8 MB | 17.6 MB | 2.5 MB | 12.1 s | 2.3 GB |
+
+No measured file reaches the bound. Derived from these: a `filelists` of 0.7 to 1.6 KB per package reaches 32 MiB at about 20,000 to
+50,000 packages, a `primary` of 0.2 KB per package at about 150,000 and one as heavy as BaseOS's (5.8 KB, its kernel modules'
+provides) at about 5,800. Live since RPM-EP. What makes it real: a root of the size of Fedora's `Everything` (about 75,000 packages
+[I]), whose cut `filelists` dnf 4 fetches, at the default budget; or many large roots cut for many endpoints and sets, each costing
+seconds of CPU an hour. What would end it: a budget of `cache.rendition_bytes` eight times the largest cut file, which an operator
+sets; or a cut stored beside the generation it is cut from (Q-RPM-93 (b)).
+
+### H-4188 · A caller's right to fill is decided on a root's metadata, not per package
+
+Component: the cut for a caller who may not fill (Q-RPM-98). Subject: a caller whose fill of a remote member of a virtual is granted for
+some packages only, by a grant of the fill action limited to package names. The plan that decides which members the caller may fill is
+asked for the root's `repomd.xml`, a path without a package, which such a grant does not reach (R-AUTHZ-005; derived from the decision
+point's `grantedBy`, not tested), so the caller reads the cut that lists of the member only what it caches, and is not shown an uncached
+package it could fill. It lists less, never more. Live since RPM-CUT. What makes it real: grants of the fill action limited to package
+names on a remote member of a virtual. What would end it: the cut asking the fill right per package element, at the cost of a decision
+per element and a key per set of grants.
 

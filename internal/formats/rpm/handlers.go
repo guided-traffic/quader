@@ -115,8 +115,8 @@ func (f *Format) handleRepodata(ctx context.Context, rq *formats.Request, w http
 
 // serveGenerated authorizes the read of the requested path, which belongs to no package, finds the generated item and serves it with the
 // media type the build stored and the format's cache rule. A remote's metadata are its upstream's (serveRemote); a virtual's are its
-// merge's, read after the gate of its members (R-RPM-019). An endpoint with exposure rules serves the generation cut to what it exposes
-// (serveExposed, R-RPM-029).
+// merge's, read after the gate of its members (R-RPM-019). An endpoint with exposure rules, and a virtual repository's caller who may not
+// fill a remote member, read the generation cut to what they can be shown (serveCut, R-RPM-029).
 func (f *Format) serveGenerated(ctx context.Context, rq *formats.Request, w http.ResponseWriter, cache string) error {
 	if err := rq.Host.Authorize(ctx, rq, formats.Target{Path: rq.Path.Path, Actions: []formats.Action{formats.ActionRead}}); err != nil {
 		return err
@@ -126,21 +126,30 @@ func (f *Format) serveGenerated(ctx context.Context, rq *formats.Request, w http
 			return err
 		}
 	}
-	if rq.Endpoint.Exposure != nil {
-		rp, ok := parsePath(rq.Path.Path)
-		if !ok || rp.kind != kindRepodata {
-			return errs.E(errs.NotFound, errs.CodeRPMNotFound, "The path is not one of this RPM repository.")
+	rp, ok := parsePath(rq.Path.Path)
+	meta := ok && rp.kind == kindRepodata
+	if rq.Endpoint.Exposure != nil && !meta {
+		return errs.E(errs.NotFound, errs.CodeRPMNotFound, "The path is not one of this RPM repository.")
+	}
+	if rq.Endpoint.Exposure != nil || meta && rq.Repo.Class == formats.Virtual && (rp.file == RepoMD || rp.file == RepoMDSig) {
+		if served, err := f.serveCut(ctx, rq, w, rp); served || err != nil {
+			return err
 		}
-		return f.serveExposed(ctx, rq, w, rp)
 	}
 	it, found, err := rq.Host.Items().Stat(ctx, rq.RepoRef(), rq.Path)
 	if err != nil {
 		return err
 	}
-	if !found || it.Folder {
-		return errs.NotFoundBecause("no build has published " + rq.Path.Path)
+	if found && !it.Folder {
+		return rq.Host.Items().Serve(ctx, rq, cacheWriter{ResponseWriter: w, cache: cache}, it, formats.ServeStored)
 	}
-	return rq.Host.Items().Serve(ctx, rq, cacheWriter{ResponseWriter: w, cache: cache}, it, formats.ServeStored)
+	if meta && rq.Repo.Class == formats.Virtual && hashedName(rp.file) {
+		// A file of a cut a caller who may not fill a remote member read (Q-RPM-98).
+		if served, err := f.serveCut(ctx, rq, w, rp); served || err != nil {
+			return err
+		}
+	}
+	return errs.NotFoundBecause("no build has published " + rq.Path.Path)
 }
 
 // cacheWriter sets the Cache-Control of R-RPM-014 on the answers that carry content.

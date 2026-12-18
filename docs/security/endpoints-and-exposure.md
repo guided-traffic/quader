@@ -98,10 +98,13 @@ same rules (R-EP-018, [developer/endpoints.md](../developer/endpoints.md#package
   grants still decide the path itself, so a grant limited to packages reads no root's metadata on any endpoint. A remote, whose metadata
   are its upstream's, is exposed whole, and a rule that would narrow it is refused (Q-RPM-92). The cut is signed with the key of the
   whole tree, so its signature does not say which endpoint it belongs to
-  ([H-4178](../spec/formats/rpm.md#h-4178--a-client-cannot-tell-an-endpoints-cut-from-the-whole-tree-by-its-signature)). On an
-  endpoint that does not fill, a virtual's cut lists a remote member's package only where the member caches it with the digest the
-  metadata name ([Q-RPM-96](../spec/formats/rpm.md#q-rpm-96--on-an-endpoint-that-does-not-fill-a-virtuals-cut-lists-what-its-remote-members-cache)),
-  so it shows no package that answers `404` there, nor what the member's upstream publishes beyond the cache.
+  ([H-4178](../spec/formats/rpm.md#h-4178--a-client-cannot-tell-an-endpoints-cut-from-the-whole-tree-by-its-signature)). To a caller
+  who may not fill a remote member, every caller of an endpoint that does not fill included, a virtual's cut lists that member's package
+  only where the member caches it with the digest the metadata name, on any endpoint
+  ([Q-RPM-96](../spec/formats/rpm.md#q-rpm-96--on-an-endpoint-that-does-not-fill-a-virtuals-cut-lists-what-its-remote-members-cache),
+  [Q-RPM-98](../spec/formats/rpm.md#q-rpm-98--a-caller-who-may-not-fill-a-remote-member-reads-the-cut-on-every-endpoint)), so it shows
+  no package that answers `404` there, nor what the member's upstream publishes beyond the cache. Which members the caller may fill is
+  part of the cut's key, so a caller who may fill never reads the cut of one who may not, nor the reverse.
 - **Member names.** On an endpoint with rules no answer carries `Quader-Resolved-From`, and a member's failure is reported as the
   addressed repository's, with its code and `Retry-After` (Q-EP-56; H-294).
 - **Cache state.** On an endpoint with rules no answer of a format route carries `Cache-Status`: `formats.ServeRoute` removes it

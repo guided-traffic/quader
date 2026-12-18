@@ -134,9 +134,36 @@ func TestR_RPM_019_R_RPM_020_R_RPM_021_R_RPM_022_AVirtualMergesItsMembersUnderIt
 		}
 	})
 
+	t.Run("R-RPM-019 a reader who may not fill the remote member reads what its cache holds", func(t *testing.T) {
+		e := e.at(t)
+		// libbar is cached: an earlier subtest read it by its member path; tool is not. With cacheFillAction deploy alice, who reads
+		// every member and deploys to the local one alone, may not fill the remote member; the administrator may.
+		fill := func(action string) testenv.Answer {
+			return e.st.Do(e.r, http.MethodPatch, "/api/v1/projects/"+project+"/repositories/"+rRemote, e.admin,
+				map[string]any{"remote": map[string]any{"cacheFillAction": action}}, "Content-Type", "application/merge-patch+json", "If-Match", "*")
+		}
+		status(t, fill("deploy"), http.StatusOK, "")
+		t.Cleanup(func() { fill("read") })
+		alice := func(p string) testenv.Answer { return e.get(rVirtual, p, e.alice) }
+		testenv.WaitFor(t, "alice's primary to list the local libfoo and the cached libbar alone", 20*time.Second, func() bool {
+			return slices.Equal(hrefs(e.fileBy(alice, shared, "primary")), []string{viaLocal(libfoo), viaRemote(libbar)})
+		})
+		if got, want := e.listed(rVirtual, shared), []string{viaLocal(libfoo), viaRemote(libbar), viaRemote(tool)}; !slices.Equal(got, want) {
+			t.Fatalf("the administrator's primary lists %v, want %v", got, want)
+		}
+		md, sig := alice(shared+"/repodata/repomd.xml"), alice(shared+"/repodata/repomd.xml.asc")
+		if _, err := openpgp.VerifyDetached(md.Body, sig.Body, e.certs(rVirtual), time.Now(), openpgp.DefaultLimits()); err != nil {
+			t.Fatalf("alice's repomd.xml.asc does not verify with the virtual repository's key: %v", err)
+		}
+		if updates := string(e.fileBy(alice, shared, "updateinfo")); !strings.Contains(updates, "<id>"+rpmstub.Advisory+"</id>") {
+			t.Errorf("alice's repomd.xml does not lead to the merged updateinfo:\n%s", updates)
+		}
+		status(t, alice(shared+"/"+viaRemote(tool)), http.StatusNotFound, "")
+	})
+
 	t.Run("R-RPM-029 an endpoint that does not fill lists a remote member's package once its cache holds it", func(t *testing.T) {
 		e := e.at(t)
-		// libbar is cached: the subtest before read it by its member path on the default endpoint, which fills; tool is not.
+		// libbar is cached: an earlier subtest read it by its member path on the default endpoint, which fills; tool is not.
 		sa := e.st.ServiceAccount("customer-acme")
 		e.st.Policy("rpm-customer", []string{"read"}, []string{rVirtual, rLocal, rRemote}, sa)
 		tok := e.st.Token(sa, scope.Scope{Inherit: true, Endpoints: []string{"customers"}})
@@ -154,11 +181,11 @@ func TestR_RPM_019_R_RPM_020_R_RPM_021_R_RPM_022_AVirtualMergesItsMembersUnderIt
 			t.Fatalf("the endpoint's repomd.xml.asc does not verify with the virtual repository's key: %v", err)
 		}
 		status(t, customers(shared+"/"+viaRemote(tool)), http.StatusNotFound, "")
-		// A fill through the default endpoint brings tool into the remote member's cache; the next repomd.xml lists it.
+		// A fill through the default endpoint brings tool into the remote member's cache; the first repomd.xml after the period lists it.
 		status(t, e.get(rVirtual, shared+"/"+viaRemote(tool), e.admin), http.StatusOK, "")
-		if got, want := hrefs(e.fileBy(customers, shared, "primary")), []string{viaLocal(libfoo), viaRemote(libbar), viaRemote(tool)}; !slices.Equal(got, want) {
-			t.Fatalf("after the fill the endpoint's primary lists %v, want %v", got, want)
-		}
+		testenv.WaitFor(t, "the endpoint's primary to list tool after the period", 10*time.Second, func() bool {
+			return slices.Equal(hrefs(e.fileBy(customers, shared, "primary")), []string{viaLocal(libfoo), viaRemote(libbar), viaRemote(tool)})
+		})
 		if a := customers(shared + "/" + viaRemote(tool)); a.Status != http.StatusOK || !bytes.Equal(a.Body, e.stub.File(tool.File())) {
 			t.Fatalf("tool by its member path on the endpoint: %d", a.Status)
 		}

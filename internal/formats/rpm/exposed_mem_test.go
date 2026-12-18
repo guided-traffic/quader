@@ -23,12 +23,14 @@ import (
 )
 
 // exposedTwin is the twin's part an endpoint with exposure rules reads: the generations the twin's builds published by root, the newest
-// first, the repomd.xml it signed, and the package files remote members cache by member id, each path with its SHA-256 in hex.
+// first, the repomd.xml it signed, and the package files remote members cache by member id, each path with its SHA-256 in hex; asked
+// counts the reads of the cached files, states the reads of their state.
 type exposedTwin struct {
 	gens   map[string][]map[string]string
 	signed [][]byte
 	cached map[int64]map[string]string
 	asked  int
+	states int
 }
 
 // cache records a package file a remote member caches.
@@ -65,6 +67,7 @@ func (t *twin) below(memberIDs []int64, root string) map[int64]map[string]string
 func (t *twin) CacheState(_ context.Context, memberIDs []int64, root string) (string, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	t.exposed.states++
 	var parts []string
 	for id, files := range t.below(memberIDs, root) {
 		for p, sum := range files {
@@ -157,6 +160,11 @@ func publish(at time.Time) func(h *formattest.Host) error {
 // published stores a generation of a root as a build of a virtual repository publishes it (R-RPM-021): the packages of the specs,
 // noarch, at the hrefs below the root, rendered at the time at; no package row is written, since a virtual repository holds none.
 func published(root string, at time.Time, hrefs []string, specs ...rpmtest.Spec) func(h *formattest.Host) error {
+	return publishedWith(root, at, nil, hrefs, specs...)
+}
+
+// publishedWith is published with the attached documents of the root.
+func publishedWith(root string, at time.Time, attached []build.Attached, hrefs []string, specs ...rpmtest.Spec) func(h *formattest.Host) error {
 	return func(h *formattest.Host) error {
 		frames := make([]build.Frames, 0, len(specs))
 		for i, s := range specs {
@@ -173,7 +181,7 @@ func published(root string, at time.Time, hrefs []string, specs ...rpmtest.Spec)
 			}
 			frames = append(frames, e.Compress())
 		}
-		gen, err := build.Render(frames, nil, at)
+		gen, err := build.Render(frames, attached, at)
 		if err != nil {
 			return err
 		}

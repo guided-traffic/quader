@@ -71,9 +71,10 @@ here: the migration that made this table took Debian's keys as retired
 ([H-4010](../spec/repositories-and-proxy.md#h-4010--after-the-update-that-brings-r-repo-080-a-debian-repository-has-no-signing-key-until-a-manager-rotates)).
 - **Where it is opened.** Only `Signers` (the format's index build, for one signing call) and the self-test of `ParseSecret` at generation and
   import hold the plain secret. `Signers` is also called on a request path: an Alpine virtual's merge (R-APK-018) and RPM's `repomd.xml` of
-  a root cut for an endpoint with exposure rules, through the data port's `SignRepoMD` once per cut and replica
-  ([R-RPM-029](../spec/formats/rpm.md#r-rpm-029--endpoint-exposure), Q-RPM-93). What is signed there is Quader's own rendering of a
-  generation its build published, cut by rules an administrator wrote; the caller picks the endpoint and the root, not the bytes. The cut
+  a root cut for an endpoint with exposure rules or for a virtual's caller who may not fill a remote member, through the data port's
+  `SignRepoMD` once per cut and replica ([R-RPM-029](../spec/formats/rpm.md#r-rpm-029--endpoint-exposure), Q-RPM-93, Q-RPM-98), and
+  once per key in flight (Q-ARCH-1360). What is signed there is Quader's own rendering of a generation its build published, cut by rules
+  an administrator wrote and by what the members cache; the caller picks the endpoint and the root, not the bytes. The cut
   is signed with the key that signs the whole tree, so its signature does not name the endpoint
   ([H-4178](../spec/formats/rpm.md#h-4178--a-client-cannot-tell-an-endpoints-cut-from-the-whole-tree-by-its-signature)). The format plug-in never sees it: the contracts carry keys as armored bytes and fingerprints, and the
   library is imported by the custody's kind alone. The secret is a byte slice that the API handler wipes after the call; see

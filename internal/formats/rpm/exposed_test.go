@@ -218,9 +218,9 @@ func wholeFile(t *testing.T, h *formattest.Host, typ string) string {
 // TestR_RPM_029_AnEndpointThatDoesNotFillListsARemoteMembersPackageOnlyWhenItsCacheHoldsIt: on an endpoint with rules that does not fill
 // (R-EP-019), a virtual repository's cut lists a local member's package and a remote member's package that the member caches with the
 // digest the element names, and neither one it does not cache nor one it caches with other bytes (Q-RPM-96). Once a fill through another
-// endpoint brings a package into the cache, the next repomd.xml lists it with nothing forgotten, since what the members cache is part of
-// the cut's key; the cached files are read once per cut. On an endpoint that fills every package is listed. Milliseconds; four packages
-// of a few hundred bytes.
+// endpoint brings a package into the cache, the first repomd.xml after the period that follows lists it with nothing forgotten, since
+// what the members cache is part of the cut's key and is read once per period (Q-RPM-99); the cached files are read once per cut. On an
+// endpoint that fills every package is listed. Milliseconds; four packages of a few hundred bytes.
 func TestR_RPM_029_AnEndpointThatDoesNotFillListsARemoteMembersPackageOnlyWhenItsCacheHoldsIt(t *testing.T) {
 	ctx := context.Background()
 	const root = "el10"
@@ -239,6 +239,7 @@ func TestR_RPM_029_AnEndpointThatDoesNotFillListsARemoteMembersPackageOnlyWhenIt
 	}
 	o := hostOptions()
 	o.Class, o.RepoKey = formats.Virtual, "all"
+	o.Resolver = fillPlan{member: formats.RepoRef{ID: 3, Name: remote.Name, Class: formats.Remote, Format: ID}, mayFill: true}
 	h := formattest.NewHost(New(), o)
 	*h.Repo() = repository.Assemble(*h.Repo(), []repository.Repository{local, remote}, nil, 60)
 	if err := published(root, time.Unix(1_700_000_000, 0), hrefs, specs...)(h); err != nil {
@@ -272,17 +273,163 @@ func TestR_RPM_029_AnEndpointThatDoesNotFillListsARemoteMembersPackageOnlyWhenIt
 	if got := listed(customers); !slices.Equal(got, []string{"quader-a", "quader-b"}) {
 		t.Fatalf("an endpoint that does not fill lists %v, want the local member's quader-a and the cached quader-b", got)
 	}
+	clock := time.Unix(1_800_000_000, 0) // the start of a period of 60 s, the virtual repository's mergedMetadataTtlSeconds
+	exposedNow = func() time.Time { return clock }
+	t.Cleanup(func() { exposedNow = time.Now })
+	listed(customers)
 	tw.cache(3, root+"/"+file("quader-c"), body("quader-c")) // a fill through another endpoint
-	if got := listed(customers); !slices.Equal(got, []string{"quader-a", "quader-b", "quader-c"}) {
-		t.Fatalf("after quader-c entered the cache the endpoint lists %v", got)
+	clock = clock.Add(59 * time.Second)
+	if got := listed(customers); !slices.Equal(got, []string{"quader-a", "quader-b"}) {
+		t.Fatalf("within the period the endpoint lists %v, want the cut it made at its start", got)
 	}
-	if tw.exposed.asked != 2 {
-		t.Fatalf("the cached files were read %d times for two cuts", tw.exposed.asked)
+	clock = clock.Add(time.Second)
+	if got := listed(customers); !slices.Equal(got, []string{"quader-a", "quader-b", "quader-c"}) {
+		t.Fatalf("after quader-c entered the cache and the period passed the endpoint lists %v", got)
+	}
+	if tw.exposed.asked != 2 || tw.exposed.states != 3 {
+		t.Fatalf("the cached files were read %d times for two cuts, their state %d times for three periods", tw.exposed.asked, tw.exposed.states)
 	}
 	partners := formats.EndpointFacts{Name: "partners", Rules: true, CacheFill: true, ExposureFingerprint: "fp"}
 	if got := listed(partners); !slices.Equal(got, names) {
 		t.Fatalf("an endpoint that fills lists %v, want every package", got)
 	}
+}
+
+// fillPlan plans the remote member of a virtual repository with the caller's fill right, as the plan of R-REPO-019 decides it for a
+// path (R-AUTHZ-008).
+type fillPlan struct {
+	proceedResolver
+	member  formats.RepoRef
+	mayFill bool
+}
+
+func (r fillPlan) Plan(context.Context, *formats.Request, formats.Path, formats.PathInfo) (*formats.VirtualPlan, error) {
+	return &formats.VirtualPlan{Admitted: true, Members: []formats.PlannedMember{{Member: r.member, Tier: formats.TierRemote, MayFill: r.mayFill}}}, nil
+}
+
+// TestR_RPM_019_ACallerWhoMayNotFillARemoteMemberReadsWhatItCaches: a virtual repository's root lists of a remote member only what the
+// member caches, with the digest the element names, to a caller who may not fill it on an endpoint that fills and to every caller on an
+// endpoint without rules that does not fill (R-EP-018, R-EP-019, Q-RPM-98): its repomd.xml is the cut's, signed through the data port,
+// and names the published attached documents, which a caller downloads; a file of the cut is cut again from the generations the retention
+// keeps on a replica that holds none. A caller who may fill the member reads the published repomd.xml: nothing is cut or signed, and the
+// members' cache is not asked. Milliseconds; three packages of a few hundred bytes.
+func TestR_RPM_019_ACallerWhoMayNotFillARemoteMemberReadsWhatItCaches(t *testing.T) {
+	ctx := context.Background()
+	const root = "el10"
+	local := repository.Repository{ID: "2", Name: qname.Repo{Project: "it", Key: "rpm-local"}, Class: repository.Local, Format: string(ID), Lifecycle: repository.Active}
+	remote := repository.Repository{ID: "3", Name: qname.Repo{Project: "it", Key: "rpm-remote"}, Class: repository.Remote, Format: string(ID), Lifecycle: repository.Active}
+	names := []string{"quader-a", "quader-b", "quader-c"}
+	file := func(name string) string { return "Packages/" + name + "-1.0-1.noarch.rpm" }
+	hrefs := []string{"members/rpm-local/" + file(names[0]), "members/rpm-remote/" + file(names[1]), "members/rpm-remote/" + file(names[2])}
+	specs := []rpmtest.Spec{{Name: names[0], Version: "1.0", Release: "1"}, {Name: names[1], Version: "1.0", Release: "1"}, {Name: names[2], Version: "1.0", Release: "1"}}
+	attached := []build.Attached{
+		{Name: repodata.NameComps, Body: []byte(`<comps><group><id>quader</id></group></comps>`)},
+		{Name: repodata.NameUpdateinfo, Body: []byte(`<updates><update type="security"><id>QUADER-1</id></update></updates>`)},
+	}
+	setup := func(mayFill bool, ep formats.EndpointFacts) (*formattest.Host, func(string) *formattest.Response) {
+		o := hostOptions()
+		o.Class, o.RepoKey, o.Endpoint = formats.Virtual, "all", ep
+		o.Resolver = fillPlan{member: formats.RepoRef{ID: 3, Name: remote.Name, Class: formats.Remote, Format: ID}, mayFill: mayFill}
+		h := formattest.NewHost(New(), o)
+		*h.Repo() = repository.Assemble(*h.Repo(), []repository.Repository{local, remote}, nil, 60)
+		if err := publishedWith(root, time.Unix(1_700_000_000, 0), attached, hrefs, specs...)(h); err != nil {
+			t.Fatal(err)
+		}
+		twinOf(h).cache(3, root+"/"+file("quader-b"), rpmtest.Build(rpmtest.Spec{Name: "quader-b", Version: "1.0", Release: "1", Arch: "noarch", Summary: "a test package"}))
+		return h, func(p string) *formattest.Response {
+			t.Helper()
+			r, err := h.Serve(ctx, http.MethodGet, root+"/"+p, nil, false)
+			if err != nil {
+				t.Fatalf("GET %s: %v", p, err)
+			}
+			return r
+		}
+	}
+	for _, c := range []struct {
+		name string
+		fill bool
+		ep   formats.EndpointFacts
+	}{
+		{"a reader who may not fill, on an endpoint that fills", false, formats.EndpointFacts{Name: "default", CacheFill: true}},
+		{"every reader on an endpoint without rules that does not fill", true, formats.EndpointFacts{Name: "mirror"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			h, get := setup(c.fill, c.ep)
+			md := get("repodata/" + RepoMD)
+			if md.Code != http.StatusOK {
+				t.Fatalf("repomd.xml: %d %s", md.Code, md.Body.String())
+			}
+			text, err := reachPrimary(root+"/repodata/"+RepoMD, md.Body.Bytes(), func(p string) (*formattest.Response, error) { return get(strings.TrimPrefix(p, root+"/")), nil })
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(text, "<name>quader-a</name>") || !strings.Contains(text, "<name>quader-b</name>") || strings.Contains(text, "<name>quader-c</name>") {
+				t.Fatalf("the cut does not list the local quader-a and the cached quader-b alone:\n%s", text)
+			}
+			if sig := get("repodata/" + RepoMDSig); sig.Body.String() != string(fakeSignature(md.Body.Bytes(), time.Unix(1_700_000_000, 0))) {
+				t.Fatalf("repomd.xml.asc is not the data port's signature of the cut's repomd.xml: %s", sig.Body.String())
+			}
+			doc, err := repodata.ReadRepoMD(md.Body.Bytes(), untrusted.Limits{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, typ := range []string{"group", "updateinfo"} {
+				d, ok := doc.Find(typ)
+				if !ok || d.Location != wholeFileAt(t, h, root, typ) {
+					t.Fatalf("the cut's repomd.xml does not name the published %s: %+v", typ, d)
+				}
+				if r := get(d.Location); r.Code != http.StatusOK {
+					t.Errorf("the %s the cut names: %d", typ, r.Code)
+				}
+			}
+			primary, _ := doc.Find("primary")
+			first := get(primary.Location).Body.Bytes()
+			h.ForgetRenditions()
+			if r := get(primary.Location); r.Code != http.StatusOK || !bytes.Equal(r.Body.Bytes(), first) {
+				t.Fatalf("the cut's primary on a replica that holds none: %d, want the same bytes", r.Code)
+			}
+		})
+	}
+	t.Run("a reader who may fill reads the published generation", func(t *testing.T) {
+		h, get := setup(true, formats.EndpointFacts{Name: "default", CacheFill: true})
+		md := get("repodata/" + RepoMD)
+		tw := twinOf(h)
+		if md.Code != http.StatusOK || md.Body.String() != string(storedBody(t, h, root+"/repodata/"+RepoMD)) || len(tw.exposed.signed) != 0 ||
+			tw.exposed.states != 0 || tw.exposed.asked != 0 {
+			t.Fatalf("repomd.xml: %d, %d signatures, %d state reads, %d reads of the cached files", md.Code, len(tw.exposed.signed), tw.exposed.states, tw.exposed.asked)
+		}
+	})
+}
+
+// wholeFileAt is the location the published repomd.xml of a root names for a type.
+func wholeFileAt(t *testing.T, h *formattest.Host, root, typ string) string {
+	t.Helper()
+	md, err := repodata.ReadRepoMD(storedBody(t, h, root+"/repodata/"+RepoMD), untrusted.Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, _ := md.Find(typ)
+	return d.Location
+}
+
+// storedBody is the bytes of a stored item.
+func storedBody(t *testing.T, h *formattest.Host, p string) []byte {
+	t.Helper()
+	ctx := context.Background()
+	it, ok, err := h.Items().Stat(ctx, h.Ref(), formats.Path{Path: p})
+	if err != nil || !ok {
+		t.Fatalf("no stored %s: %v", p, err)
+	}
+	r, err := h.Items().Open(ctx, it)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	b, err := io.ReadAll(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
 }
 
 // TestR_RPM_029_AMemberPathIsDecidedOnTheMembersVersionWithItsEpoch: a virtual repository's member path and its own path of a package

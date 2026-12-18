@@ -66,19 +66,20 @@ func Expose(open Source, keep Keep) ([]File, error) {
 	return g.Files, err
 }
 
-// ExposedRepoMD is the repomd.xml that names the files Expose wrote, with revision and timestamps at: what a build writes for them
-// (R-RPM-005, R-RPM-012).
-func ExposedRepoMD(files []File, at time.Time) ([]byte, error) {
+// ExposedRepoMD is the repomd.xml that names the files Expose wrote, with revision and timestamps at, as a build writes them (R-RPM-005,
+// R-RPM-012), and the attached documents of the published generation as its repomd.xml names them: an endpoint without rules passes
+// them through to a caller who may not fill a remote member, since no rule hides a package there (formats/rpm.md Q-RPM-98).
+func ExposedRepoMD(files []File, attached []repodata.Data, at time.Time) ([]byte, error) {
 	kinds := []repodata.Kind{repodata.Primary, repodata.Filelists, repodata.Other}
 	if len(files) != len(kinds) {
 		return nil, fmt.Errorf("rpm: an endpoint's generation has %d files, not primary, filelists and other", len(files))
 	}
-	data := make([]repodata.Data, len(files))
+	data := make([]repodata.Data, len(files), len(files)+len(attached))
 	for i, f := range files {
 		sum := sha256.Sum256(f.Body)
 		data[i] = repodata.Data{Type: kinds[i].Type(), Checksum: hex.EncodeToString(sum[:]), Size: int64(len(f.Body)), Location: f.Path, Timestamp: at.Unix()}
 	}
-	return repodata.RepoMD(at.Unix(), data), nil
+	return repodata.RepoMD(at.Unix(), append(data, attached...)), nil
 }
 
 // read opens one metadata file of a generation, decompresses it and hands it to fn.

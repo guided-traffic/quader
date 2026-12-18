@@ -6,7 +6,7 @@
 // name, the merged advisories and modules, the signature by the virtual repository's own key, the gate, the rebuild after a remote
 // member's changed repomd.xml, the upload through the deployment target, and the shadowing check over a path of rpm.paths the upstream
 // lacks (Q-RPM-70), and the cut an endpoint with rules that does not fill serves, which lists a remote member's package once its cache
-// holds it (R-RPM-029, Q-RPM-96). The merge, the relocation and the renderer are the unit tests' (internal/formats/rpm/repodata, build);
+// holds it (R-RPM-029, Q-RPM-96), as a reader who may not fill the remote member reads it on the default endpoint (Q-RPM-98). The merge, the relocation and the renderer are the unit tests' (internal/formats/rpm/repodata, build);
 // the handlers' probes and refusals the kit's. The replica is the production composition root in the role all, so that its jobs run. Packages of a
 // few hundred bytes, the stub's metadata of about 3 KB.
 //
@@ -95,7 +95,8 @@ func newEnv(t *testing.T) *env {
 	}})
 	e.st.Repository(rLocal, "local", "rpm", `{"local":{"packageOwnership":"off"},"rpm":{"depth":4}}`)
 	e.st.Repository(rRemote, "remote", "rpm", e.remoteDoc())
-	e.virtual(rVirtual, `{"rpm":{"paths":`+pathsOf+`}}`, rLocal, rLocal, rRemote)
+	// A period of a second: a cut that follows the remote member's cache looks at it again after a second (Q-RPM-99).
+	e.virtual(rVirtual, `{"rpm":{"paths":`+pathsOf+`},"virtual":{"mergedMetadataTtlSeconds":1}}`, rLocal, rLocal, rRemote)
 	e.virtual(rNoTgt, `{"rpm":{"paths":["`+shared+`"]}}`, "", rRemote)
 
 	ops, alice, carol := e.st.User("ops"), e.st.User("alice"), e.st.User("carol")

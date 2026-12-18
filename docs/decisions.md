@@ -14828,6 +14828,36 @@ that the format does not filter by name. `deb`, `rpm` and `apk` set it; `Registe
 
 **Spec:** [spec/authorization.md](spec/authorization.md) R-AUTHZ-045, Q-AUTHZ-457, Q-AUTHZ-458.
 
+### ADR-725 · The rendition cache renders a key once while in flight
+
+**Status:** Decided by the development agent on 2026-12-18, building package RPM-CUT
+([Q-ARCH-1360](spec/architecture.md#q-arch-1360--the-rendition-cache-renders-a-key-once-while-in-flight-and-keeps-its-bound-of-an-eighth),
+[Q-RPM-98](spec/formats/rpm.md#q-rpm-98--a-caller-who-may-not-fill-a-remote-member-reads-the-cut-on-every-endpoint),
+[Q-RPM-99](spec/formats/rpm.md#q-rpm-99--the-cut-follows-the-members-caches-once-per-period-the-virtuals-merged-metadata-period)). An
+addition: `ContractVersion` stays where it stands.
+
+**Context.** A document a replica's rendition cache lacks was rendered by every request that missed it. RPM's cut of a root's metadata
+for an endpoint with rules or a caller who may not fill a remote member reads, cuts and signs a root's three files, seconds of CPU and
+gigabytes allocated for a root of thousands of packages, and many clients ask it at once after a build.
+
+**Decision.** `formats.RenditionCache` gains `Load(ctx, key, render)`: a hit, else the result of the render in flight for the key, else
+a render whose result every concurrent `Load` of the key waits for and shares, also a document above the bound, which is then not
+stored; an error is shared and not stored; a waiter whose leader's context ended renders under its own; a panicking render fails its
+waiters and panics in its leader. `formathost`'s cache and its stand-in without a budget join per key; the kit's host renders without
+joining. The bound of one entry stays an eighth of `cache.rendition_bytes`. RPM's cut loads its `repomd.xml`, each generation's cut and
+each cut file through it, reads the remote members' cache state once per `virtual.mergedMetadataTtlSeconds` through it, and is served
+to a caller who may not fill a remote member on every endpoint.
+
+**Consequences.** `internal/formats/testdata/contract.txt` records the method. No other format changes; each can move its `Get` and
+`Put` to `Load` where a render is dear. No migration, no API field.
+
+**Alternatives considered.** A join inside RPM's cut: each format that renders something dear would repeat it (Q-ARCH-1360 (b)). A
+larger bound for one entry: one root's file would push out a large share of every other format's documents (Q-ARCH-1360). A cached-only
+generation per root built by the job, as Debian's: a second signed generation and its retention (Q-RPM-98 (b)).
+
+**Spec:** [spec/architecture.md](spec/architecture.md) R-ARCH-012, Q-ARCH-1360; [spec/formats/rpm.md](spec/formats/rpm.md) R-RPM-019,
+R-RPM-029, Q-RPM-98, Q-RPM-99, H-4182, H-4188; [spec/endpoints.md](spec/endpoints.md) R-EP-018.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -15391,10 +15421,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-372 questions on [spec/architecture.md](spec/architecture.md).
+373 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 372 questions</summary>
+<summary>Q-ARCH: 373 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15770,6 +15800,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1353](spec/architecture.md#q-arch-1353--a-formats-setup-can-learn-which-preset-repositories-of-the-project-upstream-are-on) | A format's setup can learn which preset repositories of the project upstream are on | Decided by the development agent on 2026-12-18 (the rework of CONDA-13) | (a) A field of `SetupData`, the keys of the format's presets that are on and that the snippets' client may read, filled by the API only for a format whose text names it | [ADR-717](#adr-717--the-format-contract-gains-the-preset-repositories-a-setup-may-name) |
 | [Q-ARCH-1358](spec/architecture.md#q-arch-1358--check-35-follows-a-document-to-the-file-it-names-and-seeds-a-formats-own-virtual) | Check 35 follows a document to the file it names and seeds a format's own virtual | Decided by the development agent on 2026-12-18 (package RPM-EP) | (a) `Reach`, a function that follows a served document to the text a client reads, on the same endpoint; `Seed`, run after the `View` fixture's; `Virtual`, a format's own virtual case with its seed, package, versions, documents and hidden version | — |
 | [Q-ARCH-1359](spec/architecture.md#q-arch-1359--the-kit-decides-an-endpoints-exposure-with-the-decision-points-own-code) | The kit decides an endpoint's exposure with the decision point's own code | Decided by the development agent on 2026-12-18 (package KIT-CEIL) | (a) An exported seam in `internal/authz`: a repository's rules checked as the API checks them, compiled as the grant index compiles them, and decided by the functions the decision point calls | — |
+| [Q-ARCH-1360](spec/architecture.md#q-arch-1360--the-rendition-cache-renders-a-key-once-while-in-flight-and-keeps-its-bound-of-an-eighth) | The rendition cache renders a key once while in flight, and keeps its bound of an eighth | Decided by the development agent on 2026-12-18 (package RPM-CUT) | (a) `Load(ctx, key, render)` on the contract's `RenditionCache`: a hit, else the render in flight for the key, else a render of its own that concurrent `Load`s of the key wait for and share, a document above the bound included; an error shared, not stored | [ADR-725](#adr-725--the-rendition-cache-renders-a-key-once-while-in-flight) |
 
 </details>
 
@@ -19487,10 +19518,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-90 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+92 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 90 questions</summary>
+<summary>Q-RPM: 92 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19583,6 +19614,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-95](spec/formats/rpm.md#q-rpm-95--the-test-offers-the-key-of-repomdxmlkey-the-administrators-click-puts-it-in-the-field) | The test offers the key of `repomd.xml.key`; the administrator's click puts it in the field | Decided by the development agent on 2026-12-18 (package RPM-KEYS-FORM) | (a) Offer the key of `repomd.xml.key` that verifies the pair, armored alone, with its user ID, fingerprint and creation date and the sentence to compare the fingerprint with the vendor's; only **Use this key** puts it in the field | [ADR-723](#adr-723--the-format-contract-gains-the-key-file-beside-the-signature-and-a-value-the-test-offers) |
 | [Q-RPM-96](spec/formats/rpm.md#q-rpm-96--on-an-endpoint-that-does-not-fill-a-virtuals-cut-lists-what-its-remote-members-cache) | On an endpoint that does not fill, a virtual's cut lists what its remote members cache | Decided by the development agent on 2026-12-18 (RPM-EP's rework) | (a) The cut keeps a remote member's package only where the member caches the file at its member path with the SHA-256 the element names; the cached files are one statement for every member at a cut, and what the members cache of the root, a count and a sum of ids per member, one statement at a request of `repomd.xml` and part of the cut's key | — |
 | [Q-RPM-97](spec/formats/rpm.md#q-rpm-97--opensuses-preset-carries-suses-and-opensuses-backports-keys) | openSUSE's preset carries SUSE's and openSUSE's Backports keys | Decided by the development agent on 2026-12-18 (package SUSE-KEYS) | (a) The preset carries all six keys: openSUSE's three in `OpenSUSE`, SUSE's three in `SUSE` | — |
+| [Q-RPM-98](spec/formats/rpm.md#q-rpm-98--a-caller-who-may-not-fill-a-remote-member-reads-the-cut-on-every-endpoint) | A caller who may not fill a remote member reads the cut on every endpoint | Decided by the development agent on 2026-12-18 (package RPM-CUT) | (a) The cut of Q-RPM-96 at the request for the remote members the caller may not fill, by the plan of R-REPO-019 for the path (`MayFill`); its key carries those members; without rules the published attached documents pass through | [ADR-725](#adr-725--the-rendition-cache-renders-a-key-once-while-in-flight) |
+| [Q-RPM-99](spec/formats/rpm.md#q-rpm-99--the-cut-follows-the-members-caches-once-per-period-the-virtuals-merged-metadata-period) | The cut follows the members' caches once per period, the virtual's merged-metadata period | Decided by the development agent on 2026-12-18 (package RPM-CUT) | (a) The virtual's `virtual.mergedMetadataTtlSeconds`: the state is read once per period and replica, in periods counted from the epoch, and kept for the period in the rendition cache | [ADR-725](#adr-725--the-rendition-cache-renders-a-key-once-while-in-flight) |
 | [Q-RPM-100](spec/formats/rpm.md#q-rpm-100--without-keys-the-test-offers-the-key-quader-ships-that-the-signature-names) | Without keys, the test offers the key Quader ships that the signature names | Decided by the development agent on 2026-12-18 (package RPM-KEYS-FORM) | (c) The shipped key the signature names, by its fingerprint or by its key ID where the packet names no fingerprint, offered only where it verifies the pair at the test and the keys field would keep it, with the preset that carries it; before the file's, whose request is then not made | — |
 
 </details>
