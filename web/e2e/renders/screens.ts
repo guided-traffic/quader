@@ -5886,9 +5886,11 @@ export const screens: readonly Screen[] = [
   { id: 'package-conda-versions', path: pkg(O, condaPackage), kinds: ['plain'], de: true, tables: versionList },
   // An apk package (formats/alpine.md R-APK-022, apk.ts): a version in two architecture directories, the first file's index checksum and
   // data hash behind its checksums button; its details with the facts and ten dependencies, shared objects and commands unlinked and a
-  // conflict marked; the package's two versions.
+  // conflict marked; its signatures, none in the seed's packages, and that apk checks the local repository's signed index (R-APK-024); the
+  // package's two versions.
   { id: 'package-version-apk', path: ver(O, apkPackage, apkPackage.version), kinds: ['plain'], walk: checksumsOpened, de: true },
   { id: 'package-version-apk-details', path: `${ver(O, apkPackage, apkPackage.version)}?tab=details`, kinds: ['plain'], de: true },
+  { id: 'package-version-apk-signatures', path: `${ver(O, apkPackage, apkPackage.version)}?tab=signatures`, kinds: ['plain'], de: true },
   { id: 'package-apk-versions', path: pkg(O, apkPackage), kinds: ['plain'], de: true, tables: versionList },
   // An apk version's card below no release of Alpine and in a remote of OpenWrt (R-APK-023): the sentence of each, the states answered in
   // the browser.
