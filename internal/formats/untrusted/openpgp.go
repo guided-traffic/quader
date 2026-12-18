@@ -197,16 +197,17 @@ func newLength(b []byte) (n, hdr int, partial, ok bool) {
 }
 
 // OpenPGPSig is what a signature packet says of itself, read without a key (RFC 9580, section 5.2): its version, its type, the hash
-// algorithm, the fingerprint of the key it names (a version 3 packet: its key ID), the left 16 bits of the hash it signs, and the
-// trailer a version 4 signature appends to the signed data before it hashes it.
+// algorithm, the fingerprint or the key ID of the key it names, the left 16 bits of the hash it signs, and the trailer a version 4
+// signature appends to the signed data before it hashes it.
 type OpenPGPSig struct {
 	Version  int
 	SigType  int
 	HashAlgo int
 	// Fingerprint is the issuer fingerprint subpacket's (version 4: 20 bytes, version 6: 32 bytes); nil when the packet names none.
 	Fingerprint []byte
-	// KeyID is the issuer key ID of a version 3 packet, which names its key by nothing else (8 bytes; formats/rpm.md Q-RPM-90); nil for
-	// another version.
+	// KeyID is the issuer key ID (8 bytes): a version 3 packet's, which names its key by nothing else, or a version 4 packet's issuer
+	// key ID subpacket (RFC 9580, section 5.2.3.12), which a signer of RFC 4880 writes without a fingerprint; nil when the packet names
+	// none. A reader names the key by it where Fingerprint is nil (formats/rpm.md Q-RPM-90).
 	KeyID  []byte
 	Left16 [2]byte
 	// Trailer is what a version 4 signature hashes after the signed data: the hashed part of the packet and the final trailer; nil for
@@ -214,8 +215,12 @@ type OpenPGPSig struct {
 	Trailer []byte
 }
 
-// subpacketIssuerFingerprint is the issuer fingerprint subpacket (RFC 9580, section 5.2.3.35).
-const subpacketIssuerFingerprint = 33
+// The subpackets that name a signature's key: the issuer key ID (RFC 9580, section 5.2.3.12) and the issuer fingerprint (section
+// 5.2.3.35).
+const (
+	subpacketIssuerKeyID       = 16
+	subpacketIssuerFingerprint = 33
+)
 
 // OpenPGPSignatureFacts reads every signature packet of an OpenPGP signature (an armored block or binary packets) without a key, under
 // the bounds of [OpenPGPSignatures]: a detached signature a client posts (signatures.md R-SIG-031). A version 3 packet is reported with
@@ -320,12 +325,15 @@ func signatureFacts(body []byte) (OpenPGPSig, error) {
 	}
 	copy(s.Left16[:], body[at:at+2])
 	for _, area := range [][]byte{hashed, unhashed} {
-		fp, err := issuerFingerprint(area)
+		fp, keyID, err := issuer(area)
 		if err != nil {
 			return OpenPGPSig{}, err
 		}
 		if fp != nil && s.Fingerprint == nil {
 			s.Fingerprint = fp
+		}
+		if keyID != nil && s.KeyID == nil && s.Version == 4 {
+			s.KeyID = keyID
 		}
 	}
 	if s.Version == 4 {
@@ -409,23 +417,27 @@ func readLen(b []byte) int {
 	return n
 }
 
-// issuerFingerprint finds the issuer fingerprint subpacket of a subpacket area.
-func issuerFingerprint(area []byte) ([]byte, error) {
+// issuer finds the first issuer fingerprint subpacket and the first issuer key ID subpacket of a subpacket area.
+func issuer(area []byte) (fp, keyID []byte, err error) {
 	for len(area) > 0 {
 		n, hdr, ok := subpacketLength(area)
 		if !ok || n < 1 || n > len(area)-hdr {
-			return nil, errOpenPGP()
+			return nil, nil, errOpenPGP()
 		}
 		sp := area[hdr : hdr+n]
-		if int(sp[0]&0x7f) == subpacketIssuerFingerprint && len(sp) >= 2 {
-			fp := sp[2:]
-			if (sp[1] == 4 && len(fp) == 20) || (sp[1] == 6 && len(fp) == 32) {
-				return append([]byte(nil), fp...), nil
+		switch int(sp[0] & 0x7f) {
+		case subpacketIssuerFingerprint:
+			if f := sp[1:]; fp == nil && len(f) >= 1 && ((f[0] == 4 && len(f) == 21) || (f[0] == 6 && len(f) == 33)) {
+				fp = bytes.Clone(f[1:])
+			}
+		case subpacketIssuerKeyID:
+			if keyID == nil && len(sp) == 9 {
+				keyID = bytes.Clone(sp[1:])
 			}
 		}
 		area = area[hdr+n:]
 	}
-	return nil, nil
+	return fp, keyID, nil
 }
 
 // subpacketLength reads the length of a subpacket (RFC 9580, section 5.2.3.7): one, two or five octets.

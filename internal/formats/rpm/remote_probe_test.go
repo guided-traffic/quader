@@ -19,8 +19,9 @@ import (
 
 // TestR_RPM_018_TheConnectionTestsStages: the stage Signature reads the probe's repomd.xml and repomd.xml.asc beside it (Q-ARCH-1339):
 // the key of rpm.upstreamKeys that verifies the pair is its fact, named by its user ID; another key, a missing or unreadable signature with keys, and a
-// repomd.xml that does not read fail it with the remote's sentence, which names the key the signature names, a version 3 signature's by
-// its key ID (Q-RPM-90); without keys it passes and says so. The hint fails the stage Format for a web page and for a URL that is no root. Milliseconds; a root of one package.
+// repomd.xml that does not read fail it with the remote's sentence, which names the key the signature names, by its key ID where the
+// packet names no fingerprint, version 3 or a version 4 packet with the issuer key ID alone (Q-RPM-90); without keys it passes and says
+// so. The hint fails the stage Format for a web page and for a URL that is no root. Milliseconds; a root of one package.
 func TestR_RPM_018_TheConnectionTestsStages(t *testing.T) {
 	ra := newRemoteAdapter(New())
 	files := tree(upstreamKey(), newRemotePkg("libfoo", "1.0", "1.el10", "x86_64"))
@@ -32,7 +33,9 @@ func TestR_RPM_018_TheConnectionTestsStages(t *testing.T) {
 		return formats.ProbeAnswer{Address: addr, Status: http.StatusOK, Body: files[repoMDPath(remoteRoot)], Signature: s}
 	}
 	signed := sig(http.StatusOK, files[repoMDPath(remoteRoot)+".asc"])
-	v3 := sig(http.StatusOK, openpgptest.SignV3(t, files[repoMDPath(remoteRoot)], packet.SigTypeBinary, crypto.SHA512, openpgptest.RSACreated.Add(time.Hour)))
+	signedAt := openpgptest.RSACreated.Add(time.Hour)
+	v3 := sig(http.StatusOK, openpgptest.SignV3(t, files[repoMDPath(remoteRoot)], packet.SigTypeBinary, crypto.SHA512, signedAt))
+	v4KeyID := sig(http.StatusOK, openpgptest.ArmorSignature(t, openpgptest.SignV4KeyID(t, files[repoMDPath(remoteRoot)], signedAt)))
 	facts := func(v formats.ProbeVerdict) map[string]string {
 		m := map[string]string{}
 		for _, f := range v.Facts {
@@ -69,6 +72,9 @@ func TestR_RPM_018_TheConnectionTestsStages(t *testing.T) {
 		"a version 3 signature by another key": {
 			answer(v3), keyMember(otherKey()), errs.CodeRPMUpstreamSignatureInvalid, "the key ID " + openpgptest.RSAFingerprint[24:],
 		},
+		"a version 4 signature that names only its key ID, by another key": {
+			answer(v4KeyID), keyMember(otherKey()), errs.CodeRPMUpstreamSignatureInvalid, "the key ID " + openpgptest.RSAFingerprint[24:],
+		},
 	} {
 		if v := ra.ProbeVerify(c.a, c.member); v.Code != c.code || !strings.Contains(v.Message, c.says) {
 			t.Errorf("%s: %+v, want %s saying %q", name, v, c.code, c.says)
@@ -78,8 +84,10 @@ func TestR_RPM_018_TheConnectionTestsStages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v := ra.ProbeVerify(answer(v3), rsaMember); v.Code != "" || facts(v)[factSignedBy] == "" {
-		t.Errorf("a version 3 signature by the key: %+v", v)
+	for name, s := range map[string]*formats.ProbeAnswer{"a version 3 signature": v3, "a version 4 signature with its key ID alone": v4KeyID} {
+		if v := ra.ProbeVerify(answer(s), rsaMember); v.Code != "" || facts(v)[factSignedBy] == "" {
+			t.Errorf("%s by the key: %+v", name, v)
+		}
 	}
 	if v := ra.ProbeVerify(answer(sig(http.StatusNotFound, nil)), nil); v.Code != "" || facts(v)[factUpstreamKeys] != "none" {
 		t.Errorf("without keys: %+v", v)

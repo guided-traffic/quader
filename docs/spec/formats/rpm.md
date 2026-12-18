@@ -727,8 +727,8 @@ unit `TestR_RPM_017_TheKeysOfThePresets`. Built (2026-12-18, package PGP-V3): ve
 - `signing-key.asc` of a remote serves `rpm.upstreamKeys`, so a client's setup takes the distribution's keys from the same place as a
   local's (R-RPM-025).
 - A key the upstream adds later (a new release's key) is added to the setting by an administrator; the refusal names the fingerprint the
-  refused signature claims, or a version 3 signature's key ID, the fingerprint's last 16 digits (Q-RPM-90), in the `502`'s detail and
-  recorded with the root.
+  refused signature claims, or its key ID, the fingerprint's last 16 digits, where the packet names no fingerprint (Q-RPM-90), in the
+  `502`'s detail and recorded with the root.
 
 Acceptance criteria:
 
@@ -771,7 +771,7 @@ a mirror near the asker (`mirror.stadtwerke-soest.de` from Germany), a host no p
   and `repomd.xml.asc` beside it, and says how many metadata files `repomd.xml` lists (`dataFiles`), the request for the signature and
   its status, how many keys `rpm.upstreamKeys` holds (`upstreamKeys`, `none` without) and the key that verified the pair by its user
   ID (`signedBy`; its fingerprint is a detail, [api-and-ui.md](../api-and-ui.md) R-UI-283). With keys, a signature they do not verify,
-  or none, fails it with `rpm_upstream_signature_invalid` and the sentence a remote's refusal has, which names the key the signature names (a version 3 signature's by its key ID, Q-RPM-90); the stage then shows the signature's request and answer. A
+  or none, fails it with `rpm_upstream_signature_invalid` and the sentence a remote's refusal has, which names the key the signature names (by its key ID where the packet names no fingerprint, Q-RPM-90); the stage then shows the signature's request and answer. A
   `repomd.xml` Quader does not read fails it with `rpm_repomd_unreadable`. Without keys it passes.
 
 ```mermaid
@@ -1126,7 +1126,7 @@ platform's (R-SIG-009). Built (2026-12-18, package SIG-UK): a remote's `rpm.upst
 (`SignatureUpstreamKeys` of [signature_trust.sql](../../../internal/meta/postgres/queries/signature_trust.sql)) and the presets' keys as
 shipped anchors ([release.go](../../../internal/signatures/shipped/release.go)); integration
 `TestR_SIG_006_ARemotesUpstreamKeysCheckOnlyItsOwnPackagesSignatures`. Built (2026-12-18, package PGP-V3): header signatures in version 3
-packets, as CentOS Stream 9 and openSUSE sign (Q-RPM-89, Q-RPM-90); unit `TestR_RPM_030_AVersion3HeaderSignatureIsNamedByItsKeyID`.
+packets, as CentOS Stream 9 and openSUSE sign (Q-RPM-89, Q-RPM-90); unit `TestR_RPM_030_AHeaderSignatureWithoutAFingerprintIsNamedByItsKeyID`.
 
 - **What a package carries.** `rpmsign --addsign` signs the package's header and writes the signature into its signature header: rpm 6.1
   into `RSAHEADER` (or `DSAHEADER`) for a package of format 4, one signature, and into `OPENPGP` for a package of format 6, one per
@@ -1139,7 +1139,7 @@ packets, as CentOS Stream 9 and openSUSE sign (Q-RPM-89, Q-RPM-90); unit `TestR_
 - **The gate** (R-SIG-063): a package is a `GateArtifact`, passed by a verified signature of its own (a package of a preset by the shipped
   anchor of its distribution's keys); generated metadata and the attached files are `GateNone`. A remote's upstream `repomd.xml.asc` is the registry's signature of the metadata, checked by R-RPM-017, not by
   the gate. Quader's receipt attestation names a package by its name and `<EVR>` (R-SIG-044).
-- **`rpm.signatureKey`**: the issuer fingerprints a package's header signatures name, or a version 3 packet's key ID, which has no
+- **`rpm.signatureKey`**: the issuer fingerprints a package's header signatures name, or the key ID of a packet that names no
   fingerprint (Q-RPM-90), read at the upload without a key, joined by commas (Q-RPM-53). It is a claim; the signature's verdict says which key verified it.
 - The version's page shows the signature's key and verdict; the key's fingerprint is a detail (R-UI-283).
 
@@ -2525,23 +2525,24 @@ chooses; a key ID shared by two keys only makes both be tried, since the RSA che
 **Applied in the spec:** R-RPM-017, R-RPM-018, R-RPM-025, R-RPM-030; signatures.md R-SIG-006, R-SIG-017, Q-SIG-516, Q-SIG-517;
 [decisions.md](../../decisions.md) ADR-720.
 
-### Q-RPM-90 · A version 3 signature is named by its key ID
+### Q-RPM-90 · A signature that names no fingerprint is named by its key ID
 
 Status: **Decided by the development agent** on 2026-12-18 (package PGP-V3) — selected from the options below; it stands until the owner
-objects. Built: the field `KeyID` of [openpgp.go](../../../internal/formats/untrusted/openpgp.go), `namedKeys` of
-[remote_snapshot.go](../../../internal/formats/rpm/remote_snapshot.go), `signatureKeys` of
+objects. Built: the field `KeyID` and `issuer` of [openpgp.go](../../../internal/formats/untrusted/openpgp.go), the keyless reader both
+paths share, `namedKeys` of [remote_snapshot.go](../../../internal/formats/rpm/remote_snapshot.go), `signatureKeys` of
 [signatures.go](../../../internal/formats/rpm/signatures.go). Tests: `TestR_SIG_031_AVersion3SignatureIsReadWithoutAKey`,
-`TestR_RPM_018_TheConnectionTestsStages`, `TestR_RPM_030_AVersion3HeaderSignatureIsNamedByItsKeyID` (Go unit, milliseconds, packets the
-test signs).
+`TestR_SIG_031_AVersion4SignatureWithoutAFingerprintIsReadForItsKeyID`, `TestR_RPM_018_TheConnectionTestsStages`,
+`TestR_RPM_030_AHeaderSignatureWithoutAFingerprintIsNamedByItsKeyID` (Go unit, milliseconds, packets the tests sign).
 
 Context: a remote's refusal names the key its upstream's signature claims (R-RPM-017), and `rpm.signatureKey` the keys a package's
-header signatures claim (Q-RPM-53), both read without a key from the packet's issuer fingerprint. A version 3 packet carries none, only
-the key ID, which for a version 4 key is the fingerprint's last 16 hex digits; both named nothing for openSUSE's and CentOS Stream 9's
-signatures.
+header signatures claim (Q-RPM-53), both read without a key from the packet's issuer fingerprint subpacket. A version 3 packet carries
+none, only the key ID; a version 4 packet of a signer that follows RFC 4880, which knew no issuer fingerprint subpacket, carries the
+issuer key ID subpacket alone. For a version 4 key the key ID is the fingerprint's last 16 hex digits. Both paths named nothing for
+such signatures, openSUSE's and CentOS Stream 9's among them.
 
 | Option | For | Against |
 |---|---|---|
-| (a) The key ID: "the key ID 35A2F86E29B700A4" in the refusal, in lower case in `rpm.signatureKey` (chosen) | What the packet says, read without a key as before | `rpm.signatureKey` holds fingerprints and key IDs; a selection by a fingerprint misses a package whose signature names the key ID |
+| (a) The key ID, read by the one keyless reader of a packet's facts: "the key ID 35A2F86E29B700A4" in the refusal, in lower case in `rpm.signatureKey`; the fingerprint wherever the packet names one (chosen) | What the packet says, read without a key as before; one rule for every version | `rpm.signatureKey` holds fingerprints and key IDs; a selection by a fingerprint misses a package whose signature names the key ID |
 | (b) The fingerprint of a known key with that key ID | One form | A refusal is mostly of a key Quader lacks; `rpm.signatureKey` is read without keys (Q-RPM-53) |
 | (c) Nothing, as before | No change | The refusal does not say which key to add |
 

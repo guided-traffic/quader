@@ -36,7 +36,7 @@ func TestR_RPM_017_AVersion3SignatureVerifiesUnderTheRulesOfVersion4(t *testing.
 	}
 	good := openpgptest.SignV3(t, data, packet.SigTypeBinary, crypto.SHA512, at)
 	verify := func(sig []byte) (string, error) {
-		return openpgp.VerifyDetached(data, armored(t, sig), certs, now, openpgp.Limits{})
+		return openpgp.VerifyDetached(data, openpgptest.ArmorSignature(t, sig), certs, now, openpgp.Limits{})
 	}
 
 	t.Run("R-RPM-017 a binary signature of the key verifies, armored and binary", func(t *testing.T) {
@@ -58,7 +58,7 @@ func TestR_RPM_017_AVersion3SignatureVerifiesUnderTheRulesOfVersion4(t *testing.
 	t.Run("R-RPM-017 a text signature verifies over the cleartext's canonical line endings", func(t *testing.T) {
 		text := "Origin: quader\nSuite: stable\n"
 		sig := openpgptest.SignV3(t, []byte(strings.TrimSuffix(text, "\n")), packet.SigTypeText, crypto.SHA256, at)
-		msg := "-----BEGIN PGP SIGNED MESSAGE-----\nHash: SHA256\n\n" + text + string(armored(t, sig))
+		msg := "-----BEGIN PGP SIGNED MESSAGE-----\nHash: SHA256\n\n" + text + string(openpgptest.ArmorSignature(t, sig))
 		got, signer, err := openpgp.VerifyClear([]byte(msg), certs, now, openpgp.Limits{})
 		if err != nil || signer != openpgptest.RSAFingerprint || string(got) != strings.TrimSuffix(text, "\n") {
 			t.Fatalf("VerifyClear = %q, %q, %v", got, signer, err)
@@ -173,23 +173,6 @@ func TestR_RPM_017_AVersion3SignatureVerifiesUnderTheRulesOfVersion4(t *testing.
 			t.Errorf("a version 3 key: %v", err)
 		}
 	})
-}
-
-// armored wraps signature packets in an armored signature block.
-func armored(t *testing.T, packets []byte) []byte {
-	t.Helper()
-	var buf bytes.Buffer
-	w, err := armor.Encode(&buf, "PGP SIGNATURE", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := w.Write(packets); err != nil {
-		t.Fatal(err)
-	}
-	if err := w.Close(); err != nil {
-		t.Fatal(err)
-	}
-	return append(buf.Bytes(), '\n')
 }
 
 func armoredKey(t *testing.T, packets []byte) []byte {

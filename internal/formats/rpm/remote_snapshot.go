@@ -261,8 +261,9 @@ func signatureInvalid(why string) error {
 		"No key of rpm.upstreamKeys verifies the upstream's repomd.xml: "+why+".")
 }
 
-// namedKeys is the clause that names the keys a signature names, by their fingerprints, or a version 3 signature's by its key ID: the
-// refusal says which key the upstream signs with now, so that an administrator can add it (R-RPM-017, Q-RPM-90).
+// namedKeys is the clause that names the keys a signature names, by their fingerprints, or by the key ID where a packet names no
+// fingerprint (every version 3 packet, a version 4 packet of an RFC 4880 signer): the refusal says which key the upstream signs with
+// now, so that an administrator can add it (R-RPM-017, Q-RPM-90).
 func namedKeys(sig []byte) string {
 	facts, err := untrusted.OpenPGPSignatureFacts(sig)
 	if err != nil {

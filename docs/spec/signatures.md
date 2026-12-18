@@ -1652,7 +1652,10 @@ Priority: **P1** · Covers: quader-only
   it), at most 16 per version (409 `signature_limit_reached`), decided as a `deploy` on the collection; it is checked before it is stored as
   far as no key is needed: one signature packet within the bounds, an issuer fingerprint, and the prefix of the hash it signs against the
   version's `MANIFEST.json` (an invalid one answers 422 `signature_invalid`); the check with an anchor's key is the job's, and one whose key no
-  anchor has reads `no_key` ([Q-SIG-102](#q-sig-102--a-posted-ansible-signature-is-checked-without-a-key-and-recorded-for-the-job)). It is served
+  anchor has reads `no_key` ([Q-SIG-102](#q-sig-102--a-posted-ansible-signature-is-checked-without-a-key-and-recorded-for-the-job)).
+  A version 3 signature, which names its key by the key ID alone, is refused there as `signature_invalid` (as is a version 4 one without
+  the issuer fingerprint subpacket), because this path serves and removes a signature by its key's fingerprint, and no producer of a
+  version 3 Ansible signature is known. It is served
   in `signatures[]` as `{"signature", "pubkey_fingerprint", "signing_service": null}`, a second signature of the same key replaces the first,
   and it is removed with `DELETE …/signatures/{fingerprint}` (`delete`). Each writes an audit event in its transaction:
   `ansible.signature.added` (`name`, `version`, `fingerprint`, `replaced`) and `ansible.signature.removed` (`name`, `version`,
@@ -1681,7 +1684,9 @@ Acceptance criteria:
   other content answers 422; a reader may not post; the worker's discovery run in process over the archive, and the removal of what has no
   attachment, leave the posted signature's attachment, row and object (Q-SIG-217); the removal empties `signatures[]`; the post and the
   removal each wrote their audit event with the fingerprint. Unit (`internal/formats/untrusted`, milliseconds):
-  the facts of a real signature read without a key and its hash prefix against other content.
+  the facts of a real signature read without a key and its hash prefix against other content. Unit (`internal/formatdata/ansible`,
+  `TestR_SIG_031_APostedSignatureWithoutAFingerprintIsRefused`, milliseconds, packets of half a kilobyte the test signs): a version 3
+  signature and a version 4 one without the issuer fingerprint subpacket answer `signature_invalid`.
 - Integration (area `ansiblevirtual`, `TestR_SIG_031_ASignaturePostedThroughAVirtualRepositoryIsStoredInItsTargetAndLetsTheGatePass`, about
   5 s with the stub and a worker, a key made by the test as an anchor): a version published through a gated virtual repository is refused
   through it, its signature posted through the virtual repository is stored in the target and the archive is then served; a virtual

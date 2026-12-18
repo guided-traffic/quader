@@ -181,8 +181,9 @@ Fedora and EPEL publish no `repomd.xml.asc`: those presets carry none.
 openSUSE signs its metadata and packages, and CentOS Stream 9 its packages, in version 3 signature packets, which the OpenPGP module
 refuses; [packets.go](../../internal/openpgp/packets.go) reads them into the module's signature and checks them under the rules of version 4,
 RSA by a version 4 key alone ([Q-RPM-89](../spec/formats/rpm.md#q-rpm-89--quader-reads-version-3-signatures-and-opensuses-preset-carries-its-key)).
-A version 3 packet names its key by the key ID, the fingerprint's last 16 digits, which a refusal and `rpm.signatureKey` show
-([Q-RPM-90](../spec/formats/rpm.md#q-rpm-90--a-version-3-signature-is-named-by-its-key-id)).
+A version 3 packet, and a version 4 packet without the issuer fingerprint subpacket, name the key by its key ID, the fingerprint's last
+16 digits, which a refusal and `rpm.signatureKey` show
+([Q-RPM-90](../spec/formats/rpm.md#q-rpm-90--a-signature-that-names-no-fingerprint-is-named-by-its-key-id)).
 
 ```mermaid
 flowchart LR
@@ -294,7 +295,7 @@ checks and trusts them as every format's ([signatures.md](../spec/signatures.md)
 
 | Step | Where | What |
 |---|---|---|
-| Upload | `propertiesOf` of [upload.go](../../internal/formats/rpm/upload.go) | `rpm.signatureKey`: the fingerprints the packets claim, a version 3 packet's key ID (Q-RPM-53, Q-RPM-90) |
+| Upload | `propertiesOf` of [upload.go](../../internal/formats/rpm/upload.go) | `rpm.signatureKey`: the fingerprints the packets claim, or the key ID where a packet names no fingerprint (Q-RPM-53, Q-RPM-90) |
 | Commit | `Detect` of [signatures.go](../../internal/formats/rpm/signatures.go) | `rpmfile.ReadSignatures`, then one candidate per packet of `HeaderSignatures` (Q-RPM-51): the packet as bytes, the package as the subject, the content `rpm-header` |
 | Worker | `rpmHeader` of [openpgp/rpm.go](../../internal/signatures/scheme/openpgp/rpm.go) | `rpmfile.Read` of the stored package, the payload hashed against every digest the header names, then the header's bytes into the signature's digest (Q-SIG-510) |
 | Download | `Gate` | a package is a `GateArtifact`; everything else `GateNone` |
@@ -332,6 +333,6 @@ makes them with new keys in the same image and keeps no private key.
 | Web unit | the folder field, the paths under Members, the key panel's command, the index's words, the version's blocks, the upload dialog (`R-RPM-025`, `R-RPM-026` in the names) | fixtures of the fake API | about 2 together |
 | Unit | `test/rpmstub` (RPM-12): the e2e stub's root with the key a and the package's bytes, its control API behind the token (the key a, the signature off, the counters reset), no control API on the integration stub (`TestTheE2EStubServesItsPackageAndItsControl`, `TestTheIntegrationStubHasNoControl`) | the embedded package of 6.6 KB, the stub's metadata | 0.3 the package |
 | Unit | `internal/tools/ciworkflows` (RPM-12): the leg's paths, the client images' set, the job and its minutes in the lanes | none | part of the package's 29 s |
-| Unit | `openpgp`, `signatures/scheme/openpgp`, `formats/untrusted`, `formats/rpm`, `rpm/keys` (PGP-V3): a version 3 signature verified and refused under the rules of version 4 (`TestR_RPM_017_AVersion3SignatureVerifiesUnderTheRulesOfVersion4`), openSUSE's key against Leap 15.6's `repomd.xml` (`TestR_RPM_017_OpenSUSEsKeyVerifiesItsVersion3Signature`), a version 3 RSAHEADER checked and named, CentOS Stream 9's among them (`TestR_SIG_006_AVersion3SignatureIsReadAsAVersion4One`, `TestR_RPM_030_AVersion3HeaderSignatureIsNamedByItsKeyID`), its key ID read without a key and in the stage Signature's refusal (`TestR_SIG_031_AVersion3SignatureIsReadWithoutAKey`, `TestR_RPM_018_TheConnectionTestsStages`); `FuzzReadSignature` | packets of about 0.5 KB the tests sign with the RSA fixture key, Leap 15.6's pair (12 KB), CentOS Stream 9's packet (536 bytes) | 0.05 the first, each other under 0.03 |
+| Unit | `openpgp`, `signatures/scheme/openpgp`, `formats/untrusted`, `formats/rpm`, `rpm/keys` (PGP-V3): a version 3 signature verified and refused under the rules of version 4 (`TestR_RPM_017_AVersion3SignatureVerifiesUnderTheRulesOfVersion4`), openSUSE's key against Leap 15.6's `repomd.xml` (`TestR_RPM_017_OpenSUSEsKeyVerifiesItsVersion3Signature`), a version 3 RSAHEADER checked, CentOS Stream 9's among them (`TestR_SIG_006_AVersion3SignatureIsReadAsAVersion4One`); the key ID of a version 3 packet and of a version 4 packet without the issuer fingerprint subpacket read without a key, in `rpm.signatureKey` and in the stage Signature's refusal (`TestR_SIG_031_AVersion3SignatureIsReadWithoutAKey`, `TestR_SIG_031_AVersion4SignatureWithoutAFingerprintIsReadForItsKeyID`, `TestR_RPM_030_AHeaderSignatureWithoutAFingerprintIsNamedByItsKeyID`, `TestR_RPM_018_TheConnectionTestsStages`); `FuzzReadSignature` | packets of about 0.5 KB the tests sign with the RSA fixture key, Leap 15.6's pair (12 KB), CentOS Stream 9's packet (536 bytes) | 0.05 the first, each other under 0.03 |
 | e2e | set `rpm` (RPM-12): the pins, dnf 4.20, dnf 4.20's `401`, dnf5, zypper through the virtual ([e2e.md](e2e.md#the-rpm-tests)) | two packages of 6.6 KB built by `rpmbuild` ([test/rpmstub/e2e](../../test/rpmstub/e2e)) | go test 19 to 33 s, the step 134 s on a running cluster |
 

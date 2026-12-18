@@ -648,8 +648,8 @@ vendor's old build behind a gate.
 
 Component: the property `rpm.signatureKey` (R-RPM-030,
 [Q-RPM-53](../spec/formats/rpm.md#q-rpm-53--rpmsignaturekey-names-the-fingerprints-the-signatures-claim)). Subject: a search, a
-cleanup rule or a script that selects packages by the property. Live: the fingerprint, or a version 3 packet's key ID
-([Q-RPM-90](../spec/formats/rpm.md#q-rpm-90--a-version-3-signature-is-named-by-its-key-id)), is read from the signature packets at the
+cleanup rule or a script that selects packages by the property. Live: the fingerprint, or the key ID of a packet that names none
+([Q-RPM-90](../spec/formats/rpm.md#q-rpm-90--a-signature-that-names-no-fingerprint-is-named-by-its-key-id)), is read from the signature packets at the
 upload without a key, so a package whose signature names a vendor's key and does not verify carries the vendor's fingerprint as well. The
 signature's verdict and the gate are the check of who signed. What makes it real: a selection by `rpm.signatureKey` that is taken as proof
 of the signer.

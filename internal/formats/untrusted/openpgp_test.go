@@ -92,3 +92,26 @@ func TestR_SIG_031_AVersion3SignatureIsReadWithoutAKey(t *testing.T) {
 		t.Error("a version 3 packet without its hash prefix is read")
 	}
 }
+
+// TestR_SIG_031_AVersion4SignatureWithoutAFingerprintIsReadForItsKeyID: a version 4 packet that names its key by the issuer key ID
+// subpacket alone, as a signer of RFC 4880 writes it, is read for that key ID, the last 16 digits of the key's fingerprint, and its hash
+// prefix is judged as any version 4 packet's (Q-RPM-90). Unit, milliseconds, a packet of half a kilobyte the test builds with the RSA
+// fixture key.
+func TestR_SIG_031_AVersion4SignatureWithoutAFingerprintIsReadForItsKeyID(t *testing.T) {
+	data := []byte("<repomd/>")
+	sig := openpgptest.SignV4KeyID(t, data, openpgptest.RSACreated.Add(time.Hour))
+	facts, err := untrusted.OpenPGPSignatureFacts(openpgptest.ArmorSignature(t, sig))
+	if err != nil || len(facts) != 1 {
+		t.Fatalf("%d signatures, %v", len(facts), err)
+	}
+	f := facts[0]
+	if f.Version != 4 || f.SigType != 0 || f.HashAlgo != 8 || len(f.Fingerprint) != 0 {
+		t.Errorf("the facts are %+v", f)
+	}
+	if got := strings.ToUpper(hex.EncodeToString(f.KeyID)); got != openpgptest.RSAFingerprint[24:] {
+		t.Errorf("key ID %s, want %s", got, openpgptest.RSAFingerprint[24:])
+	}
+	if checked, ok := f.MatchesHashPrefix(data); !checked || !ok {
+		t.Errorf("the prefix of the signed content: checked %t, matches %t", checked, ok)
+	}
+}

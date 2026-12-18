@@ -122,9 +122,9 @@ func (a signatureAdapter) AttestationSubjects(ctx context.Context, h formats.Hos
 }
 
 // signatureKeys is the property rpm.signatureKey of a package (R-RPM-030, Q-RPM-53): the issuer fingerprint each header signature names,
-// or a version 3 packet's key ID, the fingerprint's last 16 digits (Q-RPM-90), in lower-case hex as rpm -K prints it, joined by commas,
-// in the order of HeaderSignatures; "" for a package without one. It is what the packets claim, read without a key: whether a key
-// verifies a signature is the signature's verdict, never this property.
+// or the key ID where a packet names no fingerprint, the fingerprint's last 16 digits (Q-RPM-90), in lower-case hex as rpm -K prints
+// it, joined by commas, in the order of HeaderSignatures; "" for a package without one. It is what the packets claim, read without a
+// key: whether a key verifies a signature is the signature's verdict, never this property.
 func signatureKeys(s rpmfile.Signatures) string {
 	var out []string
 	packets := s.HeaderSignatures()
