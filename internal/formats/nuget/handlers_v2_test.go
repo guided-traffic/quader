@@ -153,12 +153,17 @@ var v2Fixture = []v2Version{
 // seedV2 stores the versions on the twin, version ids from 1, each with a .nupkg of 2 KiB.
 func seedV2(t *testing.T, h *formattest.Host, st *nugettest.Store, versions ...v2Version) {
 	t.Helper()
-	repo := h.Ref().ID
+	seedV2In(t, st, h.Ref().ID, 1, versions...)
+}
+
+// seedV2In stores the versions in the repository repo of the twin, version ids from first.
+func seedV2In(t *testing.T, st *nugettest.Store, repo, first int64, versions ...v2Version) {
+	t.Helper()
 	if st.Downloads == nil {
 		st.Downloads = map[int64]int64{}
 	}
 	for i, s := range versions {
-		v, vid := version.MustParse(s.version), int64(i+1)
+		v, vid := version.MustParse(s.version), first+int64(i)
 		lowerID, lowerVersion := strings.ToLower(s.id), v.URLForm()
 		tags := `"` + strings.Join(strings.Fields(s.tags), `","`) + `"`
 		st.Seed(rows.VersionInput{
@@ -521,19 +526,5 @@ func TestR_NUGET_042_HeadAnswersTheHeadersOfTheGet(t *testing.T) {
 	hd := get(t, h, http.MethodHead, "v2/FindPackagesById()", set)
 	if hd.Code != http.StatusOK || hd.Body.Len() != 0 || hd.Header().Get("Content-Length") == "" || hd.Header().Get("Content-Type") != g.Header().Get("Content-Type") {
 		t.Errorf("HEAD: status %d, %d bytes, Content-Length %q", hd.Code, hd.Body.Len(), hd.Header().Get("Content-Length"))
-	}
-}
-
-// TestR_NUGET_040_ARemoteOrVirtualQueryIsNotServedYet: the queries of a remote and a virtual repository answer 501 until their
-// answers are built (R-NUGET-045, R-NUGET-047); the service document of either is served.
-func TestR_NUGET_040_ARemoteOrVirtualQueryIsNotServedYet(t *testing.T) {
-	for _, class := range []formats.Class{formats.Remote, formats.Virtual} {
-		h := newHost(t, formattest.HostOptions{Class: class, Resolver: resolverFake{scope: allScope()}})
-		if r := get(t, h, http.MethodGet, "v2/FindPackagesById()", func(r *http.Request) { r.URL.RawQuery = "id='a'" }); r.Code != http.StatusNotImplemented {
-			t.Errorf("%s: status %d: %s", class, r.Code, r.Body.String())
-		}
-		if r := get(t, h, http.MethodGet, "v2/"); r.Code != http.StatusOK {
-			t.Errorf("%s service document: status %d", class, r.Code)
-		}
 	}
 }

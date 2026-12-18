@@ -114,7 +114,6 @@ export interface DocPages {
   'formats/nuget':
     | 'configure-the-client'
     | 'debug-with-symbols'
-    | 'not-available'
     | 'restore-push-and-maintain'
     | 'settings';
   'formats/container-images':

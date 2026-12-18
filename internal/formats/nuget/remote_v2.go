@@ -4,12 +4,14 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/nuget/odata"
 	"github.com/guided-traffic/quader/internal/formats/nuget/remote"
 	"github.com/guided-traffic/quader/internal/upstreamurl"
 )
@@ -50,6 +52,24 @@ func v2PageNumber(file string) (int, bool) {
 // ID's feed and a package; a later page is asked at the address the page before named (the URL map), and its derived address is the
 // first page's, which the map always overrides. Every other resource of the canonical layout has no v2 counterpart: its 404.
 func v2UpstreamURL(upstream *url.URL, t target) (*url.URL, error) {
+	root, err := v2Root(upstream)
+	if err != nil {
+		return nil, err
+	}
+	switch t.kind {
+	case kindV2Page:
+		// The ID is a quoted OData string: a quote inside it is doubled (R-NUGET-042).
+		u := v2Function(root, "FindPackagesById")
+		u.RawQuery = "id=" + url.QueryEscape("'"+strings.ReplaceAll(t.id, "'", "''")+"'") + "&semVerLevel=2.0.0"
+		return u, nil
+	case kindPackage:
+		return upstreamurl.Join(root, "package", t.id, t.version)
+	}
+	return nil, errs.E(errs.NotFound, errs.CodeNotFound, "A NuGet v2 upstream has no such resource; the remote renders it from the upstream's feed.")
+}
+
+// v2Root is the root of a v2 upstream, the remote's URL without credentials, query and fragment, ending in a slash.
+func v2Root(upstream *url.URL) (*url.URL, error) {
 	if upstream == nil {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "The NuGet v2 upstream's address is unknown.")
 	}
@@ -61,19 +81,41 @@ func v2UpstreamURL(upstream *url.URL, t target) (*url.URL, error) {
 			root.RawPath += "/"
 		}
 	}
-	switch t.kind {
-	case kindV2Page:
-		// The function's parentheses stay as the galleries write them in their own next links.
-		u := root
-		u.RawPath = root.EscapedPath() + "FindPackagesById()"
-		u.Path += "FindPackagesById()"
-		// The ID is a quoted OData string: a quote inside it is doubled (R-NUGET-042).
-		u.RawQuery = "id=" + url.QueryEscape("'"+strings.ReplaceAll(t.id, "'", "''")+"'") + "&semVerLevel=2.0.0"
-		return &u, nil
-	case kindPackage:
-		return upstreamurl.Join(&root, "package", t.id, t.version)
+	return &root, nil
+}
+
+// v2Function is the address of a function below a v2 upstream's root, its parentheses kept as the galleries write them in their own
+// next links.
+func v2Function(root *url.URL, name string) *url.URL {
+	u := *root
+	u.RawPath = root.EscapedPath() + name + "()"
+	u.Path += name + "()"
+	return &u
+}
+
+// v2SearchRequest is the request of a search passed through to a v2 upstream (R-NUGET-045): its Search() with the query the format's
+// parser read, written by Quader's own writer (odata.Query.Encode), so that nothing of a client's text reaches the upstream. A v3
+// upstream's search is not asked in v2 (Q-NUGET-232).
+func v2SearchRequest(ctx context.Context, rc formats.RemoteContext, d *remote.Discovery, params url.Values) (*http.Request, error) {
+	if !d.V2 {
+		return nil, errs.E(errs.NotFound, errs.CodeNotFound, "The upstream speaks NuGet v3; its search is not asked in v2.")
 	}
-	return nil, errs.E(errs.NotFound, errs.CodeNotFound, "A NuGet v2 upstream has no such resource; the remote renders it from the upstream's feed.")
+	q, err := odata.ParseQuery(odata.Search, params.Encode())
+	if err != nil {
+		return nil, errs.E(errs.Internal, errs.CodeInternal, "The v2 search to pass through does not parse.", errs.WithCause(err))
+	}
+	root, err := v2Root(rc.Upstream)
+	if err != nil {
+		return nil, err
+	}
+	u := v2Function(root, "Search")
+	u.RawQuery = q.Encode()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	if err != nil {
+		return nil, errs.E(errs.Internal, errs.CodeInternal, "", errs.WithCause(err))
+	}
+	req.Header.Set("Accept", "application/atom+xml, application/xml")
+	return req, nil
 }
 
 // v2PageMappings checks a fetched page of a v2 upstream's feed before it is stored and returns the URL-map rows it names: the next
@@ -277,9 +319,40 @@ func remoteV2Source(ctx context.Context, rq *formats.Request, lowerID, heldFp st
 			if err != nil {
 				return nil, false, err
 			}
+			recordV2Listing(ctx, rq, lowerID, "v2/"+feed.fingerprint(), len(feed.pages), vs)
 			return render(ctx, vs)
 		},
 	}, nil
+}
+
+// recordV2Listing records the versions of an ID's feed of more than one page as every version the upstream offers of it
+// (repositories-and-proxy.md R-REPO-079, R-NUGET-045): the fill of a page holds a part of them, a rendering every page, so the gone
+// rule learns of a deleted version here. A feed of one page was recorded by its fill. It records once per replica for the pages read,
+// which fingerprint names, the rendition cache remembering it; a failure is logged, and the answer does not wait for a later attempt.
+func recordV2Listing(ctx context.Context, rq *formats.Request, lowerID, fingerprint string, pages int, vs []remote.Version) {
+	if pages < 2 {
+		return
+	}
+	key := formats.RenditionKey{
+		Repo: rq.RepoRef(), Package: lowerID, Variant: "remote/v2listed", Encoding: encodingOf(false),
+		Settings: fingerprint, RenderVersion: RenderVersion,
+	}
+	if _, done := rq.Host.Renditions().Get(key); done {
+		return
+	}
+	versions := make([]string, len(vs))
+	for i, v := range vs {
+		versions[i] = v.Row.LowerVersion
+	}
+	st, err := storeOf(rq.Host.FormatData(ID))
+	if err == nil {
+		err = st.RecordUpstreamVersions(ctx, rq.RepoRef().ID, lowerID, versions)
+	}
+	if err != nil {
+		logOf(rq).Warn("recording the versions a NuGet v2 upstream offers failed", "repo", rq.Repo.Name, "id", lowerID, "error", err)
+		return
+	}
+	rq.Host.Renditions().Put(key, []byte{1})
 }
 
 // BeforeArtifact announces the SHA-512 a v2 upstream's entry names for a package that is not cached (R-NUGET-045, Q-NUGET-224): it

@@ -10,9 +10,9 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 )
 
-// TestR_REPO_065_WhatAProbeOfNuGetIs: the registration leaf of a version, the .nuspec and a HEAD of the .nupkg name one version without
-// fetching its package and tell the host of a probe whose content is the .nupkg; the registration index, the flat container's version
-// list and a GET of the .nupkg do not (Q-NUGET-124).
+// TestR_REPO_065_WhatAProbeOfNuGetIs: the registration leaf of a version, the .nuspec and a HEAD of the .nupkg, at the flat container
+// or the v2 feed's download address, name one version without fetching its package and tell the host of a probe whose content is the
+// .nupkg; the registration index, the flat container's version list and a GET of the .nupkg do not (Q-NUGET-124).
 func TestR_REPO_065_WhatAProbeOfNuGetIs(t *testing.T) {
 	docs := registrationUpstream([]string{"1.0.0", "1.1.0"}, 64, true)
 	docs["acme.widgets/index.json"] = []byte(`{"versions":["1.0.0","1.1.0"]}`)
@@ -35,6 +35,8 @@ func TestR_REPO_065_WhatAProbeOfNuGetIs(t *testing.T) {
 		{http.MethodGet, "v3/flatcontainer/acme.widgets/1.0.0/acme.widgets.1.0.0.nupkg", nil},
 		{http.MethodHead, "v3/flatcontainer/acme.widgets/1.0.0/acme.widgets.1.0.0.nupkg", probe("1.0.0")},
 		{http.MethodGet, "v3/flatcontainer/acme.widgets/9.9.9/acme.widgets.nuspec", nil},
+		{http.MethodHead, "v2/package/Acme.Widgets/1.0.0", probe("1.0.0")},
+		{http.MethodGet, "v2/package/Acme.Widgets/1.0.0", nil},
 	} {
 		m.Probes = nil
 		resp, err := h.Serve(context.Background(), tc.method, tc.path, nil, false)
@@ -78,6 +80,7 @@ func TestR_REPO_065_WhatAProbeOfNuGetIsThroughAVirtualRepository(t *testing.T) {
 		{http.MethodGet, "v3/flatcontainer/acme.widgets/1.0.0/acme.widgets.nuspec", probe("1.0.0")},
 		{http.MethodGet, "v3/flatcontainer/acme.widgets/1.0.0/acme.widgets.1.0.0.nupkg", nil},
 		{http.MethodHead, "v3/flatcontainer/acme.widgets/1.0.0/acme.widgets.1.0.0.nupkg", probe("1.0.0")},
+		{http.MethodHead, "v2/package/Acme.Widgets/1.0.0", probe("1.0.0")},
 	} {
 		m.Probes, m.ProbedOn = nil, nil
 		resp, err := h.Serve(context.Background(), tc.method, tc.path, nil, false)

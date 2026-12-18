@@ -121,13 +121,17 @@ func (f *Format) remoteSearch(ctx context.Context, s searchSource, st Store, p s
 // mayForward decides whether a query goes to the upstream (R-NUGET-016, Q-NUGET-79): not when the
 // remote turned forwarding off, not on its cache view, not on an endpoint that fills no caches
 // (R-NUGET-034, R-EP-019), not when a version: term is no version (the query matches nothing),
-// and not when a name of the query is protected for this remote; a withheld query is counted.
+// not to an upstream that speaks v2, whose search is asked in v2 only (Q-NUGET-232), and not
+// when a name of the query is protected for this remote; a withheld query is counted.
 func (f *Format) mayForward(ctx context.Context, s searchSource, p search.Params) (bool, error) {
 	switch {
 	case !settingsOf(s.call.Repo.Config).ForwardSearch, s.rq.CacheView, namesNoVersion(p.Terms):
 		return false, nil
 	case s.rq.Subject.Endpoint != "" && !s.rq.Subject.CacheFill:
 		return false, nil
+	}
+	if v2, err := upstreamSpeaksV2(ctx, s.call.Host, s.call); err == nil && v2 {
+		return false, nil // the remote answers from what it holds; a protocol that cannot be read fails the forward as before
 	}
 	for _, name := range withheldNames(p.Terms) {
 		away, err := s.rq.Host.Resolver().KeepsAway(ctx, s.rq, s.ref, name)

@@ -181,6 +181,32 @@ func (f *Filter) ID() (lowerID string, ok bool) {
 	return requiredID(f.root)
 }
 
+// Texts are the texts the filter compares a property with, in the order written: the string of every comparison and of every
+// substringof, startswith and endswith. A remote asks the withheld-query rule about each before it sends the filter to its upstream
+// (R-NUGET-045, R-NUGET-016).
+func (f *Filter) Texts() []string {
+	if f == nil {
+		return nil
+	}
+	var out []string
+	var walk func(n node)
+	walk = func(n node) {
+		switch x := n.(type) {
+		case *logical:
+			walk(x.left)
+			walk(x.right)
+		case *comparison:
+			if x.lit.kind == litString {
+				out = append(out, x.lit.text)
+			}
+		case *function:
+			out = append(out, x.text)
+		}
+	}
+	walk(f.root)
+	return out
+}
+
 func requiredID(n node) (string, bool) {
 	switch x := n.(type) {
 	case *logical:

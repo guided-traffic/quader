@@ -5,8 +5,9 @@ packages, and a remote's cached packages are not re-parsed by its decision (Q-NU
 [remote-curation.md](../remote-curation.md)) is built. NuGet v2 (R-NUGET-040 to R-NUGET-052, Q-NUGET-216 to Q-NUGET-232, H-4195 to
 H-4203) is specified on 2026-12-18; the leaf that reads its queries and writes its documents is built (NV2-1), R-NUGET-048's kinds and
 what R-NUGET-049 stores are built (NV2-3), the v2 feed of a local repository is built (NV2-2: R-NUGET-040, R-NUGET-042 to
-R-NUGET-044 and R-NUGET-050 for a local repository, R-NUGET-041 but `LastEdited`), and a remote of a v2 upstream is built (NV2-4,
-R-NUGET-045 in part); the rest is not: every requirement names the package of
+R-NUGET-044 and R-NUGET-050 for a local repository, R-NUGET-041 but `LastEdited`), a remote of a v2 upstream is built (NV2-4), and the
+v2 feed of every remote and every virtual repository is built (NV2-5: R-NUGET-040 to R-NUGET-045 for every class, R-NUGET-047); the
+rest is not: every requirement names the package of
 [nuget2-plan.md](../../projektplan/plans/nuget2-plan.md) that builds it (`NV2-<n>`); facts marked [V] were read in the code at
 `8433f3b44`, the clients' requests were logged on 2026-12-18 against a stand-in feed (marked [V-run])
 
@@ -3150,13 +3151,14 @@ Acceptance criteria:
 ### R-NUGET-040 · The NuGet v2 feed of a repository
 Priority: **P2** · Covers: PKG-NUGET-004
 
-Status: **Built for a local repository** (NV2-1: the service document and `$metadata`, `ServiceDocument` and `MetadataDocument` of
+Status: **Built** (NV2-1: the service document and `$metadata`, `ServiceDocument` and `MetadataDocument` of
 [metadata.go](../../../internal/formats/nuget/odata/metadata.go), and the addresses of a document,
 [write.go](../../../internal/formats/nuget/odata/write.go); NV2-2: every route of the table in
 [routes.go](../../../internal/formats/nuget/routes.go) and [match.go](../../../internal/formats/nuget/match.go), the handlers of
 [handlers_v2.go](../../../internal/formats/nuget/handlers_v2.go); the service document, `$metadata` and the download serve every
-class. Not built: the queries of a remote and a virtual repository, which answer 501 `nuget_not_implemented` until NV2-5 of
-[nuget2-plan.md](../../projektplan/plans/nuget2-plan.md)).
+class; NV2-5: the queries of a remote, [handlers_v2_remote.go](../../../internal/formats/nuget/handlers_v2_remote.go) and
+[search_v2.go](../../../internal/formats/nuget/search_v2.go), and of a virtual repository,
+[handlers_v2_virtual.go](../../../internal/formats/nuget/handlers_v2_virtual.go), R-NUGET-045 and R-NUGET-047).
 
 Every NuGet repository of every class answers the NuGet v2 protocol (OData over Atom, the protocol of NuGet 2.x, which Microsoft leaves
 undocumented) at `<v2feed>` beside v3 at `<feed>`, for one set of packages: a version pushed through either root is read through both
@@ -3206,8 +3208,8 @@ Acceptance criteria:
 - Unit (`nuget`, milliseconds): every row of the table matches its route, a method a resource does not take answers 405, and every
   other path below `/api/nuget/<p>/<r>/` answers 404 `nuget_unknown_path` (`TestR_NUGET_040_TheV2Routes`) naming both roots
   (`TestR_NUGET_001_AnUnknownPathAnswersWithBothRootsOfTheAddressedRepository`); the service document and `$metadata` with their
-  validator (`TestR_NUGET_040_TheServiceDocumentAndTheMetadataAreServedWithAValidator`); a remote's and a virtual's query answers 501
-  (`TestR_NUGET_040_ARemoteOrVirtualQueryIsNotServedYet`).
+  validator (`TestR_NUGET_040_TheServiceDocumentAndTheMetadataAreServedWithAValidator`); a remote's and a virtual's queries are
+  R-NUGET-045's and R-NUGET-047's tests.
 - Unit (`nuget/odata`, milliseconds, golden documents of 350 bytes and 3.5 KB): the service document and `$metadata` parse as
   NuGet.Client reads them and name what the table and R-NUGET-041 name (`TestR_NUGET_040_TheServiceDocumentAndTheMetadata`).
 - Integration (`nuget`, a local repository, under 2 s): a version pushed through `<feed>/package` is in `<v2feed>/FindPackagesById()`
@@ -3221,8 +3223,10 @@ Status: **Built** but `LastEdited` (NV2-1: the entry and the feed, `Entry`, `Ent
 [metadata.go](../../../internal/formats/nuget/odata/metadata.go); NV2-2: an entry filled from a local repository's rows, `page` of
 [v2_store.go](../../../internal/formats/nuget/v2_store.go) over `NuGetV2Entries` of
 [nuget_v2.sql](../../../internal/meta/postgres/queries/nuget_v2.sql), with `Owners` and the Chocolatey elements of the metadata object
-(NV2-3). Not built: `LastEdited`, which no column holds, so it is written `m:null` and `LastUpdated` is the publish time; a remote's
-entries, NV2-4 and NV2-5).
+(NV2-3); NV2-5: a remote's and a virtual's entries, `answerCandidates` and `withStored` of
+[handlers_v2.go](../../../internal/formats/nuget/handlers_v2.go) and `v2Keeper` of
+[search_v2.go](../../../internal/formats/nuget/search_v2.go). Not built: `LastEdited`, which no column holds, so it is written `m:null`
+and `LastUpdated` is the publish time).
 
 A version is one Atom `entry` whose `m:properties` are rendered from what Quader stores of it (`nuget_version` and its `metadata`,
 R-NUGET-005, R-NUGET-049), never copied from an upstream's text. The properties are the ones the clients read: NuGet.Client 7.9.1's
@@ -3270,11 +3274,11 @@ Acceptance criteria:
 ### R-NUGET-042 · The queries a v2 feed answers
 Priority: **P2** · Covers: PKG-NUGET-004
 
-Status: **Built for a local repository** (NV2-1: the parser, `ParseQuery`, `ParseFilter`, `ParseKey`, `NextLink` and `Order` of
+Status: **Built** (NV2-1: the parser, `ParseQuery`, `ParseFilter`, `ParseKey`, `NextLink` and `Order` of
 [query.go](../../../internal/formats/nuget/odata/query.go) and [filter.go](../../../internal/formats/nuget/odata/filter.go); NV2-2: the
 answers from a local repository's rows, [v2_store.go](../../../internal/formats/nuget/v2_store.go) over `NuGetV2VersionsOf` and
-`NuGetV2VersionsAfter` of [nuget_v2.sql](../../../internal/meta/postgres/queries/nuget_v2.sql); not built: a remote's and a virtual's
-answers, NV2-5).
+`NuGetV2VersionsAfter` of [nuget_v2.sql](../../../internal/meta/postgres/queries/nuget_v2.sql); NV2-5: a remote's and a virtual's
+answers, R-NUGET-045 and R-NUGET-047).
 
 A v2 query is read by a parser of exactly the forms the clients send
 ([Q-NUGET-220](#q-nuget-220--a-v2-query-is-read-by-a-parser-of-the-forms-the-clients-send-any-other-form-answers-400)) and answered
@@ -3358,9 +3362,9 @@ Acceptance criteria:
 ### R-NUGET-043 · Push and delete through the v2 feed
 Priority: **P2** · Covers: PKG-NUGET-004, PKG-NUGET-037, PKG-NUGET-038
 
-Status: **Built for a local repository** (NV2-2: the routes `nuget.v2.push` and `nuget.v2.delete` of
+Status: **Built** (NV2-2: the routes `nuget.v2.push` and `nuget.v2.delete` of
 [routes.go](../../../internal/formats/nuget/routes.go) on the handlers of v3's push and delete; a remote's and a virtual's by the same
-handlers, not tested through v2, NV2-5).
+handlers and the engine's routing of an upload and a delete, tested through v2 by NV2-5).
 
 - **Push** is `PUT <v2feed>/` or `PUT <v2feed>/package/` (each also without its trailing slash), a `multipart/form-data` body whose file part is the `.nupkg` (every client
   names it `package`, file name `package.nupkg`, type `application/octet-stream`, sent with `Transfer-Encoding: chunked` [V-run]),
@@ -3380,13 +3384,16 @@ Acceptance criteria:
 - Integration (`nuget`, a local repository, a 2 KiB package built in the test, under 1 s): a push to each path is stored and listed, a
   second push of the version with other bytes answers 409, a push with a wrong key 401, a delete unlists and with `deleteMode: delete`
   deletes, a relist 405 (`TestR_NUGET_043_PushAndDeleteThroughV2`); the kit's check 9 raises the revision on a push to each address and
-  an unlist through v2 (`TestR_ARCH_010_Conformance`).
+  an unlist through v2 (`TestR_ARCH_010_Conformance`); a push through a remote's v2 feed answers 405
+  (`TestR_NUGET_045_TheV2FeedOfARemoteOfAV3Upstream`), and a push and a delete through a virtual's land in its deploy target
+  (`TestR_NUGET_047_AVirtualsV2Feed`).
 
 ### R-NUGET-044 · Download through the v2 feed
 Priority: **P2** · Covers: PKG-NUGET-004
 
-Status: **Built for a local repository** (NV2-2: the route `nuget.v2.download` on the flat container's handler, which serves a remote
-and a virtual repository as it serves v3; a remote of a v2 upstream by NV2-4, the remote's and the virtual's v2 cases by NV2-5).
+Status: **Built** (NV2-2: the route `nuget.v2.download` on the flat container's handler, which serves a remote
+and a virtual repository as it serves v3; a remote of a v2 upstream by NV2-4; NV2-5: the probe `HEAD nuget.v2.download` of
+R-REPO-065 in [format.go](../../../internal/formats/nuget/format.go), and the remote's and the virtual's cases tested).
 
 `GET` and `HEAD <v2feed>/package/<id>/<version>` answer the version's `.nupkg` as R-NUGET-008 answers it from the flat container: the
 same stored item, the same headers, the same download count and the same refusals (permissions, a held, blocked or quarantined
@@ -3398,7 +3405,10 @@ Acceptance criteria:
 
 - Integration (`nuget`, under 2 s): the bytes and the download count of one version through `<v2feed>/package/…` in two casings and two
   spellings of the version, equal to the flat container's, and the count of the downloads through both feeds in the entry
-  (`TestR_NUGET_044_DownloadThroughV2`); the kit's checks 16 and 19 on the route (`TestR_ARCH_010_Conformance`).
+  (`TestR_NUGET_044_DownloadThroughV2`); the kit's checks 16, 19 and 28 on the route (`TestR_ARCH_010_Conformance`); a remote's
+  package through `<v2feed>/package/…`, cached and not (`TestR_NUGET_045_ARemoteOfAV2Upstream`,
+  `TestR_NUGET_045_TheV2FeedOfARemoteOfAV3Upstream`), and a virtual's from the member whose entry it served
+  (`TestR_NUGET_047_AVirtualsV2Feed`).
 
 ### R-NUGET-045 · A remote whose upstream speaks v2, and v2 through every remote
 Priority: **P2** · Covers: PKG-NUGET-004, PKG-NUGET-037, PKG-NUGET-038
@@ -3407,8 +3417,11 @@ Status: **Partly built**. Built (NV2-4): the protocol of the upstream, what the 
 a package, its digest) and the v3 routes over it: [discovery.go](../../../internal/formats/nuget/remote/discovery.go) `ParseDiscovery`,
 [probe_hint.go](../../../internal/formats/nuget/probe_hint.go), [remote_v2.go](../../../internal/formats/nuget/remote_v2.go),
 [v2feed.go](../../../internal/formats/nuget/remote/v2feed.go), the reader [odata/read.go](../../../internal/formats/nuget/odata/read.go)
-and the NuGet stub's v2 face [v2.go](../../../test/nugetstub/v2.go). **Not built:** the search (NV2-5), v2 through every remote (NV2-5),
-the mirror discovery (NV2-6).
+and the NuGet stub's v2 face [v2.go](../../../test/nugetstub/v2.go). Built (NV2-5): v2 through every remote,
+[handlers_v2_remote.go](../../../internal/formats/nuget/handlers_v2_remote.go), the search passed through,
+[search_v2.go](../../../internal/formats/nuget/search_v2.go) with `v2SearchRequest` of
+[remote_v2.go](../../../internal/formats/nuget/remote_v2.go), and the listing of a feed of more pages, `recordV2Listing` there.
+**Not built:** the mirror discovery (NV2-6).
 
 ```mermaid
 flowchart LR
@@ -3439,8 +3452,9 @@ the hint `nuget_service_index_expected`, whose message names both forms. No sett
   address of each next page as a URL-map row (R-REPO-043); the version list `{lower_id}/index.json` and the registration are rendered
   from them by the renderer of a v3 upstream's documents, so every v3 route of the remote works over a v2 upstream unchanged. A feed
   without an entry is an ID the upstream does not have: the version list and the registration answer 404. The gone rule (R-REPO-079)
-  reads a first page that names no next page as every version of the ID, an empty one as none; a feed of more pages it does not read
-  (H-4206). The shadowing probe of R-REPO-048 reads the first page of the ID's feed
+  reads a first page that names no next page as every version of the ID, an empty one as none; a feed of more pages is recorded as
+  every version of the ID when it is read whole (a rendering, a v2 read, a virtual's merge), once per content of its pages and
+  replica (H-4206 closed). The shadowing probe of R-REPO-048 reads the first page of the ID's feed
   ([Q-NUGET-239](#q-nuget-239--the-shadowing-probe-of-a-v2-upstream-reads-the-first-page-of-the-ids-feed)).
 - An entry: the ID from `d:Id`, else from the Atom `title` (Chocolatey writes no `d:Id` [V-live]); an entry of another ID, or whose
   version does not parse, is dropped and counted; listed is a `Published` after 1901; the dependencies from `d:Dependencies`
@@ -3456,17 +3470,40 @@ the hint `nuget_service_index_expected`, whose message names both forms. No sett
   is stored. `require` stays not applicable to the format, whose v3 upstreams announce no digest (`ChecksumRequireUnsupported`, H-35).
   Measured on 2026-12-18 [V-live]: PSReadLine 2.3.6 of the PowerShell Gallery and 7zip.install 15.14 of Chocolatey match their hash,
   PSReadLine 1.0.0.10 (2014) does not (H-4198).
-- A search (NV2-5): `Search()` and a `Packages()` query that fixes no ID are passed through to the upstream's `Search()` as R-NUGET-016 passes a
-  v3 search through, re-written by Quader's own writer from the parsed query (never the client's text), with the answer's entries
-  rendered anew (R-NUGET-041, `content src` the remote's own); an upstream's `next` link or `$skiptoken` never reaches a client, the
-  remote pages by its own `$skip`.
+- A search: `Search()` and a `Packages()` query that fixes no ID are passed through to the upstream's `Search()` as R-NUGET-016 passes a
+  v3 search through, re-written by Quader's own writer from the parsed query (never the client's text; a `Packages()` query asks with
+  `includePrerelease=true`, as its answer holds every version), with `$inlinecount=allpages`, and with the answer's entries rendered
+  anew (R-NUGET-041, `content src` the remote's own; the upstream's properties, counts, latest flags and SHA-512, for a cached version
+  too, as a forwarded v3 hit carries the upstream's) and kept away as R-NUGET-016 keeps a v3 hit away. An upstream's `next` link or `$skiptoken` never reaches a
+  client: the remote pages by its own `$skip`, and a page the upstream answers shorter than asked while it says more follow (its
+  `m:count` or its `next` link) is asked again from where the upstream's entries ended, at most 8 requests for one page
+  ([Q-NUGET-240](#q-nuget-240--a-v2-search-page-asks-the-upstream-at-most-8-times), H-4205); a page without `$top` that stays short
+  writes its next link from where it ended. `m:count` is the upstream's, less what the remote kept away; a remote whose caller reads row by row counts as
+  R-NUGET-016 does. A search the withheld-query rule holds back, an upstream that fails or answers no feed, and a remote that may not
+  fill for the caller answer from what the remote holds.
 
-**v2 through every remote** (NV2-5, [Q-NUGET-218](#q-nuget-218--every-remote-answers-both-protocols-whatever-its-upstream-speaks)):
-a remote answers R-NUGET-040's feed whatever its upstream speaks, from one model, the rendered registration: an ID's versions,
-`Packages(Id,Version)` and a `$filter` that fixes an ID (`Id eq`, `tolower(Id) eq`) fill and read the ID as the v3 routes do; a search
-in the protocol the upstream does not speak answers from what the remote holds
-([Q-NUGET-232](#q-nuget-232--a-remotes-search-in-the-protocol-its-upstream-does-not-speak-answers-from-what-the-remote-holds), H-4203).
-An upstream's unlisting is the entry's `listed` as the upstream states it (a v3 registration's `listed`, a v2 `Published` of 1900).
+**v2 through every remote** ([Q-NUGET-218](#q-nuget-218--every-remote-answers-both-protocols-whatever-its-upstream-speaks)):
+a remote answers R-NUGET-040's feed whatever its upstream speaks, from one model, the upstream's versions of the ID: an ID's versions,
+`Packages(Id,Version)` and a `$filter` that fixes an ID (`Id eq`, `tolower(Id) eq`) fill and read the ID as the v3 routes do (a v2
+upstream's feed, a v3 upstream's registration), under the delivery rules and the exposure of the version list; a version the remote
+has cached is written from its stored `.nuspec`, size and SHA-512, the upstream's listing and publish time kept, and a cached version
+the upstream no longer names is still answered. A search in the protocol the upstream does not speak answers from what the remote holds
+([Q-NUGET-232](#q-nuget-232--a-remotes-search-in-the-protocol-its-upstream-does-not-speak-answers-from-what-the-remote-holds), H-4203),
+and a v3 search of a remote of a v2 upstream likewise. An upstream's unlisting is the entry's `listed` as the upstream states it (a v3
+registration's `listed`, a v2 `Published` of 1900).
+
+```mermaid
+flowchart LR
+  q[v2 query] --> id{fixes an ID?}
+  id -->|yes| up[upstream's versions<br/>v2 feed or v3 registration]
+  up --> st[stored .nuspec, size, SHA-512<br/>of cached versions]
+  st --> e[entries, the remote's addresses]
+  id -->|no| sp{upstream speaks v2?}
+  sp -->|yes| fw["Search() asked again<br/>until the page is full, at most 8"]
+  fw --> e
+  sp -->|no| rows[the remote's rows]
+  rows --> e
+```
 
 **Mirror discovery** of a v2 upstream offers the method `names` alone
 ([Q-NUGET-227](#q-nuget-227--a-mirror-of-a-v2-upstream-discovers-by-names-only)): it has no catalog, and a listing of the PowerShell
@@ -3490,8 +3527,21 @@ Acceptance criteria:
   versions in pages of 40 with skiptokens, each page asked once; a package through its entry's address and the redirect to the second
   host; a package whose bytes differ from its hash is refused with 502 and none is stored (`TestR_NUGET_045_ARemoteOfAV2Upstream`,
   built); a push without `manage` into a local beside a v2 remote in a virtual repository answers 403 `shadows_remote_package` for an ID
-  the upstream serves and is admitted for one it does not (`TestR_NUGET_045_AV2UpstreamShadowsAFirstPush`, built); a v2 `FindPackagesById`, a v2 search passed through counting one upstream request and a v2 read of a v3 upstream's ID (NV2-5,
-  not built).
+  the upstream serves and is admitted for one it does not (`TestR_NUGET_045_AV2UpstreamShadowsAFirstPush`, built); a v2
+  `FindPackagesById` of 200 versions from the pages the v3 routes read, a v2 search passed through counting one upstream request and
+  one past the stub's cap of 40 counting two, a held version the upstream withdraws marked as no longer offered once the five
+  pages are read again (`TestR_NUGET_045_ARemoteOfAV2Upstream`, built); a v2 read of a v3 upstream's ID, its
+  package through the v2 address and a v2 search from what the remote holds, asking no v3 search
+  (`TestR_NUGET_045_TheV2FeedOfARemoteOfAV3Upstream`, built).
+- Unit (`nuget`, `nuget/odata`, milliseconds, in-memory upstream, documents of a few KiB): an ID through the v2 feed of a remote of a v2
+  upstream with its hash, a cached version's stored metadata, the listing recorded once, `Packages(Id,Version)` and Chocolatey's
+  `$filter` (`TestR_NUGET_045_AnIDThroughTheV2FeedOfARemoteOfAV2Upstream`) and of a v3 upstream
+  (`TestR_NUGET_045_AnIDThroughTheV2FeedOfARemoteOfAV3Upstream`); the search passed through with the paging hidden
+  (`TestR_NUGET_045_AV2SearchOfARemoteIsPassedThroughWithItsPagingHidden`), the entries the caller may not see kept away and a withheld
+  query not sent (`TestR_NUGET_045_AV2SearchOfARemoteKeepsAwayWhatTheCallerMayNotSee`), a search in the other protocol from what the
+  remote holds (`TestR_NUGET_045_ASearchInTheOtherProtocolAnswersFromWhatTheRemoteHolds`); the count of a search answer
+  (`TestR_NUGET_045_ASearchAnswerCarriesItsCount`) and the texts of a filter (`TestR_NUGET_045_TheTextsAFilterCompares`); the stub's
+  capped search (`TestR_NUGET_045_TheStubsV2SearchCapsItsPages`). Built.
 
 ### R-NUGET-046 · The PowerShell Gallery and Chocolatey's community repository as presets
 Priority: **P2** · Covers: PKG-NUGET-037, PKG-NUGET-038
@@ -3533,22 +3583,48 @@ Acceptance criteria:
 ### R-NUGET-047 · A virtual repository's v2 feed
 Priority: **P2** · Covers: PKG-NUGET-004
 
-Status: **Not built** (NV2-5).
+Status: **Built** (NV2-5): the ID's reads in [handlers_v2_virtual.go](../../../internal/formats/nuget/handlers_v2_virtual.go) over the
+merged registration of R-NUGET-017, a remote member of a v2 upstream merged from its whole feed by `remoteV2MemberEntries` of
+[virtual_remote.go](../../../internal/formats/nuget/virtual_remote.go) (its version list and registration asked as the first page of
+`FindPackagesById`, `v2MergedPage` of [remote.go](../../../internal/formats/nuget/remote.go)); the search, `v2VirtualSearch` and
+`mergeV2` of [search_v2.go](../../../internal/formats/nuget/search_v2.go); the push and the delete by the engine's routing to the
+deploy target.
+
+```mermaid
+flowchart LR
+  q[v2 query of the virtual] --> id{fixes an ID?}
+  id -->|yes| m[merged registration<br/>R-NUGET-017]
+  m --> l[local member's rows]
+  m --> r3[v3 remote's registration]
+  m --> r2[v2 remote's feed, every page]
+  id -->|no| s["each member asked for<br/>$skip + $top entries"]
+  s --> mg[first member wins an ID,<br/>exact ID first or $orderby]
+  mg --> pg[the virtual's own $skip]
+```
 
 - **An ID** (`FindPackagesById`, `Packages(Id,Version)`, a `$filter` that fixes an ID): the members' versions merged as R-NUGET-017
   merges a registration: namespace claims and priority members first, then the first member that holds a version wins it; one entry per
   version; `IsLatestVersion` and `IsAbsoluteLatestVersion` over the merged listed versions; `content src` the virtual's own; the
-  download from the member whose entry was served.
+  download from the member whose entry was served. A version is written from what its member stores of it (a local's rows, a remote's
+  cached `.nuspec`), else from the remote's upstream, with the SHA-512 a v2 upstream announced.
 - **A search** (`Search()`, a `Packages()` query that fixes no ID): every member's answer as R-NUGET-018 merges a v3 search (a local's
-  rows, a remote's by R-NUGET-045), one entry per ID, the member order deciding a tie; each member asked for at most `$skip` + `$top`
-  entries within R-NUGET-042's bound of 6,000; the virtual pages the merged answer by its own `$skip`, and `m:count` is the merged count
-  within that bound.
+  rows, a remote's by R-NUGET-045), one entry per ID, the member order deciding a tie, an ID the `searchTerm` names whole first and a
+  `$orderby` ordering the whole; each member asked for at most `$skip` + `$top` entries within R-NUGET-042's bound of 6,000; the virtual
+  pages the merged answer by its own `$skip`, and `m:count` is the members' counts less the duplicates and the entries kept away that
+  the merge saw, never below what it merged: a duplicate beyond the first `$skip` + `$top` entries of its member stays counted.
 - **Push and delete** go to the deploy target as R-NUGET-019 forwards a v3 push; without one they answer as there.
 
 Acceptance criteria:
 
-- Integration (`nuget`, a virtual over a local and the stub's v2 remote, under 2 s): one ID in both members merges with the local's
-  version winning; a search pages over both; a push through the virtual lands in the deploy target (`TestR_NUGET_047_AVirtualsV2Feed`).
+- Integration (`nuget`, a virtual over a local that claims nothing and the stub's v2 remote, about 3 s with the stack's start, three
+  packages of a few hundred bytes): one ID in both members merges with the local's version winning and the remote's other version
+  beside it, each with its SHA-512 and downloaded through the virtual; a search pages over both asking the remote once a page; a push
+  through the virtual lands in the deploy target and a delete through it unlists there (`TestR_NUGET_047_AVirtualsV2Feed`). Built.
+- Unit (`nuget`, milliseconds, the merge over fakes, documents of a few KiB): the merged ID over a local and a v2 remote's two pages,
+  the hash, the stored metadata and the member's listing (`TestR_NUGET_047_AnIDThroughTheV2FeedOfAVirtualRepositoryIsTheMergeOfItsMembers`);
+  the merged search, its order, its own `$skip`, its count and the members' `$top`
+  (`TestR_NUGET_047_AV2SearchOfAVirtualRepositoryMergesItsMembers`); a v2 member's merged documents asked as the first page of its feed
+  (`TestR_NUGET_047_AV2MembersMergedDocumentsAreTheFirstPageOfItsFeed`). Built.
 
 ### R-NUGET-048 · PowerShell and Chocolatey packages: kinds, install forms and the client setup
 Priority: **P2** · Covers: PKG-NUGET-037, PKG-NUGET-038
@@ -6600,7 +6676,8 @@ index, which name every version, and then fetches the `.nupkg` itself.
 [handlers_remote.go](../../../internal/formats/nuget/handlers_remote.go). Through a virtual repository the leaf, cut from the merged
 registration, the `.nuspec` and a `HEAD` of the `.nupkg` are the probes of the member that serves the `.nupkg` ([repositories-and-proxy.md](../repositories-and-proxy.md#q-repo-367--a-probe-through-a-virtual-repository-starts-the-download-at-the-member-that-serves-it)
 Q-REPO-367, H-1019): `virtualRegistration` and `virtualFile` in [handlers_virtual.go](../../../internal/formats/nuget/handlers_virtual.go).
-Tests: `TestR_REPO_065_WhatAProbeOfNuGetIs`, `TestR_REPO_065_WhatAProbeOfNuGetIsThroughAVirtualRepository` in
+The v2 feed's download address is the same `.nupkg` (R-NUGET-044): its `HEAD` is a probe too. Tests:
+`TestR_REPO_065_WhatAProbeOfNuGetIs`, `TestR_REPO_065_WhatAProbeOfNuGetIsThroughAVirtualRepository` in
 [probe_test.go](../../../internal/formats/nuget/probe_test.go).
 
 ### Q-NUGET-135 · An embedded file is read out of the stored package when a client asks for it
@@ -7628,7 +7705,8 @@ PowerShellGet, the Chocolatey CLI and NuGet.Client take any URL whose answer is 
 
 ### Q-NUGET-218 · Every remote answers both protocols, whatever its upstream speaks
 
-Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Not built** (NV2-5).
+Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Built** (NV2-4 the v3 routes over a v2
+upstream, NV2-5 the v2 feed over either: [handlers_v2_remote.go](../../../internal/formats/nuget/handlers_v2_remote.go)).
 
 Context: a remote's upstream speaks one protocol (nuget.org v3; the PowerShell Gallery and Chocolatey v2, nuget.org v2 as well). A
 virtual repository merges remotes of both kinds, and Set up client offers every client for every NuGet repository (R-NUGET-048).
@@ -7853,7 +7931,11 @@ hangs after an authenticated service document [V-run].
 
 ### Q-NUGET-232 · A remote's search in the protocol its upstream does not speak answers from what the remote holds
 
-Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Not built** (NV2-5).
+Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Built** (NV2-5): `mayForwardV2` of
+[search_v2.go](../../../internal/formats/nuget/search_v2.go) and `mayForward` of
+[search_remote.go](../../../internal/formats/nuget/search_remote.go). Tests:
+`TestR_NUGET_045_ASearchInTheOtherProtocolAnswersFromWhatTheRemoteHolds` (unit), `TestR_NUGET_045_TheV2FeedOfARemoteOfAV3Upstream`
+(integration).
 
 | Option | For | Against |
 |---|---|---|
@@ -7982,6 +8064,27 @@ Q-NUGET-222), so no status says whether it serves the ID.
 
 **Choice:** (a). The galleries' pages are a few hundred KiB at 100 entries; the bound only has to hold the first page.
 **Applied in the spec:** R-NUGET-006, R-NUGET-045, [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-048.
+
+### Q-NUGET-240 · A v2 search page asks the upstream at most 8 times
+
+Status: **Decided by the development agent** on 2026-12-18 (NV2-5); it stands until the owner objects. **Built:** `maxV2SearchAsks` and
+`askV2Upstream` of [search_v2.go](../../../internal/formats/nuget/search_v2.go). Tests:
+`TestR_NUGET_045_AV2SearchOfARemoteIsPassedThroughWithItsPagingHidden` (unit, milliseconds), `TestR_NUGET_045_ARemoteOfAV2Upstream`
+(integration).
+
+Context: a remote passes a v2 search through to its upstream and hides the upstream's paging (R-NUGET-045). A client names up to
+6,000 entries a page (PSResourceGet asks for 6,000, Q-NUGET-221 [V-doc]); an upstream may answer fewer and name a `next` link or an
+`m:count` beyond them. Chocolatey's community repository limits the requests of one address (H-4199), and every request of the page
+is a request the client waits for.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Ask again from where the upstream's entries ended, at most 8 requests for one page (chosen) | A client's page holds 8 of the upstream's pages, 320 to 800 entries at the page sizes of the galleries' `FindPackagesById` [V-live]; one search costs the upstream at most 8 requests | A client that names a larger `$top` and pages by `$skip` misses what lies beyond (H-4205) |
+| (b) Ask until the page is full | The client's page is whole | 6,000 entries at 40 a page are 150 requests for one page, past Chocolatey's limit of about 20 a minute |
+| (c) One request, the upstream's page as it came | One request | Every client that names `$top` sees a short page, and PSResourceGet steps `$skip` by its `$top`: everything past the first page of the upstream is lost |
+
+**Choice:** (a). A page without `$top`, 100 entries (Q-NUGET-221), is whole from any upstream that answers 13 or more a page; the
+bound follows the upstream's limits, not what a client asks for. **Applied in the spec:** R-NUGET-045.
 
 ## What this does not cover
 
@@ -8168,9 +8271,11 @@ looks for a package `net8.0`. NuGet.Client needs the group to tell the framework
 Dormant for modules and scripts: those of the runs of 2026-12-18 carried no framework group [V-run]; real for a .NET library
 installed with `Install-PSResource` from a v2 feed, nuget.org's as well.
 
-### H-4206 · A v2 upstream's ID of more than one page is not checked for deleted versions
+### H-4205 · A remote's v2 search page holds at most 8 of its upstream's pages
 
-Stage: the fill of a remote of a v2 upstream (R-NUGET-045, R-REPO-079). Subject: IDs whose feed at the upstream has more than one page
-(more than 40 versions at Chocolatey, more than 100 at the PowerShell Gallery). The gone rule reads one fetched document at a time, and
-a page of such a feed names only a part of the versions; a version the upstream deleted stays marked as offered on the remote's screens
-and is not withheld by the rule. An ID whose feed is one page is checked. Live from NV2-4 on.
+Stage: the search of a remote of a v2 upstream (R-NUGET-045, Q-NUGET-240). Subject: a client that names a `$top` larger than 8 of the
+upstream's pages and pages by `$skip` + `$top`, as PSResourceGet does with 6,000: the entries between the 8th upstream page and the
+next `$skip` are not shown. A client without `$top` follows the next link and misses nothing. Not measured: the page size of the
+galleries' `Search()` (their `FindPackagesById` answers 100 and 40 a page [V-live]). Live from NV2-5 on; real for a search whose
+answer holds more than 8 of the upstream's pages, a name pattern or a tag of the PowerShell Gallery with many modules; installing by
+name is not affected.

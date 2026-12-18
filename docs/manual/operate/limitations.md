@@ -16,7 +16,7 @@ This page lists what a user meets; the open gaps with their causes end each page
 | Uploading an npm tarball or a Debian package on the screen | `npm publish`; Debian's [upload through the API](../formats/apt-packages.md#upload-and-install) |
 | Giving an Ansible collection's signature on the screen | [Post it through the API](../formats/ansible-collections.md#sign-a-collection), from CI for example |
 | Mounting a container image layer from another repository while its malware or signature check is pending: the client uploads it again | — |
-| What the formats leave out | [Container images](../formats/container-images.md#not-available), [Debian](../formats/apt-packages.md#not-available), [Ansible](../formats/ansible-collections.md#not-available), [NuGet](../formats/nuget.md#not-available) |
+| What the formats leave out | [Container images](../formats/container-images.md#not-available), [Debian](../formats/apt-packages.md#not-available), [Ansible](../formats/ansible-collections.md#not-available) |
 
 ## CI, scanning and the UI
 

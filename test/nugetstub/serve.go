@@ -53,7 +53,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.serveRegistration(w, r, rt, mode, b)
 	case KindCatalogIndex, KindCatalogPage, KindCatalogLeaf:
 		s.serveCatalog(w, r, rt, mode, b)
-	case KindV2Service, KindV2Feed, KindV2Package:
+	case KindV2Service, KindV2Feed, KindV2Package, KindV2Search:
 		s.serveV2(w, r, rt, mode, b)
 	case KindVulnerability:
 		body, ok := vulnDoc(escaped, b)

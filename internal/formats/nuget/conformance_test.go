@@ -309,8 +309,12 @@ func conformance(f *Format) formattest.Fixture {
 		OptionNames: []string{"--password", "--store-password-in-clear-text", "-Password", "ClearTextPassword", " password: ", "QUADER_TOKEN"},
 		Remote:      remoteFixture(),
 		Delivery:    deliveryFixture(),
-		// Check 28 (R-REPO-065, Q-NUGET-124): the registration leaf and the .nuspec of 2.0.0, beside the HEAD of its .nupkg.
-		Probes:    []string{"v3/registration-semver2/acme.widgets/2.0.0.json", "v3/flatcontainer/acme.widgets/2.0.0/acme.widgets.nuspec"},
+		// Check 28 (R-REPO-065, Q-NUGET-124): the registration leaf and the .nuspec of 2.0.0, beside the HEAD of its .nupkg through
+		// either feed.
+		Probes: []string{
+			"v3/registration-semver2/acme.widgets/2.0.0.json", "v3/flatcontainer/acme.widgets/2.0.0/acme.widgets.nuspec",
+			"v2/package/acme.widgets/2.0.0",
+		},
 		Catalogue: catalogueFixture(),
 		Merge:     mergeFixture(),
 		Discovery: discoveryFixture(),

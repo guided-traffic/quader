@@ -125,6 +125,7 @@ func (f *Format) Descriptor() formats.Descriptor {
 			{Route: routeNuspec, Method: http.MethodGet, What: "the .nuspec of a version"},
 			{Route: routeNuspec, Method: http.MethodHead, What: "a HEAD of the .nuspec"},
 			{Route: routeNupkg, Method: http.MethodHead, What: "a HEAD of the .nupkg"},
+			{Route: routeV2Download, Method: http.MethodHead, What: "a HEAD of the .nupkg through the v2 feed"},
 		},
 		// The upstream catalogue (remote-curation.md R-CUR-007, formats/nuget.md R-NUGET-035): the search resource of the service index
 		// and an ID's version list with its registration (catalogue.go); IDs have no levels.

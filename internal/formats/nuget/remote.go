@@ -201,10 +201,13 @@ func discovery(rc formats.RemoteContext) (*remote.Discovery, error) {
 // UpstreamRequest maps a canonical path to the upstream request (R-NUGET-015): the service
 // index is the remote's URL itself, every other address comes from the resource the index
 // announced for it and the canonical path, never from a host a client named (R-REPO-043).
-func (a remoteAdapter) UpstreamRequest(ctx context.Context, rc formats.RemoteContext, p formats.Path, _ string) (*http.Request, error) {
+func (a remoteAdapter) UpstreamRequest(ctx context.Context, rc formats.RemoteContext, p formats.Path, variant string) (*http.Request, error) {
 	t, err := parseTarget(p)
 	if err != nil {
 		return nil, err
+	}
+	if first, ok := v2MergedPage(rc, t, variant); ok {
+		t = first
 	}
 	if t.kind == kindSymbol {
 		return symbolRequest(ctx, rc, t)
@@ -294,12 +297,16 @@ func upstreamURL(d *remote.Discovery, t target) (*url.URL, error) {
 
 // UpstreamQuery maps a pass-through search to the upstream request (R-NUGET-016): the search
 // resource of the service index with the parameters the format cleaned, or for the path
-// "v3/autocomplete" its autocomplete resource (R-NUGET-011). It needs the resolved service index,
-// which the host resolves on the road of Query (Q-ARCH-282).
+// "v3/autocomplete" its autocomplete resource (R-NUGET-011), or for the path "v2/Search()" a v2
+// upstream's Search() (R-NUGET-045). It needs the resolved service index, which the host resolves
+// on the road of Query (Q-ARCH-282).
 func (remoteAdapter) UpstreamQuery(ctx context.Context, rc formats.RemoteContext, q formats.Query) (*http.Request, error) {
 	d, err := discovery(rc)
 	if err != nil {
 		return nil, err
+	}
+	if q.Path.Path == v2SearchPath {
+		return v2SearchRequest(ctx, rc, d, q.Params)
 	}
 	u, ok := d.SearchURL(q.Params)
 	what := "search"
@@ -342,14 +349,32 @@ func (remoteAdapter) ExpectsType(p formats.Path, mediaType string) bool {
 	case "application/octet-stream", "application/zip", "application/x-zip-compressed":
 		return t.kind == kindPackage
 	case "application/xml", "text/xml", "application/octet-stream+xml":
-		return t.kind == kindSpec || t.kind == kindDiscovery || t.kind == kindV2Page
+		return t.kind == kindSpec || t.kind == kindDiscovery || v2FeedKind(t.kind)
 	case "application/atom+xml":
-		return t.kind == kindV2Page
+		return v2FeedKind(t.kind)
 	}
 	return t.kind == kindSpec && strings.EqualFold(mediaType, "application/octet-stream")
 }
 
-// fillData is what PrepareFill hands OnFill.
+// v2FeedKind reports whether a resource of the kind can be a page of a v2 upstream's feed: the page itself, or the version list or the
+// registration index a virtual repository asks its member for (v2MergedPage).
+func v2FeedKind(k docKind) bool { return k == kindV2Page || k == kindVersions || k == kindRegIndex }
+
+// v2MergedPage maps the documents a virtual repository asks a remote member of a v2 upstream for, the version list under the variant
+// [VariantFlat] and the registration index under [VariantRegistration] (virtual.go), to the first page of the ID's feed, which the
+// merge reads with the pages it names (virtual_remote.go, R-NUGET-047). Under the variant doc they stay what the remote's own routes
+// never ask of a v2 upstream, a 404.
+func v2MergedPage(rc formats.RemoteContext, t target, variant string) (target, bool) {
+	d, ok := rc.Discovery.(*remote.Discovery)
+	if !ok || d == nil || !d.V2 {
+		return target{}, false
+	}
+	if t.kind == kindVersions && variant == VariantFlat || t.kind == kindRegIndex && variant == VariantRegistration {
+		return target{kind: kindV2Page, id: t.id}, true
+	}
+	return target{}, false
+}
+
 // fillData is what PrepareFill checked of a document for OnFill: its kind and, for a registration index or page, the ID and the
 // deprecation of each version it inlines (R-NUGET-036).
 type fillData struct {
@@ -379,6 +404,9 @@ func (a remoteAdapter) PrepareFill(_ context.Context, rc formats.RemoteContext, 
 	doc, err := io.ReadAll(io.NewSectionReader(body, 0, size))
 	if err != nil {
 		return formats.Prepared{}, errs.E(errs.Internal, errs.CodeInternal, "The fetched document cannot be read.", errs.WithCause(err))
+	}
+	if first, ok := v2MergedPage(rc, t, variant); ok {
+		t = first
 	}
 	data := fillData{kind: t.kind, id: t.id}
 	var maps []formats.URLMapping

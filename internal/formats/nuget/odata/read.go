@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 )
 
@@ -38,6 +39,10 @@ type UpstreamFeed struct {
 	Entries []UpstreamEntry
 	// Next is the href of the feed's link rel="next" as written, "" when the feed names no next page.
 	Next string
+	// Count is the feed's m:count, the number of entries the query matched over every page, when HasCount; a search's answer
+	// carries it when it was asked with $inlinecount=allpages.
+	Count    int64
+	HasCount bool
 }
 
 // UpstreamEntry is one entry of an upstream's feed: one version of a package.
@@ -91,10 +96,11 @@ type feedReader struct {
 	maxEntries int
 	root       bool
 	entry      *UpstreamEntry
-	// prop is the local name of the property being read, "" outside one; title is set inside the entry's Atom title.
-	prop  string
-	title bool
-	buf   strings.Builder
+	// prop is the local name of the property being read, "" outside one; title is set inside the entry's Atom title, count
+	// inside the feed's m:count.
+	prop         string
+	title, count bool
+	buf          strings.Builder
 }
 
 // element handles a start (end false) or an end tag at depth (the root is 1).
@@ -111,6 +117,9 @@ func (r *feedReader) element(name xml.Name, attrs []xml.Attr, depth int, end boo
 		r.feed.Base = attr(attrs, readNSXML, "base")
 	case depth == 2 && name.Space == readNSAtom && name.Local == "link" && attr(attrs, "", "rel") == "next":
 		r.feed.Next = attr(attrs, "", "href")
+	case depth == 2 && name.Space == readNSMeta && name.Local == "count":
+		r.count = true
+		r.buf.Reset()
 	case depth == 2 && name.Space == readNSAtom && name.Local == "entry":
 		if len(r.feed.Entries) >= r.maxEntries {
 			return fmt.Errorf("the feed holds more than %d entries", r.maxEntries)
@@ -136,6 +145,10 @@ func (r *feedReader) element(name xml.Name, attrs []xml.Attr, depth int, end boo
 // close ends the element at depth.
 func (r *feedReader) close(depth int) error {
 	switch {
+	case depth == 2 && r.count:
+		// A count that is no number is no count: the answer is read without one.
+		n, err := strconv.ParseInt(strings.TrimSpace(r.buf.String()), 10, 64)
+		r.feed.Count, r.feed.HasCount, r.count = max(n, 0), err == nil, false
 	case depth == 2:
 		r.entry = nil
 	case depth == 3 && r.title:
@@ -152,7 +165,7 @@ func (r *feedReader) close(depth int) error {
 
 // chars collects the character data of the title or the property being read; a nested element's text counts as its parent's.
 func (r *feedReader) chars(b []byte) {
-	if r.title || r.prop != "" {
+	if r.title || r.count || r.prop != "" {
 		r.buf.Write(b)
 	}
 }

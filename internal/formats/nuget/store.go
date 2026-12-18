@@ -70,6 +70,11 @@ type Store interface {
 	// names, nil for none (R-NUGET-036), in the transaction of the document's fill, or in one of its own for a nil tx (the job
 	// nuget-remote-describe); a version the remote does not hold is skipped. It records nothing: the remote shows its upstream's state.
 	SetRemoteDeprecations(ctx context.Context, tx formats.Tx, repoID int64, lowerID string, deps map[string]*rows.Deprecation) error
+	// RecordUpstreamVersions records, in a transaction of its own, what a remote's upstream says of every version it offers of an ID
+	// (repositories-and-proxy.md R-REPO-079): a version the remote holds that the list leaves out is marked as no longer offered, one
+	// it names loses its mark. A remote of a v2 upstream records the versions of an ID's feed of more than one page when it has read
+	// every page, which no single fill holds (R-NUGET-045).
+	RecordUpstreamVersions(ctx context.Context, repoID int64, lowerID string, versions []string) error
 	// QueueDescribe queues, in the transaction of a remote's fill of a package, the job nuget-remote-describe of the ID: it reads the
 	// registration through the remote and writes the deprecation of every version the remote holds (R-NUGET-036). The job coalesces
 	// per repository and ID.

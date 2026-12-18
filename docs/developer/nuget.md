@@ -25,8 +25,9 @@ imports the format contract and the leaf packages below, and reaches its tables 
 | [vuln_documents.go](../../internal/formats/nuget/vuln_documents.go) | The vulnerability information of Quader's own data (R-VULN-018): the documents `v3/vulnerabilities/index.json` and `quader.json`, the mode and its default (`vulnInfoModeOf`), whether the service index lists the resource (`vulnListing`, an input of `indexETag`), the weak ETags, the page rendering and the NuGet intervals; [developer/vulnerabilities.md](vulnerabilities.md#d--client-audits-r-vuln-017-r-vuln-018) |
 | [vuln_upstream.go](../../internal/formats/nuget/vuln_upstream.go) | Mode `upstream` (R-NUGET-023): the listing of a remote (its stored service index) and of a virtual repository (`vulnMembers`), the index and the pages a remote serves from its cache, the canonical page path by digest (`vulnPagePath`, Q-NUGET-190), the virtual repository's renamed concatenation of at most 16 pages (`concatVulnIndexes`, Q-NUGET-191) |
 | [bind.go](../../internal/formats/nuget/bind.go) | `Bind`: the `nuget` section of the configuration per Host; `archiveLimits` maps `nuget.archive` onto `nupkg.Limits` |
-| [store.go](../../internal/formats/nuget/store.go) | The data port interface `Store`; the block `>>> M3 nuget-read` holds the reads of the document and search packages, the block `>>> NuGet v2` the two reads of the v2 feed (`V2Versions`, `V2Entries`) |
-| [handlers_v2.go](../../internal/formats/nuget/handlers_v2.go), [v2_store.go](../../internal/formats/nuget/v2_store.go) | The v2 feed ([below](#nuget-v2-the-feed-and-its-odata-leaf)): the service document, `$metadata` and the queries' handler; a local repository's answer from the store's rows |
+| [store.go](../../internal/formats/nuget/store.go) | The data port interface `Store`; the block `>>> M3 nuget-read` holds the reads of the document and search packages, the block `>>> NuGet v2` the two reads of the v2 feed (`V2Versions`, `V2Entries`); `RecordUpstreamVersions` records the versions a v2 upstream's feed of more pages offers (R-REPO-079) |
+| [handlers_v2.go](../../internal/formats/nuget/handlers_v2.go), [v2_store.go](../../internal/formats/nuget/v2_store.go) | The v2 feed ([below](#nuget-v2-the-feed-and-its-odata-leaf)): the service document, `$metadata` and the queries' handler, `answerCandidates` (the entries of an ID's versions a remote or a virtual hands over); a local repository's answer from the store's rows (`v2FromRows`) |
+| [handlers_v2_remote.go](../../internal/formats/nuget/handlers_v2_remote.go), [handlers_v2_virtual.go](../../internal/formats/nuget/handlers_v2_virtual.go), [search_v2.go](../../internal/formats/nuget/search_v2.go) | A remote's and a virtual's v2 answers: an ID's versions from the upstream (`v2RemoteVersions`) or the merged registration (`v2VirtualVersions`); the search passed through to a v2 upstream (`askV2Upstream`, `v2Keeper`) or answered from the rows, and a virtual's merged search (`v2VirtualSearch`, `mergeV2`) |
 | [view.go](../../internal/formats/nuget/view.go) | The `ViewAdapter` of the package screens: `Compare`, `Describe`, `Find`, `Withheld`, `Stored`, and `viewPort`, the part of the data port it reads (Q-NUGET-48) |
 | [setup.go](../../internal/formats/nuget/setup.go) | `clients` (dotnet, nuget, visual-studio) and `SetupTemplates` (Q-NUGET-49) |
 | [guide.go](../../internal/formats/nuget/guide.go), [guide/](../../internal/formats/nuget/guide) | `Guide` and its Markdown templates, one file per section (Q-NUGET-50) |
@@ -240,8 +241,10 @@ the unit run runs their seeds as tests.
 The v2 feed of R-NUGET-040 lives at `<v2feed>` = `<repository>/v2`, beside v3, for the same packages. The download, the push and the
 delete are the v3 handlers on v2 routes; the service document, `$metadata` and the queries are
 [handlers_v2.go](../../internal/formats/nuget/handlers_v2.go). A query is parsed by the leaf below and answered by the class of the
-repository (`v2AnswererOf`): a local repository by [v2_store.go](../../internal/formats/nuget/v2_store.go); a remote's and a virtual's
-answer 501 until NV2-5 adds their answerers in files of their own ([nuget2-plan.md](../projektplan/plans/nuget2-plan.md)).
+repository (`v2AnswererOf`): a local repository by [v2_store.go](../../internal/formats/nuget/v2_store.go), a remote by
+[handlers_v2_remote.go](../../internal/formats/nuget/handlers_v2_remote.go), a virtual by
+[handlers_v2_virtual.go](../../internal/formats/nuget/handlers_v2_virtual.go); the search of both is
+[search_v2.go](../../internal/formats/nuget/search_v2.go).
 
 ```mermaid
 flowchart LR
@@ -262,10 +265,37 @@ read a version is the read scope the v3 search asks (`ReadScope`, with the repos
 caller reads nothing of answers as an unknown ID; one budget of 200,000 packages and versions per request (`maxSearchScan`) turns a
 larger walk into a 400.
 
+**A remote and a virtual repository.** A query that names an ID (`v2NamedID`: the key, `id`, or a `$filter` that fixes one) is answered
+from candidates, one per version, by `answerCandidates`, which runs them through the same selection, `$filter`, order and page as a
+local's rows: a remote's are the upstream's versions (`upstreamVersions`: a v2 upstream's feed, a v3 upstream's registration, both
+through the remote engine, so a read fills) with what the remote stores of a cached version (`storedV2`, `withStored`); a virtual's are
+the entries of the merged registration of R-NUGET-017 (`Resolver.Metadata`, variant `registration`). Any other query is a search:
+`v2SearchOf` passes it to a v2 upstream's `Search()` (`v2SearchRequest` writes the query anew below the upstream's root; `askV2Upstream`
+asks again from where the upstream's entries ended, at most `maxV2SearchAsks`, and hides its paging behind the answer's `paged` and
+`next`), or answers from the remote's rows (`v2FromRows`). A virtual asks every member for `$skip` + `$top` entries and merges them in
+`mergeV2`.
+
+```mermaid
+flowchart LR
+  A[v2AnswererOf] -->|local| L[v2FromRows]
+  A -->|remote| R{v2NamedID}
+  A -->|virtual| V{v2NamedID}
+  R -->|ID| RV[v2RemoteVersions] --> C[answerCandidates]
+  V -->|ID| VV[v2VirtualVersions] --> C
+  R -->|search| S[v2SearchOf]
+  V -->|search| VS[v2VirtualSearch] --> S
+  VS --> L
+  S -->|v2 upstream| U[askV2Upstream] --> K[v2Keeper.keep]
+  S -->|otherwise| L
+```
+
 **Tests:** `go test ./internal/formats/nuget/ -run 'V2|NUGET_04'` (the routes, the answers over the twin, the read scope, the next link
-of 101 versions); the kit's content and change cases (`TestR_ARCH_010_Conformance`, check 35 reads `FindPackagesById` on an endpoint
-whose rule hides a version); `make integration-run ARGS="./test/integration/nuget/ -run 'NUGET_04|NUGET_050'"` reads a local
-repository through the stack ([v2_local_test.go](../../test/integration/nuget/v2_local_test.go)).
+of 101 versions; a remote's over the kit's in-memory upstream in [remote_v2_feed_test.go](../../internal/formats/nuget/remote_v2_feed_test.go),
+a virtual's over `mergeResolver` in [virtual_v2_test.go](../../internal/formats/nuget/virtual_v2_test.go)); the kit's content and change
+cases (`TestR_ARCH_010_Conformance`, check 35 reads `FindPackagesById` on an endpoint whose rule hides a version);
+`make integration-run ARGS="./test/integration/nuget/ -run 'NUGET_04|NUGET_050'"` reads a local repository, a remote of the stub's v2 and
+v3 faces and a virtual over both through the stack ([v2_local_test.go](../../test/integration/nuget/v2_local_test.go),
+[v2_remote_test.go](../../test/integration/nuget/v2_remote_test.go), [v2_virtual_test.go](../../test/integration/nuget/v2_virtual_test.go)).
 
 The leaf [internal/formats/nuget/odata](../../internal/formats/nuget/odata) reads and writes the protocol:
 
@@ -595,9 +625,14 @@ flowchart LR
 ```
 
 A resource of the v3 layout without a v2 counterpart (the registration documents, the `.nuspec`, the vulnerability index) answers
-NotFound from `UpstreamRequest`; the code that reads those stored documents (the virtual merge, the mirror's plan, `DescribeCached`,
-the catalogue, `view_refresh`) sees a v2 remote as holding none. The stub's v2 face is [v2.go](../../test/nugetstub/v2.go): the
-corpus as Chocolatey writes it, 40 entries a page with skiptokens, the package's 302 to the second host, `BadDigest`.
+NotFound from `UpstreamRequest` under the remote's own variant. A virtual repository asks a v2 member's version list and registration
+under its variants `flat` and `registration`, which `v2MergedPage` maps to the first page of the ID's feed in `UpstreamRequest` and
+`PrepareFill`; the merge reads the later pages through the member (`remoteV2MemberEntries`). The rest of the code that reads those
+stored documents (the mirror's plan, `DescribeCached`, the catalogue, `view_refresh`) sees a v2 remote as holding none. A feed of more
+pages names every version of the ID only when it is read whole: `recordV2Listing` records it then (`Store.RecordUpstreamVersions`,
+R-REPO-079), once per content of its pages and replica (a rendition marker). The stub's v2 face is [v2.go](../../test/nugetstub/v2.go):
+the corpus as Chocolatey writes it, 40 entries a page with skiptokens, the package's 302 to the second host, `BadDigest`, and a
+`Search()` capped at 40 entries a page.
 
 **Search.** `handleSearch` sends a remote repository to `runRemoteSearch`. A query goes to the upstream unless `forwardSearch` is off, the request is the cache view or comes through an endpoint
 that fills no caches, or a name of the query is protected (`withheldNames` hands each term, each phrase word and each run of ID characters to `Resolver.KeepsAway`; Q-NUGET-80). The format
@@ -651,7 +686,7 @@ The service index lists the publish resources when `Resolver.DeployTarget` resol
 **What a remote member hands over** (Q-NUGET-67, Q-NUGET-82). The engine asks a remote member for `{lower_id}/index.json` (variant `flat`) and `{lower_id}/.registration/index.json` (variant `registration`)
 and hands over the bytes the remote stores there: the upstream's, gzip-coded when the upstream codes them, and for the registration the index alone. `Merge` reads a remote member's entries before
 `merge.Do` (`remoteMemberPart`): the version list inflated (`remoteFlatEntries`), the registration with `remoteMemberEntries`: the index within the merge's `remote.Budget`, the pages it lists by address
-through the member (`Request.Member`, so the member's populate right decides a fetch; a member the caller may not fill leaves out a page it has not stored), converted by the remote's `Collector`.
+through the member (`Request.Member`, so the member's populate right decides a fetch; a member the caller may not fill leaves out a page it has not stored), converted by the remote's `Collector`. A member of a v2 upstream hands over the first page of the ID's feed under both variants; `remoteV2MemberEntries` reads its later pages through the member and keeps each entry's SHA-512 (`merge.Entry.SHA512`).
 A member whose entries cannot be read is left out with its share of the budget given back, and named in `MergeResult.LeftOut`; its part is then its held versions alone (`withHeldEntries`, `Held`, Q-REPO-500). The bridge counts a version as cached only with its `.nupkg` (the artifact the fill hook inspects), and
 the engine's merge fingerprint ends with the digest of the merged bytes, so a page that changes under an unchanged index changes the `ETag`.
 

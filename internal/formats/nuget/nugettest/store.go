@@ -90,6 +90,9 @@ type Store struct {
 	Listings   []rows.ListingInput
 	// Deprecations log the changes of a local version's deprecation (R-NUGET-036).
 	Deprecations []rows.DeprecationInput
+	// UpstreamVersions log the versions an upstream offers of an ID that a remote recorded (RecordUpstreamVersions); the twin marks
+	// nothing, the database store marks the held versions the list leaves out.
+	UpstreamVersions []UpstreamVersions
 	// SymbolJobs logs the symbol packages recorded, each of which enqueues its indexing job
 	// in the database store (Q-NUGET-11).
 	SymbolJobs []rows.SymbolPackageInput
@@ -370,6 +373,21 @@ func (s *Store) SetDeprecation(_ context.Context, tx formats.Tx, in rows.Depreca
 		s.Deprecations = s.Deprecations[:len(s.Deprecations)-1]
 	})
 	return true, nil
+}
+
+// UpstreamVersions is one RecordUpstreamVersions.
+type UpstreamVersions struct {
+	RepoID   int64
+	LowerID  string
+	Versions []string
+}
+
+// RecordUpstreamVersions logs the versions an upstream offers of an ID.
+func (s *Store) RecordUpstreamVersions(_ context.Context, repoID int64, lowerID string, versions []string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.UpstreamVersions = append(s.UpstreamVersions, UpstreamVersions{RepoID: repoID, LowerID: lowerID, Versions: slices.Clone(versions)})
+	return nil
 }
 
 // SetRemoteDeprecations writes the deprecations of the cached versions a registration document names.

@@ -208,12 +208,16 @@ func (f *Format) Classify(p formats.Path) formats.PathInfo {
 	return info
 }
 
-// isQueryPath reports whether a path is the one a pass-through query names, "v3/search" or
-// "v3/autocomplete" (R-NUGET-016): repository-level, so that the populate check of a forwarded
-// search is decided for the repository and not for a package named "v3" (Q-NUGET-79). The
-// canonical layout keeps nothing below "{id}/search" for any ID, so no stored path is lost.
+// isQueryPath reports whether a path is the one a pass-through query names, "v3/search",
+// "v3/autocomplete" (R-NUGET-016) or "v2/Search()" (R-NUGET-045): repository-level, so that the
+// populate check of a forwarded search is decided for the repository and not for a package named
+// "v3" or "v2" (Q-NUGET-79). The canonical layout keeps nothing below "{id}/search" or
+// "{id}/Search()" for any ID, so no stored path is lost.
 func isQueryPath(segs []string) bool {
-	return len(segs) == 2 && segs[0] == FeedSegment && (segs[1] == resSearch || segs[1] == resAutocomplete)
+	if len(segs) != 2 {
+		return false
+	}
+	return segs[0] == FeedSegment && (segs[1] == resSearch || segs[1] == resAutocomplete) || segs[0]+"/"+segs[1] == v2SearchPath
 }
 
 // classifyVersionFile classifies a path below "{id}/{version}/".

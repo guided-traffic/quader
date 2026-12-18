@@ -89,6 +89,58 @@ func ReadV2Page(doc []byte, max int64, maxEntries int, lowerID string, origin *u
 	return p, nil
 }
 
+// V2Entry is one entry of an upstream's v2 search as a remote reads it (R-NUGET-045): the version as the registration's conversion
+// reads it, the SHA-512 and the size the entry announces (nil and 0 for none), its download counts and the latest flags the upstream
+// stated.
+type V2Entry struct {
+	LowerID                           string
+	Version                           Version
+	SHA512                            []byte
+	Size, Downloads, VersionDownloads int64
+	IsLatest, IsAbsoluteLatest        bool
+}
+
+// ReadV2Entry reads an entry of an upstream's v2 search, which names its own ID: d:Id, else the Atom title, as an ID's feed does
+// (v2Leaf). ok is false for an entry that names no NuGet ID or whose version does not parse; it is left out of the answer.
+func ReadV2Entry(e odata.UpstreamEntry) (V2Entry, bool) {
+	declared := strings.TrimSpace(e.Value("Id"))
+	if declared == "" {
+		declared = e.Title
+	}
+	if id.ValidateUpstream(declared) != nil {
+		return V2Entry{}, false
+	}
+	lowerID := id.Lower(declared)
+	leaf, _, ok := v2Leaf(e, lowerID)
+	if !ok {
+		return V2Entry{}, false
+	}
+	v, ok := Convert(leaf, lowerID)
+	if !ok {
+		return V2Entry{}, false
+	}
+	out := V2Entry{LowerID: lowerID, Version: v}
+	if strings.EqualFold(e.Value("PackageHashAlgorithm"), "SHA512") {
+		if sum, err := base64.StdEncoding.DecodeString(strings.TrimSpace(e.Value("PackageHash"))); err == nil && len(sum) == 64 {
+			out.SHA512 = sum
+		}
+	}
+	count := func(name string) int64 {
+		n, err := strconv.ParseInt(strings.TrimSpace(e.Value(name)), 10, 64)
+		if err != nil {
+			return 0
+		}
+		return max(n, 0)
+	}
+	out.Size, out.Downloads, out.VersionDownloads = count("PackageSize"), count("DownloadCount"), count("VersionDownloadCount")
+	flag := func(name string) bool {
+		b, err := strconv.ParseBool(strings.TrimSpace(e.Value(name)))
+		return err == nil && b
+	}
+	out.IsLatest, out.IsAbsoluteLatest = flag("IsLatestVersion"), flag("IsAbsoluteLatestVersion")
+	return out, true
+}
+
 // v2Leaf turns an entry into the catalog entry Convert reads (R-NUGET-041's properties in the registration's names): the ID from
 // d:Id, else from the Atom title; listed is a Published after 1901; the dependencies of d:Dependencies. Only the properties a
 // registration has are carried: the galleries' own (ItemType, IsApproved and the rest) are not (Q-NUGET-229). ok is false for an

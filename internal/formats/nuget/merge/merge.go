@@ -77,6 +77,9 @@ type Entry struct {
 	// Other are the further members of the upstream's catalog entry that the remote keeps
 	// (R-NUGET-015, Q-NUGET-52), in its order.
 	Other []Member `json:"other,omitempty"`
+	// SHA512 is the digest of the package a v2 upstream's entry announces (formats/nuget.md R-NUGET-045), which the v2 feed of a
+	// virtual repository writes for a version its member has not cached; nil for none.
+	SHA512 []byte `json:"sha512,omitempty"`
 	// Source is the key of the member the entry came from; the merge sets it.
 	Source string `json:"source,omitempty"`
 }

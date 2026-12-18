@@ -9,7 +9,8 @@ vulnerability documents are built on every class and come from Quader's advisory
 [vulnerability information](#vulnerability-information)). The symbol proxy is
 built (R-NUGET-022, 2026-12-07, [symbol files](#symbol-files)). The embedded
 files (R-NUGET-024) are read out of the `.nupkg` the cache holds, after the checks of that package's download, and never fetched from the upstream
-(Q-NUGET-137). A remote whose upstream speaks NuGet v2 is built (R-NUGET-045, NV2-4, [a v2 upstream](#a-v2-upstream)).
+(Q-NUGET-137). A remote whose upstream speaks NuGet v2 is built (R-NUGET-045, NV2-4, [a v2 upstream](#a-v2-upstream)), and so is the v2
+feed of every remote and virtual repository with the v2 search passed through (NV2-5, [the forwarded v2 search](#the-forwarded-v2-search)).
 
 This page describes what an upstream NuGet feed can make Quader do and show, and what limits that. The upstream is a party Quader does not trust: its documents
 decide which addresses Quader contacts, which bytes it stores and what its clients are told. The outbound rules it relies on (addresses, TLS, credentials,
@@ -163,6 +164,24 @@ counted in `quader_nuget_search_forward_failures_total{repo}`. Searches have a c
 open only the searches' circuit, and the searches hold at most a quarter of the remote's fetch slots, so the downloads of the remote are not affected
 ([Q-REPO-498](../spec/repositories-and-proxy.md#q-repo-498--the-circuit-counts-distinct-paths-and-pass-through-queries-have-a-circuit-and-a-slot-share-of-their-own)).
 
+## The forwarded v2 search
+
+A remote of a v2 upstream passes a v2 `Search()` or a `Packages()` query that fixes no ID to the upstream's `Search()` (R-NUGET-045,
+[search_v2.go](../../internal/formats/nuget/search_v2.go)) under the rules of the forwarded search above: the same setting, the same cases
+in which nothing is sent, the same withheld rule, the same pass-through with its circuit and slot share, and the cache-only answer on a
+failure. A remote of a v3 upstream answers a v2 search, and one of a v2 upstream a v3 search, from its cache and sends nothing (Q-NUGET-232).
+
+| What | Rule | Where |
+|---|---|---|
+| The query sent | the query as the parser read it, written anew by Quader's writer ([odata/query.go](../../internal/formats/nuget/odata/query.go) `Encode`): the `$filter`, `$orderby`, `searchTerm`, `includePrerelease`, `semVerLevel`, the count asked for, `$skip` and `$top` Quader sets; never the client's text, and no `targetFramework` | `v2UpstreamPage`, `v2SearchRequest` |
+| The withheld rule | asked about every word of `searchTerm` and every text the `$filter` compares (`odata.Filter.Texts`); a tag and a compared text are read word by word, a quote a word's end, so no quote carries a protected name past the rule | `mayForwardV2` |
+| The requests of one page | at most 8, each from where the upstream's entries ended ([Q-NUGET-240](../spec/formats/nuget.md#q-nuget-240--a-v2-search-page-asks-the-upstream-at-most-8-times)) | `askV2Upstream` |
+| The answer | bounded while received and read within 8 MiB inflated, as a v3 search's; strict XML by `odata.ReadFeed`, at most 6,000 entries; anything else is no answer and counted as a failure | `v2UpstreamPage` |
+| An entry | written anew by Quader's writer with the remote's own addresses; removed when it is no NuGet version, the patterns or the delivery rules do not admit it, a claim or a pin rule keeps it away, the endpoint does not expose it, or the caller may not read it; the upstream's `next` link and `$skiptoken` never reach a client | `v2Keeper.keep` |
+
+A virtual repository asks each member for the first `$skip` + `$top` entries and merges them (R-NUGET-047): a remote member's entries
+through the same keeper, the claims and pin rules in effect in the virtual repository decided in the merge.
+
 ## Symbol files
 
 A remote answers a debugger's request for a symbol file from its cache or from the symbol server `nuget.symbolServerUrl` names (R-NUGET-022). The setting
@@ -202,8 +221,6 @@ The gaps of the spec pages whose mechanism this page describes:
   A v2 upstream's packages are checked against the SHA-512 their entries announce.
 - [H-4198](../spec/formats/nuget.md#h-4198--a-powershell-gallery-version-whose-announced-hash-is-wrong-is-refused): a PowerShell Gallery
   version whose announced hash is wrong is refused.
-- [H-4206](../spec/formats/nuget.md#h-4206--a-v2-upstreams-id-of-more-than-one-page-is-not-checked-for-deleted-versions): a v2
-  upstream's ID of more than one page is not checked for deleted versions.
 
 ### H-337 · The registration of a remote is what the upstream says, not what the package declares
 

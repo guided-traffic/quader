@@ -2,6 +2,7 @@ package nuget
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"strconv"
 	"time"
@@ -9,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/nuget/document"
 	"github.com/guided-traffic/quader/internal/formats/nuget/odata"
+	"github.com/guided-traffic/quader/internal/formats/nuget/rows"
 )
 
 // The v2 feed of a repository (R-NUGET-040): the service document and $metadata, the same for every caller, and the queries, which
@@ -19,6 +21,10 @@ import (
 type v2Answer struct {
 	entries []odata.Entry
 	total   int
+	// paged says the answer names where its next page starts, next, 0 for none: a remote's search passed through, whose page ends
+	// where the upstream's entries it took ended (search_v2.go). Any other answer's next page starts after its page.
+	paged bool
+	next  int
 }
 
 // v2Answerer answers a parsed query of a request.
@@ -78,7 +84,13 @@ func (f *Format) handleV2(fn odata.Function) formats.HandlerFunc {
 		feed := odata.Feed{
 			Base: base, Function: fn, Updated: time.Now().UTC(), Count: int64(a.total), HasCount: q.InlineCount, Entries: a.entries,
 		}
-		if next := q.Skip + q.Limit(); q.Pages() && next < a.total {
+		next := q.Skip + q.Limit()
+		if a.paged {
+			next = a.next
+		} else if next >= a.total {
+			next = 0
+		}
+		if q.Pages() && next > q.Skip {
 			feed.Next = odata.NextLink(base, q, next)
 		}
 		return writeV2Body(rq, w, odata.ContentTypeAtom, feed.Bytes())
@@ -86,20 +98,128 @@ func (f *Format) handleV2(fn odata.Function) formats.HandlerFunc {
 }
 
 // v2AnswererOf is the answer of the class of the repository the request addressed: a local repository answers from its rows
-// (v2_store.go). A remote's and a virtual repository's answers are not built yet (R-NUGET-045, R-NUGET-047): their queries answer
-// 501, while the service document, $metadata and the download serve them already.
+// (v2_store.go), a remote from its rendered registration and its upstream's search (handlers_v2_remote.go, search_v2.go), a virtual
+// repository from its members' (handlers_v2_virtual.go).
 func (f *Format) v2AnswererOf(rq *formats.Request) v2Answerer {
 	switch rq.Repo.Class {
 	case formats.Remote:
-		return func(context.Context, *formats.Request, odata.Query) (v2Answer, error) {
-			return v2Answer{}, notImplemented("a query of a remote repository's v2 feed")
-		}
+		return f.v2Remote
 	case formats.Virtual:
-		return func(context.Context, *formats.Request, odata.Query) (v2Answer, error) {
-			return v2Answer{}, notImplemented("a query of a virtual repository's v2 feed")
-		}
+		return f.v2Virtual
 	}
 	return f.v2Local
+}
+
+// v2NamedID is the ID a query reads alone, which a remote or a virtual repository answers from the ID's versions as its v3 documents
+// do (R-NUGET-045, R-NUGET-047): the key's ID, id of FindPackagesById, or the ID an Id eq of the $filter fixes (R-NUGET-042) when the
+// query is no search by words or tags. named is false for a query that reads no one ID; lowerID is "" for a query whose ID is no ID or
+// contradicts its $filter, which no version answers.
+func v2NamedID(rq *formats.Request, q odata.Query) (pkg string, named bool) {
+	filterID, hasFilterID := q.Filter.ID()
+	switch {
+	case q.Function == odata.PackageByKey:
+		return rq.Params.Get("id"), true
+	case q.Function == odata.FindPackagesByID:
+		id, ok := lowerID(q.ID)
+		if !ok || hasFilterID && filterID != id {
+			return "", true
+		}
+		return id, true
+	case hasFilterID && (q.Function != odata.Search || len(q.Words) == 0 && len(q.Tags) == 0):
+		id, ok := lowerID(filterID)
+		if !ok {
+			return "", true
+		}
+		return id, true
+	}
+	return "", false
+}
+
+// v2Candidate is a version of one ID a remote's or a virtual repository's answer may hold, one the request may see: the row its entry
+// is written from, whose Downloads is the version's download count, and the SHA-512 and the size of its package where Quader stores
+// it or the upstream announced it (R-NUGET-041).
+type v2Candidate struct {
+	reg    rows.RegistrationVersion
+	sha512 []byte
+	size   int64
+}
+
+// withStored completes a version of an upstream's registration with what Quader stores of it once its package is cached: the
+// .nuspec's descriptive properties, the package types, the download count, the SHA-512 and the size (R-NUGET-045). Its listing and its
+// publish time stay the upstream's, which state its unlisting.
+func (c v2Candidate) withStored(st *rows.V2Entry) v2Candidate {
+	if st == nil {
+		return c
+	}
+	c.reg.Metadata, c.reg.PackageTypes, c.reg.Downloads = st.Metadata, st.PackageTypes, st.Downloads
+	if len(st.SHA512) > 0 {
+		c.sha512, c.size = st.SHA512, st.Size
+	}
+	return c
+}
+
+// storedV2 reads what a repository stores of the versions of one ID, by the version's URL form.
+func storedV2(ctx context.Context, h formats.Host, repoID int64, lowerID string) (map[string]*rows.V2Entry, error) {
+	st, err := searchStoreOf(h)
+	if err != nil {
+		return nil, err
+	}
+	versions, err := st.V2Versions(ctx, rows.V2Query{RepoID: repoID, LowerIDs: []string{lowerID}})
+	if err != nil || len(versions) == 0 {
+		return nil, err
+	}
+	ids := make([]int64, len(versions))
+	for i, v := range versions {
+		ids[i] = v.VersionID
+	}
+	read, err := st.V2Entries(ctx, repoID, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]*rows.V2Entry, len(read))
+	for i := range read {
+		out[read[i].LowerVersion] = &read[i]
+	}
+	return out, nil
+}
+
+// answerCandidates answers a query over the versions of one ID the request may see (R-NUGET-042): the latest flags over them, then
+// the function, the $filter, the order and the page, as a local repository's answer decides them; key is the URL form of the version
+// Packages(Id,Version) names.
+func answerCandidates(rq *formats.Request, q odata.Query, key, lowerID string, cands []v2Candidate) (v2Answer, error) {
+	if len(cands) == 0 {
+		return v2Answer{}, nil
+	}
+	s := &v2Selection{q: q, key: key, budget: newScanBudget(), mayRead: func(string, string) bool { return true }}
+	versions := make([]rows.V2Version, len(cands))
+	for i, c := range cands {
+		ve := c.reg.VersionEntry
+		ve.VersionID = int64(i + 1) // the candidate's place: the selection names a version by it
+		var md struct {
+			Title       string   `json:"title"`
+			Description string   `json:"description"`
+			Tags        []string `json:"tags"`
+		}
+		if len(c.reg.Metadata) > 0 {
+			_ = json.Unmarshal(c.reg.Metadata, &md) // metadata that cannot be read has no texts; EntryOf refuses it below
+		}
+		versions[i] = rows.V2Version{LowerID: lowerID, VersionEntry: ve, Title: md.Title, Description: md.Description, Tags: md.Tags}
+	}
+	if err := s.take(versions); err != nil {
+		return v2Answer{}, err
+	}
+	window, total := s.window()
+	w := newV2Writer(rq)
+	entries := make([]odata.Entry, 0, len(window))
+	for _, m := range window {
+		c := cands[m.versionID-1]
+		e, err := w.entry(m, c.reg, c.sha512, c.size)
+		if err != nil {
+			return v2Answer{}, internalError(err)
+		}
+		entries = append(entries, e)
+	}
+	return v2Answer{entries: entries, total: total}, nil
 }
 
 // writeV2Body sends a v2 document with its type and length, the body left out for a HEAD.

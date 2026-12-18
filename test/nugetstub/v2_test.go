@@ -72,3 +72,25 @@ func TestR_NUGET_045_TheStubServesAV2Feed(t *testing.T) {
 		t.Errorf("an unknown ID: %d %v %s", empty.status, err, empty.body)
 	}
 }
+
+// TestR_NUGET_045_TheStubsV2SearchCapsItsPages: Search() answers the newest version of every matching package with the count of all,
+// at most V2PageSize entries whatever $top asks, and a next link while more follow, as the galleries answer it. Milliseconds, about
+// 50 entries of a few hundred bytes.
+func TestR_NUGET_045_TheStubsV2SearchCapsItsPages(t *testing.T) {
+	f := newFixture(t, Config{})
+	r := f.get(f.api + "/api/v2/Search()?searchTerm='contoso.core'&$skip=10&$top=100&$inlinecount=allpages")
+	feed, err := odata.ReadFeed(r.body, 1<<20, 1000)
+	if r.status != http.StatusOK || err != nil || !feed.HasCount || feed.Count != 18 || len(feed.Entries) != 8 || feed.Next != "" {
+		t.Fatalf("a search of 18 packages from 10: %d %v count %d, %d entries, next %q", r.status, err, feed.Count, len(feed.Entries), feed.Next)
+	}
+	if e := feed.Entries[0]; !strings.HasPrefix(e.Title, "Contoso.Core.") || e.Value("PackageHash") == "" {
+		t.Errorf("entry %q %v", e.Title, e.Value("PackageHash"))
+	}
+	r = f.get(f.api + "/api/v2/Search()?searchTerm='contoso'&$top=100")
+	if feed, err = odata.ReadFeed(r.body, 1<<20, 1000); err != nil || len(feed.Entries) != V2PageSize || feed.Next == "" || feed.HasCount {
+		t.Errorf("a capped page: %v, %d entries, next %q, count %v", err, len(feed.Entries), feed.Next, feed.HasCount)
+	}
+	if c := f.counts().V2Searches(); c != 2 {
+		t.Errorf("counted %d searches, want 2", c)
+	}
+}

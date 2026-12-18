@@ -2,6 +2,7 @@ package odata
 
 import (
 	"errors"
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
@@ -495,4 +496,19 @@ func FuzzQuery(f *testing.F) {
 			t.Fatalf("%q reads back as %q", text, again.Encode())
 		}
 	})
+}
+
+// TestR_NUGET_045_TheTextsAFilterCompares: the texts of a filter's comparisons and functions, in the order written, are what a remote
+// asks the withheld-query rule about before the filter leaves for its upstream. Microseconds.
+func TestR_NUGET_045_TheTextsAFilterCompares(t *testing.T) {
+	q, err := ParseQuery(Packages, "$filter="+url.QueryEscape("(tolower(Id) eq 'acme.secret' or startswith(Id,'Acme.')) and IsLatestVersion"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := q.Filter.Texts(); !slices.Equal(got, []string{"acme.secret", "Acme."}) {
+		t.Errorf("texts %q", got)
+	}
+	if got := (*Filter)(nil).Texts(); got != nil {
+		t.Errorf("no filter: %q", got)
+	}
 }

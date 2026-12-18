@@ -46,33 +46,45 @@ type v2Match struct {
 
 // v2Local answers a query from the rows of a local repository.
 func (f *Format) v2Local(ctx context.Context, rq *formats.Request, q odata.Query) (v2Answer, error) {
-	st, err := searchStoreOf(rq.Host)
-	if err != nil {
-		return v2Answer{}, err
-	}
 	key := rq.Repo.Name
 	scope, err := rq.Host.Resolver().ReadScope(ctx, rq, []qname.Repo{key})
 	if err != nil {
 		return v2Answer{}, err
 	}
-	shape := scope.Shape(key)
+	return f.v2FromRows(ctx, rq, q, scope, searchTarget{key: key, id: rq.RepoRef().ID, admits: patternsOf(rq.Repo)}, newScanBudget())
+}
+
+// v2FromRows answers a query from the rows of the repository t names: a local repository, a local member of the virtual repository
+// rq addresses, or the versions a remote holds, whose delivery rules t carries (Q-NUGET-232). The read scope, the patterns of t and
+// the exposure rules of the endpoint rq arrived on decide what the request may see; the entries name the repository rq addresses.
+func (f *Format) v2FromRows(ctx context.Context, rq *formats.Request, q odata.Query, scope formats.ReadScope, t searchTarget, budget *scanBudget) (
+	v2Answer, error,
+) {
+	st, err := searchStoreOf(rq.Host)
+	if err != nil {
+		return v2Answer{}, err
+	}
+	shape := scope.Shape(t.key)
 	if shape == formats.ReadNone {
 		return v2Answer{}, nil
 	}
-	admits, view := patternsOf(rq.Repo), viewOf(rq)
+	view := viewOf(rq)
 	s := &v2Selection{
-		q: q, repoID: rq.RepoRef().ID, budget: newScanBudget(),
+		q: q, repoID: t.id, budget: budget,
 		mayRead: func(lowerID, lowerVersion string) bool {
-			if !admits.admits(lowerID) || view != nil && (!view.Package(lowerID) || !view.Version(lowerID, lowerVersion)) {
+			if !t.admits.admits(lowerID) || view != nil && (!view.Package(lowerID) || !view.Version(lowerID, lowerVersion)) {
 				return false
 			}
-			return shape == formats.ReadAll || scope.MayRead(key, lowerID, lowerVersion)
+			if t.delivers != nil && !t.delivers(lowerID, lowerVersion) {
+				return false
+			}
+			return shape == formats.ReadAll || scope.MayRead(t.key, lowerID, lowerVersion)
 		},
 	}
 	if q.Function == odata.PackageByKey {
 		s.key = rq.Params.Get("version")
 	}
-	ids, every, err := s.ids(ctx, rq, st, shape, searchTarget{key: key, id: s.repoID, admits: admits}, view == nil)
+	ids, every, err := s.ids(ctx, rq, st, shape, t, view == nil)
 	if err != nil {
 		return v2Answer{}, err
 	}
@@ -173,7 +185,7 @@ func (s *v2Selection) searchIDs(ctx context.Context, st Store, shape formats.Rea
 	[]string, error,
 ) {
 	sq := rows.SearchQuery{RepoID: t.id, Terms: terms, Prerelease: s.q.IncludePrerelease, SemVer2: s.q.SemVer2}
-	if shape == formats.ReadAll && !t.admits.restricts() && noView {
+	if shape == formats.ReadAll && !t.admits.restricts() && noView && t.delivers == nil {
 		total, err := st.SearchCount(ctx, sq)
 		if err != nil || total == 0 {
 			return nil, err
@@ -344,10 +356,10 @@ func tagsMatch(tags, named []string) bool {
 	return true
 }
 
-// page orders what matched, cuts the page the query asks for and reads its entries whole. Without $orderby the order is the
-// search's rank, then the ID, then the versions newest first (R-NUGET-042); with one it is the order asked, then the ID and the
-// version, so a page boundary loses and repeats no entry.
-func (s *v2Selection) page(ctx context.Context, rq *formats.Request, st Store) (v2Answer, error) {
+// window orders what matched and cuts the page the query asks for. Without $orderby the order is the search's rank, then the ID,
+// then the versions newest first (R-NUGET-042); with one it is the order asked, then the ID and the version, so a page boundary loses
+// and repeats no entry.
+func (s *v2Selection) window() (window []v2Match, total int) {
 	order := s.q.OrderBy
 	slices.SortFunc(s.matched, func(a, b v2Match) int {
 		if order != odata.OrderNone {
@@ -361,9 +373,14 @@ func (s *v2Selection) page(ctx context.Context, rq *formats.Request, st Store) (
 		}
 		return version.Compare(b.row.Version, a.row.Version)
 	})
-	total := len(s.matched)
+	total = len(s.matched)
 	from := min(s.q.Skip, total)
-	window := s.matched[from:min(from+s.q.Limit(), total)]
+	return s.matched[from:min(from+s.q.Limit(), total)], total
+}
+
+// page orders what matched, cuts the page the query asks for and reads its entries whole.
+func (s *v2Selection) page(ctx context.Context, rq *formats.Request, st Store) (v2Answer, error) {
+	window, total := s.window()
 	if len(window) == 0 {
 		return v2Answer{total: total}, nil
 	}
@@ -379,25 +396,45 @@ func (s *v2Selection) page(ctx context.Context, rq *formats.Request, st Store) (
 	for i := range read {
 		byID[read[i].VersionID] = &read[i]
 	}
-	links := odata.Links{Feed: rq.Host.Links(rq).Registry(servingName(rq)) + FeedSegment + "/"}
-	pages := versionPages(rq)
+	w := newV2Writer(rq)
 	entries := make([]odata.Entry, 0, len(window))
 	for _, m := range window {
 		r, ok := byID[m.versionID]
 		if !ok { // a version removed since it was selected drops out
 			continue
 		}
-		links.Page = pages(m.lowerID, r.LowerVersion)
-		e, err := odata.EntryOf(r.RegistrationVersion, links)
+		e, err := w.entry(m, r.RegistrationVersion, r.SHA512, r.Size)
 		if err != nil {
 			return v2Answer{}, err
-		}
-		e.IsLatestVersion, e.IsAbsoluteLatestVersion = m.row.IsLatestVersion, m.row.IsAbsoluteLatestVersion
-		e.DownloadCount = m.downloads
-		if len(r.SHA512) > 0 {
-			e.PackageHash, e.PackageSize = base64.StdEncoding.EncodeToString(r.SHA512), r.Size
 		}
 		entries = append(entries, e)
 	}
 	return v2Answer{entries: entries, total: total}, nil
+}
+
+// v2Writer writes the entries of an answer for the repository the request addressed.
+type v2Writer struct {
+	links odata.Links
+	pages rows.VersionPages
+}
+
+func newV2Writer(rq *formats.Request) *v2Writer {
+	return &v2Writer{links: odata.Links{Feed: rq.Host.Links(rq).Registry(servingName(rq)) + FeedSegment + "/"}, pages: versionPages(rq)}
+}
+
+// entry writes the entry of a selected version from its row: the latest flags and the ID's download count of the selection, and the
+// SHA-512 and the size of its package where Quader stores it or the upstream announced it (R-NUGET-041).
+func (w *v2Writer) entry(m v2Match, r rows.RegistrationVersion, sha512 []byte, size int64) (odata.Entry, error) {
+	links := w.links
+	links.Page = w.pages(m.lowerID, r.LowerVersion)
+	e, err := odata.EntryOf(r, links)
+	if err != nil {
+		return odata.Entry{}, err
+	}
+	e.IsLatestVersion, e.IsAbsoluteLatestVersion = m.row.IsLatestVersion, m.row.IsAbsoluteLatestVersion
+	e.DownloadCount = m.downloads
+	if len(sha512) > 0 {
+		e.PackageHash, e.PackageSize = base64.StdEncoding.EncodeToString(sha512), size
+	}
+	return e, nil
 }

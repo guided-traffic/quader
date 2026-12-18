@@ -33,6 +33,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/packages"
 	"github.com/guided-traffic/quader/internal/packages/dependents"
 	"github.com/guided-traffic/quader/internal/packages/runtimes"
 )
@@ -378,6 +379,17 @@ func (s *Store) SetRemoteDeprecations(ctx context.Context, tx meta.Tx, repoID in
 		Versions: versions, Deprecations: raws, RepositoryID: repoID, LowerID: lowerID,
 	})
 	return err
+}
+
+// RecordUpstreamVersions records the versions an upstream offers of an ID in a transaction of its own (R-REPO-079, R-NUGET-045): the
+// held versions it leaves out are marked as no longer offered, those it names lose their mark.
+func (s *Store) RecordUpstreamVersions(ctx context.Context, repoID int64, lowerID string, versions []string) error {
+	return s.o.DB.InTx(ctx, func(tx meta.Tx) error {
+		_, _, err := packages.RecordUpstreamListing(ctx, tx, repoID, packages.UpstreamListing{
+			Packages: []packages.UpstreamPackage{{Name: lowerID, Versions: versions}},
+		})
+		return err
+	})
 }
 
 // ServeState reads what a GET of a file of a version decides on.

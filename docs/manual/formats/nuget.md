@@ -6,7 +6,7 @@ Restore, push and maintain NuGet packages with the .NET CLI, nuget.exe and Visua
 
 ## Configure the client
 
-A NuGet client takes the repository's **service index**, `<base URL>/api/nuget/<project>/<repository>/v3/index.json`, as a package source. Quader serves NuGet v3 only; a v2 address answers `404` and names the service index.
+A NuGet client takes the repository's **service index**, `<base URL>/api/nuget/<project>/<repository>/v3/index.json`, as a package source. Every repository serves the same packages as a NuGet v2 feed too, at `<base URL>/api/nuget/<project>/<repository>/v2`, for the clients that still read v2.
 
 | Client | How | Credential |
 |---|---|---|
@@ -87,7 +87,3 @@ A remote starts at **nuget.org** (`https://api.nuget.org/v3/index.json`, further
 **Automatic** takes Quader's advisory data while vulnerability scanning is on and its OSV source is not off, and otherwise the upstream's on a remote or virtual repository and none on a local one. The installation's limits of a package and of search are the keys of [`nuget`](../reference/configuration.md#nuget).
 
 **Package metadata** of a local repository is for whoever may manage it (`manage` on the repository). **Read all packages again** reads every stored package once more as a push reads it. It rewrites what Quader keeps of it (description, dependencies, package types, search words, SemVer 2.0.0 class) where it now reads differently. Use it after an upgrade whose release notes name a fix of the NuGet package reader. Clients keep being served throughout, the stored files are never changed, a deprecation stays, and the symbol packages are tried again too. While a reindex waits or runs, the section shows it with its progress, without a reload, also one started elsewhere (another session, the API, another administrator); closed, its heading says **Reading the packages again**. When it ends, it counts the packages read, rewritten and left as stored because the reader refuses them now. `GET …/reindex` in the [API](../reference/api.md#repositories) answers the same.
-
-## Not available
-
-- The queries of the NuGet v2 feed (`…/v2`) of a remote or virtual repository answer `501 nuget_not_implemented`. A local repository serves its v2 feed; the v2 feed of every class serves its service document and the download of a package.

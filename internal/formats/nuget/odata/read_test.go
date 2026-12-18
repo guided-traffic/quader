@@ -370,3 +370,17 @@ func FuzzReadFeed(f *testing.F) {
 		_, _ = ReadService(doc, 1<<20)
 	})
 }
+
+// TestR_NUGET_045_ASearchAnswerCarriesItsCount: the m:count of a search asked with $inlinecount=allpages is read beside the entries;
+// a feed without one, or whose count is no number, has none. Microseconds.
+func TestR_NUGET_045_ASearchAnswerCarriesItsCount(t *testing.T) {
+	const head = `<feed xmlns="http://www.w3.org/2005/Atom" xmlns:m="http://schemas.microsoft.com/ado/2007/08/dataservices/metadata">`
+	for body, want := range map[string]int64{
+		head + `<m:count>4711</m:count></feed>`: 4711, head + `</feed>`: -1, head + `<m:count>many</m:count></feed>`: -1,
+	} {
+		f, err := ReadFeed([]byte(body), 1<<10, 10)
+		if err != nil || f.HasCount != (want >= 0) || (want >= 0 && f.Count != want) {
+			t.Errorf("%s: %d %v %v", body, f.Count, f.HasCount, err)
+		}
+	}
+}

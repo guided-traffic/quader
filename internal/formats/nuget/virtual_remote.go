@@ -2,6 +2,9 @@ package nuget
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"strconv"
 
 	"github.com/guided-traffic/quader/internal/qname"
 
@@ -21,12 +24,91 @@ import (
 // remote's conversion. A version therefore shows the same entry through the remote repository and
 // through the virtual repository, and an ID with 128 or more versions upstream is merged whole.
 
-// remoteMemberPart reads the entries of a remote member d for a merge of kind: its version list or its registration.
+// remoteMemberPart reads the entries of a remote member d for a merge of kind: its version list or its registration, or for a member
+// whose upstream speaks v2 the feed of the ID, whose first page the member hands over for either (v2MergedPage, R-NUGET-047).
 func (f *Format) remoteMemberPart(ctx context.Context, rq *formats.Request, d formats.MemberDocument, kind merge.Kind, lowerID string, b *remote.Budget) ([]merge.Entry, error) {
+	if plain, err := remote.Decode(d.Doc, MaxDocumentBytes); err == nil && remote.IsXML(plain) {
+		return f.remoteV2MemberEntries(ctx, rq, d, kind, lowerID, b)
+	}
 	if kind == merge.Flat {
 		return remoteFlatEntries(d.Doc)
 	}
 	return f.remoteMemberEntries(ctx, rq, d, lowerID, b)
+}
+
+// remoteV2MemberEntries reads the feed of lowerID that a remote member of a v2 upstream holds: the first page d carries and each page
+// the one before names, read through the member as the request derived for it, so the member's populate right decides whether a page
+// it has not stored may be fetched (R-AUTHZ-008); a member the caller may not fill contributes the pages it has stored. The pages are
+// read within the merge's budget and the bounds of one ID's feed (Q-NUGET-237), and converted with the remote's conversion, so a
+// version shows the same entry through the remote and through the virtual repository; an entry keeps the SHA-512 its upstream
+// announced. The version list of the merge needs the versions alone. A feed read whole is the upstream's listing of the ID
+// (recordV2Listing).
+func (f *Format) remoteV2MemberEntries(ctx context.Context, rq *formats.Request, d formats.MemberDocument, kind merge.Kind, lowerID string, b *remote.Budget) ([]merge.Entry, error) {
+	member, err := memberRequest(rq, d.Member.Name)
+	if err != nil {
+		return nil, err
+	}
+	origin, err := upstreamOf(member)
+	if err != nil {
+		return nil, err
+	}
+	c := remote.NewCollector(lowerID)
+	hashes := map[string][]byte{}
+	h := sha256.New()
+	raw, whole, pages, size := d.Doc, true, 0, int64(0)
+	for {
+		if size += int64(len(raw)); size > remote.MaxV2FeedBytes {
+			return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge,
+				"The pages of the upstream's NuGet v2 feed of "+lowerID+" are together larger than the bound of one ID's feed.")
+		}
+		page, err := b.V2Page(raw, lowerID, origin)
+		if err != nil {
+			return nil, err
+		}
+		h.Write(raw)
+		pages++
+		c.Add(page.Leaves)
+		for v, sum := range page.Hashes {
+			if _, seen := hashes[v]; !seen {
+				hashes[v] = sum
+			}
+		}
+		if page.Next == nil {
+			break
+		}
+		if pages >= remote.MaxV2Pages {
+			return nil, errs.E(errs.UpstreamFailed, errs.CodeNuGetInvalidUpstreamDocument,
+				"The upstream's NuGet v2 feed of "+lowerID+" has more than "+strconv.Itoa(remote.MaxV2Pages)+" pages; Quader reads at most that many of one ID.")
+		}
+		doc, err := storedDocument(ctx, member, V2PagePath(lowerID, pages))
+		if e, ok := errs.As(err); ok && d.Restricted && e.Kind == errs.Forbidden && e.Code == errs.CodePopulateNotPermitted {
+			whole = false // the pages the member has stored are what it contributes; the merge lists its cached versions only
+			break
+		}
+		if errs.KindOf(err) == errs.NotFound {
+			return nil, errs.E(errs.UpstreamFailed, errs.CodeNuGetInvalidUpstreamDocument,
+				"A page of the upstream's NuGet v2 feed of "+lowerID+" names a next page the upstream does not have.")
+		}
+		if err != nil {
+			return nil, err
+		}
+		if raw, err = doc.Bytes(ctx); err != nil {
+			return nil, err
+		}
+	}
+	vs := c.Versions()
+	if whole {
+		recordV2Listing(ctx, member, lowerID, "merge/"+hex.EncodeToString(h.Sum(nil)), pages, vs)
+	}
+	entries := merge.FromRemote(vs)
+	for i := range entries {
+		if kind == merge.Flat {
+			entries[i] = merge.Entry{Version: entries[i].Version}
+			continue
+		}
+		entries[i].SHA512 = hashes[entries[i].Version]
+	}
+	return entries, nil
 }
 
 // remoteFlatEntries reads a remote member's version list: the stored bytes, inflated when the

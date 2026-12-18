@@ -18782,10 +18782,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NUGET
 
-183 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
+184 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
 
 <details>
-<summary>Q-NUGET: 183 questions</summary>
+<summary>Q-NUGET: 184 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18972,6 +18972,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NUGET-237](spec/formats/nuget.md#q-nuget-237--a-v2-upstreams-feed-is-read-within-32768-entries-32-mib-and-1024-pages) | A v2 upstream's feed is read within 32,768 entries, 32 MiB and 1,024 pages | Decided by the development agent on 2026-12-18 (NV2-4) | (a) The entries and the bytes of every page together (32,768, 32 MiB), at most 1,024 pages, and a page without an entry ends the feed | — |
 | [Q-NUGET-238](spec/formats/nuget.md#q-nuget-238--a-v2-entrys-package-address-is-judged-by-the-hosts-of-the-remote-as-every-url-map-row) | A v2 entry's package address is judged by the hosts of the remote, as every URL-map row | Decided by the development agent on 2026-12-18 (NV2-4) | (a) Record the address whatever its host; the engine refuses a host that is neither the origin nor an extra host | — |
 | [Q-NUGET-239](spec/formats/nuget.md#q-nuget-239--the-shadowing-probe-of-a-v2-upstream-reads-the-first-page-of-the-ids-feed) | The shadowing probe of a v2 upstream reads the first page of the ID's feed | Decided by the development agent on 2026-12-18 (NV2-4) | (a) Ask the first page of the ID's feed and read it, up to 4 MiB: an entry of the ID served, a feed without an entry not served, every doubt undetermined | [ADR-731](#adr-731--the-format-contract-gains-the-shadowing-probe-a-format-reads) |
+| [Q-NUGET-240](spec/formats/nuget.md#q-nuget-240--a-v2-search-page-asks-the-upstream-at-most-8-times) | A v2 search page asks the upstream at most 8 times | Decided by the development agent on 2026-12-18 (NV2-5) | (a) Ask again from where the upstream's entries ended, at most 8 requests for one page | — |
 
 </details>
 

@@ -1,0 +1,143 @@
+package nuget
+
+import (
+	"context"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/nuget/odata"
+	"github.com/guided-traffic/quader/internal/formats/nuget/remote"
+	"github.com/guided-traffic/quader/internal/remotecuration/rules"
+)
+
+// The v2 feed of a remote repository (R-NUGET-045, Q-NUGET-218), whatever its upstream speaks. A query that reads one ID is answered
+// from the model every v3 route of the remote renders from: the versions of the upstream's registration, or of a v2 upstream's feed
+// of the ID, which the remote reads and fills through its engine as the v3 routes do, with the versions the remote holds that the
+// upstream no longer lists (held.go). A version whose package is cached is written from what Quader stores of it; one that is not,
+// from the upstream's entry, with the SHA-512 a v2 upstream announced. A search goes to search_v2.go.
+//
+//	query ──► ID? ──► Authorize, exposure, delivery ──► upstream versions + held ──► stored facts ──► answerCandidates
+//	      └─► search ──► search_v2.go
+
+// v2Remote answers a query of a remote repository's v2 feed.
+func (f *Format) v2Remote(ctx context.Context, rq *formats.Request, q odata.Query) (v2Answer, error) {
+	lowerID, named := v2NamedID(rq, q)
+	if !named {
+		return f.v2RemoteSearch(ctx, rq, q)
+	}
+	if lowerID == "" {
+		return v2Answer{}, nil
+	}
+	key := ""
+	if q.Function == odata.PackageByKey {
+		key = rq.Params.Get("version")
+	}
+	cands, err := f.v2RemoteVersions(ctx, rq, lowerID, key)
+	if err != nil {
+		return v2Answer{}, err
+	}
+	return answerCandidates(rq, q, key, lowerID, cands)
+}
+
+// v2RemoteVersions are the versions of lowerID the request may see through a remote: the read is decided on the ID's registration as
+// the v3 routes decide it, so an ID the caller may not read is an ID without versions (Q-NUGET-222), and the remote's delivery rules
+// answer their refusal for an ID or a named version they refuse (R-NUGET-035). key is the version Packages(Id,Version) names, "" for
+// the other functions.
+func (f *Format) v2RemoteVersions(ctx context.Context, rq *formats.Request, lowerID, key string) ([]v2Candidate, error) {
+	err := rq.Host.Authorize(ctx, rq, formats.Target{Package: lowerID, Path: RegistrationIndexPath(lowerID), Actions: []formats.Action{formats.ActionRead}})
+	if errs.KindOf(err) == errs.NotFound {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if view := viewOf(rq); view != nil && !view.Package(lowerID) {
+		return nil, nil
+	}
+	if err := formats.Undelivered(rq, lowerID, "", rules.KindDocument); err != nil {
+		return nil, err
+	}
+	if key != "" && !hiddenVersion(rq, lowerID, key) {
+		if err := formats.Undelivered(rq, lowerID, key, rules.KindDocument); err != nil {
+			return nil, err
+		}
+	}
+	vs, hashes, err := f.upstreamVersions(ctx, rq, lowerID)
+	if err != nil {
+		return nil, err
+	}
+	stored, err := storedV2(ctx, rq.Host, rq.RepoRef().ID, lowerID)
+	if err != nil {
+		return nil, err
+	}
+	filter := newDocumentFilter(rq, lowerID)
+	keep := filter.keep()
+	seen := make(map[string]bool, len(vs))
+	cands := make([]v2Candidate, 0, len(vs)+len(stored))
+	add := func(c v2Candidate) {
+		v := c.reg.LowerVersion
+		if seen[v] || keep != nil && !keep(v) {
+			return
+		}
+		seen[v] = true
+		cands = append(cands, c)
+	}
+	for _, v := range vs {
+		add(v2Candidate{reg: v.Row, sha512: hashes[v.Row.LowerVersion]}.withStored(stored[v.Row.LowerVersion]))
+	}
+	// The versions the remote holds that the upstream no longer lists, as its own rows describe them (Q-REPO-494).
+	for _, st := range stored {
+		add(v2Candidate{reg: st.RegistrationVersion, sha512: st.SHA512, size: st.Size})
+	}
+	if len(cands) == 0 && filter.refused {
+		return nil, filter.missing()
+	}
+	return cands, nil
+}
+
+// upstreamVersions reads the versions of lowerID the upstream offers through the remote's engine, fresh, refreshed or stale, as the v3
+// routes read them: a v2 upstream's feed of the ID, with the SHA-512 each entry announces by the version's URL form, or a v3
+// upstream's registration index and the pages it does not inline. An ID the upstream does not have has no versions.
+func (f *Format) upstreamVersions(ctx context.Context, rq *formats.Request, lowerID string) ([]remote.Version, map[string][]byte, error) {
+	v2, err := upstreamSpeaksV2(ctx, rq.Host, rq)
+	if err != nil {
+		return nil, nil, err
+	}
+	if v2 {
+		feed, err := readV2Feed(ctx, rq.Host, rq, lowerID)
+		if errs.KindOf(err) == errs.NotFound {
+			return nil, nil, nil
+		}
+		if err != nil {
+			return nil, nil, err
+		}
+		origin, err := upstreamOf(rq)
+		if err != nil {
+			return nil, nil, err
+		}
+		hashes := map[string][]byte{}
+		vs, err := feed.versions(ctx, lowerID, origin, hashes)
+		if err != nil {
+			return nil, nil, err
+		}
+		recordV2Listing(ctx, rq, lowerID, "v2/"+feed.fingerprint(), len(feed.pages), vs)
+		return vs, hashes, nil
+	}
+	idx, err := storedDocument(ctx, rq, RegistrationIndexPath(lowerID))
+	if errs.KindOf(err) == errs.NotFound {
+		return nil, nil, nil
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	bounds, err := f.pageBounds(ctx, rq, lowerID, idx)
+	if err != nil {
+		return nil, nil, err
+	}
+	pages, err := storedPages(ctx, rq, lowerID, bounds, false)
+	if err != nil {
+		return nil, nil, err
+	}
+	vs, err := remoteVersions(ctx, lowerID, idx, pages)
+	return vs, nil, err
+}
