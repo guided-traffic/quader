@@ -365,25 +365,26 @@ Priority: **P2** · Covers: PKG-CARGO-004, PKG-CARGO-005
 Status: **Built** (CARGO-1: the scheme `formats.AuthSchemeBare` of `Route.AuthScheme`, the stage's reading of it in
 `credentialHeader` of [stage.go](../../../internal/auth/stage.go) and the Bastion's in `parseCredential` of
 [credential.go](../../../internal/bastion/engine/credential.go), unit `TestR_CARGO_009_*` and
-`TestR_BAS_019_ABareTokenIsReadOnCargosPathsOnly`, which holds that `cargo` alone declares the scheme; CARGO-3: every route declares it
-in [routes.go](../../../internal/formats/cargo/routes.go), `auth-required` in [config.go](../../../internal/formats/cargo/config.go),
+`TestR_BAS_019_ABareTokenIsReadOnThePathsOfTheFormatsThatDeclareIt`, which holds the Bastion's list to the formats that declare the
+scheme; CARGO-3: every route declares it in [routes.go](../../../internal/formats/cargo/routes.go), `auth-required` in [config.go](../../../internal/formats/cargo/config.go),
 integration `cargolocal`; CARGO-10: Cargo's bare token after the `401` of `config.json`, kept by `cargo login` and given by
 `CARGO_REGISTRIES_<NAME>_TOKEN`, in the e2e set `cargo` ([cargo_test.go](../../../test/e2e/cargo_test.go)).
 
 - **A bare token** (Q-CARGO-5): on every Cargo route, `Authorization: <token>` without a scheme is a Quader token, with the checks of a
-  `Bearer` token (syntax, checksum, lookup, type, binding, scope) and the method `cargo_token`. The route declares the scheme
+  `Bearer` token (syntax, checksum, lookup, type, binding, scope) and the method `bare_token`, shared with RubyGems' push and yank
+  ([formats/rubygems.md](rubygems.md) R-GEMS-008, ADR-740). The route declares the scheme
   (`Route.AuthScheme`, [ADR-693](../../decisions.md#adr-693--a-route-names-the-authorization-scheme-it-reads-and-the-format-contract-rises-to-27));
   the stage learns it from the dispatcher's own match, as for Galaxy's `Token` (R-AUTH-001, Q-ANS-4), and everywhere else a header
   without a scheme is no Quader token and is rejected without a lookup (Q-AUTH-693).
 - **`Bearer` and `Basic`** with any user name and the token as the password are accepted as on every route (R-AUTH-001).
 - **Reads** send the token only when `config.json` says `auth-required` (R-CARGO-003); publish, yank and owners always send it. A
   missing or refused token answers `401` with R-CARGO-008's challenges; a token without the right answers `403`.
-- **The Bastion** reads a bare token on `/api/cargo/…` only, checks it as any, keys its answers apart from the same token's under another
+- **The Bastion** reads a bare token on `/api/cargo/…` (and RubyGems' paths) only, checks it as any, keys its answers apart from the same token's under another
   scheme and forwards the header unchanged (R-BAS-019, Q-BAS-589).
 
 Acceptance criteria:
 
-- Unit (`auth`): a bare well-formed token on a route that declares the scheme is the token, method `cargo_token`; on any other route
+- Unit (`auth`): a bare well-formed token on a route that declares the scheme is the token, method `bare_token`; on any other route
   `unsupported_scheme` without a lookup; a bare value that fails the syntax is refused without a lookup. A path below `<repo>/` that no
   route matches is no Cargo route: a bare token there answers `401` (Cargo asks no such path). Unit (`bastion/engine`): the same
   split on `/api/cargo/…` and `/api/npm/…`.

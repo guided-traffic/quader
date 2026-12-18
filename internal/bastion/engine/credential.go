@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -24,7 +25,7 @@ type credential struct {
 	key       string
 	// hint is the public prefix of the token (prefix and four characters), for logs.
 	hint string
-	// method is "bearer", "basic", "token" or "cargo_token", for the request log.
+	// method is "bearer", "basic", "token" or "bare_token", for the request log.
 	method string
 	// registry is a registry token below the registry root (R-BAS-052): checked by its form only, checked by the main
 	// installation on every use, its read shape at most partial. An anonymous registry token is no credential: it is
@@ -56,10 +57,11 @@ func (c credential) keeps() bool { return !c.signed && !c.grant && !c.xet }
 // TestR_BAS_019_ATokenInTheHubsSpellingIsReadOnTheRoutesThatDeclareIt.
 const hubSpellingFormat = "huggingface"
 
-// bareTokenFormat is the format whose routes read a token without a scheme, as Cargo sends it (formats.Route.AuthScheme, ADR-693); the
-// Bastion links no format's code (R-BAS-001), so it is named here and held to the routes' declarations by
-// TestR_BAS_019_ABareTokenIsReadOnCargosPathsOnly.
-const bareTokenFormat = "cargo"
+// bareTokenFormats names the formats whose routes read a token without a scheme, as Cargo and RubyGems send it
+// (formats.Route.AuthScheme, ADR-693, ADR-740); the Bastion links no format's code (R-BAS-001), so they are named here, in a function
+// because R-ARCH-032 keeps package-level slices out of the Bastion, and held to the routes' declarations by
+// TestR_BAS_019_ABareTokenIsReadOnThePathsOfTheFormatsThatDeclareIt.
+func bareTokenFormats() []string { return []string{"cargo", "rubygems"} }
 
 // hintLength is the length of the public prefix of a token in logs: the prefix and four characters.
 const hintLength = 12
@@ -73,7 +75,7 @@ func credentialKey(token string) string {
 // authorization reads the Authorization header the way the main installation does (internal/auth stage.go):
 // Bearer, Basic with the token as the password, the scheme Token of the Galaxy clients (method "token", which
 // parseCredential admits on the protocol family only), or a value without a scheme (method "bare", which
-// parseCredential admits on Cargo's paths only). present is true when the header carries any value, so a
+// parseCredential admits on the paths of bareTokenFormats only). present is true when the header carries any value, so a
 // header that cannot be read is a refused credential and never a fall-through to anonymous. Cookies and
 // X-NuGet-ApiKey are never read (R-BAS-019).
 func authorization(h http.Header) (token, method string, present bool) {
@@ -117,19 +119,20 @@ func authorization(h http.Header) (token, method string, present bool) {
 // /api/huggingface/… a Bearer token or Basic password in the Hub's spelling, hf_qdr<type><rest>, is the token it spells
 // (R-AUTH-022, ADR-368), as every route of that format reads it at the main installation; its answers are the token's, and
 // the header is forwarded unchanged. On every other path that spelling fails the syntax step. A value without a scheme,
-// which Cargo sends, is read on /api/cargo/… only, as every route of that format reads it at the main installation
-// (R-CARGO-009, ADR-693): checked like any token, keyed apart from the same token under another scheme and forwarded
-// unchanged; on every other path it is refused without a request, as the main installation refuses it without a lookup.
+// which Cargo and RubyGems send, is read on /api/cargo/… and /api/rubygems/… only, the formats whose routes read it at the main
+// installation (R-CARGO-009, R-GEMS-008, ADR-740): checked like any token, keyed apart from the same token under another scheme
+// and forwarded unchanged; on every other path it is refused without a request, as the main installation refuses it without a
+// lookup.
 func parseCredential(h http.Header, fam family, format string) (c credential, ok bool) {
 	token, method, present := authorization(h)
 	if !present {
 		return credential{anonymous: true, key: anonymousKey}, true
 	}
 	if method == "bare" {
-		if fam != familyAPI || format != bareTokenFormat {
+		if fam != familyAPI || !slices.Contains(bareTokenFormats(), format) {
 			return credential{method: method}, false
 		}
-		c, ok := parseToken(token, "cargo_token")
+		c, ok := parseToken(token, "bare_token")
 		if ok {
 			c.key = credentialKey("Bare " + token)
 		}

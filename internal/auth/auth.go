@@ -16,7 +16,7 @@ import (
 // values match caller.AuthMethod. The stage evaluates only the first source
 // present, in this order: [MethodAPIKey] (on the routes of
 // [EndpointRules.APIKeyRoute] only), then the Authorization header
-// ([MethodBearer], [MethodBasic], or [MethodGalaxyToken] and [MethodCargoToken] on the routes
+// ([MethodBearer], [MethodBasic], or [MethodGalaxyToken] and [MethodBareToken] on the routes
 // [EndpointRules.SchemeRoute] names only), then a download grant in the query
 // ([MethodGrant]), then [MethodSession], then none.
 type Method string
@@ -30,13 +30,13 @@ const (
 	// token with, read only on a route that declares it (R-ANS-006, Q-ANS-4). It is the label of the request log and of
 	// quader_auth_attempts_total as well as the audit method.
 	MethodGalaxyToken Method = "galaxy_token"
-	// MethodCargoToken is a quader token in "Authorization: <token>" without a scheme, the stored token Cargo sends verbatim, read
-	// only on a route that declares it (formats/cargo.md R-CARGO-009, Q-CARGO-5). It is the label of the request log and of
-	// quader_auth_attempts_total as well as the audit method.
-	MethodCargoToken Method = "cargo_token"
-	MethodBearer     Method = "bearer"
-	MethodBasic      Method = "basic"
-	MethodSession    Method = "session"
+	// MethodBareToken is a quader token in "Authorization: <token>" without a scheme, the stored key Cargo and RubyGems send
+	// verbatim, read only on a route that declares it (formats/cargo.md R-CARGO-009, formats/rubygems.md R-GEMS-008, ADR-740). It is
+	// the label of the request log and of quader_auth_attempts_total as well as the audit method, whichever format's route read it.
+	MethodBareToken Method = "bare_token"
+	MethodBearer    Method = "bearer"
+	MethodBasic     Method = "basic"
+	MethodSession   Method = "session"
 	// MethodClientCertificate is a client certificate: of a link between Quader's pods, the one credential of the scan listener's
 	// database routes, which admit the malware scanner by its name (malware-scanning.md R-MAL-006, Q-MAL-27); and of a request on an
 	// endpoint with auth.client_certificates, the certificate subject (R-EP-010 item 5, formats/clamav.md R-CLAMAV-010).
@@ -180,8 +180,8 @@ type EndpointRules struct {
 	APIKeyRoute func(*http.Request) bool
 	// SchemeRoute is the authorization scheme the package-protocol route the request matches declares (formats.Route.AuthScheme,
 	// ADR-693): [SchemeToken] on every route of the Ansible Galaxy format (R-ANS-006), [SchemeBare] on every route of the Cargo
-	// format (R-CARGO-009), [SchemeNone] elsewhere. Only on such a route is "Authorization: Token <quader token>", or the token
-	// without a scheme, a credential, with the checks of a Bearer token and the method [MethodGalaxyToken] or [MethodCargoToken];
+	// format (R-CARGO-009) and on RubyGems' push, yank, signin and owners (R-GEMS-008), [SchemeNone] elsewhere. Only on such a route is "Authorization: Token <quader token>", or the token
+	// without a scheme, a credential, with the checks of a Bearer token and the method [MethodGalaxyToken] or [MethodBareToken];
 	// on every other route that header is not a quader token and is rejected without a lookup. The composition root hands the
 	// dispatcher's own match, as for APIKeyRoute, and the stage asks it only for a request whose header has the scheme Token or
 	// none. Nil: no route is.

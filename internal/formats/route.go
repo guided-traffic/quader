@@ -77,8 +77,8 @@ const (
 	// AuthSchemeToken is "Authorization: Token <quader token>", the scheme the Galaxy clients send a configured token with
 	// (formats/ansible.md R-ANS-006, Q-ANS-4); the method is galaxy_token.
 	AuthSchemeToken AuthScheme = "token"
-	// AuthSchemeBare is "Authorization: <quader token>" without a scheme, the stored token Cargo sends verbatim
-	// (formats/cargo.md R-CARGO-009, Q-CARGO-5); the method is cargo_token.
+	// AuthSchemeBare is "Authorization: <quader token>" without a scheme, the stored key Cargo and RubyGems send verbatim
+	// (formats/cargo.md R-CARGO-009, formats/rubygems.md R-GEMS-008); the method is bare_token (ADR-740).
 	AuthSchemeBare AuthScheme = "bare"
 )
 

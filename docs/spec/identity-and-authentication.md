@@ -113,7 +113,7 @@ The stage MUST select the credential in this order and MUST evaluate only the fi
    | Form | Declared by | Method |
    |---|---|---|
    | `Token <token>` | every route of Ansible Galaxy ([formats/ansible.md](formats/ansible.md) R-ANS-006, Q-ANS-4) | `galaxy_token` |
-   | `<token>` without a scheme, the whole value | every route of Cargo ([formats/cargo.md](formats/cargo.md) R-CARGO-009, Q-CARGO-5) | `cargo_token` |
+   | `<token>` without a scheme, the whole value | every route of Cargo ([formats/cargo.md](formats/cargo.md) R-CARGO-009); RubyGems' push, yank, signin and owners ([formats/rubygems.md](formats/rubygems.md) R-GEMS-008) | `bare_token`, whichever format ([ADR-740](../decisions.md#adr-740--the-bare-tokens-method-is-bare_token-and-the-bastion-reads-it-on-the-paths-of-every-format-that-declares-it)) |
 
    A value without a scheme passes the syntax step before any lookup, as every token does ([Q-AUTH-693](#q-auth-693--a-value-without-a-scheme-is-the-token-only-where-the-route-declares-it-and-its-syntax-comes-first)). On a route that declares the Hub spelling (`Route.HubTokenSpelling`, every
    route of the Hugging Face format, [formats/huggingface.md](formats/huggingface.md) R-HF-009) a `Bearer`
@@ -3306,7 +3306,8 @@ endpoint routes themselves belong to the format pages.
 | NuGet push, delete, relist | `dotnet nuget push … --api-key <token>` or `nuget setapikey <user>:<token>` | `X-NuGet-ApiKey` ([publish resource](https://learn.microsoft.com/en-us/nuget/api/package-publish-resource)) | yes; rules below |
 | ansible-galaxy | `token=` in `ansible.cfg`, `ANSIBLE_GALAXY_SERVER_<NAME>_TOKEN` or `--token` ([formats/ansible.md](formats/ansible.md) R-ANS-006) | `Authorization: Token <token>`, on the routes that declare the scheme only; method `galaxy_token` | yes |
 | ansible-galaxy | `username=` and `password=`, or `~/.netrc` for a role archive | Basic | yes; the username is ignored |
-| Cargo | `cargo login --registry <name>` (the token on standard input) or `CARGO_REGISTRIES_<NAME>_TOKEN`, with `credential-provider = "cargo:token"` ([formats/cargo.md](formats/cargo.md) R-CARGO-009, R-CARGO-022) | `Authorization: <token>` without a scheme, on the routes that declare it only; method `cargo_token`. A stored `Bearer <token>` is sent as Bearer | yes |
+| Cargo | `cargo login --registry <name>` (the token on standard input) or `CARGO_REGISTRIES_<NAME>_TOKEN`, with `credential-provider = "cargo:token"` ([formats/cargo.md](formats/cargo.md) R-CARGO-009, R-CARGO-022) | `Authorization: <token>` without a scheme, on the routes that declare it only; method `bare_token`. A stored `Bearer <token>` is sent as Bearer | yes |
+| `gem push`, `gem yank` | `GEM_HOST_API_KEY` or the repository URL's entry in `~/.gem/credentials` ([formats/rubygems.md](formats/rubygems.md) R-GEMS-008) | `Authorization: <token>` without a scheme, on the routes that declare it only; method `bare_token` | yes |
 | Generic (curl, CI scripts, other formats) | — | Bearer or Basic | yes |
 | Browser UI | — | `__Host-qdr_session` cookie | `/api/v1` all methods; `/files` `GET` and `HEAD`, and `PUT` and `DELETE` with CSRF (R-AUTH-012); package-protocol endpoints `GET` and `HEAD` only |
 
@@ -8174,7 +8175,7 @@ flowchart LR
   S -- "Bearer, Basic" --> T["token checks"]
   S -- "Token, or none (no space)" --> R{"route declares<br/>that form?"}
   S -- "another" --> U
-  R -- "yes: galaxy_token, cargo_token" --> T
+  R -- "yes: galaxy_token, bare_token" --> T
   R -- "no" --> U["401 unsupported_scheme,<br/>no lookup"]
   T --> C{"syntax and checksum"} -- "fail" --> M["401 malformed,<br/>no lookup, counted"]
   C -- "pass" --> L["lookup, type, binding, scope"]
@@ -8189,7 +8190,8 @@ flowchart LR
 **Choice:** (a). A token sent bare to any other route is `401 invalid_token` with the route's challenge, counted in
 `quader_auth_attempts_total` as `unsupported_scheme`, never looked up and never counted by the throttle, as the scheme `Token` there.
 **Applied in the spec:** R-AUTH-001, R-AUTH-033. Tests: `TestR_CARGO_009_ABareTokenIsAQuaderTokenOnlyOnARouteThatDeclaresIt`,
-`TestR_CARGO_009_TheRouteIsAskedOnlyForAHeaderWithoutAScheme` ([cargo_token_test.go](../../internal/auth/cargo_token_test.go)).
+`TestR_CARGO_009_TheRouteIsAskedOnlyForAHeaderWithoutAScheme`, `TestR_GEMS_008_ABareTokenIsReadOnRubyGemsPushAndNotOnItsReads`
+([bare_token_test.go](../../internal/auth/bare_token_test.go)).
 
 ## What this does not cover
 

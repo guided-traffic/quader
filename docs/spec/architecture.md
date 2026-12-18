@@ -1778,7 +1778,7 @@ type AuthScheme string
 const (
 	AuthSchemeNone  AuthScheme = ""      // Bearer and Basic only
 	AuthSchemeToken AuthScheme = "token" // "Token <quader token>", the Galaxy clients (formats/ansible.md R-ANS-006); method galaxy_token
-	AuthSchemeBare  AuthScheme = "bare"  // "<quader token>" without a scheme, as Cargo sends it (formats/cargo.md R-CARGO-009); method cargo_token
+	AuthSchemeBare  AuthScheme = "bare"  // "<quader token>" without a scheme, as Cargo and RubyGems send it (R-CARGO-009, R-GEMS-008); method bare_token
 )
 
 // Valid reports whether s is one of the schemes above.

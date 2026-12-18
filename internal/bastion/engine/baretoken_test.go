@@ -9,28 +9,38 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 )
 
-// TestR_BAS_019_ABareTokenIsReadOnCargosPathsOnly: "Authorization: <token>" without a scheme, as Cargo sends it (R-CARGO-009, ADR-693),
-// is the token on /api/cargo/… only, checked by its syntax and checksum before any request and keyed apart from the same token under
-// Bearer; on another format's path, below /files/ and below /v2/ it is refused without a request, as the main installation refuses it
-// without a lookup. Every format whose routes declare the bare token is the one the Bastion names.
-func TestR_BAS_019_ABareTokenIsReadOnCargosPathsOnly(t *testing.T) {
-	var declaring []string
+// TestR_BAS_019_ABareTokenIsReadOnThePathsOfTheFormatsThatDeclareIt: "Authorization: <token>" without a scheme, as Cargo and RubyGems
+// send it (R-CARGO-009, R-GEMS-008, ADR-740), is the token on /api/cargo/… and /api/rubygems/… only, with the method bare_token, checked
+// by its syntax and checksum before any request and keyed apart from the same token under Bearer; on another format's path, below
+// /files/ and below /v2/ it is refused without a request, as the main installation refuses it without a lookup. Every format whose
+// routes declare the bare token is one the Bastion names, and every one it names that is registered declares it.
+func TestR_BAS_019_ABareTokenIsReadOnThePathsOfTheFormatsThatDeclareIt(t *testing.T) {
+	declares := map[string]bool{}
 	for _, f := range formats.List() {
-		if slices.ContainsFunc(f.Routes(), func(r formats.Route) bool { return r.AuthScheme == formats.AuthSchemeBare }) {
-			declaring = append(declaring, string(f.Descriptor().ID))
+		declares[string(f.Descriptor().ID)] = slices.ContainsFunc(f.Routes(), func(r formats.Route) bool { return r.AuthScheme == formats.AuthSchemeBare })
+	}
+	for id, d := range declares {
+		if d && !slices.Contains(bareTokenFormats(), id) {
+			t.Fatalf("the routes of %s declare the bare token, the Bastion reads it on %v only", id, bareTokenFormats())
 		}
 	}
-	if !slices.Equal(declaring, []string{bareTokenFormat}) {
-		t.Fatalf("the formats whose routes declare the bare token are %v, the Bastion reads it on /api/%s/ only", declaring, bareTokenFormat)
+	for _, id := range bareTokenFormats() {
+		if d, registered := declares[id]; registered && !d {
+			t.Fatalf("the Bastion reads a bare token on /api/%s/, whose routes do not declare it", id)
+		}
 	}
 	raw := newToken(t, token.TypePAT)
 	header := func(v string) http.Header { return http.Header{"Authorization": {v}} }
-	c, ok := parseCredential(header(raw), familyAPI, bareTokenFormat)
-	if !ok || c.token != raw || c.key != credentialKey("Bare "+raw) || c.hint != raw[:hintLength] || c.method != "cargo_token" {
-		t.Fatalf("a bare token on Cargo's path: %+v %v", c, ok)
+	var c credential
+	for _, format := range bareTokenFormats() {
+		got, ok := parseCredential(header(raw), familyAPI, format)
+		if !ok || got.token != raw || got.key != credentialKey("Bare "+raw) || got.hint != raw[:hintLength] || got.method != "bare_token" {
+			t.Fatalf("a bare token on the path of %s: %+v %v", format, got, ok)
+		}
+		c = got
 	}
 	for _, v := range []string{"Bearer " + raw, "Token " + raw} {
-		if o, ok := parseCredential(header(v), familyAPI, bareTokenFormat); !ok || o.key == c.key {
+		if o, ok := parseCredential(header(v), familyAPI, "cargo"); !ok || o.key == c.key {
 			t.Fatalf("%s: %+v %v, shares the bare token's answers", v[:6], o, ok)
 		}
 	}
@@ -45,9 +55,9 @@ func TestR_BAS_019_ABareTokenIsReadOnCargosPathsOnly(t *testing.T) {
 		{"a Galaxy path", raw, familyAPI, "ansible"},
 		{"the files family", raw, familyFiles, ""},
 		{"the registry root", raw, familyRegistry, ""},
-		{"a wrong checksum", bad, familyAPI, bareTokenFormat},
-		{"no Quader token", "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ4In0.c2ln", familyAPI, bareTokenFormat},
-		{"a Bastion token", newToken(t, token.TypeBST), familyAPI, bareTokenFormat},
+		{"a wrong checksum", bad, familyAPI, "rubygems"},
+		{"no Quader token", "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ4In0.c2ln", familyAPI, "cargo"},
+		{"a Bastion token", newToken(t, token.TypeBST), familyAPI, "rubygems"},
 	} {
 		if got, ok := parseCredential(header(tc.v), tc.fam, tc.format); ok {
 			t.Errorf("%s: %+v read as a credential", tc.name, got)

@@ -14337,7 +14337,7 @@ Quader token anywhere. Q-ANS-4 foresaw that a second form would make the route's
   any lookup, with the method `cargo_token`; everywhere else it is `unsupported_scheme` without a lookup
   ([Q-AUTH-693](spec/identity-and-authentication.md#q-auth-693--a-value-without-a-scheme-is-the-token-only-where-the-route-declares-it-and-its-syntax-comes-first)).
 - The Bastion reads a value without a scheme on `/api/cargo/…` alone and keys its answers apart
-  ([Q-BAS-589](spec/bastion.md#q-bas-589--a-token-without-a-scheme-is-read-on-cargos-paths-alone-keyed-apart)); the Bastion interface
+  ([Q-BAS-589](spec/bastion.md#q-bas-589--a-token-without-a-scheme-is-read-on-the-paths-of-the-formats-that-declare-it-keyed-apart)); the Bastion interface
   does not change.
 - `internal/formats/testdata/contract.txt` records the change.
 
@@ -14912,6 +14912,34 @@ install snippet for sbt: the plain path would lose its most copied line.
 
 **Spec:** [spec/architecture.md](spec/architecture.md) R-ARCH-008, Q-ARCH-1380; [spec/formats/maven.md](spec/formats/maven.md) R-MVN-030;
 [spec/api-and-ui.md](spec/api-and-ui.md) R-API-030.
+
+### ADR-740 · The bare token's method is `bare_token`, and the Bastion reads it on the paths of every format that declares it
+
+**Status:** Decided by the development agent on 2026-12-18 (package GEMS-1), building
+[Q-GEMS-10](spec/formats/rubygems.md#q-gems-10--the-bare-tokens-method-is-bare_token-for-every-format-that-declares-it). A rename:
+`ContractVersion` and the Bastion interface stay where they stand.
+
+**Context.** ADR-693 read a token without a scheme on the routes that declare `AuthSchemeBare`, with the method `cargo_token`, and the
+Bastion on `/api/cargo/…` alone. `gem push` and `gem yank` send the same form, so RubyGems is the second format to declare it.
+
+**Decision.**
+
+- `auth.MethodCargoToken` and `caller.MethodCargoToken` become `MethodBareToken`, the value `bare_token`: the label of
+  `quader_auth_attempts_total`, the log field `auth_method` and the audit method, whichever format's route read the token. No alias.
+- The Bastion's constant becomes the list `bareTokenFormats()` (`cargo`, `rubygems`), and its request log names the method `bare_token`;
+  a unit test holds the list to the routes that declare the scheme, both ways for a registered format.
+
+**Consequences.** A dashboard or alert that filtered on `cargo_token` filters on `bare_token`. A bare token's answers at the Bastion keep
+one key per token, `Bare <token>`, across both formats. RubyGems declares the scheme on its push, yank, signin and owners when it lands
+(GEMS-4).
+
+**Alternatives considered.** Keeping `cargo_token`, which names Cargo in the audit of a gem push. A method per format, which would need
+the route's format in the stage and one more method per format to come.
+
+**Spec:** [spec/formats/rubygems.md](spec/formats/rubygems.md) R-GEMS-008, Q-GEMS-10;
+[spec/identity-and-authentication.md](spec/identity-and-authentication.md) R-AUTH-001; [spec/bastion.md](spec/bastion.md) R-BAS-019,
+Q-BAS-589; [spec/operations-and-observability.md](spec/operations-and-observability.md) R-OPS-008, R-OPS-010;
+[spec/formats/cargo.md](spec/formats/cargo.md) R-CARGO-009.
 
 ## Decisions by the development agent
 
@@ -16823,7 +16851,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-586](spec/bastion.md#q-bas-586--a-terraform-versions-documentation-is-a-unit-of-its-own) | A Terraform version's documentation is a unit of its own | Decided by the development agent on 2026-12-15, building package LO-51 | (a) A unit per Terraform version's documentation, `tfdocs/<package>/<version>`, by its own fingerprint | — |
 | [Q-BAS-587](spec/bastion.md#q-bas-587--a-synthetic-cursor-names-the-newest-event-it-returned-behind-it) | A synthetic cursor names the newest event it returned behind it | Decided by the development agent on 2026-12-16, building package LO-97 | (a) With a synthetic request cursor and no event after it, the answer's cursor names the newest event returned behind it, unless that event is older than the last restore | — |
 | [Q-BAS-588](spec/bastion.md#q-bas-588--the-first-answer-of-a-miss-carries-the-content-address-its-verification-binds) | The first answer of a miss carries the content address its verification binds | Decided by the development agent on 2026-12-16, building package LO-61 | (a) The engine sets `ETag: "<sha256 hex>"` on the streamed answer when the upstream announced the SHA-256 and the remote's policy binds it | — |
-| [Q-BAS-589](spec/bastion.md#q-bas-589--a-token-without-a-scheme-is-read-on-cargos-paths-alone-keyed-apart) | A token without a scheme is read on Cargo's paths alone, keyed apart | Decided by the development agent on 2026-12-17 (CARGO-1) | (a) The Bastion names the format `cargo` and reads such a value on `/api/cargo/…` alone, checks it as any token, keys its answers by the SHA-256 of `Bare <token>` and forwards the header unchanged; a unit test holds the name to the routes that declare `formats.AuthSchemeBare` | [ADR-368](#adr-368--a-quader-token-has-a-second-spelling-the-hugging-face-hubs-read-only-on-the-routes-that-declare-it), [ADR-693](#adr-693--a-route-names-the-authorization-scheme-it-reads-and-the-format-contract-rises-to-27) |
+| [Q-BAS-589](spec/bastion.md#q-bas-589--a-token-without-a-scheme-is-read-on-the-paths-of-the-formats-that-declare-it-keyed-apart) | A token without a scheme is read on the paths of the formats that declare it, keyed apart | Decided by the development agent on 2026-12-17 (CARGO-1) | (a) The Bastion names the format `cargo` and reads such a value on `/api/cargo/…` alone, checks it as any token, keys its answers by the SHA-256 of `Bare <token>` and forwards the header unchanged; a unit test holds the name to the routes that declare `formats.AuthSchemeBare` | [ADR-368](#adr-368--a-quader-token-has-a-second-spelling-the-hugging-face-hubs-read-only-on-the-routes-that-declare-it), [ADR-693](#adr-693--a-route-names-the-authorization-scheme-it-reads-and-the-format-contract-rises-to-27), [ADR-740](#adr-740--the-bare-tokens-method-is-bare_token-and-the-bastion-reads-it-on-the-paths-of-every-format-that-declares-it) |
 
 </details>
 
@@ -17608,7 +17636,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GEMS-7](spec/formats/rubygems.md#q-gems-7--versions-platforms-and-requirements-in-a-leaf-of-the-format) | Versions, platforms and requirements in a leaf of the format | Decided by the development agent on 2026-12-18 | (a) `internal/formats/rubygems/gemver`, tested against RubyGems' own test tables | — |
 | [Q-GEMS-8](spec/formats/rubygems.md#q-gems-8--a-file-once-the-same-bytes-again-200-a-tombstone-keeps-the-checksum) | A file once; the same bytes again `200`; a tombstone keeps the checksum | Decided by the development agent on 2026-12-18 | (a) The same file again `200`, other bytes `409`; `1.0` beside `1.0.0` `409`; a tombstone of 90 days after a delete | — |
 | [Q-GEMS-9](spec/formats/rubygems.md#q-gems-9--the-raw-push-and-the-push-with-attestations) | The raw push and the push with attestations | Decided by the development agent on 2026-12-18 | (a) Both forms; the attestations kept as `provenance` signatures of the `.gem` | — |
-| [Q-GEMS-10](spec/formats/rubygems.md#q-gems-10--the-bare-tokens-method-is-bare_token-for-every-format-that-declares-it) | The bare token's method is `bare_token` for every format that declares it | Decided by the development agent on 2026-12-18 | (a) The method becomes `bare_token`; the Bastion reads a bare token on the paths of every format whose routes declare it, `/api/cargo/…` and `/api/rubygems/…` | [ADR-693](#adr-693--a-route-names-the-authorization-scheme-it-reads-and-the-format-contract-rises-to-27) |
+| [Q-GEMS-10](spec/formats/rubygems.md#q-gems-10--the-bare-tokens-method-is-bare_token-for-every-format-that-declares-it) | The bare token's method is `bare_token` for every format that declares it | Decided by the development agent on 2026-12-18 | (a) The method becomes `bare_token`; the Bastion reads a bare token on the paths of every format whose routes declare it, `/api/cargo/…` and `/api/rubygems/…` | [ADR-693](#adr-693--a-route-names-the-authorization-scheme-it-reads-and-the-format-contract-rises-to-27), [ADR-740](#adr-740--the-bare-tokens-method-is-bare_token-and-the-bastion-reads-it-on-the-paths-of-every-format-that-declares-it) |
 | [Q-GEMS-11](spec/formats/rubygems.md#q-gems-11--reads-take-basic-gems-token-sits-in-its-source-url) | Reads take `Basic`; `gem`'s token sits in its source URL | Decided by the development agent on 2026-12-18 | (a) `Basic` with a token as the password; the guide shows Bundler's configuration first and the URL form for `gem` with its plain-text warning | — |
 | [Q-GEMS-12](spec/formats/rubygems.md#q-gems-12--errors-are-one-plain-line) | Errors are one plain line | Decided by the development agent on 2026-12-18 | (a) One sentence `text/plain`, the code in `X-Quader-Error`; the Bastion's shape `text` | — |
 | [Q-GEMS-13](spec/formats/rubygems.md#q-gems-13--gem-signin-and-gem-owner-answer-403-with-the-page-to-go-to) | `gem signin` and `gem owner` answer `403` with the page to go to | Decided by the development agent on 2026-12-18 | (a) `403` with the token page's URL and the two ways to set the token; owners: the members page | — |

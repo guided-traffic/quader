@@ -319,7 +319,12 @@ Acceptance criteria:
 ### R-GEMS-008 · Credentials: `Basic` for reads, the bare token for push and yank
 Priority: **P2** · Covers: PKG-GEMS-003, PKG-GEMS-004, PKG-GEMS-005
 
-Status: **Not built** (packages GEMS-1, GEMS-4).
+Status: **Partly built** (GEMS-1: the method `bare_token` of [auth.go](../../../internal/auth/auth.go) and
+[principal.go](../../../internal/httpserver/caller/principal.go), read by `credentialHeader` of [stage.go](../../../internal/auth/stage.go)
+on every route that declares `AuthSchemeBare`, and the Bastion's reading on `/api/rubygems/…` in `parseCredential` of
+[credential.go](../../../internal/bastion/engine/credential.go), unit `TestR_GEMS_008_ABareTokenIsReadOnRubyGemsPushAndNotOnItsReads`
+over a stand-in of the dispatcher's match and `TestR_BAS_019_ABareTokenIsReadOnThePathsOfTheFormatsThatDeclareIt`; not built: the
+routes and their declarations, and the integration cases (GEMS-4)).
 
 - **Reads** take what both clients send: `Basic` with any user name and a Quader token as the password (R-AUTH-001), which `gem` sends
   from a source URL's user information and Bundler from `bundle config` or `BUNDLE_<HOST>` [V-doc, V-run]; `Bearer` is read as on every
@@ -327,9 +332,9 @@ Status: **Not built** (packages GEMS-1, GEMS-4).
 - **Push, yank and signin** take `Authorization: <token>` without a scheme, which `gem` sends verbatim from `GEM_HOST_API_KEY` or its
   credentials file [V-run]: the routes `rubygems.push`, `rubygems.yank`, `rubygems.signin` and `rubygems.owners` declare `AuthSchemeBare`
   ([route.go](../../../internal/formats/route.go) [V]). The stage reads a bare well-formed token there before any lookup
-  ([stage.go](../../../internal/auth/stage.go) `credentialHeader` [V]). Its method is **`bare_token`**, the name GEMS-1 gives
-  `cargo_token` for every format that declares the scheme, in the request log, the metrics and the audit (Q-GEMS-10); the Bastion reads a
-  bare token on `/api/rubygems/…` as on `/api/cargo/…`.
+  ([stage.go](../../../internal/auth/stage.go) `credentialHeader` [V]). Its method is **`bare_token`**, one name for every format that
+  declares the scheme, in the request log, the metrics and the audit (Q-GEMS-10, ADR-740); the Bastion reads a bare token on
+  `/api/rubygems/…` as on `/api/cargo/…`.
 - No `OTP` header is read: a second factor is Quader's sign-in's, never a gem command's.
 - A public repository is read anonymously; a private or internal one answers a reader without credentials `401` (R-AUTHZ-033).
 
@@ -923,6 +928,7 @@ Context: `gem push --attestation` sends `multipart/form-data` with `gem` and `at
 ### Q-GEMS-10 · The bare token's method is `bare_token` for every format that declares it
 
 Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+Built: GEMS-1, [ADR-740](../../decisions.md#adr-740--the-bare-tokens-method-is-bare_token-and-the-bastion-reads-it-on-the-paths-of-every-format-that-declares-it).
 
 Context: `gem push` and `gem yank` send `Authorization: <key>` verbatim [V-run]. ADR-693 made the route name its scheme; a value without a
 scheme on a route that declares `AuthSchemeBare` is read with the method `cargo_token`, and the Bastion reads it on `/api/cargo/…` alone

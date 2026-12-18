@@ -430,9 +430,10 @@ func (q *schemeAnswer) is(s Scheme) bool {
 // true when the header carries any value, so that a header the stage cannot read
 // is a rejection and not a fall-through to anonymous. user is the Basic username.
 // The scheme "Token" of the Galaxy clients, and a value without a scheme as Cargo
-// sends it, are a quader token on a route that declares that form (route asks
-// [EndpointRules.SchemeRoute], at most once and only for a header of either form);
-// on every other route they are "not a quader token" (R-AUTH-001, Q-ANS-4, Q-CARGO-5).
+// and RubyGems send it, are a quader token on a route that declares that form (route
+// asks [EndpointRules.SchemeRoute], at most once and only for a header of either
+// form); on every other route they are "not a quader token" (R-AUTH-001, Q-ANS-4,
+// Q-CARGO-5, R-GEMS-008).
 // A value without a scheme is the token as it stands, so its syntax step comes
 // before any lookup as for every token (Q-AUTH-693).
 func credentialHeader(r *http.Request, route *schemeAnswer) (raw string, method Method, user string, present bool) {
@@ -448,7 +449,7 @@ func credentialHeader(r *http.Request, route *schemeAnswer) (raw string, method 
 	case strings.EqualFold(scheme, "Token") && route.is(SchemeToken):
 		return rest, MethodGalaxyToken, "", true
 	case !spaced && !strings.EqualFold(scheme, "Basic") && route.is(SchemeBare):
-		return h, MethodCargoToken, "", true
+		return h, MethodBareToken, "", true
 	case strings.EqualFold(scheme, "Basic"):
 		dec, err := base64.StdEncoding.DecodeString(rest)
 		if err != nil {

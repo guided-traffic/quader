@@ -1344,8 +1344,9 @@ without sessions:
   ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-022, ADR-368; unit
   `TestR_BAS_019_ATokenInTheHubsSpellingIsReadOnTheRoutesThatDeclareIt`). On `/api/<format>/…` the Galaxy clients' `Token <token>`
   is read and the main installation decides it ([Q-BAS-203](#q-bas-203--the-galaxy-clients-scheme-token-is-a-credential-of-the-protocol-family-keyed-apart));
-  on `/api/cargo/…` alone a token without a scheme, as Cargo sends it, is read, and everywhere else it is refused without a request
-  ([formats/cargo.md](formats/cargo.md) R-CARGO-009, [Q-BAS-589](#q-bas-589--a-token-without-a-scheme-is-read-on-cargos-paths-alone-keyed-apart)).
+  on `/api/cargo/…` and `/api/rubygems/…` alone a token without a scheme, as Cargo and RubyGems send it, is read, with the method
+  `bare_token`, and everywhere else it is refused without a request ([formats/cargo.md](formats/cargo.md) R-CARGO-009,
+  [formats/rubygems.md](formats/rubygems.md) R-GEMS-008, [Q-BAS-589](#q-bas-589--a-token-without-a-scheme-is-read-on-the-paths-of-the-formats-that-declare-it-keyed-apart)).
   Both forms are forwarded unchanged and keyed apart from the same token under another scheme. The credential key of every answer is
   the SHA-256 of the token string; the Bastion keeps no token in memory beyond the request, on disk or in Valkey.
 - **Before any request to the main installation:** a token that fails R-AUTH-022's syntax and checksum answers `401
@@ -18911,10 +18912,13 @@ nothing of it, and a Bastion keeps nothing either. **Applied in the spec:** R-BA
 R-REPO-041, [formats/huggingface.md](formats/huggingface.md) R-HF-006. Code: `streamedETag` of [artifact.go](../../internal/proxy/artifact.go);
 unit `TestR_REPO_041_TheStreamedFirstAnswerCarriesTheContentAddressItsVerificationBinds`.
 
-### Q-BAS-589 · A token without a scheme is read on Cargo's paths alone, keyed apart
+### Q-BAS-589 · A token without a scheme is read on the paths of the formats that declare it, keyed apart
 
 Status: **Decided by the development agent** on 2026-12-17 (CARGO-1) — selected from the options below; it stands until the owner
-objects. Built: `authorization`, `parseCredential` and `bareTokenFormat` of [credential.go](../../internal/bastion/engine/credential.go).
+objects. Built: `authorization`, `parseCredential` and `bareTokenFormats()` of [credential.go](../../internal/bastion/engine/credential.go).
+**Amended 2026-12-18** by [ADR-740](../decisions.md#adr-740--the-bare-tokens-method-is-bare_token-and-the-bastion-reads-it-on-the-paths-of-every-format-that-declares-it)
+(GEMS-1): RubyGems is the second format whose routes declare the bare token, so the constant became the list `cargo`, `rubygems`, as
+option (a) foresaw, and the method is `bare_token`.
 
 Context: Cargo sends `Authorization: <token>` without a scheme, which the main installation reads on every route of the format `cargo`
 only ([formats/cargo.md](formats/cargo.md) R-CARGO-009, [identity-and-authentication.md](identity-and-authentication.md) Q-AUTH-693).
@@ -18929,7 +18933,8 @@ The Bastion refused every value without a scheme as unreadable.
 **Choice:** (a). The answers of a bare token are not shared with the same token's under `Bearer` or `Token`, so a main installation's
 answer to one form is never another form's. A bare token on any other path, below `/files/` and below `/v2/` is `401 invalid_token`
 without a request and counts as a failed authentication (R-BAS-036). **Applied in the spec:** R-BAS-019. Test:
-`TestR_BAS_019_ABareTokenIsReadOnCargosPathsOnly` ([baretoken_test.go](../../internal/bastion/engine/baretoken_test.go), unit).
+`TestR_BAS_019_ABareTokenIsReadOnThePathsOfTheFormatsThatDeclareIt` ([baretoken_test.go](../../internal/bastion/engine/baretoken_test.go),
+unit).
 
 ## What this does not cover
 

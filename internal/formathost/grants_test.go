@@ -60,7 +60,7 @@ func TestR_EP_021_TheHostPutsTheRequestsTokenOnTheURL(t *testing.T) {
 	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
 	s := grantSigner(t, now)
 	h := &Host{o: Options{Grants: s}}
-	for _, m := range []caller.AuthMethod{caller.MethodBearer, caller.MethodBasic, caller.MethodAPIKey, caller.MethodGalaxyToken, caller.MethodCargoToken} {
+	for _, m := range []caller.AuthMethod{caller.MethodBearer, caller.MethodBasic, caller.MethodAPIKey, caller.MethodGalaxyToken, caller.MethodBareToken} {
 		for _, typ := range []caller.TokenType{caller.TokenPAT, caller.TokenSAT, caller.TokenCIT} {
 			got, err := h.DownloadGrants().URL(requestOf(tokenCaller(m, typ, nil)), grantedArchive+"?a=1")
 			if err != nil {

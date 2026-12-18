@@ -13,17 +13,20 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 )
 
-// Cargo's token without a scheme (R-CARGO-009, Q-CARGO-5, ADR-693). The stage reads "Authorization: <token>" only where
-// EndpointRules.SchemeRoute says the request reaches a route that declares the bare token; the tests stand the dispatcher's answer in
-// with a path list, beside a Galaxy route that declares the scheme Token.
+// The token without a scheme that Cargo and RubyGems send (R-CARGO-009, R-GEMS-008, ADR-693, ADR-740). The stage reads
+// "Authorization: <token>" only where EndpointRules.SchemeRoute says the request reaches a route that declares the bare token; the
+// tests stand the dispatcher's answer in with a path list, beside a Galaxy route that declares the scheme Token. RubyGems declares it
+// on its push and not on its reads.
 
 const (
 	cargoIndex   = "/api/cargo/web/cargo-local/ac/me/acme_core"
 	cargoPublish = "/api/cargo/web/cargo-local/api/v1/crates/new"
+	gemsPush     = "/api/rubygems/web/gems-local/api/v1/gems"
+	gemsInfo     = "/api/rubygems/web/gems-local/info/rack"
 )
 
 var schemePaths = map[string]Scheme{
-	"GET " + cargoIndex: SchemeBare, "PUT " + cargoPublish: SchemeBare, "GET " + galaxyRead: SchemeToken,
+	"GET " + cargoIndex: SchemeBare, "PUT " + cargoPublish: SchemeBare, "POST " + gemsPush: SchemeBare, "GET " + galaxyRead: SchemeToken,
 }
 
 // schemeRules are the default endpoint's rules with the routes above, counting how often the stage asked.
@@ -56,7 +59,7 @@ func (e *everyLookup) Check(ctx context.Context, raw string, req token.Request) 
 }
 
 // TestR_CARGO_009_ABareTokenIsAQuaderTokenOnlyOnARouteThatDeclaresIt: a well-formed token without a scheme is the token, method
-// cargo_token, on a route that declares the bare token; on any other route, a Galaxy route and the management API included, it is
+// bare_token, on a route that declares the bare token; on any other route, a Galaxy route and the management API included, it is
 // unsupported_scheme without a lookup; on a declaring route a value that fails the syntax is malformed, again without a lookup. Bearer
 // and Basic keep working there, and the scheme Token is no credential there.
 func TestR_CARGO_009_ABareTokenIsAQuaderTokenOnlyOnARouteThatDeclaresIt(t *testing.T) {
@@ -71,8 +74,8 @@ func TestR_CARGO_009_ABareTokenIsAQuaderTokenOnlyOnARouteThatDeclaresIt(t *testi
 		wantReason   string // the reason a rejection is counted under
 		lookups      int64
 	}{
-		{"a token on a declared GET route", "GET", cargoIndex, c.pat, schemeRules(nil), MethodCargoToken, "", 1},
-		{"a token on the declared publish route", "PUT", cargoPublish, c.sat, schemeRules(nil), MethodCargoToken, "", 1},
+		{"a token on a declared GET route", "GET", cargoIndex, c.pat, schemeRules(nil), MethodBareToken, "", 1},
+		{"a token on the declared publish route", "PUT", cargoPublish, c.sat, schemeRules(nil), MethodBareToken, "", 1},
 		{"Bearer keeps working on a declared route", "GET", cargoIndex, "Bearer " + c.pat, schemeRules(nil), MethodBearer, "", 1},
 		{"a Basic user name is ignored on a declared route", "GET", cargoIndex, basic("cargo", c.pat), schemeRules(nil), MethodBasic, "", 1},
 		{"a revoked token is refused after its lookup", "GET", cargoIndex, c.revoked, schemeRules(nil), "", "revoked", 1},
@@ -98,8 +101,8 @@ func TestR_CARGO_009_ABareTokenIsAQuaderTokenOnlyOnARouteThatDeclaresIt(t *testi
 			}
 			if tc.wantMethod == "" {
 				wantErr(t, err, 401, errs.CodeInvalidToken)
-				// A header the route does not read is no method's; one it reads is counted as a Cargo token's.
-				label := MethodCargoToken
+				// A header the route does not read is no method's; one it reads is counted as a bare token's.
+				label := MethodBareToken
 				if tc.wantReason == "unsupported_scheme" {
 					label = MethodNone
 				}
@@ -113,6 +116,44 @@ func TestR_CARGO_009_ABareTokenIsAQuaderTokenOnlyOnARouteThatDeclaresIt(t *testi
 			}
 			if got := attempts(t, reg); got[string(tc.wantMethod)+"/success/"] != 1 {
 				t.Errorf("quader_auth_attempts_total: %v", got)
+			}
+		})
+	}
+}
+
+// TestR_GEMS_008_ABareTokenIsReadOnRubyGemsPushAndNotOnItsReads: the bare token is a format's declaration, not Cargo's: on
+// RubyGems' push it is the token with the same method bare_token, counted under it; on RubyGems' info file, a read that declares no
+// scheme, it is unsupported_scheme without a lookup.
+func TestR_GEMS_008_ABareTokenIsReadOnRubyGemsPushAndNotOnItsReads(t *testing.T) {
+	c := newAPIKeyCast(t)
+	for _, tc := range []struct {
+		name, method, path string
+		want               Method
+		label              string
+		lookups            int64
+	}{
+		{"the push", "POST", gemsPush, MethodBareToken, "bare_token/success/", 1},
+		{"the info file", "GET", gemsInfo, MethodNone, "/failure/unsupported_scheme", 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			reg := prometheus.NewRegistry()
+			m, err := principal.NewMetrics(reg)
+			if err != nil {
+				t.Fatal(err)
+			}
+			v := &everyLookup{fakeTokens: c.ft}
+			s := New(Options{Tokens: v, Uses: c.ft, Principals: fakeStore{}, BasicEnabled: true, Metrics: m})
+			res, err := s.Authenticate(req(tc.method, tc.path, "Authorization", c.pat), schemeRules(nil))
+			if v.n.Load() != tc.lookups {
+				t.Errorf("the validator was asked %d times, want %d", v.n.Load(), tc.lookups)
+			}
+			if tc.want == MethodNone {
+				wantErr(t, err, 401, errs.CodeInvalidToken)
+			} else if err != nil || res.Credential.Method != tc.want {
+				t.Fatalf("%+v %v", res, err)
+			}
+			if got := attempts(t, reg); got[tc.label] != 1 || len(got) != 1 {
+				t.Errorf("quader_auth_attempts_total: %v, want %s", got, tc.label)
 			}
 		})
 	}
