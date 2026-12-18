@@ -3719,8 +3719,10 @@ type Host interface {
 	// into a document whose artifacts it serves, and leaves the member out on false (R-AUTHZ-034).
 	WikiReadable(ctx context.Context, rq *Request, t Target) bool
 	// ReadableAnonymously reports whether a caller without a credential, on the request's endpoint and through its Bastion, may read
-	// rq.Repo, on rq.Index (authz.Decider.ReadableOn): the read the coarse check decides, R-AUTHZ-009 rule 6 included. It is a question:
-	// nothing is audited or counted. A document that tells a client whether to send its credential asks it (Cargo's auth-required).
+	// the repository the client addressed (rq.Addressed: the virtual repository of a member's request), on rq.Index: never where the
+	// endpoint admits no request without a credential (R-EP-010), otherwise the read the coarse check decides (authz.Decider.ReadableOn),
+	// R-AUTHZ-009 rule 6 included. It is a question: nothing is audited or counted. A document that tells a client whether to send its
+	// credential asks it (Cargo's auth-required), and one that tells it whether the repository is private (Hugging Face's model info).
 	ReadableAnonymously(ctx context.Context, rq *Request) bool
 	// PathsAllowed decides one action for many canonical paths of the request's repository for the request's subject, on the index the
 	// request decides on, and reports per path whether it is held: the listing form of Authorize, with the coordinate of each path completed

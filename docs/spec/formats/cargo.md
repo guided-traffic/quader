@@ -210,9 +210,9 @@ Every repository, of every class, answers its own `config.json` (Q-CARGO-3, Q-CA
 - **`dl`** names the storage path of R-CARGO-002 with Cargo's markers; **`api`** is `<repo>` without a last slash, so Cargo's
   `<api>/api/v1/…` and `<api>/me` fall below the repository.
 - **`auth-required`** is `false` when a caller without a credential may read the repository on the endpoint the request came on, and
-  `true` otherwise: the coarse check's read for an anonymous caller, which the setup's login asks too (R-AUTHZ-033, R-AUTHZ-009 rule 6).
-  A public local or remote repository is read by Cargo without a token; a private or internal one, and a public virtual one over a member
-  that is not public, with it. There is no setting of its own (PKG-CARGO-005's anonymous download is the visibility `public`).
+  `true` otherwise: the coarse check's read for an anonymous caller, which the setup's login asks too (R-AUTHZ-033, R-AUTHZ-009 rule 6),
+  and never on an endpoint that refuses a request without a credential (R-EP-010). A public local or remote repository is read by Cargo
+  without a token; a private or internal one, a public virtual one over a member that is not public, and any on such an endpoint, with it. There is no setting of its own (PKG-CARGO-005's anonymous download is the visibility `public`).
 - A caller who may not read the repository gets `401` with the challenge of R-CARGO-009 for `config.json` as for every route, after which
   Cargo asks again with its token.
 - The document is `application/json`, `Cache-Control: no-cache`, with a strong `ETag` and `304`.

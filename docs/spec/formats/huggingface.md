@@ -876,7 +876,7 @@ flowchart LR
 
   | Route | The local answer |
   |---|---|
-  | model info | `id`, `modelId`, `author` (the first segment), `sha`, `lastModified`, `createdAt`, `private` (the repository is not public), `disabled: false`, `gated: false`, `downloads: 0`, `likes: 0`, `tags: []`, `siblings` (`rfilename` each); the client's `ModelInfo` requires `id` alone [V-code] |
+  | model info | `id`, `modelId`, `author` (the first segment), `sha`, `lastModified`, `createdAt`, `private`: a client without a token is refused, by the repository it addressed on the endpoint it came on (`Host.ReadableAnonymously`); `true` also for a public repository on an endpoint that refuses a request without a credential, and through a public virtual repository over a member that is not public (R-AUTHZ-009 rule 6), `disabled: false`, `gated: false`, `downloads: 0`, `likes: 0`, `tags: []`, `siblings` (`rfilename` each); the client's `ModelInfo` requires `id` alone [V-code] |
   | tree, paths-info | L1's shape (R-HF-005), the files alone: a folder is derived where a non-recursive tree names it, and a recursive tree lists no folder entry, which needs a git tree's id ([Q-HF-94](#q-hf-94--a-local-recursive-tree-lists-no-folder-entry)). An LFS file's `oid` is the git blob SHA-1 of its pointer (`version https://git-lfs.github.com/spec/v1`, `oid sha256:<hex>`, `size <n>`, one per line), its `lfs` the SHA-256, the size and the pointer's size, as the Hub names them |
   | refs | `branches` and `tags` (`name`, `ref` as `refs/heads/…` or `refs/tags/…`, `targetCommit`), `converts: []`, and `pullRequests: []` with `include_prs=1` |
   | `HEAD`, `GET` of `resolve` | R-HF-006's headers from the listing; the stored item |
@@ -885,11 +885,16 @@ flowchart LR
 
 Acceptance criteria:
 
-- Unit (`internal/formats/huggingface`, milliseconds): the model info; a tree of an LFS and a regular file whose pointer `oid` equals the
-  vector `git hash-object` gives; refs with a tag.
+- Unit (`internal/formats/huggingface`, milliseconds): the model info, `private` false once the repository is public; a tree of an LFS
+  and a regular file whose pointer `oid` equals the vector `git hash-object` gives; refs with a tag. Through a public virtual repository
+  the model info of a public local member is `private` while a remote member is private, and not once every member is public
+  (`TestR_HF_020_AModelInfoIsPrivateWhereACallerWithoutATokenIsRefused`).
 - Kit (`formattest.Run` with the class local, about 2 s): the checks of R-ARCH-010 over a model seeded through the data port.
 - Integration (area `huggingfacelocal`, new, about 2 s): the read routes over commits seeded through the data port, `resolve` by branch,
-  tag and commit.
+  tag and commit. A public repository's model info is not `private` on the default endpoint, with a token and without; on a further
+  endpoint that refuses a request without a credential it answers 401 without a token and `private` with one. In `huggingfacevirtual`,
+  the model info of the public local member read through the public virtual repository, whose remote member is private, answers 401
+  without a token and `private` with one, read of the member itself not `private`.
 
 ### R-HF-021 · The routes of the classes local and virtual
 Priority: **P2** · Covers: PKG-HF-005, PKG-HF-018

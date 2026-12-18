@@ -17,8 +17,10 @@ import (
 // its deployment target, the create's url and the commit's commitUrl naming the virtual repository, and its file is read back through it
 // from the local member; a model of the remote member's upstream is read through the same repository from the remote member; the first
 // create of a model the remote member serves is refused 403 shadows_remote_package to a writer, nothing stored, and taken from a manager,
-// whose create records repository.remote_package_shadowed with the pair (hf, hf-hub) (formats/huggingface.md R-HF-022, R-HF-035,
-// R-REPO-048). Integration; a file of five bytes and the stub's files of a few dozen, about a second beside the stack's start.
+// whose create records repository.remote_package_shadowed with the pair (hf, hf-hub); the model's info is private through the public
+// virtual repository, which a caller without a credential may not read for its private remote member, and not at the public local member
+// (formats/huggingface.md R-HF-020, R-HF-022, R-HF-035, R-REPO-048). Integration; a file of five bytes and the stub's files of a few dozen,
+// about a second beside the stack's start.
 func TestR_HF_035_AVirtualRepositoryReadsAndWritesThroughItsMembers(t *testing.T) {
 	e := newEnv(t)
 	const model = "acme/tiny"
@@ -43,6 +45,26 @@ func TestR_HF_035_AVirtualRepositoryReadsAndWritesThroughItsMembers(t *testing.T
 		a = e.do(http.MethodGet, e.alice, model+"/resolve/main/notes.txt", nil)
 		if a.Status != http.StatusOK || string(a.Body) != "hello" || a.Header.Get("X-Repo-Commit") != c.CommitOID || a.Header.Get("Quader-Resolved-From") != local {
 			t.Fatalf("the file through the virtual repository: %d from %q %v %s", a.Status, a.Header.Get("Quader-Resolved-From"), a.Header, a.Body)
+		}
+	})
+
+	t.Run("R-HF-020 the model's info is private through the virtual repository, which a caller without a credential may not read", func(t *testing.T) {
+		e := e.at(t)
+		for _, c := range []struct {
+			repo, token string
+			status      int
+			private     bool
+		}{
+			{models, "", http.StatusUnauthorized, false},
+			{models, e.alice, http.StatusOK, true},
+			{local, "", http.StatusOK, false},
+			{local, e.alice, http.StatusOK, false},
+		} {
+			a := e.st.Do(e.r, http.MethodGet, base(c.repo)+"api/models/"+model, c.token, nil)
+			var info struct{ Private bool }
+			if a.Status != c.status || (a.Status == http.StatusOK && (json.Unmarshal(a.Body, &info) != nil || info.Private != c.private)) {
+				t.Errorf("the model info at %s, with a token %v: %d %s, want %d with private %v", c.repo, c.token != "", a.Status, a.Body, c.status, c.private)
+			}
 		}
 	})
 

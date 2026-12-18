@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // localHost is a kit host of a local repository over the port's twin, seeded with the model of two commits on main, the first tagged
@@ -67,6 +68,12 @@ func TestR_HF_020_LocalReadsAnswerFromTheCommitRows(t *testing.T) {
 			t.Errorf("model info lacks %s: %s", member, resp.Body.String())
 		}
 	}
+	// A public repository is read without a credential, and its model is no private one.
+	h.Repo().Visibility.Artifacts = repository.LevelPublic
+	if resp := get(t, h, http.MethodGet, "api/models/"+testModel); !strings.Contains(resp.Body.String(), `"private":false`) {
+		t.Errorf("a public repository's model info: %d %s", resp.Code, resp.Body.String())
+	}
+	h.Repo().Visibility.Artifacts = ""
 
 	resp = get(t, h, http.MethodGet, "api/models/"+testModel+"/tree/v1.0?recursive=true")
 	var tree []Entry

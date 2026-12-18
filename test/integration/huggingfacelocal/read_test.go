@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 // The two commits of the model: first on main, then second on main with config.json changed, first tagged v1.0.
@@ -66,6 +68,39 @@ func TestR_HF_020_TheReadRoutesAnswerFromLocalCommits(t *testing.T) {
 	for path, code := range map[string]string{"api/models/acme/nope": "RepoNotFound", "api/models/" + model + "/revision/dev": "RevisionNotFound"} {
 		if status, hdr, _ := get(http.MethodGet, path); status != http.StatusNotFound || hdr.Get("X-Error-Code") != code {
 			t.Errorf("%s: %d %s, want 404 %s", path, status, hdr.Get("X-Error-Code"), code)
+		}
+	}
+}
+
+// TestR_HF_020_AModelInfoIsPrivateWhereACallerWithoutATokenIsRefused: a public local repository is no private one on the default endpoint,
+// which reads it without a credential, and is on the endpoint hub, which admits no request without one and answers it 401: the model
+// info's private is whether a caller without a credential may read the repository on the endpoint the request came on
+// (formats/huggingface.md R-HF-020, R-EP-010, R-AUTHZ-033 rule 5). Integration; a commit of one file of a few dozen bytes, four reads,
+// milliseconds beside the stack's start.
+func TestR_HF_020_AModelInfoIsPrivateWhereACallerWithoutATokenIsRefused(t *testing.T) {
+	e := newEnvWith(t, func(st *testenv.Stack) {
+		st.Exec("UPDATE project SET visibility = 'public' WHERE key = $1", project)
+		st.Exec("UPDATE repositories SET visibility_artifacts = 'public' WHERE key = $1", repo)
+	}, "QUADER_SERVER_ENDPOINTS="+hubEndpoint)
+	e.commit(first, "", "main", file{path: "config.json", body: `{"model_type":"tiny"}`})
+
+	for _, c := range []struct {
+		name, addr, host, token string
+		status                  int
+		private                 bool
+	}{
+		{"the default endpoint without a token", e.r.Addr("default"), testenv.DefaultHost, "", http.StatusOK, false},
+		{"the default endpoint with a token", e.r.Addr("default"), testenv.DefaultHost, e.token, http.StatusOK, false},
+		{"hub without a token", e.r.Addr("hub"), hubHost, "", http.StatusUnauthorized, false},
+		{"hub with a token", e.r.Addr("hub"), hubHost, e.token, http.StatusOK, true},
+	} {
+		a := e.st.DoAt(c.addr, c.host, http.MethodGet, base+"api/models/"+model, c.token, nil)
+		var info struct {
+			ID      string
+			Private bool
+		}
+		if a.Status != c.status || (a.Status == http.StatusOK && (json.Unmarshal(a.Body, &info) != nil || info.ID != model || info.Private != c.private)) {
+			t.Errorf("%s: %d %s, want %d with private %v", c.name, a.Status, a.Body, c.status, c.private)
 		}
 	}
 }

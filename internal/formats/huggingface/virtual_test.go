@@ -76,17 +76,20 @@ func (r virtualResolver) ShadowCheck(_ context.Context, rq *formats.Request, _ s
 	return r.shadow, nil
 }
 
-// virtualHost is a kit host of the virtual repository it/hf over it/hf-local and it/hf-hub, the fixture's Hub as the remote's upstream.
-// The kit's host keeps the rows of one repository, so the virtual repository carries the id of its deployment target, which the writes
-// name.
-func virtualHost(t *testing.T, res virtualResolver) (*formattest.Host, *formattest.MemRemote) {
+// virtualHost is a kit host of the virtual repository it/hf over it/hf-local and it/hf-hub (members, when given, in their place), the
+// fixture's Hub as the remote's upstream. The kit's host keeps the rows of one repository, so the virtual repository carries the id of
+// its deployment target, which the writes name.
+func virtualHost(t *testing.T, res virtualResolver, members ...repository.Repository) (*formattest.Host, *formattest.MemRemote) {
 	t.Helper()
 	if !res.shadow.Proceed && res.shadow.Refusal == nil && res.shadow.RetryAfter == 0 {
 		res.shadow.Proceed = true
 	}
 	hub := upstream()
+	if len(members) == 0 {
+		members = []repository.Repository{vLocal(), vRemote()}
+	}
 	h := formattest.NewHost(Format{}, formattest.HostOptions{
-		Class: formats.Virtual, RepoKey: "hf", RepoID: 9, Members: []repository.Repository{vLocal(), vRemote()},
+		Class: formats.Virtual, RepoKey: "hf", RepoID: 9, Members: members,
 		Remote: hub, Data: &memStore{}, Resolver: res, XetTokens: fixedXetTokens{},
 		Uploads: newMemUploads(1024, 64<<10), UploadGrants: testUploadGrants{exp: time.Now().Add(time.Hour)},
 	})
@@ -159,6 +162,40 @@ func TestR_HF_035_AModelResolvesToOneMember(t *testing.T) {
 	resp = get(t, h, http.MethodGet, "api/models/acme/nowhere")
 	if resp.Code != http.StatusNotFound || resp.Header().Get(headerErrorCode) != codeRepoNotFound || resp.Header().Get(resolvedFromHeader) != "" {
 		t.Errorf("a model no member holds: %d %v", resp.Code, resp.Header())
+	}
+}
+
+// TestR_HF_020_AModelInfoIsPrivateWhereACallerWithoutATokenIsRefused: a local model's info says private where a caller without a
+// credential may not read the repository the client addressed (Host.ReadableAnonymously), not where the member that holds the model is
+// public: through a public virtual repository it is private while its remote member is private (R-AUTHZ-009 rule 6) and not once every
+// member is public; the local repository's own answer is TestR_HF_020_LocalReadsAnswerFromTheCommitRows's (R-HF-020). Unit tier,
+// milliseconds; a commit without a file.
+func TestR_HF_020_AModelInfoIsPrivateWhereACallerWithoutATokenIsRefused(t *testing.T) {
+	public := func(r repository.Repository) repository.Repository {
+		r.Visibility.Artifacts = repository.LevelPublic
+		return r
+	}
+	for _, c := range []struct {
+		name    string
+		remote  repository.Repository
+		private bool
+	}{
+		{"a private remote member", vRemote(), true},
+		{"every member public", public(vRemote()), false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			h, _ := virtualHost(t, virtualResolver{}, public(vLocal()), c.remote)
+			h.Repo().Visibility.Artifacts = repository.LevelPublic
+			createThrough(t, h, testModel)
+			resp := get(t, h, http.MethodGet, "api/models/"+testModel)
+			var info localInfo
+			if resp.Code != http.StatusOK || json.Unmarshal(resp.Body.Bytes(), &info) != nil || resp.Header().Get(resolvedFromHeader) != "hf-local" {
+				t.Fatalf("model info: %d from %q %s", resp.Code, resp.Header().Get(resolvedFromHeader), resp.Body.String())
+			}
+			if info.Private != c.private {
+				t.Errorf("private %v, want %v", info.Private, c.private)
+			}
+		})
 	}
 }
 

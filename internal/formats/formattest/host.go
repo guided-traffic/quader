@@ -594,14 +594,22 @@ func (h *Host) WikiReadable(_ context.Context, _ *formats.Request, t formats.Tar
 	return ok
 }
 
-// ReadableAnonymously implements formats.Host as R-AUTHZ-009 rule 6 decides it for the options' repositories: the request's
-// repository has public artifacts and, when it is virtual, so has every member of the options. It is a question and records nothing.
+// ReadableAnonymously implements formats.Host as R-AUTHZ-009 rule 6 decides it for the options' repositories: the repository the client
+// addressed (the host's own for a member's request) has public artifacts and, when it is virtual, so has every member of the options.
+// The kit has no endpoint that refuses a caller without a credential. It is a question and records nothing.
 func (h *Host) ReadableAnonymously(_ context.Context, rq *formats.Request) bool {
 	public := func(r *repository.Repository) bool { return r.Visibility.Artifacts == repository.LevelPublic }
-	if rq == nil || rq.Repo == nil || !public(rq.Repo) {
+	if rq == nil || rq.Repo == nil {
 		return false
 	}
-	if rq.Repo.Class == repository.Virtual {
+	addressed := rq.Repo
+	if rq.Addressed() == h.repo.Name {
+		addressed = h.repo
+	}
+	if !public(addressed) {
+		return false
+	}
+	if addressed.Class == repository.Virtual {
 		for i := range h.opts.Members {
 			if !public(&h.opts.Members[i]) {
 				return false

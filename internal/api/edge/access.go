@@ -8,6 +8,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/meta"
 )
 
@@ -153,16 +154,28 @@ func (a *Access) Readable(ctx context.Context, keys []qname.Repo) ([]qname.Repo,
 	return a.D.ReadableOn(ctx, a.Index(), a.Subject, keys)
 }
 
-// ReadableAnonymously filters repository keys to those an anonymous caller on the
-// same endpoint may read, on the request's index: whether a repository needs a
-// credential (R-API-030).
+// ReadableAnonymously filters repository keys to those a caller without a credential
+// may read on the request's endpoint, on the request's index: whether a repository
+// needs a credential (R-API-030). It is [AnonymousReadable] for the holder's subject.
 func (a *Access) ReadableAnonymously(ctx context.Context, keys []qname.Repo) ([]qname.Repo, error) {
-	return a.D.ReadableOn(ctx, a.Index(), AnonymousOf(a.Subject), keys)
+	return AnonymousReadable(ctx, a.D, a.Index(), a.Subject, keys)
 }
 
-// AnonymousOf is the subject of a caller without a credential on the endpoint sub came on and through its Bastion: the subject a
-// question of whether a repository needs a credential there decides (R-API-030, Cargo's auth-required). The endpoint's ceiling, the
-// Bastion's distribution and the runtime switch of anonymous access apply as for any anonymous request.
+// AnonymousReadable filters repository keys to those a caller without a credential may read on idx, on the endpoint of the request in
+// ctx and through sub's Bastion: none where that endpoint admits no request without a credential (R-EP-010; a public level opens nothing
+// there, R-AUTHZ-033 rule 5), otherwise the decision point's read for [AnonymousOf] sub, R-AUTHZ-009 rule 6 included. The endpoint's door
+// is the authentication stage's, which the decision point does not see; outside a chain bound to an endpoint the decision point decides
+// alone. A question: nothing is audited. The client setup, the guide and a format's document that tells its client whether to send a
+// credential ask it (formats.Host.ReadableAnonymously).
+func AnonymousReadable(ctx context.Context, d authz.Decider, idx *authz.Index, sub authz.Subject, keys []qname.Repo) ([]qname.Repo, error) {
+	if ep := httpserver.EndpointFrom(ctx); ep != nil && !ep.AnonymousAllowed() {
+		return nil, nil
+	}
+	return d.ReadableOn(ctx, idx, AnonymousOf(sub), keys)
+}
+
+// AnonymousOf is the subject of a caller without a credential on the endpoint sub came on and through its Bastion (R-API-030, Cargo's
+// auth-required): the endpoint's exposure and the Bastion's distribution apply as for any anonymous request.
 func AnonymousOf(sub authz.Subject) authz.Subject {
 	return authz.Subject{Anonymous: true, Endpoint: sub.Endpoint, CacheFill: sub.CacheFill, Bastion: sub.Bastion}
 }

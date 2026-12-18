@@ -19,9 +19,6 @@ import (
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 )
 
-// levelPublic is the visibility level of a repository every request reads (R-AUTHZ-033), as the repository's row spells it.
-const levelPublic = "public"
-
 // The class local (R-HF-020): a model is a package, a commit its version, and every file of a commit an item of that version at
 // models/{id}/{commit}/{path} (Q-HF-78). The commit, its listing and its model's branches and tags are rows of the data port (migration
 // 00268) on the commit's version row: a trashed version hides them, a restored one shows them again. The read routes of L1 answer from
@@ -548,12 +545,12 @@ type localSibling struct {
 func hubTimeOf(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05.000Z") }
 
 // localModelInfo renders the model info of a local commit: the model's author is its first segment, its file names the commit's
-// listing, private whether the repository is not public.
-func localModelInfo(rq *formats.Request, id string, lc rows.LocalCommit, l *Listing) ([]byte, error) {
+// listing, private whether a caller without a credential may not read the repository the client addressed.
+func localModelInfo(id string, lc rows.LocalCommit, l *Listing, private bool) ([]byte, error) {
 	author, _, _ := strings.Cut(id, "/")
 	info := localInfo{
 		ID: id, ModelID: id, Author: author, SHA: lc.Commit, LastModified: hubTimeOf(lc.CreatedAt), CreatedAt: hubTimeOf(lc.ModelCreatedAt),
-		Private: rq.Repo.Visibility.Artifacts != levelPublic, Tags: []string{}, Siblings: make([]localSibling, 0, len(l.Entries)),
+		Private: private, Tags: []string{}, Siblings: make([]localSibling, 0, len(l.Entries)),
 	}
 	for _, e := range l.Entries {
 		if e.IsFile() {
@@ -577,7 +574,9 @@ func localModel(ctx context.Context, rq *formats.Request, w http.ResponseWriter,
 	if err != nil {
 		return err
 	}
-	body, err := localModelInfo(rq, id, lc, l)
+	// Private as the Hub means it: a client without a token is refused, on this endpoint and through the repository it addressed, a
+	// public virtual one over a member that is not public included (R-AUTHZ-009 rule 6).
+	body, err := localModelInfo(id, lc, l, !rq.Host.ReadableAnonymously(ctx, rq))
 	if err != nil {
 		return err
 	}

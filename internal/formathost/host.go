@@ -322,11 +322,11 @@ func (h *Host) WikiReadable(ctx context.Context, rq *formats.Request, t formats.
 	return true
 }
 
-// ReadableAnonymously implements [formats.Host]: authz.Decider.ReadableOn on the request's index for the anonymous subject of the
-// request's endpoint and Bastion (edge.AnonymousOf), the question the client setup asks for its RequiresAuth. A failure to decide
-// answers false: the client is told to send its credential.
+// ReadableAnonymously implements [formats.Host]: edge.AnonymousReadable of the repository the client addressed (rq.Addressed, the
+// virtual repository of a member's request) on the request's index, endpoint and Bastion, the question the client setup asks for its
+// RequiresAuth. A failure to decide answers false: the client is told to send its credential.
 func (h *Host) ReadableAnonymously(ctx context.Context, rq *formats.Request) bool {
-	keys, err := h.o.Decider.ReadableOn(ctx, rq.Index, edge.AnonymousOf(rq.Subject), []qname.Repo{rq.Repo.Name})
+	keys, err := edge.AnonymousReadable(ctx, h.o.Decider, rq.Index, rq.Subject, []qname.Repo{rq.Addressed()})
 	return err == nil && len(keys) == 1
 }
 

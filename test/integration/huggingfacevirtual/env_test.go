@@ -36,7 +36,8 @@ const (
 )
 
 // env is one installation: alice may read every repository and deploy through models, maria holds manage on the local member and
-// the virtual repository as well.
+// the virtual repository as well. The virtual repository and its local member are public, the remote member is private, so a caller
+// without a credential reads the local member and not the virtual repository (R-AUTHZ-009 rule 6).
 type env struct {
 	t     *testing.T
 	st    *testenv.Stack
@@ -88,6 +89,8 @@ func newEnv(t *testing.T) *env {
 	}
 	e.st.Exec(`INSERT INTO virtual_deploy_targets (virtual_id, target_id)
 		SELECT v.id, m.id FROM repositories v, repositories m WHERE v.key = $1 AND m.key = $2`, models, local)
+	e.st.Exec("UPDATE project SET visibility = 'public' WHERE key = $1", project)
+	e.st.Exec("UPDATE repositories SET visibility_artifacts = 'public' WHERE key IN ($1, $2)", models, local)
 
 	alice, maria := e.st.User("alice"), e.st.User("maria")
 	e.st.Policy("hf-readers", []string{"read"}, []string{local, hub, models}, alice, maria)

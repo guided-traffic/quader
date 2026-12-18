@@ -14609,6 +14609,13 @@ route.
 
 **Spec:** [architecture.md](spec/architecture.md) R-ARCH-009; [formats/cargo.md](spec/formats/cargo.md) R-CARGO-003, R-CARGO-019.
 
+**Amended on 2026-12-18** (package FIX-3). The answer is about the repository the client addressed (`rq.Addressed()`: the virtual
+repository for a member's request), and it is `false` without asking the decision point where the request's endpoint refuses a request
+without a credential (`auth.anonymous: false`, R-EP-010): the decision point does not know that door, which the authentication stage
+holds, and a further endpoint, closed by default, told a client that no token was needed. Both live in `edge.AnonymousReadable`, which
+the client setup and the guide ask as well. Hugging Face's model info names a repository `private` by it
+([formats/huggingface.md](spec/formats/huggingface.md) R-HF-020).
+
 ### ADR-714 · The format contract gains several OSV ecosystems of a format, one per repository
 
 **Status:** Decided by the development agent on 2026-12-18, building package RPM-9
