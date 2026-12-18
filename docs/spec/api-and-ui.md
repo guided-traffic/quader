@@ -3136,6 +3136,7 @@ werden, dass dafür beim Ausliefern nicht jedes mal viel Rechenzeit gebraucht wi
 | Maven | graded from advisories by `groupId:artifactId`, the end of life of the Java its main JAR's classes need ([formats/maven.md](formats/maven.md) R-MVN-023) | yes | yes |
 | Cargo | graded from advisories by the crate's canonical name ([formats/cargo.md](formats/cargo.md) R-CARGO-024); a crate declares no runtime (Q-CARGO-23) | yes | yes |
 | RPM | graded from Rocky Linux's or AlmaLinux's advisories by `<major>/<name>` in a remote of either ([formats/rpm.md](formats/rpm.md) R-RPM-027); any other repository **N/A · Not scanned** (H-4003) | yes | yes |
+| apk | graded from Alpine's advisories by `<branch>/<origin>` ([formats/alpine.md](formats/alpine.md) R-APK-023); a version in no branch's directory **N/A · Not checked**, a remote of OpenWrt **N/A · Not scanned** (H-4022) | yes | yes |
 | Ansible Galaxy, ClamAV, generic files | **N/A · Not scanned** | yes | yes |
 
 - **Who reads it.** The operation declares `x-quader-credentials: ignored`: the authentication stage reads no token, cookie or certificate
@@ -8809,8 +8810,9 @@ Priority: **P1** · Covers: quader-only
   says the reason of the format where the screen knows the format (the owner, 2026-11-25,
   [Q-UI-1244](#q-ui-1244--not-checked-for-vulnerabilities-says-the-reason-of-the-format)): an Ansible collection has no public advisory source that lists it by version, a file has no package
   name and version an advisory could name. **No release** (`no_release`) is a Debian version none of whose suites names a release of
-  Debian, so Debian's advisories are not matched ([formats/debian.md](formats/debian.md#q-deb-149--a-suite-stands-for-the-release-its-codename-names-and-a-package-is-matched-by-its-source-in-that-release) Q-DEB-149).
-  Its sentence, why and what comes ("Waits for its
+  Debian, so Debian's advisories are not matched ([formats/debian.md](formats/debian.md#q-deb-149--a-suite-stands-for-the-release-its-codename-names-and-a-package-is-matched-by-its-source-in-that-release) Q-DEB-149),
+  or an apk version none of whose directories names a branch of Alpine, with a sentence of its own ([formats/alpine.md](formats/alpine.md)
+  R-APK-023). Its sentence, why and what comes ("Waits for its
   vulnerability scan since 25 Nov 2026, 08:31. It is scanned in turn, without anyone having to act."), is the cell's accessible
   description and the first line of its details, and the rule of the version page's card, which folds a failed or put-off scan's `stateCode` under
   **Technical details** ([technical-details.ts](../../web/src/app/shared/technical-details.ts), R-UI-214). One component says it in every

@@ -184,7 +184,8 @@ export interface DocPages {
     | 'configure-the-client'
     | 'create-a-repository'
     | 'the-repositorys-settings'
-    | 'upload-and-install';
+    | 'upload-and-install'
+    | 'vulnerabilities';
   'formats/rpm':
     | 'a-versions-page'
     | 'configure-the-client'

@@ -105,8 +105,8 @@ Built in part (2026-12-17, package APK-2): [format.go](../../../internal/formats
 [exposure.go](../../../internal/formats/apk/exposure.go). The class `remote` with `upstreamPresets`, `probePath`, the two TTLs,
 `settingsSchema`, `DownloadUnit` and `PassThrough` came with APK-4 ([remote.go](../../../internal/formats/apk/remote.go)), the class
 `virtual` with APK-5 ([virtual.go](../../../internal/formats/apk/virtual.go)), the `clients` `apk` and `apk-openwrt` with APK-8
-([setup.go](../../../internal/formats/apk/setup.go)); the vulnerability adapter comes with
-APK-6, the signature adapter with APK-7 (until then the format records no signature of a package). A copy is refused until the indexes
+([setup.go](../../../internal/formats/apk/setup.go)), the vulnerability adapter with APK-6
+([vuln.go](../../../internal/formats/apk/vuln.go), R-APK-023); the signature adapter comes with APK-7 (until then the format records no signature of a package). A copy is refused until the indexes
 exist (Q-APK-27).
 
 The format `apk` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V], after `maven`). Its package
@@ -847,29 +847,50 @@ By the owner's "simple by default" (R-UI-067):
 ### R-APK-023 · Advisories from OSV's `Alpine`
 Priority: **P2** · Covers: quader-only
 
-Not built (package APK-6).
+Built (2026-12-18, package APK-6): [vuln.go](../../../internal/formats/apk/vuln.go) (the adapter),
+[advisorykey](../../../internal/formats/apk/advisorykey/advisorykey.go) (the key, the leaf both sides use),
+[keys_apk.go](../../../internal/vuln/evaluate/keys_apk.go) (`AlpineKeys`), [store/apk.go](../../../internal/vuln/store/apk.go) and
+[vuln_apk.sql](../../../internal/meta/postgres/queries/vuln_apk.sql) (the reads), the report's `no_release` of apk
+([release.go](../../../internal/vuln/report/release.go)), migration 00307 (an index row's origin, Q-APK-66).
 
-- **The adapter** (`VulnerabilityAdapter`, R-VULN-009): `Ecosystem` is `Alpine`; names are compared as written; versions are normalised and
-  ordered by R-APK-005. Through `match.QualifiedAdapter` an entry's ecosystem and name `Alpine:v3.25`, `proftpd` become the key
-  `v3.25/proftpd`; an entry of the plain `Alpine` is refused and counted in `unevaluable` (Q-APK-11).
-- **A stored package** is matched under the key `<branch>/<origin>` and its version, where `<branch>` is the first directory of its path of
-  the form `v<major>.<minor>` (`v3.25/main/x86_64/` gives `v3.25`) and `<origin>` its origin, else its name. A package whose path names no
-  such branch (`edge`, `latest-stable`, OpenWrt's trees, a local layout of its own) is not matched and says so (`no_release`, R-VULN-039;
-  H-4021, H-4022).
-- **The keys** are a second implementation beside Debian's in `internal/vuln/evaluate` (`AlpineKeys`), wired by the ecosystem's name as
-  Debian's is ([wire_vuln_eval.go](../../../internal/app/wire_vuln_eval.go) [V]).
-- **The source** of the records is named "Alpine SecDB via osv.dev, CC-BY-SA 4.0" with the record's link
-  ([source.go](../../../internal/vuln/advisory/source.go) [V] gains the ecosystem's case).
-- **The default ecosystems** gain `Alpine` (`Alpine/all.zip`, about 10 MB per full sync [V-live]), and
-  `vulnerabilities.matching.public_upstreams` gains `apk: [cdn.alpinelinux.org, dl-cdn.alpinelinux.org]`
-  ([vulnerabilities.go](../../../internal/config/vulnerabilities.go) [V]).
+```mermaid
+flowchart LR
+  O["OSV entry<br/>Alpine:v3.25, proftpd"] -->|"AdvisoryQualifiedName"| K["v3.25/proftpd"]
+  S["stored file<br/>v3.25/main/x86_64/proftpd-mod_sql-1.3.9f-r0.apk<br/>origin proftpd"] -->|"AlpineKeys.Versions"| K
+  M["remote miss<br/>libqta 1.0-r0"] -->|"the index row's dir and origin"| K
+  K --> A["match.Affects in apk's order"]
+```
+
+- **One ecosystem, the release in the key** (Q-APK-65). `Ecosystem` and `Ecosystems` are `Alpine`; `RepositoryEcosystem` gives a remote of
+  `openwrt.org` or a host below it none, which the screens say (`format_not_scanned`, H-4022), and every other repository `Alpine`.
+  Through `match.QualifiedAdapter` an entry `Alpine:v3.25`, `proftpd` becomes the key `v3.25/proftpd`; a plain `Alpine` entry is refused
+  and counted in `unevaluable`, an entry of a qualifier that is no branch is dropped. Names are compared as written; versions are those of
+  R-APK-005, compared in its order.
+- **A stored package** is matched under `<branch>/<origin>` (its name when it has no origin) and its own version, a subpackage carrying its
+  origin's. `<branch>` is the first directory of the form `v<major>.<minor>` of a remote's upstream URL's path followed by the package's
+  directory: `v3.25/main/x86_64` of a local repository, `x86_64` of a remote of `…/alpine/v3.25/main/`. A file in two branches is matched
+  in both, its findings joined. A version none of whose directories names a branch (`edge`, `latest-stable`, OpenWrt's trees, a layout of
+  its own) is not matched and says so (`no_release`, R-VULN-039; H-4021); so does a repository all of whose directories name none. A
+  directory named like a branch without records reads as checked (H-4162).
+- **A remote miss** is keyed by the upstream index's rows of the name and version: each row's directory and origin (Q-APK-66). A version
+  the rows do not list has no key until its fill stores it, as Debian's; a row without an origin is keyed by its name (H-4163).
+- **A changed advisory** reaches the packages built from its source package through `apk_packages_origin`.
+- **The source** of a record is "Alpine SecDB via osv.dev, CC-BY-SA 4.0", linked at osv.dev: osv.dev's data sources name the SecDB under
+  CC-BY-SA 4.0 and link `https://secdb.alpinelinux.org/license.txt`, the text of CC BY-SA 4.0 International (both read 2026-12-18); the
+  records state no licence of their own.
+- **The defaults:** `Alpine` among the imported ecosystems (`Alpine/all.zip`, 10,347,128 bytes on 2026-12-17), and
+  `vulnerabilities.matching.public_upstreams` `apk: [cdn.alpinelinux.org, dl-cdn.alpinelinux.org]`.
 
 Acceptance criteria:
 
-- Unit (`internal/formats/apk`, `internal/vuln/evaluate`, milliseconds): R-VULN-009's table of events in apk versions; the key of every
-  path shape above; the record `ALPINE-CVE-2026-143862` (committed) matches `proftpd 1.3.9f-r0` in `v3.25/main/x86_64/` and not
-  `1.3.9g-r0`, nor any version in `edge/main/x86_64/`.
-- Integration (`apklocal`, about 1 s): a package published to `v3.25/main/x86_64/` is evaluated against a seeded record.
+- Unit (`internal/formats/apk`, `advisorykey`, milliseconds): R-VULN-009's table of events in apk versions
+  (`TestR_VULN_009_ApkRangesAreEvaluatedInApksOrder`); the key of every path shape (`TestR_APK_023_TheKeyOfEveryPathShape`); the record
+  `ALPINE-CVE-2026-143862` (committed, 2.3 KB) matches `proftpd 1.3.9f-r0` and its subpackage in `v3.25/main/x86_64/` and not
+  `1.3.9g-r0`, nor any version in `edge/main/x86_64/` (`TestR_APK_023_ARealAlpineRecordMatchesItsBranchBelowTheFixedVersion`).
+- Integration (`apklocal`, about 1 s of its own): a package published to `v3.25/main/x86_64/` is evaluated against a seeded record by its
+  origin, a changed advisory reaches it, one in `edge/main/x86_64/` says `no_release`
+  (`TestR_APK_023_APackageIsMatchedByItsOriginInTheBranchOfItsPath`); (`vulnfindings`) a remote miss is keyed by its index row's origin
+  and branch, a remote of OpenWrt by nothing (`TestR_VULN_015_AnApkRemoteMissIsMatchedByTheOriginAndBranchOfItsIndexRow`).
 
 ### R-APK-024 · Signatures: a v2 package's signature, the indexes' keys, the gate
 Priority: **P2** · Covers: quader-only
@@ -918,8 +939,7 @@ Acceptance criteria:
 ### R-APK-026 · Test suites and their cost
 Priority: **P2** · Covers: quader-only
 
-Built in part (2026-12-18, packages APK-1 to APK-5 and APK-8 to APK-10): every tier but the adapter's and the scheme's, which come with
-APK-6 and APK-7; the developer page's [Tests](../../developer/apk.md#tests) and [the apk tests](../../developer/e2e.md#the-apk-tests) name
+Built in part (2026-12-18, packages APK-1 to APK-6 and APK-8 to APK-10): every tier but the scheme's, which comes with APK-7; the developer page's [Tests](../../developer/apk.md#tests) and [the apk tests](../../developer/e2e.md#the-apk-tests) name
 each test and its time.
 
 By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), each behaviour once, at the cheapest tier that shows it:
@@ -954,10 +974,11 @@ row ([malware-scanning.md](../malware-scanning.md)), R-AUTHZ-034's row ([authori
 R-REPO-066's preset repositories, R-OPS-049's row, R-REPO-024's stage `signature` (Q-REPO-659), the contract's `ProbeVerifier`
 ([architecture.md](../architecture.md) Q-ARCH-1335), the test's member `settings` ([api-and-ui.md](../api-and-ui.md) Q-API-601). Made by APK-5:
 apk among the formats R-REPO-048 asks through a `NameServer` ([repositories-and-proxy.md](../repositories-and-proxy.md)). Made by APK-9:
-the preset `openwrt` in R-REPO-062's table and R-REPO-066's preset repositories. Made by the
+the preset `openwrt` in R-REPO-062's table and R-REPO-066's preset repositories. Made by APK-6: R-VULN-003's sources and attribution,
+R-VULN-009's apk paragraph, R-VULN-039's `no_release` and R-VULN-021's reason of it ([vulnerability-scanning.md](../vulnerability-scanning.md)),
+R-API-087's row ([api-and-ui.md](../api-and-ui.md)). Made by the
 packages that build it: R-SIG-006's scheme `apk-rsa`,
-R-SIG-017's anchor `alpine-keys`, R-SIG-044's and R-SIG-063's rows (APK-7); R-VULN-009's Alpine paragraph, the default ecosystems and
-`public_upstreams` (APK-6); the platform's key and index requirements, which the RPM plan writes, name apk's needs of R-APK-010 and
+R-SIG-017's anchor `alpine-keys`, R-SIG-044's and R-SIG-063's rows (APK-7); the platform's key and index requirements, which the RPM plan writes, name apk's needs of R-APK-010 and
 R-APK-018.
 
 ## Deferred
@@ -1826,6 +1847,41 @@ Context: case 5 installs an unsigned v3 package from the local repository. OpenW
 
 **Choice:** (a). **Applied in the spec:** R-APK-026.
 
+### Q-APK-65 · One ecosystem `Alpine`, the branch in the key; OpenWrt's remotes in none
+
+Status: **Decided by the development agent** on 2026-12-18 (package APK-6) — selected from the options below; it stands until the owner objects.
+
+Context: OSV exports Alpine's records in one archive, `Alpine/all.zip`, every entry of a branch `Alpine:v3.2` to `Alpine:v3.25`, and has
+stopped exporting the prefixed ecosystems (`docs/data.md` of osv.dev, read 2026-12-18) [V-live]. A repository of Alpine's tree holds
+several branches. RPM-9 gave the platform several ecosystems per format and one per repository (ADR-714); Debian and RPM key a release
+inside one ecosystem (`bookworm/openssl`, `9/kernel-core`).
+
+| Option | For | Against |
+|---|---|---|
+| (a) One ecosystem `Alpine`, the key `<branch>/<origin>`; `RepositoryEcosystems` only to give a remote of OpenWrt none (chosen) | One archive, one sync and one data state, as OSV exports them; a repository of several branches is matched in each; the shape of Debian's and RPM's keys | A local repository of OpenWrt packages is in `Alpine` and says `no_release`, not "not scanned" |
+| (b) An ecosystem per branch (`Alpine:v3.25`), one per repository | The release in the ecosystem's name | OSV exports no such archive any more; 24 ecosystems to import and keep complete; a repository holds several branches but is matched in one |
+| (c) No `RepositoryEcosystems`: OpenWrt's remotes in `Alpine`, each package `no_release` | No optional interface | An OpenWrt remote reads as an Alpine repository without releases, not as one no advisory source covers |
+
+The branch is read from a remote's upstream URL's path followed by the package's directory, so that a remote of `…/alpine/v3.25/main/`
+is matched as one of the whole tree (Q-APK-11 named the path alone).
+
+**Choice:** (a). **Applied in the spec:** R-APK-023; [vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-009.
+
+### Q-APK-66 · A remote miss reads the origin from the upstream index's rows
+
+Status: **Decided by the development agent** on 2026-12-18 (package APK-6) — selected from the options below; it stands until the owner objects.
+
+Context: the check of a remote miss keys the version before it is fetched (R-VULN-015); Alpine's advisories name the source package, and a
+subpackage's name is not its origin (`libcrypto3` of `openssl`). `apk_remote_entries` kept the name, version and identity, not the
+origin, which the index lists (`o:`).
+
+| Option | For | Against |
+|---|---|---|
+| (a) `apk_remote_entries.origin` (migration 00307), written by the index's fill, read by the miss (chosen) | A subpackage is blocked before its first fetch | One column and a migration |
+| (b) The miss keys by the name | No migration | `libcrypto3` passes its first fetch unchecked; only the evaluation after the fill finds it |
+
+**Choice:** (a). **Applied in the spec:** R-APK-023.
+
 ## What this does not cover
 
 ### H-4147 · The setup's line names the host's branch, not where a local repository's packages stand
@@ -1850,14 +1906,29 @@ password in its output [V-docker]. What makes it real: a backup or a support bun
 
 ### H-4021 · `edge`, `latest-stable` and own layouts are matched against no advisories
 
-Component: the advisories (R-APK-023). Subject: packages below a path without a `v<major>.<minor>` directory. Live with APK-6. OSV has no
-record of `edge`, and `latest-stable` names no release. Such packages say `no_release`. What makes it real: a remote used through
+Component: the advisories (R-APK-023). Subject: packages whose upstream URL and directory name no `v<major>.<minor>`. Live with APK-6. OSV
+has no record of `edge`, and `latest-stable` names no release. Such packages say `no_release`. What makes it real: a remote used through
 `latest-stable` lines, or a local laid out without the branch.
 
 ### H-4022 · OpenWrt's packages have no advisory source
 
-Component: the advisories (R-APK-023). Subject: every package of OpenWrt. Live with APK-9. OSV has no ecosystem of OpenWrt [V-live]. What
-makes it real: a fleet of routers whose packages nobody checks elsewhere.
+Component: the advisories (R-APK-023). Subject: every package of OpenWrt. Live with APK-9. OSV has no ecosystem of OpenWrt [V-live]. A
+remote of `openwrt.org` says it is not scanned; a local repository or a mirror on another host says `no_release` (Q-APK-65). What makes it
+real: a fleet of routers whose packages nobody checks elsewhere.
+
+### H-4162 · A directory named like a branch Alpine has no records of reads as checked
+
+Component: the advisories (R-APK-023). Subject: an apk package in a directory of the form `v<major>.<minor>` that is no branch with OSV
+records: `v3.0`, `v3.1`, a branch released before OSV has its records, or a layout of its own (`myapp/v1.4/x86_64`). Live with APK-6. The
+key names the branch; no entry has it, so the version reads checked with no finding. What makes it real: a team that names its own
+directories by its product's versions, or the days between Alpine's release of a branch and OSV's first record of it.
+
+### H-4163 · A remote's package whose index row names no origin is keyed by its name before its fetch
+
+Component: the remote miss (R-APK-023, Q-APK-66). Subject: a row of `apk_remote_entries` whose index entry has no `o:`. Live with APK-6.
+Such a row is keyed by its name, so a subpackage of an advisory's source package is not blocked before its first fetch; the evaluation of
+the stored file after the fill reads the package's own origin and finds it. What makes it real: an upstream index written by a tool that
+leaves `o:` out.
 
 ### H-4023 · Quader cannot tell which clients still trust only a retired key
 

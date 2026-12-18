@@ -74,3 +74,18 @@ architecture directories with their package counts and the state of their indexe
 | **Files** | one `.apk` per architecture directory; its checksums button shows the SHA-256, the index checksum (`Q1…`, `Q2…`) and a v2 package's data hash, each with a copy button |
 
 The search finds a package by its origin as a keyword and by a word of its description.
+
+## Vulnerabilities
+
+A package is checked against Alpine's advisories by the release its directory names and its origin: `proftpd-mod_sql` `1.3.9f-r0` in
+`v3.25/main/x86_64` is checked as `proftpd` of Alpine 3.25. A remote's upstream address counts as part of the path, so a remote of
+`…/alpine/v3.25/main/` is checked as Alpine 3.25 too.
+
+| Where the package stands | What the version says |
+|---|---|
+| a directory `v<major>.<minor>` (`v3.25/main/x86_64`) | **Checked**, with its findings |
+| `edge`, `latest-stable`, a layout of your own | **No release**: Alpine publishes advisories per release, and `edge` has none |
+| a remote of OpenWrt (`downloads.openwrt.org`) | **Not scanned**: no public advisory source lists OpenWrt's packages |
+
+Findings, grades and the download block work as for every format ([Vulnerabilities](../security/vulnerabilities.md)). The advisories
+are Alpine's SecDB, which osv.dev publishes under CC-BY-SA 4.0 ([Vulnerability sources](../security/vulnerability-sources.md)).

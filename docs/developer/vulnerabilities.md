@@ -7,8 +7,8 @@ flow with no fake behind a port ([test/integration/vulnflow](../../test/integrat
 the browser journeys and the client runs (`npm audit`, `pnpm audit`, `yarn npm audit`, `dotnet restore`) in the set `vuln`, the drain of a
 node during a full sync, the failure suite and the restore drill in the set `vuln-long`, and the performance scenarios of R-VULN-028 in the
 nightly job `vuln-perf` ([performance.yml](../../.github/workflows/performance.yml)). The package formats with the vulnerability adapter
-are npm, NuGet, PyPI, Go, Maven, Cargo, Debian ([Debian: keys instead of names](#debian-keys-instead-of-names-q-deb-149)) and RPM
-([RPM: an ecosystem per repository](#rpm-an-ecosystem-per-repository-adr-714)); Ansible Galaxy and every other format
+are npm, NuGet, PyPI, Go, Maven, Cargo, Debian ([Debian: keys instead of names](#debian-keys-instead-of-names-q-deb-149)), RPM
+([RPM: an ecosystem per repository](#rpm-an-ecosystem-per-repository-adr-714)) and apk ([apk: the branch in the key](#apk-the-branch-in-the-key-q-apk-65)); Ansible Galaxy and every other format
 without it show `not_covered`, and generic repositories are never evaluated (R-VULN-001). Container images are scanned by what they hold, in the pods of the unit `vuln-scanner-grype` (or `vuln-scanner-trivy` where the
 installation chose Trivy, [Grype, the default tool](#grype-the-default-tool-r-vuln-057-r-vuln-058))
 ([Container images](#container-images-r-vuln-033-to-r-vuln-037-r-vuln-041-to-r-vuln-043-r-vuln-048-r-vuln-049), R-VULN-033 to
@@ -175,6 +175,25 @@ Tests: `TestR_RPM_027_*` of [rpm/vuln_test.go](../../internal/formats/rpm/vuln_t
 `TestR_VULN_009_RPMIsScannedInTheEcosystemOfEachRemotesUpstream` (app); one integration test in `vulnfindings`,
 `TestR_VULN_009_AnRPMRemoteOfRockyLinuxIsMatchedAgainstItsMajorRelease` (rows inserted directly, about 3 s), and the stub's two records in
 the sync's acceptance.
+
+### apk: the branch in the key (Q-APK-65)
+
+Alpine's advisories are one ecosystem, `Alpine`, whose entries name a source package in a branch (`Alpine:v3.25`, `proftpd`); the key is
+`<branch>/<origin>`, spelled by one leaf, [formats/apk/advisorykey](../../internal/formats/apk/advisorykey/advisorykey.go) (`BranchOf`,
+`KeyOf`, `Released`, `EcosystemOfUpstream`), as Debian's ([R-APK-023](../spec/formats/alpine.md#r-apk-023--advisories-from-osvs-alpine)).
+
+| Where | What |
+|---|---|
+| [apk/vuln.go](../../internal/formats/apk/vuln.go) | The adapter, `QualifiedAdapter`, and `RepositoryEcosystems` only so that a remote of `openwrt.org` is in none |
+| [evaluate/keys_apk.go](../../internal/vuln/evaluate/keys_apk.go) `AlpineKeys` | A version's live files keyed by the branch of the remote's upstream URL's path and the file's directory, and the file's origin; `Stored` reads the packages of an origin; the miss reads the upstream index's rows |
+| [store/apk.go](../../internal/vuln/store/apk.go), [vuln_apk.sql](../../internal/meta/postgres/queries/vuln_apk.sql) | One statement each: a version's files (`VulnApkVersionFacts`), the packages of origins (`VulnApkStoredNames`, index `apk_packages_origin`), a miss's index rows with their origin (`VulnApkMissFacts`, `apk_remote_entries.origin` of migration 00307), the directories of a grade's holders and of repositories (`VulnApkHolderFacts`, `VulnApkRepositoryDirs`) |
+| [report/release.go](../../internal/vuln/report/release.go) | `no_release` of an apk version or repository whose directories name no branch, beside Debian's |
+
+Tests: `TestR_APK_023_…` and `TestR_VULN_009_ApkRangesAreEvaluatedInApksOrder` of [apk/vuln_test.go](../../internal/formats/apk/vuln_test.go) and
+[advisorykey_test.go](../../internal/formats/apk/advisorykey/advisorykey_test.go) against one trimmed real record (milliseconds),
+`TestR_VULN_009_ApkIsScannedInAlpineButARemoteOfOpenWrt` (app); integration `TestR_APK_023_APackageIsMatchedByItsOriginInTheBranchOfItsPath`
+(`apklocal`, three packages of about 575 bytes, about 1 s) and `TestR_VULN_015_AnApkRemoteMissIsMatchedByTheOriginAndBranchOfItsIndexRow`
+(`vulnfindings`, rows inserted directly, about 2 s); the stub's record in the sync's acceptance.
 
 ### Schema
 
