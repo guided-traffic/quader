@@ -43770,7 +43770,8 @@ Status: **Decided by the development agent on 2026-12-18** (package CONDA-12) â€
 `refusedKeyText` of [repository-model.ts](../../web/src/app/features/repositories/repository-model.ts), `keyRefusal` of
 [repository-create.ts](../../web/src/app/features/repositories/repository-create.ts), `keyError` of
 [repository-set-create.ts](../../web/src/app/features/repositories/repository-set-create.ts). Tests: `repository-create.spec.ts`
-(R-CONDA-022, about 0.1 s); the render `new-conda-local` (state `key-refused`).
+(R-CONDA-022, about 0.1 s); `TestR_UI_086_EveryFormatThatRefusesKeysSaysWhyInTheReadersLanguage` (Go unit, a case of `refusedKeyText` and its
+German unit for every format with refused keys, milliseconds); the render `new-conda-local` (state `key-refused`).
 
 Context: `refusedKeysReason` is the server's English sentence (Q-API-612); the form speaks the reader's language.
 

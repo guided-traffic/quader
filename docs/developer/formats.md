@@ -1121,11 +1121,13 @@ and writes its row there.
    `views/repositories/content-shape.ts`, `CLIENTS` of `views/packages/used-by.ts`, the linked dependencies, the dependencies and the
    facts of `views/packages/package-version-view.ts`, `views/repositories/leads-with-documentation.ts`, `CASE_FOLDED` of
    `views/packages/version-metadata.ts`, and the Bastion's `BASTION_FORMATS` of `bastion/data/formats.ts`. A format with nothing of its
-   own writes so: `[]`, `false`, `null`, or a `case` that falls to the general answer.
+   own writes so: `[]`, `false`, `null`, or a `case` that falls to the general answer. A format with `catalog.Facts.RefusedKeys` gives
+   `refusedKeyText` of `features/repositories/repository-model.ts` its case, the unit `repo.key.refused.<id>` in English and German.
    **Held:** these lists by `ng build` of `make web-embed` (job `web (Angular)`; `ng test` does not check types); the snippet IDs of every
    registered format, which `TestR_API_030_RenderedSnippetIdsMatchTheUIFixture` renders into the UI's fixture (`-update-snippet-ids`);
    the cases of `TestR_AUTHZ_005_EveryFormatTellsAPatternInsideAPackage` and `TestR_AUTHZ_005_EveryFormatSaysWhetherItsPackagesHaveAPath`
-   and the rows of `TestR_UI_052_TheFormatListSaysWhichFormatsAreScanned`, which fail for a registered format they do not list.
+   and the rows of `TestR_UI_052_TheFormatListSaysWhichFormatsAreScanned`, which fail for a registered format they do not list;
+   `TestR_UI_086_EveryFormatThatRefusesKeysSaysWhyInTheReadersLanguage` for the case of `refusedKeyText`.
 10. Update this page, [repositories.md](repositories.md) (the format registry section) and the README's pages table; name the requirement
     IDs in the tests, run `make coverage` and `go run ./internal/tools/coverage -links`.
     **Held:** `coverage -check` fails on stale output, `-links` on a broken link. **Not held:** the tables of these pages; a requirement
