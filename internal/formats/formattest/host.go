@@ -17,6 +17,7 @@ import (
 	"crypto/sha256"
 	"crypto/sha512"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -165,6 +166,7 @@ type Host struct {
 	vers      map[formats.VersionID]*verRec
 	props     map[int64]map[string]string
 	renders   map[formats.RenditionKey][]byte
+	flights   map[formats.RenditionKey]*flight // the renders in flight, joined as formathost's cache joins them (Q-ARCH-1360)
 	authz     []AuthorizeCall
 	claims    []ClaimCall
 	prechecks []ClaimCall
@@ -363,6 +365,7 @@ func NewHost(f formats.Format, o HostOptions) *Host {
 		vers:    map[formats.VersionID]*verRec{},
 		props:   map[int64]map[string]string{},
 		renders: map[formats.RenditionKey][]byte{},
+		flights: map[formats.RenditionKey]*flight{},
 	}
 	if o.RemoteURL != "" && o.Class == formats.Remote {
 		h.repo = remoteRepository(f, o)
@@ -1057,17 +1060,65 @@ func (r renditions) Put(k formats.RenditionKey, doc []byte) {
 	r.h.renders[k] = append([]byte(nil), doc...)
 }
 
-// Load renders a document the Host does not hold and keeps it; the Host joins no renders in flight, which formathost's cache does
-// (Q-ARCH-1360).
+// flight is a render in flight: done closes when it ended with doc or err; waiters counts the Loads that wait for it.
+type flight struct {
+	done    chan struct{}
+	doc     []byte
+	err     error
+	waiters int
+}
+
+// Load renders a document the Host does not hold and keeps it, one render per key in flight: a concurrent Load of the key waits for it
+// and shares its document or its error, as formathost's cache does (Q-ARCH-1360). A waiter whose context ends returns its error.
 func (r renditions) Load(ctx context.Context, k formats.RenditionKey, render func(context.Context) ([]byte, error)) ([]byte, error) {
-	if b, ok := r.Get(k); ok {
+	r.h.mu.Lock()
+	if b, ok := r.h.renders[k]; ok {
+		r.h.mu.Unlock()
 		return b, nil
 	}
-	b, err := render(ctx)
-	if err == nil {
-		r.Put(k, b)
+	if f, ok := r.h.flights[k]; ok {
+		f.waiters++
+		r.h.mu.Unlock()
+		select {
+		case <-f.done:
+			return f.doc, f.err
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
 	}
-	return b, err
+	f := &flight{done: make(chan struct{})}
+	r.h.flights[k] = f
+	r.h.mu.Unlock()
+	finished := false
+	defer func() {
+		if !finished { // a render that panics fails its waiters and panics on in its own caller
+			f.doc, f.err = nil, errRenderPanicked
+		}
+		r.h.mu.Lock()
+		if f.err == nil {
+			r.h.renders[k] = append([]byte(nil), f.doc...)
+		}
+		delete(r.h.flights, k)
+		r.h.mu.Unlock()
+		close(f.done)
+	}()
+	f.doc, f.err = render(ctx)
+	finished = true
+	return f.doc, f.err
+}
+
+// errRenderPanicked is what the waiters of a render that panicked get.
+var errRenderPanicked = errors.New("formattest: the render of a rendition panicked")
+
+// RenderWaiters counts the Loads that wait for a render in flight, for a test that holds a format to one render of a key.
+func (h *Host) RenderWaiters() int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	n := 0
+	for _, f := range h.flights {
+		n += f.waiters
+	}
+	return n
 }
 
 // links builds the URLs of the in-memory Host (C-11).

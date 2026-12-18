@@ -6,7 +6,10 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -213,4 +216,59 @@ func description(f *indexFile) string {
 		return f.v3.Description
 	}
 	return f.v2.Description
+}
+
+// TestR_APK_025_ConcurrentFirstRequestsOfACutAreCutAndSignedOnce: two first requests of a directory's indexes on an endpoint with rules,
+// the second while the first cuts, are one cut and one signature, and both get it (Q-APK-74, Q-ARCH-1360). The kit's Host joins renders
+// in flight as a replica's cache does. Milliseconds; two packages of about 575 bytes.
+func TestR_APK_025_ConcurrentFirstRequestsOfACutAreCutAndSignedOnce(t *testing.T) {
+	h := newHost(t)
+	for _, v := range []string{"1.0-r0", "2.0-r0"} {
+		if err := uploaded(testDir, "libfoo", v, "x86_64")(h); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := indexed(testDir)(h); err != nil {
+		t.Fatal(err)
+	}
+	below2 := "<2"
+	h.UseEndpoint(t, formats.EndpointFacts{Name: "customers", Rules: true}, authz.ExposureRuleInput{
+		Name: "libfoo-below-2", Enabled: true, Packages: authz.PatternLists{Include: []string{"libfoo"}},
+		Versions: authz.VersionLists{Range: &below2},
+	})
+	tw := twinOf(h)
+	var signs atomic.Int32
+	entered, release := make(chan struct{}, 2), make(chan struct{})
+	tw.mu.Lock()
+	tw.onSign = func() {
+		signs.Add(1)
+		entered <- struct{}{}
+		<-release
+	}
+	tw.mu.Unlock()
+	paths := []string{testDir + "/" + IndexV2, testDir + "/" + IndexV3}
+	answers := make([]*formattest.Response, len(paths))
+	fails := make([]error, len(paths))
+	var wg sync.WaitGroup
+	serve := func(i int) { wg.Go(func() { answers[i], fails[i] = get(h, paths[i]) }) }
+	serve(0)
+	<-entered // the first request cuts and signs
+	serve(1)
+	deadline := time.Now().Add(5 * time.Second)
+	for h.RenderWaiters() == 0 && len(entered) == 0 && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
+	}
+	close(release)
+	wg.Wait()
+	for i, p := range paths {
+		if fails[i] != nil || answers[i].Code != http.StatusOK {
+			t.Fatalf("%s: %v %v", p, answers[i], fails[i])
+		}
+		if _, names := mergedEntries(t, answers[i].Body.Bytes(), i == 1); len(names) != 1 {
+			t.Errorf("%s lists %q, want libfoo 1.0-r0 alone", p, names)
+		}
+	}
+	if n := signs.Load(); n != 1 {
+		t.Errorf("two concurrent first requests cut and signed %d times, want once", n)
+	}
 }

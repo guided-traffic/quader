@@ -284,6 +284,9 @@ func (f *Format) virtualMerge(ctx context.Context, rq *formats.Request, dir stri
 	for _, k := range keyFiles {
 		vm.keys = append(vm.keys, k.Name, k.Public)
 	}
+	// The kept merge is read and written by Get and Put, not by the cache's Load (Q-ARCH-1360): a kept merge is served only after its
+	// claim decisions are asked again (unpack), so a document Load shared would still be checked by each caller, and a merge a member
+	// was left out of is never kept but would be shared with every request waiting on the key.
 	partial := slices.ContainsFunc(vm.ms, func(m *vmember) bool { return m.failure != nil })
 	key := vm.key()
 	if !partial {

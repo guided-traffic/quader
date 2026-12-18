@@ -34,7 +34,7 @@ flowchart LR
 | [hooks.go](../../internal/formats/apk/hooks.go) | `OnCommit` writes the row, the version (one across directories, Q-APK-26) and the properties under the package's lock; `LockRemoval`, `OnItemsRemoved`, `OnItemsRestored` keep the rows and versions in step with the items |
 | [store.go](../../internal/formats/apk/store.go) | The data port `Store`, implemented by [formatdata/apk](../../internal/formatdata/apk/store.go) over [apk.sql](../../internal/meta/postgres/queries/apk.sql); its row types in [rows](../../internal/formats/apk/rows/rows.go) |
 | [exposure.go](../../internal/formats/apk/exposure.go), [view.go](../../internal/formats/apk/view.go) | Exposure by name, version and range of apk's order, a remote exposed whole (Q-APK-75, Q-APK-76); the version screens' order (no prereleases, Q-APK-28) |
-| [exposed.go](../../internal/formats/apk/exposed.go) | A local directory's indexes on an endpoint with rules (Q-APK-74): the published pair cut by the endpoint's view with `mergeDirectory` and one part, signed through `Signers`, kept by `loadCut` in the rendition cache under `exposedKey`, dated per endpoint (`cutStampKey`) |
+| [exposed.go](../../internal/formats/apk/exposed.go) | A local directory's indexes on an endpoint with rules (Q-APK-74): the published pair cut by the endpoint's view with `mergeDirectory` and one part, signed through `Signers`, kept through the rendition cache's `Load` under `exposedKey` (one cut per key in flight), dated per endpoint (`cutStampKey`) |
 | [signatures.go](../../internal/formats/apk/signatures.go) | The signature adapter (R-APK-024): a v2 package's signature members as `apk-rsa` candidates over the control member (Q-SIG-512), a v3 package's signature blocks as `unknown`; the gate on packages, never on an index or a key file. The check is [scheme/apkrsa](../../internal/signatures/scheme/apkrsa/apkrsa.go), Alpine's keys the shipped anchor `alpine-keys` ([release.go](../../internal/signatures/shipped/release.go)) |
 | [errors.go](../../internal/formats/apk/errors.go) | Problem details with the codes `apk_not_found`, `apk_name_mismatch`, `apk_arch_mismatch`, `apk_package_exists` (Q-APK-14) |
 | [apktest](../../internal/formats/apk/apktest/package.go) | `Build`: a deterministic v2 package of about 575 bytes for the tests of the format and of the integration tier, written as abuild writes one (the directories before their files, each file's SHA-1 in a PAX record), so apk 3.0.12 and 2.14.13 install it (`TestR_APK_026_ABuiltPackageHoldsItsDirectories`) |
@@ -86,18 +86,18 @@ format cuts what the indexes list. Nothing is built or stored per endpoint.
 flowchart LR
   rq["GET dir/APKINDEX.tar.gz<br/>Endpoint.Rules"] --> cls{class}
   cls -->|local| st["Stat both published files,<br/>Keys"]
-  st --> rc{"loadCut: Get(exposedKey)"}
+  st --> rc{"Renditions().Load(exposedKey)"}
   rc -->|hit| out[served, ETag = SHA-256]
-  rc -->|miss| cut["cutLocal: parse, mergeDirectory<br/>keep = exposedKeep(view),<br/>Signers, stamps.date"]
-  cut --> put[Put] --> out
+  rc -->|miss, or joins the cut in flight| cut["cutLocal: parse, mergeDirectory<br/>keep = exposedKeep(view),<br/>Signers, stamps.date"]
+  cut --> out
   cls -->|virtual| vm["virtualMerge: keep()<br/>asks the view first;<br/>key holds endpoint + fingerprint"]
   vm --> out
   cls -->|remote| wh["served as fetched:<br/>exposed whole (Q-APK-75)"]
 ```
 
-`loadCut` is the one place the cut meets the rendition cache (`Get`, then `Put`); a switch to a loading call of the cache changes that
-function alone. The virtual's merge keeps its own `Get` and `Put`, since a kept merge is checked again against the claims before it is
-served. Measured once (not a test) on Alpine v3.25 `main` x86_64, 6,101 entries, with `mergeDirectory` and a 4,096-bit key on an Apple
+The cut goes through the rendition cache's `Load` (Q-ARCH-1360): concurrent first requests of one key on a replica wait for one cut and
+one signature. The virtual's merge keeps `Get` and `Put`, since a kept merge is checked again against the claims before it is served and a
+merge a member was left out of is never kept. Measured once (not a test) on Alpine v3.25 `main` x86_64, 6,101 entries, with `mergeDirectory` and a 4,096-bit key on an Apple
 M1 Ultra: both files kept whole 163 ms and +31 MiB of heap, half the names 190 ms and +37 MiB, one package 78 ms and +20 MiB.
 
 ## The remote

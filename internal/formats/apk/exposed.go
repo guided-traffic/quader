@@ -24,8 +24,8 @@ import (
 // through the data port (Signers), as a virtual repository's merge is (R-APK-018): the cut is that merge with one member, the directory's
 // own files, which lets in what the endpoint's view exposes. A pair every entry of which the view exposes is its files signed again,
 // byte for byte the published ones. The cut is kept in the replica's rendition cache under the published files' digests, the keys and
-// the endpoint's exposure fingerprint, so a build, a key change and a change of the rules each make a new one; nothing is stored and no
-// job runs. A virtual repository's merge reads the view itself (vmerge.keep).
+// the endpoint's exposure fingerprint, so a build, a key change and a change of the rules each make a new one, and cut once per key in
+// flight on a replica (Q-ARCH-1360); nothing is stored and no job runs. A virtual repository's merge reads the view itself (vmerge.keep).
 //
 //	GET <dir>/APKINDEX.tar.gz, Packages.adb ─▶ read check ─▶ the published pair's items ─▶ kept cut, or: read, cut by the view, signed
 //	                                          ─▶ the asked file of the cut, its SHA-256 as ETag, dated as a merge (Q-APK-47)
@@ -71,7 +71,8 @@ func (f *Format) serveExposedIndex(ctx context.Context, rq *formats.Request, w h
 		return err
 	}
 	key := exposedKey(rq, ap.dir, src, keys)
-	kept, err := loadCut(ctx, rq.Host.Renditions(), key, func(ctx context.Context) ([]byte, error) {
+	// One cut per key in flight on the replica: concurrent first requests wait for it and share it (Q-ARCH-1360).
+	kept, err := rq.Host.Renditions().Load(ctx, key, func(ctx context.Context) ([]byte, error) {
 		return f.cutLocal(ctx, rq, st, ap.dir, family, src)
 	})
 	if err != nil {
@@ -89,20 +90,6 @@ func (f *Format) serveExposedIndex(ctx context.Context, rq *formats.Request, w h
 		contentType = dirindex.MediaV2
 	}
 	return writeDoc(rq, w, sha256.Sum256(files[at]), when, "", files[at], contentType)
-}
-
-// loadCut is the kept cut under key, made by render where the replica's rendition cache does not hold it, and kept. It is the one place
-// a cut meets the cache: the cache's Load (one render per key in flight on a replica) replaces its Get and Put here alone.
-func loadCut(ctx context.Context, rc formats.RenditionCache, key formats.RenditionKey, render func(context.Context) ([]byte, error)) ([]byte, error) {
-	if kept, ok := rc.Get(key); ok {
-		return kept, nil
-	}
-	kept, err := render(ctx)
-	if err != nil {
-		return nil, err
-	}
-	rc.Put(key, kept)
-	return kept, nil
 }
 
 // exposedKey is a kept cut's key: the repository, its settings, the directory, the published files' SHA-256 and items, the key files that

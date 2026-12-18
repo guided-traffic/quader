@@ -29,6 +29,8 @@ type twin struct {
 	// indexes and entries are the remote's records of stored upstream indexes and their rows, by the index's path.
 	indexes map[string]rows.RemoteIndex
 	entries map[string][]rows.RemoteEntry
+	// onSign, when set, runs at every call of Signers: a test counts the cuts and holds one while another request comes.
+	onSign func()
 }
 
 var _ Store = (*twin)(nil)
@@ -155,6 +157,12 @@ func (t *twin) Keys(context.Context, int64) ([]rows.KeyFile, error) {
 
 // Signers are the key the virtual class signs with in the unit tests: otherKey, under its file name.
 func (t *twin) Signers(context.Context, int64) ([]dirindex.Signer, error) {
+	t.mu.Lock()
+	onSign := t.onSign
+	t.mu.Unlock()
+	if onSign != nil {
+		onSign()
+	}
 	return []dirindex.Signer{{KeyName: "apk-virtual-00000000.rsa.pub", Key: otherKey()}}, nil
 }
 

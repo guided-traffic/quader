@@ -986,6 +986,8 @@ Acceptance criteria:
   directory): on an endpoint whose rule exposes libfoo below 2, both indexes of a local list libfoo 1.0-r0 alone and verify with the
   repository's key, its other packages answer `404` and its keys `200`; a rule that exposes everything serves the published files byte for
   byte; a rule that narrows a remote is refused, a whole rule serves the upstream's index byte for byte.
+- Unit (`internal/formats/apk`, `TestR_APK_025_ConcurrentFirstRequestsOfACutAreCutAndSignedOnce`, 0.04 s, two packages): a second first
+  request that comes while the first cuts waits for that cut, and the repository's keys sign once for both.
 - Kit (`internal/formats/apk`, the conformance fixture's `Exposure`, checks 29 and 35, 0.12 s): a range in apk's order; on an endpoint
   with rules a local's and a virtual's indexes list exactly the exposed version, served with their validators.
 - Integration (`apklocal`, the subtest `R-APK-025 an endpoint with rules serves the indexes cut to what it exposes …` of
@@ -1957,10 +1959,11 @@ origin, which the index lists (`o:`).
 ### Q-APK-74 · An endpoint's indexes are cut at the request and signed through the data port
 
 Status: **Decided by the development agent** on 2026-12-18 (package APK-EP) — selected from the options below; it stands until the owner
-objects. Built: `serveExposedIndex`, `cutLocal`, `loadCut` and `exposedKey` of [exposed.go](../../../internal/formats/apk/exposed.go),
-the view as a member's filter (`keep`) in [virtual.go](../../../internal/formats/apk/virtual.go). Tests:
-`TestR_APK_025_AnEndpointWithRulesServesTheIndexesCutToWhatItExposes` (unit, 0.02 s), the conformance fixture's `Exposure` (kit check 35),
-the R-APK-025 subtests of `apklocal` (4 s) and `apkvirtual`.
+objects. Built: `serveExposedIndex`, `cutLocal` and `exposedKey` of [exposed.go](../../../internal/formats/apk/exposed.go), the cut
+kept through the rendition cache's `Load` ([architecture.md](../architecture.md) Q-ARCH-1360), the view as a member's filter (`keep`) in
+[virtual.go](../../../internal/formats/apk/virtual.go). Tests: `TestR_APK_025_AnEndpointWithRulesServesTheIndexesCutToWhatItExposes`
+(unit, 0.02 s), `TestR_APK_025_ConcurrentFirstRequestsOfACutAreCutAndSignedOnce` (unit, 0.04 s), the conformance fixture's `Exposure`
+(kit check 35), the R-APK-025 subtests of `apklocal` (3 to 4 s) and `apkvirtual` (under 1 s).
 
 Context: apk's only listing is the directory's pair of signed indexes (R-APK-006), which the index build publishes per repository
 (R-APK-009). An endpoint with rules must list only what it exposes (R-EP-018), and apk refuses an index no key in `/etc/apk/keys/`
@@ -1969,13 +1972,15 @@ verifies. A virtual already merges and signs at the request through the data por
 
 | Option | For | Against |
 |---|---|---|
-| (a) At the request: a local's published pair cut entry by entry by the endpoint's view and signed again through the data port, by the merge's own code with one part; a virtual's merge lets in of each member what the view exposes; kept per replica in the rendition cache by the sources' digests, the key files, the endpoint and its exposure fingerprint (chosen) | No table, job or migration; a publish, a rule change and a key change each give a new key; one merge and one signature for a virtual | The first request per replica cuts and signs; the private key is opened on the request path for a local too; concurrent first requests each cut |
+| (a) At the request: a local's published pair cut entry by entry by the endpoint's view and signed again through the data port, by the merge's own code with one part; a virtual's merge lets in of each member what the view exposes; kept per replica in the rendition cache by the sources' digests, the key files, the endpoint and its exposure fingerprint, cut once per key in flight (chosen) | No table, job or migration; a publish, a rule change and a key change each give a new key; one merge and one signature for a virtual | The first request per replica cuts and signs; the private key is opened on the request path for a local too; concurrent first merges of a virtual each merge |
 | (b) As (a), but a virtual's merge cut afterwards | The merge's key stays free of the endpoint | Two passes and two signatures per request on a virtual, for the same result |
 | (c) A build per endpoint and directory on the job frame | The cost is paid once per change | Pairs per endpoint and directory, stored and retained; a rule change starts builds of every directory |
 | (d) The whole directory on every endpoint | Nothing to build | An endpoint lists packages it hides: R-EP-018 refused |
 
 **Choice:** (a). The cut is dated as a virtual's merge (Q-APK-47), on a book per endpoint and fingerprint, so a cut of new bytes is newer
-for a client than the last. A rule that exposes every entry serves the published files byte for byte, since a file every entry of which is
+for a client than the last. A local's cut goes through the cache's `Load`, so concurrent first requests of one key on a replica wait for
+one cut and one signature. A virtual's merge keeps `Get` and `Put`: a kept merge is served only after its claim decisions are asked again,
+and a merge a member was left out of is never kept, which a shared render would hand to every waiting request. A rule that exposes every entry serves the published files byte for byte, since a file every entry of which is
 kept is the same file (R-APK-018's rule of one whole file). Measured once on Alpine v3.25 `main` x86_64 (6,101 entries, 539 KB v2 and 694 KB
 v3, a 4,096-bit key, Apple M1 Ultra): both files kept whole 163 ms and about 31 MiB of heap above the start; half the names 190 ms and
 37 MiB; one package 78 ms and 20 MiB; the v2 file alone takes about a third of the time. **Applied in the spec:** R-APK-011, R-APK-018,

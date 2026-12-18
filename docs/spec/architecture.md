@@ -17452,7 +17452,9 @@ Status: **Decided by the development agent** on 2026-12-18 (package RPM-CUT) —
 objects. Built: `RenditionCache.Load` ([host.go](../../internal/formats/host.go)), `flights` of
 [renditions.go](../../internal/formathost/renditions.go), the stand-ins of [stubs.go](../../internal/formathost/stubs.go) and the kit's
 [host.go](../../internal/formats/formattest/host.go); RPM's cut ([formats/rpm.md](formats/rpm.md) R-RPM-029). Tests:
-`TestR_ARCH_012_ARenditionInFlightIsRenderedOnce` (unit, milliseconds, documents of a few bytes to 1,100 bytes).
+`TestR_ARCH_012_ARenditionInFlightIsRenderedOnce` (unit, milliseconds, documents of a few bytes to 1,100 bytes). The kit's Host joins
+renders in flight as well, and `Host.RenderWaiters` lets a format's test hold its cut to one render of a key (APK-EP,
+[formats/alpine.md](formats/alpine.md) Q-APK-74, `TestR_APK_025_ConcurrentFirstRequestsOfACutAreCutAndSignedOnce`).
 
 Context: a document missing from a replica's rendition cache is rendered by every request that misses it, so many clients after a build
 or a rule change render it many times. RPM's cut of a root's metadata takes seconds and gigabytes there
