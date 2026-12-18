@@ -9,6 +9,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats/apk/alpinekeys"
 	"github.com/guided-traffic/quader/internal/formats/deb/archivekeys"
+	"github.com/guided-traffic/quader/internal/formats/rpm/keys"
 	"github.com/guided-traffic/quader/internal/signatures/anchors"
 )
 
@@ -67,6 +68,9 @@ const (
 	presetUbuntu   = "ubuntu"
 	presetNuGetOrg = "nuget-org"
 	presetAlpine   = "alpine"
+	presetRocky    = "rocky"
+	presetAlma     = "almalinux"
+	presetCentOS   = "centos-stream"
 )
 
 func anchorsOf() []Anchor {
@@ -105,7 +109,19 @@ func anchorsOf() []Anchor {
 			Key: KeyAlpine, Title: "Alpine Linux package keys", Kind: anchors.KindPublicKey, Preset: presetAlpine,
 			Material: anchors.Material{PublicKey: alpineKeys()},
 		},
+		// The release keys the RPM presets give their remotes as rpm.upstreamKeys, which sign the distributions' packages as well
+		// (Q-SIG-516): the same leaf, so that a remote and the anchor never hold two sets.
+		openPGP(KeyRocky, "Rocky Linux release keys", presetRocky, keys.Rocky()),
+		openPGP(KeyAlmaLinux, "AlmaLinux release keys", presetAlma, keys.AlmaLinux()),
+		openPGP(KeyCentOSStream, "CentOS official signing key", presetCentOS, keys.CentOS()),
 	}
+}
+
+// openPGP is a shipped anchor of the kind openpgp of a preset, with armored keys.
+func openPGP(key, title, preset string, armored []byte) Anchor {
+	return Anchor{Key: key, Title: title, Kind: anchors.KindOpenPGP, Preset: preset, Material: anchors.Material{
+		OpenPGP: &anchors.OpenPGPMaterial{Keys: string(armored)},
+	}}
 }
 
 // alpineKeys is the material of alpine-keys: the 18 keys of the leaf alpinekeys, which the preset alpine gives its remotes as

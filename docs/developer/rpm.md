@@ -172,7 +172,10 @@ plan of R-REPO-019 admitted it, from a local member's items, a remote member's c
 ## The presets' keys
 
 Rocky Linux, AlmaLinux and CentOS Stream sign each root's `repomd.xml` with a detached `repomd.xml.asc`; their presets carry the release
-keys as `rpm.upstreamKeys`, so that a remote made from one verifies from its first request (Q-RPM-61). Fedora and EPEL publish no
+keys as `rpm.upstreamKeys`, so that a remote made from one verifies from its first request (Q-RPM-61). The same keys sign the packages,
+so [release.go](../../internal/signatures/shipped/release.go) ships them as the anchors `rocky-keys`, `almalinux-keys` and
+`centos-stream-keys` ([Q-SIG-516](../spec/signatures.md#q-sig-516--the-rpm-presets-release-keys-are-shipped-as-anchors), with the package
+of each release that showed it). Fedora and EPEL publish no
 `repomd.xml.asc`, and openSUSE signs with a version 3 signature that Quader does not read
 ([H-4126](../spec/formats/rpm.md#h-4126--opensuses-metadata-are-checked-by-tls-alone)): those presets carry none.
 
@@ -184,6 +187,7 @@ flowchart LR
   cmp -- "yes" --> file["keys/&lt;distribution&gt;.asc"]
   file --> test["TestR_RPM_017_TheKeysOfThePresets:<br/>fingerprint pinned, expiry 90 days ahead"]
   file --> live["checked once against the live<br/>repomd.xml.asc of every root"]
+  file --> anchor["shipped anchor of the preset<br/>(internal/signatures/shipped)"]
 ```
 
 | File | Fingerprint | Source | Second place |
@@ -206,7 +210,8 @@ is not embedded while its signatures do not read.
 
 **Renewing a key.** A distribution that rotates or extends a key is a release of Quader: fetch the file again in an empty folder, read it
 with `gpg --show-keys` only, check the fingerprint at the second place, replace the file and the pinned fingerprint in
-[keys_test.go](../../internal/formats/rpm/keys/keys_test.go), and update this table. The test fails 90 days before a key expires.
+[keys_test.go](../../internal/formats/rpm/keys/keys_test.go), and update this table; a key added or removed changes the anchor's count in
+[snapshot_test.go](../../internal/signatures/shipped/snapshot_test.go) too. The test fails 90 days before a key expires.
 
 ## Setup and screens
 

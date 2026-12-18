@@ -19397,10 +19397,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-263 questions on [spec/signatures.md](spec/signatures.md).
+265 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 263 questions</summary>
+<summary>Q-SIG: 265 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19667,6 +19667,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-510](spec/signatures.md#q-sig-510--an-rpm-packages-header-signature-is-checked-over-its-header-with-the-payload-held-to-the-headers-digests) | An RPM package's header signature is checked over its header, with the payload held to the header's digests | Decided by the development agent on 2026-12-17 in building package RPM-10 | (a) The format names the package as the subject and the content locator `rpm-header`; the OpenPGP check reads the header with `rpmfile`, hashes the rest of the file with every digest the header names, answers `invalid`, `digest_mismatch`, when one differs and `unsupported`, `version_unsupported`, when the header names none, then hashes the header | — |
 | [Q-SIG-512](spec/signatures.md#q-sig-512--an-apk-packages-signature-is-checked-over-its-control-member-with-the-data-held-to-its-datahash) | An apk package's signature is checked over its control member, with the data held to its datahash | Decided by the development agent on 2026-12-18 in building package APK-7 | (a) A scheme `apk-rsa`: the object is the signature member's bytes as the package holds them, the subject the package, the content locator `apk-control`; the check reads the package with `apkfile`, answers `invalid`, `digest_mismatch`, for a data member other than `datahash` names, and verifies the hash the member's type names, SHA-1 included | — |
 | [Q-SIG-513](spec/signatures.md#q-sig-513--a-public-key-anchor-holds-up-to-32-keys) | A public-key anchor holds up to 32 keys | Decided by the development agent on 2026-12-18 in building package APK-7 | (a) 1 to 32 keys, as an OpenPGP anchor holds 32 certificates | — |
+| [Q-SIG-515](spec/signatures.md#q-sig-515--an-rpm-or-apk-remotes-upstream-keys-check-its-packages-signatures-and-are-no-anchor) | An RPM or apk remote's upstream keys check its packages' signatures and are no anchor | Decided by the development agent on 2026-12-18 in building package SIG-UK | (a) As Debian's: the keys of the remote that attaches the signature join the integrity check, never the trust step | — |
+| [Q-SIG-516](spec/signatures.md#q-sig-516--the-rpm-presets-release-keys-are-shipped-as-anchors) | The RPM presets' release keys are shipped as anchors | Decided by the development agent on 2026-12-18 in building package SIG-UK | (a) One `openpgp` anchor per preset, `rocky-keys`, `almalinux-keys`, `centos-stream-keys`, the preset's keys from the same leaf | — |
 
 </details>
 

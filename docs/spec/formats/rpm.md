@@ -715,7 +715,9 @@ unit `TestR_RPM_017_TheKeysOfThePresets`.
   signing key, which signs CentOS Stream 9 and 10, as the distributions publish them at the time of Quader's release; each verified with
   Quader's own check the `repomd.xml` of `BaseOS` of its release on 2026-12-17 [V-live]. Fedora and EPEL sign no metadata [V-live: no
   `repomd.xml.asc`], so their presets carry none and their remotes trust TLS (H-4001). openSUSE signs its `repomd.xml` with a version 3
-  signature, which Quader does not verify [V-live], so its preset carries none either (Q-RPM-65, H-4126).
+  signature, which Quader does not verify [V-live], so its preset carries none either (Q-RPM-65, H-4126). The same keys sign the
+  distributions' packages, so the release also ships them as the anchors `rocky-keys`, `almalinux-keys` and `centos-stream-keys`
+  (signatures.md R-SIG-017, Q-SIG-516).
 - `signing-key.asc` of a remote serves `rpm.upstreamKeys`, so a client's setup takes the distribution's keys from the same place as a
   local's (R-RPM-025).
 - A key the upstream adds later (a new release's key) is added to the setting by an administrator; the refusal names the fingerprint the
@@ -1109,17 +1111,21 @@ Built (2026-12-17, package RPM-10): the detector, `Gate` and `AttestationSubject
 [rpmfile](../../../internal/formats/rpm/rpmfile/rpmfile.go), the OpenPGP check's content `rpm-header`
 ([rpm.go](../../../internal/signatures/scheme/openpgp/rpm.go), signatures.md Q-SIG-510), the property `rpm.signatureKey`; the fixtures of
 [make-signed-fixture.sh](../../../internal/formats/rpm/testdata/make-signed-fixture.sh). The version page's signature block is the
-platform's (R-SIG-009).
+platform's (R-SIG-009). Built (2026-12-18, package SIG-UK): a remote's `rpm.upstreamKeys` among the keys of the check
+(`SignatureUpstreamKeys` of [signature_trust.sql](../../../internal/meta/postgres/queries/signature_trust.sql)) and the presets' keys as
+shipped anchors ([release.go](../../../internal/signatures/shipped/release.go)); integration
+`TestR_SIG_006_ARemotesUpstreamKeysCheckOnlyItsOwnPackagesSignatures`.
 
 - **What a package carries.** `rpmsign --addsign` signs the package's header and writes the signature into its signature header: rpm 6.1
   into `RSAHEADER` (or `DSAHEADER`) for a package of format 4, one signature, and into `OPENPGP` for a package of format 6, one per
   signer [V-run] (Q-RPM-51). Quader names each distinct packet once as a signature of the role `publisher`, the package its subject and its
-  header its signed content, and verifies it against the keys of the repository's scope (R-SIG-002). The check holds the rest of the file to
+  header its signed content, and verifies it against the keys of the anchors and, in a remote, of its own `rpm.upstreamKeys`, which make
+  the signature `valid` and leave its signer untrusted (signatures.md R-SIG-006, Q-SIG-515). The check holds the rest of the file to
   the payload digests the header names (`PAYLOADSHA256`, `PAYLOADSHA512`, `PAYLOADSHA3_256`), so a valid signature covers the file a
   client downloads (signatures.md Q-SIG-510). The signatures of the header and the payload of rpm before 4.14 (`PGP`, `GPG`) are not read
   (Q-RPM-52).
-- **The gate** (R-SIG-063): a package is a `GateArtifact`, passed by a verified signature of its own; generated metadata and the attached
-  files are `GateNone`. A remote's upstream `repomd.xml.asc` is the registry's signature of the metadata, checked by R-RPM-017, not by
+- **The gate** (R-SIG-063): a package is a `GateArtifact`, passed by a verified signature of its own (a package of a preset by the shipped
+  anchor of its distribution's keys); generated metadata and the attached files are `GateNone`. A remote's upstream `repomd.xml.asc` is the registry's signature of the metadata, checked by R-RPM-017, not by
   the gate. Quader's receipt attestation names a package by its name and `<EVR>` (R-SIG-044).
 - **`rpm.signatureKey`**: the issuer fingerprints a package's header signatures name, read at the upload without a key, joined by commas
   (Q-RPM-53). It is a claim; the signature's verdict says which key verified it.
@@ -1130,8 +1136,11 @@ flowchart LR
   P[".rpm stored"] --> D["Detect: lead and signature header,<br/>RSAHEADER, DSAHEADER, OPENPGP"]
   D --> C["one candidate per packet:<br/>subject the package, content rpm-header"]
   C --> K["OpenPGP check: payload against the<br/>header's digests, then the header's digest"]
+  A["the anchors' keys"] --> K
+  U["a remote's own rpm.upstreamKeys"] --> K
   K --> V["valid, invalid, no_key, unsupported"]
-  V --> G["gate: GateArtifact passes<br/>with a valid, trusted signature"]
+  V --> T["trust step: anchors alone"]
+  T --> G["gate: GateArtifact passes<br/>with a valid, trusted signature"]
 ```
 
 Acceptance criteria:
@@ -1203,7 +1212,9 @@ R-OPS-019) and the queue `dispatch`'s tasks ([architecture.md](../architecture.m
 the setup page's folder and the paths under Members ([api-and-ui.md](../api-and-ui.md) Q-UI-2359, Q-UI-2360) (RPM-11); RPM's rows of
 [naming-conventions.md](../../developer/naming-conventions.md#rpm-names-and-paths), its tables in
 [database.md](../../developer/database.md#rpm-tables-00299-00302-00304-00306) and its facts on the security pages of the signing keys,
-the settings, the artifact signatures (H-4168), the secrets, the permissions, the Bastion, the egress and the repository model (RPM-13).
+the settings, the artifact signatures, the secrets, the permissions, the Bastion, the egress and the repository model (RPM-13); the
+remote's `rpm.upstreamKeys` in the check of its packages' signatures and the presets' keys as shipped anchors, signatures.md R-SIG-006 and
+R-SIG-017 (SIG-UK).
 
 ## Deferred
 
@@ -1219,9 +1230,10 @@ the settings, the artifact signatures (H-4168), the secrets, the permissions, th
   snippet relies on that (Q-RPM-29). The private key is sealed by the stored-secret key ring and never leaves the server (R-REPO-080).
 - **A remote passes the distribution's signatures**: a client of a Rocky Linux or AlmaLinux remote verifies the distribution's
   metadata and packages with the distribution's keys, and the remote itself refuses metadata its keys do not verify (R-RPM-017). Fedora
-  and EPEL sign packages but not metadata: their remotes trust TLS for the metadata (H-4001). Quader's own check of a package's
-  signature does not read `rpm.upstreamKeys`, so behind a signature gate a remote's packages wait for an anchor
-  ([H-4168](../../security/artifact-signatures.md#h-4168--the-keys-of-an-rpm-remotes-upstream-do-not-verify-its-packages-signatures)).
+  and EPEL sign packages but not metadata: their remotes trust TLS for the metadata (H-4001). Behind a signature gate the presets'
+  packages pass by the shipped anchors of their keys, except CentOS Stream 9's and AlmaLinux 8's older ones
+  ([H-4173](../../security/artifact-signatures.md#h-4173--some-packages-of-centos-stream-9-and-almalinux-8-carry-a-signature-no-shipped-key-verifies));
+  another remote's packages wait for an anchor, since `rpm.upstreamKeys` checks their signatures but trusts no signer.
 - **The key file is fetched once over TLS with credentials** (R-RPM-025): a key served later cannot slip in, because the client takes
   keys from the file only; a client that points `gpgkey` at a URL instead imports whatever key that URL serves when a signature changes
   [V-run], which is why the setup does not.

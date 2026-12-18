@@ -1,7 +1,8 @@
 // Package keys holds the release keys the RPM distributions of the presets sign their repomd.xml with (formats/rpm.md R-RPM-017,
 // R-RPM-018, Q-RPM-61): armored, each file as its distribution publishes it, except almalinux-8.asc, which holds the one key of
-// AlmaLinux's file that has not expired. The format gives them to its presets as rpm.upstreamKeys. It embeds the files and imports
-// nothing, a leaf, so that its test reads the keys without the format.
+// AlmaLinux's file that has not expired. The format gives them to its presets as rpm.upstreamKeys, and the signatures ship them as the
+// anchors rocky-keys, almalinux-keys and centos-stream-keys, since the same keys sign the distributions' packages (signatures.md
+// R-SIG-017, Q-SIG-516). It embeds the files and imports nothing, a leaf, so that its test reads the keys without the format.
 //
 //   - rocky-8.asc, rocky-9.asc, rocky-10.asc: dl.rockylinux.org/pub/rocky/RPM-GPG-KEY-Rocky-{8,9,10}.
 //   - almalinux-8.asc, almalinux-9.asc, almalinux-10.asc: repo.almalinux.org/almalinux/RPM-GPG-KEY-AlmaLinux-{8,9,10}.

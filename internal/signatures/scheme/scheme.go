@@ -81,8 +81,9 @@ func DefaultLimits() Limits {
 
 // Keys are the keys a keyless scheme (openpgp, npm-registry, public-key, apk-rsa, cosign-legacy and a Sigstore bundle signed with a key) can be
 // matched with its content by (R-SIG-006): the keys of the anchors of every scope, and, for the integrity check alone, the keys the
-// upstreams of the repositories that hold the signature announce (npm's keys of a remote, Debian's deb.upstreamKeys). A key that only an
-// upstream announces makes a signature valid and leaves it untrusted (Q-SIG-24): the trust step decides by the anchors alone.
+// upstreams of the remote repositories that hold the signature announce (npm's keys of a remote, deb.upstreamKeys, rpm.upstreamKeys,
+// apk.upstreamKeys). A key that only an upstream announces makes a signature valid and leaves it untrusted (Q-SIG-24): the trust step
+// decides by the anchors alone.
 type Keys struct {
 	// OpenPGP are public certificates, armored, as internal/openpgp parses them.
 	OpenPGP []anchors.OpenPGPCertificate

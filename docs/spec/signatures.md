@@ -373,7 +373,9 @@ The integrity check runs in the worker with libraries in process (R-SIG-014), on
 
 - **Known keys of a keyless scheme** (`openpgp`, `npm-registry`, `public-key`, `apk-rsa`): the keys of the anchors of any scope, and, for the
   integrity check alone, a key the upstream itself announces (npm's `-/npm/v1/keys` of a remote, a Galaxy signing service's key, Debian's
-  `deb.upstreamKeys`, R-SIG-030, the keys a Terraform remote's stored download answer names, Q-SIG-499). A key that only the upstream announces makes the signature `valid` and leaves it untrusted
+  `deb.upstreamKeys`, R-SIG-030, the keys a Terraform remote's stored download answer names, Q-SIG-499, an RPM remote's `rpm.upstreamKeys`
+  and an apk remote's `apk.upstreamKeys`, [Q-SIG-515](#q-sig-515--an-rpm-or-apk-remotes-upstream-keys-check-its-packages-signatures-and-are-no-anchor)),
+  each only for the signatures that remote attaches. A key that only the upstream announces makes the signature `valid` and leaves it untrusted
   ([Q-SIG-24](#q-sig-24--a-signature-without-a-key-or-with-a-blocked-signer-reads-signed--signer-not-trusted)).
 - **The committed digest is kept** ([Q-SIG-23](#q-sig-23--a-keyless-scheme-keeps-the-digest-its-signature-commits-to)). For a keyless
   scheme the read computes the digest the signature commits to (for OpenPGP the hash of the content and the packet's trailer, for npm the
@@ -911,12 +913,13 @@ together with their preset; no general list of public code-signing CAs; every sh
 | `nuget-org` | `ca` (pinned certificates) | nuget.org's repository signing certificates as its `RepositorySignatures` resource lists them (three on 2026-11-21, 2018 to 2027) | the release |
 | `nuget-org-timestamping` | `ca`, use `timestamping` | the roots of the timestamp authorities whose tokens nuget.org's repository countersignatures carry, so that a countersignature made with a certificate that expired since is judged at its stamped time ([Q-SIG-29](#q-sig-29--nugetorgs-preset-ships-the-timestamping-roots-its-countersignatures-need)): VeriSign Universal Root CA, DigiCert Assured ID Root CA and DigiCert Trusted Root G4, read on 2026-11-21 from twelve packages | the release |
 | `alpine-keys` | `public-key` | the 18 keys Alpine Linux signs its indexes and packages with, the preset `alpine`'s `apk.upstreamKeys` from the same leaf (`internal/formats/apk/alpinekeys`, [formats/alpine.md](formats/alpine.md) R-APK-017, R-APK-024) | the release |
+| `rocky-keys`, `almalinux-keys`, `centos-stream-keys` | `openpgp` | the release keys Rocky Linux 8 to 10, AlmaLinux 8 to 10 and CentOS Stream sign their `repomd.xml` and their packages with, the presets `rocky`'s, `almalinux`'s and `centos-stream`'s `rpm.upstreamKeys` from the same leaf (`internal/formats/rpm/keys`, [formats/rpm.md](formats/rpm.md) R-RPM-017, R-RPM-030, [Q-SIG-516](#q-sig-516--the-rpm-presets-release-keys-are-shipped-as-anchors)) | the release |
 
 - Each is a shipped anchor of the preset that names it ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-062), present whether
   or not the well-known repository is switched on; `sigstore-public` belongs to no preset.
 - **Packaging.** The release embeds each in the binary (`internal/signatures/shipped`): Sigstore's trusted root and the npm keys as the TUF
   targets of the release's build, read by `make shipped-anchors` from the TUF repository through sigstore-go's embedded TUF root, and
-  committed; the Debian, Ubuntu, nuget.org and Alpine material as files.
+  committed; the Debian, Ubuntu, nuget.org, Alpine and RPM material as files.
 - **Kept current online.** The task `signature-trust-root` (queue `signatures`, `exclusive`, default `17 4 * * *`) fetches the TUF
   metadata from `signatures.trust_root.url` (default `https://tuf-repo-cdn.sigstore.dev`) through the outbound client and its egress rules,
   verifies the chain from the TUF root sigstore-go embeds with go-tuf's updater (the code sigstore-go's client wraps, driven directly so
@@ -3355,8 +3358,8 @@ An item Quader generated (`items.generated`) is never asked about and passes, as
 | Helm | a chart archive (its provenance file's signature passes it) | — | the provenance file `charts/<name>/<archive>.prov` | the index, which is computed and never stored |
 | Go | — | — | — | every item: the format declares no signature kind ([formats/go.md](formats/go.md) Q-GO-18), so the gate passes a module zip and its `.mod` |
 | Cargo | — | — | — | every item: the format declares no signature kind ([formats/cargo.md](formats/cargo.md) Q-CARGO-22), so the gate passes every `.crate` |
-| RPM | a package (an OpenPGP signature of its header in its signature header passes it) | — | — | the metadata of a root (`repodata/…`), which Quader builds and signs with the repository's key, and the group, module and advisory files beside a root ([formats/rpm.md](formats/rpm.md) R-RPM-030) |
-| Alpine and OpenWrt (apk) | a package (its own `apk-rsa` signature passes it; OpenWrt's packages carry none and are refused, which the preview of R-SIG-072 shows) | — | — | the indexes, generated in a local and a virtual repository and the upstream's in a remote, and the key files ([formats/alpine.md](formats/alpine.md) R-APK-024) |
+| RPM | a package (an OpenPGP signature of its header in its signature header passes it; a preset's package by the shipped anchor of its distribution's keys, [Q-SIG-516](#q-sig-516--the-rpm-presets-release-keys-are-shipped-as-anchors), never by `rpm.upstreamKeys` alone) | — | — | the metadata of a root (`repodata/…`), which Quader builds and signs with the repository's key, and the group, module and advisory files beside a root ([formats/rpm.md](formats/rpm.md) R-RPM-030) |
+| Alpine and OpenWrt (apk) | a package (its own `apk-rsa` signature passes it, Alpine's by the shipped anchor `alpine-keys`, never by `apk.upstreamKeys` alone, [Q-SIG-515](#q-sig-515--an-rpm-or-apk-remotes-upstream-keys-check-its-packages-signatures-and-are-no-anchor); OpenWrt's packages carry none and are refused, which the preview of R-SIG-072 shows) | — | — | the indexes, generated in a local and a virtual repository and the upstream's in a remote, and the key files ([formats/alpine.md](formats/alpine.md) R-APK-024) |
 
 - **OCI recognises an attachment by its content, never by a tag's name**
   ([Q-SIG-82](#q-sig-82--oci-the-gate-is-on-manifests-an-index-covers-its-children-and-an-attachment-is-known-by-its-content)): a tag
@@ -8448,6 +8451,67 @@ Context: Alpine signs with 18 keys, one set per architecture, all in `/usr/share
 | (b) Two shipped anchors for Alpine | The bound stays | Two switches for one upstream; a split no one understands |
 
 **Choice:** (a). **Applied in the spec:** R-SIG-015, R-SIG-017.
+
+### Q-SIG-515 · An RPM or apk remote's upstream keys check its packages' signatures and are no anchor
+
+Status: **Decided by the development agent on 2026-12-18** in building package SIG-UK; it stands until the owner objects. Built:
+`SignatureUpstreamKeys` of [signature_trust.sql](../../internal/meta/postgres/queries/signature_trust.sql), `armoredKeys` and `pemKeys`
+of [settings_keys.go](../../internal/signatures/store/settings_keys.go).
+
+Context: an RPM remote verifies its upstream's `repomd.xml` with `rpm.upstreamKeys`, an apk remote its indexes with `apk.upstreamKeys`,
+but the check of their packages' signatures knew the anchors' keys alone: a remote's signed packages read `no_key`, "no known key of …
+verifies this signature yet", although the remote holds the signer's key. Debian's `deb.upstreamKeys` reach the check and no trust
+([Q-SIG-31](#q-sig-31--debians-upstream-keys-stay-the-remotes-condition-and-are-no-anchor)).
+
+| Option | For | Against |
+|---|---|---|
+| (a) As Debian's: the keys of the remote that attaches the signature join the integrity check, never the trust step (chosen) | The match is checked and shown; one rule for every format's upstream keys; a writer of a repository's settings decides no trust | Behind a gate a remote of an upstream without a shipped anchor waits for an administrator's anchor |
+| (b) The keys count as anchors of the remote's repository | A gate on such a remote passes at once | A writer of the settings decides what passes the gate; bypasses the switch of project anchors (Q-SIG-31's reason) |
+| (c) Leave the check to the anchors | Nothing to build | `no_key` for a signature Quader could match |
+
+**Choice:** (a). **Rationale:** what the gate trusts stays the administrator's choice; the remote's keys are evidence of the match only.
+Which keys reach a check:
+
+| Signature attached in | Keys of the integrity check | Trust step |
+|---|---|---|
+| a local repository | the anchors' | the anchors' |
+| an RPM or apk remote | the anchors' and that remote's `rpm.upstreamKeys` or `apk.upstreamKeys` (apk-rsa tries the RSA ones; OpenWrt's ECDSA keys sign indexes only) | the anchors' |
+| a package a virtual repository serves | as the member that holds it ([Q-SIG-500](#q-sig-500--a-virtual-repository-reads-the-attachments-of-every-member-the-caller-reads)) | the anchors' |
+
+A package that only another remote attaches is never checked with these keys; byte-identical packages share one row and so one integrity
+verdict (R-SIG-003). The keys are read when the signature is checked: a key added to the setting later leaves the signatures checked
+before it `no_key`. **Applied in the spec:** R-SIG-006, R-SIG-063; [formats/rpm.md](formats/rpm.md) R-RPM-030,
+[formats/alpine.md](formats/alpine.md) R-APK-024.
+
+### Q-SIG-516 · The RPM presets' release keys are shipped as anchors
+
+Status: **Decided by the development agent on 2026-12-18** in building package SIG-UK; it stands until the owner objects. Built:
+`anchorsOf` of [release.go](../../internal/signatures/shipped/release.go), from the leaf
+[internal/formats/rpm/keys](../../internal/formats/rpm/keys/keys.go).
+
+Context: the presets `rocky`, `almalinux` and `centos-stream` carry their distributions' release keys as `rpm.upstreamKeys`
+([formats/rpm.md](formats/rpm.md) Q-RPM-61); Debian's, Ubuntu's and Alpine's preset keys are shipped as anchors as well. An anchor is
+right only for a key that signs packages, not the metadata alone. One package of `BaseOS` of each release, its lead and signature header
+read once on 2026-12-18 [V-live]:
+
+| Release | Package | Signature | Signer |
+|---|---|---|---|
+| Rocky Linux 8, 9, 10 | `zlib-1.2.11-26.el8`, `zlib-1.2.11-40.el9`, `zlib-ng-compat-2.2.3-3.el10_1` | version 4, RSA | `15AF5DAC6D745A60`, `702D426D350D275D`, `5B106C736FEDFC85`: the preset's keys |
+| AlmaLinux 9, 10 | `zlib-1.2.11-40.el9`, `zlib-ng-compat-2.2.3-3.el10_1` | version 4, RSA | `D36CB86CB86B3716`, `DEE5C11CC2A1E572`: the preset's keys |
+| AlmaLinux 8 | `zlib-1.2.11-25.el8`, the current build | version 4, RSA | `51D6647EC21AD6EA`, the signing subkey of the key that expired on 2024-01-12, not the preset's (H-4173) |
+| CentOS Stream 10 | `zlib-ng-compat-2.1.6-3.el10` | version 4, RSA | `05B555B38483C65D`: the preset's key |
+| CentOS Stream 9 | `zlib-1.2.11-35.el9` | version 3, RSA | `05B555B38483C65D`: the preset's key, in a packet the check does not read (H-4173) |
+
+CentOS's key page says the same of every stable package [V-doc: [centos.org/keys](https://www.centos.org/keys/), read 2026-12-18].
+
+| Option | For | Against |
+|---|---|---|
+| (a) One `openpgp` anchor per preset, `rocky-keys`, `almalinux-keys`, `centos-stream-keys`, the preset's keys from the same leaf (chosen) | A preset's packages read **Verified · public** and pass a gate, as Alpine's do; one switch per distribution; the remote and the anchor never hold two sets | AlmaLinux 8's older and CentOS Stream 9's packages still do not pass (H-4173) |
+| (b) No anchor for `centos-stream` | Ships only what verifies every release | CentOS Stream 10's packages, which the key signs in packets Quader reads, would not pass |
+| (c) Ship AlmaLinux 8's expired key too | AlmaLinux 8's older packages match | A signature received after its key expired is not valid at its time (R-SIG-007), so it would not pass either |
+
+**Choice:** (a). **Applied in the spec:** R-SIG-017, R-SIG-063; [formats/rpm.md](formats/rpm.md) R-RPM-017, R-RPM-030;
+[H-4173](../security/artifact-signatures.md#h-4173--some-packages-of-centos-stream-9-and-almalinux-8-carry-a-signature-no-shipped-key-verifies).
 
 ## What this does not cover
 

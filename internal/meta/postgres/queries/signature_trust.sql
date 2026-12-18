@@ -318,12 +318,16 @@ SELECT s.object_sha256, s.subject_sha256, COALESCE(s.subject_name, '')::text AS 
  WHERE s.id = sqlc.arg(id)::bigint;
 
 -- name: SignatureUpstreamKeys :many
--- The keys the upstreams of the repositories that attach the signatures announce, for the integrity check alone (R-SIG-006): a
--- Debian remote's deb.upstreamKeys, the blob of an npm remote's stored keys document at keys_path, and the blob of a Terraform
--- remote's latest stored download answer of the version whose SHA256SUMS.sig the attachment's location names (the answer lies at
--- <version folder>/download/<os>/<arch> and names the keys in signing_keys, Q-SIG-499).
+-- The keys the upstreams of the remote repositories that attach the signatures announce, for the integrity check alone (R-SIG-006),
+-- each from the repository that attaches the signature and from no other: the armored OpenPGP keys of a Debian remote's
+-- deb.upstreamKeys or an RPM remote's rpm.upstreamKeys, the PEM keys of an apk remote's apk.upstreamKeys (Q-SIG-515), the blob of an
+-- npm remote's stored keys document at keys_path, and the blob of a Terraform remote's latest stored download answer of the version
+-- whose SHA256SUMS.sig the attachment's location names (the answer lies at <version folder>/download/<os>/<arch> and names the keys in
+-- signing_keys, Q-SIG-499).
 SELECT DISTINCT a.signature_id, r.id AS repo_id, r.format,
-       COALESCE(CASE WHEN r.format = 'deb' THEN r.config -> 'deb' ->> 'upstreamKeys' END, '')::text AS deb_keys,
+       COALESCE(CASE r.format WHEN 'deb' THEN r.config -> 'deb' ->> 'upstreamKeys'
+                              WHEN 'rpm' THEN r.config -> 'rpm' ->> 'upstreamKeys' END, '')::text AS openpgp_keys,
+       COALESCE(CASE WHEN r.format = 'apk' THEN r.config -> 'apk' ->> 'upstreamKeys' END, '')::text AS pem_keys,
        (SELECT e.blob_sha256 FROM remote_cache_entries e
          WHERE r.format = 'npm' AND e.repo_id = r.id AND e.path = sqlc.arg(keys_path)::text AND e.kind = 'metadata'
          ORDER BY e.fetched_at DESC LIMIT 1)::bytea AS npm_keys_blob,
@@ -333,7 +337,8 @@ SELECT DISTINCT a.signature_id, r.id AS repo_id, r.format,
          ORDER BY e.fetched_at DESC LIMIT 1)::bytea AS terraform_answer_blob
   FROM signature_attachments a
   JOIN repositories r ON r.id = a.repo_id
- WHERE a.signature_id = ANY(sqlc.arg(signature_ids)::bigint[]) AND r.class = 'remote' AND r.format IN ('deb', 'npm', 'terraform')
+ WHERE a.signature_id = ANY(sqlc.arg(signature_ids)::bigint[]) AND r.class = 'remote'
+   AND r.format IN ('deb', 'rpm', 'apk', 'npm', 'terraform')
  ORDER BY a.signature_id, r.id;
 
 -- name: SignatureDiscovery :one

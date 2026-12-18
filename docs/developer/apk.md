@@ -80,7 +80,9 @@ name only (Q-APK-29), so the indexes list every live package.
 ## The remote
 
 A remote passes an upstream's tree through: it stores an index only when a key of `apk.upstreamKeys` verifies it, keeps the index's
-rows, and stores a package only when its identity is the one a stored index of its directory lists (R-APK-015, R-APK-016).
+rows, and stores a package only when its identity is the one a stored index of its directory lists (R-APK-015, R-APK-016). The same keys
+check the signatures of the packages it stores, which then read `valid` and untrusted: only an anchor makes a signer trusted
+([Q-SIG-515](../spec/signatures.md#q-sig-515--an-rpm-or-apk-remotes-upstream-keys-check-its-packages-signatures-and-are-no-anchor)).
 
 ```mermaid
 sequenceDiagram
@@ -281,7 +283,7 @@ Each fixture is committed beside the script that made it; the scripts pin their 
 | Unit, the virtual | [merge_test.go](../../internal/formats/apk/merge_test.go) (the winners, a claim, the byte-for-byte signing, another `pkgname-spec`, the dating), `ServesName` in [remote_test.go](../../internal/formats/apk/remote_test.go), the probe through a virtual in [probe_test.go](../../internal/formats/apk/probe_test.go), `Resign` in `apkindex` and `adb` | under 1 | indexes of up to two packages, the two RSA keys of the remote's tests |
 | Integration, the virtual | [test/integration/apkvirtual](../../test/integration/apkvirtual): uploads through the virtual, both merged indexes against the stub's remote and a local, the virtual's key, the claimed name, each package from its winner, a directory of the remote alone signed again, `304` | about 6, of which the stack's start most | the stub's tree, three `apktest` packages, two imported keys of 2,048 bits |
 | Unit, the signatures | [signatures_test.go](../../internal/formats/apk/signatures_test.go) (detection: Alpine's package, a v3 package with a signature block, none for the indexes, a key file, a cut file), the kit's signature and gate cases, [apkrsa_test.go](../../internal/signatures/scheme/apkrsa/apkrsa_test.go) (Alpine's 18 keys, another key, another data member, RSA256 and RSA512, DSA) | about 0.5, most of it one 2,048-bit key | `libjpeg-9f-r0.apk`, `464xlat-13.apk` with a block spliced in |
-| Integration, the signatures | [test/integration/signatures/apk_test.go](../../test/integration/signatures/apk_test.go): Alpine's package uploaded reads **Verified · public** under `alpine-keys` | about 5, of which the stack's start most | `libjpeg-9f-r0.apk` |
+| Integration, the signatures | [test/integration/signatures/apk_test.go](../../test/integration/signatures/apk_test.go): Alpine's package uploaded reads **Verified · public** under `alpine-keys`; [upstream_keys_test.go](../../test/integration/signatures/upstream_keys_test.go): a remote's keys check its own packages' signatures and no other remote's | about 5, of which the stack's start most | `libjpeg-9f-r0.apk` |
 | Integration | [test/integration/apklocal](../../test/integration/apklocal): the upload through the authentication and the grants, the row and the properties in PostgreSQL, delete, restore, purge; the indexes after two uploads, a reindex, a next key and the deletes ([index_test.go](../../test/integration/apklocal/index_test.go)); a package matched against a seeded advisory by its origin and branch ([vuln_test.go](../../test/integration/apklocal/vuln_test.go)) | about 15, of which the stack's start 7 | Alpine's `libjpeg-9f-r0.apk`, `apktest` packages, `464xlat-13.apk` |
 | e2e, set `apk` | [test/e2e/apk_clients_test.go](../../test/e2e/apk_clients_test.go): apk of Alpine 3.25 and 3.22 and of OpenWrt 25.12 run the virtual repository's setup snippets and install from both indexes, a `401` without the `.netrc` ([the apk tests](e2e.md#the-apk-tests)) | the go test 23 s, the step 72 s on a running cluster | three packages of 300 to 600 bytes, the stub's tree |
 

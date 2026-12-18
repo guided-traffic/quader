@@ -387,8 +387,8 @@ func TestR_SIG_018_TheConfigurationsAnchorsAreAppliedByTheMigration(t *testing.T
 	}); err != nil {
 		t.Fatalf("declare: %v", err)
 	}
-	if n := e.st.Number(`SELECT count(*) FROM signature_anchors WHERE scope = 'shipped'`); n != 7 {
-		t.Fatalf("%d shipped anchors, want 7", n)
+	if n := e.st.Number(`SELECT count(*) FROM signature_anchors WHERE scope = 'shipped'`); n != 10 {
+		t.Fatalf("%d shipped anchors, want 10", n)
 	}
 	l := e.call("GET", "/api/v1/signatures/anchors?scope=configuration", e.tokOlga, nil, http.StatusOK)
 	var list struct {

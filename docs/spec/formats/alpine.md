@@ -901,16 +901,21 @@ Built (2026-12-18, package APK-7): [signatures.go](../../../internal/formats/apk
 ([Q-SIG-512](../signatures.md#q-sig-512--an-apk-packages-signature-is-checked-over-its-control-member-with-the-data-held-to-its-datahash)),
 the anchor `alpine-keys` of [release.go](../../../internal/signatures/shipped/release.go)
 ([Q-SIG-513](../signatures.md#q-sig-513--a-public-key-anchor-holds-up-to-32-keys)), the sentence of
-[signature-report.html](../../../web/src/app/views/signatures/signature-report.html). Gaps:
-[H-4164](../../security/artifact-signatures.md#h-4164--an-apk-packages-signature-over-sha-1-reads-verified),
-[H-4165](../../security/artifact-signatures.md#h-4165--the-keys-of-an-apk-remotes-upstream-do-not-verify-its-packages-signatures).
+[signature-report.html](../../../web/src/app/views/signatures/signature-report.html). Gap:
+[H-4164](../../security/artifact-signatures.md#h-4164--an-apk-packages-signature-over-sha-1-reads-verified). Built (2026-12-18, package
+SIG-UK): a remote's `apk.upstreamKeys` among the keys of the check (`SignatureUpstreamKeys` of
+[signature_trust.sql](../../../internal/meta/postgres/queries/signature_trust.sql), `pemKeys` of
+[settings_keys.go](../../../internal/signatures/store/settings_keys.go)); integration
+`TestR_SIG_006_ARemotesUpstreamKeysCheckOnlyItsOwnPackagesSignatures`.
 
 - **Declared** (R-SIG-002): a v2 package's signature member `.SIGN.RSA*.<key>`, scheme `apk-rsa`, role `publisher`, subject the `.apk`. A v3
   package's signature block is recorded and shown as **Scheme not supported**; OpenWrt's packages carry none.
 - **The integrity check** (R-SIG-006, Q-APK-12): the RSA PKCS#1 v1.5 signature verifies, over the hash its type names (`RSA` SHA-1,
   `RSA256`, `RSA512`), the control member's compressed bytes with a key of a `public-key` anchor, and the control member's `datahash` equals
   the data member's SHA-256 (R-APK-003); `DSA` reads **Scheme not supported**. The key name in the member is a hint; every RSA key of the
-  anchors in scope is tried. The committed digest is the hash of the control member (R-SIG-006's keyless rule).
+  anchors and, in a remote, of its own `apk.upstreamKeys` is tried; a key of the remote's makes the signature `valid` and leaves its signer
+  untrusted, so a remote of another tree than Alpine's reads **Signed · signer not trusted** until an administrator adds its keys as an
+  anchor (signatures.md R-SIG-006, Q-SIG-515). The committed digest is the hash of the control member (R-SIG-006's keyless rule).
 - **Shipped anchor** `alpine-keys` (`public-key`, R-SIG-017): the 18 keys of the preset `alpine` (R-APK-017), from the same leaf, so
   Alpine's packages read **Verified · public**.
 - **Quader's own index signatures** are not checked by Quader (as Debian's, Q-SIG-31): the details of a package of a local or virtual

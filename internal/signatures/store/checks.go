@@ -155,10 +155,11 @@ func (s *Store) RecordInvalid(ctx context.Context, tx meta.Tx, id int64) error {
 	})
 }
 
-// UpstreamKeys answers, per signature, the keys the upstreams of the repositories that attach it announce, for the integrity check
-// alone (R-SIG-006, Q-SIG-24): a Debian remote's deb.upstreamKeys, an npm remote's stored keys document at -/npm/v1/keys converted
-// with shipped.NPMKeys, and the OpenPGP keys a Terraform remote's stored download answer of the signed version names (Q-SIG-499).
-// Keys that do not parse are left out; an error of the blob store is an error (the check spends an attempt).
+// UpstreamKeys answers, per signature, the keys the upstreams of the remote repositories that attach it announce, for the integrity
+// check alone (R-SIG-006, Q-SIG-24): a Debian remote's deb.upstreamKeys and an RPM remote's rpm.upstreamKeys, an apk remote's
+// apk.upstreamKeys (Q-SIG-515), an npm remote's stored keys document at -/npm/v1/keys converted with shipped.NPMKeys, and the OpenPGP
+// keys a Terraform remote's stored download answer of the signed version names (Q-SIG-499). A repository's keys reach only the
+// signatures it attaches. Keys that do not parse are left out; an error of the blob store is an error (the check spends an attempt).
 func (s *Store) UpstreamKeys(ctx context.Context, signatureIDs []int64) (map[int64]scheme.Keys, error) {
 	out := map[int64]scheme.Keys{}
 	if len(signatureIDs) == 0 {
@@ -173,11 +174,8 @@ func (s *Store) UpstreamKeys(ctx context.Context, signatureIDs []int64) (map[int
 	}
 	for _, r := range rows {
 		k := out[r.SignatureID]
-		if r.DebKeys != "" {
-			if p, err := anchors.Parse(anchors.KindOpenPGP, anchors.Material{OpenPGP: &anchors.OpenPGPMaterial{Keys: r.DebKeys}}); err == nil {
-				k.OpenPGP = append(k.OpenPGP, p.OpenPGP...)
-			}
-		}
+		k.OpenPGP = append(k.OpenPGP, armoredKeys(r.OpenpgpKeys)...)
+		k.Public = append(k.Public, pemKeys(r.PemKeys)...)
 		if len(r.NpmKeysBlob) == 32 {
 			keys, err := s.npmKeys(ctx, digest(r.NpmKeysBlob))
 			if err != nil {
