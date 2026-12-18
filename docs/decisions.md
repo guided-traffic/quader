@@ -14941,6 +14941,38 @@ the route's format in the stage and one more method per format to come.
 Q-BAS-589; [spec/operations-and-observability.md](spec/operations-and-observability.md) R-OPS-008, R-OPS-010;
 [spec/formats/cargo.md](spec/formats/cargo.md) R-CARGO-009.
 
+### ADR-741 · The remote engine refreshes a document its upstream only appends to by its tail
+
+**Status:** Decided by the development agent on 2026-12-18, building package GEMS-2
+([Q-GEMS-18](spec/formats/rubygems.md#q-gems-18--the-remotes-versions-grows-by-its-tail)). An addition: `ContractVersion` stays where it
+stands.
+
+**Context.** RubyGems' compact index `versions` is 25 MB on rubygems.org, served without compression and fresh for 60 s, and the upstream
+only appends to it between its monthly rewrites. The engine renewed an expired document by a conditional `GET` or a format's
+`Revalidator`, which can only renew or fetch whole: every change of `versions` would cost 25 MB, or a long period would show new gems an
+hour late.
+
+**Decision.** The optional interface `AppendOnlyDocuments` (`AppendsOnly(p, variant)`) of a remote adapter, found into
+`RemoteCaps.AppendOnly`, adapted by `formathost` to `proxy.AppendOnly`. `fetcher.appendTail` refreshes an expired, undamaged stored
+document the format names by `Range: bytes=<size-1>-` with the stored validators, before a `Revalidator` is asked: a `304` renews it; a
+`206` of that range, whose first byte is the stored last byte and whose result has the SHA-256 of the answer's `Repr-Digest` (else
+`Digest`), is spooled as the stored bytes and the tail and stored through `PrepareFill` and `OnFill` as any fill, with the `206`'s `ETag`;
+a `200` is the whole document. A `416`, another range, no digest, another first byte or another digest make the next `GET` unconditional
+and whole. Every other status is read as the `GET`'s.
+
+**Consequences.** `internal/formats/testdata/contract.txt` records the interface and the field. No format implements it yet; RubyGems'
+remote will name `versions` (GEMS-6). A refresh of a grown document costs its new bytes and one overlapping byte; a failed append costs
+the tail and a whole `GET`. The result is held to the upstream's digest, so a stored document is never a splice the upstream did not
+serve. No migration: a document stays one entry, replaced as after any fill.
+
+**Alternatives considered.** The engine's whole `GET` with a long period: 3.6 GB a day per remote at 600 s, new gems an hour late at
+3600 s (Q-GEMS-18 (b)). The remote building `versions` from what it stored: a gem the remote never stored is invisible to Bundler
+(Q-GEMS-18 (c)). A `Revalidator` of the format: it can only renew or fetch whole, and the format would have to store the appended
+document itself.
+
+**Spec:** [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-027; [spec/formats/rubygems.md](spec/formats/rubygems.md)
+R-GEMS-016, Q-GEMS-18; [spec/architecture.md](spec/architecture.md) R-ARCH-008.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -17644,7 +17676,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GEMS-15](spec/formats/rubygems.md#q-gems-15--deploy-by-path-and-the-screens-upload-run-the-pushs-checks) | Deploy by path and the screen's upload run the push's checks | Decided by the development agent on 2026-12-18 | (a) `RawDeployer` and `ScreenPublisher` with R-GEMS-009's checks; the path must be `gems/<full>.gem` | — |
 | [Q-GEMS-16](spec/formats/rubygems.md#q-gems-16--a-locals-compact-index-is-rendered-per-request) | A local's compact index is rendered per request | Decided by the development agent on 2026-12-18 | (a) Rendered per request from rows; the info MD5 kept with the gem's revision; `Range` ignored | — |
 | [Q-GEMS-17](spec/formats/rubygems.md#q-gems-17--a-remote-of-rubygemsorg-reads-the-compact-index-from-indexrubygemsorg) | A remote of rubygems.org reads the compact index from `index.rubygems.org` | Decided by the development agent on 2026-12-18 | (a) The host `rubygems.org` maps to `index.rubygems.org` for `versions`, `info` and `names`; files from the upstream URL | — |
-| [Q-GEMS-18](spec/formats/rubygems.md#q-gems-18--the-remotes-versions-grows-by-its-tail) | The remote's `versions` grows by its tail | Decided by the development agent on 2026-12-18 | (a) A platform change: a remote adapter names documents its upstream only appends to; the engine refreshes them by `Range` from the last byte, checks `Repr-Digest`, falls back to a whole `GET` | — |
+| [Q-GEMS-18](spec/formats/rubygems.md#q-gems-18--the-remotes-versions-grows-by-its-tail) | The remote's `versions` grows by its tail | Decided by the development agent on 2026-12-18 | (a) A platform change: a remote adapter names documents its upstream only appends to; the engine refreshes them by `Range` from the last byte, checks `Repr-Digest`, falls back to a whole `GET` | [ADR-741](#adr-741--the-remote-engine-refreshes-a-document-its-upstream-only-appends-to-by-its-tail) |
 | [Q-GEMS-19](spec/formats/rubygems.md#q-gems-19--documents-fresh-for-60-s-absences-for-600-s) | Documents fresh for 60 s, absences for 600 s | Decided by the development agent on 2026-12-18 | (a) 60 and 600 | — |
 | [Q-GEMS-20](spec/formats/rubygems.md#q-gems-20--every-gem-is-checked-against-its-info-line-whatever-the-policy) | Every `.gem` is checked against its info line, whatever the policy | Decided by the development agent on 2026-12-18 | (a) The line's `checksum` announced in `BeforeArtifact`; `ChecksumAlwaysVerified`, as npm and Cargo | — |
 | [Q-GEMS-21](spec/formats/rubygems.md#q-gems-21--a-remote-serves-its-upstreams-info-and-holds-the-lines-of-versions-it-stored) | A remote serves its upstream's `info` and holds the lines of versions it stored | Decided by the development agent on 2026-12-18 | (a) `info` as stored, held lines appended; `versions` and the specs files as stored | — |

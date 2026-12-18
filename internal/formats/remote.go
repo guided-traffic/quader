@@ -384,6 +384,17 @@ type Revalidator interface {
 	Unchanged(p Path, stored RemoteDocument, resp *http.Response) bool
 }
 
+// AppendOnlyDocuments is an optional interface of a [RemoteAdapter]: its upstream only appends to the documents it names, between rewrites
+// of its own (RubyGems' compact index `versions`, formats/rubygems.md R-GEMS-016). The engine refreshes such a stored document by its
+// tail (repositories-and-proxy.md R-REPO-027, ADR-741): `Range: bytes=<size-1>-` with the stored validators; a 304 renews it, a 206 whose
+// first byte is the stored last byte is appended and the result held to the answer's SHA-256 in Repr-Digest or Digest, and a 200 is the
+// whole document. A 416, a mismatch, a missing digest or a tail that does not start with the stored last byte fetch it whole.
+// AcceptResponse is asked with the 206 before its first byte; the result is stored as a new version of the document through PrepareFill
+// and OnFill, which read the whole document, as after any fill. Register reads it off the adapter into RemoteCaps.AppendOnly.
+type AppendOnlyDocuments interface {
+	AppendsOnly(p Path, variant string) bool
+}
+
 // RedirectNamer is an optional interface of a [RemoteAdapter]: the document at p and variant is the name the upstream gives a path by a
 // redirect within its origin (formats/generic.md R-GENERIC-021, Q-GENERIC-42), such as GitHub's releases/latest/download/<file>, which
 // redirects to the file of one release. The engine sends its request following redirects within the upstream's origin alone; a redirect
@@ -482,6 +493,9 @@ type RemoteCaps struct {
 	Exchange CredentialExchanger
 	// Revalidate is the adapter's own revalidation request; nil for the engine's conditional GET (R-OCI-022).
 	Revalidate Revalidator
+	// AppendOnly names the documents the upstream only appends to, which the engine refreshes by their tail (ADR-741); nil for an
+	// adapter whose documents are fetched whole.
+	AppendOnly AppendOnlyDocuments
 	// Redirects names the documents that are the name a redirect of the upstream gives a path (Q-GENERIC-42); nil for an adapter that
 	// has none.
 	Redirects RedirectNamer

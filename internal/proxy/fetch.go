@@ -268,6 +268,9 @@ func (f *fetcher) inSlot(ctx context.Context) flightResult {
 			f.stored, f.haveStored = en, true
 		}
 	}
+	if res, done := f.appendTail(ctx); done {
+		return res
+	}
 	if res, done := f.revalidate(ctx); done {
 		return res
 	}

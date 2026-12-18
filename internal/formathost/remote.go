@@ -965,6 +965,14 @@ func (a *adapter) Unchanged(path string, stored proxy.Document, resp *http.Respo
 	return a.caps.Revalidate != nil && a.caps.Revalidate.Unchanged(formats.Path{Path: path}, remoteDocumentOf(stored), resp)
 }
 
+var _ proxy.AppendOnly = (*adapter)(nil)
+
+// AppendsOnly implements [proxy.AppendOnly] over the format's [formats.AppendOnlyDocuments]; a format without one has its documents fetched
+// whole.
+func (a *adapter) AppendsOnly(path, variant string) bool {
+	return a.caps.AppendOnly != nil && a.caps.AppendOnly.AppendsOnly(formats.Path{Path: path}, variant)
+}
+
 // remoteDocumentOf is the stored document the engine hands to the format's revalidation.
 func remoteDocumentOf(d proxy.Document) formats.RemoteDocument {
 	return formats.RemoteDocument{

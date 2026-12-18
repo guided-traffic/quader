@@ -3717,6 +3717,23 @@ Priority: **MVP** · Covers: RMT-018, RMT-019
   cross-replica waiters that re-read the entry (R-REPO-026 steps 2 to 4) are therefore served by
   the flight they waited for; without this rule a period of `0` would make every waiter fetch
   again after the holder released the lock.
+- **A document the upstream only appends to** (the remote adapter's `AppendOnlyDocuments`,
+  [ADR-741](../decisions.md#adr-741--the-remote-engine-refreshes-a-document-its-upstream-only-appends-to-by-its-tail); RubyGems'
+  `versions`, [formats/rubygems.md](formats/rubygems.md) R-GEMS-016) is refreshed by its tail, as its clients refresh their copy:
+  `Range: bytes=<size-1>-` with the validators above. The stored result is the document's new version, as after any fill; a refresh of
+  a grown document costs its new bytes, an unchanged one a `304`.
+
+  ```mermaid
+  flowchart LR
+    R["GET, Range: bytes=size-1-,<br/>If-None-Match"] --> S{answer}
+    S -- "304" --> N["renewed"]
+    S -- "206" --> A{"first byte = stored last byte,<br/>SHA-256 of stored + tail =<br/>Repr-Digest (else Digest)?"}
+    A -- "yes" --> T["stored + tail stored"]
+    A -- "no, or no digest" --> W["GET without validators:<br/>the whole document"]
+    S -- "416" --> W
+    S -- "200" --> F["the whole document, stored"]
+    S -- "other" --> G["read as the GET's answer<br/>(gone, failure, refusal)"]
+  ```
 - If a refresh has not completed within `metadataRefreshTimeoutSeconds`, the stale entry MUST be
   served (`Cache-Status: quader; fwd=stale; detail=served-stale`); the refresh continues in the
   background, bounded by the read timeout, and updates the entry when it completes. This is the
@@ -3747,6 +3764,10 @@ Acceptance criteria (`metadataTtlSeconds: 60`):
 - With `metadataTtlSeconds: 0`, a `PATCH` is accepted; each of five sequential `npm view lodash`
   causes one conditional upstream request, and 20 concurrent ones, 10 per replica on two replicas,
   while the stub delays its answer by 1 s, cause one.
+- An append-only document against a stub that answers `Range` and `Repr-Digest`: unchanged, one `Range` request and `304`; with lines
+  appended, one `Range` request whose `206` is stored as the new version; with a digest that differs, the `Range` request and a `GET`
+  without validators (integration `proxy`, `TestR_REPO_027_AnAppendOnlyDocumentIsRefreshedByItsTail`). The decision on every answer
+  (`304`, `206`, `200`, `416`, no digest, another range, another first byte) is the unit test's (`proxy`, `TestR_GEMS_016_*`).
 
 ### R-REPO-028 · Negative cache
 Priority: **MVP** · Covers: RMT-020

@@ -26,7 +26,7 @@ type Revalidator interface {
 func (f *fetcher) revalidate(ctx context.Context) (res flightResult, done bool) {
 	rq := f.rq
 	rv, ok := rq.Adapter.(Revalidator)
-	if !ok || rq.Kind != Metadata || !f.haveStored || f.stored.Damaged() {
+	if !ok || rq.Kind != Metadata || !f.haveStored || f.stored.Damaged() || f.unconditional { // a failed tail refresh fetches it whole
 		return flightResult{}, false
 	}
 	stored := *f.e.document(f.stored, CacheStatus{})

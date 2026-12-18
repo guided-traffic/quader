@@ -3,6 +3,7 @@ formats.AWSKey: field ID string
 formats.AWSKey: field Secret string
 formats.AWSKey: field Token string
 formats.Action: alias authz.Action
+formats.AppendOnlyDocuments: method AppendsOnly(Path, string) bool
 formats.AttestationAnswer: field Checked bool
 formats.AttestationAnswer: field Publisher []byte
 formats.AttestationAnswer: field Verdicts []AttestationVerdict
@@ -585,6 +586,7 @@ formats.RemoteAdapter: method UpstreamRequest(context.Context, RemoteContext, Pa
 formats.RemoteBase: method BeforeArtifact(context.Context, Host, *Request, Path) (Digests, error)
 formats.RemoteBase: method ExpectsType(Path, string) bool
 formats.RemoteBase: method UpstreamQuery(context.Context, RemoteContext, Query) (*http.Request, error)
+formats.RemoteCaps: field AppendOnly AppendOnlyDocuments
 formats.RemoteCaps: field Auth Authenticator
 formats.RemoteCaps: field Catalogue Catalogue
 formats.RemoteCaps: field Digests DigestAddressed

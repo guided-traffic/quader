@@ -669,6 +669,7 @@ func CapabilitiesOf(f Format) Capabilities {
 		c.Remote.Refusal, _ = ra.(RefusalReader)
 		c.Remote.Exchange, _ = ra.(CredentialExchanger)
 		c.Remote.Revalidate, _ = ra.(Revalidator)
+		c.Remote.AppendOnly, _ = ra.(AppendOnlyDocuments)
 		c.Remote.Redirects, _ = ra.(RedirectNamer)
 		c.Remote.DocumentNamed, _ = ra.(DocumentNamedArtifacts)
 		c.Remote.Names, _ = ra.(NameServer)

@@ -69,6 +69,8 @@ type Adapter struct {
 	ScopeOf func(orig *http.Request, path string) string
 	// HeadRevalidation revalidates an expired document with a HEAD that answers its digest in DigestHeader.
 	HeadRevalidation bool
+	// AppendOnly names every document append-only (proxy.AppendOnly): the engine refreshes it by its tail.
+	AppendOnly bool
 	// ByDocument names every artifact one whose upstream address only its package's document gives (proxy.DocumentNamedArtifacts):
 	// its URL is the document's `map` line, and the address below the upstream URL is never asked.
 	ByDocument bool
@@ -88,7 +90,11 @@ var (
 	_ proxy.Adapter                = (*Adapter)(nil)
 	_ proxy.ExpectedTypes          = (*Adapter)(nil)
 	_ proxy.DocumentNamedArtifacts = (*Adapter)(nil)
+	_ proxy.AppendOnly             = (*Adapter)(nil)
 )
+
+// AppendsOnly is [Adapter.AppendOnly] for every document.
+func (a *Adapter) AppendsOnly(string, string) bool { return a.AppendOnly }
 
 // UpstreamRequest is a GET of the path below the upstream URL.
 func (a *Adapter) UpstreamRequest(ctx context.Context, b proxy.UpstreamBase, path, _ string) (*http.Request, error) {

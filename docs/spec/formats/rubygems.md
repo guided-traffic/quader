@@ -487,12 +487,15 @@ Acceptance criteria:
 ### R-GEMS-016 · Remote: the `versions` file grows by its tail; periods, absences and held versions
 Priority: **P2** · Covers: PKG-GEMS-015, PKG-GEMS-017
 
-Status: **Not built** (packages GEMS-2, GEMS-6).
+Status: **Partly built** (GEMS-2: the engine's refresh of a document by its tail behind the remote adapter's `AppendOnlyDocuments`,
+`appendTail` of [append.go](../../../internal/proxy/append.go) ([ADR-741](../../decisions.md#adr-741--the-remote-engine-refreshes-a-document-its-upstream-only-appends-to-by-its-tail),
+R-REPO-027), unit `TestR_GEMS_016_*` (`proxy`, `formathost`) and integration `proxy` `TestR_REPO_027_AnAppendOnlyDocumentIsRefreshedByItsTail`;
+not built: `versions` named append-only by the format's remote, the periods, the held lines and the integration `rubygemsremote`, GEMS-6).
 
 - **`versions` is append-only** between the upstream's monthly recalculations [V-doc], 25 MB on rubygems.org without compression [V-live].
   A refresh asks `Range: bytes=<size-1>-` with `If-None-Match` (Q-GEMS-18, GEMS-2's append-only document): `304` renews it; a `206` whose
-  first byte equals the stored last byte appends the rest, and the result must match the answer's `Repr-Digest` (or `Digest`); a
-  mismatch, a `200`, a `416` or a missing digest fetches the whole file. The stored document is served as stored, with `Range` and its own
+  first byte equals the stored last byte appends the rest, and the result must match the answer's `Repr-Digest` (or `Digest`); a `200`
+  is the whole file; a mismatch, a `416` or a missing digest fetches the whole file. The stored document is served as stored, with `Range` and its own
   `Repr-Digest`, so a Bundler client fetches only its tail too.
 - **Periods** (Q-GEMS-19): documents 60 s, the upstream's own `max-age` [V-live], since a refresh of `versions` costs a tail and an
   `info`'s a `304`; absences 600 s. A `.rz` and a `.gem` are immutable.
@@ -762,7 +765,7 @@ Acceptance criteria:
 Made in this change: the preset's row in R-REPO-062's table ([repositories-and-proxy.md](../repositories-and-proxy.md)); R-SIG-002's row
 ([signatures.md](../signatures.md)); the page's rows in [spec/README.md](../README.md). Made by the packages that build the format (the
 plan's checklist): R-AUTH-001's paragraph and client table, the method's name in R-OPS' metrics and log fields, the tokens page, R-BAS-019's
-credential (GEMS-1, with its ADR); R-ARCH-008's remote adapter interfaces and R-REPO-024's refresh of an append-only document (GEMS-2, with
+credential (GEMS-1, with its ADR); R-ARCH-008's remote adapter interfaces and R-REPO-027's refresh of an append-only document (GEMS-2, with
 its ADR); R-ARCH-003's tree, R-ARCH-005's route row, R-API-079's row and R-REPO-016's formats (GEMS-4); R-MAL-016's row, R-SIG-005's
 scheme `gem-x509`, R-SIG-044's and R-SIG-063's rows, R-STOR-071's row (GEMS-5); R-REPO-079's row (GEMS-6); R-REPO-065's probe row,
 R-REPO-066's preset repository and R-OPS-049's row (GEMS-7); the ecosystems of R-VULN-003, the default of
@@ -1047,7 +1050,8 @@ or refetch ([remote.go](../../../internal/formats/remote.go) [V]).
 | (b) The engine's whole `GET` with a long period | No platform change | 25 MB per refresh: 3.6 GB a day per remote at 600 s; new gems an hour late at 3600 s |
 | (c) The remote builds `versions` from what it stored | No large file | A gem the remote never stored is invisible to Bundler [V-doc] |
 
-**Choice:** (a). **Applied in the spec:** R-GEMS-016.
+**Choice:** (a). **Applied in the spec:** R-GEMS-016, R-REPO-027;
+[ADR-741](../../decisions.md#adr-741--the-remote-engine-refreshes-a-document-its-upstream-only-appends-to-by-its-tail).
 
 ### Q-GEMS-19 · Documents fresh for 60 s, absences for 600 s
 

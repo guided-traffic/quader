@@ -2107,6 +2107,14 @@ type Revalidator interface {
 	Unchanged(p Path, stored RemoteDocument, resp *http.Response) bool
 }
 
+// AppendOnlyDocuments: the upstream only appends to the documents named, between rewrites of its own (RubyGems' versions,
+// formats/rubygems.md R-GEMS-016). The engine refreshes such a stored document by its tail (repositories-and-proxy.md R-REPO-027,
+// ADR-741): Range from the stored last byte with the stored validators; a 304 renews it, a 206 that begins with the stored last byte is
+// appended and held to the answer's SHA-256 (Repr-Digest, else Digest), a 200 is the whole document, and anything else fetches it whole.
+type AppendOnlyDocuments interface {
+	AppendsOnly(p Path, variant string) bool
+}
+
 // RedirectNamer: the document of a variant is the name a redirect gives a path (Q-ARCH-1176; the generic remote's name that moves,
 // formats/generic.md Q-GENERIC-42). The engine sends its request following redirects within the upstream's origin alone; a redirect that
 // leaves the origin it follows once more, without a credential, and that 2xx is the answer, else the redirect (Q-GENERIC-51).
@@ -2177,6 +2185,7 @@ type RemoteCaps struct {
 	Refusal    RefusalReader        // the reading of an upstream's 401 or 403 (R-REPO-078 rule 3); nil leaves them 502
 	Exchange   CredentialExchanger  // the exchange of the stored credential at a single-sign-on realm; nil for none
 	Revalidate Revalidator   // the format's own revalidation request; nil for the engine's conditional GET
+	AppendOnly AppendOnlyDocuments // the documents the upstream only appends to, refreshed by their tail (ADR-741); nil fetches every one whole
 	Redirects  RedirectNamer // the documents that are the name a redirect within the upstream's origin gives a path; nil for none
 	DocumentNamed DocumentNamedArtifacts // the document that alone gives an artifact's upstream address (Q-REPO-552, Q-REPO-570); nil for none
 	Names      NameServer    // the shadowing check from the rows of the remote's indexes, for a format without a package document; nil otherwise, and Register refuses nil for a format with package names, NoPackageDocument and the classes remote and virtual (Q-ARCH-1342)
@@ -3557,7 +3566,7 @@ R-ARCH-025 says which changes keep the version (Q-ARCH-280).
 **Optional behaviour.** `Format` holds what every format answers. A behaviour that only some formats have, or that
 the core cannot call yet, is an optional interface of this package, found by `CapabilitiesOf` when the format registers
 and recorded in the registry (`CapabilitiesFor`, `RemoteCapabilities`); the core never asks the format value (the architecture
-test allows that assertion in `CapabilitiesOf` alone). Today there are 68: 36 on the format and 32 on its remote adapter, the
+test allows that assertion in `CapabilitiesOf` alone). Today there are 69: 36 on the format and 33 on its remote adapter, the
 fields of `Capabilities` and of `RemoteCaps` (`Capabilities.Remote`). Register derives a catalog fact from ten of them (the
 `Entry` field named in the row). `TestR_ARCH_008_TheTablesOfOptionalInterfacesNameWhatCapabilitiesOfReads` holds the two
 tables and the three numbers to `CapabilitiesOf`.
@@ -3618,6 +3627,7 @@ tables and the three numbers to `CapabilitiesOf`.
 | `RefusalReader` | `Refusal` | an upstream's 401 or 403 read as missing or as the format's own refusal | R-REPO-078, [ADR-357](../decisions.md#adr-357--the-format-contract-gains-the-reader-of-an-upstreams-refusal) |
 | `CredentialExchanger` | `Exchange` | the stored credential exchanged at a single-sign-on realm for a short-lived token | R-ANS-019, [ADR-191](../decisions.md#adr-191--the-format-contract-gains-the-route-flag-for-the-galaxy-token-scheme-and-the-hub-token-exchange-is-an-optional-interface-of-the-remote-adapter) |
 | `Revalidator` | `Revalidate` | an expired document revalidated by a request of the format's own (a `HEAD`) | R-OCI-022, ADR-161 |
+| `AppendOnlyDocuments` | `AppendOnly` | a document the upstream only appends to, refreshed by its tail and checked against the upstream's SHA-256 | R-REPO-027, R-GEMS-016, [ADR-741](../decisions.md#adr-741--the-remote-engine-refreshes-a-document-its-upstream-only-appends-to-by-its-tail) |
 | `RedirectNamer` | `Redirects` | a document that is the name a redirect within the upstream's origin gives a path | R-GENERIC-021, [Q-ARCH-1176](#q-arch-1176--a-format-may-keep-a-redirect-within-the-upstreams-origin-as-a-document) |
 | `DocumentNamedArtifacts` | `DocumentNamed` | an artifact whose upstream address only a document gives, its package's or the repository's one, filled after that document | R-REPO-043, [Q-REPO-552](repositories-and-proxy.md#q-repo-552--an-artifact-whose-upstream-address-only-its-packages-document-names-is-fetched-after-that-document), [Q-REPO-570](repositories-and-proxy.md#q-repo-570--the-document-that-names-an-artifact-may-be-the-repositorys-one-document), [ADR-447](../decisions.md#adr-447--the-document-that-names-an-artifact-is-the-formats-to-name) |
 | `NameServer` | `Names` | the shadowing check answered from the remote's indexes, for an upstream without a document per package; required of a format with package names, no package document and the classes `remote` and `virtual` | R-REPO-048, [ADR-172](../decisions.md#adr-172--the-format-contract-gains-the-remote-name-index-and-the-serve-facts-kinds-deb_local-and-deb_remote), [Q-ARCH-1342](#q-arch-1342--register-refuses-a-format-whose-remote-cannot-answer-the-shadowing-check) |

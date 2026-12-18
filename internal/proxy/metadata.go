@@ -521,8 +521,7 @@ type fillOutcome struct {
 // transfer to the spool, the format's validation outside any transaction, the blob
 // commit and the cache-fill transaction (R-REPO-025 step 10, R-ARCH-013).
 func (f *fetcher) metadata(ctx context.Context, resp *http.Response, idle *atomic.Bool) flightResult {
-	e, rq := f.e, f.rq
-	rem := rq.Remote
+	e := f.e
 	if res, ok := f.admitBody(ctx, resp); !ok {
 		return res
 	}
@@ -545,7 +544,15 @@ func (f *fetcher) metadata(ctx context.Context, resp *http.Response, idle *atomi
 	defer func() { _ = sp.Close() }()
 	f.exchanged() // the body is read: the upstream's share ends, the commit below is quader's own work (Q-REPO-235)
 	f.success(ctx)
+	return f.fillDocument(ctx, resp, sp, fetchedUs)
+}
 
+// fillDocument stores the spooled document of the 2xx resp: the format's validation outside any transaction, the blob commit and the
+// cache-fill transaction (R-REPO-025 step 10, R-ARCH-013). resp is the answer whose validators, media type and address the entry
+// records: the GET's, or the 206 of an append-only document's tail ([fetcher.appendTail]).
+func (f *fetcher) fillDocument(ctx context.Context, resp *http.Response, sp *items.Spooled, fetchedUs int64) flightResult {
+	e, rq := f.e, f.rq
+	rem := rq.Remote
 	size := sp.Size
 	ra, ok := sp.Section(0, size).(io.ReaderAt)
 	if !ok {
