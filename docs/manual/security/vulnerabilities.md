@@ -29,8 +29,8 @@ Select **Vulnerabilities** in a project's side bar.
 | **About these counts** | How many repositories are scanned, hold only internal names, wait for data or are not covered, and why, naming the repositories; *Advisory data not current* when data is stale |
 | Trend | Open findings per day over 30, 90 or 365 days; **Show as table** gives the numbers |
 | List | One row per finding: severity and status (and [EPSS](vulnerability-sources.md) where on), identifier (**Malicious**, **Known exploited**), package with version and repository, fixed versions, detection time |
-| **Filter findings**, **Filters** | Search name, identifier and summary; filter by severity, status, repository, format, advisory or alias, fix, block and dates |
-| **Export CSV** | The rows of the current filter; refused above the installation's size bound |
+| **Filter findings**, **Filters** | Search name, identifier, summary or CVE; filter by severity, status, repository, format, advisory or alias, fix, block and dates |
+| **Export CSV** | The current filter's rows, CVEs included; refused above the installation's size bound |
 
 Filters, sort and the trend's period stand in the address: a link shows the same list.
 
