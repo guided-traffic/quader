@@ -152,8 +152,10 @@ Priority: **MVP** · Covers: REPO-004, REPO-005
   OpenAPI key schema lists them as `x-quader-reserved-names`.
 - A format refuses the keys its clients read as a part of its protocol (`catalog.Facts.RefusedKeys`, Q-REPO-650): Conda's subdirs
   `noarch`, `linux-64` and the rest, which conda strips from the end of a channel URL ([formats/conda.md](formats/conda.md) Q-CONDA-18).
-  A repository of the format is not created with one: 422 `reserved_name`, its detail the format's reason. The same key is valid for
-  every other format; a move keeps the key it was created with, and no key is renamed.
+  A repository of the format is not created with one: 422 `reserved_name`, its detail the format's reason. The format catalog names the
+  keys and the reason (`refusedKeys`, `refusedKeysReason`), so the creation form refuses such a key as it is typed
+  ([api-and-ui.md](api-and-ui.md) Q-API-612). The same key is valid for every other format; a move keeps the key it was created with, and
+  no key is renamed.
 - Outside its project a repository is named by its qualified name `<projectKey>/<repoKey>` (`web/npm-internal`): in
   instance-wide lists, in the selectors of instance contexts ([authorization.md](authorization.md) R-AUTHZ-004), in audit
   events, log fields, metric labels and job targets. Inside its project (virtual members, deploy targets, project

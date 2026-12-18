@@ -3,8 +3,8 @@
 Status: specified on 2026-12-17; R-CONDA-003, R-CONDA-008, R-CONDA-009 and R-CONDA-011 are built, R-CONDA-012 to R-CONDA-016 too
 (CONDA-7, CONDA-8, the remote class), R-CONDA-017 and R-CONDA-019 too (CONDA-10, the virtual class), R-CONDA-004 and R-CONDA-005 in part
 (CONDA-4, CONDA-6), R-CONDA-006, R-CONDA-007 and R-CONDA-018 in part (CONDA-5, the codecs; CONDA-6, a local's routes), R-CONDA-001,
-R-CONDA-002, R-CONDA-010 and R-CONDA-020 in part (CONDA-6, the local class), R-CONDA-021, R-CONDA-023 and R-CONDA-024 too and
-R-CONDA-022 in part (CONDA-11, the view data, the setup and the declarations), the rest not. Every
+R-CONDA-002, R-CONDA-010 and R-CONDA-020 in part (CONDA-6, the local class), R-CONDA-021, R-CONDA-023 and R-CONDA-024 too (CONDA-11,
+the view data, the setup and the declarations), R-CONDA-022 too (CONDA-12, the screens), the rest not. Every
 requirement names the package of [conda-plan.md](../../projektplan/plans/conda-plan.md) that builds it (`CONDA-<n>`); three of them are
 small changes of the platform, which the plan's table names. Facts marked [V] were read in the code at `9c2924ad3` (2026-12-17).
 
@@ -804,21 +804,34 @@ Acceptance criteria:
 ### R-CONDA-022 · The screens of a Conda repository
 Priority: **P2** · Covers: PKG-CONDA-010, PKG-CONDA-014
 
-Status: **Partly built** (CONDA-11: the view data, [view.go](../../../internal/formats/conda/view.go): a version's facts of `about.json`,
-its live files with their depends and constrains, the search by summary; unit `TestR_CONDA_023_TheViewDataOfAVersion`. Not built: the
-screens (CONDA-12)).
+Status: **Built** (CONDA-11: the view data, [view.go](../../../internal/formats/conda/view.go), unit
+`TestR_CONDA_023_TheViewDataOfAVersion`; CONDA-12: the screens, [conda-facts.ts](../../../web/src/app/views/packages/conda-facts.ts),
+[conda-unverified-mark.ts](../../../web/src/app/views/packages/conda-unverified-mark.ts), the conda table of
+[package-version-view.html](../../../web/src/app/views/packages/package-version-view.html), the refused key of
+[repository-create.ts](../../../web/src/app/features/repositories/repository-create.ts); web unit `conda-facts.spec.ts`,
+`repository-create.spec.ts`; renders `new-conda-*`, `setup-conda-*`, `package-version-conda*`, `package-conda-versions`,
+`repository-conda-upstream` of [conda.ts](../../../web/e2e/renders/conda.ts) and [screens.ts](../../../web/e2e/renders/screens.ts)).
+The files are a table of their own and the depends and constrains one group per distinct list of the files (Q-CONDA-64); the unverified
+mark is a badge under the file's name (Q-CONDA-65); the form learns the refused keys from the format catalog
+([api-and-ui.md](../api-and-ui.md) Q-API-612).
 
 By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-user-the-plain-user-the-power-user-and-the-administrator)):
 
 - **New Conda repository** offers local, remote and virtual. Local: the key. Remote: the key, **Upstream URL** with
-  `https://conda.anaconda.org/conda-forge/` in the field and **conda-forge** and **bioconda** as one-click choices, **Authentication** at
+  `https://conda.anaconda.org/conda-forge/` in the field, **conda-forge**, **bioconda** and Anaconda's channels with their terms
+  (Q-CONDA-13) as one-click choices, **Authentication** at
   None and **Test connection** beside the URL, its hint under it. Virtual: the key, **Members** and **Deploy target**. Periods, delivery
-  rules, the build interval and notes stay in the details. A key that is a subdir is refused under the field with the reason (Q-CONDA-18).
-- **A package's page** lists its versions in conda's order; **a version's page** shows **Package** (name, version, license, summary, home
-  and source from `about.json`), **Files** (one row per file: subdir, build, `.conda` or `.tar.bz2`, size, published), **Depends** and
-  **Constrains** of a file (each a name with its spec, linked to its page where the repository holds it), and **Download** per file. The
-  `md5` and `sha256` of a file stand in its details with a copy action, never as a column or a title (R-UI-283). An unverified file of a
-  remote carries the mark of R-CONDA-014.
+  rules, the build interval and notes stay in the details. A key that is a subdir is refused under the field with the reason as it is typed (Q-CONDA-18).
+- **A package's page** lists its versions in conda's order; **a version's page** shows the package in its head (name, version, license,
+  summary) with the links of `about.json` (home, documentation, source) and its README (`about.json`'s description), and these blocks:
+
+  | Block | Where | What |
+  |---|---|---|
+  | Files | tab **Files** | one row per file: its name (the download), `.conda` or `.tar.bz2` and its size under it, **Subdir**, **Build**, **Published**, the malware and signature columns |
+  | Checksums | behind a file's checksums button | its `md5`, `sha256` and SHA-1, each with a copy action, never a column or a title (R-UI-283) |
+  | Package details | tab **Details** | the subdirs that hold the version, its noarch kind |
+  | depends, constrains | tab **Details**, the block of dependencies | each a name with its spec, linked where a repository of the version holds it; a virtual package (`__glibc`) as text; one group where every file names the same list, else one per distinct list, named by its files (Q-CONDA-64) |
+  | Not checked | under a file's name | a remote's file no upstream record named (R-CONDA-014, Q-CONDA-65) |
 - Package lists, the search and the suggestions find packages by name and by `about.json`'s summary (R-API-062).
 - Every view reads again by itself (R-UI-213), every load shows the spinner (R-UI-217), and the page has one scrollbar (R-UI-215).
 
@@ -905,6 +918,7 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 | Integration `condalocal` | R-CONDA-002, R-CONDA-006 to R-CONDA-011, R-CONDA-020 | files of 300 to 900 bytes built in the test | about 6; 4.6 and 10.8 measured in two local runs |
 | Integration `condaremote` | R-CONDA-012 to R-CONDA-016 | the counting stub `test/condastub`: a channel of three names, a shard index, shards and classic indexes of a few hundred bytes | about 8 |
 | Integration `condavirtual` | R-CONDA-017 to R-CONDA-019 | the same; nine packages of 600 to 900 bytes | about 7; 4.0 and 4.6 measured in two local runs |
+| Web unit and renders (CONDA-12) | the version's blocks, the refused key; the screens `new-conda-*`, `setup-conda-*`, `package-version-conda*`, `package-conda-versions`, `repository-conda-upstream` | five files of 2 KB published by the render seed | the unit cases under 0.2 s; the budget's 11 pairs of screen and user on a push |
 | e2e `e2e (conda)` | five cases, one per thing a client does differently | the client image; three files of under 1 KB | the step about 90 s; the leg about 9 runner-minutes |
 
 - **The e2e cases** (Q-CONDA-21), each in its own `HOME` and package cache, the system `.condarc` of the image replaced by an empty one,
@@ -1867,6 +1881,40 @@ Context: `channel_alias` names `<base>/api/conda/upstream` (Q-CONDA-17); a templ
 | (b) A field of `SetupData` with the project upstream's address | The API computes it once | A field every format carries for one |
 
 **Choice:** (a). **Applied in the spec:** R-CONDA-021.
+
+### Q-CONDA-64 · A version's files are a table of their own, and its depends a group per distinct list of its files
+
+Status: **Decided by the development agent** on 2026-12-18 (package CONDA-12) — selected from the options below; it stands until the
+owner objects. Built: `condaFileRows`, `condaDependencies` and `condaFileHashes` of
+[conda-facts.ts](../../../web/src/app/views/packages/conda-facts.ts), the conda table of
+[package-version-view.html](../../../web/src/app/views/packages/package-version-view.html). Tests: `conda-facts.spec.ts` (web unit, 2
+cases, under 0.1 s).
+
+Context: a version is every file of its name and version, one per subdir and build (Q-CONDA-33), and each file names its own depends: a
+build for Python 3.11 needs another `python` than one for 3.12.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A table **Files** with **Subdir**, **Build** and **Published**, the MD5 behind the checksums button beside the SHA-256 and SHA-1; depends and constrains one group where every file names the same list, else one per distinct list named by its files (chosen) | A reader finds the build for the machine by its subdir and build; one list where the files agree, each build's own where they differ | Three groups for three builds that all differ |
+| (b) The generic table of paths, and the depends of the first file | Nothing to build | `linux-64/acme-geo-2.4.1-py311_0.conda` is all a row says, and another build's needs are not shown |
+| (c) A file's depends folded into its row | Each file's own list beside it | Twelve depends per row make the table a column of lists |
+
+**Choice:** (a). A depends that names a virtual package (`__glibc`, `__osx`) is shown and never linked: no channel holds one.
+**Applied in the spec:** R-CONDA-022.
+
+### Q-CONDA-65 · An unverified file carries a badge under its name
+
+Status: **Decided by the development agent** on 2026-12-18 (package CONDA-12) — selected from the options below; it stands until the
+owner objects. Built: [conda-unverified-mark.ts](../../../web/src/app/views/packages/conda-unverified-mark.ts), the member `unverified` of a
+file of the view data (CONDA-11). Tests: `conda-facts.spec.ts`; the render `package-version-conda-unverified`, which marks a file of the
+profile's local version in the browser, since the profile's remote fetches nothing.
+
+| Option | For | Against |
+|---|---|---|
+| (a) **Not checked**, a warning badge under the file's name, its tooltip saying that no upstream record named it and that a client that pinned its checksum checks it (chosen) | The mark stands at the file it is about, in the plain view | — |
+| (b) The property `conda.unverified` in the properties block alone | Nothing to build | Only a reader of a version's properties finds it |
+
+**Choice:** (a). **Applied in the spec:** R-CONDA-022.
 
 ## What this does not cover
 

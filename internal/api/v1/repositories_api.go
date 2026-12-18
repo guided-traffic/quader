@@ -527,6 +527,11 @@ func (s *Server) ListFormats(w http.ResponseWriter, r *http.Request) {
 		// IndexState says whether the format builds its index in units whose state GET …/index reads (R-API-090): the composition
 		// root offers its read (Options.IndexStates), so the repository page shows the index panel.
 		IndexState bool `json:"indexState"`
+		// RefusedKeys and RefusedKeysReason are the catalog facts of the same names: the keys a repository of the format cannot carry
+		// and why, the detail of the create's 422 reserved_name (R-REPO-002, Q-REPO-650), so the creation form refuses such a key before
+		// it is sent (Q-API-612).
+		RefusedKeys       []string `json:"refusedKeys"`
+		RefusedKeysReason *string  `json:"refusedKeysReason"`
 		// SettingsSchema is the JSON Schema of the format's settings member; null for
 		// a format without settings.
 		SettingsSchema json.RawMessage `json:"settingsSchema"`
@@ -548,7 +553,10 @@ func (s *Server) ListFormats(w http.ResponseWriter, r *http.Request) {
 			ProtocolBasePath: d.ProtocolBasePath, DefaultMetadataTTLSeconds: d.DefaultMetadataTTLSeconds,
 			DefaultNotFoundTTLSeconds: d.DefaultNotFoundTTLSeconds, DefaultMaxArtifactBytes: d.DefaultMaxArtifactBytes, PatternSubject: string(d.PatternSubject), PackageNames: d.PackageNames, SourceAccess: d.SourceAccess, PathPatterns: d.NoPackageDocument == "",
 			PriorityMembers: d.PriorityMembers, PinsAndClaims: d.PinsAndClaims, ChecksumSidecars: d.ChecksumSidecars, PassThrough: d.PassThrough, Wiki: d.Wiki, Unlistable: d.Unlistable, SystemOnly: d.SystemOnly, SettingsSchema: json.RawMessage("null"),
-			SignatureKinds: []gen.FormatSignatureKind{},
+			SignatureKinds: []gen.FormatSignatureKind{}, RefusedKeys: append([]string{}, d.RefusedKeys...),
+		}
+		if d.RefusedKeysReason != "" {
+			x.RefusedKeysReason = &d.RefusedKeysReason
 		}
 		if len(d.SettingsSchema) > 0 {
 			x.SettingsSchema = d.SettingsSchema

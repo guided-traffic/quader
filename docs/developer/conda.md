@@ -5,8 +5,8 @@ Status: the leaves (packages CONDA-4 and CONDA-5 of [conda-plan.md](../projektpl
 `/files/`, the record and the name's shard written at the commit, the shard index and the classic index rendered per request and filtered
 by the caller, delete and restore; a remote's indexes, shards and files, its delivery rules, catalogue and probe; the remote's presets,
 connection test, shadowing check and caller's filter (CONDA-8); the virtual class (CONDA-10); the built classic index and the reindex
-(CONDA-9); the view data, the setup and guide, the runtime, the dependencies and the receipt attestation (CONDA-11). The screens
-(CONDA-12) and the e2e set (CONDA-13) are not. The requirements are in
+(CONDA-9); the view data, the setup and guide, the runtime, the dependencies and the receipt attestation (CONDA-11); the screens
+(CONDA-12). The e2e set (CONDA-13) is not. The requirements are in
 [spec/formats/conda.md](../spec/formats/conda.md).
 
 ## The local class
@@ -58,9 +58,8 @@ The migration [00298_conda.sql](../../internal/meta/postgres/migrations/00298_co
 `conda_shards` and `conda_index_revisions` are named in `upstream_repository_purge`, which the migration recreates; `conda_records` goes
 with the items.
 
-**What CONDA-12 and CONDA-13 attach to.** `OnCommit` refuses a commit without an upload of the format, the seam of a remote's fill and
-of a copy (H-4102). The screens read the view data of [view.go](../../internal/formats/conda/view.go): `metadata.files` per version with
-each file's `depends` and `constrains`, `home`, `source` and `documentation`.
+**What CONDA-13 attaches to.** `OnCommit` refuses a commit without an upload of the format, the seam of a remote's fill and of a copy
+(H-4102).
 
 ## The remote class
 
@@ -158,6 +157,26 @@ sequenceDiagram
 The migration [00305_conda_builds.sql](../../internal/meta/postgres/migrations/00305_conda_builds.sql) holds `conda_builds` and
 recreates `upstream_repository_purge` with it.
 
+## The screens
+
+```mermaid
+flowchart LR
+  facts["catalog.Facts.RefusedKeys"] --> api["GET /api/v1/formats<br/>refusedKeys, refusedKeysReason"]
+  api --> form["New Conda repository<br/>the key refused as typed"]
+  view["view.go metadata<br/>kind conda-package, files"] --> cf["conda-facts.ts"]
+  cf --> files["tab Files<br/>Subdir, Build, Published, MD5"]
+  cf --> details["tab Details<br/>subdirs, depends, constrains"]
+  cf --> links["head<br/>home, documentation, source"]
+```
+
+| File | Responsibility |
+|---|---|
+| [repository-model.ts](../../web/src/app/features/repositories/repository-model.ts) | `keyRefused` and `refusedKeyText`: a key the catalog's `refusedKeys` names, with conda's reason in the reader's words (Q-UI-2371) |
+| [conda-facts.ts](../../web/src/app/views/packages/conda-facts.ts) | A version's metadata read into the rows of **Files**, the facts, the links and the depends and constrains per distinct list (Q-CONDA-64), a file's MD5 |
+| [conda-unverified-mark.ts](../../web/src/app/views/packages/conda-unverified-mark.ts) | **Not checked** under a remote's file no upstream record named (Q-CONDA-65) |
+| [clients.ts](../../web/src/app/features/setup/clients.ts) | The tabs **conda**, **mamba** and **pixi** and the captions of their snippets |
+| [web/e2e/renders/conda.ts](../../web/e2e/renders/conda.ts) | The renders' packages: five `.conda` files of three versions published with `PUT` |
+
 ## The leaves
 
 | Package | Responsibility |
@@ -173,7 +192,8 @@ recreates `upstream_repository_purge` with it.
 | Unit and kit, the format | [internal/formats/conda](../../internal/formats/conda): the kit (`TestR_CONDA_001_R_CONDA_002_Conformance`, with the remote's checks) over an in-memory twin of the data port ([mem_test.go](../../internal/formats/conda/mem_test.go)), the indexes, a file once, the old shards, a remote's bases, checks and hand-off (`TestR_CONDA_012_*`, `TestR_CONDA_014_*`), a caller's filter over a remote's index, the hint, the shadowing check (`TestR_CONDA_015_*`, `TestR_CONDA_016_*`), a virtual's choice and its claims (`TestR_CONDA_017_*`), the probe through a virtual, the build's choice and a local's reindex (`TestR_CONDA_018_*` of [build_test.go](../../internal/formats/conda/build_test.go)) | about 4 | `condatest` packages of a few hundred bytes, the leaves' `.tar.bz2` fixture |
 | Unit, CONDA-11 | the match spec and the numbers of a version ([version](../../internal/formats/conda/version)), `about.json` and `depends` ([condapkg](../../internal/formats/conda/condapkg)), the view data, the snippets of three classes and of a project `t` (`TestR_CONDA_021_*`, `TestR_CONDA_023_*`), the runtime and the dependencies of [formatdata/conda](../../internal/formatdata/conda/facts_test.go), `formatbase` of [internal/formats](../../internal/formats/setup_test.go) | under 1 | literals |
 | Unit, the stub | [test/condastub](../../test/condastub): `TestR_CONDA_012_TheCountingStubServesAChannel` | about 0.25 | three packages |
-| Integration | [test/integration/condalocal](../../test/integration/condalocal): the routes, the publish through the authentication and the grants, a file once, the index at once, an old shard, the caller's filter, delete and restore, Bearer and Basic | 4.6 and 10.8 in two local runs | `condatest` packages of 300 to 900 bytes |
+| Web unit | [conda-facts.spec.ts](../../web/src/app/views/packages/conda-facts.spec.ts): the rows, the groups, the links, the MD5; `repository-create.spec.ts`: the presets and the refused key | under 0.2 | one version's metadata |
+| Integration | [test/integration/condalocal](../../test/integration/condalocal): the routes, the publish through the authentication and the grants, a file once, the index at once, an old shard, the caller's filter, delete and restore, Bearer and Basic, the refused keys of the format catalog and the create's refusal | 4.6 and 10.8 in two local runs, 5.0 with the refused keys | `condatest` packages of 300 to 900 bytes |
 | Integration | [test/integration/condaremote](../../test/integration/condaremote): one fetch for two clients, the bases, a shard held to hash and name, `.zst` and plain, no `.zst`, no shards, revalidation, a tampered and an unlisted file, `terms.json`, the delivery rules, the purge of a restore, a caller who may read one name, the shadowing check | 4.4 to 6.7 in three local runs | eleven `condatest` packages of 600 to 900 bytes |
 | Integration | [test/integration/condavirtual](../../test/integration/condavirtual): a local and a remote of the stub under one virtual; uploads to the deploy target, a name from the local alone, a local `noarch` build keeping a remote's `linux-64` out, a claimed name served by no member, a shard and a file from the name's member, the classic index of the same choice, the shadowing check of a deployer's first publish | 4.0 and 4.6 in two local runs | nine `condatest` packages of 600 to 900 bytes |
 | Integration | [test/integration/condavirtual/build_test.go](../../test/integration/condavirtual/build_test.go): one build for two first requests and `304`, the old build while a member's change waits for the interval, the new build after it, a filtered remote's build | about 1.2 of the area's run | the area's packages and one of 700 bytes |

@@ -29,7 +29,8 @@ export interface ClientChoice {
  * (formats/pypi.md R-PYPI-020). Helm offers Helm and its push plugin (formats/helm.md R-HELM-020). Go offers the go command, whose
  * publish is `git archive` and curl (formats/go.md R-GO-018). Maven offers Maven and Gradle, which reads and publishes through the same
  * URL (formats/maven.md R-MVN-020). Cargo offers Cargo alone, which reads, publishes and yanks through one registry (formats/cargo.md
- * R-CARGO-022). Alpine (apk) offers apk on Alpine Linux and apk on OpenWrt (formats/alpine.md R-APK-021).
+ * R-CARGO-022). Alpine (apk) offers apk on Alpine Linux and apk on OpenWrt (formats/alpine.md R-APK-021). Conda offers conda, mamba
+ * and pixi, each of which publishes with curl (formats/conda.md R-CONDA-021).
  */
 export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]>> = {
   generic: [
@@ -93,8 +94,13 @@ export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]
     { id: 'apk', label: 'apk (Alpine Linux)', tab: 'Alpine' },
     { id: 'apk-openwrt', label: 'apk (OpenWrt)', tab: 'OpenWrt' },
   ],
-  // conda, mamba and pixi come with their setup snippets (formats/conda.md R-CONDA-021, package CONDA-11).
-  conda: [],
+  // conda, mamba (micromamba reads the same configuration) and pixi each read the channel; a publish is curl's upload, a publish snippet
+  // of each (formats/conda.md R-CONDA-021).
+  conda: [
+    { id: 'conda', label: 'conda', tab: 'conda' },
+    { id: 'mamba', label: $localize`:@@setup.client.mamba:mamba and micromamba`, tab: 'mamba' },
+    { id: 'pixi', label: 'pixi', tab: 'pixi' },
+  ],
   // dnf and yum read one .repo file, so they are one client; zypper writes its own (formats/rpm.md R-RPM-025).
   rpm: [
     { id: 'dnf', label: 'DNF (dnf, yum)', tab: 'DNF' },

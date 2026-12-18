@@ -116,6 +116,8 @@ import { MODEL_FORMAT } from './model-commit';
 import { commitName, refsOf, summaryOf } from './commit-name';
 import { HashDetails, HashFact, checksumsOf, digestFact, gitBlobFact, sha1Fact, sha256Fact } from '../../shared/ui/hash-details';
 import { apkDependencies, apkFacts, apkFileHashes } from './apk-facts';
+import { condaDependencies, condaFacts, condaFileHashes, condaFileRows, condaFilesCut, condaLinks } from './conda-facts';
+import { CondaUnverifiedMark } from './conda-unverified-mark';
 import { ModelFileRow, modelFiles } from './model-files';
 import { modelFactsOf } from './model-facts';
 import { wasmOf, wasmWord } from './wasm-facts';
@@ -212,8 +214,9 @@ const LINKED_DEPENDENCIES: Readonly<Record<FormatName, boolean>> = {
   // A relation names a package as often as a shared library or a command (`so:`, `cmd:`), and no index of who uses whom is kept
   // (formats/alpine.md R-APK-022): the names are shown, not linked.
   apk: false,
-  // The dependencies are read for the screens with the view data (formats/conda.md R-CONDA-023, package CONDA-11).
-  conda: false,
+  // A depends or constrains entry names a package of the channels, which a Conda repository holds by that name; a virtual package
+  // (`__glibc`) is held nowhere and stays text (formats/conda.md R-CONDA-022, R-CONDA-023).
+  conda: true,
   // A requirement names a capability (a file, a library, what a package provides), not a package of the format (formats/rpm.md R-RPM-026).
   rpm: false,
   // A dependency names a crate, which a Cargo repository holds by its canonical name (formats/cargo.md R-CARGO-023).
@@ -273,6 +276,7 @@ interface TabEntry {
   selector: 'quader-package-version-view',
   imports: [
     CleanupBadge,
+    CondaUnverifiedMark,
     DeprecationMark,
     EarlierImagesBlock,
     MavenBuildsBlock,
@@ -716,9 +720,11 @@ export class PackageVersionView {
       case 'terraform':
       case 'huggingface':
       case 'ollama':
-      case 'conda':
+        return [];
       case 'rpm':
         return rpmDependencies(m);
+      case 'conda':
+        return condaDependencies(m);
       case 'cargo':
         return cargoDependencies(m);
       case 'apk':
@@ -784,9 +790,10 @@ export class PackageVersionView {
       case 'ollama':
       case 'helm':
       case 'go':
-      case 'conda':
       case 'cargo':
         return [];
+      case 'conda':
+        return condaFacts(d.metadata);
       case 'apk':
         return apkFacts(d.metadata);
       case 'rpm':
@@ -905,7 +912,10 @@ export class PackageVersionView {
   protected readonly rpmChangelog = computed(() =>
     this.format() === 'rpm' ? rpmChangelog(this.metadata()) : [],
   );
-  protected readonly debSource = computed(() => debSource(this.metadata()));
+  /** A Debian package's source package; another format's member `source` (a conda package's source repository URL) is none. */
+  protected readonly debSource = computed(() =>
+    this.format() === 'deb' ? debSource(this.metadata()) : null,
+  );
   /** The package list filtered by the source package: the binaries of one source (R-DEB-038, Q-DEB-142). */
   protected readonly sourceLink = computed(() => ['/projects', this.project(), 'packages']);
   protected readonly copyrightHeading = $localize`:@@pkg.meta.deb-copyright-file:Copyright file`;
@@ -1003,6 +1013,7 @@ export class PackageVersionView {
     if (d.format === 'pypi') return pypiLinks(d.metadata);
     if (d.format === 'maven') return mavenLinks(d.metadata);
     if (d.format === 'cargo') return cargoLinks(d.metadata);
+    if (d.format === 'conda') return condaLinks(d.metadata);
     // NuGet's repository branch and commit after its source (R-NUGET-038, Q-UI-1362): links where the page knows the host's addresses.
     return d.format === 'nuget' ? [...metadataLinks(d), ...revisionLinks(nugetRepository(d.metadata))] : metadataLinks(d);
   });
@@ -1168,7 +1179,13 @@ export class PackageVersionView {
   protected fileHashes(f: { readonly path: string; readonly sha256: string; readonly sha1: string }, manifest = false): HashFact[] {
     if (manifest) return [sha256Fact(f.sha256)];
     // An apk file's identity and datahash beside them, the checksums its index and its client check (R-APK-022).
-    const own = this.format() === 'apk' ? apkFileHashes(this.metadata(), f.path) : [];
+    // A conda file's MD5 beside them, the checksum its index names (R-CONDA-022).
+    const own =
+      this.format() === 'apk'
+        ? apkFileHashes(this.metadata(), f.path)
+        : this.format() === 'conda'
+          ? condaFileHashes(this.metadata(), f.path)
+          : [];
     return [sha256Fact(f.sha256), sha1Fact(f.sha1), ...own];
   }
   protected readonly digest = digestFact;
@@ -1321,6 +1338,26 @@ export class PackageVersionView {
     return [...tags, ...this.fileHashes(r.file)];
   }
   protected readonly pypiSourceWords = $localize`:@@pypi.file.source-built:Built when installed`;
+  /**
+   * A conda version's files (formats/conda.md R-CONDA-022): one row per file by its name, the download, with its kind and size under it
+   * and its MD5, SHA-256 and SHA-1 behind the checksums button (R-UI-283); its subdir, its build and when it was stored; a remote's file
+   * that no upstream record named carries the mark of R-CONDA-014. Null for every other format.
+   */
+  protected readonly condaFiles = computed(() => {
+    const d = this.detail();
+    return d && this.format() === 'conda' ? condaFileRows(d.metadata, d.files) : null;
+  });
+  /** The server listed the first 500 files of the version and cut the rest (view.go's maxViewFiles). */
+  protected readonly condaFilesCut = computed(() => condaFilesCut(this.metadata()));
+  protected readonly condaFileColumns = computed<readonly TableColumn[]>(() => [
+    { id: 'path', label: $localize`:@@pkg.file.path:File`, width: '14rem' },
+    // 8 rem holds linux-aarch64 and emscripten-wasm32 breaks at its hyphen; a build string such as py311h1234567_0 needs 9 rem.
+    { id: 'subdir', label: $localize`:@@pkg.conda.subdir:Subdir`, width: '8rem' },
+    { id: 'build', label: $localize`:@@pkg.conda.build:Build`, width: '9rem' },
+    { id: 'published', label: $localize`:@@pkg.conda.published:Published`, width: '7rem' },
+    ...(this.malwareShown() ? [malwareColumn('file')] : []),
+    ...(this.signatureShown() ? [{ id: 'signature', label: $localize`:@@pkg.file.signature:Signature` }] : []),
+  ]);
   /**
    * A Maven version's files (formats/maven.md R-MVN-021, Q-MVN-46): per classifier and extension the newest build's file, the POM first,
    * named by the name Maven resolves it by and by what it is, with its size, when it was stored and its signature; the stamped name a

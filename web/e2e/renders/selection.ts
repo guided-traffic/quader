@@ -36,9 +36,18 @@ export const BUDGET: Readonly<Record<Format, readonly string[]>> = {
     'package-apk-versions',
     'package-version-apk-details',
   ],
-  // The remote's creation with an upstream that carries terms (R-REPO-062); the walks of its other screens come with them (formats/conda.md
-  // R-CONDA-022, package CONDA-12).
-  conda: ['new-conda-remote-terms'],
+  conda: [
+    'new-conda-local',
+    'new-conda-remote',
+    'new-conda-remote-terms',
+    'new-conda-virtual',
+    'setup-conda-local',
+    'setup-conda-virtual',
+    'repository-conda-upstream',
+    'package-conda-versions',
+    'package-version-conda',
+    'package-version-conda-details',
+  ],
   rpm: ['new-rpm-local', 'new-rpm-virtual', 'setup-rpm', 'repository-settings-rpm', 'repository-settings-rpm-keys', 'repository-rpm-upload', 'package-rpm', 'package-version-rpm-details'],
   cargo: [
     'new-cargo-local',

@@ -17,6 +17,27 @@ export function keyShapeText(): string {
   return $localize`:@@repo.key.shape:Use 2 to 64\u00a0lower-case letters and digits, with ., _, __ or - between them.`;
 }
 
+/**
+ * Whether the format refuses a key because its clients read it as a part of its protocol (`refusedKeys` of the catalog, R-REPO-002,
+ * Q-REPO-650): the form refuses it before it is sent (Q-API-612), as the server would with `422 reserved_name`.
+ */
+export function keyRefused(format: Pick<FormatDescriptor, 'refusedKeys'> | null | undefined, key: string): boolean {
+  return !!format && format.refusedKeys.includes(key);
+}
+
+/**
+ * Why the format refuses such a key, in the reader's language (Q-UI-2371): the server's reason is English, so the form says a format's
+ * reason in its own words, and the server's only for a format this switch does not name.
+ */
+export function refusedKeyText(format: Pick<FormatDescriptor, 'name' | 'refusedKeysReason'>): string {
+  switch (format.name) {
+    case 'conda':
+      return $localize`:@@repo.key.refused.conda:conda reads an address that ends in a subdir such as noarch or linux-64 as that subdir of the channel before it, so a Conda repository's key is none of conda's subdirs.`;
+    default:
+      return format.refusedKeysReason ?? $localize`:@@problem.reserved_name:This name is reserved.`;
+  }
+}
+
 export type HideExistence = 'inherit' | 'true' | 'false';
 
 /** `remote.mode` (R-REPO-050). */

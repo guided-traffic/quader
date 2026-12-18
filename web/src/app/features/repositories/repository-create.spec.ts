@@ -5,6 +5,7 @@ import { ApiError } from '../../api/problem';
 import { FormatDescriptor, RepositoriesApi, Repository } from '../../api/repositories-api';
 import {
   CLAMAV_DEFINITIONS_FORMAT,
+  CONDA_FORMAT,
   DEB_FORMAT,
   FakeRepositoriesApi,
   GENERIC_FORMAT,
@@ -374,6 +375,33 @@ describe('The creation form of a repository', () => {
     const presets = [...r.root.querySelectorAll<HTMLButtonElement>('[aria-pressed]')];
     expect(presets.map((b) => [text(b), b.getAttribute('aria-pressed')])).toEqual([['PyPI', 'true']]);
     expect($(r, '#f-remote-url').value).toBe('https://pypi.org/simple/');
+    await expectAccessible(r.root);
+  });
+
+  it('R-CONDA-022 a Conda remote offers conda-forge in the field and its channels as one-click choices; a subdir as the key is refused before it is sent', async () => {
+    const r = await openForm('conda', { formats: [GENERIC_FORMAT, CONDA_FORMAT] });
+    stayOnPage();
+    expect(text($(r, 'h1'))).toBe('New Conda repository');
+    await chooseClass(r, 'remote');
+    const presets = [...r.root.querySelectorAll<HTMLButtonElement>('[aria-pressed]')];
+    expect(presets.map((b) => [text(b), b.getAttribute('aria-pressed')])).toEqual([
+      ['conda-forge', 'true'],
+      ['bioconda', 'false'],
+      ['Anaconda main', 'false'],
+    ]);
+    expect($(r, '#f-remote-url').value).toBe('https://conda.anaconda.org/conda-forge/');
+    // The refusal stands under the field as the key is typed, with the format's reason, and stops the create (Q-API-612).
+    const key = $(r, '#f-key');
+    type(key, 'linux-64');
+    await settle(r.fixture);
+    expect(text($(r, '#e-key'))).toContain("a Conda repository's key is none of conda's subdirs");
+    expect(key.getAttribute('aria-invalid')).toBe('true');
+    await create(r);
+    expect(r.fake.createKeys).toEqual([]);
+    expect(text($(r, '[role="alert"]'))).toContain('Key');
+    type(key, 'linux-64-mirror');
+    await settle(r.fixture);
+    expect(r.root.querySelector('#e-key')).toBeNull();
     await expectAccessible(r.root);
   });
 

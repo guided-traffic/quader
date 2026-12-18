@@ -26,6 +26,7 @@ import { goRemoteSettings, goRepos, seedGo } from './go';
 import { mavenRepos, seedMaven } from './maven';
 import { cargoRepos, seedCargo } from './cargo';
 import { apkRepos, seedApk } from './apk';
+import { condaRepos, seedConda } from './conda';
 import { seedNugetOutsideLimits } from './nuget-limits';
 import { seedEarlierImages } from './earlier-images';
 import { seedOciKinds } from './oci-kinds';
@@ -50,7 +51,7 @@ export type Kind = keyof typeof kinds | 'anonymous';
 export interface RepoSeed {
   readonly project: string;
   readonly key: string;
-  readonly format: 'npm' | 'nuget' | 'generic' | 'oci' | 'deb' | 'ansible' | 'terraform' | 'huggingface' | 'ollama' | 'pypi' | 'helm' | 'go' | 'maven' | 'rpm' | 'cargo' | 'apk';
+  readonly format: 'npm' | 'nuget' | 'generic' | 'oci' | 'deb' | 'ansible' | 'terraform' | 'huggingface' | 'ollama' | 'pypi' | 'helm' | 'go' | 'maven' | 'rpm' | 'cargo' | 'apk' | 'conda';
   readonly class: 'local' | 'remote' | 'virtual';
   readonly description?: string;
   /** The members of a virtual repository, the first local one its deploy target. */
@@ -337,6 +338,12 @@ export const repositories: readonly RepoSeed[] = [
   { project: otherProject, key: cargoRepos.local, format: 'cargo', class: 'local', description: 'Rust crates of the platform team.', visibility: { artifacts: 'public', wiki: 'public' } },
   { project: otherProject, key: cargoRepos.remote, format: 'cargo', class: 'remote', description: 'crates.io, cached.', downloadOnProbe: false, visibility: { artifacts: 'public', wiki: 'public' } },
   { project: otherProject, key: cargoRepos.virtual, format: 'cargo', class: 'virtual', members: [cargoRepos.local, cargoRepos.remote], description: 'Rust crates of the platform team and crates.io in one place.', visibility: { artifacts: 'internal', wiki: 'internal' } },
+  // The conda packages of the platform team (formats/conda.md R-CONDA-022, conda.ts) and a remote of conda-forge, which fetches nothing in
+  // the profile, both at Public: their setup without a login, the local one's publish with it; the one channel of both, the local one its
+  // deploy target (R-CONDA-019), at Internal: its setup with the token in ~/.netrc.
+  { project: otherProject, key: condaRepos.local, format: 'conda', class: 'local', description: 'Conda packages of the platform team.', visibility: { artifacts: 'public', wiki: 'public' } },
+  { project: otherProject, key: condaRepos.remote, format: 'conda', class: 'remote', description: 'conda-forge, cached.', downloadOnProbe: false, visibility: { artifacts: 'public', wiki: 'public' } },
+  { project: otherProject, key: condaRepos.virtual, format: 'conda', class: 'virtual', members: [condaRepos.local, condaRepos.remote], description: 'Conda packages of the platform team and conda-forge in one place.', visibility: { artifacts: 'internal', wiki: 'internal' } },
   // The Alpine packages of the platform team (formats/alpine.md R-APK-022, apk.ts) in two architecture directories, a remote of Alpine's
   // mirror (the preset, offline in the profile), one of OpenWrt's downloads that fetches nothing, and the one address of the local
   // repository and Alpine's, the local one its deploy target (R-APK-018).
@@ -993,6 +1000,7 @@ export async function seedContent(ctx: APIRequestContext, edge: string, token: s
   await seedRpm(ctx, otherProject, token);
   await seedCargo(ctx, otherProject, token);
   await seedApk(ctx, otherProject, token);
+  await seedConda(ctx, otherProject, token);
   await seedNugetOutsideLimits(ctx, token);
 }
 

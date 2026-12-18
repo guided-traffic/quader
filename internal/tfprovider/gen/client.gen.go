@@ -1859,6 +1859,16 @@ type FormatDescriptor struct {
 	// ProtocolBasePath The client address template; `{project}` and `{key}` are the project and the repository key. `/api/<format>/{project}/{key}/`, or `/v2/{project}/{key}/` for the format that serves the registry root (R-OCI-001).
 	ProtocolBasePath string `json:"protocolBasePath"`
 
+	// RefusedKeys The repository keys the format's clients read as a part of its protocol, which a repository of the format cannot carry
+	// (R-REPO-002, Q-REPO-650): Conda's subdirs (`noarch`, `linux-64`, …; formats/conda.md Q-CONDA-18). A create with one answers
+	// `422 reserved_name` with `refusedKeysReason`; the creation form refuses such a key before it is sent (Q-API-612). Empty for
+	// a format that refuses none.
+	RefusedKeys []string `json:"refusedKeys"`
+
+	// RefusedKeysReason Why the format refuses `refusedKeys`, in the format's words: the `detail` of the create's `422 reserved_name`. `null` for a
+	// format that refuses no key.
+	RefusedKeysReason *string `json:"refusedKeysReason"`
+
 	// Renames Whether a version's copy may name another package or version in the target (the format states that its closure renames,
 	// R-STOR-119, Q-STOR-771): the dialog of **Copy to…** offers the name and the version under **Advanced** only for such a
 	// format. `false` where the copy answers another name with `422 rename_not_supported`.

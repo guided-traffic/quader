@@ -137,6 +137,7 @@ import { helmChart, helmRepos, helmSigned } from './helm';
 import { goDeprecated, goModule, goRepos, moduleZip } from './go';
 import { mavenArtifact, mavenRepos } from './maven';
 import { cargoCrate, cargoRepos } from './cargo';
+import { condaPackage, condaRepos, condaUnverified } from './conda';
 import { apkIndex, apkKeys, apkPackage, apkRemoteForm, apkRepos } from './apk';
 import {
   capacityConnections,
@@ -3161,6 +3162,12 @@ const terraformCreate: Screen[] = [
   { id: 'new-cargo-local', path: `/ui/projects/${mainProject}/repositories/new/cargo`, kinds: ['power'], walk: createForm('Local'), de: true },
   { id: 'new-cargo-remote', path: `/ui/projects/${mainProject}/repositories/new/cargo`, kinds: ['power'], walk: cargoRemoteForm, de: true },
   { id: 'new-cargo-virtual', path: `/ui/projects/${otherProject}/repositories/new/cargo`, kinds: ['admin'], walk: createForm('Virtual'), de: true },
+  // A Conda repository (formats/conda.md R-CONDA-022): a local one asks nothing else and refuses a subdir as its key under the field; a
+  // remote offers conda-forge in the field, its channels as one-click choices and the connection test's hint for anaconda.org's web page; a
+  // virtual its members and its deploy target, in the project of the seeded packages.
+  { id: 'new-conda-local', path: `/ui/projects/${mainProject}/repositories/new/conda`, kinds: ['power'], walk: condaLocalForm, de: true },
+  { id: 'new-conda-remote', path: `/ui/projects/${mainProject}/repositories/new/conda`, kinds: ['power'], walk: condaRemoteForm, de: true },
+  { id: 'new-conda-virtual', path: `/ui/projects/${otherProject}/repositories/new/conda`, kinds: ['admin'], walk: createForm('Virtual'), de: true },
   // An Alpine (apk) repository (formats/alpine.md R-APK-022): a local one asks nothing else, its key generated; a remote offers Alpine
   // Linux and OpenWrt, Alpine's mirror in the field and the preset's keys behind Advanced settings; a virtual its members and its deploy
   // target, in the project of the seeded apk repositories.
@@ -3366,6 +3373,44 @@ async function* mavenRemoteForm(page: Page): AsyncGenerator<string> {
  * web site typed, whose test answers `answered` with the format's hint (answered by the route, so crates.io is not contacted). Nothing is
  * created.
  */
+/**
+ * A new Conda local repository (formats/conda.md R-CONDA-022, Q-CONDA-18): the steps of every local form, then a subdir typed as the key,
+ * refused under the field with conda's reason before anything is sent (Q-API-612). Nothing is created.
+ */
+async function* condaLocalForm(page: Page): AsyncGenerator<string> {
+  yield* createForm('Local')!(page);
+  await page.locator('#f-key').fill('noarch');
+  await expect(page.locator('#e-key')).toBeVisible();
+  yield 'key-refused';
+}
+
+/**
+ * A new Conda remote (formats/conda.md R-CONDA-022): conda-forge pressed with its channel URL in the field, bioconda and Anaconda's channels
+ * beside it; then anaconda.org's web page of conda-forge typed, whose test answers with the format's hint (answered by the route, so
+ * anaconda.org is not contacted). Nothing is created.
+ */
+async function* condaRemoteForm(page: Page): AsyncGenerator<string> {
+  await chooseProject(page);
+  await page.locator('main input[name="class"][value="remote"]').check();
+  const upstream = page.locator('quader-upstream-settings');
+  await expect(page.locator('#f-remote-url')).toHaveValue('https://conda.anaconda.org/conda-forge/');
+  yield 'presets';
+  await page.locator('#f-remote-url').fill('https://anaconda.org/conda-forge/');
+  const body = hintTest(
+    'https://anaconda.org/conda-forge/noarch/repodata.json',
+    '404 Not Found',
+    'text/html; charset=utf-8',
+    'conda_channel_page',
+    'https://anaconda.org/conda-forge/ is the web page of the channel conda-forge; its channel URL is https://conda.anaconda.org/conda-forge/.',
+    'noarch/repodata.json',
+  );
+  await page.route('**/upstream-tests', (route) => testStream(route, body));
+  await upstream.locator('.test > button').click();
+  await hintShown(upstream);
+  yield 'test-hint';
+  await page.unroute('**/upstream-tests');
+}
+
 async function* cargoRemoteForm(page: Page): AsyncGenerator<string> {
   await chooseProject(page);
   await page.locator('main input[name="class"][value="remote"]').check();
@@ -5396,6 +5441,9 @@ export const screens: readonly Screen[] = [
   { id: 'repository-oci-upstream-unknown-level', path: `${O}/repositories/docker-hub-remote/upstream`, kinds: ['power'], walk: upstreamUnknownLevelWalk, de: true },
   { id: 'repository-deb-upstream', path: `${O}/repositories/debian/upstream`, kinds: ['power'], walk: upstreamDebWalk, tables: upstreamVersions, de: true },
   { id: 'repository-deb-downloads', path: `${O}/repositories/debian/downloads`, kinds: ['power'], walk: debDownloadsWalk, de: true },
+  // A Conda remote's tab Upstream as the server answers it (formats/conda.md R-CONDA-016, ADR-694): the search field with the hint
+  // condaIndex, which searches the indexes the remote has read; nothing is asked of conda-forge until a search.
+  { id: 'repository-conda-upstream', path: `${O}/repositories/${condaRepos.remote}/upstream`, kinds: ['power'], de: true },
   // An Ansible Galaxy remote's catalogue (R-ANS-047): the hits' tags and signed state, a namespace's downloads at the upstream, an opened
   // collection with its count, tags and signed state (namespaces.ts).
   { id: 'repository-ansible-upstream', path: `${O}/repositories/galaxy/upstream`, kinds: ['power'], walk: galaxyUpstream, answers: answerGalaxy, expected: upstreamExpected, de: true, tables: upstreamVersions },
@@ -5829,6 +5877,13 @@ export const screens: readonly Screen[] = [
   { id: 'package-version-cargo-details', path: `${ver(O, cargoCrate, cargoCrate.version)}?tab=details`, kinds: ['plain'], de: true },
   { id: 'package-version-cargo-yanked', path: ver(O, cargoCrate, cargoCrate.yanked), kinds: ['plain', 'power'], de: true },
   { id: 'package-cargo-versions', path: pkg(O, cargoCrate), kinds: ['plain'], de: true, tables: versionList },
+  // A conda version (formats/conda.md R-CONDA-022, conda.ts): its three files of two subdirs, each with its subdir, its build and its MD5,
+  // SHA-256 and SHA-1 behind the checksums button; the details with the subdirs, the links of about.json and twelve depends per build, one
+  // held here and linked, a virtual package as text, and two constrains; a remote's file no upstream record named, marked; the versions.
+  { id: 'package-version-conda', path: `${ver(O, condaPackage, condaPackage.version)}?tab=files`, kinds: ['plain'], de: true },
+  { id: 'package-version-conda-details', path: `${ver(O, condaPackage, condaPackage.version)}?tab=details`, kinds: ['plain'], de: true },
+  { id: 'package-version-conda-unverified', path: `${ver(O, condaPackage, condaPackage.version)}?tab=files`, kinds: ['plain'], walk: condaUnverified, de: true },
+  { id: 'package-conda-versions', path: pkg(O, condaPackage), kinds: ['plain'], de: true, tables: versionList },
   // An apk package (formats/alpine.md R-APK-022, apk.ts): a version in two architecture directories, the first file's index checksum and
   // data hash behind its checksums button; its details with the facts and ten dependencies, shared objects and commands unlinked and a
   // conflict marked; the package's two versions.
@@ -6419,6 +6474,13 @@ export const screens: readonly Screen[] = [
   { id: 'setup-cargo-local', path: `${O}/repositories/${cargoRepos.local}/setup`, kinds: ['plain', 'power'], de: true },
   { id: 'setup-cargo-remote', path: `${O}/repositories/${cargoRepos.remote}/setup`, kinds: ['power'], de: true },
   { id: 'setup-cargo-virtual', path: `${O}/repositories/${cargoRepos.virtual}/setup`, kinds: ['power'], walk: explained, de: true },
+  // Conda (formats/conda.md R-CONDA-021): the public local repository as conda's one channel without a token, the install and, for one who
+  // may publish, curl's upload; the public remote of conda-forge; the internal virtual's ~/.netrc, its publish to the deploy target, and
+  // its guide; pixi's manifest and mirror of the same virtual.
+  { id: 'setup-conda-local', path: `${O}/repositories/${condaRepos.local}/setup`, kinds: ['plain', 'power'], de: true },
+  { id: 'setup-conda-remote', path: `${O}/repositories/${condaRepos.remote}/setup`, kinds: ['power'], de: true },
+  { id: 'setup-conda-virtual', path: `${O}/repositories/${condaRepos.virtual}/setup`, kinds: ['power'], walk: explained, de: true },
+  { id: 'setup-conda-pixi', path: `${O}/repositories/${condaRepos.virtual}/setup?client=pixi`, kinds: ['power'], de: true },
   // The setup of apk (formats/alpine.md R-APK-021): Alpine's key and repository line for a local one, the rewrite of Alpine's mirror for
   // a remote and a virtual one, and OpenWrt's list file for the virtual one.
   { id: 'setup-apk-local', path: `${O}/repositories/${apkRepos.local}/setup`, kinds: ['plain', 'power'], walk: explained, de: true },

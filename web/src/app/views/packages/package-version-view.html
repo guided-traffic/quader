@@ -680,6 +680,67 @@
                     </tr>
                   }
                 </quader-data-table>
+              } @else if (condaFiles(); as cf) {
+                <!-- A conda version's files (formats/conda.md R-CONDA-022): the name is the download, as every package's file (Q-UI-1051);
+                     its kind and size under it, the MD5, the SHA-256 and the SHA-1 behind the checksums button (R-UI-283), and a remote's
+                     file that no upstream record named marked (R-CONDA-014); its subdir, its build and when it was stored. -->
+                <quader-data-table class="version-files conda-files" [caption]="tableCaptionFiles" [columns]="condaFileColumns()" [empty]="cf.length === 0">
+                  @for (r of cf; track r.view.path) {
+                    <tr>
+                      <th scope="row" class="wrap-name">
+                        @if (r.file && offersDownload(r.file)) {
+                          <a class="file-path" [href]="r.file.contentUrl" download quaderDownload [attr.title]="downloadTitle" translate="no">{{ r.view.file }}</a>
+                        } @else {
+                          <span class="file-path" translate="no">{{ r.view.file }}</span>
+                        }
+                        <span class="secondary file-size"
+                          ><span translate="no">.{{ r.view.type }}</span
+                          >@if (r.file; as f) {&ngsp;· <span [attr.title]="f.sizeBytes + ' B'">{{ size(f.sizeBytes) }}</span
+                            >&ngsp;<quader-hash-details [hashes]="fileHashes(f)" [label]="checksumsOf(r.view.file)" />}</span
+                        >
+                        @if (r.view.unverified) {
+                          <span class="conda-unverified"><quader-conda-unverified-mark /></span>
+                        }
+                      </th>
+                      <td translate="no">{{ r.view.subdir }}</td>
+                      <td class="conda-build" translate="no">{{ r.view.build }}</td>
+                      <td>
+                        @if (r.file; as f) {
+                          <quader-time-ago [at]="f.storedAt" absolute="title" />
+                        } @else {
+                          <quader-no-value />
+                        }
+                      </td>
+                      @if (malwareShown()) {
+                        <td class="malware-cell">
+                          @if (r.file?.malware; as m) {
+                            <quader-malware-mark [malware]="m" [digest]="r.file!.sha256" />
+                          } @else {
+                            <quader-no-value />
+                          }
+                        </td>
+                      }
+                      @if (signatureShown()) {
+                        <td>
+                          @if (r.file?.signatures?.refused === true) {
+                            <span class="fstatus bad" data-testid="signature-refused"
+                              ><span class="fstatus-main"
+                                ><span class="material-icons" aria-hidden="true">block</span><span i18n="@@sig.gate.refused-here">Refused here</span></span
+                              ></span
+                            >&ngsp;<span class="secondary block">{{ reasonWord(r.file!.signatures!.refusedReason) }}</span>
+                          } @else if (badged(r.file?.signatures); as sig) {
+                            <quader-signature-badge [state]="sig.state" [stale]="sig.stale" />
+                          } @else {
+                            <quader-no-value />
+                          }
+                        </td>
+                      }
+                    </tr>
+                  }
+                </quader-data-table>
+                @if (condaFilesCut()) {
+                  <p class="secondary-inline" data-testid="conda-files-cut" i18n="@@pkg.conda.files-cut">The first 500&nbsp;files of this version, by subdir and name.</p>
+                }
               } @else {
                 <quader-data-table class="version-files" [caption]="tableCaptionFiles" [columns]="fileColumns()" [empty]="d.files.length === 0">
                   @for (f of d.files; track f.path + ' ' + f.contentUrl) {

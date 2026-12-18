@@ -186,6 +186,7 @@ export interface DocPages {
     | 'the-repositorys-settings'
     | 'upload-and-install';
   'formats/rpm': 'a-versions-page' | 'configure-the-client' | 'create-a-repository';
+  'formats/conda': 'a-versions-page' | 'configure-the-client' | 'create-a-repository';
   'formats/files':
     | 'browse'
     | 'copy-and-move'

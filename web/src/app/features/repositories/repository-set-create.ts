@@ -40,9 +40,11 @@ import {
   apiAddress,
   createBodyOf,
   curlOf,
+  keyRefused,
   keyShapeText,
   keyShapeValid,
   maskSecrets,
+  refusedKeyText,
 } from './repository-model';
 import { SET_PARTS, SetPart, errorsOfPart, formsSet, keyFieldId, keyLabel, newSetHeading, partOf } from './repository-set-model';
 import { withPresetDefaults } from './settings-schema';
@@ -219,15 +221,20 @@ export class RepositorySetCreate implements HasUnsavedChanges {
     const server = errorsOfPart(this.fieldErrors(), part).get('/key');
     if (server) return fieldMessage(server);
     const key = this.keys()[part];
+    const f = this.setFormat();
+    // A key the format refuses is shown as it is typed, with the format's reason (R-REPO-002, Q-API-612).
+    if (f && keyRefused(f, key)) return refusedKeyText(f);
     return this.submitted() && key !== '' && !keyShapeValid(key) ? keyShapeText() : null;
   }
 
   /** The form's own errors, once **Create repository set** was pressed. */
   private readonly ownProblems = computed<readonly SummaryItem[]>(() => {
     const items: SummaryItem[] = [];
+    const format = this.setFormat();
     for (const part of SET_PARTS) {
       const key = this.keys()[part];
-      if (key !== '' && !keyShapeValid(key)) items.push({ label: keyLabel(part), message: keyShapeText(), targetId: keyFieldId(part) });
+      if (format && keyRefused(format, key)) items.push({ label: keyLabel(part), message: refusedKeyText(format), targetId: keyFieldId(part) });
+      else if (key !== '' && !keyShapeValid(key)) items.push({ label: keyLabel(part), message: keyShapeText(), targetId: keyFieldId(part) });
     }
     const f = this.setFormat();
     if (f && f.upstreamPresets.length === 0 && this.form().upstream.url.trim() === '') {

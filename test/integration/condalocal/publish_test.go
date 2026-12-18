@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 
@@ -240,6 +241,41 @@ func TestR_CONDA_002_R_CONDA_008_To_R_CONDA_011_AChannelOfOneRepository(t *testi
 		d := e.st.Do(e.r, http.MethodGet, "/api/v1/packages/"+view.ID("conda", "zlib-extra")+"/versions/1.3.1/dependents", e.tokC, nil)
 		if d.Status != http.StatusOK || !strings.Contains(string(d.Body), `"name":"acme-lib"`) || !strings.Contains(string(d.Body), `"holds":"yes"`) {
 			t.Fatalf("the dependents of zlib-extra 1.3.1: %d %s", d.Status, d.Body)
+		}
+	})
+	t.Run("R_REPO_002 the format list names the subdirs a key cannot be, and a create of one is refused with the same reason", func(t *testing.T) {
+		e := e.at(t)
+		l := e.st.Do(e.r, http.MethodGet, "/api/v1/formats", e.tokC, nil)
+		var list struct {
+			Formats []struct {
+				Name              string
+				RefusedKeys       []string
+				RefusedKeysReason *string
+			}
+		}
+		if l.Status != http.StatusOK || json.Unmarshal(l.Body, &list) != nil {
+			t.Fatalf("the format list: %d %s", l.Status, l.Body)
+		}
+		var reason string
+		for _, f := range list.Formats {
+			if f.Name == "conda" && slices.Contains(f.RefusedKeys, "linux-64") && f.RefusedKeysReason != nil {
+				reason = *f.RefusedKeysReason
+			}
+		}
+		if reason == "" {
+			t.Fatalf("conda's refused keys: %s", l.Body)
+		}
+		c := e.st.Do(e.r, http.MethodPost, "/api/v1/projects/"+project+"/repositories", e.admin,
+			map[string]any{"key": "linux-64", "class": "local", "format": "conda"})
+		var refusal struct {
+			Errors []struct{ Pointer, Code, Detail string }
+		}
+		if c.Status != http.StatusUnprocessableEntity || json.Unmarshal(c.Body, &refusal) != nil || len(refusal.Errors) != 1 ||
+			refusal.Errors[0].Pointer != "/key" || refusal.Errors[0].Code != "reserved_name" || !strings.HasSuffix(refusal.Errors[0].Detail, reason) {
+			t.Errorf("the create of linux-64: %d %s, want 422 reserved_name at /key with the list's reason", c.Status, c.Body)
+		}
+		if n := e.st.Number(`SELECT count(*) FROM repositories WHERE key = 'linux-64'`); n != 0 {
+			t.Errorf("a refused create left %d repositories", n)
 		}
 	})
 }

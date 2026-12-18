@@ -55,10 +55,12 @@ import {
   apiAddress,
   createBodyOf,
   curlOf,
+  keyRefused,
   keyShapeText,
   keyShapeValid,
   maskSecrets,
   mirrorDefaultsOf,
+  refusedKeyText,
 } from './repository-model';
 import { SettingSchema, errorTarget, settingNodes, withPresetDefaults } from './settings-schema';
 import { effectiveUrl, initialUpstream, presetSettingsOf, upstreamDefaultsOf } from './upstream-model';
@@ -410,9 +412,16 @@ export class RepositoryCreate implements HasUnsavedChanges {
   // ---- Validation (R-UI-086) ----
 
   protected readonly keyValid = computed(() => keyShapeValid(this.form().key));
+  /** The format's reason where it refuses the key, shown as it is typed (R-REPO-002, Q-API-612); null for a key it takes. */
+  protected readonly keyRefusal = computed(() => {
+    const f = this.descriptor();
+    return f && keyRefused(f, this.form().key) ? refusedKeyText(f) : null;
+  });
   protected readonly keyError = computed<string | null>(() => {
     const server = problemsAt(this.fieldErrors(), '/key')[0];
     if (server) return fieldMessage(server);
+    const refusal = this.keyRefusal();
+    if (refusal) return refusal;
     const key = this.form().key;
     const shapeShown = this.submitted() || (this.keyTouched() && key !== '');
     if (shapeShown && !this.keyValid()) return keyShapeText();
@@ -429,7 +438,7 @@ export class RepositoryCreate implements HasUnsavedChanges {
   private readonly ownProblems = computed<readonly SummaryItem[]>(() => {
     const items: SummaryItem[] = [];
     const f = this.descriptor();
-    if (!this.keyValid() || this.keyCheck() === 'taken') {
+    if (!this.keyValid() || this.keyCheck() === 'taken' || this.keyRefusal()) {
       items.push({ label: $localize`:@@repo.field.key:Key`, message: this.keyError() ?? keyShapeText(), targetId: 'f-key' });
     }
     if (f && this.cls() === 'remote' && f.upstreamPresets.length === 0 && this.form().upstream.url.trim() === '') {
@@ -517,7 +526,7 @@ export class RepositoryCreate implements HasUnsavedChanges {
       const key = this.form().key;
       const project = this.chosenProject();
       const suggested = this.keyDefaults()?.suggestedKey ?? null;
-      const check = this.keyValid() && project !== '' && this.keyEdited() && key !== suggested;
+      const check = this.keyValid() && !this.keyRefusal() && project !== '' && this.keyEdited() && key !== suggested;
       untracked(() => this.scheduleKeyCheck(key, project, check));
     });
   }

@@ -202,6 +202,8 @@ export const GENERIC_FORMAT: FormatDescriptor = {
   signatureKinds: [{ name: 'signature file', role: 'publisher' }],
   signingKeys: null,
   indexState: false,
+  refusedKeys: [],
+  refusedKeysReason: null,
 };
 
 /**
@@ -240,6 +242,8 @@ export const CLAMAV_DEFINITIONS_FORMAT: FormatDescriptor = {
   signatureKinds: [],
   signingKeys: null,
   indexState: false,
+  refusedKeys: [],
+  refusedKeysReason: null,
 };
 
 /** The settings schema npm registers (internal/formats/npm/settings.schema.json), as the catalog serves it. */
@@ -708,6 +712,35 @@ export const PYPI_FORMAT: FormatDescriptor = {
   settingsSchema: null,
   wiki: true,
   signatureKinds: [],
+};
+
+/** Conda's well-known channels (formats/conda.md R-CONDA-001, internal/formats/conda/presets.go): conda-forge, bioconda, Anaconda's with terms. */
+const ANACONDA_TERMS = { url: 'https://www.anaconda.com/legal/terms/terms-of-service', note: 'anaconda', version: '2025-07-15' } as const;
+export const CONDA_PRESETS: readonly UpstreamPreset[] = [
+  { id: 'conda-forge', displayName: 'conda-forge', url: 'https://conda.anaconda.org/conda-forge/', extraHosts: [], default: true },
+  { id: 'bioconda', displayName: 'bioconda', url: 'https://conda.anaconda.org/bioconda/', extraHosts: [], default: false },
+  { id: 'anaconda-main', displayName: 'Anaconda main', url: 'https://repo.anaconda.com/pkgs/main/', extraHosts: [], default: false, terms: ANACONDA_TERMS },
+];
+
+/** Conda as the catalog lists it: the three classes, conda, mamba and pixi, and the subdirs a key cannot be (R-CONDA-001, Q-CONDA-18). */
+export const CONDA_FORMAT: FormatDescriptor = {
+  ...PACKAGE_FORMAT,
+  name: 'conda',
+  displayName: 'Conda',
+  namespaces: null,
+  clients: [
+    { id: 'conda', displayName: 'conda' },
+    { id: 'mamba', displayName: 'mamba and micromamba' },
+    { id: 'pixi', displayName: 'pixi' },
+  ],
+  protocolBasePath: '/api/conda/{project}/{key}/',
+  upstreamPresets: [...CONDA_PRESETS],
+  pathPatterns: false,
+  mirror: false,
+  settingsSchema: null,
+  signatureKinds: [],
+  refusedKeys: ['linux-64', 'noarch', 'osx-arm64', 'win-64'],
+  refusedKeysReason: "conda reads a channel URL that ends in one of its subdirs as that subdir of the channel before it: a Conda repository's key is none of noarch, linux-64 and conda's other subdirs.",
 };
 
 /** Helm's one well-known chart repository (formats/helm.md R-HELM-014, Q-HELM-17), Prometheus Community, the default. */

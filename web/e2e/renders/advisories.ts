@@ -218,20 +218,21 @@ function records(): { id: string; body: string; cve: string | null }[] {
   return out;
 }
 
-/** A zip archive of deflated entries with a fixed time, so that equal entries give equal bytes. */
-export function zipArchive(entries: readonly { readonly name: string; readonly data: Buffer }[]): Buffer {
+/** A zip archive of deflated entries (stored ones with `stored`, as a .conda's are) with a fixed time, so that equal entries give equal bytes. */
+export function zipArchive(entries: readonly { readonly name: string; readonly data: Buffer }[], stored = false): Buffer {
   const locals: Buffer[] = [];
   const centrals: Buffer[] = [];
   let offset = 0;
   for (const e of entries) {
     const name = Buffer.from(e.name);
-    const packed = deflateRawSync(e.data);
+    const packed = stored ? e.data : deflateRawSync(e.data);
+    const method = stored ? 0 : 8;
     const crc = crc32(e.data);
     const local = Buffer.alloc(30);
     local.writeUInt32LE(0x04034b50, 0);
     local.writeUInt16LE(20, 4);
     local.writeUInt16LE(0, 6);
-    local.writeUInt16LE(8, 8);
+    local.writeUInt16LE(method, 8);
     local.writeUInt16LE(0, 10);
     local.writeUInt16LE(0x5b61, 12); // 2025-11-01
     local.writeUInt32LE(crc, 14);
@@ -244,7 +245,7 @@ export function zipArchive(entries: readonly { readonly name: string; readonly d
     central.writeUInt16LE(20, 4);
     central.writeUInt16LE(20, 6);
     central.writeUInt16LE(0, 8);
-    central.writeUInt16LE(8, 10);
+    central.writeUInt16LE(method, 10);
     central.writeUInt16LE(0, 12);
     central.writeUInt16LE(0x5b61, 14);
     central.writeUInt32LE(crc, 16);

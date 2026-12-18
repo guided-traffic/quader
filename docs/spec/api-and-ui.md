@@ -8579,6 +8579,10 @@ Priority: **MVP** · Covers: UI-031
 - The key's availability is asked 400 ms after the last keystroke; "A repository with this key already exists in the project." is
   shown when the answer comes, because it answers what was typed. The suggested key is free when the form opens (R-REPO-063), and
   a key the person did not type is never asked: not while another class's suggestion loads either.
+- A key the format refuses (`refusedKeys` of the format catalog, a Conda repository's subdirs) shows the format's reason under the field as
+  it is typed, in the reader's language, and is never asked or sent
+  ([Q-API-612](#q-api-612--the-format-catalog-names-the-keys-a-format-refuses-and-why),
+  [Q-UI-2371](#q-ui-2371--the-form-says-why-a-format-refuses-a-key-in-the-readers-language)).
 - An error says what to do: "Use 2 to 64 lower-case letters and digits, with ., _, __ or - between them." Server field errors
   appear at their fields whatever was touched.
 
@@ -43738,6 +43742,43 @@ scheduled task's **Next run** (390 px) break too: on one line they were longer t
 | (c) A narrower column of names in those cards | The panel alone | The next longer name or language brings it back |
 
 **Choice:** (a). **Applied in the spec:** R-UI-174.
+
+### Q-API-612 · The format catalog names the keys a format refuses and why
+
+Status: **Decided by the development agent on 2026-12-18** (package CONDA-12) — it stands until the owner objects. Built: `refusedKeys`
+and `refusedKeysReason` of `FormatDescriptor` in [openapi.yaml](../../api/openapi.yaml) and of `ListFormats` in
+[repositories_api.go](../../internal/api/v1/repositories_api.go). Tests: `TestR_REPO_002_TheDescriptorNamesTheKeysAFormatRefuses` (unit,
+`api/v1`), the subtest `R_REPO_002 …` of the integration area `condalocal`.
+
+Context: a format refuses keys its clients read as a part of its protocol (`catalog.Facts.RefusedKeys`,
+[repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-650); the creation form learned it only from the create's `422
+reserved_name`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The descriptor's `refusedKeys`, an empty list for a format that refuses none, and `refusedKeysReason`, the create's detail or null (chosen) | The form refuses the key as it is typed, from the answer it reads anyway; an API reader learns the rule before a create | Two members only one format fills |
+| (b) A code of the reason, as the terms' `note` (Q-REPO-651) | The UI picks its sentence by a code | A code for one sentence; the API reader still wants the words |
+| (c) The form waits for the server's `422` | Nothing to add | The refusal comes after **Create repository**, not where the key is typed |
+
+**Choice:** (a). **Applied in the spec:** R-UI-086; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-002;
+[formats/conda.md](formats/conda.md) R-CONDA-022.
+
+### Q-UI-2371 · The form says why a format refuses a key in the reader's language
+
+Status: **Decided by the development agent on 2026-12-18** (package CONDA-12) — it stands until the owner objects. Built: `keyRefused` and
+`refusedKeyText` of [repository-model.ts](../../web/src/app/features/repositories/repository-model.ts), `keyRefusal` of
+[repository-create.ts](../../web/src/app/features/repositories/repository-create.ts), `keyError` of
+[repository-set-create.ts](../../web/src/app/features/repositories/repository-set-create.ts). Tests: `repository-create.spec.ts`
+(R-CONDA-022, about 0.1 s); the render `new-conda-local` (state `key-refused`).
+
+Context: `refusedKeysReason` is the server's English sentence (Q-API-612); the form speaks the reader's language.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A sentence of the UI per format that refuses keys, the server's for a format the switch does not name; shown under the key as it is typed and in the summary, never asked or sent (chosen) | German readers read German; a new format's refusal still says something | A format's sentence lives twice, in Go and in the UI's messages |
+| (b) The server's sentence as it is | One sentence | English on a German screen |
+
+**Choice:** (a). The set's form refuses such a key in each of its three fields alike. **Applied in the spec:** R-UI-086.
 
 ## What this does not cover
 

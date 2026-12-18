@@ -319,3 +319,13 @@ tr.expansion td {
 .rpm-changelog .release-notes {
   display: block;
 }
+
+// A conda file's mark of a record no upstream named (formats/conda.md R-CONDA-014, R-CONDA-022) on a line of its own under the size; a
+// build string without a break (py311h1234567_0) wraps anywhere in its narrow column.
+.conda-unverified {
+  display: block;
+  margin-block-start: var(--quader-space-1);
+}
+.conda-build {
+  overflow-wrap: anywhere;
+}

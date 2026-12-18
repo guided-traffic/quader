@@ -1,0 +1,69 @@
+- heading "Set up client" [level=1]
+- img "Internal": shield
+- link "platform/conda":
+  - /url: /ui/projects/platform/repositories/conda
+- text: Conda Virtual
+- textbox "Client address": https://localhost:<port>/api/conda/platform/conda/
+- button "Copy client address"
+- text: Client
+- combobox "Client":
+  - option "conda" [selected]
+  - option "mamba and micromamba"
+  - option "pixi"
+- paragraph:
+  - strong: Token
+  - text: The snippets read it from
+  - code: QUADER_TOKEN
+  - text: .
+- button "Create a token"
+- checkbox "It may also publish"
+- text: It may also publish
+- button "More options"
+- region "Configure":
+  - heading "Configure" [level=2]
+  - paragraph:
+    - text: The client reads this host's token from
+    - code: ~/.netrc
+    - text: ", a file only you can read."
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: "$ touch ~/.netrc && chmod 600 ~/.netrc $ printf 'machine %s login quader password %s\\n' localhost \"${QUADER_TOKEN}\" >>~/.netrc"
+  - paragraph:
+    - text: Save as
+    - code: ~/.condarc
+    - text: ": this repository is the one channel, and a bare name such as"
+    - code: conda-forge
+    - text: comes through Quader.
+  - figure "File ~/.condarc":
+    - text: ~/.condarc
+    - button "Download ~/.condarc": Download
+    - button "Copy snippet"
+    - text: "channels: - https://localhost:<port>/api/conda/platform/conda channel_alias: https://localhost:<port>/api/conda/upstream default_channels: []"
+- region "Install":
+  - heading "Install" [level=2]
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: $ conda install acme-lib
+- region "Publish":
+  - heading "Publish" [level=2]
+  - paragraph: Uploads the package file to its subdir, with the token from standard input.
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: "$ curl --fail-with-body --config - -T acme-lib-1.0.0-py_0.conda https://localhost:<port>/api/conda/platform/conda/noarch/ <<EOF user = \"quader:${QUADER_TOKEN}\" EOF"
+- region "Guide":
+  - heading "Guide" [level=2]
+  - heading "What a virtual repository is" [level=3]:
+    - button "What a virtual repository is"
+  - heading "Point the client at the channel" [level=3]:
+    - button "Point the client at the channel"
+  - heading "Where the client reads the token" [level=3]:
+    - button "Where the client reads the token"
+  - heading "Install packages" [level=3]:
+    - button "Install packages"
+  - heading "Publish a package file" [level=3]:
+    - button "Publish a package file"
+  - heading "Troubleshooting" [level=3]:
+    - button "Troubleshooting"

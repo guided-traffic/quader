@@ -14824,10 +14824,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-246 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
+247 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-API: 246 questions</summary>
+<summary>Q-API: 247 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15077,6 +15077,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-601](spec/api-and-ui.md#q-api-601--the-test-of-an-unsaved-upstream-takes-the-formats-settings-member) | The test of an unsaved upstream takes the format's settings member | Decided by the development agent on 2026-12-17 | (a) A member `settings`: the format's member as `RepositorySettings` names it, validated as at a create with its errors below `/settings`; a preset's URL brings the preset's member; a format without a member answers `422 not_applicable` at `/settings` | — |
 | [Q-API-609](spec/api-and-ui.md#q-api-609--the-client-setup-takes-the-folder-a-client-reads) | The client setup takes the folder a client reads | Decided by the development agent on 2026-12-17 | (a) A query `root`, checked by the format; the answer's `root` and `roots` for a format that declares the capability ([architecture.md](spec/architecture.md) Q-ARCH-1346), absent for every other; `root` for another format answers `400 malformed_request` | [ADR-707](#adr-707--the-format-contract-gains-what-a-formats-setup-reads-of-a-repository) |
 | [Q-API-610](spec/api-and-ui.md#q-api-610--a-signing-key-of-the-kind-rsa-names-its-key-id) | A signing key of the kind rsa names its key id | Decided by the development agent on 2026-12-17 | (a) `keyId`, 32 lower-case hexadecimal digits for `rsa`, null for `openpgp` | — |
+| [Q-API-612](spec/api-and-ui.md#q-api-612--the-format-catalog-names-the-keys-a-format-refuses-and-why) | The format catalog names the keys a format refuses and why | Decided by the development agent on 2026-12-18 | (a) The descriptor's `refusedKeys`, an empty list for a format that refuses none, and `refusedKeysReason`, the create's detail or null | — |
 
 </details>
 
@@ -16730,10 +16731,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CONDA
 
-62 questions on [spec/formats/conda.md](spec/formats/conda.md).
+64 questions on [spec/formats/conda.md](spec/formats/conda.md).
 
 <details>
-<summary>Q-CONDA: 62 questions</summary>
+<summary>Q-CONDA: 64 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16799,6 +16800,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONDA-61](spec/formats/conda.md#q-conda-61--pixis-credential-is-the-same-netrc-line-and-the-publish-by-curl-is-a-snippet-of-each-client) | pixi's credential is the same `.netrc` line, and the publish by curl is a snippet of each client | Decided by the development agent on 2026-12-17 (package CONDA-11) | (a) One `~/.netrc` line for all three, `login quader`, the host without its port (requests, curl and rattler look a line up by the host name alone), written with `printf`; the publish `curl --config -` with the user on standard input, offered under each client | — |
 | [Q-CONDA-62](spec/formats/conda.md#q-conda-62--aboutjsons-facts-are-the-versions-attributes-its-dependencies-are-the-union-of-its-files-depends) | about.json's facts are the version's attributes; its dependencies are the union of its files' depends | Decided by the development agent on 2026-12-17 (package CONDA-11) | (a) The facts of a file's `about.json` (summary, description, license, home, `dev_url`, `doc_url`, each bounded, a link only `http` or `https`) are written into the version's `attributes` by the commit of a file that has any, index.json's license before about.json's; the files are read from `conda_records` at the page; the dependencies and the runtime are read from the live files' records at a commit, a removal that leaves files and a restore | — |
 | [Q-CONDA-63](spec/formats/conda.md#q-conda-63--channel_alias-is-the-repositorys-address-cut-by-the-template-function-formatbase) | channel_alias is the repository's address cut by the template function `formatbase` | Decided by the development agent on 2026-12-17 (package CONDA-11) | (a) A template function of every format, `formatbase`, that drops the address's last two segments; the template adds the project upstream; at a Bastion the alias and the mirrors are left out | — |
+| [Q-CONDA-64](spec/formats/conda.md#q-conda-64--a-versions-files-are-a-table-of-their-own-and-its-depends-a-group-per-distinct-list-of-its-files) | A version's files are a table of their own, and its depends a group per distinct list of its files | Decided by the development agent on 2026-12-18 (package CONDA-12) | (a) A table **Files** with **Subdir**, **Build** and **Published**, the MD5 behind the checksums button beside the SHA-256 and SHA-1; depends and constrains one group where every file names the same list, else one per distinct list named by its files | — |
+| [Q-CONDA-65](spec/formats/conda.md#q-conda-65--an-unverified-file-carries-a-badge-under-its-name) | An unverified file carries a badge under its name | Decided by the development agent on 2026-12-18 (package CONDA-12) | (a) **Not checked**, a warning badge under the file's name, its tooltip saying that no upstream record named it and that a client that pinned its checksum checks it | — |
 
 </details>
 
@@ -20116,10 +20119,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1151 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1152 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1151 questions</summary>
+<summary>Q-UI: 1152 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21274,6 +21277,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2368](spec/api-and-ui.md#q-ui-2368--the-connection-test-of-an-unsaved-remote-sends-the-forms-format-member) | The connection test of an unsaved remote sends the form's format member | Decided by the development agent on 2026-12-17 | (a) The form's member without its schema's defaults, when it holds anything | — |
 | [Q-UI-2369](spec/api-and-ui.md#q-ui-2369--a-rows-quiet-action-stands-in-its-action-cell-on-the-system-pages-too) | A row's quiet action stands in its action cell on the system pages too | Decided by the development agent on 2026-12-18 | (a) The action in `td.actions`; the run in progress under the last run's outcome | — |
 | [Q-UI-2370](spec/api-and-ui.md#q-ui-2370--a-time-in-a-stacked-card-breaks-between-its-pieces) | A time in a stacked card breaks between its pieces | Decided by the development agent on 2026-12-18 | (a) In a card's value a time moves to the next line whole and breaks at its spaces only where it is longer than the column | — |
+| [Q-UI-2371](spec/api-and-ui.md#q-ui-2371--the-form-says-why-a-format-refuses-a-key-in-the-readers-language) | The form says why a format refuses a key in the reader's language | Decided by the development agent on 2026-12-18 | (a) A sentence of the UI per format that refuses keys, the server's for a format the switch does not name; shown under the key as it is typed and in the summary, never asked or sent | — |
 
 </details>
 

@@ -19121,6 +19121,18 @@ export interface components {
              */
             indexState: boolean;
             /**
+             * @description The repository keys the format's clients read as a part of its protocol, which a repository of the format cannot carry
+             *     (R-REPO-002, Q-REPO-650): Conda's subdirs (`noarch`, `linux-64`, …; formats/conda.md Q-CONDA-18). A create with one answers
+             *     `422 reserved_name` with `refusedKeysReason`; the creation form refuses such a key before it is sent (Q-API-612). Empty for
+             *     a format that refuses none.
+             */
+            refusedKeys: string[];
+            /**
+             * @description Why the format refuses `refusedKeys`, in the format's words: the `detail` of the create's `422 reserved_name`. `null` for a
+             *     format that refuses no key.
+             */
+            refusedKeysReason: string | null;
+            /**
              * @description The JSON Schema 2020-12 of the format's settings member of a repository document (the member named
              *     after the format, R-REPO-004), which the create form renders and the service validates a document
              *     against (R-ARCH-008). Its properties may carry `x-quader-classes`, the classes the setting applies to;
@@ -38395,6 +38407,8 @@ export interface operations {
                      *           ],
                      *           "signingKeys": null,
                      *           "indexState": false,
+                     *           "refusedKeys": [],
+                     *           "refusedKeysReason": null,
                      *           "settingsSchema": null
                      *         }
                      *       ],
