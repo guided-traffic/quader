@@ -1,6 +1,8 @@
 package keys
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -11,8 +13,8 @@ import (
 // TestR_RPM_017_TheKeysOfThePresets holds the release keys the RPM presets carry (R-RPM-017, R-RPM-018, Q-RPM-61): each set parses as a
 // remote's rpm.upstreamKeys and as strictly as an administrator's keys (no expired, revoked or weak key, no secret material), holds
 // exactly the keys whose fingerprints are pinned here, and no key is within 90 days of its expiry, so a release ships a distribution's
-// newer key before its remotes stop verifying. The fingerprints are those of rockylinux.org/keys, almalinux.org/security and
-// www.centos.org/keys (docs/developer/rpm.md, The presets' keys). Milliseconds, the embedded files only.
+// newer key before its remotes stop verifying. The fingerprints are those of rockylinux.org/keys, almalinux.org/security,
+// www.centos.org/keys and openSUSE's build key package (docs/developer/rpm.md, The presets' keys). Milliseconds, the embedded files only.
 func TestR_RPM_017_TheKeysOfThePresets(t *testing.T) {
 	const warnBefore = 90 * 24 * time.Hour
 	now := time.Now()
@@ -33,6 +35,9 @@ func TestR_RPM_017_TheKeysOfThePresets(t *testing.T) {
 		}},
 		{"CentOS Stream", CentOS(), []string{
 			"99DB70FAE1D7CE227FB6488205B555B38483C65D", // CentOS Official Signing Key
+		}},
+		{"openSUSE", OpenSUSE(), []string{
+			"AD485664E901B867051AB15F35A2F86E29B700A4", // openSUSE Project Signing Key
 		}},
 	} {
 		t.Run("R-RPM-017 "+tc.name, func(t *testing.T) {
@@ -56,5 +61,33 @@ func TestR_RPM_017_TheKeysOfThePresets(t *testing.T) {
 				t.Errorf("fingerprints\n got %v\nwant %v", got, want)
 			}
 		})
+	}
+}
+
+// TestR_RPM_017_OpenSUSEsKeyVerifiesItsVersion3Signature: the preset opensuse's key verifies the repomd.xml of Leap 15.6 as openSUSE
+// serves it, with the version 3 signature openSUSE's signer makes (RSA, SHA-512), through the check a remote runs (R-RPM-017, Q-RPM-89);
+// a changed byte does not verify. The verification is judged a day after the signature, so the test does not depend on the date. Unit,
+// milliseconds, testdata/leap-15.6-repomd.xml (11,381 bytes) and its .asc (827 bytes) of downloadcontentcdn.opensuse.org, read on
+// 2026-12-18.
+func TestR_RPM_017_OpenSUSEsKeyVerifiesItsVersion3Signature(t *testing.T) {
+	md, err := os.ReadFile(filepath.Join("testdata", "leap-15.6-repomd.xml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	asc, err := os.ReadFile(filepath.Join("testdata", "leap-15.6-repomd.xml.asc"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Unix(1718904977, 0).Add(24 * time.Hour) // the signature's creation time, a day later
+	certs, err := openpgp.ParseStoredCertificates(OpenSUSE(), openpgp.Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if signer, err := openpgp.VerifyDetached(md, asc, certs, now, openpgp.Limits{}); err != nil || signer != "AD485664E901B867051AB15F35A2F86E29B700A4" {
+		t.Fatalf("VerifyDetached = %q, %v", signer, err)
+	}
+	md[len(md)/2] ^= 1
+	if _, err := openpgp.VerifyDetached(md, asc, certs, now, openpgp.Limits{}); openpgp.Reason(err) != openpgp.ReasonBadSignature {
+		t.Errorf("a changed byte: %v", err)
 	}
 }

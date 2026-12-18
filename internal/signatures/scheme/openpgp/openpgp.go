@@ -2,7 +2,9 @@
 // the packet's trailer, with go-crypto. The scheme carries no key: the check computes the digest the packet commits to once (the hash of
 // the content followed by the packet's trailer, with a version 6 packet's salt first) and keeps it as signatures.signed_digest
 // (Q-SIG-23), then verifies it with every known key the packet's issuer names. A key added later verifies the stored digest through
-// [VerifyDigest] without reading the content again.
+// [VerifyDigest] without reading the content again. A packet is read and verified through internal/openpgp (ReadSignature, Issued,
+// VerifyDigest), which reads versions 4 and 6 and a version 3 packet of RSA by a version 4 key, the packet of the headers CentOS
+// Stream 9 and openSUSE sign (formats/rpm.md Q-RPM-89); its trailer is the five octets of type and creation time it hashes.
 //
 // The object is an armored or binary signature (a Release.gpg, a generic .asc or .sig, an Ansible signature handed as bytes) or a
 // cleartext message (an InRelease); Part is the index of the signature packet. The content is the subject's bytes, the cleartext of an

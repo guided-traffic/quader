@@ -2,14 +2,22 @@ package openpgp
 
 import (
 	"bytes"
+	"crypto"
+	"encoding/hex"
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/ProtonMail/go-crypto/openpgp/packet"
+
+	"github.com/guided-traffic/quader/internal/formats/rpm/keys"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmfile"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmtest"
 	qopenpgp "github.com/guided-traffic/quader/internal/openpgp"
+	"github.com/guided-traffic/quader/internal/openpgp/openpgptest"
 	"github.com/guided-traffic/quader/internal/signatures"
 	"github.com/guided-traffic/quader/internal/signatures/anchors"
 	"github.com/guided-traffic/quader/internal/signatures/scheme"
@@ -86,4 +94,81 @@ func rpmKey(t *testing.T) []byte {
 		t.Fatal(err)
 	}
 	return b
+}
+
+// TestR_SIG_006_AVersion3SignatureIsReadAsAVersion4One: a version 3 signature packet of a package's header, as CentOS Stream 9 and
+// openSUSE sign with, is checked as a version 4 one (R-SIG-006, formats/rpm.md Q-RPM-89): valid with the version 4 RSA key its key ID
+// names, its stored digest verifying later with the same answer; a changed payload is digest_mismatch, a key not known no_key, MD5
+// weak_algorithm, another algorithm than RSA version_unsupported with the reason; CentOS Stream 9's own packet verifies with CentOS's
+// key against its digest. Unit, milliseconds, packages of a few hundred bytes and the 536-byte packet of testdata.
+func TestR_SIG_006_AVersion3SignatureIsReadAsAVersion4One(t *testing.T) {
+	cert := anchors.OpenPGPCertificate{Armored: openpgptest.RSAPublicArmored(t), Fingerprint: openpgptest.RSAFingerprint}
+	at := openpgptest.RSACreated.Add(time.Hour)
+	var sig []byte
+	pkg := rpmtest.BuildSigned(rpmtest.Spec{PayloadDigest: true, Payload: []byte("the payload")}, func(hdr []byte) []rpmtest.Entry {
+		sig = openpgptest.SignV3(t, hdr, packet.SigTypeBinary, crypto.SHA256, at)
+		return []rpmtest.Entry{rpmtest.Bin(268, sig)}
+	})
+	keyID := openpgptest.RSAFingerprint[24:]
+
+	out := run(t, rpmInput(sig, pkg, cert))
+	wantState(t, out, signatures.StateValid, "")
+	s := signerOf(t, out)
+	if s.KeyID != keyID || s.Fingerprint != openpgptest.RSAFingerprint || s.Algorithm != "RSA 3072" || s.HashAlgorithm != "SHA-256" ||
+		!out.Result.ClaimedAt.Equal(at) {
+		t.Fatalf("signer %+v, claimed %s", s, out.Result.ClaimedAt)
+	}
+	m, err := VerifyDigest(sig, out.Result.SignedDigest, cert, at.Add(time.Minute))
+	if err != nil || !m.Named || !m.Verified || !m.ValidAt || m.Bits != 3072 {
+		t.Fatalf("the stored digest with the key: %+v, %v", m, err)
+	}
+
+	changed := bytes.Clone(pkg)
+	changed[len(changed)-1] ^= 1
+	wantState(t, run(t, rpmInput(sig, changed, cert)), signatures.StateInvalid, signatures.ReasonDigestMismatch)
+	if s := signerOf(t, run(t, rpmInput(sig, pkg))); s.KeyID != keyID {
+		t.Errorf("no key known: the signer names %q, want the key ID %s", s.KeyID, keyID)
+	}
+	wantState(t, run(t, rpmInput(sig, pkg)), signatures.StateNoKey, "")
+
+	md5 := bytes.Clone(sig)
+	md5[openpgptest.V3Hash] = 1
+	wantState(t, run(t, rpmInput(md5, pkg, cert)), signatures.StateUnsupported, signatures.ReasonWeakAlgorithm)
+	dsa := bytes.Clone(sig)
+	dsa[openpgptest.V3Algorithm] = 17
+	out = run(t, rpmInput(dsa, pkg, cert))
+	wantState(t, out, signatures.StateUnsupported, signatures.ReasonVersionUnsupported)
+	if d := signerOf(t, out).Detail; !strings.Contains(d, "only RSA is read") {
+		t.Errorf("a DSA packet's detail: %q", d)
+	}
+
+	t.Run("R-SIG-006 CentOS Stream 9's packet verifies with CentOS's key", func(t *testing.T) {
+		real, err := os.ReadFile(filepath.Join("testdata", "centos-stream-9-zlib-rsaheader.pgp"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		digest, err := hex.DecodeString("a428c0d26ad51ff9f081e39e0672497c6ac55880a23101ac3c1eb0faf1b32510")
+		if err != nil {
+			t.Fatal(err)
+		}
+		centos := anchors.OpenPGPCertificate{Armored: keys.CentOS()}
+		signed := time.Date(2022, 11, 16, 16, 11, 34, 0, time.UTC)
+		m, err := VerifyDigest(real, digest, centos, signed.Add(time.Hour))
+		if err != nil || !m.Verified || !m.ValidAt || m.Fingerprint != "99DB70FAE1D7CE227FB6488205B555B38483C65D" || m.Bits != 4096 {
+			t.Fatalf("%+v, %v", m, err)
+		}
+		digest[len(digest)-1] ^= 1
+		if m, err := VerifyDigest(real, digest, centos, time.Time{}); err != nil || !m.Named || m.Verified {
+			t.Errorf("another digest: %+v, %v", m, err)
+		}
+	})
+}
+
+func signerOf(t *testing.T, out scheme.Output) signatures.Signer {
+	t.Helper()
+	var s signatures.Signer
+	if err := json.Unmarshal(out.Result.Signer, &s); err != nil {
+		t.Fatal(err)
+	}
+	return s
 }

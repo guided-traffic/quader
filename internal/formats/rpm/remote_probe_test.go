@@ -1,22 +1,26 @@
 package rpm
 
 import (
+	"crypto"
 	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/ProtonMail/go-crypto/openpgp/packet"
+
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/rpm/keys"
 	"github.com/guided-traffic/quader/internal/openpgp"
+	"github.com/guided-traffic/quader/internal/openpgp/openpgptest"
 )
 
 // TestR_RPM_018_TheConnectionTestsStages: the stage Signature reads the probe's repomd.xml and repomd.xml.asc beside it (Q-ARCH-1339):
 // the key of rpm.upstreamKeys that verifies the pair is its fact, named by its user ID; another key, a missing or unreadable signature with keys, and a
-// repomd.xml that does not read fail it with the remote's sentence, which names the key the signature names; without keys it passes
-// and says so. The hint fails the stage Format for a web page and for a URL that is no root. Milliseconds; a root of one package.
+// repomd.xml that does not read fail it with the remote's sentence, which names the key the signature names, a version 3 signature's by
+// its key ID (Q-RPM-90); without keys it passes and says so. The hint fails the stage Format for a web page and for a URL that is no root. Milliseconds; a root of one package.
 func TestR_RPM_018_TheConnectionTestsStages(t *testing.T) {
 	ra := newRemoteAdapter(New())
 	files := tree(upstreamKey(), newRemotePkg("libfoo", "1.0", "1.el10", "x86_64"))
@@ -28,6 +32,7 @@ func TestR_RPM_018_TheConnectionTestsStages(t *testing.T) {
 		return formats.ProbeAnswer{Address: addr, Status: http.StatusOK, Body: files[repoMDPath(remoteRoot)], Signature: s}
 	}
 	signed := sig(http.StatusOK, files[repoMDPath(remoteRoot)+".asc"])
+	v3 := sig(http.StatusOK, openpgptest.SignV3(t, files[repoMDPath(remoteRoot)], packet.SigTypeBinary, crypto.SHA512, openpgptest.RSACreated.Add(time.Hour)))
 	facts := func(v formats.ProbeVerdict) map[string]string {
 		m := map[string]string{}
 		for _, f := range v.Facts {
@@ -61,10 +66,20 @@ func TestR_RPM_018_TheConnectionTestsStages(t *testing.T) {
 			answer(signed), json.RawMessage(`{"upstreamKeys":"-----BEGIN PGP PUBLIC KEY BLOCK-----"}`),
 			errs.CodeRPMUpstreamSignatureInvalid, "rpm.upstreamKeys do not read",
 		},
+		"a version 3 signature by another key": {
+			answer(v3), keyMember(otherKey()), errs.CodeRPMUpstreamSignatureInvalid, "the key ID " + openpgptest.RSAFingerprint[24:],
+		},
 	} {
 		if v := ra.ProbeVerify(c.a, c.member); v.Code != c.code || !strings.Contains(v.Message, c.says) {
 			t.Errorf("%s: %+v, want %s saying %q", name, v, c.code, c.says)
 		}
+	}
+	rsaMember, err := json.Marshal(map[string]string{"upstreamKeys": string(openpgptest.RSAPublicArmored(t))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v := ra.ProbeVerify(answer(v3), rsaMember); v.Code != "" || facts(v)[factSignedBy] == "" {
+		t.Errorf("a version 3 signature by the key: %+v", v)
 	}
 	if v := ra.ProbeVerify(answer(sig(http.StatusNotFound, nil)), nil); v.Code != "" || facts(v)[factUpstreamKeys] != "none" {
 		t.Errorf("without keys: %+v", v)
@@ -87,8 +102,8 @@ func TestR_RPM_018_TheConnectionTestsStages(t *testing.T) {
 }
 
 // TestR_RPM_018_ThePresets: the six presets register with the class remote, Rocky Linux the default, each with the probe of one of its
-// roots; Rocky Linux, AlmaLinux and CentOS Stream carry their distribution's keys as rpm.upstreamKeys, which a remote reads, and Fedora,
-// EPEL and openSUSE none (H-4001, H-4126). The keys themselves are pinned in internal/formats/rpm/keys. Milliseconds.
+// roots; Rocky Linux, AlmaLinux, CentOS Stream and openSUSE carry their distribution's keys as rpm.upstreamKeys, which a remote reads, and
+// Fedora and EPEL none (H-4001). The keys themselves are pinned in internal/formats/rpm/keys. Milliseconds.
 func TestR_RPM_018_ThePresets(t *testing.T) {
 	want := []struct {
 		id, url, probe string
@@ -99,7 +114,7 @@ func TestR_RPM_018_ThePresets(t *testing.T) {
 		{"centos-stream", "https://mirror.stream.centos.org/", "10-stream/BaseOS/x86_64/os/repodata/repomd.xml", keys.CentOS()},
 		{"fedora", "https://dl.fedoraproject.org/pub/fedora/linux/", "development/rawhide/Everything/x86_64/os/repodata/repomd.xml", nil},
 		{"epel", "https://dl.fedoraproject.org/pub/epel/", "10/Everything/x86_64/repodata/repomd.xml", nil},
-		{"opensuse", "https://downloadcontentcdn.opensuse.org/", "tumbleweed/repo/oss/repodata/repomd.xml", nil},
+		{"opensuse", "https://downloadcontentcdn.opensuse.org/", "tumbleweed/repo/oss/repodata/repomd.xml", keys.OpenSUSE()},
 	}
 	got := New().Descriptor().UpstreamPresets
 	if len(got) != len(want) {

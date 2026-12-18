@@ -13,7 +13,7 @@ A signed version carries a badge beside its number and in its page's head; a sig
 
 | Badge | Means |
 |---|---|
-| **Verified · public** | The signature matches, and an anchor shipped with Quader knows the signer: the public Sigstore, npm, nuget.org, Debian, Ubuntu, Alpine, Rocky Linux, AlmaLinux, CentOS Stream |
+| **Verified · public** | The signature matches, and an anchor shipped with Quader knows the signer: the public Sigstore, npm, nuget.org, Debian, Ubuntu, Alpine, Rocky Linux, AlmaLinux, CentOS Stream, openSUSE |
 | **Verified · internal** | The signature matches, and an anchor of your installation or project knows the signer |
 | **Signed** | No anchor knows the signer, no key of it is known yet, or an administrator blocked it (**Signed · signer not trusted**) |
 | **Invalid signature** | The only signatures do not match the content or the named publisher |

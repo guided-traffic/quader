@@ -279,9 +279,10 @@ no log line, no state.
 | [certs.go](../../internal/openpgp/certs.go) | `ParseCertificates` (the rules of `deb.upstreamKeys`), `ParseStoredCertificates`, `ArmorCertificates`, `Certificate.KeyID` (the `key_id` of R-TF-007) |
 | [sign.go](../../internal/openpgp/sign.go) | `ClearSign`, `DetachSign`, `DetachSignBinary` (the unarmored `SHA256SUMS.sig` of R-TF-007), `Key.EarliestSignature` (Q-DEB-40) |
 | [verify.go](../../internal/openpgp/verify.go) | `VerifyClear`, `VerifyDetached`, `ClearText`, the failure reasons |
+| [packets.go](../../internal/openpgp/packets.go) | `ReadSignature` (one signature packet: versions 4 and 6 by the module, version 3 here), `Issued` (the packet names this key), `VerifyDigest` (the hash tag, then the signature, over a digest computed before), which the OpenPGP check of artifacts reads too ([formats/rpm.md](../spec/formats/rpm.md#q-rpm-89--quader-reads-version-3-signatures-and-opensuses-preset-carries-its-key) Q-RPM-89) |
 | [armor.go](../../internal/openpgp/armor.go) | armor blocks: split, decode (one block type each: `PGP PUBLIC KEY BLOCK` for certificates), encode |
 | [testdata](../../internal/openpgp/testdata/README.md) | the archive keyring of `debian:13` |
-| [openpgptest](../../internal/openpgp/openpgptest/openpgptest.go) | the RSA 3072 key of the tests, made once by `GenerateRSA`, so that only the generator's own test makes one |
+| [openpgptest](../../internal/openpgp/openpgptest/openpgptest.go) | the RSA 3072 key of the tests, made once by `GenerateRSA`, so that only the generator's own test makes one; `SignV3` and `SignV3With` ([v3.go](../../internal/openpgp/openpgptest/v3.go)), version 3 packets made with it, since Quader makes none |
 
 **Keys.** `Generate(uid, created)` makes a version 4 key with public-key algorithm 22 (EdDSALegacy) over Ed25519, no expiry, no subkeys, and a binding
 self-signature made at `created` (the module's `Config.Time`), so `BoundSince` equals `Created`. The module's default, algorithm 27, is never made or
@@ -308,6 +309,13 @@ cleartext message with nothing before or after it. A failure is a `*VerifyError`
 `future`, `weak_hash`, `hash_header`, `unknown_key`, `malformed`, `no_signature` or `too_many`. The text `VerifyClear` returns is the dash-unescaped
 lines joined by newlines as the signature covers them: for an `InRelease` written by `gpg` that is the `Release` without its last line ending, for one
 written by `ClearSign` the `Release` itself.
+
+**Signature packets** are read by `ReadSignature`: versions 4 and 6 by the module, version 3 by [packets.go](../../internal/openpgp/packets.go)
+into the module's `Signature`, so that the module's code verifies every version. A version 3 packet is read only as RSA over a binary or text
+document, of a hash version 4 accepts, and is issued only by a version 4 key whose key ID it names (`Issued`); a version 3 key is never read
+(openSUSE's and CentOS Stream 9's signatures, Q-RPM-89). A packet the reader does not read (another version, algorithm or type) is passed over as the
+module's own reader did; a document with none left is `no_signature`, which names the last reason. The digest's first two octets are compared with
+the packet's hash tag before the signature is (`bad_signature`).
 
 **Certificates** (`ParseCertificates`) reads one or more armor blocks (anything between them but white space is refused), 1 to 32 certificates in at
 most 256 KiB. It refuses a block that does not parse (the module's own reader would skip it), secret key material, and a certificate that is revoked,

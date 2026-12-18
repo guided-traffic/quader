@@ -1,13 +1,17 @@
 package untrusted_test
 
 import (
+	"crypto"
 	"encoding/hex"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/ProtonMail/go-crypto/openpgp/packet"
+
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/openpgp"
+	"github.com/guided-traffic/quader/internal/openpgp/openpgptest"
 )
 
 // signDetached signs data with a key made by the test (Ed25519, milliseconds) and returns the armored signature and the key's
@@ -59,5 +63,32 @@ func TestR_SIG_031_APostedSignatureIsReadWithoutAKey(t *testing.T) {
 		if _, err := untrusted.OpenPGPSignatureFacts(bad); err == nil {
 			t.Errorf("%q is read as a signature", bad)
 		}
+	}
+}
+
+// TestR_SIG_031_AVersion3SignatureIsReadWithoutAKey: a version 3 packet, which carries no fingerprint, is read for its key ID, the last
+// 16 digits of the fingerprint of the key that made it, its type, hash algorithm and hash prefix; the prefix is not judged, for the
+// hash of a version 3 packet has no version 4 trailer (Q-RPM-90). A version 3 packet shorter than its fixed fields is refused. Unit,
+// milliseconds, a packet of half a kilobyte signed with the RSA fixture key.
+func TestR_SIG_031_AVersion3SignatureIsReadWithoutAKey(t *testing.T) {
+	data := []byte("<repomd/>")
+	sig := openpgptest.SignV3(t, data, packet.SigTypeText, crypto.SHA512, openpgptest.RSACreated.Add(time.Hour))
+	facts, err := untrusted.OpenPGPSignatureFacts(sig)
+	if err != nil || len(facts) != 1 {
+		t.Fatalf("%d signatures, %v", len(facts), err)
+	}
+	f := facts[0]
+	if f.Version != 3 || f.SigType != 1 || f.HashAlgo != 10 || len(f.Fingerprint) != 0 || f.Left16 != [2]byte(sig[openpgptest.V3HashTag:]) {
+		t.Errorf("the facts are %+v", f)
+	}
+	if got := strings.ToUpper(hex.EncodeToString(f.KeyID)); got != openpgptest.RSAFingerprint[24:] {
+		t.Errorf("key ID %s, want %s", got, openpgptest.RSAFingerprint[24:])
+	}
+	if checked, _ := f.MatchesHashPrefix(data); checked {
+		t.Error("the prefix of a version 3 packet is judged")
+	}
+	short := append([]byte{0x88, 18}, sig[3:21]...) // version to the first octet of the hash prefix
+	if _, err := untrusted.OpenPGPSignatureFacts(short); err == nil {
+		t.Error("a version 3 packet without its hash prefix is read")
 	}
 }

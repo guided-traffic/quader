@@ -76,7 +76,7 @@ upload whose credential is not a GitHub or GitLab CI job's token has no publishe
 | An upstream of a remote | the signatures its documents and referrers carry, for the remote's readers | the integrity check against the content Quader stored; trust only through anchors the installation chose; an npm provenance held to the repository the version's entry in the stored package document names (R-SIG-084), which an upstream that writes both can make agree, and none for an entry without one |
 | A project's Owner, while the administrator's switch is on | **Verified · internal** for signatures its anchors know, for every reader of the project's repositories and of what its virtual repositories serve | anchors only add: a project's roots and keys never reach the integrity check, whose verdict every project shares, and a project's key that refutes a signature leaves only that project's row untrusted (R-SIG-016); an own root whose log IDs its keys do not make is refused at save, so no root can claim the public log; the administrator lists and removes them; off again, they stop applying ([H-1167](#h-1167--a-project-owners-anchor-is-shown-to-every-reader-of-the-projects-repositories)) |
 | An administrator (`security-settings:write`) | trust for the whole installation: anchors, switching shipped ones off, blocks, the switch | audit events; removals and blocks carry the journal flag, so a restore does not bring back withdrawn trust |
-| The release | the shipped anchors: the public Sigstore root, npm's keys, Debian's and Ubuntu's keyrings, nuget.org's certificates and timestamping roots ([shipped/data](../../internal/signatures/shipped/data)), Alpine's keys and the release keys of Rocky Linux, AlmaLinux and CentOS Stream (the formats' key leaves, [Q-SIG-516](../spec/signatures.md#q-sig-516--the-rpm-presets-release-keys-are-shipped-as-anchors)) | each can be switched off; the public root and npm's keys are refreshed through TUF from the root sigstore-go embeds, a target the chain does not sign refused ([H-1170](#h-1170--without-internet-the-public-sigstore-root-is-the-releases-snapshot)) |
+| The release | the shipped anchors: the public Sigstore root, npm's keys, Debian's and Ubuntu's keyrings, nuget.org's certificates and timestamping roots ([shipped/data](../../internal/signatures/shipped/data)), Alpine's keys and the release keys of Rocky Linux, AlmaLinux, CentOS Stream and openSUSE (the formats' key leaves, [Q-SIG-516](../spec/signatures.md#q-sig-516--the-rpm-presets-release-keys-are-shipped-as-anchors), [Q-SIG-517](../spec/signatures.md#q-sig-517--opensuses-key-is-shipped-as-an-anchor)) | each can be switched off; the public root and npm's keys are refreshed through TUF from the root sigstore-go embeds, a target the chain does not sign refused ([H-1170](#h-1170--without-internet-the-public-sigstore-root-is-the-releases-snapshot)) |
 | The operator of the Helm values | anchors of the scope `configuration`, applied by `quader migrate` | read-only in the API (`409 anchor_managed`); the material is public, mounted from ConfigMaps into the migrate Job only, never from a Secret (R-SIG-018); the values win after a restore: an anchor the replay removed is created again by the next migration, so a declared anchor is withdrawn in the values (Q-AUTHZ-235) |
 | A writer of `deb.upstreamKeys`, `rpm.upstreamKeys` or `apk.upstreamKeys` | which releases, `repomd.xml` or indexes the remote stores, and with which keys the integrity check matches the signatures that remote attaches: a match makes them `valid` | not what reads as trusted: those keys are no anchors, so a signature they match reads **Signed · signer not trusted** and passes no gate; they reach only the signatures their own remote attaches ([Q-SIG-31](../spec/signatures.md#q-sig-31--debians-upstream-keys-stay-the-remotes-condition-and-are-no-anchor), [Q-SIG-515](../spec/signatures.md#q-sig-515--an-rpm-or-apk-remotes-upstream-keys-check-its-packages-signatures-and-are-no-anchor)) |
 
@@ -648,8 +648,9 @@ vendor's old build behind a gate.
 
 Component: the property `rpm.signatureKey` (R-RPM-030,
 [Q-RPM-53](../spec/formats/rpm.md#q-rpm-53--rpmsignaturekey-names-the-fingerprints-the-signatures-claim)). Subject: a search, a
-cleanup rule or a script that selects packages by the property. Live: the fingerprint is read from the signature packets at the upload
-without a key, so a package whose signature names a vendor's key and does not verify carries the vendor's fingerprint as well. The
+cleanup rule or a script that selects packages by the property. Live: the fingerprint, or a version 3 packet's key ID
+([Q-RPM-90](../spec/formats/rpm.md#q-rpm-90--a-version-3-signature-is-named-by-its-key-id)), is read from the signature packets at the
+upload without a key, so a package whose signature names a vendor's key and does not verify carries the vendor's fingerprint as well. The
 signature's verdict and the gate are the check of who signed. What makes it real: a selection by `rpm.signatureKey` that is taken as proof
 of the signer.
 
@@ -663,12 +664,23 @@ another `datahash` verifies with Alpine's signature, in Quader as in apk itself
 ([formats/alpine.md](../spec/formats/alpine.md#h-4025--a-v2-package-is-held-to-a-sha-1-identity) H-4025). What makes it real: a
 chosen-prefix collision of SHA-1 placed in a control member that Alpine's builders sign.
 
-### H-4173 · Some packages of CentOS Stream 9 and AlmaLinux 8 carry a signature no shipped key verifies
+### H-4173 · AlmaLinux 8's older packages carry a signature no shipped key verifies
 
-Component: the OpenPGP check of an RPM package (R-SIG-006, Q-SIG-510) and the shipped anchors `centos-stream-keys` and `almalinux-keys`
-([Q-SIG-516](../spec/signatures.md#q-sig-516--the-rpm-presets-release-keys-are-shipped-as-anchors)). Subject: packages of the presets
-`centos-stream` and `almalinux` behind a signature gate. Live: CentOS Stream 9 signs with version 3 signature packets, which the check
-does not read (`unsupported`, `version_unsupported`, **Scheme not supported**); AlmaLinux 8 still serves packages signed before 2024 with
-the subkey of its earlier key, which expired on 2024-01-12 and which neither the anchor nor `rpm.upstreamKeys` holds (`no_key`). The gate
-refuses both although dnf installs them. One package per release was read (Q-SIG-516); how many of AlmaLinux 8's packages carry the old
-key was not counted. What makes it real: a gate on a remote of those two presets, or on a virtual over one.
+Component: the OpenPGP check of an RPM package (R-SIG-006, Q-SIG-510) and the shipped anchor `almalinux-keys`
+([Q-SIG-516](../spec/signatures.md#q-sig-516--the-rpm-presets-release-keys-are-shipped-as-anchors)). Subject: packages of the preset
+`almalinux` behind a signature gate. Live: AlmaLinux 8 still serves packages signed before 2024 with the subkey of its earlier key, which
+expired on 2024-01-12 and which neither the anchor nor `rpm.upstreamKeys` holds (`no_key`). The gate refuses them although dnf installs
+them. One package per release was read (Q-SIG-516); how many of AlmaLinux 8's packages carry the old key was not counted. What makes it
+real: a gate on a remote of the preset, or on a virtual over one. CentOS Stream 9's packages, which sign in version 3 packets, verify
+since [formats/rpm.md](../spec/formats/rpm.md#q-rpm-89--quader-reads-version-3-signatures-and-opensuses-preset-carries-its-key) Q-RPM-89.
+
+### H-4176 · openSUSE Leap's packages of SUSE Linux Enterprise carry a signature no shipped key verifies
+
+Component: the OpenPGP check of an RPM package (R-SIG-006, Q-SIG-510) and the shipped anchor `opensuse-keys`
+([Q-SIG-517](../spec/signatures.md#q-sig-517--opensuses-key-is-shipped-as-an-anchor)). Subject: packages of Leap 15.6 and Leap 16.0
+through a remote of the preset `opensuse` behind a signature gate. Live: the package read of each Leap, one SUSE builds for SUSE Linux
+Enterprise [I], is signed by a key other than openSUSE's (`F74F09BC3FA1D6CE` for 15.6, `FEC28EAF09D9EA69` for 16.0), which neither the
+anchor nor `rpm.upstreamKeys` holds (`no_key`); the gate refuses them although zypper installs them with the keys an openSUSE machine
+trusts. Tumbleweed's package was the preset's key. One package per tree was read; how many of Leap's packages carry SUSE's keys was not
+counted. What makes it real: a gate on a remote of the preset that serves Leap, or on a virtual over one. What would end it: SUSE's
+package keys, fetched from SUSE and checked against Leap's packages, in the preset and an anchor.

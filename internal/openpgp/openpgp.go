@@ -1,7 +1,8 @@
 // Package openpgp is quader's only door to the OpenPGP module (Q-ARCH-383, Q-DEB-24). It signs the Release documents of local
 // and virtual Debian repositories and the SHA256SUMS of Terraform provider versions with keys quader generates or imports, and it verifies the signatures of the documents a remote
 // repository's upstream signs. Besides it, only the verifier of OpenPGP signatures on artifacts (internal/signatures/scheme/openpgp and its
-// test helper, signatures.md R-SIG-006) imports the module, for the packet-level check of a stored digest this package does not offer.
+// test helper, signatures.md R-SIG-006) imports the module, for the packet types of the check of a stored digest, which it reads and
+// verifies through ReadSignature, Issued and VerifyDigest here.
 //
 // The package is a leaf: it reads no clock (every function takes the time it decides against), writes no log line and has no
 // state. Every input is untrusted and bounded by Limits (R-DEB-034).
@@ -11,6 +12,12 @@
 // algorithm 27 and version 6 keys are refused because the verifiers of Debian 12 and of Ubuntu 22.04 and 24.04 cannot read them
 // (Q-DEB-10). A generated key's binding self-signature carries the key's creation time, and a signature is never made earlier
 // than one second after the later of the key's creation and its earliest binding self-signature (Q-DEB-40).
+//
+// Signatures are read in versions 4 and 6, and in version 3 (packets.go): RFC 9580 forbids making a version 3 signature and lets an
+// implementation refuse one, but openSUSE signs its repomd.xml and its packages and CentOS Stream 9 its packages with one, so neither
+// could be verified without it (formats/rpm.md Q-RPM-89). A version 3 signature is read only as RSA over a binary or text document,
+// under the hash policy of version 4, and verifies only with a version 4 key whose key ID it names; a version 3 key is never read, and
+// this package never makes a version 3 signature.
 package openpgp
 
 import (

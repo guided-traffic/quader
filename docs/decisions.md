@@ -14673,6 +14673,45 @@ access. The snippets naming every preset and the guide asking to switch them on:
 **Spec:** [spec/architecture.md](spec/architecture.md) R-ARCH-008, Q-ARCH-1353; [spec/api-and-ui.md](spec/api-and-ui.md) R-API-030;
 [spec/formats/conda.md](spec/formats/conda.md) R-CONDA-021, Q-CONDA-73.
 
+### ADR-720 · The OpenPGP verifier reads version 3 signatures under the rules of version 4
+
+**Status:** Decided by the development agent on 2026-12-18 (package PGP-V3), building
+[Q-RPM-89](spec/formats/rpm.md#q-rpm-89--quader-reads-version-3-signatures-and-opensuses-preset-carries-its-key).
+
+**Context.** `internal/openpgp` (a remote's metadata: Debian's `InRelease`, RPM's `repomd.xml.asc`, Terraform's `SHA256SUMS.sig`) and the
+OpenPGP check of artifacts (`internal/signatures/scheme/openpgp`) read signature packets with the OpenPGP module, which refuses
+version 3 and passes over the packet. openSUSE signs its metadata and packages and CentOS Stream 9 its packages in version 3 packets of
+RSA, so openSUSE's preset carried no key (Q-RPM-65) and CentOS Stream 9's packages read `version_unsupported` (Q-SIG-516). RFC 9580
+forbids making a version 3 signature and lets an implementation accept one.
+
+**Decision.**
+
+- [packets.go](../internal/openpgp/packets.go) holds the one reader. `ReadSignature` frames one packet with the module's packet reader,
+  hands versions 4 and 6 to the module and reads version 3 itself into the module's `packet.Signature`: the five hashed octets of type
+  and creation time as its trailer, the issuer by key ID, the hash tag, the RSA value bounded to 16,384 bits. `VerifyDetached`,
+  `VerifyClear` and the check of an artifact's signature read through it; the scheme parses no packet of its own.
+- A version 3 packet is read only as RSA over a binary or text document and only of a hash the module reads in version 4; any other is
+  refused as unsupported, which a document's reader passes over as the module did and the check reports as `weak_algorithm` (a hash) or
+  `version_unsupported`.
+- `Issued` lets a version 3 packet name only a version 4 key or subkey; the signer's checks of version 4 apply unchanged. A version 3
+  key is never read: the module refuses it.
+- `VerifyDigest` compares the digest's first two octets with the packet's hash tag before the module checks the signature, for every
+  version: the scheme did so before, `VerifyDetached` and `VerifyClear` do it now too.
+- Quader never makes a version 3 signature; the test helper `openpgptest.SignV3` makes the packets the tests read.
+
+**Consequences.** The preset `opensuse` carries its key and the release ships `opensuse-keys` (Q-SIG-517); CentOS Stream 9's and
+openSUSE's packages verify with their keys. A Debian or Terraform upstream that signed in version 3 would verify as well; none is known.
+A key ID of 64 bits names a version 3 signature's key, so a remote's keys that share one are each tried and the RSA check decides; the
+refusal and `rpm.signatureKey` name the key ID (Q-RPM-90). `internal/openpgp` stays a leaf; `FuzzReadSignature` and a version 3 seed
+of `FuzzVerifyClear` fuzz the reader.
+
+**Alternatives considered.** A reader of version 3 in the RPM format: two OpenPGP verifiers, and the check of a package's header would
+still refuse. A patched module: a second version of a dependency to keep. Refusing version 3 as before: openSUSE's metadata rest on TLS
+and two distributions' packages never verify.
+
+**Spec:** [spec/formats/rpm.md](spec/formats/rpm.md) R-RPM-017, R-RPM-030, Q-RPM-89, Q-RPM-90; [spec/signatures.md](spec/signatures.md)
+R-SIG-006, Q-SIG-517.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -19323,10 +19362,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-80 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+82 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 80 questions</summary>
+<summary>Q-RPM: 82 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19392,7 +19431,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-62](spec/formats/rpm.md#q-rpm-62--opensuses-preset-names-the-host-that-serves-every-file-itself) | openSUSE's preset names the host that serves every file itself | Decided by the development agent on 2026-12-17 while building RPM-7 | (a) The URL `https://downloadcontentcdn.opensuse.org/`, no further host | — |
 | [Q-RPM-63](spec/formats/rpm.md#q-rpm-63--the-connection-test-reads-repomdxml-and-its-signature-in-the-stage-signature) | The connection test reads repomd.xml and its signature in the stage Signature | Decided by the development agent on 2026-12-17 while building RPM-7 | (a) The verifier reads the whole `repomd.xml` and the `.asc` the stage asks beside it ([architecture.md](spec/architecture.md) Q-ARCH-1339), with the check of the remote's snapshot; hints only for a web page and for a URL that is no root | [ADR-704](#adr-704--the-connection-tests-stage-signature-reads-a-detached-signature-beside-the-probes-file) |
 | [Q-RPM-64](spec/formats/rpm.md#q-rpm-64--a-metadata-file-named-by-its-sha-512-is-held-to-its-name) | A metadata file named by its SHA-512 is held to its name | Decided by the development agent on 2026-12-17 while building RPM-7 | (a) A name of 64 or 128 hex digits is a hashed name, held to its SHA-256 or SHA-512 | — |
-| [Q-RPM-65](spec/formats/rpm.md#q-rpm-65--opensuses-preset-carries-no-keys-while-quader-reads-no-version-3-signature) | openSUSE's preset carries no keys while Quader reads no version 3 signature | Decided by the development agent on 2026-12-17 while building RPM-7 | (a) No keys; the remote trusts TLS until `internal/openpgp` verifies version 3 signatures | — |
+| [Q-RPM-65](spec/formats/rpm.md#q-rpm-65--opensuses-preset-carries-no-keys-while-quader-reads-no-version-3-signature) | openSUSE's preset carries no keys while Quader reads no version 3 signature | Superseded by [Q-RPM-89](spec/formats/rpm.md#q-rpm-89--quader-reads-version-3-signatures-and-opensuses-preset-carries-its-key) on 2026-12-18 | (a) No keys; the remote trusts TLS until `internal/openpgp` verifies version 3 signatures | [ADR-720](#adr-720--the-openpgp-verifier-reads-version-3-signatures-under-the-rules-of-version-4) |
 | [Q-RPM-66](spec/formats/rpm.md#q-rpm-66--a-member-path-lies-below-its-root) | A member path lies below its root | Decided by the development agent on 2026-12-17 while building RPM-8 | (a) `<root>/members/<memberKey>/<href>`, the `href` `members/<memberKey>/<href>` | — |
 | [Q-RPM-67](spec/formats/rpm.md#q-rpm-67--the-merged-metadata-need-read-on-every-member) | The merged metadata need read on every member | Decided by the development agent on 2026-12-17 while building RPM-8 | (a) Reading them needs read without package restriction on every active member, else `403` `rpm_members_unreadable`, as Debian's Q-DEB-19 | — |
 | [Q-RPM-68](spec/formats/rpm.md#q-rpm-68--a-virtuals-root-records-the-inputs-of-its-merge-an-unchanged-check-publishes-nothing) | A virtual's root records the inputs of its merge; an unchanged check publishes nothing | Decided by the development agent on 2026-12-17 while building RPM-8 | (a) A root records a fingerprint of what its merge read (the configuration, the claims, the keys, each member's `repomd.xml`); a build with the same fingerprint records the check in `checked_at` and publishes nothing; the task enqueues a virtual whose last build or check is older than the interval | — |
@@ -19410,15 +19449,17 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-82](spec/formats/rpm.md#q-rpm-82--a-versions-line-is-its-epoch-its-numbers-are-those-of-its-version) | A version's line is its epoch; its numbers are those of its version | Decided by the development agent on 2026-12-18 while building RPM-9 | (a) The line is the epoch (`""` for none or 0), the numbers are the leading numbers of the version's first three dot parts | — |
 | [Q-RPM-83](spec/formats/rpm.md#q-rpm-83--a-miss-reads-the-versions--from-the-remotes-parsed-rows) | A miss reads the version's `<EVR>` from the remote's parsed rows | Decided by the development agent on 2026-12-18 while building RPM-9 | (a), as Debian's miss reads its rows (Q-DEB-149). | — |
 | [Q-RPM-84](spec/formats/rpm.md#q-rpm-84--both-ecosystems-are-imported-rocky-linuxs-records-are-attributed-under-cc-by-40) | Both ecosystems are imported; Rocky Linux's records are attributed under CC-BY 4.0 | Decided by the development agent on 2026-12-18 while building RPM-9 | (a) Import both; attribute Rocky Linux's records under CC-BY 4.0 with the link to its errata, AlmaLinux's under MIT | — |
+| [Q-RPM-89](spec/formats/rpm.md#q-rpm-89--quader-reads-version-3-signatures-and-opensuses-preset-carries-its-key) | Quader reads version 3 signatures, and openSUSE's preset carries its key | Decided by the development agent on 2026-12-18 (package PGP-V3) | (b) `internal/openpgp` reads a version 3 packet into the module's signature and checks it under the rules of version 4: RSA only, a binary or text document, the hashes version 4 accepts, the hash tag before the RSA check, a version 4 key or subkey of the packet's key ID that could sign at the signature's time; a version 3 key refused | [ADR-720](#adr-720--the-openpgp-verifier-reads-version-3-signatures-under-the-rules-of-version-4) |
+| [Q-RPM-90](spec/formats/rpm.md#q-rpm-90--a-version-3-signature-is-named-by-its-key-id) | A version 3 signature is named by its key ID | Decided by the development agent on 2026-12-18 (package PGP-V3) | (a) The key ID: "the key ID 35A2F86E29B700A4" in the refusal, in lower case in `rpm.signatureKey` | [ADR-720](#adr-720--the-openpgp-verifier-reads-version-3-signatures-under-the-rules-of-version-4) |
 
 </details>
 
 ### Q-SIG
 
-265 questions on [spec/signatures.md](spec/signatures.md).
+266 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 265 questions</summary>
+<summary>Q-SIG: 266 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19686,7 +19727,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-512](spec/signatures.md#q-sig-512--an-apk-packages-signature-is-checked-over-its-control-member-with-the-data-held-to-its-datahash) | An apk package's signature is checked over its control member, with the data held to its datahash | Decided by the development agent on 2026-12-18 in building package APK-7 | (a) A scheme `apk-rsa`: the object is the signature member's bytes as the package holds them, the subject the package, the content locator `apk-control`; the check reads the package with `apkfile`, answers `invalid`, `digest_mismatch`, for a data member other than `datahash` names, and verifies the hash the member's type names, SHA-1 included | — |
 | [Q-SIG-513](spec/signatures.md#q-sig-513--a-public-key-anchor-holds-up-to-32-keys) | A public-key anchor holds up to 32 keys | Decided by the development agent on 2026-12-18 in building package APK-7 | (a) 1 to 32 keys, as an OpenPGP anchor holds 32 certificates | — |
 | [Q-SIG-515](spec/signatures.md#q-sig-515--an-rpm-or-apk-remotes-upstream-keys-check-its-packages-signatures-and-are-no-anchor) | An RPM or apk remote's upstream keys check its packages' signatures and are no anchor | Decided by the development agent on 2026-12-18 in building package SIG-UK | (a) As Debian's: the keys of the remote that attaches the signature join the integrity check, never the trust step | — |
-| [Q-SIG-516](spec/signatures.md#q-sig-516--the-rpm-presets-release-keys-are-shipped-as-anchors) | The RPM presets' release keys are shipped as anchors | Decided by the development agent on 2026-12-18 in building package SIG-UK | (a) One `openpgp` anchor per preset, `rocky-keys`, `almalinux-keys`, `centos-stream-keys`, the preset's keys from the same leaf | — |
+| [Q-SIG-516](spec/signatures.md#q-sig-516--the-rpm-presets-release-keys-are-shipped-as-anchors) | The RPM presets' release keys are shipped as anchors | Decided by the development agent on 2026-12-18 in building package SIG-UK | (a) One `openpgp` anchor per preset, `rocky-keys`, `almalinux-keys`, `centos-stream-keys`, the preset's keys from the same leaf | [ADR-720](#adr-720--the-openpgp-verifier-reads-version-3-signatures-under-the-rules-of-version-4) |
+| [Q-SIG-517](spec/signatures.md#q-sig-517--opensuses-key-is-shipped-as-an-anchor) | openSUSE's key is shipped as an anchor | Decided by the development agent on 2026-12-18 in building package PGP-V3 | (a) The anchor `opensuse-keys`, the preset's key from the same leaf | [ADR-720](#adr-720--the-openpgp-verifier-reads-version-3-signatures-under-the-rules-of-version-4) |
 
 </details>
 

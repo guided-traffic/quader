@@ -71,6 +71,7 @@ const (
 	presetRocky    = "rocky"
 	presetAlma     = "almalinux"
 	presetCentOS   = "centos-stream"
+	presetOpenSUSE = "opensuse"
 )
 
 func anchorsOf() []Anchor {
@@ -110,10 +111,11 @@ func anchorsOf() []Anchor {
 			Material: anchors.Material{PublicKey: alpineKeys()},
 		},
 		// The release keys the RPM presets give their remotes as rpm.upstreamKeys, which sign the distributions' packages as well
-		// (Q-SIG-516): the same leaf, so that a remote and the anchor never hold two sets.
+		// (Q-SIG-516, Q-SIG-517): the same leaf, so that a remote and the anchor never hold two sets.
 		openPGP(KeyRocky, "Rocky Linux release keys", presetRocky, keys.Rocky()),
 		openPGP(KeyAlmaLinux, "AlmaLinux release keys", presetAlma, keys.AlmaLinux()),
 		openPGP(KeyCentOSStream, "CentOS official signing key", presetCentOS, keys.CentOS()),
+		openPGP(KeyOpenSUSE, "openSUSE Project signing key", presetOpenSUSE, keys.OpenSUSE()),
 	}
 }
 

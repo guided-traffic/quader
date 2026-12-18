@@ -197,15 +197,18 @@ func newLength(b []byte) (n, hdr int, partial, ok bool) {
 }
 
 // OpenPGPSig is what a signature packet says of itself, read without a key (RFC 9580, section 5.2): its version, its type, the hash
-// algorithm, the fingerprint of the key it names, the left 16 bits of the hash it signs, and the trailer a version 4 signature appends
-// to the signed data before it hashes it.
+// algorithm, the fingerprint of the key it names (a version 3 packet: its key ID), the left 16 bits of the hash it signs, and the
+// trailer a version 4 signature appends to the signed data before it hashes it.
 type OpenPGPSig struct {
 	Version  int
 	SigType  int
 	HashAlgo int
 	// Fingerprint is the issuer fingerprint subpacket's (version 4: 20 bytes, version 6: 32 bytes); nil when the packet names none.
 	Fingerprint []byte
-	Left16      [2]byte
+	// KeyID is the issuer key ID of a version 3 packet, which names its key by nothing else (8 bytes; formats/rpm.md Q-RPM-90); nil for
+	// another version.
+	KeyID  []byte
+	Left16 [2]byte
 	// Trailer is what a version 4 signature hashes after the signed data: the hashed part of the packet and the final trailer; nil for
 	// another version.
 	Trailer []byte
@@ -215,8 +218,9 @@ type OpenPGPSig struct {
 const subpacketIssuerFingerprint = 33
 
 // OpenPGPSignatureFacts reads every signature packet of an OpenPGP signature (an armored block or binary packets) without a key, under
-// the bounds of [OpenPGPSignatures]: a detached signature a client posts (signatures.md R-SIG-031). A packet of a version other than 4
-// and 6 is reported with its version alone.
+// the bounds of [OpenPGPSignatures]: a detached signature a client posts (signatures.md R-SIG-031). A version 3 packet is reported with
+// its type, hash, issuer key ID and the left 16 bits of its hash (RFC 4880, section 5.2.2); a packet of another version than 3, 4 and 6
+// with its version alone.
 func OpenPGPSignatureFacts(b []byte) ([]OpenPGPSig, error) {
 	if _, err := OpenPGPSignatures(b); err != nil {
 		return nil, err
@@ -288,6 +292,9 @@ func signatureFacts(body []byte) (OpenPGPSig, error) {
 		return OpenPGPSig{}, errOpenPGP()
 	}
 	s := OpenPGPSig{Version: int(body[0])}
+	if s.Version == 3 {
+		return v3Facts(body)
+	}
 	if s.Version != 4 && s.Version != 6 {
 		return s, nil
 	}
@@ -329,6 +336,18 @@ func signatureFacts(body []byte) (OpenPGPSig, error) {
 		binary.BigEndian.PutUint32(s.Trailer[n+2:], uint32(n)) //nolint:gosec // n is the length of a packet within MaxOpenPGPInput
 	}
 	return s, nil
+}
+
+// v3Facts reads the fixed part of a version 3 signature packet: version, hashed length 5, type, creation time, key ID, public-key
+// algorithm, hash algorithm, the left 16 bits (RFC 4880, section 5.2.2).
+func v3Facts(body []byte) (OpenPGPSig, error) {
+	const fixed = 19
+	if len(body) < fixed || body[1] != 5 {
+		return OpenPGPSig{}, errOpenPGP()
+	}
+	return OpenPGPSig{
+		Version: 3, SigType: int(body[2]), HashAlgo: int(body[16]), KeyID: bytes.Clone(body[7:15]), Left16: [2]byte{body[17], body[18]},
+	}, nil
 }
 
 // MatchesHashPrefix compares the left 16 bits of the hash a version 4 signature of a binary document (type 0) or of a text document

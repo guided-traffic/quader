@@ -3,6 +3,7 @@ package rpm
 import (
 	"bytes"
 	"context"
+	"crypto"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
@@ -13,10 +14,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ProtonMail/go-crypto/openpgp/packet"
+
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmfile"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmtest"
+	"github.com/guided-traffic/quader/internal/openpgp/openpgptest"
 	"github.com/guided-traffic/quader/internal/signatures"
 	"github.com/guided-traffic/quader/internal/signatures/anchors"
 	"github.com/guided-traffic/quader/internal/signatures/scheme"
@@ -152,6 +156,27 @@ func TestR_RPM_030_APackageOfFormat4NamesItsOneSignature(t *testing.T) {
 	}
 	if got := detect(t, "el10/repodata/"+RepoMD, body); len(got) != 0 {
 		t.Fatalf("a path that is no package names %d signatures", len(got))
+	}
+}
+
+// TestR_RPM_030_AVersion3HeaderSignatureIsNamedByItsKeyID: a package whose RSAHEADER is a version 3 packet, as CentOS Stream 9 and
+// openSUSE sign, names it as its one publisher signature, which the platform's OpenPGP check finds valid with the key; rpm.signatureKey
+// names the packet's key ID, the last 16 digits of the fingerprint the check names, for a version 3 packet carries no fingerprint
+// (R-RPM-030, Q-RPM-90). Unit, milliseconds, a package of a few hundred bytes signed with the 3072-bit RSA fixture key.
+func TestR_RPM_030_AVersion3HeaderSignatureIsNamedByItsKeyID(t *testing.T) {
+	body := rpmtest.BuildSigned(rpmtest.Spec{PayloadDigest: true}, func(hdr []byte) []rpmtest.Entry {
+		return []rpmtest.Entry{rpmtest.Bin(268, openpgptest.SignV3(t, hdr, packet.SigTypeBinary, crypto.SHA256, openpgptest.RSACreated.Add(time.Hour)))}
+	})
+	got := detect(t, signedPath, body)
+	if len(got) != 1 || got[0].SignedContent.Locator != formats.SignatureLocatorRPMHeader {
+		t.Fatalf("the candidates are %+v, want the one header signature", got)
+	}
+	fp := strings.ToLower(openpgptest.RSAFingerprint)
+	if r := check(t, got[0], body, anchors.OpenPGPCertificate{Armored: openpgptest.RSAPublicArmored(t)}); r.State != signatures.StateValid || signer(r) != fp {
+		t.Fatalf("with the key: %s %s, signer %s, want %s", r.State, r.Reason, signer(r), fp)
+	}
+	if p, err := rpmfile.Read(bytes.NewReader(body)); err != nil || propertiesOf(p)["rpm.signatureKey"] != fp[24:] {
+		t.Fatalf("rpm.signatureKey: %v %v, want %s", err, p, fp[24:])
 	}
 }
 

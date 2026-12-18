@@ -11,6 +11,7 @@ import (
 
 	pgp "github.com/ProtonMail/go-crypto/openpgp"
 	"github.com/ProtonMail/go-crypto/openpgp/clearsign"
+	pgperrors "github.com/ProtonMail/go-crypto/openpgp/errors"
 	"github.com/ProtonMail/go-crypto/openpgp/packet"
 )
 
@@ -174,20 +175,36 @@ func VerifyDetached(data, sig []byte, certs []Certificate, now time.Time, lim Li
 	return verifySignatures(sigs, certs, now, packet.SigTypeBinary, data, nil)
 }
 
+// readSignatures reads the signature packets of a signature block: versions 3, 4 and 6 ([ReadSignature]). A marker packet, a packet of
+// a type the module does not know and a signature packet of a version, an algorithm or a hash it does not read are skipped, as the
+// module's reader skips them; when nothing else is left, the last skipped one is named. Any other packet is malformed.
 func readSignatures(body []byte, max int) ([]*packet.Signature, error) {
-	r := packet.NewReader(bytes.NewReader(body))
-	var out []*packet.Signature
+	r := packet.NewOpaqueReader(bytes.NewReader(body))
+	var (
+		out     []*packet.Signature
+		skipped error
+	)
 	for {
-		p, err := r.Next()
+		op, err := r.Next()
 		if errors.Is(err, io.EOF) {
 			break
 		}
 		if err != nil {
 			return nil, verifyFailure(ReasonMalformed, "signature packet: %v", err)
 		}
-		s, ok := p.(*packet.Signature)
-		if !ok {
+		if op.Tag != tagSignature {
+			if p, err := op.Parse(); isMarker(p) || skippable(err) {
+				continue
+			}
 			return nil, verifyFailure(ReasonMalformed, "a packet that is no signature")
+		}
+		s, err := signatureOf(op)
+		if skippable(err) {
+			skipped = err
+			continue
+		}
+		if err != nil {
+			return nil, verifyFailure(ReasonMalformed, "signature packet: %v", err)
 		}
 		if len(out) == max {
 			return nil, verifyFailure(ReasonTooMany, "more than %d signatures", max)
@@ -195,9 +212,25 @@ func readSignatures(body []byte, max int) ([]*packet.Signature, error) {
 		out = append(out, s)
 	}
 	if len(out) == 0 {
+		if skipped != nil {
+			return nil, verifyFailure(ReasonNoSignature, "the document carries no signature Quader reads (%v)", skipped)
+		}
 		return nil, verifyFailure(ReasonNoSignature, "the document carries no signature")
 	}
 	return out, nil
+}
+
+// skippable is the module's error of a packet it does not read: an unknown packet type, or a version, an algorithm or a hash it does not
+// support.
+func skippable(err error) bool {
+	var unsupported pgperrors.UnsupportedError
+	var unknown pgperrors.UnknownPacketTypeError
+	return errors.As(err, &unsupported) || errors.As(err, &unknown)
+}
+
+func isMarker(p packet.Packet) bool {
+	_, ok := p.(*packet.Marker)
+	return ok
 }
 
 // hashName is the OpenPGP name of a hash a signature may use: SHA-256 or stronger (Q-DEB-35).
@@ -239,7 +272,7 @@ func verifySignatures(sigs []*packet.Signature, certs []Certificate, now time.Ti
 				continue
 			}
 			for _, k := range signingKeys(c.entity) {
-				if !sig.CheckKeyIdOrFingerprint(k.pub) {
+				if !Issued(sig, k.pub) {
 					continue
 				}
 				matched = true
@@ -288,6 +321,8 @@ func checkSigner(c Certificate, k signerKey, sig *packet.Signature, now time.Tim
 	return nil, true
 }
 
+// verifyData hashes data as the signature's type says (a text signature over its canonical line endings), then the packet's trailer, and
+// verifies the digest (VerifyDigest: the hash tag first, then the signature value).
 func verifyData(pk *packet.PublicKey, sig *packet.Signature, data []byte) error {
 	h, err := sig.PrepareVerify()
 	if err != nil {
@@ -300,7 +335,8 @@ func verifyData(pk *packet.PublicKey, sig *packet.Signature, data []byte) error 
 	if _, err := w.Write(data); err != nil {
 		return err
 	}
-	return pk.VerifySignature(h, sig)
+	h.Write(sig.HashSuffix)
+	return VerifyDigest(pk, sig, h.Sum(nil))
 }
 
 // ClearText reads a cleartext message the way VerifyClear does, without any key: it is one cleartext message with nothing before or

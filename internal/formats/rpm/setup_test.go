@@ -78,6 +78,12 @@ func setupCases() []setupCase {
 			name: "remote-other", key: "rpm-mirror", class: formats.Remote, config: `{}`, url: "https://mirror.example.com/rocky/10/BaseOS/x86_64/os/",
 			wantRoots: []string{},
 		},
+		{
+			// A remote of openSUSE whose upstream keys an administrator removed: zypper still checks the metadata with the key every
+			// openSUSE machine trusts (Q-RPM-79).
+			name: "remote-opensuse-no-keys", key: "rpm-opensuse", class: formats.Remote, config: `{}`,
+			url: "https://downloadcontentcdn.opensuse.org/", wantRoots: rootsOf("opensuse"),
+		},
 	}
 	for _, p := range upstreamPresets() {
 		var keys string
@@ -94,8 +100,9 @@ func setupCases() []setupCase {
 }
 
 // TestR_RPM_025_TheSnippetsOfEveryClassAndPreset renders the snippets of dnf and zypper for a local of depth 0, of depth 2 with roots,
-// with a folder of the clients' variables and with none yet, one open to anonymous readers, a virtual, a remote of no preset and one of
-// each preset, against goldens in testdata/setup (go test -run TestR_RPM_025 -update-setup rewrites them). It holds what SetupFacts
+// with a folder of the clients' variables and with none yet, one open to anonymous readers, a virtual, a remote of no preset, one of
+// each preset with its keys and one of openSUSE without, against goldens in testdata/setup (go test -run TestR_RPM_025 -update-setup
+// rewrites them). It holds what SetupFacts
 // offers (Q-RPM-72): the folders a reader picks from and the first of them in the address. Strings, milliseconds.
 func TestR_RPM_025_TheSnippetsOfEveryClassAndPreset(t *testing.T) {
 	f := New()

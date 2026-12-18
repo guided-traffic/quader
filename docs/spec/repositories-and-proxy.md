@@ -3100,7 +3100,7 @@ Priority: **MVP** · Covers: RMT-004
 | `rpm` | `centos-stream` | CentOS Stream | `https://mirror.stream.centos.org/` | none (CentOS's signing key; probe `10-stream/BaseOS/x86_64/os/repodata/repomd.xml`) | |
 | `rpm` | `fedora` | Fedora | `https://dl.fedoraproject.org/pub/fedora/linux/` | none (no keys: Fedora signs no metadata; probe `development/rawhide/Everything/x86_64/os/repodata/repomd.xml`) | |
 | `rpm` | `epel` | EPEL | `https://dl.fedoraproject.org/pub/epel/` | none (no keys; probe `10/Everything/x86_64/repodata/repomd.xml`) | |
-| `rpm` | `opensuse` | openSUSE | `https://downloadcontentcdn.opensuse.org/` | none (the content host serves every file itself, [formats/rpm.md](formats/rpm.md) Q-RPM-62; no keys: a version 3 signature, H-4126; probe `tumbleweed/repo/oss/repodata/repomd.xml`) | |
+| `rpm` | `opensuse` | openSUSE | `https://downloadcontentcdn.opensuse.org/` | none (the content host serves every file itself, [formats/rpm.md](formats/rpm.md) Q-RPM-62; the openSUSE Project Signing Key, Q-RPM-89; probe `tumbleweed/repo/oss/repodata/repomd.xml`) | |
 | `apk` | `alpine` | Alpine Linux | `https://cdn.alpinelinux.org/` | none (carries Alpine's 18 index keys as `apk.upstreamKeys`, [formats/alpine.md](formats/alpine.md) R-APK-017) | yes |
 | `apk` | `openwrt` | OpenWrt | `https://downloads.openwrt.org/` | none (carries OpenWrt's ECDSA keys `openwrt-25.12.pem` and `openwrt-snapshots.pem` as `apk.upstreamKeys`; probe `releases/25.12.6/packages/x86_64/base/packages.adb`, [formats/alpine.md](formats/alpine.md) R-APK-017) | |
 | `conda` | `conda-forge` | conda-forge | `https://conda.anaconda.org/conda-forge/` | none: the host serves the package files itself ([formats/conda.md](formats/conda.md) R-CONDA-016) | yes |

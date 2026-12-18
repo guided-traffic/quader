@@ -171,13 +171,18 @@ plan of R-REPO-019 admitted it, from a local member's items, a remote member's c
 
 ## The presets' keys
 
-Rocky Linux, AlmaLinux and CentOS Stream sign each root's `repomd.xml` with a detached `repomd.xml.asc`; their presets carry the release
-keys as `rpm.upstreamKeys`, so that a remote made from one verifies from its first request (Q-RPM-61). The same keys sign the packages,
-so [release.go](../../internal/signatures/shipped/release.go) ships them as the anchors `rocky-keys`, `almalinux-keys` and
-`centos-stream-keys` ([Q-SIG-516](../spec/signatures.md#q-sig-516--the-rpm-presets-release-keys-are-shipped-as-anchors), with the package
-of each release that showed it). Fedora and EPEL publish no
-`repomd.xml.asc`, and openSUSE signs with a version 3 signature that Quader does not read
-([H-4126](../spec/formats/rpm.md#h-4126--opensuses-metadata-are-checked-by-tls-alone)): those presets carry none.
+Rocky Linux, AlmaLinux, CentOS Stream and openSUSE sign each root's `repomd.xml` with a detached `repomd.xml.asc`; their presets carry
+the release keys as `rpm.upstreamKeys`, so that a remote made from one verifies from its first request (Q-RPM-61). The same keys sign the
+packages, so [release.go](../../internal/signatures/shipped/release.go) ships them as the anchors `rocky-keys`, `almalinux-keys`,
+`centos-stream-keys` and `opensuse-keys` ([Q-SIG-516](../spec/signatures.md#q-sig-516--the-rpm-presets-release-keys-are-shipped-as-anchors),
+[Q-SIG-517](../spec/signatures.md#q-sig-517--opensuses-key-is-shipped-as-an-anchor), with the package of each release that showed it).
+Fedora and EPEL publish no `repomd.xml.asc`: those presets carry none.
+
+openSUSE signs its metadata and packages, and CentOS Stream 9 its packages, in version 3 signature packets, which the OpenPGP module
+refuses; [packets.go](../../internal/openpgp/packets.go) reads them into the module's signature and checks them under the rules of version 4,
+RSA by a version 4 key alone ([Q-RPM-89](../spec/formats/rpm.md#q-rpm-89--quader-reads-version-3-signatures-and-opensuses-preset-carries-its-key)).
+A version 3 packet names its key by the key ID, the fingerprint's last 16 digits, which a refusal and `rpm.signatureKey` show
+([Q-RPM-90](../spec/formats/rpm.md#q-rpm-90--a-version-3-signature-is-named-by-its-key-id)).
 
 ```mermaid
 flowchart LR
@@ -199,14 +204,15 @@ flowchart LR
 | `almalinux-9.asc` | `BF18 AC28 7617 8908 D6E7 1267 D36C B86C B86B 3716` | `https://repo.almalinux.org/almalinux/RPM-GPG-KEY-AlmaLinux-9` | `https://almalinux.org/security/` |
 | `almalinux-10.asc` | `EE6D B7B9 8F5B F5ED D9DA 0DE5 DEE5 C11C C2A1 E572` | `https://repo.almalinux.org/almalinux/RPM-GPG-KEY-AlmaLinux-10` | `https://almalinux.org/security/` |
 | `centos-official.asc` | `99DB 70FA E1D7 CE22 7FB6 4882 05B5 55B3 8483 C65D` | `https://www.centos.org/keys/RPM-GPG-KEY-CentOS-Official-SHA256` | `https://www.centos.org/keys/`; the same bytes as `RPM-GPG-KEY-centosofficial-SHA256` of the `centos-stream-release` package's dist-git on gitlab.com |
+| `opensuse.asc` | `AD48 5664 E901 B867 051A B15F 35A2 F86E 29B7 00A4` | `https://download.opensuse.org/tumbleweed/repo/oss/repodata/repomd.xml.key`, the same bytes as the content host's | `https://keys.openpgp.org` (the same fingerprint); on 2026-12-17 the same bytes as `gpg-pubkey-29b700a4-6a17fa38.asc` of the `openSUSE-build-key` package on src.opensuse.org |
 
 Obtained and checked on 2026-12-17. Each file is the distribution's own, byte for byte, except `almalinux-8.asc`: AlmaLinux's file also
 holds the key that expired on 2024-01-12 (`5E9B 8F56 17B5 066C E920 57C3 488F CF7C 3ABB 34F8`), which the strict parse of
 `rpm.upstreamKeys` refuses, so the file is the one current key exported alone (`gpg --armor --export`). The live `repomd.xml` and
 `repomd.xml.asc` of Rocky Linux and AlmaLinux 8, 9 and 10 and of CentOS Stream 9 and 10 were verified once with these keys by
-`internal/openpgp`. openSUSE's key, `AD48 5664 E901 B867 051A B15F 35A2 F86E 29B7 00A4` (`repomd.xml.key` of
-`download.opensuse.org`, the same bytes as `gpg-pubkey-29b700a4-6a17fa38.asc` of the `openSUSE-build-key` package on src.opensuse.org),
-is not embedded while its signatures do not read.
+`internal/openpgp`; openSUSE's key was obtained on 2026-12-18 and verified the version 3 signatures of Tumbleweed's, Leap 16.0's and
+Leap 15.6's `repomd.xml` the same way. Leap 15.6's pair is committed under [keys/testdata](../../internal/formats/rpm/keys/testdata/)
+for `TestR_RPM_017_OpenSUSEsKeyVerifiesItsVersion3Signature`.
 
 **Renewing a key.** A distribution that rotates or extends a key is a release of Quader: fetch the file again in an empty folder, read it
 with `gpg --show-keys` only, check the fingerprint at the second place, replace the file and the pinned fingerprint in
@@ -288,7 +294,7 @@ checks and trusts them as every format's ([signatures.md](../spec/signatures.md)
 
 | Step | Where | What |
 |---|---|---|
-| Upload | `propertiesOf` of [upload.go](../../internal/formats/rpm/upload.go) | `rpm.signatureKey`: the fingerprints the packets claim (Q-RPM-53) |
+| Upload | `propertiesOf` of [upload.go](../../internal/formats/rpm/upload.go) | `rpm.signatureKey`: the fingerprints the packets claim, a version 3 packet's key ID (Q-RPM-53, Q-RPM-90) |
 | Commit | `Detect` of [signatures.go](../../internal/formats/rpm/signatures.go) | `rpmfile.ReadSignatures`, then one candidate per packet of `HeaderSignatures` (Q-RPM-51): the packet as bytes, the package as the subject, the content `rpm-header` |
 | Worker | `rpmHeader` of [openpgp/rpm.go](../../internal/signatures/scheme/openpgp/rpm.go) | `rpmfile.Read` of the stored package, the payload hashed against every digest the header names, then the header's bytes into the signature's digest (Q-SIG-510) |
 | Download | `Gate` | a package is a `GateArtifact`; everything else `GateNone` |
@@ -326,5 +332,6 @@ makes them with new keys in the same image and keeps no private key.
 | Web unit | the folder field, the paths under Members, the key panel's command, the index's words, the version's blocks, the upload dialog (`R-RPM-025`, `R-RPM-026` in the names) | fixtures of the fake API | about 2 together |
 | Unit | `test/rpmstub` (RPM-12): the e2e stub's root with the key a and the package's bytes, its control API behind the token (the key a, the signature off, the counters reset), no control API on the integration stub (`TestTheE2EStubServesItsPackageAndItsControl`, `TestTheIntegrationStubHasNoControl`) | the embedded package of 6.6 KB, the stub's metadata | 0.3 the package |
 | Unit | `internal/tools/ciworkflows` (RPM-12): the leg's paths, the client images' set, the job and its minutes in the lanes | none | part of the package's 29 s |
+| Unit | `openpgp`, `signatures/scheme/openpgp`, `formats/untrusted`, `formats/rpm`, `rpm/keys` (PGP-V3): a version 3 signature verified and refused under the rules of version 4 (`TestR_RPM_017_AVersion3SignatureVerifiesUnderTheRulesOfVersion4`), openSUSE's key against Leap 15.6's `repomd.xml` (`TestR_RPM_017_OpenSUSEsKeyVerifiesItsVersion3Signature`), a version 3 RSAHEADER checked and named, CentOS Stream 9's among them (`TestR_SIG_006_AVersion3SignatureIsReadAsAVersion4One`, `TestR_RPM_030_AVersion3HeaderSignatureIsNamedByItsKeyID`), its key ID read without a key and in the stage Signature's refusal (`TestR_SIG_031_AVersion3SignatureIsReadWithoutAKey`, `TestR_RPM_018_TheConnectionTestsStages`); `FuzzReadSignature` | packets of about 0.5 KB the tests sign with the RSA fixture key, Leap 15.6's pair (12 KB), CentOS Stream 9's packet (536 bytes) | 0.05 the first, each other under 0.03 |
 | e2e | set `rpm` (RPM-12): the pins, dnf 4.20, dnf 4.20's `401`, dnf5, zypper through the virtual ([e2e.md](e2e.md#the-rpm-tests)) | two packages of 6.6 KB built by `rpmbuild` ([test/rpmstub/e2e](../../test/rpmstub/e2e)) | go test 19 to 33 s, the step 134 s on a running cluster |
 

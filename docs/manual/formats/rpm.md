@@ -36,9 +36,9 @@ metadata_expire=300
 | Setting of the `.repo` file for dnf (zypper's: `pkg_gpgcheck`) | Why |
 |---|---|
 | `repo_gpgcheck=1`, `gpgcheck=0` (local and virtual) | Quader signs each folder's metadata, which name every package's SHA-256; your own packages are often unsigned |
-| `repo_gpgcheck=1`, `gpgcheck=1` (remote of Rocky Linux, AlmaLinux, CentOS Stream) | the upstream's keys, which Quader serves as the repository's key file |
+| `repo_gpgcheck=1`, `gpgcheck=1` (remote of Rocky Linux, AlmaLinux, CentOS Stream, openSUSE) | the upstream's keys, which Quader serves as the repository's key file |
 | `repo_gpgcheck=0`, `gpgcheck=1` (remote of Fedora, EPEL, or of another upstream without keys) | their metadata are unsigned, or signed by a key Quader does not hold; each package is checked with the key the distribution's release package installs |
-| zypper: `repo_gpgcheck=1`, `pkg_gpgcheck=1` (remote of openSUSE) | openSUSE signs its metadata with the key every openSUSE system trusts already |
+| zypper: `repo_gpgcheck=1`, `pkg_gpgcheck=1` (remote of openSUSE whose upstream keys were removed) | openSUSE signs its metadata with the key every openSUSE system trusts already |
 | `skip_if_unavailable=0` | dnf5 would otherwise skip a failing repository and report "No match for argument" |
 | `metadata_expire=300` | a new package is seen within five minutes |
 
@@ -61,7 +61,7 @@ above the depth before anything is sent. **Indexes** in the settings lists every
 |---|---|
 | **Files** | each `.rpm` with the folder it lies in; a source package beside the binary ones |
 | **Details** | the description; **Dependencies**, the requirements and provides of the package it is described by, named with its architecture; the five newest changelog entries; **Package details** with the architectures, the build time, the source package, the installed size, vendor, packager and group |
-| **Signatures** | the package's header signature and the key that made it: **Verified · public** for a package of Rocky Linux, AlmaLinux 9 and 10 and CentOS Stream 10; a remote's own **Upstream keys** match a signature and trust no signer |
+| **Signatures** | the package's header signature and the key that made it: **Verified · public** for a package of Rocky Linux, AlmaLinux 9 and 10, CentOS Stream and openSUSE Tumbleweed; a remote's own **Upstream keys** match a signature and trust no signer |
 
 A remote's version shows its name and files, not its details.
 

@@ -10,8 +10,8 @@ import (
 // upstreamPresets are the public trees a remote proposes (R-RPM-018, R-REPO-062, Q-RPM-23), Rocky Linux the default: the top of a
 // distribution's tree, whose every release, repository and architecture one remote serves (R-RPM-015), on a host that serves every file
 // itself (Q-RPM-22, Q-RPM-62). Each probes the repomd.xml of one root the tree serves today. A distribution that signs its repomd.xml
-// in a form Quader verifies brings its release keys as rpm.upstreamKeys (Q-RPM-61, the leaf internal/formats/rpm/keys); Fedora and EPEL
-// sign none (H-4001), openSUSE signs with a version 3 signature, which Quader does not read (H-4126).
+// brings its release keys as rpm.upstreamKeys (Q-RPM-61, Q-RPM-89, the leaf internal/formats/rpm/keys); Fedora and EPEL sign none
+// (H-4001).
 func upstreamPresets() []catalog.UpstreamPreset {
 	return []catalog.UpstreamPreset{
 		{
@@ -38,7 +38,7 @@ func upstreamPresets() []catalog.UpstreamPreset {
 			// download.opensuse.org redirects every file but repomd.xml to a mirror near the asker, a host no preset can name; its content
 			// host answers every file itself, the same repomd.xml included (Q-RPM-62).
 			ID: "opensuse", DisplayName: "openSUSE", URL: "https://downloadcontentcdn.opensuse.org/",
-			ProbePath: "tumbleweed/repo/oss/repodata/repomd.xml",
+			ProbePath: "tumbleweed/repo/oss/repodata/repomd.xml", Settings: keySettings(keys.OpenSUSE()),
 		},
 	}
 }

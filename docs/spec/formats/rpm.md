@@ -704,7 +704,9 @@ Priority: **P2** · Covers: quader-only
 Built (2026-12-17, package RPM-6): the check of [remote_snapshot.go](../../../internal/formats/rpm/remote_snapshot.go) and
 `signing-key.asc` of [remote_handlers.go](../../../internal/formats/rpm/remote_handlers.go); unit `TestR_RPM_017_TheUpstreamKeysDecide`,
 integration `rpmremote`. Built (2026-12-17, package RPM-7): the presets' keys, the leaf [keys](../../../internal/formats/rpm/keys/keys.go);
-unit `TestR_RPM_017_TheKeysOfThePresets`.
+unit `TestR_RPM_017_TheKeysOfThePresets`. Built (2026-12-18, package PGP-V3): version 3 signatures, read by
+[packets.go](../../../internal/openpgp/packets.go), and openSUSE's key in its preset (Q-RPM-89); unit
+`TestR_RPM_017_AVersion3SignatureVerifiesUnderTheRulesOfVersion4`, `TestR_RPM_017_OpenSUSEsKeyVerifiesItsVersion3Signature`.
 
 - **`rpm.upstreamKeys`** of a remote holds the OpenPGP keys that sign its upstream's `repomd.xml` (armoured, at most 64 KiB, a details
   setting). With keys set, a fetched `repomd.xml` is stored only with a `repomd.xml.asc` that one of them verifies; a missing or failing
@@ -714,19 +716,28 @@ unit `TestR_RPM_017_TheKeysOfThePresets`.
 - **Presets carry them** (Q-REPO-379's rule, Q-RPM-61): the release keys of Rocky Linux 8, 9 and 10, AlmaLinux 8, 9 and 10 and CentOS's
   signing key, which signs CentOS Stream 9 and 10, as the distributions publish them at the time of Quader's release; each verified with
   Quader's own check the `repomd.xml` of `BaseOS` of its release on 2026-12-17 [V-live]. Fedora and EPEL sign no metadata [V-live: no
-  `repomd.xml.asc`], so their presets carry none and their remotes trust TLS (H-4001). openSUSE signs its `repomd.xml` with a version 3
-  signature, which Quader does not verify [V-live], so its preset carries none either (Q-RPM-65, H-4126). The same keys sign the
-  distributions' packages, so the release also ships them as the anchors `rocky-keys`, `almalinux-keys` and `centos-stream-keys`
-  (signatures.md R-SIG-017, Q-SIG-516).
+  `repomd.xml.asc`], so their presets carry none and their remotes trust TLS (H-4001). openSUSE signs the `repomd.xml` of Tumbleweed,
+  Leap 16.0 and Leap 15.6 with a version 3 signature of the openSUSE Project Signing Key, which its preset carries; Quader's check verified
+  the three on 2026-12-18 [V-live] (Q-RPM-89). The same keys sign the distributions' packages, so the release also ships them as the
+  anchors `rocky-keys`, `almalinux-keys`, `centos-stream-keys` and `opensuse-keys` (signatures.md R-SIG-017, Q-SIG-516, Q-SIG-517).
+- **A version 3 signature** (openSUSE's metadata and packages, CentOS Stream 9's packages) is checked under the rules of version 4
+  (Q-RPM-89): RSA over a binary or text document, a hash version 4 accepts, the hash's first two octets equal to the packet's before the
+  RSA check, made by a version 4 key or subkey whose key ID it names and that could sign, unexpired and unrevoked, at the signature's
+  time. A version 3 key is not read, and Quader never makes a version 3 signature.
 - `signing-key.asc` of a remote serves `rpm.upstreamKeys`, so a client's setup takes the distribution's keys from the same place as a
   local's (R-RPM-025).
 - A key the upstream adds later (a new release's key) is added to the setting by an administrator; the refusal names the fingerprint the
-  refused signature claims (in the `502`'s detail, and recorded with the root).
+  refused signature claims, or a version 3 signature's key ID, the fingerprint's last 16 digits (Q-RPM-90), in the `502`'s detail and
+  recorded with the root.
 
 Acceptance criteria:
 
 - Integration `rpmremote`: with the stub's key set, a `repomd.xml` signed by another key is not served (the old pair stays, or `502`);
   with no keys set the same file is served.
+- Unit (`internal/openpgp`, milliseconds, packets of half a kilobyte the test signs with an RSA fixture key): a version 3 signature
+  verifies, and fails with a changed document, another key ID, a changed hash tag, a version 6 key of the same RSA key; MD5, SHA-1, a key
+  other than RSA, a type other than a document's and a version 3 key are refused. Unit (`formats/rpm/keys`, milliseconds, Leap 15.6's
+  `repomd.xml` and its signature, 12 KB, read 2026-12-18): the preset's openSUSE key verifies it.
 
 ### R-RPM-018 · Remote: presets, the connection test, the probe, shadowing
 Priority: **P2** · Covers: quader-only
@@ -749,7 +760,7 @@ The presets (R-REPO-062; Q-RPM-23), each a tree whose `baseurl`s the setup knows
 | `centos-stream` | CentOS Stream | `https://mirror.stream.centos.org/` | `10-stream/BaseOS/x86_64/os/repodata/repomd.xml` | CentOS's signing key |
 | `fedora` | Fedora | `https://dl.fedoraproject.org/pub/fedora/linux/` | `development/rawhide/Everything/x86_64/os/repodata/repomd.xml` | none |
 | `epel` | EPEL | `https://dl.fedoraproject.org/pub/epel/` | `10/Everything/x86_64/repodata/repomd.xml` | none |
-| `opensuse` | openSUSE | `https://downloadcontentcdn.opensuse.org/` | `tumbleweed/repo/oss/repodata/repomd.xml` | none: a version 3 signature (H-4126) |
+| `opensuse` | openSUSE | `https://downloadcontentcdn.opensuse.org/` | `tumbleweed/repo/oss/repodata/repomd.xml` | the openSUSE Project Signing Key, which signs in version 3 packets (Q-RPM-89) |
 
 Every probe answered `200` on 2026-12-17 [V-live]. `download.opensuse.org` answers `repomd.xml` itself and redirects every other file to
 a mirror near the asker (`mirror.stadtwerke-soest.de` from Germany), a host no preset can name; its content host
@@ -760,7 +771,7 @@ a mirror near the asker (`mirror.stadtwerke-soest.de` from Germany), a host no p
   and `repomd.xml.asc` beside it, and says how many metadata files `repomd.xml` lists (`dataFiles`), the request for the signature and
   its status, how many keys `rpm.upstreamKeys` holds (`upstreamKeys`, `none` without) and the key that verified the pair by its user
   ID (`signedBy`; its fingerprint is a detail, [api-and-ui.md](../api-and-ui.md) R-UI-283). With keys, a signature they do not verify,
-  or none, fails it with `rpm_upstream_signature_invalid` and the sentence a remote's refusal has, which names the key the signature names; the stage then shows the signature's request and answer. A
+  or none, fails it with `rpm_upstream_signature_invalid` and the sentence a remote's refusal has, which names the key the signature names (a version 3 signature's by its key ID, Q-RPM-90); the stage then shows the signature's request and answer. A
   `repomd.xml` Quader does not read fails it with `rpm_repomd_unreadable`. Without keys it passes.
 
 ```mermaid
@@ -983,8 +994,8 @@ sudo dnf install <package>
   packages is in the guide, details on demand). A remote with keys: `repo_gpgcheck=1` and `gpgcheck=1` with its `signing-key.asc`. A
   remote without keys: `repo_gpgcheck=0` and `gpgcheck=1` with the keys each machine trusts, for Fedora and EPEL the key file the
   distribution's release package installs (`RPM-GPG-KEY-fedora-$releasever-$basearch`, `RPM-GPG-KEY-EPEL-$releasever`); zypper's
-  `pkg_gpgcheck=1` with no `gpgkey`, and `repo_gpgcheck=1` for openSUSE, whose metadata are signed by the key its machines trust,
-  `repo_gpgcheck=0` for every other upstream (Q-RPM-79).
+  `pkg_gpgcheck=1` with no `gpgkey`, and `repo_gpgcheck=1` for a remote of the preset `opensuse` whose keys were removed, whose metadata
+  are signed by the key its machines trust, `repo_gpgcheck=0` for every other upstream (Q-RPM-79).
 - **`skip_if_unavailable=0`** makes a failure loud on dnf5, whose default skips the repository and then reports "No match for argument"
   [V-run]; **`metadata_expire=300`** lets a client see a new package within five minutes instead of dnf's two days (a value in the
   snippet, editable).
@@ -1114,7 +1125,8 @@ Built (2026-12-17, package RPM-10): the detector, `Gate` and `AttestationSubject
 platform's (R-SIG-009). Built (2026-12-18, package SIG-UK): a remote's `rpm.upstreamKeys` among the keys of the check
 (`SignatureUpstreamKeys` of [signature_trust.sql](../../../internal/meta/postgres/queries/signature_trust.sql)) and the presets' keys as
 shipped anchors ([release.go](../../../internal/signatures/shipped/release.go)); integration
-`TestR_SIG_006_ARemotesUpstreamKeysCheckOnlyItsOwnPackagesSignatures`.
+`TestR_SIG_006_ARemotesUpstreamKeysCheckOnlyItsOwnPackagesSignatures`. Built (2026-12-18, package PGP-V3): header signatures in version 3
+packets, as CentOS Stream 9 and openSUSE sign (Q-RPM-89, Q-RPM-90); unit `TestR_RPM_030_AVersion3HeaderSignatureIsNamedByItsKeyID`.
 
 - **What a package carries.** `rpmsign --addsign` signs the package's header and writes the signature into its signature header: rpm 6.1
   into `RSAHEADER` (or `DSAHEADER`) for a package of format 4, one signature, and into `OPENPGP` for a package of format 6, one per
@@ -1127,8 +1139,8 @@ shipped anchors ([release.go](../../../internal/signatures/shipped/release.go));
 - **The gate** (R-SIG-063): a package is a `GateArtifact`, passed by a verified signature of its own (a package of a preset by the shipped
   anchor of its distribution's keys); generated metadata and the attached files are `GateNone`. A remote's upstream `repomd.xml.asc` is the registry's signature of the metadata, checked by R-RPM-017, not by
   the gate. Quader's receipt attestation names a package by its name and `<EVR>` (R-SIG-044).
-- **`rpm.signatureKey`**: the issuer fingerprints a package's header signatures name, read at the upload without a key, joined by commas
-  (Q-RPM-53). It is a claim; the signature's verdict says which key verified it.
+- **`rpm.signatureKey`**: the issuer fingerprints a package's header signatures name, or a version 3 packet's key ID, which has no
+  fingerprint (Q-RPM-90), read at the upload without a key, joined by commas (Q-RPM-53). It is a claim; the signature's verdict says which key verified it.
 - The version's page shows the signature's key and verdict; the key's fingerprint is a detail (R-UI-283).
 
 ```mermaid
@@ -1214,7 +1226,8 @@ the setup page's folder and the paths under Members ([api-and-ui.md](../api-and-
 [database.md](../../developer/database.md#rpm-tables-00299-00302-00304-00306) and its facts on the security pages of the signing keys,
 the settings, the artifact signatures, the secrets, the permissions, the Bastion, the egress and the repository model (RPM-13); the
 remote's `rpm.upstreamKeys` in the check of its packages' signatures and the presets' keys as shipped anchors, signatures.md R-SIG-006 and
-R-SIG-017 (SIG-UK).
+R-SIG-017 (SIG-UK); version 3 packets in the OpenPGP check and openSUSE's key as the anchor `opensuse-keys`, signatures.md R-SIG-006,
+R-SIG-017, Q-SIG-516 and Q-SIG-517, and the preset's row of R-REPO-062 (PGP-V3).
 
 ## Deferred
 
@@ -1228,11 +1241,13 @@ R-SIG-017 (SIG-UK).
 - **Clients trust Quader's key for local and virtual repositories.** The metadata are signed (R-RPM-006) and name every package's
   SHA-256, so `repo_gpgcheck=1` protects every package a client installs from them, signed by its publisher or not; `gpgcheck=0` in the
   snippet relies on that (Q-RPM-29). The private key is sealed by the stored-secret key ring and never leaves the server (R-REPO-080).
-- **A remote passes the distribution's signatures**: a client of a Rocky Linux or AlmaLinux remote verifies the distribution's
+- **A remote passes the distribution's signatures**: a client of a Rocky Linux, AlmaLinux, CentOS Stream or openSUSE remote verifies the distribution's
   metadata and packages with the distribution's keys, and the remote itself refuses metadata its keys do not verify (R-RPM-017). Fedora
   and EPEL sign packages but not metadata: their remotes trust TLS for the metadata (H-4001). Behind a signature gate the presets'
-  packages pass by the shipped anchors of their keys, except CentOS Stream 9's and AlmaLinux 8's older ones
-  ([H-4173](../../security/artifact-signatures.md#h-4173--some-packages-of-centos-stream-9-and-almalinux-8-carry-a-signature-no-shipped-key-verifies));
+  packages pass by the shipped anchors of their keys, except AlmaLinux 8's older ones
+  ([H-4173](../../security/artifact-signatures.md#h-4173--almalinux-8s-older-packages-carry-a-signature-no-shipped-key-verifies)) and
+  the packages of openSUSE Leap that SUSE signs
+  ([H-4176](../../security/artifact-signatures.md#h-4176--opensuse-leaps-packages-of-suse-linux-enterprise-carry-a-signature-no-shipped-key-verifies));
   another remote's packages wait for an anchor, since `rpm.upstreamKeys` checks their signatures but trusts no signer.
 - **The key file is fetched once over TLS with credentials** (R-RPM-025): a key served later cannot slip in, because the client takes
   keys from the file only; a client that points `gpgkey` at a URL instead imports whatever key that URL serves when a signature changes
@@ -2169,8 +2184,8 @@ Leap 16.0's 19,123,505 [V-live], so a remote of the preset `opensuse` could not 
 
 ### Q-RPM-65 · openSUSE's preset carries no keys while Quader reads no version 3 signature
 
-Status: **Decided by the development agent** on 2026-12-17 while building RPM-7 — selected from the options below; it stands until the
-owner objects. Built: [presets.go](../../../internal/formats/rpm/presets.go). Tests: `TestR_RPM_018_ThePresets`.
+Status: **Superseded by [Q-RPM-89](#q-rpm-89--quader-reads-version-3-signatures-and-opensuses-preset-carries-its-key)** on 2026-12-18:
+`internal/openpgp` reads version 3 signatures, option (b) below, and the preset carries openSUSE's key. The decision as it stood follows.
 
 Context: openSUSE signs `repomd.xml` of Tumbleweed, Leap 16.0 and Leap 15.6 with a version 3 signature (RSA, SHA-512) of the openSUSE
 Project Signing Key `AD48 5664 E901 B867 051A B15F 35A2 F86E 29B7 00A4` [V-live]; `internal/openpgp` reads versions 4 and 6 and finds no
@@ -2178,7 +2193,7 @@ signature in it. The key itself was checked (the [developer page](../../develope
 
 | Option | For | Against |
 |---|---|---|
-| (a) No keys; the remote trusts TLS until `internal/openpgp` verifies version 3 signatures (chosen) | The preset works; zypper still checks the signature with its own keys | Quader's rows and advisories of an openSUSE remote rest on TLS (H-4126) |
+| (a) No keys; the remote trusts TLS until `internal/openpgp` verifies version 3 signatures (chosen) | The preset works; zypper still checks the signature with its own keys | Quader's rows and advisories of an openSUSE remote rest on TLS |
 | (b) Verify version 3 signatures in `internal/openpgp` | The preset gets its keys | A change of the shared verifier, which RFC 9580 lets refuse version 3, beyond this package |
 | (c) The key anyway | Nothing to build | Every root refused: the preset would be broken |
 
@@ -2392,8 +2407,8 @@ owner objects. Built: `zypperConfigure` and the fact `signedMetadata` of `SetupF
 Context: the remote's zypper snippet wrote `repo_gpgcheck=1` whatever the upstream. Through Quader with `--non-interactive`, zypper refuses
 a `repomd.xml` without `.asc` and one signed by a key rpm's database lacks; with `repo_gpgcheck=0` and `pkg_gpgcheck=1` it reads the
 metadata and still refuses an unsigned package; dnf 4.20 and dnf5 behave alike under dnf's `repo_gpgcheck=0` [V-run]. Fedora and EPEL sign
-no metadata; openSUSE signs its metadata with the key every openSUSE machine has in rpm's database [I], and its remote holds no keys
-(H-4126).
+no metadata; openSUSE signs its metadata with the key every openSUSE machine has in rpm's database [I], and its remote held no keys
+(Q-RPM-65). Since Q-RPM-89 the preset carries the key, and the rule serves a remote of the preset whose keys were removed.
 
 | Option | For | Against |
 |---|---|---|
@@ -2479,6 +2494,58 @@ repository's root, and the publish snippet uploaded `hello-1.0-1.el10.x86_64.rpm
 | (c) A fixed `noarch` example | No rule | A noarch package in `el10/x86_64` is not what a reader uploads there |
 
 **Choice:** (a). **Applied in the spec:** R-RPM-025.
+
+### Q-RPM-89 · Quader reads version 3 signatures, and openSUSE's preset carries its key
+
+Status: **Decided by the development agent** on 2026-12-18 (package PGP-V3) — selected from the options below; it stands until the owner
+objects. It takes option (b) of Q-RPM-65, which it supersedes. Built: `ReadSignature`, `Issued` and `VerifyDigest` of
+[packets.go](../../../internal/openpgp/packets.go), which `VerifyDetached`, `VerifyClear` and the check of an artifact's signature
+([verify.go](../../../internal/signatures/scheme/openpgp/verify.go), signatures.md R-SIG-006) read; the key
+[opensuse.asc](../../../internal/formats/rpm/keys/opensuse.asc) in the preset of [presets.go](../../../internal/formats/rpm/presets.go).
+Tests: `TestR_RPM_017_AVersion3SignatureVerifiesUnderTheRulesOfVersion4` (Go unit, packets the test signs, 0.05 s),
+`TestR_RPM_017_OpenSUSEsKeyVerifiesItsVersion3Signature` (Leap 15.6's `repomd.xml` and signature, 12 KB),
+`TestR_SIG_006_AVersion3SignatureIsReadAsAVersion4One` (a CentOS Stream 9 header signature, 536 bytes), `FuzzReadSignature`.
+
+Context: openSUSE signs the `repomd.xml` of Tumbleweed, Leap 16.0 and Leap 15.6 and its packages, and CentOS Stream 9 its packages, in
+version 3 signature packets of RSA [V-live, 2026-12-18]. The OpenPGP module refuses version 3 and passes over the packet, so Quader found
+no signature in them (Q-RPM-65, signatures.md Q-SIG-516). RFC 9580 forbids making a version 3 signature and lets an implementation
+accept one (section 5.2). A version 3 packet hashes its type and creation time after the document, five octets and no trailer of
+version 4, and names its key by the key ID alone.
+
+| Option | For | Against |
+|---|---|---|
+| (a) No keys, as Q-RPM-65 | Nothing to build | An openSUSE remote's rows rest on TLS; CentOS Stream 9's and openSUSE's packages never verify |
+| (b) `internal/openpgp` reads a version 3 packet into the module's signature and checks it under the rules of version 4: RSA only, a binary or text document, the hashes version 4 accepts, the hash tag before the RSA check, a version 4 key or subkey of the packet's key ID that could sign at the signature's time; a version 3 key refused (chosen) | One reader for a remote's metadata and a package's header; the module's RSA check and the signer's checks reused; the preset carries its key; CentOS Stream 9's packages verify | A packet form RFC 9580 no longer requires; a key ID, 64 bits, names the key, so every key of the remote with that key ID is tried |
+| (c) A reader of version 3 in the RPM format alone | No shared code changes | Two OpenPGP verifiers; the check of a package's header still refuses CentOS Stream 9's |
+| (d) The key in the preset anyway | Nothing to build | Every root refused: the preset broken |
+
+**Choice:** (b). **Rationale:** the gap is in the shared verifier and both of its users need it. The rules of version 4 keep what
+version 3 adds to the packet's parse: no MD5, no DSA or ElGamal, no version 3 key, whose fingerprint is MD5 and whose key ID its maker
+chooses; a key ID shared by two keys only makes both be tried, since the RSA check decides. Quader never makes a version 3 signature.
+**Applied in the spec:** R-RPM-017, R-RPM-018, R-RPM-025, R-RPM-030; signatures.md R-SIG-006, R-SIG-017, Q-SIG-516, Q-SIG-517;
+[decisions.md](../../decisions.md) ADR-720.
+
+### Q-RPM-90 · A version 3 signature is named by its key ID
+
+Status: **Decided by the development agent** on 2026-12-18 (package PGP-V3) — selected from the options below; it stands until the owner
+objects. Built: the field `KeyID` of [openpgp.go](../../../internal/formats/untrusted/openpgp.go), `namedKeys` of
+[remote_snapshot.go](../../../internal/formats/rpm/remote_snapshot.go), `signatureKeys` of
+[signatures.go](../../../internal/formats/rpm/signatures.go). Tests: `TestR_SIG_031_AVersion3SignatureIsReadWithoutAKey`,
+`TestR_RPM_018_TheConnectionTestsStages`, `TestR_RPM_030_AVersion3HeaderSignatureIsNamedByItsKeyID` (Go unit, milliseconds, packets the
+test signs).
+
+Context: a remote's refusal names the key its upstream's signature claims (R-RPM-017), and `rpm.signatureKey` the keys a package's
+header signatures claim (Q-RPM-53), both read without a key from the packet's issuer fingerprint. A version 3 packet carries none, only
+the key ID, which for a version 4 key is the fingerprint's last 16 hex digits; both named nothing for openSUSE's and CentOS Stream 9's
+signatures.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The key ID: "the key ID 35A2F86E29B700A4" in the refusal, in lower case in `rpm.signatureKey` (chosen) | What the packet says, read without a key as before | `rpm.signatureKey` holds fingerprints and key IDs; a selection by a fingerprint misses a package whose signature names the key ID |
+| (b) The fingerprint of a known key with that key ID | One form | A refusal is mostly of a key Quader lacks; `rpm.signatureKey` is read without keys (Q-RPM-53) |
+| (c) Nothing, as before | No change | The refusal does not say which key to add |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-017, R-RPM-018, R-RPM-030.
 
 ## What this does not cover
 
@@ -2627,14 +2694,6 @@ or one whose row names it by SHA-1 or SHA-512. The first is stored unchecked unt
 second is checked at the fill but not after a later parse. Live since RPM-6. What makes it real: a client that reads a root's
 `primary` and a package within the first seconds of a new `repomd.xml`, against a forged upstream; the client's own check of the
 package's checksum against `primary` refuses it.
-
-### H-4126 · openSUSE's metadata are checked by TLS alone
-
-Component: the remote's signature check (R-RPM-017, Q-RPM-65). Subject: remotes of the preset `opensuse`, and any remote of an upstream
-that signs `repomd.xml` with a version 3 signature, whose keys refuse every root. Live since RPM-7. The remote stores what
-`downloadcontentcdn.opensuse.org` sends; zypper checks the signature itself with `repo_gpgcheck`, so a client is not misled, but Quader's
-parsed rows and the catalogue rest on TLS to that host. What makes it real: a compromised content host or a TLS interception the outbound
-trust store accepts. What would end it: version 3 signatures verified by `internal/openpgp`, and the openSUSE key in the preset.
 
 ### H-4127 · The connection test of a tree's top that is no preset fails
 

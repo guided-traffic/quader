@@ -261,26 +261,29 @@ func signatureInvalid(why string) error {
 		"No key of rpm.upstreamKeys verifies the upstream's repomd.xml: "+why+".")
 }
 
-// namedKeys is the clause that names the keys a signature names, by their fingerprints: the refusal says which key the upstream signs
-// with now, so that an administrator can add it (R-RPM-017).
+// namedKeys is the clause that names the keys a signature names, by their fingerprints, or a version 3 signature's by its key ID: the
+// refusal says which key the upstream signs with now, so that an administrator can add it (R-RPM-017, Q-RPM-90).
 func namedKeys(sig []byte) string {
 	facts, err := untrusted.OpenPGPSignatureFacts(sig)
 	if err != nil {
 		return ""
 	}
-	var fps []string
+	var named []string
 	for _, s := range facts {
-		if len(s.Fingerprint) > 0 {
-			fps = append(fps, strings.ToUpper(hex.EncodeToString(s.Fingerprint)))
+		switch {
+		case len(s.Fingerprint) > 0:
+			named = append(named, "the key "+strings.ToUpper(hex.EncodeToString(s.Fingerprint)))
+		case len(s.KeyID) > 0:
+			named = append(named, "the key ID "+strings.ToUpper(hex.EncodeToString(s.KeyID)))
 		}
 	}
-	if len(fps) == 0 {
+	if len(named) == 0 {
 		return ""
 	}
-	if len(fps) > 4 {
-		fps = append(fps[:4:4], "…")
+	if len(named) > 4 {
+		named = append(named[:4:4], "…")
 	}
-	return "; the signature names the key " + strings.Join(fps, ", ")
+	return "; the signature names " + strings.Join(named, ", ")
 }
 
 // refusalOf is the sentence a refusal is recorded with.

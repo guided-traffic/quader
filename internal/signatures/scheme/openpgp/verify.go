@@ -5,7 +5,6 @@ import (
 	"crypto"
 	"encoding/hex"
 	"errors"
-	"hash"
 	"strconv"
 	"strings"
 	"time"
@@ -14,6 +13,7 @@ import (
 	pgperrors "github.com/ProtonMail/go-crypto/openpgp/errors"
 	"github.com/ProtonMail/go-crypto/openpgp/packet"
 
+	qopenpgp "github.com/guided-traffic/quader/internal/openpgp"
 	"github.com/guided-traffic/quader/internal/signatures"
 	"github.com/guided-traffic/quader/internal/signatures/anchors"
 	"github.com/guided-traffic/quader/internal/signatures/scheme/rawkey/pki"
@@ -58,7 +58,7 @@ func VerifyDigest(sigPacket, digest []byte, cert anchors.OpenPGPCertificate, at 
 	var m KeyMatch
 	for _, e := range entities {
 		for _, k := range keysOf(e) {
-			if !sig.CheckKeyIdOrFingerprint(k.pub) {
+			if !qopenpgp.Issued(sig, k.pub) {
 				continue
 			}
 			m.Named = true
@@ -74,46 +74,25 @@ func VerifyDigest(sigPacket, digest []byte, cert anchors.OpenPGPCertificate, at 
 	return m, nil
 }
 
-// verifyStored verifies sig with pk against a digest computed before: go-crypto's verification writes the trailer into the hash it is
-// handed and takes its sum, so a hash whose sum is the stored digest makes it verify the digest without the content. The hash tag (the
-// digest's first two octets, which a version 6 verification compares) was compared with the stored digest when it was computed.
+// verifyStored verifies sig with pk against a digest computed before, the content never read again (internal/openpgp's VerifyDigest: the
+// hash tag, then the signature value).
 func verifyStored(pk *packet.PublicKey, sig *packet.Signature, digest []byte) bool {
-	if len(digest) != sig.Hash.Size() {
-		return false
-	}
-	return pk.VerifySignature(storedHash{sum: digest}, sig) == nil
+	return qopenpgp.VerifyDigest(pk, sig, digest) == nil
 }
 
-// storedHash is a hash.Hash whose sum is a stored digest: what is written to it is dropped.
-type storedHash struct{ sum []byte }
-
-func (h storedHash) Write(p []byte) (int, error) { return len(p), nil }
-func (h storedHash) Sum(b []byte) []byte         { return append(b, h.sum...) }
-func (h storedHash) Reset()                      {}
-func (h storedHash) Size() int                   { return len(h.sum) }
-func (h storedHash) BlockSize() int              { return 64 }
-
-var _ hash.Hash = storedHash{}
-
-// parseSignature parses one signature packet: a version 4 or 6 signature over a document (binary or text), of a hash go-crypto reads.
+// parseSignature parses one signature packet with internal/openpgp's reader: a version 3, 4 or 6 signature over a document (binary or
+// text), of a hash go-crypto reads; a version 3 packet only of RSA (formats/rpm.md Q-RPM-89).
 func parseSignature(raw []byte) (*packet.Signature, error) {
-	p, err := packet.Read(bytes.NewReader(raw))
+	sig, err := qopenpgp.ReadSignature(raw)
 	if err != nil {
 		var unsupported pgperrors.UnsupportedError
 		if errors.As(err, &unsupported) {
-			if strings.Contains(string(unsupported), "hash function") {
+			if strings.HasPrefix(string(unsupported), "hash function") {
 				return nil, pki.Unsupported(signatures.ReasonWeakAlgorithm, "the signature uses a hash Quader does not accept")
 			}
-			return nil, pki.Unsupported(signatures.ReasonVersionUnsupported, "the signature packet is of a version or algorithm Quader does not read")
+			return nil, pki.Unsupported(signatures.ReasonVersionUnsupported, "the signature packet is not one Quader reads: %s", string(unsupported))
 		}
 		return nil, pki.Malformed("the signature packet does not parse")
-	}
-	sig, ok := p.(*packet.Signature)
-	if !ok {
-		return nil, pki.Malformed("the packet is not a signature")
-	}
-	if sig.Version != 4 && sig.Version != 6 {
-		return nil, pki.Unsupported(signatures.ReasonVersionUnsupported, "a version %d signature packet is not one Quader reads", sig.Version)
 	}
 	if sig.SigType != packet.SigTypeBinary && sig.SigType != packet.SigTypeText {
 		return nil, pki.Unsupported(signatures.ReasonVersionUnsupported, "a signature of type %#x signs no document", uint8(sig.SigType))

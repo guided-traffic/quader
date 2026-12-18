@@ -26,6 +26,7 @@ const (
 	KeyRocky                = "rocky-keys"
 	KeyAlmaLinux            = "almalinux-keys"
 	KeyCentOSStream         = "centos-stream-keys"
+	KeyOpenSUSE             = "opensuse-keys"
 )
 
 // The TUF targets the release embeds and the task refreshes.

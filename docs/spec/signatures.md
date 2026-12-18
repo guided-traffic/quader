@@ -365,7 +365,7 @@ The integrity check runs in the worker with libraries in process (R-SIG-014), on
 | `cosign-legacy` | the payload names the subject's digest, the signature verifies over the payload with the annotated certificate (or the anchor's public key), the annotated chain signs the certificate, and the annotated log entry's signed timestamp verifies against a trust root of the scope | the payload layer (kilobytes) |
 | `notation-jws`, `notation-cose` | notation-core-go verifies the envelope with its leaf certificate, the chain signs the leaf, the payload's descriptor names the subject's digest and size | none |
 | `nuget-cms` | the CMS signature verifies with its signer's certificate over the signature content, the signed attributes the commitment type requires are there ([NuGet's technical details](https://github.com/NuGet/Home/wiki/Package-Signatures-Technical-Details)), and the content's hash equals the hash of the package's unsigned bytes: the package without the `.signature.p7s` entry's local header, data and central directory record, with the offsets of the later entries and of the central directory as they were before the signature was added; a countersignature verifies over the primary signature's value | the package once, streamed, under the format's size limits |
-| `openpgp` | the signature verifies with a known key (R-SIG-008) over the content followed by the packet's trailer | the content once (a Debian release document, an Ansible `MANIFEST.json` with the chain to every file of the archive, a generic file) |
+| `openpgp` | the signature verifies with a known key (R-SIG-008) over the content followed by the packet's trailer; a packet of version 4 or 6, or of version 3 by a version 4 RSA key whose key ID it names, its trailer the type and creation time it hashes, checked under the rules of version 4 ([formats/rpm.md](formats/rpm.md#q-rpm-89--quader-reads-version-3-signatures-and-opensuses-preset-carries-its-key) Q-RPM-89) | the content once (a Debian release document, an Ansible `MANIFEST.json` with the chain to every file of the archive, a generic file, an RPM package's header) |
 | `npm-registry` | the ECDSA signature verifies with a known key over `<name>@<version>:<integrity>` (`crypto.createVerify('SHA256')` in npm's pacote, read 2026-11-21) | none |
 | `public-key` | the signature verifies with a known key over the subject's digest | none |
 | `apk-rsa` | the RSA PKCS #1 v1.5 signature of the member `.SIGN.<type>.<key>` verifies with a known RSA key over the hash its type names (`RSA` SHA-1, `RSA256` SHA-256, `RSA512` SHA-512; `DSA` is `unsupported`, `scheme_unknown`) of the package's compressed control member, and the data member's SHA-256 equals the control member's `datahash` (else `invalid`, `digest_mismatch`); the key name of the member is a hint, every known RSA key is tried ([Q-SIG-512](#q-sig-512--an-apk-packages-signature-is-checked-over-its-control-member-with-the-data-held-to-its-datahash)) | the package once |
@@ -405,6 +405,10 @@ Acceptance criteria:
   unsigned-package hash of a signed package built by the test equals the hash of the package before it was signed, with the signature
   entry first, in the middle and last; an OpenPGP signature checked with a key added later against the stored digest equals the check
   over the content.
+- Unit (`internal/signatures/scheme/openpgp`, `TestR_SIG_006_AVersion3SignatureIsReadAsAVersion4One`, 0.02 s, packages of a few hundred
+  bytes and one CentOS Stream 9 header signature of 536 bytes): a version 3 RSA header signature is `valid` with its key, its stored digest
+  verifies with a key added later, a changed payload is `digest_mismatch`, MD5 `weak_algorithm`, DSA `version_unsupported`; CentOS
+  Stream 9's packet verifies with the preset's key.
 
 ### R-SIG-007 · Time: what proves when a signature was made
 Priority: **P1** · Covers: quader-only
@@ -913,7 +917,7 @@ together with their preset; no general list of public code-signing CAs; every sh
 | `nuget-org` | `ca` (pinned certificates) | nuget.org's repository signing certificates as its `RepositorySignatures` resource lists them (three on 2026-11-21, 2018 to 2027) | the release |
 | `nuget-org-timestamping` | `ca`, use `timestamping` | the roots of the timestamp authorities whose tokens nuget.org's repository countersignatures carry, so that a countersignature made with a certificate that expired since is judged at its stamped time ([Q-SIG-29](#q-sig-29--nugetorgs-preset-ships-the-timestamping-roots-its-countersignatures-need)): VeriSign Universal Root CA, DigiCert Assured ID Root CA and DigiCert Trusted Root G4, read on 2026-11-21 from twelve packages | the release |
 | `alpine-keys` | `public-key` | the 18 keys Alpine Linux signs its indexes and packages with, the preset `alpine`'s `apk.upstreamKeys` from the same leaf (`internal/formats/apk/alpinekeys`, [formats/alpine.md](formats/alpine.md) R-APK-017, R-APK-024) | the release |
-| `rocky-keys`, `almalinux-keys`, `centos-stream-keys` | `openpgp` | the release keys Rocky Linux 8 to 10, AlmaLinux 8 to 10 and CentOS Stream sign their `repomd.xml` and their packages with, the presets `rocky`'s, `almalinux`'s and `centos-stream`'s `rpm.upstreamKeys` from the same leaf (`internal/formats/rpm/keys`, [formats/rpm.md](formats/rpm.md) R-RPM-017, R-RPM-030, [Q-SIG-516](#q-sig-516--the-rpm-presets-release-keys-are-shipped-as-anchors)) | the release |
+| `rocky-keys`, `almalinux-keys`, `centos-stream-keys`, `opensuse-keys` | `openpgp` | the release keys Rocky Linux 8 to 10, AlmaLinux 8 to 10, CentOS Stream and openSUSE sign their `repomd.xml` and their packages with, the presets `rocky`'s, `almalinux`'s, `centos-stream`'s and `opensuse`'s `rpm.upstreamKeys` from the same leaf (`internal/formats/rpm/keys`, [formats/rpm.md](formats/rpm.md) R-RPM-017, R-RPM-030, [Q-SIG-516](#q-sig-516--the-rpm-presets-release-keys-are-shipped-as-anchors), [Q-SIG-517](#q-sig-517--opensuses-key-is-shipped-as-an-anchor)) | the release |
 
 - Each is a shipped anchor of the preset that names it ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-062), present whether
   or not the well-known repository is switched on; `sigstore-public` belongs to no preset.
@@ -8500,18 +8504,49 @@ read once on 2026-12-18 [V-live]:
 | AlmaLinux 9, 10 | `zlib-1.2.11-40.el9`, `zlib-ng-compat-2.2.3-3.el10_1` | version 4, RSA | `D36CB86CB86B3716`, `DEE5C11CC2A1E572`: the preset's keys |
 | AlmaLinux 8 | `zlib-1.2.11-25.el8`, the current build | version 4, RSA | `51D6647EC21AD6EA`, the signing subkey of the key that expired on 2024-01-12, not the preset's (H-4173) |
 | CentOS Stream 10 | `zlib-ng-compat-2.1.6-3.el10` | version 4, RSA | `05B555B38483C65D`: the preset's key |
-| CentOS Stream 9 | `zlib-1.2.11-35.el9` | version 3, RSA | `05B555B38483C65D`: the preset's key, in a packet the check does not read (H-4173) |
+| CentOS Stream 9 | `zlib-1.2.11-35.el9` | version 3, RSA | `05B555B38483C65D`: the preset's key, in a packet the check reads since [formats/rpm.md](formats/rpm.md#q-rpm-89--quader-reads-version-3-signatures-and-opensuses-preset-carries-its-key) Q-RPM-89 |
 
 CentOS's key page says the same of every stable package [V-doc: [centos.org/keys](https://www.centos.org/keys/), read 2026-12-18].
 
 | Option | For | Against |
 |---|---|---|
-| (a) One `openpgp` anchor per preset, `rocky-keys`, `almalinux-keys`, `centos-stream-keys`, the preset's keys from the same leaf (chosen) | A preset's packages read **Verified · public** and pass a gate, as Alpine's do; one switch per distribution; the remote and the anchor never hold two sets | AlmaLinux 8's older and CentOS Stream 9's packages still do not pass (H-4173) |
+| (a) One `openpgp` anchor per preset, `rocky-keys`, `almalinux-keys`, `centos-stream-keys`, the preset's keys from the same leaf (chosen) | A preset's packages read **Verified · public** and pass a gate, as Alpine's do; one switch per distribution; the remote and the anchor never hold two sets | AlmaLinux 8's older packages still do not pass (H-4173), nor did CentOS Stream 9's until Q-RPM-89 |
 | (b) No anchor for `centos-stream` | Ships only what verifies every release | CentOS Stream 10's packages, which the key signs in packets Quader reads, would not pass |
 | (c) Ship AlmaLinux 8's expired key too | AlmaLinux 8's older packages match | A signature received after its key expired is not valid at its time (R-SIG-007), so it would not pass either |
 
 **Choice:** (a). **Applied in the spec:** R-SIG-017, R-SIG-063; [formats/rpm.md](formats/rpm.md) R-RPM-017, R-RPM-030;
-[H-4173](../security/artifact-signatures.md#h-4173--some-packages-of-centos-stream-9-and-almalinux-8-carry-a-signature-no-shipped-key-verifies).
+[H-4173](../security/artifact-signatures.md#h-4173--almalinux-8s-older-packages-carry-a-signature-no-shipped-key-verifies).
+
+### Q-SIG-517 · openSUSE's key is shipped as an anchor
+
+Status: **Decided by the development agent on 2026-12-18** in building package PGP-V3; it stands until the owner objects. Built:
+`anchorsOf` of [release.go](../../internal/signatures/shipped/release.go), the key
+[opensuse.asc](../../internal/formats/rpm/keys/opensuse.asc) of the leaf [internal/formats/rpm/keys](../../internal/formats/rpm/keys/keys.go).
+Tests: `TestR_SIG_017_EveryShippedDocumentParses` (Go unit, milliseconds), the count of shipped anchors of
+`TestR_SIG_018_TheConfigurationsAnchorsAreAppliedByTheMigration` (integration area `signatures`).
+
+Context: since [formats/rpm.md](formats/rpm.md#q-rpm-89--quader-reads-version-3-signatures-and-opensuses-preset-carries-its-key)
+Q-RPM-89 the preset `opensuse` carries the openSUSE Project Signing Key `AD48 5664 E901 B867 051A B15F 35A2 F86E 29B7 00A4`. By
+Q-SIG-516's rule an anchor is right only for a key that signs packages. One package of each tree the setup offers, its signature header
+read once on 2026-12-18 [V-live]:
+
+| Tree | Package | Signature | Signer |
+|---|---|---|---|
+| Tumbleweed | `2ping-bash-completion-4.6.1-1.3` | version 3, RSA, SHA-512 | `35A2F86E29B700A4`: the preset's key; verified with it |
+| Leap 16.0 | `389-ds-3.0.6~git249.6688af9b2-160000.1.1` | version 3, RSA, SHA-512 | `FEC28EAF09D9EA69`: not the preset's key (H-4176) |
+| Leap 15.6 | `389-ds-2.2.8~git51.3688d68-150600.6.6` | version 3, RSA, SHA-256 | `F74F09BC3FA1D6CE`: not the preset's key (H-4176) |
+
+Both Leap packages carry the release of a package SUSE builds for SUSE Linux Enterprise and Leap takes unchanged [I]; the keys behind
+the two key IDs were not fetched.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The anchor `opensuse-keys`, the preset's key from the same leaf (chosen) | Tumbleweed's packages read **Verified · public** and pass a gate, as the other presets' do; one switch | Leap's packages SUSE signs do not pass (H-4176) |
+| (b) No anchor | Ships nothing that verifies only part of the preset | Not one of the preset's packages passes a gate |
+| (c) SUSE's keys in the preset and the anchor too | Leap's packages pass | Keys not fetched or checked in this change; a second publisher's keys in openSUSE's anchor |
+
+**Choice:** (a). **Applied in the spec:** R-SIG-017; [formats/rpm.md](formats/rpm.md) R-RPM-017;
+[H-4176](../security/artifact-signatures.md#h-4176--opensuse-leaps-packages-of-suse-linux-enterprise-carry-a-signature-no-shipped-key-verifies).
 
 ## What this does not cover
 
