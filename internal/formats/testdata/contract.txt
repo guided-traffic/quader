@@ -681,6 +681,8 @@ formats.Request: field Subject authz.Subject
 formats.Request: method Addressed() qname.Repo
 formats.Request: method Member(*repository.Repository) (*Request, error)
 formats.Request: method RepoRef() RepoRef
+formats.Request: method RepositoryFill() bool
+formats.Request: method WithRepositoryFill() *Request
 formats.Request: method WriteTarget(*repository.Repository) *Request
 formats.RequestKind: alias catalog.RequestKind
 formats.ResolutionSource: type string

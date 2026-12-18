@@ -67,12 +67,15 @@ func callerFilter(ctx context.Context, rq *formats.Request, st Store, subdir str
 // remoteFilter decides a caller's read of a remote's index or shard (R-CONDA-015, Q-CONDA-47): nil for a caller who reads every package
 // of the repository, the refusal of the path for one who reads none, and for a caller whose read depends on the package the filter that
 // asks the read scope for each name. A remote lists its upstream's files, not the files it holds, so the name decides, as the grant
-// does: a Conda repository refuses a path pattern that restricts (Q-AUTHZ-343), and its grants narrow by name.
-func remoteFilter(ctx context.Context, rq *formats.Request, path string) (nameFilter, error) {
+// does: a Conda repository refuses a path pattern that restricts (Q-AUTHZ-343), and its grants narrow by name. The request returned is
+// the one the handler goes on with: for a caller with a filter, one whose fetches of the channel's documents decide the populate check
+// anywhere in the repository (formats.Request.WithRepositoryFill, Q-CONDA-68), since its grants name no index and no shard; the caller
+// is then served the document filtered.
+func remoteFilter(ctx context.Context, rq *formats.Request, path string) (*formats.Request, nameFilter, error) {
 	all, scope, err := readAccess(ctx, rq, path)
 	if err != nil || all {
-		return nil, err
+		return rq, nil, err
 	}
 	repo := rq.Repo.Name
-	return func(name string) bool { return scope.MayRead(repo, name, "") }, nil
+	return rq.WithRepositoryFill(), func(name string) bool { return scope.MayRead(repo, name, "") }, nil
 }

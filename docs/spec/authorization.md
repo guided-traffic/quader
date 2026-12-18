@@ -1194,6 +1194,11 @@ the remote request path (R-REPO-025, step 9) is this setting.
   `system:image-database` as actor and `reason: image-database` (R-AUTHZ-002). The scanner's pull, `system:vuln-scanner-trivy`, never
   populates: `MayPopulate` refuses every system subject, so a remote answers it from what it holds and a layer it lacks is
   `populate_not_permitted` (R-AUTHZ-015).
+- **A document of many names is filled on the repository.** A format may ask the check of a path it places in no package on the
+  repository level (`formats.Request.WithRepositoryFill`): a Conda subdir's index and its shards, asked by a caller whose read depends on
+  the name, whose grants match no such path. Every refusal above still applies; the fill is recorded at the path, and what the caller is
+  served stays the names it reads ([formats/conda.md](formats/conda.md)
+  [Q-CONDA-68](formats/conda.md#q-conda-68--a-caller-whose-read-depends-on-the-name-fills-a-remotes-indexes-and-shards-when-it-may-fill-the-remote-anywhere)).
 - Remote repositories never accept uploads, whatever the grants
   ([repositories-and-proxy.md](repositories-and-proxy.md)).
 - **No populating through the session cookie.** A request authenticated by the session cookie

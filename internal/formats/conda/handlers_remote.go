@@ -40,13 +40,13 @@ func docETag(digest [32]byte, form string) string {
 // handleRemoteShardIndex is GET and HEAD of `<subdir>/repodata_shards.msgpack.zst` of a remote (R-CONDA-012): the index it serves
 // (servedIndex), so a revalidation costs the engine's lookup alone. An upstream without one is 404, which every client takes as a subdir
 // without shards (R-CONDA-013). A caller whose read depends on the package gets that rendition without the names it may not read,
-// rendered for it and kept for no one (R-CONDA-015).
+// rendered for it and kept for no one (R-CONDA-015), and makes the remote fetch an index it has not stored (remoteFilter, Q-CONDA-68).
 func (f *Format) handleRemoteShardIndex(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	cp, ok := parsePath(rq.Path.Path)
 	if !ok {
 		return notFound(rq.Path.Path)
 	}
-	filter, err := remoteFilter(ctx, rq, cp.path())
+	rq, filter, err := remoteFilter(ctx, rq, cp.path())
 	if err != nil {
 		return err
 	}
@@ -156,7 +156,7 @@ func (f *Format) handleRemoteRepodata(ctx context.Context, rq *formats.Request, 
 	if !ok {
 		return notFound(rq.Path.Path)
 	}
-	filter, err := remoteFilter(ctx, rq, cp.path())
+	rq, filter, err := remoteFilter(ctx, rq, cp.path())
 	if err != nil {
 		return err
 	}
@@ -232,7 +232,7 @@ func (f *Format) handleRemoteShard(ctx context.Context, rq *formats.Request, w h
 	if !ok || cp.kind != kindShard {
 		return notFound(rq.Path.Path)
 	}
-	filter, err := remoteFilter(ctx, rq, cp.path())
+	rq, filter, err := remoteFilter(ctx, rq, cp.path())
 	if err != nil {
 		return err
 	}

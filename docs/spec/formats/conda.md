@@ -539,7 +539,10 @@ Status: **Built** (CONDA-7, Q-CONDA-39: the delivery rules, [delivery.go](../../
 integration `condaremote`. CONDA-8, Q-CONDA-47: the caller's filter, `remoteFilter` of [filter.go](../../../internal/formats/conda/filter.go),
 `filterIndex` of [handlers_remote.go](../../../internal/formats/conda/handlers_remote.go), `shardReadable` of
 [delivery.go](../../../internal/formats/conda/delivery.go); unit `TestR_CONDA_015_ACallersFilterOverARemotesIndex`, integration
-`condaremote`).
+`condaremote`. CONDA-14, Q-CONDA-68: such a caller's fetch, `remoteFilter`'s `WithRepositoryFill` and `populate.on` of
+[formathost/remote.go](../../../internal/formathost/remote.go); unit
+`TestR_AUTHZ_008_AFillOfADocumentOfEveryNameIsDecidedForTheCallerAnywhereInTheRepository`,
+`TestR_AUTHZ_008_AFillForACallerWhoseReadDependsOnTheNameIsDecidedAnywhereInTheRepository`, integration `condaremote`).
 
 The delivery rules of R-CUR-001 decide by name, and by version only for the names a `package` rule with a range or a `version` rule names.
 So a remote filters its indexes without reading every shard (Q-CONDA-11):
@@ -558,7 +561,8 @@ So a remote filters its indexes without reading every shard (Q-CONDA-11):
 - **A caller whose read depends on the name** (R-AUTHZ-005) gets the shard index without the names it may not read, rendered for it from
   the one the remote serves and kept for no one (H-4113); the classic index by a streaming filter of the stored one, without an `ETag`
   (H-4044); a shard only when the caller may read every name it lists, else `404` as for a hash no index names (Q-CONDA-47). Such a caller
-  does not make the remote fetch a document it has not stored (H-4111).
+  makes the remote fetch an index or a shard it has not stored when it may fill the remote anywhere: the populate check of R-AUTHZ-008 is
+  asked on the repository, not on the document's path, which no grant by name covers (Q-CONDA-68).
 - A remote without rules and a caller who reads the whole repository pay nothing: the upstream's index is served as stored (R-ARCH-027).
 
 Acceptance criteria:
@@ -566,7 +570,8 @@ Acceptance criteria:
 - Kit check 23 over the format. Integration (`condaremote`): a `version` rule that blocks one of two versions; the index's entry for that
   name has a new hash whose shard lists one version, the classic index too; a name blocked whole is not in the index and its shard is
   refused; a caller who may read one name sees that name alone in the shard index and in the classic index, reads its shard, and gets
-  `404` for another name's shard.
+  `404` for another name's shard; through a remote that stores nothing, that caller makes it fetch the indexes and the shard, each once,
+  and a caller who reads no name of it gets `404` and makes it fetch nothing.
 
 ### R-CONDA-016 · Remote: presets, the connection test, the probe, the catalogue and the shadowing check
 Priority: **P2** · Covers: PKG-CONDA-011
@@ -1936,6 +1941,29 @@ profile's local version in the browser, since the profile's remote fetches nothi
 
 **Choice:** (a). **Applied in the spec:** R-CONDA-022.
 
+### Q-CONDA-68 · A caller whose read depends on the name fills a remote's indexes and shards when it may fill the remote anywhere
+
+Status: **Decided by the development agent** on 2026-12-18 (package CONDA-14, the owner's "H-4111 einplanen" of 2026-12-17) — selected from
+the options below; it stands until the owner objects. Built: `remoteFilter` of [filter.go](../../../internal/formats/conda/filter.go),
+`formats.Request.WithRepositoryFill` of [route.go](../../../internal/formats/route.go), `populate.on` of
+[formathost/remote.go](../../../internal/formathost/remote.go). Tests:
+`TestR_AUTHZ_008_AFillOfADocumentOfEveryNameIsDecidedForTheCallerAnywhereInTheRepository`,
+`TestR_AUTHZ_008_AFillForACallerWhoseReadDependsOnTheNameIsDecidedAnywhereInTheRepository` (unit), integration `condaremote`.
+
+Context: the populate check of R-AUTHZ-008 was asked on the path of the index or the shard, which names no package; a grant by name
+matches no such path, so such a caller got `404` where the remote had stored nothing (H-4111). An index lists every name, so no one name
+can be asked before it is fetched.
+
+| Option | For | Against |
+|---|---|---|
+| (a) For a caller with a filter, the check of a path in no package is asked on the repository, the coordinate of "anywhere in this repository" (R-AUTHZ-005, [Q-API-549](../api-and-ui.md#q-api-549--anywhere-in-this-repository-is-the-check-without-package-and-path)); a package file stays decided on its name (chosen) | One coordinate the decision point already answers; the session cookie, `cache_fill: false`, the Bastion's anonymous caller and `cacheFillAction` refuse as before; what the caller is served stays the filter's | `read` and `deploy` are each asked anywhere, not for one name (H-4166) |
+| (b) A shard on its name, the index on the repository | The shard's check names the package it fills | The rendering under rules fetches shards of names the caller may not read for the index it asked; two coordinates for one kind of document |
+| (c) The check on the path, as before | Nothing to build | Name-scoped grants on a remote read only what others fetched (H-4111) |
+
+**Choice:** (a). The format marks the request (`WithRepositoryFill`, [ADR-319](../../decisions.md#adr-319--the-format-contract-gains-the-paths-named-by-their-digest-the-package-of-a-pass-through-query-and-the-extra-hosts-of-an-upstream));
+the host's populate check decides a path in no package on the repository level and records the fill at its path. A caller who reads every
+name keeps the check of the path. **Applied in the spec:** R-CONDA-015; H-4111 closed.
+
 ## What this does not cover
 
 ### H-4040 · A project with the key `t` cannot carry a channel conda reads
@@ -2091,12 +2119,13 @@ lists in a subdir the remote has not read yet. Live with CONDA-10, which lets a 
 served" and the publish passes without the confirmation. What makes it real: a new remote no client has read through, or one whose cache a
 restore purged; the first client read of each subdir closes it.
 
-### H-4111 · A caller whose read depends on the name does not make a remote fetch
+### H-4166 · A caller with `read` of some names and `deploy` of others fills a frozen Conda remote's indexes
 
-Component: the populate check of R-AUTHZ-008 on a remote's indexes and shards (R-CONDA-015). Subject: a caller granted some names of a
-remote, asking an index or a shard the remote has not stored. Live with CONDA-8. The populate check decides the read of the document's
-path, which no name-scoped grant covers, so the request answers `404`; a stored document is served filtered. What makes it real: a
-remote read only by such callers; one read of the subdir by a caller who reads the whole repository fills it.
+Component: the populate check of a remote's indexes and shards (R-CONDA-015, Q-CONDA-68). Subject: a caller who may read some names of a
+remote whose `cacheFillAction` is `deploy`, and deploy only other names. Live with CONDA-14. The check asks each action
+anywhere in the repository, so such a caller makes the remote fetch an index or a shard though no one name has both; what it is served
+stays the names it reads, and a file is decided on its name. What makes it real: a frozen mirror with `deploy` granted by name to other
+names than `read`.
 
 ### H-4113 · A caller whose read depends on the name gets the shard index rendered per request
 

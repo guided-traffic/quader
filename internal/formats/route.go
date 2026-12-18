@@ -393,9 +393,12 @@ type Request struct {
 	// resolution consults on its behalf, "" otherwise. Only Member sets it and only
 	// Addressed reads it, so no format can name another repository as the addressed one
 	// (R-AUTHZ-015, Q-EP-11, Q-AUTHZ-163, Q-ARCH-252).
-	via    qname.Repo
-	Route  *Route
-	Params Params
+	via qname.Repo
+	// repositoryFill says that the populate check of a fetch of a path in no package is decided anywhere in the repository; only
+	// WithRepositoryFill sets it and only RepositoryFill reads it.
+	repositoryFill bool
+	Route          *Route
+	Params         Params
 	// Path is the canonical repository path (repository.CleanPath); Escaped is the
 	// repository-relative path exactly as received, which is what a format
 	// matches and what keeps an encoded slash apart from a separator.
@@ -632,6 +635,21 @@ func (rq *Request) WriteTarget(target *repository.Repository) *Request {
 	c.via = qname.Repo{}
 	return &c
 }
+
+// WithRepositoryFill returns a copy of the request whose fetches from a remote repository decide the populate check (R-AUTHZ-008) for a
+// path the format's Classify places in no package anywhere in the repository, the repository-level coordinate of R-AUTHZ-005, rather
+// than at the path. It is for a document that lists the packages of many names (a Conda subdir's index and its shards), asked by a caller
+// whose read depends on the name: such a caller's grants name packages and no such path, and what it is served of the document is the
+// format's to filter by name (formats/conda.md R-CONDA-015). A fetch of a path in a package is decided on that package as before, as is
+// what the populate event records. A request derived from the copy (Member) keeps it.
+func (rq *Request) WithRepositoryFill() *Request {
+	c := *rq
+	c.repositoryFill = true
+	return &c
+}
+
+// RepositoryFill reports whether the request was made by WithRepositoryFill.
+func (rq *Request) RepositoryFill() bool { return rq.repositoryFill }
 
 // RepoRef is the addressed repository as the Host's calls name it: the numeric id
 // of its row (an id that is not a number yields 0 and matches nothing), its key,

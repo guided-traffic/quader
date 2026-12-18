@@ -3471,8 +3471,14 @@ the contract gains the optional interface `SharedContent` on a remote adapter (`
 `RemoteCaps.Shared`); the engine links the content of the path it names to a missing artifact before a fetch sends anything. An addition,
 so `ContractVersion` stays; `internal/formats/testdata/contract.txt` changes in the same change.
 
+**Extended on 2026-12-18** by [Q-CONDA-68](spec/formats/conda.md#q-conda-68--a-caller-whose-read-depends-on-the-name-fills-a-remotes-indexes-and-shards-when-it-may-fill-the-remote-anywhere):
+`formats.Request` gains `WithRepositoryFill()` and `RepositoryFill()`. A request so marked has the host's populate check decide a fetch of
+a path the format's `Classify` places in no package on the repository level (R-AUTHZ-005) instead of the path, and record the fill at the
+path; a Conda remote marks the request of a caller whose read depends on the name, so that such a caller fills its indexes and shards. An
+addition, so `ContractVersion` stays; `internal/formats/testdata/contract.txt` changes in the same change.
+
 **Spec:** [spec/architecture.md](spec/architecture.md) R-ARCH-008; [spec/formats/debian.md](spec/formats/debian.md) R-DEB-021;
-[spec/formats/oci.md](spec/formats/oci.md) Q-OCI-280.
+[spec/formats/oci.md](spec/formats/oci.md) Q-OCI-280; [spec/formats/conda.md](spec/formats/conda.md) R-CONDA-015, Q-CONDA-68.
 
 ### ADR-320 · A mirror plan names the versions it leaves out
 
@@ -16764,10 +16770,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CONDA
 
-65 questions on [spec/formats/conda.md](spec/formats/conda.md).
+66 questions on [spec/formats/conda.md](spec/formats/conda.md).
 
 <details>
-<summary>Q-CONDA: 65 questions</summary>
+<summary>Q-CONDA: 66 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16836,6 +16842,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONDA-64](spec/formats/conda.md#q-conda-64--a-versions-files-are-a-table-of-their-own-and-its-depends-a-group-per-distinct-list-of-its-files) | A version's files are a table of their own, and its depends a group per distinct list of its files | Decided by the development agent on 2026-12-18 (package CONDA-12) | (a) A table **Files** with **Subdir**, **Build** and **Published**, the MD5 behind the checksums button beside the SHA-256 and SHA-1; depends and constrains one group where every file names the same list, else one per distinct list named by its files | — |
 | [Q-CONDA-65](spec/formats/conda.md#q-conda-65--an-unverified-file-carries-a-badge-under-its-name) | An unverified file carries a badge under its name | Decided by the development agent on 2026-12-18 (package CONDA-12) | (a) **Not checked**, a warning badge under the file's name, its tooltip saying that no upstream record named it and that a client that pinned its checksum checks it | — |
 | [Q-CONDA-66](spec/formats/conda.md#q-conda-66--a-versions-depends-name-the-shared-entries-once-and-each-builds-own-after-them) | A version's depends name the shared entries once and each build's own after them | Decided by the development agent on 2026-12-18 (package FIX-4) | (a) One plain list where every file names the same; else the entries every file shares under `depends · every file`, then per group of files whose other entries are the same only those, named by the files' subdir and build | — |
+| [Q-CONDA-68](spec/formats/conda.md#q-conda-68--a-caller-whose-read-depends-on-the-name-fills-a-remotes-indexes-and-shards-when-it-may-fill-the-remote-anywhere) | A caller whose read depends on the name fills a remote's indexes and shards when it may fill the remote anywhere | Decided by the development agent on 2026-12-18 (package CONDA-14, the owner's "H-4111 einplanen" of 2026-12-17) | (a) For a caller with a filter, the check of a path in no package is asked on the repository, the coordinate of "anywhere in this repository" (R-AUTHZ-005, [Q-API-549](spec/api-and-ui.md#q-api-549--anywhere-in-this-repository-is-the-check-without-package-and-path)); a package file stays decided on its name | [ADR-319](#adr-319--the-format-contract-gains-the-paths-named-by-their-digest-the-package-of-a-pass-through-query-and-the-extra-hosts-of-an-upstream) |
 
 </details>
 

@@ -1835,6 +1835,12 @@ func (rq *Request) Member(m *repository.Repository) (*Request, error)
 // carries no addressed virtual repository: such a read is decided on the target, which a scope must name itself.
 func (rq *Request) WriteTarget(target *repository.Repository) *Request
 
+// WithRepositoryFill returns a copy whose fetches of a path the format's Classify places in no package have the populate check decided on
+// the repository level, not on the path; the fill is recorded at the path. For a document of many names asked by a caller whose read
+// depends on the name (formats/conda.md R-CONDA-015, Q-CONDA-68, ADR-319). RepositoryFill reports the mark.
+func (rq *Request) WithRepositoryFill() *Request
+func (rq *Request) RepositoryFill() bool
+
 // RepoRef is Repo as the Host's calls name it: the numeric id of its row, its name (project key and key), class and format.
 func (rq *Request) RepoRef() RepoRef
 

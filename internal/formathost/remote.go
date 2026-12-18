@@ -732,9 +732,20 @@ func populateCoordinate(rq *formats.Request, info formats.PathInfo, p formats.Pa
 	}
 }
 
+// on is the coordinate the check is decided on: the path's, or the repository level (R-AUTHZ-005) for a path in no package of a request
+// made by formats.Request.WithRepositoryFill, a document that lists many names asked by a caller whose read depends on the name, whose
+// grants match the repository level and no such path (formats/conda.md R-CONDA-015, Q-CONDA-68). The populate event records the path.
+func (p *populate) on() authz.Coordinate {
+	c := p.coord
+	if p.rq.RepositoryFill() && c.Package == "" {
+		c.Path = ""
+	}
+	return c
+}
+
 // May asks the question: nothing is audited.
 func (p *populate) May(ctx context.Context) bool {
-	p.d = p.h.o.Decider.MayPopulateOn(ctx, p.rq.Index, p.rq.Subject, p.coord)
+	p.d = p.h.o.Decider.MayPopulateOn(ctx, p.rq.Index, p.rq.Subject, p.on())
 	p.asked = true
 	return p.d.Allowed()
 }
@@ -742,7 +753,7 @@ func (p *populate) May(ctx context.Context) bool {
 // Deny is the refusal of a request that has nothing to serve: audited as
 // populate_not_permitted, or the read refusal itself.
 func (p *populate) Deny(ctx context.Context) error {
-	d := p.h.o.Decider.PopulateOn(ctx, p.rq.Index, p.rq.Subject, p.coord)
+	d := p.h.o.Decider.PopulateOn(ctx, p.rq.Index, p.rq.Subject, p.on())
 	if d.Allowed() {
 		return nil
 	}
