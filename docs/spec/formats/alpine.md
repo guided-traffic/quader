@@ -995,9 +995,10 @@ Acceptance criteria:
   an endpoint whose rule exposes libfoo below 2, both indexes list libfoo-1.0-r0 alone and verify with each of the repository's two keys,
   which `-/keys/` lists; libfoo 2.0 and libbar answer `404`; the default endpoint lists all three.
 - Integration (`apkvirtual`, the subtest `R-APK-025 an endpoint with rules that does not fill …` of
-  `TestR_APK_018_R_APK_019_AVirtualRepositoryMergesSignsAndServesItsMembers`, the stub's packages): the virtual's indexes list the exposed
-  local package and, of the remote, only the package it stored, signed with the virtual's key; a package the rules do not name answers
-  `404`.
+  `TestR_APK_018_R_APK_019_AVirtualRepositoryMergesSignsAndServesItsMembers`, under 1 s, the stub's packages of about 600 bytes): after
+  the subtest fetches the remote's `tool-2.0-r0` through the default endpoint, the virtual's indexes on an endpoint that fills nothing list
+  the exposed local package and, of the remote's community directory, `tool-2.0-r0` alone and not `tool-doc-2.0-r0`, which its index lists
+  but it never stored; both verify with the virtual's key; `tool-doc-2.0-r0` and a package the rules do not name answer `404`.
 
 ## Tests
 
@@ -1013,7 +1014,7 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 |---|---|---|---|
 | Unit and kit | the readers and writers, the version order, the key checks, the snippets, the adapter, the scheme, an endpoint's cut; the kit's checks; the fuzz targets' seeds (H-4154) | two real packages (1,268 and 4,751 bytes), goldens of apk-tools of at most 4 KiB each, keys of 2,048 bits generated once per test binary | about 6 |
 | Integration `apklocal` | R-APK-006, R-APK-009, R-APK-011, R-APK-013, R-APK-014, R-APK-023, R-APK-025 | packages of about 575 bytes built in the test and Alpine's 1,268-byte `libjpeg-9f-r0.apk` | about 19 [V], of which the cut's subtest 4 |
-| Integration `apkremote` | R-APK-015 to R-APK-017 | the counting stub `test/apkstub`: two directories, three packages, indexes signed with a test key | about 8 |
+| Integration `apkremote` | R-APK-015 to R-APK-017 | the counting stub `test/apkstub`: two directories, four packages, indexes signed with a test key | about 8 |
 | Integration `apkvirtual` | R-APK-018, R-APK-019, R-APK-025 | the same stub, three `apktest` packages, two imported keys of 2,048 bits | about 10 [V] |
 | Integration `signatures` | R-APK-024 | Alpine's 1,268-byte `libjpeg-9f-r0.apk` | about 1 |
 | e2e `e2e (apk)` | five cases, one per thing a client does differently (Q-APK-15) | the stub's packages and three of 300 to 600 bytes; three client images of 13.4 to 16.3 MB with the forwarder [V] | the go test 23 s, the step 72 s on a running cluster [V]; the leg about 9 runner-minutes |

@@ -9,8 +9,8 @@
 //
 //	/v3.25/main/x86_64/APKINDEX.tar.gz, Packages.adb       libfoo 1.0-r0, libbar 1.0-r0
 //	/v3.25/main/x86_64/libfoo-1.0-r0.apk, libbar-1.0-r0.apk
-//	/v3.25/community/x86_64/APKINDEX.tar.gz, Packages.adb  tool 2.0-r0
-//	/v3.25/community/x86_64/tool-2.0-r0.apk
+//	/v3.25/community/x86_64/APKINDEX.tar.gz, Packages.adb  tool 2.0-r0, tool-doc 2.0-r0
+//	/v3.25/community/x86_64/tool-2.0-r0.apk, tool-doc-2.0-r0.apk
 //	/latest-stable/main/x86_64/…                          the same as /v3.25/main/x86_64/
 //	/releases/25.12.6/packages/x86_64/base/packages.adb, packages.adb.asc   (OpenWrt) the v3 package, adb 5.0.2~6fe92d1a-r5
 //	/releases/25.12.6/packages/x86_64/base/<v3 package>.apk, adb-5.0.2~6fe92d1a-r5.apk
@@ -67,6 +67,7 @@ var Packages = []Package{
 	{MainDir, "libfoo", "1.0-r0"},
 	{MainDir, "libbar", "1.0-r0"},
 	{CommunityDir, "tool", "2.0-r0"},
+	{CommunityDir, "tool-doc", "2.0-r0"},
 }
 
 // OpenWrtHashed is the feed's package whose version carries a commit hash, as OpenWrt's versions do (`~<hash>`).

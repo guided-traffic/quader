@@ -81,9 +81,9 @@ func (e *env) stubKey() *rsa.PublicKey {
 // repository's key and with no member's, list libfoo 1.0-r0 of both members once with the local's identity, and leave out the remote's
 // libbar 1.0-r0, whose name the local claims, though it is higher than the local's 0.9-r0; each package is served from the member whose
 // entry won; the remote's directory the local lacks is its index signed again, its index member byte for byte; on an endpoint whose rule
-// exposes libfoo and tool and that fills no cache, the merge lists libfoo 1.0-r0 and the remote's stored tool 2.0-r0, signed with the
-// virtual repository's key (R-APK-025). One installation, the stub's three packages and three of about 600 bytes built here, two keys of
-// 2048 bits.
+// exposes libfoo, tool and tool-doc and that fills no cache, the merge lists libfoo 1.0-r0 and the remote's stored tool 2.0-r0, not
+// tool-doc 2.0-r0, which its index lists but it never stored, signed with the virtual repository's key (R-APK-025). One installation,
+// the stub's four packages and three of about 600 bytes built here, two keys of 2048 bits.
 func TestR_APK_018_R_APK_019_AVirtualRepositoryMergesSignsAndServesItsMembers(t *testing.T) {
 	e := newEnv(t)
 	dir := apkstub.MainDir
@@ -173,7 +173,13 @@ func TestR_APK_018_R_APK_019_AVirtualRepositoryMergesSignsAndServesItsMembers(t 
 		sa := e.st.ServiceAccount("customer-acme")
 		e.st.Policy("apk-customer", []string{"read"}, []string{local, remote, virtual}, sa)
 		tok := e.st.Token(sa, scope.Scope{Inherit: true, Endpoints: []string{"customers"}})
-		rule := `{"name":"libfoo-and-tools","repository":"` + project + "/" + virtual + `","packages":{"include":["libfoo","tool"]}}`
+		// The remote stores tool-2.0-r0 by a fetch through the default endpoint, which fills; tool-doc-2.0-r0 of the same index it never
+		// fetches. customers fills no cache, so of the remote it lists only what the remote stored (Q-APK-49).
+		community := apkstub.CommunityDir
+		if a := e.get(virtual, community+"/tool-2.0-r0.apk"); a.Status != http.StatusOK {
+			t.Fatalf("tool-2.0-r0 through the default endpoint = %d %s", a.Status, a.Body)
+		}
+		rule := `{"name":"libfoo-and-tools","repository":"` + project + "/" + virtual + `","packages":{"include":["libfoo","tool","tool-doc"]}}`
 		a := e.st.Do(e.r, http.MethodPost, "/api/v1/endpoints/customers/exposure-rules", e.admin, rule)
 		if a.Status != http.StatusCreated {
 			t.Fatalf("create the rule: %d %s", a.Status, a.Body)
@@ -203,9 +209,12 @@ func TestR_APK_018_R_APK_019_AVirtualRepositoryMergesSignsAndServesItsMembers(t 
 		if got2, got3 := listed(v2.Packages), listed(v3.Packages); !slices.Equal(got2, []string{"libfoo-1.0-r0"}) || !slices.Equal(got3, got2) {
 			t.Errorf("%s on customers lists %v and %v, want libfoo-1.0-r0 alone", dir, got2, got3)
 		}
-		// The remote's tool-2.0-r0 is listed because the subtest before fetched it: customers fills no cache (Q-APK-49).
-		if v2, _ := read(apkstub.CommunityDir); !slices.Equal(listed(v2.Packages), []string{"tool-2.0-r0"}) {
-			t.Errorf("%s on customers lists %v, want the remote's stored tool-2.0-r0", apkstub.CommunityDir, listed(v2.Packages))
+		if v2, v3 := read(community); !slices.Equal(listed(v2.Packages), []string{"tool-2.0-r0"}) || !slices.Equal(listed(v3.Packages), []string{"tool-2.0-r0"}) {
+			t.Errorf("%s on customers lists %v and %v, want the remote's stored tool-2.0-r0 alone, not tool-doc-2.0-r0 of its index",
+				community, listed(v2.Packages), listed(v3.Packages))
+		}
+		if a := e.customers(tok, virtual, community+"/tool-doc-2.0-r0.apk", "Quader-Authz-Min-Epoch", epoch); a.Status != http.StatusNotFound {
+			t.Errorf("tool-doc-2.0-r0, which the remote did not store, on customers = %d, want 404", a.Status)
 		}
 		if a := e.customers(tok, virtual, dir+"/mine-1.0-r0.apk", "Quader-Authz-Min-Epoch", epoch); a.Status != http.StatusNotFound {
 			t.Errorf("mine-1.0-r0, which no rule exposes, on customers = %d, want 404", a.Status)
