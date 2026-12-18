@@ -1027,10 +1027,16 @@ td.class-cell .material-icons {
       max-inline-size: none;
     }
 
+    // The name keeps at least 10 rem of the head's line, half of a card at its least width (Q-UI-2311): the row's actions stand beside
+    // it where they leave it that, and on a line of their own under it, at the head's end, where they do not (Q-UI-2377). Beside a name
+    // with nothing but its own room, **Für dieses Repository freigeben** took most of the line on Signatures in German at every width,
+    // and the artifact's name broke between nearly every letter and ran under the button. Half of the line instead moved a file's
+    // **Download** under "README.md" at 390 px, beside which it fits.
     tbody tr > th[scope='row'] {
       flex: 1 1 0;
       order: 0;
       align-self: flex-start;
+      min-inline-size: min(100%, 10rem);
 
       // A name wraps where it must when the row is a block: there is no column to grow.
       a {
@@ -1193,6 +1199,16 @@ td.class-cell .material-icons {
       vertical-align: baseline;
     }
   }
+}
+
+// A word action (a button with its label, which may take a line of its own under the name, Q-UI-2377) stands with its whole box under
+// the name: a 32 px button is centred on its line of 16 px and reaches 8 px past it (R-UI-175), so beside a gap of 4 px half of that stood
+// in the name's last line ("Release for this repository" 20.5 px under "tools/cli-1.2.0.tar.gz", the check `row-offset`, Signatures at
+// every width). The name leaves those 8 px under it in every card whose actions hold one; beside the name they keep the button's box off
+// the first field. A menu or an icon never leaves the name less than 10 rem in a card of its least width, and a compact card's actions
+// stand in its corner.
+.quader-data-table.stacked:not(.fact-cards) table.data tbody tr:has(> td.actions .btn:not(.btn-icon)) > th[scope='row'] {
+  margin-block-end: calc((var(--quader-control-height) - 1rem) / 2);
 }
 
 // A compact card (R-UI-292, the owner's draft B1 of 2026-12-17): a list whose columns are `fact`s (data-table.ts) shows the facts of a

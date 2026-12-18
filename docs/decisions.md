@@ -20218,10 +20218,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1155 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1156 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1155 questions</summary>
+<summary>Q-UI: 1156 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21380,6 +21380,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2374](spec/api-and-ui.md#q-ui-2374--the-render-check-sideways-names-what-pushes-the-panel-not-what-a-box-inside-it-holds) | The render check sideways names what pushes the panel, not what a box inside it holds | Decided by the development agent on 2026-12-18 (package FIX-3) | (a) Leave out an element that a box between it and the panel scrolls or clips (`overflow-x` other than `visible`, a `clip-path: inset(…)`), a box placed `fixed` escaping every box and one placed `absolute` every box inside its containing block; of the furthest, the innermost | — |
 | [Q-UI-2375](spec/api-and-ui.md#q-ui-2375--the-render-check-card-overflow-measures-a-cards-content-against-its-frame) | The render check card-overflow measures a card's content against its frame | Decided by the development agent on 2026-12-18 (package FIX-3) | (a) Each text node's boxes and each outermost unit of a card against its frame (the padding box of the body row), on both sides, more than 1 px; what a box inside the card scrolls, clips or places out of the flow left out; a row without a border is no card | — |
 | [Q-UI-2376](spec/api-and-ui.md#q-ui-2376--settle-of-the-renders-ends-its-quiet-only-when-no-timer-of-the-page-is-due-soon) | settle of the renders ends its quiet only when no timer of the page is due soon | Decided by the development agent on 2026-12-18 (package FIX-3) | (a) After the 400 ms, wait on while a timer of the document is due within 500 ms (`SOON_MS`) or overdue, or an idle callback waits; what it begins is waited for as any call | — |
+| [Q-UI-2377](spec/api-and-ui.md#q-ui-2377--a-cards-name-keeps-10-rem-of-its-heads-line-and-actions-that-leave-it-less-take-a-line-under-it) | A card's name keeps 10 rem of its head's line, and actions that leave it less take a line under it | Decided by the development agent on 2026-12-18 (package FIX-3) | (a) The name keeps at least 10 rem of the head's line, half of a card at its least width (Q-UI-2311), or the whole line where that is narrower (`min-inline-size: min(100%, 10rem)`); the actions stand beside it where they leave it that and wrap to a line of their own under it, at the head's end, where they do not | — |
 
 </details>
 

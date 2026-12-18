@@ -10447,9 +10447,10 @@ Acceptance criteria:
   such a list (`R-UI-171 R-UI-029 a token's system capabilities …`, `profile.spec.ts`); a policy's first three repositories and its
   actions are such lists, the rest counted after them (`R-UI-171 R-UI-027 a policy's repositories and actions …`,
   `policy-list-table.spec.ts`).
-- Fixture (`layout-checks.spec.ts`, three engines): a token's hint in a stacked row at 390 px beside the German actions stays one line,
-  cut at its edge, with no finding; as a value of running text it breaks (`R-UI-171 a token's hint narrower than its room stays one line,
-  cut with an ellipsis at its edge; as a value of running text it breaks`).
+- Fixture (`layout-checks.spec.ts`, three engines): a token's hint in a stacked row at 390 px with the German actions stands whole, the
+  actions under the name (Q-UI-2377); in a room narrower than it, beside the actions with the name's 10 rem taken off, it stays one line, cut
+  at its edge, with no finding; as a value of running text it breaks (`R-UI-171 a token's hint stands whole on its card's head; in a room
+  narrower than it, it stays one line, cut with an ellipsis at its edge; as a value of running text it breaks`).
 - Fixtures (`layout-checks.spec.ts`, Chromium, Firefox and WebKit): "Authentifizierungseinstellungen" in a heading of 358 px at the
   first heading's size is found; with a soft hyphen at its joint it breaks there and passes; a heading that wraps between its words and a
   long name pass.
@@ -10574,12 +10575,17 @@ renders, 2026-11-18).
 
   | Part of a card | Holds |
   |---|---|
-  | Head | The row's check box where it has one, its name (`th scope="row"`: icon, name, badges, key, description), the actions menu at the head's end |
+  | Head | The row's check box where it has one, its name (`th scope="row"`: icon, name, badges, key, description), the actions menu at the head's end; actions that would leave the name less than 10 rem on a line of their own under it, at its end |
   | Lines | One per field: its column's name in a column as wide as the list's longest name, at most two fifths of a card, and its value beside it ([Q-UI-1050](#q-ui-1050--a-stacked-row-is-a-grid-of-names-and-values-one-field-a-line)); an empty field left out |
 
   The check box stands before the name on the name's first line, a native box and the shared `<quader-checkbox>` alike; as a field of its
   own it stood on a line under the token's name in **Tokens** of the admin area at every width where the list stacked
-  ([Q-UI-2355](#q-ui-2355--a-rows-check-box-stands-at-its-cards-head-whichever-control-draws-it)).
+  ([Q-UI-2355](#q-ui-2355--a-rows-check-box-stands-at-its-cards-head-whichever-control-draws-it)). The name keeps at least 10 rem of the
+  head's line, half of a card at its least width: the row's actions stand beside it where they leave it that, and on a line of their own
+  under it, at the head's end, where they do not, the name leaving the 8 px a button reaches past its line; beside a name left only its
+  own room, **Für dieses Repository freigeben** took most of the head of a refused download on **Signatures** in German at every width,
+  and the artifact's name broke between nearly every letter and ran under the button
+  ([Q-UI-2377](#q-ui-2377--a-cards-name-keeps-10-rem-of-its-heads-line-and-actions-that-leave-it-less-take-a-line-under-it)).
 
   A list may mark columns whose values say themselves as facts (`fact` of the data table): its cards are compact, the facts on one
   line without their names, the actions in the card's top end corner (R-UI-292,
@@ -10656,6 +10662,11 @@ Acceptance criteria:
   the list; a download's progress in a cell its table keeps on one line wraps in its card, and kept on one line there too it is found
   (`R-UI-174 a value that runs past its card's frame is found; one its box cuts and a row without a frame are not; a cell kept on one line
   wraps in a card`, `make ui-layout-test`).
+- A refused download of Signatures in German keeps its name's whole line, at 358 and 800 px, and **Für dieses Repository freigeben** stands
+  with its whole box on a line under it, at its end, with no finding, for a package's name and path and for a file's name of one line;
+  **Entfernen** and a menu stay beside the name; with the name left its own room, as before Q-UI-2377, the name is 83 px wide, and without the
+  room under it the file's button is found by `row-offset` (`R-UI-174 a card's name keeps 10 rem of its head's line: an action that leaves
+  it less stands on a line of its own under it; a shorter one and a menu beside it`, `make ui-layout-test`).
 - The render run's report names no `sideways` finding of a data table at 390 px: below 1,024 px the check names a region that scrolls
   a table no document holds, in the page and in an overlay (`R-UI-174 a data table that scrolls in its region at 390 px is found; a
   README's table, a code block and a table that fits are not`, `make ui-layout-test`, Q-UI-2191).
@@ -40136,8 +40147,10 @@ token in a tool's configuration; a part of it on each line reads as two values.
 **Choice:** (a), in the token lists of [token-table.ts](../../web/src/app/shared/access/token-table.ts),
 [technical-token-table.ts](../../web/src/app/features/service-accounts/technical-token-table.ts) and
 [usage-tables.ts](../../web/src/app/features/usage/usage-tables.ts); the rule in `_list-screens.scss`. **Applied:** R-UI-171. Tests: the
-fixture `R-UI-171 a token's hint narrower than its room stays one line, cut with an ellipsis at its edge; as a value of running text it
-breaks` (`layout-checks.spec.ts`, three engines).
+fixture `R-UI-171 a token's hint stands whole on its card's head; in a room narrower than it, it stays one line, cut with an ellipsis at
+its edge; as a value of running text it breaks` (`layout-checks.spec.ts`, three engines). Since a card's name keeps 10 rem of its head's line
+([Q-UI-2377](#q-ui-2377--a-cards-name-keeps-10-rem-of-its-heads-line-and-actions-that-leave-it-less-take-a-line-under-it)), the three actions stand under
+the name at 390 px and the hint stands whole.
 
 ### Q-UI-1901 · A typed name in a sentence the screen builds stays as typed
 
@@ -43838,7 +43851,7 @@ in German only, in three places, and the renders of those screens at every width
 |---|---|---|---|
 | A remote's **Downloads**, its states `queue`, `syncs` and `failure` | a download's progress line "Versuch 2 von 5 · nächster in 3 Minuten" (`td.keep`) | 10 px | the shared rule: a cell a table keeps on one line wraps between its words in a card where it is longer than its column of values ([_list-screens.scss](../../web/src/styles/_list-screens.scss)) |
 | **Storage** of the settings, every state, and the storage assistant | the scrub's coverage "100 % in 30 Tagen" beside its bar (`.meter-line .figure`) | 3 px | the page's own rule: in a card the bar gives up its room first, down to 3 rem, and only then the figure breaks between its words ([storage-sections.scss](../../web/src/app/features/settings/storage/storage-sections.scss)) |
-| **Signatures** of the security audit, every state, at 390, 1,024 and 1,440 px (its list stacks at each in German) | a refused download's reason "Signierer nicht akzeptiert", "Keine Herausgebersignatur" (`.fstatus-main`), a status that keeps its line (R-UI-171) | 6 to 12 px | the screen: the reason says itself, so in a card it takes the card's line without its column's name (`stackLabel: false`, [signature-refusals.ts](../../web/src/app/features/vulnerabilities/signature-refusals.ts)); the card's head stays open, H-4161 |
+| **Signatures** of the security audit, every state, at 390, 1,024 and 1,440 px (its list stacks at each in German) | a refused download's reason "Signierer nicht akzeptiert", "Keine Herausgebersignatur" (`.fstatus-main`), a status that keeps its line (R-UI-171) | 6 to 12 px | the screen: the reason says itself, so in a card it takes the card's line without its column's name (`stackLabel: false`, [signature-refusals.ts](../../web/src/app/features/vulnerabilities/signature-refusals.ts)); the card's head, where the action ran over the name, by Q-UI-2377 |
 
 | Option | For | Against |
 |---|---|---|
@@ -43869,20 +43882,36 @@ the old `settle` ended there in 10 of 10 runs in each of the three engines.
 **Choice:** (a). **Applied in the spec:** none; [build-and-test.md](../developer/build-and-test.md#a-timer-a-starved-page-runs-late)
 describes it.
 
+### Q-UI-2377 · A card's name keeps 10 rem of its head's line, and actions that leave it less take a line under it
+
+Status: **Decided by the development agent** on 2026-12-18 (package FIX-3) — selected from the options below; it stands until the owner
+objects. Built: the rule of the name's cell in a card in [_list-screens.scss](../../web/src/styles/_list-screens.scss) (Stacked rows);
+the fixture "a card's name keeps 10 rem of its head's line" of [layout-checks.spec.ts](../../web/e2e/renders/layout-checks.spec.ts)
+(Chromium, Firefox and WebKit, under a second each), which fails with the rule taken off (the name 83 px wide of a line of 348).
+
+Context: a card's head is the row's name and, at the head's end, its actions ([Q-UI-2310](#q-ui-2310--every-list-that-stacks-shows-its-rows-as-cards-side-by-side)).
+The name took whatever the actions left of the line. On **Signatures** of the security audit in German, where the refused downloads stack
+at 390, 1,024 and 1,440 px, the row's one action, a word button that keeps its label on one line, **Für dieses Repository freigeben**,
+took most of the line; the artifact's name and path broke between nearly every letter, and a piece without a break
+("releases/customer-", "Acme.Logging.Abstractions") ran under the button. No check measured it: the name stayed inside the card's frame
+(`card-overflow`), and an overlap of two boxes is left to the eye ([Q-UI-1060](#q-ui-1060--what-a-layout-check-can-hold-of-the-render-sets-blind-spots-and-what-stays-to-the-eye)).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The name keeps at least 10 rem of the head's line, half of a card at its least width (Q-UI-2311), or the whole line where that is narrower (`min-inline-size: min(100%, 10rem)`); the actions stand beside it where they leave it that and wrap to a line of their own under it, at the head's end, where they do not (chosen) | One rule for every list; a menu, a few icons and a short word keep their place beside the name; decided by the widths the card has, in every language | A list whose rows have actions of different widths may hold its action beside the name in one card and under it in the next; a short name beside actions of about 10 rem gives them a line too (a file's **Download** and its link under "README.md" in a card of 342 px at 1,024 px) |
+| (b) The name keeps half of the head's line | The same rule in a card of every width | A short name with a mid-sized action loses a line more often: a file's **Download** moved under "README.md" at 390 px as well, beside which it fits (the renders of 2026-12-18) |
+| (c) A word action always on a line of its own in a card | Every card of a list alike | A line more in every card of members, sessions, tokens, where **Remove** fits beside the name |
+| (d) A check of two boxes of a card's head that overlap, the layout left as it was | The defect named where it appears | Names it and leaves it; every list with a long action would need its own fix |
+
+**Choice:** (a). A 32 px button stands on its line as beside a name (R-UI-175): centred on a line of 16 px, its box reaches 8 px past
+the line, and beside the gap of 4 px half of that stood in the name's last line where the action took the line under it: `row-offset`
+measured **Release for this repository** 20.5 px under the middle of a file's name of one line, "tools/cli-1.2.0.tar.gz", on Signatures in
+English at every width (the renders of 2026-12-18). So the name leaves 8 px under it in every card whose actions hold a word button,
+`calc((var(--quader-control-height) - 1rem) / 2)`; beside the name they keep the button's box off the first field. A menu or an icon never
+leaves the name less than 10 rem in a card of its least width (20 rem), and a compact card's actions stand in its corner (R-UI-292): those
+cards keep their spacing. **Applied in the spec:** R-UI-174.
+
 ## What this does not cover
-
-### H-4161 · A card's head gives a long action the room of its name
-
-Stage: R-UI-174, the card's head (the row's name, its actions at the head's end,
-[Q-UI-2310](#q-ui-2310--every-list-that-stacks-shows-its-rows-as-cards-side-by-side)); seen on **Signatures** of the security audit in
-German at 390, 1,024 and 1,440 px, where the list of refused downloads stacks at every width
-([signature-refusals.ts](../../web/src/app/features/vulnerabilities/signature-refusals.ts)). The row's one action, a button that keeps its
-label on one line, **Für dieses Repository freigeben**, takes most of the head's line; the artifact's name and path beside it break between
-nearly every letter, and a piece without a break ("releases/customer-", "Acme.Logging.Abstractions") runs under the button. No check
-measures it: the name stays inside the card's frame (`card-overflow`), and an overlap is left to the eye
-([Q-UI-1060](#q-ui-1060--what-a-layout-check-can-hold-of-the-render-sets-blind-spots-and-what-stays-to-the-eye)). Live in German; in
-English at 390 px the name is as narrow and reaches the button without running under it. What would end it: a head that moves an action wider than a share of the card to a line of its own under the
-name, or a check of two boxes of a card's head that overlap.
 
 ### H-4090 · The roles of a list shown as cards are measured in Chromium only
 

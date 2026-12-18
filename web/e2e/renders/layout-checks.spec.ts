@@ -462,8 +462,10 @@ test.describe("a technical token's name fits its column (R-UI-171)", () => {
     expect(over).toBeLessThanOrEqual(0);
   });
 
-  // A token's row stacked at 390 px with the app's stylesheet: the name and the hint beside the token's actions, as the token lists put
-  // them in German (2026-12-10, "qdr_sat_" / "BfSE", in English too). The room beside the actions is narrower than the hint.
+  // A token's row stacked at 390 px with the app's stylesheet: the name and the hint with the token's three actions, as the token lists put
+  // them in German. Beside the actions the room was narrower than the hint (2026-12-10, "qdr_sat_" / "BfSE", in English too); since the
+  // name keeps 10 rem of the head's line (Q-UI-2377) the actions stand under it, and that room is made here by taking the rule off.
+  const squeezed = '.quader-data-table.stacked table.data tbody tr > th[scope="row"] { min-inline-size: 0 !important; }';
   const hintRow = (cls: string): string =>
     `<div class="quader-data-table stacked" style="inline-size: 390px"><div class="table-frame"><div class="table-scroll"><table class="data"><tbody><tr>
        <th scope="row" class="wrap-name"><span translate="no">laptop npm</span><code id="hint" translate="no" class="secondary ${cls}" title="qdr_sat_BfSE">qdr_sat_BfSE</code></th>
@@ -477,14 +479,23 @@ test.describe("a technical token's name fits its column (R-UI-171)", () => {
       return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size;
     });
 
-  test("R-UI-171 a token's hint narrower than its room stays one line, cut with an ellipsis at its edge; as a value of running text it breaks", async ({
+  test("R-UI-171 a token's hint stands whole on its card's head; in a room narrower than it, it stays one line, cut with an ellipsis at its edge; as a value of running text it breaks", async ({
     page,
   }) => {
-    const found = await check(page, hintRow('token-hint'), '', true);
+    const cutBy = (): Promise<number> =>
+      page.evaluate(() => {
+        const el = document.getElementById('hint')!;
+        return el.scrollWidth - el.clientWidth;
+      });
+    const whole = await check(page, hintRow('token-hint'), '', true);
+    expect(whole, describe(whole)).toEqual([]);
+    expect(await hintLines(page)).toBe(1);
+    expect(await cutBy()).toBeLessThanOrEqual(0);
+    const found = await check(page, hintRow('token-hint'), squeezed, true);
     expect(found, describe(found)).toEqual([]);
     expect(await hintLines(page)).toBe(1);
-    expect(await page.evaluate(() => { const el = document.getElementById('hint')!; return el.scrollWidth - el.clientWidth; })).toBeGreaterThan(1);
-    await check(page, hintRow(''), '', true);
+    expect(await cutBy()).toBeGreaterThan(1);
+    await check(page, hintRow(''), squeezed, true);
     expect(await hintLines(page)).toBeGreaterThan(1);
   });
 });
@@ -580,6 +591,80 @@ test.describe('a stacked list stands as cards side by side (R-UI-174)', () => {
     expect(expansion.top).toBeGreaterThanOrEqual(first.bottom);
     expect(after.cards[1]!.left).toBe(first.left);
     expect(after.cards[1]!.top).toBeGreaterThanOrEqual(expansion.bottom);
+  });
+
+  // A refused download of Signatures in German, as signature-refusals.ts builds it: a package's name and path that break only between
+  // their letters, or a file's name of one line, and the row's one action a word button that keeps its line.
+  const refusal = (width: number, action = 'Für dieses Repository freigeben', file = false): string =>
+    `<div class="quader-data-table stacked" style="inline-size: ${width}px"><div class="table-frame"><div class="table-scroll"><table class="data"><tbody>
+     <tr class="card">
+       <th scope="row" class="wrap-name"><span class="icon-name-text">${
+         file
+           ? '<span id="refused-name" translate="no">tools/cli-1.2.0.tar.gz</span>'
+           : '<span id="refused-name" translate="no">Acme.Logging.Abstractions 3.2.1</span><span class="secondary" translate="no">releases/customer-portal/Acme.Logging.Abstractions.3.2.1.nupkg</span>'
+       }</span></th>
+       <td data-label="Repository"><a href="#" translate="no">nuget-internal</a></td>
+       <td data-label="Zuletzt">vor 3 Stunden</td>
+       <td class="actions"><button type="button" class="btn btn-tertiary" id="refused-act">${action}</button></td>
+     </tr>
+     </tbody></table></div></div></div>`;
+  // The name's cell, the button and its label's line (a 32 px control stands centred on a line of 16 px, so its box reaches 8 px past
+  // the line on each side, in a card's head as beside a name: R-UI-175), and the head's line inside the card's padding.
+  const head = (page: Page): Promise<{ name: Box; action: Box; label: Box; line: number }> =>
+    page.evaluate(() => {
+      const box = (r: DOMRect): Box => ({ left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height });
+      const card = document.querySelector('tr.card')!;
+      const s = getComputedStyle(card);
+      const button = document.querySelector('#refused-act')!;
+      const range = document.createRange();
+      range.selectNodeContents(button);
+      return {
+        name: box(document.querySelector('tr.card > th')!.getBoundingClientRect()),
+        action: box(button.getBoundingClientRect()),
+        label: box(range.getBoundingClientRect()),
+        line: card.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight),
+      };
+    });
+
+  test("R-UI-174 a card's name keeps 10 rem of its head's line: an action that leaves it less stands on a line of its own under it; a shorter one and a menu beside it", async ({
+    page,
+  }) => {
+    for (const width of [358, 800]) {
+      for (const file of [false, true]) {
+        const found = await check(page, refusal(width, undefined, file), '', true, 'de');
+        expect(found, `${width} ${file}: ${describe(found)}`).toEqual([]);
+        const at = await head(page);
+        expect(at.name.width, `${width} ${file}`).toBeGreaterThanOrEqual(at.line - 1);
+        // The button's whole box under the name, not only its label: beside the gap of 4 px its box reached 4 px into a file's name of
+        // one line, and `row-offset` measured it as a control of the name's line 20 px under its middle.
+        expect(at.action.top, `${width} ${file}`).toBeGreaterThanOrEqual(at.name.bottom);
+        expect(at.action.right, `${width} ${file}`).toBeGreaterThan(at.name.left + at.line / 2);
+      }
+    }
+    // Without the room under the name the file's button stands in its line, and `row-offset` finds it.
+    const into = await check(page, refusal(358, undefined, true), '.quader-data-table.stacked table.data tbody tr > th[scope="row"] { margin-block-end: 0 !important; }', true, 'de');
+    expect(only(into, 'row-offset').map((f) => f.detail)).toEqual([expect.stringMatching(/ px below that of "tools\/cli-1\.2\.0\.tar\.gz" of its row$/)]);
+    // A shorter action (**Entfernen**, a member's) leaves the name more than 10 rem: it stays at the end of the name's first line.
+    const short = await check(page, refusal(358, 'Entfernen'), '', true, 'de');
+    expect(short, describe(short)).toEqual([]);
+    const beside = await head(page);
+    expect(beside.name.width).toBeGreaterThanOrEqual(160 - 1);
+    expect(beside.label.bottom).toBeLessThanOrEqual(beside.name.top + 24);
+    expect(beside.action.left).toBeGreaterThanOrEqual(beside.name.right);
+    // A menu of one button keeps its place at the name's line's end.
+    await check(page, cards(358), '', true);
+    const menu = await page.evaluate(() => {
+      const name = document.querySelector('#name-1')!.getBoundingClientRect();
+      const button = document.querySelector('tr.card > td.actions > .btn')!.getBoundingClientRect();
+      return { name: (name.top + name.bottom) / 2, button: (button.top + button.bottom) / 2 };
+    });
+    expect(Math.abs(menu.name - menu.button)).toBeLessThanOrEqual(1);
+    // The guard can fail: with the name left only its own room, as before Q-UI-2377, the button takes the line beside a name of a
+    // few letters.
+    await check(page, refusal(358), '.quader-data-table.stacked table.data tbody tr > th[scope="row"] { min-inline-size: 0 !important; }', true, 'de');
+    const squeezed = await head(page);
+    expect(squeezed.label.top).toBeLessThan(squeezed.name.bottom);
+    expect(squeezed.name.width).toBeLessThan(160);
   });
 
   // Two tokens of a list with a selection column, as the token list builds it: the box a native input or the shared component.
