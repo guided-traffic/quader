@@ -8767,7 +8767,7 @@ export interface paths {
         /**
          * Export the findings of a filter as CSV
          * @description The list's filters (without paging; `format` is the format-ID filter, the answer is CSV only, Q-VULN-24), streamed as CSV with one header row and the columns `findingId`, `status`,
-         *     `severity`, `cvssScore`, `cvssVersion`, `kind`, `knownExploited`, `advisory`, `aliases`, `summary`, `format`,
+         *     `severity`, `cvssScore`, `cvssVersion`, `kind`, `knownExploited`, `advisory`, `aliases`, `upstream`, `summary`, `format`,
          *     `repository`, `package`, `version`, `fixAvailable`, `fixedVersions`, `blocked`, `blockReason`, `detectedAt`,
          *     `resolvedAt`, `dismissalReason`, `dismissedUntil`, `epss`, `epssPercentile` (R-VULN-020, R-VULN-031, R-VULN-030; the two EPSS
          *     cells are empty while the source is off or the file scores none of the finding's CVEs). A cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets
@@ -48445,7 +48445,7 @@ export interface operations {
                 detectedFrom?: string;
                 /** @description Detected before (RFC 3339). */
                 detectedTo?: string;
-                /** @description A text that occurs, in any case, in the package name, the advisory identifier, one of its aliases or the summary. */
+                /** @description A text that occurs, in any case, in the package name, the advisory identifier, one of its aliases or the summary. A text that is one CVE identifier (`CVE-<year>-<digits>`, any case) also finds, exactly, the advisories that name it among their upstream CVEs (R-VULN-020, Q-VULN-392). */
                 q?: string;
                 /** @description The sort order of R-VULN-020. */
                 sort?: "-severity" | "severity" | "-detectedAt" | "detectedAt" | "package" | "-package" | "advisory" | "-advisory" | "status" | "-status" | "-epss" | "epss";
@@ -48514,7 +48514,7 @@ export interface operations {
                 detectedFrom?: string;
                 /** @description Detected before (RFC 3339). */
                 detectedTo?: string;
-                /** @description A text that occurs, in any case, in the package name, the advisory identifier, one of its aliases or the summary. */
+                /** @description A text that occurs, in any case, in the package name, the advisory identifier, one of its aliases or the summary. A text that is one CVE identifier (`CVE-<year>-<digits>`, any case) also finds, exactly, the advisories that name it among their upstream CVEs (R-VULN-020, Q-VULN-392). */
                 q?: string;
                 /** @description The sort order of R-VULN-020. */
                 sort?: "-severity" | "severity" | "-detectedAt" | "detectedAt" | "package" | "-package" | "advisory" | "-advisory" | "status" | "-status" | "-epss" | "epss";

@@ -35954,7 +35954,7 @@ type ListVulnerabilityFindingsParams struct {
 	// DetectedTo Detected before (RFC 3339).
 	DetectedTo *time.Time `form:"detectedTo,omitempty" json:"detectedTo,omitempty"`
 
-	// Q A text that occurs, in any case, in the package name, the advisory identifier, one of its aliases or the summary.
+	// Q A text that occurs, in any case, in the package name, the advisory identifier, one of its aliases or the summary. A text that is one CVE identifier (`CVE-<year>-<digits>`, any case) also finds, exactly, the advisories that name it among their upstream CVEs (R-VULN-020, Q-VULN-392).
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
 
 	// Sort The sort order of R-VULN-020.
@@ -36023,7 +36023,7 @@ type ExportVulnerabilityFindingsParams struct {
 	// DetectedTo Detected before (RFC 3339).
 	DetectedTo *time.Time `form:"detectedTo,omitempty" json:"detectedTo,omitempty"`
 
-	// Q A text that occurs, in any case, in the package name, the advisory identifier, one of its aliases or the summary.
+	// Q A text that occurs, in any case, in the package name, the advisory identifier, one of its aliases or the summary. A text that is one CVE identifier (`CVE-<year>-<digits>`, any case) also finds, exactly, the advisories that name it among their upstream CVEs (R-VULN-020, Q-VULN-392).
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
 
 	// Sort The sort order of R-VULN-020.

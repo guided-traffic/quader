@@ -149,6 +149,7 @@ const exportPage = 500
 // the check passed and before the first row.
 func (s *Service) Export(ctx context.Context, sc Scope, f store.Filter, o store.Order, begin func() error, emit func(Finding) error) error {
 	f = s.withPolicy(sc.snap, f)
+	f.Upstream = true
 	n, err := s.st.Count(ctx, sc.Scope, f, s.cfg.ExportMaxRows+1)
 	if err != nil {
 		return err

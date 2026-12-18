@@ -881,7 +881,7 @@ func findingFor(c report.Caller, f report.Finding) gen.VulnerabilityFinding {
 // exportHeader are the columns of the CSV export (R-VULN-020).
 func exportHeader() []string {
 	return []string{
-		"findingId", "status", "severity", "cvssScore", "cvssVersion", "kind", "knownExploited", "advisory", "aliases",
+		"findingId", "status", "severity", "cvssScore", "cvssVersion", "kind", "knownExploited", "advisory", "aliases", "upstream",
 		"summary", "format", "project", "repository", "package", "version", "fixAvailable", "fixedVersions", "blocked", "blockReason", "detectedAt",
 		"resolvedAt", "dismissalReason", "dismissedUntil", "epss", "epssPercentile",
 	}
@@ -910,7 +910,7 @@ func exportRow(f report.Finding) []string {
 	}
 	row := []string{
 		f.ID, string(f.Status), string(f.Severity), score, f.CVSSVersion, string(f.Kind), strconv.FormatBool(f.KnownExploited),
-		f.Advisory, strings.Join(f.Aliases, " "), f.Summary, f.Format, projectOf(f.Repository), f.Repository, f.Package, f.Version, strconv.FormatBool(f.FixAvailable),
+		f.Advisory, strings.Join(f.Aliases, " "), strings.Join(f.Upstream, " "), f.Summary, f.Format, projectOf(f.Repository), f.Repository, f.Package, f.Version, strconv.FormatBool(f.FixAvailable),
 		strings.Join(f.FixedVersions, " "), strconv.FormatBool(f.Blocked), reason, f.DetectedAt.UTC().Format(time.RFC3339), resolved, f.DismissalReason, until,
 		epss, pct,
 	}

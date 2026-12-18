@@ -88,8 +88,11 @@ type Filter struct {
 	EnabledRepos, MaliciousRepos []int64
 	DetectedFrom, DetectedTo     *time.Time
 	IDs                          []string
-	// Q is a text that occurs in the package name, the advisory identifier, one of its aliases or the summary, in any case.
+	// Q is a text that occurs in the package name, the advisory identifier, one of its aliases or the summary, in any case; a Q
+	// that is one CVE identifier also finds the advisories that name it upstream, exactly (Q-VULN-391).
 	Q string
+	// Upstream says that each row carries its advisory's upstream CVEs (Row.Upstream); the export asks for them, a page does not.
+	Upstream bool
 	// EPSS says that the source epss is on (R-VULN-030): the rows carry their score, and EPSSFrom and the sort epss may be used. The
 	// report sets it from the configuration; while it is false no score is read, whatever the table holds.
 	EPSS bool
@@ -100,14 +103,25 @@ type Filter struct {
 // folded are the case-folded forms of a filter's names and texts the statements compare (vuln_api.sql, Q-HA-511): the database folds
 // no letter.
 type folded struct {
-	nugetPackages       []string
-	prefix, q, qPattern string
+	nugetPackages             []string
+	prefix, q, qPattern, qCVE string
+}
+
+// cveQ is a search text that is one CVE identifier, in any case and with blanks around it.
+var cveQ = regexp.MustCompile(`(?i)^CVE-[0-9]{4}-[0-9]{4,}$`)
+
+// cveOf is the CVE identifier a search text is, in the case the records write it, or "".
+func cveOf(text string) string {
+	if t := strings.TrimSpace(text); cveQ.MatchString(t) {
+		return strings.ToUpper(t)
+	}
+	return ""
 }
 
 func (f Filter) folded() folded {
 	out := folded{
 		nugetPackages: make([]string, len(f.Packages)), prefix: textfold.Fold(f.PackagePrefix), q: textfold.Fold(f.Q),
-		qPattern: textfold.Pattern(f.Q),
+		qPattern: textfold.Pattern(f.Q), qCVE: cveOf(f.Q),
 	}
 	for i, p := range f.Packages {
 		out.nugetPackages[i] = id.Lower(p)
@@ -151,9 +165,11 @@ type Row struct {
 	RepoID                                                        int64
 	ID, Repository, Format, Ecosystem, Package, Version, Advisory string
 	Aliases                                                       []string
-	Kind                                                          advisory.Kind
-	Summary                                                       string
-	Severity                                                      advisory.Severity
+	// Upstream are the advisory's upstream CVEs that are none of its identifiers (Q-VULN-391), read only when Filter.Upstream asks.
+	Upstream []string
+	Kind     advisory.Kind
+	Summary  string
+	Severity advisory.Severity
 	// CVSSScore is negative when the advisory carries none.
 	CVSSScore               float64
 	CVSSVersion, CVSSVector string
@@ -298,7 +314,7 @@ func (f Filter) listParams(sc Scope) q.VulnFindingsListParams {
 		HasKnownExploited: hasKE, KnownExploited: ke, HasFixAvailable: hasFix, FixAvailable: fix, HasBlocked: hasBl, Blocked: bl,
 		EnabledRepos: nid(f.EnabledRepos), MaliciousRepos: nid(f.MaliciousRepos), BlockReason: f.BlockReason,
 		HasFrom: f.DetectedFrom != nil, DetectedFrom: stamp(f.DetectedFrom), HasTo: f.DetectedTo != nil, DetectedTo: stamp(f.DetectedTo),
-		Ids: nn(f.IDs), Q: fo.q, QPattern: fo.qPattern,
+		Ids: nn(f.IDs), Q: fo.q, QPattern: fo.qPattern, QCve: fo.qCVE, WithUpstream: f.Upstream,
 		EpssOn: f.EPSS, EpssRows: f.EPSS && f.EPSSFrom != nil, HasEpssFrom: f.EPSS && f.EPSSFrom != nil, EpssFrom: deref(f.EPSSFrom),
 	}
 }
@@ -359,7 +375,7 @@ func (a *API) ListTx(ctx context.Context, tx meta.Tx, sc Scope, f Filter, o Orde
 func rowOf(r q.VulnFindingsListRow) Row {
 	out := Row{
 		ID: r.ID, RepoID: r.RepoID, Repository: r.RepoKey, Format: r.Format, Ecosystem: r.Ecosystem, Package: r.PackageName, Version: r.Version,
-		Advisory: r.AdvisoryID, Aliases: r.Aliases, Kind: advisory.Kind(r.Kind), Summary: r.Summary,
+		Advisory: r.AdvisoryID, Aliases: r.Aliases, Upstream: r.Upstream, Kind: advisory.Kind(r.Kind), Summary: r.Summary,
 		Severity: advisory.Severity(r.Severity), CVSSScore: r.CvssScore, CVSSVersion: r.CvssVersion, CVSSVector: r.CvssVector,
 		KnownExploited: r.KnownExploited, KnownExploitedAddedAt: r.KevAdded, FixAvailable: r.FixAvailable,
 		FixedVersions: r.FixedVersions, Status: vuln.Status(r.Status), DismissalReason: r.DismissalReason,
@@ -385,7 +401,7 @@ func (a *API) Count(ctx context.Context, sc Scope, f Filter, limit int) (int64, 
 		KnownExploited: lp.KnownExploited, HasFixAvailable: lp.HasFixAvailable, FixAvailable: lp.FixAvailable,
 		HasBlocked: lp.HasBlocked, Blocked: lp.Blocked, EnabledRepos: lp.EnabledRepos, MaliciousRepos: lp.MaliciousRepos,
 		BlockReason: lp.BlockReason, HasFrom: lp.HasFrom, DetectedFrom: lp.DetectedFrom, HasTo: lp.HasTo, DetectedTo: lp.DetectedTo,
-		Ids: lp.Ids, Q: lp.Q, QPattern: lp.QPattern, EpssRows: lp.EpssRows, HasEpssFrom: lp.HasEpssFrom, EpssFrom: lp.EpssFrom, Cap: rows32(limit),
+		Ids: lp.Ids, Q: lp.Q, QPattern: lp.QPattern, QCve: lp.QCve, EpssRows: lp.EpssRows, HasEpssFrom: lp.HasEpssFrom, EpssFrom: lp.EpssFrom, Cap: rows32(limit),
 	}
 	var n int64
 	err := a.db.Read(ctx, func(db q.DBTX) (err error) {

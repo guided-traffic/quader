@@ -24,7 +24,8 @@
 -- Case is folded by the caller, never here (ha-and-helm.md Q-HA-511): packages are exact names and nuget_packages the same names
 -- folded by NuGet's rule (ASCII letters only, R-NUGET-003), compared with a NuGet finding's stored ID; package_prefix is the folded
 -- prefix, compared with package_fold through its index; q is the folded text, a part of package_fold, and q_pattern its
--- textfold.Pattern, which finds it in the advisory's identifier, summary and aliases in any case.
+-- textfold.Pattern, which finds it in the advisory's identifier, summary and aliases in any case; q_cve is q in upper case when it is
+-- one CVE identifier, '' otherwise, and finds the advisories that name it upstream.
 
 -- name: VulnFindingFoldsPending :many
 -- The findings without package_fold (rows a step added the column to or cleared, or a fixture inserted by SQL), at most max_rows in id
@@ -163,7 +164,10 @@ WITH base AS NOT MATERIALIZED (
           OR EXISTS (SELECT 1 FROM vuln_advisory a
                       WHERE a.ecosystem = f.ecosystem AND a.canonical_id = f.advisory_id
                         AND (a.summary ~ sqlc.arg(q_pattern)::text OR a.id ~ sqlc.arg(q_pattern)::text
-                             OR EXISTS (SELECT 1 FROM unnest(a.aliases) al WHERE al ~ sqlc.arg(q_pattern)::text))))
+                             OR EXISTS (SELECT 1 FROM unnest(a.aliases) al WHERE al ~ sqlc.arg(q_pattern)::text)))
+          -- A CVE-shaped q also finds the advisories that name it upstream (Q-VULN-391), exactly, through the GIN index of upstream.
+          OR (sqlc.arg(q_cve)::text <> '' AND (f.ecosystem, f.advisory_id) IN (
+              SELECT u.ecosystem, u.canonical_id FROM vuln_advisory u WHERE u.upstream @> ARRAY[sqlc.arg(q_cve)::text])))
 ), p AS (
   (SELECT b.*, (b.severity_rank::bigint * 1000 + (COALESCE(b.cvss_raw, 0) * 10)::bigint)::bigint AS k_num, ''::text AS k_txt FROM base b
     WHERE sqlc.arg(sort)::text = 'severity' AND NOT sqlc.arg(descending)::boolean
@@ -237,7 +241,7 @@ SELECT p.id::text AS id, p.repo_id, p.repo_key, p.format, p.ecosystem, p.package
        p.k_num, p.k_txt,
        COALESCE(adv.summary, '')::text AS summary, COALESCE(adv.cvss_version, '')::text AS cvss_version,
        COALESCE(adv.cvss_vector, '')::text AS cvss_vector, COALESCE(adv.kev_added, '')::text AS kev_added,
-       COALESCE(al.aliases, '{}')::text[] AS aliases,
+       COALESCE(al.aliases, '{}')::text[] AS aliases, COALESCE(up.upstream, '{}')::text[] AS upstream,
        COALESCE(es.epss, -1)::int AS epss, COALESCE(es.percentile, -1)::int AS epss_percentile
   FROM p
   LEFT JOIN principal pr ON pr.id = p.status_changed_by
@@ -263,6 +267,13 @@ SELECT p.id::text AS id, p.repo_id, p.repo_key, p.format, p.ecosystem, p.package
             UNION
             SELECT unnest(g.aliases) FROM vuln_advisory g WHERE g.ecosystem = p.ecosystem AND g.canonical_id = p.advisory_id) s
      WHERE s.x <> p.advisory_id) al ON true
+  LEFT JOIN LATERAL (
+    -- The group's upstream CVEs that are neither its identifier nor an alias (Q-VULN-391), for the export only (with_upstream): a
+    -- distribution's advisory can name hundreds, which a page of the list does not show.
+    SELECT array_agg(DISTINCT u.x ORDER BY u.x) AS upstream
+      FROM vuln_advisory g CROSS JOIN LATERAL unnest(g.upstream) u(x)
+     WHERE sqlc.arg(with_upstream)::boolean AND g.ecosystem = p.ecosystem AND g.canonical_id = p.advisory_id
+       AND u.x <> p.advisory_id AND NOT (u.x = ANY(COALESCE(al.aliases, '{}')))) up ON true
  ORDER BY
    (CASE WHEN NOT sqlc.arg(descending)::boolean THEN p.k_num END) ASC NULLS LAST,
    (CASE WHEN sqlc.arg(descending)::boolean THEN p.k_num END) DESC NULLS LAST,
@@ -329,7 +340,10 @@ SELECT count(*)::bigint AS n
           OR EXISTS (SELECT 1 FROM vuln_advisory a
                       WHERE a.ecosystem = f.ecosystem AND a.canonical_id = f.advisory_id
                         AND (a.summary ~ sqlc.arg(q_pattern)::text OR a.id ~ sqlc.arg(q_pattern)::text
-                             OR EXISTS (SELECT 1 FROM unnest(a.aliases) al WHERE al ~ sqlc.arg(q_pattern)::text))))
+                             OR EXISTS (SELECT 1 FROM unnest(a.aliases) al WHERE al ~ sqlc.arg(q_pattern)::text)))
+          -- A CVE-shaped q also finds the advisories that name it upstream (Q-VULN-391), exactly, through the GIN index of upstream.
+          OR (sqlc.arg(q_cve)::text <> '' AND (f.ecosystem, f.advisory_id) IN (
+              SELECT u.ecosystem, u.canonical_id FROM vuln_advisory u WHERE u.upstream @> ARRAY[sqlc.arg(q_cve)::text])))
          LIMIT sqlc.arg(cap)::int) c;
 
 -- name: VulnFindingsLock :many
