@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { ApiError } from '../../api/problem';
 import { FormatDescriptor, RepositoriesApi, Repository } from '../../api/repositories-api';
 import {
+  CONDA_FORMAT,
   DEB_FORMAT,
   FakeRepositoriesApi,
   GENERIC_FORMAT,
@@ -511,6 +512,27 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
       await settle(r.fixture);
       expect(control(r.root, 'f-remote-url').value).toBe('https://registry.opentofu.org/');
       expect(r.root.querySelector('[data-testid="upstream-terms"]')).toBeNull();
+      await expectAccessible(r.root);
+    });
+
+    it("R-REPO-062 a pressed preset whose provider attaches terms puts their mark on the label's line of the presets; another has none", async () => {
+      const r = await section(CONDA_FORMAT);
+      const group = r.root.querySelector('[role="group"][aria-labelledby="upstream-presets-label"]')!;
+      expect(pressed(r.root)).toEqual(['conda-forge']);
+      expect(group.querySelector('[data-testid="provider-terms"]')).toBeNull();
+      presetButtons(r.root).find((b) => text(b) === 'Anaconda main')!.click();
+      await settle(r.fixture);
+      const mark = group.querySelector<HTMLAnchorElement>('[data-testid="provider-terms"]')!;
+      // Beside the group's label, outside it (the group keeps its name) and outside every button.
+      expect(mark.closest('.presets-head')!.querySelector('#upstream-presets-label')).not.toBeNull();
+      expect(mark.closest('#upstream-presets-label, button')).toBeNull();
+      expect(group.getAttribute('aria-labelledby')).toBe('upstream-presets-label');
+      expect(text(document.getElementById('upstream-presets-label')!)).toBe('Well-known registries');
+      expect(mark.getAttribute('href')).toBe('https://www.anaconda.com/legal/terms/terms-of-service');
+      expect(mark.getAttribute('aria-label')).toBe("Anaconda's terms of service");
+      presetButtons(r.root).find((b) => text(b) === 'bioconda')!.click();
+      await settle(r.fixture);
+      expect(group.querySelector('[data-testid="provider-terms"]')).toBeNull();
       await expectAccessible(r.root);
     });
 

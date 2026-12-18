@@ -61,6 +61,16 @@ describe("A well-known repository's page (R-UI-188)", () => {
     await expectAccessible(root);
   });
 
+  it("R-UI-188 R-REPO-062 a registry whose provider attaches terms has their mark on its switch's line; another has none", async () => {
+    const terms = { url: 'https://www.anaconda.com/legal/terms/terms-of-service', note: 'anaconda', version: '2025-07-15' } as const;
+    const { root } = await render('quay', { setup: (a) => (a.items = a.items.map((i) => (i.key === 'quay' ? { ...i, terms } : i))) });
+    const mark = root.querySelector<HTMLAnchorElement>('.state-value > quader-provider-terms [data-testid="provider-terms"]')!;
+    expect(mark.getAttribute('href')).toBe(terms.url);
+    expect(mark.getAttribute('aria-label')).toBe("Anaconda's terms of service");
+    expect(root.querySelectorAll('[data-testid="provider-terms"]')).toHaveLength(1);
+    await expectAccessible(root);
+  });
+
   it('R-UI-188 the cache of a registry that is off is deleted after a question, and the page follows the job and reads the registry again', async () => {
     const { fixture, root, get } = await render('nuget-org', {
       setup: (a) => a.set('nuget-org', { state: 'switched-off', storedFiles: 12, storedBytes: 1_610_612_736 }),

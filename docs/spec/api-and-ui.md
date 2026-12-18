@@ -42729,7 +42729,7 @@ Status: **Decided by the development agent** on 2026-12-17 (package CONDA-8) —
 objects. Built: `genTerms` of [repositories_api.go](../../internal/api/v1/repositories_api.go), `UpstreamItem.Terms` of
 [upstream_ops.go](../../internal/repository/upstream_ops.go), the schema `UpstreamPresetTerms`.
 
-Context: the note and the link stand in the creation flow, the upstream registries' list and a registry's page (R-REPO-062). The flow reads
+Context: the mark of the terms stands in the creation flow, the upstream registries' list and a registry's page (R-REPO-062). The flow reads
 `GET /api/v1/formats`; the two pages read the items of `/api/v1/upstream-repositories`.
 
 | Option | For | Against |
@@ -43564,20 +43564,31 @@ switch of a repository, and the switch and the address of a well-known one. Test
 sentence, links the terms and says that the audit log records the confirmation; the buttons are Cancel and the one that states the
 confirmation ("We hold Anaconda's authorization to mirror this channel through a proxy").
 
-### Q-UI-2322 · The note and the link of a provider's terms stand under the registry's name
+### Q-UI-2322 · A provider's terms are a red mark beside the registry that shows the note on hover
 
-Status: **Decided by the development agent** on 2026-12-17 (package CONDA-8) — it stands until the owner objects. Built: `ProviderTermsNote`
-of [provider-terms.ts](../../web/src/app/features/repositories/upstream/provider-terms.ts) in
-[upstream-settings.ts](../../web/src/app/features/repositories/upstream-settings.ts),
-[upstream-registries.ts](../../web/src/app/features/upstream/upstream-registries.ts) and
-[upstream-registry.html](../../web/src/app/features/upstream/upstream-registry.html).
+Status: **Decided by the owner on 2026-12-18**, looking at **Upstream registries**, where each of Anaconda's three channels carried the
+note and its link in three lines under its name: "Anaconda bekommt doch nicht so viel Platz für ihre scheiß Politik. Sie bekommen ein
+rotes Ausrufezeichen welches diesen Warnungstext bei hover anzeigt. Das Icon soll so groß sein wie das "internal-icon" und darf den
+anaconda remote keinen Zusätzlichen Platz in der Höhe verschaffen." Built: `ProviderTermsNote` of
+[provider-terms.ts](../../web/src/app/features/repositories/upstream/provider-terms.ts) on the name's line of a row and a card of
+[upstream-registries.ts](../../web/src/app/features/upstream/upstream-registries.ts), on the presets' label line of
+[upstream-settings.ts](../../web/src/app/features/repositories/upstream-settings.ts) and on the switch's line of
+[upstream-registry.html](../../web/src/app/features/upstream/upstream-registry.html). Tests: `provider-terms.spec.ts`, the `R-REPO-062`
+tests of `upstream-registries.spec.ts`, `upstream-registry.spec.ts` and `upstream-settings.spec.ts`. Renders: `admin-upstream`,
+`new-conda-remote-terms`, `admin-upstream-registry-terms` (with the note open on hover).
 
 | Option | For | Against |
 |---|---|---|
-| (a) One hint line: the condition in one sentence and the link "Anaconda's terms of service"; under the chosen preset's buttons, under the name in a row and a card of the list, under the switch of a registry's page (chosen) | Where the choice is made; the plain path keeps one click | The list's rows of Anaconda's channels are taller |
-| (b) An icon with a tooltip | Compact | A condition of a licence hidden behind a hover; a tooltip holds no link a touch screen reaches |
+| (a) One hint line: the condition in one sentence and the link "Anaconda's terms of service", under the name | The sentence is read without an act | Three lines more for each of Anaconda's rows |
+| (b) A red exclamation mark of the visibility icon's size on a line that is there anyway; hover and keyboard focus show the note as its tooltip, and the mark is the link to the terms (chosen) | No row is taller; the link stays one click away, also on a touch screen | The sentence needs a pointer or the focus |
 
-**Choice:** (a). The sentence is the screen's, by the note's code (`anaconda`), so it is translated; the link is the provider's page.
+**Choice:** (b). The mark is the Material icon `priority_high`, a bare "!" in the status colour "bad", 1.125rem, in both schemes (the
+circled `error` is a filled disc that outweighs the name). It stands after the name in a row and a card, after the switch's hints on the
+registry's page, and in the creation flow after the label **Well-known registries** while a preset with terms is pressed: after the
+pressed button it stood alone at the start of the next line where that button ended its line (Anaconda main at 390 px), and kept with
+the button it pushed the buttons into one line more. Its name is the link's text ("Anaconda's terms of service"), its description the
+note, so a screen reader says both. The sentence is the screen's, by the note's code (`anaconda`), so it is translated. The dialog of
+Q-UI-2321 still states the full condition and its link where the terms are confirmed.
 
 ### Q-UI-2329 · The button that confirms a provider's terms keeps its words and wraps on a phone
 

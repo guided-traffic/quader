@@ -81,11 +81,10 @@
   - listitem:
     - link "Anaconda main":
       - /url: /ui/admin/upstream/anaconda-main
+    - link "Anaconda's terms of service":
+      - /url: https://www.anaconda.com/legal/terms/terms-of-service
+      - text: priority_high
     - text: upstream/anaconda-main
-    - paragraph:
-      - text: Anaconda's terms of service require a paid plan for an organization of more than 200 employees and forbid a mirror or a proxy of this channel without Anaconda's authorization.
-      - link "Anaconda's terms of service":
-        - /url: https://www.anaconda.com/legal/terms/terms-of-service
     - switch "Switch on Anaconda main"
     - img "Internal": shield
     - combobox "Visibility of Anaconda main":
@@ -96,11 +95,10 @@
   - listitem:
     - link "Anaconda R":
       - /url: /ui/admin/upstream/anaconda-r
+    - link "Anaconda's terms of service":
+      - /url: https://www.anaconda.com/legal/terms/terms-of-service
+      - text: priority_high
     - text: upstream/anaconda-r
-    - paragraph:
-      - text: Anaconda's terms of service require a paid plan for an organization of more than 200 employees and forbid a mirror or a proxy of this channel without Anaconda's authorization.
-      - link "Anaconda's terms of service":
-        - /url: https://www.anaconda.com/legal/terms/terms-of-service
     - switch "Switch on Anaconda R"
     - img "Internal": shield
     - combobox "Visibility of Anaconda R":
@@ -111,11 +109,10 @@
   - listitem:
     - link "Anaconda MSYS2":
       - /url: /ui/admin/upstream/anaconda-msys2
+    - link "Anaconda's terms of service":
+      - /url: https://www.anaconda.com/legal/terms/terms-of-service
+      - text: priority_high
     - text: upstream/anaconda-msys2
-    - paragraph:
-      - text: Anaconda's terms of service require a paid plan for an organization of more than 200 employees and forbid a mirror or a proxy of this channel without Anaconda's authorization.
-      - link "Anaconda's terms of service":
-        - /url: https://www.anaconda.com/legal/terms/terms-of-service
     - switch "Switch on Anaconda MSYS2"
     - img "Internal": shield
     - combobox "Visibility of Anaconda MSYS2":

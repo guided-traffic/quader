@@ -186,11 +186,12 @@
               <!-- The switch says on and off; beside it only the hints of the list's column Status that off brings (R-UI-187): the
                    level below carries the Bastion's tower. -->
               <quader-upstream-status [registry]="r" [bastion]="false" [link]="false" />
+              <!-- The mark of the terms of the registry's provider, where it attaches any, on the switch's line (R-REPO-062, Q-UI-2322):
+                   its note on hover, its link to the terms; switching on asks to confirm them. -->
+              @if (r.terms; as terms) {
+                <quader-provider-terms [terms]="terms" />
+              }
             </div>
-            <!-- The terms of the registry's provider, where it attaches any (R-REPO-062, Q-UI-2322): switching on asks to confirm them. -->
-            @if (r.terms; as terms) {
-              <quader-provider-terms [terms]="terms" />
-            }
           </div>
           <!-- The cache of a registry that is off (Q-REPO-505, R-UI-188): what it holds and Delete cache, with a question, for a writer;
                the list's symbol inventory_2 leads here with #cache. While the job runs its progress stands in the button's place. -->

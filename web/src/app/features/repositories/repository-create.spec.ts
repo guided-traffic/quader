@@ -708,7 +708,7 @@ describe('The creation form of a repository', () => {
     });
     stayOnPage();
     await chooseClass(r, 'remote');
-    const groups = [...r.root.querySelectorAll('quader-upstream-settings [role="group"] > .field-label')].map((l) => text(l));
+    const groups = [...r.root.querySelectorAll('quader-upstream-settings [role="group"][aria-labelledby]')].map((g) => text(document.getElementById(g.getAttribute('aria-labelledby')!)!));
     expect(groups.slice(0, 2)).toEqual(['Well-known registries', 'Registries of this installation']);
     // The hint under the field names both kinds of button it offers (R-UI-082).
     expect(text($(r, '#d-remote-url'))).toBe('Choose a well-known registry or one of this installation, or enter the address of another.');

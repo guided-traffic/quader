@@ -194,7 +194,15 @@ export function upstreamAuthLabel(mode: string): string {
       <div class="upstream-grid">
         @if (presets().length > 0) {
           <div class="field" role="group" aria-labelledby="upstream-presets-label">
-            <span id="upstream-presets-label" class="field-label" i18n="@@upstream.presets">Well-known registries</span>
+            <!-- The mark of the terms of the pressed registry's provider (R-REPO-062, Q-UI-2322): its note on hover, its link to the
+                 terms; the save asks to confirm them. On the label's line, because after a pressed button that ends its line it takes a
+                 line of its own or pushes the buttons into one more (Anaconda main at 390 px). -->
+            <span class="presets-head">
+              <span id="upstream-presets-label" class="field-label" i18n="@@upstream.presets">Well-known registries</span>
+              @if (providerTerms(); as terms) {
+                <quader-provider-terms [terms]="terms" />
+              }
+            </span>
             <div class="presets">
               @for (p of presets(); track p.id) {
                 <button
@@ -211,11 +219,6 @@ export function upstreamAuthLabel(mode: string): string {
             <!-- The registry is offered to every project already (R-UI-191, Q-UI-836): one line, and nothing stops the create. -->
             @if (termsOf(); as terms) {
               <p class="hint" data-testid="upstream-terms">{{ terms }}</p>
-            }
-            <!-- The terms of the chosen registry's provider (R-REPO-062, Q-UI-2322): the note and the link where the choice is made; the
-                 save asks to confirm them. -->
-            @if (providerTerms(); as terms) {
-              <quader-provider-terms [terms]="terms" />
             }
             @if (centralOf(); as c) {
               <p class="hint central" data-testid="upstream-central">

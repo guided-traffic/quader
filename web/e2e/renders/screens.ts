@@ -3129,8 +3129,8 @@ const terraformCreate: Screen[] = [
   // address is; a virtual one its members (R-PYPI-017).
   { id: 'new-pypi-local', path: `/ui/projects/${mainProject}/repositories/new/pypi`, kinds: ['power'], walk: createForm('Local'), de: true },
   { id: 'new-pypi-remote', path: `/ui/projects/${mainProject}/repositories/new/pypi`, kinds: ['power'], walk: pypiRemoteForm, de: true },
-  // A Conda remote of an upstream whose provider attaches terms (R-REPO-062, Q-UI-2321, Q-UI-2322): Anaconda main pressed with the note
-  // and the link, the dialog the create's refusal opens, and a refusal of the confirmed version.
+  // A Conda remote of an upstream whose provider attaches terms (R-REPO-062, Q-UI-2321, Q-UI-2322): Anaconda main pressed with the mark
+  // of its terms, the dialog the create's refusal opens, and a refusal of the confirmed version.
   {
     id: 'new-conda-remote-terms',
     path: `/ui/projects/${mainProject}/repositories/new/conda`,
@@ -3287,8 +3287,8 @@ function anacondaTermsRequired(): Problem {
 }
 
 /**
- * A new Conda remote of Anaconda main (R-REPO-062, Q-UI-2321, Q-UI-2322): the preset pressed, with the note on Anaconda's terms and the
- * link under the buttons; then Create, which the server refuses until the terms are confirmed, opens the dialog; then, cancelled and sent
+ * A new Conda remote of Anaconda main (R-REPO-062, Q-UI-2321, Q-UI-2322): the preset pressed, with the mark of Anaconda's terms on the
+ * presets' label line; then Create, which the server refuses until the terms are confirmed, opens the dialog; then, cancelled and sent
  * again against a route that refuses the confirmed version too, the form's error. Nothing is created: the server's own refusal opens the
  * dialog, and the confirmed create is answered by the route.
  */
@@ -3317,12 +3317,20 @@ async function* condaTermsForm(page: Page): AsyncGenerator<string> {
 }
 
 /**
- * Anaconda main's page in the admin area (R-REPO-062, Q-UI-2322): off, with the note on its provider's terms under the state; then the
- * switch, which the server refuses until the terms are confirmed, opens the dialog. Cancelled, so nothing is switched on.
+ * Anaconda main's page in the admin area (R-REPO-062, Q-UI-2322): off, with the mark of its provider's terms on the switch's line, then
+ * its note open on focus; then the switch, which the server refuses until the terms are confirmed, opens the dialog. Cancelled, so
+ * nothing is switched on.
  */
 async function* registryTermsWalk(page: Page): AsyncGenerator<string> {
-  await expect(page.locator('main quader-provider-terms a')).toBeVisible();
+  const mark = page.locator('main quader-provider-terms a');
+  await expect(mark).toBeVisible();
   yield 'terms';
+  // Focused as the keyboard focuses it: a hover is lost when the picture's window grows to the page's length.
+  await mark.focus();
+  await expect(page.locator('.cdk-overlay-container quader-tooltip')).toBeVisible();
+  yield 'terms-tip';
+  await mark.blur();
+  await expect(page.locator('.cdk-overlay-container quader-tooltip')).toHaveCount(0);
   await page.locator('main .state-row [role="switch"]').click();
   const dialog = page.locator('[data-testid="terms-dialog"]');
   await expect(dialog.locator('a')).toBeVisible();
@@ -6808,7 +6816,8 @@ export const screens: readonly Screen[] = [
   // their place beside it, a notice with an action and an error.
   { id: 'admin-upstream-toasts', path: '/ui/admin/upstream', kinds: ['admin'], walk: toastsWalk, de: true },
   { id: 'admin-upstream-registry', path: '/ui/admin/upstream/debian', kinds: admins },
-  // A registry whose provider attaches terms (R-REPO-062, Q-UI-2322): the note under the state, and the dialog its switch opens.
+  // A registry whose provider attaches terms (R-REPO-062, Q-UI-2322): the mark on the switch's line, its note open, and the dialog
+  // its switch opens.
   {
     id: 'admin-upstream-registry-terms',
     path: '/ui/admin/upstream/anaconda-main',

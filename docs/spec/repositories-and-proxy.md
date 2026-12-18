@@ -3041,13 +3041,14 @@ Priority: **MVP** · Covers: RMT-004
 - **A preset's terms.** A preset whose provider attaches terms to its use carries them (`UpstreamPreset.Terms`: the URL of the provider's
   terms and the kind of note that says what they ask, worded and translated by the UI); `GET /api/v1/formats` serves them with the preset.
   Where the preset is offered or its repository of the project `upstream` is switched on (the creation flow's one-click choice, the
-  upstream registries' list and a registry's page), the note and the link stand beside it. Anaconda's three channels carry terms
+  upstream registries' list and a registry's page), a red mark stands beside it, whose tooltip is the note and which links the terms. Anaconda's three channels carry terms
   ([formats/conda.md](formats/conda.md) Q-CONDA-13, the owner's decision of 2026-12-17), and Chocolatey's community repository
   (the note `chocolatey`, [formats/nuget.md](formats/nuget.md) Q-NUGET-225; not built, NV2-6). Registration refuses terms without an https URL,
   with a note the UI does not word or a version that is no date, and two presets of one host whose terms differ (`checkTerms`,
   [catalog.go](../../internal/formats/catalog/catalog.go)). Built (CONDA-8): `UpstreamPreset.Terms`; the item of the project `upstream`
   carries the terms of its address (`terms`, Q-API-597); `<quader-provider-terms>` of
-  [provider-terms.ts](../../web/src/app/features/repositories/upstream/provider-terms.ts) in the three places (Q-UI-2322).
+  [provider-terms.ts](../../web/src/app/features/repositories/upstream/provider-terms.ts) in the three places, on a line that is there
+  anyway (Q-UI-2322).
 - **Terms are confirmed before a remote uses them** (the owner, 2026-12-17: "Anaconda-Dialog genau so wie du es beschrieben hast"):
   switching on a repository of the project `upstream` whose preset carries terms, and creating or changing a remote whose URL is on a
   host of such a preset (a typed `repo.anaconda.com` URL as well as the preset's), needs the person's confirmation.

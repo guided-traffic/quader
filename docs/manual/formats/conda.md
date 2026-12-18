@@ -47,9 +47,9 @@ a project keyed `t`, which it takes for an anaconda.org credential; mamba and pi
 address as that subdir of the channel before it, and the form says so as the key is typed.
 
 A remote offers **conda-forge** in the field and **bioconda**, **Anaconda main**, **Anaconda R** and **Anaconda MSYS2** with one click. An
-organization of more than 200 people needs a paid plan for Anaconda's channels; the form shows their terms, and the repository is created
-only once they are accepted. **Test connection** says when the address is a channel's web page rather than the channel. A virtual asks its
-**Members** and its **Deployment target**.
+organization of more than 200 people needs a paid plan for Anaconda's channels: with one of them pressed, a red **!** beside **Well-known
+registries** says so when pointed at and opens their terms, and the repository is created only once they are accepted. **Test connection**
+says when the address is a channel's web page rather than the channel. A virtual asks its **Members** and its **Deployment target**.
 
 ## A version's page
 

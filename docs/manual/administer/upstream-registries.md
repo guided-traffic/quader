@@ -52,7 +52,8 @@ Every registry starts **switched off** and **Internal**: nothing reaches a publi
   packages; **Switch on** confirms, and the audit log records each name.
 - **Switch all on** switches on every registry that is off, each at **Internal**, a Private one too; it never makes one public. It asks
   the same way, once for all of them.
-- `anaconda-*` registries carry Anaconda's terms, confirmed when switched on; **Switch all on** skips them.
+- `anaconda-*` registries carry Anaconda's terms, a red **!** that shows them on hover; confirmed when switched on, skipped by
+  **Switch all on**.
 - A switched-off registry answers `404 repository_disabled`.
 
 **Size** is the gross size of the registry's cache, also while it is off.

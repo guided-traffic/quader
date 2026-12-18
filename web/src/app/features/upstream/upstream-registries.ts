@@ -143,6 +143,11 @@ function replaced(items: readonly UpstreamRepository[], next: readonly UpstreamR
             <th scope="row">
               <span class="icon-name-text">
                 <a [routerLink]="[r.key]" translate="no">{{ r.displayName }}</a>
+                <!-- The mark of the terms of the registry's provider, where it attaches any, on the name's line (R-REPO-062, Q-UI-2322):
+                     its note on hover, its link to the terms; switching on asks to confirm them. -->
+                @if (r.terms; as terms) {
+                  <quader-provider-terms [terms]="terms" />
+                }
                 <span class="secondary" translate="no">{{ r.name }}</span>
                 @for (note of notes(r); track note) {
                   <span class="secondary">{{ note }}</span>
@@ -151,10 +156,6 @@ function replaced(items: readonly UpstreamRepository[], next: readonly UpstreamR
                      control alone and its line is the row's (R-UI-176, Q-UI-839). -->
                 @if (r.visibility === 'private' && r.state === 'active') {
                   <span class="secondary">{{ privateNote }}</span>
-                }
-                <!-- The terms of the registry's provider, where it attaches any (R-REPO-062, Q-UI-2322): switching on asks for them. -->
-                @if (r.terms; as terms) {
-                  <quader-provider-terms class="secondary" [terms]="terms" />
                 }
               </span>
             </th>
@@ -244,16 +245,18 @@ function replaced(items: readonly UpstreamRepository[], next: readonly UpstreamR
                 <div class="card-head">
                   <!-- The name is the link to the registry's page; a card has no Details, which names the same page (Q-UI-2271). -->
                   <span class="card-name">
-                    <a [routerLink]="[r.key]" translate="no">{{ r.displayName }}</a>
+                    <span class="card-title">
+                      <a [routerLink]="[r.key]" translate="no">{{ r.displayName }}</a>
+                      @if (r.terms; as terms) {
+                        <quader-provider-terms [terms]="terms" />
+                      }
+                    </span>
                     <span class="secondary" translate="no">{{ r.name }}</span>
                     @for (note of notes(r); track note) {
                       <span class="secondary">{{ note }}</span>
                     }
                     @if (r.visibility === 'private' && r.state === 'active') {
                       <span class="secondary">{{ privateNote }}</span>
-                    }
-                    @if (r.terms; as terms) {
-                      <quader-provider-terms class="secondary" [terms]="terms" />
                     }
                   </span>
                   @if (retired(r); as w) {

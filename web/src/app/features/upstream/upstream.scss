@@ -194,9 +194,13 @@ li.registry-card {
   flex-direction: column;
   min-inline-size: 0;
 
-  > a {
-    font-weight: 600;
+  // The name, and on its line the mark of the provider's terms where the registry carries them (Q-UI-2322).
+  > .card-title {
     overflow-wrap: anywhere;
+
+    > a {
+      font-weight: 600;
+    }
   }
 
   > .secondary {

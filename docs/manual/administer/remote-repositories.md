@@ -39,9 +39,10 @@ The group **Upstream** of the creation form, and the open section of the setting
 | **Upstream details** | **Further hosts**, each with **Receives the credential**; **Metadata cache period in seconds**, **Negative cache period in seconds** and **Largest file in bytes**; **Start the download when a version is asked for** ([Downloads into a remote's cache](remote-downloads.md#downloads-a-client-only-asked-about)); **Outbound proxy** ([Outbound proxies](outbound-proxies.md)); on the settings page **Offline** |
 | **Offline** | The upstream is not contacted; stored content is served, anything else answers `404 not_cached_offline` |
 
-A pressed registry brings its further hosts (Docker Hub `auth.docker.io`, GitLab `gitlab.com`, both receiving the credential). The
-cache periods start at the format's values, which the format pages name. A registry whose provider attaches terms (Anaconda's channels,
-any address on `repo.anaconda.com`) shows them with a link; saving asks you to confirm them, and the audit log records it.
+A pressed registry brings its further hosts (Docker Hub `auth.docker.io`, GitLab `gitlab.com`, both receiving the credential). The cache
+periods start at the format's values, which the format pages name. While a registry whose provider attaches terms is pressed, a red **!**
+stands beside **Well-known registries**: pointed at, it says the terms; clicked, it opens them. Saving such an address (also any typed
+address on `repo.anaconda.com`) asks you to confirm them, and the audit log records it.
 
 **The password is write-only.** It is sealed when saved and never shown again: leave the field empty to keep it, type one to replace
 it, or tick **Remove the stored password**. A new URL or receiving host needs it typed again; for a new URL the field's hint says so.

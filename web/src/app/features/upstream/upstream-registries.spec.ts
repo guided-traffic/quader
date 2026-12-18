@@ -352,11 +352,30 @@ describe('Upstream registries: the column Status (R-UI-187)', () => {
   });
 });
 
+describe("Upstream registries: the mark of a provider's terms (R-REPO-062)", () => {
+  const terms = { url: 'https://www.anaconda.com/legal/terms/terms-of-service', note: 'anaconda', version: '2025-07-15' } as const;
+
+  it("R-REPO-062 a registry whose provider attaches terms has their mark on its name's line, in the row and in the card; another has none", async () => {
+    const { root } = await render({ setup: (api) => (api.items = api.items.map((i) => (i.key === 'quay' ? { ...i, terms } : i))) });
+    const inRow = row(root, 'Quay').querySelector<HTMLAnchorElement>('th [data-testid="provider-terms"]')!;
+    // Right after the name's link, before the key's line: the name's line, no line of its own.
+    expect(inRow.closest('quader-provider-terms')!.previousElementSibling!.matches('a')).toBe(true);
+    expect(text(inRow.closest('quader-provider-terms')!.previousElementSibling!)).toBe('Quay');
+    expect(inRow.getAttribute('href')).toBe(terms.url);
+    expect(inRow.getAttribute('aria-label')).toBe("Anaconda's terms of service");
+    const inCard = [...root.querySelectorAll<HTMLElement>('li.registry-card .card-title')].find((t) => t.querySelector('a')?.textContent?.trim() === 'Quay')!;
+    expect(inCard.querySelector('[data-testid="provider-terms"]')!.getAttribute('href')).toBe(terms.url);
+    expect(row(root, 'Docker Hub').querySelector('[data-testid="provider-terms"]')).toBeNull();
+    expect(root.querySelectorAll('[data-testid="provider-terms"]')).toHaveLength(2);
+    await expectAccessible(root);
+  });
+});
+
 
 describe('Upstream registries: the cards where the table would stack (R-UI-187)', () => {
   /** The card of a registry, by its display name. */
   const card = (root: HTMLElement, name: string): HTMLElement => {
-    const found = [...root.querySelectorAll<HTMLElement>('li.registry-card')].find((li) => text(li.querySelector('.card-name > a')!) === name);
+    const found = [...root.querySelectorAll<HTMLElement>('li.registry-card')].find((li) => text(li.querySelector('.card-title > a')!) === name);
     if (!found) throw new Error(`no card ${name}`);
     return found;
   };
@@ -369,9 +388,9 @@ describe('Upstream registries: the cards where the table would stack (R-UI-187)'
     const heads = lists.map((ul) => text(document.getElementById(ul.getAttribute('aria-labelledby')!)!));
     expect(heads).toEqual(['Ansible Galaxy0 of 1 on', 'Debian (APT)0 of 5 on', 'npm0 of 1 on', 'NuGet0 of 1 on', 'OCI (Docker)2 of 4 on']);
     const oci = lists[4]!;
-    expect([...oci.querySelectorAll(':scope > li .card-name > a')].map((a) => text(a))).toEqual(['Docker Hub', 'Quay', 'GitHub (ghcr.io)', 'GitLab']);
+    expect([...oci.querySelectorAll(':scope > li .card-title > a')].map((a) => text(a))).toEqual(['Docker Hub', 'Quay', 'GitHub (ghcr.io)', 'GitLab']);
     const docker = card(root, 'Docker Hub');
-    expect(docker.querySelector('.card-name > a')!.getAttribute('href')).toBe(row(root, 'Docker Hub').querySelector('th a')!.getAttribute('href'));
+    expect(docker.querySelector('.card-title > a')!.getAttribute('href')).toBe(row(root, 'Docker Hub').querySelector('th a')!.getAttribute('href'));
     expect(text(docker.querySelector('.card-name > .secondary')!)).toBe('upstream/docker-hub');
     expect(text(docker)).not.toContain('Details');
     expect(docker.querySelector('.btn')).toBeNull();
