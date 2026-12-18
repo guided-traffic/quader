@@ -24,6 +24,12 @@ and H-4116 (a crate with `-` or `_` in its name that the upstream deletes is not
 ([cargo-plan.md](plans/cargo-plan.md)). Every other gap is the next topic after the RPM, Alpine, Conda and Cargo registries
 ([open.md](open.md#1--next-in-this-order), item 9).
 
+Confirmed on 2026-12-18, when the development agent asked whether item 9 follows in the same session: "Offene Lücken wie Punkt 9 sind
+nicht teil dieser Session" and "Also wir machen alle Features und Fixes fertig die sich auf die aktuellen Registries beziehen. Der
+große Rundumschlag über alle offenen H-Tickets ist aber nicht Teil dieser Session." The gaps the format builders find, those of the
+four new formats included, wait for item 9; a gap is closed in the session only where it is the defect a package of these formats was
+started for. This entry answers the question; it is not asked again.
+
 ## 2026-12-16 late evening · The decided queue to its end, then stop and a morning report
 
 The owner, about 22:40, asked what is open for the night and offered (a) stopping after LO-103, (b) a small sweep of open.md §2's
