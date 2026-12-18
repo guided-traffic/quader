@@ -168,7 +168,7 @@ func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []f
 			data := formats.ViewData{
 				Description: s.Description, Keywords: s.Tags, Deprecation: deprecationOf(s.Deprecation), Unlisted: !s.Listed,
 			}
-			if k := kindOf(s.PackageTypes); k != "" {
+			if k := kindOf(s.PackageTypes, s.Tags, s.Chocolatey); k != "" {
 				// The kind a list's row asks the commands of (R-NUGET-037), as an image's kind is read (VersionFilter.WithKind).
 				data.Metadata = map[string]any{"kind": k}
 			}
@@ -216,6 +216,13 @@ type metadataView struct {
 	Contents     json.RawMessage `json:"contents"`
 	// Within is the verdict the reading of the package kept on its icon and its licence file (Q-NUGET-194); nil before it existed.
 	Within *rows.WithinLimits `json:"embeddedWithinLimits"`
+
+	// The five addresses of Chocolatey's elements (R-NUGET-049); the owners of the .nuspec are not shown (R-AUTHZ-018).
+	PackageSourceURL json.RawMessage `json:"packageSourceUrl"`
+	ProjectSourceURL json.RawMessage `json:"projectSourceUrl"`
+	DocsURL          json.RawMessage `json:"docsUrl"`
+	BugTrackerURL    json.RawMessage `json:"bugTrackerUrl"`
+	MailingListURL   json.RawMessage `json:"mailingListUrl"`
 }
 
 // deprecationOf reads the member deprecation of a version's metadata (R-NUGET-036); nil for none, and for one that is not the
@@ -258,7 +265,8 @@ func describeMetadata(d rows.ViewDetail) (formats.ViewData, error) {
 	}
 	for key, raw := range map[string]json.RawMessage{
 		"title": m.Title, "summary": m.Summary, "releaseNotes": m.ReleaseNotes, "copyright": m.Copyright,
-		"language": m.Language, "minClientVersion": m.MinClient,
+		"language": m.Language, "minClientVersion": m.MinClient, "packageSourceUrl": m.PackageSourceURL,
+		"projectSourceUrl": m.ProjectSourceURL, "docsUrl": m.DocsURL, "bugTrackerUrl": m.BugTrackerURL, "mailingListUrl": m.MailingListURL,
 	} {
 		if s := text(raw); s != "" {
 			md[key] = s
@@ -285,7 +293,7 @@ func describeMetadata(d rows.ViewDetail) (formats.ViewData, error) {
 	if t := packageTypes(m.Types); len(t) > 0 {
 		md["packageTypes"] = t
 	}
-	if k := kindOf(packageTypes(m.Types)); k != "" {
+	if k := kindOf(lowered(packageTypes(m.Types)), tagList(m.Tags), rows.IsChocolatey(d.Metadata)); k != "" {
 		md["kind"] = k
 	}
 	for key, raw := range map[string]json.RawMessage{"requireLicenseAcceptance": m.Acceptance, "developmentDependency": m.DevDep} {
@@ -428,6 +436,7 @@ func contentFacts(md map[string]any, raw, groups json.RawMessage) {
 	md["buildFiles"] = nonNil(c.Build)
 	md["analyzers"] = nonNil(c.Analyzers)
 	md["scripts"] = nonNil(c.Scripts)
+	md["chocolateyScripts"] = nonNil(c.ChocolateyScripts)
 	if c.More > 0 {
 		md["contentsMore"] = c.More
 	}
@@ -440,22 +449,48 @@ func nonNil(s []string) []string {
 	return s
 }
 
-// The kinds of package whose install forms differ (R-NUGET-037), by their declared package type: a .NET tool, a template package and
-// an MSBuild project SDK. Every other type, Dependency first, is installed as a library and has no kind.
+// The kinds of package whose install forms differ (R-NUGET-037, R-NUGET-048). By its declared package type: a .NET tool, a template
+// package and an MSBuild project SDK. Then, of any other package: a Chocolatey package, a PowerShell script and a
+// PowerShell module. Every other package is installed as a library and has no kind.
 const (
-	KindTool     = "dotnet-tool"
-	KindTemplate = "template"
-	KindSDK      = "msbuild-sdk"
+	KindTool             = "dotnet-tool"
+	KindTemplate         = "template"
+	KindSDK              = "msbuild-sdk"
+	KindChocolatey       = "chocolatey"
+	KindPowerShellScript = "powershell-script"
+	KindPowerShellModule = "powershell-module"
 )
 
-// kindOf is the kind of a package by its declared types, "" for a library.
-func kindOf(types []string) string {
+// kindOf is the kind of a package, "" for a library: by its lower-cased declared types first; then Chocolatey's marks (rows.IsChocolatey),
+// since only Chocolatey runs its scripts; then the tags both PowerShell clients write when they pack, PSScript before PSModule as
+// PSResourceGet reads them (a script is never a module), compared case-insensitively.
+func kindOf(types, tags []string, chocolatey bool) string {
 	for _, want := range []struct{ typ, kind string }{{"dotnettool", KindTool}, {"template", KindTemplate}, {"msbuildsdk", KindSDK}} {
-		if slices.ContainsFunc(types, func(t string) bool { return strings.EqualFold(t, want.typ) }) {
+		if slices.Contains(types, want.typ) {
 			return want.kind
 		}
 	}
+	hasTag := func(tag string) bool {
+		return slices.ContainsFunc(tags, func(t string) bool { return strings.EqualFold(t, tag) })
+	}
+	switch {
+	case chocolatey:
+		return KindChocolatey
+	case hasTag("PSScript"):
+		return KindPowerShellScript
+	case hasTag("PSModule"):
+		return KindPowerShellModule
+	}
 	return ""
+}
+
+// lowered is the list lower-cased, as nuget_version.package_types holds the declared types.
+func lowered(in []string) []string {
+	out := make([]string, len(in))
+	for i, s := range in {
+		out[i] = strings.ToLower(s)
+	}
+	return out
 }
 
 // dependencyGroup is a group of dependencies of the version details (Q-NUGET-48): the target

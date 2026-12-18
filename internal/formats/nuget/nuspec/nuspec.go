@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"regexp"
 	"strings"
 	"unicode/utf8"
@@ -15,6 +16,8 @@ import (
 const (
 	DefaultMaxBytes = 1 << 20
 	DefaultMaxDepth = 64
+	// MaxURLBytes bounds an address of Chocolatey's elements (R-NUGET-049).
+	MaxURLBytes = 4096
 )
 
 // namespacePrefix starts the namespace of every version of the manifest schema
@@ -50,12 +53,15 @@ type Metadata struct {
 	Version string
 
 	Title, Summary, Description, ReleaseNotes, Copyright, Language string
-	// Authors is kept as one string.
-	Authors string
+	// Authors and Owners are kept as one string each.
+	Authors, Owners string
 	// Tags are the tags element split on white space.
 	Tags []string
 
 	ProjectURL, IconURL, LicenseURL string
+	// PackageSourceURL, ProjectSourceURL, DocsURL, BugTrackerURL and MailingListURL are Chocolatey's elements (R-NUGET-049): an
+	// absolute http or https address of at most MaxURLBytes, "" for none and for any other value.
+	PackageSourceURL, ProjectSourceURL, DocsURL, BugTrackerURL, MailingListURL string
 	// License is nil when the document declares none.
 	License *License
 	// Icon and Readme are the paths of embedded files, as the document spells
@@ -426,12 +432,15 @@ func extract(root *node) (*Metadata, error) {
 
 	m.Title, m.Summary, m.Description = md.text1(ns, "title"), md.text1(ns, "summary"), md.text1(ns, "description")
 	m.ReleaseNotes, m.Copyright, m.Language = md.text1(ns, "releaseNotes"), md.text1(ns, "copyright"), md.text1(ns, "language")
-	m.Authors = md.text1(ns, "authors")
+	m.Authors, m.Owners = md.text1(ns, "authors"), md.text1(ns, "owners")
 	if tags := strings.Fields(md.text1(ns, "tags")); len(tags) > 0 {
 		m.Tags = tags
 	}
 	m.ProjectURL, m.IconURL, m.LicenseURL = md.text1(ns, "projectUrl"), md.text1(ns, "iconUrl"), md.text1(ns, "licenseUrl")
 	m.Icon, m.Readme = md.text1(ns, "icon"), md.text1(ns, "readme")
+	m.PackageSourceURL, m.ProjectSourceURL = webAddress(md.text1(ns, "packageSourceUrl")), webAddress(md.text1(ns, "projectSourceUrl"))
+	m.DocsURL, m.BugTrackerURL = webAddress(md.text1(ns, "docsUrl")), webAddress(md.text1(ns, "bugTrackerUrl"))
+	m.MailingListURL = webAddress(md.text1(ns, "mailingListUrl"))
 	m.RequireLicenseAcceptance = md.flag(ns, "requireLicenseAcceptance")
 	m.DevelopmentDependency = md.flag(ns, "developmentDependency")
 	m.Serviceable = md.flag(ns, "serviceable")
@@ -456,6 +465,19 @@ func extract(root *node) (*Metadata, error) {
 		return nil, err
 	}
 	return m, nil
+}
+
+// webAddress is s when it is an absolute http or https address with a host, at most MaxURLBytes long, and "" otherwise (R-NUGET-049):
+// a screen links it and a v2 entry writes it, so another value is dropped rather than refusing the package.
+func webAddress(s string) string {
+	if s == "" || len(s) > MaxURLBytes {
+		return ""
+	}
+	u, err := url.Parse(s)
+	if err != nil || u.Host == "" || u.Opaque != "" || (!strings.EqualFold(u.Scheme, "http") && !strings.EqualFold(u.Scheme, "https")) {
+		return ""
+	}
+	return s
 }
 
 func dependencyGroups(md *node, ns string) ([]DependencyGroup, error) {

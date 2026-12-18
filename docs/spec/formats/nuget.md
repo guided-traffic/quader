@@ -4,7 +4,7 @@ Status: built, except R-NUGET-029 (upstream package digests from catalog leaves)
 packages, and a remote's cached packages are not re-parsed by its decision (Q-NUGET-182, H-2891); R-NUGET-035 (the upstream catalogue and the delivery rules of a remote,
 [remote-curation.md](../remote-curation.md)) is built. NuGet v2 (R-NUGET-040 to R-NUGET-052, Q-NUGET-216 to Q-NUGET-232, H-4195 to
 H-4203) is specified on 2026-12-18; the leaf that reads its queries and writes its documents is built (NV2-1, R-NUGET-040 to R-NUGET-042
-partly), the rest is not: every requirement names the package of
+partly), and R-NUGET-048's kinds and what R-NUGET-049 stores are built (NV2-3); the rest is not: every requirement names the package of
 [nuget2-plan.md](../../projektplan/plans/nuget2-plan.md) that builds it (`NV2-<n>`); facts marked [V] were read in the code at
 `8433f3b44`, the clients' requests were logged on 2026-12-18 against a stand-in feed (marked [V-run])
 
@@ -588,8 +588,10 @@ Metadata extracted from the `.nuspec` into `nuget_version.metadata`:
 |---|---|---|
 | `title`, `summary`, `description`, `releaseNotes`, `copyright`, `language` | same-named elements | registration, search |
 | `authors` | `authors` (kept as one string) | registration, search |
+| `owners` | `owners` (kept as one string) | the v2 entry only (R-NUGET-041, R-NUGET-049) |
 | `tags` | `tags`, split on whitespace | registration, search |
 | `projectUrl`, `iconUrl`, `licenseUrl` | same-named elements | registration, search |
+| `packageSourceUrl`, `projectSourceUrl`, `docsUrl`, `bugTrackerUrl`, `mailingListUrl` | Chocolatey's same-named elements, each kept only as an absolute `http` or `https` address of at most 4 KiB (R-NUGET-049) | UI, the v2 entry, the kind (R-NUGET-048) |
 | `license` | `license` element: `type` (`expression` or `file`), `version`, value | registration (`licenseExpression`), R-NUGET-024 |
 | `icon`, `readme` | paths of embedded files | R-NUGET-024 |
 | `requireLicenseAcceptance`, `developmentDependency`, `serviceable` | same-named elements | registration |
@@ -597,7 +599,7 @@ Metadata extracted from the `.nuspec` into `nuget_version.metadata`:
 | `repository` | `repository` element: `type`, `url`, `branch`, `commit` | UI |
 | `dependencyGroups` | `dependencies/group` with `targetFramework` (verbatim) and each `dependency` `id` and `version` (verbatim range); a flat `dependencies` list becomes one group without `targetFramework` | registration |
 | `packageTypes` | `packageTypes/packageType` `name` and `version`; none declared means `Dependency` | search filter, symbol checks |
-| `contents` | not of the `.nuspec`: what the archive's file list says, `frameworks`, `build`, `analyzers`, `scripts` (at most 20 names each) and `more`, read at ingestion and at a remote's fill (R-NUGET-038, R-NUGET-039) | UI |
+| `contents` | not of the `.nuspec`: what the archive's file list says, `frameworks`, `build`, `analyzers`, `scripts`, `chocolateyScripts` (at most 20 names each) and `more`, read at ingestion and at a remote's fill (R-NUGET-038, R-NUGET-039) | UI, the kind (R-NUGET-048) |
 | `embeddedWithinLimits` | not of the `.nuspec`: `icon` and `license`, whether the file the `.nuspec` names is within R-NUGET-024's limits, read at ingestion and at a remote's fill; absent when it names neither (Q-NUGET-194) | registration, search, UI (Q-NUGET-195) |
 | `deprecation` | not of the `.nuspec`: `reasons`, `message`, `alternatePackage` (`id`, `range`), set through the management operation or taken from a remote's upstream registration (R-NUGET-036) | registration, search, UI |
 
@@ -3116,7 +3118,12 @@ links, in the same note, with the format's own sentence and the files, as text:
   that run in the compiler:";
 - **PowerShell scripts**: `tools/init.ps1`, and `install.ps1` and `uninstall.ps1` in `tools/` or a framework folder of it, which Visual
   Studio runs for a project that uses `packages.config`: "Runs PowerShell scripts when Visual Studio installs it into a packages.config
-  project:" ([Q-NUGET-159](#q-nuget-159--what-counts-as-build-logic-an-analyzer-and-a-script)).
+  project:" ([Q-NUGET-159](#q-nuget-159--what-counts-as-build-logic-an-analyzer-and-a-script));
+- **Chocolatey's scripts**: `chocolateyInstall.ps1`, `chocolateyBeforeModify.ps1` and `chocolateyUninstall.ps1` in any folder but one
+  below a `templates` folder, in any casing, which the Chocolatey CLI runs when it installs, upgrades or uninstalls the package (it takes
+  the first file of the name in the installed package, `GetPackageScriptForAction` of 2.8.0 [V-doc]): "Runs PowerShell scripts when
+  Chocolatey installs, upgrades or uninstalls it:", followed by "A script may download further files from addresses it names; those
+  downloads do not pass through Quader." (R-NUGET-049; the file list is built by NV2-3, the page's note is NV2-7's).
 
 The file list is read once, at ingestion and at a remote's fill, from the names of the central directory the reader of R-NUGET-005 checked
 (no name that climbs, a bounded count and length); no entry is inflated and nothing is unpacked to disk. Each list keeps 20 names and
@@ -3126,7 +3133,7 @@ reader existed has none and shows none of these facts: nothing reads it later, s
 
 Acceptance criteria:
 
-- Unit (`nuget`, milliseconds): the build logic, the analyzers and the scripts of a file list and its bound
+- Unit (`nuget`, milliseconds): the build logic, the analyzers, the scripts and Chocolatey's scripts of a file list and its bound
   (`TestR_NUGET_039_WhatRunsWhenAProjectUsesThePackage`).
 - Integration (`nuget`, under a second): the members on a replica of the role `api` (R-NUGET-038's case).
 - Web unit (`package-version.spec.ts`): the three notes with their files, none for a package that runs nothing.
@@ -3465,13 +3472,16 @@ Acceptance criteria:
 ### R-NUGET-048 · PowerShell and Chocolatey packages: kinds, install forms and the client setup
 Priority: **P2** · Covers: PKG-NUGET-037, PKG-NUGET-038
 
-Status: **Not built** (NV2-3: the kinds; NV2-7: the forms, the setup and the guide).
+Status: **Partly built** (NV2-3: the kinds, `kindOf` of [view.go](../../../internal/formats/nuget/view.go) in the details and in a
+list's row, `rows.IsChocolatey`; not built: the forms, the setup and the guide, NV2-7). Until NV2-7 no install form names these kinds,
+so a version of them gets a library's forms (a kind no template names is a package of no kind, R-API-030).
 
-**Kinds**, added to R-NUGET-037's, read after the declared package types
+**Kinds**, added to R-NUGET-037's, read after the declared package types, in this order
 ([Q-NUGET-229](#q-nuget-229--the-kind-of-a-package-is-read-from-its-tags-and-files-the-galleries-own-properties-are-not-carried)):
-`powershell-module` (the tag `PSModule`, which both PowerShell clients write when they pack a module [V-run]), `powershell-script`
-(the tag `PSScript`), `chocolatey` (one of the Chocolatey elements of R-NUGET-049 in the `.nuspec`, or `tools/chocolateyInstall.ps1`,
-`tools/chocolateyUninstall.ps1` or `tools/chocolateyBeforeModify.ps1` in the file list of R-NUGET-039).
+`chocolatey` (one of the Chocolatey addresses of R-NUGET-049 stored, or one of Chocolatey's scripts in the file list of R-NUGET-039;
+first, since only Chocolatey runs its scripts), `powershell-script` (the tag `PSScript`), `powershell-module` (the tag `PSModule`, which
+both PowerShell clients write when they pack a module [V-run]). The tags are compared in any casing, and `PSScript` wins over `PSModule`
+as PSResourceGet 1.2.0 reads them (a script is never a module, `PSResourceInfo` [V-doc]).
 
 **Install forms**, by the server (R-API-030), the first of a client the default:
 
@@ -3512,32 +3522,38 @@ choco push acme-tool.1.2.3.nupkg --source 'https://quader.example.com/api/nuget/
 
 Acceptance criteria:
 
-- Unit (`nuget`, milliseconds): the kinds of a module, a script and a Chocolatey package (`TestR_NUGET_048_TheKinds`); every form and
+- Unit (`nuget`, milliseconds): the kinds of a module, a script and a Chocolatey package (`TestR_NUGET_048_TheKinds`), their order
+  (`TestR_NUGET_048_TheOrderOfTheKinds`); every form and
   snippet written for a repository with and without a credential (`TestR_NUGET_048_ThePowerShellAndChocolateyForms`); kit check 8 with
   the guide.
+- Integration (`nuget`, under a second): a list's row marks a Chocolatey package by the rule of the format
+  (`TestR_API_029_TheDataPortReadsTheViewFromPostgreSQL`).
 - Web unit (`clients.spec.ts`): the two clients named; the snippets run unmodified in R-NUGET-052's cases.
 
 ### R-NUGET-049 · What a v2 client reads of a package is stored, and Chocolatey's scripts are said
 Priority: **P2** · Covers: PKG-NUGET-038
 
-Status: **Not built** (NV2-3; the screen by NV2-7).
+Status: **Partly built** (NV2-3: the reader of [nuspec.go](../../../internal/formats/nuget/nuspec/nuspec.go), the members of
+`rows.Metadata`, the scripts in the file list of [contents.go](../../../internal/formats/nuget/nupkg/contents.go), the view's members
+`packageSourceUrl`, `projectSourceUrl`, `docsUrl`, `bugTrackerUrl`, `mailingListUrl` and `chocolateyScripts`; not built: the version
+page's links and note, NV2-7).
 
 - The ingestion of R-NUGET-005 stores the `.nuspec`'s `owners` and Chocolatey's elements `packageSourceUrl`, `projectSourceUrl`,
-  `docsUrl`, `bugTrackerUrl` and `mailingListUrl` (an absolute `http` or `https` URL of at most 4 KiB each, another value dropped) in
-  `nuget_version.metadata` (jsonb; no migration). Chocolatey's `choco pack` 2.8.0 writes them in the 2013/05 namespace of the `.nuspec`
-  [V-run], which the reader accepts (every namespace below `http://schemas.microsoft.com/packaging/`). `rows.Metadata` has neither today [V].
+  `docsUrl`, `bugTrackerUrl` and `mailingListUrl` (an absolute `http` or `https` URL with a host, of at most 4 KiB each, another value
+  dropped without refusing the package) in `nuget_version.metadata` (jsonb; no migration). Chocolatey's `choco pack` 2.8.0 writes them in
+  the 2013/05 namespace of the `.nuspec` [V-run], which the reader accepts (every namespace below `http://schemas.microsoft.com/packaging/`).
 - A version's page shows the five addresses among its links as text links (Package source, Software source, Documentation, Issues,
   Mailing list); the declared owners are written into the v2 entry only: the page's owners are Quader's (R-AUTHZ-018).
-- R-NUGET-039's note gains Chocolatey's scripts: `tools/chocolateyInstall.ps1`, `tools/chocolateyUninstall.ps1` and
-  `tools/chocolateyBeforeModify.ps1`: "Runs PowerShell scripts when Chocolatey installs, upgrades or uninstalls it:", followed by "A
-  script may download further files from addresses it names; those downloads do not pass through Quader." Quader reads the names of the
-  scripts, never their content, and does not change them
+- R-NUGET-039's note gains Chocolatey's scripts (`chocolateyInstall.ps1`, `chocolateyBeforeModify.ps1`, `chocolateyUninstall.ps1`
+  wherever Chocolatey finds them) with their two sentences. Quader reads the names of the scripts, never their content, and does not
+  change them
   ([Q-NUGET-226](#q-nuget-226--an-address-in-an-install-script-stays-the-authors-and-quader-does-not-internalize-a-package), H-4195).
 
 Acceptance criteria:
 
-- Unit (`nuget/nuspec`, `nuget`, milliseconds): the elements read and bounded (`TestR_NUGET_049_TheChocolateyElements`), the scripts in
-  the note (`TestR_NUGET_039_WhatRunsWhenAProjectUsesThePackage` extended).
+- Unit (`nuget/nuspec`, `nuget`, milliseconds): the elements read and bounded (`TestR_NUGET_049_TheChocolateyElements`, also a seed of
+  `FuzzNuspec`), the scripts in the file list (`TestR_NUGET_039_WhatRunsWhenAProjectUsesThePackage`), the members stored and sent, the
+  owners not sent (`TestR_NUGET_048_TheKinds`).
 - Web unit (`package-version.spec.ts`): the five links, the note with the Chocolatey scripts.
 
 ### R-NUGET-050 · Credentials of the v2 clients
@@ -7657,7 +7673,7 @@ repository". **Applied in the spec:** R-NUGET-046; [repositories-and-proxy.md](.
 
 Status: **Decided by the development agent** on 2026-12-18 under the owner's rule of 2026-12-15 that an address an author wrote into a
 package's own content stays the author's ([decisions.md](../../projektplan/decisions.md)); it stands until the owner objects.
-**Not built** (NV2-3).
+**Partly built** (NV2-3: the scripts' names are read and stored, the package is not changed; the page's sentence is NV2-7's).
 
 Context: many community packages download their installer from the vendor when they install, because the community repository may not
 redistribute it; 7zip.install 15.14's `chocolateyInstall.ps1` downloads `http://www.7-zip.org/a/7z1514.exe` [V-live]. Chocolatey's own
@@ -7701,7 +7717,8 @@ service [V-doc].
 
 ### Q-NUGET-229 · The kind of a package is read from its tags and files; the galleries' own properties are not carried
 
-Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Not built** (NV2-3).
+Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Built** for the kinds (NV2-3,
+R-NUGET-048); the v2 entry that carries none of the galleries' properties is NV2-1's.
 
 Context: both PowerShell clients tag a module `PSModule` and a script `PSScript` when they pack it [V-run]; Chocolatey packages carry
 Chocolatey's `.nuspec` elements or its scripts below `tools/` [V-run, V-live]. The PowerShell Gallery adds properties it reads from a

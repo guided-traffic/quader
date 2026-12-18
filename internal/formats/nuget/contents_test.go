@@ -38,20 +38,24 @@ func TestR_NUGET_038_TheFrameworksOfThePackagesFolders(t *testing.T) {
 
 // TestR_NUGET_039_WhatRunsWhenAProjectUsesThePackage: the build logic is the <id>.props and <id>.targets MSBuild imports from
 // build/, buildTransitive/ and buildMultiTargeting/ (and a framework folder of the first two), not another .targets beside them; the
-// analyzers are the assemblies below analyzers/; the scripts are tools/init.ps1 and the install and uninstall scripts of tools/.
-// Each list keeps 20 names and counts the rest.
+// analyzers are the assemblies below analyzers/; the scripts are tools/init.ps1 and the install and uninstall scripts of tools/;
+// Chocolatey's scripts are its three names in any folder but one below templates/, in any casing. Each list keeps 20 names and counts
+// the rest.
 func TestR_NUGET_039_WhatRunsWhenAProjectUsesThePackage(t *testing.T) {
 	c := nupkg.ContentsOf(entries(
 		"build/Acme.Widgets.props", "build/net8.0/acme.widgets.targets", "build/Other.targets", "buildTransitive/Acme.Widgets.targets",
 		"buildMultiTargeting/Acme.Widgets.props", "buildMultiTargeting/net8.0/Acme.Widgets.props", "lib/net8.0/Acme.Widgets.targets",
 		"analyzers/dotnet/cs/Acme.Analyzers.dll", "analyzers/dotnet/cs/de/Acme.Analyzers.resources.dll", "analyzers/readme.txt",
 		"tools/init.ps1", "tools/net45/install.ps1", "tools/Uninstall.ps1", "tools/net45/init.ps1", "tools/helper.ps1", "content/install.ps1",
+		"tools/chocolateyInstall.ps1", "tools/ChocolateyBeforeModify.PS1", "chocolateyUninstall.ps1", "tools/templates/chocolateyInstall.ps1",
+		"tools/chocolateyHelpers.ps1", "tools/chocolateyInstall.ps1.bak",
 	), "acme.widgets")
-	for name, got := range map[string][]string{"build": c.Build, "analyzers": c.Analyzers, "scripts": c.Scripts} {
+	for name, got := range map[string][]string{"build": c.Build, "analyzers": c.Analyzers, "scripts": c.Scripts, "chocolatey": c.ChocolateyScripts} {
 		want := map[string][]string{
-			"build":     {"build/Acme.Widgets.props", "build/net8.0/acme.widgets.targets", "buildTransitive/Acme.Widgets.targets", "buildMultiTargeting/Acme.Widgets.props"},
-			"analyzers": {"analyzers/dotnet/cs/Acme.Analyzers.dll", "analyzers/dotnet/cs/de/Acme.Analyzers.resources.dll"},
-			"scripts":   {"tools/init.ps1", "tools/net45/install.ps1", "tools/Uninstall.ps1"},
+			"build":      {"build/Acme.Widgets.props", "build/net8.0/acme.widgets.targets", "buildTransitive/Acme.Widgets.targets", "buildMultiTargeting/Acme.Widgets.props"},
+			"analyzers":  {"analyzers/dotnet/cs/Acme.Analyzers.dll", "analyzers/dotnet/cs/de/Acme.Analyzers.resources.dll"},
+			"scripts":    {"tools/init.ps1", "tools/net45/install.ps1", "tools/Uninstall.ps1"},
+			"chocolatey": {"tools/chocolateyInstall.ps1", "tools/ChocolateyBeforeModify.PS1", "chocolateyUninstall.ps1"},
 		}[name]
 		if !slices.Equal(got, want) {
 			t.Errorf("%s %v, want %v", name, got, want)

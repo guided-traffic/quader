@@ -159,8 +159,10 @@ func (in *incoming) metadataJSON() ([]byte, error) {
 	m := in.meta
 	out := rows.Metadata{
 		Title: m.Title, Summary: m.Summary, Description: m.Description, ReleaseNotes: m.ReleaseNotes,
-		Copyright: m.Copyright, Language: m.Language, Authors: m.Authors, Tags: m.Tags,
+		Copyright: m.Copyright, Language: m.Language, Authors: m.Authors, Owners: m.Owners, Tags: m.Tags,
 		ProjectURL: m.ProjectURL, IconURL: m.IconURL, LicenseURL: m.LicenseURL, Icon: m.Icon, Readme: m.Readme,
+		PackageSourceURL: m.PackageSourceURL, ProjectSourceURL: m.ProjectSourceURL, DocsURL: m.DocsURL,
+		BugTrackerURL: m.BugTrackerURL, MailingListURL: m.MailingListURL,
 		RequireLicenseAcceptance: m.RequireLicenseAcceptance, DevelopmentDependency: m.DevelopmentDependency,
 		Serviceable: m.Serviceable, MinClientVersion: m.MinClientVersion,
 	}

@@ -276,6 +276,68 @@ func TestR_NUGET_005_NuspecLimitsOnlyTighten(t *testing.T) {
 	}
 }
 
+// chocoPacked is the .nuspec the Chocolatey CLI 2.8.0's choco pack wrote on 2026-12-18 (byte order mark, the 2013/05 namespace, the
+// elements in its order), with its stand-in addresses.
+const chocoPacked = "\xEF\xBB\xBF" + `<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
+  <metadata>
+    <id>qdrtiny</id>
+    <version>0.3.0</version>
+    <title>Qdr Tiny</title>
+    <authors>quader</authors>
+    <owners>quader team</owners>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <projectUrl>https://example.invalid/qdrtiny</projectUrl>
+    <description>A tiny Chocolatey package for a stand-in feed.</description>
+    <summary>tiny</summary>
+    <tags>qdrtiny tiny admin</tags>
+    <projectSourceUrl>https://example.invalid/qdrtiny/src</projectSourceUrl>
+    <packageSourceUrl>https://example.invalid/qdrtiny-package</packageSourceUrl>
+    <docsUrl>https://example.invalid/qdrtiny/docs</docsUrl>
+    <mailingListUrl>https://example.invalid/qdrtiny/list</mailingListUrl>
+    <bugTrackerUrl>https://example.invalid/qdrtiny/issues</bugTrackerUrl>
+    <dependencies>
+      <dependency id="qdrdep" version="1.0.0" />
+    </dependencies>
+  </metadata>
+</package>`
+
+// TestR_NUGET_049_TheChocolateyElements: the owners and Chocolatey's five addresses are read as choco pack writes them; an address is
+// kept only when it is an absolute http or https address with a host of at most 4 KiB, and any other value is dropped without refusing
+// the document.
+func TestR_NUGET_049_TheChocolateyElements(t *testing.T) {
+	m, err := Parse([]byte(chocoPacked), Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, got := range map[string][2]string{
+		"owners":           {m.Owners, "quader team"},
+		"packageSourceUrl": {m.PackageSourceURL, "https://example.invalid/qdrtiny-package"},
+		"projectSourceUrl": {m.ProjectSourceURL, "https://example.invalid/qdrtiny/src"},
+		"docsUrl":          {m.DocsURL, "https://example.invalid/qdrtiny/docs"},
+		"bugTrackerUrl":    {m.BugTrackerURL, "https://example.invalid/qdrtiny/issues"},
+		"mailingListUrl":   {m.MailingListURL, "https://example.invalid/qdrtiny/list"},
+	} {
+		if got[0] != got[1] {
+			t.Errorf("%s = %q, want %q", name, got[0], got[1])
+		}
+	}
+	long := "https://example.org/" + strings.Repeat("a", MaxURLBytes-len("https://example.org/"))
+	for value, kept := range map[string]bool{
+		"HTTP://Example.org/x": true, " http://example.org/x ": true, long: true, long + "a": false,
+		"/relative": false, "example.org/x": false, "javascript:alert(1)": false, "ftp://example.org/x": false, "mailto:list@example.org": false,
+		"https://": false, "https://exa mple.org/": false, "https:example.org": false, "https://example.org/&#x7f;": false,
+	} {
+		m, err := Parse([]byte(doc(ns2013, minimal+`<docsUrl>`+value+`</docsUrl>`)), Limits{})
+		if err != nil {
+			t.Fatalf("%q: %v", value, err)
+		}
+		if (m.DocsURL != "") != kept || kept && m.DocsURL != strings.TrimSpace(value) {
+			t.Errorf("%q read as %q, kept %v", value, m.DocsURL, kept)
+		}
+	}
+}
+
 // FuzzNuspec: the reader of a .nuspec never panics and refuses what it cannot read within its limits (R-NUGET-005). The
 // name carries no requirement code, because the fuzz job of the closing run names its legs and artifacts after it.
 func FuzzNuspec(f *testing.F) {
@@ -283,6 +345,7 @@ func FuzzNuspec(f *testing.F) {
 	f.Add(utf16Bytes(doc("", minimal), false, true))
 	f.Add([]byte(`<!DOCTYPE a [<!ENTITY b "c">]><package/>`))
 	f.Add([]byte("\xEF\xBB\xBF<package><metadata><id>a</id><version>1</version></metadata></package>"))
+	f.Add([]byte(chocoPacked))
 	f.Fuzz(func(t *testing.T, data []byte) {
 		m, err := Parse(data, Limits{})
 		if err != nil {

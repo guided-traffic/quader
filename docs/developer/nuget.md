@@ -104,17 +104,27 @@ The members of `metadata`, the ordering of `Stored` and the empty `Withheld` are
 (`TestR_NUGET_026_TheCommandsAreTheOnesOfTheSpecification`) and the one in [guide_nuget_test.go](../../internal/api/v1/guide_nuget_test.go), which renders it through the API with all three credential modes.
 
 **The install forms** (R-NUGET-037, Q-NUGET-155) are further install templates of a client, in the order the panel's select **Form** offers them, the
-first the default; `formats.SetupTemplate.Kind` names the kind a form is for (`KindTool` `dotnet-tool`, `KindTemplate` `template`, `KindSDK`
-`msbuild-sdk`, none for a library). The view sends the version's `kind` (`kindOf` over the declared types, in the details and in `ViewSummaries`, so a
-list's row knows it), the screen passes it as the client setup's `kind`, and `renderSnippets` keeps the client's install templates of that kind. A form
+first the default; `formats.SetupTemplate.Kind` names the kind a form is for. The view sends the version's `kind` (`kindOf`, in the details and in
+`ViewSummaries`, so a list's row knows it), decided in this order:
+
+| Kind | Read from |
+|---|---|
+| `KindTool` `dotnet-tool`, `KindTemplate` `template`, `KindSDK` `msbuild-sdk` | the declared package type (R-NUGET-037) |
+| `KindChocolatey` `chocolatey` | `rows.IsChocolatey`: a Chocolatey address of the `.nuspec` or a Chocolatey script in the file list; `NuGetViewSummaries` of [nuget_view.sql](../../internal/meta/postgres/queries/nuget_view.sql) reads the same members by the same rule (R-NUGET-048) |
+| `KindPowerShellScript` `powershell-script`, `KindPowerShellModule` `powershell-module` | the tag `PSScript`, else `PSModule`, in any casing |
+| none | a library |
+
+The screen passes it as the client setup's `kind`, and `renderSnippets` keeps the client's install templates of that kind. A form
 that places the version itself writes `<version>` in its text and has no `VersionSpec`; `text` is the language of a directive (`#r`, `#:package`,
 Cake's). To add a form: a template in `setup.go`, its line in `TestR_NUGET_037_TheInstallFormsOfEveryKind`, its name in `installFormLabel` of
 [clients.ts](../../web/src/app/features/setup/clients.ts) and its sentence in `snippetText`, then `go test ./internal/api/v1 -run RenderedSnippetIds
 -update-snippet-ids`. A client without a form of a kind is not offered for it (`clientsOfKind`).
 
 **What the file list says** (R-NUGET-038, R-NUGET-039, Q-NUGET-158, Q-NUGET-159) is `nupkg.ContentsOf` over the entries `nupkg.Open` checked: the
-frameworks of the folders, the build logic MSBuild imports, the analyzers and the PowerShell scripts, at most 20 names a list. `metadataJSON` stores it as
-the member `contents` at a push and a remote's fill; the view sends `frameworks`, `dependencyFrameworks`, `buildFiles`, `analyzers` and `scripts`. A
+frameworks of the folders, the build logic MSBuild imports, the analyzers, the PowerShell scripts Visual Studio runs and the scripts Chocolatey runs,
+at most 20 names a list. `metadataJSON` stores it as the member `contents` at a push and a remote's fill; the view sends `frameworks`,
+`dependencyFrameworks`, `buildFiles`, `analyzers`, `scripts` and `chocolateyScripts`, and Chocolatey's five addresses of the `.nuspec` (R-NUGET-049);
+the `.nuspec`'s `owners` are stored for the v2 entry and not sent. A
 version stored before the reader has no member and sends none of them; nothing reads it later (Q-NUGET-158).
 
 **The icon and the licence file on the screen** (R-NUGET-038, Q-NUGET-157) are `Format.ViewEmbedded`, the optional `formats.ViewEmbedder` the host's
@@ -176,7 +186,7 @@ They import only [internal/errs](../../internal/errs), the standard library and 
 | [internal/formats/nuget/id](../../internal/formats/nuget/id) | `ValidateLocal` (ASCII IDs of a local repository), `ValidateUpstream` (the .NET `\w` rule for cached IDs, by Unicode category), `Lower`, `SameID`, `Tokens` (the words of an ID as published that `search_doc` is built from, R-NUGET-010); code `nuget_invalid_id` |
 | [internal/formats/nuget/version](../../internal/formats/nuget/version) | `Parse`, the normalized, full-normalized and URL forms, `Compare` and `SortKey`, `ParseRange` and `Satisfies`; `PackageIsSemver2`, the SemVer 2.0.0 classification of a package from its version and its dependency ranges (R-NUGET-004); codes `nuget_invalid_version` and `nuget_invalid_version_range` (R-NUGET-003, Q-NUGET-20 to Q-NUGET-22) |
 | [internal/formats/nuget/nupkg](../../internal/formats/nuget/nupkg) | `Open` and `Inspect` over an `io.ReaderAt`: the central directory scanned by hand (ZIP64 included; no end-record signature may follow the record the scan reads), every local header name compared, the name rules, the one `.nuspec` at the root; `directory.readBy` holds `archive/zip` to the scan, entry by entry, data offsets included; only the central directory, the local headers and the `.nuspec` are read (R-NUGET-005, Q-NUGET-23, Q-NUGET-24, Q-NUGET-89) |
-| [internal/formats/nuget/nuspec](../../internal/formats/nuget/nuspec) | `Parse` of the `.nuspec`: UTF-8 and UTF-16 with BOM, no DOCTYPE, no entity expansion, namespace and repeated-element rules (Q-NUGET-25) |
+| [internal/formats/nuget/nuspec](../../internal/formats/nuget/nuspec) | `Parse` of the `.nuspec`: UTF-8 and UTF-16 with BOM, no DOCTYPE, no entity expansion, namespace and repeated-element rules (Q-NUGET-25); Chocolatey's five addresses kept only as absolute `http` or `https` URLs of at most 4 KiB (`webAddress`, R-NUGET-049) |
 | [internal/formats/nuget/rows](../../internal/formats/nuget/rows) | the plain values of the data port, a leaf by the rule "`formats/<id>/rows`" |
 | [internal/formats/nuget/odata](../../internal/formats/nuget/odata) | NuGet v2 ([below](#nuget-v2-the-odata-leaf)): `ParseQuery` and `ParseFilter` of the forms the clients send, `Query.Encode` and `NextLink`, `ParseKey`; the writer `ServiceDocument`, `MetadataDocument`, `Feed`, `EntryDocument`, `EntryOf`, `LatestOf`; code `nuget_v2_query_unsupported` |
 

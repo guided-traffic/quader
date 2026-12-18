@@ -5,13 +5,19 @@
 
 -- name: NuGetViewSummaries :many
 -- The description (the summary when there is none) and the tags of the given versions, their deprecation (R-NUGET-036) and their
--- listing state, and the package types that decide the install forms of the version (R-NUGET-037).
+-- listing state, and the package types and Chocolatey's marks that with the tags decide the version's kind (R-NUGET-037, R-NUGET-048):
+-- the rule of rows.IsChocolatey, one of Chocolatey's five addresses or one of its scripts in the file list.
 SELECT nv.version_id,
        COALESCE(NULLIF(btrim(nv.metadata ->> 'description'), ''), btrim(nv.metadata ->> 'summary'), '')::text AS description,
        CASE WHEN jsonb_typeof(nv.metadata -> 'tags') = 'array' THEN (nv.metadata -> 'tags')::text ELSE '[]' END::text AS tags,
        CASE WHEN jsonb_typeof(nv.metadata -> 'deprecation') = 'object' THEN (nv.metadata -> 'deprecation')::text ELSE '' END::text AS deprecation,
        nv.listed,
-       nv.package_types
+       nv.package_types,
+       COALESCE(EXISTS (SELECT 1
+                          FROM unnest(ARRAY['packageSourceUrl', 'projectSourceUrl', 'docsUrl', 'bugTrackerUrl', 'mailingListUrl']) AS k(member)
+                         WHERE jsonb_typeof(nv.metadata -> k.member) = 'string' AND nv.metadata ->> k.member <> '')
+                OR (jsonb_typeof(nv.metadata -> 'contents' -> 'chocolateyScripts') = 'array'
+                    AND jsonb_array_length(nv.metadata -> 'contents' -> 'chocolateyScripts') > 0), false)::boolean AS chocolatey
   FROM nuget_version nv
   JOIN package_versions pv ON pv.id = nv.version_id
  WHERE nv.version_id = ANY(sqlc.arg(ids)::bigint[])

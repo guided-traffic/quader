@@ -239,7 +239,12 @@ SELECT nv.version_id,
        CASE WHEN jsonb_typeof(nv.metadata -> 'tags') = 'array' THEN (nv.metadata -> 'tags')::text ELSE '[]' END::text AS tags,
        CASE WHEN jsonb_typeof(nv.metadata -> 'deprecation') = 'object' THEN (nv.metadata -> 'deprecation')::text ELSE '' END::text AS deprecation,
        nv.listed,
-       nv.package_types
+       nv.package_types,
+       COALESCE(EXISTS (SELECT 1
+                          FROM unnest(ARRAY['packageSourceUrl', 'projectSourceUrl', 'docsUrl', 'bugTrackerUrl', 'mailingListUrl']) AS k(member)
+                         WHERE jsonb_typeof(nv.metadata -> k.member) = 'string' AND nv.metadata ->> k.member <> '')
+                OR (jsonb_typeof(nv.metadata -> 'contents' -> 'chocolateyScripts') = 'array'
+                    AND jsonb_array_length(nv.metadata -> 'contents' -> 'chocolateyScripts') > 0), false)::boolean AS chocolatey
   FROM nuget_version nv
   JOIN package_versions pv ON pv.id = nv.version_id
  WHERE nv.version_id = ANY($1::bigint[])
@@ -253,6 +258,7 @@ type NuGetViewSummariesRow struct {
 	Deprecation  string
 	Listed       bool
 	PackageTypes []string
+	Chocolatey   bool
 }
 
 // The NuGet side of the package view (R-API-029, R-EP-016): the statements behind
@@ -260,7 +266,8 @@ type NuGetViewSummariesRow struct {
 // (package_view.sql); these answer what only the NuGet tables hold. A trashed version is
 // invisible to every NuGet read (R-NUGET-005), so each statement joins package_versions.
 // The description (the summary when there is none) and the tags of the given versions, their deprecation (R-NUGET-036) and their
-// listing state, and the package types that decide the install forms of the version (R-NUGET-037).
+// listing state, and the package types and Chocolatey's marks that with the tags decide the version's kind (R-NUGET-037, R-NUGET-048):
+// the rule of rows.IsChocolatey, one of Chocolatey's five addresses or one of its scripts in the file list.
 func (q *Queries) NuGetViewSummaries(ctx context.Context, ids []int64) ([]NuGetViewSummariesRow, error) {
 	rows, err := q.db.Query(ctx, nuGetViewSummaries, ids)
 	if err != nil {
@@ -277,6 +284,7 @@ func (q *Queries) NuGetViewSummaries(ctx context.Context, ids []int64) ([]NuGetV
 			&i.Deprecation,
 			&i.Listed,
 			&i.PackageTypes,
+			&i.Chocolatey,
 		); err != nil {
 			return nil, err
 		}

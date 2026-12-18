@@ -20869,7 +20869,8 @@ export interface components {
             /**
              * @description What `latestVersion` is in its format's words, from the format's metadata: an OCI artifact's kind (`image`, `helm-chart`,
              *     `model`, `signature`, `sbom`, `attestation`, `other`, formats/oci.md R-OCI-041, R-OCI-047), a NuGet package's (`dotnet-tool`,
-             *     `template`, `msbuild-sdk`, formats/nuget.md R-NUGET-037), so that a list offers the commands of its kind; absent for a format
+             *     `template`, `msbuild-sdk`, `chocolatey`, `powershell-script`, `powershell-module`, formats/nuget.md R-NUGET-037, R-NUGET-048),
+             *     so that a list offers the commands of its kind; absent for a format
              *     without kinds and for a NuGet library.
              */
             kind?: string;
@@ -21087,7 +21088,8 @@ export interface components {
             /**
              * @description With `include=kind` only, what the version is in its format's words (the member `kind` of its details): an OCI artifact's
              *     kind (`image`, `helm-chart`, `model`, `signature`, `sbom`, `attestation`, `other`, formats/oci.md R-OCI-041, R-OCI-047), a
-             *     NuGet package's (`dotnet-tool`, `template`, `msbuild-sdk`, formats/nuget.md R-NUGET-037); with `group=content` the kind of
+             *     NuGet package's (`dotnet-tool`, `template`, `msbuild-sdk`, `chocolatey`, `powershell-script`, `powershell-module`,
+             *     formats/nuget.md R-NUGET-037, R-NUGET-048); with `group=content` the kind of
              *     the entry's leading version; absent for a format without kinds and for a NuGet library.
              */
             kind?: string;
@@ -21322,13 +21324,14 @@ export interface components {
              *       `copyright`, `language`, `minClientVersion`, `licenseUrl` (never NuGet's deprecation notice, none beside a licence
              *       file, Q-NUGET-196), `homepage` (the project URL), `repositoryUrl`, `authors`,
              *       `tags`, `dependencyGroups` (`targetFramework` and `dependencies` of `id` and `range`), `packageTypes`,
-             *       `requireLicenseAcceptance`, `developmentDependency`; `kind` (`dotnet-tool`, `template`, `msbuild-sdk`; absent for a
-             *       library, R-NUGET-037), `repositoryType`, `repositoryBranch`, `repositoryCommit`, `licenseFile` (the path of a licence
+             *       `requireLicenseAcceptance`, `developmentDependency`; `kind` (`dotnet-tool`, `template`, `msbuild-sdk`, `chocolatey`,
+             *       `powershell-script`, `powershell-module`; absent for a library, R-NUGET-037, R-NUGET-048), Chocolatey's addresses
+             *       `packageSourceUrl`, `projectSourceUrl`, `docsUrl`, `bugTrackerUrl` and `mailingListUrl` (R-NUGET-049), `repositoryType`, `repositoryBranch`, `repositoryCommit`, `licenseFile` (the path of a licence
              *       of the type file, served by `…/license`), `licenseFileNotServed` (the path of one outside its limits, not served) and
              *       `hasIcon` (served by `…/icon`; both only by the verdict read with the package, R-NUGET-038, Q-NUGET-195), and what Quader read of the
              *       package's file list (absent until it was read, R-NUGET-038, R-NUGET-039): `frameworks`, `dependencyFrameworks` (the
-             *       dependency groups' frameworks no folder names), `buildFiles`, `analyzers`, `scripts` and `contentsMore` (the names
-             *       past the bound of 20 a list).
+             *       dependency groups' frameworks no folder names), `buildFiles`, `analyzers`, `scripts`, `chocolateyScripts` and
+             *       `contentsMore` (the names past the bound of 20 a list).
              *     - Debian (formats/debian.md R-DEB-030, R-DEB-038): `architectures`, `coordinates` (`suite/component`), `maintainer`,
              *       `section`, `priority`, `installedSize` (KiB, as the field), `homepage`, `source`, `multiArch`, `essential`,
              *       `longDescription` (paragraphs with `text` and `verbatim`), `relations` (a field to its groups of alternatives with
@@ -45569,7 +45572,8 @@ export interface operations {
                 sha256?: string;
                 /**
                  * @description The kind of package the install snippets are for, as a version's metadata names it (`kind`): NuGet's `dotnet-tool`,
-                 *     `template` and `msbuild-sdk` (formats/nuget.md R-NUGET-037). The client's install snippets of that kind are answered, none
+                 *     `template`, `msbuild-sdk`, `chocolatey`, `powershell-script` and `powershell-module` (formats/nuget.md R-NUGET-037,
+                 *     R-NUGET-048). The client's install snippets of that kind are answered, none
                  *     when it has none for the kind; without it those for a package of no kind (a NuGet library). A kind for which no snippet of
                  *     the format differs (an OCI artifact's `image` or `helm-chart`) is a package of no kind.
                  */

@@ -17,6 +17,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/audit"
 	nugetdata "github.com/guided-traffic/quader/internal/formatdata/nuget"
+	"github.com/guided-traffic/quader/internal/formats/nuget/rows"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/test/integration/testenv"
@@ -64,7 +65,8 @@ func nupkgWith(t *testing.T, files map[string][]byte) []byte {
 
 // TestR_API_029_TheDataPortReadsTheViewFromPostgreSQL drives the reads of the package view against the NuGet
 // tables: the summaries, the details with the README out of the stored package, the two searches, and the
-// versions a repository serves, in the order the contract defines (R-API-029, R-EP-016, Q-NUGET-48).
+// versions a repository serves, in the order the contract defines (R-API-029, R-EP-016, Q-NUGET-48), and Chocolatey's marks of a
+// summary by the rule the format reads them with (R-NUGET-048).
 func TestR_API_029_TheDataPortReadsTheViewFromPostgreSQL(t *testing.T) {
 	e := newEnv(t)
 	db, err := postgres.Open(context.Background(), e.st.DatabaseConfig(), "nuget-view", "web", testenv.Quiet())
@@ -107,8 +109,39 @@ func TestR_API_029_TheDataPortReadsTheViewFromPostgreSQL(t *testing.T) {
 	trashed := version(repoID, "acme.widgets", "9.9.9", full, at(11), true, true, 0)
 	other := version(repoID, "acme.other", "1.0.0", `{"description": "Contoso too", "tags": ["contoso"], "readme": "docs/missing.md"}`, at(1), true, false, itemID)
 	binary := version(repoID, "acme.binary", "1.0.0", `{"description": "x", "readme": "docs/binary.md"}`, at(1), true, false, itemID)
+	// Chocolatey's marks in the forms the statement has to tell apart (R-NUGET-048): an address, a script, and values that mark nothing.
+	marks := map[int64]string{}
+	for i, doc := range []string{
+		`{"packageSourceUrl": "https://example.org/p"}`, `{"mailingListUrl": "https://example.org/l", "contents": {"chocolateyScripts": []}}`,
+		`{"contents": {"frameworks": [], "chocolateyScripts": ["tools/chocolateyInstall.ps1"]}}`, `{"docsUrl": ""}`, `{"docsUrl": 5}`,
+		`{"contents": {"chocolateyScripts": "tools/chocolateyInstall.ps1"}}`, `{"projectUrl": "https://example.org/p", "contents": {"scripts": ["tools/init.ps1"]}}`,
+	} {
+		marks[version(repoID, "acme.choco", "1.0."+string(rune('0'+i)), doc, at(1), true, false, 0)] = doc
+	}
 	ctx := context.Background()
 
+	t.Run("R-NUGET-048 a summary marks a Chocolatey package by the rule of the format", func(t *testing.T) {
+		var ids []int64
+		for id := range marks {
+			ids = append(ids, id)
+		}
+		got, err := st.ViewSummaries(ctx, ids)
+		if err != nil || len(got) != len(marks) {
+			t.Fatalf("%+v %v", got, err)
+		}
+		n := 0
+		for _, s := range got {
+			if want := rows.IsChocolatey([]byte(marks[s.VersionID])); s.Chocolatey != want {
+				t.Errorf("%s: the statement says %v, the format %v", marks[s.VersionID], s.Chocolatey, want)
+			}
+			if s.Chocolatey {
+				n++
+			}
+		}
+		if n != 3 {
+			t.Errorf("%d marked, want 3", n)
+		}
+	})
 	t.Run("the summaries are the description, the summary as a fallback, and the tags", func(t *testing.T) {
 		got, err := st.ViewSummaries(ctx, []int64{v1, v2, v3, trashed, 999999})
 		if err != nil {

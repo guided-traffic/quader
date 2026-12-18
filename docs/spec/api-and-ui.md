@@ -2049,8 +2049,9 @@ on:
   ([formats/generic.md](formats/generic.md) R-GENERIC-017, ADR-290); `path` for another format, or beside `package`, answers
   `400 malformed_request`.
   A client may answer several install snippets, each a form of installing the package, the first the default, and `kind` (the
-  version's `kind` of R-API-029: NuGet's `dotnet-tool`, `template`, `msbuild-sdk`) selects the forms of a kind of package
-  ([formats/nuget.md](formats/nuget.md) R-NUGET-037, Q-NUGET-155); a kind no template names is a package of no kind.
+  version's `kind` of R-API-029: NuGet's `dotnet-tool`, `template`, `msbuild-sdk`, `chocolatey`, `powershell-script`,
+  `powershell-module`) selects the forms of a kind of package ([formats/nuget.md](formats/nuget.md) R-NUGET-037, R-NUGET-048,
+  Q-NUGET-155); a kind no template names is a package of no kind.
 - The server never fills a token. With `credentials=placeholder` snippets contain the placeholder
   `{{token}}`, replaced in the browser (R-UI-016); with `credentials=env` they hold the
   environment-variable reference of the client's syntax (`${QUADER_TOKEN}` for npm and Yarn,

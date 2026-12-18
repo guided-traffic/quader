@@ -18,6 +18,9 @@ type ViewSummary struct {
 	// PackageTypes are the lowercased declared package types (nuget_version.package_types), which decide the version's kind
 	// (R-NUGET-037).
 	PackageTypes []string
+	// Chocolatey says whether the metadata marks a Chocolatey package (rows.IsChocolatey, R-NUGET-048), which with the package types
+	// and the tags decides the version's kind.
+	Chocolatey bool
 }
 
 // ViewDetail is what the version screen reads of one version.

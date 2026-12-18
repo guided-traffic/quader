@@ -42,9 +42,11 @@ var tfmShape = regexp.MustCompile(`^(net|netstandard|netcoreapp|netcore|netmf|ne
 //     folder of the first two, the files MSBuild imports into every build of a project that references the package;
 //   - analyzers: every `.dll` below `analyzers/`, the analyzers and source generators the compiler loads;
 //   - PowerShell scripts: `tools/init.ps1`, and `install.ps1` and `uninstall.ps1` in `tools/` or a framework folder of it, which
-//     Visual Studio runs for a project that uses packages.config.
+//     Visual Studio runs for a project that uses packages.config;
+//   - Chocolatey's scripts: `chocolateyInstall.ps1`, `chocolateyBeforeModify.ps1` and `chocolateyUninstall.ps1` in any folder but one
+//     below a `templates` folder, which Chocolatey runs when it installs, upgrades or uninstalls the package.
 func ContentsOf(entries []Entry, lowerID string) *rows.Contents {
-	c := &rows.Contents{Frameworks: []string{}, Build: []string{}, Analyzers: []string{}, Scripts: []string{}}
+	c := &rows.Contents{Frameworks: []string{}, Build: []string{}, Analyzers: []string{}, Scripts: []string{}, ChocolateyScripts: []string{}}
 	seen := map[string]bool{}
 	for _, e := range entries {
 		if e.Dir {
@@ -63,6 +65,8 @@ func ContentsOf(entries []Entry, lowerID string) *rows.Contents {
 			c.Analyzers, c.More = keep(c.Analyzers, e.Path, c.More)
 		case isScript(strings.Split(lower, "/")):
 			c.Scripts, c.More = keep(c.Scripts, e.Path, c.More)
+		case isChocolateyScript(strings.Split(lower, "/")):
+			c.ChocolateyScripts, c.More = keep(c.ChocolateyScripts, e.Path, c.More)
 		}
 	}
 	if len(c.Frameworks) > maxContentNames {
@@ -124,6 +128,16 @@ func isScript(segs []string) bool {
 		return name == "init.ps1" || name == "install.ps1" || name == "uninstall.ps1"
 	case len(segs) == 3:
 		return (name == "install.ps1" || name == "uninstall.ps1") && tfmShape.MatchString(segs[1])
+	}
+	return false
+}
+
+// isChocolateyScript says whether a lower-cased path is a script Chocolatey runs: it takes the first file of the script's name anywhere in
+// the installed package, except below a folder named templates (GetPackageScriptForAction of the Chocolatey CLI 2.8.0).
+func isChocolateyScript(segs []string) bool {
+	switch segs[len(segs)-1] {
+	case "chocolateyinstall.ps1", "chocolateybeforemodify.ps1", "chocolateyuninstall.ps1":
+		return !slices.Contains(segs[:len(segs)-1], "templates")
 	}
 	return false
 }

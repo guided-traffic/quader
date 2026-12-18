@@ -1,5 +1,7 @@
 package rows
 
+import "encoding/json"
+
 // Metadata is the JSON object stored in nuget_version.metadata (R-NUGET-005, the table
 // "Metadata extracted from the .nuspec"): what the ingestion extracted of the .nuspec and
 // what the registration documents, the search results and the screens render from. The
@@ -15,14 +17,25 @@ type Metadata struct {
 	ReleaseNotes string `json:"releaseNotes,omitempty"`
 	Copyright    string `json:"copyright,omitempty"`
 	Language     string `json:"language,omitempty"`
-	// Authors is kept as one string.
+	// Authors and Owners are kept as one string each. The owners are the .nuspec's, written into a v2 entry (R-NUGET-041) and
+	// nowhere else: the owners a screen shows are Quader's (R-NUGET-049).
 	Authors string `json:"authors,omitempty"`
+	Owners  string `json:"owners,omitempty"`
 	// Tags are the tags element split on white space.
 	Tags       []string `json:"tags,omitempty"`
 	ProjectURL string   `json:"projectUrl,omitempty"`
 	IconURL    string   `json:"iconUrl,omitempty"`
 	LicenseURL string   `json:"licenseUrl,omitempty"`
 	License    *License `json:"license,omitempty"`
+
+	// PackageSourceURL, ProjectSourceURL, DocsURL, BugTrackerURL and MailingListURL are Chocolatey's elements (R-NUGET-049), each an
+	// absolute http or https address the .nuspec reader kept.
+	PackageSourceURL string `json:"packageSourceUrl,omitempty"`
+	ProjectSourceURL string `json:"projectSourceUrl,omitempty"`
+	DocsURL          string `json:"docsUrl,omitempty"`
+	BugTrackerURL    string `json:"bugTrackerUrl,omitempty"`
+	MailingListURL   string `json:"mailingListUrl,omitempty"`
+
 	// Icon and Readme are the paths of embedded files, as the .nuspec spells them.
 	Icon                     string `json:"icon,omitempty"`
 	Readme                   string `json:"readme,omitempty"`
@@ -63,6 +76,42 @@ type Contents struct {
 	// Scripts are the PowerShell scripts Visual Studio runs for a packages.config project (tools/init.ps1, install.ps1, uninstall.ps1).
 	Scripts []string `json:"scripts"`
 	More    int      `json:"more,omitempty"`
+
+	// ChocolateyScripts are the scripts Chocolatey runs when it installs, upgrades or uninstalls the package (chocolateyInstall.ps1,
+	// chocolateyBeforeModify.ps1, chocolateyUninstall.ps1, R-NUGET-039).
+	ChocolateyScripts []string `json:"chocolateyScripts"`
+}
+
+// chocolateyMarks are the members of nuget_version.metadata that only a Chocolatey package carries (R-NUGET-048). The statement
+// NuGetViewSummaries of nuget_view.sql reads the same members by the same rule. Every member is raw, so that one of another type marks
+// nothing and fails nothing.
+type chocolateyMarks struct {
+	PackageSourceURL json.RawMessage `json:"packageSourceUrl"`
+	ProjectSourceURL json.RawMessage `json:"projectSourceUrl"`
+	DocsURL          json.RawMessage `json:"docsUrl"`
+	BugTrackerURL    json.RawMessage `json:"bugTrackerUrl"`
+	MailingListURL   json.RawMessage `json:"mailingListUrl"`
+	Contents         json.RawMessage `json:"contents"`
+}
+
+// IsChocolatey says whether a version's metadata marks a Chocolatey package (R-NUGET-048): one of Chocolatey's five elements of its
+// .nuspec, a string that is not empty, or one of Chocolatey's scripts in its file list.
+func IsChocolatey(metadata []byte) bool {
+	var m chocolateyMarks
+	if json.Unmarshal(metadata, &m) != nil {
+		return false
+	}
+	for _, raw := range []json.RawMessage{m.PackageSourceURL, m.ProjectSourceURL, m.DocsURL, m.BugTrackerURL, m.MailingListURL} {
+		var s string
+		if json.Unmarshal(raw, &s) == nil && s != "" {
+			return true
+		}
+	}
+	var c struct {
+		ChocolateyScripts json.RawMessage `json:"chocolateyScripts"`
+	}
+	var scripts []json.RawMessage
+	return json.Unmarshal(m.Contents, &c) == nil && json.Unmarshal(c.ChocolateyScripts, &scripts) == nil && len(scripts) > 0
 }
 
 // Deprecation is a version's deprecation in the shape of the registration's catalog entry (R-NUGET-036): at least one reason, an
