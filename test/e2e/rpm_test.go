@@ -247,11 +247,12 @@ func (e *rpmEnv) snippet(t testing.TB, client, id string) string {
 }
 
 // publish uploads the local package from the AlmaLinux pod with the publish snippet of the virtual repository, its example file name
-// replaced by the package's: the write goes to the deploy target (Q-RPM-69).
+// replaced by the package's: the write goes to the deploy target (Q-RPM-69). The example is named for the set's root el10/noarch, as
+// rpm names a package built for that folder (Q-RPM-80).
 func (e *rpmEnv) publish(t *testing.T) {
 	t.Helper()
 	script := e.snippet(t, "dnf", "dnf.publish.curl")
-	const example = "./hello-1.0-1.el10.x86_64.rpm"
+	const example = "./hello-1.0-1.el10.noarch.rpm"
 	if !strings.Contains(script, example) {
 		t.Fatalf("the publish snippet names no %s:\n%s", example, script)
 	}
