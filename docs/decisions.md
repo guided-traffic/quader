@@ -20116,10 +20116,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1149 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1150 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1149 questions</summary>
+<summary>Q-UI: 1150 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21272,6 +21272,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2366](spec/api-and-ui.md#q-ui-2366--the-index-panel-names-apks-units-directories-with-their-package-counts) | The index panel names apk's units directories, with their package counts | Decided by the development agent on 2026-12-17 | (a) **Directory**, "Architecture directories of this repository", a column **Packages** after the state, shown where the units carry a count | — |
 | [Q-UI-2367](spec/api-and-ui.md#q-ui-2367--a-new-apk-remote-and-virtual-say-which-key-their-clients-trust) | A new apk remote and virtual say which key their clients trust | Decided by the development agent on 2026-12-17 | (a) One sentence at Remote ("keys of Alpine or OpenWrt their image already holds") and at Virtual ("this repository's key") | — |
 | [Q-UI-2368](spec/api-and-ui.md#q-ui-2368--the-connection-test-of-an-unsaved-remote-sends-the-forms-format-member) | The connection test of an unsaved remote sends the form's format member | Decided by the development agent on 2026-12-17 | (a) The form's member without its schema's defaults, when it holds anything | — |
+| [Q-UI-2370](spec/api-and-ui.md#q-ui-2370--a-time-in-a-stacked-card-breaks-between-its-pieces) | A time in a stacked card breaks between its pieces | Decided by the development agent on 2026-12-18 | (a) In a card's value a time moves to the next line whole and breaks at its spaces only where it is longer than the column | — |
 
 </details>
 

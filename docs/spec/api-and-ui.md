@@ -10574,7 +10574,10 @@ renders, 2026-11-18).
   ([Q-UI-762](#q-ui-762--the-cells-of-a-stacked-rows-line-stand-on-one-baseline)), a link of two lines too: a stacked cell's link stands on
   the line's top ([Q-UI-1900](#q-ui-1900--a-stacked-cells-link-stands-on-the-lines-top-so-its-first-line-is-the-names)). A meter takes a line
   of its own: its column's name, the bar and its figure on one line, the state under the bar
-  ([Q-UI-763](#q-ui-763--a-meter-in-a-stacked-row-is-a-line-of-its-own-name-bar-and-figure-on-one-line)).
+  ([Q-UI-763](#q-ui-763--a-meter-in-a-stacked-row-is-a-line-of-its-own-name-bar-and-figure-on-one-line)). A time that a table keeps on one
+  line moves to the next line whole, and breaks between its date, its time of day and its weekday only where it is longer than its value's
+  column
+  ([Q-UI-2370](#q-ui-2370--a-time-in-a-stacked-card-breaks-between-its-pieces)).
 - The cards of one line are as high as the highest, their lines at the top. A card is one unit: hover and the keyboard's focus in it give
   it the fill and the accent frame, and its cells stay clear; a row of a table keeps the fill of each cell. Each cell's own fill left the
   gaps between a block's lines bare, so the block stood in stripes ([Q-UI-2272](#q-ui-2272--a-stacked-row-is-one-hover-unit),
@@ -43695,6 +43698,25 @@ without one; R-RPM-026 asks for it once a remote member is chosen.
 | (b) The field in the advanced settings | Nothing to build | A virtual of remote members serves nothing of them until the reader finds the field |
 
 **Choice:** (a). **Applied in the spec:** [formats/rpm.md](formats/rpm.md) R-RPM-026.
+
+### Q-UI-2370 · A time in a stacked card breaks between its pieces
+
+Status: **Decided by the development agent on 2026-12-18** (package FIX-2) — it stands until the owner objects. Built: `td[data-label] time`
+of [_list-screens.scss](../../web/src/styles/_list-screens.scss); the check `broken` of [layout.ts](../../web/e2e/renders/layout.ts) measures
+such a time on one line against its box, as it measures an identifier against its field.
+
+Context: a table keeps a time on one line (`td time`), and the rule held in a stacked card too. At 390 px in German a Debian repository's
+signing keys showed "14.12.2026 23:38:36 (Mo.)" 7 px past its card's frame, beside the field's name **In diesem Zustand seit**. A key in a
+card already breaks where its value's column ends (Q-UI-1050). With the rule, a stored backup's **Snapshot** (390 px, German) and a
+scheduled task's **Next run** (390 px) break too: on one line they were longer than their column as well.
+
+| Option | For | Against |
+|---|---|---|
+| (a) In a card's value a time moves to the next line whole and breaks at its spaces only where it is longer than the column (chosen) | Every list with a time at once; a time that fits keeps its line | A time of two lines in the narrowest cards |
+| (b) A shorter form of the time in a card | One line | The reader's chosen form differs by the width of the window |
+| (c) A narrower column of names in those cards | The panel alone | The next longer name or language brings it back |
+
+**Choice:** (a). **Applied in the spec:** R-UI-174.
 
 ## What this does not cover
 

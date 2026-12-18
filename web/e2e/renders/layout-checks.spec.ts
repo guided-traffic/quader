@@ -1975,6 +1975,27 @@ test.describe("the shared patterns with the app's stylesheet (R-UI-176)", () => 
     ).toEqual(['latest']);
   });
 
+  // A signing key's "In diesem Zustand seit" at 390 px in German (Q-UI-2370): a time longer than its field's column of values breaks
+  // between its pieces and stays in its card; a time broken beside the room it would need is still found.
+  const timeFacts = (time: string): string => `<div class="quader-data-table stacked" style="inline-size:358px;--quader-stack-names:11rem"><div class="table-frame"><div class="table-scroll"><table class="data"><tbody>
+      <tr>
+        <th scope="row"><span>Primär</span></th>
+        <td data-label="In diesem Zustand seit">${time}</td>
+      </tr></tbody></table></div></div></div>`;
+  test("R-UI-174 a time longer than its field's column of values breaks there and stays in its card; one broken with room is found", async ({
+    page,
+  }) => {
+    const ok = await check(page, timeFacts('<time>14.12.2026 23:38:36 (Mo.)</time>'), '', true, 'de');
+    expect(only(ok, 'broken'), describe(ok)).toEqual([]);
+    const past = await page.$eval('time', (t) => t.getBoundingClientRect().right - t.closest('td')!.getBoundingClientRect().right);
+    expect(past).toBeLessThanOrEqual(0);
+    const squeezed = await check(page, timeFacts('<time style="inline-size:20px;max-inline-size:none">23:38 (Mo.)</time>'), '', true, 'de');
+    expect(
+      only(squeezed, 'broken').map((f) => f.text),
+      describe(squeezed),
+    ).toEqual(['23:38 (Mo.)']);
+  });
+
   // An endpoint's surface and a policy's repositories (Q-UI-2348): a list of identifiers is one piece per item, each with its comma
   // (`<quader-id-list>`). On a card it wraps between its items; an item moves to the next line whole, breaks inside itself only where it is
   // longer than its field's column of values, and one broken with room is found. In a table's column that wraps, the column's least width

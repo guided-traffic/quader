@@ -1146,6 +1146,16 @@ td.class-cell .material-icons {
       overflow-wrap: anywhere;
     }
 
+    // A time moves to the next line whole, and breaks between its pieces (the date, the time of day, the weekday) only where it is
+    // longer than its field's column of values, as an identifier does (Q-UI-2370): on one line "14.12.2026 23:38:36 (Mo.)" ran past its
+    // card at 390 px in German. A box of its own, so on the line's top (Q-UI-762).
+    td[data-label] time {
+      display: inline-block;
+      max-inline-size: 100%;
+      vertical-align: top;
+      white-space: normal;
+    }
+
     // An item of a list of identifiers moves to the next line whole, and breaks inside itself only where it is longer than its field's
     // column of values (Q-UI-2348), as a value of running text does (Q-UI-1213).
     td[data-label] .id-item {
