@@ -188,7 +188,7 @@ They import only [internal/errs](../../internal/errs), the standard library and 
 | [internal/formats/nuget/nupkg](../../internal/formats/nuget/nupkg) | `Open` and `Inspect` over an `io.ReaderAt`: the central directory scanned by hand (ZIP64 included; no end-record signature may follow the record the scan reads), every local header name compared, the name rules, the one `.nuspec` at the root; `directory.readBy` holds `archive/zip` to the scan, entry by entry, data offsets included; only the central directory, the local headers and the `.nuspec` are read (R-NUGET-005, Q-NUGET-23, Q-NUGET-24, Q-NUGET-89) |
 | [internal/formats/nuget/nuspec](../../internal/formats/nuget/nuspec) | `Parse` of the `.nuspec`: UTF-8 and UTF-16 with BOM, no DOCTYPE, no entity expansion, namespace and repeated-element rules (Q-NUGET-25); Chocolatey's five addresses kept only as absolute `http` or `https` URLs of at most 4 KiB (`webAddress`, R-NUGET-049) |
 | [internal/formats/nuget/rows](../../internal/formats/nuget/rows) | the plain values of the data port, a leaf by the rule "`formats/<id>/rows`" |
-| [internal/formats/nuget/odata](../../internal/formats/nuget/odata) | NuGet v2 ([below](#nuget-v2-the-odata-leaf)): `ParseQuery` and `ParseFilter` of the forms the clients send, `Query.Encode` and `NextLink`, `ParseKey`; the writer `ServiceDocument`, `MetadataDocument`, `Feed`, `EntryDocument`, `EntryOf`, `LatestOf`; code `nuget_v2_query_unsupported` |
+| [internal/formats/nuget/odata](../../internal/formats/nuget/odata) | NuGet v2 ([below](#nuget-v2-the-odata-leaf)): `ParseQuery` and `ParseFilter` of the forms the clients send, `Query.Encode` and `NextLink`, `ParseKey`; the writer `ServiceDocument`, `MetadataDocument`, `Feed`, `EntryDocument`, `EntryOf`, `LatestOf`; code `nuget_v2_query_unsupported`; [read.go](../../internal/formats/nuget/odata/read.go): `ReadService` and `ReadFeed`, the bounded reader of an upstream's service document and feed page (strict XML, no DTD, `MaxReadDepth`, `MaxEntryProperties`; R-NUGET-045); the standard library alone |
 
 Every refusal of `nupkg` and `nuspec` is a 400 `*errs.Error` with code `nuget_invalid_package`; the rule that fired is the error's cause,
 so `errors.Is` works with the `Err*` values and `nupkg.IsRefusal(err)` identifies them. A cancelled context returns its own error. The
@@ -216,14 +216,14 @@ catch that, so extend the vectors when a rule depends on a category.
 ## Fuzzing
 
 ```bash
-make fuzz-nuget NUGET_FUZZTIME=1m   # nupkg Inspect, nuspec Parse, the v2 query, version Normalize/Compare/Range, id, the signature's CMS and BER: one minute each
+make fuzz-nuget NUGET_FUZZTIME=1m   # nupkg Inspect, nuspec Parse, the v2 query, an upstream's v2 feed, version Normalize/Compare/Range, id, the signature's CMS and BER: one minute each
 ```
 
 `NUGET_FUZZ_TARGETS` holds the `package:Target` pairs, the package below `internal/`. Besides the format's own (`formats/nuget/…`) it names
 the reader of a NuGet signature: `signatures/scheme/nugetcms:FuzzSignatureP7s` (a `.signature.p7s` with its countersignatures
 and timestamps, seeded with the real tools' signatures) and `signatures/scheme/rawkey/pki:FuzzDefinite` (the BER bounds and the
 conversion to definite lengths; [signatures.md](signatures.md#defects-found)). A failing input stays in the package's `testdata/fuzz`; the
-one under `version/` and the one under `pki/` are kept regression inputs. The closing dispatch of Test and Release runs each of the nine
+one under `version/` and the one under `pki/` are kept regression inputs. The closing dispatch of Test and Release runs each of the ten
 targets as its own leg for 30 minutes (job `fuzz-nuget`, [releasing.md](releasing.md#ci)); a push or a pull request runs none of them, and
 the unit run runs their seeds as tests.
 
@@ -534,24 +534,42 @@ served with the package byte for byte. The service index lists no `RepositorySig
 
 ## The remote class
 
-A remote repository of NuGet proxies and caches a NuGet v3 feed and forwards searches to it (R-NUGET-014 to R-NUGET-016, R-NUGET-031; Q-NUGET-51 to Q-NUGET-55, Q-NUGET-78 to Q-NUGET-81). The engine owns the request path, freshness, collapsing,
+A remote repository of NuGet proxies and caches a NuGet v3 feed, or a v2 feed (below), and forwards searches to it (R-NUGET-014 to R-NUGET-016, R-NUGET-031; Q-NUGET-51 to Q-NUGET-55, Q-NUGET-78 to Q-NUGET-81). The engine owns the request path, freshness, collapsing,
 the negative cache and the circuit ([proxy.md](proxy.md)); the format adds the adapter below.
 
 | File | Responsibility |
 |---|---|
-| [remote.go](../../internal/formats/nuget/remote.go) | The adapter (`Remote()` returns the stable value `remoteAdapter`, which embeds `formats.RemoteBase`): `parseTarget` (the canonical paths of a remote: discovery `.nuget/index.json`, `{id}/index.json`, `{id}/.registration/index.json`, `{id}/.registration/page/{lower}/{upper}.json`, the `.nupkg` and `.nuspec`), `DiscoveryDocument`/`ParseDiscovery`, `UpstreamRequest`, `PrepareFill` with the URL-map rows, `OnFill` (the `metadata_changed` signal), `Rewrite`, `UpstreamQuery` |
+| [remote.go](../../internal/formats/nuget/remote.go) | The adapter (`Remote()` returns the stable value `remoteAdapter`, which embeds `formats.RemoteBase`): `parseTarget` (the canonical paths of a remote: discovery `.nuget/index.json`, `{id}/index.json`, `{id}/.registration/index.json`, `{id}/.registration/page/{lower}/{upper}.json`, the `.nupkg` and `.nuspec`, a v2 feed's page `{id}/.v2/<n>.xml`), `DiscoveryDocument`/`ParseDiscovery`, `UpstreamRequest`, `PrepareFill` with the URL-map rows, `OnFill` (the `metadata_changed` signal), `Rewrite`, `UpstreamQuery` |
 | [remote_fill.go](../../internal/formats/nuget/remote_fill.go) | `InspectsFill` (the `.nupkg` only) and `InspectFill` (the identity check by `id.SameID`, 502 `upstream_package_mismatch`; `notAPackage` lets only content no reader takes for a package pass without an inspection, every other refusal of the reader is the 502 as well, Q-NUGET-84; the rows take the path's ID), `commitFill` (version, package row and the NuGet row of origin `cache`, and `QueueDescribe` of the ID), `onCacheRemoved`, the counter `quader_nuget_remote_unparseable_packages_total{repo}` |
 | [remote_describe.go](../../internal/formats/nuget/remote_describe.go), [formatdata/nuget/describe.go](../../internal/formatdata/nuget/describe.go) | The job `nuget-remote-describe` (R-NUGET-036, Q-NUGET-170): `DescribeCached` reads the registration through the remote's background upstream (the index, and of its pages only those that hold a cached version) and writes the deprecation of every cached version with `SetRemoteDeprecations`; the data port holds the kind, the key, `QueueDescribe` and the handler, which the composition root builds over `DescribeCached` (`wire_remote_describe.go`) |
 | [handlers_remote.go](../../internal/formats/nuget/handlers_remote.go) | The documents of a remote: `serveRemote` (permission, exposure, the stored documents, the validator, the rendition cache, the rendering), `serveRemoteFiltered` (on an endpoint with rules the validator from the filtered rendering, Q-NUGET-87), `remoteFlatIndex`, `remoteRegistration`, `remoteFile`, `renderRegistration` |
 | [search_remote.go](../../internal/formats/nuget/search_remote.go) | The forwarded search (R-NUGET-016): `runRemoteSearch` (a remote addressed directly), `searchRemoteMember` (a remote member of a virtual repository, on the request `rq.Member` derives), `remoteSearch` (the cache-only search scans with the patterns and on the scan budget the caller hands it: the remote's own, or for a member the virtual repository's as well and the request's one budget), `mayForward` (`forwardSearch`, the cache view, an endpoint without cache fill, the withheld-query rule over `withheldNames`), `forwardSearch` (`Host.Remote().Query` on `v3/search`, the fallback to the cache-only search), `forwardParams` (`q` is `forwardedQ`: the parsed terms written back, never the client's text; a query with a `version:` term that is no version is not forwarded), `keepForCaller`/`forwardedHit` (patterns, `KeepsAway`, the read scope), `hit` (an upstream result to a `rows.SearchHit` with `rows.Forwarded`), `readableOnly` |
 | [metrics_search.go](../../internal/formats/nuget/metrics_search.go) | `quader_nuget_search_withheld_total{repo}`, `quader_nuget_search_forward_failures_total{repo}` |
-| [remote/](../../internal/formats/nuget/remote) | The leaf: `ParseDiscovery` (the resource types in the order of R-NUGET-014, the shape of every address; its segments are joined by `upstreamurl.Join`), `Decode` (bounded gunzip), `VersionList`, `ParseIndex` (at most `MaxPages` pages), `ParsePage`, `Budget` (the bytes and leaves of one rendering, Q-NUGET-83), `Convert`/`Merge`/`Collector` (a leaf to the row the renderer reads, with the pass-through members; `Deprecation`/`Vulnerabilities` drop the upstream's `@id`/`@type` from both members, for the registration and the forwarded search, Q-NUGET-85), `ParseVulnIndex`/`VulnPage` (the checks of an upstream's vulnerability index and page, R-NUGET-023) |
+| [remote_v2.go](../../internal/formats/nuget/remote_v2.go) | A v2 upstream (R-NUGET-045): `V2PagePath`, `v2UpstreamURL`, `v2PageMappings` (the URL-map rows of a page and its listing for the gone rule), `upstreamSpeaksV2` (the protocol of the stored discovery document, kept per configuration in the rendition cache), `readV2Feed` (the pages one after another within `MaxV2Pages` and `MaxV2FeedBytes`), `remoteV2Source` (what `remoteFlatIndex` and `remoteRegistration` render), `BeforeArtifact` (the entry's SHA-512, Q-NUGET-224) |
+| [remote/](../../internal/formats/nuget/remote) | The leaf: `ParseDiscovery` (the resource types in the order of R-NUGET-014, the shape of every address; its segments are joined by `upstreamurl.Join`; a v2 service document is `Discovery.V2`), `ReadV2Page`/`Budget.V2Page`/`V2Dependencies` (a page of a v2 feed into registration leaves, package addresses and hashes, [v2feed.go](../../internal/formats/nuget/remote/v2feed.go)), `Decode` (bounded gunzip), `VersionList`, `ParseIndex` (at most `MaxPages` pages), `ParsePage`, `Budget` (the bytes and leaves of one rendering, Q-NUGET-83), `Convert`/`Merge`/`Collector` (a leaf to the row the renderer reads, with the pass-through members; `Deprecation`/`Vulnerabilities` drop the upstream's `@id`/`@type` from both members, for the registration and the forwarded search, Q-NUGET-85), `ParseVulnIndex`/`VulnPage` (the checks of an upstream's vulnerability index and page, R-NUGET-023) |
 
 **Request path.** A handler of a remote route switches on `rq.Repo.Class == formats.Remote` before the local code (`handleFlatIndex`, `serveRegistration`, `serveFile`). The version list is read with
 `Remote().Metadata` and rendered in URL form, ascending. A registration document is read as the stored index plus the pages it does not inline (fetched in parallel, at most 8 at once, each its own
 cache entry; an index of more than 512 pages is refused at its fill, Q-NUGET-83), read page by page within one `remote.Budget` (`registrationVersions`) and parsed into `remote.Version`s and rendered by the renderer of the local class (`registration.Doc` with `Extras`, `UpstreamIDs`) with the hive's filter and Quader's paging. The validator is a
 hash of the inputs of the rendering and the digests of the stored documents, so a 304 costs the engine's reads and no parse; the page list of an index is cached per digest in the rendition cache.
 `Rewrite` is the semver2 hive with the default paging, which the kit's check 4 exercises. Cached packages go through the engine's `Artifact`; the first byte leaves after `InspectFill` accepted the package. A file the format does not inspect (the `.nuspec`) streams to the request that fetches it only when it is longer than the engine's withheld tail of 64 KiB; a shorter one is answered from the stored entry, with its `ETag` (Q-NUGET-86).
+
+**A v2 upstream.** The discovery document is the URL's answer; a service document makes `Discovery.V2` (Q-NUGET-219). The remote then
+reads an ID's feed as pages `{lower_id}/.v2/<n>.xml`, page 0 at the derived `FindPackagesById()` address and every later one at the
+address the page before named (a URL-map row), and renders the version list and the registration from them with the v3 renderer:
+
+```mermaid
+flowchart LR
+  h[remoteFlatIndex / remoteRegistration] -->|upstreamSpeaksV2| f[readV2Feed]
+  f -->|Metadata| p0["{id}/.v2/0.xml"] -->|next, URL map| p1["{id}/.v2/1.xml"]
+  f --> v[feed.versions: Budget.V2Page, Collector] --> r[renderVersionList / renderRegistration]
+  g[BeforeArtifact] -->|not cached| f
+```
+
+A resource of the v3 layout without a v2 counterpart (the registration documents, the `.nuspec`, the vulnerability index) answers
+NotFound from `UpstreamRequest`; the code that reads those stored documents (the virtual merge, the mirror's plan, `DescribeCached`,
+the catalogue, `view_refresh`) sees a v2 remote as holding none. The stub's v2 face is [v2.go](../../test/nugetstub/v2.go): the
+corpus as Chocolatey writes it, 40 entries a page with skiptokens, the package's 302 to the second host, `BadDigest`.
 
 **Search.** `handleSearch` sends a remote repository to `runRemoteSearch`. A query goes to the upstream unless `forwardSearch` is off, the request is the cache view or comes through an endpoint
 that fills no caches, or a name of the query is protected (`withheldNames` hands each term, each phrase word and each run of ID characters to `Resolver.KeepsAway`; Q-NUGET-80). The format

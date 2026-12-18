@@ -73,6 +73,8 @@ const (
 	// kindVulnIndex and kindVulnPage are the upstream's vulnerability index and one of its pages (R-NUGET-023).
 	kindVulnIndex
 	kindVulnPage
+	// kindV2Page is a page of the feed of an ID at an upstream that speaks NuGet v2 (R-NUGET-045).
+	kindV2Page
 )
 
 // target is a canonical path taken apart.
@@ -86,6 +88,8 @@ type target struct {
 	key, sums string
 	// page is the @name of a vulnerability page (vulnPagePath).
 	page string
+	// feedPage is the number of a page of a v2 upstream's feed, 0 for the first.
+	feedPage int
 }
 
 // parseTarget resolves a canonical path of a remote repository. A path no document or file of the
@@ -125,6 +129,12 @@ func parseTarget(p formats.Path) (target, error) {
 		t.kind = kindVersions
 	case segs[1] == canonRegistration && len(segs) == 3 && segs[2] == indexFile:
 		t.kind = kindRegIndex
+	case segs[1] == canonV2 && len(segs) == 3:
+		n, ok := v2PageNumber(segs[2])
+		if !ok {
+			return target{}, missing
+		}
+		t.kind, t.feedPage = kindV2Page, n
 	case segs[1] == canonRegistration && len(segs) == 5 && segs[2] == registrationPageSeg && strings.HasSuffix(segs[4], jsonSuffix):
 		lo, ok1 := urlForm(segs[3])
 		hi, ok2 := urlForm(strings.TrimSuffix(segs[4], jsonSuffix))
@@ -200,16 +210,26 @@ func (a remoteAdapter) UpstreamRequest(ctx context.Context, rc formats.RemoteCon
 		return symbolRequest(ctx, rc, t)
 	}
 	var u *url.URL
-	if t.kind == kindDiscovery {
+	accept := "application/json"
+	switch t.kind {
+	case kindDiscovery:
+		// The address answers a v3 service index or a v2 service document (Q-NUGET-219): the request names no type, so that it is
+		// the request of the connection test's probe, whose answer decided the protocol there.
 		c := *rc.Upstream
 		c.User, c.Fragment, c.RawFragment = nil, "", ""
-		u = &c
-	} else {
+		u, accept = &c, ""
+	default:
 		d, err := discovery(rc)
 		if err != nil {
 			return nil, err
 		}
-		if u, err = upstreamURL(d, t); err != nil {
+		if d.V2 {
+			u, err = v2UpstreamURL(rc.Upstream, t)
+			accept = "application/atom+xml, application/xml"
+		} else {
+			u, err = upstreamURL(d, t)
+		}
+		if err != nil {
 			return nil, err
 		}
 	}
@@ -217,8 +237,8 @@ func (a remoteAdapter) UpstreamRequest(ctx context.Context, rc formats.RemoteCon
 	if err != nil {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "", errs.WithCause(err))
 	}
-	if t.kind != kindPackage && t.kind != kindSpec {
-		req.Header.Set("Accept", "application/json")
+	if accept != "" && t.kind != kindPackage && t.kind != kindSpec {
+		req.Header.Set("Accept", accept)
 	}
 	return req, nil
 }
@@ -305,7 +325,7 @@ func (remoteAdapter) AcceptResponse(formats.Path, *http.Response) error { return
 
 // ExpectsType declares the media types of NuGet's resources, so that the engine does not block
 // them even when the block list grows: a document is JSON, a package an octet stream or a ZIP,
-// a .nuspec XML.
+// a .nuspec XML, and a v2 upstream's service document and feed pages XML or Atom.
 func (remoteAdapter) ExpectsType(p formats.Path, mediaType string) bool {
 	t, err := parseTarget(p)
 	if err != nil {
@@ -318,11 +338,13 @@ func (remoteAdapter) ExpectsType(p formats.Path, mediaType string) bool {
 	}
 	switch strings.ToLower(mediaType) {
 	case "application/json":
-		return t.kind != kindPackage && t.kind != kindSpec
+		return t.kind != kindPackage && t.kind != kindSpec && t.kind != kindV2Page
 	case "application/octet-stream", "application/zip", "application/x-zip-compressed":
 		return t.kind == kindPackage
 	case "application/xml", "text/xml", "application/octet-stream+xml":
-		return t.kind == kindSpec
+		return t.kind == kindSpec || t.kind == kindDiscovery || t.kind == kindV2Page
+	case "application/atom+xml":
+		return t.kind == kindV2Page
 	}
 	return t.kind == kindSpec && strings.EqualFold(mediaType, "application/octet-stream")
 }
@@ -334,8 +356,10 @@ type fillData struct {
 	kind docKind
 	id   string
 	deps map[string]*rows.Deprecation
-	// versions are the versions a package's version list names, as its URL form (repositories-and-proxy.md R-REPO-079).
+	// versions are the versions a package's version list names, as its URL form (repositories-and-proxy.md R-REPO-079); of a page of
+	// a v2 feed, the versions of the page, which are every version of the ID when complete is set.
 	versions []string
+	complete bool
 }
 
 // PrepareFill checks a fetched metadata document before anything is stored, outside every
@@ -377,6 +401,8 @@ func (a remoteAdapter) PrepareFill(_ context.Context, rc formats.RemoteContext, 
 		maps, err = vulnIndexMappings(doc)
 	case kindVulnPage:
 		_, err = remote.VulnPage(doc, MaxDocumentBytes)
+	case kindV2Page:
+		maps, data.versions, data.complete, err = v2PageMappings(rc, t, doc)
 	default:
 		err = errs.E(errs.Internal, errs.CodeInternal, "NuGet fills metadata documents only.")
 	}
@@ -506,6 +532,10 @@ func (a remoteAdapter) Rewrite(ctx context.Context, _ formats.RemoteContext, p f
 		return renderVulnIndex(string(feed), entries, nil)
 	case kindVulnPage:
 		return remote.VulnPage(doc, MaxDocumentBytes)
+	case kindV2Page:
+		// A page of a v2 upstream's feed names the upstream's addresses and is never served: the version list and the registration
+		// are rendered from it (handlers_remote.go).
+		return nil, errs.E(errs.NotFound, errs.CodeNotFound, "The resource does not exist.")
 	case kindVersions:
 		list, err := remote.VersionList(doc, MaxDocumentBytes)
 		if err != nil {

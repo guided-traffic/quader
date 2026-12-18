@@ -23,6 +23,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rt := parseRoute(escaped)
+	if rt.kind == KindV2Feed {
+		rt.id = v2QueryID(r.URL.Query())
+	}
 	mode := s.record(r, escaped, rt)
 	defer s.fl.Enter()()
 	s.cfg.Logger.Info("request", "method", r.Method, "host", r.Host, "path", escaped,
@@ -50,6 +53,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.serveRegistration(w, r, rt, mode, b)
 	case KindCatalogIndex, KindCatalogPage, KindCatalogLeaf:
 		s.serveCatalog(w, r, rt, mode, b)
+	case KindV2Service, KindV2Feed, KindV2Package:
+		s.serveV2(w, r, rt, mode, b)
 	case KindVulnerability:
 		body, ok := vulnDoc(escaped, b)
 		if !mode.Vulnerabilities || !ok {
@@ -90,7 +95,7 @@ func (s *Server) record(r *http.Request, escaped string, rt route) Mode {
 	e := s.counts[key]
 	if e == nil {
 		e = &Entry{Method: key.method, Host: key.host, Path: key.path, Conditional: key.conditional, Auth: key.auth, Kind: rt.kind, ID: rt.id}
-		if rt.kind == KindNupkg || rt.kind == KindNuspec || rt.kind == KindRegLeaf {
+		if rt.kind == KindNupkg || rt.kind == KindNuspec || rt.kind == KindRegLeaf || rt.kind == KindV2Package {
 			e.Version = rt.version
 		}
 		if rt.kind == KindCatalogLeaf {

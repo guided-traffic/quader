@@ -18744,10 +18744,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NUGET
 
-180 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
+182 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
 
 <details>
-<summary>Q-NUGET: 180 questions</summary>
+<summary>Q-NUGET: 182 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18931,6 +18931,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NUGET-234](spec/formats/nuget.md#q-nuget-234--a-filter-compares-text-without-case) | A $filter compares text without case | Decided by the development agent on 2026-12-18 while building NV2-1 | (a) Every text compares without case: an ID by R-NUGET-003's rule, any other text by Unicode's lower case; `tolower()` changes nothing | — |
 | [Q-NUGET-235](spec/formats/nuget.md#q-nuget-235--a-dependencys-framework-is-written-as-the-nuspec-names-it) | A dependency's framework is written as the .nuspec names it | Decided by the development agent on 2026-12-18 while building NV2-1 | (a) The framework as the `.nuspec` names it | — |
 | [Q-NUGET-236](spec/formats/nuget.md#q-nuget-236--an-entry-names-its-version-in-the-normalized-forms) | An entry names its version in the normalized forms | Decided by the development agent on 2026-12-18 while building NV2-1 | (a) `Version` the full normalized version, `NormalizedVersion` the normalized one | — |
+| [Q-NUGET-237](spec/formats/nuget.md#q-nuget-237--a-v2-upstreams-feed-is-read-within-32768-entries-32-mib-and-1024-pages) | A v2 upstream's feed is read within 32,768 entries, 32 MiB and 1,024 pages | Decided by the development agent on 2026-12-18 (NV2-4) | (a) The entries and the bytes of every page together (32,768, 32 MiB), at most 1,024 pages, and a page without an entry ends the feed | — |
+| [Q-NUGET-238](spec/formats/nuget.md#q-nuget-238--a-v2-entrys-package-address-is-judged-by-the-hosts-of-the-remote-as-every-url-map-row) | A v2 entry's package address is judged by the hosts of the remote, as every URL-map row | Decided by the development agent on 2026-12-18 (NV2-4) | (a) Record the address whatever its host; the engine refuses a host that is neither the origin nor an extra host | — |
 
 </details>
 

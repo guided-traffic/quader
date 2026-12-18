@@ -32,6 +32,9 @@ func parseRoute(escapedPath string) route {
 	case searchPath:
 		return route{kind: KindSearch}
 	}
+	if rest, ok := strings.CutPrefix(escapedPath, v2Path); ok && (rest == "" || rest[0] == '/') {
+		return parseV2(rest)
+	}
 	if isVulnPath(escapedPath) {
 		return route{kind: KindVulnerability}
 	}

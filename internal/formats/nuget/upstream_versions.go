@@ -5,11 +5,13 @@ import "github.com/guided-traffic/quader/internal/formats"
 var _ formats.VersionLister = remoteAdapter{}
 
 // ListedVersions implements [formats.VersionLister]: a package's version list of the package base address (`{id}/index.json`, what a
-// restore reads) names every version the feed offers of it, an unlisted one included (repositories-and-proxy.md R-REPO-079). The
-// registration documents are left alone: an index whose pages are not inlined names none of its versions, and a page names a range.
+// restore reads) names every version the feed offers of it, an unlisted one included (repositories-and-proxy.md R-REPO-079); so does
+// the first page of a v2 upstream's feed of the ID when it names no next page (R-NUGET-045). The registration documents are left
+// alone: an index whose pages are not inlined names none of its versions, and a page names a range; so is a v2 feed of more than one
+// page, whose pages each name a part.
 func (remoteAdapter) ListedVersions(_ formats.Path, _ string, data any) (formats.VersionListing, bool) {
 	d, ok := data.(fillData)
-	if !ok || d.kind != kindVersions {
+	if !ok || (d.kind != kindVersions && (d.kind != kindV2Page || !d.complete)) {
 		return formats.VersionListing{}, false
 	}
 	return formats.VersionListing{Packages: []formats.ListedPackage{{Name: d.id, Versions: d.versions}}}, true

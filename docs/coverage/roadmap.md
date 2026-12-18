@@ -292,7 +292,7 @@ legs no other run starts. A closing test started outside it fails, never skips.
 | `e2e (nuget-closing)` | `TestNuGetClosing`: R-NUGET-030 to R-NUGET-032 and E3.2's cold restore with Valkey stopped; `TestNuGetClosingPublic`: the read-only run against nuget.org | E3.1 (nuget.org), E3.2, E3.6 |
 | `e2e (oci-closing)`, `e2e (deb-closing)`, `e2e (ansible-closing)` | `TestOCIClosing`, `TestDebClosing`, `TestAnsibleClosing` with Valkey stopped; `TestOCIClosingPublic` and `TestDebClosingPublic` against Docker Hub and deb.debian.org | the Valkey-stopped rule for the formats of [Built beyond the milestones](#built-beyond-the-milestones) |
 | `fuzz npm` (3 legs of 30 minutes) | `FuzzKitMatch`, `FuzzInspect`, `FuzzMatch` | E2.6 |
-| `fuzz nuget` (9 legs of 30 minutes) | the targets of `NUGET_FUZZ_TARGETS` in the [Makefile](../../Makefile): the NuGet readers, the v2 query, the version and ID rules, the reader of a NuGet signature ([Q-ARCH-278](../spec/architecture.md#q-arch-278--how-is-the-nuget-fuzz-run-of-the-closing-run-laid-out)) | none of its own: R-NUGET-003, R-NUGET-005, R-NUGET-042, R-ARCH-028, R-SIG-013 |
+| `fuzz nuget` (10 legs of 30 minutes) | the targets of `NUGET_FUZZ_TARGETS` in the [Makefile](../../Makefile): the NuGet readers, the v2 query, an upstream's v2 feed, the version and ID rules, the reader of a NuGet signature ([Q-ARCH-278](../spec/architecture.md#q-arch-278--how-is-the-nuget-fuzz-run-of-the-closing-run-laid-out)) | none of its own: R-NUGET-003, R-NUGET-005, R-NUGET-042, R-ARCH-028, R-SIG-013 |
 
 ## Decisions the milestones build on
 

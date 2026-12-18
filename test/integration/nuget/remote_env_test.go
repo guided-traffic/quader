@@ -63,6 +63,8 @@ type remoteOptions struct {
 	Wrap func(http.Handler) http.Handler
 	// Env is further environment of every replica.
 	Env []string
+	// V2 points the remote at the upstream's NuGet v2 feed, /api/v2/, in place of its service index (R-NUGET-045).
+	V2 bool
 }
 
 func newRemoteEnv(t *testing.T, o remoteOptions) *renv {
@@ -97,6 +99,9 @@ func newRemoteEnv(t *testing.T, o remoteOptions) *renv {
 	e := &renv{t: t, st: st, stub: stub, srv: srv}
 	// The test server listens on 127.0.0.1; the service index is asked for under that name.
 	e.url = srv.URL + "/v3/index.json"
+	if o.V2 {
+		e.url = srv.URL + "/api/v2/"
+	}
 
 	rita, reader, nobody := st.User("rita"), st.User("reader"), st.User("nobody")
 	st.Bind("admin", rita)

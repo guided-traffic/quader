@@ -1,0 +1,238 @@
+package remote
+
+import (
+	"encoding/base64"
+	"encoding/json"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/nuget/id"
+	"github.com/guided-traffic/quader/internal/formats/nuget/odata"
+	"github.com/guided-traffic/quader/internal/formats/nuget/version"
+)
+
+// The feed of an ID at an upstream that speaks NuGet v2 (R-NUGET-045): FindPackagesById and the pages its next links name, each
+// stored as the upstream sent it. A page is read here into the leaves the registration's conversion reads (Convert), so that the
+// version list and the registration of a v2 upstream are rendered by the renderer of every other remote, and into what the fill of
+// a package needs: the address of its .nupkg and the SHA-512 the entry announces.
+
+// The bounds of one ID's feed (R-NUGET-045, Q-NUGET-237): the entries and the bytes of every page together, as a v3 registration is
+// read within MaxLeaves (Q-NUGET-83), and the pages, so that an upstream that names a next page without end costs at most this many
+// requests. Chocolatey answers 40 entries a page and the PowerShell Gallery 100, so 32,768 versions are at most 820 pages.
+const (
+	MaxV2FeedBytes = 32 << 20
+	MaxV2Pages     = 1024
+)
+
+// V2Page is what one page of an upstream's v2 feed of an ID says.
+type V2Page struct {
+	// Leaves are the entries of the ID, each as the catalog entry Convert reads, and Versions their versions' URL forms, in order.
+	Leaves   []Leaf
+	Versions []string
+	// Packages are the addresses of the .nupkg the entries name, by the version's URL form; a version without one is asked at the
+	// address the remote derives.
+	Packages map[string]*url.URL
+	// Hashes are the SHA-512 digests the entries announce, by the version's URL form (Q-NUGET-224).
+	Hashes map[string][]byte
+	// Next is the address of the next page, nil for none.
+	Next *url.URL
+	// Entries is the number of entries the page holds, Dropped the number of them that are left out: another ID, a version that
+	// does not parse, or a package address that cannot be used.
+	Entries, Dropped int
+}
+
+// ReadV2Page reads a stored page of the feed of lowerID within max bytes and maxEntries entries. A relative address is resolved
+// against the feed's xml:base, else against origin, the upstream's address; whether a host may be asked is the engine's to judge
+// (the origin and the remote's extra hosts). A page that is no Atom feed, or exceeds a bound, is the 502
+// nuget_invalid_upstream_document.
+func ReadV2Page(doc []byte, max int64, maxEntries int, lowerID string, origin *url.URL) (*V2Page, error) {
+	plain, err := Decode(doc, max)
+	if err != nil {
+		return nil, err
+	}
+	feed, err := odata.ReadFeed(plain, max, maxEntries)
+	if err != nil {
+		return nil, invalid("The upstream's NuGet v2 feed of " + lowerID + " cannot be read: " + shorten(err.Error()))
+	}
+	base := feedBase(feed.Base, origin)
+	p := &V2Page{Packages: map[string]*url.URL{}, Hashes: map[string][]byte{}, Entries: len(feed.Entries)}
+	for _, e := range feed.Entries {
+		leaf, ver, ok := v2Leaf(e, lowerID)
+		if !ok {
+			p.Dropped++
+			continue
+		}
+		if e.ContentSrc != "" {
+			u, err := resolve(base, e.ContentSrc)
+			if err != nil {
+				p.Dropped++ // an address that cannot be used names no package
+				continue
+			}
+			p.Packages[ver] = u // its host is the engine's to judge when the package is fetched (R-REPO-043)
+		}
+		if strings.EqualFold(e.Value("PackageHashAlgorithm"), "SHA512") {
+			if sum, err := base64.StdEncoding.DecodeString(strings.TrimSpace(e.Value("PackageHash"))); err == nil && len(sum) == 64 {
+				p.Hashes[ver] = sum
+			}
+		}
+		p.Leaves, p.Versions = append(p.Leaves, leaf), append(p.Versions, ver)
+	}
+	if feed.Next != "" && len(feed.Entries) > 0 {
+		// A page without an entry ends the feed, whatever it names: the next page could not hold more.
+		if u, err := resolve(base, feed.Next); err == nil {
+			p.Next = u
+		}
+	}
+	return p, nil
+}
+
+// v2Leaf turns an entry into the catalog entry Convert reads (R-NUGET-041's properties in the registration's names): the ID from
+// d:Id, else from the Atom title; listed is a Published after 1901; the dependencies of d:Dependencies. Only the properties a
+// registration has are carried: the galleries' own (ItemType, IsApproved and the rest) are not (Q-NUGET-229). ok is false for an
+// entry of another ID or whose version does not parse.
+func v2Leaf(e odata.UpstreamEntry, lowerID string) (Leaf, string, bool) {
+	declared := e.Value("Id")
+	if declared == "" {
+		declared = e.Title
+	}
+	if declared == "" || id.Lower(declared) != lowerID {
+		return Leaf{}, "", false
+	}
+	raw := e.Value("Version")
+	if raw == "" {
+		raw = e.Value("NormalizedVersion")
+	}
+	v, err := version.Parse(strings.TrimSpace(raw))
+	if err != nil {
+		return Leaf{}, "", false
+	}
+	entry := map[string]json.RawMessage{}
+	put := func(key string, value any) {
+		if b, err := json.Marshal(value); err == nil {
+			entry[key] = b
+		}
+	}
+	put("id", declared)
+	put("version", strings.TrimSpace(raw))
+	for key, prop := range map[string]string{
+		"title": "Title", "summary": "Summary", "description": "Description", "language": "Language", "authors": "Authors",
+		"tags": "Tags", "projectUrl": "ProjectUrl", "iconUrl": "IconUrl", "licenseUrl": "LicenseUrl", "minClientVersion": "MinClientVersion",
+	} {
+		if s := strings.TrimSpace(e.Value(prop)); s != "" {
+			put(key, s)
+		}
+	}
+	if b, err := strconv.ParseBool(strings.TrimSpace(e.Value("RequireLicenseAcceptance"))); err == nil {
+		put("requireLicenseAcceptance", b)
+	}
+	if t, ok := edmTime(e.Value("Published")); ok {
+		put("published", t.Format(time.RFC3339Nano))
+		put("listed", t.Year() > 1901)
+	}
+	if groups := V2Dependencies(e.Value("Dependencies")); len(groups) > 0 {
+		put("dependencyGroups", groups)
+	}
+	return Leaf{Entry: entry}, v.URLForm(), true
+}
+
+// V2DependencyGroup is a dependency group as the registration writes it.
+type V2DependencyGroup struct {
+	TargetFramework string         `json:"targetFramework,omitempty"`
+	Dependencies    []V2Dependency `json:"dependencies,omitempty"`
+}
+
+// V2Dependency is one dependency of a group.
+type V2Dependency struct {
+	ID    string `json:"id"`
+	Range string `json:"range,omitempty"`
+}
+
+// V2Dependencies reads d:Dependencies: "<id>:<range>:<framework>" joined by "|" (nuget.org and the PowerShell Gallery), "<id>:<range>:"
+// without a framework (Chocolatey), and "::<framework>" for a group without dependencies. The groups keep the order of their first
+// dependency; an empty range is any version.
+func V2Dependencies(s string) []V2DependencyGroup {
+	var out []V2DependencyGroup
+	index := map[string]int{}
+	for _, part := range strings.Split(s, "|") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		fields := strings.SplitN(part, ":", 3)
+		for len(fields) < 3 {
+			fields = append(fields, "")
+		}
+		depID, rng, fw := strings.TrimSpace(fields[0]), strings.TrimSpace(fields[1]), strings.TrimSpace(fields[2])
+		i, ok := index[strings.ToLower(fw)]
+		if !ok {
+			i = len(out)
+			index[strings.ToLower(fw)] = i
+			out = append(out, V2DependencyGroup{TargetFramework: fw})
+		}
+		if depID != "" {
+			out[i].Dependencies = append(out[i].Dependencies, V2Dependency{ID: depID, Range: rng})
+		}
+	}
+	return out
+}
+
+// edmTime reads an Edm.DateTime as the galleries write it, without a zone and in UTC ("2014-06-13T02:21:13.803"), or with one.
+func edmTime(s string) (time.Time, bool) {
+	s = strings.TrimSpace(s)
+	for _, layout := range []string{"2006-01-02T15:04:05.999999999", time.RFC3339Nano} {
+		if t, err := time.Parse(layout, s); err == nil {
+			return t.UTC(), true
+		}
+	}
+	return time.Time{}, false
+}
+
+// feedBase is the base a relative address of the feed resolves against: its xml:base when that is an absolute http or https
+// address, else the upstream's own.
+func feedBase(xmlBase string, origin *url.URL) *url.URL {
+	if u, err := ContentURL(xmlBase); err == nil {
+		if !strings.HasSuffix(u.Path, "/") {
+			u.Path += "/"
+		}
+		return u
+	}
+	return origin
+}
+
+// resolve resolves an address of the feed against its base and checks its shape (ContentURL); the host is the engine's to judge,
+// or the caller's.
+func resolve(base *url.URL, raw string) (*url.URL, error) {
+	ref, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil {
+		return nil, err
+	}
+	if base != nil {
+		ref = base.ResolveReference(ref)
+	}
+	return ContentURL(ref.String())
+}
+
+// V2Page reads a stored page of a v2 feed within the budget: its bytes and its entries count against what is left of the ID's
+// (MaxV2FeedBytes, MaxLeaves), so the pages of one ID together are read within them.
+func (b *Budget) V2Page(doc []byte, lowerID string, origin *url.URL) (*V2Page, error) {
+	plain, err := Decode(doc, b.bytes)
+	if e, ok := errs.As(err); ok && e.Code == errs.CodeUpstreamItemTooLarge {
+		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge,
+			"The pages of the upstream's NuGet v2 feed of "+lowerID+" are together larger than the bound of one ID's feed.")
+	}
+	if err != nil {
+		return nil, err
+	}
+	p, err := ReadV2Page(plain, int64(len(plain)), b.leaves, lowerID, origin)
+	if err != nil {
+		return nil, err
+	}
+	b.bytes -= int64(len(plain))
+	if err := b.take(p.Entries); err != nil {
+		return nil, err
+	}
+	return p, nil
+}

@@ -9,7 +9,7 @@ vulnerability documents are built on every class and come from Quader's advisory
 [vulnerability information](#vulnerability-information)). The symbol proxy is
 built (R-NUGET-022, 2026-12-07, [symbol files](#symbol-files)). The embedded
 files (R-NUGET-024) are read out of the `.nupkg` the cache holds, after the checks of that package's download, and never fetched from the upstream
-(Q-NUGET-137).
+(Q-NUGET-137). A remote whose upstream speaks NuGet v2 is built (R-NUGET-045, NV2-4, [a v2 upstream](#a-v2-upstream)).
 
 This page describes what an upstream NuGet feed can make Quader do and show, and what limits that. The upstream is a party Quader does not trust: its documents
 decide which addresses Quader contacts, which bytes it stores and what its clients are told. The outbound rules it relies on (addresses, TLS, credentials,
@@ -56,6 +56,32 @@ the `advisoryUrl` of an advisory is kept as a fourth web link for people when it
 otherwise (Q-NUGET-85). A virtual repository with a remote member renders the same entries: its merge reads the member's stored index and pages with the
 remote's own reading and conversion, within the same bounds (Q-NUGET-82). A member whose page cannot be read, or that exceeds the bounds, is left out of
 the merge alone, which is then partial and not cached: the other members' versions and the versions the member holds stay served (Q-REPO-500).
+
+## A v2 upstream
+
+A remote whose URL answers a v2 service document (the PowerShell Gallery, Chocolatey) reads an ID's feed, `FindPackagesById()` and the
+pages its `next` links name, and renders the v3 documents from it (R-NUGET-045). The feed is read by its own XML reader, a leaf without
+imports beyond the standard library ([odata/read.go](../../internal/formats/nuget/odata/read.go)), and every address in it takes the
+road of the table above.
+
+```mermaid
+flowchart LR
+  up[(v2 upstream)] -->|page n, bounded| rd[odata.ReadFeed]
+  rd -->|next link| map[URL map]
+  rd -->|content src| map
+  map -->|origin or extra host| up
+  rd -->|PackageHash SHA-512| gate[BeforeArtifact]
+  gate -->|bytes differ: 502, nothing stored| cache[(cache)]
+```
+
+| What | Bound or rule | Where |
+|---|---|---|
+| The service document | 64 KiB; an `app:service` root listing the collection `Packages` at depth 3, else 502 `upstream_error` | `ReadService`, `ParseDiscovery` |
+| A page | the metadata bounds above; strict XML; no DTD and no processing instruction but the declaration; at most 32 levels of nesting and 256 properties an entry; a document that ends inside an element is none | `ReadFeed` |
+| An ID's feed | 32,768 entries and 32 MiB over every page, at most 1,024 pages, read one after the other; an empty page ends it ([Q-NUGET-237](../spec/formats/nuget.md#q-nuget-237--a-v2-upstreams-feed-is-read-within-32768-entries-32-mib-and-1024-pages)) | `readV2Feed`, `Budget.V2Page` |
+| An entry | of another ID, or whose version does not parse, dropped; only the properties a registration has are carried, as strings into Quader's own documents | `ReadV2Page` |
+| The next page and a package | a URL-map row, asked only on the origin or an extra host ([Q-NUGET-238](../spec/formats/nuget.md#q-nuget-238--a-v2-entrys-package-address-is-judged-by-the-hosts-of-the-remote-as-every-url-map-row)) | `v2PageMappings`, the engine's `Allowed` |
+| A package's bytes | the entry's SHA-512 binds the fill under `verify-if-available`: 502 `upstream_integrity_mismatch` and nothing stored ([Q-NUGET-224](../spec/formats/nuget.md#q-nuget-224--a-v2-upstreams-package-hash-binds-the-fill-under-verify-if-available)) | `BeforeArtifact` |
 
 ## The identity of a cached package
 
@@ -172,6 +198,26 @@ The page's content (the IDs, the ranges, the severities and the advisory URLs a 
 The gaps of the spec pages whose mechanism this page describes:
 
 - [H-35](../spec/formats/nuget.md#h-35--cached-nuget-packages-are-not-checked-against-an-upstream-digest): cached NuGet packages are not checked against an upstream digest.
+  A v2 upstream's packages are checked against the SHA-512 their entries announce.
+- [H-4198](../spec/formats/nuget.md#h-4198--a-powershell-gallery-version-whose-announced-hash-is-wrong-is-refused): a PowerShell Gallery
+  version whose announced hash is wrong is refused.
+- [H-4206](../spec/formats/nuget.md#h-4206--a-v2-upstreams-id-of-more-than-one-page-is-not-checked-for-deleted-versions): a v2
+  upstream's ID of more than one page is not checked for deleted versions.
+
+### H-4207 · A v2 upstream never shadows a first push
+
+Stage: the shadowing check of a first push into a local repository that a virtual repository with a remote member contains (R-REPO-048,
+[repository-model.md](repository-model.md)); its probe of the remote member ([probe.go](../../internal/proxy/probe.go)).
+
+Subject: a remote of a v2 upstream (the PowerShell Gallery, Chocolatey) as a member of such a virtual repository, and a caller without
+`manage` on the ID who pushes an ID that upstream has.
+
+Live from NV2-4 on. The probe asks the member for the ID's version list `{lower_id}/index.json`; a v2 upstream has no address for it
+(its feed answers 200 with an empty feed for any ID, so the feed's status cannot tell), the format answers NotFound without a request,
+and the probe reads that as "not served". The push is admitted where a v3 upstream serving the ID would refuse it with 403
+`shadows_remote_package`. What makes it real: the virtual repository then serves the pushed package for the ID in place of, or beside,
+the upstream's, by its member order. Closing it needs a probe whose answer the format reads (an entry in the feed), which the engine's
+probe, deciding on the status alone, does not offer.
 
 ### H-337 · The registration of a remote is what the upstream says, not what the package declares
 

@@ -2447,6 +2447,7 @@ nothing of nuget.org is recorded.
 | [nupkg.go](../../test/nugetstub/nupkg.go) | `.nuspec` and `.nupkg` generation: the same inputs give the same bytes; `PackageHash` |
 | [counts.go](../../test/nugetstub/counts.go) | the counters and their readers: `Nupkgs`, `Nupkg`, `VersionLists`, `Registrations`, `ConditionalRequests`, `Searches`, `CatalogIndexes`, `CatalogPages`, `CatalogLeaves`, `Requests`, `Hosts`, `Violations(maxDocuments, maxNupkgs)` |
 | [mode.go](../../test/nugetstub/mode.go) | the failure switches |
+| [v2.go](../../test/nugetstub/v2.go) | the v2 face below `/api/v2/` (R-NUGET-045): the service document, `FindPackagesById` as Chocolatey writes it (`V2PageSize` 40 entries a page, `$skiptoken` next links, no `d:Id`, the SHA-512 of the package, a wrong one under `BadDigest`), `/api/v2/package/<id>/<version>` answering 302 to the content host; `V2Feeds`, `V2Packages` |
 | [control.go](../../test/nugetstub/control.go) | the control API below `/-/stub/` |
 | [served.go](../../test/nugetstub/served.go) | `Served`: a version as the documents list it now (`GET /-/stub/version`), and `ServedVersion.Matches`, whether it is what a publish of an ID, version and dependencies makes |
 | [tls.go](../../test/nugetstub/tls.go) | `Start` (TLS or nothing), a throwaway CA, a certificate reloaded when its files change |

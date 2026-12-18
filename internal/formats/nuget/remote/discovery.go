@@ -17,6 +17,7 @@ import (
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/nuget/odata"
 )
 
 // The resource types R-NUGET-014 picks from the service index, in order of preference. They are
@@ -36,7 +37,13 @@ func typesAutocomplete() []string {
 // resources are. Resources may live on other hosts than the index (nuget.org serves search and
 // symbols from other hosts of its domain); whether a host may be contacted is decided by the
 // remote engine from the upstream origin and remote.extraHosts, not here.
+//
+// An upstream that speaks NuGet v2 announces no resource: its address answers a service document
+// whose workspace lists the collection Packages, V2 is set, and every other member is empty
+// (R-NUGET-045, Q-NUGET-219). Its requests are built from the remote's own URL.
 type Discovery struct {
+	// V2 says the upstream speaks NuGet v2 (OData over Atom).
+	V2 bool
 	// Content is the base of the package content (flat container), PackageBaseAddress/3.0.0.
 	Content *url.URL
 	// Registration is the base of the registration hive picked: RegistrationsBaseUrl/3.6.0,
@@ -64,15 +71,26 @@ type indexDoc struct {
 	} `json:"resources"`
 }
 
-// ParseDiscovery reads a service index (R-NUGET-014): the package content resource and at
-// least one registration resource are required, the rest is optional. A document that is no
-// service index, or that lacks a required resource, is an upstream failure naming what is
-// missing (Q-NUGET-14: the first fetch of a misconfigured remote answers 502).
+// MaxServiceDocumentBytes bounds a v2 service document: the galleries' are under 500 bytes.
+const MaxServiceDocumentBytes = 64 << 10
+
+// ParseDiscovery reads what the upstream's address answered (R-NUGET-014, R-NUGET-045): a JSON
+// service index is v3, an XML service document listing the collection Packages is v2, and the two
+// cannot be mistaken for each other (Q-NUGET-219). Of a v3 service index the package content
+// resource and at least one registration resource are required, the rest is optional. A document
+// that is neither, or a service index that lacks a required resource, is an upstream failure
+// naming what is missing (Q-NUGET-14: the first fetch of a misconfigured remote answers 502).
 func ParseDiscovery(doc []byte) (*Discovery, error) {
 	// A service index is a JSON object; anything else is refused before the decoder scans it,
 	// which for a large array would read every value first (R-ARCH-028).
+	if IsXML(doc) {
+		if _, err := odata.ReadService(doc, MaxServiceDocumentBytes); err != nil {
+			return nil, upstream("The upstream's address answered an XML document that is no NuGet v2 service document: " + shorten(err.Error()))
+		}
+		return &Discovery{V2: true}, nil
+	}
 	if t := bytes.TrimLeft(doc, " \t\r\n"); len(t) == 0 || t[0] != '{' {
-		return nil, upstream("The upstream's service index is not a JSON document: it is no JSON object.")
+		return nil, upstream("The upstream's service index is neither a NuGet v3 service index (a JSON object) nor a NuGet v2 service document (XML).")
 	}
 	var idx indexDoc
 	if err := json.NewDecoder(bytes.NewReader(doc)).Decode(&idx); err != nil {
@@ -110,7 +128,7 @@ func ParseDiscovery(doc []byte) (*Discovery, error) {
 		return nil, err
 	}
 	if d.Content == nil {
-		return nil, upstream("The upstream's service index lacks the resource PackageBaseAddress/3.0.0; Quader cannot restore packages from it. A NuGet v2 feed is not supported.")
+		return nil, upstream("The upstream's service index lacks the resource PackageBaseAddress/3.0.0; Quader cannot restore packages from it.")
 	}
 	if d.RegistrationType, d.Registration, err = pick(typesRegistration()); err != nil {
 		return nil, err
@@ -143,6 +161,13 @@ func ParseDiscovery(doc []byte) (*Discovery, error) {
 		d.ReadmeTemplate = strings.TrimSpace(raw)
 	}
 	return d, nil
+}
+
+// IsXML reports whether a document starts as XML (after a byte order mark and white space), which
+// is how a v2 service document is told from a v3 service index.
+func IsXML(doc []byte) bool {
+	t := bytes.TrimLeft(bytes.TrimPrefix(doc, []byte("\xef\xbb\xbf")), " \t\r\n")
+	return len(t) > 0 && t[0] == '<'
 }
 
 // TypeVulnerability is the @type of the vulnerability information of NuGet 6.7 and later (R-NUGET-023).

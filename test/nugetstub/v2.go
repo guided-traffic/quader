@@ -1,0 +1,163 @@
+package nugetstub
+
+import (
+	"encoding/xml"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+)
+
+// The v2 face of the stub (nuget.md R-NUGET-045): the same corpus as a NuGet v2 feed below /api/v2/, as Chocolatey's community
+// repository writes it. The service document lists the collection Packages; FindPackagesById answers the versions of an ID
+// ascending, V2PageSize a page, with a next link by $skiptoken; an entry has no d:Id and names the ID in its title, its dependencies
+// without a framework ("id:range:"), and the SHA-512 of its package, a wrong one under Mode.BadDigest. The package is at
+// /api/v2/package/<ID>/<version> on the API host, which answers 302 to the .nupkg of the flat container on the content host, as
+// the galleries answer it from their CDN. An ID the stub does not have is an empty feed, as the galleries answer it.
+
+// V2PageSize is the number of entries of a page of the v2 feed: Chocolatey's.
+const V2PageSize = 40
+
+// Kinds of the v2 face.
+const (
+	KindV2Service = "v2-service" // /api/v2/, the service document
+	KindV2Feed    = "v2-feed"    // /api/v2/FindPackagesById()?id='<id>', a page of an ID's feed
+	KindV2Package = "v2-package" // /api/v2/package/<id>/<version>, the redirect to the .nupkg
+)
+
+const v2Path = "/api/v2"
+
+// parseV2 classifies a path below /api/v2. The ID of a feed page is in the query, which ServeHTTP reads (v2QueryID).
+func parseV2(rest string) route {
+	switch rest {
+	case "", "/":
+		return route{kind: KindV2Service}
+	case "/FindPackagesById()", "/FindPackagesById%28%29", "/FindPackagesById":
+		return route{kind: KindV2Feed}
+	}
+	if pkg, ok := strings.CutPrefix(rest, "/package/"); ok {
+		if s, ok := split(pkg); ok && len(s) == 2 {
+			return route{kind: KindV2Package, id: s[0], version: s[1]}
+		}
+	}
+	return route{kind: KindOther}
+}
+
+// v2Quoted reads an OData string literal of a query parameter: 'x' with a doubled quote inside.
+func v2Quoted(s string) string {
+	s = strings.TrimSpace(s)
+	if len(s) < 2 || s[0] != '\'' || s[len(s)-1] != '\'' {
+		return ""
+	}
+	return strings.ReplaceAll(s[1:len(s)-1], "''", "'")
+}
+
+// v2QueryID is the lowercase ID a feed request names.
+func v2QueryID(q url.Values) string { return strings.ToLower(v2Quoted(q.Get("id"))) }
+
+// v2After is the version a $skiptoken names: '<version>','<id>', the last entry of the page before.
+func v2After(q url.Values) string {
+	ver, _, _ := strings.Cut(q.Get("$skiptoken"), ",")
+	return v2Quoted(ver)
+}
+
+func (s *Server) serveV2(w http.ResponseWriter, r *http.Request, rt route, m Mode, b bases) {
+	root := b.api + v2Path + "/"
+	switch rt.kind {
+	case KindV2Service:
+		writeXML(w, "application/xml;charset=utf-8", `<?xml version="1.0" encoding="utf-8" standalone="yes"?>`+
+			`<service xml:base="`+esc(root)+`" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:app="http://www.w3.org/2007/app" xmlns="http://www.w3.org/2007/app">`+
+			`<workspace><atom:title>Default</atom:title><collection href="Packages"><atom:title>Packages</atom:title></collection></workspace></service>`)
+	case KindV2Feed:
+		writeXML(w, "application/atom+xml;type=feed;charset=utf-8", s.v2FeedDoc(root, rt.id, v2After(r.URL.Query()), m.has(m.BadDigest, rt.id)))
+	case KindV2Package:
+		s.mu.Lock()
+		base, ok := s.baseLocked(rt.id)
+		s.mu.Unlock()
+		if !ok || base.find(rt.version) < 0 {
+			writeError(w, http.StatusNotFound, "Not found")
+			return
+		}
+		http.Redirect(w, r, nupkgURL(b, base, rt.version), http.StatusFound) //nolint:gosec // G710: the stub's own content host and a version of its corpus
+	default:
+		writeError(w, http.StatusNotFound, "not found")
+	}
+}
+
+// v2FeedDoc is the page of the feed of an ID that starts after the version after ("" for the first page).
+func (s *Server) v2FeedDoc(root, id, after string, badDigest bool) string {
+	var out strings.Builder
+	out.WriteString(`<?xml version="1.0" encoding="utf-8" standalone="yes"?><feed xml:base="` + esc(root) + `"` +
+		` xmlns:d="http://schemas.microsoft.com/ado/2007/08/dataservices" xmlns:m="http://schemas.microsoft.com/ado/2007/08/dataservices/metadata"` +
+		` xmlns="http://www.w3.org/2005/Atom"><title type="text">FindPackagesById</title><id>` + esc(root) + `FindPackagesById</id>` +
+		`<updated>` + epoch.UTC().Format(time.RFC3339) + `</updated><link rel="self" title="FindPackagesById" href="FindPackagesById"/>`)
+	p, _, ok := s.view(id)
+	if ok {
+		start := 0
+		if after != "" {
+			start = len(p.Versions)
+			if i := p.find(after); i >= 0 {
+				start = i + 1
+			}
+		}
+		end := min(start+V2PageSize, len(p.Versions))
+		for _, v := range p.Versions[start:end] {
+			out.WriteString(s.v2Entry(root, p, v, badDigest))
+		}
+		if end < len(p.Versions) {
+			last := p.Versions[end-1].Version
+			next := root + "FindPackagesById?id='" + url.QueryEscape(p.ID) + "'&$skiptoken='" + last + "','" + url.QueryEscape(p.ID) + "'"
+			out.WriteString(`<link rel="next" href="` + esc(next) + `"/>`)
+		}
+	}
+	out.WriteString(`</feed>`)
+	return out.String()
+}
+
+func (s *Server) v2Entry(root string, p *Package, v Version, badDigest bool) string {
+	built := s.build(p, v)
+	hash := built.hash
+	if badDigest {
+		hash = PackageHash(append(append([]byte(nil), built.nupkg...), 0))
+	}
+	published := v.Published.UTC()
+	if !v.Listed {
+		published = time.Date(1900, 1, 1, 0, 0, 0, 0, time.UTC) // how a v2 feed marks an unlisted version
+	}
+	deps := make([]string, 0, len(v.Dependencies))
+	for _, d := range v.Dependencies {
+		deps = append(deps, d.ID+":"+d.Range+":")
+	}
+	return `<entry><id>` + esc(root+"Packages(Id='"+p.ID+"',Version='"+v.Version+"')") + `</id>` +
+		`<title type="text">` + esc(p.ID) + `</title><updated>` + published.Format(time.RFC3339) + `</updated>` +
+		`<content type="application/zip" src="` + esc(root+"package/"+p.ID+"/"+v.Version) + `"/>` +
+		`<m:properties><d:Version>` + esc(v.Version) + `</d:Version><d:NormalizedVersion>` + esc(v.Version) + `</d:NormalizedVersion>` +
+		`<d:Description>` + esc(p.Description) + `</d:Description><d:Authors>Contoso</d:Authors>` +
+		`<d:Dependencies>` + esc(strings.Join(deps, "|")) + `</d:Dependencies>` +
+		`<d:Published m:type="Edm.DateTime">` + published.Format("2006-01-02T15:04:05.000") + `</d:Published>` +
+		`<d:PackageHash>` + hash + `</d:PackageHash><d:PackageHashAlgorithm>SHA512</d:PackageHashAlgorithm>` +
+		`<d:Language m:null="true"></d:Language></m:properties></entry>`
+}
+
+func esc(s string) string {
+	var b strings.Builder
+	_ = xml.EscapeText(&b, []byte(s))
+	return b.String()
+}
+
+func writeXML(w http.ResponseWriter, contentType, body string) {
+	w.Header().Set("Content-Type", contentType)
+	_, _ = w.Write([]byte(body)) //nolint:gosec // G705: a document generated from the test corpus; the Host header only picks the addresses in it
+}
+
+// V2Feeds is the number of requests for the pages of the v2 feed of an ID.
+func (c Counts) V2Feeds(id string) int {
+	id = strings.ToLower(id)
+	return c.sum(func(e Entry) bool { return e.Kind == KindV2Feed && e.ID == id })
+}
+
+// V2Packages is the number of requests for the v2 address of a package, of every version.
+func (c Counts) V2Packages(id string) int {
+	id = strings.ToLower(id)
+	return c.sum(func(e Entry) bool { return e.Kind == KindV2Package && e.ID == id })
+}

@@ -4,7 +4,8 @@ Status: built, except R-NUGET-029 (upstream package digests from catalog leaves)
 packages, and a remote's cached packages are not re-parsed by its decision (Q-NUGET-182, H-2891); R-NUGET-035 (the upstream catalogue and the delivery rules of a remote,
 [remote-curation.md](../remote-curation.md)) is built. NuGet v2 (R-NUGET-040 to R-NUGET-052, Q-NUGET-216 to Q-NUGET-232, H-4195 to
 H-4203) is specified on 2026-12-18; the leaf that reads its queries and writes its documents is built (NV2-1, R-NUGET-040 to R-NUGET-042
-partly), and R-NUGET-048's kinds and what R-NUGET-049 stores are built (NV2-3); the rest is not: every requirement names the package of
+partly), R-NUGET-048's kinds and what R-NUGET-049 stores are built (NV2-3), and a remote of a v2 upstream is built (NV2-4, R-NUGET-045 in
+part); the rest is not: every requirement names the package of
 [nuget2-plan.md](../../projektplan/plans/nuget2-plan.md) that builds it (`NV2-<n>`); facts marked [V] were read in the code at
 `8433f3b44`, the clients' requests were logged on 2026-12-18 against a stand-in feed (marked [V-run])
 
@@ -3339,7 +3340,8 @@ Acceptance criteria:
 ### R-NUGET-044 · Download through the v2 feed
 Priority: **P2** · Covers: PKG-NUGET-004
 
-Status: **Not built** (NV2-2; a remote's by NV2-4 and NV2-5).
+Status: **Not built** (NV2-2; a remote's by NV2-5). The fetch of a version a remote has not cached from a v2 upstream, which a remote's
+route will use, is built (NV2-4, R-NUGET-045).
 
 `GET` and `HEAD <v2feed>/package/<id>/<version>` answer the version's `.nupkg` as R-NUGET-008 answers it from the flat container: the
 same stored item, the same headers, the same download count and the same refusals (permissions, a held, blocked or quarantined
@@ -3355,7 +3357,23 @@ Acceptance criteria:
 ### R-NUGET-045 · A remote whose upstream speaks v2, and v2 through every remote
 Priority: **P2** · Covers: PKG-NUGET-004, PKG-NUGET-037, PKG-NUGET-038
 
-Status: **Not built** (NV2-4: the upstream of v2; NV2-5: the v2 feed of every remote).
+Status: **Partly built**. Built (NV2-4): the protocol of the upstream, what the remote reads of a v2 upstream (an ID's feed, an entry,
+a package, its digest) and the v3 routes over it: [discovery.go](../../../internal/formats/nuget/remote/discovery.go) `ParseDiscovery`,
+[probe_hint.go](../../../internal/formats/nuget/probe_hint.go), [remote_v2.go](../../../internal/formats/nuget/remote_v2.go),
+[v2feed.go](../../../internal/formats/nuget/remote/v2feed.go), the reader [odata/read.go](../../../internal/formats/nuget/odata/read.go)
+and the NuGet stub's v2 face [v2.go](../../../test/nugetstub/v2.go). **Not built:** the search (NV2-5), v2 through every remote (NV2-5),
+the mirror discovery (NV2-6).
+
+```mermaid
+flowchart LR
+  url[remote URL] -->|service document| d[Discovery V2]
+  d --> p0["{id}/.v2/0.xml<br/>FindPackagesById()"]
+  p0 -->|next link, URL map| pn["{id}/.v2/n.xml"]
+  p0 & pn --> r[version list and registration<br/>rendered]
+  p0 & pn -->|content src, URL map| pkg["{id}.{v}.nupkg<br/>redirect followed"]
+  p0 & pn -->|PackageHash| g[BeforeArtifact SHA-512]
+  g --> pkg
+```
 
 **Which protocol the upstream speaks** is what its URL answers
 ([Q-NUGET-219](#q-nuget-219--the-upstreams-protocol-is-what-its-address-answers-not-a-setting)): the discovery document of R-NUGET-014
@@ -3369,17 +3387,23 @@ the hint `nuget_service_index_expected`, whose message names both forms. No sett
   PowerShell Gallery, 100 entries a page [V-live]) or by `$skiptoken` without the parentheses (Chocolatey, 40 a page:
   `FindPackagesById?id='7zip.install'&$skiptoken='1758276297637','16.2.0','7zip.install'` [V-live]). A next link is followed only on the
   upstream's origin or an extra host (R-REPO-024), within the bounds of a v3 registration (Q-NUGET-83): 32,768 entries and 32 MiB for an
-  ID. The pages are stored as the upstream sent them, as the ID's upstream feed (`{lower_id}/.v2/<n>.xml`), with the format's metadata
-  and not-found periods; the version list `{lower_id}/index.json` and the registration are rendered from them by the renderer of a local
-  repository, so every v3 route of the remote works over a v2 upstream unchanged. A feed without an entry is an ID the upstream does
-  not have: the package document's absence of R-NUGET-001, for the gone rule and the shadowing probe.
+  ID, and at most 1,024 pages; a page without an entry ends the feed whatever it names
+  ([Q-NUGET-237](#q-nuget-237--a-v2-upstreams-feed-is-read-within-32768-entries-32-mib-and-1024-pages)). The pages are stored as the
+  upstream sent them, as the ID's upstream feed (`{lower_id}/.v2/<n>.xml`), with the format's metadata and not-found periods, the
+  address of each next page as a URL-map row (R-REPO-043); the version list `{lower_id}/index.json` and the registration are rendered
+  from them by the renderer of a v3 upstream's documents, so every v3 route of the remote works over a v2 upstream unchanged. A feed
+  without an entry is an ID the upstream does not have: the version list and the registration answer 404. The gone rule (R-REPO-079)
+  reads a first page that names no next page as every version of the ID, an empty one as none; a feed of more pages it does not read
+  (H-4206). The shadowing probe of R-REPO-048 finds no v2 upstream serving an ID (H-4207 of
+  [nuget-remote.md](../../security/nuget-remote.md#h-4207--a-v2-upstream-never-shadows-a-first-push)).
 - An entry: the ID from `d:Id`, else from the Atom `title` (Chocolatey writes no `d:Id` [V-live]); an entry of another ID, or whose
   version does not parse, is dropped and counted; listed is a `Published` after 1901; the dependencies from `d:Dependencies`
   (`id:range:framework|…`, and Chocolatey's `id:range:` [V-live]); `PackageHash` when `PackageHashAlgorithm` is `SHA512`; the
   descriptive properties of R-NUGET-041 until the `.nupkg` is cached, from then on the `.nuspec`'s.
-- A package: from the entry's `content src`, which must be on the upstream's origin; the redirect it answers is followed to an extra
-  host (the PowerShell Gallery to `cdn.powershellgallery.com`, Chocolatey to `packages.chocolatey.org` [V-live]). An entry whose
-  `content src` names another host is not served.
+- A package: from the entry's `content src`, kept as the package's URL-map row and asked, as every such row, only on the upstream's
+  origin or an extra host ([Q-NUGET-238](#q-nuget-238--a-v2-entrys-package-address-is-judged-by-the-hosts-of-the-remote-as-every-url-map-row));
+  the redirect it answers is followed to an extra host (the PowerShell Gallery to `cdn.powershellgallery.com`, Chocolatey to
+  `packages.chocolatey.org` [V-live]). A package on any other host answers 502 `foreign_host_denied` and nothing is sent.
 - The package's digest ([Q-NUGET-224](#q-nuget-224--a-v2-upstreams-package-hash-binds-the-fill-under-verify-if-available)): the
   entry's SHA-512 is announced to the engine (`BeforeArtifact`) and binds the fill under `integrity.checksumPolicy: verify-if-available`
   ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-041): a package whose bytes differ is refused with 502 and nothing
@@ -3406,11 +3430,20 @@ Acceptance criteria:
 
 - Unit (`nuget/odata`, milliseconds): the PowerShell Gallery's and Chocolatey's pages captured on 2026-12-18 (a few KiB each, cut to
   three entries) read to their entries, the ID from the title, the skiptoken link, the dependencies
-  (`TestR_NUGET_045_TheUpstreamsFeedPages`); the discovery of both document kinds and the hint
-  (`TestR_NUGET_045_TheUpstreamsProtocol`).
-- Integration (`nuget`, the NuGet stub's v2 face, under 3 s): the remote's v3 version list and registration and a v2 `FindPackagesById`
-  over a v2 upstream of 150 versions in pages of 40 with skiptokens; a package whose bytes differ from its hash is refused and none is
-  stored; a v2 search passed through counts one upstream request; a v2 read of a v3 upstream's ID (`TestR_NUGET_045_ARemoteOfAV2Upstream`).
+  (`TestR_NUGET_045_TheUpstreamsFeedPages`); a document that is no feed, too large, too deep or with a DTD is refused
+  (`TestR_NUGET_045_AnUpstreamsFeedIsReadWithinItsBounds`, the fuzz target `FuzzReadFeed`). Built.
+- Unit (`nuget`, `nuget/remote`, milliseconds, in-memory upstream): the discovery of both document kinds, the hint and the requests of
+  a v2 upstream (`TestR_NUGET_045_TheUpstreamsProtocol`); an entry read as a registration leaf, the ID from the title, dropped entries,
+  the dependencies and the budget of one ID (`TestR_NUGET_045_AnEntryOfAV2FeedIsReadAsARegistrationLeaf`,
+  `TestR_NUGET_045_TheDependenciesOfAV2Entry`, `TestR_NUGET_045_TheUpstreamsFeedIsReadWithinOneBudget`); the URL-map rows and the listing
+  of a page (`TestR_NUGET_045_AFetchedPageOfAV2FeedRecordsItsNextPageAndItsPackages`); the version list and the registration over two
+  pages (`TestR_NUGET_045_ARemoteOfAV2UpstreamRendersItsDocumentsFromTheFeed`); the SHA-512 announced
+  (`TestR_NUGET_045_TheSHA512OfAV2EntryBindsTheFillOfItsPackage`). Built.
+- Integration (`nuget`, the NuGet stub's v2 face, under 15 s): the remote's v3 version list and registration over a v2 upstream of 200
+  versions in pages of 40 with skiptokens, each page asked once; a package through its entry's address and the redirect to the second
+  host; a package whose bytes differ from its hash is refused with 502 and none is stored (`TestR_NUGET_045_ARemoteOfAV2Upstream`,
+  built); a v2 `FindPackagesById`, a v2 search passed through counting one upstream request and a v2 read of a v3 upstream's ID (NV2-5,
+  not built).
 
 ### R-NUGET-046 · The PowerShell Gallery and Chocolatey's community repository as presets
 Priority: **P2** · Covers: PKG-NUGET-037, PKG-NUGET-038
@@ -7563,7 +7596,10 @@ entry is the same facts in another syntax; converting once at the fill keeps eve
 
 ### Q-NUGET-219 · The upstream's protocol is what its address answers, not a setting
 
-Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Not built** (NV2-4).
+Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Built** (NV2-4): `ParseDiscovery`,
+`upstreamSpeaksV2` of [remote_v2.go](../../../internal/formats/nuget/remote_v2.go), which keeps the protocol the stored discovery document
+shows per configuration of the repository in the rendition cache. The discovery request names no `Accept`, so that neither kind of
+upstream refuses it.
 
 | Option | For | Against |
 |---|---|---|
@@ -7636,7 +7672,8 @@ NuGet.Client 7.9.1 builds no `GetUpdates` [V-doc], PowerShellGet's one request t
 
 ### Q-NUGET-224 · A v2 upstream's package hash binds the fill under verify-if-available
 
-Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Not built** (NV2-4).
+Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Built** (NV2-4): `BeforeArtifact` of
+[remote_v2.go](../../../internal/formats/nuget/remote_v2.go); a package the remote holds is served as cached and reads no feed.
 
 Context: a v2 entry names `PackageHash` and `PackageHashAlgorithm` (`SHA512` at the PowerShell Gallery, Chocolatey and nuget.org
 [V-live]); v3 metadata names none, so the format declares `ChecksumRequireUnsupported` ([format.go](../../../internal/formats/nuget/format.go)).
@@ -7841,6 +7878,41 @@ Every client parses `Version` to a NuGet version [V-doc].
 
 **Choice:** (a). **Applied in the spec:** R-NUGET-041.
 
+### Q-NUGET-237 · A v2 upstream's feed is read within 32,768 entries, 32 MiB and 1,024 pages
+
+Status: **Decided by the development agent** on 2026-12-18 (NV2-4); it stands until the owner objects. **Built:** `MaxV2FeedBytes`,
+`MaxV2Pages` of [v2feed.go](../../../internal/formats/nuget/remote/v2feed.go), `readV2Feed` of
+[remote_v2.go](../../../internal/formats/nuget/remote_v2.go). Tests: `TestR_NUGET_045_TheUpstreamsFeedIsReadWithinOneBudget`,
+`TestR_NUGET_045_AnEntryOfAV2FeedIsReadAsARegistrationLeaf` (unit, microseconds).
+
+Context: an ID's feed is a chain of pages each naming the next; the upstream decides how many there are. A v3 registration is read
+within 32,768 leaves and its index lists at most 512 pages (Q-NUGET-83).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The entries and the bytes of every page together (32,768, 32 MiB), at most 1,024 pages, and a page without an entry ends the feed (chosen) | An upstream that names a next page without end costs at most 1,024 requests; 32,768 versions at Chocolatey's 40 a page are 820 pages | An ID with more pages is refused with 502 |
+| (b) The entries and the bytes alone | One bound less | A chain of empty or near-empty pages is followed until the bytes run out |
+
+**Choice:** (a). The page bound follows from the entry bound and the smallest page the galleries write. **Applied in the spec:**
+R-NUGET-045.
+
+### Q-NUGET-238 · A v2 entry's package address is judged by the hosts of the remote, as every URL-map row
+
+Status: **Decided by the development agent** on 2026-12-18 (NV2-4); it stands until the owner objects. **Built:** `ReadV2Page` of
+[v2feed.go](../../../internal/formats/nuget/remote/v2feed.go), `v2PageMappings` of [remote_v2.go](../../../internal/formats/nuget/remote_v2.go).
+Test: `TestR_NUGET_045_AFetchedPageOfAV2FeedRecordsItsNextPageAndItsPackages` (unit, microseconds).
+
+Context: the plan of R-NUGET-045 had an entry whose `content src` is not on the upstream's origin left out of the page. The galleries
+name their own origin [V-live]; a v3 registration's `packageContent` is recorded whatever its host, and the engine asks it only on the
+origin or an extra host (R-REPO-043, [nuget-remote.md](../../security/nuget-remote.md)).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Record the address whatever its host; the engine refuses a host that is neither the origin nor an extra host (chosen) | One rule for v2 and v3; a v2 feed whose packages live on a second host works once the administrator admits that host | — |
+| (b) Leave out an entry whose package is on another host | A refusal before any request | A version the remote could serve with an extra host vanishes from its documents without a word |
+
+**Choice:** (a). **Applied in the spec:** R-NUGET-045.
+
 ## What this does not cover
 
 ### H-2891 · A reader fix does not reach a remote's cached NuGet packages
@@ -8025,3 +8097,10 @@ takes `net8.0` for a dependency's ID (`ParseHttpDependencies` [V-doc]); `Install
 looks for a package `net8.0`. NuGet.Client needs the group to tell the frameworks a package supports, so it stays, as nuget.org writes it.
 Dormant for modules and scripts: those of the runs of 2026-12-18 carried no framework group [V-run]; real for a .NET library
 installed with `Install-PSResource` from a v2 feed, nuget.org's as well.
+
+### H-4206 · A v2 upstream's ID of more than one page is not checked for deleted versions
+
+Stage: the fill of a remote of a v2 upstream (R-NUGET-045, R-REPO-079). Subject: IDs whose feed at the upstream has more than one page
+(more than 40 versions at Chocolatey, more than 100 at the PowerShell Gallery). The gone rule reads one fetched document at a time, and
+a page of such a feed names only a part of the versions; a version the upstream deleted stays marked as offered on the remote's screens
+and is not withheld by the rule. An ID whose feed is one page is checked. Live from NV2-4 on.

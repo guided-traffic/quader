@@ -1,0 +1,256 @@
+// Package odata reads and writes the NuGet v2 protocol, OData over Atom (nuget.md R-NUGET-040 to R-NUGET-045). It imports only
+// the standard library: a leaf, so that the format's handlers and its remote read and write one syntax.
+package odata
+
+import (
+	"bytes"
+	"encoding/xml"
+	"errors"
+	"fmt"
+	"io"
+	"strings"
+)
+
+// The namespaces the reader of an upstream's documents knows (R-NUGET-045): Atom, the Atom Publishing Protocol of the service
+// document, and OData's data services and metadata.
+const (
+	readNSAtom = "http://www.w3.org/2005/Atom"
+	readNSApp  = "http://www.w3.org/2007/app"
+	readNSData = "http://schemas.microsoft.com/ado/2007/08/dataservices"
+	readNSMeta = "http://schemas.microsoft.com/ado/2007/08/dataservices/metadata"
+	readNSXML  = "http://www.w3.org/XML/1998/namespace"
+)
+
+// The bounds of an upstream's document beyond its size, which the caller names (R-NUGET-045, R-ARCH-028).
+const (
+	// MaxReadDepth is the deepest element nesting the reader accepts: an entry's property sits at depth 4, and nothing a gallery
+	// writes is deeper than 5.
+	MaxReadDepth = 32
+	// MaxEntryProperties is the most properties of one entry: the PowerShell Gallery writes about 45, Chocolatey about 60.
+	MaxEntryProperties = 256
+)
+
+// UpstreamFeed is an Atom feed of an upstream's v2 protocol as the remote reads it: the entries, and the address of the next page.
+type UpstreamFeed struct {
+	// Base is the feed's xml:base as written, "" for none: the base of a relative address in the feed.
+	Base string
+	// Entries are the feed's entries in document order.
+	Entries []UpstreamEntry
+	// Next is the href of the feed's link rel="next" as written, "" when the feed names no next page.
+	Next string
+}
+
+// UpstreamEntry is one entry of an upstream's feed: one version of a package.
+type UpstreamEntry struct {
+	// Title is the text of the Atom title, which is the package's ID (Chocolatey writes no d:Id).
+	Title string
+	// ContentType and ContentSrc are the attributes of the Atom content, the package's address.
+	ContentType, ContentSrc string
+	// Properties are the entry's m:properties by the local name of each d: element.
+	Properties map[string]UpstreamProperty
+}
+
+// UpstreamProperty is the value of one d: property: its text, and whether it is written m:null="true".
+type UpstreamProperty struct {
+	Value string
+	Null  bool
+}
+
+// Value returns a property's text, "" for one that is absent or null.
+func (e UpstreamEntry) Value(name string) string {
+	p, ok := e.Properties[name]
+	if !ok || p.Null {
+		return ""
+	}
+	return p.Value
+}
+
+// ErrNotAFeed is the error of a document that is no Atom feed.
+var ErrNotAFeed = errors.New("the document is no Atom feed")
+
+// ReadFeed reads an upstream's Atom feed of at most maxBytes bytes and maxEntries entries. Its elements nest at most MaxReadDepth
+// deep and an entry holds at most MaxEntryProperties properties; a document beyond a bound is refused, never cut. The decoder
+// expands no entity but XML's five (encoding/xml), so the size of the input bounds what it holds.
+func ReadFeed(doc []byte, maxBytes int64, maxEntries int) (*UpstreamFeed, error) {
+	if int64(len(doc)) > maxBytes {
+		return nil, fmt.Errorf("the feed is larger than %d bytes", maxBytes)
+	}
+	r := feedReader{feed: &UpstreamFeed{}, maxEntries: maxEntries}
+	if err := walk(doc, r.element, r.chars); err != nil {
+		return nil, err
+	}
+	if !r.root {
+		return nil, ErrNotAFeed
+	}
+	return r.feed, nil
+}
+
+// feedReader is the state of ReadFeed: the entry being read and the property whose text is collected.
+type feedReader struct {
+	feed       *UpstreamFeed
+	maxEntries int
+	root       bool
+	entry      *UpstreamEntry
+	// prop is the local name of the property being read, "" outside one; title is set inside the entry's Atom title.
+	prop  string
+	title bool
+	buf   strings.Builder
+}
+
+// element handles a start (end false) or an end tag at depth (the root is 1).
+func (r *feedReader) element(name xml.Name, attrs []xml.Attr, depth int, end bool) error {
+	if end {
+		return r.close(depth)
+	}
+	switch {
+	case depth == 1:
+		if name.Space != readNSAtom || name.Local != "feed" {
+			return ErrNotAFeed
+		}
+		r.root = true
+		r.feed.Base = attr(attrs, readNSXML, "base")
+	case depth == 2 && name.Space == readNSAtom && name.Local == "link" && attr(attrs, "", "rel") == "next":
+		r.feed.Next = attr(attrs, "", "href")
+	case depth == 2 && name.Space == readNSAtom && name.Local == "entry":
+		if len(r.feed.Entries) >= r.maxEntries {
+			return fmt.Errorf("the feed holds more than %d entries", r.maxEntries)
+		}
+		r.feed.Entries = append(r.feed.Entries, UpstreamEntry{Properties: map[string]UpstreamProperty{}})
+		r.entry = &r.feed.Entries[len(r.feed.Entries)-1]
+	case depth == 3 && r.entry != nil && name.Space == readNSAtom && name.Local == "title":
+		r.title = true
+		r.buf.Reset()
+	case depth == 3 && r.entry != nil && name.Space == readNSAtom && name.Local == "content":
+		r.entry.ContentType, r.entry.ContentSrc = attr(attrs, "", "type"), attr(attrs, "", "src")
+	case depth == 4 && r.entry != nil && name.Space == readNSData:
+		if len(r.entry.Properties) >= MaxEntryProperties {
+			return fmt.Errorf("an entry holds more than %d properties", MaxEntryProperties)
+		}
+		r.prop = name.Local
+		r.buf.Reset()
+		r.entry.Properties[name.Local] = UpstreamProperty{Null: attr(attrs, readNSMeta, "null") == "true"}
+	}
+	return nil
+}
+
+// close ends the element at depth.
+func (r *feedReader) close(depth int) error {
+	switch {
+	case depth == 2:
+		r.entry = nil
+	case depth == 3 && r.title:
+		r.entry.Title, r.title = strings.TrimSpace(r.buf.String()), false
+	case depth == 4 && r.prop != "":
+		p := r.entry.Properties[r.prop]
+		if !p.Null {
+			p.Value = r.buf.String()
+		}
+		r.entry.Properties[r.prop], r.prop = p, ""
+	}
+	return nil
+}
+
+// chars collects the character data of the title or the property being read; a nested element's text counts as its parent's.
+func (r *feedReader) chars(b []byte) {
+	if r.title || r.prop != "" {
+		r.buf.Write(b)
+	}
+}
+
+// ErrNotAService is the error of a document that is no v2 service document listing the collection Packages.
+var ErrNotAService = errors.New("the document is no OData service document listing the collection Packages")
+
+// ReadService reads an upstream's service document of at most maxBytes bytes: an Atom Publishing Protocol service whose
+// workspace lists the collection Packages, which is what a v2 feed's root answers (R-NUGET-045). It returns the xml:base as
+// written, "" for none.
+func ReadService(doc []byte, maxBytes int64) (base string, err error) {
+	if int64(len(doc)) > maxBytes {
+		return "", fmt.Errorf("the service document is larger than %d bytes", maxBytes)
+	}
+	found := false
+	err = walk(doc, func(name xml.Name, attrs []xml.Attr, depth int, end bool) error {
+		switch {
+		case end:
+		case depth == 1:
+			if name.Space != readNSApp || name.Local != "service" {
+				return ErrNotAService
+			}
+			base = attr(attrs, readNSXML, "base")
+		case depth == 3 && name.Space == readNSApp && name.Local == "collection" && strings.TrimSpace(attr(attrs, "", "href")) == "Packages":
+			found = true
+		}
+		return nil
+	}, func([]byte) {})
+	if err != nil {
+		return "", err
+	}
+	if !found {
+		return "", ErrNotAService
+	}
+	return base, nil
+}
+
+// walk reads a document token by token, refusing a nesting deeper than MaxReadDepth, a DTD and any processing instruction but the
+// XML declaration. element is called for a start tag and an end tag with the element's depth, text with character data.
+func walk(doc []byte, element func(name xml.Name, attrs []xml.Attr, depth int, end bool) error, text func([]byte)) error {
+	dec := xml.NewDecoder(bytes.NewReader(doc))
+	dec.Strict = true
+	depth := 0
+	for {
+		tok, err := dec.Token()
+		if errors.Is(err, io.EOF) {
+			if depth != 0 {
+				return errors.New("the document ends inside an element")
+			}
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("the document is no XML: %w", shortened(err))
+		}
+		switch t := tok.(type) {
+		case xml.StartElement:
+			depth++
+			if depth > MaxReadDepth {
+				return fmt.Errorf("the document nests deeper than %d elements", MaxReadDepth)
+			}
+			if err := element(t.Name, t.Attr, depth, false); err != nil {
+				return err
+			}
+		case xml.EndElement:
+			if err := element(t.Name, nil, depth, true); err != nil {
+				return err
+			}
+			depth--
+		case xml.CharData:
+			text(t)
+		case xml.Directive:
+			return errors.New("the document holds a document type declaration")
+		case xml.ProcInst:
+			if t.Target != "xml" {
+				return errors.New("the document holds a processing instruction")
+			}
+		}
+	}
+}
+
+// attr returns the value of the attribute space:local, "" when absent. The prefix xml of xml:base is the namespace of XML, which
+// the decoder names either way.
+func attr(attrs []xml.Attr, space, local string) string {
+	for _, a := range attrs {
+		if a.Name.Local != local {
+			continue
+		}
+		if a.Name.Space == space || (space == readNSXML && a.Name.Space == "xml") {
+			return a.Value
+		}
+	}
+	return ""
+}
+
+// shortened bounds the text of a decoder's error, which may quote the input.
+func shortened(err error) error {
+	if s := err.Error(); len(s) > 200 {
+		return errors.New(s[:200] + "...")
+	}
+	return err
+}

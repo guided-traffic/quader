@@ -235,11 +235,25 @@ func (f *Format) remoteFlatIndex(ctx context.Context, rq *formats.Request, w htt
 		variant: "flat",
 		filter:  filter,
 		resolve: func(ctx context.Context) (remoteSource, error) {
-			doc, err := storedDocument(ctx, rq, PackageDocumentPath(lowerID))
+			v2, err := upstreamSpeaksV2(ctx, rq.Host, rq)
 			if err != nil {
 				return remoteSource{}, err
 			}
 			held, heldFp, err := heldOf(ctx, rq.Host, rq.RepoRef().ID, lowerID)
+			if err != nil {
+				return remoteSource{}, err
+			}
+			if v2 {
+				// Every version of the feed, the unlisted ones included, as a v3 upstream's version list names them (R-NUGET-045).
+				return remoteV2Source(ctx, rq, lowerID, heldFp, func(_ context.Context, vs []remote.Version) ([]byte, bool, error) {
+					list := make([]string, len(vs))
+					for i, v := range vs {
+						list[i] = v.Row.LowerVersion
+					}
+					return renderVersionList(withHeldList(list, held), keep)
+				})
+			}
+			doc, err := storedDocument(ctx, rq, PackageDocumentPath(lowerID))
 			if err != nil {
 				return remoteSource{}, err
 			}
@@ -349,6 +363,22 @@ func (f *Format) remoteRegistration(ctx context.Context, rq *formats.Request, w 
 		part:     kind != kindIndex,
 		version:  leafVersion(kind, ver),
 		resolve: func(ctx context.Context) (remoteSource, error) {
+			v2, err := upstreamSpeaksV2(ctx, rq.Host, rq)
+			if err != nil {
+				return remoteSource{}, err
+			}
+			if v2 {
+				held, heldFp, err := heldOf(ctx, rq.Host, rq.RepoRef().ID, lowerID)
+				if err != nil {
+					return remoteSource{}, err
+				}
+				return remoteV2Source(ctx, rq, lowerID, heldFp, func(ctx context.Context, vs []remote.Version) ([]byte, bool, error) {
+					return renderRegistration(ctx, registrationRender{
+						feed: feed, hive: hive, lowerID: lowerID, paging: pg, versions: withHeldRegistration(vs, held), keep: keep, vulns: vulns,
+						kind: kind, lower: lower, upper: upper, version: ver, pages: versionPages(rq),
+					})
+				})
+			}
 			idx, err := storedDocument(ctx, rq, RegistrationIndexPath(lowerID))
 			if err != nil {
 				return remoteSource{}, err

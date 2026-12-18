@@ -1153,6 +1153,7 @@ oidc-fixtures: ## Re-record the GitLab fixtures of the OIDC issuer double from a
 NUGET_FUZZ_TARGETS ?= formats/nuget/nupkg:FuzzInspect formats/nuget/nuspec:FuzzNuspec \
   formats/nuget/version:FuzzNormalize formats/nuget/version:FuzzCompare formats/nuget/version:FuzzRange formats/nuget/id:FuzzID \
   formats/nuget/odata:FuzzQuery \
+  formats/nuget/odata:FuzzReadFeed \
   signatures/scheme/nugetcms:FuzzSignatureP7s signatures/scheme/rawkey/pki:FuzzDefinite
 NUGET_FUZZTIME ?= 5m
 NUGET_STUB_IMAGE ?= quader-e2e-nugetstub:$(DEV_TAG)

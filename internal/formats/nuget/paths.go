@@ -50,6 +50,8 @@ const (
 	canonSymbols       = ".symbols"
 	canonRegistration  = ".registration"
 	canonEmbedded      = ".embedded"
+	// canonV2 holds the pages of an ID's feed at an upstream that speaks NuGet v2: "{lower_id}/.v2/<n>.xml" (R-NUGET-045).
+	canonV2 = ".v2"
 )
 
 // hives returns the registration hives in the order of the service index (R-NUGET-009).
@@ -187,6 +189,7 @@ func (f *Format) Classify(p formats.Path) formats.PathInfo {
 	case len(rest) == 0:
 	case len(rest) == 1 && rest[0] == indexFile:
 	case len(rest) >= 1 && rest[0] == canonRegistration:
+	case len(rest) >= 1 && rest[0] == canonV2: // the pages of a v2 upstream's feed of the ID
 	case len(rest) == 1: // a version folder
 		if v, ok := urlForm(rest[0]); ok && v == rest[0] {
 			info.Version = v
