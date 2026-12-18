@@ -29,7 +29,9 @@ func signedFixture(t *testing.T, name string) []byte {
 // TestR_RPM_030_TheGatePassesASignedPackageAndRefusesAnUnsignedOne: with the test key as an anchor of the installation and the gate on, the
 // package rpmsign signed is stored with the key its signature names as rpm.signatureKey, checked valid and trusted by the worker and
 // served; a package without a signature is refused 403 signature_not_verified in the format's line of text (R-RPM-030, signatures.md
-// R-SIG-063, R-SIG-064). Integration, about 1 s beside the stack's start, the fixture of 9.4 KB and a package of a few hundred bytes.
+// R-SIG-063, R-SIG-064). A verdict that does not come names the signatures of the package and the runs of the queue signatures
+// (testenv.SignatureDiagnosis). Integration, about 1 s beside the stack's start, the fixture of 9.4 KB and a package of a few hundred
+// bytes.
 func TestR_RPM_030_TheGatePassesASignedPackageAndRefusesAnUnsignedOne(t *testing.T) {
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "rpmlocal", Env: []string{
 		"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off", "QUADER_JOBS_POLL_INTERVAL=200ms", "QUADER_SIGNATURES_GATE_DOWNLOAD_WAIT=2s",
@@ -65,7 +67,7 @@ func TestR_RPM_030_TheGatePassesASignedPackageAndRefusesAnUnsignedOne(t *testing
 	deadline := time.Now().Add(20 * time.Second)
 	for got, _ := st.TryText(trust, repo, signed); got != "valid internal"; got, _ = st.TryText(trust, repo, signed) {
 		if time.Now().After(deadline) {
-			t.Fatalf("the signature of the signed package is %q, want valid and trusted", got)
+			t.Fatalf("the signature of the signed package is %q, want valid and trusted\n%s", got, st.SignatureDiagnosis(repo, signed))
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
