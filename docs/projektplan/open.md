@@ -6,8 +6,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 1 · Next, in this order
 
-**Resume here.** The session of 2026-12-17 ended at about 23:10; the next one started at 23:20 the same night ("mach bitte bei
-docs/projektplan/open.md weiter, unter „Resume here“") and runs in night mode. Item 8's new registries and the UI fixes:
+**Resume here.** The session that started on 2026-12-17 at 23:20 ("mach bitte bei docs/projektplan/open.md weiter, unter „Resume
+here“") ended on 2026-12-18 at about 15:50 with item 8 built whole: the RPM, apk, conda and Cargo plans and the features and fixes
+their packages left, chains 6 to 18, v0.338.0 to v0.347.1, which the owner's installation runs. The next topic is item 9, the open
+gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
 
 - **Landed:** chain 6 (UI-8, HELM-P under the name HELM-PRESET, CARGO-9, APK-8; v0.338.0), chain 7 (RPM-11, CONDA-11; v0.339.0), chain
   8 (RPM-12 and APK-10, the e2e sets `rpm` and `apk`; FIX-2; v0.339.1), chain 9 (CONDA-12, RPM-9; v0.340.0), chain 10 (FIX-4, APK-6;
@@ -51,14 +53,13 @@ docs/projektplan/open.md weiter, unter „Resume here“") and runs in night mod
   and chain 18 (SIG-WAKE: the run of a job waits for every enqueue that shared its row, whatever the row's mode, so a signature check,
   a signing or a malware scan an upload asks for no longer waits for the next scheduled run, for every format; a scheduled task's job
   carries its kind's dedup mode; a test that waits for a signature verdict names the signatures and their jobs when it times out;
-  Q-ARCH-1361). The RPM, apk, conda and Cargo plans are built whole.
+  Q-ARCH-1361; v0.347.1). The RPM, apk, conda and Cargo plans are built whole.
 - **Scope of this session** (the owner, 2026-12-18, about 11:30: "Also wir machen alle Features und Fixes fertig die sich auf die
   aktuellen Registries beziehen. Der große Rundumschlag über alle offenen H-Tickets ist aber nicht Teil dieser Session"): the features
   and fixes of the RPM, apk, conda and Cargo packages land; the open `H-…` gaps, those of these formats included, are item 9's
   effort ([decisions.md](decisions.md#2026-12-17--two-gaps-of-the-cargo-remote-now-every-other-gap-later-as-one-effort-after-the-new-registries)).
 - **In work (builders):** none.
-- **Next:** nothing more of the current registries; what their packages left is in §2, their open gaps are item 9. The session
-  ends once chain 18's run has passed and its release runs on the owner's installation.
+- **Next:** item 9, on the owner's word; what the packages of item 8 left is in §2.
 - **Next free identifiers:** ADR-728, Q-UI-2383, H-4193, migration 00310, Q-REPO-679, Q-ARCH-1362, Q-API-615, Q-RPM-101, Q-EP-119,
   Q-APK-77, Q-CONDA-76, Q-CARGO-71, Q-VULN-393, Q-SIG-521, Q-HELM-45, Q-AUTHZ-462, R-AUTHZ-046. Reserved and unused: Q-RPM-77, Q-UI-2361 to Q-UI-2363,
   Q-REPO-672 (RPM-11), Q-ARCH-1347, ADR-708 (APK-8), Q-VULN-385, Q-SIG-511, Q-REPO-675, Q-ARCH-1348, Q-API-611, ADR-710 (CONDA-11),
@@ -69,6 +70,10 @@ docs/projektplan/open.md weiter, unter „Resume here“") and runs in night mod
   H-4171, H-4172, Q-ARCH-1354, ADR-718 (CARGO-10), H-4170 (CONDA-13), Q-RPM-88, Q-APK-73, ADR-719 (SIG-UK), Q-ARCH-1355, Q-API-614,
   H-4175 (CONDA-VN), Q-SIG-518, Q-ARCH-1356 (PGP-V3), Q-ARCH-1357 (VULN-REL), H-4181 (RPM-KEYS-FORM), H-4184 (SUSE-KEYS), Q-EP-116
   (KIT-CEIL), ADR-727 (APK-EP), Q-UI-2382, H-4191 (NAME-WARN).
+- **Open with the owner's act:** the old packages `trove` and `charts/trove` of the organization on GitHub, which nothing uses any
+  more (the repository names neither, no pod of his cluster runs one), are deleted once the development agent's `gh` token carries
+  `read:packages` and `delete:packages` (`gh auth refresh -h github.com -s read:packages,delete:packages`, a sign-in in his browser)
+  or by him under each package's settings (his request of 2026-12-18).
 - **Open with the owner's word:** the Go 1.27.5 compiler crash CONDA-10's builder met is reported upstream only on his word.
 
 1. **Block L**, built since 2026-12-11 ([decisions.md](decisions.md#2026-12-11--block-l-starts-now)): Hugging Face L1 landed in full on
@@ -1047,7 +1052,7 @@ docs/projektplan/open.md weiter, unter „Resume here“") and runs in night mod
    as before; only the sweep over all of them waits.
 ## 2 · Open work
 
-- **What SIG-WAKE left** (its builder, 2026-12-18; landing with chain 18):
+- **What SIG-WAKE left** (its builder, 2026-12-18; landed with chain 18):
   - A coalesced enqueue could lock a queued row that a worker claimed a moment before, without PostgreSQL checking again that the
     row still waits; the run's wait would then be past and the wake-up lost. Worked out from how the row locks behave, not seen: a
     probe of the same path checked again and wrote a job of its own. The fix, if it is ever shown: read the row's state after a
@@ -1296,6 +1301,11 @@ docs/projektplan/open.md weiter, unter „Resume here“") and runs in night mod
   recommendation; not yet seen in a PyPI provenance).
 
 ## 3 · Findings of tests and CI
+
+- **Chain 18's run (50310419056, 49704f74c, 2026-12-18):** every job passed on the first run; Semantic Release published v0.347.1,
+  which the owner's installation runs since about 15:45. The lander's watcher was silent once for 30 minutes while
+  `integration (shard a)` of chain 16 was red (13:00 to 13:30); run by hand at once it named the job, so the cause is not the script;
+  the lander also checks each run itself at every check-in.
 
 - **Chain 17's run (50291907597, 3143e7c6d, 2026-12-18):** every job passed on the first run; Semantic Release published v0.347.0,
   which the owner's installation runs since about 14:10. Chain 18's gate (gate 21: SIG-WAKE, with the integration areas
