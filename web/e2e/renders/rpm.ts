@@ -379,6 +379,21 @@ export async function* rpmSetupFolder(page: Page): AsyncGenerator<string> {
 }
 
 /**
+ * The creation form of an RPM remote repository (R-RPM-017, R-RPM-018): the class chosen with the default preset's address, then the
+ * advanced settings opened, where Upstream keys holds the preset's keys and says what they check (signatures.md Q-SIG-515). Nothing is
+ * created.
+ */
+export async function* rpmRemoteForm(page: Page): AsyncGenerator<string> {
+  await page.locator('main input[name="class"][value="remote"]').check();
+  await expect(page.locator('#f-remote-url')).toHaveValue('https://dl.rockylinux.org/pub/rocky/');
+  yield 'presets';
+  await page.getByRole('button', { name: ui('repo.create.advanced', locale) }).click();
+  await expect(page.locator('.advanced-settings .collapse-region.open')).toHaveCount(1);
+  await expect(page.locator('#f-rpm-upstreamKeys')).not.toHaveValue('');
+  yield 'advanced';
+}
+
+/**
  * The creation form of an RPM virtual repository (R-RPM-019, R-RPM-026): the class chosen, then the remote of Rocky Linux and the local
  * repository added as members, under which the folders of the remote members to serve are asked. Nothing is created.
  */

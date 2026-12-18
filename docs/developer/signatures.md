@@ -284,7 +284,7 @@ check's deadline is `signatures.check_timeout` for all attestations of one uploa
 | Integration | area `signatures`, [arrival_test.go](../../test/integration/signatures/arrival_test.go), in process without a replica: a layer's and a subject's commit between a check's read and its deferral leave the row due at once, and a deferral with no commit since its read is written (Q-SIG-494) | 1.4 s, of it 0.04 s the two cases | two signature rows of bytes |
 | Integration | area `backup`: the journal's replay of what narrowed trust into a restored database; area `npm`: a remote's registry signature matched by its upstream's keys; area `ansiblelocal`: a posted signature wakes the job | about 2 s, 4 s and nothing measurable (an assertion more) | rows, a recorded document |
 
-No end-to-end leg and no client image. The integration shards gain about 13 s (`signatures`), 2 s (`backup`) and 4 s (`npm`); the unit leg
+No end-to-end leg and no client image. The integration shards gain about 15 s (`signatures`, of it 2.2 s for the RPM and apk remotes' keys), 2 s (`backup`) and 4 s (`npm`); the unit leg
 about 15 s; the chart leg about 1 s. With 25 formats the cost is the same: the core is format-neutral.
 
 ## Stage 3, package 1: the gate per repository (built)

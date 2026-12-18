@@ -17,7 +17,7 @@
     },
     "upstreamKeys": {
       "title": "Upstream keys",
-      "description": "The OpenPGP keys that sign the upstream's package indexes, pasted as one armored block. With them Quader stores only indexes one of them verifies.",
+      "description": "The OpenPGP keys that sign the upstream's package indexes and packages, pasted as one armored block. With them Quader stores only indexes one of them verifies and checks the packages' signatures; only a trust anchor makes a signer trusted.",
       "type": ["string", "null"],
       "default": null,
       "maxLength": 65536,

@@ -8,7 +8,7 @@
   "properties": {
     "upstreamKeys": {
       "title": "Upstream keys",
-      "description": "The public keys the upstream signs its indexes with, pasted as PEM: up to 32 RSA keys of 2048 bits or more or ECDSA P-256 keys. Quader stores an index only when one of them verifies it; a preset fills in the distribution's keys.",
+      "description": "The public keys the upstream signs its indexes and packages with, pasted as PEM: up to 32 RSA keys of 2048 bits or more or ECDSA P-256 keys. Quader stores an index only when one of them verifies it and checks the packages' signatures with them, though only a trust anchor makes a signer trusted; a preset fills in the distribution's keys.",
       "type": "string",
       "x-quader-classes": ["remote"],
       "maxLength": 262144

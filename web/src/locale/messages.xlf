@@ -47467,7 +47467,7 @@
         <note category="location">src/app/features/repositories/setting-texts.generated.ts:41</note>
       </notes>
       <segment>
-        <source>The public keys the upstream signs its indexes with, pasted as PEM: up to 32 RSA keys of 2048 bits or more or ECDSA P-256 keys. Quader stores an index only when one of them verifies it; a preset fills in the distribution&apos;s keys.</source>
+        <source>The public keys the upstream signs its indexes and packages with, pasted as PEM: up to 32 RSA keys of 2048 bits or more or ECDSA P-256 keys. Quader stores an index only when one of them verifies it and checks the packages&apos; signatures with them, though only a trust anchor makes a signer trusted; a preset fills in the distribution&apos;s keys.</source>
       </segment>
     </unit>
     <unit id="format-setting.deb.architectures.title">
@@ -48283,7 +48283,7 @@
         <note category="location">src/app/features/repositories/setting-texts.generated.ts:241</note>
       </notes>
       <segment>
-        <source>The OpenPGP keys that sign the upstream&apos;s package indexes, pasted as one armored block. With them Quader stores only indexes one of them verifies.</source>
+        <source>The OpenPGP keys that sign the upstream&apos;s package indexes and packages, pasted as one armored block. With them Quader stores only indexes one of them verifies and checks the packages&apos; signatures; only a trust anchor makes a signer trusted.</source>
       </segment>
     </unit>
     <unit id="shadowing.delete.title">

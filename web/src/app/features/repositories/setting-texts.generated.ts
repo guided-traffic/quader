@@ -38,7 +38,7 @@ export function settingTexts(): Readonly<Record<string, SettingTexts>> {
     },
     '/apk/upstreamKeys': {
       title: $localize`:@@format-setting.apk.upstreamKeys.title:Upstream keys`,
-      description: $localize`:@@format-setting.apk.upstreamKeys.description:The public keys the upstream signs its indexes with, pasted as PEM: up to 32\u00a0RSA keys of 2048\u00a0bits or more or ECDSA P-256 keys. Quader stores an index only when one of them verifies it; a preset fills in the distribution's keys.`,
+      description: $localize`:@@format-setting.apk.upstreamKeys.description:The public keys the upstream signs its indexes and packages with, pasted as PEM: up to 32\u00a0RSA keys of 2048\u00a0bits or more or ECDSA P-256 keys. Quader stores an index only when one of them verifies it and checks the packages' signatures with them, though only a trust anchor makes a signer trusted; a preset fills in the distribution's keys.`,
     },
     '/deb/architectures': {
       title: $localize`:@@format-setting.deb.architectures.title:Architectures`,
@@ -238,7 +238,7 @@ export function settingTexts(): Readonly<Record<string, SettingTexts>> {
     },
     '/rpm/upstreamKeys': {
       title: $localize`:@@format-setting.rpm.upstreamKeys.title:Upstream keys`,
-      description: $localize`:@@format-setting.rpm.upstreamKeys.description:The OpenPGP keys that sign the upstream's package indexes, pasted as one armored block. With them Quader stores only indexes one of them verifies.`,
+      description: $localize`:@@format-setting.rpm.upstreamKeys.description:The OpenPGP keys that sign the upstream's package indexes and packages, pasted as one armored block. With them Quader stores only indexes one of them verifies and checks the packages' signatures; only a trust anchor makes a signer trusted.`,
     },
   };
 }
