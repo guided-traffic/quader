@@ -425,6 +425,11 @@ type PackageInfo struct {
 	// Readme is the README of About.Version where the answers the lookup read carry it already (npm's package document): the engine
 	// keeps it for the README call, which then costs no request, and never answers it with the package. nil where it costs a request.
 	Readme *Readme
+	// Indexed says that the answer is what the indexes Quader holds of the upstream list, not the upstream's own answer (Debian, RPM, apk,
+	// whose upstreams look no name up, Q-CUR-287): a name they do not list may still be the upstream's. IndexesRead says whether Quader
+	// holds any index of the upstream yet.
+	Indexed     bool
+	IndexesRead bool
 }
 
 // Catalogue is the part of a format's upstream catalogue that browses (R-CUR-007): a remote adapter that has a catalogue implements it
@@ -443,6 +448,10 @@ type Catalogue interface {
 // ErrNotOffered answers a catalogue call the repository's upstream does not answer (a search where its caps say none, a level where
 // it has none); the API answers 400 catalogue_not_offered (R-CUR-009).
 var ErrNotOffered = errors.New("discover: the upstream does not offer this catalogue call")
+
+// ErrDocumentRefused is wrapped by the error of a catalogue's Document whose upstream answered 401 or 403: the repository's account may
+// not read it (a gated model's refs, Q-CUR-294). A format that can answer without the document tests it with errors.Is.
+var ErrDocumentRefused = errors.New("discover: the upstream refused the document to the repository's account")
 
 // UnavailableError is a format's answer that the repository's upstream does not answer a catalogue call as the format expects (R-CUR-008):
 // an npm registry without the search route (404, 405, 501), a Galaxy without the keyword search (404), or an undocumented endpoint whose

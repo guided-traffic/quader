@@ -49,3 +49,39 @@ func TestR_CUR_029_AnImageLookupTakesTheReferenceAPullCommandNames(t *testing.T)
 		}
 	}
 }
+
+// TestR_CUR_029_AnImageLookupReadsAPullCommandAndTheImagesPage: a pull or run command as the registry's page offers it and the address of
+// the image's page on the preset's site read as the image they name, under library/ on Docker Hub, the tag as the version asked; a page of
+// another site is no name.
+func TestR_CUR_029_AnImageLookupReadsAPullCommandAndTheImagesPage(t *testing.T) {
+	base := func(s string) *url.URL { u, _ := url.Parse(s); return u }
+	for _, c := range []struct{ base, in, name, version string }{
+		{"https://registry-1.docker.io/", "nginx", "library/nginx", ""},
+		{"https://registry-1.docker.io/", "Nginx:1.27-Alpine", "library/nginx", "1.27-Alpine"},
+		{"https://registry-1.docker.io/", "docker pull nginx", "library/nginx", ""},
+		{"https://registry-1.docker.io/", "$ sudo docker run -d -p 8080:80 --name web nginx:1.27-alpine", "library/nginx", "1.27-alpine"},
+		{"https://registry-1.docker.io/", "https://hub.docker.com/_/nginx", "library/nginx", ""},
+		{"https://registry-1.docker.io/", "https://hub.docker.com/r/bitnami/redis", "bitnami/redis", ""},
+		{"https://registry-1.docker.io/", "https://hub.docker.com/layers/library/nginx/1.27/images/sha256-0a1b", "library/nginx", "1.27"},
+		{"https://quay.io/", "podman pull quay.io/podman/stable", "podman/stable", ""},
+		{"https://quay.io/", "https://quay.io/repository/coreos/etcd?tab=tags", "coreos/etcd", ""},
+		{"https://ghcr.io/", "docker pull ghcr.io/home-assistant/home-assistant:stable", "home-assistant/home-assistant", "stable"},
+		{"https://ghcr.io/", "https://github.com/stefanprodan/podinfo/pkgs/container/podinfo", "stefanprodan/podinfo", ""},
+		{"https://ghcr.io/", "https://github.com/orgs/home-assistant/packages/container/package/home-assistant", "home-assistant/home-assistant", ""},
+		{"https://registry.gitlab.com/", "https://gitlab.com/gitlab-org/gitlab-runner/container_registry", "gitlab-org/gitlab-runner", ""},
+		{"https://registry.gitlab.com/", "https://gitlab.com/gitlab-org/gitlab-runner/-/container_registry/29383", "gitlab-org/gitlab-runner", ""},
+	} {
+		got, err := (remoteAdapter{}).ReadLookup(base(c.base), c.in)
+		if err != nil || got.Name != c.name || got.Version != c.version {
+			t.Errorf("ReadLookup(%s, %q) = %+v, %v; want %s %q", c.base, c.in, got, err, c.name, c.version)
+		}
+		if again, err := (remoteAdapter{}).ReadLookup(base(c.base), got.Name); err != nil || again.Name != got.Name {
+			t.Errorf("ReadLookup(%s, %q) = %+v, %v; want the name it answered", c.base, got.Name, again, err)
+		}
+	}
+	for _, in := range []string{"https://hub.docker.com/_/nginx", "https://example.com/r/a/b"} {
+		if _, err := (remoteAdapter{}).ReadLookup(base("https://quay.io/"), in); err == nil {
+			t.Errorf("ReadLookup(quay, %q) read a name; want the shape error", in)
+		}
+	}
+}

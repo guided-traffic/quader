@@ -256,8 +256,16 @@ without a user or a fragment, and a query parameter of letters alone (`discover.
 - The search guard cannot see the typed text, so wherever the configuration can protect a term from the upstream (a blocking rule, an
   exclude pattern, a global claim under the remote refusal) the engine drops the site's parameter and the link opens the site's search
   empty (`siteText`, Q-CUR-279).
-- A name of no shape the format reads is refused before a request leaves Quader (`400 validation_failed`), so a pasted command line or a
-  host of another registry reaches no upstream.
+- The format reads a lookup's text before the search guard and before any request
+  ([Q-CUR-286](../spec/remote-curation.md#q-cur-286--a-lookup-reads-what-a-person-copies-as-the-name-it-holds)): a pasted install
+  command or a page's address reaches the guard and the upstream only as the package name it holds, so pasting a blocked package's
+  install command is withheld as its name is. A text of no shape the format reads is refused before a request leaves Quader
+  (`400 validation_failed`), so a host of another registry reaches no upstream. Only the lookup reads copied text; a download, a
+  preview and a request take the package's name.
+
+```text
+ "docker pull acme/secret:1.0" ──▶ format's reader ──▶ acme/secret, 1.0 ──▶ search guard ──▶ upstream (or what the repository holds)
+```
 
 ## What this does not cover
 
@@ -449,3 +457,13 @@ Each answers one guess per entry, at most 20 open entries per person and reposit
 Turning `examineOnRequest` off on such a remote closes it, at the cost of the verdicts before a decision. What makes it real: a private
 registry whose names are confidential to its deciders, and an asker who reads their own usage or a client's error to probe it. The
 owner kept all three channels on 2026-12-15 ("(a) Alle drei lassen").
+
+### H-4261 · A lookup on a fresh Helm remote reads the whole index each time
+
+Component: Helm's catalogue (R-CUR-008, [Q-CUR-289](../spec/remote-curation.md#q-cur-289--helm-reads-a-charts-part-of-an-index-no-client-has-read)).
+Subject: the upstream of a Helm remote no client has read through, and the replica that answers the lookup. Live until a client fills the
+index. The catalogue stores nothing (R-CUR-008), so each lookup of another chart, or of the same one after the engine's short cache,
+fetches the index whole (prometheus-community's was 7,001,678 bytes on 2026-12-18) and parses the chart's part of it (at most 118 ms there,
+measured). The budget bounds it to 30 lookups a minute per person and 120 per repository, so one repository can make Quader fetch about
+840 MB a minute from its upstream; the same read answered `404` before Q-CUR-289. What makes it real: several people trying charts on a
+remote of a large index before any client used it, or a script against the API.

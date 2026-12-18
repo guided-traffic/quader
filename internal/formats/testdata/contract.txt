@@ -1525,6 +1525,13 @@ discover.CatalogueCaps: field SearchHint SearchHint
 discover.CatalogueCaps: field SearchWindow int
 discover.CatalogueCaps: field Sites []SiteSearch
 discover.CatalogueCaps: field Sizes string
+discover.Command: field Last bool
+discover.Command: field Valued []string
+discover.Command: field VersionFlag string
+discover.Command: field Words string
+discover.Copied: field Commands []Command
+discover.Copied: field Pages []SitePage
+discover.Copied: method Read(string) Typed
 discover.Cursor: alias json.RawMessage
 discover.Delivering: method Delivers(string, string) bool
 discover.Dependency: field Group string
@@ -1566,6 +1573,7 @@ discover.Lister: method MirrorHosts(*url.URL) []string
 discover.Lister: method MirrorMethods(context.Context, Upstream) ([]Method, error)
 discover.Lister: method MirrorNames(context.Context, Upstream, PageRequest) (Page, error)
 discover.Lister: method MirrorPlan(context.Context, Upstream, string) (Plan, error)
+discover.LookupReader: method ReadLookup(*url.URL, string) (Typed, error)
 discover.Method: method Valid() bool
 discover.Method: type string
 discover.NameGuide: method Valid() bool
@@ -1577,6 +1585,8 @@ discover.PackageInfo: field Cursor Cursor
 discover.PackageInfo: field Description string
 discover.PackageInfo: field Done bool
 discover.PackageInfo: field Found bool
+discover.PackageInfo: field Indexed bool
+discover.PackageInfo: field IndexesRead bool
 discover.PackageInfo: field Name string
 discover.PackageInfo: field Readme *Readme
 discover.PackageInfo: field Tags map[string]string
@@ -1632,11 +1642,15 @@ discover.SearchQuery: field Limit int
 discover.SearchQuery: field NamesOnly bool
 discover.SearchQuery: field Text string
 discover.SiteKind: type string
+discover.SitePage: field Join string
+discover.SitePage: field Pattern *regexp.Regexp
 discover.SiteSearch: field Kind SiteKind
 discover.SiteSearch: field Query string
 discover.SiteSearch: field URL string
 discover.Skip: field Reason string
 discover.Skip: field Version string
+discover.Typed: field Name string
+discover.Typed: field Version string
 discover.UnavailableError: field Hint SearchHint
 discover.UnavailableError: field Reason string
 discover.UnavailableError: field Shape bool
@@ -1661,6 +1675,7 @@ discover.VersionsRequest: field Cursor Cursor
 discover.VersionsRequest: field Filter string
 discover.VersionsRequest: field Limit int
 discover.ErrBadLevel: value = errors.New("discover: the level is its path joined by /, each part URL-encoded and not empty")
+discover.ErrDocumentRefused: value = errors.New("discover: the upstream refused the document to the repository's account")
 discover.ErrMethodUnavailable: value = errors.New("discover: the upstream does not offer the discovery method")
 discover.ErrNotOffered: value = errors.New("discover: the upstream does not offer this catalogue call")
 discover.LinkDocumentation: value LinkKind = "documentation"

@@ -921,7 +921,9 @@ Acceptance criteria:
   [Q-TF-43](#q-tf-43--the-probe-of-the-mirror-is-a-head-of-a-zip)), `Catalogue`
   ([catalogue.go](../../../internal/formats/terraform/catalogue.go): a lookup by address and the version list, no search; the lookup
   takes the names the registry's pages show, a provider's `gitlabhq/gitlab` or its origin address and a module's
-  `terraform-aws-modules/vpc/aws`, a module's download being the probe of its GitHub archive, and the tab links the registry's searches
+  `terraform-aws-modules/vpc/aws`, a provider type alone as HashiCorp's
+  ([Q-CUR-292](../remote-curation.md#q-cur-292--a-terraform-provider-type-alone-is-hashicorps)), the registries' pages and a
+  configuration's `source`, a module's download being the probe of its GitHub archive, and the tab links the registry's searches
   of providers and of modules, [R-CUR-029](../remote-curation.md#r-cur-029--where-the-upstream-answers-no-search-the-tab-upstream-links-the-providers-own-search-and-says-how-to-enter-a-name)),
   `VersionCanon` (a semantic version, a leading `v` dropped), `DownloadUnitFile`, and the purger `terraform-remote` of
   [internal/backup/fixup/terraform.go](../../../internal/backup/fixup/terraform.go). Tested by

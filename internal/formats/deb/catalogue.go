@@ -3,6 +3,7 @@ package deb
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -358,8 +359,14 @@ func (a remoteAdapter) Package(ctx context.Context, u discover.Upstream, name st
 		return discover.PackageInfo{}, err
 	}
 	entries, err := st.CatalogueRows(ctx, repoID, strings.ToLower(strings.TrimSpace(name)))
-	if err != nil || len(entries) == 0 {
+	if err != nil {
 		return discover.PackageInfo{}, err
+	}
+	if len(entries) == 0 {
+		// The archive looks no name up: the answer is what the parsed indexes list, and says whether there are any (Q-CUR-287).
+		suites, err := st.CatalogueSuites(ctx, repoID)
+		read := slices.ContainsFunc(suites, func(s rows.CatalogueSuite) bool { return len(s.Indexes) > 0 })
+		return discover.PackageInfo{Indexed: true, IndexesRead: read}, err
 	}
 	byVersion := map[string]*discover.VersionFacts{}
 	var order []string

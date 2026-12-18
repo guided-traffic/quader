@@ -70,7 +70,7 @@ Back to **Everything except what is blocked**, the allow rules stay.
 |---|---|
 | The line at the top | Names the mode; **Change** opens **Delivery**, **Rules** with their number opens the rule list |
 | **Search the upstream** | Searches where the registry can (npm, NuGet, Ansible Galaxy, Docker Hub, Quay); a Debian remote searches the indexes Quader read, **Names only** matches names alone |
-| **Look up by exact name** | Opens one package by its full name, the only way on ghcr.io and GitLab and for a package a search withholds |
+| **Look up by exact name** | Opens one package by its name, a pasted install command or its page (not on NuGet): the only way on ghcr.io and GitLab and for a package a search withholds |
 | Levels | A Debian remote's suites and components; type an npm scope or a Docker Hub namespace to open it |
 | A package's row | Newest version, state (**Delivered**, **Allowed**, **Blocked**, **Not allowed**, **Requested**) and **Stored** |
 | An opened package | Its versions, newest first, 100 at a time: published, size, state, the deciding rule, the cache's state and the verdicts |
@@ -91,11 +91,9 @@ Terraform, Go, Maven, PyPI, Ollama, ghcr.io and GitLab answer no search, so the 
 |---|---|
 | **Search … on** *the registry's site* | Opens the registry's own search in a new tab, with your text, unless a block or claim protects a name here |
 | **How to find a package's name** | Where the site shows the name, and the forms the lookup takes with an example each |
-| "The upstream has no package named …" | The name is well formed, but the registry does not have it: check it on the site |
+| "The upstream has no package named …" | The registry does not have it: check the name on the site |
 | "The lookup does not read this name" | The name has none of the forms listed under it |
-
-Copy the name as the site shows it: a Terraform provider `gitlabhq/gitlab` or `registry.terraform.io/gitlabhq/gitlab`, a module
-`terraform-aws-modules/vpc/aws`, a Maven `groupId:artifactId` without a version, a `docker pull` reference.
+| "Quader has not read a package index …" | Debian, RPM, Alpine: an install through the remote reads one, on Debian also **Read the index** |
 
 ### npm tags
 

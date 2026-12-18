@@ -276,3 +276,50 @@ func TestR_ANS_056_TheTabUpstreamListsARolesVersionsByTheNameTheRulesSee(t *test
 		t.Errorf("a role the upstream does not have: %+v %v", info, err)
 	}
 }
+
+// TestR_CUR_007_ALookupOfARolesNameFindsTheRole: Galaxy answers the version list of a collection it does not have empty; the name
+// ansible-galaxy installs a role by, <owner>.<name>, is then looked up through the role lookup and answers the role's package with its
+// versions, and says which role it is.
+func TestR_CUR_007_ALookupOfARolesNameFindsTheRole(t *testing.T) {
+	u := &roleUpstream{hosts: []string{"github.com"}, docs: map[string]string{
+		VersionsDocumentPath("geerlingguy", "docker") + " " + offsetVariant(0): `{"meta":{"count":0},"links":{},"data":[]}`,
+		RoleLookupDocument + " owner=geerlingguy&name=docker":                  `{"count":1,"results":[{"id":16,"description":"Docker for Linux."}]}`,
+		"roles/16/versions.json page=1": `{"count":1,"next_link":null,"results":[
+			{"name":"7.4.1","download_url":"https://github.com/a/b/archive/7.4.1.tar.gz","commit_date":"2026-01-01T00:00:00Z"}]}`,
+	}}
+	info, err := (remoteAdapter{f: New()}).Package(context.Background(), u, "geerlingguy.docker", discover.VersionsRequest{Limit: 10})
+	if err != nil || !info.Found || info.Name != "role/16" || len(info.Versions) != 1 || info.Description != "The role geerlingguy.docker. Docker for Linux." {
+		t.Fatalf("Package(geerlingguy.docker) = %+v, %v; want role/16 with 7.4.1", info, err)
+	}
+	if info, err := (remoteAdapter{f: New()}).Package(context.Background(), u, "geerlingguy.absent", discover.VersionsRequest{Limit: 10}); err != nil || info.Found {
+		t.Errorf("Package(geerlingguy.absent) = %+v, %v; want not found", info, err)
+	}
+}
+
+// TestR_CUR_029_AnAnsibleLookupReadsAnsibleGalaxyAndGalaxysPage: what Galaxy's pages and a README show to copy reads as the collection
+// or the role and the version it pins; a text of no such name is the shape error.
+func TestR_CUR_029_AnAnsibleLookupReadsAnsibleGalaxyAndGalaxysPage(t *testing.T) {
+	for _, c := range []struct{ in, name, version string }{
+		{"Community.General", "community.general", ""},
+		{"community.general:10.1.0", "community.general", "10.1.0"},
+		{"ansible-galaxy collection install community.general", "community.general", ""},
+		{"ansible-galaxy collection install 'community.general:==10.1.0' -p ./collections", "community.general", "10.1.0"},
+		{"ansible-galaxy collection install community.general:>=10.0.0", "community.general", ""},
+		{"ansible-galaxy role install geerlingguy.docker", "geerlingguy.docker", ""},
+		{"ansible-galaxy install geerlingguy.docker,7.4.1", "geerlingguy.docker", "7.4.1"},
+		{"https://galaxy.ansible.com/ui/repo/published/community/general/", "community.general", ""},
+		{"https://galaxy.ansible.com/ui/standalone/roles/geerlingguy/docker/", "geerlingguy.docker", ""},
+		{"dev-sec.ssh-hardening", "dev-sec.ssh-hardening", ""},
+		{"role/16", "role/16", ""},
+	} {
+		got, err := (remoteAdapter{}).ReadLookup(nil, c.in)
+		if err != nil || got != (discover.Typed{Name: c.name, Version: c.version}) {
+			t.Errorf("ReadLookup(%q) = %+v, %v; want %s %q", c.in, got, err, c.name, c.version)
+		}
+	}
+	for _, in := range []string{"community", "ansible-galaxy collection install", "community general"} {
+		if _, err := (remoteAdapter{}).ReadLookup(nil, in); err == nil {
+			t.Errorf("ReadLookup(%q) read a name; want the shape error", in)
+		}
+	}
+}

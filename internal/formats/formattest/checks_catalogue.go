@@ -27,7 +27,8 @@ import (
 // upstream serves READMEs (discover.Documented, R-CUR-028) answers the README of the version the lookup's About names within two reads
 // of the upstream (the README and the document that names its address), and the lookup's About names the case's licence. A repository
 // whose upstream answers no search names the guide of its names, and a site of the provider only as an https search of the list's kinds;
-// a case's Malformed name answers 400 validation_failed on /name without a read of the upstream (R-CUR-029).
+// a case's Malformed name answers 400 validation_failed on /name without a read of the upstream, read first as the engine reads it where
+// the catalogue is a discover.LookupReader, whose reading of Package answers Package (R-CUR-029, Q-CUR-286).
 const CheckCatalogue Check = 22
 
 // CatalogueFixture is the fixture of check 22: one case per upstream of the format whose capabilities differ (a preset with its
@@ -189,6 +190,16 @@ func (r *run) catalogue() {
 	for _, c := range fx.Cases {
 		r.catalogueCase(cat, c)
 	}
+}
+
+// CatalogueUpstream is the kit's fake upstream of a case for a format's own unit test of its catalogue: the case's Base, Settings,
+// Answers and Documents, the catalogue's bound of 64 MiB. reads counts the requests and the documents it was asked for.
+func CatalogueUpstream(c CatalogueCase) (u discover.Upstream, reads func() int, err error) {
+	f, err := (*run)(nil).newCatalogueUpstream(c, 64<<20)
+	if err != nil {
+		return nil, nil, err
+	}
+	return f, func() int { f.mu.Lock(); defer f.mu.Unlock(); return f.reads }, nil
 }
 
 func (r *run) newCatalogueUpstream(c CatalogueCase, bound int64) (*fakeCatalogueUpstream, error) {
@@ -465,10 +476,27 @@ func (r *run) cataloguePackage(ctx context.Context, cat formats.Catalogue, u *fa
 	}
 	if p, err := cat.Package(ctx, u, c.Absent, discover.VersionsRequest{Limit: limit}); err != nil || p.Found {
 		failf("Package %s, which the upstream does not have, answers found %v and %v, want not found and no error", c.Absent, p.Found, err)
+	} else if p.IndexesRead != p.Indexed {
+		// The case's package was found, so a format answering from the indexes it read has read one (Q-CUR-287).
+		failf("Package %s answers indexed %v and indexes read %v after %s was found, want both or neither", c.Absent, p.Indexed, p.IndexesRead,
+			c.Package)
+	}
+	reader, isReader := cat.(discover.LookupReader)
+	if isReader {
+		// A name the lookup answered reads as itself, so that a lookup of the name it shows finds the package again (Q-CUR-286).
+		if t, err := reader.ReadLookup(u.Base(), c.Package); err != nil || t.Name != c.Package {
+			failf("ReadLookup %s answers %+v and %v, want the name itself", c.Package, t, err)
+		}
 	}
 	if c.Malformed != "" {
 		reads := u.reads
-		_, err := cat.Package(ctx, u, c.Malformed, discover.VersionsRequest{Limit: limit})
+		var err error
+		if isReader {
+			_, err = reader.ReadLookup(u.Base(), c.Malformed)
+		}
+		if err == nil {
+			_, err = cat.Package(ctx, u, c.Malformed, discover.VersionsRequest{Limit: limit})
+		}
 		e, ok := errs.As(err)
 		switch {
 		case !ok || e.Code != errs.CodeValidation || len(e.Fields) == 0 || e.Fields[0].Pointer != "/name":

@@ -499,6 +499,9 @@ const (
 	CodeCatalogueNotOffered = "catalogue_not_offered"
 	// CodeCatalogueNotFound: the upstream does not have the package looked up (404, R-CUR-009).
 	CodeCatalogueNotFound = "catalogue_not_found"
+	// CodeCatalogueNotIndexed: the package looked up is in none of the indexes Quader has read of an upstream that looks no name up
+	// (Debian, RPM, apk); the extension indexes counts them (404, R-CUR-029, Q-CUR-287).
+	CodeCatalogueNotIndexed = "catalogue_not_indexed"
 	// CodeCatalogueBudgetExhausted: the catalogue's budget of the repository or of the person is used up, or the upstream rate limits
 	// Quader (429, R-CUR-008).
 	CodeCatalogueBudgetExhausted = "catalogue_budget_exhausted"
@@ -1617,6 +1620,7 @@ var registry = []CodeInfo{
 	{CodeInvalidName, Unprocessable, "Invalid name", "The name is not a package name of the repository's format. Write it as the format's clients name it; a pattern belongs in a section rule."},
 	{CodeCatalogueNotOffered, Invalid, "Not offered by the upstream", "The upstream of this remote repository does not answer this call of the catalogue, for example a search where it has none. Look the package up by its exact name."},
 	{CodeCatalogueNotFound, NotFound, "Not found upstream", "The upstream of this remote repository does not have a package of this name. Check the name's spelling as the format writes it."},
+	{CodeCatalogueNotIndexed, NotFound, "Not in the indexes read", "None of the package indexes Quader has read of this upstream lists a package of this name; the upstream may list it in an index Quader has not read yet."},
 	{CodeCatalogueBudgetExhausted, RateLimited, "Catalogue budget used up", "The upstream catalogue's requests of this repository or of this person within the last minute reached their bound, or the upstream rate limits Quader. Try again after the Retry-After period; an answer from the catalogue's cache costs nothing."},
 	{CodeOffline, Conflict, "Repository offline", "The remote repository is offline (its own mode or the global switch): the upstream catalogue sends no request to its upstream. A document the repository has stored is still shown."},
 	{CodeCatalogueAnswerTooLarge, UpstreamFailed, "Upstream answer too large", "An answer of the upstream exceeds a bound of the catalogue (the document's size, the time of a call, the entries of a page); the detail names the bound. Quader does not read it for browsing."},

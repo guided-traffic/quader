@@ -12,6 +12,12 @@
       <p><quader-upstream-site-links [sites]="sites()" [text]="name()" /></p>
     }
   </div>
+} @else if (notIndexedText(); as t) {
+  <!-- An upstream that looks no name up, answered from the indexes Quader has read (Q-CUR-287): never "the upstream has no package". -->
+  <div class="lookup-miss" role="status" data-testid="upstream-not-indexed">
+    <p>{{ t.what }}</p>
+    <p class="muted">{{ t.how }}</p>
+  </div>
 } @else if (shapeRefused()) {
   <!-- A name of no shape the lookup reads (400 validation_failed on /name): the shapes it takes, each with an example. -->
   <div class="lookup-miss" role="status" data-testid="upstream-name-shape">

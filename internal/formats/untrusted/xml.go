@@ -18,10 +18,11 @@ var encodingDecl = regexp.MustCompile(`encoding\s*=\s*["']([^"']*)["']`)
 // forbids: any declaration (a document type declaration among them, so no entity
 // is ever defined and none is expanded), an element nesting deeper than
 // Limits.XMLDepth, and a document that is not well-formed. An encoding other than
-// UTF-8 is refused, because no charset reader is installed.
+// UTF-8 is refused, except US-ASCII on a document whose bytes are all ASCII and
+// so read the same as UTF-8 (the Gradle Plugin Portal declares it, Q-CUR-290).
 func CheckXML(data []byte, l Limits) error {
 	l = effective(l)
-	dec := xml.NewDecoder(bytes.NewReader(data))
+	dec := newXMLDecoder(data)
 	depth := 0
 	for {
 		tok, err := dec.RawToken()
@@ -42,7 +43,8 @@ func CheckXML(data []byte, l Limits) error {
 		case xml.EndElement:
 			depth--
 		case xml.ProcInst:
-			if m := encodingDecl.FindSubmatch(t.Inst); t.Target == "xml" && m != nil && !strings.EqualFold(string(m[1]), "utf-8") {
+			if m := encodingDecl.FindSubmatch(t.Inst); t.Target == "xml" && m != nil && !strings.EqualFold(string(m[1]), "utf-8") &&
+				(!asciiLabel(string(m[1])) || !isASCII(data)) {
 				return Refused("the document is not UTF-8")
 			}
 		}
@@ -68,8 +70,41 @@ func UnmarshalXML(data []byte, l Limits, v any) error {
 	if err := CheckXML(data, l); err != nil {
 		return err
 	}
-	if err := xml.Unmarshal(data, v); err != nil {
+	if err := newXMLDecoder(data).Decode(v); err != nil {
 		return Refused("the document is not XML of the expected shape", errs.WithCause(err))
 	}
 	return nil
+}
+
+// newXMLDecoder is a decoder of data that reads a document declared US-ASCII as
+// it is: CheckXML has refused one that holds another byte.
+func newXMLDecoder(data []byte) *xml.Decoder {
+	dec := xml.NewDecoder(bytes.NewReader(data))
+	dec.CharsetReader = func(label string, r io.Reader) (io.Reader, error) {
+		if !asciiLabel(label) || !isASCII(data) {
+			return nil, fmt.Errorf("the encoding %q is not read", label)
+		}
+		return r, nil
+	}
+	return dec
+}
+
+// asciiLabel reports whether label names US-ASCII (IANA's names of it that
+// documents use).
+func asciiLabel(label string) bool {
+	switch strings.ToLower(label) {
+	case "us-ascii", "ascii", "ansi_x3.4-1968", "iso646-us":
+		return true
+	}
+	return false
+}
+
+// isASCII reports whether every byte of data is below 0x80.
+func isASCII(data []byte) bool {
+	for _, b := range data {
+		if b >= 0x80 {
+			return false
+		}
+	}
+	return true
 }

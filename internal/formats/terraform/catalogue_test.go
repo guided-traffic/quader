@@ -136,3 +136,37 @@ func TestR_CUR_029_EachRegistryNamesTheSearchOfItsSite(t *testing.T) {
 		}
 	}
 }
+
+// TestR_CUR_029_ATerraformLookupReadsTheRegistrysPageAndAConfigurationsSource: the pages of both registries, the source and version of a
+// configuration and a provider's type alone, read in the namespace hashicorp as a configuration without a source is, name the package
+// the remote stores and the version they pin; an address of another site is the shape error.
+func TestR_CUR_029_ATerraformLookupReadsTheRegistrysPageAndAConfigurationsSource(t *testing.T) {
+	tf, _ := url.Parse("https://registry.terraform.io/")
+	tofu, _ := url.Parse("https://registry.opentofu.org/")
+	for _, c := range []struct {
+		base              *url.URL
+		in, name, version string
+	}{
+		{tf, "aws", "registry.terraform.io/hashicorp/aws", ""},
+		{tofu, "aws", "registry.opentofu.org/hashicorp/aws", ""},
+		{tf, "https://registry.terraform.io/providers/hashicorp/aws/latest", "registry.terraform.io/hashicorp/aws", ""},
+		{tf, "https://registry.terraform.io/providers/hashicorp/aws/5.80.0/docs", "registry.terraform.io/hashicorp/aws", "5.80.0"},
+		{tf, "https://registry.terraform.io/modules/terraform-aws-modules/vpc/aws/latest", "terraform-aws-modules/vpc/aws", ""},
+		{tofu, "https://search.opentofu.org/provider/hashicorp/aws/v5.80.0", "registry.opentofu.org/hashicorp/aws", "5.80.0"},
+		{tofu, "https://search.opentofu.org/module/terraform-aws-modules/vpc/aws/latest", "terraform-aws-modules/vpc/aws", ""},
+		{tf, `source = "hashicorp/aws"`, "registry.terraform.io/hashicorp/aws", ""},
+		{tf, "aws = {\n  source  = \"hashicorp/aws\"\n  version = \"5.80.0\"\n}", "registry.terraform.io/hashicorp/aws", "5.80.0"},
+		{tf, "aws = {\n  source  = \"hashicorp/aws\"\n  version = \"~> 5.0\"\n}", "registry.terraform.io/hashicorp/aws", ""},
+		{tf, `source = "terraform-aws-modules/vpc/aws//modules/vpc-endpoints"`, "terraform-aws-modules/vpc/aws", ""},
+	} {
+		got, err := (remoteAdapter{}).ReadLookup(c.base, c.in)
+		if err != nil || got != (discover.Typed{Name: c.name, Version: c.version}) {
+			t.Errorf("ReadLookup(%s, %q) = %+v, %v; want %s %q", c.base, c.in, got, err, c.name, c.version)
+		}
+	}
+	for _, in := range []string{"https://github.com/hashicorp/terraform-provider-aws", "HashiCorp AWS"} {
+		if _, err := (remoteAdapter{}).ReadLookup(tf, in); err == nil {
+			t.Errorf("ReadLookup(%q) read a package; want the shape error", in)
+		}
+	}
+}

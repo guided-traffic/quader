@@ -603,9 +603,52 @@ Priority: **P1** · Covers: ART-044
       Done                    bool
       About                   About   // the newest version's facts the answers hold (R-CUR-028)
       Readme                  *Readme // a README the lookup read anyway (npm), handed to the README call
+      Indexed                 bool    // answered from the indexes Quader read, as the upstream looks no name up (Q-CUR-287)
+      IndexesRead             bool    // with Indexed: Quader holds an index of the upstream at all
+  }
+  var ErrDocumentRefused error // a document the upstream refused with 401 or 403 (a gated model's refs, Q-CUR-294)
+
+  // The reading of a lookup's text, which a format's catalogue implements (Q-CUR-286): called by the engine before the search guard
+  // and before any request; a text of no shape is the format's shape error.
+  type LookupReader interface {
+      ReadLookup(base *url.URL, text string) (Typed, error)
+  }
+  type Typed struct{ Name, Version string } // the name the repository stores; the version the text names, "" for none
+  type Copied struct {                      // the part every format shares: commands and site pages (typed.go)
+      Commands []Command                    // Words, Valued flags, VersionFlag, Last
+      Pages    []SitePage                   // Pattern over "<host><path>", Join of the named groups
   }
   ```
 
+- **A first lookup finds what the upstream offers** (the owner, 2026-12-18, after "The upstream has no package named glm-5.4." on an
+  Ollama remote: "Jedes mal wenn ich auf irgendeinen remote gehe und ihn das erste mal ausprobieren möchte, sagt er mir, er kann nicht
+  finden wonach ich suche. Wieso bekommst du eine solche Suche nicht so umgesetzt, dass sie einfach funktioniert."). For every format:
+  what a person types or pastes into the lookup on a remote no client has used yet finds the package wherever its upstream offers it,
+  and where the protocol cannot answer, the answer says what Quader read and what can be done, never "no package named". A measurement
+  of 156 lookups over 32 presets of 15 formats on that day found every failure in one of the six kinds below:
+
+  ```mermaid
+  flowchart LR
+    T["text typed or pasted"] --> R["the format reads it<br/>(LookupReader, Q-CUR-286)"]
+    R -- "no shape" --> V["validation_failed on /name<br/>the shapes it takes"]
+    R -- "name, version" --> G{"search guard"}
+    G --> P["format's Package<br/>(case, module, namespace, role)"]
+    P -- found --> K["the package; the version<br/>asked filters (Q-CUR-288)"]
+    P -- "not found" --> N["404 catalogue_not_found"]
+    P -- "not in the indexes read" --> I["404 catalogue_not_indexed<br/>(Q-CUR-287)"]
+  ```
+
+  | What failed | The rule | Decision |
+  |---|---|---|
+  | A copied install command, a provider page's address, a build file's line, `name@version` | the format reads the name it holds, and the version it names, before the guard and before any request | [Q-CUR-286](#q-cur-286--a-lookup-reads-what-a-person-copies-as-the-name-it-holds) |
+  | The version in the text was dropped | the first page shows the versions it matches, as a filter typed in the field | [Q-CUR-288](#q-cur-288--the-version-a-lookups-text-names-filters-its-first-page) |
+  | A name in another case (`React`, `Prometheus`, `qwen/qwen2.5-0.5b-instruct`) | the package of the case the ecosystem gives names in, and the upstream's own spelling | [Q-CUR-295](#q-cur-295--a-name-typed-in-another-case-finds-the-package-of-the-case-the-ecosystem-uses) |
+  | Debian, RPM and apk said "no package named" for every package before a client read an index | `404 catalogue_not_indexed`, which says whether an index was read | [Q-CUR-287](#q-cur-287--where-the-upstream-looks-no-name-up-a-miss-says-what-quader-read) |
+  | A format read only what a client had stored (Helm), a reader refused a valid answer (the Gradle Plugin Portal), a gated model's refs answered `401` (Hugging Face) | the format reads the upstream's answer itself | [Q-CUR-289](#q-cur-289--helm-reads-a-charts-part-of-an-index-no-client-has-read), [Q-CUR-290](#q-cur-290--an-xml-document-declared-us-ascii-is-read-when-its-bytes-are-ascii), [Q-CUR-294](#q-cur-294--a-gated-model-is-shown-by-its-head-where-its-refs-are-refused) |
+  | A name the ecosystem completes (a Go package's path, a provider type without a namespace, a Galaxy role) | the format completes it as its client does | [Q-CUR-291](#q-cur-291--a-go-packages-path-finds-its-module), [Q-CUR-292](#q-cur-292--a-terraform-provider-type-alone-is-hashicorps), [Q-CUR-293](#q-cur-293--a-galaxy-role-is-found-by-its-name) |
+
+  A format added later implements `discover.LookupReader` with its own clients' commands and its sites' pages; kit check 22 reads a
+  case's name and its malformed name through it. NuGet does not read copied text yet ([H-4262](#h-4262--a-nuget-lookup-does-not-read-a-copied-command)).
 - **One notion of discovery.** The mirror's `discover.Lister` stays what discovers every name for a pass; the catalogue lists a level,
   answers a query and reads one package. A format implements both in the same remote adapter and reuses its calls: npm's scope listing
   reads the key range its feed reads on the replication host it declares in `MirrorHosts`; NuGet's search reads the search resource its
@@ -641,6 +684,19 @@ Acceptance criteria:
   that breaks the rule with and without a suggestion (`TestR_CUR_007_ALevelTheRegistryDoesNotHaveIsUnknown` in `internal/formats/oci`,
   `TestR_CUR_007_AGalaxyNamespaceItDoesNotHaveIsUnknown`, `TestR_CUR_007_ADebianLevelTheUpstreamDoesNotHaveIsUnknown`); the engine keeps
   such a page and drops `Unknown` from a page that lists something (`TestR_CUR_007_AnUnknownLevelIsKeptAndAPageWithEntriesIsKnown`).
+- Unit (a first lookup, milliseconds, documents of bytes to a few kilobytes, the npm and Gradle documents captured from the real
+  upstreams on 2026-12-18): a name no index lists answers `catalogue_not_indexed` with `indexesRead`
+  (`TestR_CUR_007_ANameNoIndexListsIsNotCalledAbsentFromTheUpstream` in `internal/remotecuration/catalogue`; per format, with indexes
+  `TestR_CUR_007_ADebianLookupOfANameNoIndexListsSaysItAnswersFromTheIndexes`, without
+  `TestR_CUR_007_AnRPMLookupBeforeAnyIndexIsReadSaysSo`, `TestR_CUR_007_AnApkLookupBeforeAnyIndexIsReadSaysSo`; kit check 22 holds
+  `Indexed` and `IndexesRead` together once the case's package was found); npm's case
+  (`TestR_CUR_007_AnNpmLookupOfANameInUpperCaseFindsTheLowerCasePackage`); Helm's chart on a fresh remote
+  (`TestR_CUR_007_AChartIsReadFromItsPartOfTheIndex`, `TestR_CUR_007_AFirstLookupOfAHelmRemoteReadsTheChartFromTheUpstreamsIndex`); the
+  Gradle Plugin Portal's document (`TestR_CUR_007_AGradlePluginsDocumentDeclaredUSASCIIIsRead`); Go's package path
+  (`TestR_CUR_007_AGoLookupOfAPackagesPathFindsItsModule`); a Galaxy role (`TestR_CUR_007_ALookupOfARolesNameFindsTheRole`); a gated
+  model (`TestR_CUR_007_AGatedModelIsLookedUpWithItsHeadCommit`).
+- Web unit (`remote-upstream.spec.ts`, one case, about 0.2 s): the sentence of a name no index lists, for Debian with Read the index and
+  for RPM.
 
 ### R-CUR-008 · The catalogue's calls: no cache fill, a budget of their own, short caching, bounds
 Priority: **P1** · Covers: ART-044
@@ -740,7 +796,7 @@ Below `/api/v1/projects/{projectKey}/repositories/{repoKey}` (tag `remote-curati
 | `upstream` | the capabilities (R-CUR-007, with `guide` and `sites` of R-CUR-029) for this repository, the mode, the counts of rules, open requests (for those who may see them) and of the queue by state, and `"hosts"`; a remote of a format without package names answers `search: none` and no levels without asking its upstream ([api-and-ui.md](api-and-ui.md) Q-UI-2014) |
 | `upstream/search?q=&namesOnly=&level=&cursor=&limit=` | a page of hits; `400 catalogue_not_offered` where the capability is `none` |
 | `upstream/levels?level=&cursor=&limit=` | a page of a level (`level` is the path joined by `/`, each part URL-encoded); `unknown` when the upstream does not have it: `upstream` (the preset's display name, else the URL's host), `rule`, `forbidden`, `suggestion` (Q-CUR-165); `note: guarded` where the guard withheld the level (R-CUR-008) |
-| `upstream/package?name=&cursor=&limit=&filter=` | the package and a page of its versions; `filter` keeps the versions whose text or whose tag's name holds it, over the whole list ([Q-CUR-182](#q-cur-182--the-version-filter-of-the-catalogue-finds-a-version-by-the-name-of-its-tag)); `note`: `guarded` (R-CUR-008), `notAllowed` (a reader's lookup of a package mode `onlyAllowed` does not deliver: its name and state, no version, nothing asked of the upstream), else `null`; `404 catalogue_not_found` when the upstream does not have it; `400 validation_failed` on `/name` for a name of no shape the format reads ([R-CUR-029](#r-cur-029--where-the-upstream-answers-no-search-the-tab-upstream-links-the-providers-own-search-and-says-how-to-enter-a-name)) |
+| `upstream/package?name=&cursor=&limit=&filter=` | the package and a page of its versions; `filter` keeps the versions whose text or whose tag's name holds it, over the whole list ([Q-CUR-182](#q-cur-182--the-version-filter-of-the-catalogue-finds-a-version-by-the-name-of-its-tag)); `note`: `guarded` (R-CUR-008), `notAllowed` (a reader's lookup of a package mode `onlyAllowed` does not deliver: its name and state, no version, nothing asked of the upstream), else `null`; `404 catalogue_not_found` when the upstream does not have it; `404 catalogue_not_indexed` with `indexesRead` when no index Quader read of an upstream that looks no name up lists it ([Q-CUR-287](#q-cur-287--where-the-upstream-looks-no-name-up-a-miss-says-what-quader-read)); `400 validation_failed` on `/name` for a name of no shape the format reads ([R-CUR-029](#r-cur-029--where-the-upstream-answers-no-search-the-tab-upstream-links-the-providers-own-search-and-says-how-to-enter-a-name)); `name` may be a copied command or a page's address, read as the package it names, and `askedVersion` is the version it named, which filters a first page asked without `filter` or `cursor` ([Q-CUR-288](#q-cur-288--the-version-a-lookups-text-names-filters-its-first-page)) |
 | `upstream/readme?name=&version=` | the README of a version of the package, read through and not stored, rendered and sanitized, or why there is none (`none`, `unreachable` with the host, `limited` with `until`); asked after the wiki check, `404` for a reader who may not read the wiki; `400 catalogue_not_offered` for a format whose packages carry none ([R-CUR-028](#r-cur-028--an-opened-package-of-the-tab-upstream-shows-its-documentation-and-the-facts-of-its-newest-version-read-through-and-not-stored)) |
 | `upstream/vulnerabilities` (`POST`, `{"name", "versions": [≤ 50]}`) | the vulnerability verdict of each version that is not stored, computed as the miss gate computes it (`Evaluator.EvaluateMiss`, nothing written, [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-015); a format the vulnerability scanning does not cover answers `"notCovered": true` (R-CUR-014) |
 
@@ -2322,12 +2378,13 @@ to find a name and in which form to enter it.
 ```mermaid
 flowchart LR
   P[Person] -- opens --> S["Search on the provider's site<br/>(new tab, the field's text as query)"]
-  S -- copies the name --> F[Look up field]
-  F -- name --> L{"format reads<br/>the shape?"}
+  S -- "copies the name, the install<br/>command or the page's address" --> F[Look up field]
+  F -- text --> L{"format reads<br/>the shape?<br/>(Q-CUR-286)"}
   L -- no --> V["400 validation_failed on /name<br/>screen lists the shapes"]
-  L -- yes --> U{upstream has it?}
+  L -- "name, version" --> U{upstream has it?}
   U -- no --> N["404 catalogue_not_found<br/>screen offers the site again"]
-  U -- yes --> K["the package; the address<br/>names the stored name"]
+  U -- "not in the indexes read" --> X["404 catalogue_not_indexed<br/>screen says how an index is read"]
+  U -- yes --> K["the package; the address<br/>names the stored name;<br/>the version stands in the filter"]
 ```
 
 - **The site's search** ([Q-CUR-273](#q-cur-273--the-format-names-the-search-of-a-well-known-upstreams-site-only-where-the-protocol-offers-none)):
@@ -2375,12 +2432,41 @@ flowchart LR
   | npm, NuGet, Ansible Galaxy | the name as before | — (their upstreams answer a search; the guide is shown where a feed answers none) |
   | Cargo | a crate's name `serde` in any case, also with every `-` written `_` or every `_` written `-`, as Cargo tries it ([formats/cargo.md](formats/cargo.md) Q-CARGO-48) | a name the crate grammar refuses (`kit core`) |
 
+- **What a person copies** ([Q-CUR-286](#q-cur-286--a-lookup-reads-what-a-person-copies-as-the-name-it-holds)) is read as the name
+  it holds, by the format's `discover.LookupReader` before the guard and before any request: an install command of the format's
+  clients (a leading `sudo`, a shell prompt, a notebook's `!` and the flags between and after its words passed over; the first of
+  commands joined by `&&`, `;` or `|`), the address of a page of a provider's site that shows one package, and the lines a build file
+  declares a dependency with. A version the text names is answered as `askedVersion` and filters the first page
+  ([Q-CUR-288](#q-cur-288--the-version-a-lookups-text-names-filters-its-first-page)); the address names the stored name alone. Each
+  format's unit test reads its own commands and pages:
+
+  | Format | Commands | Pages and lines |
+  |---|---|---|
+  | OCI | `docker`, `podman`, `nerdctl` `pull`, `image pull`, `run`, `container run` | `hub.docker.com/_/nginx`, `…/r/bitnami/redis`, `…/layers/<ns>/<name>/<tag>`; `quay.io/repository/<ns>/<name>`; GitHub's `…/pkgs/container/<name>` and `…/packages/container/<name>`; GitLab's `…/container_registry` |
+  | npm | `npm install`, `npm i`, `npm add`, `npm view`, `npx`, `yarn add`, `pnpm add`, `bun add` and their kin | `npmjs.com/package/<name>[/v/<version>]`; `name@version` |
+  | PyPI | `pip install`, `python -m pip install`, `uv add`, `uv pip install`, `poetry add`, `pipx install`, `pdm add` and their kin | `pypi.org/project/<name>[/<version>]`; a PEP 508 requirement with extras and markers |
+  | Maven | — | `central.sonatype.com/artifact/…`, `mvnrepository.com/artifact/…`, `search.maven.org/artifact/…`, `plugins.gradle.org/plugin/<id>`; a POM's `<dependency>`, a Gradle `implementation("g:a:v")`, a plugin's `id("…") version "…"`, sbt's `"g" % "a" % "v"`, a Maven-2 layout address |
+  | Go | `go get`, `go install`, `go run`, `go mod download`, `go doc` | `pkg.go.dev/<path>[@<version>]`, `github.com/<owner>/<repo>` |
+  | Cargo | `cargo add`, `cargo install`, `cargo binstall`, `cargo info` | `crates.io/crates/<name>`, `docs.rs/…`, `lib.rs/crates/<name>`; a `Cargo.toml` line |
+  | Terraform | `terraform init`, `tofu init` (no name) | `registry.terraform.io/providers/…` and `…/modules/…`, `search.opentofu.org/provider/…` and `…/module/…`; a `source = "…"` with `version = "…"`; a provider type alone ([Q-CUR-292](#q-cur-292--a-terraform-provider-type-alone-is-hashicorps)) |
+  | Ansible | `ansible-galaxy collection install`, `ansible-galaxy role install`, `ansible-galaxy install`, `… info` | Galaxy's `ui/repo/published/<ns>/<name>` and `ui/standalone/roles/<owner>/<name>`; `ns.name:version` |
+  | Hugging Face | `huggingface-cli download`, `hf download` (`--revision` the version), `git clone` | `huggingface.co/<owner>/<name>[/tree/<rev>]`, `hf.co/…`; `from_pretrained("…")`, `model="…"`, `repo_id="…"` |
+  | Helm | `helm install`, `upgrade`, `template` (the last argument), `pull`, `fetch`, `show`, `inspect` (`--version` the version) | `artifacthub.io/packages/helm/<repo>/<chart>[/<version>]`; a `repo/chart` reference |
+  | Debian | `apt install`, `apt-get install`, `aptitude install`, `apt show`, `apt-cache show`, `policy`, `madison`, `apt download` | `packages.debian.org/…/<name>`, `packages.ubuntu.com/…/<name>`; `name=version`, `name/suite`, `name:arch` |
+  | RPM | `dnf install`, `dnf in`, `dnf info`, `dnf download`, `yum install`, `yum info`, `microdnf install`, `zypper install`, `zypper in` | `packages.fedoraproject.org/pkgs/<src>/<name>` |
+  | apk | `apk add`, `apk info`, `apk fetch`, `apk search` | `pkgs.alpinelinux.org/package/<branch>/<repo>/<arch>/<name>`; `name=version` |
+  | Conda | `conda`, `mamba`, `micromamba` `install` and `create`, `conda search`, `pixi add`, `pixi global install` | `anaconda.org/<channel>/<name>`, `prefix.dev/channels/<channel>/packages/<name>`; a match spec `channel::name=version` |
+  | NuGet | not read yet ([H-4262](#h-4262--a-nuget-lookup-does-not-read-a-copied-command)) | |
+
 - **Not found and no shape** ([Q-CUR-276](#q-cur-276--a-name-of-no-shape-is-refused-on-name-before-any-request)): a name of
   no shape the format reads answers `400 validation_failed` with the field error `/name`, whose detail names the shapes with an example
   (`formats.NameShapeError`), before a request reaches the upstream and without a count of the catalogue's metric. A well-formed name
-  the upstream does not have stays `404 catalogue_not_found`. The screen says the first as "The lookup does not read this name. It
-  takes:" with the guide's shapes, the second as "The upstream has no package named …" with the site's links. A request's check of its
-  subject (R-CUR-015) and a bulk's expansion (R-CUR-010) call the same lookup and pass its `400` on.
+  the upstream does not have stays `404 catalogue_not_found`; a name a format answers from the indexes it read (Debian, RPM, apk) and
+  none lists answers `404 catalogue_not_indexed` with `indexesRead`
+  ([Q-CUR-287](#q-cur-287--where-the-upstream-looks-no-name-up-a-miss-says-what-quader-read)). The screen says the first as "The lookup
+  does not read this name. It takes:" with the guide's shapes, the second as "The upstream has no package named …" with the site's
+  links, the third as what Quader read and how an index is read ([api-and-ui.md](api-and-ui.md) Q-UI-2389). A request's check of its
+  subject (R-CUR-015) and a bulk's expansion (R-CUR-010) take the package's name, not a copied text, and pass a `400` on.
 - **The screen** (R-CUR-018): where the capability is `none`, the sentence under the field is followed by one link per site ("Search
   providers on registry.terraform.io"), opened in a new tab (`rel="nofollow noopener noreferrer"`) with the field's text in the site's parameter;
   below the field the disclosure **How to find a package's name**, closed by default, holds the guide's steps and shapes.
@@ -2406,8 +2492,24 @@ Acceptance criteria:
   keeps its parameter where nothing can be protected and loses it where something can or the guard cannot be read.
 - Unit (`internal/api/v1`, `TestR_CUR_029_TheGuidesAndSiteKindsOfTheAPIAreTheCatalogues`, microseconds): the API's enums of `guide` and
   of a site's `kind` are the catalogue's lists.
-- Web unit (`remote-upstream.spec.ts`, two cases, about 1 s): the site links with the field's text, the disclosure closed and opened, the
-  not-found sentence with the links, the stored name in the address; a name of no shape lists the shapes.
+- Unit (the reading of copied text, microseconds, strings alone): the shared part
+  (`TestR_CUR_029_ALookupReadsACopiedCommandOrPageAsTheNameItHolds` in `internal/mirror/discover`, a made-up tool), the engine's order
+  of reading, guard and request and the asked version (`TestR_CUR_029_ALookupIsReadBeforeTheGuardAndShowsTheVersionItNames`), and one
+  test per format of its commands and pages (`TestR_CUR_029_AnImageLookupReadsAPullCommandAndTheImagesPage`,
+  `TestR_CUR_029_AnNpmLookupReadsNameAtVersionAnInstallCommandAndThePackagesPage`,
+  `TestR_CUR_029_APyPILookupTakesTheNameAndTheRequirementPypiOrgShows`,
+  `TestR_CUR_029_AMavenLookupReadsABuildFilesDependencyAndTheArtifactsPage`, `TestR_CUR_029_AGoLookupReadsGoGetAndThePageOfPkgGoDev`,
+  `TestR_CUR_029_ACargoLookupReadsCargoAddCargoTomlAndTheCratesPage`,
+  `TestR_CUR_029_ATerraformLookupReadsTheRegistrysPageAndAConfigurationsSource`,
+  `TestR_CUR_029_AnAnsibleLookupReadsAnsibleGalaxyAndGalaxysPage`,
+  `TestR_CUR_029_AHuggingFaceLookupReadsTheModelsPageAndItsDownloadCommand`, `TestR_CUR_029_AHelmLookupReadsHelmInstallAndTheChartsPage`,
+  `TestR_CUR_029_ADebianLookupReadsAptAndThePackagesPage`, `TestR_CUR_029_AnRPMLookupReadsDnfYumAndZypper`,
+  `TestR_CUR_029_AnApkLookupReadsApkAddAndThePackagesPage`,
+  `TestR_CUR_029_ACondaLookupReadsAMatchSpecTheInstallCommandAndThePackagesPage`); kit check 22 reads the case's name through the
+  reader as itself and its malformed name as the shape error.
+- Web unit (`remote-upstream.spec.ts`, three cases, about 1 s): the site links with the field's text, the disclosure closed and opened, the
+  not-found sentence with the links, the stored name in the address; a name of no shape lists the shapes; a copied command looked up as
+  the package it names, the stored name in the address and the version in the filter.
 - Renders: a Terraform remote's tab with the disclosure open and the not-found answer, a Go and a Maven remote, both schemes, 390, 1024
   and 1440 px, English and German; the manual's shot `remote-upstream-name-guide`.
 
@@ -4921,6 +5023,187 @@ Context: the text's "Ask for it at" link was built on the response base URL, whi
 [refusal.go](../../internal/remotecuration/rules/refusal.go); unit `TestR_CUR_004_TheRefusalsText`, integration `npm`
 (`TestR_CUR_002_ABlockedPackageStaysListedAndIsMarkedNotDelivered` opens the page, two requests).
 
+### Q-CUR-286 · A lookup reads what a person copies as the name it holds
+
+Status: **Decided by the development agent on 2026-12-18** (package LOOKUP-AUDIT) — it stands until the owner objects. Built:
+`LookupReader`, `Typed`, `Copied` of [typed.go](../../internal/mirror/discover/typed.go), `Read` and `Package` of the engine
+([catalogue.go](../../internal/remotecuration/catalogue/catalogue.go)), `catalogue_read.go` of every format with package names but
+NuGet and Ollama, kit check 22 ([checks_catalogue.go](../../internal/formats/formattest/checks_catalogue.go)).
+
+Context: the measurement of 2026-12-18 (R-CUR-007) typed what each provider's page offers to copy. Of 156 lookups, every install
+command (`docker pull nginx`, `npm install @angular/core`, `pip install requests`, `cargo add serde`, `dnf install htop`), every page's
+address and every build-file line answered `422 validation_failed` or `404 "no package named"`, though the upstream had the package. A person who copies
+from the provider's page copies one of those more often than the bare name.
+
+```mermaid
+flowchart LR
+  T["text"] --> C["Copied.Read (shared)<br/>quotes, prompt, sudo, flags,<br/>&& ; |, a site's page"]
+  C --> F["the format's name rule<br/>(version after it, default namespace,<br/>case, a build file's line)"]
+  F --> Y["Typed{Name, Version}"]
+  Y --> G["search guard"] --> U["upstream"]
+```
+
+| Option | For | Against |
+|---|---|---|
+| (a) The format reads the text before the guard and before any request: a shared part for commands and pages, the name's own forms per format (chosen) | The guard is asked about the name the upstream is asked for; a text of no shape reaches no upstream; a format adds only its tables | Each format keeps a table of its clients' commands and its sites' pages |
+| (b) The screen strips commands and addresses before it asks | No server code | Every client of the API would repeat it; the screen would have to know every format's commands |
+| (c) Search the upstream with the whole text | No reading | Half the formats' upstreams answer no search (R-CUR-029); the text of a command is no query |
+
+**Choice:** (a). A command is matched on its words as a shell splits them, with flags between and after them skipped (a flag the
+format names as taking a value takes the next word); the first of commands joined by `&&`, `;` or `|` that is one of the format's is
+read. A page's address is matched on its host in lower case and its path. A command without an argument reads as the empty name and is
+the shape error. The text stays bounded at 512 bytes. A request's check (R-CUR-015) and a bulk's preview and expansion (R-CUR-010) take
+the package's name and read no copied text, so that what is previewed is what a download of the same name fetches. **Applied in the
+spec:** R-CUR-007, R-CUR-029; [api-and-ui.md](api-and-ui.md) Q-UI-2390. ADR-751.
+
+### Q-CUR-287 · Where the upstream looks no name up, a miss says what Quader read
+
+Status: **Decided by the development agent on 2026-12-18** (package LOOKUP-AUDIT) — it stands until the owner objects. Built:
+`PackageInfo.Indexed`, `IndexesRead` ([catalogue.go](../../internal/mirror/discover/catalogue.go)), `notIndexed` of the engine,
+`CodeCatalogueNotIndexed` ([codes.go](../../internal/errs/codes.go)), `Package` of Debian, RPM and apk.
+
+Context: a Debian archive, an RPM repository and an Alpine repository answer no lookup by name; Quader answers from the indexes a
+client read through the remote (Debian's suites, RPM's primaries, apk's `APKINDEX`). On a remote no client had used, every lookup of
+every package (`curl`, `bash`, `htop`) answered "The upstream has no package named …" in the measurement, which is false.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `404 catalogue_not_indexed` with `indexesRead`, a sentence that says whether an index was read and how one is read (chosen) | True in both cases; asks no upstream; the screen can name Read the index where the format has it (R-DEB-036) | A code more |
+| (b) Fetch the indexes on the first lookup | Finds the package | A Debian or RPM index is megabytes to tens of megabytes per suite and architecture, against the catalogue's bound and the person's budget (R-CUR-008); which suites and architectures is a choice the person has not made |
+| (c) Keep `catalogue_not_found` with another sentence | No code | A client of the API cannot tell a package absent from the upstream from one no index read lists |
+
+**Choice:** (a). **Applied in the spec:** R-CUR-007, R-CUR-009, R-CUR-029; [api-and-ui.md](api-and-ui.md) Q-UI-2389. The gap that an RPM
+and an apk remote have no Read the index of their own: [H-4260](#h-4260--an-rpm-or-apk-remote-finds-a-package-only-after-a-client-read-its-index).
+
+### Q-CUR-288 · The version a lookup's text names filters its first page
+
+Status: **Decided by the development agent on 2026-12-18** (package LOOKUP-AUDIT) — it stands until the owner objects. Built:
+`PackagePage.Asked` and `Package` of the engine, `askedVersion` of `GET …/upstream/package`
+([upstream_catalogue_api.go](../../internal/api/v1/upstream_catalogue_api.go)).
+
+Context: `nginx:1.27`, `requests==2.32.3`, `helm install … --version 1.2` and a page's address `…/v/4.17.21` name a version. Before,
+the lookup dropped it and showed the newest 50 of up to 1,465 tags.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The version filters the first page as a filter typed in the field, and the answer says it as `askedVersion` (chosen) | The person sees the version they copied, and can clear the filter; one request | A substring filter shows `1.27.1` beside `1.27` |
+| (b) Open the version's own view | One version | A version not listed yet would be an empty view; the package's other versions are one more click away |
+| (c) Drop the version | Nothing to build | The person searches again for what they had typed |
+
+**Choice:** (a). A page asked with a filter or a cursor of its own keeps it. **Applied in the spec:** R-CUR-009, R-CUR-029;
+[api-and-ui.md](api-and-ui.md) Q-UI-2390.
+
+### Q-CUR-289 · Helm reads a chart's part of an index no client has read
+
+Status: **Decided by the development agent on 2026-12-18** (package LOOKUP-AUDIT) — it stands until the owner objects. Built:
+`ReadChart` of [read_chart.go](../../internal/formats/helm/index/read_chart.go), `catalogueRows` of
+[catalogue.go](../../internal/formats/helm/catalogue.go).
+
+Context: Helm's catalogue answered from the rows a client's fill writes of `index.yaml`. On a fresh remote of prometheus-community, every
+chart answered `404` though the catalogue had read the index (7,001,678 bytes, 47 charts, 4,594 entries). A full parse of that index
+took 268 ms and allocated 124 MB, measured on 2026-12-18.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Where no fill wrote rows, the chart's part of the index the catalogue read is cut out as text and parsed alone (chosen) | Each chart's entries equal the full parse's for all 47 charts; the worst chart took 118 ms | A text cut of YAML: an index whose `entries` is not a block mapping of charts falls back to the full parse |
+| (b) Parse the whole index on each lookup | Simple | 124 MB per lookup |
+| (c) Store the rows from the catalogue's read | Fast afterwards | The catalogue stores nothing (R-CUR-008, Q-CUR-13) |
+
+**Choice:** (a). The search over a fresh remote still finds nothing until a client read the index:
+[H-4259](#h-4259--a-helm-search-on-a-fresh-remote-finds-nothing). **Applied in the spec:** R-CUR-007;
+[formats/helm.md](formats/helm.md) R-HELM-014.
+
+### Q-CUR-290 · An XML document declared US-ASCII is read when its bytes are ASCII
+
+Status: **Decided by the development agent on 2026-12-18** (package LOOKUP-AUDIT) — it stands until the owner objects. Built:
+`newXMLDecoder` of [xml.go](../../internal/formats/untrusted/xml.go).
+
+Context: the Gradle Plugin Portal serves `maven-metadata.xml` with `<?xml version="1.0" encoding="US-ASCII"?>`; the hardened XML reader
+refused every encoding but UTF-8, so `com.gradleup.shadow` and every other plugin answered `404`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A document declared US-ASCII whose bytes are all ASCII is read as UTF-8, of which it is a subset; one with a byte above 127 stays refused (chosen) | Reads the portal; no decoder of another charset | — |
+| (b) Accept every declared encoding through a charset library | Reads more | A dependency and a larger surface for an untrusted reader |
+
+**Choice:** (a). **Applied in the spec:** R-CUR-007; [architecture.md](architecture.md) R-ARCH-028. ADR-752.
+
+### Q-CUR-291 · A Go package's path finds its module
+
+Status: **Decided by the development agent on 2026-12-18** (package LOOKUP-AUDIT) — it stands until the owner objects. Built:
+`Package` and `maxEnclosing` of [catalogue.go](../../internal/formats/go/catalogue.go).
+
+Context: `go get github.com/spf13/cobra/doc` and pkg.go.dev's page of a package name a package's import path; the module proxy knows
+only the module `github.com/spf13/cobra`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A path the proxy does not know is asked again as up to three enclosing paths, as `go get` does, and the module found is answered (chosen) | The path a person copies finds the module; the answer names the module, so the address does | Up to three requests more of the person's budget for a path no module holds |
+| (b) Refuse a package's path | No requests | The page's own path fails |
+
+**Choice:** (a). **Applied in the spec:** R-CUR-007, R-CUR-029.
+
+### Q-CUR-292 · A Terraform provider type alone is HashiCorp's
+
+Status: **Decided by the development agent on 2026-12-18** (package LOOKUP-AUDIT) — it stands until the owner objects. Built:
+`impliedNamespace` of [catalogue_read.go](../../internal/formats/terraform/catalogue_read.go).
+
+Context: a configuration that names a provider without a `source` (`aws`) is read by Terraform and OpenTofu as `hashicorp/aws`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A provider type alone is `hashicorp/<type>`, as both clients read it (chosen) | The name a configuration shows finds the provider | — |
+| (b) Refuse it as of no shape | — | The clients' own default is refused |
+
+**Choice:** (a). **Applied in the spec:** R-CUR-029; [formats/terraform.md](formats/terraform.md) (its remote's declarations).
+
+### Q-CUR-293 · A Galaxy role is found by its name
+
+Status: **Decided by the development agent on 2026-12-18** (package LOOKUP-AUDIT) — it stands until the owner objects. Built:
+`roleByName` of [catalogue_roles.go](../../internal/formats/ansible/catalogue_roles.go), `Package` of
+[catalogue.go](../../internal/formats/ansible/catalogue.go).
+
+Context: `geerlingguy.docker` answered a package with no versions: the lookup asked for a collection of that name, and the name is a
+role's.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A name no collection holds is asked of the role API by owner and name, and the role is answered with its versions under the name a remote stores a role by, `role/<id>`, its description naming `owner.name` (chosen) | The role's page and `ansible-galaxy role install` find it | Two requests more for a name that is neither |
+| (b) Leave roles to the role path `role/<id>` | — | Nobody knows a role's ID |
+
+**Choice:** (a). **Applied in the spec:** R-CUR-007; [formats/ansible.md](formats/ansible.md) R-ANS-047.
+
+### Q-CUR-294 · A gated model is shown by its head where its refs are refused
+
+Status: **Decided by the development agent on 2026-12-18** (package LOOKUP-AUDIT) — it stands until the owner objects. Built:
+`ErrDocumentRefused` ([catalogue.go](../../internal/mirror/discover/catalogue.go)), wrapped by
+[catalogue_upstream.go](../../internal/formathost/catalogue_upstream.go); `Package` of
+[catalogue.go](../../internal/formats/huggingface/catalogue.go).
+
+Context: `meta-llama/Llama-3.2-1B` answered `502`: the model's info answers without an account, its refs answer `401` to an account
+that has not accepted its terms.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The model is answered with the head commit its info names, as its one version, where the refs are refused (chosen) | The person sees the model and its newest state; a download still needs the account the gate asks for ([Q-HF-15](formats/huggingface.md#q-hf-15--a-gated-model-is-read-with-the-remotes-one-hub-account)) | Branches and tags are not listed until the account accepts |
+| (b) `502` as before | — | The model looks broken |
+
+**Choice:** (a). **Applied in the spec:** R-CUR-007; [formats/huggingface.md](formats/huggingface.md).
+
+### Q-CUR-295 · A name typed in another case finds the package of the case the ecosystem uses
+
+Status: **Decided by the development agent on 2026-12-18** (package LOOKUP-AUDIT) — it stands until the owner objects. Built: `Package` of
+npm ([catalogue.go](../../internal/formats/npm/catalogue.go)), `catalogueRows` of Helm, `Package` of Hugging Face.
+
+Context: `React` and `Prometheus` answered `404`; `qwen/qwen2.5-0.5b-instruct` was found and named in the case typed.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A name not found is asked once more in lower case where the ecosystem names packages so (npm since 2017, Helm's charts); the Hub's answer names the model in its own case (chosen) | A name as a site's heading shows it finds the package; an old npm name of capitals (`JSONStream`) is still found as typed | One request more for a name in capitals that is nowhere |
+| (b) Lower every name first | One request | Misses npm's old names in capitals |
+
+**Choice:** (a). PyPI, Cargo, OCI, Terraform and the Galaxy fold case as before. **Applied in the spec:** R-CUR-007.
+
 ### Q-CUR-200 · A switch shows the decision and writes a rule only where it departs from what is inherited
 
 Status: **Decided by the owner on 2026-11-25 (working paper W-28, d1 = b)**, the development agent's favourite of three.
@@ -5681,6 +5964,37 @@ more expensively than its plan.
 - The conditions of a curation policy and their wizard (SEC-009 to SEC-011), curation across sites (SEC-040, REPL-061).
 - Rules of a local or a virtual repository.
 - PyPI and every other format that does not exist (R-CUR-023).
+- [H-4259](#h-4259--a-helm-search-on-a-fresh-remote-finds-nothing),
+  [H-4260](#h-4260--an-rpm-or-apk-remote-finds-a-package-only-after-a-client-read-its-index) and
+  [H-4262](#h-4262--a-nuget-lookup-does-not-read-a-copied-command): what a first lookup still cannot find (R-CUR-007);
+  [H-4261](../security/remote-curation.md#h-4261--a-lookup-on-a-fresh-helm-remote-reads-the-whole-index-each-time) on the security page.
+
+### H-4259 · A Helm search on a fresh remote finds nothing
+
+Component: Helm's catalogue (R-CUR-007, [formats/helm.md](formats/helm.md) R-HELM-014). Subject: a person who searches a Helm remote no
+client has read through. Live for every new Helm remote. The lookup by name reads the chart's part of the index it reads
+([Q-CUR-289](#q-cur-289--helm-reads-a-charts-part-of-an-index-no-client-has-read)), but the search runs over the rows a fill writes, so
+it answers no hit until a client's `helm repo update` filled the index; the lookup by exact name finds the chart meanwhile. What makes
+it real: a remote created and searched before any client used it, the owner's first try.
+
+### H-4260 · An RPM or apk remote finds a package only after a client read its index
+
+Component: the catalogues of RPM and apk (R-CUR-007, [Q-CUR-287](#q-cur-287--where-the-upstream-looks-no-name-up-a-miss-says-what-quader-read)).
+Subject: a person who looks a package up on a fresh RPM or Alpine remote. Live. The repositories look no name up, Quader answers from the
+primaries and `APKINDEX` a client read through the remote, and neither format has a **Read the index** of its own as Debian has
+(R-DEB-036): the answer says so (`catalogue_not_indexed`, `indexesRead` false) and names the client as the only way. What makes it real:
+a remote created to try a package before any machine is pointed at it. The way out is the act Debian has, a row of the download queue
+that reads one root's index, charged to who starts it.
+
+### H-4262 · A NuGet lookup does not read a copied command
+
+Component: NuGet's catalogue (R-CUR-007, R-CUR-029). Subject: a person who pastes what nuget.org offers to copy. Live. The measurement of
+2026-12-18 found `Newtonsoft.Json` and `newtonsoft.json` (86 versions) and `Serilog`, and `404` for `dotnet add package Newtonsoft.Json`,
+`Install-Package Newtonsoft.Json`, `<PackageReference Include="Newtonsoft.Json" Version="13.0.3" />` and
+`https://www.nuget.org/packages/Newtonsoft.Json/13.0.3`. The package LOOKUP-AUDIT did not change `internal/formats/nuget`. The way out is
+a `discover.LookupReader` of NuGet's: `dotnet add package <id> [--version v]`, `Install-Package <id> [-Version v]`, `nuget install <id>
+[-Version v]`, `paket add <id>`, a `PackageReference` or `PackageVersion` line, and `nuget.org/packages/<id>[/<version>]`, with the case
+NuGet's IDs fold. What makes it real: every lookup that starts from nuget.org's page.
 
 ### H-2022 · A switch's row shows the server's answer for at most 30 s while the catalogue lags
 

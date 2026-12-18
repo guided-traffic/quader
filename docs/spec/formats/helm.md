@@ -615,7 +615,11 @@ catalogue.go, the query `HelmRemoteSearch`), unit `TestR_HELM_014_…`; HELM-8: 
   fill of up to 32 MiB.
 - **The catalogue** (R-CUR-007, Q-HELM-19): `Lookup` by exact name and `Search` over the names, descriptions and keywords of the rows of
   the stored index (filled when stale, no other upstream request); `NoLevels` "a chart name has no levels". `VersionProbe` names a
-  version's archive.
+  version's archive. Where no fill has written the rows yet, the lookup reads the chart's part of the index the catalogue read, which it
+  does not store, and a name in capitals finds the chart of the lower-case name
+  ([Q-CUR-289](../remote-curation.md#q-cur-289--helm-reads-a-charts-part-of-an-index-no-client-has-read),
+  [Q-CUR-295](../remote-curation.md#q-cur-295--a-name-typed-in-another-case-finds-the-package-of-the-case-the-ecosystem-uses)); the
+  lookup reads `helm install`, `helm pull` and Artifact Hub's page (R-CUR-029).
 
 Acceptance criteria:
 

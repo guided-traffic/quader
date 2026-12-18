@@ -12790,9 +12790,13 @@ export interface paths {
          *     person can still ask for it (R-CUR-015) and learns nothing of the upstream (Q-CUR-280). A name the search guard withholds, or a
          *     namespace it lies in, is answered from what the repository holds with `note: guarded`, an empty page where it holds nothing
          *     (R-CUR-008). The name is taken in the shapes the provider's site shows (R-CUR-029: a Terraform provider's `<namespace>/<type>`, a module's
-         *     `<namespace>/<name>/<system>`), and the answer's `name` is the one the repository stores. `400 validation_failed` on the field `/name`
-         *     for a name of no shape the format reads, its detail naming the shapes with an example; `404 catalogue_not_found` when the
-         *     upstream does not have a well-formed name. Needs `read`; a local or virtual repository answers `400 not_applicable`.
+         *     `<namespace>/<name>/<system>`), as an install command copied from the site or a README (`docker pull nginx`, `pip install requests`)
+         *     and as the address of the package's page (Q-CUR-286); the answer's `name` is the one the repository stores, and a version the text
+         *     names filters the first page (`askedVersion`, Q-CUR-288). The guard and the mode decide of that name. `400 validation_failed` on
+         *     the field `/name` for a name of no shape the format reads, its detail naming the shapes with an example; `404 catalogue_not_found`
+         *     when the upstream does not have a well-formed name; `404 catalogue_not_indexed` with `indexesRead` where the format answers
+         *     from the indexes Quader has read of an upstream that looks no name up (Debian, RPM, apk) and none of them lists it (Q-CUR-287).
+         *     Needs `read`; a local or virtual repository answers `400 not_applicable`.
          */
         get: operations["getUpstreamPackage"];
         put?: never;
@@ -29797,7 +29801,17 @@ export interface components {
         };
         /** @description A package looked up by its exact name and one page of its versions (R-CUR-007, R-CUR-009). */
         UpstreamPackage: {
+            /**
+             * @description The package's name as the repository stores it: the name the lookup's text holds, a copied install command or a page's
+             *     address read as the name in it (R-CUR-029, Q-CUR-286).
+             */
             name: string;
+            /**
+             * @description The version the lookup's text named beside the name (`nginx:1.27`, `pip install requests==2.32.3`, a page's address of one
+             *     version): the versions answered are those it matches, as the filter `filter` matches them, and the screen shows it in the
+             *     version filter (Q-CUR-288). `null` where the text named none, and for a page asked with a `filter` or a `cursor`.
+             */
+            askedVersion: string | null;
             description: string;
             /** @description npm's dist-tags, tag to version; empty for every other format (an image's tags are its versions). */
             tags: {
@@ -56123,7 +56137,7 @@ export interface operations {
     getUpstreamPackage: {
         parameters: {
             query: {
-                /** @description The package's exact name in any shape the format reads (R-CUR-029). */
+                /** @description The package's name in any shape the format reads, a copied install command or a page's address included (R-CUR-029, Q-CUR-286). */
                 name: string;
                 /** @description A substring of the version or of the name of a tag that points at it (npm's dist-tags), case-insensitive, applied by Quader (Q-CUR-182). */
                 filter?: string;
@@ -56156,6 +56170,7 @@ export interface operations {
                      *       "tags": {
                      *         "latest": "1.3.0"
                      *       },
+                     *       "askedVersion": null,
                      *       "delivery": {
                      *         "delivered": true,
                      *         "decidedBy": {

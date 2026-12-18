@@ -10,16 +10,31 @@ import (
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 )
 
-// TestR_CUR_029_APyPILookupTakesTheNameAndTheRequirementPypiOrgShows: a project's name, and the requirement <name>==<version> of its
-// page's pip command, read as the name; anything else answers 400 validation_failed on /name. pypi.org names its site's search, a private
-// index none.
+// TestR_CUR_029_APyPILookupTakesTheNameAndTheRequirementPypiOrgShows: a project's name, a requirement, an install command and the
+// project's page on pypi.org read as the project and the version they pin; anything else answers 400 validation_failed on /name.
+// pypi.org names its site's search, a private index none.
 func TestR_CUR_029_APyPILookupTakesTheNameAndTheRequirementPypiOrgShows(t *testing.T) {
-	for in, want := range map[string]string{"requests": "requests", " zope.interface ": "zope.interface", "requests==2.32.3": "requests"} {
-		if got, err := lookupProject(in); err != nil || got != want {
-			t.Errorf("lookupProject(%q) = %q, %v; want %q", in, got, err, want)
+	for _, c := range []struct{ in, name, version string }{
+		{"requests", "requests", ""},
+		{" zope.interface ", "zope.interface", ""},
+		{"requests==2.32.3", "requests", "2.32.3"},
+		{"requests[socks]==2.32.3; python_version > '3.8'", "requests", "2.32.3"},
+		{"Django>=5.0,<6", "Django", ""},
+		{"pip install six", "six", ""},
+		{`pip install "requests==2.32.3"`, "requests", "2.32.3"},
+		{"python -m pip install -U pip", "pip", ""},
+		{"!pip install -q --index-url https://example.test/simple transformers", "transformers", ""},
+		{"uv add httpx", "httpx", ""},
+		{"poetry add pendulum@^3.0", "pendulum", ""},
+		{"https://pypi.org/project/requests/", "requests", ""},
+		{"https://pypi.org/project/requests/2.32.3/", "requests", "2.32.3"},
+	} {
+		got, err := (remoteAdapter{}).ReadLookup(nil, c.in)
+		if err != nil || got != (discover.Typed{Name: c.name, Version: c.version}) {
+			t.Errorf("ReadLookup(%q) = %+v, %v; want %s %q", c.in, got, err, c.name, c.version)
 		}
 	}
-	for _, in := range []string{"six/1.17.0", "-six", "pip install six", "==1.0"} {
+	for _, in := range []string{"six/1.17.0", "-six", "pip install", "==1.0", "https://example.com/project/six"} {
 		_, err := lookupProject(in)
 		if e, ok := errs.As(err); !ok || e.Code != errs.CodeValidation || len(e.Fields) != 1 || e.Fields[0].Pointer != "/name" {
 			t.Errorf("lookupProject(%q) = %v, want 400 validation_failed on /name", in, err)

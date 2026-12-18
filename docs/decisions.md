@@ -15090,6 +15090,64 @@ tag's name (ollama.com's habit, not a fact).
 Q-OLL-68, H-3114, H-4258; [spec/api-and-ui.md](spec/api-and-ui.md) Q-UI-2387, Q-UI-2388; [spec/remote-curation.md](spec/remote-curation.md)
 R-CUR-007.
 
+### ADR-751 · A format's catalogue reads the text of a lookup, and says when it answers from the indexes it read
+
+**Status:** Decided by the development agent on 2026-12-18 (package LOOKUP-AUDIT), building
+[Q-CUR-286](spec/remote-curation.md#q-cur-286--a-lookup-reads-what-a-person-copies-as-the-name-it-holds) and
+[Q-CUR-287](spec/remote-curation.md#q-cur-287--where-the-upstream-looks-no-name-up-a-miss-says-what-quader-read). An addition:
+`ContractVersion` stays where it stands.
+
+**Context.** A first lookup on a remote failed for what people copy from a provider's page: an install command, the page's address, a
+build file's line (156 lookups over 32 presets measured on 2026-12-18). Each format read only the name's own forms inside `Package`, after
+the search guard had been asked about the whole text. And the formats whose upstream looks no name up (Debian, RPM, apk) could only say
+"not found", which the engine called a package the upstream does not have.
+
+**Decision.**
+
+- The leaf `discover` gains the optional interface `LookupReader` (`ReadLookup(base, text) (Typed, error)`), `Typed{Name, Version}`,
+  and `Copied{Commands, Pages}` with `Command` and `SitePage`, the part every format shares: shell words, a prompt, `sudo`, flags,
+  joined commands, a site page's address matched on host and path.
+- The engine's lookup (`Engine.Read`, then `Package`) reads the text through the format's reader before the guard and before any
+  request; a version the text names filters the first page and is answered as `askedVersion`. `Versions` (a preview, a bulk, a
+  request's check) takes the package's name and reads no copied text.
+- `PackageInfo` gains `Indexed` and `IndexesRead`; the engine answers such a miss as `404 catalogue_not_indexed` with the extension
+  `indexesRead`. Kit check 22 holds the two together once the case's package was found, and reads the case's names through the reader.
+- `discover.ErrDocumentRefused` marks a document the upstream refused with `401` or `403`, so that a format can answer without it
+  (Q-CUR-294).
+
+**Consequences.** `internal/formats/testdata/contract.txt` records the types and fields. Fourteen formats implement the reader; NuGet and
+Ollama do not yet (NuGet's gap is H-4262 of [security/remote-curation.md](security/remote-curation.md)). A new format adds its commands
+and pages as a table. A copied command reaches the guard as the name it holds, so a blocked package cannot be looked up at the upstream by
+pasting its install command.
+
+**Alternatives considered.** Stripping commands in the web interface: every API client would repeat it, and the screen would need every
+format's commands. A search with the whole text: half the formats' upstreams answer no search. Fetching Debian's or RPM's indexes on a
+lookup: megabytes per suite against the catalogue's bounds and the person's budget.
+
+**Spec:** [spec/remote-curation.md](spec/remote-curation.md) R-CUR-007, R-CUR-009, R-CUR-029, Q-CUR-286, Q-CUR-287, Q-CUR-288;
+[spec/api-and-ui.md](spec/api-and-ui.md) Q-UI-2389, Q-UI-2390.
+
+### ADR-752 · The XML reader of untrusted documents reads one declared US-ASCII whose bytes are ASCII
+
+**Status:** Decided by the development agent on 2026-12-18 (package LOOKUP-AUDIT), building
+[Q-CUR-290](spec/remote-curation.md#q-cur-290--an-xml-document-declared-us-ascii-is-read-when-its-bytes-are-ascii).
+
+**Context.** `untrusted.CheckXML` and `DecodeXML` read UTF-8 alone: `encoding/xml` refuses any other declared encoding without a
+`CharsetReader`. The Gradle Plugin Portal declares `encoding="US-ASCII"` on every `maven-metadata.xml`, so a Gradle Plugin Portal remote
+answered every plugin as not found.
+
+**Decision.** The decoder's `CharsetReader` accepts the labels of US-ASCII (`us-ascii`, `ascii`, `ansi_x3.4-1968`, `iso646-us`, in
+any case) where every byte of the document is below 128, and hands the bytes on unchanged; every other encoding, and a US-ASCII document
+with a byte above 127, stays refused.
+
+**Consequences.** A US-ASCII document reads exactly as UTF-8, of which ASCII is a subset; no decoder of another charset enters the
+untrusted path. A unit subtest of `untrusted` and the captured portal document (1,736 bytes) test it.
+
+**Alternatives considered.** A charset library for every declared encoding: a dependency and a larger surface on an untrusted path for
+no format that needs it. Stripping the declaration in the Maven format: every other XML format would repeat it.
+
+**Spec:** [spec/architecture.md](spec/architecture.md) R-ARCH-028; [spec/remote-curation.md](spec/remote-curation.md) Q-CUR-290.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -17376,10 +17434,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CUR
 
-154 questions on [spec/remote-curation.md](spec/remote-curation.md).
+164 questions on [spec/remote-curation.md](spec/remote-curation.md).
 
 <details>
-<summary>Q-CUR: 154 questions</summary>
+<summary>Q-CUR: 164 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17537,6 +17595,16 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-283](spec/remote-curation.md#q-cur-283--a-requests-examination-tells-only-the-deciders-what-the-upstream-has) | A request's examination tells only the deciders what the upstream has | Decided by the development agent on 2026-12-15 | (a) The examination stays and is the deciders' alone: an entry, the queue, the tab, the packages API and the files view show a reader who does not decide nothing of it before a decision | [ADR-600](#adr-600--what-a-requests-examination-withholds-is-one-leaf-value-read-once-per-call-by-each-surface) |
 | [Q-CUR-284](spec/remote-curation.md#q-cur-284--a-refused-examination-is-stored-as-a-code) | A refused examination is stored as a code | Decided by the development agent on 2026-12-15 | (a) A code of five (`guarded`, `budget`, `upstreamLimit`, `blocked`, `queueFull`), stored, answered as an enum and said by the screen | — |
 | [Q-CUR-285](spec/remote-curation.md#q-cur-285--the-refusal-names-the-page-to-ask-on-at-the-web-interfaces-origin) | The refusal names the page to ask on at the web interface's origin | Decided by the development agent on 2026-12-15 | (a) The page through the request's page builder (`rules.Page`: `LinkBuilder.Page` in a format, `RequestInfo.Page` for `/files/` and a virtual repository's remote member), on the origin of [endpoints.md](spec/endpoints.md) Q-EP-111 | — |
+| [Q-CUR-286](spec/remote-curation.md#q-cur-286--a-lookup-reads-what-a-person-copies-as-the-name-it-holds) | A lookup reads what a person copies as the name it holds | Decided by the development agent on 2026-12-18 | (a) The format reads the text before the guard and before any request: a shared part for commands and pages, the name's own forms per format | [ADR-751](#adr-751--a-formats-catalogue-reads-the-text-of-a-lookup-and-says-when-it-answers-from-the-indexes-it-read) |
+| [Q-CUR-287](spec/remote-curation.md#q-cur-287--where-the-upstream-looks-no-name-up-a-miss-says-what-quader-read) | Where the upstream looks no name up, a miss says what Quader read | Decided by the development agent on 2026-12-18 | (a) `404 catalogue_not_indexed` with `indexesRead`, a sentence that says whether an index was read and how one is read | [ADR-751](#adr-751--a-formats-catalogue-reads-the-text-of-a-lookup-and-says-when-it-answers-from-the-indexes-it-read) |
+| [Q-CUR-288](spec/remote-curation.md#q-cur-288--the-version-a-lookups-text-names-filters-its-first-page) | The version a lookup's text names filters its first page | Decided by the development agent on 2026-12-18 | (a) The version filters the first page as a filter typed in the field, and the answer says it as `askedVersion` | [ADR-751](#adr-751--a-formats-catalogue-reads-the-text-of-a-lookup-and-says-when-it-answers-from-the-indexes-it-read) |
+| [Q-CUR-289](spec/remote-curation.md#q-cur-289--helm-reads-a-charts-part-of-an-index-no-client-has-read) | Helm reads a chart's part of an index no client has read | Decided by the development agent on 2026-12-18 | (a) Where no fill wrote rows, the chart's part of the index the catalogue read is cut out as text and parsed alone | — |
+| [Q-CUR-290](spec/remote-curation.md#q-cur-290--an-xml-document-declared-us-ascii-is-read-when-its-bytes-are-ascii) | An XML document declared US-ASCII is read when its bytes are ASCII | Decided by the development agent on 2026-12-18 | (a) A document declared US-ASCII whose bytes are all ASCII is read as UTF-8, of which it is a subset; one with a byte above 127 stays refused | [ADR-752](#adr-752--the-xml-reader-of-untrusted-documents-reads-one-declared-us-ascii-whose-bytes-are-ascii) |
+| [Q-CUR-291](spec/remote-curation.md#q-cur-291--a-go-packages-path-finds-its-module) | A Go package's path finds its module | Decided by the development agent on 2026-12-18 | (a) A path the proxy does not know is asked again as up to three enclosing paths, as `go get` does, and the module found is answered | — |
+| [Q-CUR-292](spec/remote-curation.md#q-cur-292--a-terraform-provider-type-alone-is-hashicorps) | A Terraform provider type alone is HashiCorp's | Decided by the development agent on 2026-12-18 | (a) A provider type alone is `hashicorp/<type>`, as both clients read it | — |
+| [Q-CUR-293](spec/remote-curation.md#q-cur-293--a-galaxy-role-is-found-by-its-name) | A Galaxy role is found by its name | Decided by the development agent on 2026-12-18 | (a) A name no collection holds is asked of the role API by owner and name, and the role is answered with its versions under the name a remote stores a role by, `role/<id>`, its description naming `owner.name` | — |
+| [Q-CUR-294](spec/remote-curation.md#q-cur-294--a-gated-model-is-shown-by-its-head-where-its-refs-are-refused) | A gated model is shown by its head where its refs are refused | Decided by the development agent on 2026-12-18 | (a) The model is answered with the head commit its info names, as its one version, where the refs are refused | [ADR-751](#adr-751--a-formats-catalogue-reads-the-text-of-a-lookup-and-says-when-it-answers-from-the-indexes-it-read) |
+| [Q-CUR-295](spec/remote-curation.md#q-cur-295--a-name-typed-in-another-case-finds-the-package-of-the-case-the-ecosystem-uses) | A name typed in another case finds the package of the case the ecosystem uses | Decided by the development agent on 2026-12-18 | (a) A name not found is asked once more in lower case where the ecosystem names packages so (npm since 2017, Helm's charts); the Hub's answer names the model in its own case | — |
 
 </details>
 
@@ -20808,10 +20876,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1162 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1164 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1162 questions</summary>
+<summary>Q-UI: 1164 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21977,6 +22045,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2381](spec/api-and-ui.md#q-ui-2381--a-quader-the-renders-start-reaches-no-host-but-this-machines-and-a-screen-whose-call-it-refused-fails) | A quader the renders start reaches no host but this machine's, and a screen whose call it refused fails | Decided by the development agent on 2026-12-18 (package UI-HANG) | (a) The quader the renders start refuses every address but loopback (`deny_cidrs` `0.0.0.0/0` and `::/0` beside the profile's `allow_cidrs` of loopback); its answer 502 `egress_denied`, told by its code, fails the screen whatever the screen expects; the check of Q-UI-2149 stays | — |
 | [Q-UI-2387](spec/api-and-ui.md#q-ui-2387--a-cloud-model-in-the-lookup-carries-its-badge-and-says-that-nothing-is-downloaded-where-its-size-would-stand) | A cloud model in the lookup carries its badge and says that nothing is downloaded where its size would stand | Decided by the development agent on 2026-12-18 (package OLL-LOOKUP) | (a) The flag's badge "Cloud model" beside the tag, and "Runs at the provider, nothing to download" in place of the size | [ADR-750](#adr-750--the-ollama-presets-catalogue-reads-a-models-tags-from-ollamacoms-page) |
 | [Q-UI-2388](spec/api-and-ui.md#q-ui-2388--a-cloud-models-page-says-where-it-runs-in-place-of-its-size) | A cloud model's page says where it runs in place of its size | Decided by the development agent on 2026-12-18 (package OLL-LOOKUP) | (a) A note under the facts line, "Cloud model: runs at ollama.com, nothing to download.", and no size in the facts line | [ADR-750](#adr-750--the-ollama-presets-catalogue-reads-a-models-tags-from-ollamacoms-page) |
+| [Q-UI-2389](spec/api-and-ui.md#q-ui-2389--a-name-no-index-lists-says-what-quader-read-and-how-an-index-is-read) | A name no index lists says what Quader read and how an index is read | Decided by the development agent on 2026-12-18 | (a) Two sentences in the place of the not-found one: what was read (none yet, or none that lists the name), then how an index is read, naming **Read the index** on a Debian remote, which has it beside each suite once **Close** shows the suites again | [ADR-751](#adr-751--a-formats-catalogue-reads-the-text-of-a-lookup-and-says-when-it-answers-from-the-indexes-it-read) |
+| [Q-UI-2390](spec/api-and-ui.md#q-ui-2390--the-version-a-looked-up-text-names-stands-in-the-filters-field) | The version a looked-up text names stands in the filter's field | Decided by the development agent on 2026-12-18 | (a) The version stands in the field **Filter versions** as if typed, and the address names the stored name; the answer is not asked for again | [ADR-751](#adr-751--a-formats-catalogue-reads-the-text-of-a-lookup-and-says-when-it-answers-from-the-indexes-it-read) |
 
 </details>
 

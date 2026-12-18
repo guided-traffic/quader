@@ -4,10 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"net/url"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 )
 
@@ -38,7 +41,7 @@ func TestR_CUR_029_AMavenLookupTakesTheCoordinatesTheSitesShow(t *testing.T) {
 		{portal, "com.gradleup.shadow", "com.gradleup.shadow:com.gradleup.shadow.gradle.plugin"},
 		{portal, "com.gradleup.shadow:com.gradleup.shadow.gradle.plugin:9.0.0", "com.gradleup.shadow:com.gradleup.shadow.gradle.plugin"},
 	} {
-		if got, err := lookupArtifact(c.u, c.name); err != nil || got != c.want {
+		if got, _, err := lookupArtifact(c.u.Base(), c.name); err != nil || got != c.want {
 			t.Errorf("lookupArtifact(%s, %q) = %q, %v; want %q", c.u, c.name, got, err, c.want)
 		}
 	}
@@ -46,7 +49,7 @@ func TestR_CUR_029_AMavenLookupTakesTheCoordinatesTheSitesShow(t *testing.T) {
 		u    atBase
 		name string
 	}{{central, "commons-lang3"}, {central, "a:b:c:d"}, {central, "org.apache.commons:"}, {portal, "a:b:c:d"}} {
-		if _, err := lookupArtifact(c.u, c.name); !isNameError(err) {
+		if _, _, err := lookupArtifact(c.u.Base(), c.name); !isNameError(err) {
 			t.Errorf("lookupArtifact(%s, %q) = %v, want 400 validation_failed on /name", c.u, c.name, err)
 		}
 	}
@@ -69,4 +72,55 @@ func TestR_CUR_029_AMavenLookupTakesTheCoordinatesTheSitesShow(t *testing.T) {
 func isNameError(err error) bool {
 	e, ok := errs.As(err)
 	return ok && e.Code == errs.CodeValidation && len(e.Fields) == 1 && e.Fields[0].Pointer == "/name"
+}
+
+// TestR_CUR_029_AMavenLookupReadsABuildFilesDependencyAndTheArtifactsPage: what Maven Central's, mvnrepository.com's and the Gradle
+// Plugin Portal's pages show to copy, and the address of an artifact's folder, read as groupId:artifactId and the version they name.
+func TestR_CUR_029_AMavenLookupReadsABuildFilesDependencyAndTheArtifactsPage(t *testing.T) {
+	const central, portal = "https://repo.maven.apache.org/maven2/", "https://plugins.gradle.org/m2/"
+	const marker = "com.gradleup.shadow:com.gradleup.shadow.gradle.plugin"
+	for _, c := range []struct{ base, in, name, version string }{
+		{central, "org.slf4j:slf4j-api:2.0.16", "org.slf4j:slf4j-api", "2.0.16"},
+		{central, "https://central.sonatype.com/artifact/org.slf4j/slf4j-api", "org.slf4j:slf4j-api", ""},
+		{central, "https://central.sonatype.com/artifact/org.slf4j/slf4j-api/2.0.16", "org.slf4j:slf4j-api", "2.0.16"},
+		{central, "https://mvnrepository.com/artifact/org.slf4j/slf4j-api/2.0.16", "org.slf4j:slf4j-api", "2.0.16"},
+		{central, "https://repo1.maven.org/maven2/org/slf4j/slf4j-api/", "org.slf4j:slf4j-api", ""},
+		{central, "https://repo1.maven.org/maven2/org/slf4j/slf4j-api/2.0.16/slf4j-api-2.0.16.jar", "org.slf4j:slf4j-api", "2.0.16"},
+		{central, `implementation("org.slf4j:slf4j-api:2.0.16")`, "org.slf4j:slf4j-api", "2.0.16"},
+		{central, "testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'", "org.junit.jupiter:junit-jupiter", "5.11.4"},
+		{central, `libraryDependencies += "org.slf4j" % "slf4j-api" % "2.0.16"`, "org.slf4j:slf4j-api", "2.0.16"},
+		{central, "<dependency>\n  <groupId>org.slf4j</groupId>\n  <artifactId>slf4j-api</artifactId>\n  <version>2.0.16</version>\n</dependency>", "org.slf4j:slf4j-api", "2.0.16"},
+		{portal, "com.gradleup.shadow", marker, ""},
+		{portal, `id("com.gradleup.shadow") version "8.3.5"`, marker, "8.3.5"},
+		{portal, "https://plugins.gradle.org/plugin/com.gradleup.shadow", marker, ""},
+		{portal, "https://plugins.gradle.org/plugin/com.gradleup.shadow/8.3.5", marker, "8.3.5"},
+	} {
+		got, err := (remoteAdapter{}).ReadLookup(atBase(c.base).Base(), c.in)
+		if err != nil || got != (discover.Typed{Name: c.name, Version: c.version}) {
+			t.Errorf("ReadLookup(%s, %q) = %+v, %v; want %s %q", c.base, c.in, got, err, c.name, c.version)
+		}
+	}
+	if _, err := (remoteAdapter{}).ReadLookup(atBase(central).Base(), "slf4j-api"); !isNameError(err) {
+		t.Errorf("ReadLookup(slf4j-api) = %v, want 400 validation_failed on /name", err)
+	}
+}
+
+// TestR_CUR_007_AGradlePluginsDocumentDeclaredUSASCIIIsRead: the Gradle Plugin Portal declares its maven-metadata.xml US-ASCII; the
+// lookup of a plugin's ID lists the versions it holds (the answer of 2026-12-18, testdata/catalogue/README.md).
+func TestR_CUR_007_AGradlePluginsDocumentDeclaredUSASCIIIsRead(t *testing.T) {
+	doc, err := os.ReadFile(filepath.Join("testdata", "catalogue", "gradle-shadow-metadata.xml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, _, err := formattest.CatalogueUpstream(formattest.CatalogueCase{
+		Base:      "https://plugins.gradle.org/m2/",
+		Documents: map[string][]byte{"com/gradleup/shadow/com.gradleup.shadow.gradle.plugin/maven-metadata.xml": doc},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := (remoteAdapter{}).Package(context.Background(), u, "com.gradleup.shadow", discover.VersionsRequest{Limit: 3})
+	if err != nil || !p.Found || p.Total < 20 || len(p.Versions) != 3 || p.Versions[0].Version != "9.6.1" {
+		t.Fatalf("Package(com.gradleup.shadow) = found %v, %d versions, %+v, %v; want 9.6.1 first", p.Found, p.Total, p.Versions, err)
+	}
 }

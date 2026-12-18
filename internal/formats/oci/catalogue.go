@@ -219,7 +219,21 @@ func registryHosts(preset string) []string {
 // reference a pull command names, read without the registry's host in front and without a tag or a digest. Any other shape answers 400
 // validation on /name.
 func lookupImage(base *url.URL, name string) (string, error) {
-	name = strings.ToLower(strings.TrimSpace(name))
+	image, _, err := lookupReference(base, name)
+	return image, err
+}
+
+// lookupReference is lookupImage with the tag the reference names, "" for none or a digest.
+func lookupReference(base *url.URL, name string) (image, tag string, err error) {
+	name = strings.TrimSpace(name)
+	if i := strings.Index(name, "@"); i >= 0 {
+		name = name[:i]
+	}
+	// A tag keeps its case; the name and the host do not have one.
+	if i := strings.LastIndex(name, ":"); i > strings.LastIndex(name, "/") {
+		name, tag = name[:i], name[i+1:]
+	}
+	name = strings.ToLower(name)
 	hosts := registryHosts(presetOf(base))
 	if base != nil && base.Host != "" {
 		hosts = append(slices.Clone(hosts), strings.ToLower(base.Host)+"/")
@@ -230,17 +244,12 @@ func lookupImage(base *url.URL, name string) (string, error) {
 			break
 		}
 	}
-	if i := strings.Index(name, "@"); i >= 0 {
-		name = name[:i]
+	if !validName(name) || (tag != "" && !ValidTag(tag)) {
+		return "", "", formats.NameShapeError("An image lookup takes an image's full name, for example stefanprodan/podinfo; a reference such as " +
+			"ghcr.io/stefanprodan/podinfo:6.7.1 is read without the registry and the tag, and a pull command or the image's page as the " +
+			"image they name.")
 	}
-	if i := strings.LastIndex(name, ":"); i > strings.LastIndex(name, "/") {
-		name = name[:i]
-	}
-	if !validName(name) {
-		return "", formats.NameShapeError("An image lookup takes an image's full name, for example stefanprodan/podinfo; a reference such as " +
-			"ghcr.io/stefanprodan/podinfo:6.7.1 is read without the registry and the tag.")
-	}
-	return name, nil
+	return name, tag, nil
 }
 
 // validName reports whether s is an image name of R-OCI-002.

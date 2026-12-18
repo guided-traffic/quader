@@ -74,7 +74,18 @@ func (remoteAdapter) Package(ctx context.Context, u discover.Upstream, name stri
 		// A name of no module path's shape (R-CUR-029): pkg.go.dev shows the module path a lookup takes.
 		return discover.PackageInfo{}, formats.NameShapeError("A Go lookup takes a module path, for example github.com/spf13/cobra or golang.org/x/text.")
 	}
-	vs, found, err := catalogueList(ctx, u, name)
+	module := strings.TrimSpace(name)
+	vs, found, err := catalogueList(ctx, u, module)
+	// A package's import path names the module that holds it: as go get does, the lookup asks for the paths it lies in, the longest first,
+	// at most maxEnclosing of them (Q-CUR-291).
+	for i := 0; err == nil && !found && i < maxEnclosing; i++ {
+		cut := strings.LastIndex(module, "/")
+		if cut < 0 || modpath.Check(module[:cut]) != nil {
+			break
+		}
+		module = module[:cut]
+		vs, found, err = catalogueList(ctx, u, module)
+	}
 	if err != nil || !found {
 		return discover.PackageInfo{}, err
 	}
@@ -84,10 +95,14 @@ func (remoteAdapter) Package(ctx context.Context, u discover.Upstream, name stri
 	for i, v := range vs {
 		facts[i] = discover.VersionFacts{Version: v}
 	}
-	info := discover.PackageInfo{Found: true, Name: strings.TrimSpace(name)}
+	info := discover.PackageInfo{Found: true, Name: module}
 	info.Versions, info.Total, info.Cursor, info.Done = discover.PageVersions(facts, rq)
 	return info, nil
 }
+
+// maxEnclosing bounds the module paths a lookup of a package's import path asks for beyond the path itself: a package lies at most a
+// few folders below its module's root in the modules people look up, and each ask is a request of the person's budget.
+const maxEnclosing = 3
 
 // VersionProbe implements [formats.VersionProber] (remote-curation.md R-CUR-011): a version the module's list names, by its .mod and
 // .zip. A version the list does not name is not there.

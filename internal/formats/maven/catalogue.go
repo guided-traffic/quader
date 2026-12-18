@@ -72,27 +72,30 @@ func presetOf(base *url.URL) string {
 const pluginMarkerSuffix = ".gradle.plugin"
 
 // lookupArtifact reads a name of the lookup in the shapes the upstream's site shows (R-CUR-029, Q-CUR-277): groupId:artifactId;
-// groupId:artifactId:version, the Gradle notation Maven Central and the Gradle Plugin Portal show, read without its version; and on
-// the Gradle Plugin Portal a plugin's ID, read as its marker <id>:<id>.gradle.plugin. Any other shape answers 400 validation_failed on /name.
-func lookupArtifact(u discover.Upstream, name string) (string, error) {
+// groupId:artifactId:version, the Gradle notation Maven Central and the Gradle Plugin Portal show, with its version; and on the Gradle
+// Plugin Portal a plugin's ID, read as its marker <id>:<id>.gradle.plugin. Any other shape answers 400 validation_failed on /name; an
+// artifactId alone names no artifact, since its groupId is part of its address.
+func lookupArtifact(base *url.URL, name string) (artifact, version string, err error) {
 	name = strings.TrimSpace(name)
 	parts := strings.Split(name, ":")
-	gradle := presetOf(u.Base()) == presetGradlePlugins
+	gradle := presetOf(base) == presetGradlePlugins
 	switch {
 	case len(parts) == 3:
-		name = parts[0] + ":" + parts[1]
+		name, version = parts[0]+":"+parts[1], parts[2]
 	case len(parts) == 1 && gradle && name != "":
 		name = name + ":" + name + pluginMarkerSuffix
 	}
 	if _, ok := documentPath(name); ok {
-		return name, nil
+		return name, version, nil
 	}
 	if gradle {
-		return "", formats.NameShapeError("A lookup of the Gradle Plugin Portal takes a plugin ID, for example com.gradleup.shadow, or a " +
-			"groupId:artifactId, for example com.gradleup.shadow:com.gradleup.shadow.gradle.plugin.")
+		return "", "", formats.NameShapeError("A lookup of the Gradle Plugin Portal takes a plugin ID, for example com.gradleup.shadow, " +
+			"the line of a plugins block that names it, or a groupId:artifactId, for example " +
+			"com.gradleup.shadow:com.gradleup.shadow.gradle.plugin.")
 	}
-	return "", formats.NameShapeError("A Maven lookup takes a groupId:artifactId, for example org.apache.commons:commons-lang3; " +
-		"a version after a second colon is left out.")
+	return "", "", formats.NameShapeError("A Maven lookup takes a groupId:artifactId, for example org.apache.commons:commons-lang3, " +
+		"with or without its version; a dependency of a build file and the artifact's page are read as the artifact they name. An " +
+		"artifactId alone names no artifact: its groupId is part of its address.")
 }
 
 // Search implements [discover.Catalogue]: the layout offers none.
@@ -136,7 +139,7 @@ func (a remoteAdapter) catalogueVersions(ctx context.Context, u discover.Upstrea
 // Package implements [discover.Catalogue]: the versions the artifact's document lists, newest first by R-MVN-004's order. The document
 // tells no time per version and no description.
 func (a remoteAdapter) Package(ctx context.Context, u discover.Upstream, name string, rq discover.VersionsRequest) (discover.PackageInfo, error) {
-	name, err := lookupArtifact(u, name)
+	name, _, err := lookupArtifact(u.Base(), name)
 	if err != nil {
 		return discover.PackageInfo{}, err
 	}

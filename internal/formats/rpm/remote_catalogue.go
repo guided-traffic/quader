@@ -150,8 +150,17 @@ func (a remoteAdapter) Package(ctx context.Context, u discover.Upstream, name st
 			"digit, for example bash or python3-libs.")
 	}
 	rs, err := a.nameRows(ctx, u, strings.TrimSpace(name))
-	if err != nil || len(rs) == 0 {
+	if err != nil {
 		return discover.PackageInfo{}, err
+	}
+	if len(rs) == 0 {
+		// A repository looks no name up: the answer is what the parsed primaries list, and says whether they list anything (Q-CUR-287).
+		st, repoID, err := a.passPort(u)
+		if err != nil {
+			return discover.PackageInfo{}, err
+		}
+		some, err := st.RemoteSearch(ctx, repoID, nil, "", 1)
+		return discover.PackageInfo{Indexed: true, IndexesRead: len(some) > 0}, err
 	}
 	var versions []discover.VersionFacts
 	for i, r := range rs {

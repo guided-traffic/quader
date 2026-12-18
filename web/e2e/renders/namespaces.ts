@@ -503,6 +503,7 @@ export async function answerGalaxy(page: Page): Promise<void> {
   );
   await page.route(packageUrl, (r) =>
     answer<'UpstreamPackage'>(r, {
+      askedVersion: null,
       name: 'community.docker',
       description: 'Modules and plugins for working with Docker',
       tags: {},

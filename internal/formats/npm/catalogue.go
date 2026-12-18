@@ -244,6 +244,13 @@ func (remoteAdapter) Package(ctx context.Context, u discover.Upstream, pkg strin
 		return discover.PackageInfo{}, nil //nolint:nilerr // a text that is no npm name names no package of the upstream
 	}
 	doc, found, err := u.Document(ctx, n.String(), documentVariant)
+	if err == nil && !found && n.String() != strings.ToLower(n.String()) {
+		// A name typed as a site shows it ("React") is the lower-case package npm has required since 2017; a package of an older name
+		// keeps its case ("JSONStream") and is found as typed (Q-CUR-295).
+		if n, err = name.Parse(strings.ToLower(n.String())); err == nil {
+			doc, found, err = u.Document(ctx, n.String(), documentVariant)
+		}
+	}
 	if err != nil || !found {
 		return discover.PackageInfo{}, err
 	}

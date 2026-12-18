@@ -3,6 +3,7 @@ package huggingface
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/url"
 	"strconv"
 	"strings"
@@ -156,7 +157,15 @@ func (remoteAdapter) Package(ctx context.Context, u discover.Upstream, name stri
 	if !ok {
 		return discover.PackageInfo{}, upstreamBroken("a model info whose sha is no commit")
 	}
+	if strings.EqualFold(mi.ID, name) {
+		name = mi.ID // the Hub's spelling of an ID typed in another case (Q-CUR-295)
+	}
 	refsRaw, found, err := u.Document(ctx, RefsPath(name), "")
+	if errors.Is(err, discover.ErrDocumentRefused) {
+		// A gated model whose terms the remote's account has not accepted: the Hub answers its info and refuses its refs, so the lookup
+		// answers the head commit the info names (Q-CUR-294).
+		found, err = false, nil
+	}
 	if err != nil {
 		return discover.PackageInfo{}, err
 	}

@@ -44103,6 +44103,41 @@ owner objects. Built: `cloudNote` of [package-version-view.ts](../../web/src/app
 
 **Choice:** (a). **Applied in the spec:** [formats/ollama.md](formats/ollama.md) R-OLL-018.
 
+### Q-UI-2389 · A name no index lists says what Quader read and how an index is read
+
+Status: **Decided by the development agent on 2026-12-18** (package LOOKUP-AUDIT) — it stands until the owner objects. Built:
+`notIndexedText` of [upstream-package.ts](../../web/src/app/features/repositories/upstream/upstream-package.ts) and its block
+`upstream-not-indexed`; the message of `catalogue_not_indexed` in
+[problem-messages-downloads.ts](../../web/src/app/core/http/problem-messages-downloads.ts). Test: the case "R-CUR-007 a name no index
+Quader has read lists is not called missing upstream …" of `remote-upstream.spec.ts`.
+
+Context: a Debian, RPM or apk remote answers a lookup from the indexes Quader has read
+([remote-curation.md](remote-curation.md) Q-CUR-287). The tab said "The upstream has no package named curl." on every fresh remote.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Two sentences in the place of the not-found one: what was read (none yet, or none that lists the name), then how an index is read, naming **Read the index** on a Debian remote, which has it beside each suite once **Close** shows the suites again (chosen) | True; it names the next step | Two sentences more to translate |
+| (b) The problem's detail as it comes | No text of the screen's own | English only (R-UI-214), and it names the repository, which the page shows already |
+
+**Choice:** (a). The site's search links stay where the format offers them. **Applied in the spec:**
+[remote-curation.md](remote-curation.md) R-CUR-029.
+
+### Q-UI-2390 · The version a looked-up text names stands in the filter's field
+
+Status: **Decided by the development agent on 2026-12-18** (package LOOKUP-AUDIT) — it stands until the owner objects. Built: `load`
+of [upstream-package.ts](../../web/src/app/features/repositories/upstream/upstream-package.ts) (`askedVersion`, `shownFor`). Test: the
+case "R-CUR-029 a copied command is looked up as the package it names …" of `remote-upstream.spec.ts`.
+
+Context: the lookup answers `askedVersion` where the text named a version, and the versions are filtered by it
+([remote-curation.md](remote-curation.md) Q-CUR-288); the address names the stored name (R-CUR-029).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The version stands in the field **Filter versions** as if typed, and the address names the stored name; the answer is not asked for again (chosen) | The person sees why the list is short and clears it as their own filter; one request | — |
+| (b) A line above the list "Showing 1.27" with a link to all | Says it apart | A second control for what the filter does |
+
+**Choice:** (a). **Applied in the spec:** [remote-curation.md](remote-curation.md) R-CUR-029.
+
 ## What this does not cover
 
 ### H-4189 · Why a call a walk routes went unanswered and reached the server is not known

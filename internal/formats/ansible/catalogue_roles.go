@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats"
@@ -106,4 +107,40 @@ func roleIDOf(name string) string {
 		return ""
 	}
 	return id
+}
+
+// roleByName looks a role up by the name ansible-galaxy installs it by, <owner>.<name>, through the role lookup of the API v1 a client
+// asks (R-ANS-020): isRole is false where the upstream has no API v1 or no such role. The answer names the role by the package the
+// rules see, role/<id> (R-ANS-056), and says which role it is in its description.
+func roleByName(ctx context.Context, u discover.Upstream, full string, rq discover.VersionsRequest) (info discover.PackageInfo, isRole bool, err error) {
+	owner, name, ok := strings.Cut(full, ".")
+	if !ok || !roleWordOK(owner) || !roleWordOK(name) {
+		return discover.PackageInfo{}, false, nil
+	}
+	doc, found, err := u.Document(ctx, RoleLookupDocument, lookupVariant(owner, name))
+	if err != nil || !found {
+		return discover.PackageInfo{}, false, err
+	}
+	var page struct {
+		Results []struct {
+			ID          int64  `json:"id"`
+			Description string `json:"description"`
+		} `json:"results"`
+	}
+	if json.Unmarshal(doc, &page) != nil {
+		return discover.PackageInfo{}, false, invalidDocument("a role lookup", "it is not a JSON object")
+	}
+	for _, r := range page.Results {
+		id := strconv.FormatInt(r.ID, 10)
+		if r.ID < 1 || !digits(id, maxRoleIDDigits) {
+			continue
+		}
+		info, err := rolePackageInfo(ctx, u, id, rq)
+		if err != nil || !info.Found {
+			return discover.PackageInfo{}, false, err
+		}
+		info.Description = strings.TrimSpace("The role " + owner + "." + name + ". " + r.Description)
+		return info, true, nil
+	}
+	return discover.PackageInfo{}, false, nil
 }

@@ -3,6 +3,7 @@ package helm
 import (
 	"context"
 	"encoding/json"
+	"net/url"
 	"slices"
 	"strings"
 
@@ -10,11 +11,13 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/helm/chart"
+	"github.com/guided-traffic/quader/internal/formats/helm/index"
 	"github.com/guided-traffic/quader/internal/formats/helm/names"
 	"github.com/guided-traffic/quader/internal/formats/helm/rows"
 	"github.com/guided-traffic/quader/internal/formats/helm/version"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/observability"
+	"github.com/guided-traffic/quader/internal/upstreamurl"
 )
 
 // The upstream catalogue of a remote (remote-curation.md R-CUR-007, formats/helm.md R-HELM-014, Q-HELM-19): a chart is looked up by its
@@ -22,6 +25,7 @@ import (
 // else is read from the upstream. The screen says the search's hint `helmIndex` under its field (Q-HELM-33).
 //
 //	Package(name, filter) ─▶ u.Document(index.yaml): the stored index, its fill having written the rows ─▶ the chart's rows
+//	                         (none written: the chart's part of the index read, which is not stored, Q-CUR-289)
 //	VersionProbe(name, v) ─▶ the same ─▶ the version's archive (a probe, R-CUR-011)
 //	Search(words)         ─▶ the same ─▶ the names whose rows hold every word, by name ─▶ each chart's newest version
 
@@ -57,14 +61,48 @@ func (a remoteAdapter) catalogueRows(ctx context.Context, u discover.Upstream, n
 	if b == nil || !ok {
 		return "", nil, false, errs.E(errs.Internal, errs.CodeInternal, "The catalogue of the Helm format has no data port or no repository to read.")
 	}
-	if _, found, err := u.Document(ctx, fileIndex, ""); err != nil || !found {
+	doc, found, err := u.Document(ctx, fileIndex, "")
+	if err != nil || !found {
 		return "", nil, false, err
 	}
-	es, err := b.st.RemoteChartEntries(ctx, ider.RepositoryID(), name)
-	if err != nil || len(es) == 0 {
-		return "", nil, false, err
+	// A name typed in another case finds the chart of the lower-case name, the case chart names are given in (Q-CUR-295).
+	for _, n := range []string{name, strings.ToLower(name)} {
+		es, err := b.st.RemoteChartEntries(ctx, ider.RepositoryID(), n)
+		if err == nil && len(es) == 0 {
+			// No fill has written the rows of the chart (a remote no client has read through yet): the index the catalogue read,
+			// which it does not store (R-CUR-008), is read for the chart's part (Q-CUR-289).
+			es, err = indexRows(doc, u.Base(), n)
+		}
+		if err != nil || len(es) > 0 {
+			return n, es, err == nil && len(es) > 0, err
+		}
+		if n == strings.ToLower(n) {
+			break
+		}
 	}
-	return name, es, true, nil
+	return "", nil, false, nil
+}
+
+// indexRows are the rows of a chart of the upstream's index doc the remote has not stored.
+func indexRows(doc []byte, remoteURL *url.URL, name string) ([]rows.RemoteEntry, error) {
+	base, err := upstreamurl.Join(remoteURL)
+	if err != nil {
+		return nil, err
+	}
+	up, err := index.ReadChart(doc, base, name)
+	if err != nil {
+		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's index.yaml is no chart repository index Helm reads.",
+			errs.WithCause(err))
+	}
+	es := make([]rows.RemoteEntry, 0, len(up.Entries))
+	for i := range up.Entries {
+		r, err := entryRow(&up.Entries[i])
+		if err != nil {
+			return nil, err
+		}
+		es = append(es, r)
+	}
+	return es, nil
 }
 
 // CatalogueCaps implements [discover.Catalogue].

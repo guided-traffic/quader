@@ -297,13 +297,25 @@ func (remoteAdapter) Package(ctx context.Context, u discover.Upstream, name stri
 	if id := roleIDOf(name); id != "" {
 		return rolePackageInfo(ctx, u, id, rq) // a role, by the name the rules see (R-ANS-056)
 	}
-	ns, n, ok := collection.SplitName(strings.ToLower(strings.TrimSpace(name)))
-	if !ok {
-		return discover.PackageInfo{}, nil
+	full := strings.ToLower(strings.TrimSpace(name))
+	ns, n, ok := collection.SplitName(full)
+	var entries []galaxydoc.VersionEntry
+	found := false
+	if ok {
+		var err error
+		if entries, found, err = catalogueVersions(ctx, u, ns, n); err != nil {
+			return discover.PackageInfo{}, err
+		}
 	}
-	entries, found, err := catalogueVersions(ctx, u, ns, n)
-	if err != nil || !found {
-		return discover.PackageInfo{}, err
+	if len(entries) == 0 {
+		// A role is named <owner>.<name> as a collection is, and Galaxy answers the list of a collection it does not have empty: a name
+		// of no collection's versions is looked up as a role (Q-CUR-293).
+		if info, isRole, err := roleByName(ctx, u, full, rq); err != nil || isRole {
+			return info, err
+		}
+	}
+	if !found {
+		return discover.PackageInfo{}, nil
 	}
 	deprecated := false
 	var pop discover.Popularity

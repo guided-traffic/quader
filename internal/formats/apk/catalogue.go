@@ -151,8 +151,17 @@ func (remoteAdapter) Children(context.Context, discover.Upstream, discover.Level
 // each once with the size of its file in the first directory that lists it.
 func (a remoteAdapter) Package(ctx context.Context, u discover.Upstream, name string, rq discover.VersionsRequest) (discover.PackageInfo, error) {
 	es, err := a.nameRows(ctx, u, strings.TrimSpace(name))
-	if err != nil || len(es) == 0 {
+	if err != nil {
 		return discover.PackageInfo{}, err
+	}
+	if len(es) == 0 {
+		// A repository looks no name up: the answer is what the stored indexes list, and says whether there are any (Q-CUR-287).
+		st, repoID, err := a.passPort(u)
+		if err != nil {
+			return discover.PackageInfo{}, err
+		}
+		names, err := st.RemoteNames(ctx, repoID, SettingsOf(u.Settings()).MirrorDirectories, "", 1)
+		return discover.PackageInfo{Indexed: true, IndexesRead: len(names) > 0}, err
 	}
 	var versions []discover.VersionFacts
 	for i, e := range es {

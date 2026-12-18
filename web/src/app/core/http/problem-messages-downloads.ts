@@ -15,6 +15,8 @@ export function describeDownloadsProblem(code: string | null): string | null {
       return $localize`:@@problem.catalogue_not_offered:The upstream of this repository does not answer this.`;
     case 'catalogue_not_found':
       return $localize`:@@problem.catalogue_not_found:The upstream has no package or version of this name.`;
+    case 'catalogue_not_indexed':
+      return $localize`:@@problem.catalogue_not_indexed:None of the package indexes Quader has read of this upstream lists this name.`;
     case 'catalogue_budget_exhausted':
       return $localize`:@@problem.catalogue_budget_exhausted:The upstream catalogue's budget is used up. Try again in a minute.`;
     case 'catalogue_answer_too_large':

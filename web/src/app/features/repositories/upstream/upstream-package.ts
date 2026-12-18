@@ -158,6 +158,24 @@ export class UpstreamPackageView {
   /** The upstream does not have a well-formed name (R-CUR-029): said with the searches of the provider's site. */
   protected readonly notFound = computed(() => this.failure()?.problem?.code === 'catalogue_not_found');
   protected readonly notFoundText = computed(() => $localize`:@@upstream.lookup.not-found:The upstream has no package named ${this.name()}:name:.`);
+  /**
+   * An upstream that looks no name up (Debian, RPM, apk) is answered from the indexes Quader has read of it, and a name none of them
+   * lists is not called missing upstream (Q-CUR-287): the sentence says which indexes were asked and how more are read.
+   */
+  protected readonly notIndexedText = computed(() => {
+    const p = this.failure()?.problem;
+    if (p?.code !== 'catalogue_not_indexed') return null;
+    const name = this.name();
+    const how =
+      this.actions.format() === 'deb'
+        ? $localize`:@@upstream.lookup.not-indexed.how-deb:An index is read when a client installs through this repository, or with Read the index beside a suite once this package is closed.`
+        : $localize`:@@upstream.lookup.not-indexed.how:An index is read when a client installs through this repository.`;
+    const what =
+      p['indexesRead'] === true
+        ? $localize`:@@upstream.lookup.not-indexed.read:None of the package indexes Quader has read of this upstream lists ${name}:name:. The upstream does not look names up, so it may list it in an index no one has read yet.`
+        : $localize`:@@upstream.lookup.not-indexed.none:Quader has not read a package index of this upstream yet. The upstream does not look names up, so ${name}:name: is found once an index that lists it is read.`;
+    return { what, how };
+  });
   /** A name of no shape the lookup reads (400 validation_failed on /name, R-CUR-029): the shapes it takes, where the format names its guide. */
   protected readonly shapeRefused = computed(() => {
     const p = this.failure()?.problem;
@@ -188,8 +206,11 @@ export class UpstreamPackageView {
   /** A download of a version shown waits or runs: the versions are read every few seconds until it has ended (R-UI-213). */
   protected readonly downloading = computed(() => this.versions().some((v) => v.queued !== null));
 
-  /** The name and the filter the versions shown were read for: a write reads them again in place, a new query from the first page. */
-  private shownFor = '';
+  /**
+   * The questions the versions shown answer, as [name, filter]: a write reads them again in place, a new question from the first page.
+   * A lookup's answer adds the stored name and the version its text named, so that showing them asks nothing anew (Q-CUR-288).
+   */
+  private shownFor = new Set<string>();
 
   constructor() {
     effect(() => {
@@ -198,12 +219,12 @@ export class UpstreamPackageView {
       this.actions.changed();
       untracked(() => {
         const key = JSON.stringify([name, filter]);
-        if (key === this.shownFor && this.pkg() !== null && !this.loading()) {
+        if (this.shownFor.has(key) && this.pkg() !== null && !this.loading()) {
           // A write (a switch, a download, a request): the pages shown are read again, so Load more and the place stay (R-UI-213).
           this.refresh().catch((e: unknown) => this.failure.set(asApiError(e)));
           return;
         }
-        this.shownFor = key;
+        this.shownFor = new Set([key]);
         void this.load(name, filter, true);
       });
     });
@@ -247,8 +268,19 @@ export class UpstreamPackageView {
       const page = this.settle(await this.api.package(this.actions.repository(), name, fresh ? null : this.next(), filter));
       if (generation !== this.generation) return;
       this.pkg.set(page);
-      // A name looked up in another shape than the one the repository stores (a provider's gitlabhq/gitlab) is named as stored, so
-      // that the acts below decide on the stored package (R-CUR-029).
+      // The version the lookup's text named (nginx:1.27, requests==2.32.3) filtered the versions: the filter's field shows it, so that
+      // it reads as the person's own filter and is cleared as one (Q-CUR-288).
+      const asked = fresh ? page.askedVersion : null;
+      if (asked) {
+        if (this.filterTimer !== null) clearTimeout(this.filterTimer);
+        this.filter.set(asked);
+        this.appliedFilter.set(asked);
+        this.shownQuestion = `${page.name} ${asked}`;
+      }
+      const shownFilter = asked ?? filter;
+      this.shownFor.add(JSON.stringify([name, shownFilter])).add(JSON.stringify([page.name, shownFilter]));
+      // A name looked up in another shape than the one the repository stores (a provider's gitlabhq/gitlab, a copied install command) is
+      // named as stored, so that the acts below decide on the stored package (R-CUR-029, Q-CUR-286).
       if (fresh && page.name !== name) this.resolved.emit(page.name);
       this.versions.update((vs) => (fresh ? page.versions : [...vs, ...page.versions.filter((v) => !vs.some((x) => x.version === v.version))]));
       this.next.set(page.done ? null : page.nextCursor);

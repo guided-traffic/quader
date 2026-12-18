@@ -7373,7 +7373,8 @@ Priority: **MVP** · Covers: quader-only
   proxy's metadata size limit ([repositories-and-proxy.md](repositories-and-proxy.md)). A stored remote document a format reads as a
   stream (`RemoteDocument.Open`) is never held whole and is bounded by the metadata size limit its fill held it to.
 - JSON, XML and MessagePack decoders run with depth limits. XML document type declarations are rejected, and no
-  entity is expanded.
+  entity is expanded. An XML document is read as UTF-8; one declared US-ASCII is read only where every byte is ASCII, so it reads
+  the same ([remote-curation.md](remote-curation.md) Q-CUR-290, [ADR-752](../decisions.md#adr-752--the-xml-reader-of-untrusted-documents-reads-one-declared-us-ascii-whose-bytes-are-ascii)).
 - A panic in a format handler, a storage hook, `Rewrite`, `Merge` or a job handler is recovered. The
   request answers `500` and the job is retried. The process never crashes, and the log names the
   format and route.

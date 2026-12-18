@@ -217,6 +217,14 @@ func TestR_ARCH_028_XML(t *testing.T) {
 		wantKind(t, untrusted.CheckXML([]byte(`<a><b></a>`), l), errs.Unprocessable)
 		wantKind(t, untrusted.CheckXML([]byte(`<a>`), l), errs.Unprocessable)
 	})
+	t.Run("R-ARCH-028 a document declared US-ASCII reads when every byte is ASCII", func(t *testing.T) {
+		var p pkg
+		if err := untrusted.UnmarshalXML([]byte(`<?xml version='1.0' encoding='US-ASCII'?><package><metadata><id>a</id></metadata></package>`), l, &p); err != nil || p.ID != "a" {
+			t.Fatalf("%+v %v", p, err)
+		}
+		wantKind(t, untrusted.CheckXML([]byte("<?xml version='1.0' encoding='US-ASCII'?><a>\xc3\xa4</a>"), l), errs.Unprocessable)
+		wantKind(t, untrusted.UnmarshalXML([]byte("<?xml version='1.0' encoding='US-ASCII'?><a>\xc3\xa4</a>"), l, &p), errs.Unprocessable)
+	})
 	t.Run("R-ARCH-028 a document above the byte bound is TooLarge", func(t *testing.T) {
 		var p pkg
 		wantKind(t, untrusted.DecodeXML(strings.NewReader("<a>"+strings.Repeat("x", 2<<20)+"</a>"), l, &p), errs.TooLarge)

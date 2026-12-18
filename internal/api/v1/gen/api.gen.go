@@ -30215,6 +30215,11 @@ type UpstreamPackage struct {
 	// nothing (OCI, Debian).
 	About *UpstreamAbout `json:"about,omitempty"`
 
+	// AskedVersion The version the lookup's text named beside the name (`nginx:1.27`, `pip install requests==2.32.3`, a page's address of one
+	// version): the versions answered are those it matches, as the filter `filter` matches them, and the screen shows it in the
+	// version filter (Q-CUR-288). `null` where the text named none, and for a page asked with a `filter` or a `cursor`.
+	AskedVersion *string `json:"askedVersion"`
+
 	// Delivery The decision of R-CUR-001 and what made it.
 	Delivery    DeliveryDecision `json:"delivery"`
 	Description string           `json:"description"`
@@ -30231,9 +30236,12 @@ type UpstreamPackage struct {
 	Keywords *[]string `json:"keywords,omitempty"`
 
 	// Level The package level's decision, which the package's switch shows (R-CUR-024); only to whoever may set rules.
-	Level      *DeliveryDecision `json:"level,omitempty"`
-	Name       string            `json:"name"`
-	NextCursor *string           `json:"nextCursor"`
+	Level *DeliveryDecision `json:"level,omitempty"`
+
+	// Name The package's name as the repository stores it: the name the lookup's text holds, a copied install command or a page's
+	// address read as the name in it (R-CUR-029, Q-CUR-286).
+	Name       string  `json:"name"`
+	NextCursor *string `json:"nextCursor"`
 
 	// Note The code of the sentence the screen says in its own language (R-UI-214, Q-UI-2142): `guarded`, the name or a namespace it
 	// lies in is one this repository keeps away from its upstream, so the lookup was answered from what the repository holds and
@@ -34778,7 +34786,7 @@ type ListUpstreamLevelParams struct {
 
 // GetUpstreamPackageParams defines parameters for GetUpstreamPackage.
 type GetUpstreamPackageParams struct {
-	// Name The package's exact name in any shape the format reads (R-CUR-029).
+	// Name The package's name in any shape the format reads, a copied install command or a page's address included (R-CUR-029, Q-CUR-286).
 	Name string `form:"name" json:"name"`
 
 	// Filter A substring of the version or of the name of a tag that points at it (npm's dist-tags), case-insensitive, applied by Quader (Q-CUR-182).

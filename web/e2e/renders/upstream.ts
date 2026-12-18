@@ -129,6 +129,7 @@ function npmVersions(name: string, level: Decision = notAllowed): Schema<'Upstre
 
 function npmPackage(name: string, over: Partial<Schema<'UpstreamPackage'>> = {}): Schema<'UpstreamPackage'> {
   return {
+    askedVersion: null,
     name,
     description: 'An AI SDK provider for GitLab Duo and the GitLab language server',
     // Eight npm tags (Q-UI-1190, Q-UI-1191): five on the pre-release, one of them long, so its row shows three and "+2 more"; `latest`
@@ -539,6 +540,7 @@ export async function* upstreamRefusedWalk(p: Page): AsyncGenerator<string> {
 /** A reader's lookup of a package mode onlyAllowed does not deliver: its name and state, no version, nothing asked of the upstream. */
 function hiddenPackage(name: string): Schema<'UpstreamPackage'> {
   return {
+    askedVersion: null,
     name, description: '', tags: {}, delivery: notAllowed, stored: 'none', request: null, versions: [], total: null, nextCursor: null,
     done: true, about: null, readme: false, note: 'notAllowed',
   };
@@ -551,6 +553,7 @@ function guardedPackage(name: string): Schema<'UpstreamPackage'> {
     version: '2.14.0', published: at(-60 * 24 * 40), size: 48213, unpackedSize: null, flags: [], platforms: [], digest: null, delivery: blocked, stored: 'whole', queued: null, request: null,
   };
   return {
+    askedVersion: null,
     name, description: 'The billing service client of the customer portal', tags: { latest: '2.14.0' }, delivery: blocked, stored: 'partial',
     request: null, versions: [version], total: 1, nextCursor: null, done: true, about: null, readme: false, note: 'guarded',
   };
@@ -623,7 +626,7 @@ export async function* upstreamLookupWalk(p: Page): AsyncGenerator<string> {
   await p.route(capsUrl, (r) => answer<'UpstreamCatalogue'>(r, ghcrCaps));
   await p.route(requestsUrl, (r) => answer<'DeliveryRequestPage'>(r, { items: [], nextCursor: null }));
   await p.route(packageUrl, (r) =>
-    answer<'UpstreamPackage'>(r, { name: 'fluxcd/flux-cli', description: '', tags: {}, delivery: allExceptBlocked, stored: 'partial', request: null, versions: ociTags(), total: 5, nextCursor: null, done: true, note: null }),
+    answer<'UpstreamPackage'>(r, { askedVersion: null, name: 'fluxcd/flux-cli', description: '', tags: {}, delivery: allExceptBlocked, stored: 'partial', request: null, versions: ociTags(), total: 5, nextCursor: null, done: true, note: null }),
   );
   await p.route(verdictsUrl, (r) => answer<'UpstreamVulnerabilities'>(r, { notCovered: true, versions: [] }));
   await p.reload();
@@ -644,6 +647,7 @@ export async function* upstreamLookupWalk(p: Page): AsyncGenerator<string> {
   await p.unroute(packageUrl);
   await p.route(packageUrl, (r) =>
     answer<'UpstreamPackage'>(r, {
+      askedVersion: null,
       name: 'fluxcd/flux-cli', description: '', tags: {}, delivery: level, level, inherited: allExceptBlocked,
       versionRules: { allow: 0, block: 0 }, stored: 'partial', request: null, versions: ranged, total: 5, nextCursor: null, done: true, note: null,
     }),
@@ -763,6 +767,46 @@ export async function* upstreamUnknownLevelWalk(p: Page): AsyncGenerator<string>
   await leaveRoutes(p);
 }
 
+/**
+ * An OCI remote of Docker Hub, a pull command pasted into the lookup (Q-CUR-286, Q-UI-2390): the server reads it as library/nginx and
+ * the version 1.27 it names, the address names the stored name and the filter's field holds the version.
+ */
+export async function* upstreamCopiedWalk(p: Page): AsyncGenerator<string> {
+  await p.unrouteAll({ behavior: 'ignoreErrors' });
+  await p.route(capsUrl, (r) => answer<'UpstreamCatalogue'>(r, hubCaps));
+  await p.route(requestsUrl, (r) => answer<'DeliveryRequestPage'>(r, { items: [], nextCursor: null }));
+  await p.route(levelsUrl, (r) => answer<'UpstreamLevelPage'>(r, emptyLevel));
+  await p.route(verdictsUrl, (r) => answer<'UpstreamVulnerabilities'>(r, { notCovered: true, versions: [] }));
+  const tags = ['1.27.5', '1.27.5-alpine', '1.27.4', '1.27.4-alpine', '1.27'].map((version, i) => ({
+    ...ociTags()[0]!,
+    version,
+    size: 72_405_000 + i * 8192,
+    stored: i === 0 ? ('whole' as const) : ('none' as const),
+  }));
+  await p.route(packageUrl, (r) => {
+    const name = new URL(r.request().url()).searchParams.get('name') ?? '';
+    return answer<'UpstreamPackage'>(r, {
+      name: 'library/nginx',
+      askedVersion: name === 'library/nginx' ? null : '1.27',
+      description: 'Official build of Nginx.',
+      tags: {},
+      delivery: allExceptBlocked,
+      stored: 'partial',
+      request: null,
+      versions: tags,
+      total: tags.length,
+      nextCursor: null,
+      done: true,
+      note: null,
+    });
+  });
+  await open(p, `?name=${encodeURIComponent('docker pull nginx:1.27')}`);
+  await expect(p.locator(`${tab} [data-testid="upstream-lookup"] quader-upstream-package tbody tr`).first()).toBeVisible();
+  await expect.poll(() => new URL(p.url()).searchParams.get('name')).toBe('library/nginx');
+  yield '';
+  await leaveRoutes(p);
+}
+
 // ---- Debian: suites and the index search ----
 
 const debCaps: Schema<'UpstreamCatalogue'> = {
@@ -806,6 +850,7 @@ export async function* upstreamDebWalk(p: Page): AsyncGenerator<string> {
   await p.route(searchUrl, (r) => answer<'UpstreamSearchPage'>(r, { hits: debHits(), total: 3, nextCursor: null, done: true, truncated: false, note: null, withheld: null }));
   await p.route(packageUrl, (r) =>
     answer<'UpstreamPackage'>(r, {
+      askedVersion: null,
       name: 'libssl3t64',
       note: null,
       description: 'Secure Sockets Layer toolkit - shared libraries',
@@ -1005,6 +1050,7 @@ export async function* upstreamTerraformGuideWalk(p: Page): AsyncGenerator<strin
     if (name === 'gitlabhq/gitlab' || name === 'registry.terraform.io/gitlabhq/gitlab') {
       const versions = providerVersions();
       return answer<'UpstreamPackage'>(r, {
+        askedVersion: null,
         name: 'registry.terraform.io/gitlabhq/gitlab',
         note: null,
         description: '',
@@ -1035,6 +1081,36 @@ export async function* upstreamTerraformGuideWalk(p: Page): AsyncGenerator<strin
   await expect(p.locator(`${tab} [data-testid="upstream-lookup"] quader-upstream-package tbody tr`).first()).toBeVisible();
   await expect.poll(() => new URL(p.url()).searchParams.get('name')).toBe('registry.terraform.io/gitlabhq/gitlab');
   yield 'lookup';
+  await leaveRoutes(p);
+}
+
+/**
+ * A Debian remote whose upstream looks no name up (Q-CUR-287, Q-UI-2389): a name looked up before any index was read, then one none
+ * of the indexes read lists; each says what Quader read and how an index is read, and never that the upstream lacks the package.
+ */
+export async function* upstreamNotIndexedWalk(p: Page): AsyncGenerator<string> {
+  await p.unrouteAll({ behavior: 'ignoreErrors' });
+  await p.route(capsUrl, (r) => answer<'UpstreamCatalogue'>(r, debCaps));
+  await p.route(requestsUrl, (r) => answer<'DeliveryRequestPage'>(r, { items: [], nextCursor: null }));
+  await p.route(levelsUrl, (r) => answer<'UpstreamLevelPage'>(r, debLevels['']!));
+  let read = false;
+  await p.route(packageUrl, (r) =>
+    problem(r, {
+      type: '/api/v1/problems/catalogue_not_indexed',
+      code: 'catalogue_not_indexed',
+      title: 'Not in the indexes read',
+      status: 404,
+      detail: 'x',
+      indexesRead: read,
+    }),
+  );
+  await open(p, '?name=curl');
+  await expect(p.locator(`${tab} [data-testid="upstream-not-indexed"]`)).toBeVisible();
+  yield 'none';
+  read = true;
+  await open(p, '?name=htop');
+  await expect(p.locator(`${tab} [data-testid="upstream-not-indexed"]`)).toContainText('htop');
+  yield 'read';
   await leaveRoutes(p);
 }
 

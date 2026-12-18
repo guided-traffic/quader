@@ -792,6 +792,10 @@ flowchart LR
   lookup read. One request beyond the lookup, `{org}/{name}/resolve/{commit}/README.md` with the remote's account, at most 1 MiB
   (`discover.MaxReadmeBytes`); a 404 or 410, or a card that is all front matter, shows none. A relative image of such a card is its
   alternative text, as a stored card's image the remote has not stored ([api-and-ui.md Q-UI-2067](../api-and-ui.md#q-ui-2067--a-model-card-the-remote-does-not-hold-shows-its-relative-images-as-their-alternative-text)).
+- **The lookup of the tab Upstream** reads a model's page on the Hub, `huggingface-cli download` and `hf download` (`--revision` the
+  version), `git clone` and `from_pretrained("…")` as the model they name, answers the model in the Hub's spelling of its ID, and answers a
+  gated model whose terms the remote's account has not accepted by the head commit its info names, its refs answering `401`
+  ([remote-curation.md Q-CUR-294](../remote-curation.md#q-cur-294--a-gated-model-is-shown-by-its-head-where-its-refs-are-refused)).
 - **No card.** Where a commit's tab **Model card** or the tab Upstream shows no card, its sentence names the card: "This commit has no
   model card to show.", "This model has no model card to show." ([Q-HF-125](#q-hf-125--a-model-without-a-card-says-so-in-the-cards-words)).
 

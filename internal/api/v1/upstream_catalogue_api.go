@@ -314,15 +314,16 @@ func (s *Server) GetUpstreamPackage(w http.ResponseWriter, r *http.Request, proj
 
 // upstreamPackage answers a lookup by exact name (R-CUR-009). What the search and the levels do not show the caller, its lookup does not
 // either: answered without asking the upstream, the same whether the upstream has the package or not (Q-CUR-280).
-func (s *Server) upstreamPackage(c catalogueCall, name string, rq discover.VersionsRequest) (map[string]any, error) {
-	name, err := catalogue.CheckName(name)
+// The text is read as the format reads a lookup (R-CUR-029, Q-CUR-286): what is hidden is decided of the name it holds.
+func (s *Server) upstreamPackage(c catalogueCall, text string, rq discover.VersionsRequest) (map[string]any, error) {
+	typed, err := s.o.UpstreamCatalogue.Engine.Read(c.t, text)
 	if err != nil {
 		return nil, err
 	}
-	if d, hide := s.hidden(c, name); hide {
-		return s.hiddenPackage(c, name, d)
+	if d, hide := s.hidden(c, typed.Name); hide {
+		return s.hiddenPackage(c, typed.Name, d)
 	}
-	page, err := s.o.UpstreamCatalogue.Engine.Package(c.ctx, c.t, name, rq)
+	page, err := s.o.UpstreamCatalogue.Engine.Package(c.ctx, c.t, text, rq)
 	if err != nil {
 		return nil, err
 	}
@@ -485,7 +486,7 @@ func (s *Server) hiddenPackage(c catalogueCall, name string, d rc.Decision) (map
 	return map[string]any{
 		"name": name, "description": "", "tags": map[string]string{}, "delivery": toDeliveryDecision(d, c.repo.Delivery().Mode()),
 		"stored": st, "request": requestRow(opened[name]), "versions": []map[string]any{}, "total": nil, "nextCursor": nil, "done": true,
-		"about": nil, "readme": false, "note": noteNotAllowed,
+		"about": nil, "readme": false, "note": noteNotAllowed, "askedVersion": nil,
 	}, nil
 }
 
@@ -569,9 +570,10 @@ func (s *Server) packageRow(c catalogueCall, page catalogue.PackagePage) (map[st
 		"nextCursor": catalogueCursor(info.Cursor, info.Done), "done": info.Done,
 		// The newest version's facts and whether the screen asks for the README (R-CUR-028): the facts are every reader's, the README
 		// the wiki's (R-AUTHZ-034).
-		"about":  aboutRow(info.About),
-		"readme": info.Found && s.o.UpstreamCatalogue.Engine.ServesReadme(c.repo.Format) && mayReadUpstreamWiki(c, name),
-		"note":   guardNote(page.Guarded),
+		"about":        aboutRow(info.About),
+		"readme":       info.Found && s.o.UpstreamCatalogue.Engine.ServesReadme(c.repo.Format) && mayReadUpstreamWiki(c, name),
+		"note":         guardNote(page.Guarded),
+		"askedVersion": nullString(page.Asked),
 	}
 	popularity(out, info.Popularity)
 	switchFacts(c, out, name)

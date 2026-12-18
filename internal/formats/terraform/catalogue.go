@@ -2,6 +2,7 @@ package terraform
 
 import (
 	"context"
+	"net/url"
 	"slices"
 	"strings"
 
@@ -92,10 +93,13 @@ func shapeError(host string) error {
 
 // readLookup reads a name of the lookup at the upstream u in one of its shapes. A name with a host that is not the upstream's names
 // another registry, which this remote does not reach.
-func readLookup(u discover.Upstream, name string) (lookupName, error) {
-	host, hostOK := UpstreamHostname(u.Base())
+func readLookup(base *url.URL, name string) (lookupName, error) {
+	host, hostOK := UpstreamHostname(base)
 	if !hostOK {
 		return lookupName{}, shapeError("registry.terraform.io")
+	}
+	if strings.Contains(name, "://") {
+		return lookupName{}, shapeError(host)
 	}
 	seg := strings.Split(strings.TrimSpace(name), "/")
 	if len(seg) >= 3 && strings.ContainsAny(seg[0], ".:") {
@@ -149,7 +153,7 @@ func upstreamModule(name string) (Module, bool) {
 // Package implements [discover.Catalogue]: the upstream's version list of the provider or the module, newest first, a provider's
 // versions each with its platforms.
 func (remoteAdapter) Package(ctx context.Context, u discover.Upstream, name string, rq discover.VersionsRequest) (discover.PackageInfo, error) {
-	l, err := readLookup(u, name)
+	l, err := readLookup(u.Base(), name)
 	if err != nil {
 		return discover.PackageInfo{}, err
 	}

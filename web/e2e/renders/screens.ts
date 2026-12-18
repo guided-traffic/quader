@@ -278,6 +278,7 @@ import {
   withStates,
 } from './states';
 import {
+  upstreamCopiedWalk,
   upstreamDebWalk,
   upstreamExpected,
   upstreamGoGuideWalk,
@@ -285,6 +286,7 @@ import {
   upstreamLookupWalk,
   upstreamOllamaLookupWalk,
   upstreamMavenGuideWalk,
+  upstreamNotIndexedWalk,
   upstreamOwnWalk,
   upstreamRefusedWalk,
   upstreamTabWalk,
@@ -5484,6 +5486,8 @@ export const screens: readonly Screen[] = [
   { id: 'repository-maven-upstream-guide', path: `${O}/repositories/${mavenRepos.central}/upstream`, kinds: ['power'], walk: upstreamMavenGuideWalk, expected: upstreamExpected, de: true },
   { id: 'repository-oci-upstream-unknown-level', path: `${O}/repositories/docker-hub-remote/upstream`, kinds: ['power'], walk: upstreamUnknownLevelWalk, de: true },
   { id: 'repository-deb-upstream', path: `${O}/repositories/debian/upstream`, kinds: ['power'], walk: upstreamDebWalk, tables: upstreamVersions, de: true },
+  { id: 'repository-deb-upstream-not-indexed', path: `${O}/repositories/debian/upstream`, kinds: ['power'], walk: upstreamNotIndexedWalk, expected: upstreamGuideExpected, de: true },
+  { id: 'repository-oci-upstream-copied', path: `${O}/repositories/docker-hub-remote/upstream`, kinds: ['power'], walk: upstreamCopiedWalk, expected: upstreamExpected, de: true, tables: upstreamVersions },
   { id: 'repository-deb-downloads', path: `${O}/repositories/debian/downloads`, kinds: ['power'], walk: debDownloadsWalk, de: true },
   // A Conda remote's tab Upstream as the server answers it (formats/conda.md R-CONDA-016, ADR-694): the search field with the hint
   // condaIndex, which searches the indexes the remote has read; nothing is asked of conda-forge until a search.

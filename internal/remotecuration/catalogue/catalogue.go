@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/url"
 	"slices"
 	"strings"
 	"sync"
@@ -427,23 +428,46 @@ type PackagePage struct {
 	// Guarded says that the name, or a namespace it lies in, is one the search guard withholds (Q-CUR-280): the lookup was answered from
 	// what the repository holds and was not asked of the upstream, so a package not Found is not one the upstream lacks.
 	Guarded bool
+	// Asked is the version the lookup's text named beside the name (Q-CUR-288): the versions answered are those it matches, as a filter
+	// the person typed. "" for none, and for a page asked with a filter or a cursor of its own.
+	Asked string
 }
 
 // Package looks a package up by its exact name and answers one page of its versions (R-CUR-007): 404 catalogue_not_found when the
 // upstream does not have it. A name the search guard withholds is answered from what the repository holds, Guarded, and not Found where
 // it holds nothing of it (Q-CUR-280).
+//
+// The name is read first as the format reads a lookup's text (Read): a copied command or a page's address as the name it holds, so that
+// the guard and the upstream see that name. A version the text names filters the versions of a first page asked without a filter
+// (Q-CUR-288).
 func (e *Engine) Package(ctx context.Context, t Target, name string, rq discover.VersionsRequest) (PackagePage, error) {
-	return e.pkg(ctx, t, name, rq, discover.MaxVersionsOnPage)
+	typed, err := e.Read(t, name)
+	if err != nil {
+		return PackagePage{}, err
+	}
+	asked := ""
+	if typed.Version != "" && rq.Filter == "" && len(rq.Cursor) == 0 {
+		rq.Filter, asked = typed.Version, typed.Version
+	}
+	p, err := e.pkg(ctx, t, typed.Name, rq, discover.MaxVersionsOnPage)
+	p.Asked = asked
+	return p, err
 }
 
 // Versions reads one page of a package's versions of any size, for a preview that counts them (R-CUR-010) and the check of an allow
 // (R-CUR-015): a page of the bulk's bound, so that a document is read once where the format holds the list whole. Their targets are
-// Explicit; a name the guard withholds from another answers 404 catalogue_not_found where the repository holds nothing of it.
+// Explicit; a name the guard withholds from another answers 404 catalogue_not_found where the repository holds nothing of it. The name
+// is the package's, as a download or an ask stores it: a copied command is read by the lookup alone (Package), never here, so that what
+// is previewed is what a download of the same name fetches (Q-CUR-286).
 func (e *Engine) Versions(ctx context.Context, t Target, name string, rq discover.VersionsRequest) (discover.PackageInfo, error) {
+	name, err := CheckName(name)
+	if err != nil {
+		return discover.PackageInfo{}, err
+	}
 	p, err := e.pkg(ctx, t, name, rq, max(rq.Limit, 1))
 	if err == nil && p.Guarded && !p.Found {
 		return p.PackageInfo, errs.E(errs.NotFound, errs.CodeCatalogueNotFound,
-			t.Repo+" keeps "+strings.TrimSpace(name)+" away from its upstream and holds nothing of it; it was not looked up there.")
+			t.Repo+" keeps "+name+" away from its upstream and holds nothing of it; it was not looked up there.")
 	}
 	return p.PackageInfo, err
 }
@@ -458,11 +482,34 @@ func CheckName(name string) (string, error) {
 	return name, nil
 }
 
-func (e *Engine) pkg(ctx context.Context, t Target, name string, rq discover.VersionsRequest, bound int) (PackagePage, error) {
-	name, err := CheckName(name)
+// Read reads a lookup's text as the repository's format reads it (R-CUR-029, Q-CUR-286): trimmed and at most 512 bytes, then, where the
+// format's catalogue is a discover.LookupReader, the name a copied command or a page's address holds, the name's shapes and the version
+// it names; a text of no shape the format reads is its validation_failed on /name, before any request. A format without the reader keeps the text.
+func (e *Engine) Read(t Target, text string) (discover.Typed, error) {
+	text, err := CheckName(text)
 	if err != nil {
-		return PackagePage{}, err
+		return discover.Typed{}, err
 	}
+	cat, err := e.catalogue(t)
+	if err != nil {
+		return discover.Typed{}, err
+	}
+	r, ok := cat.(discover.LookupReader)
+	if !ok {
+		return discover.Typed{Name: text}, nil
+	}
+	base, _ := url.Parse(t.Upstream) //nolint:errcheck // a stored upstream URL reads; a reader handed nil knows no preset
+	typed, err := r.ReadLookup(base, text)
+	if err != nil {
+		return discover.Typed{}, err
+	}
+	if typed.Name, err = CheckName(typed.Name); err != nil {
+		return discover.Typed{}, err
+	}
+	return typed, nil
+}
+
+func (e *Engine) pkg(ctx context.Context, t Target, name string, rq discover.VersionsRequest, bound int) (PackagePage, error) {
 	rq.Limit = clamp(rq.Limit, bound)
 	if len(rq.Filter) > 128 {
 		rq.Filter = rq.Filter[:128]
@@ -503,10 +550,26 @@ func (e *Engine) pkg(ctx context.Context, t Target, name string, rq discover.Ver
 	if err != nil {
 		return PackagePage{}, err
 	}
-	if !info.Found {
+	switch {
+	case !info.Found && info.Indexed:
+		return PackagePage{PackageInfo: info}, notIndexed(t, name, info.IndexesRead)
+	case !info.Found:
 		return PackagePage{PackageInfo: info}, errs.E(errs.NotFound, errs.CodeCatalogueNotFound, "The upstream of "+t.Repo+" does not have a package named "+name+".")
 	}
 	return PackagePage{PackageInfo: info}, nil
+}
+
+// notIndexed is the answer of a lookup a format answers from the indexes Quader holds of the upstream, whose upstream looks no name up
+// (Q-CUR-287): 404 catalogue_not_indexed, with indexesRead false while Quader holds no index of the upstream, and never a word that
+// the upstream does not have the package.
+func notIndexed(t Target, name string, read bool) error {
+	detail := "Quader has read no package index of the upstream of " + t.Repo + " yet, so it cannot look up " + name +
+		"; an index is read when a client reads it through the repository."
+	if read {
+		detail = "None of the package indexes Quader has read of the upstream of " + t.Repo + " lists " + name +
+			"; the upstream may list it in an index no client has read through the repository yet."
+	}
+	return errs.E(errs.NotFound, errs.CodeCatalogueNotIndexed, detail, errs.WithExtension("indexesRead", read))
 }
 
 // bound holds a package to the bounds of a lookup's answer: its texts cut, at most the page's versions, no attestation among a version's

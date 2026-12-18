@@ -794,6 +794,52 @@ describe('The tab Upstream of a remote repository', () => {
     expect(root.querySelector('quader-error-notice')).toBeNull();
   });
 
+  it('R-CUR-007 a name no index Quader has read lists is not called missing upstream, and the sentence says how an index is read', async () => {
+    const unread = await open({
+      format: 'deb',
+      url: '/projects/web/repositories/npmjs/upstream?name=curl',
+      fake: (c) => (c.packageError = new ApiError(404, { code: 'catalogue_not_indexed', detail: 'x', indexesRead: false }, 'rid')),
+    });
+    const none = unread.root.querySelector<HTMLElement>('[data-testid="upstream-not-indexed"]')!;
+    expect([...none.querySelectorAll('p')].map((p) => text(p))).toEqual([
+      'Quader has not read a package index of this upstream yet. The upstream does not look names up, so curl is found once an index that lists it is read.',
+      'An index is read when a client installs through this repository, or with Read the index beside a suite once this package is closed.',
+    ]);
+    expect(unread.root.querySelector('[data-testid="upstream-not-found"]')).toBeNull();
+    expect(unread.root.querySelector('quader-error-notice')).toBeNull();
+    const read = await open({
+      format: 'rpm',
+      url: '/projects/web/repositories/npmjs/upstream?name=htop',
+      fake: (c) => (c.packageError = new ApiError(404, { code: 'catalogue_not_indexed', detail: 'x', indexesRead: true }, 'rid')),
+    });
+    expect([...read.root.querySelectorAll('[data-testid="upstream-not-indexed"] p')].map((p) => text(p))).toEqual([
+      'None of the package indexes Quader has read of this upstream lists htop. The upstream does not look names up, so it may list it in an index no one has read yet.',
+      'An index is read when a client installs through this repository.',
+    ]);
+    await expectAccessible(read.root);
+  });
+
+  it('R-CUR-029 a copied command is looked up as the package it names, and the version it names stands in the filter', async () => {
+    const nginx = upstreamPackage({
+      name: 'library/nginx', tags: {}, total: 1, askedVersion: '1.27',
+      versions: [upstreamVersion({ version: '1.27' }), upstreamVersion({ version: '1.27-alpine' })],
+    });
+    const { root, fixture, catalogue } = await open({
+      format: 'oci',
+      url: '/projects/web/repositories/npmjs/upstream?name=docker%20pull%20nginx%3A1.27',
+      fake: (c) => {
+        c.packages['docker pull nginx:1.27'] = nginx;
+        c.packages['library/nginx'] = { ...nginx, askedVersion: null };
+      },
+    });
+    await waitUntil(fixture, () => text(root.querySelector('[data-testid="upstream-lookup"] h2')!) === 'library/nginx', 'the stored name');
+    expect(TestBed.inject(Router).url).toBe('/projects/web/repositories/npmjs/upstream?name=library%2Fnginx');
+    expect(root.querySelector<HTMLInputElement>('quader-upstream-package input[type="search"]')!.value).toBe('1.27');
+    expect(versionRow(root, '1.27')).toBeTruthy();
+    // The versions shown answer the version asked: nothing asks for the package without it.
+    expect(catalogue.calls.filter((c) => c.startsWith('package '))).not.toContain('package library/nginx');
+  });
+
   it('R-CUR-018 the catalogue states its own refusals in words: the upstream offline until a time, the budget used up, a document too large', async () => {
     // One instant for the screen and the expectation: the screen formats the end of the wait from the clock when it renders, the
     // expectation again afterwards, and a second that ticked over in between named another second (expected 01:41:27, got 01:41:26).

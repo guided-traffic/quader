@@ -213,8 +213,12 @@ func (c *catalogueUpstream) read(ctx context.Context, path, variant string) ([]b
 	case http.StatusNotFound, http.StatusGone:
 		return nil, false, nil
 	}
+	var opts []errs.Option
+	if res.Status == http.StatusUnauthorized || res.Status == http.StatusForbidden {
+		opts = append(opts, errs.WithCause(discover.ErrDocumentRefused))
+	}
 	return nil, false, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError,
-		fmt.Sprintf("The upstream of %s answered %d to the document %s.", c.pu.repo.Name, res.Status, path))
+		fmt.Sprintf("The upstream of %s answered %d to the document %s.", c.pu.repo.Name, res.Status, path), opts...)
 }
 
 // Artifact implements [discover.Upstream]: the catalogue stores nothing, so it reads no artifact (R-CUR-008).
