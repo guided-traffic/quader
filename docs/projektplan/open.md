@@ -69,18 +69,21 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   Chocolatey, and a v2 remote beside a local shadows a first push through the optional `formats.ShadowProber`, its gap H-4207 closed
   before landing, Q-NUGET-237 to Q-NUGET-239, ADR-731, H-4206; SBT-2: Quader stamps each base-version publish of sbt 1 as a build,
   `snapshot_not_timestamped` gone, H-3412 closed, H-4255, migration 00311; SBT-3: the setup contract's `<package-head>`, Q-ARCH-1380,
-  ADR-745). The RPM, apk, conda and Cargo plans are built whole.
+  ADR-745; v0.349.0) and chain 22 (NV2-2: a local NuGet repository answers the v2 feed, so PowerShell and Chocolatey clients find,
+  install, push and delete its packages; COMPOSER-2: a local Composer repository takes archives by upload and serves them to Composer,
+  Q-COMPOSER-34, migration 00312; the two test fixes of chain 20's CI). The RPM, apk, conda and Cargo plans are built whole.
 - **Scope of this session** (the owner, 2026-12-18, about 11:30: "Also wir machen alle Features und Fixes fertig die sich auf die
   aktuellen Registries beziehen. Der große Rundumschlag über alle offenen H-Tickets ist aber nicht Teil dieser Session"): the features
   and fixes of the RPM, apk, conda and Cargo packages land; the open `H-…` gaps, those of these formats included, are item 9's
   effort ([decisions.md](decisions.md#2026-12-17--two-gaps-of-the-cargo-remote-now-every-other-gap-later-as-one-effort-after-the-new-registries)).
-- **In work (builders):** COMPOSER-2, GEMS-4, NV2-5 (item 10; each on a base of the packages it needs that had not landed, its
-  own commits picked). **Built, lands with chain 22:** NV2-2 (picked onto chain 21 with its function `v2Feed` renamed `v2FeedURL`:
-  NV2-4's type took the name), and two test fixes of chain 20's CI (below).
+- **In work (builders):** NV2-7 (item 10, on chain 22's COMPOSER-2 commit), OLL-LOOKUP and LOOKUP-AUDIT (the owner, 2026-12-18
+  evening, after an Ollama remote's lookup of `glm-5.4` said it had no such model: "Jedes mal wenn ich auf irgendeinen remote gehe und
+  ihn das erste mal ausprobieren möchte, sagt er mir, er kann nicht finden wonach ich suche."; §2). **Built, lands with chain 23:**
+  GEMS-4, NV2-5 (its own commit, on chain 21 with NV2-2), NV2-6.
 - **Next:** item 10, the formats NuGet v2, Composer, RubyGems and sbt: planned, builders from the plans; item 9 next
   week (the owner, 2026-12-18: "Wir können morgen leider noch nicht an den Security-Tickets arbeiten. Das machen wir nächste Woche.");
   what the packages of item 8 left is in §2.
-- **Next free identifiers:** ADR-729, Q-UI-2384, H-4193, migration 00314 (00312 reserved for COMPOSER-2, 00313 for GEMS-4), Q-REPO-680, Q-ARCH-1362, Q-API-615, Q-RPM-101, Q-EP-119,
+- **Next free identifiers:** ADR-729, Q-UI-2384, H-4193, migration 00314 (00313 reserved for GEMS-4), Q-REPO-680, Q-ARCH-1362, Q-API-615, Q-RPM-101, Q-EP-119,
   Q-APK-77, Q-CONDA-76, Q-CARGO-71, Q-VULN-393, Q-SIG-521, Q-HELM-46, Q-AUTHZ-462, R-AUTHZ-046. Reserved and unused: Q-RPM-77, Q-UI-2361 to Q-UI-2363,
   Q-REPO-672 (RPM-11), Q-ARCH-1347, ADR-708 (APK-8), Q-VULN-385, Q-SIG-511, Q-REPO-675, Q-ARCH-1348, Q-API-611, ADR-710 (CONDA-11),
   Q-REPO-674, H-4149 (FIX-2), Q-ARCH-1349, ADR-711, H-4153 (RPM-12), Q-APK-63, Q-APK-64, Q-ARCH-1350, ADR-712, H-4155 (APK-10),
@@ -94,10 +97,11 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   H-4210–4223; R-GEMS-001–028, Q-GEMS-1–33, H-4230–4238; R-MVN-027–031, Q-MVN-54–61, H-4250–4254, Q-ARCH-1380, ADR-745 (SBT-3);
   used by builders: COMPOSER-1 Q-COMPOSER-33; GEMS-1 ADR-740; GEMS-2 ADR-741; GEMS-3 Q-GEMS-34–36; NV2-1 Q-NUGET-233–236, H-4204;
   NV2-4 Q-NUGET-237–239, ADR-731, H-4206 (H-4207 opened and closed in the package); SBT-2 H-4255, migration 00311; SBT-3 only the
-  plan's Q-ARCH-1380 and ADR-745; NV2-2 and NV2-3 none. Reserved for builders: COMPOSER-2 Q-COMPOSER-34–37, H-4224, H-4225, ADR-735,
-  migration 00312; GEMS-4 Q-GEMS-37–40, H-4239, H-4241, ADR-747, migration 00313; NV2-5 Q-NUGET-240–244, H-4205, H-4208, ADR-732. Every
-  other number of the planners' and the builders' blocks is free again; a new block starts above ADR-747, Q-ARCH-1380, H-4255 and the
-  shared numbers named here.
+  plan's Q-ARCH-1380 and ADR-745; COMPOSER-2 Q-COMPOSER-34, migration 00312; NV2-5 Q-NUGET-240, H-4205 (H-4206 closed); NV2-6
+  Q-NUGET-245, ADR-748; NV2-2 and NV2-3 none. Reserved for builders: GEMS-4 Q-GEMS-37–40, H-4239, H-4241, ADR-747, migration 00313;
+  NV2-7 Q-NUGET-249–252, Q-UI-2385, Q-UI-2386, H-4257, ADR-749; OLL-LOOKUP Q-OLL-65–68, Q-UI-2387, Q-UI-2388, ADR-750, H-4258;
+  LOOKUP-AUDIT Q-CUR-286–295, Q-UI-2389–2392, ADR-751, ADR-752, H-4259–4262. Every other number of the planners' and the builders'
+  blocks is free again; a new block starts above ADR-752, Q-ARCH-1380, H-4262 and the shared numbers named here.
 - **Open with the owner's word:** the Go 1.27.5 compiler crash CONDA-10's builder met is reported upstream only on his word.
 
 1. **Block L**, built since 2026-12-11 ([decisions.md](decisions.md#2026-12-11--block-l-starts-now)): Hugging Face L1 landed in full on
@@ -1079,9 +1083,9 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
    [nuget2-plan.md](plans/nuget2-plan.md) (NV2-1 to NV2-8, 23.5 days; v2 a second protocol of `nuget`),
    [composer-plan.md](plans/composer-plan.md) (COMPOSER-1 to COMPOSER-10, 24 days), [rubygems-plan.md](plans/rubygems-plan.md) (GEMS-1
    to GEMS-11, 28 days) and [sbt-plan.md](plans/sbt-plan.md) (SBT-1 to SBT-5, 9 days). Landed with chain 20 (v0.348.0): GEMS-1, GEMS-2,
-   COMPOSER-1, NV2-1; with chain 21: GEMS-3, NV2-3, NV2-4, SBT-2, SBT-3. Built, lands with chain 22: NV2-2. In work: COMPOSER-2,
-   GEMS-4, NV2-5. The queue: each plan's schedule (SBT-1 after SBT-2, SBT-4 after SBT-3, NV2-6, NV2-7, COMPOSER-3, -4, -6 and -7
-   after COMPOSER-2, GEMS-5, -6 and -8 after GEMS-4). Shared files to schedule: the coverage counts, the R-REPO-062 preset table, `e2e-legs.sh` and the
+   COMPOSER-1, NV2-1; with chain 21 (v0.349.0): GEMS-3, NV2-3, NV2-4, SBT-2, SBT-3; with chain 22: NV2-2, COMPOSER-2. Built, lands
+   with chain 23: GEMS-4, NV2-5, NV2-6. In work: NV2-7. The queue: each plan's schedule (COMPOSER-3 first, then SBT-1, SBT-4, GEMS-5,
+   COMPOSER-4, -6 and -7, GEMS-6 and -8, NV2-8 after NV2-7). Shared files to schedule: the coverage counts, the R-REPO-062 preset table, `e2e-legs.sh` and the
    nightly lanes (four formats add about 8 minutes each to lanes 2 and 3 at about 199 minutes), `ContractVersion` (SBT-3 raises it; GEMS-2's
    interface is optional and left it at 27), the migration numbers.
 
@@ -1096,7 +1100,7 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
     is stored as written, R-COMPOSER-005 says RFC 3339 (COMPOSER-2 rewrites it to RFC 3339 UTC when it stores the entry).
     `.github/scripts/e2e-legs.sh` has no `composer` or `rubygems` set yet, so a change under their format folders starts the npm
     reference leg as shared code; the package that adds a format's e2e set adds it to `FORMATS`.
-  - NV2-1: `EntryOf` writes Owners and Chocolatey's five URLs empty until `rows.Metadata` holds them (NV2-3); NV2-2 connects them.
+  - NV2-1: `EntryOf` writes Owners and Chocolatey's five URLs empty until `rows.Metadata` holds them (NV2-3); NV2-2 connected them (chain 22).
     No real client has read the documents yet: NV2-2's client case on the stub is the first real read. Q-ARCH-278 in
     `docs/spec/architecture.md` still speaks of six fuzz targets, stale before NV2-1; with NV2-4's `FuzzReadFeed` there are ten.
   - GEMS-3: `OriginalPlatform` is stored by GEMS-4 (in its brief). `data.tar.gz` is not unpacked at a push and stays so (R-GEMS-025's
@@ -1112,10 +1116,24 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
     older `mavenlocal` rows of `docs/developer/maven.md` say shard b where `make integration-shards` puts it on a; corrected the next
     time the page is edited. A subject without a principal ID would open a build per file (read in the code; a CI token's mapping
     owner has one).
-  - NV2-2 (lands with chain 22): `LastEdited` is always null, no column holds the last unlist or relist; a small follow-up when a
+  - NV2-2 (chain 22): `LastEdited` is always null, no column holds the last unlist or relist; a small follow-up when a
     client is seen reading it.
+  - COMPOSER-2 (chain 22): COMPOSER-3 is next (a deleted archive leaves its `composer_versions` row live). COMPOSER-4 moves the
+    rows to purged, COMPOSER-9's upload dialog takes the version field, COMPOSER-10 takes `composer` off the lists of formats without a
+    leg. The route table of `docs/spec/README.md` still says Composer, Cargo and conda are not built (stale). `composer-plan.md:29`
+    writes `api/security-advisories/` with a slash: checked against the route when COMPOSER-6 is built.
+  - NV2-5 (chain 23): `DescribeCached` (the job `nuget-remote-describe`), the curation catalogue, `view_refresh` and the `.nuspec`
+    route still see a v2 remote as holding nothing (no package and no H covers them yet: a follow-up package of item 10). H-4205: the
+    galleries' search page size is measured in NV2-8's run; above 8 upstream pages a client paging by `$skip` misses entries.
+  - NV2-6 (chain 23): R-REPO-066's acceptance text in `repositories-and-proxy.md` says "16 today", stale before NV2-6. The guide
+    `what-remote.md` shows only a v3 example (NV2-7). Gallery hosts match exactly; the builder recommends leaving it.
+- **The first lookup on a remote** (the owner, 2026-12-18 evening, quoted in §1): an Ollama lookup without a tag asked only for
+  `latest`; `glm-5.4` has no `latest`, only `glm-5.4:cloud`, a cloud model whose manifest has no layers and whose config names
+  `remote_host` ollama.com (its 60.2K downloads are pulls of that 302-byte stub). OLL-LOOKUP reads the tags from ollama.com and marks a
+  cloud model; LOOKUP-AUDIT tries every other format's presets with the names a person copies from the upstream's site or install
+  command, one request each, and fixes what fails (NuGet measured only, its builders are in the files).
 - **Chain 20's CI** (run 50376736090): `e2e (bastion)`, `e2e (vuln)` and `e2e (nuget)` failed at the checkout (the runners could not
-  reach github.com:443 at 20:07); run again. `UI layout checks (screens, part 6 of 6)`: the walk of `files-signatures` clicked the
+  reach github.com:443 at 20:07); run again: bastion and vuln green, nuget covered by chain 21's green run. `UI layout checks (screens, part 6 of 6)`: the walk of `files-signatures` clicked the
   section Signatures after a reload that had kept it open, and closed it; `e2e (access-long)`: the revocation case's nine requests
   reached two of three replicas before the revocation (about one run in twelve). Both tests are fixed in chain 22 (the walk opens the
   section only when it is closed; the token is used until every replica served it, at most 60 times).
