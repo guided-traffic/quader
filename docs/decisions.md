@@ -14775,28 +14775,6 @@ endpoint cannot serve a distribution's mirror (Q-RPM-92 (c)).
 **Spec:** [spec/endpoints.md](spec/endpoints.md) R-EP-012, R-EP-018, Q-EP-115; [spec/formats/rpm.md](spec/formats/rpm.md) R-RPM-029,
 Q-RPM-92, Q-RPM-93; [spec/architecture.md](spec/architecture.md) R-ARCH-008.
 
-### ADR-724 · The format catalog says which formats' clients need an index of the whole repository
-
-**Status:** Decided by the development agent on 2026-12-18, in the rework of package NAME-INDEX
-([Q-AUTHZ-458](spec/authorization.md#q-authz-458--the-warning-of-a-package-pattern-that-leaves-a-client-without-its-index)). An
-addition: `ContractVersion` stays where it stands.
-
-**Context.** A reader whose read of a Debian, RPM or apk repository depends on the package is refused the signed index of the whole
-repository (Q-AUTHZ-457), and its clients install nothing. The validation of a policy should say so, and authorization names no format:
-it reads what a format is from the catalog.
-
-**Decision.** `catalog.Facts.WholeIndex`: true for a format whose clients install nothing without a signed index of the whole repository
-that the format does not filter by name. `deb`, `rpm` and `apk` set it; `Register` refuses it on a format without package names
-(`checkNoPackageDocument`). The policy validation's `hidesIndex` reads it for R-AUTHZ-045.
-
-**Consequences.** `internal/formats/testdata/contract.txt` records the field. A format that filters its documents of many names
-(`formats.PathInfo.NameFiltered`, ADR-319) leaves it false; a test of `internal/formats/all` holds the list. No migration, no API field.
-
-**Alternatives considered.** The three format IDs in authorization: a fourth such format would be missed. Deriving it from
-`NoPackageDocument`: Conda has no document per package and filters its indexes by name.
-
-**Spec:** [spec/authorization.md](spec/authorization.md) R-AUTHZ-045, Q-AUTHZ-457, Q-AUTHZ-458.
-
 ### ADR-723 · The format contract gains the key file beside the signature and a value the test offers
 
 **Status:** Decided by the development agent on 2026-12-18, building package RPM-KEYS-FORM
@@ -14827,6 +14805,28 @@ click: trust on first use the administrator never saw (Q-RPM-95 (c)).
 **Spec:** [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-024, Q-REPO-678;
 [spec/formats/rpm.md](spec/formats/rpm.md) R-RPM-018, Q-RPM-94, Q-RPM-95; [spec/architecture.md](spec/architecture.md) R-ARCH-008;
 [spec/api-and-ui.md](spec/api-and-ui.md) R-UI-288, Q-UI-2378.
+
+### ADR-724 · The format catalog says which formats' clients need an index of the whole repository
+
+**Status:** Decided by the development agent on 2026-12-18, in the rework of package NAME-INDEX
+([Q-AUTHZ-458](spec/authorization.md#q-authz-458--the-warning-of-a-package-pattern-that-leaves-a-client-without-its-index)). An
+addition: `ContractVersion` stays where it stands.
+
+**Context.** A reader whose read of a Debian, RPM or apk repository depends on the package is refused the signed index of the whole
+repository (Q-AUTHZ-457), and its clients install nothing. The validation of a policy should say so, and authorization names no format:
+it reads what a format is from the catalog.
+
+**Decision.** `catalog.Facts.WholeIndex`: true for a format whose clients install nothing without a signed index of the whole repository
+that the format does not filter by name. `deb`, `rpm` and `apk` set it; `Register` refuses it on a format without package names
+(`checkNoPackageDocument`). The policy validation's `hidesIndex` reads it for R-AUTHZ-045.
+
+**Consequences.** `internal/formats/testdata/contract.txt` records the field. A format that filters its documents of many names
+(`formats.PathInfo.NameFiltered`, ADR-319) leaves it false; a test of `internal/formats/all` holds the list. No migration, no API field.
+
+**Alternatives considered.** The three format IDs in authorization: a fourth such format would be missed. Deriving it from
+`NoPackageDocument`: Conda has no document per package and filters its indexes by name.
+
+**Spec:** [spec/authorization.md](spec/authorization.md) R-AUTHZ-045, Q-AUTHZ-457, Q-AUTHZ-458.
 
 ## Decisions by the development agent
 
