@@ -7,11 +7,16 @@ scanning, the runtime, the dependencies and the cleanup (MVN-7), the exposure on
 builds (MVN-9), the setup, the guide and the screens (MVN-10), the e2e set of Maven and Gradle (MVN-11), the copy and the promotion
 (M8-5) and the screen's upload (FC-36). Every requirement names the package of [maven-plan.md](../../projektplan/plans/maven-plan.md) that builds it
 (`MVN-<n>` the format's, `MVN-P<n>` the platform's). Facts marked [V] were read in the code at `7a79b4191` (2026-12-13).
+sbt as a client of the format is specified on 2026-12-18 by the owner's order of that day ("sbt comes now", the Maven layout only, Ivy
+later) and not built: R-MVN-027 to R-MVN-031 and the changes they make to R-MVN-003, R-MVN-006, R-MVN-008 and R-MVN-019, each naming its
+package of [sbt-plan.md](../../projektplan/plans/sbt-plan.md) (`SBT-<n>`); their facts marked [V] were read at `8433f3b44` (2026-12-18).
 
 This page specifies how Quader serves Maven repositories: the format `maven` with the classes `local`, `remote` and `virtual`; the
-Maven 2 layout that Maven, the Maven Wrapper and Gradle read and deploy to with plain `GET` and `PUT`; releases and timestamped snapshot
-builds; the `maven-metadata.xml` documents Quader computes; checksum files and `.asc` signatures; how a remote reads Maven Central and other
-upstreams; how a virtual repository merges its members; what is read of a POM and a JAR; the screens, the setup and the tests. Mechanisms
+Maven 2 layout that Maven, the Maven Wrapper, Gradle and sbt read and deploy to with plain `GET` and `PUT`; releases and timestamped snapshot
+builds, and the stamp Quader gives a snapshot sbt 1 deploys by its base-version name; the `maven-metadata.xml` documents Quader computes;
+checksum files and `.asc` signatures; how a remote reads Maven Central and other upstreams, sbt plugins' older file names included; how a
+virtual repository merges its members; what is read of a POM and a JAR; the screens, the setup and the tests. sbt is a client of this
+format and has no page of its own ([Q-MVN-57](#q-mvn-57--sbt-is-a-client-of-the-format-maven-with-no-format-and-no-page-of-its-own)). Mechanisms
 shared by all formats are owned by other pages and only refined here:
 
 | Topic | Owner |
@@ -27,7 +32,9 @@ shared by all formats are owned by other pages and only refined here:
 | The malware gate, signatures, the Bastion, exposure rules | [malware-scanning.md](../malware-scanning.md) (R-MAL-013, R-MAL-016), [signatures.md](../signatures.md) (R-SIG-002), [bastion.md](../bastion.md), [endpoints.md](../endpoints.md) (R-EP-012, R-EP-018) |
 
 Covers: [features/formats/maven.md](../../features/formats/maven.md) (`PKG-MAVEN-*`): every P1 entry and the P2 entries `PKG-MAVEN-013`,
-`PKG-MAVEN-024` and `PKG-MAVEN-028`; the other P2 entries and the Later entry are in the Deferred table.
+`PKG-MAVEN-024` and `PKG-MAVEN-028`; the other P2 entries and the Later entry are in the Deferred table. Of
+[features/formats/jvm-other.md](../../features/formats/jvm-other.md) the sbt entries `PKG-JVM-012`, `PKG-JVM-014` and `PKG-JVM-016` (P2);
+`PKG-JVM-013` and `PKG-JVM-015`, the Ivy layouts and Ivy proxies, are in the Deferred table.
 
 External references, normative wherever this page does not say otherwise: Maven's [repository layout](https://maven.apache.org/repository/layout.html),
 [repository metadata](https://maven.apache.org/repositories/metadata.html) and its
@@ -37,7 +44,11 @@ External references, normative wherever this page does not say otherwise: Maven'
 [settings](https://maven.apache.org/settings.html) and [mirrors](https://maven.apache.org/guides/mini/guide-mirror-settings.html);
 Gradle's [Maven Publish plugin](https://docs.gradle.org/current/userguide/publishing_maven.html),
 [declaring repositories](https://docs.gradle.org/current/userguide/declaring_repositories.html) and
-[module metadata](https://docs.gradle.org/current/userguide/publishing_gradle_module_metadata.html).
+[module metadata](https://docs.gradle.org/current/userguide/publishing_gradle_module_metadata.html); sbt's
+[proxy repositories](https://www.scala-sbt.org/1.x/docs/Proxy-Repositories.html) and
+[publishing](https://www.scala-sbt.org/1.x/docs/Publishing.html), and for what those pages leave open the sources of sbt at the tags
+`v1.13.2` and `v2.1.3`, of sbt-coursier at `v2.1.16` (the resolver sbt 1.13.2 runs) and of Coursier at `v2.1.27` (the one sbt-coursier
+pins).
 
 ## Conventions on this page
 
@@ -54,7 +65,11 @@ Tags: [V] read in this repository's code; [V-live] one request to the upstream n
 on 2026-12-13; [V-e2e] seen by the set `maven` (R-MVN-026) with Maven 3.10.3 and Gradle 9.9.4 on 2026-12-13; [V-run] the client named,
 run once in the set's client image against a stand-in on loopback that answers as Quader does, or against a replica of the integration
 stack, on 2026-12-16; [I] inferred from the
-clients' documented behaviour and not run here, proven by the test the requirement names.
+clients' documented behaviour and not run here, proven by the test the requirement names. For sbt (R-MVN-027 to R-MVN-031): [V-doc] read in
+the sources named above on 2026-12-18; [V-live] a request by hand to Maven Central or Docker Hub on 2026-12-18; [V-run] sbt 1.13.2 and
+2.1.3 in the images `sbtscala/scala-sbt:eclipse-temurin-21.0.13.1_2_1.13.2_3.3.9` and `sbtscala/scala-sbt:eclipse-temurin-21_2.x`, run
+offline on 2026-12-18 against a stand-in over TLS that answers as Quader does (the layout and its `400` and `404`, the `401` with
+`realm="Quader"`, the computed documents and checksum files, a base-version name read as the newest build's file) and logged every request.
 
 ## Client behaviour this page relies on
 
@@ -75,6 +90,20 @@ clients' documented behaviour and not run here, proven by the test the requireme
 | Maven Central: `maven-metadata.xml` is `text/xml` with an `ETag` and no `Cache-Control`; artifacts are `application/java-archive`, an `.asc` of 228 bytes `text/plain`; `maven-core` 4.0.0-rc-5 has no `.sha256`, no `.sigstore.json` and no `.module` (`404`, `text/html` bodies); `org/apache/maven/apache-maven` names `<release>4.0.0-rc-7</release>` | [V-live] | R-MVN-014, Q-MVN-15, Q-MVN-19 |
 | Maven Central's publishing requirements ask an `.md5`, a `.sha1` and an `.asc` for every file, accept `.sha256` and `.sha512`, and name no Sigstore bundle | [V-live] | R-MVN-012, Q-MVN-19 |
 | Current releases: Maven 3.10.3 and 4.0.0-rc-7, Gradle 9.9.4 | [V-live] | R-MVN-026 |
+| sbt 1.13.2 publishes through Ivy (`sbt-ivy/2.3`): one `PUT` per file, then its `.sha1` and `.md5`, the POM first, then the JAR, `-sources.jar` and `-javadoc.jar`; no `GET` before and no `maven-metadata.xml` at any level; a snapshot by its base-version names (`lib_3-0.1.0-SNAPSHOT.jar`), never stamped | [V-run] | R-MVN-028, Q-MVN-54 |
+| Its first `PUT` carries no credentials: after the `401` it sends that file again with them and every later request at once, so a JAR of 6 MB met no `401` | [V-run] | R-MVN-028, R-MVN-030 |
+| A release's publish asks a `HEAD` of each file first (sbt 1.13.2 met `401`, then `404` with credentials); a `200` stops the publish in the client before its `PUT`, sbt 1.13.2 with `PUT operation failed because the destination file exists and overwriting is disabled`; a snapshot's publish asks none | [V-run] sbt 1, [V-doc] sbt 2's `checkRemoteOverwrite` | R-MVN-030 |
+| A refusal: sbt 1.13.2 prints `Server returned HTTP response code: 400 for URL: <url>` and no body; sbt 2.1.3 prints `PUT <url> failed: <status> <reason><body>` | [V-run] sbt 1, [V-doc] sbt 2 | R-MVN-030 |
+| sbt 2.1.3 publishes without Ivy (`sbt/2.1`): for a `-SNAPSHOT` a `GET` of `<v>/maven-metadata.xml` first (`404` is build 1), then each file under `<a>-<base>-<yyyyMMdd.HHmmss>-<n>`, UTC, with its `.sha1` and `.md5`, then the snapshot version's `maven-metadata.xml` with its own; no artifact-level document; credentials at once, matched by host | [V-doc] `GenericPublisher.scala`, [V-run] | R-MVN-027 |
+| sbt resolves through Coursier (sbt 1.13.2 through lm-coursier 2.1.16 over Coursier 2.1.27): a snapshot by its base-version POM first, `<v>/maven-metadata.xml` only when that fails; versions, a range and `latest.integration` from `<g>/<a>/maven-metadata.xml`, an HTML listing of the folder only when that fails; each file, then its `.sha1`; no `HEAD` before a `GET` | [V-doc], [V-run] sbt 1 and 2 asked the base-version POM and JAR and no document | R-MVN-008, R-MVN-027 |
+| Coursier sends credentials only after a `401` whose realm is the credential's (or to a credential without one), and only to the credential's host: every file is asked twice (254 `401` for 254 `200` in one sbt 1 build); a `404` is not asked again with credentials, and is remembered for the TTL | [V-doc] `DirectCredentials.autoMatches`, [V-run] a credential of realm `Wrong` failed `unauthorized: <url> (Quader)` | R-MVN-018, R-MVN-030, H-3416, H-4254 |
+| A snapshot and a document are changing: kept for `COURSIER_TTL` (24 h by default), then a `HEAD`; fetched again when the answer has no `Last-Modified` or a newer one | [V-doc] | R-MVN-027 |
+| Credentials are sbt's `credentials` setting alone: those of `build.sbt` do not reach the meta-build (`project/`), whose resolve then fails `unauthorized: … (Quader)`; a `global.sbt` (`~/.sbt/1.0/` for sbt 1, `~/.config/sbt/2/` for sbt 2) reaches both; Coursier's `credentials.properties` and `COURSIER_CREDENTIALS` are not read, as lm-coursier replaces Coursier's credentials | [V-doc], [V-run] | R-MVN-030, Q-MVN-59 |
+| The launchers of sbt 1 and 2 read `~/.sbt/repositories` and `-Dsbt.override.build.repos=true`; the runner script reads options from `~/.config/sbt/sbtopts`, a project's `.sbtopts` and `SBT_OPTS`; with the override sbt reads the file's repositories alone, for itself, its plugins and every build | [V-doc] the images' runner and boot properties, [V-run] sbt 1 | R-MVN-030, Q-MVN-60 |
+| sbt plugins: sbt 1.13.2 publishes the Maven-valid names `<a>_2.12_1.0-<v>.*` by default and the legacy `<a>-<v>.*` in the folder `<a>_2.12_1.0/<v>/` only with `sbtPluginPublishLegacyMavenStyle := true`; Coursier asks the valid name, then the legacy one; sbt 2's plugins are Maven-valid and its one default plugin repository is Maven Central; sbt 1's meta-build adds the Ivy repositories `sbt-plugin-releases` and `typesafe-ivy-releases` unless the override is on | [V-doc], [V-run] the legacy name resolved after the valid name's `404` | R-MVN-029, Q-MVN-58, H-4252 |
+| Maven Central holds sbt-assembly 2.3.1 (`com/eed3si9n/sbt-assembly_2.12_1.0/2.3.1/`) under legacy names only, 2.5.0 under valid names; sbt-scalafmt 2.6.2 under valid names | [V-live] | R-MVN-029 |
+| A Scala library's artifact ID carries its Scala version (`lib_2.13`, `lib_3`, sbt's `%%`); to the layout it is a plain artifact ID | [V-run] `lib_3` | R-MVN-027 |
+| Current releases: sbt 1.13.2 and 2.1.3 (`org/scala-sbt/sbt/maven-metadata.xml`); `sbtscala/scala-sbt` with sbt 1.13.2 is 982 MB, about 533 MB compressed in Docker Hub's listing, with `~/.sbt/boot` of 76 MB and Coursier's cache of 99 MB | [V-live], [V-run] | R-MVN-031 |
 
 ## The format
 
@@ -193,6 +222,9 @@ integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation` (its case "a path 
   for a build, `maven.build` (R-STOR-020).
 - A checksum file and an `.asc` are files of the file they name; a Gradle `.module` file is a version file with the extension `module`
   (R-MVN-019).
+- **An sbt plugin's legacy name** (not built, SBT-1): in an artifact folder whose name ends in `_2.10_0.13` or `_2.12_1.0`, a file named
+  by the artifact ID without that suffix (`sbt-assembly_2.12_1.0/2.3.1/sbt-assembly-2.3.1.pom`) is a file of the layout of its own kind,
+  which a remote fetches and a local refuses (R-MVN-029, Q-MVN-58). Every other name outside the layout stays outside it.
 
 ### R-MVN-004 · Versions, their order, pre-releases and lines
 Priority: **P1** · Covers: PKG-MAVEN-013
@@ -281,7 +313,9 @@ flowchart LR
   answer `409 maven_file_exists` for every caller, the holder of `overwrite` included (R-AUTHZ-006's formats with immutable versions). A
   removed release file can be deployed again only with the same bytes: its tombstone stays (R-MVN-013).
 - **A snapshot build's file** is new by its stamp; the same stamp and name again is treated as a release file.
-- A `PUT` of a base-version snapshot name (`<a>-<base>-SNAPSHOT.jar`) answers `400 snapshot_not_timestamped` (Q-MVN-7).
+- A `PUT` of a base-version snapshot name (`<a>-<base>-SNAPSHOT.jar`) answers `400 snapshot_not_timestamped` (Q-MVN-7) until SBT-2
+  lands; from then on Quader stamps it as a build's file (R-MVN-028, Q-MVN-54), on the format's route and through `/files/` alike, and the
+  code `snapshot_not_timestamped` is removed.
 - A `PUT` of a `maven-metadata.xml` at any level, and of its checksum files, answers `201` and stores nothing; Quader's document is
   computed (R-MVN-010).
 - A file's checksum files are R-STOR-010's: after the file `201` or `409 checksum_mismatch`, before it pending (R-MVN-012).
@@ -337,8 +371,10 @@ integration `TestR_MVN_016_R_MVN_017_AVirtualRepositoryMergesItsMembersAndDeploy
 - **A read by the base-version name** `<a>-<base>-SNAPSHOT[-<c>].<ext>` on a local or a virtual answers the bytes of the newest build that
   holds a file of that classifier and extension among the files the caller may read, with that file's `ETag`; `404` when no build has
   one. The read is decided on the name's path and on the build file's own, so a path pattern that excludes the file refuses it. Its
-  checksum files answer that file's digests. Maven 3 never asks it; the Maven 2 clients, Ivy and sbt do.
-- A deploy refuses a base-version file name (`400 snapshot_not_timestamped`, Q-MVN-7): Quader never names a build for a client.
+  checksum files answer that file's digests. Maven 3 never asks it; the Maven 2 clients, Ivy and sbt do: Coursier asks the base-version
+  POM before any document, in sbt 1 and 2 (R-MVN-027).
+- A deploy refuses a base-version file name (`400 snapshot_not_timestamped`, Q-MVN-7) until SBT-2 lands; then Quader stamps it and the
+  build is a row as every other, marked as stamped by Quader (R-MVN-028, Q-MVN-54).
 
 ### R-MVN-009 · Superseded snapshot builds
 Priority: **P1** · Covers: PKG-MAVEN-011
@@ -710,7 +746,8 @@ POM); e2e `TestR_MVN_026_MavenAndGradle` ([maven_test.go](../../../test/e2e/mave
   Maven's (R-MVN-006, R-MVN-008). A `.module` file is stored, checksummed and served as a version file; nothing reads its variants yet
   (H-3424).
 - A Gradle plugin is resolved through a remote of the preset `gradle-plugins`: its marker `<id>:<id>.gradle.plugin` is an ordinary POM.
-- Ivy layouts, sbt's base-version snapshots and Gradle's Ivy repositories are not served (Q-MVN-1, H-3412, H-3413).
+- Ivy layouts and Gradle's Ivy repositories are not served (Q-MVN-1, H-3413). sbt reads and publishes through the same URL
+  (R-MVN-027 to R-MVN-030); its base-version snapshots are refused until SBT-2 lands (H-3412).
 
 ### R-MVN-020 · Clients, setup and guide
 Priority: **P1** · Covers: PKG-MAVEN-029
@@ -741,6 +778,7 @@ filled in ([Q-MVN-45](#q-mvn-45--one-credential-named-quader-the-token-from-the-
 - A repository open to anonymous readers gets no `<server>`, no `gradle.properties` and no `credentials(…)`.
 - The guide (R-UI-049) explains the repository URL, releases and snapshots in one repository, a deploy and a resolve with both clients,
   and, for a local repository, how to bound earlier builds (R-MVN-009).
+- The third client, `sbt`, with its snippets and its parts of the guide, is R-MVN-030's (not built, SBT-3).
 
 ### R-MVN-021 · Screens
 Priority: **P1** · Covers: PKG-MAVEN-001
@@ -932,6 +970,171 @@ The client image `quader-e2e-mavenclients` carries Eclipse Temurin's JDK 21, Mav
 run: 674 MB, 387 MB as `docker save` through `gzip -1`, built in 24 s without the build cache [measured 2026-12-13] (Q-MVN-23 estimated about 365 MB compressed). With 25 formats the cost stays a constant of the format's own: the leg starts on the format's own
 files, loads only its image, and the nightly's `format-maven` goes into the lane that ends first.
 
+## sbt
+
+sbt reads and publishes through the format's URL in the Maven 2 layout; it is a client of the format, as Gradle is
+([Q-MVN-57](#q-mvn-57--sbt-is-a-client-of-the-format-maven-with-no-format-and-no-page-of-its-own)). The owner ordered on 2026-12-18 that
+sbt comes now with the Maven layout alone and Ivy later (H-3413). What sbt does that Maven and Gradle do not is four things: sbt 1
+publishes a snapshot by its base-version names (R-MVN-028), Coursier asks an older plugin by a name outside the layout (R-MVN-029), the
+credentials and the repositories live in files of sbt's own (R-MVN-030), and the client needs a case of its own (R-MVN-031).
+
+```mermaid
+flowchart TB
+  CFG["~/.sbt/repositories: local, quader: &lt;repo&gt;; -Dsbt.override.build.repos=true in ~/.config/sbt/sbtopts<br/>~/.sbt/quader.credentials (realm Quader), named in global.sbt of sbt 1 and sbt 2"] --> R["sbt update: Coursier"]
+  R --> B["GET &lt;a&gt;-&lt;base&gt;-SNAPSHOT.pom: 401, then with the credential"]
+  B --> NB["the newest build's file (R-MVN-008)"]
+  R --> PL["addSbtPlugin: GET &lt;a&gt;_2.12_1.0-&lt;v&gt;.pom"]
+  PL -- "404" --> LG["GET &lt;a&gt;-&lt;v&gt;.pom in the same folder:<br/>a remote fetches it (R-MVN-029), a local answers 404"]
+  P1["sbt 1 publish (Ivy)"] --> PB["PUT &lt;a&gt;-&lt;base&gt;-SNAPSHOT.pom, .sha1, .md5, the JARs"]
+  PB --> ST["Quader stamps: the uploader's open build, else a new one (R-MVN-028)"]
+  P2["sbt 2 publish"] --> TS["GET the snapshot's document, PUT stamped files and the document:<br/>Maven's deploy (R-MVN-006, R-MVN-008)"]
+```
+
+### R-MVN-027 · sbt, a client of the format
+Priority: **P2** · Covers: PKG-JVM-012
+
+Status: **Not built** (packages SBT-1 to SBT-5). Today a resolve of sbt 1 and 2 and a publish of sbt 2 already work against a stand-in
+that answers as R-MVN-006, R-MVN-008, R-MVN-010 and R-MVN-018 do [V-run]; Quader itself has not been run with sbt.
+
+- **Versions.** sbt 1.13 and 2.1 (the current 1.13.2 and 2.1.3) read and publish through `<repo>`, one URL for releases and snapshots, in
+  every class. There is no format `sbt`, no layout to choose and no setting of its own.
+- **Resolve.** Coursier asks a snapshot's base-version POM first: a local and a virtual answer the newest build that holds the kind, a
+  remote the build its upstream's document names (R-MVN-008, Q-MVN-31). Versions, a range and `latest.integration` come from the computed
+  artifact document (R-MVN-010), a file's `.sha1` from R-MVN-012. A file answers with its stored `Last-Modified`, so Coursier's `HEAD`
+  after its TTL (24 h by default) fetches a newer build; a document carries none and is fetched again after each TTL. Nothing of this
+  changes for sbt.
+- **Cross-built names.** A Scala library's artifact ID carries its Scala version (`lib_2.13`, `lib_3`): a plain artifact ID to the
+  layout, the package `org.acme:lib_2.13`, each Scala version a package of its own.
+- **Publish.** sbt 2 deploys timestamped builds and the snapshot's document as Maven does (R-MVN-006, R-MVN-008). sbt 1 deploys a snapshot
+  by its base-version names, which Quader stamps (R-MVN-028). A release is deployed once (Q-MVN-6); sbt asks a `HEAD` of each file first
+  and stops by itself on a `200`.
+- **Plugins.** `addSbtPlugin` resolves through the same URL: a plugin's Maven-valid names (`sbt-x_2.12_1.0-<v>.pom`) are ordinary files,
+  and a remote also fetches the older names Coursier asks after them (R-MVN-029). sbt 2's one default plugin repository is Maven Central,
+  which a remote of the preset `maven-central` serves. sbt 1's Ivy plugin repositories are not served (H-3413, H-4252).
+- **sbt itself.** With the repositories file and its override, the launcher reads sbt and Scala from `<repo>` too [V-doc the launcher's
+  boot properties; not run with an empty boot folder, I]: a remote or a virtual over `maven-central` serves `org.scala-sbt:sbt` and every
+  dependency; the file replaces the launcher's defaults (Maven Central and the Ivy repositories at `repo.scala-sbt.org` and
+  `repo.typesafe.com`).
+- **Credentials.** Basic with any user name and the token as the password, as R-MVN-018: Coursier sends them after the `401` whose realm
+  is `Quader`, Ivy on the first `PUT` after the `401`, sbt 2 at once.
+
+### R-MVN-028 · A base-version deploy is stamped by Quader
+Priority: **P2** · Covers: PKG-JVM-016
+
+Status: **Not built** (package SBT-2). It closes H-3412.
+
+```mermaid
+flowchart LR
+  P["PUT …/&lt;a&gt;-&lt;base&gt;-SNAPSHOT[-&lt;c&gt;].&lt;ext&gt;"] --> O{"the uploader's open build<br/>lacks the kind?"}
+  O -- "yes" --> J["joins it"]
+  O -- "no" --> N["a new build: the highest number + 1,<br/>Quader's clock in UTC, marked stamped"]
+  J & N --> S["stored as &lt;a&gt;-&lt;base&gt;-&lt;build&gt;[-&lt;c&gt;].&lt;ext&gt; by R-MVN-006: 201"]
+  C["PUT …-SNAPSHOT[-&lt;c&gt;].&lt;ext&gt;.sha1"] --> F{"the uploader's newest stamped<br/>file of the kind?"}
+  F -- "yes" --> D["declared on it (R-STOR-010):<br/>201 or 409 checksum_mismatch"]
+  F -- "no" --> X["409 snapshot_checksum_without_file"]
+```
+
+- **What is stamped.** A `PUT` of `<a>-<base>-SNAPSHOT[-<c>].<ext>[.asc]` on the format's route, through `/files/` (Q-MVN-52) or through a
+  virtual to its deploy target is a file of a snapshot build that Quader stamps (Q-MVN-54). Everything R-MVN-006 and R-MVN-007 check of
+  a build's file applies before it is stored: `deploy` on the name's path and on the stamped one, the version policy, the POM's
+  coordinates (`<base>-SNAPSHOT`), the ownership, the gate and the quota. The file is stored under the stamped name
+  `<a>-<base>-<yyyyMMdd.HHmmss>-<n>[-<c>].<ext>`; nothing is stored under the base-version name.
+- **The open build** (Q-MVN-55) is the snapshot version's newest build (the highest number, then the latest stamp) when a base-version
+  deploy opened it and the same principal opened it. The file joins it when the build has no file of its classifier and extension (`jar.asc`
+  is a kind of its own); otherwise the file opens a new build: its number one above the version's highest, its time Quader's clock in UTC to
+  the second, its row (R-MVN-008) marked `stamped` with the uploader. sbt 1 sends the POM first and each file once [V-run], so one publish
+  is one build and the next publish's POM opens the next.
+- **Never open**: a build Maven, Gradle or sbt 2 stamped, a copied build (R-MVN-025 writes the mark `false`), a build of another
+  principal. A base-version file after one of them opens a new build above it.
+- **Two deploys at once.** The choice is made again in the commit, under the snapshot version's package lock that R-MVN-009's sweep takes:
+  when a deploy meanwhile opened a build or filled the kind, the file is placed by the rule once more. Two deploys never collide on a
+  stamped name; files of two publishes of one principal at once can still share a build (H-4250).
+- **A base-version checksum file** (`.sha1`, `.md5`, `.sha256`, `.sha512`, of a file or of its `.asc`) is declared on the file of its
+  classifier and extension in the newest build the same principal opened by a base-version deploy (Q-MVN-56): R-STOR-010's `201` or
+  `409 checksum_mismatch`. Without such a file it answers `409 snapshot_checksum_without_file`; no sbt sends a checksum before its file
+  [V-run].
+- **After the deploy** a stamped build is a build as every other: the snapshot's document names it (R-MVN-010), a base-version read
+  answers its files (R-MVN-008), it is an earlier build once a newer one exists and the sweep and the cleanup treat it as such (R-MVN-009,
+  Q-MVN-14). Maven 3 deploying next reads that document and numbers its build above it.
+- The `400 snapshot_not_timestamped` and its code are removed (no alias, pre-alpha).
+- **Data:** the column `maven_builds.stamped` (`boolean NOT NULL DEFAULT false`), a migration of its own; `rows.Build.Stamped`; the query
+  of the open build reads the version's newest build with its files' kinds.
+
+### R-MVN-029 · A remote reads an sbt plugin's legacy file names
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package SBT-1).
+
+- **The name.** In an artifact folder whose name ends in `_2.12_1.0` (sbt 1's plugins) or `_2.10_0.13` (sbt 0.13's), a release's file named
+  by the artifact ID without that suffix, `<g>/<n>_2.12_1.0/<v>/<n>-<v>[-<c>].<ext>[.asc][.<sha1|md5|sha256|sha512>]`, is a file of the
+  layout of the kind *legacy plugin name* (Q-MVN-58). Its package is `<g>:<n>_2.12_1.0`, its version `<v>`. A snapshot version has no such
+  names, and every other name outside the layout stays outside it (Q-MVN-3).
+- **A remote** fetches it from its upstream, checks it against the upstream's `.sha1` and stores it as any version file (R-MVN-014); its
+  POM names `<n>`, not the folder's artifact ID, and a remote's POM is not checked (R-MVN-007). A virtual serves it from its remote members.
+  Coursier asks it after the valid name's `404` [V-run], so a plugin version that Maven Central holds under legacy names alone, such as
+  sbt-assembly 2.3.1 [V-live], resolves through Quader.
+- **A local** refuses a `PUT` of such a name with `400 invalid_path` and answers a read of it `404`: sbt 1.13 publishes the valid names
+  unless `sbtPluginPublishLegacyMavenStyle := true` (H-4253).
+
+### R-MVN-030 · sbt's setup and guide
+Priority: **P2** · Covers: PKG-JVM-014
+
+Status: **Not built** (packages SBT-3: the contract's placeholder `<package-head>`; SBT-4: the snippets, the guide and the screens; SBT-2:
+the guide's troubleshooting rows).
+
+The client `sbt` (display name `sbt`, the tested major `1`, R-MVN-031) joins `maven` and `gradle`. Its snippets, with the URL, the user
+name `quader` and the token's variable filled in:
+
+| Template | Section, classes | Form | Content |
+|---|---|---|---|
+| `sbt.credentials.configure` | configure; every class, none for an anonymous reader | shell | `~/.sbt/quader.credentials` written by `printf` from `${QUADER_TOKEN}`, mode `600`: `realm=Quader`, `host=<host>` (the URL's host without scheme and port), `user=quader`, `password=<token>`; the line `credentials += Credentials(Path.userHome / ".sbt" / "quader.credentials")` appended to `~/.sbt/1.0/global.sbt` and `~/.config/sbt/2/global.sbt` |
+| `sbt.repositories.configure` | configure; remote, virtual | shell | `~/.sbt/repositories` with `local` and `quader: <repo>`; `-Dsbt.override.build.repos=true` appended to `~/.config/sbt/sbtopts` |
+| `sbt.resolvers.configure` | configure; local | text, `build.sbt` | `resolvers += "quader" at "<repo>"` |
+| `sbt.install` | install; every class | text, `build.sbt` | `libraryDependencies += "<package-head>" % "<package-leaf>" % "<version>"`, the example `org.acme:http-client` |
+| `sbt.publish` | publish; local, virtual | text, `build.sbt` | `publishTo := Some("quader" at "<repo>")`; a virtual's goes to its deploy target (R-MVN-016) |
+
+- **The credential** (Q-MVN-59): a file of its own, so a user's `~/.sbt/.credentials` stays theirs, named in the `global.sbt` of both
+  majors, which reaches the meta-build (`project/`) as no `build.sbt` does [V-run]. The realm is the one R-MVN-018 announces, `Quader`,
+  printed exactly so: Ivy picks a credential by realm and host, Coursier by host and a matching realm [V-doc]. The token is in the file as
+  Gradle's is in `gradle.properties`, readable by its owner alone.
+- **The override** (Q-MVN-60): a remote and a virtual read for sbt itself, its plugins and every build, as Maven's mirror of `*` does; a
+  local stands beside the build's own resolvers.
+- **The install line** writes the coordinates apart, by the core's placeholders `<package-head>` (the package before its last `:` or
+  `/`) and `<package-leaf>` (after it) ([Q-ARCH-1380](../architecture.md#q-arch-1380--a-setup-template-can-write-a-packages-head-and-its-leaf-apart),
+  [ADR-745](../../decisions.md#adr-745--the-setup-contract-writes-a-packages-head-and-its-leaf-apart)); `%` with the artifact ID as
+  stored, Scala suffix included, so no `%%`.
+- **The guide** (R-UI-049) gains sbt's parts in its sections: configure (the two files, why the meta-build needs `global.sbt`, a CI job
+  running the same two commands from its secret variable `QUADER_TOKEN`; Coursier's `COURSIER_CREDENTIALS` is not read); install (the
+  dependency, `addSbtPlugin` for a plugin, a snapshot read again after `COURSIER_TTL`, `COURSIER_TTL=0s` to read it at once); publish
+  (sbt 1's base-version names become Quader's builds, sbt 2 stamps them itself, a release once, `sbtPluginPublishLegacyMavenStyle` left
+  `false`); troubleshooting: sbt 1 prints a refusal's status alone (the guide's table says each code's cause), `unauthorized: <url>
+  (Quader)` is a credential missing for the meta-build or of another realm, `409 snapshot_checksum_without_file`, sbt's own `PUT
+  operation failed because the destination file exists` on a release's second publish, a plugin found only in an Ivy repository (H-4252),
+  and hidden existence (H-3416).
+- **Screens.** The setup page shows the tab **sbt** beside **Maven** and **Gradle** with a caption per snippet; renders
+  `setup-maven-sbt` (a virtual) and `setup-maven-sbt-local`, both schemes, wide and narrow.
+
+### R-MVN-031 · sbt's tests and what they cost
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (packages SBT-1 to SBT-5).
+
+Each behaviour once, at the cheapest tier; sbt adds a case to the set `maven` and no leg
+([Q-MVN-61](#q-mvn-61--sbts-case-runs-in-the-set-maven-with-sbt-in-the-maven-client-image)):
+
+| Tier | What | Data | Run time [I] |
+|---|---|---|---|
+| Unit | the legacy plugin name's parse and its refusal on a `PUT` (SBT-1); the open build, a new build's number and stamp, another principal, a client-stamped build, a copied build and the checksum's file on the format's twin (SBT-2); the placeholders and kit check 8 (SBT-3); the snippets of every class (SBT-4) | strings, POMs and JARs of bytes | under 1 s together |
+| Integration `mavenlocal` | sbt 1.13.2's publish as it was logged (the `401` first, the POM, the JARs, each with `.sha1` and `.md5`) replayed twice: two builds, the document names the second, a base-version read answers it; a Maven deploy after them is build 3; a second principal's file opens its own build; a checksum without its file; two deploys of one name at once (SBT-2) | about 30 files under 1 KiB | about 2 s |
+| Integration `mavenremote` | a plugin under its legacy name through the counting stub: fetched once, checked against its `.sha1`, the valid name `404`; a local's `PUT` of it `400` (SBT-1) | one POM and one JAR of bytes | under 1 s |
+| e2e, set `maven`, `TestR_MVN_031_Sbt` | sbt 1.13.2 publishes a snapshot twice, the second with other bytes, through a virtual to its local deploy target; a second project resolves it with the repositories file (the image's read-only repository of sbt and Scala, then Quader), the override and the credentials file, and gets the second build (SBT-5) | two projects of one class each; under 10 KB on the wire | the case about 45 s, the step about 50 s longer, the image's load about 8 s longer |
+| Client image | sbt 1.13.2's launcher (4.8 MB from Maven Central, checked against its pinned SHA-256) in `quader-e2e-mavenclients`, with the boot folder and the artifacts sbt and Scala 2.12 need, fetched at build time into a read-only repository the case names before Quader | about 150 MB more than today's 674 MB [I: the sbt image's 76 MB boot folder and its 99 MB cache without Scala 3's 22 MB] | built only when the key of the set `maven` changes |
+
+sbt 2 has no case: its publish is Maven's deploy and its resolve is Coursier's as in sbt 1, and its caches would add about 390 MB to the
+image [V-run: the volume after one build of two Scala 3 projects]; its snippets are the same and were run against the stand-in
+[V-run]. With 25 formats the cost stays the format's own: about one runner minute more in `e2e (maven)`, which runs only on Maven's own
+paths and in the nightly, and nothing in any other leg.
+
 ## Changes to other pages
 
 Made by the packages that build F7 (the plan's checklist): the product Java of R-VULN-056's table (MVN-P1); R-ARCH-003's tree, R-API-079's
@@ -945,6 +1148,11 @@ R-API-086's and R-API-087's rows and the lists of R-VULN-003, R-VULN-010, R-VULN
 [storage.md](../storage.md) Q-STOR-643 left the unit of a snapshot to this page (Q-MVN-14) and Q-STOR-640 the revisit of a client that
 needs its own checksums trusted (Q-MVN-13); both are answered here and change nothing there.
 
+For sbt (made in this change): [architecture.md](../architecture.md) Q-ARCH-1380 decides the placeholder `<package-head>`, recorded in
+ADR-745; R-ARCH-008's contract block takes it when SBT-3 builds it. No preset changes (R-REPO-062): sbt reads Maven Central through
+`maven-central`, and `repo.scala-sbt.org`'s plugin repositories are Ivy (H-3413). R-SIG-002's row is unchanged. `.github/scripts/e2e-legs.sh`
+needs no pattern: sbt's test and image live under `test/e2e/maven_` and `test/e2e/mavenclients/`, its pins are named `E2E_MAVENCLIENTS_*`.
+
 ## Deferred
 
 | Catalog ID | Priority | Note |
@@ -956,6 +1164,8 @@ needs its own checksums trusted (Q-MVN-13); both are answered here and change no
 | PKG-MAVEN-030 | P2 | A personalised settings file: the setup already fills the caller's URL and user. |
 | PKG-MAVEN-031 to PKG-MAVEN-033, PKG-MAVEN-039 | P2 | The Maven Indexer's `.index/`, `archetype-catalog.xml` and `.meta/` (H-3415). |
 | PKG-MAVEN-034, PKG-MAVEN-035 | P2, Later | A wrapper of the companion CLI and a build-tool plugin: Quader has neither. |
+| PKG-JVM-013 | P2 | sbt's layouts: the Maven 2 layout is the one served, with no choice at creation (Q-MVN-57); the default sbt layout and the sbt Ivy layout wait for Ivy (H-3413), by the owner's order of 2026-12-18. |
+| PKG-JVM-015 | P2 | Separate Maven and Ivy proxies for sbt: an Ivy remote of `repo.scala-sbt.org` waits for Ivy (H-3413); sbt 2 needs none, sbt 1 only for a plugin found there alone (H-4252). |
 
 ## Security notes
 
@@ -967,7 +1177,10 @@ needs its own checksums trusted (Q-MVN-13); both are answered here and change no
 - **The repositories a POM names** reach their hosts directly unless the client mirrors `*` through Quader; the setup does (R-MVN-017,
   H-3425).
 - **Checksums are transport integrity**: Quader computes them; `.asc` signatures are what a publisher's identity rests on (R-MVN-022).
-- **A token stays out of the POM**: the snippets read it from the environment (R-MVN-018).
+- **A token stays out of the POM**: the snippets read it from the environment (R-MVN-018). sbt's snippet writes it to
+  `~/.sbt/quader.credentials`, readable by its owner alone, and names the file in `global.sbt`, never in `build.sbt` (R-MVN-030).
+- **A stamped build is its principal's** (R-MVN-028): a base-version file joins only a build the same principal opened by a base-version
+  deploy, so a deploy never adds a file to another principal's build or to a build a client stamped.
 
 ## Decisions
 
@@ -1046,7 +1259,8 @@ Status: **Decided by the development agent** on 2026-12-13 — selected from the
 
 ### Q-MVN-7 · Snapshots only as timestamped builds
 
-Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects.
+Status: **Superseded by [Q-MVN-54](#q-mvn-54--a-base-version-deploy-is-stamped-by-quader)** on 2026-12-18: Quader stamps a base-version
+deploy. It was decided by the development agent on 2026-12-13.
 
 | Option | For | Against |
 |---|---|---|
@@ -1245,7 +1459,8 @@ Status: **Decided by the development agent** on 2026-12-13 — selected from the
 
 Sizes are the compressed sizes Docker Hub and the distribution sites list [V-live].
 
-**Choice:** (a). **Applied in the spec:** R-MVN-026.
+**Choice:** (a). **Applied in the spec:** R-MVN-026. Extended on 2026-12-18 by
+[Q-MVN-61](#q-mvn-61--sbts-case-runs-in-the-set-maven-with-sbt-in-the-maven-client-image): the same image carries sbt 1.
 
 ### Q-MVN-24 · The POM is the version's lead file; a version is one download
 
@@ -1760,6 +1975,122 @@ does not expose `org:acme`, so the exposure ceiling refused the document and `mv
 **Choice:** (a). **Applied in the spec:** R-MVN-024. Code: `groupAlone` and `authorizeDocument` of
 [exposure.go](../../../internal/formats/maven/exposure.go).
 
+### Q-MVN-54 · A base-version deploy is stamped by Quader
+
+Status: **Decided by the development agent** on 2026-12-18 in planning sbt (package SBT-2) — selected from the options below; it stands
+until the owner objects. It reopens Q-MVN-7 after the owner's order of 2026-12-18 that sbt comes now.
+
+Context: sbt 1.13.2 publishes a snapshot by its base-version names alone, through Ivy, with no document; sbt 2.1.3 stamps its builds as
+Maven does [V-run]. Q-MVN-7 refused the former, so no sbt 1 project could publish a snapshot to Quader. The same repository holds the
+timestamped builds of Maven and Gradle (Q-MVN-5), the sweep removes superseded builds (R-MVN-009), the cleanup removes versions
+(Q-MVN-14), and a virtual reads the newest build of the member R-MVN-016 picks.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Refuse as today, `400 snapshot_not_timestamped` | Quader never names a build; nothing to build | sbt 1's snapshots cannot be published at all, the most used sbt's plain path ends there |
+| (b) Quader stamps each base-version file as a file of a build it numbers and times (chosen) | A snapshot stays builds as rows, so the document, the base-version read, the sweep, the earlier builds, the cleanup, a copy and a virtual's newest build work unchanged; Maven and sbt 2 deploying next number above it; no path changes its bytes (Q-MVN-6) | Which files make one build is a rule's (Q-MVN-55), and a column marks such builds; the client never sees the stamped name its file is stored under |
+| (c) Store base-version files under their name, each publish overwriting | What a file server does; sbt 1 unchanged | A path whose bytes change, which Q-MVN-6 rules out; beside timestamped builds of the same version a second "newest" for the document, the read and the virtual; no earlier builds; the sweep and the screens see nothing |
+| (d) A setting per repository among (a) to (c) | Choice | No case needs another behaviour than (b), which takes every client's deploy while (a) and (c) only lose something; a setting nobody needs (R-UI-067) |
+
+**Choice:** (b). **Applied in the spec:** R-MVN-006, R-MVN-008, R-MVN-028; H-3412 closes when SBT-2 lands.
+
+### Q-MVN-55 · A base-version file joins its principal's open build, else opens one
+
+Status: **Decided by the development agent** on 2026-12-18 in planning sbt (package SBT-2) — selected from the options below; it stands
+until the owner objects.
+
+Context: Ivy sends one `PUT` per file, the POM first, and nothing in a request names the publish it belongs to [V-run].
+
+| Option | For | Against |
+|---|---|---|
+| (a) The open build: the newest build, when a base-version deploy of the same principal opened it and it lacks the file's kind; else a new build (chosen) | Each publish sends each kind once, so one publish is one build [V-run]; no clock window; another principal's build and a client-stamped one are never touched; a publish run again after a failure starts a build of its own, which is then the newest | Two publishes of one principal at once can share builds (H-4250); a file sent twice in one publish opens a build of its own |
+| (b) A window: files within some seconds of a build's first file join it | Simple | A slow upload of a large JAR outlasts any window; two quick publishes merge |
+| (c) A POM opens a build, every other file joins the newest | sbt sends the POM first | A publish without a POM joins a stale build; two principals interleave |
+| (d) A matrix parameter or a header names the publish, as the catalog's `publishTo …;<time>=…` | Exact | Every build's snippet must carry it, and a plain `publishTo` still needs a rule |
+
+**Choice:** (a). **Applied in the spec:** R-MVN-028.
+
+### Q-MVN-56 · A base-version checksum file declares the checksum of its principal's stamped file
+
+Status: **Decided by the development agent** on 2026-12-18 in planning sbt (package SBT-2) — selected from the options below; it stands
+until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Declared on the file of that kind in the newest build the same principal opened by a base-version deploy; `409 snapshot_checksum_without_file` without one (chosen) | R-STOR-010 checks sbt's `.sha1` and `.md5` against what was stored, and a mismatch is refused as Maven's is | A checksum sent before its file fails; no sbt does that [V-run] |
+| (b) Discarded with `201`, as a client's document is (Q-MVN-9) | Never fails | sbt's checksums go unchecked, a damaged upload is not caught |
+| (c) Pending (`202`) until a file of the kind arrives | R-STOR-010's order kept | Binds a checksum to a build that does not exist yet; no client needs it |
+
+**Choice:** (a). **Applied in the spec:** R-MVN-028.
+
+### Q-MVN-57 · sbt is a client of the format `maven`, with no format and no page of its own
+
+Status: **Decided by the development agent** on 2026-12-18 in planning sbt — selected from the options below; it stands until the owner
+objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A client of `maven`, specified on this page (chosen) | sbt 1.13 and 2.1 read and publish the Maven 2 layout [V-run]; one URL serves an organization's Maven, Gradle and sbt builds, and a Maven project's dependency on an sbt one resolves in one repository; sbt 2 knows no other layout | The catalog's layout choice and Ivy proxies wait (PKG-JVM-013, PKG-JVM-015) |
+| (b) A format `sbt` with the Maven layout | A name of its own in the format list | A copy of every rule of this page; an sbt and a Maven project could not share a repository; two names for one thing at creation |
+| (c) A format `sbt` with sbt's Ivy layout | The catalog's default sbt layout | Ivy is later by the owner's order of 2026-12-18; sbt 2 has no Ivy at all |
+
+**Choice:** (a). Everything sbt needs is a rule of this format, so this page holds it. **Applied in the spec:** R-MVN-019, R-MVN-027.
+
+### Q-MVN-58 · A remote reads an sbt plugin's legacy file names; a local refuses them
+
+Status: **Decided by the development agent** on 2026-12-18 in planning sbt (package SBT-1) — selected from the options below; it stands
+until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A kind of the layout for the legacy names in a folder of the two plugin suffixes, fetched by a remote, refused by a local (chosen) | Plugin versions Maven Central holds under these names alone (sbt-assembly 2.3.1 [V-live]) resolve through Quader; a local holds the valid names sbt 1.13 publishes by default; the rule is bound to two suffixes | The layout gains a file name that is not `<a>-<v>`; a local cannot hold a plugin published in the legacy style (H-4253) |
+| (b) Leave it: such versions answer `404` | Nothing to build | Common older plugin versions fail through every remote; the user's way out is another plugin version |
+| (c) A local takes the legacy names too | Every sbt 1 plugin publishes | Its POM names another artifact ID than its folder, so R-MVN-007's check needs an exception; sbt 1.13's default does not need it |
+
+**Choice:** (a). **Applied in the spec:** R-MVN-003, R-MVN-029.
+
+### Q-MVN-59 · sbt reads the token from a credentials file of its own, named in both majors' `global.sbt`
+
+Status: **Decided by the development agent** on 2026-12-18 in planning sbt (package SBT-4) — selected from the options below; it stands
+until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `~/.sbt/quader.credentials`, mode `600`, written from the token's variable, named in `~/.sbt/1.0/global.sbt` and `~/.config/sbt/2/global.sbt` (chosen) | Reaches the meta-build and every build, for Ivy and for Coursier [V-run]; the snippet's token line follows the setup's three credential modes as Gradle's `gradle.properties` does; a user's `~/.sbt/.credentials` is left alone | The token is on disk, readable by its owner alone |
+| (b) `credentials += Credentials("Quader", <host>, "quader", sys.env.getOrElse("QUADER_TOKEN", ""))` in `global.sbt` | No token on disk; works for both [V-run] | The variable's name stands in Scala text, which the setup's credential modes (a configured variable, the browser's placeholder) cannot rewrite |
+| (c) `credentials` in `build.sbt` | The catalog's form | The meta-build's resolve fails `unauthorized` [V-run]; a token beside a committed file |
+| (d) Coursier's `COURSIER_CREDENTIALS` or `credentials.properties` | Coursier's own | sbt reads neither [V-doc, V-run] |
+
+**Choice:** (a). **Applied in the spec:** R-MVN-030.
+
+### Q-MVN-60 · A remote's and a virtual's sbt setup override every build's resolvers
+
+Status: **Decided by the development agent** on 2026-12-18 in planning sbt (package SBT-4) — selected from the options below; it stands
+until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) For a remote and a virtual `~/.sbt/repositories` with `local` and the repository and `-Dsbt.override.build.repos=true` in `~/.config/sbt/sbtopts`; for a local a resolver in `build.sbt` (chosen) | As Maven's mirror of `*` (Q-MVN-17): nothing is read past Quader, sbt and its plugins included; sbt 1's and sbt 2's runner read the user's options file [V-doc]; a local stands beside the build's resolvers as Maven's profile does | The override is the user's for every build: a plugin found only in an Ivy repository fails (H-4252) |
+| (b) `resolvers +=` in every build, every class | Per project | The launcher, the meta-build and sbt 1's Ivy plugin repositories still reach their hosts past Quader |
+| (c) The override in a project's `.sbtopts` | Per project | The repositories file is the user's anyway; two files in two places |
+
+**Choice:** (a). **Applied in the spec:** R-MVN-030.
+
+### Q-MVN-61 · sbt's case runs in the set `maven`, with sbt in the Maven client image
+
+Status: **Decided by the development agent** on 2026-12-18 in planning sbt (package SBT-5) — selected from the options below; it stands
+until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One test `TestR_MVN_031_Sbt` in the set `maven`; sbt 1.13.2's launcher and what it needs in `quader-e2e-mavenclients` (chosen) | What a format does belongs to its set; no new leg, whose fixed steps cost about 596 s ([test-cost.md](../../developer/test-cost.md#5-the-largest-candidates)); the JDK is shared; about one runner minute more in `e2e (maven)` [I] | Maven's leg loads about 150 MB more and its step runs about 50 s longer; a move of sbt's pin rebuilds Maven's image |
+| (b) A set and a leg `e2e (sbt)` with `sbtscala/scala-sbt` | Maven's leg unchanged | A second kind leg on Maven's own paths, about 10 runner minutes per push that changes them [I]; 533 MB compressed |
+| (c) No e2e: the integration areas replay sbt's logged requests | Cheapest | Nothing runs sbt against Quader: TLS, Ivy's and Coursier's answer to the `401`, the meta-build's credential and the override are sbt's own |
+| (d) (a) with sbt 2 besides | Both majors tested | About 390 MB more image [V-run]; sbt 2's publish is Maven's deploy, which the set runs already |
+
+**Choice:** (a). The client's tested major is `1`; sbt 2's snippets are the same and ran against the stand-in [V-run]. **Applied in the
+spec:** R-MVN-030, R-MVN-031.
+
 ## What this does not cover
 
 ### H-3410 · A range resolve during a release's deploy can name a version whose JAR has not arrived
@@ -1776,13 +2107,15 @@ real: strict checksums on a busy artifact.
 
 ### H-3412 · Base-version snapshot deploys of sbt and Maven 2 are refused
 
-Component: the deploy (R-MVN-006). Subject: clients that write `<a>-<base>-SNAPSHOT.jar`. Live since MVN-2. What makes it real:
-an sbt project publishing snapshots; a format or a stamping rule for sbt closes it.
+Component: the deploy (R-MVN-006). Subject: clients that write `<a>-<base>-SNAPSHOT.jar`, sbt 1.13.2 among them [V-run]. Live since
+MVN-2. What makes it real: an sbt 1 project publishing snapshots. R-MVN-028 (SBT-2, Q-MVN-54) stamps such a deploy; the package removes
+this entry when it lands.
 
 ### H-3413 · Ivy layouts are not served
 
-Component: the format (Q-MVN-1). Subject: Ivy, sbt with Ivy publishing, Gradle's `ivy { }` repositories. Live as long as no Ivy format
-exists.
+Component: the format (Q-MVN-1). Subject: Ivy, sbt with Ivy publishing (`publishMavenStyle := false`), sbt 1's Ivy plugin repositories
+at `repo.scala-sbt.org` (H-4252), Gradle's `ivy { }` repositories. Live as long as no Ivy format exists; the owner kept it for later on
+2026-12-18. sbt 2 uses no Ivy repository.
 
 ### H-3414 · A Sigstore bundle beside a file is not verified
 
@@ -1798,8 +2131,9 @@ archetypes.
 ### H-3416 · A repository that hides its existence gets no credentials from Maven
 
 Component: authentication (R-MVN-018). Subject: a private repository with hidden existence, which answers `404` to an anonymous read.
-Live since MVN-2 wherever hidden existence is on. Maven sends credentials only after a `401`, so it never reads such a repository. What makes it real: hidden
-existence on a Maven repository; the guide says to leave it off for Maven.
+Live since MVN-2 wherever hidden existence is on. Maven sends credentials only after a `401`, so it never reads such a repository; sbt's
+resolver Coursier does the same [V-doc, V-run], so sbt never reads it either. What makes it real: hidden existence on a Maven repository;
+the guide says to leave it off for Maven and sbt.
 
 ### H-3417 · A legacy POM whose coordinates differ from its path cannot be deployed
 
@@ -1883,3 +2217,39 @@ Subject: a grant whose path pattern admits some builds of a snapshot version and
 document is served as the upstream wrote it, so it names every build; the files themselves are authorized one by one, so a build the caller
 may not read answers `403` or `404`. What makes it real: a path pattern below a snapshot version's folder, which no setup writes. Kept
 as a stated limit by the owner on 2026-12-15 ("(a) Als Grenze lassen").
+
+### H-4250 · Two publishes of one snapshot by one principal at once can share builds
+
+Component: the stamp (R-MVN-028, Q-MVN-55). Subject: two jobs with one token publishing the same snapshot version with sbt 1 at the same
+time. Live once SBT-2 lands. A file joins its principal's open build while the build lacks its kind, so the files of both publishes can
+fall into one build and the next, each then holding files of both. Two deploys never store under one name (the choice is made again in the
+commit). What makes it real: a pipeline matrix that publishes one module's snapshot from several jobs with one token; one publishing job
+per snapshot version avoids it.
+
+### H-4251 · A remote whose upstream holds base-version files without a snapshot document answers `404` for them
+
+Component: the remote (R-MVN-014, Q-MVN-31). Subject: an upstream that sbt 1 projects publish to as plain files (a web server, a
+bucket), holding `<a>-<base>-SNAPSHOT.jar` and no `maven-metadata.xml` in the version's folder. Live since MVN-4: the remote finds a
+base-version name through the upstream's snapshot document, and without one it answers `404`. What makes it real: a remote of such an
+upstream; a Quader repository as the upstream has the document.
+
+### H-4252 · An sbt plugin found only in an Ivy repository does not resolve
+
+Component: sbt (R-MVN-027, H-3413). Subject: an sbt 1 plugin published only to `repo.scala-sbt.org/scalasbt/sbt-plugin-releases` or another
+Ivy repository, never to Maven Central. Live: with the override of R-MVN-030 sbt reads only Quader, whose layout is Maven's; without it,
+sbt 1's meta-build reaches the Ivy repositories past Quader. sbt 2 is not concerned. What makes it real: a build on an old plugin version;
+the Ivy format of H-3413 closes it.
+
+### H-4253 · An sbt plugin's legacy names are served by a remote alone
+
+Component: R-MVN-029. Subject: a plugin an sbt 1 build publishes with `sbtPluginPublishLegacyMavenStyle := true`, and a remote's probe or
+mirror pass over legacy names (Q-MVN-34, R-MVN-015). Live once SBT-1 lands: a local refuses the names with `400 invalid_path`, and a remote
+stores them only when a client asks, as a version's download and the mirror's plan look for the Maven-valid names. What makes it real: an
+organization that publishes its plugins in the legacy style; sbt 1.13's default is the valid names.
+
+### H-4254 · Coursier asks every file of a private repository twice
+
+Component: authentication (R-MVN-018). Subject: sbt's resolves, of sbt 1 and 2, on a repository an anonymous caller may not read. Live: Coursier
+sends a credential only after a `401`, for each file again, so a resolve costs twice the requests (254 `401` beside 254 `200` in one sbt 1
+build [V-run]). Quader cannot change it without forcing authentication, which Q-MVN-18 decided against. What makes it real: large sbt
+builds on a private repository, every resolve that misses Coursier's cache.

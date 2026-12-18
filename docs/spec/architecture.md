@@ -17525,6 +17525,29 @@ Rows already stored keep their mode: queued rows live minutes, and no installati
 **Applied in the spec:** R-ARCH-016, [ha-and-helm.md](ha-and-helm.md) R-HA-005,
 [signatures.md](signatures.md) R-SIG-011.
 
+### Q-ARCH-1380 · A setup template can write a package's head and its leaf apart
+
+Status: **Decided by the development agent** on 2026-12-18 in planning sbt (package SBT-3 of
+[sbt-plan.md](../projektplan/plans/sbt-plan.md)) — selected from the options below; it stands until the owner objects. Not built.
+
+Context: sbt names a dependency by its parts, `"org.acme" % "http-client" % "1.0"`, and has no form that takes `org.acme:http-client`
+whole [V-doc: sbt 2.1.3's `DependencyBuilders` builds a module only with `%`]. A setup template places the package as one value
+(`<package>`) or its last segment after the last `/` (`<package-leaf>`, Q-TF-36); the API substitutes them after the template ran, so a
+template cannot split the package itself ([formats/maven.md](formats/maven.md) R-MVN-030).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A placeholder of the core, `<package-head>`, the package before its last `/` or `:`; `<package-leaf>` becomes the part after it; an install template places the package by `<package>` or by the two together (chosen) | An addition: `ContractVersion` stays (R-ARCH-025); one rule for every name of the form `<namespace>/<name>` or `<group>:<artifact>`; no template splits text; Terraform's `<package-leaf>` reads the same, as its addresses hold no `:` | The leaf's rule grows by one separator |
+| (b) A field of `SetupTemplate` naming the separator the API splits at | Explicit per template | A field for one format; two placeholders anyway |
+| (c) An optional interface by which a format renders its install line itself | Any syntax | The quoting and the credential modes of R-API-030 move into the format; a larger contract |
+| (d) No install snippet for sbt; the guide shows the line with the reader's coordinates | No contract change | The plain path loses the one line a reader copies most |
+
+**Choice:** (a). Kit check 8 takes `<package-head>` in an install template that also places `<package-leaf>`, and such a template counts
+as one that places the package. The API replaces `<package-head>` where it replaces `<package-leaf>`, by the part of the named package or
+of `PackageExample`, quoted for the template's language as the package is. Recorded in
+[ADR-745](../decisions.md#adr-745--the-setup-contract-writes-a-packages-head-and-its-leaf-apart). **Applied in the spec:** R-ARCH-008's
+contract block when SBT-3 builds it; [formats/maven.md](formats/maven.md) R-MVN-030.
+
 ## What this does not cover
 
 ### H-1 · Format code runs in-process without isolation

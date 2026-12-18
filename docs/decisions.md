@@ -14885,6 +14885,34 @@ check-exposure of the path would say hidden while the request is served (Q-EP-11
 **Spec:** [spec/endpoints.md](spec/endpoints.md) R-EP-012, R-EP-013, R-EP-018, Q-EP-118; [spec/formats/go.md](spec/formats/go.md)
 R-GO-014, R-GO-021; [spec/architecture.md](spec/architecture.md) R-ARCH-008.
 
+### ADR-745 · The setup contract writes a package's head and its leaf apart
+
+**Status:** Decided by the development agent on 2026-12-18 in planning sbt, to be built by package SBT-3
+([Q-ARCH-1380](spec/architecture.md#q-arch-1380--a-setup-template-can-write-a-packages-head-and-its-leaf-apart)). An addition:
+`ContractVersion` stays where it stands.
+
+**Context.** sbt names a dependency by its group and its artifact apart, `"org.acme" % "http-client" % "1.0"`, and takes no
+`groupId:artifactId` whole. A setup template places the package as one value, `<package>`, or its last segment after the last `/`,
+`<package-leaf>` (ADR-346's amendment of 2026-12-11, for Terraform); the API substitutes both after the template ran, so no template can
+split a package.
+
+**Decision.** A placeholder of the core, `formats.SetupPackageHeadRef` (`<package-head>`): the package's name before its last `/` or `:`,
+`""` when it has neither. `<package-leaf>` becomes the part after the last `/` or `:`. An install template places the package by
+`<package>`, or by `<package-head>` and `<package-leaf>` together; the API replaces the two where it replaces `<package>`, by the parts of
+the named package or of the template's `PackageExample`, quoted for the template's language. Kit check 8 refuses `<package-head>` without
+`<package-leaf>` and outside an install template.
+
+**Consequences.** `internal/formats/testdata/contract.txt` records the constant. Maven's `sbt.install` writes
+`"<package-head>" % "<package-leaf>" % "<version>"`. Terraform's `<package-leaf>` is unchanged, as a provider's address holds no `:`. No
+migration, no API field.
+
+**Alternatives considered.** A field of `SetupTemplate` naming the separator: a field for one format, and two placeholders anyway. A
+format rendering its install line through an interface of its own: the quoting and the credential modes would move into the format. No
+install snippet for sbt: the plain path would lose its most copied line.
+
+**Spec:** [spec/architecture.md](spec/architecture.md) R-ARCH-008, Q-ARCH-1380; [spec/formats/maven.md](spec/formats/maven.md) R-MVN-030;
+[spec/api-and-ui.md](spec/api-and-ui.md) R-API-030.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -15451,10 +15479,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-374 questions on [spec/architecture.md](spec/architecture.md).
+375 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 374 questions</summary>
+<summary>Q-ARCH: 375 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15832,6 +15860,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1359](spec/architecture.md#q-arch-1359--the-kit-decides-an-endpoints-exposure-with-the-decision-points-own-code) | The kit decides an endpoint's exposure with the decision point's own code | Decided by the development agent on 2026-12-18 (package KIT-CEIL) | (a) An exported seam in `internal/authz`: a repository's rules checked as the API checks them, compiled as the grant index compiles them, and decided by the functions the decision point calls | — |
 | [Q-ARCH-1360](spec/architecture.md#q-arch-1360--the-rendition-cache-renders-a-key-once-while-in-flight-and-keeps-its-bound-of-an-eighth) | The rendition cache renders a key once while in flight, and keeps its bound of an eighth | Decided by the development agent on 2026-12-18 (package RPM-CUT) | (a) `Load(ctx, key, render)` on the contract's `RenditionCache`: a hit, else the render in flight for the key, else a render of its own that concurrent `Load`s of the key wait for and share, a document above the bound included; an error shared, not stored | [ADR-725](#adr-725--the-rendition-cache-renders-a-key-once-while-in-flight) |
 | [Q-ARCH-1361](spec/architecture.md#q-arch-1361--the-run-of-every-job-with-a-dedup-key-waits-for-the-enqueues-that-shared-its-row) | The run of every job with a dedup key waits for the enqueues that shared its row | Decided by the development agent on 2026-12-18 (package SIG-WAKE) | (a) The run of every job with a dedup key takes its row `FOR UPDATE` before its handler; (b) The scheduler writes a task's job in its kind's mode | — |
+| [Q-ARCH-1380](spec/architecture.md#q-arch-1380--a-setup-template-can-write-a-packages-head-and-its-leaf-apart) | A setup template can write a package's head and its leaf apart | Decided by the development agent on 2026-12-18 in planning sbt (package SBT-3 of [sbt-plan.md](projektplan/plans/sbt-plan.md)) | (a) A placeholder of the core, `<package-head>`, the package before its last `/` or `:`; `<package-leaf>` becomes the part after it; an install template places the package by `<package>` or by the two together | [ADR-745](#adr-745--the-setup-contract-writes-a-packages-head-and-its-leaf-apart) |
 
 </details>
 
@@ -18456,10 +18485,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MVN
 
-51 questions on [spec/formats/maven.md](spec/formats/maven.md).
+59 questions on [spec/formats/maven.md](spec/formats/maven.md).
 
 <details>
-<summary>Q-MVN: 51 questions</summary>
+<summary>Q-MVN: 59 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18469,7 +18498,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MVN-4](spec/formats/maven.md#q-mvn-4--versions-in-maven-resolvers-generic-order-equal-strings-by-their-text) | Versions in Maven Resolver's generic order; equal strings by their text | Decided by the development agent on 2026-12-13 | (a) Maven Resolver's generic scheme, which Maven 3 and 4 use for ranges and metadata; a tie broken by the string | — |
 | [Q-MVN-5](spec/formats/maven.md#q-mvn-5--one-repository-takes-releases-and-snapshots) | One repository takes releases and snapshots | Decided by the development agent on 2026-12-13 | (a) Both by default; `maven.versionPolicy` behind the advanced settings | — |
 | [Q-MVN-6](spec/formats/maven.md#q-mvn-6--a-release-file-never-changes) | A release file never changes | Decided by the development agent on 2026-12-13 | (a) The same bytes `200`, other bytes `409 maven_file_exists` for everyone | — |
-| [Q-MVN-7](spec/formats/maven.md#q-mvn-7--snapshots-only-as-timestamped-builds) | Snapshots only as timestamped builds | Decided by the development agent on 2026-12-13 | (a) A deploy of a base-version name answers `400 snapshot_not_timestamped`; a read of it answers the newest build | — |
+| [Q-MVN-7](spec/formats/maven.md#q-mvn-7--snapshots-only-as-timestamped-builds) | Snapshots only as timestamped builds | Superseded by [Q-MVN-54](spec/formats/maven.md#q-mvn-54--a-base-version-deploy-is-stamped-by-quader) on 2026-12-18 | (a) A deploy of a base-version name answers `400 snapshot_not_timestamped`; a read of it answers the newest build | — |
 | [Q-MVN-8](spec/formats/maven.md#q-mvn-8--the-pom-check-is-always-on-with-the-parent-applied) | The POM check is always on, with the parent applied | Decided by the development agent on 2026-12-13 | (a) Always on, `groupId` and `version` from `<parent>` when the POM has none, `${…}` of its own properties resolved; remotes unchecked | — |
 | [Q-MVN-9](spec/formats/maven.md#q-mvn-9--maven-metadataxml-is-computed-at-each-read-a-clients-is-discarded) | `maven-metadata.xml` is computed at each read; a client's is discarded | Decided by the development agent on 2026-12-13 | (a) Rendered from rows at each read, never stored; a client's `PUT` of it and its checksums answers `201` and stores nothing | — |
 | [Q-MVN-10](spec/formats/maven.md#q-mvn-10--a-snapshots-document-names-per-file-kind-the-newest-build-that-has-it) | A snapshot's document names, per file kind, the newest build that has it | Decided by the development agent on 2026-12-13 | (a) `snapshotVersions` per classifier and extension point at the newest build holding that file; `snapshot` at the newest build | — |
@@ -18514,6 +18543,14 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MVN-51](spec/formats/maven.md#q-mvn-51--matrix-parameters-are-read-on-mavens-own-address-a-put-takes-them-a-read-ignores-them) | Matrix parameters are read on Maven's own address: a PUT takes them, a read ignores them | Decided by the development agent on 2026-12-15 while building LO-90 | (a) The dispatcher cuts them from the key segment of Maven's address: a `PUT` stores them as properties (`annotate` besides `deploy`, malformed `400`), every other method is served without them | [ADR-665](#adr-665--the-format-contract-gains-a-deploys-matrix-parameters-and-a-raw-deploy-that-stores-no-item) |
 | [Q-MVN-52](spec/formats/maven.md#q-mvn-52--through-files-a-checksum-file-and-a-maven-metadataxml-are-taken-as-the-maven-route-takes-them) | Through /files/ a checksum file and a maven-metadata.xml are taken as the Maven route takes them | Decided by the development agent on 2026-12-15 while building LO-90 | (a) The same checks as the Maven route, answered in the files API's shape: a checksum file as `/files/` answers one (R-STOR-010: `201` with its file's description, `202` pending, `409 checksum_mismatch`), a document and its checksum files `201` without a body or a `Location` | [ADR-665](#adr-665--the-format-contract-gains-a-deploys-matrix-parameters-and-a-raw-deploy-that-stores-no-item) |
 | [Q-MVN-53](spec/formats/maven.md#q-mvn-53--on-an-endpoint-that-hides-a-folders-artifact-its-groups-document-lists-the-plugins-it-exposes) | On an endpoint that hides a folder's artifact, its group's document lists the plugins it exposes | Decided by the development agent on 2026-12-15 while building LO-91 | (a) Decided as `org:acme` as before; where the endpoint's exposure hides that artifact, the document lists the group's level alone: the plugins the endpoint exposes, each decided on its own coordinate, `404` when none | — |
+| [Q-MVN-54](spec/formats/maven.md#q-mvn-54--a-base-version-deploy-is-stamped-by-quader) | A base-version deploy is stamped by Quader | Decided by the development agent on 2026-12-18 in planning sbt (package SBT-2) | (b) Quader stamps each base-version file as a file of a build it numbers and times | — |
+| [Q-MVN-55](spec/formats/maven.md#q-mvn-55--a-base-version-file-joins-its-principals-open-build-else-opens-one) | A base-version file joins its principal's open build, else opens one | Decided by the development agent on 2026-12-18 in planning sbt (package SBT-2) | (a) The open build: the newest build, when a base-version deploy of the same principal opened it and it lacks the file's kind; else a new build | — |
+| [Q-MVN-56](spec/formats/maven.md#q-mvn-56--a-base-version-checksum-file-declares-the-checksum-of-its-principals-stamped-file) | A base-version checksum file declares the checksum of its principal's stamped file | Decided by the development agent on 2026-12-18 in planning sbt (package SBT-2) | (a) Declared on the file of that kind in the newest build the same principal opened by a base-version deploy; `409 snapshot_checksum_without_file` without one | — |
+| [Q-MVN-57](spec/formats/maven.md#q-mvn-57--sbt-is-a-client-of-the-format-maven-with-no-format-and-no-page-of-its-own) | sbt is a client of the format `maven`, with no format and no page of its own | Decided by the development agent on 2026-12-18 in planning sbt | (a) A client of `maven`, specified on this page | — |
+| [Q-MVN-58](spec/formats/maven.md#q-mvn-58--a-remote-reads-an-sbt-plugins-legacy-file-names-a-local-refuses-them) | A remote reads an sbt plugin's legacy file names; a local refuses them | Decided by the development agent on 2026-12-18 in planning sbt (package SBT-1) | (a) A kind of the layout for the legacy names in a folder of the two plugin suffixes, fetched by a remote, refused by a local | — |
+| [Q-MVN-59](spec/formats/maven.md#q-mvn-59--sbt-reads-the-token-from-a-credentials-file-of-its-own-named-in-both-majors-globalsbt) | sbt reads the token from a credentials file of its own, named in both majors' `global.sbt` | Decided by the development agent on 2026-12-18 in planning sbt (package SBT-4) | (a) `~/.sbt/quader.credentials`, mode `600`, written from the token's variable, named in `~/.sbt/1.0/global.sbt` and `~/.config/sbt/2/global.sbt` | — |
+| [Q-MVN-60](spec/formats/maven.md#q-mvn-60--a-remotes-and-a-virtuals-sbt-setup-override-every-builds-resolvers) | A remote's and a virtual's sbt setup override every build's resolvers | Decided by the development agent on 2026-12-18 in planning sbt (package SBT-4) | (a) For a remote and a virtual `~/.sbt/repositories` with `local` and the repository and `-Dsbt.override.build.repos=true` in `~/.config/sbt/sbtopts`; for a local a resolver in `build.sbt` | — |
+| [Q-MVN-61](spec/formats/maven.md#q-mvn-61--sbts-case-runs-in-the-set-maven-with-sbt-in-the-maven-client-image) | sbt's case runs in the set `maven`, with sbt in the Maven client image | Decided by the development agent on 2026-12-18 in planning sbt (package SBT-5) | (a) One test `TestR_MVN_031_Sbt` in the set `maven`; sbt 1.13.2's launcher and what it needs in `quader-e2e-mavenclients` | — |
 
 </details>
 

@@ -108,11 +108,13 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 	// (R-HF-020 to R-HF-039) lists the P2 entries PKG-HF-005, PKG-HF-014 and PKG-HF-015. formats/rpm.md (R-RPM-001 to R-RPM-032, the
 	// owner's order of 2026-12-17) lists the 17 P2 entries of PKG-RPM-* but PKG-RPM-011. formats/composer.md (R-COMPOSER-001 to
 	// R-COMPOSER-029, the owner's choice of 2026-12-18) lists the 11 P2 entries PKG-COMPOSER-001 to PKG-COMPOSER-011. formats/rubygems.md
-	// (R-GEMS-001 to R-GEMS-028, block D) lists the 13 P2 entries of PKG-GEMS-* but PKG-GEMS-009 to PKG-GEMS-012 and PKG-GEMS-018.
+	// (R-GEMS-001 to R-GEMS-028, block D) lists the 13 P2 entries of PKG-GEMS-* but PKG-GEMS-009 to PKG-GEMS-012 and PKG-GEMS-018. sbt
+	// as a client of formats/maven.md (R-MVN-027 to R-MVN-031, the owner's order of 2026-12-18) lists the P2 entries PKG-JVM-012,
+	// PKG-JVM-014 and PKG-JVM-016.
 	want := map[string][2]int{
 		prioMVP:   {395, 395},
 		prioP1:    {514, 421},
-		prioP2:    {884, 185},
+		prioP2:    {884, 188},
 		prioLater: {374, 4},
 		prioOut:   {72, 0},
 	}
@@ -134,11 +136,11 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		if got := len(m.Features); got != 2239 {
 			t.Errorf("catalog entries: got %d, want 2239", got)
 		}
-		if got := m.countSpecified(m.Features); got != 1005 {
-			t.Errorf("listed entries: got %d, want 1005", got)
+		if got := m.countSpecified(m.Features); got != 1008 {
+			t.Errorf("listed entries: got %d, want 1008", got)
 		}
-		if got := m.countOpen(m.Features); got != 1234 {
-			t.Errorf("not listed entries: got %d, want 1234", got)
+		if got := m.countOpen(m.Features); got != 1231 {
+			t.Errorf("not listed entries: got %d, want 1231", got)
 		}
 	})
 	t.Run("E0.8 requirement counts", func(t *testing.T) {
@@ -349,9 +351,10 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// 1857 since a policy that narrows a Debian, RPM or apk repository by package says that its clients get no index
 		// (R-AUTHZ-045, one P1 requirement).
 		// 1886 since Composer's repositories are specified (R-COMPOSER-001 to R-COMPOSER-029, all P2, not built; the owner's choice of
-		// 2026-12-18): 1857 + 29. 1914 since RubyGems is specified (R-GEMS-001 to R-GEMS-028, all P2, not built): 1886 + 28.
-		if len(m.Reqs) != 1914 || count[prioMVP] != 754 || count[prioP1] != 841 || count[prioP2] != 318 {
-			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1914 (754, 841, 318)",
+		// 2026-12-18): 1857 + 29. 1914 since RubyGems is specified (R-GEMS-001 to R-GEMS-028, all P2, not built): 1886 + 28. 1919 since
+		// sbt is specified as a client of the Maven format (R-MVN-027 to R-MVN-031, all P2, not built; the owner, 2026-12-18): 1914 + 5.
+		if len(m.Reqs) != 1919 || count[prioMVP] != 754 || count[prioP1] != 841 || count[prioP2] != 323 {
+			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1919 (754, 841, 323)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
 	})

@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,239 catalog features on 60 pages: 1,005 specified, 1,234 open. 1,914 spec
-requirements: 1,113 cover catalog features, 801 cover none (`quader-only`, [listed at the
+**Totals.** 2,239 catalog features on 60 pages: 1,008 specified, 1,231 open. 1,919 spec
+requirements: 1,116 cover catalog features, 803 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -69,7 +69,7 @@ end](#requirements-that-cover-no-catalog-feature)).
 | [CRAN package format](#cran-package-format-pkg-cran) | `PKG-CRAN` | 16 | – | 0 | 16 |
 | [Debian package format](#debian-package-format-pkg-deb) | `PKG-DEB` | 28 | – | 23 | 5 |
 | [Git LFS format](#git-lfs-format-pkg-lfs) | `PKG-LFS` | 9 | – | 0 | 9 |
-| [Gradle, Ivy, sbt and Eclipse P2 formats](#gradle-ivy-sbt-and-eclipse-p2-formats-pkg-jvm) | `PKG-JVM` | 24 | – | 0 | 24 |
+| [Gradle, Ivy, sbt and Eclipse P2 formats](#gradle-ivy-sbt-and-eclipse-p2-formats-pkg-jvm) | `PKG-JVM` | 24 | – | 3 | 21 |
 | [Hex package format (Elixir and Erlang)](#hex-package-format-elixir-and-erlang-pkg-hex) | `PKG-HEX` | 18 | – | 0 | 18 |
 | [Hugging Face models and datasets](#hugging-face-models-and-datasets-pkg-hf) | `PKG-HF` | 18 | – | 15 | 3 |
 | [LuaRocks package format](#luarocks-package-format-pkg-lua) | `PKG-LUA` | 18 | – | 0 | 18 |
@@ -2460,10 +2460,10 @@ Catalog page: [formats/git-lfs.md](../features/formats/git-lfs.md) · specified 
 
 ## Gradle, Ivy, sbt and Eclipse P2 formats (PKG-JVM)
 
-Catalog page: [formats/jvm-other.md](../features/formats/jvm-other.md) · specified by priority: P1 0 of 4 · P2 0 of 19 · Later 0 of 1
+Catalog page: [formats/jvm-other.md](../features/formats/jvm-other.md) · specified by priority: P1 0 of 4 · P2 3 of 19 · Later 0 of 1
 
 <details>
-<summary>24 features: 0 specified, 24 open</summary>
+<summary>24 features: 3 specified, 21 open</summary>
 
 | ID | Feature | Priority | Status | Covered by |
 |---|---|---|---|---|
@@ -2478,11 +2478,11 @@ Catalog page: [formats/jvm-other.md](../features/formats/jvm-other.md) · specif
 | PKG-JVM-009 | Ivy layout and integration revisions | P2 | open | – |
 | PKG-JVM-010 | Ivy dynamic revisions against remote repositories | P2 | open | – |
 | PKG-JVM-011 | Ivy settings in the client setup instructions | P2 | open | – |
-| PKG-JVM-012 | sbt repositories | P2 | open | – |
+| PKG-JVM-012 | sbt repositories | P2 | specified | [R-MVN-027](../spec/formats/maven.md) |
 | PKG-JVM-013 | sbt layouts | P2 | open | – |
-| PKG-JVM-014 | sbt client configuration | P2 | open | – |
+| PKG-JVM-014 | sbt client configuration | P2 | specified | [R-MVN-030](../spec/formats/maven.md) |
 | PKG-JVM-015 | Separate Maven and Ivy proxies for sbt | P2 | open | – |
-| PKG-JVM-016 | Publishing sbt snapshots | P2 | open | – |
+| PKG-JVM-016 | Publishing sbt snapshots | P2 | specified | [R-MVN-028](../spec/formats/maven.md) |
 | PKG-JVM-017 | P2 repositories: remote and virtual only | P2 | open | – |
 | PKG-JVM-018 | Remote P2 repository URL | P2 | open | – |
 | PKG-JVM-019 | P2 virtual repository composition | P2 | open | – |
@@ -2969,7 +2969,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>801 requirements</summary>
+<summary>803 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3430,6 +3430,8 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-HF-038 | Limits for untrusted uploads | P2 | [formats/huggingface.md](../spec/formats/huggingface.md) |
 | R-HF-039 | The test suites of L3 | P2 | [formats/huggingface.md](../spec/formats/huggingface.md) |
 | R-MVN-026 | Tests and what they cost | P1 | [formats/maven.md](../spec/formats/maven.md) |
+| R-MVN-029 | A remote reads an sbt plugin's legacy file names | P2 | [formats/maven.md](../spec/formats/maven.md) |
+| R-MVN-031 | sbt's tests and what they cost | P2 | [formats/maven.md](../spec/formats/maven.md) |
 | R-NPM-026 | Versions removed upstream | MVP | [formats/npm.md](../spec/formats/npm.md) |
 | R-NPM-050 | A version a remote cached is described as a published one | P1 | [formats/npm.md](../spec/formats/npm.md) |
 | R-NPM-051 | The README of a version is read from its tarball when it is not stored | P1 | [formats/npm.md](../spec/formats/npm.md) |
