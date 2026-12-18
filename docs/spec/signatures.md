@@ -595,8 +595,9 @@ process, no tool binary and no new Deployment. The shape is the malware scanning
 
 - **At commit.** The item store's commit hook ([storage.md](storage.md) R-STOR-005) asks the format's signature adapter (R-SIG-022) what
   the committed item or document carries or points at, and inserts what it names (the object and the signature once, an attachment per
-  place), in the commit's transaction, then wakes the job (`signature-verify`, queue `signatures`, `coalesce`). An upload, a remote fill,
-  a mirror pass, a background fetch (R-SIG-026) and a link of every format pass through it.
+  place), in the commit's transaction, then wakes the job (`signature-verify`, queue `signatures`, `coalesce`). The run the wake-up joins,
+  also the task's, reads the commit ([architecture.md](architecture.md) R-ARCH-016, Q-ARCH-1361). An upload, a remote fill, a mirror pass,
+  a background fetch (R-SIG-026) and a link of every format pass through it.
 - **A more exact scheme renames the object**
   ([Q-SIG-497](#q-sig-497--a-record-that-names-an-objects-scheme-more-exactly-renames-it-and-checks-it-anew)). An object and a signature
   recorded before keep what they have, but for the object's scheme: a record that names a known scheme where it holds `unknown`, or

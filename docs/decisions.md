@@ -15451,10 +15451,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-373 questions on [spec/architecture.md](spec/architecture.md).
+374 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 373 questions</summary>
+<summary>Q-ARCH: 374 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15831,6 +15831,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1358](spec/architecture.md#q-arch-1358--check-35-follows-a-document-to-the-file-it-names-and-seeds-a-formats-own-virtual) | Check 35 follows a document to the file it names and seeds a format's own virtual | Decided by the development agent on 2026-12-18 (package RPM-EP) | (a) `Reach`, a function that follows a served document to the text a client reads, on the same endpoint; `Seed`, run after the `View` fixture's; `Virtual`, a format's own virtual case with its seed, package, versions, documents and hidden version | — |
 | [Q-ARCH-1359](spec/architecture.md#q-arch-1359--the-kit-decides-an-endpoints-exposure-with-the-decision-points-own-code) | The kit decides an endpoint's exposure with the decision point's own code | Decided by the development agent on 2026-12-18 (package KIT-CEIL) | (a) An exported seam in `internal/authz`: a repository's rules checked as the API checks them, compiled as the grant index compiles them, and decided by the functions the decision point calls | — |
 | [Q-ARCH-1360](spec/architecture.md#q-arch-1360--the-rendition-cache-renders-a-key-once-while-in-flight-and-keeps-its-bound-of-an-eighth) | The rendition cache renders a key once while in flight, and keeps its bound of an eighth | Decided by the development agent on 2026-12-18 (package RPM-CUT) | (a) `Load(ctx, key, render)` on the contract's `RenditionCache`: a hit, else the render in flight for the key, else a render of its own that concurrent `Load`s of the key wait for and share, a document above the bound included; an error shared, not stored | [ADR-725](#adr-725--the-rendition-cache-renders-a-key-once-while-in-flight) |
+| [Q-ARCH-1361](spec/architecture.md#q-arch-1361--the-run-of-every-job-with-a-dedup-key-waits-for-the-enqueues-that-shared-its-row) | The run of every job with a dedup key waits for the enqueues that shared its row | Decided by the development agent on 2026-12-18 (package SIG-WAKE) | (a) The run of every job with a dedup key takes its row `FOR UPDATE` before its handler | — |
 
 </details>
 

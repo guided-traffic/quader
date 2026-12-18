@@ -4910,10 +4910,13 @@ RETURNING job.*;
 ```
 
 The claim takes its rows `FOR NO KEY UPDATE`, which a coalesced enqueue's `FOR KEY SHARE` does not hold back, so a waiting job is
-claimed while enqueues keep sharing it. Before the handler of a job of the `coalesce` mode reads anything, its run takes the job's row
+claimed while enqueues keep sharing it. Before the handler of a job with a dedup key reads anything, its run takes the job's row
 `FOR UPDATE` in a statement of its own and so waits for every enqueue that shared the row before the claim; its handler reads what
 each of them committed
-([Q-ARCH-1313](#q-arch-1313--the-claim-takes-a-shared-waiting-job-and-its-run-waits-for-the-enqueues-that-shared-it)).
+([Q-ARCH-1313](#q-arch-1313--the-claim-takes-a-shared-waiting-job-and-its-run-waits-for-the-enqueues-that-shared-it)). A coalesced
+enqueue shares the waiting job of its key whatever that job's mode, and the scheduler writes a task's job `exclusive`, so the run of
+an `exclusive` job waits too
+([Q-ARCH-1361](#q-arch-1361--the-run-of-every-job-with-a-dedup-key-waits-for-the-enqueues-that-shared-its-row)).
 
 **Queues** (Q-ARCH-296, built in phase 6a's WP6a.2: [internal/config/jobs.go](../../internal/config/jobs.go) holds the queue
 names, the slots and the two settings, [internal/jobs/worker.go](../../internal/jobs/worker.go) the claim over them). Every
@@ -17014,6 +17017,9 @@ about 6 s, a few job rows): the waiting job runs while an enqueue every 200 ms k
 the claim committed before the run started (red with the claim `FOR UPDATE SKIP LOCKED`: the job did not run in 8 s); the run of a job
 whose enqueuer is open does not start before the commit (red without the run's `FOR UPDATE`).
 
+**Amended 2026-12-18** by [Q-ARCH-1361](#q-arch-1361--the-run-of-every-job-with-a-dedup-key-waits-for-the-enqueues-that-shared-its-row):
+the run of every job with a dedup key waits, not only one of the `coalesce` mode.
+
 ### Q-ARCH-1314 · A lock whose subject is a name is keyed by the id of the name's row
 
 Status: **Decided by the development agent on 2026-12-16**, building package LO-145 — selected from the options below; it stands until
@@ -17473,6 +17479,46 @@ default budget, and a larger bound would let one root's file push out a fifth or
 that serves larger roots raises `cache.rendition_bytes` (H-4182). The method is an addition, recorded in
 [ADR-725](../decisions.md#adr-725--the-rendition-cache-renders-a-key-once-while-in-flight): `ContractVersion` stays. **Applied in the
 spec:** R-ARCH-012 and R-ARCH-008's contract block.
+
+### Q-ARCH-1361 · The run of every job with a dedup key waits for the enqueues that shared its row
+
+Status: **Decided by the development agent** on 2026-12-18 (package SIG-WAKE) — selected from the options below; it stands until the
+owner objects. Built: `Worker.awaitEnqueuers` of [worker.go](../../internal/jobs/worker.go). Test:
+`TestR_ARCH_016_TheRunOfAScheduledJobWaitsForTheEnqueuesThatSharedIt` (integration `coordination`, about 1.3 s, one job row; red before:
+the handler ran while the enqueue that shared its job was open).
+
+Context: the scheduler writes a task's job `exclusive`, also of a kind that coalesces, and `EnqueueCoalesced`
+([Q-ARCH-1310](#q-arch-1310--a-coalesced-enqueue-that-moves-and-merges-nothing-shares-the-waiting-jobs-row)) shares the waiting job of
+its key whatever its mode. The run waited only when its row was `coalesce`
+([Q-ARCH-1313](#q-arch-1313--the-claim-takes-a-shared-waiting-job-and-its-run-waits-for-the-enqueues-that-shared-it)). So an upload
+whose commit woke `signature-verify` while the task's job waited joined that job, whose run read the due signatures before the commit,
+found none and ended; the signature stayed `pending` until the task's next slot (`*/5`). A replica's first scheduler tick comes before
+its readiness, when no job is claimed, so a test that uploads at once meets the task's job (`rpmlocal`'s R-RPM-030: 20 s without a
+verdict in Test and Release 50286953007). The same holds for `signing` and `malware-scan`: kinds that coalesce, have a task and are woken
+in a commit.
+
+```mermaid
+sequenceDiagram
+    participant U as upload's commit
+    participant J as task's job (exclusive)
+    participant W as worker
+    U->>J: wake: FOR KEY SHARE, shared
+    W->>J: claim
+    W->>J: before: handler reads, finds nothing<br/>now: FOR UPDATE waits for U
+    U->>U: commit
+    W->>W: now: handler reads the upload's signature
+```
+
+| Option | For | Against |
+|---|---|---|
+| (a) The run of every job with a dedup key takes its row `FOR UPDATE` before its handler (chosen) | Holds for every row a coalesced enqueue can share, whoever wrote it | One statement more per run of an `exclusive` job with a key: a task's runs, the API's |
+| (b) The scheduler writes a task's job in its kind's mode | The row's mode is the kind's | Any other writer of an `exclusive` row under a key a coalesce kind wakes opens it again |
+| (c) A coalesced enqueue shares only a waiting job of its own mode | — | `job_one_waiting` allows one waiting job per key: the enqueue can neither share nor queue |
+| (d) Wake `signature-verify` after the commit | — | Mends one kind; `signing` and `malware-scan` keep the gap, and the guarantee is the run's (Q-ARCH-1313) |
+
+**Choice:** (a). **Rationale:** what the run must wait for is fixed by who shared the row, not by the mode it was written in; a job
+without a key is never shared. **Applied in the spec:** R-ARCH-016, [ha-and-helm.md](ha-and-helm.md) R-HA-005,
+[signatures.md](signatures.md) R-SIG-011.
 
 ## What this does not cover
 

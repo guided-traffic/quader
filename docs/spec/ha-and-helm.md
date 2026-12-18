@@ -1222,8 +1222,8 @@ work. This requirement fixes the HA guarantees both must give.
 - A worker claims queued jobs with `FOR NO KEY UPDATE SKIP LOCKED` in a short transaction that sets
   `state = 'running'`, `locked_by` (the replica's `instance_uid`) and
   `locked_until = now() + jobs.lease_duration`, then commits. No transaction stays open while the
-  job runs. The run of a `coalesce` job first waits for the enqueues that shared its row
-  ([architecture.md](architecture.md) R-ARCH-016, Q-ARCH-1313).
+  job runs. The run of a job with a dedup key first waits for the enqueues that shared its row
+  ([architecture.md](architecture.md) R-ARCH-016, Q-ARCH-1313, Q-ARCH-1361).
 - The worker extends the lease every `jobs.heartbeat_interval`. A row that another replica has taken
   cancels the job's context at once. A failed extension (database unreachable) cancels it only once
   the lease could already have expired, measured on the worker's monotonic clock from its last

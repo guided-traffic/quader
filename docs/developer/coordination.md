@@ -169,7 +169,7 @@ Both settings are lists, so as environment variables they are one JSON list, `QU
 
 | Step | Where | Behaviour |
 |---|---|---|
-| Claim | `Worker.claim`, query `ClaimJobs` | One statement for all queues this process claims (`jobs.queues`, `jobs.exclude_queues`) with a free slot (`jobs.workers.*`), `FOR NO KEY UPDATE SKIP LOCKED`, every kind this replica registered, jobs whose dedup key is not held by a running job. Only while `Ready()` and not draining (Q-OPS-12). A job of the `coalesce` mode then waits in `Worker.awaitEnqueuers` (query `AwaitJobEnqueuers`, its row `FOR UPDATE`) for the enqueues that shared its row before the claim, and its handler starts after their commits (Q-ARCH-1313). |
+| Claim | `Worker.claim`, query `ClaimJobs` | One statement for all queues this process claims (`jobs.queues`, `jobs.exclude_queues`) with a free slot (`jobs.workers.*`), `FOR NO KEY UPDATE SKIP LOCKED`, every kind this replica registered, jobs whose dedup key is not held by a running job. Only while `Ready()` and not draining (Q-OPS-12). A job with a dedup key then waits in `Worker.awaitEnqueuers` (query `AwaitJobEnqueuers`, its row `FOR UPDATE`) for the enqueues that shared its row before the claim, and its handler starts after their commits (Q-ARCH-1313); also a task's job, which the scheduler writes `exclusive` (Q-ARCH-1361). |
 | Wake-up | signal area `jobs` | `Enqueue` publishes after commit; the claim loop also waits at most `jobs.poll_interval` |
 | Heartbeat | `Worker.heartbeat`, control connection | One `UPDATE` per `jobs.heartbeat_interval` for the runs in `Worker.running`, snapshotted under `w.mu`: `WHERE locked_by = uid AND id = ANY(ids) AND attempt = the claimed attempt`. Only snapshot runs are judged: one missing from the result gets `ErrLeaseLost`, one in `cancelling` gets `ErrCancelRequested`. A job claimed while the statement is in flight is not in the snapshot, so it is neither extended nor judged by that beat. A row the replica holds without running it (a claim whose answer never arrived) is not extended: it expires and the reaper returns it. A failing heartbeat cancels a handler only when `jobs.lease_duration` since the last confirmed extension is nearly used up, measured as a duration on the replica's monotonic clock. |
 | Reaper | `Worker.Reap`, every `jobs.schedule_tick` on every worker | `locked_until < now()` on the database's clock: `queued` with backoff, `failed` when attempts are used up, `cancelled` for `cancelling` |
@@ -194,8 +194,9 @@ keeps its run time. Nothing moves later; a running job is never touched (the enq
 the existing job as before; a kind that is not `coalesce` refuses `MergeArgs`. An enqueue without `MergeArgs` is one statement,
 `EnqueueCoalesced` (`enqueueCoalesced`, Q-ARCH-1310): it inserts the waiting job, or takes its row `FOR KEY SHARE` and says whether the
 enqueue asks for an earlier run time; only then does it run `AdjustWaitingJob` under the row lock. Enqueuers of one key that move nothing
-share the row and wait for no other's commit. The claim takes the job while they hold it, and its run waits for those that took the row
-before the claim (`Worker.awaitEnqueuers`, Q-ARCH-1313); an enqueue after the claim finds no waiting job and queues the next one. `Queue.Running(ctx, tx, key)` reads the running job of a key, for
+share the row and wait for no other's commit; they share a task's waiting job too, whatever its mode. The claim takes the job while they
+hold it, and its run waits for those that took the row before the claim (`Worker.awaitEnqueuers`, Q-ARCH-1313, Q-ARCH-1361); an enqueue
+after the claim finds no waiting job and queues the next one. `Queue.Running(ctx, tx, key)` reads the running job of a key, for
 a caller that must tell it from the waiting one (the Debian reindex).
 
 Liveness: the loops are watched as `jobs.claim`, `jobs.reaper`, `jobs.scheduler` (while the lease is held), `cluster.leases`, `cluster.changes`,

@@ -5,11 +5,13 @@ package coordination
 import (
 	"context"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
 )
 
 // heldEnqueue enqueues in a transaction of the replica that stays open until release is closed; done carries the enqueue's result
@@ -21,6 +23,9 @@ type heldEnqueue struct {
 	enqueued   chan jobs.Result
 	committing time.Time
 	done       chan error
+	// pid is the backend of the enqueue's transaction, set before enqueued carries the result: what a statement that waits for the
+	// enqueue names among its blockers (pg_blocking_pids).
+	pid int64
 }
 
 func (rep *replica) holdEnqueue(ctx context.Context, spec jobs.EnqueueSpec, release <-chan struct{}) *heldEnqueue {
@@ -29,6 +34,10 @@ func (rep *replica) holdEnqueue(ctx context.Context, spec jobs.EnqueueSpec, rele
 		err := rep.db.InTx(ctx, func(tx meta.Tx) error {
 			res, err := rep.queue.Enqueue(ctx, tx, spec)
 			if err != nil {
+				return err
+			}
+			ptx, _ := postgres.Unwrap(tx)
+			if err := ptx.QueryRow(ctx, `SELECT pg_backend_pid()`).Scan(&h.pid); err != nil {
 				return err
 			}
 			h.enqueued <- res
@@ -216,4 +225,83 @@ func TestR_ARCH_016_ACoalescedEnqueueSharesTheWaitingJob(t *testing.T) {
 		t.Logf("%d enqueues shared the job, %d came after its claim and queued the next one", shared, after)
 		e.waitState(web, first.Job.ID, jobs.StateSucceeded, 10*time.Second)
 	})
+}
+
+// TestR_ARCH_016_TheRunOfAScheduledJobWaitsForTheEnqueuesThatSharedIt: the scheduler writes a task's job in the exclusive mode, also
+// of a coalesce kind (signature-verify, signing, malware-scan), and an enqueue of the kind's coalesce mode in a commit shares that
+// waiting job as it shares any waiting job of its key (Q-ARCH-1310). Its run waits for that enqueue before the handler starts, whatever
+// mode its row has, so the handler reads the commit it was enqueued for (Q-ARCH-1361). Only a run of the coalesce mode waited before:
+// an upload whose commit shared the waiting signature-verify of the replica's first scheduler tick was read by a run that started
+// before the commit, and its signature stayed pending until the task's next slot (rpmlocal's TestR_RPM_030, Test and Release
+// 50286953007). The worker claims nothing until the test makes it ready, as a replica between its first scheduler tick and its
+// readiness, so the enqueue meets the scheduler's job; the run's wait is seen as a statement that waits for the enqueue's backend.
+//
+// Integration, in process against the stack; one job row, about 2 s.
+func TestR_ARCH_016_TheRunOfAScheduledJobWaitsForTheEnqueuesThatSharedIt(t *testing.T) {
+	e := newEnv(t)
+	const kind = "it.share-task"
+	started := make(chan time.Time, 4)
+	kinds := func(r *jobs.Registry, rep *replica) {
+		r.RegisterKind(kind, jobs.KindSpec{DedupMode: jobs.Coalesce, Handler: func(context.Context, *jobs.Run) error {
+			select {
+			case started <- time.Now():
+			default:
+			}
+			return nil
+		}})
+		r.RegisterTask(kind, jobs.TaskSpec{Schedule: "* * * * *"})
+	}
+	var ready atomic.Bool
+	web := e.newReplica("task-web", replicaOpts{role: "web", kinds: kinds})
+	e.newReplica("task-worker", replicaOpts{role: "worker", kinds: kinds, ready: ready.Load})
+	ctx := context.Background()
+
+	waitFor(t, "the scheduler's job of the task", 15*time.Second, func() bool {
+		return e.scalar(`SELECT count(*) FROM job WHERE task = $1 AND state = 'queued' AND dedup_mode = 'exclusive'`, kind) == 1
+	})
+	var scheduled string
+	if err := e.admin.QueryRow(ctx, `SELECT id::text FROM job WHERE task = $1`, kind).Scan(&scheduled); err != nil {
+		t.Fatal(err)
+	}
+	release := make(chan struct{})
+	held := web.holdEnqueue(ctx, jobs.EnqueueSpec{Kind: kind}, release)
+	t.Cleanup(func() {
+		select {
+		case <-release:
+		default:
+			close(release)
+		}
+	})
+	if r := <-held.enqueued; r.Created || r.Job.ID != scheduled {
+		t.Fatalf("the enqueue did not share the scheduler's job %s: %+v", scheduled, r)
+	}
+
+	ready.Store(true)
+	deadline := time.Now().Add(15 * time.Second)
+	for waiting := int64(0); waiting == 0; {
+		select {
+		case at := <-started:
+			t.Fatalf("the scheduler's job ran at %s while the enqueue that shared it was open", at.Format(time.RFC3339Nano))
+		default:
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the scheduler's job did not start in 15 s after the worker became ready: %s", e.job(web, scheduled).State)
+		}
+		time.Sleep(20 * time.Millisecond)
+		waiting = e.scalar(`SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'
+			AND $1::int = ANY(pg_blocking_pids(pid)) AND query LIKE '%AwaitJobEnqueuers%'`, held.pid)
+	}
+	close(release)
+	if err := <-held.done; err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case at := <-started:
+		if at.Before(held.committing) {
+			t.Fatalf("the job ran at %s, before the enqueuer began its commit at %s", at, held.committing)
+		}
+	case <-time.After(15 * time.Second):
+		t.Fatal("the job did not run after the enqueuer committed")
+	}
+	e.waitState(web, scheduled, jobs.StateSucceeded, 10*time.Second)
 }

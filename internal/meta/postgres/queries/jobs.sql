@@ -22,10 +22,11 @@ RETURNING *;
 
 -- name: EnqueueCoalesced :many
 -- The enqueue of a coalesce kind that merges no arguments, in one statement (Q-ARCH-384, Q-ARCH-1310): the insert of the key's waiting
--- job, or, when the key has one, that job FOR KEY SHARE with whether the enqueue asks for an earlier run time. The run of a claimed
--- job takes its row FOR UPDATE first (AwaitJobEnqueuers, Q-ARCH-1313), so it waits for the enqueuer's commit and reads its change;
--- enqueuers that share the row do not wait for each other, and only one that moves the job updates it (AdjustWaitingJob). No row comes
--- back when the insert met a waiting job that this statement's snapshot does not hold yet; the caller runs it again.
+-- job, or, when the key has one, that job FOR KEY SHARE with whether the enqueue asks for an earlier run time, whatever the waiting job's
+-- mode (a task's job is exclusive). The run of a claimed job with a key takes its row FOR UPDATE first (AwaitJobEnqueuers, Q-ARCH-1313,
+-- Q-ARCH-1361), so it waits for the enqueuer's commit and reads its change; enqueuers that share the row do not wait for each other, and
+-- only one that moves the job updates it (AdjustWaitingJob). No row comes back when the insert met a waiting job that this statement's
+-- snapshot does not hold yet; the caller runs it again.
 WITH ins AS (
     INSERT INTO job (id, kind, queue, args, priority, run_at, max_attempts, dedup_key, dedup_mode,
                      task, scheduled_for, target_kind, target_key, created_by, traceparent)
@@ -124,9 +125,9 @@ UPDATE job
 RETURNING job.*;
 
 -- name: AwaitJobEnqueuers :exec
--- The start of a claimed job of the coalesce mode (Q-ARCH-1313): its row FOR UPDATE, which waits for every coalesced enqueue that took
--- the row FOR KEY SHARE before the claim and has not committed, so the run reads what each of them wrote. The statement commits on
--- its own; an enqueue that comes after the claim finds no waiting job and queues the next one.
+-- The start of a claimed job with a dedup key, whatever its mode (Q-ARCH-1313, Q-ARCH-1361): its row FOR UPDATE, which waits for every
+-- coalesced enqueue that took the row FOR KEY SHARE before the claim and has not committed, so the run reads what each of them wrote.
+-- The statement commits on its own; an enqueue that comes after the claim finds no waiting job and queues the next one.
 SELECT id FROM job WHERE id = sqlc.arg(id)::text::uuid FOR UPDATE;
 
 -- name: HeartbeatJobs :many
