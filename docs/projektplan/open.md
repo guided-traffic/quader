@@ -40,22 +40,22 @@ docs/projektplan/open.md weiter, unter „Resume here“") and runs in night mod
   EP-FIX: a rule of a format without the versions dimension, apk's packages and ClamAV's databases served on an endpoint with rules,
   Go's checksum relay there and for a caller whose grants name modules, `ExposureDimensions.RepositoryPaths`, Q-EP-117, Q-EP-118,
   Q-AUTHZ-460, ADR-726, H-4186, H-4187 and H-4190 closed, H-4185 narrowed; UI-HANG: the npm remote's tab Upstream renders as two
-  screens, a render's call to the internet fails its screen, `UI_LOOPBACK_ONLY`, Q-UI-2380, Q-UI-2381, H-4189 new). The RPM, apk,
-  conda and Cargo plans are built whole.
+  screens, a render's call to the internet fails its screen, `UI_LOOPBACK_ONLY`, Q-UI-2380, Q-UI-2381, H-4189 new; the lander's
+  watcher reports a cancelled job; v0.346.0) and chain 17 (APK-EP: an endpoint with rules serves a local or virtual apk repository's
+  `APKINDEX.tar.gz` and `Packages.adb` cut to what it exposes and signed, one cut per key in flight, a remote exposed whole, the
+  versions dimension, a virtual lists a remote member's stored packages to a caller who may not fill it, the kit's host joins renders
+  in flight, Q-APK-74 to Q-APK-76, H-4185 closed, H-4192 new; NAME-WARN: token scopes and a CI mapping's grants that name packages of
+  a Debian, RPM or apk repository get R-AUTHZ-045's warning, the token form and a device's command-line login before the token
+  exists, `POST /api/v1/authz/validate-token-scope`, the warning counts only what the token's owner or the mapping's saver may read,
+  the manual's permissions page, the hint under the self-renewal box no longer over its label, Q-AUTHZ-459, Q-AUTHZ-461). The RPM,
+  apk, conda and Cargo plans are built whole.
 - **Scope of this session** (the owner, 2026-12-18, about 11:30: "Also wir machen alle Features und Fixes fertig die sich auf die
   aktuellen Registries beziehen. Der große Rundumschlag über alle offenen H-Tickets ist aber nicht Teil dieser Session"): the features
   and fixes of the RPM, apk, conda and Cargo packages land; the open `H-…` gaps, those of these formats included, are item 9's
   effort ([decisions.md](decisions.md#2026-12-17--two-gaps-of-the-cargo-remote-now-every-other-gap-later-as-one-effort-after-the-new-registries)).
-- **In work (builders):** APK-EP in `.claude/worktrees/apk-ep` (on chain 16: an endpoint with rules serves a local or virtual apk
-  repository's `APKINDEX.tar.gz` and `Packages.adb` cut to what it exposes and signed, through `RenditionCache.Load`; a remote exposed
-  whole; the versions dimension; a virtual lists a remote member's stored packages to a caller who may not fill it, a defect of the
-  merge it found; `TestR_APK_006`'s one-build claim measured against `apk.index_delay`; Q-APK-74 to Q-APK-76, H-4185 closed, H-4192
-  new; built, waiting for its gate); NAME-WARN in `.claude/worktrees/name-warn` (stacked on chain 16 after APK-EP: token scopes and a CI mapping's grants
-  that name packages of a Debian, RPM or apk repository get R-AUTHZ-045's warning, the token form and a device's command-line login
-  before the token exists, `POST /api/v1/authz/validate-token-scope`, the manual's permissions page; a token scope's warning counts
-  only the repositories the token's owner may read and a CI mapping's those its saver may read, so neither tells anybody that a
-  repository exists; Q-AUTHZ-459, Q-AUTHZ-461; built, waiting for its gate with APK-EP as chain 17).
-- **Next:** nothing more of the current registries; what their packages left is in §2, their open gaps are item 9.
+- **In work (builders):** none.
+- **Next:** nothing more of the current registries; what their packages left is in §2, their open gaps are item 9. The session
+  ends once chain 17's run has passed and its release runs on the owner's installation.
 - **Next free identifiers:** ADR-728, Q-UI-2383, H-4193, migration 00310, Q-REPO-679, Q-ARCH-1361, Q-API-615, Q-RPM-101, Q-EP-119,
   Q-APK-77, Q-CONDA-76, Q-CARGO-71, Q-VULN-393, Q-SIG-521, Q-HELM-45, Q-AUTHZ-462, R-AUTHZ-046. Reserved and unused: Q-RPM-77, Q-UI-2361 to Q-UI-2363,
   Q-REPO-672 (RPM-11), Q-ARCH-1347, ADR-708 (APK-8), Q-VULN-385, Q-SIG-511, Q-REPO-675, Q-ARCH-1348, Q-API-611, ADR-710 (CONDA-11),
@@ -65,8 +65,7 @@ docs/projektplan/open.md weiter, unter „Resume here“") and runs in night mod
   to Q-APK-72, ADR-716 (APK-7), Q-CONDA-69, Q-CONDA-70, Q-REPO-677, H-4167 (CONDA-14), Q-RPM-87 (RPM-13), Q-CARGO-69, Q-CARGO-70,
   H-4171, H-4172, Q-ARCH-1354, ADR-718 (CARGO-10), H-4170 (CONDA-13), Q-RPM-88, Q-APK-73, ADR-719 (SIG-UK), Q-ARCH-1355, Q-API-614,
   H-4175 (CONDA-VN), Q-SIG-518, Q-ARCH-1356 (PGP-V3), Q-ARCH-1357 (VULN-REL), H-4181 (RPM-KEYS-FORM), H-4184 (SUSE-KEYS), Q-EP-116
-  (KIT-CEIL), ADR-727 (APK-EP), Q-UI-2382, H-4191 (NAME-WARN). Given out: Q-APK-74 to Q-APK-76, H-4192 (APK-EP); Q-AUTHZ-459,
-  Q-AUTHZ-461 (NAME-WARN).
+  (KIT-CEIL), ADR-727 (APK-EP), Q-UI-2382, H-4191 (NAME-WARN).
 - **Open with the owner's word:** the Go 1.27.5 compiler crash CONDA-10's builder met is reported upstream only on his word.
 
 1. **Block L**, built since 2026-12-11 ([decisions.md](decisions.md#2026-12-11--block-l-starts-now)): Hugging Face L1 landed in full on
@@ -1045,8 +1044,18 @@ docs/projektplan/open.md weiter, unter „Resume here“") and runs in night mod
    as before; only the sweep over all of them waits.
 ## 2 · Open work
 
-- **What KIT-CEIL, RPM-KEYS-FORM, RPM-CUT, EP-FIX and UI-HANG left** (their builders, 2026-12-18; landing with chain 16):
-  - KIT-CEIL: H-4185 (APK-EP in §1); H-4186 and H-4187 closed by EP-FIX. About 1 s more in the unit leg.
+- **What APK-EP and NAME-WARN left** (their builders, 2026-12-18; landing with chain 17):
+  - APK-EP: H-4192 (a client cannot tell an endpoint's cut from the whole directory by its signature, as RPM's H-4178; a key per
+    endpoint is the one fix, decided for both formats at once); not run: a real apk client against an endpoint with rules; no test
+    tells a read of the cache view from a plain read of `Metadata` (the kit's remote ignores `CacheView`, the apkvirtual area runs the
+    real engine). A cut of Alpine v3.25 `main` x86_64 (6,101 entries) took 163 ms and about 30 MiB of heap for both files, measured
+    once.
+  - NAME-WARN: a policy's validation lists every repository it covers to a holder of `policies:read` (R-AUTHZ-021, by design); a CI
+    inline grant whose repository is a template gets no warning (H-4174); the owner of a service account's token resolved for an
+    administrator who issues it is tested at the handler's tier only.
+
+- **What KIT-CEIL, RPM-KEYS-FORM, RPM-CUT, EP-FIX and UI-HANG left** (their builders, 2026-12-18; landed with chain 16):
+  - KIT-CEIL: H-4185 (closed by APK-EP in chain 17); H-4186 and H-4187 closed by EP-FIX. About 1 s more in the unit leg.
   - RPM-KEYS-FORM: H-4179 open; the offer of a shipped key was not run against a live openSUSE host with the real test client (Leap
     15.6's published `repomd.xml.key` expired on 2026-06-19, the preset's copy was renewed to 2030-05-26).
   - RPM-CUT: H-4182 narrowed (a cut above the cache's bound, and every cut after an hour, is cut again; a cut of BaseOS took 4.58 s and
@@ -1067,7 +1076,7 @@ docs/projektplan/open.md weiter, unter „Resume here“") and runs in night mod
     packages were not sampled (by their release tag, openSUSE's key). The shares of Leap's packages per key are file counts; which key
     signs a release kind is derived from 32 packages read.
   - NAME-INDEX: H-4183 (a frozen Ansible remote fills its root, lookup and search for a caller who reads some roles) is derived from the
-    code, not run; token scopes, CI mappings and the manual's permissions page are NAME-WARN's in §1.
+    code, not run; token scopes, CI mappings and the manual's permissions page: NAME-WARN in chain 17.
 
 - **What FIX-3, PGP-V3 and VULN-REL left** (their builders, 2026-12-18; landed with chain 14):
   - FIX-3: a short name beside actions about 10 rem wide loses a line ("README.md" in a 342 px card, "ada" with "Zuweisung
@@ -1277,9 +1286,12 @@ docs/projektplan/open.md weiter, unter „Resume here“") and runs in night mod
 
 ## 3 · Findings of tests and CI
 
+- **Chain 16's run (50286953007, b70a0d9e5, 2026-12-18):** Semantic Release published v0.346.0 at 12:57; 48 of its 61 jobs had passed and none had failed at 13:06, the rest still ran. Chain 15's
+  `e2e (access-long)` passed on its rerun: one red run. Chain 17's gate (gate 20: APK-EP and NAME-WARN) passed whole.
+
 - **Chain 15's run (50266788840, 51dbd8b4f, 2026-12-18):** Semantic Release published v0.345.0, which the owner's installation runs
   since about 11:50; every other job passed but `e2e (access-long)`, which the runner cancelled at its 90 minutes: `actions/setup-node` hung 76 minutes after it had restored its npm cache, a
-  timeout of GitHub's cache service just before (attempt 1 of 5), the first such hang; rerun at 12:31. The lander's watcher counted the
+  timeout of GitHub's cache service just before (attempt 1 of 5), the first such hang; the rerun at 12:31 passed. The lander's watcher counted the
   cancelled job as no failure and said the run ended without one; it now reports every conclusion that is no pass (chain 16). Chain 16's gates: gate 17 (KIT-CEIL, RPM-KEYS-FORM) passed whole; gate 18 (with RPM-CUT) passed
   but for `ui-states` once (Vite's dependency cache: "Failed to import test file web/init-compiler.js", a SyntaxError, 27 of 35 files
   not loaded, their 75 loaded tests passed), green alone at once (35 files, 205 tests); gate 19 (with EP-FIX and UI-HANG) passed whole. Locally
