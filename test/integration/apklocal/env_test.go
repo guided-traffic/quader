@@ -33,14 +33,14 @@ const (
 	files   = "/files/" + project + "/" + repo + "/"
 )
 
-// env is one installation with a private local apk repository and three people: alice may read, deploy and delete, carol may only read,
-// ops administers the instance and restores from the trash can.
+// env is one installation with a private local apk repository and four people: alice may read, deploy and delete, carol may only read,
+// nina may read the package libfoo alone (a package include), ops administers the instance and restores from the trash can.
 type env struct {
 	t  *testing.T
 	st *testenv.Stack
 	r  *testenv.Replica
 
-	tokA, tokC, admin string
+	tokA, tokC, tokN, admin string
 }
 
 func newEnv(t *testing.T) *env {
@@ -60,8 +60,12 @@ func newEnvCfg(t *testing.T, cfg string, seed func(*testenv.Stack)) *env {
 	}
 	st.Policy("apk-writers", []string{"read", "deploy", "delete"}, []string{repo}, alice)
 	st.Policy("apk-readers", []string{"read"}, []string{repo}, carol)
+	nina := st.User("nina")
+	st.Policy("apk-libfoo", []string{"read"}, []string{repo}, nina)
+	st.Exec(`INSERT INTO authz_policy_pattern (policy_id, dimension, mode, pattern) SELECT id, 'package', 'include', 'libfoo'
+		FROM authz_policy WHERE name = 'apk-libfoo'`)
 	st.Bind("admin", ops)
-	e.tokA, e.tokC = st.Token(alice, scope.Default()), st.Token(carol, scope.Default())
+	e.tokA, e.tokC, e.tokN = st.Token(alice, scope.Default()), st.Token(carol, scope.Default()), st.Token(nina, scope.Default())
 	e.admin = st.Token(ops, scope.Scope{Inherit: true, Admin: true})
 	e.r = st.Start(t, testenv.ReplicaOptions{Name: "web-1", Role: "all"})
 	return e

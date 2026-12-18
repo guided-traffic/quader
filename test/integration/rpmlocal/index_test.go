@@ -182,7 +182,7 @@ func small(name string) []byte {
 // TestR_RPM_005_R_RPM_006_R_RPM_008_R_RPM_011_TheMetadataOfALocalRoot: without a primary key an upload publishes nothing and the root
 // says no_signing_key; with it a build lists the packages of the root at any depth below it in files named by their SHA-256, signs
 // repomd.xml by the primary key, dated at least 30 s before the database's time and later than the previous revision; repomd.xml.key is
-// signing-key.asc; HEAD answers the length; a group file is listed as group and group_zst, an advisory file until it is deleted, a
+// signing-key.asc; HEAD answers the length; a reader of one package reads its file but neither repomd.xml nor its signature; a group file is listed as group and group_zst, an advisory file until it is deleted, a
 // module file of another kind is refused; a deleted package leaves the next primary and a restore lists it again; a superseded primary
 // stays readable; a next key is served beside the primary while the primary alone signs, and after its promotion the new primary signs
 // (R-RPM-005, R-RPM-006, R-RPM-008, R-RPM-011, R-RPM-012, R-RPM-013, R-RPM-014); on an endpoint whose rule exposes quader-hello below
@@ -239,6 +239,16 @@ func TestR_RPM_005_R_RPM_006_R_RPM_008_R_RPM_011_TheMetadataOfALocalRoot(t *test
 		if head.Status != http.StatusOK || head.Header.Get("Content-Length") != strconv.Itoa(len(body)) {
 			t.Errorf("HEAD repomd.xml = %d, Content-Length %q, want %d", head.Status, head.Header.Get("Content-Length"), len(body))
 		}
+		// A signed index is refused whole to a caller whose read depends on the package, its signature with it, and the refusal names
+		// no package (authorization.md Q-AUTHZ-457); the package the caller reads is served.
+		for _, p := range []string{root + "/repodata/repomd.xml", root + "/repodata/repomd.xml.asc"} {
+			a := e.get(e.tokN, p)
+			if a.Status != http.StatusNotFound || bytes.Contains(a.Body, []byte("hello")) || bytes.Contains(a.Body, []byte("world")) {
+				t.Errorf("%s for a reader of hello alone: %d %s, want 404 naming no package", p, a.Status, a.Body)
+			}
+		}
+		status(t, e.get(e.tokN, hello), http.StatusOK, "")
+		status(t, e.get(e.tokN, world), http.StatusNotFound, "")
 	})
 
 	comps := []byte("<?xml version=\"1.0\"?>\n<comps><group><id>core</id><packagelist><packagereq>hello</packagereq></packagelist></group></comps>\n")

@@ -35,14 +35,14 @@ const (
 	keys    = "/api/v1/projects/" + project + "/repositories/" + repo + "/signing-keys"
 )
 
-// env is one installation with a private local RPM repository of depth 2 and three people: alice may read, deploy and delete, carol may
-// only read, ops administers the instance, its keys and the trash can.
+// env is one installation with a private local RPM repository of depth 2 and four people: alice may read, deploy and delete, carol may
+// only read, nina may read the package hello alone (a package include), ops administers the instance, its keys and the trash can.
 type env struct {
 	t  *testing.T
 	st *testenv.Stack
 	r  *testenv.Replica
 
-	tokA, tokC, admin string
+	tokA, tokC, tokN, admin string
 }
 
 func newEnv(t *testing.T) *env {
@@ -61,8 +61,12 @@ func newEnv(t *testing.T) *env {
 	st.Repository(repo, "local", "rpm", `{"rpm":{"depth":2}}`)
 	st.Policy("rpm-writers", []string{"read", "deploy", "delete"}, []string{repo}, alice)
 	st.Policy("rpm-readers", []string{"read"}, []string{repo}, carol)
+	nina := st.User("nina")
+	st.Policy("rpm-hello", []string{"read"}, []string{repo}, nina)
+	st.Exec(`INSERT INTO authz_policy_pattern (policy_id, dimension, mode, pattern) SELECT id, 'package', 'include', 'hello'
+		FROM authz_policy WHERE name = 'rpm-hello'`)
 	st.Bind("admin", ops)
-	e.tokA, e.tokC = st.Token(alice, scope.Default()), st.Token(carol, scope.Default())
+	e.tokA, e.tokC, e.tokN = st.Token(alice, scope.Default()), st.Token(carol, scope.Default()), st.Token(nina, scope.Default())
 	e.admin = st.Token(ops, scope.Scope{Inherit: true, Admin: true})
 	e.r = st.Start(t, testenv.ReplicaOptions{Name: "web-1", Role: "all", Endpoints: customersEndpoint})
 	return e

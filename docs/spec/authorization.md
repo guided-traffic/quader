@@ -8911,9 +8911,11 @@ formats/alpine.md R-APK-006).
 repository of their own, or a virtual repository whose members it reads whole, Q-DEB-19 and formats/rpm.md Q-RPM-67), or for RPM an
 endpoint whose exposure rules select the packages, once RPM's metadata are built per endpoint (formats/rpm.md R-RPM-029, R-EP-018).
 Debian has no exposure adapter (formats/debian.md Q-DEB-26), and apk's rules by name build no index per endpoint (formats/alpine.md
-Q-APK-29). **Applied in the spec:** H-4174 of [permissions.md](../security/permissions.md) narrowed to these three formats. Test: the
-narrowed reader of `TestR_AUTHZ_007_DebActionMap` (integration `deblocal`): `404` for `InRelease`, `Release`, `Release.gpg` and
-`Packages.gz`, naming no package.
+Q-APK-29). **Applied in the spec:** H-4174 of [permissions.md](../security/permissions.md) narrowed to these three formats. Tests, each
+a reader of one package: `TestR_AUTHZ_007_DebActionMap` (integration `deblocal`), `404` for `InRelease`, `Release`, `Release.gpg` and
+`Packages.gz`; `TestR_RPM_005_R_RPM_006_R_RPM_008_R_RPM_011_TheMetadataOfALocalRoot` (`rpmlocal`), `404` for `repomd.xml` and
+`repomd.xml.asc`; `TestR_APK_006_R_APK_009_R_APK_011_R_APK_012_TheIndexesFollowTheRowsAndTheKeys` (`apklocal`), `404` for
+`APKINDEX.tar.gz` and `Packages.adb`; each naming no package, and the package the reader may read served.
 
 ## What this does not cover
 

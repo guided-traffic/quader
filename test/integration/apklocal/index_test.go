@@ -162,7 +162,7 @@ func names[T any](pkgs []T, name func(T) string) []string {
 
 // TestR_APK_006_R_APK_009_R_APK_011_R_APK_012_TheIndexesFollowTheRowsAndTheKeys: a v2 and a v3 package uploaded together are listed by
 // one build, the v2 one by both indexes and the v3 one by Packages.adb alone, and both indexes verify with the listed key in Go's
-// crypto/rsa; the key list asks for read; a reindex rebuilds a directory whose generated items are gone; a next key co-signs both indexes,
+// crypto/rsa; a reader of one package reads its file but no index; the key list asks for read; a reindex rebuilds a directory whose generated items are gone; a next key co-signs both indexes,
 // each verifying with either key; a delete drops a package and the last one the directory's indexes (R-APK-006 to R-APK-012). One
 // installation, two packages of 0.6 and 4.8 KB, two RSA keys of 4096 bits.
 func TestR_APK_006_R_APK_009_R_APK_011_R_APK_012_TheIndexesFollowTheRowsAndTheKeys(t *testing.T) {
@@ -211,6 +211,16 @@ func TestR_APK_006_R_APK_009_R_APK_011_R_APK_012_TheIndexesFollowTheRowsAndTheKe
 		if lm := again.Header.Get("Last-Modified"); lm == "" {
 			t.Errorf("the index carries no Last-Modified: %v", again.Header)
 		}
+		// A signed index is refused whole to a caller whose read depends on the package, and the refusal names no package
+		// (authorization.md Q-AUTHZ-457); the package the caller reads is served.
+		for _, p := range []string{indexDir + "/APKINDEX.tar.gz", indexDir + "/Packages.adb"} {
+			a := e.get(e.tokN, p)
+			if a.Status != http.StatusNotFound || bytes.Contains(a.Body, []byte("libfoo")) || bytes.Contains(a.Body, []byte("464xlat")) {
+				t.Errorf("%s for a reader of libfoo alone: %d %s, want 404 naming no package", p, a.Status, a.Body)
+			}
+		}
+		status(t, e.get(e.tokN, indexDir+"/libfoo-1.0-r0.apk"), http.StatusOK, "")
+		status(t, e.get(e.tokN, indexDir+"/464xlat-13.apk"), http.StatusNotFound, "")
 	})
 
 	t.Run("the keys ask for read", func(t *testing.T) {
