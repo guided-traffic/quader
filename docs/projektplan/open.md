@@ -56,20 +56,24 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   Q-ARCH-1361; v0.347.1) and chain 19 (HELM-GONE: `upstream/jetstack`, `upstream/argo` and `upstream/grafana` are removed from every
   installation: migration 00310 relabels exactly these three retired presets as system repositories, and the reconcile of the same
   `quader migrate` removes them by the deletion every repository has, with `repository.deleted`, their virtual members detached and the
-  deletion job; the retire mechanism is unchanged, `retiredPresetIDs` empty; Q-HELM-45). The RPM, apk, conda and Cargo plans are built whole.
+  deletion job; the retire mechanism is unchanged, `retiredPresetIDs` empty; Q-HELM-45; v0.347.2, on the owner's installation the three removed with `repository.deleted`) and
+  chain 20 (ANACONDA-MARK: a provider's terms beside a registry are a red mark of the visibility icon's size whose tooltip is the note
+  and which links the terms, no added height, Q-UI-2322; GEMS-1: a token sent without a scheme is named `bare_token` in metrics, logs
+  and the audit, and a Bastion reads it for RubyGems too, ADR-740; GEMS-2: the remote engine refreshes a document its upstream only
+  appends to by its new tail, `formats.AppendOnlyDocuments`, a `200` stored whole, ADR-741; COMPOSER-1: Composer's names, versions,
+  constraints, minified metadata lists, archives and entries read as Composer's own code reads them, Q-COMPOSER-33; NV2-1: the leaf
+  `nuget/odata` reads v2 queries and writes the service document, `$metadata`, feeds and entries, Q-NUGET-233 to Q-NUGET-236,
+  H-4204). The RPM, apk, conda and Cargo plans are built whole.
 - **Scope of this session** (the owner, 2026-12-18, about 11:30: "Also wir machen alle Features und Fixes fertig die sich auf die
   aktuellen Registries beziehen. Der große Rundumschlag über alle offenen H-Tickets ist aber nicht Teil dieser Session"): the features
   and fixes of the RPM, apk, conda and Cargo packages land; the open `H-…` gaps, those of these formats included, are item 9's
   effort ([decisions.md](decisions.md#2026-12-17--two-gaps-of-the-cargo-remote-now-every-other-gap-later-as-one-effort-after-the-new-registries)).
-- **In work (builders):** COMPOSER-1, GEMS-1, GEMS-2, GEMS-3 (item 10). **Waiting for the owner's preview approval:** ANACONDA-MARK
-  (branch `anaconda-mark`, the preview sent at 19:00; the owner, 2026-12-18, about 16:30: "Anaconda bekommt doch nicht so viel Platz für ihre scheiß Politik. Sie bekommen ein
-  rotes Ausrufezeichen welches diesen Warnungstext bei hover anzeigt …", and "ja" to building it): the provider's terms beside a
-  registry become a red mark of the visibility icon's size, the note on hover, the link to the terms on click, no added height
-  (Q-UI-2322, decided by him now); it lands on his "freigeben".
+- **In work (builders):** SBT-2, NV2-2, COMPOSER-2 (item 10; NV2-2 on a base of NV2-1 and NV2-3, COMPOSER-2 on COMPOSER-1, their own
+  commits picked). **Built, lands with chain 21:** GEMS-3, NV2-3, NV2-4 (its H-4207 closed before landing), SBT-3.
 - **Next:** item 10, the formats NuGet v2, Composer, RubyGems and sbt: planned, builders from the plans; item 9 next
   week (the owner, 2026-12-18: "Wir können morgen leider noch nicht an den Security-Tickets arbeiten. Das machen wir nächste Woche.");
   what the packages of item 8 left is in §2.
-- **Next free identifiers:** ADR-729, Q-UI-2384, H-4193, migration 00311, Q-REPO-680, Q-ARCH-1362, Q-API-615, Q-RPM-101, Q-EP-119,
+- **Next free identifiers:** ADR-729, Q-UI-2384, H-4193, migration 00313 (00311 reserved for SBT-2, 00312 for COMPOSER-2), Q-REPO-680, Q-ARCH-1362, Q-API-615, Q-RPM-101, Q-EP-119,
   Q-APK-77, Q-CONDA-76, Q-CARGO-71, Q-VULN-393, Q-SIG-521, Q-HELM-46, Q-AUTHZ-462, R-AUTHZ-046. Reserved and unused: Q-RPM-77, Q-UI-2361 to Q-UI-2363,
   Q-REPO-672 (RPM-11), Q-ARCH-1347, ADR-708 (APK-8), Q-VULN-385, Q-SIG-511, Q-REPO-675, Q-ARCH-1348, Q-API-611, ADR-710 (CONDA-11),
   Q-REPO-674, H-4149 (FIX-2), Q-ARCH-1349, ADR-711, H-4153 (RPM-12), Q-APK-63, Q-APK-64, Q-ARCH-1350, ADR-712, H-4155 (APK-10),
@@ -78,12 +82,15 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   to Q-APK-72, ADR-716 (APK-7), Q-CONDA-69, Q-CONDA-70, Q-REPO-677, H-4167 (CONDA-14), Q-RPM-87 (RPM-13), Q-CARGO-69, Q-CARGO-70,
   H-4171, H-4172, Q-ARCH-1354, ADR-718 (CARGO-10), H-4170 (CONDA-13), Q-RPM-88, Q-APK-73, ADR-719 (SIG-UK), Q-ARCH-1355, Q-API-614,
   H-4175 (CONDA-VN), Q-SIG-518, Q-ARCH-1356 (PGP-V3), Q-ARCH-1357 (VULN-REL), H-4181 (RPM-KEYS-FORM), H-4184 (SUSE-KEYS), Q-EP-116
-  (KIT-CEIL), ADR-727 (APK-EP), Q-UI-2382, H-4191 (NAME-WARN); unused by HELM-GONE: Q-REPO-679, ADR-728; reserved for ANACONDA-MARK: Q-UI-2383.
+  (KIT-CEIL), ADR-727 (APK-EP), Q-UI-2382, H-4191 (NAME-WARN); unused by HELM-GONE: Q-REPO-679, ADR-728; unused by ANACONDA-MARK: Q-UI-2383.
   **Item 10's identifiers:** used by the plans R-NUGET-040–052, Q-NUGET-216–232, H-4195–4203; R-COMPOSER-001–029, Q-COMPOSER-1–32,
   H-4210–4223; R-GEMS-001–028, Q-GEMS-1–33, H-4230–4238; R-MVN-027–031, Q-MVN-54–61, H-4250–4254, Q-ARCH-1380, ADR-745 (SBT-3);
-  reserved for builders: COMPOSER-1 Q-COMPOSER-33–36, H-4224, H-4225, ADR-735; GEMS-1 ADR-740, Q-ARCH-1376, H-4239; GEMS-2 ADR-741,
-  Q-ARCH-1375, H-4240; GEMS-3 Q-GEMS-34–36, H-4241. Every other number of the planners' blocks is free again; a new block starts above
-  ADR-745, Q-ARCH-1380, H-4254 and the shared numbers named here.
+  used by builders: COMPOSER-1 Q-COMPOSER-33; GEMS-1 ADR-740; GEMS-2 ADR-741; GEMS-3 Q-GEMS-34–36; NV2-1 Q-NUGET-233–236, H-4204;
+  reserved for builders: NV2-4 Q-NUGET-237–240, H-4206, H-4207, ADR-731; NV2-2 Q-NUGET-245–248, H-4208, H-4209, ADR-732; SBT-2
+  Q-MVN-62, Q-MVN-63, H-4255, ADR-746, migration 00311; COMPOSER-2 Q-COMPOSER-34–37, H-4224, H-4225,
+  ADR-735, migration 00312. Every other number of the planners' and the
+  builders' blocks is free again (SBT-3 used only the plan's Q-ARCH-1380 and ADR-745); a new block starts above ADR-746,
+  Q-ARCH-1380, H-4255 and the shared numbers named here.
 - **Open with the owner's word:** the Go 1.27.5 compiler crash CONDA-10's builder met is reported upstream only on his word.
 
 1. **Block L**, built since 2026-12-11 ([decisions.md](decisions.md#2026-12-11--block-l-starts-now)): Hugging Face L1 landed in full on
@@ -1064,14 +1071,26 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
    planned the same evening by one planner each, about 85 builder-days in all, no question for the owner:
    [nuget2-plan.md](plans/nuget2-plan.md) (NV2-1 to NV2-8, 23.5 days; v2 a second protocol of `nuget`),
    [composer-plan.md](plans/composer-plan.md) (COMPOSER-1 to COMPOSER-10, 24 days), [rubygems-plan.md](plans/rubygems-plan.md) (GEMS-1
-   to GEMS-11, 28 days) and [sbt-plan.md](plans/sbt-plan.md) (SBT-1 to SBT-5, 9 days). In work since about 19:10: COMPOSER-1, GEMS-1,
-   GEMS-2, GEMS-3. The queue, by the owner's order: NV2-1, NV2-3 and NV2-4 (no dependency) at the next free slots, then SBT-2 and
-   SBT-3, then each plan's schedule. Shared files to schedule: the coverage counts, the R-REPO-062 preset table, `e2e-legs.sh` and the
-   nightly lanes (four formats add about 8 minutes each to lanes 2 and 3 at about 199 minutes), `ContractVersion` (GEMS-2 and SBT-3 both
-   raise it), the migration numbers.
+   to GEMS-11, 28 days) and [sbt-plan.md](plans/sbt-plan.md) (SBT-1 to SBT-5, 9 days). Landed with chain 20: GEMS-1, GEMS-2,
+   COMPOSER-1, NV2-1. Built, lands with chain 21: GEMS-3, NV2-3, NV2-4, SBT-3. In work: SBT-2, NV2-2, COMPOSER-2. The queue:
+   each plan's schedule (GEMS-4, SBT-4, NV2-5 after NV2-2 and NV2-4, COMPOSER-3, -4, -6, -7 after COMPOSER-2). Shared files to schedule: the coverage counts, the R-REPO-062 preset table, `e2e-legs.sh` and the
+   nightly lanes (four formats add about 8 minutes each to lanes 2 and 3 at about 199 minutes), `ContractVersion` (SBT-3 raises it; GEMS-2's
+   interface is optional and left it at 27), the migration numbers.
 
 ## 2 · Open work
 
+- **What item 10's builders left** (2026-12-18; each point goes into the brief of the package named):
+  - GEMS-1: a bare token on a RubyGems read path through a Bastion is refused by main and cached as invalid under `Bare <token>` for
+    the answer's period, so the same token sent bare is refused on Cargo's paths at that Bastion too. Only the token's holder can cause
+    it (gem and Bundler send Basic on reads), and Cargo has the same on an unmatched path; the builder recommends leaving it.
+  - COMPOSER-1: whether Packagist's documents put `minified` before `packages` was not checked, and `ReadList` must know it before it
+    reads the list (COMPOSER-4: one live request; if `packages` comes first, read the document twice within its bound). A kept `time`
+    is stored as written, R-COMPOSER-005 says RFC 3339 (COMPOSER-2 rewrites it to RFC 3339 UTC when it stores the entry).
+    `.github/scripts/e2e-legs.sh` has no `composer` or `rubygems` set yet, so a change under their format folders starts the npm
+    reference leg as shared code; the package that adds a format's e2e set adds it to `FORMATS`.
+  - NV2-1: `EntryOf` writes Owners and Chocolatey's five URLs empty until `rows.Metadata` holds them (NV2-3); NV2-2 connects them.
+    No real client has read the documents yet: NV2-2's client case on the stub is the first real read. Q-ARCH-278 in
+    `docs/spec/architecture.md` still speaks of six fuzz targets, stale before NV2-1.
 - **What SIG-WAKE left** (its builder, 2026-12-18; landed with chain 18):
   - A coalesced enqueue could lock a queued row that a worker claimed a moment before, without PostgreSQL checking again that the
     row still waits; the run's wait would then be past and the wake-up lost. Worked out from how the row locks behave, not seen: a
