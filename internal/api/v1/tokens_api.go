@@ -315,6 +315,27 @@ func (s *Server) scopeWarnings(sc scope.Scope) []gen.TokenWarning {
 	return out
 }
 
+// ValidateTokenScope implements POST /api/v1/authz/validate-token-scope (Q-AUTHZ-459): the warnings a create with the scope would
+// answer with, asked by the token form before the token exists. Nothing is stored. A scope the token service would refuse is
+// answered without warnings: the create names its problem.
+func (s *Server) ValidateTokenScope(w http.ResponseWriter, r *http.Request) {
+	var in gen.TokenScope
+	err := DecodeJSON(w, r, &in, s.bodyLimit())
+	var raw []byte
+	if err == nil {
+		raw, err = scopeBytes(&in)
+	}
+	if err != nil {
+		failIdentity(w, r, err)
+		return
+	}
+	out := gen.TokenScopeValidation{Warnings: []gen.TokenWarning{}}
+	if sc, perr := token.ParseStoredScope(raw); perr == nil {
+		out.Warnings = s.scopeWarnings(sc)
+	}
+	writeJSON(w, r, http.StatusOK, out)
+}
+
 // tokenIssued is the answer to a replay of a create whose value was not stored.
 func tokenIssued(id string) error {
 	return errs.E(errs.Conflict, errs.CodeTokenAlreadyIssued,

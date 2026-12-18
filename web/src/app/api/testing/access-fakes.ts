@@ -47,6 +47,8 @@ import {
   Token,
   TokenCreated,
   TokenFilters,
+  TokenScope,
+  TokenScopeValidation,
   TokenWarning,
   TokensApi,
 } from '../tokens-api';
@@ -714,6 +716,25 @@ export class FakeTokensApi extends TokensApi {
     this.keys.push(idempotencyKey);
     this.calls.push(`create ${request.description}`);
     return this.created(request, { kind: 'user', name: 'alice' }, 'pat');
+  }
+
+  /** The repositories whose clients need an index of the whole repository, as a Debian repository's (R-AUTHZ-045). */
+  wholeIndexRepositories = ['deb-internal'];
+  /** The scopes the form asked about, in order. */
+  readonly validated: TokenScope[] = [];
+
+  /** As the server: a grant that reads one of wholeIndexRepositories and narrows by package is warned at its element. */
+  override async validateScope(scope: TokenScope): Promise<TokenScopeValidation> {
+    this.validated.push(scope);
+    const warnings: TokenWarning[] = [];
+    (scope.repositories ?? []).forEach((g, i) => {
+      const narrowed = (g.packages?.include?.length ?? 0) + (g.packages?.exclude?.length ?? 0) > 0;
+      const whole = g.repositories.some((r) => this.wholeIndexRepositories.includes(r.split('/').pop() ?? ''));
+      if (narrowed && whole && g.actions.includes('read')) {
+        warnings.push({ code: 'package_patterns_hide_index', pointer: `/scope/repositories/${i}`, detail: 'no index' });
+      }
+    });
+    return { warnings };
   }
 
   override async rotate(id: string, overlapSeconds: number, idempotencyKey: string): Promise<TokenCreated> {

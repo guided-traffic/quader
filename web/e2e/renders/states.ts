@@ -1008,9 +1008,9 @@ export async function* indexWarningMapping(page: Page): AsyncGenerator<string> {
 }
 
 /**
- * A personal token whose scope reads the project's Debian repository by package (R-AUTHZ-045, Q-AUTHZ-459): the value shown once, and
- * below it the warning of the create's answer that APT, dnf and apk get no index through the token. The create is answered in the
- * browser: no token is made.
+ * A personal token whose scope reads the project's Debian repository by package (R-AUTHZ-045, Q-AUTHZ-459): the form with the server's
+ * warning under the scope before **Create**, then the value shown once with the warning of the create's answer that APT, dnf and apk
+ * get no index through the token. The create is answered in the browser: no token is made.
  */
 export async function* indexWarningToken(page: Page): AsyncGenerator<string> {
   await page.route('**/api/v1/tokens', async (route) => {
@@ -1048,6 +1048,9 @@ export async function* indexWarningToken(page: Page): AsyncGenerator<string> {
   await form.locator('input[type="radio"][name="scope"]').last().check();
   await form.locator('textarea[name="repositories"]').fill(`${mainProject}/${cachedSources.debCache}`);
   await form.locator('textarea[name="packages"]').fill('acme-*');
+  // The form's own question to the server, before the token exists (Q-AUTHZ-459): the seed's Debian remote read by package.
+  await expect(form.locator('.note')).toBeVisible();
+  yield 'index-warning-form';
   await form.locator('button.btn-confirm[type="submit"]').click();
   const secret = main.locator('quader-token-secret');
   await expect(secret.locator('.note')).toBeVisible();

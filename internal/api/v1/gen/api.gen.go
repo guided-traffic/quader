@@ -29591,6 +29591,12 @@ type TokenScopePatterns struct {
 	Include *[]string `json:"include,omitempty"`
 }
 
+// TokenScopeValidation The findings of a token scope asked before the token exists (Q-AUTHZ-459); nothing is stored.
+type TokenScopeValidation struct {
+	// Warnings The warnings a create with this scope would answer with, at the same pointers.
+	Warnings []TokenWarning `json:"warnings"`
+}
+
 // TokenSuggestion A personal or service-account token as the audit log's search names it (R-UI-037): never its value. A CI token is never
 // suggested; its events are found by its CI identity.
 type TokenSuggestion struct {
@@ -36185,6 +36191,9 @@ type ExplainPermissionsJSONRequestBody = PermissionExplainRequest
 // ValidatePermissionPolicyJSONRequestBody defines body for ValidatePermissionPolicy for application/json ContentType.
 type ValidatePermissionPolicyJSONRequestBody = PermissionPolicyInput
 
+// ValidateTokenScopeJSONRequestBody defines body for ValidateTokenScope for application/json ContentType.
+type ValidateTokenScopeJSONRequestBody = TokenScope
+
 // BastionCatalogueDocumentsJSONRequestBody defines body for BastionCatalogueDocuments for application/json ContentType.
 type BastionCatalogueDocumentsJSONRequestBody BastionCatalogueDocumentsJSONBody
 
@@ -37972,6 +37981,9 @@ type ServerInterface interface {
 	// ValidatePermissionPolicy Validate a permission policy without storing it
 	// (POST /api/v1/authz/validate-policy)
 	ValidatePermissionPolicy(w http.ResponseWriter, r *http.Request)
+	// ValidateTokenScope Check a token scope without creating a token
+	// (POST /api/v1/authz/validate-token-scope)
+	ValidateTokenScope(w http.ResponseWriter, r *http.Request)
 	// GetAvatar Read an avatar image
 	// (GET /api/v1/avatars/{digest})
 	GetAvatar(w http.ResponseWriter, r *http.Request, digest string, params GetAvatarParams)
@@ -41170,6 +41182,20 @@ func (siw *ServerInterfaceWrapper) ValidatePermissionPolicy(w http.ResponseWrite
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ValidatePermissionPolicy(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ValidateTokenScope operation middleware
+func (siw *ServerInterfaceWrapper) ValidateTokenScope(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ValidateTokenScope(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -69702,6 +69728,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/projects/{projectKey}/policies/{name}", wrapper.PatchProjectPermissionPolicy)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/projects/{projectKey}/policies/{name}", wrapper.ReplaceProjectPermissionPolicy)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/authz/validate-policy", wrapper.ValidatePermissionPolicy)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/authz/validate-token-scope", wrapper.ValidateTokenScope)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/roles", wrapper.ListRoles)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/role-bindings", wrapper.ListRoleBindings)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/role-bindings/{role}/{principalRef}", wrapper.UnbindRole)

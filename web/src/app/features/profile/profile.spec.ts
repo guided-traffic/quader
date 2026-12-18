@@ -21,6 +21,7 @@ import { PreferencesStore } from '../../core/preferences-store';
 import { timeFormat } from '../../shared/time-format';
 import { ProfileSessions } from './profile-sessions';
 import { ProfileTokens } from './profile-tokens';
+import { SCOPE_CHECK_DEBOUNCE_MS } from '../../shared/access/token-form';
 
 const scopeLabels = (form: HTMLElement): (string | undefined)[] =>
   Array.from(form.querySelectorAll('.scope > .radio')).map((l) => l.textContent?.trim());
@@ -320,6 +321,49 @@ describe('Personal tokens (R-UI-029)', () => {
     const secret = text(root.querySelector('quader-token-secret')!);
     expect(secret).toContain('The scope reads a Debian, RPM or Alpine repository by package: APT, dnf and apk get no index of it');
     expect(secret).not.toContain('the API sentence');
+    expect(await seriousViolations(root)).toEqual([]);
+  });
+
+  it('R-AUTHZ-045 the form says before Create that a scope reading a Debian repository by package leaves its clients without an index', async () => {
+    const { fixture, root, get } = await renderScreen(ProfileTokens);
+    const api = get(TokensApi) as FakeTokensApi;
+    buttonByText(root, 'Create token').click();
+    await settle(fixture);
+    const form = root.querySelector('quader-token-form') as HTMLElement;
+    const warning = 'This scope reads a Debian, RPM or Alpine repository by package: APT, dnf and apk would get no index of it';
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      // The change schedules the check, the pause lets it ask, and the answer is rendered.
+      const pause = async (): Promise<void> => {
+        await settle(fixture);
+        await vi.advanceTimersByTimeAsync(SCOPE_CHECK_DEBOUNCE_MS);
+        await settle(fixture);
+      };
+      chooseScope(form, 'Only the repositories');
+      await settle(fixture);
+      typeInto(form, 'Repositories', 'it/deb-internal');
+      await pause();
+      expect(api.validated).toEqual([]);
+      typeInto(form, 'Package patterns (optional)', 'acme-*');
+      await pause();
+      expect(api.validated).toEqual([{ repositories: [{ repositories: ['it/deb-internal'], packages: { include: ['acme-*'] }, actions: ['read'] }] }]);
+      expect(text(form)).toContain(warning);
+      typeInto(form, 'Repositories', 'it/npm-internal');
+      await pause();
+      expect(text(form)).not.toContain(warning);
+      typeInto(form, 'Repositories', 'it/deb-internal');
+      await pause();
+      typeInto(form, 'Package patterns (optional)', '');
+      await pause();
+      expect(text(form)).not.toContain(warning);
+      typeInto(form, 'Package patterns (optional)', 'acme-*');
+      await pause();
+      expect(api.validated).toHaveLength(4);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(text(form)).toContain(warning);
+    expect(api.calls).toHaveLength(0);
     expect(await seriousViolations(root)).toEqual([]);
   });
 

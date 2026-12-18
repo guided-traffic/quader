@@ -4,13 +4,14 @@ import { FillField, agentFill, flag, texts, unless } from '../agent-fill-map';
 import { Checkbox } from '../ui/checkbox';
 import { ApiError } from '../../api/problem';
 import { Endpoint, EndpointsApi } from '../../api/endpoints-api';
-import { CreateTokenRequest } from '../../api/tokens-api';
+import { CreateTokenRequest, TokenScope, TokenWarning, TokensApi } from '../../api/tokens-api';
 import { SessionStore } from '../../core/session-store';
 import { SelectField, SelectOption, TextField } from './fields';
 import { fieldMessage } from '../field-errors';
 import { ErrorNotice } from '../error-notice';
 import { asApiError } from '../paged-resource';
 import { Busy } from '../ui/busy';
+import { Loading } from '../ui/loading';
 
 export const TOKEN_ACTIONS = ['read', 'annotate', 'deploy', 'overwrite', 'delete', 'manage'] as const;
 type TokenAction = (typeof TOKEN_ACTIONS)[number];
@@ -19,6 +20,19 @@ type TokenAction = (typeof TOKEN_ACTIONS)[number];
 export type TokenScopeChoice = 'admin' | 'inherit' | 'restricted';
 
 const DAY = 86_400;
+
+/** The pause after the last keystroke before the scope is checked, as the policy editor's preview waits (R-UI-027). */
+export const SCOPE_CHECK_DEBOUNCE_MS = 500;
+
+/** The sentence of a warning of the scope while the token does not exist yet (Q-AUTHZ-459). */
+export function tokenScopeWarningText(w: TokenWarning): string {
+  switch (w.code) {
+    case 'package_patterns_hide_index':
+      return $localize`:@@token-form.package-patterns-hide-index:This scope reads a Debian, RPM or Alpine repository by package: APT, dnf and apk would get no index of it through this token and install nothing from it. Let the scope read such a repository whole, without package patterns.`;
+    default:
+      return w.detail;
+  }
+}
 
 /** Lifetime choices; the numbers are seconds, `default` leaves the server's default, `0` never expires. */
 const PRESET_SECONDS: Readonly<Record<string, number>> = {
@@ -89,11 +103,13 @@ export function ollamaKeyComment(line: string): string {
  * validates what it can before the request and shows server field errors next to the fields. The
  * idempotency key is the parent's, generated when the form opens. Where the caller may read the
  * endpoints (`endpoints:read`), the form offers the binding of the token to endpoints
- * (`scope.endpoints`, R-EP-011, Q-UI-91) that accept its type; none chosen leaves the token unbound.
+ * (`scope.endpoints`, R-EP-011, Q-UI-91) that accept its type; none chosen leaves the token unbound. While a restricted scope names
+ * repositories and package patterns, the form asks the server what a create would warn of (`POST /authz/validate-token-scope`,
+ * Q-AUTHZ-459) and shows it under the scope before the token exists.
  */
 @Component({
   selector: 'quader-token-form',
-  imports: [AgentMark, Busy, Checkbox, ErrorNotice, SelectField, TextField],
+  imports: [AgentMark, Busy, Checkbox, ErrorNotice, Loading, SelectField, TextField],
   template: `
     <form data-agent-form="createToken createServiceAccountTechnicalToken createProjectServiceAccountTechnicalToken createRepositoryServiceAccountTechnicalToken" class="form" (submit)="submit($event)" novalidate>
       @if (mode() === 'technical') {
@@ -234,6 +250,19 @@ export function ollamaKeyComment(line: string): string {
             }
           </fieldset>
           <quader-agent-mark [on]="marks.has('scope.repositories')" />
+          <!-- What a create would warn of, asked while the scope is filled in (Q-AUTHZ-459, R-AUTHZ-045). -->
+          <div class="scope-check" role="status">
+            @if (checkingScope()) {
+              <quader-loading [inline]="true" [status]="false" i18n="@@token-form.scope-checking">Checking the scope.</quader-loading>
+            } @else {
+              @for (w of scopeWarnings(); track w.pointer) {
+                <p class="note">
+                  <span class="material-icons" aria-hidden="true">warning</span>
+                  <span>{{ scopeWarningText(w) }}</span>
+                </p>
+              }
+            }
+          </div>
         }
       </fieldset>
 
@@ -302,6 +331,16 @@ export function ollamaKeyComment(line: string): string {
       display: flex;
       gap: var(--quader-space-2);
     }
+    .note {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--quader-space-2);
+      margin: var(--quader-space-2) 0 0;
+    }
+    .note .material-icons {
+      flex: none;
+      color: var(--quader-status-warn);
+    }
     .field-error {
       flex-basis: 100%;
       margin: 0;
@@ -337,6 +376,7 @@ export class TokenForm {
   readonly draft = output<TokenDraft>();
 
   private readonly endpointsApi = inject(EndpointsApi);
+  private readonly tokensApi = inject(TokensApi);
   private readonly session = inject(SessionStore);
 
   protected readonly actionList = TOKEN_ACTIONS;
@@ -380,6 +420,38 @@ export class TokenForm {
     );
   }
   private readonly localErrors = signal<Readonly<Record<string, string>>>({});
+
+  /** The warnings the server answers for the scope as it is filled in; a create answers the same (Q-AUTHZ-459). */
+  protected readonly scopeWarnings = signal<readonly TokenWarning[]>([]);
+  protected readonly checkingScope = signal(false);
+  protected readonly scopeWarningText = tokenScopeWarningText;
+  private scopeCheckGeneration = 0;
+
+  /**
+   * The scope worth asking about: a restricted one whose element names repositories and package patterns, the only kind a warning
+   * is about. An Ollama key is left out: its server reads models only.
+   */
+  private readonly scopeToCheck = computed<TokenScope | null>(() => {
+    if (this.mode() === 'ollama' || !this.restricted()) return null;
+    const repositories = lines(this.repositories());
+    const include = lines(this.packages());
+    if (repositories.length === 0 || include.length === 0) return null;
+    return { repositories: [{ repositories, packages: { include }, actions: [...this.actions()] }] };
+  });
+
+  /** Asks the server about the scope; an answer to an older question or a failure leaves no warning. */
+  private async checkScope(scope: TokenScope): Promise<void> {
+    const generation = ++this.scopeCheckGeneration;
+    this.checkingScope.set(true);
+    try {
+      const { warnings } = await this.tokensApi.validateScope(scope);
+      if (generation === this.scopeCheckGeneration) this.scopeWarnings.set(warnings);
+    } catch {
+      if (generation === this.scopeCheckGeneration) this.scopeWarnings.set([]);
+    } finally {
+      if (generation === this.scopeCheckGeneration) this.checkingScope.set(false);
+    }
+  }
 
   /**
    * The assistant's fill (R-AGENT-011), of whichever create the form's place submits: the scope first, which decides the fields that
@@ -494,6 +566,20 @@ export class TokenForm {
 
   constructor() {
     if (this.session.has('endpoints:read')) this.readEndpoints();
+    // The scope's warnings, asked again a moment after it changes (Q-AUTHZ-459).
+    effect((onCleanup) => {
+      const scope = this.scopeToCheck();
+      if (scope === null) {
+        untracked(() => {
+          this.scopeCheckGeneration++;
+          this.scopeWarnings.set([]);
+          this.checkingScope.set(false);
+        });
+        return;
+      }
+      const timer = setTimeout(() => void this.checkScope(scope), SCOPE_CHECK_DEBOUNCE_MS);
+      onCleanup(() => clearTimeout(timer));
+    });
     effect(() => {
       const d = this.restore();
       if (!d) return;

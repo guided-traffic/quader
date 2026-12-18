@@ -2,6 +2,7 @@ import { Component, LOCALE_ID, computed, effect, inject, input, signal, untracke
 import { RouterLink } from '@angular/router';
 import { CliLogin, CliLoginApi, CliLoginApproval } from '../../api/cli-login-api';
 import { ApiError } from '../../api/problem';
+import { TokenWarning, TokensApi } from '../../api/tokens-api';
 import { BrowserNavigation } from '../../core/browser-navigation';
 import { live } from '../../core/live-refresh';
 import { SessionStore } from '../../core/session-store';
@@ -26,6 +27,16 @@ export const CLI_LOGIN_REFRESH_MS = 2_000;
 
 /** The shorter lifetimes the page offers below the one the login offers, in seconds (Q-UI-1793). */
 const SHORTER_LIFETIMES: readonly number[] = [7 * 86_400, 86_400, 3_600];
+
+/** The sentence of a warning of the scope a tool asks for (Q-AUTHZ-459): the approver cannot narrow it, only deny. */
+export function cliLoginScopeWarningText(w: TokenWarning): string {
+  switch (w.code) {
+    case 'package_patterns_hide_index':
+      return $localize`:@@cli-login.package-patterns-hide-index:The access the tool asks for reads a Debian, RPM or Alpine repository by package: APT, dnf and apk would get no index of it through this token and install nothing from it.`;
+    default:
+      return w.detail;
+  }
+}
 
 /** What a decided login's line says of its client, per kind: approved (the client collects), consumed (it has its token), denied. */
 const CLI_LOGIN_STATE_TEXTS: Record<CliLogin['kind'], { approved: () => string; consumed: () => string; denied: () => string }> = {
@@ -116,6 +127,7 @@ export class CliLoginPage {
   private readonly session = inject(SessionStore);
   private readonly locale = inject(LOCALE_ID);
   private readonly navigation = inject(BrowserNavigation);
+  private readonly tokens = inject(TokensApi);
 
   protected readonly login = signal<CliLogin | null>(null);
   /** The failure of the first read, or the 404 that says the login is gone. */
@@ -123,6 +135,13 @@ export class CliLoginPage {
   /** The failure of a decision, under its buttons. */
   protected readonly decisionError = signal<ApiError | null>(null);
   protected readonly deciding = signal<'approve' | 'deny' | null>(null);
+
+  /** What a create with the scope a device asked for would warn of, asked once per scope while the login waits (Q-AUTHZ-459). */
+  protected readonly scopeWarnings = signal<readonly TokenWarning[]>([]);
+  protected readonly checkingScope = signal(false);
+  protected readonly scopeWarningText = cliLoginScopeWarningText;
+  /** The scope the warnings were asked for, so that the page's reading again every 2 seconds asks nothing again. */
+  private checkedScope = '';
 
   protected readonly lifetime = signal('');
   protected readonly onlyRegistry = signal(false);
@@ -224,10 +243,35 @@ export class CliLoginPage {
       const id = this.publicId();
       untracked(() => void this.load(id));
     });
+    // The scope a device asked for, checked as the token form checks one; only a scope with package patterns can be warned of.
+    effect(() => {
+      const l = this.login();
+      const scope = l?.status === 'pending' && l.kind !== 'terraform' ? l.token.scope : null;
+      const narrowed = scope?.repositories?.some((g) => (g.packages?.include?.length ?? 0) + (g.packages?.exclude?.length ?? 0) > 0);
+      const key = narrowed ? JSON.stringify(scope) : '';
+      untracked(() => {
+        if (key === this.checkedScope) return;
+        this.checkedScope = key;
+        this.scopeWarnings.set([]);
+        if (scope && key) void this.checkScope(scope, key);
+      });
+    });
     live({
       reload: () => this.readAgain(),
       every: () => (this.phase() === 'pending' || this.phase() === 'approved' ? CLI_LOGIN_REFRESH_MS : null),
     });
+  }
+
+  private async checkScope(scope: NonNullable<CliLogin['token']['scope']>, key: string): Promise<void> {
+    this.checkingScope.set(true);
+    try {
+      const { warnings } = await this.tokens.validateScope(scope);
+      if (key === this.checkedScope) this.scopeWarnings.set(warnings);
+    } catch {
+      // Without the answer the page shows no warning; the approval still decides as before.
+    } finally {
+      if (key === this.checkedScope) this.checkingScope.set(false);
+    }
   }
 
   protected async load(id = this.publicId()): Promise<void> {

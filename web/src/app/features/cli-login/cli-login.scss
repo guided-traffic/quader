@@ -91,6 +91,19 @@ fieldset.access {
   margin-block-end: var(--quader-space-1);
 }
 
+// What a token with the scope a tool asks for would be warned of (Q-AUTHZ-459), under the access it names.
+.scope-note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--quader-space-2);
+  margin-block: 0 var(--quader-space-3);
+
+  .material-icons {
+    flex: none;
+    color: var(--quader-status-warn);
+  }
+}
+
 .access-line {
   display: flex;
   flex-direction: column;

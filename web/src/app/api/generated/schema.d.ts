@@ -3614,6 +3614,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/authz/validate-token-scope": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check a token scope without creating a token
+         * @description Answers the warnings a create of a personal or a technical token with this scope would answer with (`TokenCreated.warnings`,
+         *     Q-AUTHZ-459), so that the token form shows them before **Create**: `package_patterns_hide_index` where an element narrows by
+         *     package the read of a Debian, RPM or apk repository (R-AUTHZ-045). Nothing is stored and no token is made. A scope the token
+         *     service would refuse is answered without warnings; the create names its problem. The selectors are read in the instance
+         *     context over the installed index, as the create reads them.
+         */
+        post: operations["validateTokenScope"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/roles": {
         parameters: {
             query?: never;
@@ -17878,6 +17902,11 @@ export interface components {
             /** @description The scope's element, `/scope/repositories/<index>`. */
             pointer: string;
             detail: string;
+        };
+        /** @description The findings of a token scope asked before the token exists (Q-AUTHZ-459); nothing is stored. */
+        TokenScopeValidation: {
+            /** @description The warnings a create with this scope would answer with, at the same pointers. */
+            warnings: components["schemas"]["TokenWarning"][];
         };
         /**
          * @example {
@@ -37812,6 +37841,49 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    validateTokenScope: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TokenScope"];
+            };
+        };
+        responses: {
+            /** @description The warnings of the scope. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "warnings": [
+                     *         {
+                     *           "code": "package_patterns_hide_index",
+                     *           "pointer": "/scope/repositories/0",
+                     *           "detail": "The element narrows by package the read of a Debian, RPM or apk repository: APT, dnf and apk get no index of it through this token and install nothing from it; a token that reads such a repository whole serves them."
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["TokenScopeValidation"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
             412: components["responses"]["PreconditionFailed"];
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];

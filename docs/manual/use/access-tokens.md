@@ -33,7 +33,7 @@ A token is 57 characters: the prefix, 43 random characters and a checksum that c
 | **Lifetime** | **Server default** (90 days), **7 days**, **30 days**, **90 days**, **1 year** or **Custom date** (expires at the end of that day, UTC); at most one year unless an administrator set otherwise |
 | **Scope** | **All repository permissions of the owner, without administration** (preselected), **Only the repositories and actions below**, or for an administrator **Administrator: everything on this installation** |
 | **Repositories** | With a restricted scope: `web/npm-internal` or a pattern such as `web/npm-team-*`, one per line, always with the project |
-| **Package patterns (optional)** | Such as `@team-a/*`; empty means every package. On a Debian, RPM or Alpine repository, APT, `dnf` and `apk` then get no index: **Your new token** warns |
+| **Package patterns (optional)** | Such as `@team-a/*`; empty means every package. On a Debian, RPM or Alpine repository, APT, `dnf` and `apk` then get no index: the form warns before **Create** |
 | **Actions** | With a restricted scope: `read`, `annotate`, `deploy`, `overwrite`, `delete`, `manage` |
 | **Endpoints** | Shown if you may read endpoints: binds the token to the endpoints you tick |
 

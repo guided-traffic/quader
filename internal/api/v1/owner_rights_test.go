@@ -68,6 +68,7 @@ var ownerRightsExempt = map[string]string{
 	"explainPermissions": "explains the presenting credential, or another principal or token for a holder of policies:read and " +
 		"identities:read (tokens:read for a token) through the decision point, the scope included; writes nothing (R-AUTHZ-024)",
 	"validatePermissionPolicy":                 "validates a policy document for a caller the decision point admits (mayValidate); writes nothing",
+	"validateTokenScope":                       "answers the warnings of a token scope from the installed index; writes nothing and grants nothing",
 	"createToken":                              "the derivation rule (R-AUTH-027): the new token is derived from the presenting one, within its scope and expiry",
 	"createOllamaKey":                          "the derivation rule (R-AUTH-027, R-AUTH-049): the key is derived from the presenting personal token, within its scope and expiry",
 	"revokeOllamaKey":                          "the line of a narrowed token, as revokeToken (loadVisible, R-AUTH-029, Q-AUTH-199)",

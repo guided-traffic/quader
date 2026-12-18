@@ -19,7 +19,7 @@ var maintenanceAllowed = []string{
 	"evaluateProjectCiMappings", "exchangeCiToken", "explainPermissions", "invalidateRepositoryCache", "issueScimToken", "projectCiConditionFromPick", "putSystemMaintenance", "revokeBastionToken",
 	"revokeCiIssuances", "revokeCurrentToken", "revokeOwnTokens", "revokeProjectServiceAccountTokens", "revokeServiceAccountTokens",
 	"revokeToken", "revokeTokenByValue", "revokeUserTokens", "rotateCurrentToken", "rotateToken", "testRepositoryUpstream", "testUpstream",
-	"validatePermissionPolicy",
+	"validatePermissionPolicy", "validateTokenScope",
 	// R-REPO-014: a read of several repositories, a POST only for its body.
 	"batchGetRepositories",
 	// R-AUTH-049: the Ollama keys are credentials like the tokens.

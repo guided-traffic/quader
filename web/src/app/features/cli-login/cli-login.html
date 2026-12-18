@@ -171,6 +171,18 @@
                 <span class="label" i18n="@@cli-login.access.legend">Access</span>
                 <span>{{ accessText() }}</span>
               </p>
+              <div class="scope-check" role="status">
+                @if (checkingScope()) {
+                  <quader-loading [inline]="true" [status]="false" i18n="@@cli-login.scope-checking">Checking the access.</quader-loading>
+                } @else {
+                  @for (w of scopeWarnings(); track w.pointer) {
+                    <p class="scope-note">
+                      <span class="material-icons inline warn" aria-hidden="true">warning</span>
+                      <span>{{ scopeWarningText(w) }}</span>
+                    </p>
+                  }
+                }
+              </div>
             }
             <quader-select-field
               label="Lifetime"

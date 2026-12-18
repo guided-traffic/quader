@@ -11,6 +11,8 @@ import {
   sampleTerraformLogin,
 } from '../../api/testing/fakes-cli-login';
 import { CliLoginApi } from '../../api/cli-login-api';
+import { TokensApi } from '../../api/tokens-api';
+import { FakeTokensApi } from '../../api/testing/access-fakes';
 import { formatTime } from '../../shared/time-format';
 import { button, expectAccessible, renderScreen, settle, text, typeInto } from '../../testing/screen';
 import { CLI_LOGIN_REFRESH_MS, CliLoginPage, addressFamily, approvalOf, lifetimeOptions, loopbackRedirect } from './cli-login';
@@ -80,6 +82,18 @@ describe('the approval page of a command-line login (R-UI-004, R-AUTH-034, R-AUT
       fake.logins.set('pub-npm-1', sampleNpmLogin({ token: { ...sampleNpmLogin().token, ttlSeconds: 2 * 86_400, ttlCapped: true } })),
     );
     expect(text(root)).toContain("The installation's maximum for personal tokens shortens it.");
+  });
+
+  it('R-AUTHZ-045 a device that asks to read a Debian repository by package is approved knowing that APT gets no index', async () => {
+    const asked = { repositories: [{ repositories: ['it/deb-internal'], packages: { include: ['acme-*'] }, actions: ['read' as const] }] };
+    const { root, fixture, get } = await approvalPage('pub-device-1', (f) =>
+      f.logins.set('pub-device-1', sampleDeviceLogin({ token: { ...sampleDeviceLogin().token, scope: asked } })),
+    );
+    await settle(fixture);
+    const tokens = get(TokensApi) as FakeTokensApi;
+    expect(tokens.validated).toEqual([asked]);
+    expect(text(root)).toContain('The access the tool asks for reads a Debian, RPM or Alpine repository by package: APT, dnf and apk would get no index');
+    await expectAccessible(root);
   });
 
   it('R-UI-004 R-AUTH-036 a device shows its tool and code, and the approver declines the self-rotation it asked for', async () => {

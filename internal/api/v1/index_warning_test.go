@@ -2,6 +2,10 @@ package v1
 
 import (
 	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -53,14 +57,17 @@ func wholeIndexServer(t *testing.T) *Server {
 	if err := e.Refresh(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	return New(Options{Authz: AuthzServices{Engine: e}})
+	o := Options{Authz: AuthzServices{Engine: e}}
+	o.API.Config = config.API{MaxRequestBodyBytes: 1 << 16}
+	return New(o)
 }
 
 // TestR_AUTHZ_045_ATokenAndACIMappingThatHideAWholeIndexAreAnsweredWithTheWarning: the answer of a token's create carries
 // package_patterns_hide_index at each scope element that narrows by package the read of a repository whose clients need a whole
 // index (Q-AUTHZ-459), and the answer of a CI mapping's save carries it after the save's own warnings at each such inline grant,
 // its selectors read in the mapping's project. Elements and grants that read the repository whole, read another format or name
-// paths are not warned; a scope without any answers an empty list. Unit, a decision point of two repositories, milliseconds.
+// paths are not warned; a scope without any answers an empty list. The token form asks the same of a scope before the token
+// exists, and the answer of validate-token-scope carries the same warning. Unit, a decision point of two repositories, milliseconds.
 func TestR_AUTHZ_045_ATokenAndACIMappingThatHideAWholeIndexAreAnsweredWithTheWarning(t *testing.T) {
 	s := wholeIndexServer(t)
 	read := []string{"read"}
@@ -75,6 +82,30 @@ func TestR_AUTHZ_045_ATokenAndACIMappingThatHideAWholeIndexAreAnsweredWithTheWar
 		}
 		if got := s.scopeWarnings(scope.Default()); got == nil || len(got) != 0 {
 			t.Fatalf("an inheriting scope: %#v, want an empty list", got)
+		}
+	})
+	t.Run("R-AUTH-024 a token scope asked before the token exists", func(t *testing.T) {
+		ask := func(body string) gen.TokenScopeValidation {
+			t.Helper()
+			w := httptest.NewRecorder()
+			r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/authz/validate-token-scope", strings.NewReader(body))
+			r.Header.Set("Content-Type", "application/json")
+			s.ValidateTokenScope(w, r)
+			var out gen.TokenScopeValidation
+			if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &out) != nil || out.Warnings == nil {
+				t.Fatalf("%s: %d %s", body, w.Code, w.Body)
+			}
+			return out
+		}
+		got := ask(`{"repositories":[{"repositories":["it/files-local"],"actions":["read"]},` +
+			`{"repositories":["it/apt-local"],"packages":{"include":["acme-*"]},"actions":["read"]}]}`).Warnings
+		if len(got) != 1 || got[0].Code != gen.TokenWarningCodePackagePatternsHideIndex || got[0].Pointer != "/scope/repositories/1" {
+			t.Fatalf("warnings %+v, want one at /scope/repositories/1", got)
+		}
+		for _, body := range []string{`{"inherit":true}`, `{"repositories":[{"repositories":["it/apt-local"],"actions":["read"]}]}`} {
+			if got := ask(body).Warnings; len(got) != 0 {
+				t.Fatalf("%s: warnings %+v, want none", body, got)
+			}
 		}
 	})
 	t.Run("R-CI-013 a CI mapping's inline grants", func(t *testing.T) {

@@ -4017,7 +4017,7 @@ when all of these hold for the grant:
 | Grant | Where the warning stands | Covered repositories |
 |---|---|---|
 | A policy | `warnings` of the validation and of a save (R-AUTHZ-021); the policy editor's preview | its selectors' coverage |
-| A token scope's element | `warnings` of the answer of a token's create or rotation, at `/scope/repositories/<i>` ([Q-AUTHZ-459](#q-authz-459--a-token-scopes-warnings-arrive-with-the-token)); beside the value shown once | the decision point's index, instance context |
+| A token scope's element | `warnings` of the answer of a token's create or rotation, at `/scope/repositories/<i>` and of `validate-token-scope`, which the token form asks while the scope is filled in ([Q-AUTHZ-459](#q-authz-459--a-token-scopes-warnings-stand-in-its-form-and-in-the-answer-of-its-create)); under the form's scope before **Create**, beside the value shown once, and under the access a device asks for on a command-line login's page | the decision point's index, instance context |
 | A CI mapping's inline grant | `warnings` of the answer of a save (R-CI-010), at `/grants/inline/<i>/packages`, after the save's own; the mapping editor's warnings | the decision point's index, in the project of a project mapping; a template covers nothing before the exchange |
 
 The warning never blocks. Each screen and the Terraform provider (a policy by its code, a CI mapping by the server's sentence) say in one
@@ -4031,7 +4031,9 @@ Cargo, an Ansible remote, Q-AUTHZ-456) is not warned.
 *Built on 2026-12-18 (package NAME-WARN):* the rule moved to [index_warning.go](../../internal/authz/index_warning.go) with
 `Engine.HidesIndex` for a grant named by selector text; `scopeWarnings` in [tokens_api.go](../../internal/api/v1/tokens_api.go) and
 `savedMappingOut` in [ci_mappings_api.go](../../internal/api/v1/ci_mappings_api.go); the sentences in
-[token-secret.ts](../../web/src/app/shared/access/token-secret.ts) and [ci-common.ts](../../web/src/app/features/ci/ci-common.ts).
+[token-secret.ts](../../web/src/app/shared/access/token-secret.ts) and [ci-common.ts](../../web/src/app/features/ci/ci-common.ts);
+`ValidateTokenScope` in [tokens_api.go](../../internal/api/v1/tokens_api.go), asked by
+[token-form.ts](../../web/src/app/shared/access/token-form.ts) and [cli-login.ts](../../web/src/app/features/cli-login/cli-login.ts).
 
 Acceptance criteria:
 
@@ -4043,14 +4045,18 @@ Acceptance criteria:
   alone, a preset, a format selector, a bare key in its project; not without a pattern, for `deploy` alone, another format, a virtual
   repository, a template, a bare key in the instance context).
 - Unit ([index_warning_test.go](../../internal/api/v1/index_warning_test.go), milliseconds):
-  `TestR_AUTHZ_045_ATokenAndACIMappingThatHideAWholeIndexAreAnsweredWithTheWarning` (the token's answer at the element; the
-  mapping's answer after the save's warnings, at the grant).
+  `TestR_AUTHZ_045_ATokenAndACIMappingThatHideAWholeIndexAreAnsweredWithTheWarning` (the token's answer at the element; the answer
+  of `validate-token-scope` on the wire, none for an inheriting scope or a whole read; the mapping's answer after the save's
+  warnings, at the grant).
 - Unit ([whole_index_test.go](../../internal/formats/all/whole_index_test.go), milliseconds):
   `TestR_AUTHZ_045_TheFormatsWhoseClientsNeedAWholeIndex` (exactly `apk`, `deb` and `rpm` set the fact).
 - Web unit ([policy-editor.spec.ts](../../web/src/app/features/permissions/policy-editor.spec.ts),
   [profile.spec.ts](../../web/src/app/features/profile/profile.spec.ts),
-  [ci-editor-screens.spec.ts](../../web/src/app/features/ci/ci-editor-screens.spec.ts)): the policy's preview, the token's value and
-  the mapping's saved warnings show the sentence.
+  [service-accounts.spec.ts](../../web/src/app/features/service-accounts/service-accounts.spec.ts),
+  [cli-login.spec.ts](../../web/src/app/features/cli-login/cli-login.spec.ts),
+  [ci-editor-screens.spec.ts](../../web/src/app/features/ci/ci-editor-screens.spec.ts)): the policy's preview, the personal and the
+  technical token form before **Create** (asked after a pause, gone when the scope reads whole), the token's value, a device's
+  command-line login and the mapping's saved warnings show the sentence.
 - Integration `authz` (`TestR_AUTHZ_021_ValidationAndPermissions`): validate-policy over a Debian repository answers the warning with a
   package include and none without.
 - Integration `ci` (`TestR_CI_010_TheWarningsOfASave`): a mapping whose inline grant reads a Debian repository by package is saved with
@@ -9022,26 +9028,33 @@ lookup names its module and stays decided on it; a caller with no grant of the r
 spec:** R-AUTHZ-005; [formats/go.md](formats/go.md) R-GO-014.
 
 
-### Q-AUTHZ-459 · A token scope's warnings arrive with the token
+### Q-AUTHZ-459 · A token scope's warnings stand in its form and in the answer of its create
 
-Status: **Decided by the development agent on 2026-12-18** (package NAME-WARN, R-AUTHZ-045) — selected from the options below; it
-stands until the owner objects. A token scope and a CI mapping's inline grant name packages as a policy does, but a token had no
-warnings at all and its scope cannot change after the create. Where does a token's `package_patterns_hide_index` stand, and how do
-both writers reach the policy's rule?
+Status: **Decided by the development agent on 2026-12-18** (package NAME-WARN, R-AUTHZ-045) — (a) selected from the options below;
+**(b) added by the planner of the package the same day**, so that the warning is read before the token exists. It stands until the
+owner objects. A token scope and a CI mapping's inline grant name packages as a policy does, but a token had no warnings at all and
+its scope cannot change after the create. Where does a token's `package_patterns_hide_index` stand, and how do both writers reach the
+policy's rule?
 
 | Option | For | Against |
 |---|---|---|
-| **(a) `warnings` on the answer of a create and a rotation (`TokenCreated`, `TechnicalTokenCreated`), each `{code, pointer, detail}`; the rule asked of the decision point's index by the token and CI handlers, beside the path pattern checks of Q-AUTHZ-343 (chosen)** | One answer for the screen, a script and every token-making route; no endpoint of its own; the handlers already read the index for the scope's path patterns | The token exists when the warning is read: one that is wrong is revoked and made again |
-| (b) A dry run of a scope (`POST /api/v1/tokens/validate-scope`) the form asks while it is filled | The warning before the token | An endpoint and a debounced request for one rule the create runs anyway; a script that creates a token still learns nothing |
+| **(a) `warnings` on the answer of a create and a rotation (`TokenCreated`, `TechnicalTokenCreated`), each `{code, pointer, detail}`; the rule asked of the decision point's index by the token and CI handlers, beside the path pattern checks of Q-AUTHZ-343 (chosen)** | One answer for a script and every token-making route; the handlers already read the index for the scope's path patterns | Alone, the token exists when the warning is read: one that is wrong is revoked and made again |
+| **(b) A check of a scope (`POST /api/v1/authz/validate-token-scope`) the form asks while it is filled, as the policy editor asks `validate-policy` (chosen as well)** | The warning before **Create**, in the personal and the service-account token form and on a command-line login's page for the scope a device asks for | An endpoint and a debounced request for a rule the create runs anyway |
 | (c) Refuse the scope (`400 invalid_scope`) | No such token | A grant of some packages' files is still one someone may want (a download by its address); a warning never blocks (R-AUTHZ-021) |
 | (d) A copy of the rule in the token service and the CI save rules | No dependency on the decision point | Two rules to keep equal; neither knows the repositories a selector covers |
+| (e) A `dryRun` of the create | No path of its own | A create runs behind the Idempotency-Key and a recent sign-in; a dry run would need both or an exception from both |
 
-**Choice:** (a). The rule is `hidesIndex` once ([index_warning.go](../../internal/authz/index_warning.go)); `Engine.HidesIndex` reads
-a selector text in its context over the replica's index, and a policy asks it over its validation's coverage. A scope that names a
-repository whole in another element is still warned at the element that narrows: per grant, as a policy is warned per policy
-(Q-AUTHZ-458). The answer names no repository, only the element. An Ollama key, whose client reads models only, and a command-line
-login, whose approver narrows a requested scope, carry no warnings. **Applied in the spec:** R-AUTHZ-045, the API's `TokenWarning` and
-`CiWarning`, H-4174 of [permissions.md](../security/permissions.md).
+**Choice:** (a) and (b). (b) shows the warning where the scope is chosen; (a) keeps it for a script and for a rotation, which no form
+precedes. (b) is a check beside `validate-policy`, not a `dryRun` of the create (e): the create needs a recent sign-in and an
+Idempotency-Key, and a check asked on every pause in typing needs neither. Both answer from `scopeWarnings`, so the form and the
+create cannot disagree. The rule is `hidesIndex` once ([index_warning.go](../../internal/authz/index_warning.go)); `Engine.HidesIndex`
+reads a selector text in its context over the replica's index, and a policy asks it over its validation's coverage. A scope that names
+a repository whole in another element is still warned at the element that narrows: per grant, as a policy is warned per policy
+(Q-AUTHZ-458). The answer names no repository, only the element. An Ollama key, whose client reads models only, carries no warnings;
+a command-line login's page shows the warnings of the scope a device asks for, which its approver cannot narrow, only deny.
+**Applied in the spec:** R-AUTHZ-045, the API's `TokenWarning`, `TokenScopeValidation` and `CiWarning`, H-4174 of
+[permissions.md](../security/permissions.md).
+
 ## What this does not cover
 
 ### H-21 · A generic repository has no reservation, and a reservation is per repository

@@ -20010,7 +20010,7 @@
     <unit id="cli-login.access.all">
       <notes>
         <note category="location">src/app/features/cli-login/cli-login.html:160,162</note>
-        <note category="location">src/app/features/cli-login/cli-login.ts:161</note>
+        <note category="location">src/app/features/cli-login/cli-login.ts:180</note>
       </notes>
       <segment>
         <source>All your repository permissions, without administration</source>
@@ -20024,9 +20024,17 @@
         <source>Only this registry: install and publish in <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ l.registry }}"/></pc></source>
       </segment>
     </unit>
-    <unit id="cli-login.lifetime">
+    <unit id="cli-login.scope-checking">
       <notes>
         <note category="location">src/app/features/cli-login/cli-login.html:176,177</note>
+      </notes>
+      <segment>
+        <source>Checking the access.</source>
+      </segment>
+    </unit>
+    <unit id="cli-login.lifetime">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.html:188,189</note>
       </notes>
       <segment>
         <source>Lifetime</source>
@@ -20034,7 +20042,7 @@
     </unit>
     <unit id="cli-login.lifetime.capped">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.html:185,187</note>
+        <note category="location">src/app/features/cli-login/cli-login.html:197,199</note>
       </notes>
       <segment>
         <source>The installation&apos;s maximum for personal tokens shortens it.</source>
@@ -20042,7 +20050,7 @@
     </unit>
     <unit id="cli-login.rotate">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.html:189,190</note>
+        <note category="location">src/app/features/cli-login/cli-login.html:201,202</note>
       </notes>
       <segment>
         <source>Let the tool renew its token itself</source>
@@ -20050,7 +20058,7 @@
     </unit>
     <unit id="cli-login.rotate.hint">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.html:193,195</note>
+        <note category="location">src/app/features/cli-login/cli-login.html:205,207</note>
       </notes>
       <segment>
         <source> The tool asked for it. It can then replace the token before it expires, without you. </source>
@@ -20058,7 +20066,7 @@
     </unit>
     <unit id="cli-login.caution">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.html:198,200</note>
+        <note category="location">src/app/features/cli-login/cli-login.html:210,212</note>
       </notes>
       <segment>
         <source>Approve only a login you started yourself just now: whoever started it receives the token.</source>
@@ -20066,7 +20074,7 @@
     </unit>
     <unit id="cli-login.approve">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.html:202,203</note>
+        <note category="location">src/app/features/cli-login/cli-login.html:214,215</note>
       </notes>
       <segment>
         <source>Approve</source>
@@ -20074,15 +20082,23 @@
     </unit>
     <unit id="cli-login.deny">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.html:204,206</note>
+        <note category="location">src/app/features/cli-login/cli-login.html:216,218</note>
       </notes>
       <segment>
         <source>Deny</source>
       </segment>
     </unit>
+    <unit id="cli-login.package-patterns-hide-index">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.ts:35</note>
+      </notes>
+      <segment>
+        <source>The access the tool asks for reads a Debian, RPM or Alpine repository by package: APT, dnf and apk would get no index of it through this token and install nothing from it.</source>
+      </segment>
+    </unit>
     <unit id="cli-login.approved.npm">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.ts:33</note>
+        <note category="location">src/app/features/cli-login/cli-login.ts:44</note>
       </notes>
       <segment>
         <source>npm collects its token with its next request.</source>
@@ -20090,7 +20106,7 @@
     </unit>
     <unit id="cli-login.consumed.npm">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.ts:34</note>
+        <note category="location">src/app/features/cli-login/cli-login.ts:45</note>
       </notes>
       <segment>
         <source>npm has its token. You can close this tab.</source>
@@ -20098,7 +20114,7 @@
     </unit>
     <unit id="cli-login.denied.npm">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.ts:35</note>
+        <note category="location">src/app/features/cli-login/cli-login.ts:46</note>
       </notes>
       <segment>
         <source>npm gets no token.</source>
@@ -20106,7 +20122,7 @@
     </unit>
     <unit id="cli-login.approved.device">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.ts:38</note>
+        <note category="location">src/app/features/cli-login/cli-login.ts:49</note>
       </notes>
       <segment>
         <source>The tool collects its token with its next request.</source>
@@ -20114,7 +20130,7 @@
     </unit>
     <unit id="cli-login.consumed.device">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.ts:39</note>
+        <note category="location">src/app/features/cli-login/cli-login.ts:50</note>
       </notes>
       <segment>
         <source>The tool has its token. You can close this tab.</source>
@@ -20122,7 +20138,7 @@
     </unit>
     <unit id="cli-login.denied.device">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.ts:40</note>
+        <note category="location">src/app/features/cli-login/cli-login.ts:51</note>
       </notes>
       <segment>
         <source>The tool gets no token.</source>
@@ -20130,7 +20146,7 @@
     </unit>
     <unit id="cli-login.approved.terraform">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.ts:43</note>
+        <note category="location">src/app/features/cli-login/cli-login.ts:54</note>
       </notes>
       <segment>
         <source>Your browser hands the code to the waiting terraform login or tofu login, which collects its token.</source>
@@ -20138,7 +20154,7 @@
     </unit>
     <unit id="cli-login.consumed.terraform">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.ts:44</note>
+        <note category="location">src/app/features/cli-login/cli-login.ts:55</note>
       </notes>
       <segment>
         <source>terraform login or tofu login has its token. You can close this tab.</source>
@@ -20146,7 +20162,7 @@
     </unit>
     <unit id="cli-login.denied.terraform">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.ts:45</note>
+        <note category="location">src/app/features/cli-login/cli-login.ts:56</note>
       </notes>
       <segment>
         <source>No token: stop the waiting terraform login or tofu login with Ctrl+C.</source>
@@ -20154,7 +20170,7 @@
     </unit>
     <unit id="cli-login.access.terraform">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.ts:160</note>
+        <note category="location">src/app/features/cli-login/cli-login.ts:179</note>
       </notes>
       <segment>
         <source>Read every Terraform repository you can read</source>
@@ -20162,8 +20178,8 @@
     </unit>
     <unit id="cli-login.approved.by">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.ts:172</note>
-        <note category="location">src/app/features/cli-login/cli-login.ts:174</note>
+        <note category="location">src/app/features/cli-login/cli-login.ts:191</note>
+        <note category="location">src/app/features/cli-login/cli-login.ts:193</note>
       </notes>
       <segment>
         <source>Approved by <ph id="0" equiv="name" disp="by"/>.</source>
@@ -20171,7 +20187,7 @@
     </unit>
     <unit id="cli-login.approved">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.ts:172</note>
+        <note category="location">src/app/features/cli-login/cli-login.ts:191</note>
       </notes>
       <segment>
         <source>Approved.</source>
@@ -20179,7 +20195,7 @@
     </unit>
     <unit id="cli-login.denied.by">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.ts:176</note>
+        <note category="location">src/app/features/cli-login/cli-login.ts:195</note>
       </notes>
       <segment>
         <source>Denied by <ph id="0" equiv="name" disp="by"/>.</source>
@@ -20187,7 +20203,7 @@
     </unit>
     <unit id="cli-login.denied">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.ts:176</note>
+        <note category="location">src/app/features/cli-login/cli-login.ts:195</note>
       </notes>
       <segment>
         <source>Denied.</source>
@@ -79487,9 +79503,17 @@
         <source>Role unbound.</source>
       </segment>
     </unit>
+    <unit id="token-form.package-patterns-hide-index">
+      <notes>
+        <note category="location">src/app/shared/access/token-form.ts:31</note>
+      </notes>
+      <segment>
+        <source>This scope reads a Debian, RPM or Alpine repository by package: APT, dnf and apk would get no index of it through this token and install nothing from it. Let the scope read such a repository whole, without package patterns.</source>
+      </segment>
+    </unit>
     <unit id="ollama-key.err.empty">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:70</note>
+        <note category="location">src/app/shared/access/token-form.ts:84</note>
       </notes>
       <segment>
         <source>Paste the line of the Ollama server&apos;s id_ed25519.pub.</source>
@@ -79497,7 +79521,7 @@
     </unit>
     <unit id="ollama-key.err.algorithm">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:74</note>
+        <note category="location">src/app/shared/access/token-form.ts:88</note>
       </notes>
       <segment>
         <source>This is a key of the type <ph id="0" equiv="algorithm" disp="algorithm"/>. Ollama signs with its ed25519 key: paste the line of id_ed25519.pub.</source>
@@ -79505,7 +79529,7 @@
     </unit>
     <unit id="ollama-key.err.form">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:76</note>
+        <note category="location">src/app/shared/access/token-form.ts:90</note>
       </notes>
       <segment>
         <source>Paste the whole line of id_ed25519.pub, which starts with ssh-ed25519 AAAA.</source>
@@ -79513,7 +79537,7 @@
     </unit>
     <unit id="token-form.name">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:104,105</note>
+        <note category="location">src/app/shared/access/token-form.ts:120,121</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -79521,7 +79545,7 @@
     </unit>
     <unit id="token-form.name-hint">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:109,111</note>
+        <note category="location">src/app/shared/access/token-form.ts:125,127</note>
       </notes>
       <segment>
         <source>The system that uses this token, for example nightly-mirror. It cannot be changed.</source>
@@ -79529,7 +79553,7 @@
     </unit>
     <unit id="token-form.description-optional">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:115,117</note>
+        <note category="location">src/app/shared/access/token-form.ts:131,133</note>
       </notes>
       <segment>
         <source>Description (optional)</source>
@@ -79537,7 +79561,7 @@
     </unit>
     <unit id="ollama-key.field.key">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:126,128</note>
+        <note category="location">src/app/shared/access/token-form.ts:142,144</note>
       </notes>
       <segment>
         <source>Public key</source>
@@ -79545,8 +79569,8 @@
     </unit>
     <unit id="token-form.description">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:137,139</note>
-        <note category="location">src/app/shared/access/token-form.ts:149,151</note>
+        <note category="location">src/app/shared/access/token-form.ts:153,155</note>
+        <note category="location">src/app/shared/access/token-form.ts:165,167</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -79554,7 +79578,7 @@
     </unit>
     <unit id="ollama-key.field.description-hint">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:143,145</note>
+        <note category="location">src/app/shared/access/token-form.ts:159,161</note>
       </notes>
       <segment>
         <source>The server the key belongs to, for example gpu-01. The key&apos;s comment fills it.</source>
@@ -79562,7 +79586,7 @@
     </unit>
     <unit id="token-form.description-hint">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:155,157</note>
+        <note category="location">src/app/shared/access/token-form.ts:171,173</note>
       </notes>
       <segment>
         <source>What the token is for, for example the machine or the job.</source>
@@ -79570,7 +79594,7 @@
     </unit>
     <unit id="token-form.lifetime">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:161,163</note>
+        <note category="location">src/app/shared/access/token-form.ts:177,179</note>
       </notes>
       <segment>
         <source>Lifetime</source>
@@ -79578,7 +79602,7 @@
     </unit>
     <unit id="token-form.life.capped">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:170,173</note>
+        <note category="location">src/app/shared/access/token-form.ts:186,189</note>
       </notes>
       <segment>
         <source> The installation caps the lifetime of service-account tokens. A longer lifetime is refused. </source>
@@ -79586,7 +79610,7 @@
     </unit>
     <unit id="token-form.expires">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:177,179</note>
+        <note category="location">src/app/shared/access/token-form.ts:193,195</note>
       </notes>
       <segment>
         <source>Expires on (UTC)</source>
@@ -79594,7 +79618,7 @@
     </unit>
     <unit id="token-form.scope">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:188,189</note>
+        <note category="location">src/app/shared/access/token-form.ts:204,205</note>
       </notes>
       <segment>
         <source>Scope</source>
@@ -79602,7 +79626,7 @@
     </unit>
     <unit id="token-form.scope-admin">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:192,195</note>
+        <note category="location">src/app/shared/access/token-form.ts:208,211</note>
       </notes>
       <segment>
         <source>Administrator: everything on this installation</source>
@@ -79610,7 +79634,7 @@
     </unit>
     <unit id="token-form.scope-all">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:197,199</note>
+        <note category="location">src/app/shared/access/token-form.ts:213,215</note>
       </notes>
       <segment>
         <source>All repository permissions of the owner, without administration</source>
@@ -79618,7 +79642,7 @@
     </unit>
     <unit id="token-form.scope-restricted">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:201,203</note>
+        <note category="location">src/app/shared/access/token-form.ts:217,219</note>
       </notes>
       <segment>
         <source>Only the repositories and actions below</source>
@@ -79626,7 +79650,7 @@
     </unit>
     <unit id="token-form.repositories">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:208,210</note>
+        <note category="location">src/app/shared/access/token-form.ts:224,226</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -79634,7 +79658,7 @@
     </unit>
     <unit id="token-form.repositories-hint">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:215,217</note>
+        <note category="location">src/app/shared/access/token-form.ts:231,233</note>
       </notes>
       <segment>
         <source>One project/key or pattern per line, for example web/npm-internal or web/npm-team-*; or a class such as @any-local.</source>
@@ -79642,7 +79666,7 @@
     </unit>
     <unit id="token-form.packages">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:220,222</note>
+        <note category="location">src/app/shared/access/token-form.ts:236,238</note>
       </notes>
       <segment>
         <source>Package patterns (optional)</source>
@@ -79650,7 +79674,7 @@
     </unit>
     <unit id="token-form.packages-hint">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:225,227</note>
+        <note category="location">src/app/shared/access/token-form.ts:241,243</note>
       </notes>
       <segment>
         <source>One pattern per line, for example @team-a/*. Empty means every package.</source>
@@ -79658,15 +79682,23 @@
     </unit>
     <unit id="token-form.actions">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:228,229</note>
+        <note category="location">src/app/shared/access/token-form.ts:244,245</note>
       </notes>
       <segment>
         <source>Actions</source>
       </segment>
     </unit>
+    <unit id="token-form.scope-checking">
+      <notes>
+        <note category="location">src/app/shared/access/token-form.ts:256,258</note>
+      </notes>
+      <segment>
+        <source>Checking the scope.</source>
+      </segment>
+    </unit>
     <unit id="token-form.endpoints">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:246,247</note>
+        <note category="location">src/app/shared/access/token-form.ts:275,276</note>
       </notes>
       <segment>
         <source>Endpoints</source>
@@ -79674,7 +79706,7 @@
     </unit>
     <unit id="token-form.endpoints-hint">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:248,251</note>
+        <note category="location">src/app/shared/access/token-form.ts:277,280</note>
       </notes>
       <segment>
         <source> Valid only on the endpoints you tick. Tick none and the token is accepted wherever its type is accepted. A further endpoint accepts only service-account tokens bound to it. </source>
@@ -79682,7 +79714,7 @@
     </unit>
     <unit id="token-form.cancel">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:261,263</note>
+        <note category="location">src/app/shared/access/token-form.ts:290,292</note>
       </notes>
       <segment>
         <source> Cancel </source>
@@ -79690,7 +79722,7 @@
     </unit>
     <unit id="ollama-key.field.key-hint">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:349</note>
+        <note category="location">src/app/shared/access/token-form.ts:389</note>
       </notes>
       <segment>
         <source>The line of the Ollama server&apos;s key: ~/.ollama/id_ed25519.pub on macOS, /usr/share/ollama/.ollama/id_ed25519.pub for the Linux service, <ph id="0" equiv="windows" disp="&apos;C:\\Users\\&lt;username&gt;\\.ollama\\id_ed25519.pub&apos;"/> on Windows.</source>
@@ -79698,7 +79730,7 @@
     </unit>
     <unit id="token-form.life.default">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:484</note>
+        <note category="location">src/app/shared/access/token-form.ts:556</note>
       </notes>
       <segment>
         <source>Server default</source>
@@ -79706,7 +79738,7 @@
     </unit>
     <unit id="token-form.life.d7">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:485</note>
+        <note category="location">src/app/shared/access/token-form.ts:557</note>
       </notes>
       <segment>
         <source>7 days</source>
@@ -79714,7 +79746,7 @@
     </unit>
     <unit id="token-form.life.d30">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:486</note>
+        <note category="location">src/app/shared/access/token-form.ts:558</note>
       </notes>
       <segment>
         <source>30 days</source>
@@ -79722,7 +79754,7 @@
     </unit>
     <unit id="token-form.life.d90">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:487</note>
+        <note category="location">src/app/shared/access/token-form.ts:559</note>
       </notes>
       <segment>
         <source>90 days</source>
@@ -79730,7 +79762,7 @@
     </unit>
     <unit id="token-form.life.d365">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:488</note>
+        <note category="location">src/app/shared/access/token-form.ts:560</note>
       </notes>
       <segment>
         <source>1 year</source>
@@ -79738,7 +79770,7 @@
     </unit>
     <unit id="token-form.life.custom">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:489</note>
+        <note category="location">src/app/shared/access/token-form.ts:561</note>
       </notes>
       <segment>
         <source>Custom date</source>
@@ -79746,7 +79778,7 @@
     </unit>
     <unit id="token-form.life.never">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:491</note>
+        <note category="location">src/app/shared/access/token-form.ts:563</note>
       </notes>
       <segment>
         <source>Never expires</source>
@@ -79754,7 +79786,7 @@
     </unit>
     <unit id="ollama-key.err.taken">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:521</note>
+        <note category="location">src/app/shared/access/token-form.ts:607</note>
       </notes>
       <segment>
         <source>This key is registered already. A server&apos;s key belongs to one user; remove it there first.</source>
@@ -79762,7 +79794,7 @@
     </unit>
     <unit id="token-form.err.description">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:568</note>
+        <note category="location">src/app/shared/access/token-form.ts:654</note>
       </notes>
       <segment>
         <source>Enter a description.</source>
@@ -79770,7 +79802,7 @@
     </unit>
     <unit id="token-form.err.name">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:573</note>
+        <note category="location">src/app/shared/access/token-form.ts:659</note>
       </notes>
       <segment>
         <source>Enter the name of the system: lower-case letters, digits and -, for example nightly-mirror.</source>
@@ -79778,7 +79810,7 @@
     </unit>
     <unit id="token-form.err.date">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:577</note>
+        <note category="location">src/app/shared/access/token-form.ts:663</note>
       </notes>
       <segment>
         <source>Pick the expiry date.</source>
@@ -79786,7 +79818,7 @@
     </unit>
     <unit id="token-form.err.repositories">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:582</note>
+        <note category="location">src/app/shared/access/token-form.ts:668</note>
       </notes>
       <segment>
         <source>Name at least one repository.</source>
@@ -79794,7 +79826,7 @@
     </unit>
     <unit id="token-form.err.actions">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:585</note>
+        <note category="location">src/app/shared/access/token-form.ts:671</note>
       </notes>
       <segment>
         <source>Choose at least one action.</source>

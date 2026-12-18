@@ -10,6 +10,8 @@ import { jobErrorText } from '../features/system/job-table';
 import { valkeyReasonText } from '../features/system/system-status-model';
 import { tokenName } from './access/token-table';
 import { tokenWarningText } from './access/token-secret';
+import { tokenScopeWarningText } from './access/token-form';
+import { cliLoginScopeWarningText } from '../features/cli-login/cli-login';
 import { TechnicalDetails } from './technical-details';
 import { reasonText } from './ui/connection-test-words';
 
@@ -132,6 +134,12 @@ function sentences(): [string, string][] {
   add('token warning', ['package_patterns_hide_index'] as const, (c) =>
     tokenWarningText({ code: c, pointer: '/scope/repositories/0', detail: 'the API sentence' }),
   );
+  add('token scope warning', ['package_patterns_hide_index'] as const, (c) =>
+    tokenScopeWarningText({ code: c, pointer: '/scope/repositories/0', detail: 'the API sentence' }),
+  );
+  add('command-line login scope warning', ['package_patterns_hide_index'] as const, (c) =>
+    cliLoginScopeWarningText({ code: c, pointer: '/scope/repositories/0', detail: 'the API sentence' }),
+  );
   // A name the server stores none of and the screen words from a fact of the API (Q-UI-1653): a token by its created_via.
   add('token created via', ['upload', 'npm-web-login', 'device-login', 'terraform-login'], (c) =>
     tokenName({ description: '', createdVia: c, createdAt: '2026-11-27T20:39:22Z' }),
@@ -142,7 +150,7 @@ function sentences(): [string, string][] {
 describe('A server text in the screen\'s language (R-UI-214)', () => {
   it('R-UI-214 every code the server sends has a sentence of the screen, and a German one in the German build', () => {
     const english = sentences();
-    expect(english.length).toBe(85);
+    expect(english.length).toBe(87);
     for (const [code, sentence] of english) {
       expect(sentence, code).not.toBe('');
       expect(sentence, code).not.toContain('the API sentence');

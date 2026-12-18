@@ -270,7 +270,7 @@ Warnings (`path_patterns_on_package_format`, `selector_matches_nothing`, `anonym
 | Writer | Asks | Covered repositories |
 |---|---|---|
 | A policy | `policyHidesIndex` in `warningsFor` | the validation's repository list |
-| A token scope's element | `Engine.HidesIndex` from `scopeWarnings` ([tokens_api.go](../../internal/api/v1/tokens_api.go)) | the replica's index, instance context |
+| A token scope's element | `Engine.HidesIndex` from `scopeWarnings` ([tokens_api.go](../../internal/api/v1/tokens_api.go)), on create and rotate and in `validateTokenScope`, which the token form asks while the scope is filled in | the replica's index, instance context |
 | A CI mapping's inline grant | `Engine.HidesIndex` from `savedMappingOut` ([ci_mappings_api.go](../../internal/api/v1/ci_mappings_api.go)) | the replica's index, the mapping's project |
 
 Every write does, in one transaction: the row changes, `Changes.Notify("authz", …)` with a payload that names the type and
@@ -703,6 +703,7 @@ idempotent policy create answers the epoch of the first answer (`Outcome.Finish`
 | `patchPermissionPolicy` | `PATCH /permission-policies/{name}` | `policies:write` | merge patch (Q-AUTHZ-26); computed on one version and written conditional on it |
 | `deletePermissionPolicy` | `DELETE /permission-policies/{name}` | `policies:write` | `If-Match` optional; `204` with the epoch |
 | `validatePermissionPolicy` | `POST /authz/validate-policy` | `policies:read` | `200` with `valid`, `errors`, `warnings`, `covers` |
+| `validateTokenScope` | `POST /authz/validate-token-scope` | any authenticated caller | `200` with the `warnings` a token create with the scope would answer; a scope that does not parse answers none; nothing stored |
 | `listRoles` | `GET /roles` | any authenticated caller | the five roles and their capabilities |
 | `listRoleBindings` | `GET /role-bindings` | `roles:read` | filters `role`, `principal`; cursor paging; each item's `source` (`api`, `configuration`) |
 | `bindRole` | `PUT /role-bindings/{role}/{principalRef}` | `roles:write` | `201` new, `200` existing (its source kept); `409 auto_join_admin_conflict`; `422 role_not_allowed` |

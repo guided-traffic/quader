@@ -247,7 +247,7 @@ Service accounts for automation.
 Personal and service-account tokens. A token value is returned by the call that creates it and never again.
 
 <details>
-<summary>16 operations</summary>
+<summary>17 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
@@ -267,6 +267,7 @@ Personal and service-account tokens. A token value is returned by the call that 
 | Revoke all tokens of a user | `DELETE` `/api/v1/users/{username}/tokens` | `tokens:revoke` |
 | Revoke all tokens of a service account | `DELETE` `/api/v1/service-accounts/{name}/tokens` | `tokens:revoke` |
 | Revoke all tokens of a project service account | `DELETE` `/api/v1/projects/{projectKey}/service-accounts/{name}/tokens` | `tokens:revoke`, or Owner of the project |
+| Check a token scope without creating a token | `POST` `/api/v1/authz/validate-token-scope` | Signed in |
 
 </details>
 

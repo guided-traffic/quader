@@ -14,6 +14,7 @@ import { AuthzMe, SessionApi } from '../../api/session-api';
 import { FakeSessionApi } from '../../api/testing/fakes';
 import { answerOf, buttonByText, renderScreen, settle, storedText, text, typeInto } from '../../testing/screen';
 import { seriousViolations } from '../../testing/axe';
+import { SCOPE_CHECK_DEBOUNCE_MS } from '../../shared/access/token-form';
 import { ServiceAccountDetail } from './service-account-detail';
 import { ServiceAccountList } from './service-account-list';
 import { RepositoryServiceAccounts } from './repository-service-accounts';
@@ -311,6 +312,27 @@ describe('Service accounts (R-UI-026, R-UI-181)', () => {
     buttonByText(form, 'Create technical token').click();
     await settle(fixture);
     expect((get(TechnicalTokensApi) as FakeTechnicalTokensApi).lastRequest?.scope).toEqual({ inherit: true, endpoints: ['customers'] });
+  });
+
+  it('R-AUTHZ-045 the form of a technical token says before Create that its scope leaves APT without an index', async () => {
+    const { fixture, root, get } = await renderScreen(ServiceAccountDetail, asRole(['admin'], ['identities:read']));
+    buttonByText(root, 'New technical token').click();
+    await settle(fixture);
+    const form = root.querySelector('quader-token-form') as HTMLElement;
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      [...form.querySelectorAll<HTMLInputElement>('.scope > .radio input')].find((r) => text(r.closest('label')!).startsWith('Only the repositories'))!.click();
+      await settle(fixture);
+      typeInto(form, 'Repositories', 'it/deb-internal');
+      typeInto(form, 'Package patterns (optional)', 'acme-*');
+      await settle(fixture);
+      await vi.advanceTimersByTimeAsync(SCOPE_CHECK_DEBOUNCE_MS);
+      await settle(fixture);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect((get(TokensApi) as FakeTokensApi).validated).toHaveLength(1);
+    expect(text(form)).toContain('This scope reads a Debian, RPM or Alpine repository by package');
   });
 
   describe('R-UI-026 administrator rights in the form of a technical token', () => {

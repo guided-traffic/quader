@@ -1,6 +1,6 @@
 import { APIRequestContext, Page, Route, expect, request } from '@playwright/test';
 import { Schema, amend, answer, problem } from './answer';
-import { mainProject } from './seed';
+import { cachedSources, mainProject } from './seed';
 
 /**
  * The approval pages of the command-line login (R-UI-004, R-AUTH-034, R-AUTH-036): every state of `/cli-login/{publicId}` and `/device`.
@@ -201,8 +201,9 @@ export async function* cliLoginWalk(page: Page): AsyncGenerator<string> {
 
 /**
  * `/device`: the empty field; a code no login waits for (the sentence under the field and the answer); the limit of wrong codes (the
- * 429 with its Retry-After); the address of `verification_uri_complete` with the code filled in; and after **Continue** the approval page
- * of the device's login, with the tool, its code and the self-rotation it asked for.
+ * 429 with its Retry-After); the address of `verification_uri_complete` with the code filled in; after **Continue** the approval page
+ * of the device's login, with the tool, its code and the self-rotation it asked for; and the warning of a scope it asks for that reads
+ * a Debian repository by package.
  */
 export async function* deviceWalk(page: Page): AsyncGenerator<string> {
   const field = page.locator('main form.code-form input');
@@ -241,4 +242,17 @@ export async function* deviceWalk(page: Page): AsyncGenerator<string> {
   await opened(page);
   await expect(page.locator('main quader-checkbox')).toBeVisible();
   yield 'device-pending';
+
+  // A device that asks to read the seed's Debian remote by package: the page asks the server what a token with that scope would be
+  // warned of and says that APT gets no index (R-AUTHZ-045). The scope is the record's; the warning is the server's answer.
+  await recordAs(page, (l) => ({
+    ...l,
+    token: {
+      ...l.token,
+      scope: { repositories: [{ repositories: [`${mainProject}/${cachedSources.debCache}`], packages: { include: ['acme-*'] }, actions: ['read'] }] },
+    },
+  }));
+  await expect(page.locator('main .scope-note')).toBeVisible();
+  yield 'device-index-warning';
+  await page.unroute(isRecord);
 }

@@ -14,6 +14,7 @@ import { Schema } from './types';
 export type Token = Schema<'Token'>;
 export type TokenCreated = Schema<'TokenCreated'>;
 export type TokenWarning = Schema<'TokenWarning'>;
+export type TokenScopeValidation = Schema<'TokenScopeValidation'>;
 export type TokenScope = Schema<'TokenScope'>;
 export type TokenScopeGrant = Schema<'TokenScopeGrant'>;
 export type CreateTokenRequest = Schema<'CreateTokenRequest'>;
@@ -36,6 +37,11 @@ export abstract class TokensApi {
   /** For the caller (`POST /tokens`); `ownerName` is only the caller's own name (no impersonation). */
   abstract create(request: CreateTokenRequest, idempotencyKey: string): Promise<TokenCreated>;
   abstract rotate(id: string, overlapSeconds: number, idempotencyKey: string): Promise<TokenCreated>;
+  /**
+   * `POST /authz/validate-token-scope` (Q-AUTHZ-459): the warnings a create with this scope would answer with, asked while the form
+   * is filled in; nothing is stored.
+   */
+  abstract validateScope(scope: TokenScope): Promise<TokenScopeValidation>;
   abstract revoke(id: string): Promise<void>;
   /**
    * `null` for the empty `202`: the server does not tell whether the value was a token, except to
@@ -61,6 +67,10 @@ export class HttpTokensApi extends TokensApi {
 
   override async create(request: CreateTokenRequest, idempotencyKey: string): Promise<TokenCreated> {
     return (await this.client.post<TokenCreated>('/api/v1/tokens', request, { idempotencyKey })).body;
+  }
+
+  override async validateScope(scope: TokenScope): Promise<TokenScopeValidation> {
+    return (await this.client.post<TokenScopeValidation>('/api/v1/authz/validate-token-scope', scope)).body;
   }
 
   override async rotate(id: string, overlapSeconds: number, idempotencyKey: string): Promise<TokenCreated> {
