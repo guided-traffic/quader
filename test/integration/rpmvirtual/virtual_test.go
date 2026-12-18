@@ -37,6 +37,22 @@ const localUpdates = `<?xml version="1.0" encoding="UTF-8"?>
 `
 
 // TestR_RPM_019_R_RPM_020_R_RPM_021_R_RPM_022_AVirtualMergesItsMembersUnderItsOwnKey: one installation, the subtests in order.
+// signedRepoMD reads a root's repomd.xml and its signature as one generation: a change of a member's settings enqueues the virtual
+// repository's build (R-RPM-021), whose new generation can land between the two reads, so the pair is read again until repomd.xml
+// is the same before and after its signature.
+func signedRepoMD(t *testing.T, get func(string) testenv.Answer, root string) (md, sig []byte) {
+	t.Helper()
+	for range 5 {
+		before, asc, after := get(root+"/repodata/repomd.xml"), get(root+"/repodata/repomd.xml.asc"), get(root+"/repodata/repomd.xml")
+		if before.Status == http.StatusOK && asc.Status == http.StatusOK && bytes.Equal(before.Body, after.Body) {
+			return before.Body, asc.Body
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	t.Fatalf("%s/repodata/repomd.xml changed at every read of its signature", root)
+	return nil, nil
+}
+
 func TestR_RPM_019_R_RPM_020_R_RPM_021_R_RPM_022_AVirtualMergesItsMembersUnderItsOwnKey(t *testing.T) {
 	e := newEnv(t)
 	libfoo, libbar, tool := rpmstub.Packages[0], rpmstub.Packages[1], rpmstub.Packages[2]
@@ -151,8 +167,8 @@ func TestR_RPM_019_R_RPM_020_R_RPM_021_R_RPM_022_AVirtualMergesItsMembersUnderIt
 		if got, want := e.listed(rVirtual, shared), []string{viaLocal(libfoo), viaRemote(libbar), viaRemote(tool)}; !slices.Equal(got, want) {
 			t.Fatalf("the administrator's primary lists %v, want %v", got, want)
 		}
-		md, sig := alice(shared+"/repodata/repomd.xml"), alice(shared+"/repodata/repomd.xml.asc")
-		if _, err := openpgp.VerifyDetached(md.Body, sig.Body, e.certs(rVirtual), time.Now(), openpgp.DefaultLimits()); err != nil {
+		md, sig := signedRepoMD(t, alice, shared)
+		if _, err := openpgp.VerifyDetached(md, sig, e.certs(rVirtual), time.Now(), openpgp.DefaultLimits()); err != nil {
 			t.Fatalf("alice's repomd.xml.asc does not verify with the virtual repository's key: %v", err)
 		}
 		if updates := string(e.fileBy(alice, shared, "updateinfo")); !strings.Contains(updates, "<id>"+rpmstub.Advisory+"</id>") {
@@ -176,8 +192,8 @@ func TestR_RPM_019_R_RPM_020_R_RPM_021_R_RPM_022_AVirtualMergesItsMembersUnderIt
 		if got, want := hrefs(e.fileBy(customers, shared, "primary")), []string{viaLocal(libfoo), viaRemote(libbar)}; !slices.Equal(got, want) {
 			t.Fatalf("the endpoint's primary lists %v, want %v", got, want)
 		}
-		md, sig := customers(shared+"/repodata/repomd.xml"), customers(shared+"/repodata/repomd.xml.asc")
-		if _, err := openpgp.VerifyDetached(md.Body, sig.Body, e.certs(rVirtual), time.Now(), openpgp.DefaultLimits()); err != nil {
+		md, sig := signedRepoMD(t, customers, shared)
+		if _, err := openpgp.VerifyDetached(md, sig, e.certs(rVirtual), time.Now(), openpgp.DefaultLimits()); err != nil {
 			t.Fatalf("the endpoint's repomd.xml.asc does not verify with the virtual repository's key: %v", err)
 		}
 		status(t, customers(shared+"/"+viaRemote(tool)), http.StatusNotFound, "")
