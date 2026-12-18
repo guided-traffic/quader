@@ -176,6 +176,15 @@
 #   e2e.sh conda-clients  the smoke test of the conda client pod (the image runs the clients its pins name, both CA bundles trust the
 #                       CA, the edge answers); builds the image and starts the pod, which stays up
 #   e2e.sh conda-clients-down  removes the conda client pod and its namespace
+#   e2e.sh cargo        the Cargo acceptance tests (every TestR_CARGO_021_...): the counting Cargo registry test upstream and one client pod
+#                       (cargo and rustc of the official Rust image in the namespace quader-e2e-cargo); the default profile; a virtual
+#                       repository over a local one and a remote of the stub that also replaces crates-io, configured by the setup snippets:
+#                       cargo publish through it, cargo run of a crate that depends on the published crate and on the stub's, the lock's
+#                       sources and checksums, cargo yank and a locked build, what Cargo prints of Quader's 401 for a revoked token, and
+#                       Cargo's refusal of a .crate altered behind a signed link; CI: job e2e-cargo
+#   e2e.sh cargo-clients  the smoke test of the Cargo client pod (cargo and rustc are the release the pin names, the CA is trusted, the
+#                       edge answers); builds the image and starts the pod, which stays up
+#   e2e.sh cargo-clients-down  removes the Cargo client pod and its namespace
 #   e2e.sh backup    the backup and restore suite (R-BAK-029, E5.11, E5.12): a backup during a publishing, deleting and collecting load restored into
 #                       the namespace quader-restore, the drain and kill -9 of a backup and of a restore, the journal across a restore with E5.12's CI
 #                       bullets (the issuer double, QUADER_E2E_OIDCSTUB=1) (nightly, dispatch, locally)
@@ -200,10 +209,10 @@
 # QUADER_E2E_CLIENTS_IMAGE_BUILD=0: the clients images the set loads are in the local Docker already (the pipeline's legs, a rerun);
 # without it the set builds them. QUADER_E2E_REUSE_CLIENTS=1 keeps client pods that already run in the right number (a test under
 # development). The client pods of a format: QUADER_E2E_<KIND>_CLIENTS_TARGET (host:port the forwarder in each pod relays to, default the
-# in-cluster HAProxy Ingress HTTPS port) for KIND NPM, NUGET, OCI, APT, ANSIBLE, TERRAFORM, HUGGINGFACE, PYPI, MAVEN, RPM, APK and CONDA, and for OLLAMA the CONNECT
+# in-cluster HAProxy Ingress HTTPS port) for KIND NPM, NUGET, OCI, APT, ANSIBLE, TERRAFORM, HUGGINGFACE, PYPI, MAVEN, RPM, APK, CONDA and CARGO, and for OLLAMA the CONNECT
 # proxy its server's HTTPS_PROXY names (default the Ollama test upstream's); QUADER_E2E_<KIND>_CLIENTS_PODS (how many)
 # for NPM, NUGET and OCI (default the set's, 1 without one). The counting test upstream of a format: QUADER_E2E_<NAME>STUB=1 for NPM, NUGET, OCI,
-# DEB, ANSIBLE, TERRAFORM, HF, OLLAMA, PYPI, HELM, GO, MAVEN, RPM, APK and CONDA.
+# DEB, ANSIBLE, TERRAFORM, HF, OLLAMA, PYPI, HELM, GO, MAVEN, RPM, APK, CONDA and CARGO.
 set -euo pipefail
 # shellcheck source=deploy/dev/lib.sh
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
@@ -423,6 +432,14 @@ case "$set_name" in
   conda-clients-down) CONDA_CLIENTS=down ;;
   conda) run='^TestR_CONDA_025_'; CONDA_CLIENTS=1; export QUADER_E2E_CONDASTUB=1 ;;
   # <<< CONDA-13 conda
+  # >>> CARGO-10 cargo
+  # The Cargo acceptance tests (formats/cargo.md R-CARGO-021, R-CARGO-027, docs/developer/e2e.md#the-cargo-tests): the counting Cargo
+  # registry test upstream, one client pod (cargo and rustc of the official Rust image in the namespace quader-e2e-cargo), the default
+  # profile. CI runs `cargo` as the job e2e-cargo.
+  cargo-clients) run='^TestR_CARGO_021_CargoClients$'; CARGO_CLIENTS=1 ;;
+  cargo-clients-down) CARGO_CLIENTS=down ;;
+  cargo) run='^TestR_CARGO_021_'; CARGO_CLIENTS=1; export QUADER_E2E_CARGOSTUB=1 ;;
+  # <<< CARGO-10 cargo
   # >>> M6a upgrade
   # The upgrade tests (R-HA-020, docs/developer/e2e.md#the-upgrade-tests): the release is removed, the database, Valkey and the
   # installation's object-store locations are emptied, a release is installed, upgraded to the chart of the working tree and the image under test under npm ci, npm publish
@@ -978,7 +995,7 @@ fi
 
 # ── the client pods of a format with one image per release ──────────────────
 # named_clients_up <client> <title> <name...> starts one client pod per name for the set of a format whose clients are one image per release
-# (deb's apt, ansible's, terraform's, huggingface's, ollama's, pypi's, apk's, conda's): the namespace quader-e2e-<client> of deploy/dev/<client>-clients.yaml (it creates the namespace with the first pod, which
+# (deb's apt, ansible's, terraform's, huggingface's, ollama's, pypi's, apk's, conda's, cargo's): the namespace quader-e2e-<client> of deploy/dev/<client>-clients.yaml (it creates the namespace with the first pod, which
 # waits for the ConfigMap quader-e2e-<client>-ca of the dev CA), the pods quader-e2e-<client>-<name> of the images quader-e2e-<client>clients-<name>
 # built by test/e2e/<client>clients/build.sh, forwarding to QUADER_E2E_<CLIENT>_CLIENTS_TARGET; QUADER_E2E_REUSE_CLIENTS=1 keeps pods that run.
 # The tests read QUADER_E2E_<CLIENT>_CLIENTS_POD_PREFIX and QUADER_E2E_<CLIENT>_CLIENTS_NAMESPACE. named_clients_down <client> deletes the namespace.
@@ -1012,8 +1029,14 @@ named_clients_up() {
     kind load docker-image "${images}${name}:$DEV_TAG" --name "$CLUSTER" --nodes "${CLUSTER}-control-plane" >>"$OUT/$client-clients-load.log" 2>&1 || { tail -20 "$OUT/$client-clients-load.log" >&2; die "kind load of the $name client image failed"; }
   done
   named_clients_down "$client"
-  # the first apply of the file creates the namespace (with the pod, which waits for the ConfigMap); the ConfigMap follows at once
-  named_clients_pod "$client" "$first" "$target" | k apply -f - >/dev/null
+  # the first apply of the file creates the namespace (with the pod, which waits for the ConfigMap); the ConfigMap follows at once. The
+  # namespace's ServiceAccount default comes a moment after the namespace, and a pod applied before it is refused (seen on a loaded
+  # machine), so a refused first apply waits for the account and applies again.
+  if ! named_clients_pod "$client" "$first" "$target" | k apply -f - >/dev/null 2>"$OUT/$client-clients-apply.log"; then
+    kubectl --context "$CTX" -n "$ns" wait --for=create serviceaccount/default --timeout=60s >/dev/null ||
+      { cat "$OUT/$client-clients-apply.log" >&2; die "the namespace $ns got no ServiceAccount default"; }
+    named_clients_pod "$client" "$first" "$target" | k apply -f - >/dev/null
+  fi
   kubectl --context "$CTX" -n "$ns" create configmap "quader-e2e-$client-ca" --from-file=ca.crt="$CA_FILE" >/dev/null
   log "starting $count $title client pod(s), target $target"
   for name in "$@"; do
@@ -1309,6 +1332,31 @@ if [ "${CONDA_CLIENTS:-}" = 1 ]; then
   export QUADER_E2E_CONDA_CLIENTS_POD_PREFIX="quader-e2e-conda-" QUADER_E2E_CONDA_CLIENTS_NAMESPACE="quader-e2e-conda"
 fi
 # <<< CONDA-13 conda
+
+# >>> CARGO-10 cargo
+# ── the counting Cargo registry test upstream ────────────────────────────────
+# QUADER_E2E_CARGOSTUB=1 builds the image of test/cargostub (make cargo-stub-image), loads it into kind and (re)starts the stub of
+# deploy/dev/cargostub.yaml: the Services cargostub, cargostub-static and cargostub-api of <ns>.svc on 443 in front of one pod, TLS from the
+# dev CA. The tests read QUADER_E2E_CARGOSTUB_HOST (the upstream URL of a remote repository is https://$QUADER_E2E_CARGOSTUB_HOST/crates/,
+# its files' host cargostub-static.<ns>.svc). Nothing here runs without the switch.
+if [ "${QUADER_E2E_CARGOSTUB:-0}" = "1" ]; then
+  stub_up cargostub "Cargo registry test upstream"
+  export QUADER_E2E_CARGOSTUB_HOST="cargostub.$NS.svc"
+fi
+
+# ── the Cargo client pod ─────────────────────────────────────────────────────
+# The client pod of the Cargo acceptance tests (formats/cargo.md R-CARGO-021, docs/developer/e2e.md#the-cargo-tests): cargo and rustc of the
+# official Rust image at its pinned digest with the forwarder, in the namespace quader-e2e-cargo (Pod Security level restricted,
+# deploy/dev/cargo-clients.yaml). Its forwarder listens on 127.0.0.1:<edge port> and relays to the in-cluster edge, so
+# `https://localhost:<edge port>/api/cargo/...` is the repository URL of the setup snippets and the certificate is verified for `localhost`;
+# the dev CA is mounted from a ConfigMap and named in CARGO_HTTP_CAINFO, never baked into the image. The tests run Cargo through
+# `kubectl -n quader-e2e-cargo exec <pod> -- ...`.
+if [ "${CARGO_CLIENTS:-}" = down ]; then named_clients_down cargo; log "Cargo client pod removed"; exit 0; fi
+if [ "${CARGO_CLIENTS:-}" = 1 ]; then
+  named_clients_up cargo Cargo rust
+  export QUADER_E2E_CARGO_CLIENTS_POD_PREFIX="quader-e2e-cargo-" QUADER_E2E_CARGO_CLIENTS_NAMESPACE="quader-e2e-cargo"
+fi
+# <<< CARGO-10 cargo
 
 REPORT_REL="${QUADER_E2E_REPORT:-.out/test-e2e.json}"
 log "go test -tags e2e -run '$run' (report: $REPORT_REL, artifacts: $OUT)"

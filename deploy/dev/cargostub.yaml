@@ -1,0 +1,158 @@
+# The counting test upstream of the Cargo e2e set (test/cargostub, formats/cargo.md R-CARGO-027): a Cargo sparse registry behind three
+# Services on port 443, HTTPS only, with a certificate of the dev CA (pki.yaml). One pod answers the three host names of crates.io's shape,
+# told apart by the Host header:
+#
+#   cargostub.${NS}.svc          the index: config.json and the index files; a remote repository under test names
+#                                https://cargostub.${NS}.svc/crates/ as its upstream
+#   cargostub-static.${NS}.svc   the .crate files, at the `dl` config.json names, as static.crates.io serves crates.io's; the remote lists
+#                                it in its extraHosts without the credential
+#   cargostub-api.${NS}.svc      the web API's search, at the `api` config.json names (the set does not search)
+#
+# It is applied by a wiring step of the e2e harness (deploy/dev/e2e.sh, QUADER_E2E_CARGOSTUB=1, set cargo), never by up.sh. The image is
+# built by `make cargo-stub-image` and must be loaded into kind (tag quader-e2e-cargostub:<DEV_TAG>, deploy/dev/dev-tag.sh), so the pull
+# policy is IfNotPresent. Its one crate is made in code (cargostub.NewE2E) and never moves; it has no control API.
+#
+# quader trusts the dev CA for upstreams through proxy.outbound.tls.ca_files (values-dev.yaml). The client reaches the stub only through a
+# remote repository: nothing in the set names crates.io, and nothing reaches it.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: quader-cargostub-tls
+spec:
+  secretName: quader-cargostub-tls
+  commonName: cargostub
+  duration: 2160h           # 90 days
+  renewBefore: 720h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  usages: [digital signature, key encipherment, server auth]
+  dnsNames:
+    - cargostub
+    - cargostub.${NS}
+    - cargostub.${NS}.svc
+    - cargostub.${NS}.svc.cluster.local
+    - cargostub-static
+    - cargostub-static.${NS}
+    - cargostub-static.${NS}.svc
+    - cargostub-static.${NS}.svc.cluster.local
+    - cargostub-api
+    - cargostub-api.${NS}
+    - cargostub-api.${NS}.svc
+    - cargostub-api.${NS}.svc.cluster.local
+  issuerRef:
+    name: quader-dev-ca
+    kind: Issuer
+    group: cert-manager.io
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cargostub
+  labels:
+    app.kubernetes.io/name: quader-cargostub
+    app.kubernetes.io/part-of: quader-dev
+spec:
+  selector:
+    app.kubernetes.io/name: quader-cargostub
+  ports:
+    - name: https
+      port: 443
+      targetPort: https
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cargostub-static
+  labels:
+    app.kubernetes.io/name: quader-cargostub
+    app.kubernetes.io/part-of: quader-dev
+spec:
+  selector:
+    app.kubernetes.io/name: quader-cargostub
+  ports:
+    - name: https
+      port: 443
+      targetPort: https
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cargostub-api
+  labels:
+    app.kubernetes.io/name: quader-cargostub
+    app.kubernetes.io/part-of: quader-dev
+spec:
+  selector:
+    app.kubernetes.io/name: quader-cargostub
+  ports:
+    - name: https
+      port: 443
+      targetPort: https
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: quader-cargostub
+  labels:
+    app.kubernetes.io/name: quader-cargostub
+    app.kubernetes.io/part-of: quader-dev
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: quader-cargostub
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: quader-cargostub
+        app.kubernetes.io/part-of: quader-dev
+    spec:
+      automountServiceAccountToken: false
+      # The stub runs on the control-plane node, as the other stubs and the client pods do.
+      nodeSelector: { node-role.kubernetes.io/control-plane: "" }
+      tolerations: [{ key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }]
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: cargostub
+          image: quader-e2e-cargostub:${DEV_TAG}
+          imagePullPolicy: IfNotPresent
+          args:
+            - -listen=:8443
+            - -tls-cert=/tls/tls.crt
+            - -tls-key=/tls/tls.key
+            - -index-host=cargostub.${NS}.svc
+            - -dl-host=cargostub-static.${NS}.svc
+            - -api-host=cargostub-api.${NS}.svc
+            # the Services listen on 443: config.json names the files' and the web API's hosts without a port
+            - -port=443
+          ports:
+            - {name: https, containerPort: 8443}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          # A TCP probe: an HTTP probe would be counted as a request to the upstream.
+          readinessProbe:
+            tcpSocket: {port: https}
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket: {port: https}
+            periodSeconds: 10
+            failureThreshold: 6
+          resources:
+            requests: {cpu: 50m, memory: 32Mi}
+            limits: {memory: 128Mi}
+          volumeMounts:
+            - {name: tls, mountPath: /tls, readOnly: true}
+      volumes:
+        - name: tls
+          secret: {secretName: quader-cargostub-tls}

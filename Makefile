@@ -1066,7 +1066,7 @@ nightly-load-guard: ## Before a dispatch that measures: exit 1 while load legs o
 	tools/nightly-load-guard.sh
 
 .PHONY: e2e
-e2e: ## End-to-end tests on the dev cluster (deploy/dev/e2e.sh); SET=push|failover|access-long|access|full|drain|drain-roles|npm|npm-closing|npm-ha|npm-ha-crash|npm-ha-soak|npm-ha-closing|ha-suite|ha-faults|ha-pooler|nuget-clients|nuget|nuget-closing|nuget-ha|drain-load|drain-load-b|drain-load-c|drain-load-e|drain-load-pooler|cold-crash|oci-clients|oci|oci-closing|oci-long|apt-clients|deb|deb-closing|ansible-clients|ansible|ansible-closing|terraform-clients|terraform|huggingface-clients|huggingface|ollama-clients|ollama|pypi-clients|pypi|helm|go|maven-clients|maven|rpm-clients|rpm|apk-clients|apk|conda-clients|conda|ci|ci-ha|bastion|bastion-long|vuln|vuln-long|vuln-pooler|upgrade|backup|backup-pitr|<go test -run regexp>, default: all but the profile switch
+e2e: ## End-to-end tests on the dev cluster (deploy/dev/e2e.sh); SET=push|failover|access-long|access|full|drain|drain-roles|npm|npm-closing|npm-ha|npm-ha-crash|npm-ha-soak|npm-ha-closing|ha-suite|ha-faults|ha-pooler|nuget-clients|nuget|nuget-closing|nuget-ha|drain-load|drain-load-b|drain-load-c|drain-load-e|drain-load-pooler|cold-crash|oci-clients|oci|oci-closing|oci-long|apt-clients|deb|deb-closing|ansible-clients|ansible|ansible-closing|terraform-clients|terraform|huggingface-clients|huggingface|ollama-clients|ollama|pypi-clients|pypi|helm|go|maven-clients|maven|rpm-clients|rpm|apk-clients|apk|conda-clients|conda|cargo-clients|cargo|ci|ci-ha|bastion|bastion-long|vuln|vuln-long|vuln-pooler|upgrade|backup|backup-pitr|<go test -run regexp>, default: all but the profile switch
 	deploy/dev/e2e.sh '$(SET)'
 
 # >>> M2 npm-clients
@@ -1416,6 +1416,19 @@ conda-stub-image: ## Build the counting conda channel test upstream image (CONDA
 	-docker image prune --force --filter dangling=true --filter label=$(E2E_IMAGE_BUILD_LABEL) >/dev/null
 # <<< CONDA-13 conda-stub
 
+# >>> CARGO-10 cargo-stub
+# The counting Cargo registry (test/cargostub, formats/cargo.md R-CARGO-027): one crate of one line on an index, a files' and a web API's
+# host. Edit only between the markers.
+CARGO_STUB_IMAGE ?= quader-e2e-cargostub:$(DEV_TAG)
+.PHONY: cargo-stub-image
+cargo-stub-image: ## Build the counting Cargo registry test upstream image (CARGO_STUB_IMAGE, IMAGE_ARCH) on the release base image
+	@mkdir -p .out/cargostub
+	CGO_ENABLED=0 GOOS=linux GOARCH=$(IMAGE_ARCH) go build -trimpath -ldflags '-s -w' -o .out/cargostub/cargostub-linux-$(IMAGE_ARCH) ./test/cargostub/cmd/cargostub
+	$(FETCH) "the build of $(CARGO_STUB_IMAGE) on $(RUNTIME_BASE_IMAGE)" 120 3 docker buildx build --load --platform linux/$(IMAGE_ARCH) --build-arg RUNTIME_BASE_IMAGE=$(RUNTIME_BASE_IMAGE) --label $(E2E_IMAGE_BUILD_LABEL) \
+	  -f test/cargostub/Containerfile -t $(CARGO_STUB_IMAGE) .out/cargostub
+	-docker image prune --force --filter dangling=true --filter label=$(E2E_IMAGE_BUILD_LABEL) >/dev/null
+# <<< CARGO-10 cargo-stub
+
 # >>> T16 oci-conformance
 # The OCI distribution conformance suite (R-OCI-035, docs/developer/oci.md): the module at the pinned tag is downloaded into
 # .out/oci-conformance/mod, its test package is compiled with the repository's Go toolchain (GOTOOLCHAIN=local, so no second Go is
@@ -1540,6 +1553,14 @@ apk-clients-image: ## Build the three apk client images (Alpine 3.25, Alpine 3.2
 conda-clients-image: ## Build the conda client image (conda and mamba of the pinned Miniforge image, pixi of its pin, with the forwarder) into the local Docker; CONDA_CLIENTS_IMAGE_PREFIX, default quader-e2e-condaclients-
 	test/e2e/condaclients/build.sh $(or $(CONDA_CLIENTS_IMAGE_PREFIX),quader-e2e-condaclients-)
 # <<< CONDA-13 conda-clients-image
+
+# >>> CARGO-10 cargo-clients-image
+# The client image of the e2e set `cargo` (formats/cargo.md R-CARGO-021, R-CARGO-027, Q-CARGO-28: the official Rust image at its pinned
+# digest, with the forwarder; test/e2e/cargoclients, docs/developer/e2e.md#the-cargo-tests). Edit only between the markers.
+.PHONY: cargo-clients-image
+cargo-clients-image: ## Build the Cargo client image (cargo and rustc of the pinned Rust image, with the forwarder) into the local Docker; CARGO_CLIENTS_IMAGE_PREFIX, default quader-e2e-cargoclients-
+	test/e2e/cargoclients/build.sh $(or $(CARGO_CLIENTS_IMAGE_PREFIX),quader-e2e-cargoclients-)
+# <<< CARGO-10 cargo-clients-image
 
 # >>> fuzz-stored-format
 # The fuzz targets of the readers of the stored format of an encrypted connection (storage.md R-STOR-079, R-STOR-091,

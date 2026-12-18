@@ -2,14 +2,16 @@
 // a registry's config.json and one index file per crate, the .crate files on a second host as the `dl` of crates.io names them
 // (static.crates.io, no markers, so a client appends /{crate}/{version}/download), and the web API's search on a third host. Every
 // request is counted by host, path and authorization scheme (test/stubkit), so a test asserts what the remote asked. It runs on TLS in
-// the test process of the integration area cargoremote; a client reaches its hosts through DialOverride.
+// the test process of the integration areas cargoremote and cargovirtual, where a client reaches its hosts through DialOverride, and as
+// the program cmd/cargostub behind three Services in the e2e set cargo (NewE2E, deploy/dev/cargostub.yaml).
 //
 //	GET https://index.crates.localhost/<reg>/config.json             ─▶ {"dl","api","auth-required"} of the registry
 //	GET https://index.crates.localhost/<reg>/<dir>/<lname>           ─▶ one line per version; Fail: the status set for the crate
 //	GET https://static.crates.localhost/<reg>/crates/<name>/<v>/download ─▶ the .crate; Tampered: its last byte flipped
 //	GET https://crates.localhost/<reg>/api/v1/crates?q=&per_page=    ─▶ the crates whose name contains q
 //
-// A registry with a token answers 401 to every request that does not carry it as "Bearer <token>", and says auth-required.
+// The three host names are the defaults of [Config]. A registry with a token answers 401 to every request that does not carry it as
+// "Bearer <token>", and says auth-required.
 package cargostub
 
 import (
@@ -66,16 +68,38 @@ type registry struct {
 	token  string
 }
 
-// Server is the stub. Its zero value is not usable; call [New].
-type Server struct {
-	mu     sync.Mutex
-	regs   map[string]*registry
-	port   string
-	counts stubkit.Counter
+// Config names the stub's hosts and the port config.json names them with.
+type Config struct {
+	// IndexHost, DLHost and APIHost are the host names of the index, the files and the web API; empty is IndexHost, DLHost and APIHost.
+	IndexHost, DLHost, APIHost string
+	// Port is the port config.json names the files' and the web API's hosts with: empty is the listener's, "443" names none (a Service
+	// on 443 in front of the pod's listener).
+	Port string
 }
 
-// New creates a stub without registries.
-func New() *Server { return &Server{regs: map[string]*registry{}} }
+// Server is the stub. Its zero value is not usable; call [New] or [NewWith].
+type Server struct {
+	mu        sync.Mutex
+	regs      map[string]*registry
+	port      string
+	advertise string
+	hosts     [3]string // the index, the files and the web API
+	counts    stubkit.Counter
+}
+
+// New creates a stub of the default hosts without registries.
+func New() *Server { return NewWith(Config{}) }
+
+// NewWith creates a stub of the configuration without registries.
+func NewWith(cfg Config) *Server {
+	s := &Server{regs: map[string]*registry{}, advertise: cfg.Port, hosts: [3]string{IndexHost, DLHost, APIHost}}
+	for i, h := range []string{cfg.IndexHost, cfg.DLHost, cfg.APIHost} {
+		if h != "" {
+			s.hosts[i] = strings.ToLower(h)
+		}
+	}
+	return s
+}
 
 func (s *Server) reg(name string) *registry {
 	r := s.regs[name]
@@ -123,9 +147,10 @@ func (s *Server) Reset()                 { s.counts.Reset() }
 // Running is a stub listening on a TLS socket.
 type Running struct {
 	// Addr is the listener's address.
-	Addr string
-	srv  *http.Server
-	port string
+	Addr  string
+	srv   *http.Server
+	port  string
+	hosts [3]string
 }
 
 // Start listens on addr with the TLS configuration.
@@ -143,16 +168,18 @@ func (s *Server) Start(addr string, cfg *tls.Config) (*Running, error) {
 	s.mu.Unlock()
 	srv := &http.Server{Handler: s, TLSConfig: cfg.Clone(), ReadHeaderTimeout: 10 * time.Second}
 	go func() { _ = srv.ServeTLS(ln, "", "") }()
-	return &Running{Addr: ln.Addr().String(), srv: srv, port: port}, nil
+	return &Running{Addr: ln.Addr().String(), srv: srv, port: port, hosts: s.hosts}, nil
 }
 
 // URL is the sparse index URL of a registry: "https://index.crates.localhost:<port>/<reg>/".
-func (r *Running) URL(reg string) string { return "https://" + r.HostPort(IndexHost) + "/" + reg + "/" }
+func (r *Running) URL(reg string) string {
+	return "https://" + r.HostPort(r.hosts[0]) + "/" + reg + "/"
+}
 
 // DialOverride maps each of the stub's "host:port" to the listener: app.Options.DialOverride of a replica.
 func (r *Running) DialOverride() map[string]string {
 	out := map[string]string{}
-	for _, h := range []string{IndexHost, DLHost, APIHost} {
+	for _, h := range r.hosts {
 		out[r.HostPort(h)] = r.Addr
 	}
 	return out
@@ -169,13 +196,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	reg, rest, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/"), "/")
 	kind := "other"
 	switch {
-	case host == IndexHost && rest == "config.json":
+	case host == s.hosts[0] && rest == "config.json":
 		kind = KindConfig
-	case host == IndexHost:
+	case host == s.hosts[0]:
 		kind = KindIndex
-	case host == DLHost && strings.HasPrefix(rest, "crates/") && strings.HasSuffix(rest, "/download"):
+	case host == s.hosts[1] && strings.HasPrefix(rest, "crates/") && strings.HasSuffix(rest, "/download"):
 		kind = KindCrate
-	case host == APIHost && rest == "api/v1/crates":
+	case host == s.hosts[2] && rest == "api/v1/crates":
 		kind = KindSearch
 	}
 	w, done := s.counts.Record(w, r, kind)
@@ -207,10 +234,21 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) config(w http.ResponseWriter, reg string, g *registry) {
 	doc, _ := json.Marshal(map[string]any{
-		"dl":  "https://" + net.JoinHostPort(DLHost, s.port) + "/" + reg + "/crates",
-		"api": "https://" + net.JoinHostPort(APIHost, s.port) + "/" + reg, "auth-required": g.token != "",
+		"dl":  "https://" + s.named(s.hosts[1]) + "/" + reg + "/crates",
+		"api": "https://" + s.named(s.hosts[2]) + "/" + reg, "auth-required": g.token != "",
 	})
 	write(w, "application/json", doc)
+}
+
+// named is a host as config.json names it: with the listener's port, the configured one, or none for 443.
+func (s *Server) named(host string) string {
+	switch s.advertise {
+	case "":
+		return net.JoinHostPort(host, s.port)
+	case "443":
+		return host
+	}
+	return net.JoinHostPort(host, s.advertise)
 }
 
 // Dir is the directory of a lower-case name in a sparse index: 1, 2, 3/<first>, or the first two and the next two characters.

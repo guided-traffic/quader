@@ -19,7 +19,7 @@
 #   e2e-legs.sh --screens
 #       reads paths on standard input and prints "<path><TAB><formats whose screens it renders whole, or none>" for each
 #
-# The legs decided here: npm, nuget, oci, deb, ansible, terraform, huggingface, ollama, pypi, helm, go, maven, rpm, apk and conda (each format's own leg), bastion and vuln. The legs push,
+# The legs decided here: npm, nuget, oci, deb, ansible, terraform, huggingface, ollama, pypi, helm, go, maven, rpm, apk, conda and cargo (each format's own leg), bastion and vuln. The legs push,
 # access-long and ci run on every change and are not decided here.
 #
 # 1. A dispatch runs every leg. A push without a commit to compare with (the first push of a branch, or a BEFORE that is not in
@@ -43,8 +43,8 @@
 # 3. The same paths decide which formats' screens the UI layout checks render whole (Q-ARCH-1096; every other format's screens
 #    render as far as its budget names them, web/e2e/renders/selection.ts, and whole in the nightly): a path that starts a format's
 #    leg renders that format's screens, shared code npm's; under web/ (but a unit test and the browser journeys) a file whose name
-#    names a format renders that format's, any other npm's; the packages of the formats without a leg (generic, clamav, and
-#    cargo until its leg, formats/cargo.md R-CARGO-027) render theirs. A dispatch renders
+#    names a format renders that format's, any other npm's; the packages of the formats without a leg (generic and clamav)
+#    render theirs. A dispatch renders
 #    every screen; an undecided change renders what shared code renders.
 #
 # Tested by internal/tools/ciworkflows/e2elegs_test.go, against a git repository of its own and without the network. It runs on
@@ -53,7 +53,7 @@
 set -Eeuo pipefail
 shopt -s inherit_errexit 2>/dev/null || true
 
-FORMATS="npm nuget oci deb ansible terraform huggingface ollama pypi helm go maven rpm apk conda"
+FORMATS="npm nuget oci deb ansible terraform huggingface ollama pypi helm go maven rpm apk conda cargo"
 NON_FORMAT_LEGS="bastion vuln"
 LEGS="$FORMATS $NON_FORMAT_LEGS"
 REFERENCE=npm
@@ -89,7 +89,9 @@ list() {
 # files of the shared packages (its queries, migrations, wiring, settings, presets), and its leg starts on no change of the custody of
 # signing keys or the index builds it shares with Debian (internal/repokeys, internal/formats/indexbuild); apk's word matches no file of
 # another format (condapkg has no separator before it); conda's word takes its own files of the shared packages (its wiring, settings,
-# backup fix-up, queries and migrations, the malware scanner's case of its zip members) and no other format's. A format's browser
+# backup fix-up, queries and migrations, the malware scanner's case of its zip members) and no other format's; cargo's word takes Cargo's
+# own files of the shared packages (its wiring, its backup fix-up, its queries and migration, the test of its bare token) and no file of
+# another format. A format's browser
 # journeys (web/e2e/formats/<format>, Q-ARCH-1095) are its leg's own tests, as its e2e tests are; the harness they run on and the
 # screens they open are under web/ and start no format leg (web_no_format_leg).
 format_paths() {
@@ -268,6 +270,17 @@ EOF
 ^test/e2e/condaclients/
 EOF
       ;;
+    cargo)
+      list <<'EOF'
+^internal/formats/cargo/
+^internal/formatdata/cargo/
+^(internal|cmd)/(.*[/_.])?cargo([/_.]|$)
+^test/cargostub/
+^deploy/dev/(cargostub|cargo-clients)\.yaml$
+^test/e2e/cargo_
+^test/e2e/cargoclients/
+EOF
+      ;;
   esac
 }
 
@@ -413,6 +426,7 @@ workflow_job_owner() {
     e2e-rpm) echo rpm ;;
     e2e-apk) echo apk ;;
     e2e-conda) echo conda ;;
+    e2e-cargo) echo cargo ;;
     e2e-bastion) echo bastion ;;
     e2e-vuln) echo vuln ;;
     header|image|e2e-scope) echo shared ;;
@@ -444,6 +458,7 @@ pin_owner() {
     E2E_RPMCLIENTS_*) echo rpm ;;
     E2E_APKCLIENTS_*) echo apk ;;
     E2E_CONDACLIENTS_*) echo conda ;;
+    E2E_CARGOCLIENTS_*) echo cargo ;;
     *) echo shared ;;
   esac
 }
@@ -464,6 +479,7 @@ format_paths maven; L_maven=$LIST
 format_paths rpm; L_rpm=$LIST
 format_paths apk; L_apk=$LIST
 format_paths conda; L_conda=$LIST
+format_paths cargo; L_cargo=$LIST
 shared_inside_format; L_shared_inside=$LIST
 no_format_leg; L_none=$LIST
 no_format_leg_except; L_none_except=$LIST
@@ -498,6 +514,7 @@ format_list() {
     rpm) LIST=$L_rpm ;;
     apk) LIST=$L_apk ;;
     conda) LIST=$L_conda ;;
+    cargo) LIST=$L_cargo ;;
   esac
 }
 
@@ -606,8 +623,6 @@ screen_format_paths() {
 ^internal/formats/generic/
 ^internal/formats/clamav/
 ^internal/formatdata/clamav/
-^internal/formats/cargo/
-^internal/formatdata/cargo/
 EOF
 }
 screen_format_paths; L_screen_only=$LIST
@@ -631,7 +646,7 @@ screens_of() {
       ;;
   esac
   if matches "$L_screen_only" "$p"; then
-    for f in generic clamav cargo; do
+    for f in generic clamav; do
       if [[ $p =~ /$f/ ]]; then
         SCREENS_OF=$f
         return 0

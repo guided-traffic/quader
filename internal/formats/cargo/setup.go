@@ -5,9 +5,9 @@ import "github.com/guided-traffic/quader/internal/formats"
 // ClientCargo is the one client of the format (R-CARGO-021): Cargo reads, publishes and yanks through the same registry.
 const ClientCargo = "cargo"
 
-// clients are the clients of the format. The tested release joins with the e2e set (R-CARGO-027, package CARGO-10).
+// clients are the clients of the format: Cargo 1, the release of the e2e set's client image (R-CARGO-021, R-CARGO-027).
 func clients() []formats.Client {
-	return []formats.Client{{ID: ClientCargo, DisplayName: "Cargo"}}
+	return []formats.Client{{ID: ClientCargo, DisplayName: "Cargo", Versions: []string{"1"}}}
 }
 
 // The names the templates spell although they read like a credential (kit check 8): Cargo's credential provider and the end of its

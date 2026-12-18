@@ -4,7 +4,7 @@ package e2e
 
 // The harness of the end-to-end cases of the delivery by signed links of the object store (storage.md R-STOR-070, R-STOR-071,
 // R-STOR-074; docs/developer/download-links.md): one case in the leg of each format whose route declares that its clients check
-// a digest (oci, npm, ansible), each with a fresh one-file artifact of kilobytes. The switch is written through the store a
+// a digest (oci, ansible, terraform, cargo), each with a fresh one-file artifact of kilobytes. The switch is written through the store a
 // replica's management API writes through (driver links on|off), the artifact's blob is marked clean so that the malware gate
 // passed on a decided state (Q-STOR-284), and its object is overwritten in the bucket behind Quader's back (driver overwrite) to
 // show that every client of the leg refuses a link's altered bytes. The caller is the e2e administrator, whose profile Unlimited has

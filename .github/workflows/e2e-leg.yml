@@ -24,7 +24,7 @@ on:
         type: string
         required: true
       clients:
-        description: The set of .github/scripts/client-images.sh the leg loads (npm, nuget, oci, apt, ansible, terraform, huggingface, ollama, pypi, maven, rpm, apk, conda); empty for a format whose client runs on the runner (helm, go)
+        description: The set of .github/scripts/client-images.sh the leg loads (npm, nuget, oci, apt, ansible, terraform, huggingface, ollama, pypi, maven, rpm, apk, conda, cargo); empty for a format whose client runs on the runner (helm, go)
         type: string
         default: ""
       journeys:

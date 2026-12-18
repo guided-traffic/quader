@@ -1650,6 +1650,7 @@ jobs:
       rpm: ${{ steps.decide.outputs.rpm }}
       apk: ${{ steps.decide.outputs.apk }}
       conda: ${{ steps.decide.outputs.conda }}
+      cargo: ${{ steps.decide.outputs.cargo }}
       bastion: ${{ steps.decide.outputs.bastion }}
       vuln: ${{ steps.decide.outputs.vuln }}
       screens: ${{ steps.decide.outputs.screens }}
@@ -1671,7 +1672,7 @@ jobs:
 
       # The rows of the job client-images (Q-ARCH-638): each set of clients images on each runner kind whose legs run. npm and NuGet
       # on the GitHub-hosted runners always, for e2e-ci, which runs on every push (and e2e-nuget, e2e-bastion and e2e-vuln there);
-      # npm on the self-hosted runners for e2e-npm; OCI, APT, Ansible, Terraform, Hugging Face, Ollama, PyPI, Maven, RPM, apk and conda there for their own legs. A leg runs unless its output says
+      # npm on the self-hosted runners for e2e-npm; OCI, APT, Ansible, Terraform, Hugging Face, Ollama, PyPI, Maven, RPM, apk, conda and Cargo there for their own legs. A leg runs unless its output says
       # false, and so does its row; without a decision (a failed step) every row runs.
       - name: The clients images the legs need
         id: images
@@ -1689,6 +1690,7 @@ jobs:
           RPM: ${{ steps.decide.outputs.rpm }}
           APK: ${{ steps.decide.outputs.apk }}
           CONDA: ${{ steps.decide.outputs.conda }}
+          CARGO: ${{ steps.decide.outputs.cargo }}
         run: |
           set -euo pipefail
           rows='{"images":"npm","runner":"ubuntu-24.04"},{"images":"nuget","runner":"ubuntu-24.04"}'
@@ -1704,6 +1706,7 @@ jobs:
           [ "$RPM" = false ] || rows="$rows"',{"images":"rpm","runner":"self-hosted"}'
           [ "$APK" = false ] || rows="$rows"',{"images":"apk","runner":"self-hosted"}'
           [ "$CONDA" = false ] || rows="$rows"',{"images":"conda","runner":"self-hosted"}'
+          [ "$CARGO" = false ] || rows="$rows"',{"images":"cargo","runner":"self-hosted"}'
           echo "rows=[$rows]" >> "$GITHUB_OUTPUT"
           echo "clients images of this run: [$rows]"
 
@@ -2417,6 +2420,33 @@ jobs:
     secrets:
       DOCKERHUB_READ_TOKEN: ${{ secrets.DOCKERHUB_READ_TOKEN }}
   # <<< CONDA-13 e2e-conda
+
+  # >>> CARGO-10 e2e-cargo
+  # The Cargo acceptance suite (formats/cargo.md R-CARGO-021, R-CARGO-027) on a kind cluster: the cargo of the official Rust image, one
+  # client pod in the namespace quader-e2e-cargo, against the default profile and a virtual repository over a local one and a remote of the
+  # counting Cargo registry test upstream (docs/developer/e2e.md#the-cargo-tests). The leg cargo runs every TestR_CARGO_021_... when the
+  # push changed Cargo's own paths (job e2e-scope), and on every dispatch; the nightly runs it too (job format-cargo of performance.yml).
+  # The job does not hold Semantic Release back (docs/developer/releasing.md, until the first stable release). Port 8131 is free in both
+  # workflows.
+  e2e-cargo:
+    name: e2e (${{ matrix.set }})
+    needs: [image, client-images, e2e-scope]
+    if: ${{ !cancelled() && needs.image.result == 'success' && needs.e2e-scope.outputs.cargo == 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - set: cargo
+            port: "8131"
+    uses: ./.github/workflows/e2e-leg.yml
+    with:
+      set: ${{ matrix.set }}
+      port: ${{ matrix.port }}
+      format: cargo
+      clients: cargo
+    secrets:
+      DOCKERHUB_READ_TOKEN: ${{ secrets.DOCKERHUB_READ_TOKEN }}
+  # <<< CARGO-10 e2e-cargo
 
   # The GitLab CI OIDC suite (R-CI-028, roadmap M4 E4.1 and E4.4 to E4.6) on a kind cluster: the steps of the reference pipeline run with
   # the real npm and .NET clients of the client pods against the issuer double (test/oidcstub), in the scatter profile
@@ -3215,7 +3245,7 @@ jobs:
   # failed image skips every leg, and each is then carried like a leg the change did not start.
   coverage-evidence:
     name: coverage evidence (implemented.txt)
-    needs: [unit, web, ui-layout-fixtures, integration, chart, e2e, e2e-npm, e2e-nuget, e2e-oci, e2e-deb, e2e-ansible, e2e-terraform, e2e-huggingface, e2e-ollama, e2e-pypi, e2e-helm, e2e-go, e2e-maven, e2e-rpm, e2e-apk, e2e-conda, e2e-ci, e2e-bastion, e2e-vuln]
+    needs: [unit, web, ui-layout-fixtures, integration, chart, e2e, e2e-npm, e2e-nuget, e2e-oci, e2e-deb, e2e-ansible, e2e-terraform, e2e-huggingface, e2e-ollama, e2e-pypi, e2e-helm, e2e-go, e2e-maven, e2e-rpm, e2e-apk, e2e-conda, e2e-cargo, e2e-ci, e2e-bastion, e2e-vuln]
     if: ${{ !cancelled() && needs.unit.result == 'success' && needs.web.result == 'success' && needs.ui-layout-fixtures.result == 'success' && needs.integration.result == 'success' && needs.chart.result == 'success' }}
     runs-on: self-hosted
     timeout-minutes: 15
