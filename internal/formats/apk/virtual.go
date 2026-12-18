@@ -355,8 +355,13 @@ func (vm *vmerge) file(ctx context.Context, m *vmember, path string) (vfile, err
 	h := vm.rq.Host
 	p := formats.Path{Path: path}
 	vf := vfile{path: path}
-	open := func(it formats.Item) func(ctx context.Context) ([]byte, error) {
-		return func(ctx context.Context) ([]byte, error) {
+	if m.pm.Tier == formats.TierLocal {
+		it, found, err := h.Items().Stat(ctx, m.pm.Member, p)
+		if err != nil || !found || it.Folder {
+			return vf, err
+		}
+		vf.found = true
+		vf.read = func(ctx context.Context) ([]byte, error) {
 			rc, err := h.Items().Open(ctx, it)
 			if err != nil {
 				return nil, err
@@ -364,33 +369,26 @@ func (vm *vmerge) file(ctx context.Context, m *vmember, path string) (vfile, err
 			defer func() { _ = rc.Close() }()
 			return io.ReadAll(io.LimitReader(rc, MaxDocumentBytes+1))
 		}
-	}
-	switch {
-	case m.pm.Tier == formats.TierLocal:
-		it, found, err := h.Items().Stat(ctx, m.pm.Member, p)
-		if err != nil || !found || it.Folder {
-			return vf, err
-		}
-		vf.found, vf.read = true, open(it)
 		copy(vf.sum[:], it.Digests.SHA256)
 		vf.id = strconv.FormatInt(it.Ref.ID, 10) + "@" + strconv.FormatInt(it.Modified.UnixNano(), 10)
-	case m.pm.MayFill:
-		doc, err := h.Remote().Metadata(ctx, m.mrq, p, "")
-		switch {
-		case isNotFound(err) || (err == nil && doc.Status.Negative):
-			return vf, nil
-		case err != nil:
-			return vf, err
-		}
-		vf.found, vf.sum, vf.read = true, doc.Digest, doc.Bytes
-	default:
-		it, found, err := h.Remote().Cached(ctx, m.mrq, p)
-		if err != nil || !found || it.Folder {
-			return vf, err
-		}
-		vf.found, vf.read = true, open(it)
-		copy(vf.sum[:], it.Digests.SHA256)
+		return vf, nil
 	}
+	// A caller who may not fill the remote member reads its stored index through the cache view, which never contacts the upstream and
+	// never refuses (Q-APK-49): the index is a document of the remote's cache, not an artifact.
+	mrq := m.mrq
+	if !m.pm.MayFill {
+		cv := *m.mrq
+		cv.CacheView = true
+		mrq = &cv
+	}
+	doc, err := h.Remote().Metadata(ctx, mrq, p, "")
+	switch {
+	case isNotFound(err) || (err == nil && doc.Status.Negative):
+		return vf, nil
+	case err != nil:
+		return vf, err
+	}
+	vf.found, vf.sum, vf.read = true, doc.Digest, doc.Bytes
 	return vf, nil
 }
 
