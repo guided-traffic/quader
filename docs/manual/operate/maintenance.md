@@ -74,6 +74,8 @@ every role needs at least two replicas. Scale with `helm upgrade`, not `kubectl 
 all replicas may open against PostgreSQL's `max_connections` and stops an upgrade that does not fit. Give the primary about 8 MiB for
 each connection of that budget beside its `shared_buffers`.
 
+A large RPM root needs room in `config.cache.rendition_bytes`: [RPM](../formats/rpm.md#size-the-cache-for-large-roots).
+
 ## Object-store connections
 
 A connection is one element of `config.storage.connections` (one to eight): one bucket and prefix on an S3-compatible store. Every blob

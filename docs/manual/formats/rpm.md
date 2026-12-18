@@ -99,6 +99,23 @@ The same holds on any endpoint for a reader who may not fill a remote member (`r
 That reader's metadata list the member's cached packages only, signed with the same key. Groups, advisories and modules stay where the
 endpoint has no rules.
 
+### Size the cache for large roots
+
+An endpoint with rules, and a reader who may not fill a remote member, read a root's metadata cut at the request. Each replica keeps a
+cut file in `config.cache.rendition_bytes` only up to an eighth of that budget; above it every request cuts the root again, which costs
+seconds of CPU. Size the budget at eight times the largest cut file (measured on 2026-12-18, every package kept):
+
+| Root | Packages | Largest cut file | Budget that keeps it |
+|---|---|---|---|
+| Rocky Linux 9 AppStream | 7,852 | `filelists`, 12.4 MB | about 100 MB |
+| Rocky Linux 9 BaseOS | 1,887 | `primary`, 10.9 MB | about 87 MB |
+| EPEL 9 | 26,820 | `filelists`, 17.6 MB | about 141 MB |
+
+The default of 256 MiB keeps all three. Every format and endpoint shares the budget, so leave room beside the largest root. A larger
+budget needs a larger `packages.resources.limits.memory`; the chart refuses a limit the caches would fill. A cut of EPEL's size holds
+up to about 150 MiB of heap while it runs. Several at once for different endpoints can close the memory guard, and clients then see
+`503 server_busy`: add `packages` replicas or memory ([Scale the roles](../operate/maintenance.md#scale-the-roles)).
+
 ## Vulnerabilities and cleanup
 
 A remote of **Rocky Linux** (`dl.rockylinux.org`) is checked against Rocky Linux's advisories, one of **AlmaLinux**

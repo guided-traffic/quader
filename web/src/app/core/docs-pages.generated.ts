@@ -191,6 +191,7 @@ export interface DocPages {
     | 'configure-the-client'
     | 'create-a-repository'
     | 'on-a-customer-endpoint'
+    | 'size-the-cache-for-large-roots'
     | 'vulnerabilities-and-cleanup';
   'formats/conda': 'a-versions-page' | 'configure-the-client' | 'create-a-repository';
   'formats/files':

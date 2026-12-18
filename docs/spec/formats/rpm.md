@@ -3100,21 +3100,34 @@ endpoint with rules or a caller who may not fill. Concurrent requests share one 
 Q-ARCH-1360), and the members' caches are read once per period (Q-RPM-99). What is left: a cut file above an eighth of
 `cache.rendition_bytes` (32 MiB of the default 256 MiB) is not kept, so each request of it that does not meet one in flight cuts its
 generation again; and every entry of the rendition cache expires within an hour, so each replica cuts and signs each root again hourly
-per endpoint and set of members not filled. One cut of every package of a root, measured on 2026-12-18 (one run on an Apple M1 Ultra
-beside other builds, the published files recompressed as Quader stores them):
+per endpoint and set of members not filled. One cut of every package of a root [V-run, 2026-12-18] (one run on an Apple M1 Ultra
+beside other builds, the published files recompressed with zstd as Quader stores them; "allocated" is the total of the cut, not what it
+holds at once):
 
-| Root | Packages | Cut `primary` | Cut `filelists` | Cut `other` | Time | Allocated |
+| Root | Packages | Cut `primary` | Cut `filelists` | Cut `other` | Time | Allocated in total |
 |---|---|---|---|---|---|---|
-| Rocky Linux 9 BaseOS x86_64 | 1,887 | 10.9 MB | 0.9 MB | 0.6 MB | 4.6 s | 1.1 GB |
-| Rocky Linux 9 AppStream x86_64 | 7,852 | 2.1 MB | 12.4 MB | 1.2 MB | 4.4 s | 1.5 GB |
-| EPEL 9 Everything x86_64 | 26,820 | 5.8 MB | 17.6 MB | 2.5 MB | 12.1 s | 2.3 GB |
+| Rocky Linux 9 BaseOS x86_64 | 1,887 | 10.9 MB | 0.9 MB | 0.6 MB | 4.58 s | 1,148 MB |
+| Rocky Linux 9 AppStream x86_64 | 7,852 | 2.1 MB | 12.4 MB | 1.2 MB | 4.37 s | 1,489 MB |
+| EPEL 9 Everything x86_64 | 26,820 | 5.8 MB | 17.6 MB | 2.5 MB | 12.10 s | 2,293 MB |
+
+What one cut holds at once, measured once on EPEL's [V-run, 2026-12-18]: the heap in use rose by at most 149 MiB over the cut (sampled
+every 2 ms), and the heap a collection left live was at most 113 MB (`GODEBUG=gctrace=1`; the run's maximum, the preparation of the
+inputs included, so an upper bound). The heap gate reads the live heap. Against the chart's default of the role `packages` (memory limit
+2 GiB, Go limit 0.85 of it, 1,741 MiB): the gate closes at 0.8 of the Go limit, 1,393 MiB, and full default caches with the replica's
+own memory hold 712 MiB, which leaves about 680 MiB. One cut of EPEL's size fits, and so do six at once (derived, not measured); about
+seven at once of different keys reach the gate, which then answers new requests 503 until the live heap falls below 1,219 MiB. The
+memory slots do not charge a cut's heap, and the join of Q-ARCH-1360 collapses only one key. One cut's 149 MiB stays far below the
+container's limit.
 
 No measured file reaches the bound. Derived from these: a `filelists` of 0.7 to 1.6 KB per package reaches 32 MiB at about 20,000 to
 50,000 packages, a `primary` of 0.2 KB per package at about 150,000 and one as heavy as BaseOS's (5.8 KB, its kernel modules'
 provides) at about 5,800. Live since RPM-EP. What makes it real: a root of the size of Fedora's `Everything` (about 75,000 packages
-[I]), whose cut `filelists` dnf 4 fetches, at the default budget; or many large roots cut for many endpoints and sets, each costing
-seconds of CPU an hour. What would end it: a budget of `cache.rendition_bytes` eight times the largest cut file, which an operator
-sets; or a cut stored beside the generation it is cut from (Q-RPM-93 (b)).
+[I]), whose cut `filelists` dnf 4 fetches, at the default budget; many large roots cut for many endpoints and sets, each costing
+seconds of CPU an hour; and since Q-RPM-98 more callers get a cut: a root of EPEL's size read at once, on one replica at the chart's
+default limit, by callers who may not fill through about seven endpoints or with as many sets of members not filled, as after a build
+or a rule change, or by those keys falling due within the same hour. What would end it: a budget of `cache.rendition_bytes` eight times
+the largest cut file, which an operator sets ([the manual's sizing](../../manual/formats/rpm.md#size-the-cache-for-large-roots));
+a bound on the cuts a replica runs at once; or a cut stored beside the generation it is cut from (Q-RPM-93 (b)).
 
 ### H-4188 · A caller's right to fill is decided on a root's metadata, not per package
 

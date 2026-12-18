@@ -346,7 +346,8 @@ keys; `cacheState` reads it once per `virtual.mergedMetadataTtlSeconds`, in peri
 `readHeld` reads the files themselves once per cut. A cut file's `file/<path>` key needs neither, since its path names its digest.
 
 **Cost.** The first request of a cut per replica reads the published `primary`, `filelists` and `other`, renders the cut and signs it:
-4.4 to 12.1 s and 1.1 to 2.3 GB allocated for every package of a root of 1,887 to 26,820 packages (measured, [H-4182](../spec/formats/rpm.md#h-4182--a-cut-file-above-the-caches-bound-and-every-cut-after-an-hour-is-cut-again)).
+4.4 to 12.1 s and 1.1 to 2.3 GB allocated in total, at most about 150 MiB held at once (EPEL), for every package of a root of 1,887 to
+26,820 packages (measured, [H-4182](../spec/formats/rpm.md#h-4182--a-cut-file-above-the-caches-bound-and-every-cut-after-an-hour-is-cut-again)).
 Concurrent requests of one key wait for it. Each cut file is kept under its path; the list of a generation carries the bytes of a file
 the cache did not keep (above an eighth of `cache.rendition_bytes`), so requests in flight share it and a later one cuts again. A build,
 a rule change, a key change, another set of members not filled and a change of their caches (at most once per period) give new keys;
