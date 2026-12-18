@@ -11,36 +11,35 @@ docs/projektplan/open.md weiter, unter „Resume here“") and runs in night mod
 
 - **Landed:** chain 6 (UI-8, HELM-P under the name HELM-PRESET, CARGO-9, APK-8; v0.338.0), chain 7 (RPM-11, CONDA-11; v0.339.0), chain
   8 (RPM-12 and APK-10, the e2e sets `rpm` and `apk`; FIX-2; v0.339.1), chain 9 (CONDA-12, RPM-9; v0.340.0), chain 10 (FIX-4, APK-6;
-  v0.341.0), chain 11 (APK-7, CONDA-14, RPM-13 and the fix of chain 10's red `e2e (rpm)`; v0.342.0, which the owner's installation
-  runs) and chain 12 (CONDA-13: the e2e set `conda`, port 8130, the setup naming a preset channel only while it is on, Q-CONDA-71 to
+  v0.341.0), chain 11 (APK-7, CONDA-14, RPM-13 and the fix of chain 10's red `e2e (rpm)`; v0.342.0), chain 12 (CONDA-13: the e2e set `conda`, port 8130, the setup naming a preset channel only while it is on, Q-CONDA-71 to
   Q-CONDA-73, ADR-717, H-4169 closed; CARGO-10: the e2e set `cargo`, port 8131, Q-CARGO-68; `format-conda` in lane 2, `format-cargo`
-  in lane 3 after `format-rpm`). The RPM, apk, conda and Cargo plans are built whole.
-- **Built, not landed (chain 13):** SIG-UK in `.claude/worktrees/sig-uk` (`a99aefa8d`, `572012c37` on `7a4d7b682`: the remotes'
-  upstream keys of RPM and apk check their packages' signatures, the shipped anchors `rocky-keys`, `almalinux-keys` and
-  `centos-stream-keys`, Q-SIG-515, Q-SIG-516; H-4165 and H-4168 closed, H-4173 open), waiting for PGP-V3, which builds on it.
+  in lane 3 after `format-rpm`; v0.342.1) and chain 13 (SIG-UK: the remotes' upstream keys of RPM and apk check their packages'
+  signatures, the shipped anchors `rocky-keys`, `almalinux-keys` and `centos-stream-keys`, Q-SIG-515, Q-SIG-516, H-4165 and H-4168
+  closed; CONDA-VN: a caller who reads only some names is served them through a Conda virtual and a Cargo virtual's search, and the
+  resolution explanation decides such a member as the request does, `PathInfo.NameFiltered`, Q-CONDA-74, Q-CONDA-75, Q-AUTHZ-456,
+  ADR-319 extended; the lander's watcher follows the Test and Release run, §3). The RPM, apk, conda and Cargo plans are built whole.
 - **In work (builders):** PGP-V3 in `.claude/worktrees/pgp-v3` on SIG-UK (version 3 OpenPGP signature packets read by the verifier and
   the package check: openSUSE's preset gets its key, H-4126 to close, CentOS Stream 9's packages verified, H-4173 narrowed to
-  AlmaLinux 8's expired key; Q-RPM-65 revised); CONDA-VN in `.claude/worktrees/conda-vn` (`e6d1f1eb5`: a caller who reads only some
-  names is served them through a Conda virtual and a Cargo virtual's search, both members were refused before; Q-CONDA-74,
-  Q-AUTHZ-456, ADR-319 extended; reworking the resolution explanation of a Conda index path, which still calls such members unreadable);
-  FIX-3 in `.claude/worktrees/fix-3` (render harness and Hugging Face's `private`, Q-UI-2374 to Q-UI-2376, ADR-709 amended; rebasing
-  onto APK-7 and fixing H-4161, the Signatures card head).
-- **Next:** the import reading a record's `upstream` and `related` as the CVEs KEV and EPSS join on (H-4158); RPM's endpoint exposure
+  AlmaLinux 8's expired key; Q-RPM-65 revised); VULN-REL in `.claude/worktrees/vuln-rel` (H-4158: the KEV and EPSS joins of a record
+  whose CVE stands in `upstream` or `related`, first measured per source which field names the same vulnerability); FIX-3 in
+  `.claude/worktrees/fix-3` (render harness and Hugging Face's `private`, Q-UI-2374 to Q-UI-2376, ADR-709 amended; rebasing onto
+  APK-7 and fixing H-4161, the Signatures card head).
+- **Next:** RPM's endpoint exposure
   (R-RPM-029, H-4160); an RPM remote's form asking for the upstream's keys where the connection test finds a `repomd.xml.asc`
   (H-4152); H-4174 (CONDA-VN's builder: Helm, Debian, RPM, apk and Ansible's role search refuse a caller who reads only some packages
   their index, read in the code, not run; Helm's Q-HELM-30 promises such a caller an index of their charts; per format, filter the
   index by name as Conda does). A UI fix still takes the next free slot; one kind cluster at a time. Into the next batch of findings:
   `TestR_APK_006_..._TheIndexesFollowTheRowsAndTheKeys` asserts one build of two uploads without measuring that both came within
   `apk.index_delay` (2 s).
-- **Next free identifiers:** ADR-721, Q-UI-2377, H-4177, migration 00309, Q-REPO-678, Q-ARCH-1357, Q-API-615, Q-RPM-91, Q-APK-74,
-  Q-CONDA-76, Q-CARGO-71, Q-VULN-391, Q-SIG-519, Q-HELM-43, Q-AUTHZ-457. Reserved and unused: Q-RPM-77, Q-UI-2361 to Q-UI-2363,
+- **Next free identifiers:** ADR-722, Q-UI-2377, H-4178, migration 00310, Q-REPO-678, Q-ARCH-1358, Q-API-615, Q-RPM-91, Q-APK-74,
+  Q-CONDA-76, Q-CARGO-71, Q-VULN-393, Q-SIG-519, Q-HELM-43, Q-AUTHZ-457. Reserved and unused: Q-RPM-77, Q-UI-2361 to Q-UI-2363,
   Q-REPO-672 (RPM-11), Q-ARCH-1347, ADR-708 (APK-8), Q-VULN-385, Q-SIG-511, Q-REPO-675, Q-ARCH-1348, Q-API-611, ADR-710 (CONDA-11),
   Q-REPO-674, H-4149 (FIX-2), Q-ARCH-1349, ADR-711, H-4153 (RPM-12), Q-APK-63, Q-APK-64, Q-ARCH-1350, ADR-712, H-4155 (APK-10),
   ADR-713, H-4156, H-4157 (CONDA-12), Q-RPM-85, Q-RPM-86, Q-VULN-388, Q-ARCH-1351, Q-ARCH-1352, Q-REPO-676, Q-API-613 (RPM-9),
   Q-CONDA-67, Q-RPM-81, Q-UI-2372, Q-UI-2373 (FIX-4), Q-APK-67, Q-APK-68, Q-VULN-389, Q-VULN-390, ADR-715 (APK-6), Q-SIG-514, Q-APK-69
   to Q-APK-72, ADR-716 (APK-7), Q-CONDA-69, Q-CONDA-70, Q-REPO-677, H-4167 (CONDA-14), Q-RPM-87 (RPM-13), Q-CARGO-69, Q-CARGO-70,
-  H-4171, H-4172, Q-ARCH-1354, ADR-718 (CARGO-10), H-4170 (CONDA-13), Q-RPM-88, Q-APK-73, ADR-719 (SIG-UK). Given out: Q-CONDA-75,
-  Q-ARCH-1355, Q-API-614, H-4175 (CONDA-VN's rework); Q-RPM-89, Q-RPM-90, Q-SIG-517, Q-SIG-518, ADR-720, H-4176, Q-ARCH-1356 (PGP-V3).
+  H-4171, H-4172, Q-ARCH-1354, ADR-718 (CARGO-10), H-4170 (CONDA-13), Q-RPM-88, Q-APK-73, ADR-719 (SIG-UK), Q-ARCH-1355, Q-API-614,
+  H-4175 (CONDA-VN). Given out: Q-VULN-391, Q-VULN-392, ADR-721, H-4177, migration 00309, Q-ARCH-1357 (VULN-REL); Q-RPM-89, Q-RPM-90, Q-SIG-517, Q-SIG-518, ADR-720, H-4176, Q-ARCH-1356 (PGP-V3).
 - **Open with the owner's word:** the Go 1.27.5 compiler crash CONDA-10's builder met is reported upstream only on his word.
 
 1. **Block L**, built since 2026-12-11 ([decisions.md](decisions.md#2026-12-11--block-l-starts-now)): Hugging Face L1 landed in full on
@@ -1019,6 +1018,11 @@ docs/projektplan/open.md weiter, unter „Resume here“") and runs in night mod
    as before; only the sweep over all of them waits.
 ## 2 · Open work
 
+- **What SIG-UK and CONDA-VN left** (their builders, 2026-12-18; landed with chain 13):
+  - SIG-UK: H-4173 (CentOS Stream 9's version 3 signature packets, PGP-V3 in §1; AlmaLinux 8's packages signed with the subkey of its
+    key that expired on 2024-01-12, not counted how many); one package per release was read live.
+  - CONDA-VN: H-4174 in §1's Next; the resolution explanation is tested at the unit tier, not called over HTTP in a stack.
+
 - **What CONDA-13 and CARGO-10 left** (their builders, 2026-12-18; landed with chain 12): the legs' runner minutes (about 9
   each) and the nightly minutes of `format-conda` (10) and `format-cargo` (9) are estimates until a run on `main` and the first nightly
   measure them; CONDA-13 found Miniforge without curl and publishes with the test's own `PUT` (Q-CONDA-72), and its runs 3 to 5 failed
@@ -1223,6 +1227,9 @@ docs/projektplan/open.md weiter, unter „Resume here“") and runs in night mod
   restore partly from the main installation (`TestBastion_R_BAS_049_ColdAndWarmCache/volume`, "a path the npm clients filled over
   HTTP/1.1 reached another replica over HTTP/2 (R-BAS-033)", and `RoutingByPath`), while the bucket Bastion passed; green on the four
   runs before, and chain 5 changed no Bastion code. Both reruns passed: one red run each.
+- **Chain 12's run (50236515250, f277a3635, 2026-12-18):** Semantic Release published v0.342.1; the rest of the run was still going
+  at chain 13's push. The lander's watcher had taken the Renovate run of the same commit for it and said "ended without a failed job"
+  while Test and Release still ran: `hack/lander/watch.sh` now asks for `release.yml` alone. Chain 13's gate passed whole.
 - **Chain 11's run (50229039088, 674eebe5b, 2026-12-18):** every job passed, `e2e (rpm)` with the fixed test among them; Semantic
   Release published v0.342.0, which the owner's installation runs. Chain 12's gate passed whole.
 - **Chain 10's run (50222480628, 43ca515b0, 2026-12-18):** `e2e (rpm) / leg` failed: FIX-4 names the publish example for the folder
