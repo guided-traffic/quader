@@ -1390,6 +1390,19 @@ rpm-stub-image: ## Build the counting RPM tree test upstream image (RPM_STUB_IMA
 	-docker image prune --force --filter dangling=true --filter label=$(E2E_IMAGE_BUILD_LABEL) >/dev/null
 # <<< RPM-12 rpm-stub
 
+# >>> APK-10 apk-stub
+# The counting apk tree (test/apkstub, formats/alpine.md R-APK-026): Alpine's tree of one architecture signed with the stub's key a. Edit
+# only between the markers.
+APK_STUB_IMAGE ?= quader-e2e-apkstub:$(DEV_TAG)
+.PHONY: apk-stub-image
+apk-stub-image: ## Build the counting apk tree test upstream image (APK_STUB_IMAGE, IMAGE_ARCH) on the release base image
+	@mkdir -p .out/apkstub
+	CGO_ENABLED=0 GOOS=linux GOARCH=$(IMAGE_ARCH) go build -trimpath -ldflags '-s -w' -o .out/apkstub/apkstub-linux-$(IMAGE_ARCH) ./test/apkstub/cmd/apkstub
+	$(FETCH) "the build of $(APK_STUB_IMAGE) on $(RUNTIME_BASE_IMAGE)" 120 3 docker buildx build --load --platform linux/$(IMAGE_ARCH) --build-arg RUNTIME_BASE_IMAGE=$(RUNTIME_BASE_IMAGE) --label $(E2E_IMAGE_BUILD_LABEL) \
+	  -f test/apkstub/Containerfile -t $(APK_STUB_IMAGE) .out/apkstub
+	-docker image prune --force --filter dangling=true --filter label=$(E2E_IMAGE_BUILD_LABEL) >/dev/null
+# <<< APK-10 apk-stub
+
 # >>> T16 oci-conformance
 # The OCI distribution conformance suite (R-OCI-035, docs/developer/oci.md): the module at the pinned tag is downloaded into
 # .out/oci-conformance/mod, its test package is compiled with the repository's Go toolchain (GOTOOLCHAIN=local, so no second Go is
@@ -1496,6 +1509,15 @@ maven-clients-image: ## Build the Maven client image (Maven and Gradle of their 
 rpm-clients-image: ## Build the three RPM client images (the pinned AlmaLinux 10, Fedora and openSUSE Leap 16 images with the forwarder) into the local Docker; RPM_CLIENTS_IMAGE_PREFIX, default quader-e2e-rpmclients-
 	test/e2e/rpmclients/build.sh $(or $(RPM_CLIENTS_IMAGE_PREFIX),quader-e2e-rpmclients-)
 # <<< RPM-12 rpm-clients-image
+
+# >>> APK-10 apk-clients-image
+# The client images of the e2e set `apk` (formats/alpine.md R-APK-020, R-APK-026, Q-APK-15: the official Alpine 3.25 and 3.22 images and
+# OpenWrt 25.12's rootfs of the host's architecture at their pinned digests, with the forwarder; test/e2e/apkclients,
+# docs/developer/e2e.md#the-apk-tests). Edit only between the markers.
+.PHONY: apk-clients-image
+apk-clients-image: ## Build the three apk client images (Alpine 3.25, Alpine 3.22 and OpenWrt 25.12 of their pins, with the forwarder) into the local Docker; APK_CLIENTS_IMAGE_PREFIX, default quader-e2e-apkclients-
+	test/e2e/apkclients/build.sh $(or $(APK_CLIENTS_IMAGE_PREFIX),quader-e2e-apkclients-)
+# <<< APK-10 apk-clients-image
 
 # >>> fuzz-stored-format
 # The fuzz targets of the readers of the stored format of an encrypted connection (storage.md R-STOR-079, R-STOR-091,

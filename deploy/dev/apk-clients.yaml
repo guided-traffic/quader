@@ -1,0 +1,62 @@
+# The client pods of the apk e2e set (formats/alpine.md R-APK-020, R-APK-026, Q-APK-15, docs/developer/e2e.md#the-apk-tests): one Pod per
+# image (Alpine 3.25, Alpine 3.22, OpenWrt 25.12), each the distribution's own apk that trusts the dev CA appended to its bundle, and a
+# forwarder that carries 127.0.0.1:<edge port> of the pod to the in-cluster edge, so that `https://localhost:<edge port>/api/apk/...`, the
+# address of the setup snippets, works unchanged and the edge's certificate is verified for `localhost`.
+#
+# The pods run as root (the setup snippets write /etc/apk and /root/.netrc, apk add writes below /usr and /lib/apk), which the Pod Security
+# level `restricted` of the namespace quader refuses, so they live in a namespace of their own with the level `baseline` (root allowed; no
+# privileged container, no host path, no extra capability). Nothing else runs there, no ServiceAccount token is mounted, and the pods carry
+# no credential: the tests hand each script the token it needs, and what a case's snippet writes is removed before the next case.
+#
+# deploy/dev/e2e.sh (marker APK-10 apk) applies this file once per pod after replacing the variables below with sed; render() does not know
+# them. Nothing applies it but the e2e sets that use the clients.
+#
+#   ${POD}         pod name: quader-e2e-apk-<alpine325|alpine322|openwrt2512>
+#   ${IMAGE}       the image built by test/e2e/apkclients/build.sh (quader-e2e-apkclients-<name>:<DEV_TAG>)
+#   ${EDGE_PORT}   the port of the edge (QUADER_DEV_HTTP_PORT), the forwarder's listener and the port of the repository URL
+#   ${TARGET}      host:port the forwarder relays to (the in-cluster HAProxy Ingress)
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: quader-e2e-apk
+  labels:
+    app.kubernetes.io/part-of: quader-dev
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/audit: baseline
+    pod-security.kubernetes.io/warn: baseline
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ${POD}
+  namespace: quader-e2e-apk
+  labels:
+    app.kubernetes.io/name: quader-e2e
+    app.kubernetes.io/component: e2e-apk-client
+    app.kubernetes.io/part-of: quader-dev
+spec:
+  terminationGracePeriodSeconds: 5
+  # The clients run on the control-plane node like the other client pods: a drain of a worker node never evicts them, and one copy of
+  # each image is loaded into the cluster.
+  nodeSelector: { node-role.kubernetes.io/control-plane: "" }
+  tolerations: [{ key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }]
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  containers:
+    - name: client
+      image: ${IMAGE}
+      imagePullPolicy: IfNotPresent
+      args: ["-listen", "127.0.0.1:${EDGE_PORT}", "-to", "${TARGET}", "-target-file", "/tmp/target"]
+      env:
+        - { name: QUADER_CA_FILE, value: /etc/quader-ca/ca.crt }
+      # the entrypoint has finished its setup (the last file it writes before it starts the forwarder)
+      readinessProbe:
+        exec: { command: ["test", "-f", "/etc/apk/keys.image"] }
+        periodSeconds: 2
+        failureThreshold: 60
+      resources:
+        requests: { cpu: 50m, memory: 64Mi }
+      volumeMounts:
+        - { name: ca, mountPath: /etc/quader-ca, readOnly: true }
+  volumes:
+    - { name: ca, configMap: { name: quader-e2e-apk-ca } }

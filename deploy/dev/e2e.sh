@@ -160,6 +160,14 @@
 #   e2e.sh rpm-clients  the smoke test of the RPM client pods (each image runs the release and the client its pin names, the CA is trusted,
 #                       the edge answers); builds the three images and starts the pods, which stay up
 #   e2e.sh rpm-clients-down  removes the RPM client pods and their namespace
+#   e2e.sh apk          the apk acceptance tests (every TestR_APK_020_...): the counting apk tree test upstream and one client pod per image
+#                       (Alpine 3.25, Alpine 3.22 and OpenWrt 25.12 in the namespace quader-e2e-apk); the default profile; a virtual
+#                       repository over a local one and a remote of the stub, configured by the setup snippets: apk add of the local's and
+#                       the remote's package from the v2 and the v3 index, apk 2.14's v2 index, OpenWrt's v3 line with the token in the
+#                       URL, and what apk prints of Quader's 401; CI: job e2e-apk
+#   e2e.sh apk-clients  the smoke test of the apk client pods (each image is the release its pin names, the CA is trusted, the edge
+#                       answers); builds the three images and starts the pods, which stay up
+#   e2e.sh apk-clients-down  removes the apk client pods and their namespace
 #   e2e.sh backup    the backup and restore suite (R-BAK-029, E5.11, E5.12): a backup during a publishing, deleting and collecting load restored into
 #                       the namespace quader-restore, the drain and kill -9 of a backup and of a restore, the journal across a restore with E5.12's CI
 #                       bullets (the issuer double, QUADER_E2E_OIDCSTUB=1) (nightly, dispatch, locally)
@@ -184,10 +192,10 @@
 # QUADER_E2E_CLIENTS_IMAGE_BUILD=0: the clients images the set loads are in the local Docker already (the pipeline's legs, a rerun);
 # without it the set builds them. QUADER_E2E_REUSE_CLIENTS=1 keeps client pods that already run in the right number (a test under
 # development). The client pods of a format: QUADER_E2E_<KIND>_CLIENTS_TARGET (host:port the forwarder in each pod relays to, default the
-# in-cluster HAProxy Ingress HTTPS port) for KIND NPM, NUGET, OCI, APT, ANSIBLE, TERRAFORM, HUGGINGFACE, PYPI, MAVEN and RPM, and for OLLAMA the CONNECT
+# in-cluster HAProxy Ingress HTTPS port) for KIND NPM, NUGET, OCI, APT, ANSIBLE, TERRAFORM, HUGGINGFACE, PYPI, MAVEN, RPM and APK, and for OLLAMA the CONNECT
 # proxy its server's HTTPS_PROXY names (default the Ollama test upstream's); QUADER_E2E_<KIND>_CLIENTS_PODS (how many)
 # for NPM, NUGET and OCI (default the set's, 1 without one). The counting test upstream of a format: QUADER_E2E_<NAME>STUB=1 for NPM, NUGET, OCI,
-# DEB, ANSIBLE, TERRAFORM, HF, OLLAMA, PYPI, HELM, GO, MAVEN and RPM.
+# DEB, ANSIBLE, TERRAFORM, HF, OLLAMA, PYPI, HELM, GO, MAVEN, RPM and APK.
 set -euo pipefail
 # shellcheck source=deploy/dev/lib.sh
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
@@ -391,6 +399,14 @@ case "$set_name" in
   rpm-clients-down) RPM_CLIENTS=down ;;
   rpm) run='^TestR_RPM_032_'; RPM_CLIENTS=1; export QUADER_E2E_RPMSTUB=1 ;;
   # <<< RPM-12 rpm
+  # >>> APK-10 apk
+  # The apk acceptance tests (formats/alpine.md R-APK-020, R-APK-026, docs/developer/e2e.md#the-apk-tests): the counting apk tree test
+  # upstream, one client pod per image (Alpine 3.25, Alpine 3.22, OpenWrt 25.12 in the namespace quader-e2e-apk), the default profile. CI
+  # runs `apk` as the job e2e-apk.
+  apk-clients) run='^TestR_APK_020_ApkClients$'; APK_CLIENTS=1 ;;
+  apk-clients-down) APK_CLIENTS=down ;;
+  apk) run='^TestR_APK_020_'; APK_CLIENTS=1; export QUADER_E2E_APKSTUB=1 ;;
+  # <<< APK-10 apk
   # >>> M6a upgrade
   # The upgrade tests (R-HA-020, docs/developer/e2e.md#the-upgrade-tests): the release is removed, the database, Valkey and the
   # installation's object-store locations are emptied, a release is installed, upgraded to the chart of the working tree and the image under test under npm ci, npm publish
@@ -946,7 +962,7 @@ fi
 
 # ── the client pods of a format with one image per release ──────────────────
 # named_clients_up <client> <title> <name...> starts one client pod per name for the set of a format whose clients are one image per release
-# (deb's apt, ansible's, terraform's, huggingface's, ollama's, pypi's): the namespace quader-e2e-<client> of deploy/dev/<client>-clients.yaml (it creates the namespace with the first pod, which
+# (deb's apt, ansible's, terraform's, huggingface's, ollama's, pypi's, apk's): the namespace quader-e2e-<client> of deploy/dev/<client>-clients.yaml (it creates the namespace with the first pod, which
 # waits for the ConfigMap quader-e2e-<client>-ca of the dev CA), the pods quader-e2e-<client>-<name> of the images quader-e2e-<client>clients-<name>
 # built by test/e2e/<client>clients/build.sh, forwarding to QUADER_E2E_<CLIENT>_CLIENTS_TARGET; QUADER_E2E_REUSE_CLIENTS=1 keeps pods that run.
 # The tests read QUADER_E2E_<CLIENT>_CLIENTS_POD_PREFIX and QUADER_E2E_<CLIENT>_CLIENTS_NAMESPACE. named_clients_down <client> deletes the namespace.
@@ -1227,6 +1243,31 @@ if [ "${RPM_CLIENTS:-}" = 1 ]; then
   export QUADER_E2E_RPM_CLIENTS_POD_PREFIX="quader-e2e-rpm-" QUADER_E2E_RPM_CLIENTS_NAMESPACE="quader-e2e-rpm"
 fi
 # <<< RPM-12 rpm
+
+# >>> APK-10 apk
+# ── the counting apk tree test upstream ─────────────────────────────────────
+# QUADER_E2E_APKSTUB=1 builds the image of test/apkstub (make apk-stub-image), loads it into kind and (re)starts the stub of
+# deploy/dev/apkstub.yaml: Service apkstub.<ns>.svc on 443 in front of one pod, TLS from the dev CA, control token in Secret quader-apkstub.
+# The tests read QUADER_E2E_APKSTUB_HOST (the upstream URL of a remote repository is https://$QUADER_E2E_APKSTUB_HOST/). Nothing here runs
+# without the switch.
+if [ "${QUADER_E2E_APKSTUB:-0}" = "1" ]; then
+  stub_up apkstub "apk tree test upstream"
+  export QUADER_E2E_APKSTUB_HOST="apkstub.$NS.svc"
+fi
+
+# ── the apk client pods ──────────────────────────────────────────────────────
+# The client pods of the apk acceptance tests (formats/alpine.md R-APK-020, docs/developer/e2e.md#the-apk-tests): the official images of
+# Alpine 3.25, Alpine 3.22 and OpenWrt 25.12 at their pinned digests with the forwarder, in the namespace quader-e2e-apk (Pod Security level
+# baseline, deploy/dev/apk-clients.yaml). Each pod's forwarder listens on 127.0.0.1:<edge port> and relays to the in-cluster edge, so
+# `https://localhost:<edge port>/api/apk/...` is the repository URL of the setup snippets and the certificate is verified for `localhost`;
+# the dev CA is mounted from a ConfigMap and appended to the image's bundle at start, never baked into the images. The tests run the
+# clients through `kubectl -n quader-e2e-apk exec <pod> -- ...`.
+if [ "${APK_CLIENTS:-}" = down ]; then named_clients_down apk; log "apk client pods removed"; exit 0; fi
+if [ "${APK_CLIENTS:-}" = 1 ]; then
+  named_clients_up apk apk alpine325 alpine322 openwrt2512
+  export QUADER_E2E_APK_CLIENTS_POD_PREFIX="quader-e2e-apk-" QUADER_E2E_APK_CLIENTS_NAMESPACE="quader-e2e-apk"
+fi
+# <<< APK-10 apk
 
 REPORT_REL="${QUADER_E2E_REPORT:-.out/test-e2e.json}"
 log "go test -tags e2e -run '$run' (report: $REPORT_REL, artifacts: $OUT)"

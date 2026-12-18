@@ -1,0 +1,10 @@
+# The image of the counting apk tree (test/apkstub/cmd/apkstub): a static binary on the release image's base, its tree and keys made in
+# memory at start. It is not the release image and is never pushed; `make apk-stub-image` builds it. It serves TLS only: a certificate (or
+# -self-signed) must be given at start.
+ARG RUNTIME_BASE_IMAGE
+FROM ${RUNTIME_BASE_IMAGE}
+ARG TARGETARCH
+COPY apkstub-linux-${TARGETARCH} /apkstub
+USER 65532:65532
+EXPOSE 8443
+ENTRYPOINT ["/apkstub"]

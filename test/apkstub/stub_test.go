@@ -88,3 +88,19 @@ func TestTheStubsOpenWrtFeedIsSignedWithItsECDSAKey(t *testing.T) {
 		t.Fatalf("the feed does not verify with the key e: %v", err)
 	}
 }
+
+// TestTheStubServesAlpinesTreeForAnotherArchitecture: NewFor("aarch64") serves the main directory under aarch64, its index lists the
+// packages for aarch64 and the package files are there; nothing stands under x86_64.
+func TestTheStubServesAlpinesTreeForAnotherArchitecture(t *testing.T) {
+	s, err := NewFor("aarch64")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ix, err := apkindex.Read(bytes.NewReader(s.File("v3.25/main/aarch64/APKINDEX.tar.gz")), untrusted.DefaultLimits())
+	if err != nil || len(ix.Packages) != 2 || ix.Packages[0].Arch != "aarch64" {
+		t.Fatalf("the main index for aarch64: %v %+v", err, ix)
+	}
+	if s.File("v3.25/main/aarch64/libfoo-1.0-r0.apk") == nil || s.File("latest-stable/main/aarch64/Packages.adb") == nil || s.File(MainDir+"/APKINDEX.tar.gz") != nil {
+		t.Fatal("the tree is not the one of aarch64 alone")
+	}
+}

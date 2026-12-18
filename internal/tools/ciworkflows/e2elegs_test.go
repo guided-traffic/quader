@@ -19,7 +19,7 @@ import (
 
 // e2eFormats are the formats with a leg of their own; e2eLegs are the legs the script decides, in the order of its outputs.
 var (
-	e2eFormats = []string{"npm", "nuget", "oci", "deb", "ansible", "terraform", "huggingface", "ollama", "pypi", "helm", "go", "maven", "rpm"}
+	e2eFormats = []string{"npm", "nuget", "oci", "deb", "ansible", "terraform", "huggingface", "ollama", "pypi", "helm", "go", "maven", "rpm", "apk"}
 	e2eLegs    = append(slices.Clone(e2eFormats), "bastion", "vuln")
 )
 
@@ -283,6 +283,11 @@ func TestE2ELegsOfAPush(t *testing.T) {
 			"deploy/dev/rpmstub.yaml": "x: 1\n", "deploy/dev/rpm-clients.yaml": "x: 1\n",
 		}, []string{"rpm"}},
 		{"the key custody RPM shares with Debian, shared code", map[string]string{"internal/repokeys/custody.go": "package repokeys\n"}, []string{"npm"}},
+		{"apk's test upstream, its e2e test, its clients and their manifests", map[string]string{
+			"test/apkstub/cmd/apkstub/main.go": "package main\n", "test/e2e/apk_clients_test.go": "package e2e\n", "test/e2e/apkclients/Dockerfile": "FROM scratch\n",
+			"deploy/dev/apkstub.yaml": "x: 1\n", "deploy/dev/apk-clients.yaml": "x: 1\n",
+		}, []string{"apk"}},
+		{"a shared file with apk inside a word", map[string]string{"internal/app/wire_condapkg.go": "package app\n"}, []string{"npm"}},
 		{"only the HTTP server, shared code", map[string]string{"internal/httpserver/server.go": "package httpserver\n"}, []string{"npm"}},
 		{"a new directory under internal/ on no list", map[string]string{"internal/brandnew/thing.go": "package brandnew\n"}, []string{"npm"}},
 		{"a path outside every list", map[string]string{"newtopdir/file.txt": "x\n"}, []string{"npm"}},
@@ -345,6 +350,9 @@ func TestE2ELegsOfAPush(t *testing.T) {
 		{"release.yml: a line of the RPM job", map[string]string{
 			".github/workflows/release.yml": replaceAfter(t, workflow, "  e2e-rpm:", `port: "8128"`, `port: "8129"`),
 		}, []string{"rpm"}},
+		{"versions.env: OpenWrt's image of the apk clients", map[string]string{
+			"tools/versions.env": regexp.MustCompile(`(?m)^E2E_APKCLIENTS_OPENWRT_AMD64_IMAGE=.*$`).ReplaceAllString(pins, "E2E_APKCLIENTS_OPENWRT_AMD64_IMAGE=openwrt/rootfs:0"),
+		}, []string{"apk"}},
 		{"release.yml: a line of the Maven job", map[string]string{
 			".github/workflows/release.yml": replaceAfter(t, workflow, "  e2e-maven:", `port: "8127"`, `port: "8128"`),
 		}, []string{"maven"}},
@@ -487,6 +495,7 @@ func TestE2ELegsDecideWhichFormatsScreensRenderWhole(t *testing.T) {
 		{"Go's package", map[string]string{"internal/formats/go/proxy.go": "package gomod\n"}, "go"},
 		{"Maven's package", map[string]string{"internal/formats/maven/deploy.go": "package maven\n"}, "maven"},
 		{"RPM's package", map[string]string{"internal/formats/rpm/upload.go": "package rpm\n"}, "rpm"},
+		{"apk's package", map[string]string{"internal/formats/apk/upload.go": "package apk\n"}, "apk"},
 		{"two formats and a screen", map[string]string{
 			"internal/formats/oci/x.go":                    "package oci\n",
 			"web/src/app/views/packages/ansible-docs.html": "<p></p>\n",
@@ -810,12 +819,11 @@ func TestEveryFormatHasItsSetInE2ESh(t *testing.T) {
 
 // Every registered format has an e2e leg of its own, so a new format that has none fails here instead of running nowhere. generic
 // has none: its /files/ protocol is curl's, which the sets push (e03, e16) and edge drive; clamav is the scanner's signature
-// database, which no client fetches; apk has none until its clients' cases (formats/alpine.md R-APK-026, package APK-10), conda none
-// until its clients' cases (formats/conda.md R-CONDA-025, package CONDA-13), cargo none until its clients' cases (formats/cargo.md
-// R-CARGO-027, package CARGO-10).
+// database, which no client fetches; conda has none until its clients' cases (formats/conda.md R-CONDA-025, package CONDA-13), cargo
+// none until its clients' cases (formats/cargo.md R-CARGO-027, package CARGO-10).
 func TestEveryRegisteredFormatHasAnE2ELeg(t *testing.T) {
 	t.Parallel()
-	without := map[string]bool{"generic": true, "clamav": true, "apk": true, "conda": true, "cargo": true}
+	without := map[string]bool{"generic": true, "clamav": true, "conda": true, "cargo": true}
 	for _, id := range registeredFormats(t) {
 		if !without[id] && !slices.Contains(e2eFormats, id) {
 			t.Errorf("the format %s has no e2e leg: add it to FORMATS of .github/scripts/e2e-legs.sh and e2eFormats here (docs/developer/e2e.md, \"What a new format adds to the tests\")", id)

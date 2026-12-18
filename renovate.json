@@ -354,6 +354,23 @@
       "enabled": false
     },
     {
+      "description": "The three apk clients of the apk e2e set (E2E_APKCLIENTS_*_IMAGE in tools/versions.env) are three releases, Alpine 3.25.1 (apk-tools 3.0.12), Alpine 3.22.8 (apk-tools 2.14.13) and OpenWrt 25.12.6 (apk-tools 3.0.5), and each stays on its release: only the digest of a tag moves; TestR_APK_020_ApkClients compares the release and apk-tools with the pins. The integration tools image (INTEGRATION_TOOLS_IMAGE, alpine:3.24) carries no patch number and is not matched",
+      "matchFileNames": [
+        "tools/versions.env"
+      ],
+      "matchDepNames": [
+        "docker.io/library/alpine",
+        "docker.io/openwrt/rootfs"
+      ],
+      "matchCurrentValue": "/^(3\\.22|3\\.25|x86-64-25\\.12|armsr-armv8-25\\.12)\\.[0-9]+$/",
+      "matchUpdateTypes": [
+        "major",
+        "minor",
+        "patch"
+      ],
+      "enabled": false
+    },
+    {
       "description": "The four clients of the PyPI e2e set (E2E_PYPICLIENTS_PIP_VERSION, _UV_VERSION, _POETRY_VERSION and _TWINE_VERSION in tools/versions.env, R-PYPI-019) move to their newest releases, read as PEP 440 versions, in one pull request that waits for review: their dependencies are pinned in test/e2e/pypiclients/constraints.txt, which a new release can outgrow (the file's header gives the command that resolves it again)",
       "matchFileNames": [
         "tools/versions.env"

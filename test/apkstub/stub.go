@@ -4,7 +4,8 @@
 // request is counted. A test turns the stub to sign with its key b, or to serve a package whose bytes differ from what its index lists.
 // OpenWrt adds a feed of OpenWrt's layout: its one index packages.adb, signed with the stub's ECDSA P-256 key e, the detached
 // packages.adb.asc beside it, the v3 package the test hands in and a package whose version carries a commit hash. The keys are made
-// when the stub is, so no key is kept in the repository.
+// when the stub is, so no key is kept in the repository. NewFor serves Alpine's tree for another architecture than x86_64 (the e2e set
+// apk on an arm64 host): its directories and packages name that architecture instead.
 //
 //	/v3.25/main/x86_64/APKINDEX.tar.gz, Packages.adb       libfoo 1.0-r0, libbar 1.0-r0
 //	/v3.25/main/x86_64/libfoo-1.0-r0.apk, libbar-1.0-r0.apk
@@ -73,6 +74,7 @@ var OpenWrtHashed = Package{OpenWrtDir, "adb", "5.0.2~6fe92d1a-r5"}
 
 // Server is the stub. Its zero value is not usable: New makes one.
 type Server struct {
+	arch    string // the architecture of Alpine's tree: its directories' last element and its packages' arch
 	keys    map[string]*rsa.PrivateKey
 	ecKey   *ecdsa.PrivateKey // the key e, which signs OpenWrt's feed
 	counter stubkit.Counter
@@ -85,8 +87,11 @@ type Server struct {
 }
 
 // New makes the stub with its keys a and b, which it signs Alpine's tree with (a first), and its ECDSA key e.
-func New() (*Server, error) {
-	s := &Server{keys: map[string]*rsa.PrivateKey{}, signer: "a"}
+func New() (*Server, error) { return NewFor("x86_64") }
+
+// NewFor is New for Alpine's tree of the architecture arch: MainDir, CommunityDir and LatestDir end in arch instead of x86_64.
+func NewFor(arch string) (*Server, error) {
+	s := &Server{arch: arch, keys: map[string]*rsa.PrivateKey{}, signer: "a"}
 	for _, n := range []string{"a", "b"} {
 		k, err := rsa.GenerateKey(rand.Reader, 2048)
 		if err != nil {
@@ -167,7 +172,8 @@ func (s *Server) build() error {
 	files := map[string][]byte{}
 	byDir := map[string][]apkfile.Info{}
 	for _, p := range Packages {
-		listed := apktest.Package(p.Name, p.Version, "x86_64")
+		p.Dir = s.dirOf(p.Dir)
+		listed := apktest.Package(p.Name, p.Version, s.arch)
 		info, err := infoOf(listed)
 		if err != nil {
 			return err
@@ -175,12 +181,12 @@ func (s *Server) build() error {
 		byDir[p.Dir] = append(byDir[p.Dir], info)
 		files[p.File()] = listed
 		if s.forged {
-			files[p.File()] = apktest.Build(apktest.Spec{Name: p.Name, Version: p.Version, Arch: "x86_64", Data: "forged " + p.Name + "\n"})
+			files[p.File()] = apktest.Build(apktest.Spec{Name: p.Name, Version: p.Version, Arch: s.arch, Data: "forged " + p.Name + "\n"})
 		}
 	}
 	for dir, infos := range byDir {
 		var v2, v3 bytes.Buffer
-		if err := apkindex.Write(&v2, "apkstub "+dir, "x86_64", infos, []apkindex.Signer{{KeyName: "apkstub-" + s.signer + ".rsa.pub", Key: key}}); err != nil {
+		if err := apkindex.Write(&v2, "apkstub "+dir, s.arch, infos, []apkindex.Signer{{KeyName: "apkstub-" + s.signer + ".rsa.pub", Key: key}}); err != nil {
 			return err
 		}
 		if err := adb.WriteIndex(&v3, adb.IndexDoc{Description: "apkstub " + dir, Packages: infos}, []crypto.Signer{key}); err != nil {
@@ -189,8 +195,8 @@ func (s *Server) build() error {
 		files[dir+"/APKINDEX.tar.gz"], files[dir+"/Packages.adb"] = v2.Bytes(), v3.Bytes()
 	}
 	for p, b := range files {
-		if rest, ok := strings.CutPrefix(p, MainDir+"/"); ok {
-			files[LatestDir+"/"+rest] = b
+		if rest, ok := strings.CutPrefix(p, s.dirOf(MainDir)+"/"); ok {
+			files[s.dirOf(LatestDir)+"/"+rest] = b
 		}
 	}
 	if s.openwrt != nil {
@@ -201,6 +207,9 @@ func (s *Server) build() error {
 	s.files = files
 	return nil
 }
+
+// dirOf is a directory of Alpine's tree for the stub's architecture.
+func (s *Server) dirOf(dir string) string { return strings.TrimSuffix(dir, "/x86_64") + "/" + s.arch }
 
 // buildOpenWrt writes the feed: its two packages, their packages.adb signed by the key e, and the detached signature beside it.
 func (s *Server) buildOpenWrt(files map[string][]byte) error {
