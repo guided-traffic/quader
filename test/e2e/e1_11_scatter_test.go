@@ -419,13 +419,15 @@ func r042Suite(t *testing.T, adm *api, mode string, logins int, pace time.Durati
 		var c createdToken
 		r.JSON(t, &c)
 		tok := newAPI(t).withToken(c.Token)
+		// The PAT is used until every replica has served it, at most 60 times: nine requests spread at random over three replicas miss
+		// one in about one run of twelve, which says nothing about the revocation.
 		seen := map[string]bool{}
-		for i := 0; i < 9; i++ {
+		for i := 0; i < 60 && len(seen) < 3; i++ {
 			w := tok.get("/api/v1/auth/whoami").want(t, "the PAT before the revocation", 200)
 			seen[w.Replica()] = true
 		}
 		if len(seen) != 3 {
-			t.Errorf("the PAT was used on %v before the revocation, want all three replicas", sortedKeys(seen))
+			t.Errorf("the PAT was used on %v in 60 requests before the revocation, want all three replicas", sortedKeys(seen))
 		}
 		b.do(http.MethodDelete, "/api/v1/tokens/"+c.ID, nil).want(t, "revoke the PAT", 204)
 		start := time.Now()
