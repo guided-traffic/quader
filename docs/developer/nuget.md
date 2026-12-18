@@ -168,7 +168,7 @@ of the package (no admission of the download limits, no download count). A remot
 
 ## Leaf packages
 
-All four import only [internal/errs](../../internal/errs), the standard library and each other. They are leaves in the layer table
+They import only [internal/errs](../../internal/errs), the standard library and each other. They are leaves in the layer table
 ([layers.go](../../internal/archtest/layers.go)), so the format, its data port and its jobs share one parser.
 
 | Package | Responsibility |
@@ -178,6 +178,7 @@ All four import only [internal/errs](../../internal/errs), the standard library 
 | [internal/formats/nuget/nupkg](../../internal/formats/nuget/nupkg) | `Open` and `Inspect` over an `io.ReaderAt`: the central directory scanned by hand (ZIP64 included; no end-record signature may follow the record the scan reads), every local header name compared, the name rules, the one `.nuspec` at the root; `directory.readBy` holds `archive/zip` to the scan, entry by entry, data offsets included; only the central directory, the local headers and the `.nuspec` are read (R-NUGET-005, Q-NUGET-23, Q-NUGET-24, Q-NUGET-89) |
 | [internal/formats/nuget/nuspec](../../internal/formats/nuget/nuspec) | `Parse` of the `.nuspec`: UTF-8 and UTF-16 with BOM, no DOCTYPE, no entity expansion, namespace and repeated-element rules (Q-NUGET-25) |
 | [internal/formats/nuget/rows](../../internal/formats/nuget/rows) | the plain values of the data port, a leaf by the rule "`formats/<id>/rows`" |
+| [internal/formats/nuget/odata](../../internal/formats/nuget/odata) | NuGet v2 ([below](#nuget-v2-the-odata-leaf)): `ParseQuery` and `ParseFilter` of the forms the clients send, `Query.Encode` and `NextLink`, `ParseKey`; the writer `ServiceDocument`, `MetadataDocument`, `Feed`, `EntryDocument`, `EntryOf`, `LatestOf`; code `nuget_v2_query_unsupported` |
 
 Every refusal of `nupkg` and `nuspec` is a 400 `*errs.Error` with code `nuget_invalid_package`; the rule that fired is the error's cause,
 so `errors.Is` works with the `Err*` values and `nupkg.IsRefusal(err)` identifies them. A cancelled context returns its own error. The
@@ -205,16 +206,41 @@ catch that, so extend the vectors when a rule depends on a category.
 ## Fuzzing
 
 ```bash
-make fuzz-nuget NUGET_FUZZTIME=1m   # nupkg Inspect, nuspec Parse, version Normalize/Compare/Range, id, the signature's CMS and BER: one minute each
+make fuzz-nuget NUGET_FUZZTIME=1m   # nupkg Inspect, nuspec Parse, the v2 query, version Normalize/Compare/Range, id, the signature's CMS and BER: one minute each
 ```
 
 `NUGET_FUZZ_TARGETS` holds the `package:Target` pairs, the package below `internal/`. Besides the format's own (`formats/nuget/…`) it names
 the reader of a NuGet signature: `signatures/scheme/nugetcms:FuzzSignatureP7s` (a `.signature.p7s` with its countersignatures
 and timestamps, seeded with the real tools' signatures) and `signatures/scheme/rawkey/pki:FuzzDefinite` (the BER bounds and the
 conversion to definite lengths; [signatures.md](signatures.md#defects-found)). A failing input stays in the package's `testdata/fuzz`; the
-one under `version/` and the one under `pki/` are kept regression inputs. The closing dispatch of Test and Release runs each of the eight
+one under `version/` and the one under `pki/` are kept regression inputs. The closing dispatch of Test and Release runs each of the nine
 targets as its own leg for 30 minutes (job `fuzz-nuget`, [releasing.md](releasing.md#ci)); a push or a pull request runs none of them, and
 the unit run runs their seeds as tests.
+
+## NuGet v2: the OData leaf
+
+[internal/formats/nuget/odata](../../internal/formats/nuget/odata) reads and writes the v2 protocol of R-NUGET-040 to R-NUGET-042; the
+routes and handlers that use it are not built yet ([nuget2-plan.md](../projektplan/plans/nuget2-plan.md)).
+
+```mermaid
+flowchart LR
+  Q["?$filter=Id eq 'X' and IsLatestVersion&id='X'"] --> P["ParseQuery: Query, Filter<br/>(400 nuget_v2_query_unsupported)"]
+  P --> M["Filter.Match(Row) on the rows"]
+  M --> W["EntryOf + Feed.Bytes<br/>m:count, entries, next link"]
+  P --> E["Query.Encode / NextLink:<br/>the query written anew"]
+  E --> W
+```
+
+| File | Responsibility |
+|---|---|
+| [query.go](../../internal/formats/nuget/odata/query.go) | `ParseQuery`: the parameters each resource reads (`params`), `$skip`, `$top` up to 6,000, `$inlinecount`, `$orderby`, the quoted `id`, `searchTerm` (`Words`, `Tags` of `tag:`), `includePrerelease`, `semVerLevel`; `Encode`, `NextLink`, `ParseKey`, `Order.Compare` |
+| [filter.go](../../internal/formats/nuget/odata/filter.go) | `ParseFilter`: the lexer and the parser of the `$filter` forms (4 KiB, 32 parentheses); `Filter.Match` on a `Row`, `Filter.String`, `Filter.ID`; text without case (`fold`) |
+| [metadata.go](../../internal/formats/nuget/odata/metadata.go) | `properties`, the one table of R-NUGET-041's properties that writes `$metadata` and every entry; `MetadataDocument`, `ServiceDocument` |
+| [write.go](../../internal/formats/nuget/odata/write.go) | `Entry`, `EntryOf` (a stored version's row), `Dependencies`, `LatestOf`, `Feed.Bytes`, `EntryDocument`: no white space between elements, the prefixes `d:` and `m:` |
+
+**Adding a form a client sends.** Add the request as a vector of `vectors` in
+[query_test.go](../../internal/formats/nuget/odata/query_test.go) with the rows it must keep, then the parser's branch; the vector seeds
+`FuzzQuery` as well. **Tests:** `go test ./internal/formats/nuget/odata/` (golden documents in `testdata/`, `-update` rewrites them).
 
 ## The counting test upstream
 

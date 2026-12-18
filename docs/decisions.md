@@ -18741,10 +18741,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NUGET
 
-176 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
+180 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
 
 <details>
-<summary>Q-NUGET: 176 questions</summary>
+<summary>Q-NUGET: 180 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18924,6 +18924,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NUGET-230](spec/formats/nuget.md#q-nuget-230--a-remote-of-the-powershell-gallery-or-of-chocolatey-is-matched-in-no-ecosystem) | A remote of the PowerShell Gallery or of Chocolatey is matched in no ecosystem | Decided by the development agent on 2026-12-18 | (a) `RepositoryEcosystems` (ADR-714): those two upstreams none, every other repository `NuGet` | [ADR-714](#adr-714--the-format-contract-gains-several-osv-ecosystems-of-a-format-one-per-repository) |
 | [Q-NUGET-231](spec/formats/nuget.md#q-nuget-231--the-v2-cases-join-the-set-nuget-and-chocolatey-runs-from-its-own-image) | The v2 cases join the set nuget, and Chocolatey runs from its own image | Decided by the development agent on 2026-12-18 under "Tests stay runnable" (the owner, 2026-11-20) | (a) Three cases `TestNuGetV2…` in the set `nuget`; PowerShell in the existing client pods; the Chocolatey image by digest as a fourth pod | — |
 | [Q-NUGET-232](spec/formats/nuget.md#q-nuget-232--a-remotes-search-in-the-protocol-its-upstream-does-not-speak-answers-from-what-the-remote-holds) | A remote's search in the protocol its upstream does not speak answers from what the remote holds | Decided by the development agent on 2026-12-18 | (a) Pass a search through in the upstream's protocol; in the other protocol answer from the remote's stored versions, as a local's search | — |
+| [Q-NUGET-233](spec/formats/nuget.md#q-nuget-233--a-top-above-6000-is-refused-not-cut) | A $top above 6,000 is refused, not cut | Decided by the development agent on 2026-12-18 while building NV2-1 | (a), Q-NUGET-220's rule for a form no client sends. | — |
+| [Q-NUGET-234](spec/formats/nuget.md#q-nuget-234--a-filter-compares-text-without-case) | A $filter compares text without case | Decided by the development agent on 2026-12-18 while building NV2-1 | (a) Every text compares without case: an ID by R-NUGET-003's rule, any other text by Unicode's lower case; `tolower()` changes nothing | — |
+| [Q-NUGET-235](spec/formats/nuget.md#q-nuget-235--a-dependencys-framework-is-written-as-the-nuspec-names-it) | A dependency's framework is written as the .nuspec names it | Decided by the development agent on 2026-12-18 while building NV2-1 | (a) The framework as the `.nuspec` names it | — |
+| [Q-NUGET-236](spec/formats/nuget.md#q-nuget-236--an-entry-names-its-version-in-the-normalized-forms) | An entry names its version in the normalized forms | Decided by the development agent on 2026-12-18 while building NV2-1 | (a) `Version` the full normalized version, `NormalizedVersion` the normalized one | — |
 
 </details>
 

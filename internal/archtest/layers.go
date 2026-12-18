@@ -11,7 +11,7 @@ import (
 type layer int
 
 const (
-	layerLeaf layer = iota // config, errs, buildinfo, qname, observability, cache, meta, rowfilter, backup/tables, backup/target, tlsfiles, formats/catalog, wellknown, formats/untrusted, formats/versionkey, formats/indexbuild, servefacts, formats/nuget/{id,version,nupkg,nuspec}, formats/deb/{control,debfile,version,index,archivekeys,advisorykey}, formats/oci/manifest, formats/chartarchive, formats/terraform/{version,moduledoc,hclread,providerdocs}, formats/pypi/{pep440,names,dist}, formats/helm/version, formats/go/{modpath,version,gomodfile,modzip}, formats/rpm/{rpmfile,rpmver,repodata,rpmtest,build,keys,advisorykey}, formats/apk/{version,apkfile,adb,apkindex,dirindex,alpinekeys,advisorykey}, formats/maven2/{version,layout}, formats/maven/{pom,metadata,jar}, formats/composer/{names,semver,minify,archive,entry}, formats/<id>/rows, auth/scope, ci/{reason,claims,subject}, auth/jws, vuln/{advisory,match,osv,metrics,runtimeeol}, mirror/discover, docs/manual: usable from every layer
+	layerLeaf layer = iota // config, errs, buildinfo, qname, observability, cache, meta, rowfilter, backup/tables, backup/target, tlsfiles, formats/catalog, wellknown, formats/untrusted, formats/versionkey, formats/indexbuild, servefacts, formats/nuget/{id,version,nupkg,nuspec,odata}, formats/deb/{control,debfile,version,index,archivekeys,advisorykey}, formats/oci/manifest, formats/chartarchive, formats/terraform/{version,moduledoc,hclread,providerdocs}, formats/pypi/{pep440,names,dist}, formats/helm/version, formats/go/{modpath,version,gomodfile,modzip}, formats/rpm/{rpmfile,rpmver,repodata,rpmtest,build,keys,advisorykey}, formats/apk/{version,apkfile,adb,apkindex,dirindex,alpinekeys,advisorykey}, formats/maven2/{version,layout}, formats/maven/{pom,metadata,jar}, formats/composer/{names,semver,minify,archive,entry}, formats/<id>/rows, auth/scope, ci/{reason,claims,subject}, auth/jws, vuln/{advisory,match,osv,metrics,runtimeeol}, mirror/discover, docs/manual: usable from every layer
 
 	layerInfra  // meta/postgres, blob, cluster, outbound, secrets
 	layerDomain // repository, proxy, virtual, formatdata, authz, project, auth, jobs, audit, backup, manual, mirror, remotecuration/{rules/store,catalogue,queue,requests,retention}
@@ -134,6 +134,10 @@ func layerTable() []layerRule {
 		{"internal/formats/nuget/version", layerLeaf},
 		{"internal/formats/nuget/nupkg", layerLeaf},
 		{"internal/formats/nuget/nuspec", layerLeaf},
+		// The reader of a NuGet v2 query and the writer of the v2 documents (R-NUGET-040 to R-NUGET-042) import only errs, the rule
+		// libraries above, the format's rows and the standard library: a leaf so that the format's v2 handlers and its remote's reader
+		// of an upstream's v2 feed spell one syntax.
+		{"internal/formats/nuget/odata", layerLeaf},
 		// The symbol package rules and the PDB reader (R-NUGET-020, R-NUGET-021) import only the libraries above and the standard
 		// library: a leaf so that the symbol push (edge) checks the signatures and the indexing job (domain) reads the keys one way.
 		{"internal/formats/nuget/symbols", layerLeaf},

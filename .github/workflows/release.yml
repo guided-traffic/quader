@@ -3067,9 +3067,9 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # The 30-minute fuzz runs of the NuGet readers (nupkg, nuspec), of the version and ID rules (version, id) and of the reader of a
+  # The 30-minute fuzz runs of the NuGet readers (nupkg, nuspec, the v2 query), of the version and ID rules (version, id) and of the reader of a
   # NuGet signature (the CMS of a .signature.p7s, the BER bounds; Q-SIG-216), in the full run on the commit that closes the phase only
-  # (dispatch with closing=true; Q-ARCH-278). One leg per target, the eight of NUGET_FUZZ_TARGETS in the Makefile (the package below
+  # (dispatch with closing=true; Q-ARCH-278). One leg per target, the nine of NUGET_FUZZ_TARGETS in the Makefile (the package below
   # internal/), so the legs run side by side and a crash fails its own leg and uploads its input.
   fuzz-nuget:
     name: fuzz nuget ${{ matrix.fuzz }} (30 min)
@@ -3092,6 +3092,8 @@ jobs:
             fuzz: FuzzRange
           - pkg: formats/nuget/id
             fuzz: FuzzID
+          - pkg: formats/nuget/odata
+            fuzz: FuzzQuery
           - pkg: signatures/scheme/nugetcms
             fuzz: FuzzSignatureP7s
           - pkg: signatures/scheme/rawkey/pki

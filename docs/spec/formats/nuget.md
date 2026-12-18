@@ -3,7 +3,8 @@
 Status: built, except R-NUGET-029 (upstream package digests from catalog leaves); R-NUGET-025's reindex re-parses a local repository's
 packages, and a remote's cached packages are not re-parsed by its decision (Q-NUGET-182, H-2891); R-NUGET-035 (the upstream catalogue and the delivery rules of a remote,
 [remote-curation.md](../remote-curation.md)) is built. NuGet v2 (R-NUGET-040 to R-NUGET-052, Q-NUGET-216 to Q-NUGET-232, H-4195 to
-H-4203) is specified on 2026-12-18 and not built: every requirement names the package of
+H-4203) is specified on 2026-12-18; the leaf that reads its queries and writes its documents is built (NV2-1, R-NUGET-040 to R-NUGET-042
+partly), the rest is not: every requirement names the package of
 [nuget2-plan.md](../../projektplan/plans/nuget2-plan.md) that builds it (`NV2-<n>`); facts marked [V] were read in the code at
 `8433f3b44`, the clients' requests were logged on 2026-12-18 against a stand-in feed (marked [V-run])
 
@@ -3133,7 +3134,10 @@ Acceptance criteria:
 ### R-NUGET-040 · The NuGet v2 feed of a repository
 Priority: **P2** · Covers: PKG-NUGET-004
 
-Status: **Not built** (packages NV2-1 and NV2-2 of [nuget2-plan.md](../../projektplan/plans/nuget2-plan.md)).
+Status: **Partly built** (NV2-1: the service document and `$metadata`, `ServiceDocument` and `MetadataDocument` of
+[metadata.go](../../../internal/formats/nuget/odata/metadata.go), and the addresses of a document,
+[write.go](../../../internal/formats/nuget/odata/write.go); not built: the routes and the handlers (NV2-2 of
+[nuget2-plan.md](../../projektplan/plans/nuget2-plan.md))).
 
 Every NuGet repository of every class answers the NuGet v2 protocol (OData over Atom, the protocol of NuGet 2.x, which Microsoft leaves
 undocumented) at `<v2feed>` beside v3 at `<feed>`, for one set of packages: a version pushed through either root is read through both
@@ -3180,15 +3184,19 @@ seen sending on 2026-12-18 against a stand-in feed that logged every request [V-
 Acceptance criteria:
 
 - Unit (`nuget`, milliseconds): every row of the table matches its route and every other path below `/api/nuget/<p>/<r>/` answers 404
-  `nuget_unknown_path` naming both roots (`TestR_NUGET_040_TheV2Routes`); the service document and `$metadata` parse and name what the
-  table and R-NUGET-041 name (`TestR_NUGET_040_TheServiceDocumentAndTheMetadata`).
+  `nuget_unknown_path` naming both roots (`TestR_NUGET_040_TheV2Routes`).
+- Unit (`nuget/odata`, milliseconds, golden documents of 350 bytes and 3.5 KB): the service document and `$metadata` parse as
+  NuGet.Client reads them and name what the table and R-NUGET-041 name (`TestR_NUGET_040_TheServiceDocumentAndTheMetadata`).
 - Integration (`nuget`, a local repository, under 2 s): a version pushed through `<feed>/package` is in `<v2feed>/FindPackagesById()`
   and one pushed through `<v2feed>/` is in `<feed>/flatcontainer/<id>/index.json` (`TestR_NUGET_040_OnePackageSetTwoProtocols`).
 
 ### R-NUGET-041 · An entry of a v2 feed
 Priority: **P2** · Covers: PKG-NUGET-004
 
-Status: **Not built** (NV2-1 writes the entry, NV2-2 fills it from a local repository's rows).
+Status: **Partly built** (NV2-1: the entry and the feed, `Entry`, `EntryOf`, `Dependencies`, `LatestOf` and `Feed` of
+[write.go](../../../internal/formats/nuget/odata/write.go), the properties' one table in
+[metadata.go](../../../internal/formats/nuget/odata/metadata.go); not built: an entry filled from a local repository's rows (NV2-2),
+`Owners` and the Chocolatey elements, which the metadata object does not hold yet (NV2-3)).
 
 A version is one Atom `entry` whose `m:properties` are rendered from what Quader stores of it (`nuget_version` and its `metadata`,
 R-NUGET-005, R-NUGET-049), never copied from an upstream's text. The properties are the ones the clients read: NuGet.Client 7.9.1's
@@ -3197,15 +3205,15 @@ R-NUGET-005, R-NUGET-049), never copied from an upstream's text. The properties 
 | Property | Value |
 |---|---|
 | `Id` (also the Atom `title`) | the declared ID |
-| `Version`, `NormalizedVersion` | the original version as pushed; the normalized version of R-NUGET-003 |
-| `Title`, `Description`, `Summary`, `ReleaseNotes`, `Copyright`, `Language` | the `.nuspec`'s |
+| `Version`, `NormalizedVersion` | the full normalized version (with build metadata), the normalized version of R-NUGET-003 ([Q-NUGET-236](#q-nuget-236--an-entry-names-its-version-in-the-normalized-forms)) |
+| `Title`, `Description`, `Summary` (also the Atom `summary`, which NuGet.Client reads [V-doc]), `ReleaseNotes`, `Copyright`, `Language` | the `.nuspec`'s |
 | `Authors` (also the Atom `author/name`), `Owners` | the `.nuspec`'s `authors` and `owners`, as written |
 | `Tags` | the tags, separated by one space |
 | `ProjectUrl`, `IconUrl`, `LicenseUrl` | the `.nuspec`'s; a licence expression's `LicenseUrl` is the one R-NUGET-009 writes into the registration |
 | `RequireLicenseAcceptance`, `DevelopmentDependency`, `MinClientVersion` | the `.nuspec`'s |
-| `Dependencies` | `<id>:<range>:<framework>` joined by `\|`, the range in NuGet's interval notation, the framework's short folder name, empty for a group without one; a group without dependencies `::<framework>` (as nuget.org writes it [V-live]) |
-| `Published` | the publish time; `1900-01-01T00:00:00` for an unlisted version, which is how every v2 client tells one (`IsListed` of `V2FeedParser` is a year after 1901 [V-doc]) |
-| `Created`, `LastUpdated`, `LastEdited` | the publish time; the time of the last unlist or relist |
+| `Dependencies` | `<id>:<range>:<framework>` joined by `\|`, the range in NuGet's interval notation, the framework as the `.nuspec` names it ([Q-NUGET-235](#q-nuget-235--a-dependencys-framework-is-written-as-the-nuspec-names-it)), empty for a group without one; a group without dependencies `::<framework>` (as nuget.org writes it [V-live]) |
+| `Published` | the publish time; `1900-01-01T00:00:00Z` for an unlisted version, which is how every v2 client tells one (`IsListed` of `V2FeedParser` is a year after 1901 [V-doc]) |
+| `Created`, `LastEdited`, `LastUpdated` | the publish time; the time of the last unlist or relist; the later of the two |
 | `IsPrerelease` | whether the version has a release label |
 | `IsLatestVersion`, `IsAbsoluteLatestVersion` | whether it is the highest listed version without a release label, the highest listed version, of the versions the request may see (R-NUGET-042's `semVerLevel`) |
 | `Listed` | as R-NUGET-007 sets it |
@@ -3215,7 +3223,10 @@ R-NUGET-005, R-NUGET-049), never copied from an upstream's text. The properties 
 | `PackageSourceUrl`, `ProjectSourceUrl`, `DocsUrl`, `BugTrackerUrl`, `MailingListUrl` | the Chocolatey elements of the `.nuspec` (R-NUGET-049) |
 | `content` | `type="application/zip"`, `src="<v2feed>/package/<id>/<version>"` |
 
-- A property without a value is written `m:null="true"`, as the PowerShell Gallery writes it [V-live].
+- A property without a value is written `m:null="true"`, as the PowerShell Gallery writes it [V-live]; a time is UTC with its zone (`Z`),
+  so that a client in any zone reads the same instant.
+- The documents hold no white space between elements and write the prefixes `d:` and `m:`: PSResourceGet walks an entry's children as
+  elements and finds the count and the IDs by the prefixed names `m:count` and `d:Id` [V-doc].
 - Not written ([Q-NUGET-229](#q-nuget-229--the-kind-of-a-package-is-read-from-its-tags-and-files-the-galleries-own-properties-are-not-carried)):
   the PowerShell Gallery's own properties (`ItemType`, `FileList`, `GUID`, `PowerShellVersion`, `CompanyName` and the rest, read from
   a module's manifest, which Quader does not read) and the Chocolatey community repository's moderation properties (`IsApproved`,
@@ -3224,15 +3235,18 @@ R-NUGET-005, R-NUGET-049), never copied from an upstream's text. The properties 
 
 Acceptance criteria:
 
-- Unit (`nuget`, milliseconds): an entry of a version with every member set, one of an unlisted version (`Published` 1900), one without
-  a value, read back by a parser of NuGet's shape (`TestR_NUGET_041_AnEntryHoldsWhatTheClientsRead`), and `IsLatestVersion` and
-  `IsAbsoluteLatestVersion` over a listed release, a listed pre-release, an unlisted higher release and a SemVer 2 version with and
-  without `semVerLevel` (`TestR_NUGET_041_TheLatestVersions`).
+- Unit (`nuget/odata`, milliseconds, golden documents of 8.7 KB and 3.5 KB): an entry of a version with every member set, one of an
+  unlisted version (`Published` 1900), one without a value, read back by a parser of NuGet's shape and PSResourceGet's prefixed names
+  (`TestR_NUGET_041_AnEntryHoldsWhatTheClientsRead`), and `IsLatestVersion` and `IsAbsoluteLatestVersion` over a listed release, a
+  listed pre-release, an unlisted higher release and a SemVer 2 version with and without `semVerLevel`
+  (`TestR_NUGET_041_TheLatestVersions`).
 
 ### R-NUGET-042 · The queries a v2 feed answers
 Priority: **P2** · Covers: PKG-NUGET-004
 
-Status: **Not built** (NV2-1 reads the queries, NV2-2 answers them from a local repository's rows).
+Status: **Partly built** (NV2-1: the parser, `ParseQuery`, `ParseFilter`, `ParseKey`, `NextLink` and `Order` of
+[query.go](../../../internal/formats/nuget/odata/query.go) and [filter.go](../../../internal/formats/nuget/odata/filter.go); not built:
+the answers from a local repository's rows (NV2-2)).
 
 A v2 query is read by a parser of exactly the forms the clients send
 ([Q-NUGET-220](#q-nuget-220--a-v2-query-is-read-by-a-parser-of-the-forms-the-clients-send-any-other-form-answers-400)) and answered
@@ -3248,23 +3262,28 @@ from the repository's rows; it never reaches the store as text. The forms logged
 What the parser reads:
 
 - **`$filter`**: `and`, `or` and parentheses over comparisons `eq`, `ne`, `ge`, `gt`, `le`, `lt` of a property or `tolower(<property>)`
-  with a string, a boolean or `null`; `substringof('<text>', <property or tolower(property)>)` and `startswith(<property>, '<text>')`,
-  alone or compared `eq true` or `eq false`; a boolean property alone. The properties are `Id`, `NormalizedVersion`, `Version`,
+  with a string, a boolean or `null`; `substringof('<text>', <property or tolower(property)>)`, `startswith(<property>, '<text>')` and
+  `endswith(<property>, '<text>')` (PSResourceGet's `Find-PSResource '*Get'` [V-doc]), alone or compared `eq true` or `eq false`; a
+  boolean property alone. Text compares without case, an ID by R-NUGET-003's rule
+  ([Q-NUGET-234](#q-nuget-234--a-filter-compares-text-without-case)); `null` against a value is unequal and neither above nor below it. The properties are `Id`, `NormalizedVersion`, `Version`,
   `IsLatestVersion`, `IsAbsoluteLatestVersion`, `IsPrerelease`, `Title`, `Description` and `Tags`. `NormalizedVersion` and `Version`
   compare by NuGet's precedence (R-NUGET-003), not as text; `substringof` over `Tags` matches the space-separated tags with a space
   added before and after, so `' qdr '` finds the tag `qdr`.
-- **`$orderby`**: `Id`, `Id desc` (PSResourceGet's search of all modules [V-doc]), `NormalizedVersion desc`; without one, an ID's versions newest first and a search by
-  relevance as R-NUGET-010 orders it.
-- **`$skip`**, **`$top`**, **`$inlinecount=allpages`** (the total as `m:count`), **`$select`** (read and ignored: every property is
-  written).
+- **`$orderby`**: `Id`, `Id desc` (PSResourceGet's search of all modules [V-doc]), `NormalizedVersion desc`, and either property with
+  `asc`; without one, an ID's versions newest first and a search by relevance as R-NUGET-010 orders it.
+- **`$skip`**, **`$top`** (above 6,000 a 400, [Q-NUGET-233](#q-nuget-233--a-top-above-6000-is-refused-not-cut)),
+  **`$inlinecount`** (`allpages`: the total as `m:count`; `none`), **`$select`** (read and ignored: every property is written).
 - **`id`** of `FindPackagesById` (a quoted string, `''` a quote inside it), **`searchTerm`** (the words of R-NUGET-010's search over ID,
   title, tags and description; `tag:<t>` a tag equal to `<t>`), **`includePrerelease`** (false when absent), **`semVerLevel`**
   (`2.0.0` makes SemVer 2 versions visible, R-NUGET-004; without it they are not: both PowerShell clients send none [V-run], and a
   module's pre-release label holds no dot, so a module is SemVer 1 [I]),
-  **`targetFramework`** (read and ignored).
-- Anything else (another function, property, operator or system option such as `$expand`) answers 400
-  `nuget_v2_query_unsupported`, whose message names the part not read; so does a `$filter` of more than 4 KiB or nested deeper than
-  32 parentheses, the parser's bound.
+  **`targetFramework`** (read and ignored). `id` is read by `FindPackagesById` only, which needs it; `searchTerm`, `targetFramework` and
+  `includePrerelease` by `Search()` only; `Packages(Id,Version)` reads `$select` alone.
+- Anything else (another function, property, operator, parameter or system option such as `$expand`, or a parameter given twice)
+  answers 400 `nuget_v2_query_unsupported`, whose message names the part not read; so does a `$filter` of more than 4 KiB, as sent or as
+  written anew, or nested deeper than 32 parentheses, a function's included, the parser's bound.
+- **Written anew**: a `next` link and a query Quader sends an upstream carry the query as the parser read it, written by Quader in one
+  order and one escaping, never the client's text.
 - **What answers**: `FindPackagesById` an ID's versions, the unlisted ones included, as `Packages(Id,Version)` one version listed or
   not; `Search()` and `Packages()` the listed versions only. An unknown ID is a feed without entries and `m:count` 0, an unknown version
   404 ([Q-NUGET-222](#q-nuget-222--an-unknown-id-is-an-empty-feed-an-unknown-version-404)): PSResourceGet 1.2.0 then says "could not be
@@ -3277,9 +3296,12 @@ What the parser reads:
 
 Acceptance criteria:
 
-- Unit (`nuget/odata`, milliseconds): every request of the table parses to the predicate it means, and a list of forms each answers
-  `nuget_v2_query_unsupported` naming its part (`TestR_NUGET_042_TheFormsTheClientsSend`); a fuzz target over the parser, 30 s in the
-  fuzz job, none in the unit job.
+- Unit (`nuget/odata`, milliseconds, queries of bytes): every request of the table and the forms PSResourceGet's source builds parse to
+  the predicate they mean over seven versions of four IDs and read back from the query written anew, and a list of forms each answers
+  `nuget_v2_query_unsupported` naming its part (`TestR_NUGET_042_TheFormsTheClientsSend`); the bounds at their edge
+  (`TestR_NUGET_042_TheBounds`); the next link and the orders (`TestR_NUGET_042_TheNextLinkAndTheOrder`).
+- Fuzz (`nuget/odata`, `FuzzQuery`): no panic, only `nuget_v2_query_unsupported`, and every query read is written anew to a text read
+  back to the same query; a leg of `fuzz-nuget` for 30 minutes on the closing dispatch, its seeds in the unit run.
 - Integration (`nuget`, a local repository with three IDs of a few versions, under 2 s): each request of the table answers the entries
   it should, `$top=2` pages with a `next` link that a second request follows to the end, `$inlinecount` counts
   (`TestR_NUGET_042_TheQueriesOnALocalRepository`).
@@ -7737,6 +7759,71 @@ Status: **Decided by the development agent** on 2026-12-18; it stands until the 
 
 **Choice:** (a). **Applied in the spec:** R-NUGET-045.
 
+### Q-NUGET-233 · A $top above 6,000 is refused, not cut
+
+Status: **Decided by the development agent** on 2026-12-18 while building NV2-1; it stands until the owner objects. Built
+([query.go](../../../internal/formats/nuget/odata/query.go) `parseCount`).
+
+Context: Q-NUGET-221 honours `$top` up to 6,000 and writes no `next` link when a client names `$top`, because such a client pages by
+`$skip` itself: PSResourceGet asks for 6,000 and steps `$skip` by 6,000 [V-doc]. No client of R-NUGET-052 asks for more.
+
+| Option | For | Against |
+|---|---|---|
+| (a) 400 `nuget_v2_query_unsupported` naming `$top` (chosen) | A client that asks for more learns it at once; nothing is lost | A future client that asks for more fails until it is read |
+| (b) Cut to 6,000 | Every request answers | A client stepping `$skip` by its own `$top` skips the entries between 6,000 and its `$top` of every page, silently |
+| (c) Cut to 6,000 and write a `next` link | Nothing lost for a client that follows links | PSResourceGet, the client that names `$top`, does not follow `next` |
+
+**Choice:** (a), Q-NUGET-220's rule for a form no client sends. **Applied in the spec:** R-NUGET-042.
+
+### Q-NUGET-234 · A $filter compares text without case
+
+Status: **Decided by the development agent** on 2026-12-18 while building NV2-1; it stands until the owner objects. Built
+([filter.go](../../../internal/formats/nuget/odata/filter.go) `fold`).
+
+Context: OData compares strings by their code points, and `tolower()` is how a query asks for a comparison without case. PSResourceGet
+sends the name and the tags as the user typed them (`Id eq '<name>'`, `substringof('<tag>', Tags)`, [V-doc]); the Chocolatey CLI and
+NuGet.Client lower both sides themselves (`tolower(Id) eq 'qdrtiny'`, [V-run]). R-NUGET-003 already compares an ID without case.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Every text compares without case: an ID by R-NUGET-003's rule, any other text by Unicode's lower case; `tolower()` changes nothing (chosen) | `Install-PSResource qdrtiny` finds `QdrTiny`, as `dotnet add package qdrtiny` does; one case rule for paths and queries | A client cannot ask for a comparison with case; none does |
+| (b) OData's comparison by code points, `tolower()` lowering the property | The protocol's letter | `Find-PSResource qdrtiny` answers "could not be found" for `QdrTiny`, which v3 finds |
+
+**Choice:** (a). **Applied in the spec:** R-NUGET-042.
+
+### Q-NUGET-235 · A dependency's framework is written as the .nuspec names it
+
+Status: **Decided by the development agent** on 2026-12-18 while building NV2-1; it stands until the owner objects. Built
+([write.go](../../../internal/formats/nuget/odata/write.go) `Dependencies`).
+
+Context: nuget.org writes a dependency's framework as NuGet's short folder name (`netstandard1.3` [V-live]). Quader stores the
+`.nuspec`'s `targetFramework` as written (`.NETStandard2.0` or `net8.0`, R-NUGET-005), as the registration renders it (R-NUGET-009).
+NuGet.Client reads the entry's framework with `NuGetFramework.Parse` [V-doc], the function its `.nuspec` reader applies to the attribute;
+PSResourceGet reads only the ID and the range [V-doc].
+
+| Option | For | Against |
+|---|---|---|
+| (a) The framework as the `.nuspec` names it (chosen) | The same text the registration serves; read alike by the parser every NuGet client applies to the `.nuspec` | Not nuget.org's spelling |
+| (b) The short folder name | nuget.org's spelling | NuGet's framework tables (identifiers, profiles, their aliases) in Quader for no client that reads otherwise |
+
+**Choice:** (a). **Applied in the spec:** R-NUGET-041.
+
+### Q-NUGET-236 · An entry names its version in the normalized forms
+
+Status: **Decided by the development agent** on 2026-12-18 while building NV2-1; it stands until the owner objects. Built
+([write.go](../../../internal/formats/nuget/odata/write.go) `EntryOf`).
+
+Context: R-NUGET-041 had named the version "as pushed" for `Version`. Quader stores a version's full normalized form and its URL form
+(`package_versions`, R-NUGET-003), not the spelling of the `.nuspec`; the registration names the full normalized form (R-NUGET-009).
+Every client parses `Version` to a NuGet version [V-doc].
+
+| Option | For | Against |
+|---|---|---|
+| (a) `Version` the full normalized version, `NormalizedVersion` the normalized one (chosen) | What is stored; v2 and v3 name a version alike | `1.0` pushed reads as `1.0.0` |
+| (b) Store the spelling as pushed and write it | The PowerShell Gallery's form | A column for a text no client compares |
+
+**Choice:** (a). **Applied in the spec:** R-NUGET-041.
+
 ## What this does not cover
 
 ### H-2891 · A reader fix does not reach a remote's cached NuGet packages
@@ -7913,3 +8000,11 @@ files [V-run]), PowerShellGet in Windows PowerShell 5.1, PSResourceGet's credent
 Stage: R-NUGET-045 (Q-NUGET-232). Subject: `dotnet package search` or Visual Studio's search on a remote of the PowerShell Gallery or
 Chocolatey, and `Find-PSResource 'Az*'` or `choco search` on a remote of nuget.org: the answer holds the versions the remote has
 fetched, not the upstream's. Installing by ID works. Live from NV2-5 on.
+
+### H-4204 · PSResourceGet reads a dependency group without dependencies as a dependency on its framework
+
+Stage: the entry's `Dependencies` (R-NUGET-041). Subject: PSResourceGet 1.2.0, which splits `::net8.0` by `:` without empty parts and
+takes `net8.0` for a dependency's ID (`ParseHttpDependencies` [V-doc]); `Install-PSResource` of a .NET package with such a group then
+looks for a package `net8.0`. NuGet.Client needs the group to tell the frameworks a package supports, so it stays, as nuget.org writes it.
+Dormant for modules and scripts: those of the runs of 2026-12-18 carried no framework group [V-run]; real for a .NET library
+installed with `Install-PSResource` from a v2 feed, nuget.org's as well.

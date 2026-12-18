@@ -1146,12 +1146,13 @@ oidc-fixtures: ## Re-record the GitLab fixtures of the OIDC issuer double from a
 # <<< M4 oidc-stub
 
 # >>> M3 nuget
-# The NuGet format's fuzz targets (id, version, nupkg, nuspec; R-NUGET-003, R-NUGET-005, R-ARCH-028) and those of the reader of a
+# The NuGet format's fuzz targets (id, version, nupkg, nuspec, the v2 query; R-NUGET-003, R-NUGET-005, R-NUGET-042, R-ARCH-028) and those of the reader of a
 # NuGet signature (the CMS of a .signature.p7s and the BER bounds; signatures.md R-SIG-013, Q-SIG-216), the golden vectors
 # of the version and ID rules generated with NuGet.Versioning (tools/nugetvectors, R-NUGET-003) and the counting NuGet
 # test upstream (test/nugetstub, docs/developer/e2e.md). A target is <package below internal/>:<Target>. Edit only between the markers.
 NUGET_FUZZ_TARGETS ?= formats/nuget/nupkg:FuzzInspect formats/nuget/nuspec:FuzzNuspec \
   formats/nuget/version:FuzzNormalize formats/nuget/version:FuzzCompare formats/nuget/version:FuzzRange formats/nuget/id:FuzzID \
+  formats/nuget/odata:FuzzQuery \
   signatures/scheme/nugetcms:FuzzSignatureP7s signatures/scheme/rawkey/pki:FuzzDefinite
 NUGET_FUZZTIME ?= 5m
 NUGET_STUB_IMAGE ?= quader-e2e-nugetstub:$(DEV_TAG)

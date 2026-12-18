@@ -7,7 +7,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 400 Bad Request
 
 <details>
-<summary>136 codes</summary>
+<summary>137 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -100,6 +100,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `nuget_invalid_package` | **Invalid NuGet package.** The .nupkg is not a package Quader accepts: not a ZIP archive, a name or entry the archive rules refuse, a missing or repeated .nuspec at the root, a limit of nuget.archive exceeded, or a .nuspec that is not well-formed or declares a DOCTYPE. The detail names the rule. |
 | `nuget_invalid_version` | **Invalid NuGet version.** The version is not a NuGet version Quader accepts: one to four numeric parts, an optional pre-release and build metadata, at most 255 bytes as given and normalized. |
 | `nuget_invalid_version_range` | **Invalid NuGet version range.** The version range is not accepted: interval or minimum-version notation of NuGet.Versioning, without a floating version. |
+| `nuget_v2_query_unsupported` | **NuGet v2 query not read.** The query of a NuGet v2 (OData) request holds a part Quader does not read: a function, property, operator, parameter or option no NuGet client sends, a $top above 6,000, or a $filter longer than 4 KiB or nested deeper than 32 parentheses. The message names the part. |
 | `oci_digest_invalid` | **Invalid OCI digest.** A digest is sha256: followed by 64 lower-case hexadecimal digits; no other algorithm is accepted. The digest of the content does not equal the digest the request names. |
 | `oci_manifest_blob_unknown` | **OCI manifest references an unknown blob.** The manifest names a config, a layer or a manifest that the repository does not hold under this image name. |
 | `oci_manifest_invalid` | **OCI manifest invalid.** The manifest is not one Quader accepts: it is not valid JSON of a supported media type, it is larger than 4 MiB, it uses a digest algorithm other than sha256, it names a foreign layer (one whose bytes are outside the registry, which a client would fetch from elsewhere), or its references break the rules of the repository. |
