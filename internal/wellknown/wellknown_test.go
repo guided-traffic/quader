@@ -15,8 +15,8 @@ import (
 
 // retiredPresetIDs are the ids of presets a release of Quader no longer declares (R-REPO-062, Q-REPO-387): their repositories
 // stay as tombstones in every installation that had them (R-REPO-067 step 5), so no later preset takes one. A preset taken out of
-// a format's list is added here in the same change: Helm's three of 2026-12-17 (formats/helm.md Q-HELM-17).
-var retiredPresetIDs = []string{"jetstack", "argo", "grafana"}
+// a format's list is added here in the same change, unless its repositories are removed instead.
+var retiredPresetIDs []string
 
 // TestR_REPO_066_TheProductDeclaresOneRepositoryPerPresetAndTheSystemRepositories: Declared over the registered catalog lists one
 // preset repository per upstream preset of every format, in catalog order, and then scanner-trivy and clamav; every key is a repository key

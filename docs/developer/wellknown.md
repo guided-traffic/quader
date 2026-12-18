@@ -52,7 +52,7 @@ service, the authorization engine and the edge read one set of names from it.
 leaf below both; `TestReservedKeysAreTheCatalogs` holds the three lists together. A preset id is unique across the formats of a
 registry (`Registry.Register` refuses a second), a repository key, and not reserved (Q-REPO-387). A preset taken out of a format goes
 into `retiredPresetIDs` of [wellknown_test.go](../../internal/wellknown/wellknown_test.go) in the same change, so no later preset takes
-its key.
+its key, unless its repositories are removed instead: then a migration marks them `system` and the reconcile removes them ([Q-HELM-45](../spec/formats/helm.md#q-helm-45--the-repositories-of-the-three-presets-taken-out-are-removed-by-the-deletion-every-repository-has)).
 
 ## The reconcile
 

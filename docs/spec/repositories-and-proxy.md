@@ -3019,8 +3019,8 @@ Priority: **MVP** · Covers: RMT-004
 - **A preset is a repository of the project `upstream`** (R-REPO-066), keyed by its `id`. The registry therefore also refuses an
   `id` that another registered format's preset has, an `id` that is not a repository key of R-REPO-002 or is a reserved name there,
   and the reserved keys of the project `upstream` (`switch-on-all`, `set-visibility`, R-REPO-073; the system repository's
-  `scanner-trivy`); the test of `internal/wellknown` holds the list of retired ids that no later preset may take, today Helm's
-  `jetstack`, `argo` and `grafana` ([formats/helm.md](formats/helm.md) Q-HELM-17) ([Q-REPO-387](#q-repo-387--a-presets-id-is-unique-across-the-formats-and-a-valid-repository-key)).
+  `scanner-trivy`); the test of `internal/wellknown` holds the list of retired ids that no later preset may take
+  ([Q-REPO-387](#q-repo-387--a-presets-id-is-unique-across-the-formats-and-a-valid-repository-key)).
 - **Settings a preset carries.** A preset may carry the value of format members a repository of its upstream needs
   (`UpstreamPreset.Settings`, validated against the format's settings schema at registration); a create from the preset's URL that
   omits them stores them, as it stores the preset's hosts, and the well-known repository holds them as part of the product's

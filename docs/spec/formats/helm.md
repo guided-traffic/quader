@@ -599,8 +599,7 @@ catalogue.go, the query `HelmRemoteSearch`), unit `TestR_HELM_014_…`; HELM-8: 
 `new-helm-remote` with the hint; HELM-PRESET: Prometheus Community the one preset, Q-HELM-17).
 
 - **The preset** (R-REPO-062, Q-HELM-17): Prometheus Community alone, a switched-off repository of the project `upstream` from the
-  release that brings the format (R-REPO-066). Any other chart repository is typed. Jetstack, Argo and Grafana, presets until
-  2026-12-17, are retired in an installation that had them (R-REPO-067 step 5); their keys stay taken (Q-REPO-387):
+  release that brings the format (R-REPO-066). Any other chart repository is typed:
 
 | `id` | Display name | `url` | `extraHosts` | Default |
 |---|---|---|---|---|
@@ -822,9 +821,8 @@ By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-
 
 - **New Helm repository** offers local, remote and virtual, with one line under the title: "For charts at an oci:// address, create an OCI
   repository" and its link (Q-UI-2031). Local: the key. Remote: the key, **Upstream URL** with the default preset's URL in the field and
-  **Prometheus Community**, **Jetstack (cert-manager)**, **Argo** and **Grafana** as one-click choices, **Authentication** at None and
-  **Test connection** beside the URL, the hint of R-HELM-014 under it. Virtual: the key, **Members** and **Deploy target**. Periods,
-  mirror, delivery and notes stay in the details.
+  **Prometheus Community** as a one-click choice, **Authentication** at None and **Test connection** beside the URL, the hint of
+  R-HELM-014 under it. Virtual: the key, **Members** and **Deploy target**. Periods, mirror, delivery and notes stay in the details.
 - **The version's page** shows the blocks an OCI chart's page shows (R-OCI-042, Q-UI-2030): **Chart** (app version, description, type,
   Kubernetes version, home, sources, keywords), **Maintainers**, the dependencies (name, range, repository, condition, alias), the README
   first where there is one, **Values**; and **Images**, the images the chart's annotation names as text (R-HELM-022), **Provenance**
@@ -1212,8 +1210,7 @@ postgresql (bitnami, 433), kubernetes-dashboard (365), loki (grafana, 332).
 | (b) None, the URL required | No publisher picked among many | The product rule offers the well-known upstreams as one-click choices ([CLAUDE.md](../../../CLAUDE.md)); every Helm remote starts from a typed URL |
 | (c) The publishers of the top ten whose index answered without a credential (Q-REPO-321's rule), Bitnami aside: Prometheus Community, Jetstack, Argo and Grafana (the development agent's choice of 2026-12-12) | One click for more of the most-installed charts | Four of many publishers, none of them leading |
 
-**Choice:** (a). Jetstack, Argo and Grafana are no longer declared; the reconcile retires their repositories in an installation that had
-them (R-REPO-067 step 5, Q-REPO-376) and `retiredPresetIDs` keeps their keys taken (Q-REPO-387). **Applied in the spec:** R-HELM-014,
+**Choice:** (a). The repositories of the three presets it replaced are removed (Q-HELM-45). **Applied in the spec:** R-HELM-014,
 [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-062, R-REPO-066.
 
 ### Q-HELM-18 · The connection test reads `index.yaml`; the probe is a `HEAD` of an archive
@@ -1625,6 +1622,26 @@ and `writeBatch` of [handlers_local.go](../../../internal/formats/helm/handlers_
 [index/index.go](../../../internal/formats/helm/index/index.go), `key` and `render` of
 [handlers_virtual.go](../../../internal/formats/helm/handlers_virtual.go). Tests: the cases of Q-HELM-43's unit tests that a new or a
 removed version of a hidden chart moves neither the `ETag` nor `Last-Modified` nor `generated`.
+
+### Q-HELM-45 · The repositories of the three presets taken out are removed, by the deletion every repository has
+
+Status: **Decided by the owner on 2026-12-18**; the way decided by the development agent, selected from the options below; it stands until
+the owner objects. **Built.** R-HELM-014; [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-067 step 5.
+
+Context: Q-HELM-17 took `jetstack`, `argo` and `grafana` out of the catalog, and step 5 retired their repositories into tombstones that
+the list of upstream registries showed as **No longer offered**. The owner: "Helm repos "no longer offered" sollen verschwinden. … DU
+SOLLST RESTLOS AUSBAUEN / LÖSCHEN!!!", and of the retirement itself, which stays for every other preset: "NUR DIE HELM REPOS".
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A migration marks exactly the three retired Helm presets of the project `upstream` as kind `system`; the reconcile of the same run removes them as it removes every undeclared system repository (Q-REPO-490) (chosen)** | The one deletion of R-REPO-013: `repository.deleted` journaled (R-AUTHZ-031), the virtual repositories' member rows detached with their events, the deletion job's hooks; no code | The three rows read `system` between the step and the reconcile of the same run |
+| (b) A migration deletes the rows and what restricts them | One step | No event, no journal entry, no hook (the repository's accounts, exposure rules and policies): a second deletion beside R-REPO-013 to keep in step |
+| (c) A list of keys the reconcile removes instead of retiring | Visible in Go | A switch in the retire mechanism that outlives its one use |
+
+**Choice:** (a). Step `00310_helm_presets_removed` touches a row only when it is a retired preset of the format `helm` with one of the
+three keys; a database without them changes nothing. A backup restored from before the release applies the step again, and the next
+`quader migrate` removes them. The keys are free again: they leave `retiredPresetIDs` (Q-REPO-387). Test:
+`TestR_REPO_067_TheHelmPresetsTakenOutOfTheCatalogAreRemoved` of the integration area `upstream`.
 
 ## What this does not cover
 

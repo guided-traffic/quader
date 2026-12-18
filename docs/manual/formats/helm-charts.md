@@ -25,7 +25,7 @@ helm repo update quader
 helm install my-release quader/gateway --version 1.4.0
 ```
 
-A remote offers **Prometheus Community**, **Jetstack (cert-manager)**, **Argo** and **Grafana** with one click. Its **Test connection** says when the address holds no `index.yaml`: a chart repository's URL is the folder of its index.
+A remote offers **Prometheus Community** with one click. Its **Test connection** says when the address holds no `index.yaml`: a chart repository's URL is the folder of its index.
 
 ## Upload from the page
 
