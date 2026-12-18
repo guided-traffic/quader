@@ -1,0 +1,10 @@
+# The image of the counting RPM tree test upstream of the e2e set rpm (test/rpmstub/cmd/rpmstub): a static binary on the release image's
+# base, with the e2e tree's package embedded. It is not the release image and is never pushed; `make rpm-stub-image` builds it. It serves
+# TLS only: a certificate (or -self-signed) must be given at start.
+ARG RUNTIME_BASE_IMAGE
+FROM ${RUNTIME_BASE_IMAGE}
+ARG TARGETARCH
+COPY rpmstub-linux-${TARGETARCH} /rpmstub
+USER 65532:65532
+EXPOSE 8443
+ENTRYPOINT ["/rpmstub"]

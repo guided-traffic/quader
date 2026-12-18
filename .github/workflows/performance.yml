@@ -56,7 +56,7 @@
 # then e2e-nuget (nuget-ha, drain-load-b, -c, -e, cold-crash). Lane 2: e2e (drain-roles, then failover), then npm-ha-soak, then e2e-edge, then e2e-drain-pooler,
 # then the formats' sets format-terraform, format-huggingface, format-ollama, format-helm and format-maven. Lane 3: e2e-vuln (its large leg vuln-pooler, the
 # GitHub-hosted legs are not in the lanes), then e2e-backup, e2e-oci, then the formats' sets format-oci, format-deb, format-ansible,
-# format-npm, format-pypi and format-go, then docs-search-index (the release's index build on amd64, Q-AGENT-26) (Q-ARCH-545: a format's set is appended to the lane that ends first and makes no lane longer than lane 1; the minutes of
+# format-npm, format-pypi and format-go, then docs-search-index (the release's index build on amd64, Q-AGENT-26), then format-rpm (Q-ARCH-545: a format's set is appended to the lane that ends first and makes no lane longer than lane 1; the minutes of
 # every lane job are in nightlyMinutes of internal/tools/ciworkflows/lanes_test.go; format-nuget is GitHub-hosted and outside the
 # lanes). Each lane job
 # needs its predecessor with `!cancelled()`, so a leg the dispatch does not select, or a failed one, does not stop the lane.
@@ -228,6 +228,7 @@ jobs:
           - {images: ollama, runner: self-hosted}
           - {images: pypi, runner: self-hosted}
           - {images: maven, runner: self-hosted}
+          - {images: rpm, runner: self-hosted}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -662,7 +663,7 @@ jobs:
   # needs the last job of each lane, which needs the rest of its lane (Q-ARCH-545); the GitHub-hosted legs share no node with it.
   latency:
     name: Latency
-    needs: [e2e-nuget, format-maven, docs-search-index]
+    needs: [e2e-nuget, format-maven, format-rpm]
     if: ${{ !cancelled() && (!inputs.sets || contains(inputs.sets, ' ') || contains(format(',{0},', inputs.sets), ',latency,')) }}
     runs-on: large
     timeout-minutes: 45
@@ -2178,6 +2179,32 @@ jobs:
             .out/neighbours.md
           if-no-files-found: warn
           retention-days: 30
+
+  # >>> RPM-12 format-rpm
+  # The RPM set of Test and Release in the nightly (above). Lane 3 (Q-ARCH-431), the lane that ended first when the set came (178 minutes,
+  # against 179 of lane 2 and 260 of lane 1; Q-ARCH-545): after docs-search-index, whatever its result. Its minutes in nightlyMinutes are
+  # format-deb's, the leg of the same shape (a fresh cluster, a stub, a client pod per official image), until a nightly writes its own.
+  format-rpm:
+    name: e2e (${{ matrix.set }})
+    needs: [image, client-images, docs-search-index]
+    if: ${{ !cancelled() && (!inputs.sets || contains(inputs.sets, ' ') || contains(format(',{0},', inputs.sets), ',format-rpm,') || contains(format(',{0},', inputs.sets), ',rpm,')) }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - set: rpm
+            port: "8128"
+    uses: ./.github/workflows/e2e-leg.yml
+    with:
+      set: ${{ matrix.set }}
+      port: ${{ matrix.port }}
+      format: rpm
+      clients: rpm
+      nightly-job: format-rpm
+      sets: ${{ inputs.sets }}
+    secrets:
+      DOCKERHUB_READ_TOKEN: ${{ secrets.DOCKERHUB_READ_TOKEN }}
+  # <<< RPM-12 format-rpm
 
   # >>> MVN-11 format-maven
   # The Maven set of Test and Release in the nightly (above). Lane 2 (Q-ARCH-431), the lane that ended first when the set came (168 minutes,

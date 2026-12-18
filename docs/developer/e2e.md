@@ -5268,6 +5268,100 @@ make e2e SET=maven               # the stub, the pod and every TestR_MVN_026_...
 `e2e.sh`). CI runs `maven` as the job `e2e (maven)` of Test and Release on every change of Maven's own files, and as `format-maven` in lane 2
 of the nightly; it does not hold Semantic Release back.
 
+## The RPM tests
+
+The RPM format ([R-RPM-023](../spec/formats/rpm.md#r-rpm-023--the-clients), [R-RPM-024](../spec/formats/rpm.md#r-rpm-024--client-authentication-and-the-401),
+[R-RPM-032](../spec/formats/rpm.md#r-rpm-032--test-suites-and-their-cost)) has a set of its own, `rpm`: dnf 4.20 of AlmaLinux 10, dnf5 of
+Fedora and zypper of openSUSE Leap 16, each in a pod of its distribution's official image. One installation holds `rpm-local` (folder
+depth 2), `rpm-remote` (a remote of the counting RPM tree test upstream [test/rpmstub](../../test/rpmstub), with the stub's key a as its
+upstream key) and `rpm-all`, a virtual one over both whose deploy target is the local one and whose `rpm.paths` names `el10/noarch`; a
+service account reads and deploys on `rpm-*`, and its token is every client's password.
+
+`deploy/dev/e2e.sh` (marker `RPM-12 rpm`, switch `QUADER_E2E_RPMSTUB=1` of the set) builds the stub (`make rpm-stub-image`), loads it into
+kind and starts it from [deploy/dev/rpmstub.yaml](../../deploy/dev/rpmstub.yaml) on `rpmstub.<ns>.svc`, 443, with a certificate of the dev
+CA. It serves one root, `el10/noarch`, with one package, `quader-e2e-remote`, and its `repodata/` signed with its key a, both keys made at
+its start. It counts every request, and its control API below `/-/stub/` behind the token of the Secret `quader-rpmstub` reads and zeroes
+the counters, hands out the public key a and switches the signature to the key b or to none ([control.go](../../test/rpmstub/control.go)).
+The two packages are built once by `rpmbuild` with [make-packages.sh](../../test/rpmstub/e2e/make-packages.sh) and embedded: noarch,
+without dependencies, each installs `/usr/bin/<name>`, which prints `hello from <name> 1.0-1`; one file installs on all three releases.
+
+```mermaid
+flowchart LR
+  A["dnf 4.20<br/>quader-e2e-rpm-almalinux10"] -- "https://localhost:&lt;edge port&gt;<br/>forwarder" --> E["edge"]
+  F["dnf5<br/>quader-e2e-rpm-fedora"] --> E
+  Z["zypper<br/>quader-e2e-rpm-leap16"] --> E
+  E --> V["rpm-all (virtual)<br/>metadata merged, signed with its key"]
+  V -- "member, deploy target" --> L["rpm-local<br/>quader-e2e-local (curl -T)"]
+  V -- "member, members/rpm-remote/…" --> R["rpm-remote<br/>checked with key a"]
+  R -- "repomd.xml, .asc, primary, package" --> S["rpmstub<br/>el10/noarch"]
+```
+
+Every client is configured by the configure snippet the setup API renders for `rpm-all` with `root=el10/noarch`, run unchanged under
+`set -e` with the token in `$QUADER_TOKEN`: the key file, the `.repo` file with `repo_gpgcheck=1`, the credential in a file only root
+reads. The local package is uploaded from the AlmaLinux pod with the publish snippet, its example file name replaced; the test waits until
+the virtual's merged `primary` lists both packages. The set stays in the default profile.
+
+### The RPM clients
+
+| Pin | What |
+|---|---|
+| `E2E_RPMCLIENTS_ALMALINUX10_IMAGE` | `almalinux:10`, AlmaLinux 10.3: dnf 4.20.0, rpm 4.19.1.1 with rpm-sequoia, curl 8.12.1 |
+| `E2E_RPMCLIENTS_FEDORA_IMAGE` | `fedora:45`: dnf5 5.4.6.0, rpm 6.1.0 |
+| `E2E_RPMCLIENTS_LEAP16_IMAGE` | `opensuse/leap:16.0`: zypper 1.14.102, libzypp 17.38.17, rpm 4.20.1 |
+
+Each pinned by digest in [tools/versions.env](../../tools/versions.env); Renovate moves the digests only (the digest rule of
+`renovate.json`), a new release is a hand edit of the tag. `make versions-check` runs [check-pins.mjs](../../test/e2e/rpmclients/check-pins.mjs)
+(the tags, the digests, a Dockerfile without `RUN`), and `TestR_RPM_032_RPMClients` compares each pod's `/etc/os-release` and its client's
+series with the pin.
+
+| Part | What it is |
+|---|---|
+| image | `make rpm-clients-image` runs [build.sh](../../test/e2e/rpmclients/build.sh): the forwarder of the npm clients for `linux/<arch>`, then the [Dockerfile](../../test/e2e/rpmclients/Dockerfile) on each base: the forwarder, a `sudo` that runs its arguments and the entrypoint; nothing is installed, dnf and zypper are in the official images. `quader-e2e-rpmclients-<name>:<tag>`, test images, never pushed; 208, 206 and 127 MB |
+| reach and trust | the forwarder listens on the edge's port on the pod's loopback and relays to the in-cluster edge, so `https://localhost:<edge port>/api/rpm/…` works unchanged. The [entrypoint](../../test/e2e/rpmclients/entrypoint.sh) puts the mounted dev CA into the system's store (`update-ca-trust` on AlmaLinux and Fedora, `update-ca-certificates` on Leap) and removes the image's own repositories and openSUSE's service, which would add them back on every refresh: no client reaches the internet |
+| pod | [deploy/dev/rpm-clients.yaml](../../deploy/dev/rpm-clients.yaml), rendered by `e2e.sh` (`named_clients_up rpm`): the pods `quader-e2e-rpm-almalinux10`, `-fedora` and `-leap16` in the namespace `quader-e2e-rpm` (Pod Security `baseline`: the clients install packages as root), no ServiceAccount token, on the control-plane node. The dev CA is the ConfigMap `quader-e2e-rpm-ca` |
+| tests | [rpm_test.go](../../test/e2e/rpm_test.go): `rpmTry` (a script through `kubectl exec`), `newRPMEnv` (the stub's key, the service account, its token and the three repositories, readable on every replica before a case starts), `snippet` (a snippet of the setup API under `set -e`), `rpmClient.reset` (the snippets' files, the caches and the packages, before and after each case) |
+
+### The RPM cases
+
+| Test | What it proves |
+|---|---|
+| `TestR_RPM_032_RPMClients` | each pod is the release its pin names with the client's series, trusts the dev CA and reaches the edge |
+| `TestR_RPM_032_R_RPM_023_R_RPM_024_TheClients`, `R-RPM-023 R-RPM-025 dnf 4.20 installs …` | the configure snippet, `dnf -y install` of both packages through the virtual, each program prints its line; the stub was asked for its package |
+| `…`, `R-RPM-024 dnf 4.20 without the credential …` | the credential lines removed from the `.repo` file: `dnf makecache` fails and prints `Status code: 401 for https://localhost:<port>/api/rpm/e2e/rpm-all/el10/noarch/repodata/repomd.xml` |
+| `…`, `R-RPM-023 R-RPM-025 dnf5 installs …` | the same snippet on Fedora, `dnf -y install` of both |
+| `…`, `R-RPM-023 R-RPM-025 zypper installs …` | the zypper snippet: the key folder, `rpm --import`, `credentials.d`; `zypper --non-interactive install` of both |
+
+The zypper case failed first [V, 2026-12-18]: the snippet fetched the key into `/etc/pki/rpm-gpg/`, which Leap lacks, and zypper refused
+the virtual's `repomd.xml.asc` ("Signature verification failed for repomd.xml"); the snippet makes the folder now
+([Q-RPM-78](../spec/formats/rpm.md#q-rpm-78--zyppers-snippet-makes-the-folder-of-the-key-file)), and the set runs every snippet under
+`set -e`, so a failing line fails the case where it fails. The other three cases passed at their first complete run; that they fail
+without what they prove was not run. What the three clients do with a remote without upstream keys was run once by hand
+([Q-RPM-79](../spec/formats/rpm.md#q-rpm-79--zypper-checks-a-remotes-metadata-without-upstream-keys-only-where-the-distribution-signs-them)).
+
+Measured locally on `linux/arm64` on 2026-12-18 (`make e2e SET=rpm` on the worktree's own cluster, beside other sessions' runs, load
+average above 30) [V]: the go test of the set 24.6 s with fresh pods, 19.1 and 32.5 s with reused ones; `TestR_RPM_032_RPMClients` 2.6 to 2.7 s;
+`TheClients` 21.4 s with fresh pods (the installation, the upload and the merge about 9.7 s; dnf 4.20 3.4 s, the `401` 1.1 s, dnf5 3.6 s,
+zypper 3.7 s). Before the tests: the driver 12 s, the stub's image and start 4 s, the three client images built, loaded into kind and their
+pods started 74 s; the whole step 134 s on a running cluster. Data: two packages of 6.6 KB and the stub's metadata of about 2 KB.
+
+What the classes, the merge, the depth, the rotation and the bounds do between a client and the upstream is tested once, in process, at the
+integration tier ([test/integration/rpmlocal](../../test/integration/rpmlocal), [rpmremote](../../test/integration/rpmremote),
+[rpmvirtual](../../test/integration/rpmvirtual)); the set shows only what dnf, dnf5 and zypper do that no cheaper tier shows.
+
+### Running the RPM clients
+
+```shell
+make image VERSION=dev && make dev-up
+make e2e SET=rpm-clients       # build the client images, start the pods, run TestR_RPM_032_RPMClients (the pods stay up)
+make e2e SET=rpm-clients-down  # remove the pods and their namespace
+make rpm-clients-image         # only build the images into the local Docker
+make e2e SET=rpm               # the stub, the pods and every TestR_RPM_032_...
+```
+
+`QUADER_E2E_REUSE_CLIENTS=1`, `QUADER_E2E_RPM_CLIENTS_TARGET` and `QUADER_E2E_CLIENTS_IMAGE_BUILD=0` act as for the other client pods
+(`named_clients_up rpm` of `e2e.sh`). CI runs `rpm` as the job `e2e (rpm)` of Test and Release on every change of RPM's own files, and as
+`format-rpm` in lane 3 of the nightly; it does not hold Semantic Release back.
+
 ## The signed links' cases
 
 One case in the leg of each format whose route declares that its clients check a digest ([storage.md](../spec/storage.md) R-STOR-071,

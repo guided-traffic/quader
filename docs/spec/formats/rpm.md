@@ -904,7 +904,8 @@ Acceptance criteria:
 ### R-RPM-023 · The clients
 Priority: **P2** · Covers: PKG-RPM-001
 
-Not built (packages RPM-4 to RPM-8; tested by RPM-12).
+Built (2026-12-18, package RPM-12): the three clients of Q-RPM-28 install through Quader in the e2e set `rpm`
+([rpm_test.go](../../../test/e2e/rpm_test.go)); `TestR_RPM_032_RPMClients` holds each image to its pinned release and client series.
 
 | Client | Where | What Quader relies on |
 |---|---|---|
@@ -922,7 +923,9 @@ Priority: **P2** · Covers: PKG-RPM-018
 
 Built (2026-12-17, package RPM-4) on the server's side: `WriteError` of [errors.go](../../../internal/formats/rpm/errors.go) answers a
 `401` with `WWW-Authenticate: Basic realm="quader"`; unit `TestR_RPM_014_ErrorsAreOneLineAndA401OffersBasic`, integration
-`TestR_RPM_009_R_RPM_013_AnUploadDeleteAndRestore`. What dnf prints is the e2e set's (RPM-12).
+`TestR_RPM_009_R_RPM_013_AnUploadDeleteAndRestore`; on the client's side (2026-12-18, package RPM-12) by e2e
+`TestR_RPM_032_R_RPM_023_R_RPM_024_TheClients`: dnf 4.20 without the credential prints "Status code: 401 for <URL of repomd.xml>", dnf
+4.20, dnf5 and zypper with it install.
 
 - A client authenticates with Basic credentials, any user name and a token as the password (R-AUTH-001); dnf takes them from
   `username=` and `password=` of the repository's section, zypper from a file of `/etc/zypp/credentials.d/`. Neither puts them in a URL
@@ -941,7 +944,8 @@ Built (2026-12-17, package RPM-11): `SetupTemplates`, `SetupRoot` and `SetupFact
 [setup.go](../../../internal/formats/rpm/setup.go), the guide's ten sections of [guide/](../../../internal/formats/rpm/guide/), the
 folder of the API's `root` ([architecture.md](../architecture.md) Q-ARCH-1346, Q-RPM-72); unit `TestR_RPM_025_*` with the 13 goldens
 of [testdata/setup](../../../internal/formats/rpm/testdata/setup/), `TestR_RPM_025_TheClientSetupNamesTheFolderAskedFor`, the kit's
-setup check. That the clients work as the snippets say is the e2e set's (RPM-12).
+setup check. The snippets of a virtual repository are run as they are by dnf 4.20, dnf5 and zypper in the e2e set `rpm` (RPM-12),
+each line of them under `set -e`; the remote's without keys were run once by the three clients [V-run] (Q-RPM-79).
 
 The setup of a repository shows, for dnf and for zypper, three steps a user copies (Q-RPM-29, Q-RPM-30):
 
@@ -1139,7 +1143,10 @@ passes are RPM-5's (2026-12-17), stated in [bastion.md](../bastion.md) R-BAS-141
 ### R-RPM-032 · Test suites and their cost
 Priority: **P2** · Covers: quader-only
 
-Not built (packages RPM-1 to RPM-12, each with its tests).
+Built (2026-12-18, package RPM-12, the last of RPM-1 to RPM-12, each with its tests): the e2e set `rpm`
+([rpm_test.go](../../../test/e2e/rpm_test.go), the stub's [cmd/rpmstub](../../../test/rpmstub/cmd/rpmstub/), the clients of
+[test/e2e/rpmclients](../../../test/e2e/rpmclients/)), its leg `e2e (rpm)` and the nightly's `format-rpm`
+([test-cost.md](../../developer/test-cost.md#51-what-the-rpm-formats-e2e-leg-adds-rpm-12-2026-12-18)).
 
 By the owner's rule "Tests stay runnable", each behaviour once, at the cheapest tier that shows it [I]:
 
@@ -1149,7 +1156,7 @@ By the owner's rule "Tests stay runnable", each behaviour once, at the cheapest 
 | Integration `rpmlocal` | R-RPM-002, R-RPM-005 to R-RPM-014, R-RPM-028 to R-RPM-030 | `rpmtest` packages of a few hundred bytes; fifty for the parallel case | about 12 |
 | Integration `rpmremote` | R-RPM-015 to R-RPM-017 | the counting stub `test/rpmstub`, a signed tree of three tiny packages (5.8 KB with its metadata) | about 10 (6.7 to 16.2 measured on four local runs, RPM-6) |
 | Integration `rpmvirtual` | R-RPM-019 to R-RPM-022, Q-RPM-70 | the same stub with an advisory and a module file, packages of a few hundred bytes | 13 to 22 (the package on two local runs, the second beside a lint; the test 12.0 and 20.3, RPM-8) |
-| e2e `e2e (rpm)` | four cases, one per thing a client does differently | three client images, two packages of a few KB | the step about 90 s; the leg about 10 runner-minutes |
+| e2e `e2e (rpm)` | four cases, one per thing a client does differently | three client images (541 MB), two packages of 6.6 KB built by `rpmbuild` | go test 19 to 33 s, the step 134 s on a running cluster [V]; the leg about 10 runner minutes [I] |
 
 - **The e2e cases** (Q-RPM-35), each against a virtual over a local (one package published by `curl -T`) and a remote of the stub (one
   package), configured as the snippets of R-RPM-025 write it, with `repo_gpgcheck=1`: (1) AlmaLinux 10, `dnf install` of both packages;

@@ -6,7 +6,8 @@ The format `rpm` ([formats/rpm.md](../spec/formats/rpm.md)) is registered with i
 attached documents and the change of the folder depth (RPM-5); package signatures (RPM-10, [below](#package-signatures)); the class
 `remote` with its snapshot, its parse and its catalogue (RPM-6, [below](#the-remote)); the presets with their keys and the connection
 test's stage Signature (RPM-7, [below](#the-presets-keys)); the class `virtual` with its merged, signed metadata and its member paths
-(RPM-8, [below](#the-virtual)); the setup, the guide and the screens (RPM-11, [below](#setup-and-screens)). Advisories and exposure
+(RPM-8, [below](#the-virtual)); the setup, the guide and the screens (RPM-11, [below](#setup-and-screens)); the e2e set `rpm` with dnf
+4.20, dnf5 and zypper (RPM-12, [e2e.md](e2e.md#the-rpm-tests)). Advisories and exposure
 (RPM-9) are not built. Below the format lie its rule libraries (RPM-3).
 
 
@@ -220,7 +221,7 @@ flowchart LR
 
 | File | Responsibility |
 |---|---|
-| [setup.go](../../internal/formats/rpm/setup.go) | The clients dnf and zypper, their snippets (Q-RPM-29, Q-RPM-30), `SetupRoot` (a folder's shape) and `SetupFacts` (the folders offered and the one named, which keys check a remote; Q-RPM-72), the preset's roots |
+| [setup.go](../../internal/formats/rpm/setup.go) | The clients dnf and zypper, their snippets (Q-RPM-29, Q-RPM-30; zypper's makes the key's folder, Q-RPM-78), `SetupRoot` (a folder's shape) and `SetupFacts` (the folders offered and the one named, which keys check a remote, whether the preset's distribution signs its metadata for zypper's `repo_gpgcheck`; Q-RPM-72, Q-RPM-79), the preset's roots |
 | [guide.go](../../internal/formats/rpm/guide.go), [guide/](../../internal/formats/rpm/guide/) | The guide's ten sections (R-RPM-025) |
 | [setup_facts.go](../../internal/api/v1/setup_facts.go) | The API's side of the contract's `SetupFacter`: the query `root`, the index's units read, `root` and `roots` of the answer |
 | [upload.go](../../internal/formats/rpm/upload.go) `ScreenPublish` | The screen's upload token for the protocol's base (Q-RPM-73) |
@@ -317,4 +318,7 @@ makes them with new keys in the same image and keeps no private key.
 | Unit | `formats/rpm`, `repodata`, `api/v1` (RPM-11): the snippets of every class and preset against 13 goldens, no token in a URL, a folder's shape (`TestR_RPM_025_*`); the answer's `root` and `roots` (`TestR_RPM_025_TheClientSetupNamesTheFolderAskedFor`); a version described from stored entries (`TestR_RPM_026_*`); the kit's setup check | the goldens (13 files, 22 KB), entries of a few hundred bytes | each under 0.01 |
 | Integration | `rpmlocal` (RPM-11): the client setup's roots read from the index and a folder outside the grammar refused, a version's licence, requirements and architectures through the query of the version screens (`TestR_RPM_025_R_RPM_026_TheSetupsFoldersAndAVersionsFacts`) | two packages of a few hundred bytes, six requests | 1.2 (the test with its stack, one local run) |
 | Web unit | the folder field, the paths under Members, the key panel's command, the index's words, the version's blocks, the upload dialog (`R-RPM-025`, `R-RPM-026` in the names) | fixtures of the fake API | about 2 together |
+| Unit | `test/rpmstub` (RPM-12): the e2e stub's root with the key a and the package's bytes, its control API behind the token (the key a, the signature off, the counters reset), no control API on the integration stub (`TestTheE2EStubServesItsPackageAndItsControl`, `TestTheIntegrationStubHasNoControl`) | the embedded package of 6.6 KB, the stub's metadata | 0.3 the package |
+| Unit | `internal/tools/ciworkflows` (RPM-12): the leg's paths, the client images' set, the job and its minutes in the lanes | none | part of the package's 29 s |
+| e2e | set `rpm` (RPM-12): the pins, dnf 4.20, dnf 4.20's `401`, dnf5, zypper through the virtual ([e2e.md](e2e.md#the-rpm-tests)) | two packages of 6.6 KB built by `rpmbuild` ([test/rpmstub/e2e](../../test/rpmstub/e2e)) | go test 19 to 33 s, the step 134 s on a running cluster |
 

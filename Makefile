@@ -696,6 +696,7 @@ versions-check: ## One version per tool (E0.2): go, Node, sqlc, oapi-codegen, th
 	node test/e2e/ollamaclients/check-pins.mjs || fail=1; \
 	node test/e2e/pypiclients/check-pins.mjs || fail=1; \
 	node test/e2e/mavenclients/check-pins.mjs || fail=1; \
+	node test/e2e/rpmclients/check-pins.mjs || fail=1; \
 	if [ $$fail -ne 0 ]; then exit 1; fi; \
 	echo "versions ok: go $$(go env GOVERSION), node $(NODE_VERSION), sqlc, oapi-codegen match their pins"
 
@@ -1065,7 +1066,7 @@ nightly-load-guard: ## Before a dispatch that measures: exit 1 while load legs o
 	tools/nightly-load-guard.sh
 
 .PHONY: e2e
-e2e: ## End-to-end tests on the dev cluster (deploy/dev/e2e.sh); SET=push|failover|access-long|access|full|drain|drain-roles|npm|npm-closing|npm-ha|npm-ha-crash|npm-ha-soak|npm-ha-closing|ha-suite|ha-faults|ha-pooler|nuget-clients|nuget|nuget-closing|nuget-ha|drain-load|drain-load-b|drain-load-c|drain-load-e|drain-load-pooler|cold-crash|oci-clients|oci|oci-closing|oci-long|apt-clients|deb|deb-closing|ansible-clients|ansible|ansible-closing|terraform-clients|terraform|huggingface-clients|huggingface|ollama-clients|ollama|pypi-clients|pypi|helm|go|maven-clients|maven|ci|ci-ha|bastion|bastion-long|vuln|vuln-long|vuln-pooler|upgrade|backup|backup-pitr|<go test -run regexp>, default: all but the profile switch
+e2e: ## End-to-end tests on the dev cluster (deploy/dev/e2e.sh); SET=push|failover|access-long|access|full|drain|drain-roles|npm|npm-closing|npm-ha|npm-ha-crash|npm-ha-soak|npm-ha-closing|ha-suite|ha-faults|ha-pooler|nuget-clients|nuget|nuget-closing|nuget-ha|drain-load|drain-load-b|drain-load-c|drain-load-e|drain-load-pooler|cold-crash|oci-clients|oci|oci-closing|oci-long|apt-clients|deb|deb-closing|ansible-clients|ansible|ansible-closing|terraform-clients|terraform|huggingface-clients|huggingface|ollama-clients|ollama|pypi-clients|pypi|helm|go|maven-clients|maven|rpm-clients|rpm|ci|ci-ha|bastion|bastion-long|vuln|vuln-long|vuln-pooler|upgrade|backup|backup-pitr|<go test -run regexp>, default: all but the profile switch
 	deploy/dev/e2e.sh '$(SET)'
 
 # >>> M2 npm-clients
@@ -1376,6 +1377,19 @@ maven-stub-image: ## Build the counting Maven repository test upstream image (MA
 	-docker image prune --force --filter dangling=true --filter label=$(E2E_IMAGE_BUILD_LABEL) >/dev/null
 # <<< MVN-11 maven-stub
 
+# >>> RPM-12 rpm-stub
+# The counting RPM tree test upstream of the e2e set rpm (test/rpmstub, formats/rpm.md R-RPM-032): one root, el10/noarch, with one package
+# built by rpmbuild (test/rpmstub/e2e) and its signed repodata/. Edit only between the markers.
+RPM_STUB_IMAGE ?= quader-e2e-rpmstub:$(DEV_TAG)
+.PHONY: rpm-stub-image
+rpm-stub-image: ## Build the counting RPM tree test upstream image (RPM_STUB_IMAGE, IMAGE_ARCH) on the release base image
+	@mkdir -p .out/rpmstub
+	CGO_ENABLED=0 GOOS=linux GOARCH=$(IMAGE_ARCH) go build -trimpath -ldflags '-s -w' -o .out/rpmstub/rpmstub-linux-$(IMAGE_ARCH) ./test/rpmstub/cmd/rpmstub
+	$(FETCH) "the build of $(RPM_STUB_IMAGE) on $(RUNTIME_BASE_IMAGE)" 120 3 docker buildx build --load --platform linux/$(IMAGE_ARCH) --build-arg RUNTIME_BASE_IMAGE=$(RUNTIME_BASE_IMAGE) --label $(E2E_IMAGE_BUILD_LABEL) \
+	  -f test/rpmstub/Containerfile -t $(RPM_STUB_IMAGE) .out/rpmstub
+	-docker image prune --force --filter dangling=true --filter label=$(E2E_IMAGE_BUILD_LABEL) >/dev/null
+# <<< RPM-12 rpm-stub
+
 # >>> T16 oci-conformance
 # The OCI distribution conformance suite (R-OCI-035, docs/developer/oci.md): the module at the pinned tag is downloaded into
 # .out/oci-conformance/mod, its test package is compiled with the repository's Go toolchain (GOTOOLCHAIN=local, so no second Go is
@@ -1473,6 +1487,15 @@ pypi-clients-image: ## Build the PyPI client image (pip, uv, Poetry and Twine of
 maven-clients-image: ## Build the Maven client image (Maven and Gradle of their pins on the pinned JDK 21 image, with the forwarder) into the local Docker; MAVEN_CLIENTS_IMAGE_PREFIX, default quader-e2e-mavenclients-
 	test/e2e/mavenclients/build.sh $(or $(MAVEN_CLIENTS_IMAGE_PREFIX),quader-e2e-mavenclients-)
 # <<< MVN-11 maven-clients-image
+
+# >>> RPM-12 rpm-clients-image
+# The three client images of the e2e set `rpm` (formats/rpm.md R-RPM-023, R-RPM-032, Q-RPM-28: AlmaLinux 10 with dnf 4, Fedora with dnf5 and
+# openSUSE Leap 16 with zypper, each the official image at its pinned digest with the forwarder and nothing installed; test/e2e/rpmclients,
+# docs/developer/e2e.md#the-rpm-clients). Edit only between the markers.
+.PHONY: rpm-clients-image
+rpm-clients-image: ## Build the three RPM client images (the pinned AlmaLinux 10, Fedora and openSUSE Leap 16 images with the forwarder) into the local Docker; RPM_CLIENTS_IMAGE_PREFIX, default quader-e2e-rpmclients-
+	test/e2e/rpmclients/build.sh $(or $(RPM_CLIENTS_IMAGE_PREFIX),quader-e2e-rpmclients-)
+# <<< RPM-12 rpm-clients-image
 
 # >>> fuzz-stored-format
 # The fuzz targets of the readers of the stored format of an encrypted connection (storage.md R-STOR-079, R-STOR-091,

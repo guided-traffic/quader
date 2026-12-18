@@ -152,6 +152,14 @@
 #   e2e.sh maven-clients  the smoke test of the Maven client pod (each client is the release its pin names, the dev CA is the one Java
 #                       trusts, the edge answers); builds the image and starts the pod, which stays up
 #   e2e.sh maven-clients-down  removes the Maven client pod and its namespace
+#   e2e.sh rpm          the RPM acceptance tests (every TestR_RPM_032_...): the counting RPM tree test upstream and one client pod per image
+#                       (AlmaLinux 10 with dnf 4, Fedora with dnf5, openSUSE Leap 16 with zypper, in the namespace quader-e2e-rpm); the default
+#                       profile; a local, a remote of the stub and a virtual repository over both, each client configured by the setup
+#                       snippets: dnf install of both packages, what dnf prints without the credential, dnf5's install, zypper's
+#                       install with credentials.d; CI: job e2e-rpm
+#   e2e.sh rpm-clients  the smoke test of the RPM client pods (each image runs the release and the client its pin names, the CA is trusted,
+#                       the edge answers); builds the three images and starts the pods, which stay up
+#   e2e.sh rpm-clients-down  removes the RPM client pods and their namespace
 #   e2e.sh backup    the backup and restore suite (R-BAK-029, E5.11, E5.12): a backup during a publishing, deleting and collecting load restored into
 #                       the namespace quader-restore, the drain and kill -9 of a backup and of a restore, the journal across a restore with E5.12's CI
 #                       bullets (the issuer double, QUADER_E2E_OIDCSTUB=1) (nightly, dispatch, locally)
@@ -176,10 +184,10 @@
 # QUADER_E2E_CLIENTS_IMAGE_BUILD=0: the clients images the set loads are in the local Docker already (the pipeline's legs, a rerun);
 # without it the set builds them. QUADER_E2E_REUSE_CLIENTS=1 keeps client pods that already run in the right number (a test under
 # development). The client pods of a format: QUADER_E2E_<KIND>_CLIENTS_TARGET (host:port the forwarder in each pod relays to, default the
-# in-cluster HAProxy Ingress HTTPS port) for KIND NPM, NUGET, OCI, APT, ANSIBLE, TERRAFORM, HUGGINGFACE, PYPI and MAVEN, and for OLLAMA the CONNECT
+# in-cluster HAProxy Ingress HTTPS port) for KIND NPM, NUGET, OCI, APT, ANSIBLE, TERRAFORM, HUGGINGFACE, PYPI, MAVEN and RPM, and for OLLAMA the CONNECT
 # proxy its server's HTTPS_PROXY names (default the Ollama test upstream's); QUADER_E2E_<KIND>_CLIENTS_PODS (how many)
 # for NPM, NUGET and OCI (default the set's, 1 without one). The counting test upstream of a format: QUADER_E2E_<NAME>STUB=1 for NPM, NUGET, OCI,
-# DEB, ANSIBLE, TERRAFORM, HF, OLLAMA, PYPI, HELM, GO and MAVEN.
+# DEB, ANSIBLE, TERRAFORM, HF, OLLAMA, PYPI, HELM, GO, MAVEN and RPM.
 set -euo pipefail
 # shellcheck source=deploy/dev/lib.sh
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
@@ -375,6 +383,14 @@ case "$set_name" in
   maven-clients-down) MAVEN_CLIENTS=down ;;
   maven) run='^TestR_MVN_026_'; MAVEN_CLIENTS=1; export QUADER_E2E_MAVENSTUB=1 ;;
   # <<< MVN-11 maven
+  # >>> RPM-12 rpm
+  # The RPM acceptance tests (formats/rpm.md R-RPM-023, R-RPM-024, R-RPM-032, docs/developer/e2e.md#the-rpm-tests): the counting RPM tree
+  # test upstream, one client pod per image (AlmaLinux 10, Fedora, openSUSE Leap 16 in the namespace quader-e2e-rpm), the default profile.
+  # CI runs `rpm` as the job e2e-rpm.
+  rpm-clients) run='^TestR_RPM_032_RPMClients$'; RPM_CLIENTS=1 ;;
+  rpm-clients-down) RPM_CLIENTS=down ;;
+  rpm) run='^TestR_RPM_032_'; RPM_CLIENTS=1; export QUADER_E2E_RPMSTUB=1 ;;
+  # <<< RPM-12 rpm
   # >>> M6a upgrade
   # The upgrade tests (R-HA-020, docs/developer/e2e.md#the-upgrade-tests): the release is removed, the database, Valkey and the
   # installation's object-store locations are emptied, a release is installed, upgraded to the chart of the working tree and the image under test under npm ci, npm publish
@@ -1187,6 +1203,30 @@ if [ "${MAVEN_CLIENTS:-}" = 1 ]; then
   export QUADER_E2E_MAVEN_CLIENTS_POD_PREFIX="quader-e2e-maven-" QUADER_E2E_MAVEN_CLIENTS_NAMESPACE="quader-e2e-maven"
 fi
 # <<< MVN-11 maven
+
+# >>> RPM-12 rpm
+# ── the counting RPM tree test upstream ─────────────────────────────────────
+# QUADER_E2E_RPMSTUB=1 builds the image of test/rpmstub (make rpm-stub-image), loads it into kind and (re)starts the stub of
+# deploy/dev/rpmstub.yaml: Service rpmstub.<ns>.svc on 443 in front of one pod, TLS from the dev CA, control token in Secret quader-rpmstub.
+# The tests read QUADER_E2E_RPMSTUB_HOST (the upstream URL of a remote repository is https://$QUADER_E2E_RPMSTUB_HOST/). Nothing here runs
+# without the switch.
+if [ "${QUADER_E2E_RPMSTUB:-0}" = "1" ]; then
+  stub_up rpmstub "RPM tree test upstream"
+  export QUADER_E2E_RPMSTUB_HOST="rpmstub.$NS.svc"
+fi
+
+# ── the RPM client pods ──────────────────────────────────────────────────────
+# The client pods of the RPM acceptance tests (formats/rpm.md R-RPM-023, docs/developer/e2e.md#the-rpm-clients): one pod per image, each the
+# official image with its client, in the namespace quader-e2e-rpm (Pod Security level baseline, deploy/dev/rpm-clients.yaml). Each pod's
+# forwarder listens on 127.0.0.1:<edge port> and relays to the in-cluster edge, so `https://localhost:<edge port>/api/rpm/...` is the
+# repository URL of the setup snippets and the certificate is verified for `localhost`; the dev CA is mounted from a ConfigMap and added to
+# the system's trust by the entrypoint, never baked into the images. The tests run the clients through `kubectl -n quader-e2e-rpm exec`.
+if [ "${RPM_CLIENTS:-}" = down ]; then named_clients_down rpm; log "RPM client pods removed"; exit 0; fi
+if [ "${RPM_CLIENTS:-}" = 1 ]; then
+  named_clients_up rpm RPM almalinux10 fedora leap16
+  export QUADER_E2E_RPM_CLIENTS_POD_PREFIX="quader-e2e-rpm-" QUADER_E2E_RPM_CLIENTS_NAMESPACE="quader-e2e-rpm"
+fi
+# <<< RPM-12 rpm
 
 REPORT_REL="${QUADER_E2E_REPORT:-.out/test-e2e.json}"
 log "go test -tags e2e -run '$run' (report: $REPORT_REL, artifacts: $OUT)"

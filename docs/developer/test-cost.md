@@ -1562,16 +1562,16 @@ measured: the four moved tests and the longer wrong-digest test on a runner.
 The budget a new format's phase states its own numbers against (CLAUDE.md, "Say what it costs"): the five formats with clients today,
 read once from the records of the pipeline. A format's phase writes its row here; a tier above today's largest says why.
 
-| Tier | npm | NuGet | OCI | Debian | Ansible | Mean | Hugging Face | Ollama | PyPI | Helm | Go | Source |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| Unit, package seconds (race and coverage) | 135 | 115 | 50 | 47 | 95 | 88 | 1.7 | 1.8 | 6.8 | 6.8 | 9.7 | [V] the job `unit tests` of Test and Release 48284849502: `internal/formats/<f>/...` and `internal/formatdata/<f>` |
-| Kit, its plain run (R-ARCH-028's bounds) | 0.5 | 0.5 | 0.1 | 0.8 | 0.6 | 0.5 | 0.04 | 0.04 | 0.12 | 0.06 | 0.13 | [V] the same job, `go test -run TestR_ARCH_010 ./internal/formats/...` |
-| Integration, package seconds | 261 | 108 | 221 | 307 | 101 | 200 | 15 | 23 | 7.3 | 4.8 | 30 | [V] the four shards of the same run: the format's areas (`npm`; `nuget`; `oci`, `ocilocal`, `ociremote`, `ocivirtual`; `debkeys`, `deblocal`, `debremote`, `debvirtual`; `ansiblelocal`, `ansibleremote`, `ansiblevirtual`) |
-| e2e leg, minutes (median) | 24 | 18 | 22 | 12.5 | 14 | 18 | 9 [I] | 9 [I] | 9 [I] | 9 [I] | 9 [I] | [V] the green legs of the last 25 runs of Test and Release on `main` (18, 6, 2, 3 and 2 of them) |
-| Render tests (a screen as a kind of user, light and dark at three widths) | 123 | 37 | 100 | 49 | 71 | 76 | 0 | 0 | 0 | 0 | 0 | [V] `playwright test --list` of `playwright.renders.config.ts`, screens whose name holds the format's ID as a word; [I] screens of shared views that show a format are not counted |
-| Render runner minutes | 20 | 6 | 16 | 8 | 12 | 13 | 0 | 0 | 0 | 0 | 0 | [I] about 9.7 s a render test: the five screen parts of 48284849502 took 156.5 minutes for 969 tests |
-| Manual screenshots, bytes | 174,023 | 91,926 | 86,597 | 119,309 | 84,075 | 111,186 | 0 | 0 | 0 | 0 | 0 | [V] `docs/manual/shots`: the setup shot's pair (npm two pairs), outside the manual's 6 MiB bound (R-UI-276) |
-| Nightly set, minutes | 24 | 20 | 20 | 11 | 15 | 18 | 9 [I] | 9 [I] | 9 [I] | 9 [I] | 9 [I] | [V] the nightlies 47638922542 and 48069772257 (`format-nuget` GitHub-hosted, outside the lanes; [Q-ARCH-545](../spec/architecture.md#q-arch-545--the-formats-sets-run-in-lane-3-of-the-nightly-and-nuget-outside-the-lanes)) |
+| Tier | npm | NuGet | OCI | Debian | Ansible | Mean | Hugging Face | Ollama | PyPI | Helm | Go | RPM | Source |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| Unit, package seconds (race and coverage) | 135 | 115 | 50 | 47 | 95 | 88 | 1.7 | 1.8 | 6.8 | 6.8 | 9.7 | 14.6 | [V] the job `unit tests` of Test and Release 48284849502: `internal/formats/<f>/...` and `internal/formatdata/<f>` |
+| Kit, its plain run (R-ARCH-028's bounds) | 0.5 | 0.5 | 0.1 | 0.8 | 0.6 | 0.5 | 0.04 | 0.04 | 0.12 | 0.06 | 0.13 | 0.28 | [V] the same job, `go test -run TestR_ARCH_010 ./internal/formats/...` |
+| Integration, package seconds | 261 | 108 | 221 | 307 | 101 | 200 | 15 | 23 | 7.3 | 4.8 | 30 | 58 [I] | [V] the four shards of the same run: the format's areas (`npm`; `nuget`; `oci`, `ocilocal`, `ociremote`, `ocivirtual`; `debkeys`, `deblocal`, `debremote`, `debvirtual`; `ansiblelocal`, `ansibleremote`, `ansiblevirtual`) |
+| e2e leg, minutes (median) | 24 | 18 | 22 | 12.5 | 14 | 18 | 9 [I] | 9 [I] | 9 [I] | 9 [I] | 9 [I] | 10 [I] | [V] the green legs of the last 25 runs of Test and Release on `main` (18, 6, 2, 3 and 2 of them) |
+| Render tests (a screen as a kind of user, light and dark at three widths) | 123 | 37 | 100 | 49 | 71 | 76 | 0 | 0 | 0 | 0 | 0 | not counted | [V] `playwright test --list` of `playwright.renders.config.ts`, screens whose name holds the format's ID as a word; [I] screens of shared views that show a format are not counted |
+| Render runner minutes | 20 | 6 | 16 | 8 | 12 | 13 | 0 | 0 | 0 | 0 | 0 | not counted | [I] about 9.7 s a render test: the five screen parts of 48284849502 took 156.5 minutes for 969 tests |
+| Manual screenshots, bytes | 174,023 | 91,926 | 86,597 | 119,309 | 84,075 | 111,186 | 0 | 0 | 0 | 0 | 0 | 133,082 | [V] `docs/manual/shots`: the setup shot's pair (npm two pairs), outside the manual's 6 MiB bound (R-UI-276) |
+| Nightly set, minutes | 24 | 20 | 20 | 11 | 15 | 18 | 9 [I] | 9 [I] | 9 [I] | 9 [I] | 9 [I] | 11 [I] | [V] the nightlies 47638922542 and 48069772257 (`format-nuget` GitHub-hosted, outside the lanes; [Q-ARCH-545](../spec/architecture.md#q-arch-545--the-formats-sets-run-in-lane-3-of-the-nightly-and-nuget-outside-the-lanes)) |
 
 The Hugging Face column (HF-5, 2026-12-11) is not in the mean: it is measured on the development machine (`darwin/arm64`) [V] unless
 marked [I] (the integration seconds are HF-3's, section 28), and its CI numbers come with its first runs on `main` ([section 29](#29-what-the-hugging-face-formats-e2e-leg-adds-hf-5-2026-12-11)).
@@ -1603,6 +1603,13 @@ of `go test -race -cover ./internal/formats/go/... ./internal/formatdata/go`, th
 `golocal`, `goremote` and `govirtual` as [go.md](go.md#tests) records them (about 13, 10 and 7 s). Its leg and its nightly set are
 `format-helm`'s, the leg of the same shape, until a run on `main` writes their own; locally the set's step took 26 to 46 s after a
 `make dev-up` of 3.5 minutes ([section 42](#42-what-the-go-formats-e2e-leg-adds-go-10-2026-12-13)). Its screens come with GO-9.
+
+The RPM column (RPM-12, 2026-12-18) is not in the mean either, measured on the development machine (`darwin/arm64`) [V] at a load average
+above 30: the unit seconds of `go test -race -cover ./internal/formats/rpm/... ./internal/formatdata/rpm`, the kit's run of
+`TestR_RPM_001_Conformance`, and the areas `rpmlocal`, `rpmremote` and `rpmvirtual` (`rpmremote` 15.5 s and `rpmvirtual` 10.5 s [V]; `rpmlocal` about 32 s by the numbers of [rpm.md](rpm.md#tests) [I], since its run beside that load failed on the client timeouts of its fifty parallel uploads). Its leg and its nightly set are
+derived [I] until a run on `main` writes their own; locally the set's step took 134 s on a running cluster
+([section 51](#51-what-the-rpm-formats-e2e-leg-adds-rpm-12-2026-12-18)). Its render tests were not counted: the worktree had no
+`web/node_modules` for `playwright test --list`.
 
 What a mean format adds to each push [I]: the unit job ran 3,108 package seconds in 12.2 minutes (about 4.3 at once), so 88 package
 seconds are about 20 s of its wall time; 200 seconds to the shards its areas go into by
@@ -2666,3 +2673,25 @@ set-up) and the screens (`Running` to `N passed`, three workers) [I].
   (61 → 145 s from its start to the Bastion's). What would show it: one leg run with a time printed at each of the seed's phases
   (`web/e2e/renders/setup.ts`: the users and projects, `seedContent`'s files and image layers, the links' downloads), or the backend's
   log of a green leg kept as an artifact, read once beside a leg of before 2026-12-14 08:00.
+
+## 51. What the RPM format's e2e leg adds (RPM-12, 2026-12-18)
+
+The format's leg with three client images (dnf 4.20 of AlmaLinux 10, dnf5 of Fedora, zypper of openSUSE Leap 16), the RPM tree test
+upstream in the cluster and the nightly's `format-rpm`. Measured on the development machine (the cluster `linux/arm64` in kind, the unit
+tests `darwin/arm64`, beside other sessions' runs at a load average above 30) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `test/rpmstub` | `TestTheE2EStubServesItsPackageAndItsControl`: the root with the key a, the package's bytes, the control API behind its token (the key a, the signature off, the counters reset); `TestTheIntegrationStubHasNoControl` | the package 0.3 s [V] | the embedded package of 6.6 KB, the stub's metadata | none measurable |
+| Unit, `internal/formats/rpm` | the snippets' goldens: zypper's key folder (Q-RPM-78) and its `repo_gpgcheck` of a remote without keys (Q-RPM-79) | no time more: the 13 goldens existed [V] | the goldens | none |
+| Unit, `internal/tools/ciworkflows` | the format in `e2eFormats` and out of the formats without a leg; push cases (RPM's package, its queries and a migration, the stub, e2e test, clients and manifests start `rpm`; a shared key file starts npm alone; Fedora's pin and a line of the RPM job start `rpm`) and one screens case; its job and its minutes in the lanes | a share of `TestE2ELegsOfAPush`'s 9.6 s [I]; the package 29 s [V] | none | the job `unit tests`: under two seconds [I] |
+| e2e, set `rpm` | `TestR_RPM_032_RPMClients` (the pins, the CA, the edge), `TestR_RPM_032_R_RPM_023_R_RPM_024_TheClients` (dnf 4.20 installs, dnf 4.20's `401`, dnf5 installs, zypper installs) | go test 24.6 s with fresh pods, 19.1 and 32.5 s with reused ones (the smoke test 2.6 s, the installation, the upload and the merge about 9.7 s, the cases 1.1 to 3.7 s each); the driver 12 s, the stub 4 s, the three client images built, loaded into kind and started 74 s; the step 134 s on a running cluster [V] | two packages of 6.6 KB, the stub's metadata about 2 KB | no other leg: `e2e (rpm)` starts only on a change of RPM's own files (`e2e-legs.sh`) |
+| e2e, the leg as a whole | `make dev-up`, the step, `make dev-down` | not measured as one: `make dev-up` of a reused cluster 79 s [V]; in CI about 10 runner minutes [I: `e2e (maven)`'s about 9, the leg of the same shape, three images of 541 MB in place of one of 674 MB, and a longer step] | the client images of 541 MB | a push that changes the format: about 10 runner minutes [I] |
+| Client images | `quader-e2e-rpmclients-almalinux10`, `-fedora`, `-leap16`: the official images by digest with the forwarder, a `sudo` and the entrypoint, nothing installed | a few seconds each with the bases present [I]; in CI only when the key of the set `rpm` changes (a pin, the Dockerfile, the scripts, the forwarder) | 208, 206 and 127 MB [V] | the job `clients images`, row `rpm`: a lookup of about a minute on a hit [I], only on a run whose leg runs |
+| Test upstream image | `quader-e2e-rpmstub`: the stub as its own process, the two packages embedded | about 2 s to build [V], built by `e2e.sh` in the leg | 11 MB | `e2e (rpm)` only |
+| Nightly, `format-rpm` | the same leg in lane 3 after `docs-search-index` | 11 min [I] in `nightlyMinutes` (`format-deb`'s); lane 3 then 178 minutes, below lane 1's 260 | as above | none on a push |
+
+The zypper case failed first, on the snippet's key folder (Q-RPM-78) [V]; the cases' failure without what they prove was not run for the
+other three. With 25 formats the cost stays a constant of the format's own: one leg started by its own files alone, three client images
+loaded into that leg alone and nothing into another format's leg. What the upload, the metadata, the remote, the merge and the keys do
+between the clients and the upstream is tested once, in process, in the format's three integration areas.
