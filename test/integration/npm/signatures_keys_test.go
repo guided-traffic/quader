@@ -53,9 +53,10 @@ func TestR_SIG_028_ARemotesRegistrySignatureIsMatchedByTheKeysItsUpstreamAnnounc
 		t.Fatalf("left-pad through npm-remote: %d %s", a.Status, a.Body)
 	}
 	r.st.Start(t, testenv.ReplicaOptions{Name: "worker-sig", Role: "worker", Env: []string{"QUADER_JOBS_POLL_INTERVAL=200ms"}})
+	const versions = `s.subject_name IN ('left-pad@1.2.0', 'left-pad@1.3.0')`
 	const state = `SELECT COALESCE(string_agg(s.state || ':' || COALESCE(t.state, '-'), ',' ORDER BY s.subject_name), '')
 		FROM signatures s LEFT JOIN signature_trust t ON t.signature_id = s.id AND t.project_id IS NULL
-		WHERE s.subject_name IN ('left-pad@1.2.0', 'left-pad@1.3.0')`
+		WHERE ` + versions
 	deadline := time.Now().Add(20 * time.Second)
 	got := ""
 	for time.Now().Before(deadline) {
@@ -64,5 +65,5 @@ func TestR_SIG_028_ARemotesRegistrySignatureIsMatchedByTheKeysItsUpstreamAnnounc
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	t.Fatalf("left-pad's registry signatures read %q, want both valid and untrusted", got)
+	t.Fatalf("left-pad's registry signatures read %q, want both valid and untrusted\n%s", got, r.st.SignatureDiagnosisOf(versions))
 }

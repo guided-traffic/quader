@@ -104,7 +104,7 @@ func TestR_SIG_028_ALocalDocumentNamesTheProvenanceTheEndpointServes(t *testing.
 				return
 			}
 		}
-		t.Fatalf("%s: the documents name %q, want %q", what, got, want)
+		t.Fatalf("%s: the documents name %q, want %q\n%s", what, got, want, e.st.SignatureDiagnosis("npm-local", "acme-tools/-/acme-tools-1.0.0.tgz"))
 	}
 	const at = `{"provenance":{"predicateType":"https://slsa.dev/provenance/v1"},"url":"<registry>-/npm/v1/attestations/acme-tools@1.0.0"}`
 

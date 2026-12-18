@@ -94,9 +94,11 @@ func TestR_SIG_027_AVirtualRepositoryShowsAndGatesTheAttachmentsOfEveryMemberThe
 	if n := e.items(rLocal, "acme/signed/_manifests/"+subject); n != 0 {
 		t.Fatalf("docker-local holds the image: %d items", n)
 	}
-	testenv.WaitFor(t, "docker-local's signature to be trusted", 15*time.Second, func() bool {
+	testenv.WaitForExplained(t, "docker-local's signature to be trusted", 15*time.Second, func() bool {
 		return e.st.Number(`SELECT count(*) FROM signatures s JOIN signature_trust t ON t.signature_id = s.id
 			WHERE s.object_sha256 = decode($1, 'hex') AND t.state = 'internal'`, strings.TrimPrefix(digestOf(sig), "sha256:")) > 0
+	}, func() string {
+		return e.st.SignatureDiagnosisOf(`s.subject_sha256 = decode($1, 'hex')`, strings.TrimPrefix(subject, "sha256:"))
 	})
 	e.signatures(rVirtual, `{"onlyVerified":true}`)
 

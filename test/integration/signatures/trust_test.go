@@ -109,7 +109,9 @@ func contentType(method string) string {
 	return "application/json"
 }
 
-// waitFor polls a query until it answers want, at most 20 s: the jobs run on the worker.
+// waitFor polls a query until it answers want, at most 20 s: the jobs run on the worker. When the time is up it prints the
+// signatures and the signature jobs (testenv.SignatureDiagnosis): of the stored file when the query's arguments are a repository and
+// a path, else of every signature of the stack.
 func (e *trustEnv) waitFor(what, sql, want string, args ...any) {
 	e.t.Helper()
 	deadline := time.Now().Add(20 * time.Second)
@@ -120,9 +122,27 @@ func (e *trustEnv) waitFor(what, sql, want string, args ...any) {
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	jobs, _ := e.st.TryText(`SELECT string_agg(kind || ':' || state::text || ':' || COALESCE(result::text, '') || ':' || COALESCE(error::text, ''), E'\n' ORDER BY created_at) FROM job WHERE kind LIKE 'signature%'`)
+	diagnosis := ""
+	if repo, path, ok := repoAndPath(args); ok {
+		diagnosis = e.st.SignatureDiagnosis(repo, path)
+	} else {
+		diagnosis = e.st.SignatureDiagnosisOf("true")
+	}
 	cur, _ := e.st.TryText(`SELECT discovery_after::text || ' ' || COALESCE(discovery_pass_at::text, '-') FROM signature_settings`)
-	e.t.Fatalf("%s: %q, want %q\njobs:\n%s\ndiscovery: %s", what, got, want, jobs, cur)
+	e.t.Fatalf("%s: %q, want %q\n%s\ndiscovery: %s", what, got, want, diagnosis, cur)
+}
+
+// repoAndPath reads the arguments of a waitFor query that names a stored file: its repository and its path.
+func repoAndPath(args []any) (repo, path string, ok bool) {
+	if len(args) != 2 {
+		return "", "", false
+	}
+	repo, ok = args[0].(string)
+	if !ok {
+		return "", "", false
+	}
+	path, ok = args[1].(string)
+	return repo, path, ok
 }
 
 // badge answers the state of a stored file's signatures as a caller reads them (R-SIG-034).

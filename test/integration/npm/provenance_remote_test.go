@@ -113,5 +113,6 @@ func TestR_SIG_084_ARemoteProvenanceIsHeldToTheRepositoryItsDocumentNames(t *tes
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	t.Fatalf("the provenances read %q, want %q", got, want)
+	t.Fatalf("the provenances read %q, want %q\n%s", got, want,
+		r.st.SignatureDiagnosisOf(`s.id IN (SELECT a.signature_id FROM signature_attachments a WHERE a.location = $1)`, "-/npm/v1/attestations/acme-tools@1.0.0#/attestations/0"))
 }

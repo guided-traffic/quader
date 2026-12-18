@@ -50,10 +50,10 @@ func TestR_APK_024_AnAlpinePackageReadsVerifiedPublicUnderTheShippedAnchor(t *te
 		JOIN signature_anchors a ON a.id = ANY(t.anchor_ids)
 		JOIN items i ON i.blob_sha256 = s.subject_sha256 JOIN repositories r ON r.id = i.repo_id
 		WHERE r.key = $1 AND i.path = $2 AND t.project_id IS NULL`
-	testenv.WaitFor(t, "the package's signature checked and trusted", 20*time.Second, func() bool {
+	testenv.WaitForExplained(t, "the package's signature checked and trusted", 20*time.Second, func() bool {
 		got, _ := st.TryText(trust, repo, path)
 		return got == "apk-rsa valid public alpine-keys"
-	})
+	}, func() string { return st.SignatureDiagnosis(repo, path) })
 
 	a := st.Do(r, http.MethodGet, "/api/v1/packages/"+view.ID("apk", "libjpeg")+"/versions/9f-r0/signatures?repository="+
 		url.QueryEscape(testenv.DefaultProject+"/"+repo), tok, nil)

@@ -90,6 +90,7 @@ func (e *gateEnv) download(r *testenv.Replica, method, path string, hdr ...strin
 }
 
 // eventually repeats a download until it answers the status, at most 10 s: a change reaches every replica within the propagation bound.
+// When the time is up it prints the file's signatures and the signature jobs (testenv.SignatureDiagnosis), which the gate decides by.
 func (e *gateEnv) eventually(r *testenv.Replica, path string, status int) testenv.Answer {
 	e.t.Helper()
 	deadline := time.Now().Add(10 * time.Second)
@@ -100,7 +101,8 @@ func (e *gateEnv) eventually(r *testenv.Replica, path string, status int) testen
 		}
 		time.Sleep(200 * time.Millisecond)
 	}
-	e.t.Fatalf("GET %s: %d %s, want %d", path, a.Status, a.Body, status)
+	repo, file, _ := strings.Cut(path, "/")
+	e.t.Fatalf("GET %s: %d %s, want %d\n%s", path, a.Status, a.Body, status, e.st.SignatureDiagnosis(repo, file))
 	return a
 }
 

@@ -572,12 +572,22 @@ func (s *Stack) Pick() *Replica {
 // took.
 func WaitFor(tb testing.TB, what string, within time.Duration, cond func() bool) time.Duration {
 	tb.Helper()
+	return WaitForExplained(tb, what, within, cond, nil)
+}
+
+// WaitForExplained is [WaitFor] that prints explain's answer when the time is up, read then: the state that tells why it did not
+// happen (a [Stack.SignatureDiagnosis]). A nil explain prints nothing more.
+func WaitForExplained(tb testing.TB, what string, within time.Duration, cond func() bool, explain func() string) time.Duration {
+	tb.Helper()
 	start := time.Now()
 	for time.Since(start) < within {
 		if cond() {
 			return time.Since(start)
 		}
 		time.Sleep(20 * time.Millisecond)
+	}
+	if explain != nil {
+		tb.Fatalf("%s did not happen within %s\n%s", what, within, explain())
 	}
 	tb.Fatalf("%s did not happen within %s", what, within)
 	return 0

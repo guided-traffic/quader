@@ -65,5 +65,6 @@ func TestR_SIG_084_ALocalProvenanceIsHeldToTheRepositoryItsVersionNames(t *testi
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	t.Fatalf("the provenances read %q, want %q", got, want)
+	t.Fatalf("the provenances read %q, want %q\n%s", got, want,
+		e.st.SignatureDiagnosisOf(`s.id IN (SELECT a.signature_id FROM signature_attachments a WHERE a.location = $1)`, "acme-tools/-/acme-tools-1.0.0.sigstore"))
 }
