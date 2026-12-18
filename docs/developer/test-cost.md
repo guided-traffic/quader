@@ -1562,16 +1562,16 @@ measured: the four moved tests and the longer wrong-digest test on a runner.
 The budget a new format's phase states its own numbers against (CLAUDE.md, "Say what it costs"): the five formats with clients today,
 read once from the records of the pipeline. A format's phase writes its row here; a tier above today's largest says why.
 
-| Tier | npm | NuGet | OCI | Debian | Ansible | Mean | Hugging Face | Ollama | PyPI | Helm | Go | RPM | Source |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| Unit, package seconds (race and coverage) | 135 | 115 | 50 | 47 | 95 | 88 | 1.7 | 1.8 | 6.8 | 6.8 | 9.7 | 14.6 | [V] the job `unit tests` of Test and Release 48284849502: `internal/formats/<f>/...` and `internal/formatdata/<f>` |
-| Kit, its plain run (R-ARCH-028's bounds) | 0.5 | 0.5 | 0.1 | 0.8 | 0.6 | 0.5 | 0.04 | 0.04 | 0.12 | 0.06 | 0.13 | 0.28 | [V] the same job, `go test -run TestR_ARCH_010 ./internal/formats/...` |
-| Integration, package seconds | 261 | 108 | 221 | 307 | 101 | 200 | 15 | 23 | 7.3 | 4.8 | 30 | 58 [I] | [V] the four shards of the same run: the format's areas (`npm`; `nuget`; `oci`, `ocilocal`, `ociremote`, `ocivirtual`; `debkeys`, `deblocal`, `debremote`, `debvirtual`; `ansiblelocal`, `ansibleremote`, `ansiblevirtual`) |
-| e2e leg, minutes (median) | 24 | 18 | 22 | 12.5 | 14 | 18 | 9 [I] | 9 [I] | 9 [I] | 9 [I] | 9 [I] | 10 [I] | [V] the green legs of the last 25 runs of Test and Release on `main` (18, 6, 2, 3 and 2 of them) |
-| Render tests (a screen as a kind of user, light and dark at three widths) | 123 | 37 | 100 | 49 | 71 | 76 | 0 | 0 | 0 | 0 | 0 | not counted | [V] `playwright test --list` of `playwright.renders.config.ts`, screens whose name holds the format's ID as a word; [I] screens of shared views that show a format are not counted |
-| Render runner minutes | 20 | 6 | 16 | 8 | 12 | 13 | 0 | 0 | 0 | 0 | 0 | not counted | [I] about 9.7 s a render test: the five screen parts of 48284849502 took 156.5 minutes for 969 tests |
-| Manual screenshots, bytes | 174,023 | 91,926 | 86,597 | 119,309 | 84,075 | 111,186 | 0 | 0 | 0 | 0 | 0 | 133,082 | [V] `docs/manual/shots`: the setup shot's pair (npm two pairs), outside the manual's 6 MiB bound (R-UI-276) |
-| Nightly set, minutes | 24 | 20 | 20 | 11 | 15 | 18 | 9 [I] | 9 [I] | 9 [I] | 9 [I] | 9 [I] | 11 [I] | [V] the nightlies 47638922542 and 48069772257 (`format-nuget` GitHub-hosted, outside the lanes; [Q-ARCH-545](../spec/architecture.md#q-arch-545--the-formats-sets-run-in-lane-3-of-the-nightly-and-nuget-outside-the-lanes)) |
+| Tier | npm | NuGet | OCI | Debian | Ansible | Mean | Hugging Face | Ollama | PyPI | Helm | Go | RPM | apk | Source |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| Unit, package seconds (race and coverage) | 135 | 115 | 50 | 47 | 95 | 88 | 1.7 | 1.8 | 6.8 | 6.8 | 9.7 | 14.6 | 21 | [V] the job `unit tests` of Test and Release 48284849502: `internal/formats/<f>/...` and `internal/formatdata/<f>` |
+| Kit, its plain run (R-ARCH-028's bounds) | 0.5 | 0.5 | 0.1 | 0.8 | 0.6 | 0.5 | 0.04 | 0.04 | 0.12 | 0.06 | 0.13 | 0.28 | 0.5 | [V] the same job, `go test -run TestR_ARCH_010 ./internal/formats/...` |
+| Integration, package seconds | 261 | 108 | 221 | 307 | 101 | 200 | 15 | 23 | 7.3 | 4.8 | 30 | 58 [I] | 46 | [V] the four shards of the same run: the format's areas (`npm`; `nuget`; `oci`, `ocilocal`, `ociremote`, `ocivirtual`; `debkeys`, `deblocal`, `debremote`, `debvirtual`; `ansiblelocal`, `ansibleremote`, `ansiblevirtual`) |
+| e2e leg, minutes (median) | 24 | 18 | 22 | 12.5 | 14 | 18 | 9 [I] | 9 [I] | 9 [I] | 9 [I] | 9 [I] | 10 [I] | 9 [I] | [V] the green legs of the last 25 runs of Test and Release on `main` (18, 6, 2, 3 and 2 of them) |
+| Render tests (a screen as a kind of user, light and dark at three widths) | 123 | 37 | 100 | 49 | 71 | 76 | 0 | 0 | 0 | 0 | 0 | not counted | – | [V] `playwright test --list` of `playwright.renders.config.ts`, screens whose name holds the format's ID as a word; [I] screens of shared views that show a format are not counted |
+| Render runner minutes | 20 | 6 | 16 | 8 | 12 | 13 | 0 | 0 | 0 | 0 | 0 | not counted | – | [I] about 9.7 s a render test: the five screen parts of 48284849502 took 156.5 minutes for 969 tests |
+| Manual screenshots, bytes | 174,023 | 91,926 | 86,597 | 119,309 | 84,075 | 111,186 | 0 | 0 | 0 | 0 | 0 | 133,082 | – | [V] `docs/manual/shots`: the setup shot's pair (npm two pairs), outside the manual's 6 MiB bound (R-UI-276) |
+| Nightly set, minutes | 24 | 20 | 20 | 11 | 15 | 18 | 9 [I] | 9 [I] | 9 [I] | 9 [I] | 9 [I] | 11 [I] | 10 [I] | [V] the nightlies 47638922542 and 48069772257 (`format-nuget` GitHub-hosted, outside the lanes; [Q-ARCH-545](../spec/architecture.md#q-arch-545--the-formats-sets-run-in-lane-3-of-the-nightly-and-nuget-outside-the-lanes)) |
 
 The Hugging Face column (HF-5, 2026-12-11) is not in the mean: it is measured on the development machine (`darwin/arm64`) [V] unless
 marked [I] (the integration seconds are HF-3's, section 28), and its CI numbers come with its first runs on `main` ([section 29](#29-what-the-hugging-face-formats-e2e-leg-adds-hf-5-2026-12-11)).
@@ -1610,6 +1610,13 @@ above 30: the unit seconds of `go test -race -cover ./internal/formats/rpm/... .
 derived [I] until a run on `main` writes their own; locally the set's step took 134 s on a running cluster
 ([section 51](#51-what-the-rpm-formats-e2e-leg-adds-rpm-12-2026-12-18)). Its render tests were not counted: the worktree had no
 `web/node_modules` for `playwright test --list`.
+
+The apk column (APK-10, 2026-12-18) is not in the mean either, measured on the development machine (`darwin/arm64`, beside other
+sessions' runs) [V]: the unit seconds of `go test -race -cover ./internal/formats/apk/... ./internal/formatdata/apk` (the format 6.1, its
+leaves 14.6, `version`'s 200 pairs 3.8 of them), the kit's run of `TestR_APK_001_R_APK_026_Conformance`, and the areas `apklocal` (about 14 s,
+[apk.md](apk.md#tests)), `apkremote` 23.7 s and `apkvirtual` 8.3 s. Its leg and its nightly set are `format-maven`'s estimate, the leg of
+the same shape, until a run on `main` writes their own; locally the set's step took 72 s on a running cluster
+([section 52](#52-what-the-apk-formats-e2e-leg-adds-apk-10-2026-12-18)). Its render rows are not counted here.
 
 What a mean format adds to each push [I]: the unit job ran 3,108 package seconds in 12.2 minutes (about 4.3 at once), so 88 package
 seconds are about 20 s of its wall time; 200 seconds to the shards its areas go into by
@@ -2689,9 +2696,30 @@ tests `darwin/arm64`, beside other sessions' runs at a load average above 30) [V
 | e2e, the leg as a whole | `make dev-up`, the step, `make dev-down` | not measured as one: `make dev-up` of a reused cluster 79 s [V]; in CI about 10 runner minutes [I: `e2e (maven)`'s about 9, the leg of the same shape, three images of 541 MB in place of one of 674 MB, and a longer step] | the client images of 541 MB | a push that changes the format: about 10 runner minutes [I] |
 | Client images | `quader-e2e-rpmclients-almalinux10`, `-fedora`, `-leap16`: the official images by digest with the forwarder, a `sudo` and the entrypoint, nothing installed | a few seconds each with the bases present [I]; in CI only when the key of the set `rpm` changes (a pin, the Dockerfile, the scripts, the forwarder) | 208, 206 and 127 MB [V] | the job `clients images`, row `rpm`: a lookup of about a minute on a hit [I], only on a run whose leg runs |
 | Test upstream image | `quader-e2e-rpmstub`: the stub as its own process, the two packages embedded | about 2 s to build [V], built by `e2e.sh` in the leg | 11 MB | `e2e (rpm)` only |
-| Nightly, `format-rpm` | the same leg in lane 3 after `docs-search-index` | 11 min [I] in `nightlyMinutes` (`format-deb`'s); lane 3 then 178 minutes, below lane 1's 260 | as above | none on a push |
+| Nightly, `format-rpm` | the same leg in lane 3 after `docs-search-index` | 11 min [I] in `nightlyMinutes` (`format-deb`'s); lane 3 from 178 to 189 minutes, below lane 1's 260 | as above | none on a push |
 
 The zypper case failed first, on the snippet's key folder (Q-RPM-78) [V]; the cases' failure without what they prove was not run for the
 other three. With 25 formats the cost stays a constant of the format's own: one leg started by its own files alone, three client images
 loaded into that leg alone and nothing into another format's leg. What the upload, the metadata, the remote, the merge and the keys do
 between the clients and the upstream is tested once, in process, in the format's three integration areas.
+
+## 52. What the apk format's e2e leg adds (APK-10, 2026-12-18)
+
+The format's leg with three client images (Alpine 3.25, Alpine 3.22, OpenWrt 25.12), the apk tree test upstream in the cluster and the
+nightly's `format-apk`. Measured on the development machine (the cluster `linux/arm64` in kind, the unit tests `darwin/arm64`, beside
+other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `test/apkstub` | `TestTheStubServesAlpinesTreeForAnotherArchitecture`: `NewFor("aarch64")` serves the tree, its indexes and packages under `aarch64` | the package 0.67 s [V] | the stub's three packages | none measurable |
+| Unit, `internal/tools/ciworkflows` | the format in `e2eFormats` and out of the formats without a leg; three push cases (apk's stub, e2e test, clients and manifests start `apk`; `wire_condapkg.go` starts npm alone; OpenWrt's pin starts `apk`) and one screens case; its job and its minutes in the lanes | the package 49 s [V], the cases under a second of it [I] | none | the job `unit tests`: under a second [I] |
+| e2e, set `apk` | `TestR_APK_020_ApkClients` (the pins, the apk-tools, the edge), `TestR_APK_020_FiveClientCases` (the five cases of R-APK-026) | go test 22.9 s (the smoke test 1.9 s; the installation 11.6 s; the cases 0.5 to 4.5 s); the step 72 s on a running cluster, 2 min 47 s with the driver, the stub and the client images built and loaded first [V] | three packages of 300 to 600 bytes, the stub's tree under 4 KB | no other leg: `e2e (apk)` starts only on a change of the format's own files (`e2e-legs.sh`) |
+| e2e, the leg as a whole | `make dev-up`, the step, `make dev-down` | `make dev-up` 1 min 24 s on the cluster a failed first attempt had made [V]; in CI about 9 runner minutes [I: `e2e (pypi)`'s 7.2 minutes, the leg of the same shape, and three small images] | the client images of 13.4 to 16.3 MB | a push that changes the format: about 9 runner minutes [I] |
+| Client images | `quader-e2e-apkclients-{alpine325,alpine322,openwrt2512}`: the official images with the forwarder and the entrypoint, nothing installed | about 11 s for the three, the bases present [V]; in CI only when the key of the set `apk` changes [I] | 13.5, 13.4 and 16.3 MB [V] | the job `clients images`, row `apk`: a lookup of about a minute on a hit [I], only on a run whose leg runs |
+| Test upstream image | `quader-e2e-apkstub`: the stub as its own process | about 3 s to build with the cache [V], built by `e2e.sh` in the leg | 9.8 MB | `e2e (apk)` only |
+| Nightly, `format-apk` | the same leg in lane 2 after `format-maven`, the lane that ended first once `format-rpm` had joined lane 3 | 10 min [I] in `nightlyMinutes` | as above | lane 2: 179 to 189 minutes, still below lane 1's 260 |
+
+With 25 formats the cost stays a constant of the format's own: one leg started by its own files alone, three images of about 15 MB that
+no other leg loads, and one job in the nightly's lane that ended first. The integration areas `apkremote` and `apkvirtual` took 23.7 and 8.3 s
+with the stub's `NewFor` [V], unchanged in what they test. Not measured: the leg on an amd64 runner, where the OpenWrt pod runs the
+`x86-64` image.

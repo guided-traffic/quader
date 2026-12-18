@@ -278,6 +278,7 @@ Each fixture is committed beside the script that made it; the scripts pin their 
 | Unit, the virtual | [merge_test.go](../../internal/formats/apk/merge_test.go) (the winners, a claim, the byte-for-byte signing, another `pkgname-spec`, the dating), `ServesName` in [remote_test.go](../../internal/formats/apk/remote_test.go), the probe through a virtual in [probe_test.go](../../internal/formats/apk/probe_test.go), `Resign` in `apkindex` and `adb` | under 1 | indexes of up to two packages, the two RSA keys of the remote's tests |
 | Integration, the virtual | [test/integration/apkvirtual](../../test/integration/apkvirtual): uploads through the virtual, both merged indexes against the stub's remote and a local, the virtual's key, the claimed name, each package from its winner, a directory of the remote alone signed again, `304` | about 6, of which the stack's start most | the stub's tree, three `apktest` packages, two imported keys of 2,048 bits |
 | Integration | [test/integration/apklocal](../../test/integration/apklocal): the upload through the authentication and the grants, the row and the properties in PostgreSQL, delete, restore, purge; the indexes after two uploads, a reindex, a next key and the deletes ([index_test.go](../../test/integration/apklocal/index_test.go)) | about 14, of which the stack's start 7 | Alpine's `libjpeg-9f-r0.apk`, `apktest` packages, `464xlat-13.apk` |
+| e2e, set `apk` | [test/e2e/apk_clients_test.go](../../test/e2e/apk_clients_test.go): apk of Alpine 3.25 and 3.22 and of OpenWrt 25.12 run the virtual repository's setup snippets and install from both indexes, a `401` without the `.netrc` ([the apk tests](e2e.md#the-apk-tests)) | the go test 23 s, the step 72 s on a running cluster | three packages of 300 to 600 bytes, the stub's tree |
 
 The tests name their requirement (`TestR_APK_003_…`). Run the integration areas with
 `make integration-run ARGS="./test/integration/apklocal/ ./test/integration/apkremote/ ./test/integration/apkvirtual/"`.
@@ -290,4 +291,5 @@ go test ./internal/formats/apk/adb -run '^$' -fuzz '^FuzzR_APK_004_ReadPackage$'
 ```
 
 Without `-fuzzminimizetime` go test spends up to a minute shrinking each new input of the 4,751-byte seed and reports 0 executions a
-second meanwhile. The targets are not in a nightly job yet; R-APK-026 puts them there with the e2e set (APK-10).
+second meanwhile. No nightly job runs them: a job per format would grow with the number of formats
+([H-4154](../spec/formats/alpine.md#h-4154--no-nightly-run-fuzzes-apks-readers)).

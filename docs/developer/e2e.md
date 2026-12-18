@@ -5362,6 +5362,68 @@ make e2e SET=rpm               # the stub, the pods and every TestR_RPM_032_...
 (`named_clients_up rpm` of `e2e.sh`). CI runs `rpm` as the job `e2e (rpm)` of Test and Release on every change of RPM's own files, and as
 `format-rpm` in lane 3 of the nightly; it does not hold Semantic Release back.
 
+## The apk tests
+
+The apk format ([R-APK-020](../spec/formats/alpine.md#r-apk-020--the-clients), [R-APK-026](../spec/formats/alpine.md#r-apk-026--test-suites-and-their-cost))
+has a set of its own, `apk`, with one client pod per apk build: Alpine 3.25 (apk-tools 3.0.12), Alpine 3.22 (2.14.13) and OpenWrt 25.12
+(3.0.5 with mbedtls and `uclient-fetch`). One installation holds `apk-local`, `apk-remote` (a remote of the counting apk tree test upstream
+[test/apkstub](../../test/apkstub), its key a as `apk.upstreamKeys`) and `apk-all`, a virtual one over both whose deploy target is the local
+one; a service account reads and publishes on `apk-*`. Every case runs the virtual repository's configure snippet as `client-setup`
+renders it, with the token in `QUADER_TOKEN` from standard input, so the set fails when a snippet does.
+
+`deploy/dev/e2e.sh` (marker `APK-10 apk`, switch `QUADER_E2E_APKSTUB=1` of the set) builds the stub (`make apk-stub-image`), loads it into
+kind and starts it from [deploy/dev/apkstub.yaml](../../deploy/dev/apkstub.yaml) on `apkstub.<ns>.svc`, 443, with a certificate of the dev
+CA. It serves Alpine's tree of its binary's architecture (`x86_64` on amd64, `aarch64` on arm64, `NewFor` of
+[stub.go](../../test/apkstub/stub.go)), signed with key a, which the test reads from the control API below `/-/stub/` behind the token of
+the Secret `quader-apkstub`. Nothing of the set reaches a distribution's mirror: the entrypoint empties the images' own repository lines.
+
+```mermaid
+flowchart LR
+  A["apk of Alpine 3.25 and 3.22<br/>.netrc after the 401"] -- "https://localhost:&lt;edge port&gt;<br/>forwarder" --> E["edge"]
+  O["apk of OpenWrt 25.12<br/>token in the URL"] -- "forwarder" --> E
+  E --> V["apk-all (virtual)"]
+  V -- "member, deploy target" --> L["apk-local"]
+  V -- "member" --> R["apk-remote"]
+  R -- "indexes, packages" --> S["apkstub"]
+```
+
+| Part | What it is |
+|---|---|
+| pins | `E2E_APKCLIENTS_ALPINE325_IMAGE`, `E2E_APKCLIENTS_ALPINE322_IMAGE`, and OpenWrt's per architecture, `E2E_APKCLIENTS_OPENWRT_AMD64_IMAGE` (`x86-64`) and `…_ARM64_IMAGE` (`armsr-armv8`), the official images by digest ([Q-APK-61](../spec/formats/alpine.md#q-apk-61--the-official-images-unchanged-openwrts-of-the-nodes-architecture)). Renovate moves only their digests (`renovate.json`); a new release is a hand edit |
+| images | `make apk-clients-image` runs [build.sh](../../test/e2e/apkclients/build.sh): the forwarder of the npm clients for `linux/<arch>` and the [entrypoint](../../test/e2e/apkclients/entrypoint.sh) on each base, nothing installed. `quader-e2e-apkclients-{alpine325,alpine322,openwrt2512}:<tag>`, 13.5, 13.4 and 16.3 MB on `linux/arm64`, test images, never pushed |
+| reach and trust | the entrypoint appends the dev CA to `/etc/ssl/certs/ca-certificates.crt`, empties `/etc/apk/repositories` and every `repositories.d/*.list`, writes the image's keys to `/etc/apk/keys.image` and starts the forwarder on `127.0.0.1` and `[::1]` (musl resolves `localhost` to `::1` first and BusyBox wget tries no second address) |
+| pods | [deploy/dev/apk-clients.yaml](../../deploy/dev/apk-clients.yaml), rendered by `e2e.sh` (`named_clients_up apk`): `quader-e2e-apk-<image>` in the namespace `quader-e2e-apk` (Pod Security `baseline`; apk writes `/etc` and `/lib/apk` as root), on the control-plane node. The dev CA is the ConfigMap `quader-e2e-apk-ca` |
+| tests | [apk_clients_test.go](../../test/e2e/apk_clients_test.go): `apkTry` and `apkMust` (a script through `kubectl exec`), `apkReset` (the pod back to the image's lines and keys, the test's packages removed), `newAPKEnv` (the account, the three repositories, the keys of the local and the virtual answered by every replica, the two snippets) |
+
+| Test | What it proves |
+|---|---|
+| `TestR_APK_020_ApkClients` | each pod is the release its pin names and runs the apk-tools of R-APK-020's table, and reaches the edge with the certificate verified |
+| `TestR_APK_020_FiveClientCases`, case 1 | apk 3.0.12, the plain line the snippet writes (no token in `/etc/apk/repositories`, `.netrc` of mode 600): `apk add` of the local's package and the stub's `libfoo` from the virtual's `APKINDEX.tar.gz`, trusted |
+| case 2 | the same line as `v3`: both packages from `Packages.adb` |
+| case 3 | apk 2.14.13: the snippet's `apk update` prints no `UNTRUSTED`, `apk add` installs the local's package |
+| case 4 | without the `.netrc`: `apk update` fails and prints `HTTP 401: Unauthorized` |
+| case 5 | OpenWrt: the snippet's list file of mode 600 holds `v3 https://quader:<token>@localhost:<port>/…/25.12/main`; `apk add` installs an unsigned v3 package that `apk mkpkg` of the Alpine 3.25 pod made for OpenWrt's architecture ([Q-APK-62](../spec/formats/alpine.md#q-apk-62--the-openwrt-case-publishes-a-package-made-by-apk-mkpkg)) |
+
+Measured locally on `linux/arm64` on 2026-12-18 (`make e2e SET=apk` on the worktree's own cluster, beside other sessions' runs) [V]: the
+go test of the set 22.9 s: `TestR_APK_020_ApkClients` 1.9 s, `TestR_APK_020_FiveClientCases` 20.4 s (the installation and the keys on
+every replica about 11.6 s; the cases 1.9, 1.0, 0.9, 0.5 and 4.5 s). The whole step 72 s on a running cluster with the images built, 2 min
+47 s with the driver, the stub and the three client images built and loaded first. Data: three packages of 300 to 600 bytes, the stub's
+three packages and indexes under 1 KiB.
+
+What the classes, the merge, the identities, the upstream keys and every refusal do is tested once, in process, at the integration tier
+([test/integration/apklocal](../../test/integration/apklocal), [apkremote](../../test/integration/apkremote),
+[apkvirtual](../../test/integration/apkvirtual)); the set shows only what each apk build does with Quader's answers.
+
+```shell
+make image-e2e && make dev-up
+make e2e SET=apk-clients        # build the client images, start the pods, run TestR_APK_020_ApkClients (the pods stay up)
+make e2e SET=apk-clients-down   # remove the pods and their namespace
+make e2e SET=apk                # the stub, the pods and every TestR_APK_020_...
+```
+
+CI runs `apk` as the job `e2e (apk)` of Test and Release on every change of apk's own files, and as `format-apk` in lane 2 of the nightly;
+it does not hold Semantic Release back.
+
 ## The signed links' cases
 
 One case in the leg of each format whose route declares that its clients check a digest ([storage.md](../spec/storage.md) R-STOR-071,

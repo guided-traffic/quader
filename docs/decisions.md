@@ -15055,10 +15055,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-APK
 
-58 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
+60 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
 
 <details>
-<summary>Q-APK: 58 questions</summary>
+<summary>Q-APK: 60 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15120,6 +15120,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-APK-58](spec/formats/alpine.md#q-apk-58--apks-mark-is-quaders-own-box-with-a-lower-case-a) | apk's mark is Quader's own box with a lower-case `a` | Decided by the development agent on 2026-12-17 (package APK-8) | (a) Quader's box with `a`, marked pending | — |
 | [Q-APK-59](spec/formats/alpine.md#q-apk-59--the-setup-names-the-hosts-release-not-the-repositorys-directories) | The setup names the host's release, not the repository's directories | Decided by the development agent on 2026-12-17 (package APK-8) | (a) Alpine's line reads the host's branch (`v$(cut -d. -f1,2 /etc/alpine-release)/main`); OpenWrt's names `25.12/main` as the example the guide says to edit | — |
 | [Q-APK-60](spec/formats/alpine.md#q-apk-60--the-token-stays-out-of-files-others-read-and-off-the-uploads-command-line) | The token stays out of files others read and off the upload's command line | Decided by the development agent on 2026-12-17 (package APK-8) | (a) Alpine: `.netrc` made 0600 before the token is appended; the upload's `user` through `curl --config -` from standard input; OpenWrt: the list file made 0600 before the token is written | — |
+| [Q-APK-61](spec/formats/alpine.md#q-apk-61--the-official-images-unchanged-openwrts-of-the-nodes-architecture) | The official images unchanged, OpenWrt's of the node's architecture | Decided by the development agent on 2026-12-18 (package APK-10) | (a) The official images with nothing installed; the forwarder and an entrypoint (the dev CA, the lines emptied) copied in; OpenWrt by two pins, `x86-64` and `armsr-armv8`, chosen by the node's architecture; the stub serves Alpine's tree of its own architecture | — |
+| [Q-APK-62](spec/formats/alpine.md#q-apk-62--the-openwrt-case-publishes-a-package-made-by-apk-mkpkg) | The OpenWrt case publishes a package made by `apk mkpkg` | Decided by the development agent on 2026-12-18 (package APK-10) | (a) `apk mkpkg` of the Alpine 3.25 pod makes a package of about 300 bytes for OpenWrt's architecture, which the test publishes | — |
 
 </details>
 

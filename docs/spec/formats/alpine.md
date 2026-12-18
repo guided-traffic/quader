@@ -1,8 +1,8 @@
 # Alpine and OpenWrt apk repositories
 
 Status: specified on 2026-12-17; built are the readers and writers (APK-1), the format with its three classes, its indexes, keys, remote
-and virtual repositories (APK-2 to APK-5, APK-9), and its setup and screens (APK-8); the advisories (APK-6), the package signatures
-(APK-7) and the e2e set (APK-10) are not. Every requirement names the package of
+and virtual repositories (APK-2 to APK-5, APK-9), its setup and screens (APK-8) and the e2e set (APK-10); the advisories (APK-6) and the
+package signatures (APK-7) are not. Every requirement names the package of
 [apk-plan.md](../../projektplan/plans/apk-plan.md) that builds it (`APK-<n>`). The key custody and the index regeneration of signed
 operating-system repositories are [R-REPO-080](../repositories-and-proxy.md#r-repo-080--signing-keys-of-a-repository-whose-format-signs-its-index) and [R-REPO-081](../repositories-and-proxy.md#r-repo-081--index-builds-of-a-format-that-builds-its-index) (packages RPM-1 and RPM-2), which this format uses (R-APK-009, R-APK-010). Facts marked
 [V] were read in this repository's code at `9c2924ad3` (2026-12-17).
@@ -733,7 +733,11 @@ Acceptance criteria:
 ### R-APK-020 · The clients
 Priority: **P2** · Covers: PKG-APK-001
 
-Not built (package APK-10).
+Built (2026-12-18, package APK-10): the e2e set `apk` ([apk_clients_test.go](../../../test/e2e/apk_clients_test.go), the client images of
+[test/e2e/apkclients](../../../test/e2e/apkclients), [deploy/dev/apk-clients.yaml](../../../deploy/dev/apk-clients.yaml), the stub's process
+[test/apkstub/cmd/apkstub](../../../test/apkstub/cmd/apkstub/main.go)). Tests: `TestR_APK_020_ApkClients`, `TestR_APK_020_FiveClientCases`
+(e2e). Every row below was run against Quader on 2026-12-18 [V]; the images are the official ones, OpenWrt's of the node's architecture
+(Q-APK-61).
 
 | Client | apk-tools | Indexes | Credentials | Tested |
 |---|---|---|---|---|
@@ -914,27 +918,32 @@ Acceptance criteria:
 ### R-APK-026 · Test suites and their cost
 Priority: **P2** · Covers: quader-only
 
-Not built (packages APK-1 to APK-10).
+Built in part (2026-12-18, packages APK-1 to APK-5 and APK-8 to APK-10): every tier but the adapter's and the scheme's, which come with
+APK-6 and APK-7; the developer page's [Tests](../../developer/apk.md#tests) and [the apk tests](../../developer/e2e.md#the-apk-tests) name
+each test and its time.
 
 By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), each behaviour once, at the cheapest tier that shows it:
 
 | Tier | Cases | Data | Seconds [I] |
 |---|---|---|---|
-| Unit and kit | the readers and writers, the version order, the key checks, the snippets, the adapter, the scheme; the kit's checks; fuzz targets in the nightly's fuzz job | two real packages (1,268 and 4,751 bytes), goldens of apk-tools of at most 4 KiB each, keys of 2,048 bits generated once per test binary | about 6 |
+| Unit and kit | the readers and writers, the version order, the key checks, the snippets, the adapter, the scheme; the kit's checks; the fuzz targets' seeds (H-4154) | two real packages (1,268 and 4,751 bytes), goldens of apk-tools of at most 4 KiB each, keys of 2,048 bits generated once per test binary | about 6 |
 | Integration `apklocal` | R-APK-006, R-APK-009, R-APK-011, R-APK-013, R-APK-014, R-APK-023 | packages of about 575 bytes built in the test and Alpine's 1,268-byte `libjpeg-9f-r0.apk` | about 8 |
 | Integration `apkremote` | R-APK-015 to R-APK-017 | the counting stub `test/apkstub`: two directories, three packages, indexes signed with a test key | about 8 |
 | Integration `apkvirtual` | R-APK-018, R-APK-019 | the same stub, three `apktest` packages, two imported keys of 2,048 bits | about 6 [V] |
-| e2e `e2e (apk)` | five cases, one per thing a client does differently (Q-APK-15) | the stub's packages; three client images of 8.5 to 11.4 MB [V-docker] | the step about 60 s; the leg about 9 runner-minutes |
+| e2e `e2e (apk)` | five cases, one per thing a client does differently (Q-APK-15) | the stub's packages and three of 300 to 600 bytes; three client images of 13.4 to 16.3 MB with the forwarder [V] | the go test 23 s, the step 72 s on a running cluster [V]; the leg about 9 runner-minutes |
 
 - **The e2e cases**, each through the setup snippets of R-APK-021 against a virtual over a local (one published package) and a remote of
   the stub: (1) Alpine 3.25, plain lines: `apk add` of the local's and the remote's package from `APKINDEX.tar.gz`, `.netrc` after the
   `401`; (2) Alpine 3.25, a `v3` line: the same from `Packages.adb`; (3) Alpine 3.22 (apk 2.14.13), plain lines: `apk add`; (4) Alpine
   3.25 without the `.netrc`: `apk update` fails with `HTTP 401: Unauthorized`; (5) OpenWrt 25.12.6 (APK-9): a `v3` line with the token
   in the URL, `apk add` of an unsigned v3 package from the local.
-- The client pods run as root in a namespace of their own at the Pod Security level `baseline`, as Debian's (`deploy/dev/apt-clients.yaml`
-  [V]); the images are the official ones pinned by digest with the dev CA appended to `/etc/ssl/certs/ca-certificates.crt` at start [I].
-- The set is `apk`; it runs on a push only when the format's own files change (`format_paths` in `.github/scripts/e2e-legs.sh`: the word
-  `apk` matches no tracked file below `internal/` and `cmd/` today [V]) and in the nightly as `format-apk`.
+- The client pods run as root in a namespace of their own at the Pod Security level `baseline`, as Debian's
+  ([deploy/dev/apk-clients.yaml](../../../deploy/dev/apk-clients.yaml)); the images are the official ones pinned by digest, OpenWrt's of the
+  node's architecture, with the dev CA appended to `/etc/ssl/certs/ca-certificates.crt` and the image's repository lines emptied at start
+  (Q-APK-61) [V]. The local's v3 package of case 5 is made by `apk mkpkg` of the Alpine 3.25 pod (Q-APK-62).
+- The set is `apk`; it runs on a push only when the format's own files change (`format_paths` in `.github/scripts/e2e-legs.sh`: the
+  format's directories, its stub, clients and manifests, and the word `apk` as a part of a name below `internal/` and `cmd/`, which
+  `condapkg` is not) and in the nightly as `format-apk`, after `format-maven` in lane 2.
 
 ## Changes to other pages
 
@@ -1788,6 +1797,35 @@ Context: a process's arguments are readable by every user of the host (`/proc/<p
 **Choice:** (a). The key fetch's credential stands on wget's command line for the seconds it runs, Alpine's as the `--header` BusyBox's
 wget takes [V-docker], OpenWrt's in the URL as `uclient-fetch` takes it; whether either reads one from elsewhere was not checked. **Applied in the spec:** R-APK-021.
 
+### Q-APK-61 · The official images unchanged, OpenWrt's of the node's architecture
+
+Status: **Decided by the development agent** on 2026-12-18 (package APK-10) — selected from the options below; it stands until the owner objects.
+
+Context: OpenWrt publishes `openwrt/rootfs` per target: `x86-64-25.12.6` is `linux/amd64`, `armsr-armv8-25.12.6` declares
+`linux/aarch64_generic` and runs on arm64 [V-docker]. CI's kind nodes are amd64, a developer's may be arm64. Alpine's images are multi-platform.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The official images with nothing installed; the forwarder and an entrypoint (the dev CA, the lines emptied) copied in; OpenWrt by two pins, `x86-64` and `armsr-armv8`, chosen by the node's architecture; the stub serves Alpine's tree of its own architecture (chosen) | apk runs as it ships; the set runs natively on both kinds of machine; no client contacts a distribution's mirror | Two pins of OpenWrt to keep; the arm64 one runs only on a developer's machine |
+| (b) `x86-64` alone, under emulation on arm64 | One pin | Emulation on a developer's machine, slow and not what CI runs either |
+| (c) Images of Quader's own with apk-tools built | One platform choice of ours | Not the apk a user runs; a build to maintain |
+
+**Choice:** (a). **Applied in the spec:** R-APK-020, R-APK-026.
+
+### Q-APK-62 · The OpenWrt case publishes a package made by `apk mkpkg`
+
+Status: **Decided by the development agent** on 2026-12-18 (package APK-10) — selected from the options below; it stands until the owner objects.
+
+Context: case 5 installs an unsigned v3 package from the local repository. OpenWrt's apk 3.0.5 has no `mkpkg` [V-docker]; the committed
+`464xlat-13.apk` is `x86_64` and depends on packages the set does not serve.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `apk mkpkg` of the Alpine 3.25 pod makes a package of about 300 bytes for OpenWrt's architecture, which the test publishes (chosen) | apk-tools' own writer; any architecture; no fixture to keep | Case 5 needs the Alpine 3.25 pod |
+| (b) A committed package per architecture | No second pod | A fixture per architecture to make and keep |
+
+**Choice:** (a). **Applied in the spec:** R-APK-026.
+
 ## What this does not cover
 
 ### H-4147 · The setup's line names the host's branch, not where a local repository's packages stand
@@ -1826,6 +1864,14 @@ makes it real: a fleet of routers whose packages nobody checks elsewhere.
 Component: key rotation (R-APK-012). Subject: clients that never installed the next key's file. Live with APK-3. The key list shows since
 when a next key exists, nothing more. What makes it real: a promotion while clients still hold only the old file; on Alpine 3.22 they go
 on silently without the repository (H-4024).
+
+### H-4154 · No nightly run fuzzes apk's readers
+
+Component: the tests (R-APK-026). Subject: the readers of untrusted packages and indexes, `FuzzR_APK_003_Read` (apkfile),
+`FuzzR_APK_004_ReadPackage` and `FuzzR_APK_008_ReadIndex` (adb), `FuzzR_APK_007_Read` (apkindex). Live with APK-10. Their seeds run in every
+`go test`; a run that searches for new inputs happens only by hand ([apk.md](../../developer/apk.md#tests)). The nightly fuzzes only the
+stored format's readers (`fuzz-stored-format`), and a nightly job per format would grow with the number of formats. What makes it real: a
+crafted package or index that passes a bound of R-APK-003, R-APK-004 or R-APK-007 and that only a fuzz run finds.
 
 ### H-4024 · apk 2.14 ignores an untrusted repository with a warning and exit 0
 
