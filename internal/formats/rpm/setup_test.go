@@ -179,3 +179,31 @@ func rootsOf(id string) []string {
 	r, _ := presetRoots(id)
 	return r.roots
 }
+
+// TestR_RPM_025_ThePublishExampleIsNamedForItsFolder: the file the publish snippet uploads carries the dist tag of the folder's first
+// segment and the architecture of its last, as rpm names a package built for that folder (Q-RPM-80); a folder that names neither gets a
+// noarch package without a dist tag. Strings, milliseconds.
+func TestR_RPM_025_ThePublishExampleIsNamedForItsFolder(t *testing.T) {
+	f := New()
+	var publish formats.SetupTemplate
+	for _, tpl := range formats.SetupTemplatesOf(f, formats.Local) {
+		if tpl.ID == "dnf.curl.publish" {
+			publish = tpl
+		}
+	}
+	for root, want := range map[string]string{
+		"el10/aarch64":            "./hello-1.0-1.el10.aarch64.rpm",
+		"fc45/src":                "./hello-1.0-1.fc45.src.rpm",
+		"el9/updates/x86_64":      "./hello-1.0-1.el9.x86_64.rpm",
+		"packages/noarch":         "./hello-1.0-1.noarch.rpm",
+		"el10":                    "./hello-1.0-1.el10.noarch.rpm",
+		"team/tools":              "./hello-1.0-1.noarch.rpm",
+		"el$releasever/$basearch": "./hello-1.0-1.noarch.rpm",
+	} {
+		facts := f.SetupFacts(formats.SetupRepo{Class: formats.Local, Config: json.RawMessage(`{"rpm":{"depth":2}}`), Root: root})
+		got := renderSetup(t, publish, formats.SetupData{RegistryURL: setupBase + "rpm-local/", Project: "web", Key: "rpm-local", Facts: facts.Facts})
+		if !strings.Contains(got, "--upload-file "+want+" ") {
+			t.Errorf("folder %s: the snippet uploads %q, want %s", root, got, want)
+		}
+	}
+}

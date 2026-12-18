@@ -40,7 +40,7 @@
   - figure "Command, shell":
     - text: shell
     - button "Copy snippet"
-    - text: "$ printf 'user = \"%s:%s\"\\n' quader \"${QUADER_TOKEN}\" | curl -fsS --config - --upload-file ./hello-1.0-1.el10.x86_64.rpm https://localhost:<port>/api/rpm/platform/rpm-internal/el10/aarch64/"
+    - text: "$ printf 'user = \"%s:%s\"\\n' quader \"${QUADER_TOKEN}\" | curl -fsS --config - --upload-file ./hello-1.0-1.el10.aarch64.rpm https://localhost:<port>/api/rpm/platform/rpm-internal/el10/aarch64/"
 - region "Guide":
   - heading "Guide" [level=2]
   - heading "What a local repository is" [level=3]:

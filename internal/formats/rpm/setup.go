@@ -64,8 +64,38 @@ printf 'username=%s\npassword=%s\n' ` + tplUser + ` "` + formats.SetupTokenRef +
 // local repository with a folder depth and no package yet, a virtual one with no folder, a remote of no preset whose reader named none.
 const rootExample = "<folder>/"
 
-// publishExample is the package file a publish snippet uploads.
-const publishExample = "hello-1.0-1.el10.x86_64.rpm"
+// publishStem is the name, version and release of the package file a publish snippet uploads; its release's dist tag and its
+// architecture follow the folder (tplPublishFile).
+const publishStem = "hello-1.0-1"
+
+// tplPublishFile is the package file a publish snippet uploads, named as rpm names it for the folder it goes to (Q-RPM-80): the
+// release's dist tag of the folder's first segment and the architecture of its last (publishTags), noarch where the folder names none.
+const tplPublishFile = publishStem + `{{with index .Facts "release"}}.{{.}}{{end}}.{{or (index .Facts "arch") "noarch"}}` + packageExt
+
+// archFolder reports whether a folder is named after an architecture rpm writes into a package's file name.
+func archFolder(s string) bool {
+	switch s {
+	case "noarch", "src", "nosrc", "x86_64", "aarch64", "i686", "i586", "i386", "ppc64le", "ppc64", "s390x", "armv7hl", "riscv64", "loongarch64":
+		return true
+	}
+	return false
+}
+
+// distFolder is a folder named after a release's dist tag: Enterprise Linux's el10, Fedora's fc45.
+var distFolder = regexp.MustCompile(`^(el|fc)[1-9][0-9]*$`)
+
+// publishTags are the dist tag and the architecture a package uploaded into root is named with (Q-RPM-80): the dist tag where the root's
+// first segment names a release, the architecture where its last names one; "" for what the root does not say.
+func publishTags(root string) (release, arch string) {
+	segs := strings.Split(strings.Trim(root, "/"), "/")
+	if distFolder.MatchString(segs[0]) {
+		release = segs[0]
+	}
+	if last := segs[len(segs)-1]; archFolder(last) {
+		arch = last
+	}
+	return release, arch
+}
 
 // SetupTemplates are the client setup snippets of R-RPM-025 and R-UI-018: for dnf and for zypper, how to trust the repository's key, the
 // .repo file with the folder its address names and the credential in a file only root can read, how to install and how to upload. A
@@ -84,15 +114,15 @@ func (f *Format) SetupTemplates() []formats.SetupTemplate {
 		{ID: "zypper.install", Client: ClientZypper, Section: "install", Lang: "shell", Template: "sudo zypper install " + formats.SetupPackageRef + "\n", VersionSpec: "=" + formats.SetupVersionRef},
 	}
 	// An upload names the folder: curl appends the file's name to an address that ends in a slash (R-RPM-009).
-	publish := `printf 'user = "%s:%s"\n' ` + tplUser + ` "` + formats.SetupTokenRef + `" | curl -fsS --config - --upload-file ./` + publishExample + ` ` + tplPublishURL + `
+	publish := `printf 'user = "%s:%s"\n' ` + tplUser + ` "` + formats.SetupTokenRef + `" | curl -fsS --config - --upload-file ./` + tplPublishFile + ` ` + tplPublishURL + `
 `
 	out := []formats.SetupTemplate{
 		{ID: "dnf.shell.configure", Client: ClientDNF, Section: "configure", Lang: "shell", Template: dnfConfigure(false), Classes: stored, Examples: []string{rootExample}},
 		{ID: "dnf.remote.configure", Client: ClientDNF, Section: "configure", Lang: "shell", Template: dnfConfigure(true), Classes: remote, Examples: []string{rootExample}},
 		{ID: "zypper.shell.configure", Client: ClientZypper, Section: "configure", Lang: "shell", Template: zypperConfigure(false), Classes: stored, Examples: []string{rootExample}},
 		{ID: "zypper.remote.configure", Client: ClientZypper, Section: "configure", Lang: "shell", Template: zypperConfigure(true), Classes: remote, Examples: []string{rootExample}},
-		{ID: "dnf.curl.publish", Client: ClientDNF, Section: "publish", Lang: "shell", Template: publish, Classes: stored, Examples: []string{publishExample}},
-		{ID: "zypper.curl.publish", Client: ClientZypper, Section: "publish", Lang: "shell", Template: publish, Classes: stored, Examples: []string{publishExample}},
+		{ID: "dnf.curl.publish", Client: ClientDNF, Section: "publish", Lang: "shell", Template: publish, Classes: stored, Examples: []string{publishStem}},
+		{ID: "zypper.curl.publish", Client: ClientZypper, Section: "publish", Lang: "shell", Template: publish, Classes: stored, Examples: []string{publishStem}},
 	}
 	return append(out, install...)
 }
@@ -232,6 +262,7 @@ func presetRoots(id string) (presetSetup, bool) {
 //     A remote with upstream keys is checked by them (keys ""); one without by the distribution's own keys (keys "distribution") and,
 //     for Fedora and EPEL, the key file their release package installs (distributionKey); openSUSE's metadata by the key every openSUSE
 //     machine trusts (signedMetadata).
+//   - The publish snippet's file carries the dist tag (release) and the architecture (arch) the folder names (publishTags).
 func (f *Format) SetupFacts(repo formats.SetupRepo) formats.SetupFacts {
 	set := SettingsOf(repo.Config)
 	var roots []string
@@ -271,6 +302,13 @@ func (f *Format) SetupFacts(repo formats.SetupRepo) formats.SetupFacts {
 		facts["root"] = root + "/"
 		if rootVariable.MatchString(root) {
 			facts["publish"] = rootExample
+		}
+		release, arch := publishTags(root)
+		if release != "" {
+			facts["release"] = release
+		}
+		if arch != "" {
+			facts["arch"] = arch
 		}
 	} else if repo.Class == formats.Remote || slices.Contains(repo.Units, "") {
 		// A remote of another upstream is read at its address when the reader names no folder: its URL may be a root itself (H-4127).

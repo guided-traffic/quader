@@ -19264,10 +19264,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-79 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+80 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 79 questions</summary>
+<summary>Q-RPM: 80 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19347,6 +19347,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-76](spec/formats/rpm.md#q-rpm-76--the-repositorys-roots-stand-in-its-index-panel-its-packages-are-one-list) | The repository's roots stand in its index panel; its packages are one list | Decided by the development agent on 2026-12-17 while building RPM-11 | (a) The package list stays one list by name; the roots stand in the index panel with their state, and a version's files name their roots | — |
 | [Q-RPM-78](spec/formats/rpm.md#q-rpm-78--zyppers-snippet-makes-the-folder-of-the-key-file) | zypper's snippet makes the folder of the key file | Decided by the development agent on 2026-12-18 while building RPM-12 | (a) `sudo install -d -m 0755 /etc/pki/rpm-gpg` before the fetch | — |
 | [Q-RPM-79](spec/formats/rpm.md#q-rpm-79--zypper-checks-a-remotes-metadata-without-upstream-keys-only-where-the-distribution-signs-them) | zypper checks a remote's metadata without upstream keys only where the distribution signs them | Decided by the development agent on 2026-12-18 while building RPM-12 | (a) `repo_gpgcheck=1` for the preset `opensuse`, `0` for every other remote without keys; `pkg_gpgcheck=1` always | — |
+| [Q-RPM-80](spec/formats/rpm.md#q-rpm-80--the-publish-snippets-example-file-is-named-for-the-folder-it-goes-to) | The publish snippet's example file is named for the folder it goes to | Decided by the development agent on 2026-12-18 (package FIX-4) | (a) `SetupFacts` reads the dist tag (`el<n>`, `fc<n>`) of the root's first segment and the architecture rpm writes (`x86_64`, `aarch64`, `noarch`, `src`, …) of its last into the facts `release` and `arch`; the template writes `hello-1.0-1`, then each, `noarch` where the root names none; the mark of the reader's part is `hello-1.0-1` | — |
 | [Q-RPM-82](spec/formats/rpm.md#q-rpm-82--a-versions-line-is-its-epoch-its-numbers-are-those-of-its-version) | A version's line is its epoch; its numbers are those of its version | Decided by the development agent on 2026-12-18 while building RPM-9 | (a) The line is the epoch (`""` for none or 0), the numbers are the leading numbers of the version's first three dot parts | — |
 | [Q-RPM-83](spec/formats/rpm.md#q-rpm-83--a-miss-reads-the-versions--from-the-remotes-parsed-rows) | A miss reads the version's `<EVR>` from the remote's parsed rows | Decided by the development agent on 2026-12-18 while building RPM-9 | (a), as Debian's miss reads its rows (Q-DEB-149). | — |
 | [Q-RPM-84](spec/formats/rpm.md#q-rpm-84--both-ecosystems-are-imported-rocky-linuxs-records-are-attributed-under-cc-by-40) | Both ecosystems are imported; Rocky Linux's records are attributed under CC-BY 4.0 | Decided by the development agent on 2026-12-18 while building RPM-9 | (a) Import both; attribute Rocky Linux's records under CC-BY 4.0 with the link to its errata, AlmaLinux's under MIT | — |

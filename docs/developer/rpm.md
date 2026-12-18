@@ -221,7 +221,7 @@ flowchart LR
 
 | File | Responsibility |
 |---|---|
-| [setup.go](../../internal/formats/rpm/setup.go) | The clients dnf and zypper, their snippets (Q-RPM-29, Q-RPM-30; zypper's makes the key's folder, Q-RPM-78), `SetupRoot` (a folder's shape) and `SetupFacts` (the folders offered and the one named, which keys check a remote, whether the preset's distribution signs its metadata for zypper's `repo_gpgcheck`; Q-RPM-72, Q-RPM-79), the preset's roots |
+| [setup.go](../../internal/formats/rpm/setup.go) | The clients dnf and zypper, their snippets (Q-RPM-29, Q-RPM-30; zypper's makes the key's folder, Q-RPM-78), `SetupRoot` (a folder's shape) and `SetupFacts` (the folders offered and the one named, which keys check a remote, whether the preset's distribution signs its metadata for zypper's `repo_gpgcheck`, the dist tag and architecture of the publish example's file; Q-RPM-72, Q-RPM-79, Q-RPM-80), the preset's roots |
 | [guide.go](../../internal/formats/rpm/guide.go), [guide/](../../internal/formats/rpm/guide/) | The guide's ten sections (R-RPM-025) |
 | [setup_facts.go](../../internal/api/v1/setup_facts.go) | The API's side of the contract's `SetupFacter`: the query `root`, the index's units read, `root` and `roots` of the answer |
 | [upload.go](../../internal/formats/rpm/upload.go) `ScreenPublish` | The screen's upload token for the protocol's base (Q-RPM-73) |

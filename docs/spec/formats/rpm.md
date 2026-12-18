@@ -944,7 +944,7 @@ Built (2026-12-17, package RPM-11): `SetupTemplates`, `SetupRoot` and `SetupFact
 [setup.go](../../../internal/formats/rpm/setup.go), the guide's ten sections of [guide/](../../../internal/formats/rpm/guide/), the
 folder of the API's `root` ([architecture.md](../architecture.md) Q-ARCH-1346, Q-RPM-72); unit `TestR_RPM_025_*` with the 13 goldens
 of [testdata/setup](../../../internal/formats/rpm/testdata/setup/), `TestR_RPM_025_TheClientSetupNamesTheFolderAskedFor`, the kit's
-setup check. The snippets of a virtual repository are run as they are by dnf 4.20, dnf5 and zypper in the e2e set `rpm` (RPM-12),
+setup check; the publish example named for its folder (Q-RPM-80, package FIX-4), `TestR_RPM_025_ThePublishExampleIsNamedForItsFolder`. The snippets of a virtual repository are run as they are by dnf 4.20, dnf5 and zypper in the e2e set `rpm` (RPM-12),
 each line of them under `set -e`; the remote's without keys were run once by the three clients [V-run] (Q-RPM-79).
 
 The setup of a repository shows, for dnf and for zypper, three steps a user copies (Q-RPM-29, Q-RPM-30):
@@ -991,7 +991,9 @@ sudo dnf install <package>
   with `username=` and `password=`, and a `.repo` file in `/etc/zypp/repos.d/` with `type=rpm-md`, a `baseurl` that ends in
   `?credentials=quader-web-rpm-local`, `repo_gpgcheck=1` and `pkg_gpgcheck=0` [V-run, e2e `rpm`]. `--gpg-auto-import-keys` is not used:
   it trusts any key served at `repodata/repomd.xml.key`.
-- **Publish**: `curl --upload-file <file>.rpm <repo>/<root>/` with the credential on curl's input as above (R-RPM-009).
+- **Publish**: `curl --upload-file <file>.rpm <repo>/<root>/` with the credential on curl's input as above (R-RPM-009). The example file
+  is named for the root: `hello-1.0-1.el10.aarch64.rpm` for `el10/aarch64/`, `hello-1.0-1.noarch.rpm` for a root that names no dist tag
+  and no architecture (Q-RPM-80).
 - The guide explains the roots and the depth, the key's rotation (R-RPM-008) and what a client prints when its key file is old,
   `$releasever`, the groups, modules and advisories (R-RPM-011), and the clock: a client whose clock trails the database's by more
   than a minute may refuse a fresh signature [I].
@@ -2435,6 +2437,31 @@ Linux) and 8.0 MB (AlmaLinux) [V-live].
 | (b) Import AlmaLinux alone | One licence to read | A Rocky Linux remote, the plan's first case, gets no findings |
 
 **Choice:** (a). **Applied in the spec:** R-RPM-027, R-VULN-003.
+
+### Q-RPM-80 · The publish snippet's example file is named for the folder it goes to
+
+Status: **Decided by the development agent** on 2026-12-18 (package FIX-4) — selected from the options below; it stands until the owner
+objects. Built: `publishTags`, the facts `release` and `arch` of `SetupFacts` and the template's file in
+[setup.go](../../../internal/formats/rpm/setup.go). Tests: `TestR_RPM_025_ThePublishExampleIsNamedForItsFolder` (Go unit, 7 folders,
+milliseconds), the goldens of [testdata/setup](../../../internal/formats/rpm/testdata/setup/).
+
+Context: the setup page lets a reader pick a folder such as `el10/aarch64` (Q-UI-2359); the folder reaches `SetupFacts` as the
+repository's root, and the publish snippet uploaded `hello-1.0-1.el10.x86_64.rpm` into every folder.
+
+| Folder | File |
+|---|---|
+| `el10/aarch64` | `hello-1.0-1.el10.aarch64.rpm` |
+| `fc45/src` | `hello-1.0-1.fc45.src.rpm` |
+| `el10` | `hello-1.0-1.el10.noarch.rpm` |
+| the repository, `team/tools`, `<folder>` | `hello-1.0-1.noarch.rpm` |
+
+| Option | For | Against |
+|---|---|---|
+| (a) `SetupFacts` reads the dist tag (`el<n>`, `fc<n>`) of the root's first segment and the architecture rpm writes (`x86_64`, `aarch64`, `noarch`, `src`, …) of its last into the facts `release` and `arch`; the template writes `hello-1.0-1`, then each, `noarch` where the root names none; the mark of the reader's part is `hello-1.0-1` (chosen) | The format's own code reads its folders; the API and the page stay as they are; the mark stays a literal of the template, which the kit's setup check requires | The mark covers the name, version and release, not the dist tag and the architecture, which follow the folder |
+| (b) The page forms the name from the field | Changes as the field is typed | Format knowledge in the web; the guide and the API answer the old name |
+| (c) A fixed `noarch` example | No rule | A noarch package in `el10/x86_64` is not what a reader uploads there |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-025.
 
 ## What this does not cover
 

@@ -27,9 +27,9 @@ pkg_gpgcheck=0
 gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-quader-web-rpm-local
 REPO
 ## dnf.curl.publish
-printf 'user = "%s:%s"\n' quader "${QUADER_TOKEN}" | curl -fsS --config - --upload-file ./hello-1.0-1.el10.x86_64.rpm https://quader.example.com/api/rpm/web/rpm-local/
+printf 'user = "%s:%s"\n' quader "${QUADER_TOKEN}" | curl -fsS --config - --upload-file ./hello-1.0-1.noarch.rpm https://quader.example.com/api/rpm/web/rpm-local/
 ## zypper.curl.publish
-printf 'user = "%s:%s"\n' quader "${QUADER_TOKEN}" | curl -fsS --config - --upload-file ./hello-1.0-1.el10.x86_64.rpm https://quader.example.com/api/rpm/web/rpm-local/
+printf 'user = "%s:%s"\n' quader "${QUADER_TOKEN}" | curl -fsS --config - --upload-file ./hello-1.0-1.noarch.rpm https://quader.example.com/api/rpm/web/rpm-local/
 ## dnf.install
 sudo dnf install <package>
 ## zypper.install
