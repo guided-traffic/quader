@@ -5,6 +5,17 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 [decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
 An entry whose result reaches the spec moves there and is deleted here.
 
+## 2026-12-18 · The next formats: NuGet v2, Composer, RubyGems, sbt
+
+The owner: "Wir können morgen leider noch nicht an den Security-Tickets arbeiten. Das machen wir nächste Woche. Wir werden deshlab
+erstmal noch ein paar Formate einplanen." He proposed NuGet v2 (Chocolatey, PowerShell), Gradle/Ivy/sbt, PHP Composer and Swift. The
+development agent recommended NuGet v2 first (the smallest step: the `.nupkg`, the storage and the NuGet format are built; it opens the
+PowerShell Gallery and Chocolatey's community repository), Composer, sbt alone of the third (Gradle is served by the Maven format and
+its e2e set already; sbt's base-version snapshots are refused, maven.md H-3412; Ivy layouts, H-3413, are rare today) and RubyGems in
+Swift's place (Swift's registry protocol has no central public registry to proxy; packages come from Git). His answer: "Ich folge
+deiner Empfehlung und nehmen RubyGems in den Plan". Order: NuGet v2, Composer, RubyGems, sbt; Ivy and Swift later. Item 9, the open
+gaps, moves to next week.
+
 ## 2026-12-18 · The three Helm registries taken out are removed; the retire mechanism stays
 
 The owner, at the rows **No longer offered** of `upstream/argo`, `upstream/grafana` and `upstream/jetstack` on his installation: "Helm repos

@@ -66,7 +66,9 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   rotes Ausrufezeichen welches diesen Warnungstext bei hover anzeigt …", and "ja" to building it): the provider's terms beside a
   registry become a red mark of the visibility icon's size, the note on hover, the link to the terms on click, no added height
   (Q-UI-2322, decided by him now); preview before it lands.
-- **Next:** item 9, on the owner's word; what the packages of item 8 left is in §2.
+- **Next:** item 10, the formats NuGet v2, Composer, RubyGems and sbt: four planners since 18:25, builders from their plans; item 9 next
+  week (the owner, 2026-12-18: "Wir können morgen leider noch nicht an den Security-Tickets arbeiten. Das machen wir nächste Woche.");
+  what the packages of item 8 left is in §2.
 - **Next free identifiers:** ADR-729, Q-UI-2384, H-4193, migration 00311, Q-REPO-680, Q-ARCH-1362, Q-API-615, Q-RPM-101, Q-EP-119,
   Q-APK-77, Q-CONDA-76, Q-CARGO-71, Q-VULN-393, Q-SIG-521, Q-HELM-46, Q-AUTHZ-462, R-AUTHZ-046. Reserved and unused: Q-RPM-77, Q-UI-2361 to Q-UI-2363,
   Q-REPO-672 (RPM-11), Q-ARCH-1347, ADR-708 (APK-8), Q-VULN-385, Q-SIG-511, Q-REPO-675, Q-ARCH-1348, Q-API-611, ADR-710 (CONDA-11),
@@ -77,6 +79,14 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   H-4171, H-4172, Q-ARCH-1354, ADR-718 (CARGO-10), H-4170 (CONDA-13), Q-RPM-88, Q-APK-73, ADR-719 (SIG-UK), Q-ARCH-1355, Q-API-614,
   H-4175 (CONDA-VN), Q-SIG-518, Q-ARCH-1356 (PGP-V3), Q-ARCH-1357 (VULN-REL), H-4181 (RPM-KEYS-FORM), H-4184 (SUSE-KEYS), Q-EP-116
   (KIT-CEIL), ADR-727 (APK-EP), Q-UI-2382, H-4191 (NAME-WARN); reserved for HELM-GONE: migration 00310, Q-HELM-45, Q-REPO-679, ADR-728; for ANACONDA-MARK: Q-UI-2383.
+  **Blocks of the four format planners of 2026-12-18** (a new identifier skips them; what a plan leaves unused is freed when it lands):
+  NuGet v2 R-NUGET-040–059, Q-NUGET-216–250, H-4195–4209, Q-UI-2390–2394, Q-REPO-685–689, Q-ARCH-1365–1369, Q-API-620–624,
+  Q-VULN-395–399, Q-SIG-525–529, Q-STOR-830–834, R-UI-293–294, R-REPO-082–083, R-API-091–092, ADR-730–734; Composer R-COMPOSER-001–050,
+  Q-COMPOSER-1–50, H-4210–4229, Q-UI-2395–2399, Q-REPO-690–694, Q-ARCH-1370–1374, Q-API-625–629, Q-VULN-400–404, Q-SIG-530–534,
+  Q-STOR-835–839, R-UI-295–296, R-REPO-084–085, R-API-093–094, ADR-735–739; RubyGems R-GEMS-001–050, Q-GEMS-1–50, H-4230–4249,
+  Q-UI-2400–2404, Q-REPO-695–699, Q-ARCH-1375–1379, Q-API-630–634, Q-VULN-405–409, Q-SIG-535–539, Q-STOR-840–844, R-UI-297–298,
+  R-REPO-086–087, R-API-095–096, ADR-740–744; sbt R-MVN-027–034, Q-MVN-54–65, H-4250–4254, Q-UI-2405–2406, Q-ARCH-1380–1381,
+  Q-STOR-845–846, ADR-745–746.
 - **Open with the owner's word:** the Go 1.27.5 compiler crash CONDA-10's builder met is reported upstream only on his word.
 
 1. **Block L**, built since 2026-12-11 ([decisions.md](decisions.md#2026-12-11--block-l-starts-now)): Hugging Face L1 landed in full on
@@ -1053,6 +1063,11 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
    1177 open `H-…` headings: 958 live, 160 dormant, 59 without a mark; 620 on the security pages, 557 on the spec pages; 75 of them
    numbered H-4000 and above. Until then a builder still closes the gaps its own package names, and a new gap is written on its page
    as before; only the sweep over all of them waits.
+10. **The formats of 2026-12-18: NuGet v2, Composer, RubyGems, sbt** ([decisions.md](decisions.md#2026-12-18--the-next-formats-nuget-v2-composer-rubygems-sbt)):
+   one planner each since 18:25 (worktrees `plan-nuget2`, `plan-composer`, `plan-rubygems`, `plan-sbt`; the common brief in the
+   development agent's scratchpad, `orch/format-planner-brief.md`), each delivering a spec (NuGet v2 in `nuget.md`, sbt in `maven.md`,
+   `composer.md`, `rubygems.md`) and a plan under `plans/`; builders start from the plans as slots free.
+
 ## 2 · Open work
 
 - **What SIG-WAKE left** (its builder, 2026-12-18; landed with chain 18):
