@@ -2,6 +2,7 @@ package proxy
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"time"
 
@@ -25,6 +26,9 @@ import (
 //     like any request does, as the system: the address of the package document is
 //     unknown without it), and reads no negative entry: a value from Valkey may make quader refuse, never admit
 //     a write (R-ARCH-030).
+//   - A format whose package document's status says nothing ([ShadowProbeReader], ADR-731) names the document the GET asks in its
+//     place and decides by the answer's status and a bounded body; whatever it cannot decide, a document it names no address for and a
+//     body that cannot be read are Undetermined, never NotServed.
 func (e *Engine) Probe(ctx context.Context, rem Remote, path string, a Adapter) (ProbeResult, error) {
 	if e.offline(rem) {
 		return ProbeResult{Outcome: NotServed}, nil
@@ -43,6 +47,7 @@ func (e *Engine) Probe(ctx context.Context, rem Remote, path string, a Adapter) 
 	if err := f.discover(ctx); err != nil {
 		return ProbeResult{Outcome: Undetermined, RetryAfter: retryOf(flightResult{err: err})}, nil //nolint:nilerr // an unknown address decides nothing
 	}
+	reader, maxBody := f.shadowProbe()
 	cl, err := e.o.Clients.For(ctx, rem.Repo, rem.Settings)
 	if err != nil {
 		return ProbeResult{Outcome: Undetermined}, nil //nolint:nilerr // an unusable credential is an upstream failure for the check
@@ -68,6 +73,8 @@ func (e *Engine) Probe(ctx context.Context, rem Remote, path string, a Adapter) 
 	defer adm.release()
 	req, err := f.request(ctx)
 	switch {
+	case err != nil && reader != nil:
+		return ProbeResult{Outcome: Undetermined}, nil //nolint:nilerr // the format's own probe document without an address decides nothing
 	case errs.KindOf(err) == errs.NotFound:
 		// The format names no upstream address for the document: the upstream cannot serve the name (a Terraform remote asked for
 		// a local provider's name, or for a module when its upstream names no modules.v1, formats/terraform.md R-TF-020).
@@ -84,6 +91,9 @@ func (e *Engine) Probe(ctx context.Context, rem Remote, path string, a Adapter) 
 	}
 	defer rcancel()
 	defer func() { _ = resp.Body.Close() }()
+	if reader != nil {
+		return f.readShadowProbe(ctx, rem, resp, reader, maxBody), nil
+	}
 	switch s := resp.StatusCode; {
 	case s >= 200 && s < 300:
 		e.circuitSuccess(ctx, rem)
@@ -108,4 +118,55 @@ func retryOf(r flightResult) time.Duration {
 		return ee.RetryAfter
 	}
 	return 0
+}
+
+// ShadowProbeReader is an optional interface of an [Adapter] (formats.ShadowProber, ADR-731), for an upstream whose answer to a package
+// document's request does not say by its status whether it serves the name. ShadowProbe names the document the probe asks in place of
+// path and the most bytes of its body the format reads; ok is false for a path whose own answer's status decides. ReadShadowProbe
+// decides by the answer's status and body (cut: the body was longer than maxBody); every outcome but Served and NotServed is
+// Undetermined.
+type ShadowProbeReader interface {
+	ShadowProbe(path string) (probe string, maxBody int64, ok bool)
+	ReadShadowProbe(probe string, status int, body []byte, cut bool) ProbeOutcome
+}
+
+// shadowProbe points the probe at the document the format names for its package document and returns the reader of its answer; nil
+// for a probe decided by the status of the package document's own answer.
+func (f *fetcher) shadowProbe() (ShadowProbeReader, int64) {
+	r, ok := f.rq.Adapter.(ShadowProbeReader)
+	if !ok {
+		return nil, 0
+	}
+	probe, maxBody, ok := r.ShadowProbe(f.rq.Path)
+	if !ok || maxBody <= 0 {
+		return nil, 0
+	}
+	f.rq.Path = probe
+	return r, maxBody
+}
+
+// readShadowProbe hands the format the status and at most maxBody bytes of the probe's answer. The answer counts toward the circuit as
+// any probe's does: a 2xx is a success, a 404 or 410 nothing, every other status a failure whose Retry-After an undetermined outcome
+// carries.
+func (f *fetcher) readShadowProbe(ctx context.Context, rem Remote, resp *http.Response, r ShadowProbeReader, maxBody int64) ProbeResult {
+	var retry time.Duration
+	switch s := resp.StatusCode; {
+	case s >= 200 && s < 300:
+		f.e.circuitSuccess(ctx, rem)
+	case s != http.StatusNotFound && s != http.StatusGone:
+		retry = retryOf(f.failed(ctx, classifyStatus(rem, resp)))
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBody+1))
+	if err != nil {
+		return ProbeResult{Outcome: Undetermined, RetryAfter: retry}
+	}
+	cut := int64(len(body)) > maxBody
+	if cut {
+		body = body[:maxBody]
+	}
+	switch out := r.ReadShadowProbe(f.rq.Path, resp.StatusCode, body, cut); out {
+	case Served, NotServed:
+		return ProbeResult{Outcome: out}
+	}
+	return ProbeResult{Outcome: Undetermined, RetryAfter: retry}
 }

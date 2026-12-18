@@ -318,3 +318,44 @@ func (remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *for
 	}
 	return formats.Digests{SHA512: hashes[t.version]}, nil
 }
+
+// MaxShadowProbeBytes bounds the first page of an ID's feed the shadowing probe reads (Q-NUGET-239): a gallery's page of 100 entries
+// is a few hundred KiB; a longer one is undetermined.
+const MaxShadowProbeBytes = 4 << 20
+
+var _ formats.ShadowProber = remoteAdapter{}
+
+// ShadowProbe implements [formats.ShadowProber] for a v2 upstream (R-NUGET-045, Q-NUGET-239): its feed answers 200 for any ID, so the
+// probe of the ID's version list asks the first page of FindPackagesById and reads it. A v3 upstream's version list decides by its
+// status (R-NUGET-015).
+func (remoteAdapter) ShadowProbe(rc formats.RemoteContext, doc formats.Path) (formats.Path, int64, bool) {
+	d, ok := rc.Discovery.(*remote.Discovery)
+	if !ok || d == nil || !d.V2 {
+		return formats.Path{}, 0, false
+	}
+	t, err := parseTarget(doc)
+	if err != nil || t.kind != kindVersions {
+		return formats.Path{}, 0, false
+	}
+	return formats.Path{Path: V2PagePath(t.id, 0)}, MaxShadowProbeBytes, true
+}
+
+// ReadShadowProbe implements [formats.ShadowProber]: the ID is served when the page holds an entry of it and not served when the page
+// is a feed without an entry. Every doubt is undetermined: another status than 2xx, a body past the bound, a page that is no feed,
+// and a page whose entries are all of another ID or of no version.
+func (remoteAdapter) ReadShadowProbe(rc formats.RemoteContext, probe formats.Path, status int, body []byte, cut bool) formats.ShadowVerdict {
+	t, err := parseTarget(probe)
+	if err != nil || t.kind != kindV2Page || cut || status < 200 || status > 299 {
+		return formats.ShadowUndetermined
+	}
+	page, err := remote.ReadV2Page(body, MaxShadowProbeBytes, remote.MaxLeaves, t.id, rc.Upstream)
+	switch {
+	case err != nil:
+		return formats.ShadowUndetermined
+	case len(page.Leaves) > 0:
+		return formats.ShadowServed
+	case page.Entries == 0:
+		return formats.ShadowNotServed
+	}
+	return formats.ShadowUndetermined
+}

@@ -14885,6 +14885,40 @@ check-exposure of the path would say hidden while the request is served (Q-EP-11
 **Spec:** [spec/endpoints.md](spec/endpoints.md) R-EP-012, R-EP-013, R-EP-018, Q-EP-118; [spec/formats/go.md](spec/formats/go.md)
 R-GO-014, R-GO-021; [spec/architecture.md](spec/architecture.md) R-ARCH-008.
 
+### ADR-731 · The format contract gains the shadowing probe a format reads
+
+**Status:** Decided by the development agent on 2026-12-18 (package NV2-4), building
+[Q-NUGET-239](spec/formats/nuget.md#q-nuget-239--the-shadowing-probe-of-a-v2-upstream-reads-the-first-page-of-the-ids-feed). An
+addition: `ContractVersion` stays where it stands.
+
+**Context.** Step 5 of the shadowing check (R-REPO-048) decides by the status of one `GET` of the name's package document: 2xx served,
+404 or 410 not served, and a document the format names no address for not served. A NuGet v2 upstream has no version list; its
+`FindPackagesById` answers 200 for every ID, with an empty feed for one it does not have. With the remote of a v2 upstream built, its
+probe answered "not served" for every ID, and a push of a name the upstream serves was admitted where a v3 upstream refuses it with
+403 `shadows_remote_package`; before, the remote's discovery failed and the check answered 503 `shadow_check_unavailable`.
+
+**Decision.**
+
+- The optional interface `ShadowProber` on a remote adapter, read into `RemoteCaps.ShadowProbe`, with `ShadowVerdict`
+  (`ShadowUndetermined`, the zero value, `ShadowServed`, `ShadowNotServed`): `ShadowProbe(rc, doc)` names the document the probe asks in
+  place of the package document and the most bytes of its body the format reads; `ReadShadowProbe` decides by the status and that body.
+- The engine's `proxy.ShadowProbeReader` (`internal/proxy/probe.go`), bridged by `internal/formathost/shadow_probe.go`: the probe asks
+  the named document through the remote's client, with the URL map, the host check and the fetch slots of any probe, reads at most
+  `maxBody + 1` bytes and hands the format the status, the body and whether it was cut. A status counts toward the circuit as any probe's.
+  An address the format cannot build, a body that cannot be read and any verdict but served and not served are undetermined: a doubt
+  refuses the publish with 503, never admits it.
+- `internal/formats/testdata/contract.txt` records the addition.
+
+**Consequences.** NuGet implements it for a v2 upstream: the first page of the ID's feed, an entry served, a feed without an entry not
+served (Q-NUGET-239). No other format changes, and an adapter without it is probed as before.
+
+**Alternatives considered.** The version list's request answering the first page of the feed: the status is 200 for every ID, so every
+first push of an ID would be refused, and the virtual merge, which asks the version list, would store a feed page as one. Failing closed
+for a v2 member (an undetermined probe): safe, but every first push into a local repository beside a v2 remote would answer 503.
+
+**Spec:** [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-048; [spec/formats/nuget.md](spec/formats/nuget.md)
+R-NUGET-006, R-NUGET-045, Q-NUGET-239; [spec/architecture.md](spec/architecture.md) R-ARCH-008.
+
 ### ADR-745 · The setup contract writes a package's head and its leaf apart
 
 **Status:** Decided by the development agent on 2026-12-18 in planning sbt, to be built by package SBT-3
@@ -18744,10 +18778,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NUGET
 
-182 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
+183 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
 
 <details>
-<summary>Q-NUGET: 182 questions</summary>
+<summary>Q-NUGET: 183 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18933,6 +18967,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NUGET-236](spec/formats/nuget.md#q-nuget-236--an-entry-names-its-version-in-the-normalized-forms) | An entry names its version in the normalized forms | Decided by the development agent on 2026-12-18 while building NV2-1 | (a) `Version` the full normalized version, `NormalizedVersion` the normalized one | — |
 | [Q-NUGET-237](spec/formats/nuget.md#q-nuget-237--a-v2-upstreams-feed-is-read-within-32768-entries-32-mib-and-1024-pages) | A v2 upstream's feed is read within 32,768 entries, 32 MiB and 1,024 pages | Decided by the development agent on 2026-12-18 (NV2-4) | (a) The entries and the bytes of every page together (32,768, 32 MiB), at most 1,024 pages, and a page without an entry ends the feed | — |
 | [Q-NUGET-238](spec/formats/nuget.md#q-nuget-238--a-v2-entrys-package-address-is-judged-by-the-hosts-of-the-remote-as-every-url-map-row) | A v2 entry's package address is judged by the hosts of the remote, as every URL-map row | Decided by the development agent on 2026-12-18 (NV2-4) | (a) Record the address whatever its host; the engine refuses a host that is neither the origin nor an extra host | — |
+| [Q-NUGET-239](spec/formats/nuget.md#q-nuget-239--the-shadowing-probe-of-a-v2-upstream-reads-the-first-page-of-the-ids-feed) | The shadowing probe of a v2 upstream reads the first page of the ID's feed | Decided by the development agent on 2026-12-18 (NV2-4) | (a) Ask the first page of the ID's feed and read it, up to 4 MiB: an entry of the ID served, a feed without an entry not served, every doubt undetermined | [ADR-731](#adr-731--the-format-contract-gains-the-shadowing-probe-a-format-reads) |
 
 </details>
 

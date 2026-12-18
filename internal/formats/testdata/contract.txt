@@ -609,6 +609,7 @@ formats.RemoteCaps: field Refresh ViewRefresher
 formats.RemoteCaps: field Refusal RefusalReader
 formats.RemoteCaps: field Revalidate Revalidator
 formats.RemoteCaps: field Rows DocumentRowsDropper
+formats.RemoteCaps: field ShadowProbe ShadowProber
 formats.RemoteCaps: field Shared SharedContent
 formats.RemoteCaps: field SignatureFile ProbeSignatureFile
 formats.RemoteCaps: field Signatures SignatureFetcher
@@ -797,6 +798,9 @@ formats.ShadowOutcome: field Shadowed []ShadowPair
 formats.ShadowOutcome: field Undetermined bool
 formats.ShadowPair: field Remote string
 formats.ShadowPair: field Virtual string
+formats.ShadowProber: method ReadShadowProbe(RemoteContext, Path, int, []byte, bool) ShadowVerdict
+formats.ShadowProber: method ShadowProbe(RemoteContext, Path) (Path, int64, bool)
+formats.ShadowVerdict: type int
 formats.SharedContent: method SharedSource(context.Context, any, RepoRef, Path) (Path, bool, error)
 formats.SignatureAdapter: method AttestationSubjects(context.Context, Host, RepoRef, []AttestationItem) ([]AttestationSubject, error)
 formats.SignatureAdapter: method Declaration() SignatureDeclaration
@@ -1172,6 +1176,9 @@ formats.SetupTokenRefPS: value = "$env:QUADER_TOKEN"
 formats.SetupTokenRefProp: value = "${env.QUADER_TOKEN}"
 formats.SetupTokenRefWin: value = "%QUADER_TOKEN%"
 formats.SetupVersionRef: value = "<version>"
+formats.ShadowNotServed: value = (repeated, place 2 of its group)
+formats.ShadowServed: value = (repeated, place 1 of its group)
+formats.ShadowUndetermined: value ShadowVerdict = iota (place 0 of its group)
 formats.SignGCS: value = "gcs"
 formats.SignS3: value = "s3"
 formats.SignatureLocatorAPKControl: value = "apk-control"

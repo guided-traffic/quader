@@ -82,6 +82,7 @@ flowchart LR
 | An entry | of another ID, or whose version does not parse, dropped; only the properties a registration has are carried, as strings into Quader's own documents | `ReadV2Page` |
 | The next page and a package | a URL-map row, asked only on the origin or an extra host ([Q-NUGET-238](../spec/formats/nuget.md#q-nuget-238--a-v2-entrys-package-address-is-judged-by-the-hosts-of-the-remote-as-every-url-map-row)) | `v2PageMappings`, the engine's `Allowed` |
 | A package's bytes | the entry's SHA-512 binds the fill under `verify-if-available`: 502 `upstream_integrity_mismatch` and nothing stored ([Q-NUGET-224](../spec/formats/nuget.md#q-nuget-224--a-v2-upstreams-package-hash-binds-the-fill-under-verify-if-available)) | `BeforeArtifact` |
+| The shadowing probe of an ID | the first page of the ID's feed, read up to 4 MiB: an entry of the ID served, a feed without an entry not served, every doubt undetermined, the 503 `shadow_check_unavailable` ([Q-NUGET-239](../spec/formats/nuget.md#q-nuget-239--the-shadowing-probe-of-a-v2-upstream-reads-the-first-page-of-the-ids-feed), [ADR-731](../decisions.md#adr-731--the-format-contract-gains-the-shadowing-probe-a-format-reads)) | `ShadowProbe`, `ReadShadowProbe`, the engine's `Probe` |
 
 ## The identity of a cached package
 
@@ -203,21 +204,6 @@ The gaps of the spec pages whose mechanism this page describes:
   version whose announced hash is wrong is refused.
 - [H-4206](../spec/formats/nuget.md#h-4206--a-v2-upstreams-id-of-more-than-one-page-is-not-checked-for-deleted-versions): a v2
   upstream's ID of more than one page is not checked for deleted versions.
-
-### H-4207 · A v2 upstream never shadows a first push
-
-Stage: the shadowing check of a first push into a local repository that a virtual repository with a remote member contains (R-REPO-048,
-[repository-model.md](repository-model.md)); its probe of the remote member ([probe.go](../../internal/proxy/probe.go)).
-
-Subject: a remote of a v2 upstream (the PowerShell Gallery, Chocolatey) as a member of such a virtual repository, and a caller without
-`manage` on the ID who pushes an ID that upstream has.
-
-Live from NV2-4 on. The probe asks the member for the ID's version list `{lower_id}/index.json`; a v2 upstream has no address for it
-(its feed answers 200 with an empty feed for any ID, so the feed's status cannot tell), the format answers NotFound without a request,
-and the probe reads that as "not served". The push is admitted where a v3 upstream serving the ID would refuse it with 403
-`shadows_remote_package`. What makes it real: the virtual repository then serves the pushed package for the ID in place of, or beside,
-the upstream's, by its member order. Closing it needs a probe whose answer the format reads (an entry in the feed), which the engine's
-probe, deciding on the status alone, does not offer.
 
 ### H-337 · The registration of a remote is what the upstream says, not what the package declares
 

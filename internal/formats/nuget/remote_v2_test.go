@@ -214,3 +214,43 @@ func TestR_NUGET_045_TheSHA512OfAV2EntryBindsTheFillOfItsPackage(t *testing.T) {
 		t.Errorf("1.0.0 announces %x", got)
 	}
 }
+
+// TestR_NUGET_045_TheShadowingProbeOfAV2UpstreamReadsTheFirstPageOfTheFeed: the shadowing probe of an ID at a v2 upstream asks the
+// first page of its feed in place of the version list, which a v2 upstream has no address for, and reads it (Q-NUGET-239): an entry of
+// the ID is served, a feed without an entry not served, and every doubt undetermined: another status, a body past the bound, a page
+// that is no feed, a page whose entries are all of another ID. A v3 upstream's probe is left to the status of its version list.
+// Microseconds, pages of a few hundred bytes.
+func TestR_NUGET_045_TheShadowingProbeOfAV2UpstreamReadsTheFirstPageOfTheFeed(t *testing.T) {
+	a := remoteAdapter{}
+	up, _ := url.Parse(v2Upstream)
+	rc := formats.RemoteContext{Upstream: up, Discovery: &remote.Discovery{V2: true}}
+	probe, maxBody, ok := a.ShadowProbe(rc, formats.Path{Path: "acme.widgets/index.json"})
+	if !ok || probe.Path != "acme.widgets/.v2/0.xml" || maxBody != MaxShadowProbeBytes {
+		t.Fatalf("probe %q %d %v", probe.Path, maxBody, ok)
+	}
+	if _, _, ok := a.ShadowProbe(testDiscovery(t), formats.Path{Path: "acme.widgets/index.json"}); ok {
+		t.Error("a v3 upstream's probe is the format's")
+	}
+	if _, _, ok := a.ShadowProbe(rc, formats.Path{Path: "acme.widgets/1.0.0/acme.widgets.1.0.0.nupkg"}); ok {
+		t.Error("a package file is probed as a feed")
+	}
+	served := v2FeedPage("Acme.Widgets", []string{"1.0.0"}, nil, "")
+	for name, tc := range map[string]struct {
+		status int
+		body   []byte
+		cut    bool
+		want   formats.ShadowVerdict
+	}{
+		"an entry of the ID":          {200, served, false, formats.ShadowServed},
+		"a feed without an entry":     {200, v2FeedPage("Acme.Widgets", nil, nil, ""), false, formats.ShadowNotServed},
+		"entries of another ID alone": {200, v2FeedPage("Other.Thing", []string{"1.0.0"}, nil, ""), false, formats.ShadowUndetermined},
+		"a body past the bound":       {200, served[:len(served)/2], true, formats.ShadowUndetermined},
+		"a page that is no feed":      {200, []byte(`<html><body>maintenance</body></html>`), false, formats.ShadowUndetermined},
+		"a 404":                       {404, nil, false, formats.ShadowUndetermined},
+		"a 500 with a feed":           {500, served, false, formats.ShadowUndetermined},
+	} {
+		if got := a.ReadShadowProbe(rc, probe, tc.status, tc.body, tc.cut); got != tc.want {
+			t.Errorf("%s: %v, want %v", name, got, tc.want)
+		}
+	}
+}

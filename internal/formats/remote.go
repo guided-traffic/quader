@@ -457,6 +457,28 @@ type DocumentSpeller interface {
 	DocumentSpellings(doc Path) []Path
 }
 
+// ShadowProber is an optional interface of a [RemoteAdapter] whose upstream answers the request of a package document with a status
+// that does not say whether it serves the name (a NuGet v2 feed answers 200 for any ID, an empty feed for one it does not have,
+// formats/nuget.md R-NUGET-045): the probe of the shadowing check (repositories-and-proxy.md R-REPO-048 step 5) asks the document
+// ShadowProbe names in place of the package document, through the remote's client like any probe, and the format decides by the
+// answer's status and at most maxBody bytes of its body (ADR-731). ok is false for a document whose own answer's status decides.
+// ReadShadowProbe answers ShadowUndetermined for every doubt (an answer it cannot read, a body past the bound, a status that says
+// nothing), never ShadowNotServed: an undetermined probe refuses the publish with 503, a wrong "not served" lets it shadow the
+// upstream's name.
+type ShadowProber interface {
+	ShadowProbe(rc RemoteContext, doc Path) (probe Path, maxBody int64, ok bool)
+	ReadShadowProbe(rc RemoteContext, probe Path, status int, body []byte, cut bool) ShadowVerdict
+}
+
+// ShadowVerdict is a [ShadowProber]'s reading of the probe's answer; the zero value is undetermined.
+type ShadowVerdict int
+
+const (
+	ShadowUndetermined ShadowVerdict = iota
+	ShadowServed
+	ShadowNotServed
+)
+
 // RemoteCaps are the optional interfaces a format's remote adapter implements, as Register found them.
 // A field is nil for a capability the adapter does not have.
 type RemoteCaps struct {
@@ -511,6 +533,9 @@ type RemoteCaps struct {
 	// Spellings names the further paths of a package document the upstream may hold under another spelling of the name, which the
 	// shadowing check reads and probes as well (ADR-701); nil for an adapter whose names have one spelling.
 	Spellings DocumentSpeller
+	// ShadowProbe asks and reads the shadowing probe of a package document whose status says nothing (ADR-731); nil for an adapter
+	// whose package document's status decides.
+	ShadowProbe ShadowProber
 	// Signatures fetches a remote's signatures in the background (signatures.md R-SIG-026); nil for a format whose signatures come with
 	// what a client fetches anyway.
 	Signatures SignatureFetcher

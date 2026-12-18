@@ -2175,6 +2175,24 @@ type DocumentSpeller interface {
 	DocumentSpellings(doc Path) []Path
 }
 
+// ShadowProber: an optional interface of a RemoteAdapter whose upstream answers a package document's request with a status that does
+// not say whether it serves the name (a NuGet v2 feed answers 200 for any ID, an empty feed for one it does not have, formats/nuget.md
+// R-NUGET-045). Step 5 of the shadowing check (repositories-and-proxy.md R-REPO-048) asks the document ShadowProbe names in its place,
+// through the remote's client like any probe, and ReadShadowProbe decides by the answer's status and at most maxBody bytes of its body,
+// cut set when it was longer (ADR-731). ok false leaves the document's own status to decide. Every doubt is ShadowUndetermined, never ShadowNotServed.
+type ShadowProber interface {
+	ShadowProbe(rc RemoteContext, doc Path) (probe Path, maxBody int64, ok bool)
+	ReadShadowProbe(rc RemoteContext, probe Path, status int, body []byte, cut bool) ShadowVerdict
+}
+
+type ShadowVerdict int
+
+const (
+	ShadowUndetermined ShadowVerdict = iota
+	ShadowServed
+	ShadowNotServed
+)
+
 // RemoteCaps are the optional interfaces Register found on a format's remote adapter; a field is nil for one the
 // adapter lacks. They are the Remote field of Capabilities, and RemoteCapabilities returns them by format ID.
 type RemoteCaps struct {
@@ -2199,6 +2217,7 @@ type RemoteCaps struct {
 	Names      NameServer    // the shadowing check from the rows of the remote's indexes, for a format without a package document; nil otherwise, and Register refuses nil for a format with package names, NoPackageDocument and the classes remote and virtual (Q-ARCH-1342)
 	Folder     FolderDocument // the package documents that are folders, whose stored entries count as the document in the shadowing check; nil for none
 	Spellings  DocumentSpeller // the further paths of a package document under the name's other spellings, read and probed by the shadowing check; nil for none
+	ShadowProbe ShadowProber   // the shadowing probe asked and read by the format where the package document's status says nothing (ADR-731); nil: the status decides
 	Signatures SignatureFetcher // the background fetch of a remote's signatures (signatures.md R-SIG-026); nil for a format whose signatures come with what a client fetches anyway
 	Catalogue  Catalogue        // the view of the upstream for a person (remote-curation.md R-CUR-007); nil until the format's catalogue is built
 	VersionProbe VersionProber  // what a download of one version starts from (remote-curation.md R-CUR-011, Q-CUR-80); a Catalogue implements it
@@ -3641,6 +3660,7 @@ tables and the three numbers to `CapabilitiesOf`.
 | `NameServer` | `Names` | the shadowing check answered from the remote's indexes, for an upstream without a document per package; required of a format with package names, no package document and the classes `remote` and `virtual` | R-REPO-048, [ADR-172](../decisions.md#adr-172--the-format-contract-gains-the-remote-name-index-and-the-serve-facts-kinds-deb_local-and-deb_remote), [Q-ARCH-1342](#q-arch-1342--register-refuses-a-format-whose-remote-cannot-answer-the-shadowing-check) |
 | `FolderDocument` | `Folder` | a package document that is the folder of its versions' entries, stored when one of them is, for the shadowing check | R-REPO-048, [ADR-581](../decisions.md#adr-581--the-format-contract-gains-the-package-document-that-is-a-folder-of-entries) |
 | `DocumentSpeller` | `Spellings` | the paths of a package document under the name's other spellings, which the upstream may hold it at, for the shadowing check | R-REPO-048, [ADR-701](../decisions.md#adr-701--the-format-contract-gains-the-spellings-of-a-package-document-the-deletion-of-a-stored-document-and-cargos-search-hint) |
+| `ShadowProber` | `ShadowProbe` | the shadowing check's probe asked at a document the format names and decided by the answer's body, where the package document's status says nothing (a NuGet v2 feed) | R-REPO-048, R-NUGET-045, [ADR-731](../decisions.md#adr-731--the-format-contract-gains-the-shadowing-probe-a-format-reads) |
 | `SignatureFetcher` | `Signatures` | a remote's signatures fetched in the background where a client's fetch does not bring them | R-SIG-026 |
 | `Catalogue` | `Catalogue` | the view of the upstream for a person: browse, search, a package | R-CUR-007 |
 | `VersionProber` | `VersionProbe` | what a download of one version starts from | R-CUR-011 |

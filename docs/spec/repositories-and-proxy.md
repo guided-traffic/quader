@@ -1909,6 +1909,13 @@ R-NUGET-015):
    `cacheFillAction: deploy` a stored document would advertise versions on behalf of a publisher
    who need not hold that action.
 
+A format whose upstream answers the package document's request with a status that says nothing of the name (a NuGet v2 feed answers
+200 for any ID, an empty feed for one it does not have) names the document step 5 asks in its place and reads the answer itself
+(`ShadowProber`, [ADR-731](../decisions.md#adr-731--the-format-contract-gains-the-shadowing-probe-a-format-reads)): the same `GET` through R's client, its
+body read up to the format's bound; the format answers served, not served or undetermined, and an address it cannot build, a body past
+the bound and every answer it cannot read are undetermined, never not served
+([formats/nuget.md](formats/nuget.md#q-nuget-239--the-shadowing-probe-of-a-v2-upstream-reads-the-first-page-of-the-ids-feed) Q-NUGET-239).
+
 A format whose upstream holds a package document under one of several spellings of the name names the further paths
 (`DocumentSpeller`, [Q-REPO-660](#q-repo-660--the-shadowing-check-reads-every-spelling-of-the-package-document-the-format-names)): steps 1
 and 2 read each path, step 5 probes them in turn, and the first that is served decides; not served when none is, undetermined when one is
