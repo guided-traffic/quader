@@ -3,8 +3,8 @@ import { condaDependencies, condaFacts, condaFileHashes, condaFileRows, condaFil
 
 /*
  * What a conda version's metadata (internal/formats/conda/view.go) feeds the blocks of its page (formats/conda.md R-CONDA-022): the links
- * of about.json, the facts of Package details, the rows of Files with the stored file at each path, depends and constrains per distinct
- * list, and the MD5 behind a file's checksums button.
+ * of about.json, the facts of Package details, the rows of Files with the stored file at each path, depends and constrains with the entries
+ * every file shares once and each build's own after them, and the MD5 behind a file's checksums button.
  */
 
 const file = (subdir: string, build: string, depends: { name: string; spec: string }[], extra: Record<string, unknown> = {}) => ({
@@ -56,6 +56,34 @@ describe('The facts of a conda version (R-CONDA-022)', () => {
     ]);
     const one = { ...metadata, files: [metadata.files[1]] };
     expect(lines(condaDependencies(one)).map((g) => g[0])).toEqual(['depends']);
+  });
+
+  it('R-CONDA-022 shows the entries every file shares once and after them only what differs per build', () => {
+    const shared = [
+      { name: 'numpy', spec: '>=1.26' },
+      { name: 'zstd', spec: '>=1.5' },
+    ];
+    const pins = (minor: number) => [{ name: 'python', spec: `>=3.${minor},<3.${minor + 1}.0a0` }, ...shared];
+    const limits = [{ name: 'gdal', spec: '>=3.10' }];
+    const builds = {
+      kind: 'conda-package',
+      files: [
+        file('linux-64', 'py311_0', pins(11), { constrains: limits }),
+        file('linux-64', 'py312_0', pins(12), { constrains: limits }),
+        file('osx-arm64', 'py312_0', [...pins(12), { name: '__osx', spec: '>=11.0' }], { constrains: limits }),
+      ],
+    };
+    expect(lines(condaDependencies(builds))).toEqual([
+      ['depends · every file', 'numpy:numpy >=1.26', 'zstd:zstd >=1.5'],
+      ['depends · linux-64 py311_0', 'python:python >=3.11,<3.12.0a0'],
+      ['depends · linux-64 py312_0', 'python:python >=3.12,<3.13.0a0'],
+      ['depends · osx-arm64 py312_0', 'python:python >=3.12,<3.13.0a0', '-:__osx >=11.0'],
+      // Every file names the same constrains: one plain list.
+      ['constrains', 'gdal:gdal >=3.10'],
+    ]);
+    // A file that names only the shared entries adds no group of its own.
+    const plain = { ...builds, files: [builds.files[0], file('noarch', 'pyh_0', shared)] };
+    expect(lines(condaDependencies(plain)).map((g) => g[0])).toEqual(['depends · every file', 'depends · linux-64 py311_0', 'constrains · linux-64 py311_0']);
   });
 
   it('R-CONDA-022 R-CONDA-014 a row is a file with its stored file, its MD5 a detail, an unlisted remote file marked', () => {

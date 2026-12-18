@@ -172,7 +172,7 @@ flowchart LR
 | File | Responsibility |
 |---|---|
 | [repository-model.ts](../../web/src/app/features/repositories/repository-model.ts) | `keyRefused` and `refusedKeyText`: a key the catalog's `refusedKeys` names, with conda's reason in the reader's words (Q-UI-2371) |
-| [conda-facts.ts](../../web/src/app/views/packages/conda-facts.ts) | A version's metadata read into the rows of **Files**, the facts, the links and the depends and constrains per distinct list (Q-CONDA-64), a file's MD5 |
+| [conda-facts.ts](../../web/src/app/views/packages/conda-facts.ts) | A version's metadata read into the rows of **Files**, the facts, the links, the depends and constrains with the shared entries once and each build's own after them (Q-CONDA-66), a file's MD5 |
 | [conda-unverified-mark.ts](../../web/src/app/views/packages/conda-unverified-mark.ts) | **Not checked** under a remote's file no upstream record named (Q-CONDA-65) |
 | [clients.ts](../../web/src/app/features/setup/clients.ts) | The tabs **conda**, **mamba** and **pixi** and the captions of their snippets |
 | [web/e2e/renders/conda.ts](../../web/e2e/renders/conda.ts) | The renders' packages: five `.conda` files of three versions published with `PUT` |

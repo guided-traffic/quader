@@ -99746,9 +99746,18 @@
         <target>Noarch</target>
       </segment>
     </unit>
+    <unit id="pkg.meta.conda-every-file">
+      <notes>
+        <note category="location">src/app/views/packages/conda-facts.ts:149</note>
+      </notes>
+      <segment>
+        <source>every file</source>
+        <target>alle Dateien</target>
+      </segment>
+    </unit>
     <unit id="hash.md5">
       <notes>
-        <note category="location">src/app/views/packages/conda-facts.ts:148</note>
+        <note category="location">src/app/views/packages/conda-facts.ts:157</note>
       </notes>
       <segment>
         <source>MD5</source>
@@ -99757,7 +99766,7 @@
     </unit>
     <unit id="hash.copy-md5">
       <notes>
-        <note category="location">src/app/views/packages/conda-facts.ts:148</note>
+        <note category="location">src/app/views/packages/conda-facts.ts:157</note>
       </notes>
       <segment>
         <source>Copy MD5</source>

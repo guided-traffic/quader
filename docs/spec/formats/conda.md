@@ -811,7 +811,8 @@ Status: **Built** (CONDA-11: the view data, [view.go](../../../internal/formats/
 [repository-create.ts](../../../web/src/app/features/repositories/repository-create.ts); web unit `conda-facts.spec.ts`,
 `repository-create.spec.ts`; renders `new-conda-*`, `setup-conda-*`, `package-version-conda*`, `package-conda-versions`,
 `repository-conda-upstream` of [conda.ts](../../../web/e2e/renders/conda.ts) and [screens.ts](../../../web/e2e/renders/screens.ts)).
-The files are a table of their own and the depends and constrains one group per distinct list of the files (Q-CONDA-64); the unverified
+The files are a table of their own (Q-CONDA-64), the depends and constrains the entries every file shares once and each build's own after
+them (Q-CONDA-66); the unverified
 mark is a badge under the file's name (Q-CONDA-65); the form learns the refused keys from the format catalog
 ([api-and-ui.md](../api-and-ui.md) Q-API-612).
 
@@ -830,7 +831,7 @@ By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-
   | Files | tab **Files** | one row per file: its name (the download), `.conda` or `.tar.bz2` and its size under it, **Subdir**, **Build**, **Published**, the malware and signature columns |
   | Checksums | behind a file's checksums button | its `md5`, `sha256` and SHA-1, each with a copy action, never a column or a title (R-UI-283) |
   | Package details | tab **Details** | the subdirs that hold the version, its noarch kind |
-  | depends, constrains | tab **Details**, the block of dependencies | each a name with its spec, linked where a repository of the version holds it; a virtual package (`__glibc`) as text; one group where every file names the same list, else one per distinct list, named by its files (Q-CONDA-64) |
+  | depends, constrains | tab **Details**, the block of dependencies | each a name with its spec, linked where a repository of the version holds it; a virtual package (`__glibc`) as text; one plain list where every file names the same, else the entries every file shares under `depends · every file`, then per group of files whose other entries are the same only those, named by the files' subdir and build (Q-CONDA-66) |
   | Not checked | under a file's name | a remote's file no upstream record named (R-CONDA-014, Q-CONDA-65) |
 - Package lists, the search and the suggestions find packages by name and by `about.json`'s summary (R-API-062).
 - Every view reads again by itself (R-UI-213), every load shows the spinner (R-UI-217), and the page has one scrollbar (R-UI-215).
@@ -1885,7 +1886,8 @@ Context: `channel_alias` names `<base>/api/conda/upstream` (Q-CONDA-17); a templ
 ### Q-CONDA-64 · A version's files are a table of their own, and its depends a group per distinct list of its files
 
 Status: **Decided by the development agent** on 2026-12-18 (package CONDA-12) — selected from the options below; it stands until the
-owner objects. Built: `condaFileRows`, `condaDependencies` and `condaFileHashes` of
+owner objects. *Superseded in part on 2026-12-18* by [Q-CONDA-66](#q-conda-66--a-versions-depends-name-the-shared-entries-once-and-each-builds-own-after-them):
+the depends and constrains show the shared entries once; the table **Files** and the checksums stand. Built: `condaFileRows`, `condaDependencies` and `condaFileHashes` of
 [conda-facts.ts](../../../web/src/app/views/packages/conda-facts.ts), the conda table of
 [package-version-view.html](../../../web/src/app/views/packages/package-version-view.html). Tests: `conda-facts.spec.ts` (web unit, 2
 cases, under 0.1 s).
@@ -1901,6 +1903,24 @@ build for Python 3.11 needs another `python` than one for 3.12.
 
 **Choice:** (a). A depends that names a virtual package (`__glibc`, `__osx`) is shown and never linked: no channel holds one.
 **Applied in the spec:** R-CONDA-022.
+
+### Q-CONDA-66 · A version's depends name the shared entries once and each build's own after them
+
+Status: **Decided by the development agent** on 2026-12-18 (package FIX-4) — selected from the options below; it stands until the owner
+objects. Supersedes the part of [Q-CONDA-64](#q-conda-64--a-versions-files-are-a-table-of-their-own-and-its-depends-a-group-per-distinct-list-of-its-files)
+about the depends and constrains. Built: `condaDependencies` of [conda-facts.ts](../../../web/src/app/views/packages/conda-facts.ts).
+Tests: `conda-facts.spec.ts` (web unit, 3 cases, under 0.1 s); the render `package-version-conda-details`.
+
+Context: builds of one version differ mostly in their Python pins. Under Q-CONDA-64 three builds that name the same eleven entries and
+another `python` show three groups of twelve, the eleven three times.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One plain list where every file names the same; else the entries every file shares under `depends · every file`, then per group of files whose other entries are the same only those, named by the files' subdir and build (chosen) | Each entry stands once; what differs per build is what a reader looks for | A build's whole list is read from two groups |
+| (b) One group per distinct list, each whole (Q-CONDA-64) | A build's list in one place | The shared entries repeated per build |
+| (c) One list of every entry, each marked with the builds that name it | One list | A mark on most lines; pins of different builds interleave |
+
+**Choice:** (a). The same for constrains. **Applied in the spec:** R-CONDA-022.
 
 ### Q-CONDA-65 · An unverified file carries a badge under its name
 

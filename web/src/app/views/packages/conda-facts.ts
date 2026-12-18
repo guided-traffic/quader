@@ -119,27 +119,36 @@ function entry(d: CondaDepend): DependencyEntry {
 }
 
 /**
- * The files' `depends` and `constrains` as the one block of dependencies (R-UI-221), each a group named by conda's own word: one group
- * where every file names the same list, else one per distinct list, named by the files that name it (`depends · linux-64 py311_0`), so a
- * build for one Python shows its own.
+ * The files' `depends` and `constrains` as the one block of dependencies (R-UI-221), each named by conda's own word (Q-CONDA-66): one
+ * plain list where every file names the same, else the entries every file shares once (`depends · every file`), then, per group of files
+ * whose remaining entries are the same, only those, named by the files (`depends · linux-64 py311_0`), so a build for one Python shows
+ * only its own pins.
  */
 export function condaDependencies(m: Record<string, unknown>): DependencyGroup[] {
   const files = condaFiles(m);
-  return (['depends', 'constrains'] as const).flatMap((field) => {
-    const lists = new Map<string, { entries: readonly CondaDepend[]; files: CondaFile[] }>();
-    for (const f of files) {
-      const key = JSON.stringify(f[field]);
-      const at = lists.get(key);
-      if (at) at.files.push(f);
-      else lists.set(key, { entries: f[field], files: [f] });
-    }
-    const shown = [...lists.values()].filter((l) => l.entries.length > 0);
-    return shown.map((l): DependencyGroup => ({
-      label: lists.size === 1 ? field : `${field} · ${l.files.map((f) => `${f.subdir} ${f.build}`).join(', ')}`,
-      entries: l.entries.map(entry),
-      text: null,
-    }));
-  });
+  return (['depends', 'constrains'] as const).flatMap((field) => fieldGroups(field, files));
+}
+
+/** The groups of one field: the shared entries, then each distinct rest with the files that name it; an empty one is left out. */
+function fieldGroups(field: 'depends' | 'constrains', files: readonly CondaFile[]): DependencyGroup[] {
+  const key = (d: CondaDepend): string => `${d.name}\u0000${d.spec}`;
+  const keys = files.map((f) => new Set(f[field].map(key)));
+  const shared = (files[0]?.[field] ?? []).filter((d) => keys.every((k) => k.has(key(d))));
+  const sharedKeys = new Set(shared.map(key));
+  const rests = new Map<string, { entries: readonly CondaDepend[]; files: CondaFile[] }>();
+  for (const f of files) {
+    const rest = f[field].filter((d) => !sharedKeys.has(key(d)));
+    const at = rests.get(JSON.stringify(rest));
+    if (at) at.files.push(f);
+    else rests.set(JSON.stringify(rest), { entries: rest, files: [f] });
+  }
+  const differing = [...rests.values()].filter((r) => r.entries.length > 0);
+  const group = (label: string, entries: readonly CondaDepend[]): DependencyGroup => ({ label, entries: entries.map(entry), text: null });
+  if (differing.length === 0) return shared.length > 0 ? [group(field, shared)] : [];
+  return [
+    ...(shared.length > 0 ? [group(`${field} · ${$localize`:@@pkg.meta.conda-every-file:every file`}`, shared)] : []),
+    ...differing.map((r) => group(`${field} · ${r.files.map((f) => `${f.subdir} ${f.build}`).join(', ')}`, r.entries)),
+  ];
 }
 
 /** A conda file's MD5 beside its SHA-256 and SHA-1 (R-CONDA-022, R-UI-283): the checksum conda's index names; none for a file it lacks. */

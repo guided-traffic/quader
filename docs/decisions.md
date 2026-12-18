@@ -16762,10 +16762,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CONDA
 
-64 questions on [spec/formats/conda.md](spec/formats/conda.md).
+65 questions on [spec/formats/conda.md](spec/formats/conda.md).
 
 <details>
-<summary>Q-CONDA: 64 questions</summary>
+<summary>Q-CONDA: 65 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16833,6 +16833,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONDA-63](spec/formats/conda.md#q-conda-63--channel_alias-is-the-repositorys-address-cut-by-the-template-function-formatbase) | channel_alias is the repository's address cut by the template function `formatbase` | Decided by the development agent on 2026-12-17 (package CONDA-11) | (a) A template function of every format, `formatbase`, that drops the address's last two segments; the template adds the project upstream; at a Bastion the alias and the mirrors are left out | — |
 | [Q-CONDA-64](spec/formats/conda.md#q-conda-64--a-versions-files-are-a-table-of-their-own-and-its-depends-a-group-per-distinct-list-of-its-files) | A version's files are a table of their own, and its depends a group per distinct list of its files | Decided by the development agent on 2026-12-18 (package CONDA-12) | (a) A table **Files** with **Subdir**, **Build** and **Published**, the MD5 behind the checksums button beside the SHA-256 and SHA-1; depends and constrains one group where every file names the same list, else one per distinct list named by its files | — |
 | [Q-CONDA-65](spec/formats/conda.md#q-conda-65--an-unverified-file-carries-a-badge-under-its-name) | An unverified file carries a badge under its name | Decided by the development agent on 2026-12-18 (package CONDA-12) | (a) **Not checked**, a warning badge under the file's name, its tooltip saying that no upstream record named it and that a client that pinned its checksum checks it | — |
+| [Q-CONDA-66](spec/formats/conda.md#q-conda-66--a-versions-depends-name-the-shared-entries-once-and-each-builds-own-after-them) | A version's depends name the shared entries once and each build's own after them | Decided by the development agent on 2026-12-18 (package FIX-4) | (a) One plain list where every file names the same; else the entries every file shares under `depends · every file`, then per group of files whose other entries are the same only those, named by the files' subdir and build | — |
 
 </details>
 
