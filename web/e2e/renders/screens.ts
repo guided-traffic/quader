@@ -4168,7 +4168,13 @@ async function* signatureFile(page: Page): AsyncGenerator<string> {
   // R-SIG-056: the same file while its receipt waits for the checks, before any is listed.
   await routeWith<'SignatureFileReport'>(page, report, pendingReceiptFile);
   await page.reload();
-  await sectionHeaded(page, ui('files.signatures', locale)).toggle.click();
+  await expect(page.locator('main [data-testid="signature-fact"]')).toBeVisible();
+  // The reloaded page may keep the section open or close it, so it is opened only when it is closed, and its state is what is asserted.
+  const pendingToggle = sectionHeaded(page, ui('files.signatures', locale)).toggle;
+  await expect(async () => {
+    if ((await pendingToggle.getAttribute('aria-expanded')) !== 'true') await pendingToggle.click();
+    await expect(pendingToggle).toHaveAttribute('aria-expanded', 'true', { timeout: 1_000 });
+  }).toPass();
   await expect(page.locator('main [data-testid="signature-receipt-pending"]')).toBeVisible();
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   yield 'receipt-pending';
