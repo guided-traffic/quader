@@ -8,10 +8,11 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/apk/version"
 )
 
-// apk on an endpoint with exposure rules (R-APK-025, R-EP-018): the rules narrow package names; the decision point decides a package
-// file by the name its path names. Versions join, by globs and by a range of comparisons in apk's order (R-APK-005) written as Go's
-// (go.md R-GO-021), when the indexes keep only what the endpoint exposes (Q-APK-29, package APK-3): an endpoint that hid a version
-// whose index still named it would send apk to a 404. The range's syntax and order below are ready for that and tested now.
+// apk on an endpoint with exposure rules (R-APK-025, R-EP-018): the rules narrow package names and versions, by globs and by a range of
+// comparisons in apk's order (R-APK-005) written as Go's (go.md R-GO-021), since the indexes an endpoint serves list only what it exposes
+// (Q-APK-76): a local repository's pair of a directory is cut at the request and signed with the repository's key (exposed.go, Q-APK-74),
+// a virtual repository's merge lets in only what the endpoint exposes (virtual.go). A remote's indexes are its upstream's, signed by the
+// upstream's key, which its clients trust: an endpoint exposes a remote whole or not at all (Q-APK-75).
 
 // maxRangeBytes is the longest range a rule holds (R-EP-012).
 const maxRangeBytes = 256
@@ -27,9 +28,16 @@ var _ formats.ExposureAdapter = exposure{}
 // Exposure returns the format's exposure adapter (R-APK-025): apk repositories can be served on an endpoint with exposure rules.
 func (*Format) Exposure() formats.ExposureAdapter { return exposure{} }
 
-// Dimensions: package names; versions with the indexes that filter them (Q-APK-29); apk has no tags.
+// wholeRemote is why an endpoint exposes a remote whole (Q-APK-75), the reason a rule that narrows one is refused with.
+const wholeRemote = "a remote serves its upstream's indexes, signed by the upstream's key that its clients trust, which Quader cannot " +
+	"cut to a subset; narrow the packages in a virtual repository over the remote, whose indexes Quader signs"
+
+// Dimensions: package names and versions (Q-APK-76); apk has no tags. A remote is exposed whole (Q-APK-75). Every path without a package
+// is an index a local and a virtual repository cut to the view (Q-APK-74), a key, or a file every endpoint answers 404.
 func (exposure) Dimensions() formats.ExposureDimensions {
-	return formats.ExposureDimensions{Packages: true}
+	return formats.ExposureDimensions{
+		Packages: true, Versions: true, Whole: map[formats.Class]string{formats.Remote: wholeRemote}, Documents: true,
+	}
 }
 
 // ValidateRange checks the range of a rule: comparators `>`, `>=`, `<`, `<=` and `=`, each with an apk version, joined by single spaces

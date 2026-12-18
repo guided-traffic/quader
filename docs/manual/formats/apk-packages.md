@@ -75,6 +75,18 @@ architecture directories with their package counts and the state of their indexe
 
 The search finds a package by its origin as a keyword and by a word of its description.
 
+## On a customer endpoint
+
+An endpoint with exposure rules ([Endpoints](../operate/endpoints.md#exposure-rules)) serves a directory's `APKINDEX.tar.gz` and
+`Packages.adb` with only the packages and versions it exposes, signed with the repository's key, so the key file in `/etc/apk/keys/` and the
+repository line stay as they are.
+
+| Class | On an endpoint with rules |
+|---|---|
+| Local, virtual | Names, versions and a range in apk's order: `<2` hides 2.0-r0 and everything after it. A hidden package answers `404`; the key file is served. |
+| Remote | Exposed whole: a rule on it takes no names or versions. To offer part of a distribution, narrow a virtual repository over it. |
+| Virtual without cache fill | A remote member contributes only the packages its cache holds, so `apk add` installs what `apk update` listed. |
+
 ## Vulnerabilities
 
 A package is checked against Alpine's advisories by the release its directory names and its origin: `proftpd-mod_sql` `1.3.9f-r0` in

@@ -19,7 +19,7 @@ import (
 // In process, microseconds.
 func TestR_EP_013_ARepositorysExposureDecidesAsTheDecisionPoint(t *testing.T) {
 	reg := testRegistry()
-	// rpmish cuts its documents; apkish has package names alone, as apk (Q-APK-29); goish declares its relay's paths the repository's.
+	// rpmish cuts its documents; apkish has package names alone, a format without the versions dimension (Q-EP-117); goish declares its relay's paths the repository's.
 	for id, x := range map[catalog.ID]catalog.Exposure{
 		"rpmish": {
 			Exposable: true, Packages: true, Versions: true, Versioning: semverish{}, Documents: true,

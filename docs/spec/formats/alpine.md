@@ -2,7 +2,7 @@
 
 Status: specified on 2026-12-17; built are the readers and writers (APK-1), the format with its three classes, its indexes, keys, remote
 and virtual repositories (APK-2 to APK-5, APK-9), its setup and screens (APK-8), the advisories (APK-6), the package signatures (APK-7)
-and the e2e set (APK-10). Every requirement names the package of
+and the e2e set (APK-10), the indexes an endpoint with exposure rules cuts (APK-EP). Every requirement names the package of
 [apk-plan.md](../../projektplan/plans/apk-plan.md) that builds it (`APK-<n>`). The key custody and the index regeneration of signed
 operating-system repositories are [R-REPO-080](../repositories-and-proxy.md#r-repo-080--signing-keys-of-a-repository-whose-format-signs-its-index) and [R-REPO-081](../repositories-and-proxy.md#r-repo-081--index-builds-of-a-format-that-builds-its-index) (packages RPM-1 and RPM-2), which this format uses (R-APK-009, R-APK-010). Facts marked
 [V] were read in this repository's code at `9c2924ad3` (2026-12-17).
@@ -431,7 +431,8 @@ Built (2026-12-17, packages APK-3 and APK-5) for the local and the virtual class
   key command names the file it writes (Q-APK-35).
 - A remote repository serves no keys (`404` `apk_no_keys`): its client trusts the upstream's keys, which Alpine's and OpenWrt's images
   already hold [V-docker] (R-APK-021).
-- Permission: `read` without package restriction; anonymous where the repository allows anonymous reads.
+- Permission: `read` without package restriction; anonymous where the repository allows anonymous reads. An endpoint with exposure rules
+  serves the keys of a repository it exposes, which verify its cut indexes (R-APK-025).
 
 Acceptance criteria:
 
@@ -655,7 +656,9 @@ Built (2026-12-17, package APK-5): [virtual.go](../../../internal/formats/apk/vi
 answer), [merge.go](../../../internal/formats/apk/merge.go) (the winners, the files written or signed again), `Resign` of
 [apkindex](../../../internal/formats/apk/apkindex/apkindex.go) and [adb](../../../internal/formats/apk/adb/write.go). OpenWrt's
 `packages.adb` through a virtual repository is merged by the same code, as a family of its own (`TestR_APK_018_AnOpenWrtFeedIsMergedAlone`,
-APK-9); a local member adds nothing to it (H-4139).
+APK-9); a local member adds nothing to it (H-4139). APK-EP (2026-12-18) made a remote member's stored indexes readable for a caller who
+may not fill it: until then the merge asked the member's cache for them as artifacts, which the engine keeps as documents, so such a
+caller got nothing of the member (Q-APK-49).
 
 ```mermaid
 flowchart LR
@@ -676,7 +679,8 @@ same path** (Q-APK-9):
 
 - **Members** are those R-REPO-019 plans for the caller, local before remote and each in its position; a member the caller may not read is
   not planned (R-AUTHZ-009). A local member contributes its generated files of the directory, a remote member its stored files: through its
-  engine (fresh within its period, fetched when it is over) for a caller who may fill it, from its cache otherwise, each held to the keys of
+  engine (fresh within its period, fetched when it is over) for a caller who may fill it, otherwise from its cache view, which never
+asks the upstream (R-REPO-032), each held to the keys of
   `apk.upstreamKeys` now in force before it is read (Q-APK-37). A member without a file at the path contributes nothing. A remote member
   whose upstream fails, whose file does not parse or whose keys no longer verify it is left out: the answer carries
   `Cache-Status: quader; detail=partial` and is not kept (R-REPO-020); when every member is left out, the first failure answers.
@@ -692,7 +696,7 @@ same path** (Q-APK-9):
   `<project>/<virtual> <path>` (Q-APK-31). A virtual repository without a primary key answers `503`.
 - **When it is made**: on a request, and kept in the replica's rendition cache under a key of everything it was made of: the members in
   their order with their settings' versions and fill rights, the SHA-256 of their files, their delivery rules, what a restricted member
-  stored, the virtual's settings and key files (Q-APK-45). A kept merge is served while the claims, pin rules and patterns answer for each
+  stored, the virtual's settings and key files, the endpoint and its exposure fingerprint (Q-APK-45, Q-APK-74). A kept merge is served while the claims, pin rules and patterns answer for each
   of its names as they did, and made again otherwise. Its `ETag` is the SHA-256 of its bytes; its `Last-Modified` the second it was made,
   at least a second after the previous merge of the same files when the bytes differ (Q-APK-47, H-4119); a client that holds it gets `304`.
 - A virtual repository serves no detached `.adb.asc` (Q-APK-48).
@@ -706,7 +710,9 @@ Acceptance criteria:
   client holding the merge gets `304`.
 - Unit (`internal/formats/apk`, milliseconds): [merge_test.go](../../../internal/formats/apk/merge_test.go): the winner across both files,
   a claim keeping a member's entries out, a file signed again byte for byte, an entry of another `pkgname-spec` left out, the dating;
-  `TestR_APK_018_AnIndexIsSignedAgainByteForByte` in `apkindex` and `adb`.
+  `TestR_APK_018_AnIndexIsSignedAgainByteForByte` in `apkindex` and `adb`;
+  `TestR_APK_018_ACallerWhoMayNotFillARemoteMemberGetsWhatItStored` (0.12 s, two packages of about 600 bytes): for a caller who may not
+  fill the remote member, both indexes list only the package the member stored.
 
 ### R-APK-019 · Virtual: packages, claims and the deploy target
 Priority: **P2** · Covers: PKG-APK-007
@@ -937,24 +943,59 @@ Acceptance criteria:
 ### R-APK-025 · Exposure, cleanup, quotas, malware, the Bastion
 Priority: **P2** · Covers: quader-only
 
-Built in part (2026-12-17, package APK-2): [exposure.go](../../../internal/formats/apk/exposure.go) offers rules by name only until the
-indexes filter versions (Q-APK-29); the ranges of apk's order are checked already. Cleanup, quotas, the malware gate and the Bastion's
-facts are the platform's and hold for the format through its descriptor (R-MAL-016's row). Advisories come with APK-6.
+Built (2026-12-17, package APK-2; the cut 2026-12-18, package APK-EP): [exposure.go](../../../internal/formats/apk/exposure.go) (the
+dimensions, the ranges of apk's order), [exposed.go](../../../internal/formats/apk/exposed.go) (a local's cut, its key and its date),
+the view as a member's filter in [virtual.go](../../../internal/formats/apk/virtual.go). Cleanup, quotas, the malware gate and the
+Bastion's facts are the platform's and hold for the format through its descriptor (R-MAL-016's row). Advisories come with APK-6.
 
-- **Exposure** (R-EP-018): packages on an endpoint with rules by name, version and a range of apk's order, as Go's (go.md R-GO-021).
-  Until the indexes filter versions a rule names packages alone and exposes every version of them
-  ([endpoints.md](../endpoints.md) Q-EP-117); the indexes and the keys stay hidden there
-  ([H-4185](#h-4185--an-endpoint-with-exposure-rules-serves-no-index-and-no-key-of-an-apk-repository)).
+```mermaid
+flowchart LR
+  c[apk] -->|GET dir/APKINDEX.tar.gz<br/>on an endpoint with rules| k{class}
+  k -->|local| lc["the published pair,<br/>cut by the endpoint's view"]
+  k -->|virtual| vm["the merge, each member<br/>letting in what the view exposes"]
+  k -->|remote| rw["the upstream's index whole,<br/>or no rule at all"]
+  lc --> sg["signed with the repository's keys<br/>through the data port"]
+  vm --> sg
+  sg --> rc["kept per replica:<br/>sources, keys, endpoint, rules"]
+```
+
+- **Exposure** (R-EP-018): packages on an endpoint with rules by name, version and a range of apk's order, as Go's (go.md R-GO-021),
+  for a local and a virtual repository (Q-APK-76). A remote is exposed whole: a rule that narrows it is refused with `422`
+  `dimension_not_supported` and the reason (Q-APK-75); a subset of a distribution is a virtual over the remote.
+- **The indexes** of a local or virtual repository on an endpoint with rules list what the endpoint exposes, both files of a directory
+  alike, signed with the repository's keys as on the default endpoint (Q-APK-74): a local's published pair is cut at the request, entry
+  by entry, and signed again; a virtual's merge lets in of each member only what the view exposes, so its one signature covers the cut.
+  A rule that exposes everything serves the published files byte for byte. A cut is kept in the replica's rendition cache under the
+  source files' digests, the key files, the endpoint and its exposure fingerprint, so a publish, a rule change and a key change each make
+  it again; it is dated as a virtual's merge is (Q-APK-47), per endpoint, and a client that holds it gets `304`. A package the cut does
+  not list answers `404` on that endpoint (R-EP-018).
+- **The keys** (`-/keys/`, R-APK-011) of a local or virtual repository are served on every endpoint where the repository is exposed: they
+  verify the cut, which carries the same keys' signatures (H-4192).
+- **A caller who may not fill** a remote member, by the endpoint's `cache_fill` or by the caller's grant, gets of that member what it
+  stored, on an endpoint with rules and without (Q-APK-49): apk needs no period of its own for it (Q-RPM-96's case), since each merge
+  reads the member's stored packages at the request.
 - **Cleanup and quotas**: the platform's, on `.apk` files; generated indexes are never counted or cleaned.
 - **Malware** (R-MAL-013, R-MAL-016): every `.apk` is scanned; the indexes are generated items and never asked about.
 - **The Bastion**: the error shape `problem`; every read route is a read of the read flow; `PUT` is a write.
 
 Acceptance criteria:
 
-- Unit (`internal/formats/apk`, `TestR_APK_025_TheRangeOfARuleIsApksOrder`): the exposure rules over apk versions; the kit's Bastion checks.
-- Unit (`internal/formats/apk`, `TestR_APK_025_AnEndpointWithRulesServesThePackagesItsRulesName`, milliseconds, five packages and one
-  index of two entries): on an endpoint whose rule names libfoo, the files of two versions of libfoo of a local and of a remote repository
-  answer `200`, libbar's `404`, and the keys and a remote's index `404` (H-4185); each answers `200` on the default endpoint.
+- Unit (`internal/formats/apk`, `TestR_APK_025_TheRangeOfARuleIsApksOrder`, microseconds): the exposure rules over apk versions, the
+  dimensions with the remote exposed whole; the kit's Bastion checks.
+- Unit (`internal/formats/apk`, `TestR_APK_025_AnEndpointWithRulesServesTheIndexesCutToWhatItExposes`, 0.02 s, three packages of a twin
+  directory): on an endpoint whose rule exposes libfoo below 2, both indexes of a local list libfoo 1.0-r0 alone and verify with the
+  repository's key, its other packages answer `404` and its keys `200`; a rule that exposes everything serves the published files byte for
+  byte; a rule that narrows a remote is refused, a whole rule serves the upstream's index byte for byte.
+- Kit (`internal/formats/apk`, the conformance fixture's `Exposure`, checks 29 and 35, 0.12 s): a range in apk's order; on an endpoint
+  with rules a local's and a virtual's indexes list exactly the exposed version, served with their validators.
+- Integration (`apklocal`, the subtest `R-APK-025 an endpoint with rules serves the indexes cut to what it exposes …` of
+  `TestR_APK_006_R_APK_009_R_APK_011_R_APK_012_TheIndexesFollowTheRowsAndTheKeys`, about 4 s, three packages of about 575 bytes): through
+  an endpoint whose rule exposes libfoo below 2, both indexes list libfoo-1.0-r0 alone and verify with each of the repository's two keys,
+  which `-/keys/` lists; libfoo 2.0 and libbar answer `404`; the default endpoint lists all three.
+- Integration (`apkvirtual`, the subtest `R-APK-025 an endpoint with rules that does not fill …` of
+  `TestR_APK_018_R_APK_019_AVirtualRepositoryMergesSignsAndServesItsMembers`, the stub's packages): the virtual's indexes list the exposed
+  local package and, of the remote, only the package it stored, signed with the virtual's key; a package the rules do not name answers
+  `404`.
 
 ## Tests
 
@@ -968,10 +1009,10 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 
 | Tier | Cases | Data | Seconds [I] |
 |---|---|---|---|
-| Unit and kit | the readers and writers, the version order, the key checks, the snippets, the adapter, the scheme; the kit's checks; the fuzz targets' seeds (H-4154) | two real packages (1,268 and 4,751 bytes), goldens of apk-tools of at most 4 KiB each, keys of 2,048 bits generated once per test binary | about 6 |
-| Integration `apklocal` | R-APK-006, R-APK-009, R-APK-011, R-APK-013, R-APK-014, R-APK-023 | packages of about 575 bytes built in the test and Alpine's 1,268-byte `libjpeg-9f-r0.apk` | about 8 |
+| Unit and kit | the readers and writers, the version order, the key checks, the snippets, the adapter, the scheme, an endpoint's cut; the kit's checks; the fuzz targets' seeds (H-4154) | two real packages (1,268 and 4,751 bytes), goldens of apk-tools of at most 4 KiB each, keys of 2,048 bits generated once per test binary | about 6 |
+| Integration `apklocal` | R-APK-006, R-APK-009, R-APK-011, R-APK-013, R-APK-014, R-APK-023, R-APK-025 | packages of about 575 bytes built in the test and Alpine's 1,268-byte `libjpeg-9f-r0.apk` | about 19 [V], of which the cut's subtest 4 |
 | Integration `apkremote` | R-APK-015 to R-APK-017 | the counting stub `test/apkstub`: two directories, three packages, indexes signed with a test key | about 8 |
-| Integration `apkvirtual` | R-APK-018, R-APK-019 | the same stub, three `apktest` packages, two imported keys of 2,048 bits | about 6 [V] |
+| Integration `apkvirtual` | R-APK-018, R-APK-019, R-APK-025 | the same stub, three `apktest` packages, two imported keys of 2,048 bits | about 10 [V] |
 | Integration `signatures` | R-APK-024 | Alpine's 1,268-byte `libjpeg-9f-r0.apk` | about 1 |
 | e2e `e2e (apk)` | five cases, one per thing a client does differently (Q-APK-15) | the stub's packages and three of 300 to 600 bytes; three client images of 13.4 to 16.3 MB with the forwarder [V] | the go test 23 s, the step 72 s on a running cluster [V]; the leg about 9 runner-minutes |
 
@@ -1000,7 +1041,9 @@ apk among the formats R-REPO-048 asks through a `NameServer` ([repositories-and-
 the preset `openwrt` in R-REPO-062's table and R-REPO-066's preset repositories. Made by APK-6: R-VULN-003's sources and attribution,
 R-VULN-009's apk paragraph, R-VULN-039's `no_release` and R-VULN-021's reason of it ([vulnerability-scanning.md](../vulnerability-scanning.md)),
 R-API-087's row ([api-and-ui.md](../api-and-ui.md)). Made by APK-7: R-SIG-006's scheme `apk-rsa`, R-SIG-017's anchor `alpine-keys`,
-R-SIG-044's and R-SIG-063's rows, R-SIG-015's bound of 32 keys ([signatures.md](../signatures.md)). Made by the packages that build it:
+R-SIG-044's and R-SIG-063's rows, R-SIG-015's bound of 32 keys ([signatures.md](../signatures.md)). Made by APK-EP: apk among the
+formats R-EP-018 cuts documents of and in its table of validators ([endpoints.md](../endpoints.md)), the kit's `ExposedVirtual.Edit`
+(a virtual's members for check 35). Made by the packages that build it:
 the platform's key and index requirements, which the RPM plan writes, name apk's needs of R-APK-010 and
 R-APK-018.
 
@@ -1018,6 +1061,10 @@ R-APK-018.
   refused before a byte is stored.
 - **Quader signs only what it verified.** A virtual signs a remote member's entries with its own key; a remote stores an index only when an
   upstream key verifies it, and `apk.upstreamKeys` is required (Q-APK-8), so Quader's signature never covers an index nobody verified.
+- **An endpoint's cut is signed on the request path.** On an endpoint with rules a local's indexes are signed at the request with the
+  repository's private key through the data port, as a virtual's merge is (Q-APK-74); the cut carries the same keys' signatures as the
+  whole directory, so a client cannot tell the two apart (H-4192). A remote's indexes keep the upstream's signature and are never cut
+  (Q-APK-75).
 - **Dependency confusion.** A local name claimed keeps remote members' packages of that name out of a virtual's index (R-APK-019); a
   name's first publish is checked against what the remote members stored of it, not against directories they never fetched (H-4036).
 - **Credentials stay out of world-readable files** on Alpine (`.netrc`, mode 0600, R-APK-021). On OpenWrt the token stands in a file
@@ -1423,7 +1470,8 @@ index lists highest; it has no notion of a prerelease that a client skips.
 
 ### Q-APK-29 · Exposure by name until the indexes filter versions
 
-Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below. **Superseded** on 2026-12-18 by Q-APK-76:
+the indexes an endpoint serves are cut by version, so rules narrow versions and ranges.
 
 Context: an exposure rule by version or range filters a format's listings; apk's only listing is its index (R-APK-006), which APK-3
 builds. The format contract's kit holds a format that offers versions to filter a listing by them.
@@ -1433,7 +1481,8 @@ builds. The format contract's kit holds a format that offers versions to filter 
 | (a) Rules by name only until APK-3, which offers versions and ranges when the index filters them (chosen) | A rule never claims more than the endpoint does | Version rules wait for APK-3 |
 | (b) Versions and ranges now | The full set at once | A rule by version that filters nothing a client reads |
 
-**Choice:** (a). The ranges of apk's order are built and tested already (`exposure.go`). **Applied in the spec:** R-APK-025.
+**Choice:** (a). The ranges of apk's order are built and tested already (`exposure.go`). **Applied in the spec:** R-APK-025 (until
+Q-APK-76).
 
 ### Q-APK-30 · A row per architecture directory carries its index's sequences
 
@@ -1905,18 +1954,78 @@ origin, which the index lists (`o:`).
 
 **Choice:** (a). **Applied in the spec:** R-APK-023.
 
+### Q-APK-74 · An endpoint's indexes are cut at the request and signed through the data port
+
+Status: **Decided by the development agent** on 2026-12-18 (package APK-EP) — selected from the options below; it stands until the owner
+objects. Built: `serveExposedIndex`, `cutLocal`, `loadCut` and `exposedKey` of [exposed.go](../../../internal/formats/apk/exposed.go),
+the view as a member's filter (`keep`) in [virtual.go](../../../internal/formats/apk/virtual.go). Tests:
+`TestR_APK_025_AnEndpointWithRulesServesTheIndexesCutToWhatItExposes` (unit, 0.02 s), the conformance fixture's `Exposure` (kit check 35),
+the R-APK-025 subtests of `apklocal` (4 s) and `apkvirtual`.
+
+Context: apk's only listing is the directory's pair of signed indexes (R-APK-006), which the index build publishes per repository
+(R-APK-009). An endpoint with rules must list only what it exposes (R-EP-018), and apk refuses an index no key in `/etc/apk/keys/`
+verifies. A virtual already merges and signs at the request through the data port (R-APK-018), and RPM cuts its metadata the same way
+(rpm.md Q-RPM-93).
+
+| Option | For | Against |
+|---|---|---|
+| (a) At the request: a local's published pair cut entry by entry by the endpoint's view and signed again through the data port, by the merge's own code with one part; a virtual's merge lets in of each member what the view exposes; kept per replica in the rendition cache by the sources' digests, the key files, the endpoint and its exposure fingerprint (chosen) | No table, job or migration; a publish, a rule change and a key change each give a new key; one merge and one signature for a virtual | The first request per replica cuts and signs; the private key is opened on the request path for a local too; concurrent first requests each cut |
+| (b) As (a), but a virtual's merge cut afterwards | The merge's key stays free of the endpoint | Two passes and two signatures per request on a virtual, for the same result |
+| (c) A build per endpoint and directory on the job frame | The cost is paid once per change | Pairs per endpoint and directory, stored and retained; a rule change starts builds of every directory |
+| (d) The whole directory on every endpoint | Nothing to build | An endpoint lists packages it hides: R-EP-018 refused |
+
+**Choice:** (a). The cut is dated as a virtual's merge (Q-APK-47), on a book per endpoint and fingerprint, so a cut of new bytes is newer
+for a client than the last. A rule that exposes every entry serves the published files byte for byte, since a file every entry of which is
+kept is the same file (R-APK-018's rule of one whole file). Measured once on Alpine v3.25 `main` x86_64 (6,101 entries, 539 KB v2 and 694 KB
+v3, a 4,096-bit key, Apple M1 Ultra): both files kept whole 163 ms and about 31 MiB of heap above the start; half the names 190 ms and
+37 MiB; one package 78 ms and 20 MiB; the v2 file alone takes about a third of the time. **Applied in the spec:** R-APK-011, R-APK-018,
+R-APK-025, H-4119, H-4192; [endpoints.md](../endpoints.md) R-EP-018.
+
+### Q-APK-75 · A remote is exposed whole or not at all
+
+Status: **Decided by the development agent** on 2026-12-18 (package APK-EP) — selected from the options below; it stands until the owner
+objects. Built: `Dimensions().Whole` of [exposure.go](../../../internal/formats/apk/exposure.go), the platform's `validateWhole`
+([endpoints.md](../endpoints.md) Q-EP-115). Tests: the remote case of `TestR_APK_025_AnEndpointWithRulesServesTheIndexesCutToWhatItExposes`
+(unit).
+
+Context: a remote passes its upstream's indexes, signed by keys Alpine's and OpenWrt's images already hold in `/etc/apk/keys/`
+(R-APK-015, R-APK-021); a remote has no key of its own and serves no `-/keys/` (R-APK-011).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Cut a remote's indexes and sign the cut with a key of the remote | A remote narrowed like a local | A key per remote, its custody and rotation, and a key file on every client that trusts only the distribution's keys today |
+| (b) A remote exposed whole: a rule that narrows it is refused with `422` `dimension_not_supported` and the reason (chosen) | The upstream's signature stays what a client checks; a subset is a virtual over the remote, whose indexes Quader signs (Q-APK-74) | A remote alone cannot be narrowed |
+| (c) A remote not exposable | No rule to explain | An endpoint cannot serve a distribution's mirror at all |
+
+**Choice:** (b), as RPM's (rpm.md Q-RPM-92). **Applied in the spec:** R-APK-025.
+
+### Q-APK-76 · Rules narrow versions and ranges in apk's order
+
+Status: **Decided by the development agent** on 2026-12-18 (package APK-EP) — selected from the options below; it stands until the owner
+objects. Supersedes Q-APK-29. Built: `Dimensions` and `parseRange` of [exposure.go](../../../internal/formats/apk/exposure.go), the cut's
+view `exposedKeep` of [exposed.go](../../../internal/formats/apk/exposed.go). Tests: `TestR_APK_025_TheRangeOfARuleIsApksOrder` (unit),
+the conformance fixture's `Exposure` (kit checks 29 and 35).
+
+Context: Q-APK-29 held rules to names until an index filters versions. The cut of Q-APK-74 decides each entry by its name and version on
+the decision point, so the versions dimension costs nothing more than the cut already does.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Versions and ranges of apk's order on every class the cut serves (chosen) | A rule exposes what the requirement named; the kit's checks hold the format to it | — |
+| (b) Names only, as Q-APK-29 | Fewer rule shapes | A version filter the cut would apply for free stays unoffered |
+
+**Choice:** (a). The ranges are those Q-APK-29 already built; apk has no pre-releases (Q-APK-28). **Applied in the spec:** R-APK-025;
+[endpoints.md](../endpoints.md) R-EP-013.
+
 ## What this does not cover
 
-### H-4185 · An endpoint with exposure rules serves no index and no key of an apk repository
+### H-4192 · A client cannot tell an endpoint's cut from the whole directory by its signature
 
-Component: the decision point's exposure ([endpoints.md](../endpoints.md) R-EP-013, `itemOf` of
-[authz/exposure.go](../../../internal/authz/exposure.go)) over apk's exposure adapter, which offers packages alone (Q-APK-29). Subject:
-every `apk update` through an apk repository of any class on an endpoint with rules. Live with APK-2. The indexes (`APKINDEX.tar.gz`,
-`Packages.adb`) and the keys (`-/keys/`) are paths without a package of a format with package names that cuts no document of its own
-([endpoints.md](../endpoints.md) Q-EP-115), so every rule hides them, while the files of the packages a rule names are served
-(`TestR_APK_025_AnEndpointWithRulesServesThePackagesItsRulesName`): `apk update` finds no index, and only a client that knows a file's path
-fetches it. What makes it real: an endpoint with rules through which a team is to install Alpine packages. What would end it: indexes cut
-to what the rules expose, with `Documents` declared ([endpoints.md](../endpoints.md) Q-EP-115), as RPM cuts its roots' metadata.
+Component: endpoint exposure (R-APK-025, Q-APK-74). Subject: a client of an endpoint with rules on a local or a virtual repository. The
+cut indexes are signed with the keys that sign the whole directory on an endpoint without rules, so either verifies for a client of the
+other; the signature binds the index to the repository, not to the endpoint. Live since APK-EP. What makes it real: an interception TLS
+does not stop that hands a client the other endpoint's index; the client then lists packages the endpoint does not serve (their download
+answers `404`) or misses some it does. What would end it: a key per endpoint, named by that endpoint's setup, as for RPM (rpm.md H-4178).
 
 ### H-4147 · The setup's line names the host's branch, not where a local repository's packages stand
 
@@ -2075,7 +2184,8 @@ real: a team that expects its packages in OpenWrt's feed through one line.
 
 ### H-4119 · Another replica dates a merged index by its own clock
 
-Component: the dating of a merge (R-APK-018, Q-APK-47). Subject: an installation of several replicas behind one address. Live with APK-5.
+Component: the dating of a merge (R-APK-018, Q-APK-47) and of an endpoint's cut (R-APK-025, Q-APK-74). Subject: an installation of several
+replicas behind one address. Live with APK-5, for the cuts since APK-EP.
 Each replica dates the merges it makes; a client whose last answer came from a replica whose merge is dated at or after the date another
 replica gives a changed merge gets `304` from that replica and keeps its old index until the next change. What makes it real: a change
 within the same second on two replicas, or clocks that differ by more than the time between two changes.

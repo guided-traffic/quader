@@ -30,6 +30,7 @@ flowchart LR
   J -->|replay after a restore: withhold, never erase| C
   B[format's index build] -->|Signers, one signing call| C
   E[RPM's cut on an endpoint with rules] -->|ExposedStore.SignRepoMD: Signers, one signing call| C
+  A[apk's merge and cut on a request] -->|Store.Signers, one signing call| C
   K[client] -->|signing-key.asc, repomd.xml.key, -/keys/| F[format route] -->|PublicBlock, key files| C
 ```
 
@@ -70,13 +71,16 @@ of a restore (below).
 here: the migration that made this table took Debian's keys as retired
 ([H-4010](../spec/repositories-and-proxy.md#h-4010--after-the-update-that-brings-r-repo-080-a-debian-repository-has-no-signing-key-until-a-manager-rotates)).
 - **Where it is opened.** Only `Signers` (the format's index build, for one signing call) and the self-test of `ParseSecret` at generation and
-  import hold the plain secret. `Signers` is also called on a request path: an Alpine virtual's merge (R-APK-018) and RPM's `repomd.xml` of
-  a root cut for an endpoint with exposure rules or for a virtual's caller who may not fill a remote member, through the data port's
-  `SignRepoMD` once per cut and replica ([R-RPM-029](../spec/formats/rpm.md#r-rpm-029--endpoint-exposure), Q-RPM-93, Q-RPM-98), and
-  once per key in flight (Q-ARCH-1360). What is signed there is Quader's own rendering of a generation its build published, cut by rules
-  an administrator wrote and by what the members cache; the caller picks the endpoint and the root, not the bytes. The cut
+  import hold the plain secret. `Signers` is also called on a request path: an Alpine virtual's merge (R-APK-018), an Alpine local's
+  indexes cut for an endpoint with exposure rules ([R-APK-025](../spec/formats/alpine.md#r-apk-025--exposure-cleanup-quotas-malware-the-bastion),
+  Q-APK-74), and RPM's `repomd.xml` of a root cut for an endpoint with exposure rules or for a virtual's caller who may not fill a remote
+  member, through the data port's `SignRepoMD` ([R-RPM-029](../spec/formats/rpm.md#r-rpm-029--endpoint-exposure), Q-RPM-93, Q-RPM-98);
+  each cut once per replica and once per key in flight (Q-ARCH-1360). What is signed there is Quader's own rendering of what the index
+  build published, cut by rules an administrator wrote and by what the members cache; the caller picks the endpoint and the directory or
+  root, not the bytes. The cut
   is signed with the key that signs the whole tree, so its signature does not name the endpoint
-  ([H-4178](../spec/formats/rpm.md#h-4178--a-client-cannot-tell-an-endpoints-cut-from-the-whole-tree-by-its-signature)). The format plug-in never sees it: the contracts carry keys as armored bytes and fingerprints, and the
+  ([H-4178](../spec/formats/rpm.md#h-4178--a-client-cannot-tell-an-endpoints-cut-from-the-whole-tree-by-its-signature),
+  for apk [H-4192](../spec/formats/alpine.md#h-4192--a-client-cannot-tell-an-endpoints-cut-from-the-whole-directory-by-its-signature)). The format plug-in never sees it: the contracts carry keys as armored bytes and fingerprints, and the
   library is imported by the custody's kind alone. The secret is a byte slice that the API handler wipes after the call; see
   [H-735](#h-735--the-secret-key-of-an-import-and-its-passphrase-stay-in-process-memory-until-the-collector-frees-them).
 - **Where it never goes.** Not into an API answer (the schema has no such member), an audit event (details hold fingerprints and states),
@@ -108,7 +112,8 @@ private key erased) or by retiring the next key. Both write a journaled event, a
 index changed (`change_seq` of every Debian suite, of every Alpine directory, of every RPM root, a virtual's included) and enqueues a build at
 once, so the next build re-signs.
 A virtual Alpine repository builds nothing: its key files are part of the key of each merge it keeps, so the next request after a key
-change merges and signs with the keys now in force ([R-APK-018](../spec/formats/alpine.md#r-apk-018--virtual-merged-and-re-signed-indexes)).
+change merges and signs with the keys now in force ([R-APK-018](../spec/formats/alpine.md#r-apk-018--virtual-merged-and-re-signed-indexes)); a
+local's cut for an endpoint with rules is keyed by its key files the same way (Q-APK-74).
 
 All changes of one repository's keys run one after the other: each starts by locking the repository row, and READ COMMITTED gives the
 statement after it a fresh snapshot. Two requests that create a next key at once give one 201 and the rest 409 `signing_key_state`; two
@@ -153,6 +158,7 @@ common case (a key created before the snapshot and promoted after it) is repaire
 - [H-621](../spec/formats/debian.md#h-621--quader-cannot-tell-which-clients-still-trust-only-a-retired-key): Quader cannot tell which clients still trust only a retired key.
 - [H-4000](../spec/formats/rpm.md#h-4000--a-client-whose-key-file-is-older-than-the-promotion-fails-until-it-fetches-the-key): an RPM client whose key file is older than the promotion fails until it fetches the key.
 - [H-4002](../spec/formats/rpm.md#h-4002--a-client-in-fips-mode-may-refuse-an-ed25519-key): an RPM client in FIPS mode may refuse a generated Ed25519 key.
+- [H-4192](../spec/formats/alpine.md#h-4192--a-client-cannot-tell-an-endpoints-cut-from-the-whole-directory-by-its-signature): an apk client cannot tell an endpoint's cut from the whole directory by its signature.
 - [H-622](../spec/formats/debian.md#h-622--a-signing-key-created-after-the-newest-backup-is-lost-by-a-restore): a signing key created after the newest backup is lost by a restore.
 - [H-627](../spec/formats/debian.md#h-627--an-imported-signing-key-stays-known-to-whoever-imported-it): an imported signing key stays known to whoever imported it.
 - [H-629](../spec/formats/debian.md#h-629--a-forged-journal-entry-can-withhold-a-repositorys-signing-key-until-an-administrator-acts): a forged journal entry can withhold a repository's signing key until an administrator acts.

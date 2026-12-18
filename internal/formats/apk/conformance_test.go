@@ -147,6 +147,7 @@ func conformance() formattest.Fixture {
 				"Quader signs, lists only what the delivery rules deliver (R-APK-018)",
 			Seed: stocked,
 		},
+		Exposure: exposureFixture(dir),
 		Catalogue: &formattest.CatalogueFixture{Cases: []formattest.CatalogueCase{{
 			Name: "a remote with a stored index", Base: upstream + "/", Settings: keyMember(upstreamKey()), Limit: 1,
 			Search: lib, Package: lib, Absent: "absent-package",

@@ -50,7 +50,7 @@ choose another endpoint's ceiling and a decision on a detached context keeps it 
   version the format gives it, so a rule's versions, range and pre-release setting hold for a tarball as for the npm route, and a
   listing of `<package>/-/` shows the exposed versions only. A path the format places in no package (a scope folder) is not
   exposed (R-EP-014, Q-EP-59; `TestR_EP_014_FilesOnAnEndpointWithRules`).
-- A rule of a format without the versions dimension (apk, the ClamAV definitions) admits every version of what its packages and paths
+- A rule of a format without the versions dimension (the ClamAV definitions) admits every version of what its packages and paths
   name: the format cannot narrow versions, so its `prereleases` default narrows nothing either ([Q-EP-117](../spec/endpoints.md#q-ep-117--a-rule-of-a-format-without-the-versions-dimension-refuses-no-version)).
 - Go's relayed `supported`, `latest` and tiles of the checksum database name no module and are decided on the repository
   (`catalog.Exposure.RepositoryPaths`, [Q-EP-118](../spec/endpoints.md#q-ep-118--a-path-that-names-nothing-the-repository-holds-is-decided-on-the-repository)):
@@ -111,6 +111,13 @@ same rules (R-EP-018, [developer/endpoints.md](../developer/endpoints.md#package
   [Q-RPM-98](../spec/formats/rpm.md#q-rpm-98--a-caller-who-may-not-fill-a-remote-member-reads-the-cut-on-every-endpoint)), so it shows
   no package that answers `404` there, nor what the member's upstream publishes beyond the cache. Which members the caller may fill is
   part of the cut's key, so a caller who may fill never reads the cut of one who may not, nor the reverse.
+- **apk** (R-APK-025): a local or a virtual directory's `APKINDEX.tar.gz` and `Packages.adb` list the exposed packages and versions,
+  cut at the request and signed with the repository's keys through the data port; a virtual's merge lets in of each member only what
+  the view exposes, so it is signed once (Q-APK-74). The indexes name no package, so the ceiling decides them as the repository's, as
+  RPM's metadata; the keys (`-/keys/`) are served where the repository is, since they verify the cut. A remote, whose indexes carry its
+  upstream's signature, is exposed whole, and a rule that would narrow it is refused (Q-APK-75). The cut is signed with the keys of the
+  whole directory, so its signature does not say which endpoint it belongs to ([H-4192](../spec/formats/alpine.md#h-4192--a-client-cannot-tell-an-endpoints-cut-from-the-whole-directory-by-its-signature)).
+  A caller who may not fill a remote member, on any endpoint, gets of it only the packages it stored (Q-APK-49).
 - **Member names.** On an endpoint with rules no answer carries `Quader-Resolved-From`, and a member's failure is reported as the
   addressed repository's, with its code and `Retry-After` (Q-EP-56; H-294).
 - **Cache state.** On an endpoint with rules no answer of a format route carries `Cache-Status`: `formats.ServeRoute` removes it
@@ -193,8 +200,8 @@ The gaps of the spec pages whose mechanism this page describes:
 - [H-59](../spec/endpoints.md#h-59--traffic-routed-to-the-default-endpoints-port-bypasses-exposure): traffic routed to the default endpoint's port bypasses exposure.
 - [H-60](../spec/endpoints.md#h-60--package-level-metadata-reveals-activity-of-hidden-versions): package-level metadata reveals activity of hidden versions.
 - [H-61](../spec/endpoints.md#h-61--exposure-follows-the-members-of-an-addressed-virtual-repository): exposure follows the members of an addressed virtual repository.
-- [H-4185](../spec/formats/alpine.md#h-4185--an-endpoint-with-exposure-rules-serves-no-index-and-no-key-of-an-apk-repository): an apk
-  repository's index and keys are hidden on an endpoint with rules, so `apk update` finds no index there.
+- [H-4192](../spec/formats/alpine.md#h-4192--a-client-cannot-tell-an-endpoints-cut-from-the-whole-directory-by-its-signature): a client
+  cannot tell an apk endpoint's cut from the whole directory by its signature.
 
 ### H-166 · A job that acts on behalf of a request decides without the request's endpoint
 
@@ -252,6 +259,7 @@ format fails the check with its filter taken out and passes it as built:
 | Go | `@v/list`, `@latest` | `readable` of [filter.go](../../internal/formats/go/filter.go) |
 | OCI | the tags list, which walks its members ([R-OCI-057](../spec/formats/oci.md#r-oci-057--the-exposure-rules-of-the-format)) | `exposedMask` and the ceiling of the members' and its own reads |
 | RPM | the virtual's own `repomd.xml`, read on to its `primary` (`ExposureFixture.Virtual` and `Reach`, Q-ARCH-1358) | `keep` of [exposed.go](../../internal/formats/rpm/exposed.go) |
+| apk | the virtual's `APKINDEX.tar.gz` and `Packages.adb`, read to their entries (`Reach`) | the view in `keep` of [virtual.go](../../internal/formats/apk/virtual.go) |
 
 NuGet's registration page, whose address names its bounds, is served on the local and the virtual class with a version between them
 hidden, and on the remote class by the `Exposure` fixture's own remote case (`ExposureFixture.Remote`, Q-ARCH-1307), since the

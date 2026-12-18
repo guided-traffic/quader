@@ -112,7 +112,9 @@ type vmerge struct {
 	family []string
 	plan   *formats.VirtualPlan
 	ms     []*vmember
-	keys   []string // the virtual repository's key files, the primary first
+	// exposed is what an endpoint with exposure rules lets into the merge from every member (exposedKeep, Q-APK-74); nil elsewhere.
+	exposed func(apkfile.Info) bool
+	keys    []string // the virtual repository's key files, the primary first
 	// decisions are the answers of the claims, pin rules and patterns about each name in each member, in the order the merge asked them.
 	decisions []decision
 	asked     map[decisionKey]bool
@@ -268,7 +270,7 @@ func (f *Format) virtualMerge(ctx context.Context, rq *formats.Request, dir stri
 	if err != nil {
 		return nil, err
 	}
-	vm := &vmerge{f: f, rq: rq, st: st, dir: dir, family: family, plan: plan, asked: map[decisionKey]bool{}}
+	vm := &vmerge{f: f, rq: rq, st: st, dir: dir, family: family, plan: plan, asked: map[decisionKey]bool{}, exposed: exposedKeep(rq.Endpoint)}
 	if !plan.Admitted {
 		return &vresult{files: make([][]byte, len(family)), m: vm}, nil
 	}
@@ -406,7 +408,8 @@ func (vm *vmerge) storedOf(ctx context.Context, m *vmember) error {
 }
 
 // key is the kept merge's key: the virtual repository, its settings and keys, the directory and the family, and of each member in the
-// resolution order its id, tier, fill right, settings, delivery rules, its files' sums and what it stored where that decides its part.
+// resolution order its id, tier, fill right, settings, delivery rules, its files' sums and what it stored where that decides its part;
+// the endpoint and its exposure fingerprint, whose view the merge lets in (R-EP-018).
 func (vm *vmerge) key() formats.RenditionKey {
 	h := sha256.New()
 	field := func(s string) {
@@ -436,6 +439,7 @@ func (vm *vmerge) key() formats.RenditionKey {
 	return formats.RenditionKey{
 		Repo: vm.rq.RepoRef(), Variant: "virtual@" + vm.dir + "@" + vm.family[0] + "@" + hex.EncodeToString(h.Sum(nil)),
 		Encoding: "identity", Settings: strconv.FormatInt(vm.rq.Repo.Version, 10), RenderVersion: virtualRenderVersion,
+		Endpoint: vm.rq.Endpoint.Name, Exposure: vm.rq.Endpoint.ExposureFingerprint,
 	}
 }
 
@@ -498,9 +502,10 @@ func (vm *vmerge) render(ctx context.Context) (*vresult, error) {
 	return res, nil
 }
 
-// stampKey names the directory's family of the virtual repository in the replica's stamps.
+// stampKey names the directory's family of the virtual repository on the request's endpoint in the replica's stamps: each endpoint's
+// merge is dated on its own.
 func (vm *vmerge) stampKey() string {
-	return strconv.FormatInt(vm.rq.RepoRef().ID, 10) + "@" + vm.dir + "@" + vm.family[0]
+	return cutStampKey(vm.rq, vm.dir, vm.family)
 }
 
 // stampBook dates the merges a replica makes (Q-APK-47): a merge is dated when it is made, to the second, and at least a second after the
@@ -599,11 +604,15 @@ func (vm *vmerge) read(ctx context.Context, m *vmember) ([]*indexFile, error) {
 	return out, nil
 }
 
-// keep is what a member lets into the merge: a name the claims, pin rules or patterns keep away from it is not (asked once per name and
-// recorded), nor a version a remote member's delivery rules hold back, nor, for a caller who may not fill a remote member, a package it
-// has not stored with the identity the index names.
+// keep is what a member lets into the merge: on an endpoint with exposure rules nothing its view hides (Q-APK-74); a name the claims,
+// pin rules or patterns keep away from it is not (asked once per name and recorded), nor a version a remote member's delivery rules hold
+// back, nor, for a caller who may not fill a remote member (by its fill action or an endpoint that does not fill), a package it has not
+// stored with the identity the index names (Q-APK-49).
 func (vm *vmerge) keep(ctx context.Context, i int, m *vmember) func(apkfile.Info) bool {
 	return func(e apkfile.Info) bool {
+		if vm.exposed != nil && !vm.exposed(e) {
+			return false
+		}
 		if vm.keptAway(ctx, i, e.Name) {
 			return false
 		}

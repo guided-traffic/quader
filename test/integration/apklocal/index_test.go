@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/formats/apk/adb"
 	"github.com/guided-traffic/quader/internal/formats/apk/apkfile"
 	"github.com/guided-traffic/quader/internal/formats/apk/apkindex"
@@ -162,9 +163,11 @@ func names[T any](pkgs []T, name func(T) string) []string {
 
 // TestR_APK_006_R_APK_009_R_APK_011_R_APK_012_TheIndexesFollowTheRowsAndTheKeys: a v2 and a v3 package uploaded together are listed by
 // one build, the v2 one by both indexes and the v3 one by Packages.adb alone, and both indexes verify with the listed key in Go's
-// crypto/rsa; a reader of one package reads its file but no index; the key list asks for read; a reindex rebuilds a directory whose generated items are gone; a next key co-signs both indexes,
-// each verifying with either key; a delete drops a package and the last one the directory's indexes (R-APK-006 to R-APK-012). One
-// installation, two packages of 0.6 and 4.8 KB, two RSA keys of 4096 bits.
+// crypto/rsa; a reader of one package reads its file but no index; the key list asks for read; a reindex rebuilds a directory whose
+// generated items are gone; a next key co-signs both indexes, each verifying with either key; on an endpoint whose rule exposes libfoo
+// below 2 both indexes of a directory list libfoo 1.0-r0 alone and verify with each key, the hidden files answer 404 (R-APK-025); a
+// delete drops a package and the last one the directory's indexes (R-APK-006 to R-APK-012). One installation, two packages of 0.6 and
+// 4.8 KB and three of about 575 bytes, two RSA keys of 4096 bits.
 func TestR_APK_006_R_APK_009_R_APK_011_R_APK_012_TheIndexesFollowTheRowsAndTheKeys(t *testing.T) {
 	e := newEnv(t)
 	e.primaryKey()
@@ -267,6 +270,67 @@ func TestR_APK_006_R_APK_009_R_APK_011_R_APK_012_TheIndexesFollowTheRowsAndTheKe
 		v2, _ := e.indexes(indexDir, pubs)
 		if len(v2.Signatures) != 2 || v2.Signatures[0].KeyName != keyNames[0] || v2.Signatures[1].KeyName != keyNames[1] {
 			t.Errorf("APKINDEX.tar.gz is signed by %+v, want %v in that order", v2.Signatures, keyNames)
+		}
+	})
+
+	t.Run("R-APK-025 an endpoint with rules serves the indexes cut to what it exposes, signed by the repository's keys", func(t *testing.T) {
+		e := e.at(t)
+		const dir = "v3.25/community/x86_64"
+		for _, p := range [][2]string{{"libfoo", "1.0-r0"}, {"libfoo", "2.0-r0"}, {"libbar", "1.0-r0"}} {
+			status(t, e.put(e.tokA, dir+"/"+p[0]+"-"+p[1]+".apk", apktest.Package(p[0], p[1], "x86_64")), http.StatusCreated, "")
+		}
+		e.waitDir(dir)
+		sa := e.st.ServiceAccount("customer-acme")
+		e.st.Policy("apk-customer", []string{"read"}, []string{repo}, sa)
+		tok := e.st.Token(sa, scope.Scope{Inherit: true, Endpoints: []string{"customers"}})
+		rule := `{"name":"libfoo-below-2","repository":"` + project + "/" + repo + `","packages":{"include":["libfoo"]},"versions":{"range":"<2"}}`
+		a := e.st.Do(e.r, http.MethodPost, "/api/v1/endpoints/customers/exposure-rules", e.admin, rule)
+		if a.Status != http.StatusCreated {
+			t.Fatalf("create the rule: %d %s", a.Status, a.Body)
+		}
+		epoch := a.Header.Get("Quader-Authz-Epoch")
+		customers := func(p string) testenv.Answer {
+			t.Helper()
+			return e.customers(tok, p, "Quader-Authz-Min-Epoch", epoch)
+		}
+		keyNames, pubs := e.keys()
+		if list := customers("-/keys/"); list.Status != http.StatusOK || strings.Join(strings.Fields(string(list.Body)), " ") != strings.Join(keyNames, " ") {
+			t.Fatalf("-/keys/ on customers = %d %s, want %v", list.Status, list.Body, keyNames)
+		}
+		a2, a3 := customers(dir+"/APKINDEX.tar.gz"), customers(dir+"/Packages.adb")
+		if a2.Status != http.StatusOK || a3.Status != http.StatusOK {
+			t.Fatalf("the indexes on customers = %d %s, %d %s", a2.Status, a2.Body, a3.Status, a3.Body)
+		}
+		v2, err := apkindex.Read(bytes.NewReader(a2.Body), untrusted.Limits{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		v3, err := adb.ReadIndex(bytes.NewReader(a3.Body), untrusted.Limits{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		entries := func(es []apkfile.Info) []string {
+			return names(es, func(p apkfile.Info) string { return p.Name + "-" + p.Version })
+		}
+		if got2, got3 := entries(v2.Packages), entries(v3.Packages); !slices.Equal(got2, []string{"libfoo-1.0-r0"}) || !slices.Equal(got3, got2) {
+			t.Errorf("the indexes on customers list %v and %v, want libfoo-1.0-r0 alone", got2, got3)
+		}
+		for i, k := range pubs {
+			if _, err := v2.Verify([]*rsa.PublicKey{k}); err != nil {
+				t.Errorf("the cut APKINDEX.tar.gz does not verify with key %d alone: %v", i, err)
+			}
+			if _, err := v3.Verify([]crypto.PublicKey{k}); err != nil {
+				t.Errorf("the cut Packages.adb does not verify with key %d alone: %v", i, err)
+			}
+		}
+		if all, _ := e.indexes(dir, pubs); len(all.Packages) != 3 {
+			t.Errorf("the default endpoint's index lists %d packages, want 3", len(all.Packages))
+		}
+		status(t, customers(dir+"/libfoo-1.0-r0.apk"), http.StatusOK, "")
+		for _, p := range []string{dir + "/libfoo-2.0-r0.apk", dir + "/libbar-1.0-r0.apk"} {
+			if a := customers(p); a.Status != http.StatusNotFound {
+				t.Errorf("%s on customers = %d, want 404", p, a.Status)
+			}
 		}
 	})
 

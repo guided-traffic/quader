@@ -44,6 +44,9 @@ type ExposureFixture struct {
 // package's versions its documents list, the documents check 35 serves and the version the endpoint's rule hides, chosen so that no
 // document names it otherwise.
 type ExposedVirtual struct {
+	// Edit changes the Host's options of the virtual repository, for a format whose documents are merged from its members at the request
+	// (apk's indexes): its members and the resolver that plans them; nil for none.
+	Edit      func(o *HostOptions)
 	Seed      func(h *Host) error
 	Package   string
 	Versions  []string

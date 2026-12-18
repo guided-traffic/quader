@@ -2,7 +2,8 @@
 
 // Package apklocal tests what only the integration stack shows of the local class of the apk format (formats/alpine.md): the upload by
 // PUT through the authentication stage and the grants, the row the data port writes in PostgreSQL and the properties of the item
-// (R-APK-013), a package stored once per directory (Q-APK-10), and the delete, the restore from the trash can and the purge (R-APK-014).
+// (R-APK-013), a package stored once per directory (Q-APK-10), the delete, the restore from the trash can and the purge (R-APK-014), and
+// a directory's indexes on an endpoint with exposure rules (R-APK-025).
 // The layout, the readers and the refusals that need no database are the unit tests' and the kit's. Alpine's committed
 // libjpeg-9f-r0.apk (1,268 bytes) and packages of about 575 bytes built in the test.
 package apklocal
@@ -67,8 +68,36 @@ func newEnvCfg(t *testing.T, cfg string, seed func(*testenv.Stack)) *env {
 	st.Bind("admin", ops)
 	e.tokA, e.tokC, e.tokN = st.Token(alice, scope.Default()), st.Token(carol, scope.Default()), st.Token(nina, scope.Default())
 	e.admin = st.Token(ops, scope.Scope{Inherit: true, Admin: true})
-	e.r = st.Start(t, testenv.ReplicaOptions{Name: "web-1", Role: "all"})
+	e.r = st.Start(t, testenv.ReplicaOptions{Name: "web-1", Role: "all", Endpoints: customersEndpoint})
 	return e
+}
+
+// The endpoint with exposure rules of R-APK-025: customers, with a listener and a host of its own, which accepts the tokens bound to it
+// (R-EP-010).
+const (
+	customersHost     = "apk.acme.test"
+	customersEndpoint = `{"customers":{"listen":"127.0.0.1:0","base_url":"https://` + customersHost + `","surface":["packages"]}}`
+)
+
+// customers reads a path below the repository through the endpoint customers, as apk with the token in .netrc, with the headers of kv.
+func (e *env) customers(token, p string, kv ...string) testenv.Answer {
+	e.t.Helper()
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, "http://"+e.r.Addr("customers")+base+p, nil)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	req.Host = customersHost
+	req.SetBasicAuth("ci", token)
+	for i := 0; i+1 < len(kv); i += 2 {
+		req.Header.Set(kv[i], kv[i+1])
+	}
+	res, err := (&http.Client{Timeout: 10 * time.Second}).Do(req)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	defer res.Body.Close()
+	b, _ := io.ReadAll(res.Body)
+	return testenv.Answer{Status: res.StatusCode, Header: res.Header, Body: b}
 }
 
 // send sends a request to the replica with Basic credentials as apk's .netrc sends them, any user name and the token as the password

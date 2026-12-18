@@ -1080,12 +1080,12 @@ Priority: **MVP** · Covers: quader-only
     E has an enabled rule for the repository; listed items are filtered per item.
   - A path without a package is decided as the repository's, admitted by an enabled rule of E for the repository, where the format
     says so: it cuts every such document to the endpoint's view (`ExposureDimensions.Documents`: RPM, whose roots' metadata list every
-    package, [Q-EP-115](#q-ep-115--a-format-declares-the-classes-an-endpoint-exposes-whole-and-the-documents-it-cuts)), or the path
+    package, and apk, whose directories' indexes do ([formats/alpine.md](formats/alpine.md) Q-APK-74), [Q-EP-115](#q-ep-115--a-format-declares-the-classes-an-endpoint-exposes-whole-and-the-documents-it-cuts)), or the path
     names nothing the repository holds (`ExposureDimensions.RepositoryPaths`: Go's relayed `supported`, `latest` and tiles of the
     checksum database, [Q-EP-118](#q-ep-118--a-path-that-names-nothing-the-repository-holds-is-decided-on-the-repository)). On any other
     format with package names such a path fails every rule. The grants decide a cut document on its path and a path that names nothing
     the repository holds on the repository ([authorization.md](authorization.md) Q-AUTHZ-460).
-  - A version of a format without the versions dimension (apk, the ClamAV definitions) is admitted with its package: such a rule
+  - A version of a format without the versions dimension (the ClamAV definitions) is admitted with its package: such a rule
     narrows by package and path alone ([Q-EP-117](#q-ep-117--a-rule-of-a-format-without-the-versions-dimension-refuses-no-version)).
   - A tag is visible when a rule that admits its package admits the tag name and the version the
     tag points to is exposed; npm re-points `latest` ([formats/npm.md](formats/npm.md) R-NPM-048).
@@ -1150,7 +1150,7 @@ CREATE INDEX endpoint_exposure_rule_repo ON endpoint_exposure_rule (repo_id);
   its project); `invalid_version_range` (the
   format refuses the range); `dimension_not_supported` (a non-empty `versions` or `distTags` for a
   format without versions or tags, or a non-empty `packages` for a format without package names; on a
-  repository of a class its format exposes whole, as RPM's remotes (`ExposureDimensions.Whole`, Q-EP-115), each of
+  repository of a class its format exposes whole, as RPM's and apk's remotes (`ExposureDimensions.Whole`, Q-EP-115), each of
   `packages`, `versions` and `distTags` that narrows and a path pattern that restricts, with the format's reason);
   `format_not_exposable` (a format without exposure support, R-EP-018); `invalid_pattern` also for a path pattern with
   an upper-case letter on a repository of a format with lower-case paths (NuGet, [authorization.md](authorization.md)
@@ -1498,14 +1498,16 @@ type ExposureView interface {
   route answers the `404` of a missing resource and every write the `403` `endpoint_read_only` of
   R-EP-013, the order of Q-EP-21
   ([Q-EP-57](#q-ep-57--a-write-to-a-format-that-cannot-be-exposed)), and rules for its repositories
-  are refused with `422` `format_not_exposable` (fail closed). npm, NuGet, OCI, Go, Maven, Cargo and RPM implement it
+  are refused with `422` `format_not_exposable` (fail closed). npm, NuGet, OCI, Go, Maven, Cargo, RPM and apk implement it
   ([formats/npm.md](formats/npm.md) R-NPM-048, [formats/nuget.md](formats/nuget.md) R-NUGET-034,
   [formats/oci.md](formats/oci.md) R-OCI-057: tags by a range over the tag order, digests by what an exposed tag reaches;
   [formats/go.md](formats/go.md) R-GO-021: module paths, versions and a range of Go's comparisons;
   [formats/maven.md](formats/maven.md) R-MVN-024: `groupId:artifactId`, versions and Maven's ranges;
   [formats/cargo.md](formats/cargo.md) R-CARGO-025: crate names, versions and Cargo's requirements;
   [formats/rpm.md](formats/rpm.md) R-RPM-029: package names, `<EVR>`s and a range of rpm's comparisons, a root's metadata cut and
-  signed with the repository's key at the request, a remote exposed whole);
+  signed with the repository's key at the request, a remote exposed whole;
+  [formats/alpine.md](formats/alpine.md) R-APK-025: package names, versions and a range of apk's order, a directory's indexes cut and
+  signed with the repository's keys at the request, a remote exposed whole);
   a later format page states its filter before its repositories can be exposed.
 - **What is filtered.** Every document that lists versions, files or tags: package documents,
   version lists, registrations, single-version and tag documents, search and autocomplete results.
@@ -1519,7 +1521,8 @@ type ExposureView interface {
   tags whose manifest the member stored (R-OCI-027), and Debian,
   whose index is one signed document, serves such a caller a cached-only index
   ([formats/debian.md](formats/debian.md) Q-DEB-148). RPM, whose virtual's metadata are signed too, cuts them at the
-  request for such a caller to the packages the member caches ([formats/rpm.md](formats/rpm.md) Q-RPM-96, Q-RPM-98).
+  request for such a caller to the packages the member caches ([formats/rpm.md](formats/rpm.md) Q-RPM-96, Q-RPM-98). apk's virtual
+  merge lists of such a member, on every endpoint, only the packages it stored ([formats/alpine.md](formats/alpine.md) Q-APK-49).
 - **Order.** Filtering runs on every response, after the merge of a virtual repository and after
   the rewrite of a remote document, and before compression. Stored upstream documents stay
   unchanged. Check 35 of the conformance kit serves the local, remote and virtual documents its fixtures name, of a format whose
@@ -1550,7 +1553,7 @@ type ExposureView interface {
     | Form | A rule change changes it | Used by |
     |---|---|---|
     | Derived from the endpoint name and the exposure fingerprint | always | npm (R-NPM-013), NuGet (R-NUGET-002), Helm's index |
-    | A strong ETag of the served bytes, which are the filtered ones | when it changes what the document lists | Go, Maven (R-MVN-002), OCI's tags list, RPM's metadata (R-RPM-029) |
+    | A strong ETag of the served bytes, which are the filtered ones | when it changes what the document lists | Go, Maven (R-MVN-002), OCI's tags list, RPM's metadata (R-RPM-029), apk's indexes (R-APK-025) |
 
     A strong ETag of the served bytes is always valid; the first form lets a cached rendition be
     revalidated without rendering it again.
@@ -3333,8 +3336,9 @@ compiler of [rows_compiled.go](../../internal/authz/rows_compiled.go) reads unch
 `R-EP-012 a rule of a format without the versions dimension refuses no version` of `TestR_EP_012_RuleMatching`, the apk-like and
 ClamAV-like rules of `TestR_API_029_ReadScopeAgreesWithTheDecisionPoint` (the compiled rows answer as the decision point),
 `TestR_EP_013_ARepositorysExposureDecidesAsTheDecisionPoint` (unit, `internal/authz`, microseconds);
-`TestR_APK_025_AnEndpointWithRulesServesThePackagesItsRulesName` and `TestR_CLAMAV_008_ARuleForTheRepositoryServesEveryDatabase`
-(the formats' kits, milliseconds, packages and containers of hundreds of bytes).
+`TestR_CLAMAV_008_ARuleForTheRepositoryServesEveryDatabase` (the format's kit, milliseconds, containers of hundreds of bytes). apk
+declares the versions dimension since 2026-12-18 ([formats/alpine.md](formats/alpine.md) Q-APK-76), so the choice holds for ClamAV
+alone now.
 
 Context: `prereleases` defaults to `false`, and a format without the versions dimension refuses `true` with `422`
 `dimension_not_supported` (R-EP-012). The compiled rule counted the default as a version constraint that such a format has no versioning

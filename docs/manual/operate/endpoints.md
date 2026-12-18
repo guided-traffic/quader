@@ -121,7 +121,7 @@ In mode `rules` the rules cap what anyone may read there; they never grant a rea
 | npm | names, versions, a range, pre-releases, dist-tags |
 | NuGet, Go, OCI, Maven, Cargo | names, versions, a range, pre-releases; Go also relays its checksum database |
 | RPM | names, versions, a range ([RPM](../formats/rpm.md#on-a-customer-endpoint)) |
-| Alpine | names, every version; no index or key yet |
+| Alpine | names, versions, a range ([Alpine](../formats/apk-packages.md#on-a-customer-endpoint)) |
 | ClamAV definitions | nothing: one rule for `upstream/clamav` serves all |
 
 A change reaches every replica within about 2 seconds, also without Valkey; a replica unsure its rules are current answers

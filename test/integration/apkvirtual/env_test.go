@@ -4,23 +4,27 @@
 // R-APK-019): a virtual repository over a local member and a remote of the counting tree of test/apkstub merges both indexes of a
 // directory, signs them with its own key, lists a name and version once from the first member, keeps a claimed name of the local member
 // from the remote, serves a package from the member whose entry won, and an upload through it reaches the deploy target. Which member
-// wins in which file, what a part lets in and the byte-for-byte signing are the unit tests' (internal/formats/apk, merge_test.go). The
+// wins in which file, what a part lets in and the byte-for-byte signing are the unit tests' (internal/formats/apk, merge_test.go). On an
+// endpoint with exposure rules that does not fill, the merge lists what the rules expose and, of the remote, what it stored (R-APK-025). The
 // stub runs in the test process on plain HTTP; packages of about 600 bytes, indexes of under 1 KiB, two RSA keys of 2048 bits imported.
 //
 // What these tests do not prove, and who does: that apk installs through a virtual repository, which is the e2e set apk's (APK-10).
 package apkvirtual
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	_ "github.com/guided-traffic/quader/internal/formats/all"
@@ -81,9 +85,37 @@ func newEnv(t *testing.T) *env {
 	e.admin = e.st.Token(ops, scope.Scope{Inherit: true, Admin: true})
 	e.st.Policy("apk-readers", []string{"read"}, []string{local, remote, virtual}, carol)
 	e.carol = e.st.Token(carol, scope.Default())
-	e.r = e.st.Start(t, testenv.ReplicaOptions{Name: "all-1", Role: "all"})
+	e.r = e.st.Start(t, testenv.ReplicaOptions{Name: "all-1", Role: "all", Endpoints: customersEndpoint})
 	e.localKey, e.virtualKey = e.importKey(local), e.importKey(virtual)
 	return e
+}
+
+// The endpoint with exposure rules of R-APK-025: customers, with a listener and a host of its own, which accepts the tokens bound to it
+// (R-EP-010) and fills no cache (R-EP-019).
+const (
+	customersHost     = "apk.acme.test"
+	customersEndpoint = `{"customers":{"listen":"127.0.0.1:0","base_url":"https://` + customersHost + `","surface":["packages"]}}`
+)
+
+// customers reads a path below a repository through the endpoint customers, as apk with the token in .netrc, with the headers of kv.
+func (e *env) customers(token, repo, p string, kv ...string) testenv.Answer {
+	e.t.Helper()
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, "http://"+e.r.Addr("customers")+"/api/apk/"+project+"/"+repo+"/"+p, nil)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	req.Host = customersHost
+	req.SetBasicAuth("ci", token)
+	for i := 0; i+1 < len(kv); i += 2 {
+		req.Header.Set(kv[i], kv[i+1])
+	}
+	res, err := (&http.Client{Timeout: 10 * time.Second}).Do(req)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	defer res.Body.Close()
+	b, _ := io.ReadAll(res.Body)
+	return testenv.Answer{Status: res.StatusCode, Header: res.Header, Body: b}
 }
 
 // at is the view of e for a subtest: its helpers report against t.

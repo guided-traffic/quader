@@ -15374,10 +15374,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-APK
 
-62 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
+65 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
 
 <details>
-<summary>Q-APK: 62 questions</summary>
+<summary>Q-APK: 65 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15443,6 +15443,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-APK-62](spec/formats/alpine.md#q-apk-62--the-openwrt-case-publishes-a-package-made-by-apk-mkpkg) | The OpenWrt case publishes a package made by `apk mkpkg` | Decided by the development agent on 2026-12-18 (package APK-10) | (a) `apk mkpkg` of the Alpine 3.25 pod makes a package of about 300 bytes for OpenWrt's architecture, which the test publishes | — |
 | [Q-APK-65](spec/formats/alpine.md#q-apk-65--one-ecosystem-alpine-the-branch-in-the-key-openwrts-remotes-in-none) | One ecosystem `Alpine`, the branch in the key; OpenWrt's remotes in none | Decided by the development agent on 2026-12-18 (package APK-6) | (a) One ecosystem `Alpine`, the key `<branch>/<origin>`; `RepositoryEcosystems` only to give a remote of OpenWrt none | [ADR-714](#adr-714--the-format-contract-gains-several-osv-ecosystems-of-a-format-one-per-repository) |
 | [Q-APK-66](spec/formats/alpine.md#q-apk-66--a-remote-miss-reads-the-origin-from-the-upstream-indexs-rows) | A remote miss reads the origin from the upstream index's rows | Decided by the development agent on 2026-12-18 (package APK-6) | (a) `apk_remote_entries.origin` (migration 00307), written by the index's fill, read by the miss | — |
+| [Q-APK-74](spec/formats/alpine.md#q-apk-74--an-endpoints-indexes-are-cut-at-the-request-and-signed-through-the-data-port) | An endpoint's indexes are cut at the request and signed through the data port | Decided by the development agent on 2026-12-18 (package APK-EP) | (a) At the request: a local's published pair cut entry by entry by the endpoint's view and signed again through the data port, by the merge's own code with one part; a virtual's merge lets in of each member what the view exposes; kept per replica in the rendition cache by the sources' digests, the key files, the endpoint and its exposure fingerprint | — |
+| [Q-APK-75](spec/formats/alpine.md#q-apk-75--a-remote-is-exposed-whole-or-not-at-all) | A remote is exposed whole or not at all | Decided by the development agent on 2026-12-18 (package APK-EP) | (b), as RPM's (rpm.md Q-RPM-92). | — |
+| [Q-APK-76](spec/formats/alpine.md#q-apk-76--rules-narrow-versions-and-ranges-in-apks-order) | Rules narrow versions and ranges in apk's order | Decided by the development agent on 2026-12-18 (package APK-EP) | (a) Versions and ranges of apk's order on every class the cut serves | — |
 
 </details>
 

@@ -183,6 +183,7 @@ export interface DocPages {
     | 'a-versions-page'
     | 'configure-the-client'
     | 'create-a-repository'
+    | 'on-a-customer-endpoint'
     | 'the-repositorys-settings'
     | 'upload-and-install'
     | 'vulnerabilities';

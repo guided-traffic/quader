@@ -33,7 +33,8 @@ flowchart LR
 | [upload.go](../../internal/formats/apk/upload.go) | `PUT` and `RawDeploy`: the package read while it spools (v2 by gzip, v3 by `ADB`), the file name and the architecture held to the package, a version once per directory (Q-APK-10), the answer |
 | [hooks.go](../../internal/formats/apk/hooks.go) | `OnCommit` writes the row, the version (one across directories, Q-APK-26) and the properties under the package's lock; `LockRemoval`, `OnItemsRemoved`, `OnItemsRestored` keep the rows and versions in step with the items |
 | [store.go](../../internal/formats/apk/store.go) | The data port `Store`, implemented by [formatdata/apk](../../internal/formatdata/apk/store.go) over [apk.sql](../../internal/meta/postgres/queries/apk.sql); its row types in [rows](../../internal/formats/apk/rows/rows.go) |
-| [exposure.go](../../internal/formats/apk/exposure.go), [view.go](../../internal/formats/apk/view.go) | Exposure by name (Q-APK-29), the version screens' order (no prereleases, Q-APK-28) |
+| [exposure.go](../../internal/formats/apk/exposure.go), [view.go](../../internal/formats/apk/view.go) | Exposure by name, version and range of apk's order, a remote exposed whole (Q-APK-75, Q-APK-76); the version screens' order (no prereleases, Q-APK-28) |
+| [exposed.go](../../internal/formats/apk/exposed.go) | A local directory's indexes on an endpoint with rules (Q-APK-74): the published pair cut by the endpoint's view with `mergeDirectory` and one part, signed through `Signers`, kept by `loadCut` in the rendition cache under `exposedKey`, dated per endpoint (`cutStampKey`) |
 | [signatures.go](../../internal/formats/apk/signatures.go) | The signature adapter (R-APK-024): a v2 package's signature members as `apk-rsa` candidates over the control member (Q-SIG-512), a v3 package's signature blocks as `unknown`; the gate on packages, never on an index or a key file. The check is [scheme/apkrsa](../../internal/signatures/scheme/apkrsa/apkrsa.go), Alpine's keys the shipped anchor `alpine-keys` ([release.go](../../internal/signatures/shipped/release.go)) |
 | [errors.go](../../internal/formats/apk/errors.go) | Problem details with the codes `apk_not_found`, `apk_name_mismatch`, `apk_arch_mismatch`, `apk_package_exists` (Q-APK-14) |
 | [apktest](../../internal/formats/apk/apktest/package.go) | `Build`: a deterministic v2 package of about 575 bytes for the tests of the format and of the integration tier, written as abuild writes one (the directories before their files, each file's SHA-1 in a PAX record), so apk 3.0.12 and 2.14.13 install it (`TestR_APK_026_ABuiltPackageHoldsItsDirectories`) |
@@ -74,9 +75,30 @@ sequenceDiagram
 | [backup/fixup/apk.go](../../internal/backup/fixup/apk.go) | A restore rebuilds every directory |
 
 The configuration is `apk.index_delay` and `apk.index_wait_max` ([configuration.md](configuration.md)). The key kind is `rsa` of
-[repokeys.md](repokeys.md); a key file is named `<repository key>-<8 hex of the key id>.rsa.pub` (Q-REPO-658). Exposure still filters by
-name only (Q-APK-29): a rule exposes every version of the packages it names (Q-EP-117), and the indexes and keys are hidden on an endpoint
-with rules (H-4185), since no index is cut to a view.
+[repokeys.md](repokeys.md); a key file is named `<repository key>-<8 hex of the key id>.rsa.pub` (Q-REPO-658).
+
+### An endpoint with exposure rules
+
+The format declares `Documents` (R-APK-025): the decision point admits a directory's indexes and `-/keys/` on the repository, and the
+format cuts what the indexes list. Nothing is built or stored per endpoint.
+
+```mermaid
+flowchart LR
+  rq["GET dir/APKINDEX.tar.gz<br/>Endpoint.Rules"] --> cls{class}
+  cls -->|local| st["Stat both published files,<br/>Keys"]
+  st --> rc{"loadCut: Get(exposedKey)"}
+  rc -->|hit| out[served, ETag = SHA-256]
+  rc -->|miss| cut["cutLocal: parse, mergeDirectory<br/>keep = exposedKeep(view),<br/>Signers, stamps.date"]
+  cut --> put[Put] --> out
+  cls -->|virtual| vm["virtualMerge: keep()<br/>asks the view first;<br/>key holds endpoint + fingerprint"]
+  vm --> out
+  cls -->|remote| wh["served as fetched:<br/>exposed whole (Q-APK-75)"]
+```
+
+`loadCut` is the one place the cut meets the rendition cache (`Get`, then `Put`); a switch to a loading call of the cache changes that
+function alone. The virtual's merge keeps its own `Get` and `Put`, since a kept merge is checked again against the claims before it is
+served. Measured once (not a test) on Alpine v3.25 `main` x86_64, 6,101 entries, with `mergeDirectory` and a 4,096-bit key on an Apple
+M1 Ultra: both files kept whole 163 ms and +31 MiB of heap, half the names 190 ms and +37 MiB, one package 78 ms and +20 MiB.
 
 ## The remote
 
@@ -164,8 +186,8 @@ sequenceDiagram
   participant G as merge.go
   C->>V: GET dir/APKINDEX.tar.gz
   V->>R: Plan of dir/APKINDEX.tar.gz
-  V->>M: per member: Stat (local) or Metadata/Cached (remote), both files
-  V->>K: Get(key of members, sums, settings, rules, keys)
+  V->>M: per member: Stat (local) or Metadata (remote; the cache view when the caller may not fill), both files
+  V->>K: Get(key of members, sums, settings, rules, keys, endpoint, fingerprint)
   alt kept, KeepsAway answers unchanged
     K->>V: files, winners, date
   else
@@ -183,7 +205,7 @@ sequenceDiagram
 
 | File | Responsibility |
 |---|---|
-| [virtual.go](../../internal/formats/apk/virtual.go) | The virtual adapter (no core merge), `handleVirtualIndex`, `serveVirtualPackage`; per request the plan, the members' files, the key of the kept merge and its claim decisions (`unpack`, `valid`), what a member lets in (`keep`), the left-out members (`Cache-Status: quader; detail=partial`), the dating of a merge (`stampBook`, Q-APK-47) |
+| [virtual.go](../../internal/formats/apk/virtual.go) | The virtual adapter (no core merge), `handleVirtualIndex`, `serveVirtualPackage`; per request the plan, the members' files, the key of the kept merge and its claim decisions (`unpack`, `valid`), what a member lets in (`keep`: the endpoint's view, the claims, the delivery rules, what a restricted member stored), the left-out members (`Cache-Status: quader; detail=partial`), the dating of a merge (`stampBook`, Q-APK-47) |
 | [merge.go](../../internal/formats/apk/merge.go) | `mergeDirectory`: the winner per name and version across both files (Q-APK-46), per file the winners' entries; one whole file signed again byte for byte (`Resign` of [apkindex](../../internal/formats/apk/apkindex/apkindex.go) and [adb](../../internal/formats/apk/adb/write.go)), any other written anew with the virtual's description; `Packages.adb` keeps the first holder's `pkgname-spec` |
 | [formatdata/apk/index.go](../../internal/formatdata/apk/index.go) | `Signers` (the custody's signers of a repository, shared with the indexer) and `DirPackages` (what a restricted remote member stored, Q-APK-49) |
 
@@ -275,17 +297,17 @@ Each fixture is committed beside the script that made it; the scripts pin their 
 | Tier | Where | Seconds | Data |
 |---|---|---|---|
 | Unit, the leaves | `apkfile`, `adb`, `apkindex`, `version` | about 1, most of it the RSA test keys (2,048 bits, once per test binary) | the fixtures above |
-| Unit and kit, the format | [internal/formats/apk](../../internal/formats/apk): the kit (`TestR_APK_001_R_APK_026_Conformance`) over an in-memory twin of the data port ([mem_test.go](../../internal/formats/apk/mem_test.go)), the routes, the upload's answers, exposure | about 1 | `apktest` packages of about 575 bytes, OpenWrt's `464xlat-13.apk` |
+| Unit and kit, the format | [internal/formats/apk](../../internal/formats/apk): the kit (`TestR_APK_001_R_APK_026_Conformance`) over an in-memory twin of the data port ([mem_test.go](../../internal/formats/apk/mem_test.go)), the routes, the upload's answers, exposure and an endpoint's cut ([exposed_test.go](../../internal/formats/apk/exposed_test.go), checks 29 and 35) | about 1 | `apktest` packages of about 575 bytes, OpenWrt's `464xlat-13.apk` |
 | Unit, the indexes | `dirindex` (both indexes, co-signing, the empty v2 index), [repokeys](../../internal/repokeys/rsa_test.go) (the kind `rsa`) | about 1.5, most of it 4,096-bit keys | `apktest` packages, `464xlat-13.apk`, `adb/testdata/test-rsa.pub` |
 | Unit, the remote | [internal/formats/apk](../../internal/formats/apk): the kit's remote, delivery and catalogue checks, [remote_test.go](../../internal/formats/apk/remote_test.go) (the signature, the identity, the key change, the stage), [probe_test.go](../../internal/formats/apk/probe_test.go), the keys of `adb` and `alpinekeys`; [validate_apk_test.go](../../internal/repository/validate_apk_test.go) and [upstream_settings_test.go](../../internal/repository/upstream_settings_test.go) | about 1, most of it two RSA keys made once | `apktest` packages, indexes of up to three packages |
 | Unit, the advisories | [vuln_test.go](../../internal/formats/apk/vuln_test.go) (the real record `ALPINE-CVE-2026-143862`, R-VULN-009's table in apk's order), [advisorykey_test.go](../../internal/formats/apk/advisorykey/advisorykey_test.go) (the key of every path shape) | milliseconds | one trimmed OSV record of 2.3 KB ([testdata/osv](../../internal/formats/apk/testdata/osv)) |
 | Unit, OpenWrt | [remote_openwrt_test.go](../../internal/formats/apk/remote_openwrt_test.go) (a feed signed with an ECDSA key, its packages in a feed's directory, the preset's probe), the merge of a feed in [merge_test.go](../../internal/formats/apk/merge_test.go), the keys of `openwrtkeys` | milliseconds | `464xlat-13.apk`, one `apktest` package, an ECDSA key made once |
 | Integration, the remote | [test/integration/apkremote](../../test/integration/apkremote) against the counting tree of [test/apkstub](../../test/apkstub/stub.go): an index fetched once in its period, a package stored once, a forged package and an index of another key refused, a key change, the stage `signature` saved and unsaved; OpenWrt's feed ([openwrt_test.go](../../test/integration/apkremote/openwrt_test.go)): its packages asked before `packages.adb`, the `.asc`, the rows' architecture | about 6, of which the stack's start most; OpenWrt's case about 1 | packages of about 600 bytes, `464xlat-13.apk`, indexes under 1 KiB |
-| Unit, the virtual | [merge_test.go](../../internal/formats/apk/merge_test.go) (the winners, a claim, the byte-for-byte signing, another `pkgname-spec`, the dating), `ServesName` in [remote_test.go](../../internal/formats/apk/remote_test.go), the probe through a virtual in [probe_test.go](../../internal/formats/apk/probe_test.go), `Resign` in `apkindex` and `adb` | under 1 | indexes of up to two packages, the two RSA keys of the remote's tests |
-| Integration, the virtual | [test/integration/apkvirtual](../../test/integration/apkvirtual): uploads through the virtual, both merged indexes against the stub's remote and a local, the virtual's key, the claimed name, each package from its winner, a directory of the remote alone signed again, `304` | about 6, of which the stack's start most | the stub's tree, three `apktest` packages, two imported keys of 2,048 bits |
+| Unit, the virtual | [merge_test.go](../../internal/formats/apk/merge_test.go) (the winners, a claim, the byte-for-byte signing, another `pkgname-spec`, the dating), `ServesName` in [remote_test.go](../../internal/formats/apk/remote_test.go), the probe through a virtual in [probe_test.go](../../internal/formats/apk/probe_test.go), a member the caller may not fill in [virtual_fill_test.go](../../internal/formats/apk/virtual_fill_test.go), `Resign` in `apkindex` and `adb` | under 1 | indexes of up to two packages, the two RSA keys of the remote's tests |
+| Integration, the virtual | [test/integration/apkvirtual](../../test/integration/apkvirtual): uploads through the virtual, both merged indexes against the stub's remote and a local, the virtual's key, the claimed name, each package from its winner, a directory of the remote alone signed again, `304`; an endpoint with rules that does not fill | about 10, of which the stack's start most | the stub's tree, three `apktest` packages, two imported keys of 2,048 bits |
 | Unit, the signatures | [signatures_test.go](../../internal/formats/apk/signatures_test.go) (detection: Alpine's package, a v3 package with a signature block, none for the indexes, a key file, a cut file), the kit's signature and gate cases, [apkrsa_test.go](../../internal/signatures/scheme/apkrsa/apkrsa_test.go) (Alpine's 18 keys, another key, another data member, RSA256 and RSA512, DSA) | about 0.5, most of it one 2,048-bit key | `libjpeg-9f-r0.apk`, `464xlat-13.apk` with a block spliced in |
 | Integration, the signatures | [test/integration/signatures/apk_test.go](../../test/integration/signatures/apk_test.go): Alpine's package uploaded reads **Verified · public** under `alpine-keys`; [upstream_keys_test.go](../../test/integration/signatures/upstream_keys_test.go): a remote's keys check its own packages' signatures and no other remote's | about 5, of which the stack's start most | `libjpeg-9f-r0.apk` |
-| Integration | [test/integration/apklocal](../../test/integration/apklocal): the upload through the authentication and the grants, the row and the properties in PostgreSQL, delete, restore, purge; the indexes after two uploads, a reindex, a next key and the deletes ([index_test.go](../../test/integration/apklocal/index_test.go)); a package matched against a seeded advisory by its origin and branch ([vuln_test.go](../../test/integration/apklocal/vuln_test.go)) | about 15, of which the stack's start 7 | Alpine's `libjpeg-9f-r0.apk`, `apktest` packages, `464xlat-13.apk` |
+| Integration | [test/integration/apklocal](../../test/integration/apklocal): the upload through the authentication and the grants, the row and the properties in PostgreSQL, delete, restore, purge; the indexes after two uploads, a reindex, a next key and the deletes ([index_test.go](../../test/integration/apklocal/index_test.go)); a package matched against a seeded advisory by its origin and branch ([vuln_test.go](../../test/integration/apklocal/vuln_test.go)); the indexes on an endpoint with rules | about 19, of which the stack's start 7 and the endpoint's case 4 | Alpine's `libjpeg-9f-r0.apk`, `apktest` packages, `464xlat-13.apk` |
 | e2e, set `apk` | [test/e2e/apk_clients_test.go](../../test/e2e/apk_clients_test.go): apk of Alpine 3.25 and 3.22 and of OpenWrt 25.12 run the virtual repository's setup snippets and install from both indexes, a `401` without the `.netrc` ([the apk tests](e2e.md#the-apk-tests)) | the go test 23 s, the step 72 s on a running cluster | three packages of 300 to 600 bytes, the stub's tree |
 
 The tests name their requirement (`TestR_APK_003_…`). Run the integration areas with

@@ -218,7 +218,7 @@ func (r *run) exposedOwnVirtual(x *ExposedVirtual) {
 	if !ok {
 		return
 	}
-	r.exposedSet(exposedSet{class: formats.Virtual, pkg: x.Package, hidden: x.Hidden, others: others, seed: x.Seed}, x.Documents)
+	r.exposedSet(exposedSet{class: formats.Virtual, pkg: x.Package, hidden: x.Hidden, others: others, seed: x.Seed, edit: x.Edit}, x.Documents)
 }
 
 // exposedSet is one class of check 35: its package ("" for every package), the version the endpoint hides and the others, and how a Host

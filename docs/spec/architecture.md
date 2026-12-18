@@ -17397,7 +17397,8 @@ R-ARCH-008's contract block; [api-and-ui.md](api-and-ui.md) R-API-030.
 Status: **Decided by the development agent** on 2026-12-18 (package RPM-EP) — selected from the options below; it stands until the owner
 objects. Built: `ExposureFixture.Seed`, `Reach` and `Virtual`, `ExposedVirtual`, `exposedOwnVirtual` and the reach in `exposedServe`
 ([checks_exposure.go](../../internal/formats/formattest/checks_exposure.go), [checks_exposed.go](../../internal/formats/formattest/checks_exposed.go)),
-`Host.SetEndpoint` and `Host.ForgetRenditions` ([host.go](../../internal/formats/formattest/host.go)). Tests: the cases of
+`Host.SetEndpoint` and `Host.ForgetRenditions` ([host.go](../../internal/formats/formattest/host.go)); `ExposedVirtual.Edit`, the
+members and resolver of a format whose virtual merges its members at the request (apk, APK-EP). Tests: the cases of
 `TestR_EP_018_KitCheck35` (`formattest/testformat`, a reach that follows, a reach that names the hidden version, a reach that fails, a
 seed that fails, an own virtual case without a hidden version), RPM's conformance fixture.
 
@@ -17442,8 +17443,8 @@ the only option in which a change of the decision point reaches every format's k
 alone: a request that brings an endpoint with rules or a view of its own panics, as the endpoint is the listener's (R-EP-002) and the
 ceiling its rules'. The switch failed no kit check; the format tests that gave a request a view of their own now give the Host rules.
 It made visible what the decision point hid of apk, the ClamAV definitions and Go's checksum-database relay, which
-[endpoints.md](endpoints.md) Q-EP-117 and Q-EP-118 decide; an apk repository's index and keys stay hidden
-([alpine.md](formats/alpine.md) H-4185). **Applied in the spec:** check 35, Q-ARCH-1304, [endpoints.md](endpoints.md) R-EP-013.
+[endpoints.md](endpoints.md) Q-EP-117 and Q-EP-118 decide; an apk repository's index and keys stayed hidden until APK-EP cut them
+([alpine.md](formats/alpine.md) Q-APK-74). **Applied in the spec:** check 35, Q-ARCH-1304, [endpoints.md](endpoints.md) R-EP-013.
 
 ### Q-ARCH-1360 · The rendition cache renders a key once while in flight, and keeps its bound of an eighth
 

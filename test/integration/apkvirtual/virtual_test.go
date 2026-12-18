@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/formats/apk/adb"
 	"github.com/guided-traffic/quader/internal/formats/apk/apkfile"
 	"github.com/guided-traffic/quader/internal/formats/apk/apkindex"
@@ -79,8 +80,10 @@ func (e *env) stubKey() *rsa.PublicKey {
 // reach the local member; both indexes of v3.25/main/x86_64 list the local's packages and the remote's, verify with the virtual
 // repository's key and with no member's, list libfoo 1.0-r0 of both members once with the local's identity, and leave out the remote's
 // libbar 1.0-r0, whose name the local claims, though it is higher than the local's 0.9-r0; each package is served from the member whose
-// entry won; the remote's directory the local lacks is its index signed again, its index member byte for byte. One installation, the
-// stub's three packages and three of about 600 bytes built here, two keys of 2048 bits.
+// entry won; the remote's directory the local lacks is its index signed again, its index member byte for byte; on an endpoint whose rule
+// exposes libfoo and tool and that fills no cache, the merge lists libfoo 1.0-r0 and the remote's stored tool 2.0-r0, signed with the
+// virtual repository's key (R-APK-025). One installation, the stub's three packages and three of about 600 bytes built here, two keys of
+// 2048 bits.
 func TestR_APK_018_R_APK_019_AVirtualRepositoryMergesSignsAndServesItsMembers(t *testing.T) {
 	e := newEnv(t)
 	dir := apkstub.MainDir
@@ -162,6 +165,50 @@ func TestR_APK_018_R_APK_019_AVirtualRepositoryMergesSignsAndServesItsMembers(t 
 		if a.Status != http.StatusOK || !bytes.Equal(a.Body, e.stub.File(community+"/tool-2.0-r0.apk")) ||
 			a.Header.Get("Quader-Resolved-From") != project+"/"+remote {
 			t.Errorf("tool-2.0-r0 = %d from %q, want the remote's", a.Status, a.Header.Get("Quader-Resolved-From"))
+		}
+	})
+
+	t.Run("R-APK-025 an endpoint with rules that does not fill lists what it exposes of what the members hold", func(t *testing.T) {
+		e := e.at(t)
+		sa := e.st.ServiceAccount("customer-acme")
+		e.st.Policy("apk-customer", []string{"read"}, []string{local, remote, virtual}, sa)
+		tok := e.st.Token(sa, scope.Scope{Inherit: true, Endpoints: []string{"customers"}})
+		rule := `{"name":"libfoo-and-tools","repository":"` + project + "/" + virtual + `","packages":{"include":["libfoo","tool"]}}`
+		a := e.st.Do(e.r, http.MethodPost, "/api/v1/endpoints/customers/exposure-rules", e.admin, rule)
+		if a.Status != http.StatusCreated {
+			t.Fatalf("create the rule: %d %s", a.Status, a.Body)
+		}
+		epoch := a.Header.Get("Quader-Authz-Epoch")
+		read := func(dir string) (*apkindex.Index, *adb.Index) {
+			t.Helper()
+			a2 := e.customers(tok, virtual, dir+"/APKINDEX.tar.gz", "Quader-Authz-Min-Epoch", epoch)
+			a3 := e.customers(tok, virtual, dir+"/Packages.adb", "Quader-Authz-Min-Epoch", epoch)
+			if a2.Status != http.StatusOK || a3.Status != http.StatusOK {
+				t.Fatalf("the indexes of %s on customers = %d %s, %d %s", dir, a2.Status, a2.Body, a3.Status, a3.Body)
+			}
+			v2, err := apkindex.Read(bytes.NewReader(a2.Body), untrusted.Limits{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			v3, err := adb.ReadIndex(bytes.NewReader(a3.Body), untrusted.Limits{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !verifies(v2, v3, &e.virtualKey.PublicKey) {
+				t.Errorf("the indexes of %s on customers do not verify with the virtual repository's key", dir)
+			}
+			return v2, v3
+		}
+		v2, v3 := read(dir)
+		if got2, got3 := listed(v2.Packages), listed(v3.Packages); !slices.Equal(got2, []string{"libfoo-1.0-r0"}) || !slices.Equal(got3, got2) {
+			t.Errorf("%s on customers lists %v and %v, want libfoo-1.0-r0 alone", dir, got2, got3)
+		}
+		// The remote's tool-2.0-r0 is listed because the subtest before fetched it: customers fills no cache (Q-APK-49).
+		if v2, _ := read(apkstub.CommunityDir); !slices.Equal(listed(v2.Packages), []string{"tool-2.0-r0"}) {
+			t.Errorf("%s on customers lists %v, want the remote's stored tool-2.0-r0", apkstub.CommunityDir, listed(v2.Packages))
+		}
+		if a := e.customers(tok, virtual, dir+"/mine-1.0-r0.apk", "Quader-Authz-Min-Epoch", epoch); a.Status != http.StatusNotFound {
+			t.Errorf("mine-1.0-r0, which no rule exposes, on customers = %d, want 404", a.Status)
 		}
 	})
 }
