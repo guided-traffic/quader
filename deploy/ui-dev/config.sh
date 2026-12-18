@@ -80,6 +80,11 @@ done
 repositories=""
 [ -z "$accounts" ] || repositories="repositories:
   upstream_accounts:$accounts"
+# UI_LOOPBACK_ONLY=1, set by make ui-renders for the quader it starts (Q-UI-2381): every address but loopback is refused, so a call of a
+# screen that no walk answers in the browser is answered 502 egress_denied at once, which fails the screen, instead of reading a public
+# registry. Without it the default deny list stands, and a remote of the profile reaches its public upstream.
+egress_deny=""
+[ "${UI_LOOPBACK_ONLY:-0}" != 1 ] || egress_deny='      deny_cidrs: ["0.0.0.0/0", "::/0"]'
 
 # shellcheck disable=SC1111 # the German pages quote with „ and “, which are their text, not shell quotes
 cat > "$state/quader.yaml.tmp" <<YAML
@@ -172,6 +177,7 @@ proxy:
       ca_files: ["$certs/ca.crt"]
     address_policy:
       allow_cidrs: ["127.0.0.0/8", "::1/128"]
+$egress_deny
 vulnerabilities:
   sources:
     # The advisory sources default to the public archives; a UI session does not download them. The npm advisories come from

@@ -4,6 +4,8 @@ import { AddressInfo, Socket } from 'node:net';
 import { BrowserContext, Page, Route } from '@playwright/test';
 import { expect, test } from './fixture-page';
 import { DOCUMENT_HEADER, callsBegun, openCalls, trackRequests, watchCalls } from './requests';
+import { problem } from './answer';
+import { egressDenied } from './egress';
 import { awaitAnswersOnUnroute, holdCalls, isHeld, replaceRoutes } from './routes';
 import { resizeAndSettle, settle, settleAct, settleLoad } from './settle';
 
@@ -528,5 +530,33 @@ test('R-UI-213 answers replaced in the browser leave no moment in which a read o
   await page.unrouteAll({ behavior: 'ignoreErrors' });
   await walk(2)();
   expect(seen).toEqual(['server', 'walk-2']);
+  await page.close();
+});
+
+test('a call the server passed on to a host outside this machine fails its screen, though the screen expects a 502 of it', async ({ context }) => {
+  const page = await context.newPage();
+  // The server's 502 as quader words it: the code says why.
+  const refuse = (r: Route, code: string, detail: string) => problem(r, { type: `/api/v1/problems/${code}`, title: 'Upstream failed', status: 502, code, detail });
+  // The document and the server are the context's: nothing leaves the browser.
+  // answer-untyped: the test's own page of HTML, no call of the API.
+  await context.route('http://egress.test/', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>egress</title>' }));
+  await context.route('http://egress.test/api/v1/package?name=lodash', (r) =>
+    refuse(r, 'egress_denied', 'The address of registry.npmjs.org is refused by the egress address policy.'),
+  );
+  await context.route('http://egress.test/api/v1/package?name=react', (r) => refuse(r, 'upstream_error', 'The upstream answered Internal Server Error (500).'));
+  await page.goto('http://egress.test/');
+  const answer = async (name: string) => {
+    const [response] = await Promise.all([
+      page.waitForResponse((r) => r.url().endsWith(`name=${name}`)),
+      page.evaluate((n) => fetch(`/api/v1/package?name=${n}`).then((r) => r.text()), name),
+    ]);
+    return egressDenied(response);
+  };
+  expect(await answer('lodash')).toBe(
+    'GET /api/v1/package?name=lodash answered 502 egress_denied (The address of registry.npmjs.org is refused by the egress address policy.): ' +
+      'no walk answered it in the browser, and the server asked a host outside this machine',
+  );
+  // Another 502 is the screen's to expect, as an upstream's failure the walk answers to render its state.
+  expect(await answer('react')).toBeNull();
   await page.close();
 });

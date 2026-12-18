@@ -643,7 +643,11 @@ the profile's Bastion (`bastion.sh`) build and start one after the other, and it
    loopback or `localhost` and fails the pass on one, naming the request and the API call that asked it
    ([render-egress.mjs](../../web/scripts/render-egress.mjs)). A walk answers such a call in the browser; a screen whose first load
    already asks the upstream names its answers in `answers` of `screens.ts`, which are routed before every load. A backend the run found
-   running is not read.
+   running is not read. The quader `renders.sh` starts refuses every address but loopback (`UI_LOOPBACK_ONLY=1` of
+   [config.sh](../../deploy/ui-dev/config.sh),
+   [Q-UI-2381](../spec/api-and-ui.md#q-ui-2381--a-quader-the-renders-start-reaches-no-host-but-this-machines-and-a-screen-whose-call-it-refused-fails)):
+   a call no walk answers is answered 502 `egress_denied` at once, and the screen fails with the call and the host, whatever it expects
+   ([egress.ts](../../web/e2e/renders/egress.ts)).
 
    | What asked the internet (full pass of 2026-12-15) | Answered by |
    |---|---|
@@ -652,6 +656,7 @@ the profile's Bastion (`bastion.sh`) build and start one after the other, and it
    | An image's dry-run copy into `base-images`, which shares `containers` with the Docker Hub remote (R-REPO-048) | the walk copies into `image-source` |
    | The teardown's run of `vuln-sync-grype-db` | skipped for a backend the run started |
    | `npmjs`'s package `gitlab-ai-provider`, read again by the tab's refresh in the moment a walk had removed its answers and not yet added the next ones (nightly run 49678236850) | `replaceRoutes` of [routes.ts](../../web/e2e/renders/routes.ts) in `answerNpm` and the README walks' `answer`: the new answers first, then the old ones go; a walk that ends on an upstream's answer leaves the page first (`leaveRoutes`), [Q-UI-2176](../spec/api-and-ui.md#q-ui-2176--a-walk-replaces-its-answers-with-no-moment-without-them) |
+   | `npmjs`'s package `lodash`, the README walk's lookup at 1,024 px, which its route did not answer for 15 s (CI run 50255785821, part 3) | not known ([H-4189](../spec/api-and-ui.md#h-4189--why-a-call-a-walk-routes-went-unanswered-and-reached-the-server-is-not-known)); since Q-UI-2381 refused, and the screen fails with the call |
 
 5. **The layout checks** ([renders/layout.ts](../../web/e2e/renders/layout.ts), R-UI-170 to R-UI-176,
    [Q-UI-682](../spec/api-and-ui.md#q-ui-682--the-render-run-measures-the-layout-in-the-page-and-a-finding-fails-the-screen)) measure each

@@ -20458,10 +20458,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1159 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1160 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1159 questions</summary>
+<summary>Q-UI: 1160 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21624,6 +21624,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2378](spec/api-and-ui.md#q-ui-2378--a-stage-that-names-a-missing-setting-leads-to-its-field) | A stage that names a missing setting leads to its field | Decided by the development agent on 2026-12-18 | (a) The UI maps the reason to the setting's pointer; under the failed stage a button opens the advanced settings at the field and focuses it; a stage's `offer` adds its facts and **Use this key** | [ADR-723](#adr-723--the-format-contract-gains-the-key-file-beside-the-signature-and-a-value-the-test-offers) |
 | [Q-UI-2379](spec/api-and-ui.md#q-ui-2379--a-remote-whose-stored-upstream-signature-no-key-checks-says-so-under-upstream) | A remote whose stored upstream signature no key checks says so under Upstream | Decided by the development agent on 2026-12-18 | (a) A read of what the remote stored, `GET …/upstream-signatures`, judged by the stage's rule; the page shows a notice under Upstream with the test and the field, and reads it again while it is seen | — |
 | [Q-UI-2380](spec/api-and-ui.md#q-ui-2380--the-npm-remotes-tab-upstream-renders-as-two-screens-so-that-neither-runs-into-the-five-minutes-of-a-test) | The npm remote's tab Upstream renders as two screens, so that neither runs into the five minutes of a test | Decided by the development agent on 2026-12-18 (package UI-HANG) | (a) Two screens of the one tab: the search, the package, the rules, the preview, the lookup, the delivered package, the range and the search without a hit; then what the upstream, a reader's mode or the guard refuses | — |
+| [Q-UI-2381](spec/api-and-ui.md#q-ui-2381--a-quader-the-renders-start-reaches-no-host-but-this-machines-and-a-screen-whose-call-it-refused-fails) | A quader the renders start reaches no host but this machine's, and a screen whose call it refused fails | Decided by the development agent on 2026-12-18 (package UI-HANG) | (a) The quader the renders start refuses every address but loopback (`deny_cidrs` `0.0.0.0/0` and `::/0` beside the profile's `allow_cidrs` of loopback); its answer 502 `egress_denied`, told by its code, fails the screen whatever the screen expects; the check of Q-UI-2149 stays | — |
 
 </details>
 

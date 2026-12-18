@@ -42003,13 +42003,16 @@ copy into a repository that shares a virtual repository with the Docker Hub remo
 | Option | For | Against |
 |---|---|---|
 | (a) After the screens, read the log of the quader the run started and fail on an upstream request to a host other than loopback or `localhost`, naming the request and the API call whose trace asked it (chosen) | Holds whatever a screen tolerates; milliseconds; the same failure on every run, not only when a registry is slow; a fixture log proves it | Reports after the pass, not in the screen; a backend the run found running is not read |
-| (b) Start the render backend with an egress rule that refuses every address but loopback (`address_policy.deny_cidrs` of every address) | A leak fails at once | It fails as 502 `egress_denied`, which `upstreamExpected` tolerates for `upstream/package` and `upstream/search`: such a leak passes unseen; a call in the background fails silently |
+| (b) Start the render backend with an egress rule that refuses every address but loopback (`address_policy.deny_cidrs` of every address) | A leak fails at once | It fails as 502 `egress_denied`, which `upstreamExpected` tolerates for `upstream/package` and `upstream/search`: such a leak passes unseen; a call in the background fails silently (since [Q-UI-2381](#q-ui-2381--a-quader-the-renders-start-reaches-no-host-but-this-machines-and-a-screen-whose-call-it-refused-fails) taken beside (a), with a screen that fails on that answer) |
 | (c) Keep the public remotes offline after the seed | Nothing to check | The settings and the tab show them offline, unlike the configuration a person makes; a new screen can still reach an online remote of another kind |
 
 **Choice:** (a). **Rationale:** the check reads what the server did, so no screen's list of expected answers can hide a leak, and a leak
 fails every run instead of the one in which the registry is slow. Once no screen asks the internet, (b) would change no picture: the
 remotes' connection state is read from requests that no longer happen; it was not taken because it holds less, not because it shows
 something else. Measured on the development machine on 2026-12-15: the check reads the full pass's backend log of 139 MB (11 requests found) in 0.5 s.
+[Q-UI-2381](#q-ui-2381--a-quader-the-renders-start-reaches-no-host-but-this-machines-and-a-screen-whose-call-it-refused-fails) adds (b)
+with a screen that fails on its answer, once a call a walk routes reached the registry all the same; this check stays for the calls the
+page does not see answered.
 
 **Applied in the spec:** none (development tooling).
 
@@ -44018,7 +44021,46 @@ where the one screen took 58 to 60 s alone. What the split costs is a first load
 for the first state, about 2 s a width on this machine (derived from the steps' times); on a runner as slow as in the runs that failed,
 each screen would take about half of the five minutes (derived, not measured on a runner). **Applied in the spec:** none (development tooling).
 
+### Q-UI-2381 · A quader the renders start reaches no host but this machine's, and a screen whose call it refused fails
+
+Status: **Decided by the development agent** on 2026-12-18 (package UI-HANG) — selected from the options below; it stands until the owner
+objects. Built: `UI_LOOPBACK_ONLY` of [config.sh](../../deploy/ui-dev/config.sh), set by [renders.sh](../../deploy/ui-dev/renders.sh) for
+the quader it starts; `egressDenied` of [egress.ts](../../web/e2e/renders/egress.ts), read by `watch` of
+[render.spec.ts](../../web/e2e/renders/render.spec.ts); the case "a call the server passed on to a host outside this machine fails its
+screen, though the screen expects a 502 of it" of [requests.spec.ts](../../web/e2e/renders/requests.spec.ts) (`make ui-layout-test`, three
+engines, under 2 s each, no stack).
+
+Context: in run 50255785821, part 3, `repository-npm-upstream-readme` as power stopped at 1,024 px: the README walk's lookup of `lodash`
+stood at "Reading the package from the upstream." for 15 s, and the egress check after the pass found `GET https://registry.npmjs.org/lodash
+(200), asked by GET …/upstream/package?name=lodash&limit=100` in the second the test ended. The walk routes that call (`answer` of
+[upstream-docs.ts](../../web/e2e/renders/upstream-docs.ts)); why its route did not answer it is
+[H-4189](#h-4189--why-a-call-a-walk-routes-went-unanswered-and-reached-the-server-is-not-known). The check of Q-UI-2149 names such a call
+after the pass; until then the call reaches the public registry, and its screen fails only by a wait, or not at all.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The quader the renders start refuses every address but loopback (`deny_cidrs` `0.0.0.0/0` and `::/0` beside the profile's `allow_cidrs` of loopback); its answer 502 `egress_denied`, told by its code, fails the screen whatever the screen expects; the check of Q-UI-2149 stays (chosen) | No call of a render reaches the internet, whichever way it got past the walk's routes; a call that escaped fails its screen at once, with the call and the host | The body of an API's 502 is read; a quader the run found running is not covered, as before |
+| (b) The refusal alone, (b) of Q-UI-2149 | No call leaves the machine | `upstreamExpected` tolerates a 502 of the tab's calls: the screen passes, and the call shows only after the pass |
+| (c) A route of every screen that refuses each call of `…/upstream/…` no walk answers | In the browser, before the server | A remote's upstream is asked by more than these calls (an image's dry-run copy, the first level of a Galaxy remote); the list would trail the API |
+
+**Choice:** (a). Shown on the development machine on 2026-12-18 with the README walk's route of the package taken out for one run: the
+screen failed at its first width after 16 s with `GET /api/v1/projects/web-frontend/repositories/npmjs/upstream/package?name=lodash&limit=100
+answered 502 egress_denied (The address of registry.npmjs.org is refused by the egress address policy.)`, and the egress check named the
+three refused requests (`dial tcp 104.16.4.34:443: egress denied`); with the route in place the two upstream screens and the README screen
+passed, and the check found nothing. **Applied in the spec:** none (development tooling); amends Q-UI-2149.
+
 ## What this does not cover
+
+### H-4189 · Why a call a walk routes went unanswered and reached the server is not known
+
+Stage: [Q-UI-2381](#q-ui-2381--a-quader-the-renders-start-reaches-no-host-but-this-machines-and-a-screen-whose-call-it-refused-fails),
+[Q-UI-2176](#q-ui-2176--a-walk-replaces-its-answers-with-no-moment-without-them). In run 50255785821, part 3, the README walk's lookup of
+`lodash` at 1,024 px was answered by neither its route nor the server for 15 s, and the server asked registry.npmjs.org in the second the
+test ended. Two readings fit, and the run kept no trace to tell them apart: Playwright held the call and the test's last `unrouteAll`
+let it go on to the server (the timing favours it), or the call passed the routes and the server waited 15 s for npm. Since Q-UI-2381 it
+reaches no registry either way. Live: seen once; twelve runs of `main` before it and its rerun passed the screen. What would end it: the next one read by its failure, a
+call that passed the routes failing its screen at once with the line of `egress_denied`, a held one by its wait as before and in the
+egress check after the pass; or a trace of the screen that failed.
 
 ### H-4090 · The roles of a list shown as cards are measured in Chromium only
 

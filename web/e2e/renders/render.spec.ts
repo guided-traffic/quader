@@ -5,6 +5,7 @@ import { LayoutFinding, emptyScroll, findingLine, hashPrimary, innerScroll, judg
 import { inShard, locale, manifestDir, outDir, passId } from './paths';
 import { getsOf, trackRequests, watchCalls } from './requests';
 import { awaitAnswersOnUnroute } from './routes';
+import { egressDenied } from './egress';
 import { debug, resizeAndSettle, settleAct, settleLoad } from './settle';
 import { staleDocsShots, uncomparedDocsShots } from './docs-shots';
 import { TALL_PAGE_MARGIN, tallPage } from './tall-page';
@@ -169,8 +170,9 @@ for (const screen of (locale === 'de' ? screens.filter((s) => s.de) : screens).f
         const where = `${shot.width} px, ${shot.scheme}${shot.tab ? `, ${shot.tab}` : ''}`;
         failures.notices.push(...shot.findings.map((f) => findingLine(f, where)));
       }
-      record(kind, screen, shots, failures.list());
-      expect(failures.list(), `${screen.id} as ${kind}: ${screen.path}`).toEqual([]);
+      const failed = await failures.list();
+      record(kind, screen, shots, failed);
+      expect(failed, `${screen.id} as ${kind}: ${screen.path}`).toEqual([]);
     });
   }
 }
@@ -397,9 +399,10 @@ const ARIA_VIOLATIONS = /^Violations found on element/;
 
 /**
  * The failures of a screen: the console's errors, the development checks' warnings (DEV_CHECK_WARNING, ARIA_VIOLATIONS), uncaught
- * errors, and the app's API calls answered 4xx or 5xx.
+ * errors, the app's API calls answered 4xx or 5xx that the screen does not expect, and every call the server refused to pass on to a host
+ * outside this machine (`egress_denied`), expected or not.
  */
-function watch(page: Page, screen: Screen): { notices: string[]; list(): string[] } {
+function watch(page: Page, screen: Screen): { notices: string[]; list(): Promise<string[]> } {
   const seen: string[] = [];
   const notices: string[] = [];
   // The index in seen of the last aria line whose violations, the warnings right after it, are still being written to it.
@@ -423,14 +426,32 @@ function watch(page: Page, screen: Screen): { notices: string[]; list(): string[
     seen.push(`console error: ${text.slice(0, 300)}`);
   });
   page.on('pageerror', (e) => seen.push(`uncaught: ${e.message.slice(0, 300)}`));
+  // The bodies of the 502s still being read: a call the server passed on to a host outside this machine fails the screen whatever it
+  // expects (egress.ts, Q-UI-2381).
+  const reading: Promise<void>[] = [];
   page.on('response', (r) => {
     const url = new URL(r.url());
     if (!/^\/(api|auth|ui\/data)\//.test(url.pathname) || r.status() < 400) return;
     const line = `${r.request().method()} ${url.pathname}${url.search} answered ${r.status()}`;
-    if (screen.expected?.some((e) => e.match.test(line)) || NORMAL_ANSWERS.some((e) => e.test(line))) return;
-    seen.push(line);
+    const expected = screen.expected?.some((e) => e.match.test(line)) || NORMAL_ANSWERS.some((e) => e.test(line));
+    if (r.status() === 502) {
+      reading.push(
+        egressDenied(r).then((denied) => {
+          if (denied) seen.push(denied);
+          else if (!expected) seen.push(line);
+        }),
+      );
+      return;
+    }
+    if (!expected) seen.push(line);
   });
-  return { notices, list: () => [...new Set([...seen, ...notices])] };
+  return {
+    notices,
+    list: async () => {
+      await Promise.all(reading);
+      return [...new Set([...seen, ...notices])];
+    },
+  };
 }
 
 /**

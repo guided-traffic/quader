@@ -17,7 +17,8 @@
 # out, which the job ui-layout-fixtures runs once for all parts (make ui-layout-test), and keeps the pictures of the other parts. A
 # pass's contact sheet reports only what that pass rendered (web/e2e/renders/sheet.ts, Q-UI-2157).
 # A grep chosen by hand (--grep, in English) compares the docs shots the change reaches besides its screens; UI_RENDERS_SHOTS=0 does not.
-# A pass whose own quader asked a host outside this machine fails once its screens are rendered (Q-UI-2149, web/scripts/render-egress.mjs).
+# A pass whose own quader asked a host outside this machine fails once its screens are rendered (Q-UI-2149, web/scripts/render-egress.mjs);
+# that quader refuses every address but loopback, so the screen that asked fails at once (Q-UI-2381, web/e2e/renders/egress.ts).
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -114,7 +115,8 @@ export UI_SCANNERS="${UI_SCANNERS:-0}"
 export UI_RENDERS_OWN_BACKEND=0
 if ! curl -skf -o /dev/null "https://127.0.0.1:$UI_OPS_PORT/readyz"; then
   echo "ui-renders: starting quader and the sign-in provider (log: $backend_log)"
-  deploy/ui-dev/serve.sh > "$backend_log" 2>&1 &
+  # It reaches no host but this machine's (Q-UI-2381): a call no walk answers fails its screen at once as 502 egress_denied.
+  UI_LOOPBACK_ONLY=1 deploy/ui-dev/serve.sh > "$backend_log" 2>&1 &
   started+=("$!")
   # Its log is read for requests to the internet once the screens are rendered (below), and the teardown leaves the image database to the
   # next backend with scanners, which fetches it at its start (teardown.ts).
