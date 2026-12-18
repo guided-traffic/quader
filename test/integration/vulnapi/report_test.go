@@ -31,8 +31,8 @@ func TestR_VULN_020_Export(t *testing.T) {
 		t.Fatalf("%v\n%s", err, a.Body)
 	}
 	wantHeader := []string{
-		"findingId", "status", "severity", "cvssScore", "cvssVersion", "kind", "knownExploited", "advisory", "aliases", "summary",
-		"format", "project", "repository", "package", "version", "fixAvailable", "fixedVersions", "blocked", "blockReason", "detectedAt", "resolvedAt", "dismissalReason", "dismissedUntil",
+		"findingId", "status", "severity", "cvssScore", "cvssVersion", "kind", "knownExploited", "advisory", "aliases", "upstream",
+		"summary", "format", "project", "repository", "package", "version", "fixAvailable", "fixedVersions", "blocked", "blockReason", "detectedAt", "resolvedAt", "dismissalReason", "dismissedUntil",
 		"epss", "epssPercentile",
 	}
 	if len(rows) != 3 || !slices.Equal(rows[0], wantHeader) {

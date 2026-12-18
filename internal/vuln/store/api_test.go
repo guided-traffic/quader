@@ -39,3 +39,24 @@ func TestR_VULN_020_TheFiltersFoldCaseInGo(t *testing.T) {
 		t.Errorf("the zero filter filters: %+v", p)
 	}
 }
+
+// TestR_VULN_020_ATextThatIsOneCVEAlsoSearchesTheUpstreamCVEs: a search text that is one CVE identifier, in any case and with blanks
+// around it, is passed to the statement as that identifier in upper case, which it compares with the advisories' upstream CVEs exactly
+// (Q-VULN-392); any other text passes nothing there and searches as before. Only the export asks for the upstream CVEs of each row.
+func TestR_VULN_020_ATextThatIsOneCVEAlsoSearchesTheUpstreamCVEs(t *testing.T) {
+	for typed, want := range map[string]string{
+		"CVE-2024-26581": "CVE-2024-26581", " cve-2024-26581 ": "CVE-2024-26581", "Cve-2026-143146": "CVE-2026-143146",
+		"CVE-2024": "", "2024-26581": "", "CVE-2024-123": "", "CVE-2024-26581 linux": "", "GHSA-aaaa-bbbb-cccc": "", "": "",
+	} {
+		p := Filter{Q: typed}.listParams(Scope{})
+		if p.QCve != want {
+			t.Errorf("q %q: q_cve %q, want %q", typed, p.QCve, want)
+		}
+		if p.WithUpstream {
+			t.Errorf("q %q: a page reads the upstream CVEs", typed)
+		}
+	}
+	if p := (Filter{Upstream: true}).listParams(Scope{}); !p.WithUpstream {
+		t.Error("the export's filter does not read the upstream CVEs")
+	}
+}

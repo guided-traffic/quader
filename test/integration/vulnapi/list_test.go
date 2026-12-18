@@ -3,6 +3,7 @@
 package vulnapi
 
 import (
+	"encoding/csv"
 	"encoding/json"
 	"slices"
 	"strings"
@@ -11,7 +12,7 @@ import (
 )
 
 // TestR_VULN_020_List: the sorts, the filters, the default of the status filter, the alias filter, an unknown filter, the
-// cursor and the block computed from the repository's policy.
+// cursor, the block computed from the repository's policy, and the search by a CVE an advisory names upstream.
 func TestR_VULN_020_List(t *testing.T) {
 	e := newEnv(t)
 	e.addAdvisory("npm", "GHSA-aaaa-bbbb-cccc", "Command injection in lodash", "high", "CVE-2021-23337")
@@ -178,6 +179,35 @@ func TestR_VULN_020_List(t *testing.T) {
 		a := e.get(e.r, "/api/v1/vulnerabilities/findings"+q("limit", "1", "severity", "low", "cursor", *p.NextCursor), e.tokRita)
 		if a.Status != 400 || a.Code(t) != "invalid_cursor" {
 			t.Fatalf("%d %s", a.Status, a.Body)
+		}
+	})
+
+	// Q-VULN-391: a Debian or Alpine advisory names its CVEs only upstream. One advisory and one finding more.
+	t.Run("R-VULN-020 a CVE in the search finds the advisory that names it upstream, and the export lists it", func(t *testing.T) {
+		e := e.at(t)
+		e.addAdvisory("npm", "DLA-4000-1", "linux security update", "high")
+		e.st.Exec(`UPDATE vuln_advisory SET upstream = ARRAY['CVE-2026-40001', 'CVE-2026-40002'] WHERE ecosystem = 'npm' AND id = 'DLA-4000-1'`)
+		e.addFinding(finding{Repo: "npm-local", Package: "p-dla", Severity: "high", Advisory: "DLA-4000-1"})
+		for _, c := range []struct {
+			query string
+			want  []string
+		}{
+			{q("q", " cve-2026-40002 "), []string{"p-dla"}},
+			// Text that is not one CVE identifier searches as before: a part of a CVE named upstream finds nothing.
+			{q("q", "2026-40002"), nil},
+			{q("q", "LINUX security"), []string{"p-dla"}},
+		} {
+			if got := e.list(e.r, e.tokRita, c.query).packages(); !slices.Equal(got, c.want) {
+				t.Errorf("%s: %v, want %v", c.query, got, c.want)
+			}
+		}
+		a := e.get(e.r, "/api/v1/vulnerabilities/findings/export"+q("q", "CVE-2026-40001"), e.tokRita)
+		rows, err := csv.NewReader(strings.NewReader(string(a.Body))).ReadAll()
+		if a.Status != 200 || err != nil || len(rows) != 2 {
+			t.Fatalf("export: %d %v %s", a.Status, err, a.Body)
+		}
+		if col := slices.Index(rows[0], "upstream"); col < 0 || rows[1][col] != "CVE-2026-40001 CVE-2026-40002" {
+			t.Errorf("the export's upstream column: %v %v", rows[0], rows[1])
 		}
 	})
 

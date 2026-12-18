@@ -42,9 +42,9 @@ func TestR_VULN_020_ExportRowProtectsFormulas(t *testing.T) {
 	if len(row) != len(exportHeader()) {
 		t.Fatalf("%d cells for %d columns", len(row), len(exportHeader()))
 	}
-	for _, i := range []int{9, 11, 12, 13} {
-		if !strings.HasPrefix(row[i], "'") {
-			t.Errorf("%s = %q", exportHeader()[i], row[i])
+	for _, c := range []string{"summary", "project", "repository", "package"} {
+		if i := slices.Index(exportHeader(), c); !strings.HasPrefix(row[i], "'") {
+			t.Errorf("%s = %q", c, row[i])
 		}
 	}
 }
