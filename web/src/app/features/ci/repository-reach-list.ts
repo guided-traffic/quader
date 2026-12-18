@@ -86,7 +86,7 @@ export function pipelineKeyLabel(key: string): string {
             }
             @if (r.everyPrivateCiToken) {
               <span class="pipeline-line">
-                <span class="every"><span i18n="@@ci.reach.every-token">Every token of your own CI: read</span><quader-help [text]="everyHelp" [about]="everyName" /></span>
+                <span class="help-anchor" i18n="@@ci.reach.every-token">Every token of your own CI: read</span><quader-help [text]="everyHelp" [about]="everyName" />
               </span>
             }
             @if (r.pipelines.length === 0 && !r.everyPrivateCiToken) {
@@ -125,9 +125,6 @@ export function pipelineKeyLabel(key: string): string {
     }
     .whole {
       display: block;
-    }
-    .every {
-      white-space: nowrap;
     }
   `,
 })

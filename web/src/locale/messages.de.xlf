@@ -17666,7 +17666,7 @@
         <note category="location">src/app/features/ci/pipeline-list.ts:83</note>
         <note category="location">src/app/features/ci/pipeline-list.ts:461</note>
         <note category="location">src/app/features/ci/repository-reach-list.ts:47</note>
-        <note category="location">src/app/features/ci/repository-reach-list.ts:176</note>
+        <note category="location">src/app/features/ci/repository-reach-list.ts:173</note>
       </notes>
       <segment>
         <source>Issuer</source>
@@ -17678,7 +17678,7 @@
         <note category="location">src/app/features/ci/pipeline-list.ts:84</note>
         <note category="location">src/app/features/ci/pipeline-list.ts:462</note>
         <note category="location">src/app/features/ci/repository-reach-list.ts:48</note>
-        <note category="location">src/app/features/ci/repository-reach-list.ts:177</note>
+        <note category="location">src/app/features/ci/repository-reach-list.ts:174</note>
       </notes>
       <segment>
         <source>Project</source>
@@ -17700,7 +17700,7 @@
         <note category="location">src/app/features/ci/pipeline-list.ts:86,87</note>
         <note category="location">src/app/features/ci/pipeline-list.ts:464</note>
         <note category="location">src/app/features/ci/repository-reach-list.ts:49,50</note>
-        <note category="location">src/app/features/ci/repository-reach-list.ts:178</note>
+        <note category="location">src/app/features/ci/repository-reach-list.ts:175</note>
       </notes>
       <segment>
         <source>Writes only</source>
@@ -17937,7 +17937,7 @@
     <unit id="ci.view.f.any">
       <notes>
         <note category="location">src/app/features/ci/pipeline-list.ts:455</note>
-        <note category="location">src/app/features/ci/repository-reach-list.ts:169</note>
+        <note category="location">src/app/features/ci/repository-reach-list.ts:166</note>
       </notes>
       <segment>
         <source>Any</source>
@@ -17947,7 +17947,7 @@
     <unit id="ci.view.f.yes">
       <notes>
         <note category="location">src/app/features/ci/pipeline-list.ts:464</note>
-        <note category="location">src/app/features/ci/repository-reach-list.ts:178</note>
+        <note category="location">src/app/features/ci/repository-reach-list.ts:175</note>
       </notes>
       <segment>
         <source>Yes</source>
@@ -19429,7 +19429,7 @@
     <unit id="ci.reach.every-token">
       <notes>
         <note category="location">src/app/features/ci/repository-reach-list.ts:89</note>
-        <note category="location">src/app/features/ci/repository-reach-list.ts:155</note>
+        <note category="location">src/app/features/ci/repository-reach-list.ts:152</note>
       </notes>
       <segment>
         <source>Every token of your own CI: read</source>
@@ -19438,7 +19438,7 @@
     </unit>
     <unit id="ci.reach.search">
       <notes>
-        <note category="location">src/app/features/ci/repository-reach-list.ts:151</note>
+        <note category="location">src/app/features/ci/repository-reach-list.ts:148</note>
       </notes>
       <segment>
         <source>Filter repositories</source>
@@ -19447,7 +19447,7 @@
     </unit>
     <unit id="ci.reach.caption">
       <notes>
-        <note category="location">src/app/features/ci/repository-reach-list.ts:152</note>
+        <note category="location">src/app/features/ci/repository-reach-list.ts:149</note>
       </notes>
       <segment>
         <source>Repositories and the pipelines that reach them</source>
@@ -19456,7 +19456,7 @@
     </unit>
     <unit id="ci.reach.empty-none">
       <notes>
-        <note category="location">src/app/features/ci/repository-reach-list.ts:153</note>
+        <note category="location">src/app/features/ci/repository-reach-list.ts:150</note>
       </notes>
       <segment>
         <source>No pipeline reaches a repository.</source>
@@ -19465,7 +19465,7 @@
     </unit>
     <unit id="ci.reach.empty">
       <notes>
-        <note category="location">src/app/features/ci/repository-reach-list.ts:154</note>
+        <note category="location">src/app/features/ci/repository-reach-list.ts:151</note>
       </notes>
       <segment>
         <source>No repository matches.</source>
@@ -19474,7 +19474,7 @@
     </unit>
     <unit id="ci.reach.every-help">
       <notes>
-        <note category="location">src/app/features/ci/repository-reach-list.ts:156</note>
+        <note category="location">src/app/features/ci/repository-reach-list.ts:153</note>
       </notes>
       <segment>
         <source>The repository is internal: every token of your organization&apos;s own CI reads it, whatever its mappings grant; a token of a public CI, such as gitlab.com or github.com, does not. Make it private to keep it from the pipelines a policy does not name.</source>
@@ -19483,7 +19483,7 @@
     </unit>
     <unit id="ci.reach.col.repository">
       <notes>
-        <note category="location">src/app/features/ci/repository-reach-list.ts:159</note>
+        <note category="location">src/app/features/ci/repository-reach-list.ts:156</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -19492,7 +19492,7 @@
     </unit>
     <unit id="ci.reach.col.pipelines">
       <notes>
-        <note category="location">src/app/features/ci/repository-reach-list.ts:162</note>
+        <note category="location">src/app/features/ci/repository-reach-list.ts:159</note>
       </notes>
       <segment>
         <source>Pipelines</source>
@@ -19501,7 +19501,7 @@
     </unit>
     <unit id="ci.reach.col.pipelines-help">
       <notes>
-        <note category="location">src/app/features/ci/repository-reach-list.ts:164</note>
+        <note category="location">src/app/features/ci/repository-reach-list.ts:161</note>
       </notes>
       <segment>
         <source>The pipelines whose mappings give something here, with what each may do.</source>
@@ -19510,7 +19510,7 @@
     </unit>
     <unit id="ci.reach.col.actions">
       <notes>
-        <note category="location">src/app/features/ci/repository-reach-list.ts:166</note>
+        <note category="location">src/app/features/ci/repository-reach-list.ts:163</note>
       </notes>
       <segment>
         <source>Together</source>
@@ -19519,7 +19519,7 @@
     </unit>
     <unit id="ci.reach.f.pipeline">
       <notes>
-        <note category="location">src/app/features/ci/repository-reach-list.ts:175</note>
+        <note category="location">src/app/features/ci/repository-reach-list.ts:172</note>
       </notes>
       <segment>
         <source>Pipeline</source>
@@ -19528,7 +19528,7 @@
     </unit>
     <unit id="ci.reach.remote">
       <notes>
-        <note category="location">src/app/features/ci/repository-reach-list.ts:203</note>
+        <note category="location">src/app/features/ci/repository-reach-list.ts:200</note>
       </notes>
       <segment>
         <source>remote</source>
@@ -19537,7 +19537,7 @@
     </unit>
     <unit id="ci.reach.virtual">
       <notes>
-        <note category="location">src/app/features/ci/repository-reach-list.ts:205</note>
+        <note category="location">src/app/features/ci/repository-reach-list.ts:202</note>
       </notes>
       <segment>
         <source>virtual</source>
@@ -19546,7 +19546,7 @@
     </unit>
     <unit id="ci.reach.local">
       <notes>
-        <note category="location">src/app/features/ci/repository-reach-list.ts:207</note>
+        <note category="location">src/app/features/ci/repository-reach-list.ts:204</note>
       </notes>
       <segment>
         <source>local</source>
