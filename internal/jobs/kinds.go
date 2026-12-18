@@ -48,7 +48,8 @@ type KindSpec struct {
 
 // TaskSpec registers a periodic task (R-ARCH-016, R-OPS-019). The scheduler
 // enqueues the task's latest due slot as a job of Kind with dedup key = the task
-// name (Exclusive) unless the kind says otherwise. maintenance.tasks.<name> in
+// name unless the spec names another, in the kind's dedup mode (Exclusive for a
+// kind without one, Q-ARCH-1361). maintenance.tasks.<name> in
 // the configuration overrides Enabled and Schedule.
 type TaskSpec struct {
 	// Kind is the job kind to enqueue; defaults to the task's name, because a

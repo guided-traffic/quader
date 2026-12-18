@@ -4914,8 +4914,8 @@ claimed while enqueues keep sharing it. Before the handler of a job with a dedup
 `FOR UPDATE` in a statement of its own and so waits for every enqueue that shared the row before the claim; its handler reads what
 each of them committed
 ([Q-ARCH-1313](#q-arch-1313--the-claim-takes-a-shared-waiting-job-and-its-run-waits-for-the-enqueues-that-shared-it)). A coalesced
-enqueue shares the waiting job of its key whatever that job's mode, and the scheduler writes a task's job `exclusive`, so the run of
-an `exclusive` job waits too
+enqueue shares the waiting job of its key whatever that job's mode, so the run of an `exclusive` job waits too; the scheduler writes a
+task's job in its kind's mode
 ([Q-ARCH-1361](#q-arch-1361--the-run-of-every-job-with-a-dedup-key-waits-for-the-enqueues-that-shared-its-row)).
 
 **Queues** (Q-ARCH-296, built in phase 6a's WP6a.2: [internal/config/jobs.go](../../internal/config/jobs.go) holds the queue
@@ -5103,7 +5103,8 @@ Normative rules:
   the task's name, because the job reference of
   [operations-and-observability.md](operations-and-observability.md) R-OPS-019 and
   `GET /api/v1/system/jobs?kind=<task>` select a task's runs by kind. Unless the table says
-  otherwise, a task's dedup key is its name, in `exclusive` mode. A kind exists from the release
+  otherwise, a task's dedup key is its name, in its kind's mode, `exclusive` for a kind without one
+  ([Q-ARCH-1361](#q-arch-1361--the-run-of-every-job-with-a-dedup-key-waits-for-the-enqueues-that-shared-its-row)). A kind exists from the release
   that ships its owning requirement.
 
 | Kind | Owner | Registration |
@@ -17483,11 +17484,12 @@ spec:** R-ARCH-012 and R-ARCH-008's contract block.
 ### Q-ARCH-1361 · The run of every job with a dedup key waits for the enqueues that shared its row
 
 Status: **Decided by the development agent** on 2026-12-18 (package SIG-WAKE) — selected from the options below; it stands until the
-owner objects. Built: `Worker.awaitEnqueuers` of [worker.go](../../internal/jobs/worker.go). Test:
-`TestR_ARCH_016_TheRunOfAScheduledJobWaitsForTheEnqueuesThatSharedIt` (integration `coordination`, about 1.3 s, one job row; red before:
-the handler ran while the enqueue that shared its job was open).
+owner objects. Built: `Worker.awaitEnqueuers` of [worker.go](../../internal/jobs/worker.go), `taskJob` of
+[scheduler.go](../../internal/jobs/scheduler.go). Tests: `TestR_ARCH_016_TheRunOfAnExclusiveJobWaitsForTheEnqueuesThatSharedIt`
+(integration `coordination`, about 1.3 s, one job row; red before: the handler ran while the enqueue that shared its job was open) and
+`TestR_ARCH_016_ATasksJobCarriesItsKindsDedupMode` (unit, microseconds; red before: a coalesce kind's task wrote `exclusive`).
 
-Context: the scheduler writes a task's job `exclusive`, also of a kind that coalesces, and `EnqueueCoalesced`
+Context: the scheduler wrote a task's job `exclusive`, also of a kind that coalesces, and `EnqueueCoalesced`
 ([Q-ARCH-1310](#q-arch-1310--a-coalesced-enqueue-that-moves-and-merges-nothing-shares-the-waiting-jobs-row)) shares the waiting job of
 its key whatever its mode. The run waited only when its row was `coalesce`
 ([Q-ARCH-1313](#q-arch-1313--the-claim-takes-a-shared-waiting-job-and-its-run-waits-for-the-enqueues-that-shared-it)). So an upload
@@ -17500,7 +17502,7 @@ in a commit.
 ```mermaid
 sequenceDiagram
     participant U as upload's commit
-    participant J as task's job (exclusive)
+    participant J as waiting job (exclusive)
     participant W as worker
     U->>J: wake: FOR KEY SHARE, shared
     W->>J: claim
@@ -17512,12 +17514,15 @@ sequenceDiagram
 | Option | For | Against |
 |---|---|---|
 | (a) The run of every job with a dedup key takes its row `FOR UPDATE` before its handler (chosen) | Holds for every row a coalesced enqueue can share, whoever wrote it | One statement more per run of an `exclusive` job with a key: a task's runs, the API's |
-| (b) The scheduler writes a task's job in its kind's mode | The row's mode is the kind's | Any other writer of an `exclusive` row under a key a coalesce kind wakes opens it again |
+| (b) The scheduler writes a task's job in its kind's mode (chosen) | The row says what the kind is; a slot that comes while the task runs waits behind the run, as the kind's other enqueues do | Alone, any other writer of an `exclusive` row under a key a coalesce kind wakes opens the gap again |
 | (c) A coalesced enqueue shares only a waiting job of its own mode | — | `job_one_waiting` allows one waiting job per key: the enqueue can neither share nor queue |
 | (d) Wake `signature-verify` after the commit | — | Mends one kind; `signing` and `malware-scan` keep the gap, and the guarantee is the run's (Q-ARCH-1313) |
 
-**Choice:** (a). **Rationale:** what the run must wait for is fixed by who shared the row, not by the mode it was written in; a job
-without a key is never shared. **Applied in the spec:** R-ARCH-016, [ha-and-helm.md](ha-and-helm.md) R-HA-005,
+**Choice:** (a) and (b). **Rationale:** what the run must wait for is fixed by who shared the row, not by the mode it was written in,
+and a job without a key is never shared, so (a) closes the gap; (b) makes a task's row say what its kind is, so a reader of `jobs`
+needs no exception for the scheduler. A kind without a mode writes its task's job `exclusive`, because a task's job carries a key.
+Rows already stored keep their mode: queued rows live minutes, and no installation is migrated before the first stable release.
+**Applied in the spec:** R-ARCH-016, [ha-and-helm.md](ha-and-helm.md) R-HA-005,
 [signatures.md](signatures.md) R-SIG-011.
 
 ## What this does not cover

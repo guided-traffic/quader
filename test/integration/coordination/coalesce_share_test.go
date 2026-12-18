@@ -227,44 +227,40 @@ func TestR_ARCH_016_ACoalescedEnqueueSharesTheWaitingJob(t *testing.T) {
 	})
 }
 
-// TestR_ARCH_016_TheRunOfAScheduledJobWaitsForTheEnqueuesThatSharedIt: the scheduler writes a task's job in the exclusive mode, also
-// of a coalesce kind (signature-verify, signing, malware-scan), and an enqueue of the kind's coalesce mode in a commit shares that
-// waiting job as it shares any waiting job of its key (Q-ARCH-1310). Its run waits for that enqueue before the handler starts, whatever
-// mode its row has, so the handler reads the commit it was enqueued for (Q-ARCH-1361). Only a run of the coalesce mode waited before:
-// an upload whose commit shared the waiting signature-verify of the replica's first scheduler tick was read by a run that started
-// before the commit, and its signature stayed pending until the task's next slot (rpmlocal's TestR_RPM_030, Test and Release
-// 50286953007). The worker claims nothing until the test makes it ready, as a replica between its first scheduler tick and its
-// readiness, so the enqueue meets the scheduler's job; the run's wait is seen as a statement that waits for the enqueue's backend.
+// TestR_ARCH_016_TheRunOfAnExclusiveJobWaitsForTheEnqueuesThatSharedIt: an enqueue of a coalesce kind shares the waiting job of its
+// key whatever that job's mode (Q-ARCH-1310), so it shares an exclusive one too. The run of that job waits for the enqueue before its
+// handler starts, as a coalesce one does, so the handler reads the commit it was enqueued for (Q-ARCH-1361). Only a run of the coalesce
+// mode waited before, and the scheduler wrote every task's job exclusive: an upload whose commit shared the waiting signature-verify of
+// the replica's first scheduler tick was read by a run that started before the commit, and its signature stayed pending until the
+// task's next slot (rpmlocal's TestR_RPM_030, Test and Release 50286953007). The worker claims nothing until the test makes it ready,
+// so the enqueue meets the waiting job; the run's wait is seen as a statement that waits for the enqueue's backend.
 //
-// Integration, in process against the stack; one job row, about 2 s.
-func TestR_ARCH_016_TheRunOfAScheduledJobWaitsForTheEnqueuesThatSharedIt(t *testing.T) {
+// Integration, in process against the stack; one job row, about 1.5 s.
+func TestR_ARCH_016_TheRunOfAnExclusiveJobWaitsForTheEnqueuesThatSharedIt(t *testing.T) {
 	e := newEnv(t)
-	const kind = "it.share-task"
+	const exclusive, coalesce, key = "it.share-exclusive", "it.share-coalesce", "share-mode:1"
 	started := make(chan time.Time, 4)
 	kinds := func(r *jobs.Registry, rep *replica) {
-		r.RegisterKind(kind, jobs.KindSpec{DedupMode: jobs.Coalesce, Handler: func(context.Context, *jobs.Run) error {
+		r.RegisterKind(exclusive, jobs.KindSpec{DedupMode: jobs.Exclusive, Handler: func(context.Context, *jobs.Run) error {
 			select {
 			case started <- time.Now():
 			default:
 			}
 			return nil
 		}})
-		r.RegisterTask(kind, jobs.TaskSpec{Schedule: "* * * * *"})
+		r.RegisterKind(coalesce, jobs.KindSpec{DedupMode: jobs.Coalesce, Handler: func(context.Context, *jobs.Run) error { return nil }})
 	}
 	var ready atomic.Bool
-	web := e.newReplica("task-web", replicaOpts{role: "web", kinds: kinds})
-	e.newReplica("task-worker", replicaOpts{role: "worker", kinds: kinds, ready: ready.Load})
+	web := e.newReplica("mode-web", replicaOpts{role: "web", kinds: kinds})
+	e.newReplica("mode-worker", replicaOpts{role: "worker", kinds: kinds, ready: ready.Load})
 	ctx := context.Background()
 
-	waitFor(t, "the scheduler's job of the task", 15*time.Second, func() bool {
-		return e.scalar(`SELECT count(*) FROM job WHERE task = $1 AND state = 'queued' AND dedup_mode = 'exclusive'`, kind) == 1
-	})
-	var scheduled string
-	if err := e.admin.QueryRow(ctx, `SELECT id::text FROM job WHERE task = $1`, kind).Scan(&scheduled); err != nil {
-		t.Fatal(err)
+	waiting, err := web.enqueueTx(ctx, jobs.EnqueueSpec{Kind: exclusive, DedupKey: key})
+	if err != nil || !waiting.Created || waiting.Job.DedupMode != jobs.Exclusive {
+		t.Fatalf("the exclusive job: %+v, %v", waiting, err)
 	}
 	release := make(chan struct{})
-	held := web.holdEnqueue(ctx, jobs.EnqueueSpec{Kind: kind}, release)
+	held := web.holdEnqueue(ctx, jobs.EnqueueSpec{Kind: coalesce, DedupKey: key}, release)
 	t.Cleanup(func() {
 		select {
 		case <-release:
@@ -272,23 +268,23 @@ func TestR_ARCH_016_TheRunOfAScheduledJobWaitsForTheEnqueuesThatSharedIt(t *test
 			close(release)
 		}
 	})
-	if r := <-held.enqueued; r.Created || r.Job.ID != scheduled {
-		t.Fatalf("the enqueue did not share the scheduler's job %s: %+v", scheduled, r)
+	if r := <-held.enqueued; r.Created || r.Job.ID != waiting.Job.ID {
+		t.Fatalf("the enqueue did not share the exclusive job %s: %+v", waiting.Job.ID, r)
 	}
 
 	ready.Store(true)
 	deadline := time.Now().Add(15 * time.Second)
-	for waiting := int64(0); waiting == 0; {
+	for blocked := int64(0); blocked == 0; {
 		select {
 		case at := <-started:
-			t.Fatalf("the scheduler's job ran at %s while the enqueue that shared it was open", at.Format(time.RFC3339Nano))
+			t.Fatalf("the exclusive job ran at %s while the enqueue that shared it was open", at.Format(time.RFC3339Nano))
 		default:
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("the scheduler's job did not start in 15 s after the worker became ready: %s", e.job(web, scheduled).State)
+			t.Fatalf("the exclusive job did not start in 15 s after the worker became ready: %s", e.job(web, waiting.Job.ID).State)
 		}
 		time.Sleep(20 * time.Millisecond)
-		waiting = e.scalar(`SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'
+		blocked = e.scalar(`SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'
 			AND $1::int = ANY(pg_blocking_pids(pid)) AND query LIKE '%AwaitJobEnqueuers%'`, held.pid)
 	}
 	close(release)
@@ -303,5 +299,5 @@ func TestR_ARCH_016_TheRunOfAScheduledJobWaitsForTheEnqueuesThatSharedIt(t *test
 	case <-time.After(15 * time.Second):
 		t.Fatal("the job did not run after the enqueuer committed")
 	}
-	e.waitState(web, scheduled, jobs.StateSucceeded, 10*time.Second)
+	e.waitState(web, waiting.Job.ID, jobs.StateSucceeded, 10*time.Second)
 }

@@ -495,11 +495,10 @@ func (w *Worker) execute(ctx context.Context, rj *runningJob) {
 
 // awaitEnqueuers waits, before the handler of a job with a dedup key reads anything, for the enqueues that shared the job's row
 // before the claim took it (AwaitJobEnqueuers, Q-ARCH-1313): the claim does not wait for them, so the run does, and its handler reads
-// what each of them committed. A coalesced enqueue shares the waiting job of its key whatever that job's mode, and the scheduler writes
-// a task's job exclusive also where its kind coalesces (signature-verify), so every run with a key waits, not only a coalesce one
-// (Q-ARCH-1361). The wait outlives the handler's context (a drain, the kind's timeout): a job released before it ended could be
-// superseded by the waiting job that the enqueues after the claim queued, whose run does not wait for these. Each statement ends at
-// database.lock_timeout and the next one waits on; only the end of the worker stops it.
+// what each of them committed. A coalesced enqueue shares the waiting job of its key whatever that job's mode, so every run with a key
+// waits, not only a coalesce one (Q-ARCH-1361). The wait outlives the handler's context (a drain, the kind's timeout): a job
+// released before it ended could be superseded by the waiting job that the enqueues after the claim queued, whose run does not wait
+// for these. Each statement ends at database.lock_timeout and the next one waits on; only the end of the worker stops it.
 func (w *Worker) awaitEnqueuers(ctx context.Context, j Job) error {
 	if j.DedupKey == "" {
 		return nil

@@ -83,7 +83,8 @@ func ValidateSchedules(m config.Maintenance) error {
 
 // schedulerWork is the scheduler, a singleton under the `scheduler` lease
 // (R-ARCH-016, R-HA-005). Every jobs.schedule_tick it inserts the latest due
-// slot of each task as (task, scheduled_for) with ON CONFLICT DO NOTHING. Missed
+// slot of each task as (task, scheduled_for), in its kind's dedup mode (taskJob),
+// with ON CONFLICT DO NOTHING. Missed
 // slots are not caught up, and a slot is never enqueued twice, also not across a
 // lease hand-over: job_task_slot refuses it. The inserts run on the lease
 // connection, so a replica that lost its session inserts nothing (R-HA-006).
@@ -106,6 +107,21 @@ func (w *Worker) schedulerWork(ctx context.Context, h *cluster.Held) {
 			return
 		case <-t.C:
 		}
+	}
+}
+
+// taskJob is the row of a task's slot: the kind's queue, priority, attempts and dedup mode, keyed on the task's key. The row
+// says what the kind is, so a coalesce kind's slot coalesces like its other enqueues; a task's job always carries a key, so a
+// kind without a mode writes it exclusive (Q-ARCH-1361).
+func taskJob(task scheduledTask, spec KindSpec, slot time.Time) q.InsertJobParams {
+	mode := spec.DedupMode
+	if mode == NoDedup {
+		mode = Exclusive
+	}
+	return q.InsertJobParams{
+		ID: newID(), Kind: task.kind, Queue: spec.Queue, Args: string(task.args), Priority: int16(spec.Priority), //nolint:gosec // small
+		MaxAttempts: int32(spec.MaxAttempts), DedupKey: task.dedupKey, DedupMode: string(mode), //nolint:gosec // small
+		Task: task.name, ScheduledUnix: slot.Unix(),
 	}
 }
 
@@ -160,11 +176,7 @@ func (w *Worker) Tick(ctx context.Context, h *cluster.Held) error {
 		if !ok {
 			continue
 		}
-		rows, err := qs.InsertJob(ctx, q.InsertJobParams{
-			ID: newID(), Kind: task.kind, Queue: spec.Queue, Args: string(task.args), Priority: int16(spec.Priority), //nolint:gosec // small
-			MaxAttempts: int32(spec.MaxAttempts), DedupKey: task.dedupKey, DedupMode: string(Exclusive), //nolint:gosec // small
-			Task: task.name, ScheduledUnix: slot.Unix(),
-		})
+		rows, err := qs.InsertJob(ctx, taskJob(task, spec, slot))
 		if err != nil {
 			if err = w.tickErr("scheduling "+task.name, err); first == nil {
 				first = err

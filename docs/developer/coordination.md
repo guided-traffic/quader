@@ -128,8 +128,9 @@ jobs.RegisterKind("storage-summary", jobs.KindSpec{Queue: "maintenance", DedupMo
 jobs.RegisterTask("storage-summary", jobs.TaskSpec{Schedule: "17 * * * *"})
 ```
 
-The task name is also its kind (override with `TaskSpec.Kind`), and its dedup key is its name, `exclusive`, unless
-`TaskSpec.DedupKey` says otherwise (`gc` and `gc-full` share one). `maintenance.tasks.<name>` in the configuration overrides
+The task name is also its kind (override with `TaskSpec.Kind`), and its dedup key is its name unless `TaskSpec.DedupKey` says
+otherwise (`gc` and `gc-full` share one). Its job carries the kind's dedup mode, `exclusive` for a kind without one (`taskJob` of
+[scheduler.go](../../internal/jobs/scheduler.go), Q-ARCH-1361). `maintenance.tasks.<name>` in the configuration overrides
 `enabled` and `schedule`. `Worker.Start` fails naming `maintenance.tasks.<name>.schedule` for a schedule the parser rejects;
 every role can call `jobs.ValidateSchedules(cfg.Maintenance)` at configuration load. A task registered in code but absent from the
 configuration uses its default. A configured task nobody registered stops the start: `checkTaskNames` of
@@ -169,7 +170,7 @@ Both settings are lists, so as environment variables they are one JSON list, `QU
 
 | Step | Where | Behaviour |
 |---|---|---|
-| Claim | `Worker.claim`, query `ClaimJobs` | One statement for all queues this process claims (`jobs.queues`, `jobs.exclude_queues`) with a free slot (`jobs.workers.*`), `FOR NO KEY UPDATE SKIP LOCKED`, every kind this replica registered, jobs whose dedup key is not held by a running job. Only while `Ready()` and not draining (Q-OPS-12). A job with a dedup key then waits in `Worker.awaitEnqueuers` (query `AwaitJobEnqueuers`, its row `FOR UPDATE`) for the enqueues that shared its row before the claim, and its handler starts after their commits (Q-ARCH-1313); also a task's job, which the scheduler writes `exclusive` (Q-ARCH-1361). |
+| Claim | `Worker.claim`, query `ClaimJobs` | One statement for all queues this process claims (`jobs.queues`, `jobs.exclude_queues`) with a free slot (`jobs.workers.*`), `FOR NO KEY UPDATE SKIP LOCKED`, every kind this replica registered, jobs whose dedup key is not held by a running job. Only while `Ready()` and not draining (Q-OPS-12). A job with a dedup key then waits in `Worker.awaitEnqueuers` (query `AwaitJobEnqueuers`, its row `FOR UPDATE`) for the enqueues that shared its row before the claim, and its handler starts after their commits (Q-ARCH-1313), whatever the row's mode (Q-ARCH-1361). |
 | Wake-up | signal area `jobs` | `Enqueue` publishes after commit; the claim loop also waits at most `jobs.poll_interval` |
 | Heartbeat | `Worker.heartbeat`, control connection | One `UPDATE` per `jobs.heartbeat_interval` for the runs in `Worker.running`, snapshotted under `w.mu`: `WHERE locked_by = uid AND id = ANY(ids) AND attempt = the claimed attempt`. Only snapshot runs are judged: one missing from the result gets `ErrLeaseLost`, one in `cancelling` gets `ErrCancelRequested`. A job claimed while the statement is in flight is not in the snapshot, so it is neither extended nor judged by that beat. A row the replica holds without running it (a claim whose answer never arrived) is not extended: it expires and the reaper returns it. A failing heartbeat cancels a handler only when `jobs.lease_duration` since the last confirmed extension is nearly used up, measured as a duration on the replica's monotonic clock. |
 | Reaper | `Worker.Reap`, every `jobs.schedule_tick` on every worker | `locked_until < now()` on the database's clock: `queued` with backoff, `failed` when attempts are used up, `cancelled` for `cancelling` |
@@ -194,7 +195,7 @@ keeps its run time. Nothing moves later; a running job is never touched (the enq
 the existing job as before; a kind that is not `coalesce` refuses `MergeArgs`. An enqueue without `MergeArgs` is one statement,
 `EnqueueCoalesced` (`enqueueCoalesced`, Q-ARCH-1310): it inserts the waiting job, or takes its row `FOR KEY SHARE` and says whether the
 enqueue asks for an earlier run time; only then does it run `AdjustWaitingJob` under the row lock. Enqueuers of one key that move nothing
-share the row and wait for no other's commit; they share a task's waiting job too, whatever its mode. The claim takes the job while they
+share the row and wait for no other's commit; they share any waiting job of the key, whatever its mode. The claim takes the job while they
 hold it, and its run waits for those that took the row before the claim (`Worker.awaitEnqueuers`, Q-ARCH-1313, Q-ARCH-1361); an enqueue
 after the claim finds no waiting job and queues the next one. `Queue.Running(ctx, tx, key)` reads the running job of a key, for
 a caller that must tell it from the waiting one (the Debian reindex).
@@ -210,7 +211,7 @@ from the root `Config.Validate`). The rule is the interval alone; an iteration a
 
 `Worker` holds the `scheduler` lease through `Leaser.Hold`. While held, every `jobs.schedule_tick` `Worker.Tick` reads the database clock, computes
 each task's latest due slot with `Schedule.Prev`, and inserts it as `(task, scheduled_for)` with `ON CONFLICT DO NOTHING` on the lease connection (fenced).
-A slot refused by `job_task_slot` is already enqueued; one refused by an exclusive key is offered again on every tick until the blocking job ended.
+A slot refused by `job_task_slot` is already enqueued; one refused by its key (an `exclusive` job queued or running, a `coalesce` job waiting) is offered again on every tick until the blocking job ended or, for `coalesce`, was claimed: a slot that comes while a coalesce task runs waits behind the run.
 Missed slots are not replayed, only the latest one. A fresh installation therefore enqueues each task's most recent slot at the first tick.
 
 ## Leases and lock categories
